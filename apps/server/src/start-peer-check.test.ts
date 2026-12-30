@@ -892,7 +892,7 @@ describe("the real start check's transport", () => {
   });
 
   it("a spare hears the turn only from the box it follows, and none once that box is silent", async () => {
-    const turn = { kind: "waitron", version: "1.2.3", trialPassed: true, spareStep: "waiting" };
+    const turn = { kind: "waitron", version: "1.2.3" };
     let sent: unknown = turn;
     const held: { chart?: SignedMembershipDocument } = {};
     const url = await httpsPeer(
@@ -923,20 +923,17 @@ describe("the real start check's transport", () => {
           secretAccessKey: "secret",
         });
       });
-    expect(await ask(PEER.nodeId)).toBe("answered");
     await link("serves", "00000000-0000-4000-8000-0000000000dd");
     expect(await ask(PEER.nodeId)).toBe("answered");
     await link("streams", PEER.nodeId);
     expect(await ask(PEER.nodeId)).toBe("answered");
-    expect(heard.splice(0)).toEqual([null, null, null]);
-
     await link("serves", PEER.nodeId);
     expect(await ask(PEER.nodeId)).toBe("answered");
     sent = { ...turn, kind: "system" };
     expect(await ask(PEER.nodeId)).toBe("answered");
     await servers.pop()!.close();
     expect(await ask(PEER.nodeId)).not.toBe("answered");
-    expect(heard).toEqual([turn, null, null]);
+    expect(heard).toEqual([null, null, turn, null, null]);
   });
 
   it.each([

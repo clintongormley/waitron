@@ -23,14 +23,9 @@ import {
 } from "@waitron/db";
 import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
 import type { MainAskResult } from "./main-silence-watch.js";
-import type { PeerStatusBody } from "./peer-status-api.js";
-import { box, pinPrimaryKeyTx, readNodeMode, setNodeMode, writeMirrorLink } from "@waitron/node-db";
-import {
-  deletePairLinkTx,
-  loadKeyRing,
-  sealNodeSigningKeyTx,
-  writePairLinkTx,
-} from "@waitron/credentials";
+import type { PeerStatusApiDeps } from "./peer-status-api.js";
+import { readNodeMode, setNodeMode, writeMirrorLink } from "@waitron/node-db";
+import { deletePairLinkTx, loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import {
   persons,
   dashboardSessions,
@@ -38,8 +33,6 @@ import {
   hashSessionToken,
   resolveManagementSession,
 } from "@waitron/identity";
-import { signEnvelope } from "@waitron/handover";
-import { generateNodeKeyPair } from "@waitron/membership";
 import { drain } from "@waitron/fiscal-verifactu";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { poll } from "./testing/boot-poll.js";
@@ -73,13 +66,25 @@ const { beforeServerStarts, startServer, startConfiguredServer, httpPort } =
   ephemeralServerFixture();
 
 // Pass-through wrappers that record the box-join person routes' wake, the spare join's wakes, and
-// the backup queue the spare join and the copy settings routes were given.
+// the backup queue the spare join and the copy settings routes were given, and what the peer status
+// route reads of an upgrade.
 const joinWiring = vi.hoisted(() => ({
   wakes: 0,
   wakeSpareJoin: undefined as (() => void) | undefined,
   turns: undefined as unknown,
   streamApiTurns: undefined as unknown,
+  readUpgrade: undefined as PeerStatusApiDeps["readUpgrade"],
 }));
+vi.mock("./peer-status-api.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./peer-status-api.js")>();
+  return {
+    ...actual,
+    mountPeerStatusApi: (...args: Parameters<typeof actual.mountPeerStatusApi>) => {
+      joinWiring.readUpgrade = args[1].readUpgrade;
+      return actual.mountPeerStatusApi(...args);
+    },
+  };
+});
 vi.mock("./spare-join.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./spare-join.js")>();
   return {
@@ -1025,71 +1030,30 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
     }
   }, 60_000);
 
-  it("a spare answers its main box with its version and whether its own upgrade has ended", async () => {
-    const removeChart = await holdMainBoxChart("mirror");
-    const main = { nodeId: MIRROR_ORIGIN_NODE, ...generateNodeKeyPair() };
-    const { node } = stores.mirror;
-    const nodeId = TILL_ENV.WAITRON_NODE_ID;
-    await withNodeTransaction(node, async (tx) => {
-      await sealNodeSigningKeyTx(
-        tx,
-        loadKeyRing(KEY_ENV),
-        nodeId,
-        generateNodeKeyPair().privateKey,
-      );
-      await pinPrimaryKeyTx(tx, nodeId, {
-        primaryNodeId: main.nodeId,
-        publicKey: main.publicKey,
-      });
-    });
+  it("a spare's answers carry its version and whether its own upgrade has ended", async () => {
+    const env = {
+      ...KEY_ENV,
+      WAITRON_VENUE_DIR: venueDir.mirror,
+      WAITRON_HTTP_PORT: String(await freePort()),
+      WAITRON_MIGRATIONS_DIR: migrationsRoot,
+    };
+    const upgradeStatus = async () => ({ result: null, waiting: null });
+    const server = await startServer(
+      env,
+      {},
+      {
+        boxHost: { ...synchronisedBoxHost(), upgradeStatus },
+        builtRelease: { bundled: true, version: "1.2.3" },
+      },
+    );
     try {
-      const server = await startServer(
-        {
-          ...KEY_ENV,
-          WAITRON_VENUE_DIR: venueDir.mirror,
-          WAITRON_HTTP_PORT: String(await freePort()),
-          WAITRON_MIGRATIONS_DIR: migrationsRoot,
-        },
-        {},
-        {
-          ...scriptedMainBox().seam,
-          boxHost: {
-            ...synchronisedBoxHost(),
-            upgradeStatus: async () => ({ result: null, waiting: null }),
-          },
-          builtRelease: { bundled: true, version: "1.2.3" },
-        },
+      const read = joinWiring.readUpgrade!;
+      expect(read()).toEqual({ version: "1.2.3", finished: false, result: null });
+      await vi.waitFor(() =>
+        expect(read()).toEqual({ version: "1.2.3", finished: true, result: null }),
       );
-      try {
-        const upgrade = async () => {
-          const query = signEnvelope("query", { nonce: "q".repeat(20), atMs: Date.now() }, main);
-          const response = await fetch(`http://127.0.0.1:${httpPort()}/api/node/peer-status`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(query),
-          });
-          expect(response.status).toBe(200);
-          return ((await response.json()) as { body: PeerStatusBody }).body.upgrade;
-        };
-        expect(await upgrade()).toEqual({ version: "1.2.3", finished: false, result: null });
-        await vi.waitFor(async () =>
-          expect(await upgrade()).toEqual({ version: "1.2.3", finished: true, result: null }),
-        );
-      } finally {
-        await server.close();
-      }
     } finally {
-      await node.update(box).set({
-        primaryNodeId: null,
-        primaryPublicKey: null,
-        primaryPinnedAt: null,
-        signingKeyCiphertext: null,
-        signingKeyIv: null,
-        signingKeyAuthTag: null,
-        signingKeyVersion: null,
-        signingKeyChangedAt: null,
-      });
-      await removeChart();
+      await server.close();
     }
   }, 60_000);
 

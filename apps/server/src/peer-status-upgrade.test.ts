@@ -10,13 +10,21 @@ import {
 import { CORE_MIGRATIONS, withNodeTransaction, writeNodeMembership } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { signEnvelope, verifyEnvelope } from "@waitron/handover";
-import { endorseKey, generateNodeKeyPair, signDocumentBody } from "@waitron/membership";
+import {
+  endorseKey,
+  generateNodeKeyPair,
+  signDocumentBody,
+  type MembershipDocumentBody,
+} from "@waitron/membership";
 import { NODE_MIGRATIONS, pinPrimaryKeyTx } from "@waitron/node-db";
 import { askPeerStatus } from "./boot-peer-check.js";
 import type { UpgradeStatus } from "./box-host-client.js";
-import { signAsThisBox } from "./handover-signing.js";
 import { readableTurn, type PairTurn } from "./pair-turn.js";
-import { mountPeerStatusApi, type PeerStatusApiDeps } from "./peer-status-api.js";
+import {
+  mountPeerStatusApi,
+  type PeerStatusApiDeps,
+  type PeerStatusBody,
+} from "./peer-status-api.js";
 import { createUpgradeAnswer, readablePeerUpgrade } from "./peer-status-upgrade.js";
 import { readableFollow } from "./spare-follow.js";
 
@@ -34,12 +42,8 @@ const result = {
   toVersion: "1.2.3",
   status: "upgraded" as const,
 };
-const turn: PairTurn = {
-  kind: "waitron",
-  version: "1.2.3",
-  trialPassed: true,
-  spareStep: "waiting",
-};
+const upgrade = { version: "1.2.3", finished: true, result };
+const turn: PairTurn = { kind: "waitron", version: "1.2.3" };
 
 function pinnedClock() {
   const time = { now: 0 };
@@ -50,53 +54,44 @@ function pinnedClock() {
 const settled = () => new Promise((resolve) => setImmediate(resolve));
 
 describe("what a spare says of its own upgrade", () => {
-  it("is finished only once its host was read, with no open attempt", async () => {
-    const time = pinnedClock();
-    let status: UpgradeStatus = { ...nothing, installing: true };
-    const read = createUpgradeAnswer({ upgradeStatus: async () => status }, "1.2.3");
-    const unread = { version: "1.2.3", finished: false, result: null };
-    expect(read()).toEqual(unread);
-    await settled();
-    expect(read()).toEqual(unread);
-    status = { ...nothing, result };
-    time.now = 10_000;
-    read();
-    await settled();
-    expect(read()).toEqual({ version: "1.2.3", finished: true, result });
-  });
+  const unread = { version: "1.2.3", finished: false, result: null };
 
-  it("is not finished when the host failed, has no way to say, or the build is no release", async () => {
+  it("is finished only while its host answers, with no open attempt", async () => {
     const time = pinnedClock();
-    let status: () => Promise<UpgradeStatus> = async () => nothing;
-    const read = createUpgradeAnswer({ upgradeStatus: () => status() }, "1.2.3");
-    const later = async () => {
+    const host = vi.fn<() => Promise<UpgradeStatus>>();
+    const read = createUpgradeAnswer({ upgradeStatus: host }, "1.2.3");
+    const after = async (status: Promise<UpgradeStatus>) => {
+      host.mockReturnValueOnce(status);
       time.now += 10_000;
       read();
       await settled();
-      return read().finished;
+      return read();
     };
-    expect(await later()).toBe(true);
-    status = async () => ({ ...nothing, unread: true });
-    expect(await later()).toBe(false);
-    status = async () => nothing;
-    expect(await later()).toBe(true);
-    status = () => Promise.reject(new Error("no socket"));
-    expect(await later()).toBe(false);
-    for (const other of [
-      createUpgradeAnswer({}, "1.2.3"),
-      createUpgradeAnswer({ upgradeStatus: async () => nothing }, null),
-    ]) {
-      other();
-      await settled();
-      expect(other().finished).toBe(false);
-    }
+    expect(await after(Promise.resolve({ ...nothing, installing: true }))).toEqual(unread);
+    expect(await after(Promise.resolve({ ...nothing, result }))).toEqual(upgrade);
+    expect(await after(Promise.resolve({ ...nothing, unread: true }))).toEqual(unread);
+    expect(await after(Promise.resolve({ ...nothing, result }))).toEqual(upgrade);
+    expect(await after(Promise.reject(new Error("no socket")))).toEqual(unread);
   });
+
+  it.each([
+    [{}, "1.2.3"],
+    [{ upgradeStatus: async () => nothing }, null],
+  ])(
+    "is not finished on a host that cannot say, or a build that is no release",
+    async (host, v) => {
+      const read = createUpgradeAnswer(host, v);
+      read();
+      await settled();
+      expect(read().finished).toBe(false);
+    },
+  );
 
   it("reads the host at most every 10 seconds, and drops a reading older than 30", async () => {
     const time = pinnedClock();
     const host = vi.fn(async (): Promise<UpgradeStatus> => nothing);
     const read = createUpgradeAnswer({ upgradeStatus: host }, "1.2.3");
-    read();
+    expect(read().finished).toBe(false);
     await settled();
     time.now = 9_999;
     expect(read().finished).toBe(true);
@@ -112,34 +107,46 @@ describe("what a spare says of its own upgrade", () => {
   });
 });
 
-describe("what a main box reads of it", () => {
-  const upgrade = { version: "1.2.3", finished: true, result };
-  it.each([
-    [{ ...upgrade, later: "fact" }, upgrade],
-    [
-      { ...upgrade, version: null, finished: false, result: null },
-      { version: null, finished: false, result: null },
-    ],
-    [
-      { ...upgrade, result: { ...result, status: "paused" } },
-      { ...upgrade, result: null },
-    ],
-  ])("reads %j", (value, read) => {
-    expect(readablePeerUpgrade(value)).toEqual(read);
-  });
-
-  it.each([
-    undefined,
-    null,
-    [upgrade],
-    { ...upgrade, version: "main" },
-    { ...upgrade, version: undefined },
-    { ...upgrade, version: `1.2.${"3".repeat(60)}` },
-    { ...upgrade, finished: 1 },
-  ])("reads nothing from %j", (value) => {
-    expect(readablePeerUpgrade(value)).toBeNull();
-  });
+it.each([
+  [{ ...upgrade, later: "fact" }, upgrade],
+  [
+    { ...upgrade, version: null },
+    { ...upgrade, version: null },
+  ],
+  [
+    { ...upgrade, result: { ...result, status: "paused" } },
+    { ...upgrade, result: null },
+  ],
+  [undefined, null],
+  [{ ...upgrade, version: 1 }, null],
+  [{ ...upgrade, version: "main" }, null],
+  [{ ...upgrade, finished: 1 }, null],
+])("a main box reads %j as %j", (value, read) => {
+  expect(readablePeerUpgrade(value)).toEqual(read);
 });
+
+it.each(["main", "spare"] as const)(
+  "asks the previous version's %s box what it asked, and reads its answer with the new facts unknown",
+  async (other) => {
+    const own = { nodeId: "own", ...generateNodeKeyPair() };
+    let asked = "";
+    const answer = await askPeerStatus({
+      sign: async (body) => signEnvelope("query", body, own),
+      publicKeyOf: () => saved[other].publicKey,
+      nonce: () => saved.nonce,
+      fetch: async (_url, init) => {
+        asked = String(init!.body);
+        return new Response(saved[`${other}Answer`]);
+      },
+    })({ nodeId: saved[other].nodeId, url: "https://peer", standing: "serving-secondary" });
+    const factsIn = (question: string) => Object.keys(JSON.parse(question).body);
+    expect(factsIn(asked)).toEqual(factsIn(saved.mainQuestion));
+    expect(answer).not.toBeNull();
+    expect(readablePeerUpgrade(answer!.upgrade)).toBeNull();
+    expect(readableTurn(answer!.turn)).toBeNull();
+    expect(readableFollow(answer!.follow)).toBe(other === "spare");
+  },
+);
 
 describe("the status answer", () => {
   const ring = loadKeyRing({
@@ -171,15 +178,12 @@ describe("the status answer", () => {
           publicKey: peer.publicKey,
         });
     });
-    const body = {
+    const body: MembershipDocumentBody = {
       term: 1,
       nodes: [own, peer, stranger].map(({ nodeId }) => ({
         nodeId,
         contactUrl: `https://${nodeId}`,
-        standing:
-          nodeId === saved.main.nodeId
-            ? ("serving-primary" as const)
-            : ("serving-secondary" as const),
+        standing: nodeId === saved.main.nodeId ? "serving-primary" : "serving-secondary",
       })),
     };
     await writeNodeMembership(suite.db, {
@@ -190,8 +194,8 @@ describe("the status answer", () => {
         endorseKey(box.nodeId, box.publicKey, own.nodeId, own.privateKey),
       ),
     });
-    const deps = { db: suite.db, node: suite.node, ring, nodeId: own.nodeId };
     const app = new Hono();
+    const deps = { db: suite.db, node: suite.node, ring, nodeId: own.nodeId };
     mountPeerStatusApi(app, { ...deps, ...facts }, () => {});
     const ask = async (question: string) => {
       const response = await app.request("/api/node/peer-status", {
@@ -200,75 +204,35 @@ describe("the status answer", () => {
         body: question,
       });
       expect(response.status).toBe(200);
-      const verdict = verifyEnvelope<Record<string, unknown>>(
-        await response.json(),
-        "status",
-        () => own.publicKey,
-      );
-      if (!verdict.valid) throw new Error("the answer does not verify");
-      return verdict.body;
+      const verdict = verifyEnvelope(await response.json(), "status", () => own.publicKey);
+      expect(verdict).toMatchObject({ valid: true, body: { nonce: saved.nonce } });
+      return (verdict as { body: Partial<PeerStatusBody> }).body;
     };
-    return { deps, ask, stranger };
+    return { ask, stranger };
   }
 
   it("answers the previous version's main box at once, though this spare's host never does", async () => {
-    const read = createUpgradeAnswer({ upgradeStatus: () => new Promise(() => {}) }, "1.2.3");
-    const { ask } = await paired("spare", { readUpgrade: read });
+    const readUpgrade = createUpgradeAnswer(
+      { upgradeStatus: () => new Promise(() => {}) },
+      "1.2.3",
+    );
+    const { ask } = await paired("spare", { readUpgrade, readTurn: () => turn });
     const answer = await ask(saved.mainQuestion);
-    expect(answer.nonce).toBe(saved.nonce);
     expect(answer.upgrade).toEqual({ version: "1.2.3", finished: false, result: null });
     expect(answer).not.toHaveProperty("turn");
   });
 
-  it("tells the turn to this pair's spare, and to no other box", async () => {
-    let current: PairTurn | null = turn;
-    const { ask, stranger } = await paired("main", { readTurn: () => current });
+  it("tells the turn only to this pair's spare, once it is sent its copy", async () => {
+    const { ask, stranger } = await paired("main", { readTurn: () => turn });
     const answer = await ask(saved.spareQuestion);
-    expect(answer.nonce).toBe(saved.nonce);
     expect(answer.turn).toEqual(turn);
     expect(answer).not.toHaveProperty("upgrade");
-    const { body } = JSON.parse(saved.spareQuestion) as { body: { nonce: string; atMs: number } };
-    expect(await ask(JSON.stringify(signEnvelope("query", body, stranger)))).not.toHaveProperty(
-      "turn",
+    const { body } = JSON.parse(saved.spareQuestion);
+    const asStranger = JSON.stringify(signEnvelope("query", body, stranger));
+    expect(await ask(asStranger)).not.toHaveProperty("turn");
+    await withNodeTransaction(suite.node, (tx) =>
+      setPairLinkStateTx(tx, saved.main.nodeId, "pending"),
     );
-    current = null;
     expect(await ask(saved.spareQuestion)).not.toHaveProperty("turn");
   });
-
-  it("tells no turn before the spare is sent its copy, nor from a spare", async () => {
-    const main = await paired("main", { readTurn: () => turn });
-    await withNodeTransaction(suite.node, (tx) =>
-      setPairLinkStateTx(tx, main.deps.nodeId, "pending"),
-    );
-    expect(await main.ask(saved.spareQuestion)).not.toHaveProperty("turn");
-    const spare = await paired("spare", { readTurn: () => turn });
-    expect(await spare.ask(saved.mainQuestion)).not.toHaveProperty("turn");
-  });
-
-  it.each(["main", "spare"] as const)(
-    "asks the previous version's %s box today's question, and reads its answer with the new facts unknown",
-    async (other) => {
-      const { deps } = await paired(other === "main" ? "spare" : "main");
-      let asked = "";
-      const answer = await askPeerStatus({
-        sign: (body) => signAsThisBox(deps, "query", body),
-        publicKeyOf: () => saved[other].publicKey,
-        nonce: () => saved.nonce,
-        fetch: async (_url, init) => {
-          asked = String(init!.body);
-          return new Response(saved[`${other}Answer`]);
-        },
-      })({ nodeId: saved[other].nodeId, url: "https://peer", standing: "serving-secondary" });
-      const question = JSON.parse(
-        saved[other === "main" ? "spareQuestion" : "mainQuestion"],
-      ) as object;
-      expect(Object.keys(JSON.parse(asked).body)).toEqual(
-        Object.keys((question as { body: object }).body),
-      );
-      expect(answer).not.toBeNull();
-      expect(readablePeerUpgrade(answer!.upgrade)).toBeNull();
-      expect(readableTurn(answer!.turn)).toBeNull();
-      expect(readableFollow(answer!.follow)).toBe(other === "spare");
-    },
-  );
 });

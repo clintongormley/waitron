@@ -1,31 +1,18 @@
 import { isReleaseVersion } from "@waitron/shared";
 import { isRecord } from "./boot-peer-check.js";
 
-const SPARE_STEPS = ["waiting", "installing", "finished", "went-back"] as const;
-
-/** Whose turn it is to upgrade on a pair of boxes: what the main box tells its spare. */
+/** What a main box tells its spare to install, named only once its own trial of it has passed. */
 export interface PairTurn {
   kind: "waitron";
   version: string;
-  /** Whether the main box's own trial of that version passed. */
-  trialPassed: boolean;
-  spareStep: (typeof SPARE_STEPS)[number];
 }
 
 /** A turn another box sent, or `null` for one this box cannot read. */
 export function readableTurn(value: unknown): PairTurn | null {
   if (!isRecord(value)) return null;
-  const { kind, version, trialPassed } = value;
-  const spareStep = SPARE_STEPS.find((step) => step === value.spareStep);
-  if (
-    kind !== "waitron" ||
-    typeof version !== "string" ||
-    !isReleaseVersion(version) ||
-    typeof trialPassed !== "boolean" ||
-    spareStep === undefined
-  )
-    return null;
-  return { kind, version, trialPassed, spareStep };
+  const { kind, version } = value;
+  if (kind !== "waitron" || typeof version !== "string" || !isReleaseVersion(version)) return null;
+  return { kind, version };
 }
 
 /** The last turn set, held only in memory and for at most `maxAgeMs`. */

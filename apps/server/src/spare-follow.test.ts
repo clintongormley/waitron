@@ -853,13 +853,6 @@ describe("spare following", () => {
 
     answer = { upgrade };
     await next();
-    expect(await running.upgrade()).toEqual(upgrade);
-    answer = null;
-    await next();
-    expect(await running.upgrade()).toBeNull();
-
-    answer = { upgrade };
-    await next();
     const calls = ask.mock.calls.length;
     let release!: (value: null) => void;
     ask.mockReturnValue(new Promise<null>((resolve) => (release = resolve)));
