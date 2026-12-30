@@ -5700,6 +5700,16 @@ assembled batch must fill the cap; a partial batch rolls its claim transaction b
 
 ## Boot, the contained upgrade data checker and the bucket rebuild carry an ahead-of-image check
 
+**2026-12-30 (A950 on two boxes, PR 1):** the emergency switch is another caller. `stageCheckedCopy`
+(`apps/server/src/handover-copy-from-backup.ts`) runs the integrity check and then
+`assertArchiveNotAhead` on the copy the spare received, or on the opened backup file, then migrates
+a copy of it in a `<state>/scratch/handover-check-…` folder. The switch's remaining checks and, for a
+followed copy, the person's sign-in run on that scratch copy, before anything is published. The received bytes are published
+unchanged, so the next start migrates them and still sees a missing append-only trigger. Pinned in
+`apps/server/src/handover-emergency-followed.test.ts` and
+`apps/server/src/handover-copy-from-backup.test.ts`, with made-up migrations: until go-live a
+data change rebuilds the starting migration, so an older venue's copy is refused as before.
+
 **2026-11-23 (series split, PR 2):** a restore is another caller, at three steps. Each runs
 `assertNotAhead`, through `assertArchiveNotAhead` (`apps/server/src/restore.ts`), on the archive's
 copy, and on its node copy when that replaces the box's: the review of a backup

@@ -1,6 +1,6 @@
 import * as fs from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
@@ -9,6 +9,7 @@ import { applyUpgrade, recoverUpgrade, upgradeStatus, writeFileDurable } from ".
 import { VENUE_LOCK_FILE } from "../../../packages/store/src/venue-lock.js";
 import {
   IDENTITY_CHANGE_FILE,
+  PAIR_STORE_DIR,
   RECOVERY_LOCK_FILE,
   START_REPORTS_FILE,
   VENUE_DIR_NAME,
@@ -717,6 +718,29 @@ it("keeps the report of the new version's failed start", async () => {
   await applyUpgrade({ ...f.input, mode: "automatic" });
   expect(await fs.readFile(join(f.state, "venue.db"), "utf8")).toBe("old venue");
   expect(await fs.readFile(reports, "utf8")).toBe("new report");
+});
+
+it("keeps the sales a spare received while the new version was tried", async () => {
+  const f = await fixture();
+  const received = join(f.state, PAIR_STORE_DIR, "data", "sales.ltx");
+  await fs.mkdir(dirname(received), { recursive: true });
+  await fs.writeFile(received, "received before");
+  const later = join(dirname(received), "later.ltx");
+  f.host.checkCandidate = async () => {
+    await fs.writeFile(later, "received during the trial");
+    return [{ name: "sale", ok: false }];
+  };
+  await applyUpgrade({ ...f.input, mode: "automatic" });
+  expect(await fs.readFile(join(f.state, "venue.db"), "utf8")).toBe("old venue");
+  expect(await fs.readFile(received, "utf8")).toBe("received before");
+  expect(await fs.readFile(later, "utf8")).toBe("received during the trial");
+});
+
+it("going back on a box that is not a spare makes no folder for received sales", async () => {
+  const f = await fixture();
+  f.host.checkCandidate = async () => [{ name: "sale", ok: false }];
+  await applyUpgrade({ ...f.input, mode: "automatic" });
+  expect(await fs.readdir(f.state)).toEqual(["venue.db"]);
 });
 
 it("keeps a new venue lock but removes candidate data when the old copy had no venue folder", async () => {

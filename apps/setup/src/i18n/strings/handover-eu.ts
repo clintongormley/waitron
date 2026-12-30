@@ -111,6 +111,7 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.changed": "Lokala edo eskualdatzea aldatu egin da.",
   "handover.emergency.trust":
     "Ezin izan da aurreko Waitron zerbitzari nagusiaren identitatea edo helbidea egiaztatu.",
+  "handover.emergency.disk_full": "Waitron zerbitzari honen diskoa beteta dago.",
   "handover.emergency.failed": "Eragiketak huts egin du, saiatu berriro.",
   "handover.emergency.checking_heading": "Waitron zerbitzari nagusia egiaztatzen",
   "handover.emergency.spare_intro":

@@ -100,6 +100,7 @@ export const handoverEn = {
   "handover.emergency.copy_unchecked_only": "This copy could not be checked.",
   "handover.emergency.changed": "The venue or handover has changed.",
   "handover.emergency.trust": "The old main box’s identity or address could not be checked.",
+  "handover.emergency.disk_full": "This box's disk is full.",
   "handover.emergency.failed": "Request unsuccessful, please try again.",
   "handover.emergency.checking_heading": "Checking the main box",
   "handover.emergency.spare_intro":
@@ -262,6 +263,7 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.changed": "El local o el traspaso ha cambiado.",
   "handover.emergency.trust":
     "No se pudo comprobar la identidad o dirección del servidor principal anterior.",
+  "handover.emergency.disk_full": "El disco de este servidor está lleno.",
   "handover.emergency.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "handover.emergency.checking_heading": "Comprobando el servidor principal",
   "handover.emergency.spare_intro":
@@ -429,6 +431,7 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.changed": "El local o el traspàs ha canviat.",
   "handover.emergency.trust":
     "No s’ha pogut comprovar la identitat o l’adreça del servidor principal antic.",
+  "handover.emergency.disk_full": "El disc d’aquest servidor és ple.",
   "handover.emergency.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "handover.emergency.checking_heading": "S’està comprovant el servidor principal",
   "handover.emergency.spare_intro":
@@ -552,6 +555,7 @@ export const handoverValencia = {
   "handover.emergency.copy_unchecked_only": "No s’ha pogut comprovar la còpia.",
   "handover.emergency.trust":
     "No s’ha pogut comprovar la identitat o l’adreça del servidor principal antic.",
+  "handover.emergency.disk_full": "El disc d’este servidor és ple.",
   "handover.emergency.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "handover.emergency.spare_intro":
     "Este és el servidor de reserva del local. En conserva una còpia i pot prendre el relleu si falla el principal.",

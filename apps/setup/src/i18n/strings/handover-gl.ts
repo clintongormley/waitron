@@ -107,6 +107,7 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.changed": "O local ou o traspaso cambiou.",
   "handover.emergency.trust":
     "Non se puido comprobar a identidade ou enderezo do servidor principal anterior.",
+  "handover.emergency.disk_full": "O disco deste servidor está cheo.",
   "handover.emergency.failed": "Non se puido completar a solicitude. Téntao de novo.",
   "handover.emergency.checking_heading": "Comprobando o servidor principal",
   "handover.emergency.spare_intro":
