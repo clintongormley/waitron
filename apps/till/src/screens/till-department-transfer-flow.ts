@@ -2,6 +2,7 @@ import type { OrderSheetInsets } from "./table-action-panel-placement.js";
 import { fill, t } from "../i18n/t.js";
 import { transferOrderName, type TransferSource } from "./counter-transfer-menu.js";
 import { html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -121,16 +122,6 @@ export class TillDepartmentTransferFlow {
           )
             this.#queue = false;
         }
-        if (previous?.sent !== next.sent) {
-          const waiting = new Set(
-            previous?.sent.filter((row) => row.status === "pending").map((row) => row.id),
-          );
-          const withdrawn = next.sent.find(
-            (row) => row.status === "withdrawn" && waiting.has(row.id),
-          );
-          const order = transferOrderName(withdrawn?.summary) ?? withdrawn?.localOrderLabel;
-          if (order) this.#confirmation = fill(t("department_transfer.withdrawn_order"), { order });
-        }
         const prior = sourceRequests(previous);
         const accepted = [...sourceRequests(next).values()].filter(
           (row) =>
@@ -242,6 +233,35 @@ export class TillDepartmentTransferFlow {
         })
       : nothing;
   }
+  #renderNotice(snapshot: TransferSnapshot) {
+    const withdrawal = this.#confirmation
+      ? undefined
+      : snapshot.notifications
+          .filter((row) => row.status === "withdrawn" && (row.summary || row.localOrderLabel))
+          .sort(
+            (a, b) =>
+              Date.parse(b.resolvedAt ?? b.createdAt) - Date.parse(a.resolvedAt ?? a.createdAt),
+          )[0];
+    const label = transferOrderName(withdrawal?.summary) ?? withdrawal?.localOrderLabel;
+    const message = label
+      ? fill(t("department_transfer.withdrawn_order"), { order: label })
+      : this.#confirmation;
+    return keyed(
+      withdrawal?.id,
+      html`<wt-toast
+        data-transfer-confirmation
+        tone="info"
+        .message=${message}
+        .open=${!!message}
+        close-label=${t("department_transfer.close")}
+        @wt-close=${() => {
+          if (withdrawal) this.#monitor?.dismiss(withdrawal.id);
+          else this.#confirmation = "";
+          this.#options.host.requestUpdate();
+        }}
+      ></wt-toast>`,
+    );
+  }
   renderQueue(jobsVisible: boolean) {
     const source = typeof this.#queue === "object" ? this.#queue : undefined;
     const order = source && "tabId" in source ? source : undefined;
@@ -255,17 +275,7 @@ export class TillDepartmentTransferFlow {
         : undefined;
     return this.snapshot === undefined
       ? nothing
-      : html`<wt-toast
-            data-transfer-confirmation
-            tone="info"
-            .message=${this.#confirmation}
-            .open=${!!this.#confirmation}
-            close-label=${t("department_transfer.close")}
-            @wt-close=${() => {
-              this.#confirmation = "";
-              this.#options.host.requestUpdate();
-            }}
-          ></wt-toast>
+      : html`${this.#renderNotice(this.snapshot)}
           <till-department-transfers
             .currentTabId=${order?.tabId}
             .orderInsets=${this.#options.orderInsets}

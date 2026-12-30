@@ -6872,7 +6872,15 @@ describe("a handheld's zones", () => {
         },
       };
       const withdraw = vi.fn(async () => ({ ...request, status: "withdrawn" }));
-      const sent = vi.fn(async () => ({ requests: [request] }));
+      const older = {
+        ...request,
+        id: "sent-2",
+        tabId: "another",
+        createdAt: new Date().toISOString(),
+        summary: { ...request.summary, orderNumber: 12, tabLabel: "Nora" },
+      };
+      const requests = where === "elsewhere" ? [older, request] : [request];
+      const sent = vi.fn(async () => ({ requests }));
       const { el } = await mountHandheld(
         selection(["garden"], "garden"),
         "phone-portrait",
@@ -6947,22 +6955,36 @@ describe("a handheld's zones", () => {
         expect(confirmation()?.open).toBe(true);
         expect(reminder()).toBeNull();
       }
-      sent.mockResolvedValue({ requests: [{ ...request, status: "withdrawn" }] });
+      sent.mockResolvedValue({
+        requests: requests.map((row, index) => ({
+          ...row,
+          status: "withdrawn",
+          resolvedAt: new Date(Date.now() - 1000 + index).toISOString(),
+        })),
+      });
       stream.event("change", JSON.stringify([{ type: "department_transfer_requests" }]));
-      await vi.waitFor(() => expect(shell(el).transferCount).toBe(1));
-      await vi.waitFor(() => expect(panel.open).toBe(false));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shell(el).transferCount).toBe(1);
+      expect(panel.open).toBe(false);
       expect(reminder()).toBeNull();
       expect(confirmation()?.open).toBe(true);
       expect(confirmation()?.message.replaceAll("\u00a0", " ")).toBe(
         "Request withdrawn: No. 11 · Marta",
       );
       const controls = shell(el).shadowRoot!.querySelector(".floor-controls")!;
-      await vi.waitFor(() => {
-        expect(
-          controls.getBoundingClientRect().top - confirmation()!.getBoundingClientRect().bottom,
-        ).toBeGreaterThanOrEqual(8);
-      });
+      await confirmation()!.updateComplete;
+      expect(
+        controls.getBoundingClientRect().top - confirmation()!.getBoundingClientRect().bottom,
+      ).toBeGreaterThanOrEqual(8);
       await vi.advanceTimersByTimeAsync(8000);
+      if (where === "elsewhere") {
+        expect(confirmation()?.message.replaceAll("\u00a0", " ")).toBe(
+          "Request withdrawn: No. 12 · Nora",
+        );
+        await vi.advanceTimersByTimeAsync(7999);
+        expect(confirmation()?.open).toBe(true);
+        await vi.advanceTimersByTimeAsync(1);
+      }
       expect(confirmation()?.open).toBe(false);
       expect(panel.shadowRoot!.querySelector("[data-notification=sent-1]")).toBeNull();
     } finally {
