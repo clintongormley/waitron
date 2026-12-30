@@ -1969,7 +1969,7 @@ declare module "@waitron/shared" {
     "upgrade.failed": { toVersion: string; runningVersion: string };
     "upgrade.not_opened": { runningVersion: string };
     "upgrade.waiting": {
-      reason: "backup" | "busy" | "off" | "space" | "checks" | "cloud" | "other";
+      reason: "backup" | "busy" | "off" | "space" | "checks" | "cloud" | "spare" | "other";
     };
     /** Built as data by the customer-menu alert source, never thrown, like the next two. */
     "customer_menu.unreachable": Record<string, never>;

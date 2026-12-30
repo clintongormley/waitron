@@ -271,7 +271,7 @@ function waitingUpgrade(value: unknown, decision: unknown): WaitingUpgrade | nul
 }
 
 function obstacle(reason: unknown): WaitingUpgrade["reason"] {
-  const reasons = ["busy", "off", "space", "checks", "cloud"] as const;
+  const reasons = ["busy", "off", "space", "checks", "cloud", "spare"] as const;
   const known = reasons.find((name) => name === reason);
   return known ?? "other";
 }

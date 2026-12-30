@@ -3217,6 +3217,13 @@ export const ALERT_WORDS: Readonly<
         "gl-ES": "O servidor non puido comprobar con Waitron Cloud se se podía instalar.",
         "ca-ES": "El servidor no ha pogut comprovar amb Waitron Cloud si es podia instal·lar.",
       },
+      spare: {
+        en: "The spare box was not ready for the new version.",
+        es: "El servidor de reserva no estaba listo para la versión nueva.",
+        "eu-ES": "Ordezko Waitron zerbitzaria ez zegoen bertsio berrirako prest.",
+        "gl-ES": "O servidor de reserva non estaba listo para a versión nova.",
+        "ca-ES": "El servidor de reserva no estava a punt per a la versió nova.",
+      },
     },
     otherwise: {
       en: "It could not be installed.",

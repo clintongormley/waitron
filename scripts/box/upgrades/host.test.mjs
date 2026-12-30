@@ -72,6 +72,14 @@ import { mintSelfSignedServerCert } from "../../../apps/server/src/self-signed-c
 import { boxHostClient } from "../../../apps/server/src/box-host-client.js";
 import { readIdentityChangeNote } from "../../../apps/server/src/identity-change-note.js";
 
+const otherProducer = "A version from another software producer cannot be installed on two boxes.";
+const longWait = vi.hoisted(() => vi.fn());
+vi.mock("node:timers/promises", async (original) => {
+  const timers = await original();
+  const setTimeout = (ms, ...rest) => (ms < 60_000 ? timers.setTimeout(ms, ...rest) : longWait(ms));
+  return { ...timers, setTimeout };
+});
+
 async function mountVenue(suite, boxDirectory) {
   const path = join(boxDirectory, "state", "venue", "venue.db");
   await mkdir(dirname(path));
@@ -544,7 +552,7 @@ describe("upgrade admission against the current node schema", () => {
     await withNodeTransaction(suite.node, (tx) => setNodeModeTx(tx, "one", "mirror", "adopt"));
     const path = join(root, "venue", "node.db");
     await suite.node.archiveTo(path);
-    await expect(holdUpgradeState(root)).rejects.toThrow("paired upgrades are not available");
+    await expect(holdUpgradeState(root)).rejects.toThrow("the upgrade with the other box");
     const copy = new DatabaseSync(path);
     try {
       copy.exec("update box set mode='primary', singleton_role='primary'");
@@ -1103,7 +1111,7 @@ it("holds the existing state and venue lock files and refuses a paired venue bef
   const paired = new DatabaseSync(join(root, "venue", "venue.db"));
   paired.exec("insert into nodes values ('two')");
   paired.close();
-  await expect(holdUpgradeState(root)).rejects.toThrow("paired upgrades are not available");
+  await expect(holdUpgradeState(root)).rejects.toThrow("the upgrade with the other box");
   const history = new DatabaseSync(join(root, "venue", "venue.db"));
   history.exec("create table node_membership (id integer, document text)");
   history
@@ -1118,7 +1126,7 @@ it("holds the existing state and venue lock files and refuses a paired venue bef
     "create table box (node_id text, mode text, singleton_role text); insert into box values ('one', 'mirror', 'secondary')",
   );
   local.close();
-  await expect(holdUpgradeState(root)).rejects.toThrow("paired upgrades are not available");
+  await expect(holdUpgradeState(root)).rejects.toThrow("the upgrade with the other box");
   const released = new DatabaseSync(join(root, "recovery.lock"));
   try {
     expect(() => released.exec("begin immediate")).not.toThrow();
@@ -3128,7 +3136,7 @@ describe("a chosen version that does not open", () => {
   it("refuses a paired box before waiting for a backup", async () => {
     const box = await night();
     box.sql("create table nodes (id); insert into nodes values (1), (2)");
-    await expect(box.applyByHand()).rejects.toThrow("paired upgrades are not available");
+    await expect(box.applyByHand()).rejects.toThrow("the upgrade with the other box");
     expect(box.calls.some((args) => args.includes("exec") || args.includes("stop"))).toBe(false);
   });
 
@@ -3732,7 +3740,7 @@ describe("a chosen version that does not open", () => {
     );
     const before = box.data();
     await expect(box.recover("offline-recovery")).rejects.toThrow(
-      "paired upgrades are not available",
+      "Waitron could not check the upgrade with the other box.",
     );
     expect(isDeepStrictEqual(box.data(), before)).toBe(true);
   });
@@ -3781,7 +3789,7 @@ describe("a chosen version that does not open", () => {
 
   describe("on the spare of a pair", () => {
     const names = (version) => JSON.stringify({ spare: true, version }) + "\n";
-    const paired = "paired upgrades are not available";
+    const paired = "Waitron could not check the upgrade with the other box.";
     const isQuestion = (args) => args.at(-1).includes("/tmp/waitron-upgrade-spare.sock");
     const changed = { status: "deferred", reason: "offer-changed" };
 
@@ -3880,7 +3888,7 @@ describe("a chosen version that does not open", () => {
           Env: [`WAITRON_PRODUCER_TAX_ID=${image}`],
           Labels: { "org.opencontainers.image.ref.name": "v1.2.3" },
         });
-      expect(await box.apply()).toEqual({ status: "deferred", reason: paired });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: otherProducer });
       expect(box.calls.some((args) => args.includes("trial"))).toBe(false);
       await untouched(box);
     });
@@ -3990,6 +3998,26 @@ describe("a chosen version that does not open", () => {
         expect(asked.every(isQuestion)).toBe(true);
       },
     );
+
+    it.each([
+      ["before the installer starts", true],
+      ["while the installer waits", false],
+    ])("is refused by hand when its main box closes for its own upgrade %s", async (_, early) => {
+      const box = await spareBox('{"spare":true,"version":null}');
+      const closing = '{"spare":true,"version":null,"silent":true,"closing":true}';
+      const seen = [];
+      longWait.mockImplementationOnce(async (ms) => {
+        seen.push(ms >= 75_000, (await box.attempts()).length);
+        box.docker.spare = () => closing;
+      });
+      if (early) box.docker.spare = () => closing;
+      const confirm = vi.fn(() => true);
+      await expect(box.applyByHand(confirm)).rejects.toThrow("The main box is being upgraded.");
+      expect(seen).toEqual(early ? [] : [true, 1]);
+      expect(confirm).not.toHaveBeenCalled();
+      await untouched(box);
+      longWait.mockReset();
+    });
 
     it("installs by day without a backup, a quiet hour or a test sale", async () => {
       const box = await spareBox(names("1.2.3"));
@@ -4231,7 +4259,7 @@ describe("a chosen version that does not open", () => {
   });
 
   describe("on the main box of a pair, at night", () => {
-    const paired = "paired upgrades are not available";
+    const paired = "Waitron could not check the upgrade with the other box.";
     const isQuestion = (args) => args.at(-1).includes("/tmp/waitron-upgrade-main.sock");
     const isTrialSale = (args) => args[0] === "run" && args.at(-1) === "sale";
     const waits = { status: "deferred", reason: "spare-not-ready" };
@@ -4318,10 +4346,20 @@ describe("a chosen version that does not open", () => {
       await untouched(box);
     });
 
+    it("keeps the warning about an unconfirmed backup on a night when the spare is not ready", async () => {
+      const box = await mainBox({ named: "1.2.3" });
+      const at = new Date(start - 86_400_000).toISOString();
+      const version = "1.2.3";
+      const last = { installed: "1.2.2", version, since: at, reason: "backup", failedAt: at };
+      await writeFile(`${box.root}.upgrade-waiting.json`, JSON.stringify(last));
+      expect(await box.check()).toEqual(waits);
+      expect(await box.waiting()).toEqual(last);
+    });
+
     it("tries nothing again while the spare is not ready, and goes on or starts over by itself", async () => {
       const box = await mainBox({ named: "1.2.3" });
       expect(await box.check()).toEqual(waits);
-      expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "other" });
+      expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "spare" });
       box.turn.ready = true;
       expect(await box.check()).toEqual(offered);
       Object.assign(box.turn, { named: null, ready: false }); // Lost at a restart, or too old.
@@ -4513,6 +4551,7 @@ describe("a chosen version that does not open", () => {
       const result = await box.applyByHand(confirm);
       expect(result).toMatchObject({ target: "candidate", waitsForSpare: true });
       expect(result).not.toHaveProperty("notOpened");
+      await expect(readFile(`${box.root}.upgrade-result.json`)).rejects.toThrow("ENOENT");
       expect(confirm.mock.calls.map(([reason]) => reason)).toEqual([silent]);
       expect(confirm.mock.calls[0][3]).toContain('type "upgrade"');
       expect(confirm.mock.calls[0][3]).not.toContain("backup");
@@ -4582,7 +4621,7 @@ describe("a chosen version that does not open", () => {
           Env: [`WAITRON_PRODUCER_TAX_ID=${image}`],
           Labels: { "org.opencontainers.image.ref.name": "v1.2.3" },
         });
-      expect(await box.apply()).toEqual({ status: "deferred", reason: paired });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: otherProducer });
       expect(box.turn.named).toBeNull();
       await untouched(box);
     });
@@ -4711,7 +4750,7 @@ describe("a chosen version that does not open", () => {
       ["the hours", () => vi.setSystemTime(start + 8 * 3_600_000), "outside the offered upgrade"],
       ["the switch", (box) => writeFileSync(`${box.root}.upgrade-settings.json`, paused), "paused"],
       ["Cloud's pause", ({ docker }) => (docker.held = true), "release-unavailable"],
-      ["a spare", (box) => box.sql(spare), "paired upgrades are not available"],
+      ["a spare", (box) => box.sql(spare), "the upgrade with the other box"],
       ["a missing table", (box) => box.sql("drop table working_orders"), "no such table"],
     ])("still waits for %s", async (_, act, why) => {
       const box = await pageBox();

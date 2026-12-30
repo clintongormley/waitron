@@ -8400,10 +8400,22 @@ once before the download and once as the last act before Waitron closes (2026-12
 box whose own files show it as one of a pair; one box is asked nothing. A spare then adds `"silent":true`
 to its answer once it counts its main box as silent. A main box is asked `spare` and answers
 `{"main":true,"spare":{"version":"1.2.3","finished":true,"result":null}}`, or `"spare":null` for no
-answer from the spare. It names nothing to the spare. The person types `upgrade` to go on beside a silent
+answer from the spare. To a spare that has finished it then names the version that spare already runs,
+which installs nothing and tells it that this box may close. The person types `upgrade` to go on beside a silent
 box, and a main box is refused while its spare has not ended its own upgrade on the version to install.
 A build without a release version, such as `main`, can never match, so a main box installs one only
 while its spare is silent. Guard: the "by hand" cases there, with the same limit.
+
+Both boxes must not close at once, so by hand on a spare the last question comes 80 seconds after the
+attempt is recorded (2026-12-31, A950). The recorded attempt ends "finished", which the main box may still
+read for 30 seconds; if it closed on such an answer, up to 40 seconds more, the spare finds it unreachable
+within 5. The spare answers `"closing":true` while its main box is unreachable and, in its last answer of
+the past hour, named the version this spare runs: then the installer refuses. So the main box wins when it
+closed first or at the same time, and the spare when its attempt was already seen. Limits: a main box that
+dies within three hours of naming that version reads as closing, for up to an hour; a spare restarted in
+the meantime has forgotten the name, and asks the person instead; an upgrade at night does not wait.
+Guards: "is refused by hand when its main box closes" there, and the started spare in
+`apps/server/src/boot.mirror.test.ts`; no test runs two boxes.
 
 ## A main box that waits for its spare says so
 

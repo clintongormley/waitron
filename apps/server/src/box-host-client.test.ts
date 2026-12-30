@@ -153,6 +153,7 @@ describe("boxHostClient().upgradeStatus", () => {
 
   const waiting = { version: "1.2.3", since: "2026-11-21T02:30:00.000Z", reason: "space" };
   const cloud = { ...waiting, reason: "cloud" };
+  const spare = { ...waiting, reason: "spare" };
 
   const failedAt = "2026-11-22T02:30:00.000Z";
   const permission = { personId: "manager", at: "2026-11-22T09:00:00.000Z" };
@@ -195,6 +196,7 @@ describe("boxHostClient().upgradeStatus", () => {
   it.each([
     [waiting, waiting],
     [cloud, cloud],
+    [spare, spare],
     [
       { ...waiting, reason: "backup", failedAt: "2026-11-22T02:30:00.000Z" },
       { ...waiting, reason: "backup", since: "2026-11-22T02:30:00.000Z" },

@@ -3,7 +3,7 @@ import { isRecord } from "./boot-peer-check.js";
 
 /**
  * The version a main box tells its spare to install. Only its installer sets it, after this box's
- * own trial of it passed.
+ * own trial of it passed, or by hand, as what the spare already runs, to tell it of this upgrade.
  */
 export interface PairTurn {
   kind: "waitron";

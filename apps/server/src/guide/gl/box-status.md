@@ -152,7 +152,8 @@ arranca e o servidor amosa a páxina de recuperación, segue agardando a ese hor
 pero normalmente non agarda a que se pechen as contas nin a que haxa unha copia de seguridade actualizada.
 
 Se hai un servidor de reserva, este instala primeiro a versión nova. O principal segue vendendo e
-instálaa pola noite, cando o de reserva xa a ten. Se o servidor de reserva falla nos poucos
+instálaa pola noite, cando o de reserva xa a ten. Se un dos dous servidores amosa a
+páxina de recuperación, a versión reparada non se instala soa. Se o servidor de reserva falla nos poucos
 minutos en que o principal cambia de versión, pode que pola mañá o principal aínda agarde por el e non
 venda. Volve vender por si só en canto o de reserva responde. Se o de reserva está apagado, a
 páxina do principal permite que un administrador escolla

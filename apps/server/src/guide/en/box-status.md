@@ -144,7 +144,8 @@ start and the box shows the recovery page, it still waits for these hours, but n
 for neither open bills nor the backup.
 
 With a spare box, the spare installs the new version first. The main box keeps selling and follows
-at night, once the spare runs that version. If the spare box fails in the few minutes in which the
+at night, once the spare runs that version. If either box shows the recovery page, the repaired version is not
+installed by itself. If the spare box fails in the few minutes in which the
 main box changes version, the main box may still be waiting for it in the morning and sells nothing.
 It starts selling by itself as soon as the spare answers. If the spare is switched off, the page on
 the main box lets an administrator choose

@@ -157,7 +157,8 @@ arranca y el servidor muestra la página de recuperación, sigue esperando a ese
 pero normalmente no espera a que se cierren las cuentas ni a que haya una copia de seguridad al día.
 
 Si hay un servidor de reserva, este instala primero la versión nueva. El principal sigue vendiendo y
-la instala por la noche, cuando el de reserva ya la tiene. Si el servidor de reserva falla en los pocos
+la instala por la noche, cuando el de reserva ya la tiene. Si uno de los dos servidores
+muestra la página de recuperación, la versión reparada no se instala sola. Si el servidor de reserva falla en los pocos
 minutos en que el principal cambia de versión, puede que por la mañana el principal siga esperándolo y no
 venda. Vuelve a vender por sí solo en cuanto el de reserva responde. Si el de reserva está apagado, la
 página del principal permite a un administrador elegir

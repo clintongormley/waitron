@@ -6,7 +6,7 @@ import { listenForInstaller } from "./upgrade-backup.js";
 /**
  * Tells the installer, in one line of JSON, whether this box is the spare of a pair and the version
  * its main box names for it. A `version` of `null` also means that the main box is silent; `silent`
- * is there only once this box counts it as such.
+ * is there only once this box counts it as such, `closing` while its upgrade may be the reason.
  */
 export function listenForSpareUpgrade(
   path: string,
@@ -16,6 +16,7 @@ export function listenForSpareUpgrade(
     isMirror: () => boolean;
     turn: () => PairTurn | null;
     mainSilent: () => boolean;
+    mainCloses: () => boolean;
   },
 ) {
   return listenForInstaller(path, async () => {
@@ -26,6 +27,7 @@ export function listenForSpareUpgrade(
             spare: true,
             version: box.turn()?.version ?? null,
             silent: box.mainSilent() || undefined,
+            closing: box.mainCloses() || undefined,
           }
         : { spare: false };
     return JSON.stringify(answer) + "\n";

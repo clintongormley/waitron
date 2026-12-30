@@ -340,12 +340,14 @@ you to type `upgrade` without waiting for a backup. Without a terminal, the upgr
 The copy on the box cannot protect you if its disk fails.
 
 With a spare box, install the version on the spare first. You can do that at any time, and the spare asks for no
-backup, because its data is a copy of the main box's. The main box installs a version by hand only once
+backup, because its data is a copy of the main box's. Before it closes, the spare waits 80 seconds and looks at its main box again. It stops
+with `The main box is being upgraded.` if the main box fell silent while it was upgrading, for up to an
+hour after its last answer. The main box installs a version by hand only once
 its spare runs that version; before that it stops with `The spare box does not run this version yet.`
 It compares numbered releases only. If the other box does not answer, type `upgrade` to go on without
 it. The main box may then wait for its spare before it sells. The installer looks for up to about four minutes, does not
 put the old version back for this, and says `This box waits for the spare box before it sells.` A
-spare that never finished joining still stops the upgrade.
+spare that never finished joining, or Waitron being stopped on the box you upgrade, still stops the upgrade.
 
 Once the upgrade goes ahead, the command stops the writers and keeps
 a copy of their data and configuration. It checks a disposable copy, including a real primary

@@ -88,6 +88,13 @@ it("tells the installer what the spare says of itself, without naming a version 
   expect(await say("spare\n")).toBe('{"main":true,"spare":null}\n');
 });
 
+it("names to a finished spare the version it runs, so that it knows this box may close", async () => {
+  await link("streams", "streaming");
+  const { turn, say } = await listen(answered({ version: "1.2.2" }));
+  await say("spare\n");
+  expect(turn.current()).toEqual({ kind: "waitron", version: "1.2.2" });
+});
+
 const wentBack = {
   attemptId: "a",
   finishedAt: "2026-12-30T02:00:00.000Z",

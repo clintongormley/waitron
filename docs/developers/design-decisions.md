@@ -185,6 +185,7 @@ The following decisions use the pattern's topic names. The December placements t
 - **Find a customer** — the one panel, the watcher, 26 Dec 2026 16:16; its place, lane P's read 1, A1799, #7354; not an owner decision.
 - **Box status** — the watcher, 28 Dec 2026 23:02: a person with a fault needs them most then; not an owner decision.
 - **Box status hours and readers** — Box status — Keeping the last backup answer, and speaking only when the reads keep failing: the watcher, 29 Dec 2026 02:00. The same for the hours, and the Card readers row: lane I's build after its own review. The rest: lane P's reads. None is an owner decision.
+- **Box status, Automatic upgrades with a spare box** — The same row as for one box, in place of "Off while there is a spare box": lane P, 30 Dec 2026 19:52, when two boxes could upgrade at night; not an owner decision. The row for one box is the owner's, 28 Dec 2026 22:14, picture `06` of `box-status-2` (A950).
 
 ## List rows
 

@@ -1464,6 +1464,7 @@ async function bootServer(
   // Named at night: a spare that is plugged in later must not close for it in the middle of a day.
   const ownTurn = createTurnMemory(3 * 3_600_000);
   const mainTurn = createTurnMemory(2 * MAIN_ASK_INTERVAL_MS);
+  const turnBeforeSilence = createTurnMemory(3_600_000);
   const askMainBox = createMainBoxAsk(peerDeps, config, seams.boxLookup, mainTurn.set);
   const mainNodeId =
     isMirror && heldMembership !== null ? servingPrimaryNodeId(heldMembership) : undefined;
@@ -1473,7 +1474,11 @@ async function bootServer(
     mainNodeId === undefined || mainNodeId === node.nodeId
       ? undefined
       : startMainSilenceWatch({
-          ask: seams.mainSilence?.ask ?? (() => askMainBox(mainNodeId)),
+          ask: async () => {
+            const result = await (seams.mainSilence?.ask ?? askMainBox)(mainNodeId);
+            if (result === "answered") turnBeforeSilence.set(mainTurn.current());
+            return result;
+          },
           now: Date.now,
           intervalMs: seams.mainSilence?.intervalMs ?? MAIN_ASK_INTERVAL_MS,
           silentAfterMs: seams.mainSilence?.silentAfterMs ?? MAIN_SILENT_MS,
@@ -3406,6 +3411,10 @@ async function bootServer(
       isMirror: () => holders.mode.current === "mirror",
       turn: mainTurn.current,
       mainSilent: () => mainSilence?.state().silent === true,
+      mainCloses: () =>
+        release.bundled &&
+        turnBeforeSilence.current()?.version === release.version &&
+        typeof mainSilence?.state().silentSinceMs === "number",
     }).catch((error: unknown) => {
       log("warn", "upgrade.spare_listener_failed", { errorCode: codeOf(error) });
       return undefined;

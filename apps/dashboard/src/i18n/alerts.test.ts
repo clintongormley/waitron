@@ -1683,17 +1683,18 @@ describe("an upgrade that went back or keeps waiting", () => {
       space: "There was not enough free space on the disk.",
       checks: "The new version did not pass its checks.",
       cloud: "The box could not check with Waitron Cloud whether it could be installed.",
+      spare: "The spare box was not ready for the new version.",
       other: "It could not be installed.",
     };
     const inEvery = ["en", "es", "eu-ES", "gl-ES", "ca-ES"].flatMap((locale) =>
       Object.keys(reasons).map((reason) => alertMessage("upgrade.waiting", { reason }, locale)),
     );
-    expect(inEvery.slice(0, 6)).toEqual(
+    expect(inEvery.slice(0, 7)).toEqual(
       Object.values(reasons).map(
         (reason) => `A newer version of Waitron has been waiting for more than 14 days. ${reason}`,
       ),
     );
-    expect(new Set(inEvery).size).toBe(30);
+    expect(new Set(inEvery).size).toBe(35);
     expect(alertMessage("upgrade.waiting", { reason: "off" }, "ca-ES-valencia")).toBe(
       alertMessage("upgrade.waiting", { reason: "off" }, "ca-ES"),
     );

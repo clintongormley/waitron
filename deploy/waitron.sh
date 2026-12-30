@@ -1374,9 +1374,7 @@ cmd_checked_install() (
     die "Waitron was not upgraded. The old version is running."
   fi
   local waiting=""
-  if [[ "$result" == *'"waitsForSpare":true'* ]]; then
-    waiting="This box waits for the spare box before it sells."
-  fi
+  if [[ "$result" == *'"waitsForSpare":true'* ]]; then waiting="This box waits for the spare box before it sells."; fi
   if [[ "$result" == *'"notOpened":'* ]]; then
     local part="Waitron"
     case "$result" in

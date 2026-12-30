@@ -1084,6 +1084,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
     const gates = vi.spyOn(handover, "createHandoverGate");
     onTestFinished(() => [roles, gates].forEach((spy) => spy.mockRestore()));
     const { main, seam } = scriptedMainBox();
+    const builtRelease = { bundled: true, version: "1.2.3" } as const;
     const start = async (venue: VenueName) =>
       startServer(
         {
@@ -1093,7 +1094,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
           WAITRON_MIGRATIONS_DIR: migrationsRoot,
         },
         {},
-        { upgradeSpareSocket, upgradeMainSocket, ...seam },
+        { upgradeSpareSocket, upgradeMainSocket, builtRelease, ...seam },
       );
     const ask = async (path = upgradeSpareSocket, line = "") => {
       const client = connectTcp(path);
@@ -1112,8 +1113,18 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         joinWiring.hearTurn!({ kind: "waitron", version: "1.2.3" });
         expect(await ask()).toBe('{"spare":true,"version":"1.2.3"}\n');
         await expect(ask(upgradeMainSocket, "look\n")).rejects.toThrow();
-        main.result = "unreachable";
-        await vi.waitFor(async () => expect(JSON.parse(await ask()).silent).toBe(true));
+        const said = { spare: true, version: null, silent: true };
+        for (const [version, closing] of [["1.2.3", true], ["1.2.2"], [null]] as const) {
+          main.result = "answered";
+          joinWiring.hearTurn!(version && { kind: "waitron", version });
+          const asks = main.asks;
+          await vi.waitFor(() => expect(main.asks).toBeGreaterThan(asks + 1));
+          expect(await ask()).toBe(JSON.stringify({ spare: true, version }) + "\n");
+          main.result = "unreachable";
+          joinWiring.hearTurn!(null);
+          const heard = async () => expect(JSON.parse(await ask())).toEqual({ ...said, closing });
+          await vi.waitFor(heard);
+        }
       } finally {
         await removePair();
         await spare.close();

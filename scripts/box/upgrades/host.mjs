@@ -322,6 +322,9 @@ export async function spareVersion(boxDirectory, run = command) {
 }
 
 export const spareNotReady = "spare-not-ready";
+const otherBoxUnchecked = "Waitron could not check the upgrade with the other box.";
+// The main box trusts a "finished" up to 30 s old, closes within 40 and is seen silent within 5.
+const mainClosesWithinMs = 80_000;
 
 const anywayPrompt =
   'waitron.sh: type "upgrade" within 60 seconds to upgrade this box without its answer: ';
@@ -345,17 +348,17 @@ async function assertSpareReady(boxDirectory, run, version, name) {
 }
 
 /**
- * Whether this box is the "spare" or the "main" box of a pair whose running Waitron lets a person
- * upgrade it to `version` now. `undefined` for one box, which is asked nothing, and for a box that
- * shows neither, which `assertSingleBox` refuses.
+ * "spare" or "main" if this box's running Waitron lets a person upgrade it to `version` now.
+ * `undefined` for one box, which is asked nothing, and for what `assertSingleBox` then refuses.
  */
 async function pairByHand(boxDirectory, state, run, version, confirmSilence) {
   const holds = (check) => check.then(() => true).catch(() => false);
   if (await holds(assertSingleBox(state))) return undefined;
   if (await holds(assertStillSpare(state))) {
     const socket = "/tmp/waitron-upgrade-spare.sock";
-    const { spare, silent } = await askInstallerLine(boxDirectory, run, socket);
+    const { spare, silent, closing } = await askInstallerLine(boxDirectory, run, socket);
     if (spare !== true) return undefined;
+    if (closing === true) throw new Error("The main box is being upgraded.");
     if (silent === true) await confirmSilence("The main box does not answer.");
     return "spare";
   }
@@ -676,7 +679,9 @@ export async function createUpgradeHost({
           pinnedCompose(rawCandidate, next);
           identityNote = await identityChangeNote(old.app, next.app, paths[0], run);
           if (paired && identityNote !== null)
-            throw new OfferedUpgradeDeferred("paired upgrades are not available");
+            throw new OfferedUpgradeDeferred(
+              "A version from another software producer cannot be installed on two boxes.",
+            );
           if (await appIsRunning(compose, run)) {
             await runOnlineTrial({
               work: trial,
@@ -760,8 +765,8 @@ export async function createUpgradeHost({
         }
       },
       async checkBackupPermission() {
-        if (byHand && (await askByHand()) !== byHand)
-          throw new Error("paired upgrades are not available");
+        if (byHand === "spare") await delay(mainClosesWithinMs);
+        if (byHand && (await askByHand()) !== byHand) throw new Error(otherBoxUnchecked);
         if (spareInstalls && (await spareVersion(boxDirectory, run)) !== spareInstalls)
           throw new OfferedUpgradeDeferred("offer-changed");
         if (spare) await assertStillSpare(paths[0]);
@@ -1050,7 +1055,7 @@ async function assertStillMain(stateDirectory) {
   } catch {
     // Not shown to be the main box.
   }
-  if (!main) throw new OfferedUpgradeDeferred("paired upgrades are not available");
+  if (!main) throw new OfferedUpgradeDeferred(otherBoxUnchecked);
 }
 
 /**
@@ -1076,12 +1081,12 @@ async function assertSingleBox(stateDirectory, paired = false) {
           active.length === 1 &&
           active[0].nodeId === nodeId &&
           active[0].standing === "serving-primary";
-        if (!sole) throw new Error("paired upgrades are not available");
+        if (!sole) throw new Error(otherBoxUnchecked);
       } else if (
         hasTable(db, "nodes") &&
         db.prepare("select count(*) as total from nodes").get().total > 1
       ) {
-        throw new Error("paired upgrades are not available");
+        throw new Error(otherBoxUnchecked);
       }
     } finally {
       db.close();
@@ -1103,7 +1108,7 @@ async function assertSingleBox(stateDirectory, paired = false) {
               .get(nodeId)
           : undefined;
         if (role && (role.mode !== "primary" || role.singleton_role !== "primary"))
-          throw new Error("paired upgrades are not available");
+          throw new Error(otherBoxUnchecked);
       } finally {
         node.close();
       }
@@ -1114,7 +1119,7 @@ async function assertSingleBox(stateDirectory, paired = false) {
   if (!sole) {
     try {
       await fs.access(join(stateDirectory, "tls", "joined.json"));
-      throw new Error("paired upgrades are not available");
+      throw new Error(otherBoxUnchecked);
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
     }

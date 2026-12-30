@@ -33,8 +33,11 @@ export function listenForMainUpgrade(
     if (turn !== null) box.turn.set(turn);
     const named = box.turn.current()?.version ?? null;
     const spare = await box.askSpare();
-    if (version[0] === "spare\n")
-      return JSON.stringify({ main: true, spare: spare?.upgrade ?? null }) + "\n";
+    if (version[0] === "spare\n") {
+      const upgrade = spare?.upgrade ?? null;
+      if (upgrade?.finished) box.turn.set(readableTurn({ ...upgrade, kind: "waitron" }));
+      return JSON.stringify({ main: true, spare: upgrade }) + "\n";
+    }
     const ready =
       named !== null &&
       spare?.upgrade?.finished === true &&

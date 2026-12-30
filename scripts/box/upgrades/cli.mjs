@@ -215,6 +215,7 @@ function waitingReason(failure) {
   if (["automatic upgrades are paused", "automatic upgrade hours are cleared"].includes(failure))
     return "off";
   if (failure === noAnswer) return "cloud";
+  if (failure === spareNotReady) return "spare";
   if (/not enough room for the upgrade copy|no space left on device/i.test(failure)) return "space";
   return /^Online migration (trial|sale) failed/.test(failure) ? "checks" : "other";
 }
@@ -246,7 +247,7 @@ async function recordWaiting(
         : known &&
             failure !== "version-returned" &&
             !confirmed &&
-            (allowed || ["busy", "cloud", "other"].includes(reason))
+            (allowed || ["busy", "cloud", "spare", "other"].includes(reason))
           ? (bypassedAt ?? last.failedAt)
           : undefined;
     await writeFileDurable(path, {
