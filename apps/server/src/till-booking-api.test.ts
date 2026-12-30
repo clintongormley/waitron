@@ -2215,6 +2215,13 @@ it("Dashboard refunds two receipts independently and keeps the booking", async (
   ]);
   expect((await stored(id)).status).toBe("booked");
 });
+it("Dashboard carries the provider balance refusal on the first reply", async () => {
+  const { post } = await dashboardCard();
+  const reason = "provider_balance_unavailable";
+  const answer = { kind: "refused", documented: true, httpStatus: 409, reason } as const;
+  venue.card.scriptNextRefund({ made: false, answer });
+  expect((await post("refund")).json.params).toMatchObject({ refusalReason: reason });
+});
 it("Dashboard leaves the booking open on a decline, and a fresh press can refund", async () => {
   const { id, post, request } = await dashboardCard();
   expect((await post("refund", "")).status).toBe(401);

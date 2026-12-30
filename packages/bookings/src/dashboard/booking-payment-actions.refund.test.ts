@@ -288,26 +288,23 @@ describe("a completed booking with a stored card return", () => {
 
 describe("the refund dialog", () => {
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
+  const originalCard = { tenderId: "t4", last4: null };
+  const payment = { ...S4, place: "card" as const, originalCard };
   it.each([
+    [
+      "give_back.refund_failed",
+      "SumUp refused the refund. The card provider cannot refund this yet.",
+    ],
     ["tender.refunded_elsewhere", "SumUp shows €12.00 already refunded."],
     ["bill.refund_confirmed", "SumUp confirmed the refund of €12.00."],
     ["bill.refund_not_sent", "SumUp did not answer, so the card refund was not sent."],
   ])("shows the reader's answer on Refund for %s", async (code, message) => {
-    const el = await mount(
-      stubApi(
-        [
-          {
-            ...ANA,
-            payments: [{ ...S4, place: "card", originalCard: { tenderId: "t4", last4: null } }],
-          },
-        ],
-        {
-          refundBookingPayment: vi
-            .fn()
-            .mockRejectedValue({ code, params: { provider: "sumup", money: "12.00" } }),
-        },
-      ),
-    );
+    const params =
+      code === "give_back.refund_failed"
+        ? { refusalReason: "provider_balance_unavailable" }
+        : { provider: "sumup", money: "12.00" };
+    const refundBookingPayment = vi.fn().mockRejectedValue({ code, params });
+    const el = await mount(stubApi([{ ...ANA, payments: [payment] }], { refundBookingPayment }));
     await openRefund(el);
     await press(el, "Refund €40.00");
     expect(await refusalLine(el)).toBe(message);
@@ -371,11 +368,6 @@ describe("the refund dialog", () => {
   });
 
   it("keeps the card request after a lost reply and starts a fresh one after a decline", async () => {
-    const payment = {
-      ...S4,
-      place: "card" as const,
-      originalCard: { tenderId: "t4", last4: null },
-    };
     const api = stubApi([{ ...ANA, payments: [payment] }]);
     const refund = vi.mocked(api.refundBookingPayment);
     refund
@@ -737,6 +729,45 @@ describe("a refund refused", () => {
     expect(api.listBookings).toHaveBeenCalledTimes(2);
   });
 
+  function signingIn(replace?: () => void) {
+    const carried = new Map<string, unknown>();
+    const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>(async ({ handOver }) => {
+      replace?.();
+      if (handOver) carried.set(handOver.key, handOver.value);
+      return "signed-in";
+    });
+    const auth: DashboardPermissionContinuation = {
+      snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions: [] }),
+      subscribe: () => () => {},
+      signIn,
+      takeHandOver: (key) => {
+        const value = carried.get(key);
+        carried.delete(key);
+        return value;
+      },
+    };
+    return { auth, signIn };
+  }
+  it.each([true, false])("Check again resumes after sign-in (replace page %s)", async (replace) => {
+    const pending = { ...S4, pendingRefund: { id: "r4", amount: "40.00" } };
+    const denied = { code: "authorization.not_permitted", params: { permission: "sale.refund" } };
+    const checkRefund = vi
+      .fn()
+      .mockRejectedValueOnce(denied)
+      .mockResolvedValue({ outcome: "failed", returned: "12.00" });
+    const api = stubApi([{ ...ANA, payments: [pending] }], { checkRefund });
+    const { auth, signIn } = signingIn(replace ? () => el.remove() : undefined);
+    let el = await mount(api, auth);
+    await openRefund(el);
+    if (replace) el = await mount(api, auth);
+    expect(signIn.mock.calls[0]?.[0]).toMatchObject({
+      permission: "sale.refund",
+      title: "permission_sign_in.check_payment",
+    });
+    expect(checkRefund.mock.calls).toEqual([["r4"], ["r4"]]);
+    expect(listRefusal(el)?.message).toBe("SumUp shows €12.00 already refunded.");
+  });
+
   it("a permission refusal keeps the button, and the next press signs in in place, then sends", async () => {
     registerCodeMessages({
       "authorization.not_permitted": { en: "You don't have permission to do that.", es: "" },
@@ -748,21 +779,7 @@ describe("a refund refused", () => {
         params: { permission: "sale.rectify" },
       })
       .mockResolvedValue(NOTHING_EMAILED);
-    let handedOver: unknown;
-    const signIn = vi.fn<DashboardPermissionContinuation["signIn"]>(async ({ handOver }) => {
-      handedOver = handOver?.value;
-      return "signed-in";
-    });
-    const auth: DashboardPermissionContinuation = {
-      snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions: [] }),
-      subscribe: () => () => {},
-      signIn,
-      takeHandOver: () => {
-        const value = handedOver;
-        handedOver = undefined;
-        return value;
-      },
-    };
+    const { auth, signIn } = signingIn();
     const el = await mount(stubApi([ANA], { refundBookingPayment }), auth);
     await openRefund(el);
     await page.getByRole("textbox", { name: "Note" }).fill("  Transfer 23  ");

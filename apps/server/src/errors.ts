@@ -743,7 +743,11 @@ declare module "@waitron/shared" {
     "give_back.changed": { saleId: string };
     "give_back.items_missing": Record<string, never>;
     /** A give-back's card refund was not made, so nothing went back on that part. */
-    "give_back.refund_failed": { refundId: string; tenderId: string };
+    "give_back.refund_failed": {
+      refundId: string;
+      tenderId: string;
+      refusalReason?: "provider_balance_unavailable";
+    };
     /** Why Give money back shows a dish nothing to give back: the payments on account
      * `invoiceNumbers` the ticket took off paid for it. A reason it shows, never thrown. */
     "give_back.paid_by_advance": { invoiceNumbers: string[] };

@@ -499,13 +499,15 @@ export class BookingPaymentActions extends LitElement {
         void this.updateComplete.then(() => this.#focusRefund());
         return;
       }
+      const params = (error as { params?: Record<string, unknown> } | null)?.params;
       if (codeOf(error) === "give_back.refund_failed") {
         this.#submissionId = crypto.randomUUID();
         this.error = t("payment.refused");
+        if (params?.refusalReason === "provider_balance_unavailable")
+          this.error +=
+            " " + billMoneyWords(currentLocale())["refund.provider_balance_unavailable"];
       } else {
         const code = codeOf(error);
-        const params = (error as { params?: { money?: unknown; provider?: unknown } } | null)
-          ?.params;
         this.error =
           (code === "tender.refunded_elsewhere" && typeof params?.money === "string"
             ? returnedMoneyText(params.money, currentLocale())

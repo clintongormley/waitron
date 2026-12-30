@@ -1,6 +1,8 @@
 import { returnedMoneyText } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import {
   currentLocale,
+  refusedPermission,
+  signInInPlace,
   codeMessage,
   codeOf,
   type DashboardModuleContext,
@@ -65,6 +67,8 @@ export interface BookingActionsPage {
   focusLost: () => void;
 }
 
+const CHECK = "booking-check-refund";
+
 function refusalOf(error: unknown): PaymentRefusal {
   const params = (error as { params?: unknown } | null)?.params;
   return typeof params === "object" && params !== null
@@ -116,7 +120,12 @@ export class BookingActions {
   constructor(
     readonly host: LitElement,
     private readonly page: BookingActionsPage,
-  ) {}
+  ) {
+    void host.updateComplete.then(() => {
+      const id = page.permissionContinuation()?.takeHandOver(CHECK);
+      if (typeof id === "string") this.#check(id, false);
+    });
+  }
 
   private get api(): BookingApi {
     return this.page.api();
@@ -508,14 +517,30 @@ export class BookingActions {
     </wt-modal>`;
   }
 
+  #check(id: string, signIn = true) {
+    void this.#lifecycle(async () => {
+      const read = async () => {
+        this.returned = (await this.api.checkRefund(id)).returned ?? null;
+      };
+      try {
+        await read();
+      } catch (error) {
+        const auth = this.page.permissionContinuation();
+        const permission = refusedPermission(error);
+        if (!signIn || !auth || !permission) throw error;
+        const handOver = { key: CHECK, value: id };
+        await signInInPlace(auth, permission, "permission_sign_in.check_payment", handOver);
+        if (this.host.isConnected && auth.takeHandOver(CHECK) === id) await read();
+      }
+    }, id);
+  }
+
   paymentHandlers(b: Booking): PaymentHandlers {
     return {
       email: (payment) => this.#openEmail(b.id, payment),
       refund: (payment) => {
         if (payment.pendingRefund) {
-          void this.#lifecycle(async (id) => {
-            this.returned = (await this.api.checkRefund(id)).returned ?? null;
-          }, payment.pendingRefund.id);
+          this.#check(payment.pendingRefund.id);
           return;
         }
         this.#startAction();

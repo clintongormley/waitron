@@ -128,15 +128,16 @@ files:
 - [ ] **Cancel, No-show and Refund…** · In `booking-payment-actions.refund.test.ts` “Two cards ending 1234”, check the original card choice and one independent receipt and correction per payment. Refund… preserves booking status and in-place sign-in. If one refund waits and the other fails, show amber **No answer yet** with **Check again** on the first and red **Did not go through** with **Refund…** on the second. Block combined payouts while either waits.
 - [ ] **Free the table** · Test both Cancel and No-show with every waiting payment already being refunded. Each closes immediately without another payout. Repeat the unanswered charge and immediate refusal checks from 2a.
 
-On 30 December at 07:51 the watcher cleared 600 product and 540 test lines for 2b. Share the reader call between the till and Dashboard. Each checks its own permissions. Exercise separate receipts, lost replies, refusals and pending results through the Dashboard routes in `till-booking-api.test.ts`.
+On 30 December at 08:06 the watcher cleared 620 product and 575 test lines for 2b. Use the existing sign-in to resume Check again and the Orders sentence when the provider reports an unavailable balance. Share the reader call between the till and Dashboard. Each checks its own permissions. Exercise separate receipts, lost replies, refusals and pending results through the Dashboard routes in `till-booking-api.test.ts`.
 
 <details><summary>2b · Estimated additions</summary>
 
 ```
 Land-check:
-product: 140-600
-tests: 100-540
+product: 140-620
+tests: 100-575
 files:
+- apps/server/src/errors.ts
 - apps/server/src/payments-refunds-routes.ts
 - apps/server/src/tender-refund-management.test.ts
 - apps/till/src/i18n/t.ts

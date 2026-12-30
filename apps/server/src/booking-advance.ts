@@ -632,7 +632,11 @@ export function bookingAdvanceServices(
         },
       );
       const part = result.parts[0]!;
-      if (result.refusal) throw refusal(result.refusal);
+      if (result.refusal) {
+        const { code, params } = result.refusal;
+        const { refusalReason } = result;
+        throw refusal({ code, params: refusalReason ? { ...params, refusalReason } : params });
+      }
       if (part.state === "failed") throw new AppError("booking.payments_changed", {});
       if (part.state === "not_started")
         throw new AppError("tender.refund_in_progress", { tenderId: request.part.way });
