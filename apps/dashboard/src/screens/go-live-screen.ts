@@ -300,8 +300,7 @@ export class GoLiveScreen extends LitElement {
     this.installed = false;
     this.#feedback.reset();
     await this.#read(false, page);
-    if (!retried && generation === this.#generation && !(this.form && this.#letters.clash))
-      await this.#focusHeading();
+    if (!retried && generation === this.#generation) await this.#focusHeading();
   }
 
   /** `pressed`: Go live was pressed and its answer lost, so this asks what became of it. `reread`:
@@ -420,11 +419,14 @@ export class GoLiveScreen extends LitElement {
       if (paramsOf(ended.failed)?.reason === "letters_taken") {
         this.#failure = { error: ended.failed, pressed: ended.pressed };
         this.run = undefined;
-        if (!page || !("legalName" in page) || !sameDetails(page, ended.pressed))
+        if (!page || !("legalName" in page)) {
+          this.#letters.remember(ended.failed);
           return this.#read(false, page);
+        }
+        if (!sameDetails(page, ended.pressed)) return this.#read(false, page);
+        this.understood = this.#feedback.attempted && this.#letters.sent === page.letters;
         this.#letters.refused(ended.failed, page, this.api);
         this.form = page;
-        this.understood = this.#feedback.attempted;
         this.#feedback.press();
         this.#scope?.changed();
         await this.#feedback.focus(this.renderRoot);

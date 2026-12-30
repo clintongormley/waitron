@@ -841,5 +841,12 @@ it.each([
     expect("taxId" in page ? m.el.shadowRoot!.textContent : m.line()).toContain(line),
   );
   expect(m.line()).not.toContain(GENERAL);
-  if ("taxId" in page) expect(m.find<HTMLInputElement>("[name=understand]").checked).toBe(false);
+  if ("taxId" in page) {
+    expect(m.find<HTMLInputElement>("[name=understand]").checked).toBe(false);
+    if (page.taxId === pressed.taxId)
+      await vi.waitFor(() =>
+        expect(m.el.shadowRoot!.activeElement).toBe(m.find("[name=sharedTaxId]")),
+      );
+    else expect(m.el.shadowRoot!.textContent).not.toContain("Bar A uses this same tax ID.");
+  }
 });

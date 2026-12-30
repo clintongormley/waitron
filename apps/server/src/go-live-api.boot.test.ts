@@ -418,12 +418,18 @@ it(
   LONG,
   async () => {
     const cloud = await connectedStart();
+    const live = await cloud.start();
     cloud.restoreFetch();
-    const sameTaxId = vi.fn(async () => [
-      { name: "Bar A", letters: "B2" },
-      { name: null, letters: "" },
-    ]);
-    held.cloud = { ...NO_CLOUD, status: cloud.client.status, sameTaxId };
+    const startGoLive = vi.fn(async () => live);
+    let duringLookup: number | undefined;
+    const sameTaxId = vi.fn(async () => {
+      duringLookup = await taken();
+      return [
+        { name: "Bar A", letters: "B2" },
+        { name: null, letters: "" },
+      ];
+    });
+    held.cloud = { startGoLive, status: cloud.client.status, sameTaxId };
     await served(async () => {
       const staff = () => held.venue!.select().from(persons);
       const before = await staff();
@@ -433,7 +439,10 @@ it(
         ["", null],
       ] as const) {
         expect((await box.answer(PATH, pressed(owner, { ...DETAILS, letters }))).status).toBe(202);
-        expect(await ended("failed")).toEqual(
+        const result = await ended("failed");
+        expect(duringLookup).toBe(404);
+        expect(startGoLive).not.toHaveBeenCalled();
+        expect(result).toEqual(
           failed(
             { phase: "idle" },
             refusal("go_live.refused", { reason: "letters_taken", name, letters }),

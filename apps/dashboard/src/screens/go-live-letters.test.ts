@@ -235,29 +235,65 @@ it("puts a new refusal from the box under the switch and clears it on editing", 
   await m.toggle();
   await m.toggle();
   expect([m.shared().invalid, m.shared().description, m.foot()]).toEqual([false, "", ""]);
+  await m.send();
+  expect(m.box.press).toHaveBeenCalledOnce();
+  expect(m.shared().description).toBe(line);
 });
 
-it.each([true, false])(
-  "returns to the ticked form for a duplicate (lost answer: %s)",
-  async (lost) => {
+const duplicate: GoLiveView = {
+  ...failed,
+  error: {
+    code: "go_live.refused",
+    params: { reason: "letters_taken", name: "Bar A", letters: "B2" },
+  },
+};
+
+it.each([
+  ["B2", true],
+  ["B2", false],
+  ["C3", false],
+] as const)(
+  "keeps the tick only for the same refused letters (sent %s, lost answer: %s)",
+  async (sent, lost) => {
     const m = await open(B2);
-    m.box.run = {
-      ...failed,
-      error: {
-        code: "go_live.refused",
-        params: { reason: "letters_taken", name: "Bar A", letters: "B2" },
-      },
-    };
+    if (sent !== "B2") await m.type(sent);
+    m.box.run = duplicate;
     if (lost) m.box.press.mockRejectedValueOnce(new TypeError("offline"));
     await m.send();
     await vi.waitFor(() => expect(m.letters()?.error).toBe("Bar A already uses B2."), {
       timeout: 4000,
     });
-    expect(m.foot()).toBe("1 field is not valid.");
+    const same = sent === "B2";
+    expect(m.foot()).toBe(same ? "1 field is not valid." : "2 fields are not valid.");
     expect(m.root.activeElement).toBe(m.letters());
-    expect([m.tick().checked, m.button().disabled]).toEqual([true, false]);
+    expect([m.tick().checked, m.button().disabled]).toEqual([same, !same]);
   },
 );
+
+it("remembers a duplicate through a fresh time confirmation", async () => {
+  const m = await open(B2);
+  m.box.run = duplicate;
+  m.box.page = {
+    refusal: { code: "go_live.refused", params: { reason: "time_not_synchronised" } },
+  };
+  Object.assign(m.el.api, {
+    goLiveClockChallenge: async () => ({ boxAt: Date.now(), challengeId: "fresh" }),
+    confirmGoLiveClock: async () => ({ result: "confirmed" }),
+  });
+  await m.send();
+  const confirm = () => m.find<WtButton>("wt-form-actions > [variant=primary]");
+  await vi.waitFor(() => expect(confirm()?.textContent?.trim()).toBe("Check the time"), {
+    timeout: 4000,
+  });
+  await userEvent.click(confirm());
+  await vi.waitFor(() => expect(confirm()?.textContent?.trim()).toBe("Confirm the time"));
+  m.box.page = B2;
+  await userEvent.click(confirm());
+  await vi.waitFor(() => expect(m.letters()?.value).toBe("B2"));
+  await m.send();
+  expect(m.box.press).toHaveBeenCalledOnce();
+  expect(m.letters().error).toBe("Bar A already uses B2.");
+});
 
 it("keeps the submitted switch when the lookup answers during sign-in", async () => {
   const lookup = deferred<{ name: string; letters: string }[]>();
