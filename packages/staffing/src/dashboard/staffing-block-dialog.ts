@@ -1,7 +1,8 @@
 import { html } from "lit";
 import { areaKey, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
 import type { StaffRole } from "../staffing-types.js";
-import { areaPicker } from "./painter-parts.js";
+import { hoursFields } from "@waitron/venue-service/painter";
+import { areaPicker, headcountField } from "./painter-parts.js";
 import { t } from "./strings.js";
 
 export function blockFields(
@@ -11,6 +12,7 @@ export function blockFields(
   roles: readonly StaffRole[],
   addRole: () => void,
   update: () => void,
+  cutover: string,
 ) {
   const role = roles.find((r) => r.id === draft.staffRoleId);
   const accepts = (area: AreaRef) => !role || roleWorksIn(role.worksIn, area);
@@ -42,5 +44,22 @@ export function blockFields(
         : html`<p>${t("staffing.painter.no_eligible_roles")}</p>
             <wt-button variant="secondary" @click=${() => addRole()}>${label}</wt-button>`
     }
+    ${headcountField({
+      headcount: () => draft.headcount,
+      setHeadcount: (value) => {
+        draft.headcount = value;
+        update();
+      },
+    })}
+    ${hoursFields(
+      draft,
+      cutover,
+      "",
+      (edge, value) => {
+        draft[edge] = value;
+        update();
+      },
+      { quartersOnly: true },
+    )}
   `;
 }

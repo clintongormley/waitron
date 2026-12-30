@@ -14,7 +14,7 @@ function open(adding: boolean) {
   const draft = { area: "department:dep-restaurant", ...headChef };
   const roles = [{ ...STAFF_ROLES[0]!, worksIn: [restaurant, kitchen] }];
   const addRole = vi.fn();
-  const draw = () => render(blockFields(draft, adding, AREAS, roles, addRole, draw), host);
+  const draw = () => render(blockFields(draft, adding, AREAS, roles, addRole, draw, "06:10"), host);
   draw();
   const field = (name: string) =>
     host.querySelector<HTMLElementTagNameMap["wt-combobox"]>(`wt-combobox[name="${name}"]`)!;
@@ -46,4 +46,27 @@ it("allows Add in an area without roles and clears the previous area's role", ()
   expect(host.textContent).toContain("No staff roles work here.");
   host.querySelector("wt-button")!.click();
   expect(addRole).toHaveBeenCalledWith();
+});
+
+it("keeps the edited count and both quarter-hour times when changing areas", async () => {
+  const { field, pick, draft } = open(false);
+  const count = host.querySelector("wt-number-stepper")!;
+  expect(count?.value).toBe("1");
+  await count.updateComplete;
+  expect(field("from").options[0]?.value).toBe("06:15");
+  expect(field("to").options.at(-1)?.value).toBe("06:00");
+  const change = (control: HTMLElement, value: string) =>
+    control.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  change(count, "3");
+  change(field("from"), "17:15");
+  change(field("to"), "21:45");
+  pick("station:st-kitchen");
+  expect(draft).toEqual({
+    ...headChef,
+    area: "station:st-kitchen",
+    headcount: 3,
+    startsAt: "17:15",
+    endsAt: "21:45",
+  });
+  expect([count.value, field("from").value, field("to").value]).toEqual(["3", "17:15", "21:45"]);
 });

@@ -171,9 +171,40 @@ export interface PaintRowOptions {
   newStaffRole: () => void;
 }
 
+export function headcountField(options: Pick<PaintRowOptions, "headcount" | "setHeadcount">) {
+  const { headcount } = options;
+  return html`
+    <wt-number-stepper
+      class="how-many"
+      name="headcount"
+      label=${t("staffing.grid.how_many")}
+      min="1"
+      max=${MAX_HEADCOUNT}
+      .value=${String(headcount())}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        // A blank waits for the field to be left, so it can be cleared and typed again.
+        if (event.detail.value === "") return;
+        const value = Number(event.detail.value);
+        const next = Number.isInteger(value)
+          ? Math.min(Math.max(value, 1), MAX_HEADCOUNT)
+          : headcount();
+        options.setHeadcount(next);
+        showHeadcount(event.currentTarget as HTMLElementTagNameMap["wt-number-stepper"], next);
+      }}
+      @focusout=${(event: FocusEvent) => {
+        showHeadcount(
+          event.currentTarget as HTMLElementTagNameMap["wt-number-stepper"],
+          headcount(),
+        );
+      }}
+    ></wt-number-stepper>
+  `;
+}
+
 /** The staff role chips, Add staff role and How many, in the frame's `row` slot. */
 export function paintRow(options: PaintRowOptions) {
-  const { staffRoles, chosen, headcount } = options;
+  const { staffRoles, chosen } = options;
   return sharedPaintRow({
     slot: "row",
     pots: staffRoles.map((role) => ({ ...role, testId: `staff-role-${role.id}` })),
@@ -183,31 +214,7 @@ export function paintRow(options: PaintRowOptions) {
     newLabel: t("staffing.painter.new_staff_role"),
     newTestId: "new-staff-role",
     after: html`
-      <wt-number-stepper
-        class="how-many"
-        name="headcount"
-        label=${t("staffing.grid.how_many")}
-        min="1"
-        max=${MAX_HEADCOUNT}
-        .value=${String(headcount())}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          // A blank waits for the field to be left, so it can be cleared and typed again.
-          if (event.detail.value === "") return;
-          const value = Number(event.detail.value);
-          const next = Number.isInteger(value)
-            ? Math.min(Math.max(value, 1), MAX_HEADCOUNT)
-            : headcount();
-          options.setHeadcount(next);
-          showHeadcount(event.currentTarget as HTMLElementTagNameMap["wt-number-stepper"], next);
-        }}
-        @focusout=${(event: FocusEvent) => {
-          showHeadcount(
-            event.currentTarget as HTMLElementTagNameMap["wt-number-stepper"],
-            headcount(),
-          );
-        }}
-      ></wt-number-stepper>
+      ${headcountField(options)}
       ${options.noRolesHere ? html`<span class="hint" data-test="hint">${t("staffing.painter.no_eligible_roles")}</span>` : nothing}
       <span class="hint" data-test="guide-hint">${options.guideText}</span>
     `,
