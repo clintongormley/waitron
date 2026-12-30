@@ -15,7 +15,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { partyActionRow, tableActionIcon } from "./table-party-actions.js";
 import { trackDialog } from "./track-dialog.js";
 
-import type { TillApi } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -85,6 +85,34 @@ export class BookingPaymentChoice extends LitElement {
     rows: { bill: PartyBill; dishes: string }[];
   };
 
+  #unanswered?: {
+    tableId: string;
+    selectedId?: string;
+    request: Parameters<PaymentApi["assignBookingPayments"]>;
+  };
+
+  async #send(
+    api: PaymentApi,
+    tableId: string,
+    selectedId: string | undefined,
+    request: Parameters<PaymentApi["assignBookingPayments"]>,
+  ) {
+    try {
+      const { workingOrderId } = await api.assignBookingPayments(...request);
+      this.#unanswered = undefined;
+      this.dispatchEvent(
+        new CustomEvent("open-table", {
+          detail: { tableId, seated: true, billId: workingOrderId },
+          composed: true,
+          bubbles: true,
+        }),
+      );
+    } catch (error) {
+      this.#unanswered = isNetworkFailure(error) ? { tableId, selectedId, request } : undefined;
+      throw error;
+    }
+  }
+
   async #table(table: TableState, selected?: PartyBill) {
     const { api, bookingId } = this;
     const party = table.party;
@@ -92,6 +120,17 @@ export class BookingPaymentChoice extends LitElement {
     this.busy = true;
     this.refusal = "";
     try {
+      const retry = this.#unanswered;
+      if (
+        retry &&
+        retry.tableId === table.id &&
+        retry.selectedId === selected?.workingOrderId &&
+        retry.request[0].id === bookingId &&
+        retry.request[1].partyId === party.id
+      ) {
+        await this.#send(api, table.id, retry.selectedId, retry.request);
+        return;
+      }
       const bills = selected
         ? [selected]
         : (await api.getPartyBills(party.id)).filter((b) => b.status !== "abandoned");
@@ -126,7 +165,7 @@ export class BookingPaymentChoice extends LitElement {
         return;
       }
       const bill = open[0];
-      const { workingOrderId } = await api.assignBookingPayments(
+      await this.#send(api, table.id, selected?.workingOrderId, [
         booking,
         {
           partyId: party.id,
@@ -134,15 +173,9 @@ export class BookingPaymentChoice extends LitElement {
           ...(bill ? { workingOrderId: bill.workingOrderId, revision: bill.revision } : {}),
         },
         crypto.randomUUID(),
-      );
-      this.dispatchEvent(
-        new CustomEvent("open-table", {
-          detail: { tableId: table.id, seated: true, billId: workingOrderId },
-          composed: true,
-          bubbles: true,
-        }),
-      );
+      ]);
     } catch (error) {
+      if (isNetworkFailure(error)) return void (this.refusal = t("deferred_close.unanswered"));
       const code = asRefusal(error)?.refused ?? "server.internal";
       this.refusal =
         code === "party.not_open" || code === "party.not_found"
@@ -194,6 +227,7 @@ export class BookingPaymentChoice extends LitElement {
               .heading=${choices ? `${shownName(choices.table)} · ${t("found_booking.which_bill")}` : this.query === undefined ? label : t("found_booking.which_table")}
               .backLabel=${t("action.back")}
               @wt-step-sheet-dismiss=${() => {
+                if (this.busy) return;
                 this.refusal = "";
                 this.choices = undefined;
                 this.query = undefined;

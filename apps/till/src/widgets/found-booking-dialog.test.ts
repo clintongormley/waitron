@@ -483,6 +483,7 @@ it.each(["booked", "seated", "completed"])(
       ],
     });
     expect(Boolean(button(el, "change"))).toBe(status === "booked");
+    expect(refusal(el)).toBe("");
     const put = page.getByRole("button", { name: "Put €10.00 on a bill" });
     expect(put.elements()).toHaveLength(1);
     await put.click();

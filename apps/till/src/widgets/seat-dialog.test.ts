@@ -1,3 +1,4 @@
+import { deferred } from "../../test/clock-app.js";
 import { sentCurrent, sentDish, sentGroup } from "../../test/sent-row-fixtures.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -398,6 +399,34 @@ it.each([true, false])(
     );
   },
 );
+
+it("retries the same payment after a lost reply even if the bill has changed", async () => {
+  const { api, dining, opened, booking } = await paymentTable();
+  api.assignBookingPayments.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await dining.click();
+  await expect
+    .element(page.getByRole("alert"), { timeout: 1500 })
+    .toHaveTextContent("The box did not answer.");
+  api.getPartyBills.mockResolvedValue([partyBillOf("v1", "wo-4", 1, { revision: 2 })]);
+  api.getBooking.mockResolvedValue({ booking: { ...booking, payments: [] }, authorizers: [] });
+  await dining.click();
+  await expect
+    .poll(() => opened, { timeout: 1500 })
+    .toEqual([{ tableId: "t4", seated: true, billId: "wo-4" }]);
+  expect(api.assignBookingPayments.mock.calls[1]).toEqual(api.assignBookingPayments.mock.calls[0]);
+});
+
+it("keeps the payment sheet open on Escape while the box is answering", async () => {
+  const { api, dining } = await paymentTable();
+  const reply = deferred<{ workingOrderId: string }>();
+  api.assignBookingPayments.mockReturnValueOnce(reply.promise);
+  await dining.click();
+  await expect.poll(() => api.assignBookingPayments.mock.calls.length).toBe(1);
+  await userEvent.keyboard("{Escape}");
+  reply.reject(new TypeError("Failed to fetch"));
+  await expect.element(dining, { timeout: 1500 }).toBeVisible();
+  await expect.element(page.getByRole("alert"), { timeout: 1500 }).toBeVisible();
+});
 
 it("names the bill's invoice customer when the booking payment belongs to someone else", async () => {
   const { api, dining, opened } = await paymentTable();
