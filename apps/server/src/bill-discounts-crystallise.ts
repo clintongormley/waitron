@@ -457,7 +457,13 @@ export async function crystalliseBillDiscounts(
   tx: Transaction,
   cfg: TradingContext,
   billId: string,
-  options: { asked: boolean; discounts?: BillDiscounts; closing?: { reopenedAt?: string } },
+  options: {
+    asked: boolean;
+    discounts?: BillDiscounts;
+    closing?: { reopenedAt?: string };
+    /** A pending card staff have made a choice about does not refuse this. */
+    chosenCardAllowed?: true;
+  },
 ): Promise<void> {
   const { bill, worked } = options.discounts ?? (await readHeldBillDiscounts(tx, billId));
   if (bill === undefined) return;
@@ -528,6 +534,6 @@ export async function crystalliseBillDiscounts(
         },
       });
     }
-    await bumpRevision(tx, [billId], "answered-allowed");
+    await bumpRevision(tx, [billId], options.chosenCardAllowed && "chosen-allowed");
   });
 }

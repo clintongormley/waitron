@@ -44,8 +44,8 @@ const UNDER_WAY: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The money of the reopened bill `billId` when it is settled (spec §2.3): no refund on it under way
- * and no payment but a card staff have answered for, no dish waiting to be sent, and
+ * The money of the reopened bill `billId` when it is settled (spec §2.3): no refund on it under
+ * way, no pending card payment staff have made no choice about, no dish waiting to be sent, and
  * {@link reopenedBillMoney} reads it owing nothing. Undefined when it is not. `figures` are the
  * bill's when the caller has read them.
  */
@@ -55,7 +55,7 @@ async function settledMoney(
   figures: BillFigures | undefined,
 ): Promise<ReopenedBillMoney | undefined> {
   try {
-    await refusePaymentInFlight(tx, [billId], "answered-allowed");
+    await refusePaymentInFlight(tx, [billId], "chosen-allowed");
   } catch (error) {
     if (isAppError(error) && UNDER_WAY.has(error.code)) return undefined;
     throw error;
@@ -111,7 +111,7 @@ export async function settleReopenedBill(
     tx,
     async () => {
       const asked = !moneyMoved && options.keptAt === undefined;
-      await closeSettledReopenedBill(tx, deps, cfg, billId, operatorId ?? null, asked);
+      await closeSettledReopenedBill(tx, deps, cfg, billId, operatorId ?? null, asked, true);
       return undefined;
     },
     (error: unknown) => {

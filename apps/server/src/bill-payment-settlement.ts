@@ -467,6 +467,7 @@ async function issueOrSettleWhenFullyPaid(
     asked,
     closing: options.closeZero === "pressed" ? {} : undefined,
     discounts: figures.discounts,
+    chosenCardAllowed: true,
   });
   // A card already captured cannot be undone by refusing its invoice, so a line whose product has
   // since gone off sale is filed as it stands, as a whole-order card recovery files it.

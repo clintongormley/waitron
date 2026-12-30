@@ -105,6 +105,8 @@ export interface SourceClosing {
   asked?: boolean;
   /** Closes without sending its correction, for a close about to be undone. */
   unsent?: true;
+  /** As `crystalliseBillDiscounts` reads it, for the bill itself; not passed to its source bills. */
+  chosenCardAllowed?: true;
 }
 
 /**
@@ -143,7 +145,7 @@ export async function closeReopenedBill(
     deps,
     cfg,
     billId,
-    { ...sources, personId: operator.personId },
+    { ...sources, chosenCardAllowed: undefined, personId: operator.personId },
     closingAbove,
   );
   const waiting = await waitingAdvanceCorrections(tx, billId);
@@ -161,6 +163,7 @@ export async function closeReopenedBill(
   const change = (await holdsADish(tx, billId))
     ? await changeSinceLastClose(tx, deps, cfg, billId, {
         asked: sources.asked,
+        chosenCardAllowed: sources.chosenCardAllowed,
         closing: { reopenedAt: reopening.reopenedAt },
       })
     : null;
@@ -226,7 +229,7 @@ export async function closeReopenedBill(
 /**
  * Closes the open reopening of `billId`: `unchanged`, sending nothing, when there is nothing to
  * file; otherwise its correction is delivered as {@link closeAndDeliverReopenedBill} does. `asked`
- * is {@link SourceClosing}'s.
+ * and `chosenCardAllowed` are {@link SourceClosing}'s.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -235,6 +238,7 @@ export async function closeSettledReopenedBill(
   billId: string,
   personId: string | null,
   asked: boolean,
+  chosenCardAllowed?: true,
 ): Promise<void> {
   await closeAndDeliverReopenedBill(
     tx,
@@ -244,7 +248,7 @@ export async function closeSettledReopenedBill(
     personId,
     (changed, emailing) => (!changed ? "unchanged" : emailing ? "emailed" : "printed"),
     undefined,
-    { asked },
+    { asked, chosenCardAllowed },
   );
 }
 

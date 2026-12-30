@@ -22,6 +22,7 @@ import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
+import { printReopened } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 let current: AdvanceVenue;
@@ -54,16 +55,8 @@ const overpaidNotices = async (billId: string) =>
     .filter(({ key }) => key === `card/${billId}`)
     .map(({ code, params }) => ({ code, difference: params?.difference }));
 
-const takeCash = (billId: string, amount: string) =>
-  send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/payments`, {
-    submissionId: randomUUID(),
-    kind: "contribution",
-    amount,
-    method: "cash",
-    tendered: amount,
-    applied: amount,
-    tip: "0.00",
-  });
+const stateOf = async (paymentId: string) =>
+  (await venue().db.select().from(billPayments).where(eq(billPayments.id, paymentId)))[0]!.state;
 
 const back = { overpaid: true, cashInstead: true } as const;
 
@@ -110,7 +103,7 @@ async function silentCard(billId: string, cents: number) {
 async function ordinaryOwingFour() {
   const { tabId } = await seatedWith(venue(), "Octopus", "Croquettes");
   steps.ok(await steps.settled.billDiscount(tabId, "1.00"));
-  steps.ok(await takeCash(tabId, "25.00"));
+  steps.ok(await steps.advances.cash(tabId, "25.00"));
   return tabId;
 }
 
@@ -129,7 +122,7 @@ describe("a bill with a discount whose last card gets no answer", () => {
     const card = await silentCard(billId, 400);
     expect(await card.choose("replace")).toBe("replace");
 
-    expect(await takeCash(billId, "4.00")).toMatchObject({ status: 200 });
+    expect(await steps.advances.cash(billId, "4.00")).toMatchObject({ status: 200 });
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(filed(billId)).toEqual([{ total: 2900, records: 1 }]);
     expect(await overpaidNotices(billId)).toEqual([]);
@@ -189,7 +182,7 @@ describe("a reopened bill whose last card gets no answer", () => {
     const card = await silentCard(billId, 400);
     expect(await card.choose("replace")).toBe("replace");
 
-    expect(await takeCash(billId, "4.00")).toMatchObject({ status: 200 });
+    expect(await steps.advances.cash(billId, "4.00")).toMatchObject({ status: 200 });
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(filed(billId)).toEqual(difference);
 
@@ -210,7 +203,7 @@ describe("a reopened bill whose last card gets no answer", () => {
     const card = await silentCard(billId, 500);
     expect(await card.choose("replace")).toBe("replace");
 
-    expect(await takeCash(billId, "5.00")).toMatchObject({ status: 200 });
+    expect(await steps.advances.cash(billId, "5.00")).toMatchObject({ status: 200 });
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(filed(billId)).toEqual([
       { total: 3000, records: 1 },
@@ -228,6 +221,28 @@ describe("a reopened bill whose last card gets no answer", () => {
     expect(await money(billId)).toMatchObject({ received: "34.00", total: "34.00" });
     expect(await statusOf(venue(), billId)).toBe("open");
     expect(filed(billId)).toEqual([{ total: 3000, records: 1 }]);
+  });
+
+  it("files the difference once when a replaced card turns out paid before one counted as paid", async () => {
+    const billId = await reopenedWithDish("1.00");
+    const first = await silentCard(billId, 400);
+    expect(await first.choose("replace")).toBe("replace");
+    const second = await silentCard(billId, 400);
+    expect(await second.choose("count-paid")).toBe("count-paid");
+    expect(await statusOf(venue(), billId)).toBe("open");
+    expect(filed(billId)).toEqual([{ total: 3000, records: 1 }]);
+
+    expect(await first.turnsOut("received")).toBe("received");
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    expect(filed(billId)).toEqual(difference);
+    expect(await stateOf(second.id)).toBe("pending");
+
+    const records = fiscalRecordCount(venue());
+    expect(await second.turnsOut("received")).toBe("received");
+    expect(filed(billId)).toEqual(difference);
+    expect(fiscalRecordCount(venue())).toBe(records);
+    expect(await money(billId)).toMatchObject({ outstanding: "-4.00", overpaid: "4.00" });
+    expect(await overpaidNotices(billId)).toEqual([{ code: "card.overpaid", difference: "4.00" }]);
   });
 
   it("stays open when staff count the card as paid, until the card is paid", async () => {
@@ -251,10 +266,65 @@ it.each([
   const billId = await owingFour();
   await silentCard(billId, 400);
 
-  expect(await takeCash(billId, "4.00")).toMatchObject({
+  expect(await steps.advances.cash(billId, "4.00")).toMatchObject({
     status: 409,
     json: { code: "order.payment_in_flight" },
   });
   expect(await statusOf(venue(), billId)).toBe("open");
   expect(filed(billId)).toEqual(before);
+});
+
+describe("a reopened bill with a discount closed by anything but its own last payment", () => {
+  const inFlight = { status: 409, json: { code: "order.payment_in_flight" } };
+  const original = [{ total: 3000, records: 1 }];
+
+  it.each(["replace", "count-paid"] as const)(
+    "refuses Print while its card has no answer and staff chose %s",
+    async (choice) => {
+      const billId = await reopenedWithDish("1.00");
+      const card = await silentCard(billId, 400);
+      expect(await card.choose(choice)).toBe(choice);
+
+      expect(await printReopened(venue(), billId)).toMatchObject(inFlight);
+      expect(await statusOf(venue(), billId)).toBe("open");
+      expect(filed(billId)).toEqual(original);
+    },
+  );
+
+  /** Two reopened bills: `source` owes €4.00, less a €1.00 discount, with a silent card staff
+   * replaced; `destination` was filed at €10.00 and owes €10.00 for a dish moved from `source`. */
+  async function dishMovedFromBillWithReplacedCard() {
+    const { from: source, to: destination } = await steps.dishMovedBetweenPaidBills();
+    for (let dish = 0; dish < 3; dish++)
+      await steps.receipts.sendDish(steps.partyOf(source), source, current.offerFor("Small plate"));
+    steps.ok(await steps.settled.billDiscount(source, "1.00"));
+    expect(await money(source)).toMatchObject({ outstanding: "4.00" });
+    const card = await silentCard(source, 400);
+    expect(await card.choose("replace")).toBe("replace");
+    return { source, destination };
+  }
+
+  async function expectNeitherClosed(source: string, destination: string) {
+    expect(await statusOf(venue(), source)).toBe("open");
+    expect(filed(source)).toEqual(original);
+    expect(await statusOf(venue(), destination)).toBe("open");
+    expect(filed(destination)).toEqual([{ total: 1000, records: 1 }]);
+  }
+
+  it("refuses cash for a dish moved from it, taking nothing", async () => {
+    const { source, destination } = await dishMovedFromBillWithReplacedCard();
+
+    expect(await steps.advances.cash(destination, "10.00")).toMatchObject(inFlight);
+    await expectNeitherClosed(source, destination);
+    expect(await money(destination)).toMatchObject({ received: "10.00", outstanding: "10.00" });
+  });
+
+  it("stays open, with the bill its dish moved to, when that bill's card turns out paid", async () => {
+    const { source, destination } = await dishMovedFromBillWithReplacedCard();
+    const card = await silentCard(destination, 1000);
+
+    expect(await card.turnsOut("received")).toBe("received");
+    await expectNeitherClosed(source, destination);
+    expect(await money(destination)).toMatchObject({ received: "20.00", outstanding: "0.00" });
+  });
 });

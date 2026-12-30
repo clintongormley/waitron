@@ -18,10 +18,7 @@ declare module "@waitron/shared" {
      * current answer, for the till to show again.
      */
     "bill.allocation_changed": { workingOrderId: string; preview: AllocationPreview };
-    /**
-     * Declared by `@waitron/venue-service` too, with the same params.
-     * Editing or closing a bill must wait while its card payment can still settle.
-     */
+    /** Declared by `@waitron/venue-service` too, with the same params. */
     "order.payment_in_flight": { workingOrderId: string };
     "invoice.recipient_invalid": {
       field: "taxId" | "legalName" | "address" | "identifierType" | "identifierCountryCode";

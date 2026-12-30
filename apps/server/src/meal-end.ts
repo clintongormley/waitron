@@ -259,7 +259,7 @@ export async function issueCountedBill(
     deps.backend,
     cfg,
     billId,
-    { asked: true },
+    { asked: true, chosenCardAllowed: true },
     deps.log,
   );
   const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, operatorId);

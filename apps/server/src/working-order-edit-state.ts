@@ -309,9 +309,8 @@ export async function refuseRefundInProgress(
     throw new AppError("bill.refund_in_progress", { workingOrderId: pending.workingOrderId });
   }
 }
-/** `"answered-allowed"` lets through a pending card once staff chose another way to pay or counted
- * it as paid. */
-type InFlightMode = "fixed-online-allowed" | "answered-allowed";
+/** `"chosen-allowed"` lets through a pending card staff chose to replace or to count as paid. */
+type InFlightMode = "fixed-online-allowed" | "chosen-allowed";
 export async function refusePaymentInFlight(
   tx: Transaction,
   orderIds: readonly string[],
@@ -337,7 +336,7 @@ export async function refusePendingPartPayment(
       and(
         inArray(billPayments.workingOrderId, [...orderIds]),
         eq(billPayments.state, "pending"),
-        mode === "answered-allowed" ? isNull(billPayments.readerChoice) : undefined,
+        mode === "chosen-allowed" ? isNull(billPayments.readerChoice) : undefined,
         fixedOnline &&
           or(
             isNull(billPayments.phoneId),

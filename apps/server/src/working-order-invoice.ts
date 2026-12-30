@@ -420,6 +420,7 @@ export async function priceForIssuance(
     advances?: BillAdvances;
     discounts?: BillDiscounts;
     mealEndedAt?: string;
+    chosenCardAllowed?: true;
   },
   log?: Logger,
 ): Promise<PricedInvoice> {
