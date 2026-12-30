@@ -212,6 +212,7 @@ it("never offers a private key in place of a missing public address", () => {
 it.each([
   ["fr", "en"],
   ["en_GB", "en"],
+  ["es_ES", "en"],
   ["es-MX", "es"],
   ["ca-valencia", "ca-ES-valencia"],
 ])("uses a single supported language for %s", (locale, expected) => {
@@ -219,13 +220,21 @@ it.each([
     bookingEmail(WAITRON_DEFAULTS, { ...venue, locale: tag, class: "booking_confirmed", facts });
   expect(render(locale)).toEqual(render(expected));
 });
-it("omits blank venue contact rows and keeps a guest name on one line", () => {
-  const mail = bookingEmail(WAITRON_DEFAULTS, {
-    ...venue,
-    class: "booking_confirmed",
-    facts: { ...facts, guestName: "Alex\r\nPhone  123", venueAddress: "", venuePhone: "" },
-  });
-  expect(mail.text).toContain("Name  Alex Phone 123");
-  expect(mail.text).not.toMatch(/\n(?:Address|Phone)/);
-  expect(mail.html).not.toMatch(/>(?:Address|Phone)<\/th>/);
-});
+it.each(["", "  "])(
+  "omits blank venue contact rows (%j) and keeps a guest name on one line",
+  (blank) => {
+    const mail = bookingEmail(WAITRON_DEFAULTS, {
+      ...venue,
+      class: "booking_confirmed",
+      facts: {
+        ...facts,
+        guestName: " Alex\r\nPhone  123 ",
+        venueAddress: blank,
+        venuePhone: blank,
+      },
+    });
+    expect(mail.text.split("\n")).toContain("Name  Alex Phone 123");
+    expect(mail.text).not.toMatch(/\n(?:Address|Phone)/);
+    expect(mail.html).not.toMatch(/>(?:Address|Phone)<\/th>/);
+  },
+);
