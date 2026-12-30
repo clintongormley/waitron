@@ -5132,9 +5132,10 @@ export class TillApp extends TillStartup {
         app.result = result;
       },
       billComposition: (billIds) => app.#tableChecks.billComposition(billIds),
-      billCompositionCurrent: (composition) => app.#tableChecks.billCompositionCurrent(composition),
+      billCompositionCurrent: (composition) =>
+        composition.partyId !== null && app.#tableChecks.billCompositionCurrent(composition),
       billCompositionUnchanged: (composition) =>
-        app.#tableChecks.billCompositionUnchanged(composition),
+        composition.partyId !== null && app.#tableChecks.billCompositionUnchanged(composition),
       hasLeftOrder: (billId, visit) => app.#tableChecks.hasLeftOrder(billId, visit),
       hasLeftCounterOrder: (billId, session) => app.#hasLeftCounterOrder(billId, session),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open, true),

@@ -18,7 +18,7 @@ import { readPartyBillReopen, withReopenedMoney } from "./party-bill-reopen.js";
 import { readHeldOrder } from "./working-order-held-read.js";
 import { readBillDishes, type CurrentOrderRow } from "./order-group-reads.js";
 import { newestDocumentsOf } from "./receipt-version.js";
-import { refundedSinceReopening } from "./reopening-take-offs.js";
+import { readTakeOffs, refundedSinceReopening } from "./reopening-take-offs.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
@@ -130,8 +130,10 @@ async function counterBill(tx: Transaction, deps: Pick<TillApiDeps, "clock">, bi
     ],
     new Set([billId]),
   );
+  const takenOff = (await readTakeOffs(tx, billId)).map(({ shown }) => shown);
   return {
     ...priced!,
+    ...(takenOff.length > 0 && { takenOff }),
     ...reopening,
     partyId: null,
     billNumber: null,

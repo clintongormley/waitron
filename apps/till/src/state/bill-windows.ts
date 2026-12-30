@@ -34,9 +34,12 @@ export interface BillComposition extends PartyComposition {
   billId: string;
 }
 
+export type CancellationBill =
+  BillComposition | (Pick<BillComposition, "billId" | "expectedEdits"> & { partyId: null });
+
 export interface CancellingItem {
   selected?: import("../screens/cancel-selected.js").SelectedCancel;
-  bill: BillComposition | null;
+  bill: CancellationBill | null;
   counter?: { load: number; revision: number; expectedEdit: BillEditExpected | null };
   id: number;
   partyId: string | null;

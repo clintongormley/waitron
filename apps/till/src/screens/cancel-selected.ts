@@ -91,7 +91,7 @@ export function cancelSaid(
   error: unknown,
   code: string,
   billId: string,
-  bills: readonly PartyBill[],
+  bills: readonly Pick<PartyBill, "workingOrderId" | "billNumber" | "billName">[],
 ): string {
   const reason =
     code === "tab.free_item_with_dish" ? (error as { reason?: unknown }).reason : undefined;

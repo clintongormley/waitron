@@ -13,6 +13,7 @@ import {
   openFromBills,
   own,
   resetBox,
+  reopenedRow,
   wine as paid,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 import type { TillBillDiscountRow } from "./widgets/bill-discount-row.js";
@@ -114,10 +115,20 @@ async function askWhy(el: TillApp) {
   await flush(el);
 }
 
-it("takes a dish off: asks why at once, then the PIN, and moves the focus to its ×", async () => {
-  const { el, api } = await openFromBills(cancelApi());
+it.each(["table", "Counter"])("%s restores a dish after approval", async (place) => {
+  const counter = place === "Counter";
+  if (counter) box.listed = reopenedRow({ partyId: null, tables: [], orderNumber: 41 });
+  const target = counter ? { billId: ID } : "v1";
+  const { el, api } = await openFromBills(
+    cancelApi({
+      putBack: vi.fn(async () => {
+        wineBack();
+        return { revision: 8, party: counter ? null : { id: "v1", revision: 21 } };
+      }),
+    }),
+  );
   await askWhy(el);
-  expect(api.getCancellation).toHaveBeenCalledExactlyOnceWith("v1", "wine", {
+  expect(api.getCancellation).toHaveBeenCalledExactlyOnceWith(target, "wine", {
     signal: expect.any(AbortSignal) as AbortSignal,
   });
   await expect.poll(() => inSheet(el, '[data-reason="r-entry"]')).not.toBeNull();
@@ -137,19 +148,21 @@ it("takes a dish off: asks why at once, then the PIN, and moves the focus to its
   );
   await expect.poll(() => putBack(el)).toBeTruthy();
   expect(api.cancelItem!.mock.calls[0]).toEqual([
-    "v1",
+    target,
     "wine",
     expect.objectContaining({
       outcome: "remove_charge",
       quantity: "1",
       reasonId: "r-entry",
-      expectedPartyRevision: 3,
+      ...(counter ? {} : { expectedPartyRevision: 3 }),
       expectedBillRevision: 6,
       expectedEdit: { billId: ID, editorVersion: 2, draftId: null, draftRevision: null },
       approver: { personId: "m-1", pin: "1234" },
     }),
     expect.anything(),
   ]);
+  if (counter)
+    expect(api.cancelItem!.mock.calls[0]![2]).not.toHaveProperty("expectedPartyRevision");
   await expect.poll(() => sheet(el)).toBeNull();
   await expect
     .poll(() =>
@@ -157,6 +170,9 @@ it("takes a dish off: asks why at once, then the PIN, and moves the focus to its
     )
     .toBe("record-wine");
   expect(foot(el)).toEqual([["Refund €20.00", "primary"]]);
+  putBack(el)!.click();
+  await expect.poll(() => focused(el)?.getAttribute("data-sent-row")).toBe("wine");
+  expect(foot(el)).toEqual([["Close, no changes", expect.any(String)]]);
 });
 
 it("Back from why goes to the dish's sheet, and closing it to the dish", async () => {

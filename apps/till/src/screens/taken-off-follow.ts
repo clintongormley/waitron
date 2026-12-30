@@ -6,8 +6,13 @@ import { fill, t } from "../i18n/t.js";
 import { money } from "../state/discount-check-words.js";
 import type { TillBillDiscountRow } from "../widgets/bill-discount-row.js";
 
+type FollowedBill = Pick<
+  PartyBill,
+  "workingOrderId" | "takenOff" | "total" | "outstanding" | "overpaid"
+>;
+
 interface Followed {
-  bill: PartyBill | undefined;
+  bill: FollowedBill | undefined;
   /** The discount being removed or the entry being put back, if any. */
   removing: string | null;
   /** What holds the bill's dish and discount rows. */
@@ -116,7 +121,7 @@ function settled({ id, lineIds, off }: Asked, now: readonly TakenOff[]): TakenOf
 }
 
 /** "Total €40.00. €20.00 overpaid" */
-function totalsText({ total, outstanding, overpaid }: PartyBill): string {
+function totalsText({ total, outstanding, overpaid }: FollowedBill): string {
   const part = (key: "table.bill_overpaid" | "table.bill_to_pay", amount: string | undefined) =>
     Number(amount) > 0 ? [fill(t(key), { amount: money(amount!) })] : [];
   return [
