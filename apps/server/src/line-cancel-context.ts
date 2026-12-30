@@ -9,6 +9,7 @@ import { invalid } from "./bill-allocation.js";
 import { isStarted, type TicketState } from "./kitchen-ticket-state.js";
 import { readLineCancellations } from "./line-service-state.js";
 import { partyFamily } from "./parties.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import "./errors.js";
 
 export type CancellationTarget = string | { billId: string };
@@ -122,9 +123,11 @@ export async function readRowContext(
   );
   const context = orderedCancellationContext({
     billStatus: subject.bill.status,
-    stage: family.some((line) => isStarted(line.state) || line.servedQuantity > 0)
-      ? "started"
-      : "not_started",
+    stage:
+      family.some((line) => isStarted(line.state) || line.servedQuantity > 0) ||
+      (subject.bill.partyId === null && (await isReopenedIn(tx, null, subject.bill.id)))
+        ? "started"
+        : "not_started",
     components: family.map((line) => ({
       id: line.id,
       lineId: line.lineId,

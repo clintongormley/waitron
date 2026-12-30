@@ -355,6 +355,12 @@ describe("a dish taken off a reopened bill and put back", () => {
     const id = await placedIssuedBill(venue, "Small beer", "Small beer");
     await payInCash(venue, id, "6.00");
     ok(await reopenInPlace(venue, id));
+    const { lineNo } = await lineOf(id, "Small beer");
+    const reasonId = await inVenue((tx) => reasonIdOf(tx, CANCEL_REASON));
+    const refused = await cancelItemHttp(venue.db, venue.app, venue.cookie, id, lineNo, undefined, {
+      reasonId,
+    });
+    expect(refused).toMatchObject({ status: 403, json: { code: "adjustment.approval_required" } });
     await takeOff(id, "Small beer");
     expect((await reopening(id)).bill).toMatchObject({
       partyId: null,

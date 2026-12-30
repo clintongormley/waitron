@@ -115,12 +115,17 @@ async function askWhy(el: TillApp) {
   await flush(el);
 }
 
-it.each(["table", "Counter"])("%s restores a dish after approval", async (place) => {
-  const counter = place === "Counter";
+const places = ["table", "Counter", "Counter with ticket"];
+it.each(places)("%s restores a dish after approval", async (place) => {
+  const counter = place !== "table";
+  const ticket = place === "Counter with ticket";
+  const read = consent(ticket ? { firedAt: "2026-10-15T11:00:00Z", servedQuantity: "0.000" } : {});
+  if (ticket) read.context.stage = "not_started";
   if (counter) box.listed = reopenedRow({ partyId: null, tables: [], orderNumber: 41 });
   const target = counter ? { billId: ID } : "v1";
   const { el, api } = await openFromBills(
     cancelApi({
+      getCancellation: vi.fn(async () => read),
       putBack: vi.fn(async () => {
         wineBack();
         return { revision: 8, party: counter ? null : { id: "v1", revision: 21 } };
@@ -154,6 +159,7 @@ it.each(["table", "Counter"])("%s restores a dish after approval", async (place)
       outcome: "remove_charge",
       quantity: "1",
       reasonId: "r-entry",
+      ...(ticket ? { preparationStarted: true } : {}),
       ...(counter ? {} : { expectedPartyRevision: 3 }),
       expectedBillRevision: 6,
       expectedEdit: { billId: ID, editorVersion: 2, draftId: null, draftRevision: null },

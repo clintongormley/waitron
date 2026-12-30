@@ -11,7 +11,7 @@ import {
   confirmButton,
   fill,
 } from "../test/customer-change-screen.js";
-import { banner } from "../test/party-app-fixture.js";
+import { banner, tableOrder } from "../test/party-app-fixture.js";
 import type { TillApp } from "./till-app.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -137,6 +137,15 @@ it("shows the remainder on the reopened bill after a part payment without waitin
   await takeCash(el, { tendered: "4" });
   expect(takeBillPayment).toHaveBeenCalledOnce();
   await expect.poll(() => foot(el)).toEqual([["Pay €5.00", "primary"]]);
+});
+
+it("returns to the open table if the bill moved back there before Pay", async () => {
+  const { el } = await openFromBills(cashTill());
+  delete box.listed.offTable;
+  box.atTable = true;
+  press(el, '[data-foot="pay"]');
+  await expect.poll(() => tableOrder(el)?.party?.id).toBe("v1");
+  expect(dialog(el)).toBeNull();
 });
 
 it("refreshes the bill instead of taking money when the balance has just been cleared", async () => {
