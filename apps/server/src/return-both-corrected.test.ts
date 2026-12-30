@@ -865,6 +865,19 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
       values (${randomUUID()}, ${id}, ${"old" + round}, ${medium}, 'original', ${status}, ${round},
         ${medium === "email" ? GUEST : null}, ${by}, ${new Date().toISOString()})`);
 
+  if (kind === "receipt") {
+    it("prints an original replacement when the paper delivery is unknown", async () => {
+      const { venue, saleId } = await sold("receipt");
+      const id = await replaceRefused(venue, saleId, "corrective");
+      deliver(venue, id, "receipt", "unknown");
+      const cookie = await inTx(venue, (tx) => sale.adminTillCookie(tx, venue));
+      ok(await send(venue.app, cookie, "POST", `/api/transactions/${id}/reprint`, {}));
+      const [job] = await venue.db.select().from(printJobs).where(eq(printJobs.saleId, id));
+      expect(job!.receiptCopy).toBe(false);
+      expect(decodeTicket(job!.payload)).not.toContain("DUPLICADO");
+    });
+  }
+
   describe.each(["sale", "correction"] as const)("%s", (what) => {
     it.each([
       ["printed", "receipt", null],
@@ -961,7 +974,8 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
   });
 });
 
-describe.each(["sale", "correction"] as const)("a receipt %s printed on the old box", (what) => {
+const receiptCases = ["sale", "correction", "replacement"] as const;
+describe.each(receiptCases)("a receipt %s printed on the old box", (what) => {
   it.each([
     ["being sent when that box died", "printing", ["failed"], ["original", "DUPLICADO"]],
     ["surely printed", "done", [], ["DUPLICADO", "DUPLICADO"]],
@@ -974,7 +988,11 @@ describe.each(["sale", "correction"] as const)("a receipt %s printed on the old 
     const spare = await takeOver(venue, "N");
     // A correction queues its own print.
     if (what === "correction") await refund(venue, saleId, "5.00");
-    else {
+    else if (what === "replacement") {
+      const replacement = await replaceRefused(venue, saleId, "corrective");
+      const cookie = await inTx(venue, (tx) => sale.adminTillCookie(tx, venue));
+      ok(await send(venue.app, cookie, "POST", `/api/transactions/${replacement}/reprint`, {}));
+    } else {
       const { billId } = await sell(venue, "receipt");
       ok(await send(venue.app, venue.cookie, "POST", `/api/sales/${billId}/receipt`, {}));
     }
@@ -1005,6 +1023,7 @@ describe.each(["sale", "correction"] as const)("a receipt %s printed on the old 
       const jobId = await printNextJob(spare, agent, printerId);
       const [job] = await spare.db.select().from(printJobs).where(eq(printJobs.id, jobId));
       expect(job!.saleId).toBe(id);
+      expect(job!.receiptCopy).toBe(papers[out.length] === "DUPLICADO");
       out.push(decodeTicket(job!.payload).includes("DUPLICADO") ? "DUPLICADO" : "original");
     }
     expect({ listed: before, out }).toEqual({ listed: kinds, out: papers });

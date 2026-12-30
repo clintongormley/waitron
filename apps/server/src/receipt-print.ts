@@ -852,14 +852,22 @@ export async function enqueueOriginalReceipt(
   if (!retry && (await hasOriginalReceiptJob(tx, saleId, options.exceptMoved))) return "exists";
   let duplicate = false;
   if (ticket.invoiceType !== "F1") {
-    const emails = await tx
-      .select({ status: invoiceDeliveries.status, designation: invoiceDeliveries.designation })
+    const { medium, status, designation } = invoiceDeliveries;
+    const media: ("email" | "receipt")[] = ["email"];
+    if (ticket.corrects?.replacement) media.push("receipt");
+    const deliveries = await tx
+      .select({ medium, status, designation })
       .from(invoiceDeliveries)
-      .where(and(eq(invoiceDeliveries.saleId, saleId), eq(invoiceDeliveries.medium, "email")));
+      .where(and(eq(invoiceDeliveries.saleId, saleId), inArray(medium, media)));
+    const emails = deliveries.filter((d) => d.medium === "email");
     if (emails.some((email) => email.status === "queued" || email.status === "sending"))
       throw new AppError("invoice_delivery.active", {});
     const arrived = printsAsFullInvoice(ticket.invoiceType) ? ["sent"] : ["sent", "unknown"];
-    duplicate = emails.some((e) => e.designation === "original" && arrived.includes(e.status));
+    duplicate =
+      emails.some((e) => e.designation === "original" && arrived.includes(e.status)) ||
+      deliveries.some(
+        (d) => d.medium === "receipt" && d.designation === "original" && d.status === "sent",
+      );
   }
   const resolved = await resolvePrinterAndReceipt(
     tx,
