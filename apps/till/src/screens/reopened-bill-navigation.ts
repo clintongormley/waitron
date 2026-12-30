@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
 import type { ClosingCorrection, TransactionReceipt } from "../api/payments-api.js";
@@ -144,8 +144,17 @@ export class ReopenedBillNavigation {
     await this.#close.save(billId, close, false);
   }
 
-  moneyChanged(): void {
-    queueMicrotask(() => this.#showFound());
+  moneyChanged(changed: PropertyValues): void {
+    if (["billRefunding", "billPaying", "settlementDocument"].some((key) => changed.has(key)))
+      queueMicrotask(() => this.#showFound());
+  }
+
+  /** This till has taken a payment on `billId`. */
+  paid(billId: string | null | undefined): void {
+    const { session } = this;
+    if (!session || session.billId !== billId) return;
+    session.paidHere = true;
+    void session.read();
   }
 
   /** The box's news can come before its answer to this till's own close or refund, which says how
