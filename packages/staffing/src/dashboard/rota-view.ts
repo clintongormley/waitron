@@ -460,6 +460,7 @@ export class RotaView extends LitElement {
       this.publishing = false;
       this.swapNotice = undefined;
       this.publishError = "";
+      this.pendingFill = undefined;
       this.#warningQueries.release("rota-warnings");
       this.picked = undefined;
       this.openDay = undefined;
@@ -475,6 +476,15 @@ export class RotaView extends LitElement {
     return this.api
       .watchRotaWarnings(this.#warningQueries, week, (warnings) => {
         this.warnings = warnings;
+        if (
+          this.publishing &&
+          !this.busy &&
+          !this.publishError &&
+          this.read &&
+          !warnings.breaches.length &&
+          !publishIssues(this.read).length
+        )
+          this.publishing = false;
         this.warningsError = undefined;
       })
       .catch(() => undefined);
@@ -489,7 +499,6 @@ export class RotaView extends LitElement {
     return this.api
       .watchRota(this.#queries, week, (read) => {
         this.read = read;
-        this.pendingFill = undefined;
         this.loadError = undefined;
         if (week === this.week && !read.days.some((d) => d.businessDay === this.day)) {
           const today = businessDayNow(read);
@@ -535,6 +544,23 @@ export class RotaView extends LitElement {
             (day.offered && left.own.length + left.other.length === 0)
           )
             this.openDay = undefined;
+        }
+        const fill = this.pendingFill;
+        if (fill) {
+          const words = namedConflict(read, fill.personId, fill.slot);
+          const { own, other } = openSlots(read, fill.personId, fill.slot.businessDay);
+          this.pendingFill =
+            this.#pick() &&
+            words &&
+            read.people.some((p) => p.personId === fill.personId) &&
+            (this.picked ||
+              [...own, ...other].some(
+                ({ slot }) =>
+                  slot.key === fill.slot.key &&
+                  sameSlotFields.every((k) => slot[k] === fill.slot[k]),
+              ))
+              ? { ...fill, words }
+              : undefined;
         }
       })
       .catch(() => undefined)
@@ -1142,9 +1168,7 @@ export class RotaView extends LitElement {
                           <wt-button
                             slot="cancel"
                             variant="secondary"
-                            @click=${() => {
-                              this.pendingFill = undefined;
-                            }}
+                            @click=${(event: Event) => void (event.currentTarget as HTMLElement).closest("wt-dialog")!.requestClose("cancel")}
                             >${t("staffing.role.cancel")}</wt-button
                           >
                           <wt-button

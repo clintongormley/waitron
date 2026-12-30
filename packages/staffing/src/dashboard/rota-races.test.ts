@@ -706,3 +706,51 @@ it.each([false, true])(
     ).toBe(false);
   },
 );
+
+it("keeps the Fill question on refresh and returns Cancel to the chosen person", async () => {
+  const { el, live } = await mount();
+  const picker = await openPicker(el);
+  const person = picker.shadowRoot!.querySelector<HTMLElement>("[data-person=laia]")!;
+  person.focus();
+  await userEvent.keyboard("{Enter}");
+  const dialog = () => el.shadowRoot!.querySelector("rota-popup")!.querySelector("wt-dialog");
+  await expect.poll(() => dialog()?.open).toBe(true);
+  live.invalidate([{ type: "shifts" }]);
+  await live.settled(["staffing:rota:" + A]);
+  await el.updateComplete;
+  expect(dialog()?.open).toBe(true);
+  await userEvent.click(dialog()!.querySelector<HTMLElement>('[slot="cancel"]')!);
+  await expect.poll(() => picker.shadowRoot!.activeElement === person).toBe(true);
+});
+
+it("closes Publish without publishing when a refresh clears the last warning", async () => {
+  const week = rotaWeek(A);
+  week.days.forEach((d) => {
+    d.areas[0]!.match = { slots: [], over: [] };
+    d.notInSlot = [];
+  });
+  week.shifts = [week.shifts[0]!];
+  let leave = true;
+  const { el, live, actions } = await mount({
+    read: async () => ({
+      ...week,
+      absences: leave ? [{ personId: "ana", startsOn: A, endsOn: B }] : [],
+    }),
+  });
+  await ready(el);
+  click(el, "[data-test=publish-week]");
+  const dialog =
+    el.shadowRoot!.querySelector<import("./publish-dialog.js").PublishDialog>(
+      "rota-publish-dialog",
+    )!;
+  await expect.poll(() => dialog.open).toBe(true);
+  expect(dialog.shadowRoot!.querySelector("[data-test=publish]")!.textContent).toContain(
+    "Publish anyway",
+  );
+  leave = false;
+  live.invalidate([{ type: "absences" }]);
+  await live.settled(["staffing:rota:" + A]);
+  await ready(el);
+  expect(dialog.open).toBe(false);
+  expect(actions.published).toBeUndefined();
+});

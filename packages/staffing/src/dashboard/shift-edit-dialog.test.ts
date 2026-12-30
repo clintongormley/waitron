@@ -464,3 +464,12 @@ it("warns once when an edit overlaps another shift, but allows touching times", 
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.updateRotaShift).toHaveBeenCalledTimes(1);
 });
+
+it("does not ask again for an existing clash when only the role changes", async () => {
+  const api = await mount();
+  el.week.shifts[1]!.personId = "ana";
+  await change("staffRoleId", "sous");
+  button("save").click();
+  await el.updateComplete;
+  expect(api.updateRotaShift).toHaveBeenCalledTimes(1);
+});

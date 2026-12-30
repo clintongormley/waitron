@@ -183,12 +183,9 @@ export class ShiftEditDialog extends LitElement {
     if (this.refusal?.field === field) this.refusal = undefined;
     this.scope?.changed();
   }
-  private changesSwap() {
-    return (
-      this.hasSwap() &&
-      ["personId", "startsAt", "endsAt"].some(
-        (k) => this.draft[k as Field] !== this.baseline[k as Field],
-      )
+  private changesAssignment() {
+    return ["personId", "startsAt", "endsAt"].some(
+      (k) => this.draft[k as Field] !== this.baseline[k as Field],
     );
   }
   private conflictWords() {
@@ -235,7 +232,7 @@ export class ShiftEditDialog extends LitElement {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
-    if (!confirmed && (this.changesSwap() || this.conflictWords())) {
+    if (!confirmed && this.changesAssignment() && (this.hasSwap() || this.conflictWords())) {
       this.confirmation = "save";
       return;
     }
@@ -437,13 +434,13 @@ export class ShiftEditDialog extends LitElement {
         </wt-modal>
         <wt-dialog
           .open=${this.confirmation === "save"}
-          heading=${t(this.changesSwap() ? "staffing.shift.swap_heading" : this.shiftId ? "staffing.shift.edit" : "staffing.shift.add")}
+          heading=${t(this.hasSwap() && this.changesAssignment() ? "staffing.shift.swap_heading" : this.shiftId ? "staffing.shift.edit" : "staffing.shift.add")}
           .dismissible=${!this.busy}
           @wt-close=${() => {
             if (!this.busy) this.confirmation = undefined;
           }}
         >
-          ${this.changesSwap() ? html`<p>${t("staffing.shift.swap_changed")}</p>` : nothing}
+          ${this.hasSwap() && this.changesAssignment() ? html`<p>${t("staffing.shift.swap_changed")}</p>` : nothing}
           ${this.confirmation === "save" ? this.conflictWords() : nothing}
           <wt-form-actions slot="footer">
             <wt-button
