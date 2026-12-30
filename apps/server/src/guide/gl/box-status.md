@@ -32,7 +32,7 @@ Se Waitron non se inicia, ou se detén por si só, o servidor amosa unha páxina
 Se o disco está cheo, consulta **Que ocupa o espazo** ao final da páxina. O que máis ocupa aparece primeiro.
 
 Abre **Sistema → Estado do servidor**, xusto enriba de **Diagnóstico**.
-Só ven esta opción as persoas que poden xestionar o sistema.
+Só ven esta opción as persoas que teñen **Xestiona as copias de seguridade, as actualizacións e os certificados**.
 
 A páxina consulta o servidor cada 15 segundos aproximadamente. Podes deixala aberta.
 As consultas automáticas non contan como actividade, polo que non manteñen a sesión aberta.
@@ -351,7 +351,7 @@ servidor e amosa a hora do seu reloxo.**
 Cada vez que o servidor axusta o reloxo, sexa quen sexa ou o que sexa que o axuste, a campá indica a hora
 anterior, a nova e canto cambiou. Por exemplo, co dispositivo de Ana o reloxo adiantou 2 días e 3 horas,
 do 21/10/2026 ás 18:40 ao 23/10/2026 ás 21:40. O servidor tamén [envía un correo](box-status.md#emails)
-ás persoas que xestionan o sistema. Se tenta axustar o reloxo pero non pode confirmar o cambio,
+ás persoas que teñen **Xestiona as copias de seguridade, as actualizacións e os certificados**. Se tenta axustar o reloxo pero non pode confirmar o cambio,
 o aviso amosa a hora antes e despois do intento. Se non pode gardar o cambio decontado, por exemplo
 co disco cheo, e reinicia antes de gardalo, non hai aviso nin correo dese cambio.
 
@@ -417,7 +417,7 @@ en cada arranque. Podes confirmar a hora, pero non corrixila ata que responda es
 
 Cando o servidor pode consultar o servizo de hora, ves **Sincronizado coa hora de internet** ou **Sen sincronizar coa hora de internet**. Se o servizo non responde, a fila indica **O servidor non pode saber se o seu reloxo está sincronizado**.
 
-Cando o servizo non mantén o reloxo en hora, as persoas que poden xestionar o sistema reciben
+Cando o servizo non mantén o reloxo en hora, as persoas que teñen **Xestiona as copias de seguridade, as actualizacións e os certificados** reciben
 un aviso só pola campá, sen correo. O aviso explica o motivo.
 
 - O servizo de hora está desactivado e nada mantén o reloxo en hora.
@@ -441,7 +441,7 @@ Se nun dispositivo con sesión aberta a diferenza supera o minuto, aparece un av
 dispositivo é incorrecta. A campá non avisa dos reloxos dos dispositivos.
 
 En caso contrario, se dous ou máis dispositivos coinciden en que o reloxo do servidor se desvía máis dun
-minuto, a campá avisa a quen pode xestionar o sistema. Por exemplo, dous dispositivos coinciden en que
+minuto, a campá avisa a quen ten **Xestiona as copias de seguridade, as actualizacións e os certificados**. Por exemplo, dous dispositivos coinciden en que
 son as 21:40 do 23/10/2026 pero o servidor marca as 21:10 dese día. O aviso pide comprobar a data e a hora
 en Estado do servidor. O persoal dos puntos de venda non ve este aviso.
 
@@ -449,7 +449,7 @@ Os dispositivos nunca axustan por si sós o reloxo do servidor.
 
 ## Correos sobre o servidor {#emails}
 
-O servidor envía un correo a quen pode xestionar o sistema e ten enderezo de correo nos seguintes casos.
+O servidor envía un correo a quen ten **Xestiona as copias de seguridade, as actualizacións e os certificados** e ten enderezo de correo nos seguintes casos.
 
 - Pode que falten facturas na Axencia Tributaria. Precisas un servidor de correo propio para
   recibir este aviso. Se o servidor se reinicia, podes recibir o aviso outra vez ou perder un que
@@ -511,7 +511,7 @@ Introduce o contrasinal de administrador cando se che pida. Se precisas un contr
 un primeiro en **Configuración da conta**. Pídelles ás persoas da lista que fichen a saída antes de continuar.
 Para imprimir outra copia do paquete de recuperación, que contén a chave mestra que precisarás para
 restaurar, escolle **Imprime o paquete de recuperación** e introduce a chave mestra.
-Precisas o permiso **Xestiona o sistema**.
+Precisas o permiso **Xestiona as copias de seguridade, as actualizacións e os certificados**.
 
 Se o principal ten un servidor de reserva unido, escolle **Traspasa ao servidor de reserva** para
 abrir **Servidores** e traspasarlle o servizo. Escolle **Comproba e apaga** para deter as vendas

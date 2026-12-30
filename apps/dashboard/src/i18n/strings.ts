@@ -150,7 +150,7 @@ export const en = {
   "permission.report.export.help":
     "Download accountant exports, payment differences, invoices and other staff’s working-time records. In Orders, email invoices. There and in Find a customer, see the addresses used. Open the VAT return and Fiscal filing pages too.",
   "permission.fiscal.view.help":
-    "Read tax-certificate details and see fiscal alerts. Installing or replacing a certificate needs Manage the system.",
+    "Read tax-certificate details and see fiscal alerts. Installing or replacing a certificate needs Manage backups, updates and certificates.",
   "permission.invoice.inspect.help":
     "Find, open, download and print every invoice the venue has issued, for the tax office. Held alone, it shows only Invoices and the person's own account settings.",
   "permission.fiscal.remedy.help":
@@ -184,9 +184,9 @@ export const en = {
   "permission.booking.manage.help":
     "Create reservations on Bookings, and change them there, in Find a customer or in Bills on a till. In Orders, see who booked the table. Seat guests, cancel a reservation or mark it as completed or a no-show. When a no-show, cancellation or refund corrects a booking's payment, it needs Issue corrective receipts and invoices.",
   "permission.system.manage.help":
-    "Manage backups and the Cloud connection, download recovery files, read diagnostics and restart the box. Install tax certificates and retry fiscal submissions. Changing the clock or mail server needs Manage boxes.",
+    "Manage backups and the Cloud connection, download recovery files, read diagnostics and restart the box. Install tax certificates and retry fiscal submissions. Install updates, manage problem reports and export the configuration. Set how many days staff have to correct their hours before the month closes. Changing the clock or mail server needs Manage boxes.",
   "permission.node.manage.help":
-    "Prepare a spare or mirror, hand over service, take over with a spare, or remove, wipe or reset a box. Confirm or correct the clock and change the mail server. Opening Box status needs Manage the system. To open Email, you need Manage staff details. Its Mail server section also needs Manage the system.",
+    "Prepare a spare or mirror, hand over service, take over with a spare, or remove, wipe or reset a box. Confirm or correct the clock and change the mail server. Opening Box status needs Manage backups, updates and certificates. To open Email, you need Manage staff details. Its Mail server section also needs Manage backups, updates and certificates.",
 
   "access_roles.reload": "Reload",
   "access_roles.delete_message_one": "1 person holds {role}. Deleting it takes it away from them.",
@@ -240,7 +240,7 @@ export const en = {
   "permission.purchase.manage": "Manage purchases",
   "permission.adjustment.manage": "Manage discounts",
   "permission.booking.manage": "Manage bookings",
-  "permission.system.manage": "Manage the system",
+  "permission.system.manage": "Manage backups, updates and certificates",
   "permission.node.manage": "Manage boxes",
 
   "handover_warning.unconfirmed":
@@ -5793,7 +5793,7 @@ export const es: Record<StringKey, string> = {
   "permission.report.export.help":
     "Descarga exportaciones contables, diferencias de pago, facturas y registros horarios de otros empleados. En Pedidos, envía facturas por correo. Allí y en Buscar un cliente, consulta las direcciones usadas. También abre las páginas de declaración de IVA y Remisión a la AEAT.",
   "permission.fiscal.view.help":
-    "Consulta los datos del certificado fiscal y las alertas fiscales. Para instalar o sustituir un certificado necesitas Gestionar el sistema.",
+    "Consulta los datos del certificado fiscal y las alertas fiscales. Para instalar o sustituir un certificado necesitas Gestionar copias de seguridad, actualizaciones y certificados.",
   "permission.invoice.inspect.help":
     "Busca, abre, descarga e imprime cualquier factura emitida por el local, para Hacienda. Si es el único permiso, solo muestra Facturas y la configuración de la propia cuenta.",
   "permission.fiscal.remedy.help":
@@ -5827,9 +5827,9 @@ export const es: Record<StringKey, string> = {
   "permission.booking.manage.help":
     "Crea reservas en Reservas y cámbialas allí, en Buscar un cliente o en Cuentas en una caja. En Pedidos, consulta quién reservó la mesa. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada. Si marcarla como no presentada, cancelarla o hacer una devolución corrige el pago de la reserva, necesita Emitir tickets y facturas rectificativos.",
   "permission.system.manage.help":
-    "Gestiona copias de seguridad y la conexión a Cloud, descarga archivos de recuperación, consulta diagnósticos y reinicia el servidor. Instala certificados fiscales y reintenta envíos fiscales. Para cambiar el reloj o el servidor de correo necesitas Gestionar servidores.",
+    "Gestiona copias de seguridad y la conexión a Cloud, descarga archivos de recuperación, consulta diagnósticos y reinicia el servidor. Instala certificados fiscales y reintenta envíos fiscales. Instala actualizaciones, gestiona los informes de problemas y exporta la configuración. Define cuántos días hay para corregir las horas antes del cierre mensual. Para cambiar el reloj o el servidor de correo necesitas Gestionar servidores.",
   "permission.node.manage.help":
-    "Prepara un servidor de reserva o un espejo, traspasa el servicio, toma el relevo con un servidor de reserva o retira, borra o restablece un servidor. Confirma o corrige el reloj y cambia el servidor de correo. Para abrir Estado del servidor necesitas Gestionar el sistema. Para abrir Correo necesitas Gestionar datos del personal. Su sección Servidor de correo también requiere Gestionar el sistema.",
+    "Prepara un servidor de reserva o un espejo, traspasa el servicio, toma el relevo con un servidor de reserva o retira, borra o restablece un servidor. Confirma o corrige el reloj y cambia el servidor de correo. Para abrir Estado del servidor necesitas Gestionar copias de seguridad, actualizaciones y certificados. Para abrir Correo necesitas Gestionar datos del personal. Su sección Servidor de correo también requiere Gestionar copias de seguridad, actualizaciones y certificados.",
 
   "access_roles.reload": "Recargar",
   "access_roles.delete_message_one": "1 persona tiene {role}. Al eliminarlo se le quita.",
@@ -5882,7 +5882,7 @@ export const es: Record<StringKey, string> = {
   "permission.purchase.manage": "Gestionar compras",
   "permission.adjustment.manage": "Gestionar descuentos",
   "permission.booking.manage": "Gestionar reservas",
-  "permission.system.manage": "Gestionar el sistema",
+  "permission.system.manage": "Gestionar copias de seguridad, actualizaciones y certificados",
   "permission.node.manage": "Gestionar servidores",
 
   "handover_warning.unconfirmed":

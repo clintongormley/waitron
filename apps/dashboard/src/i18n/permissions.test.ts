@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { currentLocale, setLocale, t } from "./t.js";
+import { expect, it, onTestFinished } from "vitest";
 import { PERMISSION_TEXT } from "./permissions.js";
 import { catalogues, en, es } from "./strings.js";
 
@@ -102,3 +103,16 @@ it.each([
     expect(catalogue["permission.sale.refund.help"]).not.toContain(refund);
   },
 );
+
+it("distinguishes system access from managing boxes and explains the other powers", () => {
+  const { label, help } = PERMISSION_TEXT["system.manage"];
+  expect(en[label]).toBe("Manage backups, updates and certificates");
+  expect(en[help!]).toContain("export the configuration");
+  expect(en[help!]).toContain("month closes");
+  const previous = currentLocale();
+  onTestFinished(() => setLocale(previous));
+  for (const locale of Object.keys(catalogues)) {
+    setLocale(locale);
+    expect(t("permission.node.manage.help"), locale).toContain(t(label));
+  }
+});

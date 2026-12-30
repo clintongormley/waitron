@@ -112,7 +112,7 @@ Si la finestra et demana que corregeixis l’hora a la caixa, corregeix-la a la 
 mateixa caixa i torna a obrir **Comprova l’hora**: la finestra torna a llegir l’hora de la caixa
 cada vegada que s’obre.
 
-Les persones que gestionen el sistema reben un avís quan s’ajusta el rellotge del servidor des
+Les persones que tenen **Gestiona les còpies de seguretat, les actualitzacions i els certificats** reben un avís quan s’ajusta el rellotge del servidor des
 d’una caixa. Si el servidor ho rebutja, la finestra n’explica el motiu a sobre dels botons i, quan
 tornar-ho a provar pot servir, ofereix **Torna a comprovar l’hora**.
 Si l’[arrencada](box-status.md#clock-at-start) del servidor acaba mentre la finestra és oberta, i internet ha confirmat l’hora del servidor, un membre del personal ja no pot ajustar el rellotge des d’una caixa:

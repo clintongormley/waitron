@@ -12,7 +12,8 @@ export const gl: Record<AeatCertificateKey, string> = {
     "Waitron non puido contactar co servizo de probas da AEAT.",
   "aeat_certificate.validate.other_taxpayer": "Este certificado corresponde a outro NIF.",
   "aeat_certificate.validate.revision_changed": "O certificado instalado cambiou.",
-  "aeat_certificate.validate.sign_in": "Inicia sesión con permiso para xestionar o sistema",
+  "aeat_certificate.validate.sign_in":
+    "Inicia sesión con «Xestiona as copias de seguridade, as actualizacións e os certificados»",
   "aeat_certificate.validate.authority":
     "Inicia sesión para validar este certificado. Pode cambiar a conta do panel.",
 

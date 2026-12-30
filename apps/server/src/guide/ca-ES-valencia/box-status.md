@@ -14,7 +14,7 @@ En la pantalla del servidor, el tauler mostra **Obri-ho en el telèfon** quan gu
 En la pantalla del servidor només pots previsualitzar i guardar un informe de problema nou si has iniciat la sessió, tens connexió i pots guardar informes. No el pots baixar des d’allí.
 
 Obri **Sistema → Estat del servidor**, just a sobre de **Diagnòstics**. Només veuràs la pàgina
-si pots gestionar el sistema. S’actualitza aproximadament cada 15 segons. La pots deixar oberta,
+si tens **Gestiona les còpies de seguretat, les actualitzacions i els certificats**. S’actualitza aproximadament cada 15 segons. La pots deixar oberta,
 però les actualitzacions automàtiques no compten com a activitat i la sessió pot caducar.
 
 En un servidor substituït només veus Rellotge, Espai al disc i Xarxa, sense pestanyes. Pots reiniciar un servidor substituït. No ofereix **Allibera** ni permet canviar la xarxa wifi.
@@ -379,7 +379,7 @@ mateix servidor i mostra l’hora del seu propi rellotge.**
 
 Cada vegada que el servidor ajusta el rellotge, la campana indica l’hora anterior, la nova i
 la diferència, per exemple un avanç de dos dies i tres hores. El servidor envia un
-[correu electrònic](box-status.md#emails) a qui gestiona el sistema. Si no pot confirmar el
+[correu electrònic](box-status.md#emails) a qui té **Gestiona les còpies de seguretat, les actualitzacions i els certificats**. Si no pot confirmar el
 canvi, l’avís mostra l’hora abans i després de l’intent. Si no pot guardar el canvi de seguida,
 per exemple perquè el disc està ple, i es reinicia abans de poder-lo guardar, no hi haurà avís
 ni correu per aquell canvi.
@@ -449,7 +449,7 @@ espera a cada arrencada. Pots confirmar l’hora, però no la pots corregir fins
 
 Quan el servidor pot consultar el servici d’hora, veus **Sincronitzat amb l’hora d’internet** o **Sense sincronitzar amb l’hora d’internet**. Si el servici no respon, la fila diu **El servidor no pot saber si el seu rellotge està sincronitzat**.
 
-Quan el servici no manté el rellotge en hora, qui pot gestionar el sistema rep un avís només
+Quan el servici no manté el rellotge en hora, qui té **Gestiona les còpies de seguretat, les actualitzacions i els certificats** rep un avís només
 a la campana, sense correu. L’avís explica el motiu.
 
 - El servici està desactivat i res no manté el rellotge en hora.
@@ -475,7 +475,7 @@ incorrecta**.
 La campana no avisa dels rellotges dels dispositius.
 
 Sense sincronització, si dos dispositius o més coincidixen entre ells i diferixen més d’un
-minut del servidor, la campana avisa qui pot gestionar el sistema. Per exemple, si dos dispositius
+minut del servidor, la campana avisa qui té **Gestiona les còpies de seguretat, les actualitzacions i els certificats**. Per exemple, si dos dispositius
 marquen les 21:40 i el servidor marca les 21:10, veuràs les dos lectures a l’avís. Comprova la
 data i l’hora a **Estat del servidor**. El personal de les caixes no veu este avís.
 
@@ -483,7 +483,7 @@ Els dispositius mai no ajusten el rellotge del servidor pel seu compte.
 
 ## Correus sobre el servidor {#emails}
 
-Si pots gestionar el sistema i tens una adreça electrònica, el servidor t’envia un correu en
+Si tens **Gestiona les còpies de seguretat, les actualitzacions i els certificats** i tens una adreça electrònica, el servidor t’envia un correu en
 estos casos.
 
 - Pot ser que falten factures a l’Agència Tributària. Necessites un servidor de correu propi per a
@@ -552,7 +552,7 @@ compte**.
 Demana a les persones de la llista que registren la sortida abans de continuar.
 
 El paquet de recuperació conté la clau mestra que necessitaràs per a restaurar les dades.
-Si tens el permís **Gestiona el sistema**, pots imprimir-ne una altra còpia. Tria **Imprimix
+Si tens el permís **Gestiona les còpies de seguretat, les actualitzacions i els certificats**, pots imprimir-ne una altra còpia. Tria **Imprimix
 el paquet de recuperació** i introduïx la clau mestra.
 
 Si el principal té un servidor de reserva incorporat, tria **Traspassa al servidor de reserva**

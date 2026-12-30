@@ -31,7 +31,7 @@ If Waitron does not start, or stops by itself, the box shows a page that says so
 
 If the disk is full, look under **What is using the space** at the bottom of the page. The largest items come first.
 
-Open **System → Box status**, just above **Diagnostics**. Only people who can manage the system
+Open **System → Box status**, just above **Diagnostics**. Only people who have **Manage backups, updates and certificates**
 see it.
 
 The page reads the box again about every 15 seconds, so you can leave it open. These automatic
@@ -347,7 +347,7 @@ clock is the box's own.**
 Each time the box sets its clock, whoever or whatever set it, the bell has an alert saying so, with
 the time before and after and how far the clock moved, for example **The box's clock was set from
 Ana's device: moved forward 2 days and 3 hours, from 2026-10-21 18:40 to 2026-10-23 21:40.**, and the box
-[emails](box-status.md#emails) the people who manage the system. When the box tries to set its clock but
+[emails](box-status.md#emails) the people who have **Manage backups, updates and certificates**. When the box tries to set its clock but
 cannot confirm the change, the alert shows the time before and after the attempt. If the box
 cannot write the change down at once (a full disk, for example) and restarts before
 it can, that change has no alert and no email.
@@ -415,8 +415,7 @@ that part answers.
 
 When the box can read its time service, you see **In sync with internet time** or **Not in sync with internet time**. If the service does not answer, the row says **The box cannot tell if its clock is in sync**.
 
-When the service is not keeping the clock right, the bell warns the people who can manage the
-system. The warning comes by the bell only, not by email, and says why:
+When the service is not keeping the clock right, the bell warns the people who have **Manage backups, updates and certificates**. The warning comes by the bell only, not by email, and says why:
 
 - **The box's time service is switched off, so nothing keeps its clock right.**
 - **The box's time service is on but not running, so nothing keeps its clock right.**
@@ -442,7 +441,7 @@ device's time is wrong**, and the bell does not warn about
 the devices' clocks.
 
 Otherwise, when two or more devices agree with each other that the box's clock is more than a minute
-off, the bell warns the people who can manage the system: **2 devices
+off, the bell warns the people who have **Manage backups, updates and certificates**: **2 devices
 agree that the time is 2026-10-23 21:40, but the box's clock reads 2026-10-23 21:10. Check the box's
 date and time on the Box status page.** Staff on the tills see nothing for this.
 
@@ -450,7 +449,7 @@ Devices never set the box's clock by themselves.
 
 ## Emails about the box {#emails}
 
-The box emails everyone who can manage the system and has an email address when:
+The box emails everyone who has **Manage backups, updates and certificates** and has an email address when:
 
 - the tax agency may be missing invoices. You need your own mail server for this warning. If the
   box restarts, you may get the warning again or lose a warning still waiting to go out;
@@ -503,7 +502,7 @@ requested and what the card provider reported. Check the charge in the provider'
 
 ## Shut down this box {#shutdown}
 
-On a standalone main box that does not send backups to Waitron Cloud, you can shut down if backups are on and you have at least one saved destination. If you have a numbered backup key and no saved backup settings, you can download the backup. Open **Box status → Box** and choose **Shut down this box**. Enter your administrator password when prompted. If you need a password, set one in **Account settings** first. Ask the people listed to clock out before you continue. To print another copy of the recovery pack, which holds the master key you’ll need to restore, choose **Print the recovery pack** and type the master key, if you have **Manage the system** permission.
+On a standalone main box that does not send backups to Waitron Cloud, you can shut down if backups are on and you have at least one saved destination. If you have a numbered backup key and no saved backup settings, you can download the backup. Open **Box status → Box** and choose **Shut down this box**. Enter your administrator password when prompted. If you need a password, set one in **Account settings** first. Ask the people listed to clock out before you continue. To print another copy of the recovery pack, which holds the master key you’ll need to restore, choose **Print the recovery pack** and type the master key, if you have **Manage backups, updates and certificates** permission.
 
 On a main box with a joined spare, choose **Hand over to the spare** to open the **Servers** page and transfer service to the spare. Choose **Check and shut down** to pause selling until an administrator reopens the main box after you switch it back on. Leave both boxes on while Waitron checks the final backup and sends the final update to the spare. If this check pauses, read the reason and choose **Retry check** to try again. While the main box is off, the spare can report that it cannot reach the main box.
 

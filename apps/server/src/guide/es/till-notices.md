@@ -102,7 +102,7 @@ la hora de la propia caja.
 Si el diálogo te pide que corrijas la hora de la caja, corrígela en los ajustes de la propia caja y
 vuelve a abrir **Comprobar la hora**: el diálogo lee de nuevo la hora de la caja cada vez que se abre.
 
-Se avisa a quienes gestionan el sistema cuando el reloj del servidor se pone en hora desde una
+Se avisa a quienes tienen **Gestionar copias de seguridad, actualizaciones y certificados** cuando el reloj del servidor se pone en hora desde una
 caja. Si el
 servidor se niega, el diálogo dice por qué encima de sus botones y, cuando volver a intentarlo puede
 servir, ofrece **Comprobar otra vez**. Si el [arranque](box-status.md#clock-at-start) del servidor termina con el

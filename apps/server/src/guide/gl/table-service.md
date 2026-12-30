@@ -652,7 +652,7 @@ que amosa este servidor.
 Nun dispositivo que nunca confiou no servidor, o navegador pode avisarte da conexión antes de
 que se abra o punto de venda. Para chegar á páxina de instalación do certificado, abre `http://` seguido
 do enderezo IP do servidor e de `/setup/trust`, por exemplo `http://192.168.1.20/setup/trust`.
-Se o servidor está conectado por cable, unha persoa que poida xestionar o sistema atopará o
+Se o servidor está conectado por cable, unha persoa que teña **Xestiona as copias de seguridade, as actualizacións e os certificados** atopará o
 enderezo a carón de **Conexión por cable** en **Rede**, en [Estado do servidor](box-status.md#network).
 Tamén funciona `http://waitron.local/setup/trust` se o dispositivo recoñece ese nome. Se tes
 unha VPN activada no dispositivo, desactívaa porque pode impedir que se abra a páxina. Tes máis

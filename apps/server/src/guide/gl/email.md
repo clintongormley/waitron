@@ -16,7 +16,7 @@ ou **Cambia o servidor de correo**, introduce os axustes do provedor e envía un
 gardar. Se cambias un servidor con autenticación, volve introducir os datos de acceso.
 Waitron nunca amosa o contrasinal gardado. Para abrir **Correo electrónico** precisas
 **Xestiona os datos do persoal**. Para a sección **Servidor de correo** tamén precisas
-**Xestiona o sistema**.
+**Xestiona as copias de seguridade, as actualizacións e os certificados**.
 
 Tanto as mensaxes que envías polo servidor gardado como a proba desta páxina levan
 o nome do local xunto ao enderezo do remitente. Se a páxina indica que o enderezo gardado

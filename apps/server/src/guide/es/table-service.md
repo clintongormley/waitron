@@ -613,8 +613,7 @@ Antes de eliminar un certificado, compara su nombre y su huella con los que mues
 En un dispositivo que nunca ha confiado en el servidor, el navegador puede avisar de la conexión
 antes de que la caja pueda abrirse. Abre en su lugar `http://` seguido de la dirección IP del
 servidor y `/setup/trust`, por ejemplo `http://192.168.1.20/setup/trust`, para llegar a la página
-que instala su certificado. Si el servidor está conectado por cable, quien puede gestionar el
-sistema encuentra su dirección junto a **Cable** en **Red** dentro de
+que instala su certificado. Si el servidor está conectado por cable, quien tiene **Gestionar copias de seguridad, actualizaciones y certificados** encuentra su dirección junto a **Cable** en **Red** dentro de
 [Estado del servidor](box-status.md#network). `http://waitron.local/setup/trust` también funciona
 si el dispositivo encuentra ese nombre, pero una VPN activada en el dispositivo puede impedir
 abrirlo, así que desactívala; [Servidores](servers.md) lo explica.
