@@ -99,9 +99,7 @@ export function mountBillReopenApi(
           await holdReceiptDiscountsAgain(tx, id);
           // Read before the commit, so an answer that cannot be read leaves the bill closed.
           const bill = await readBill(tx, cfg, id, partyId);
-          return partyId === null || (await readBillsOffTable(tx, [id])).has(id)
-            ? { ...bill, atTable: false }
-            : bill;
+          return (await readBillsOffTable(tx, [id])).has(id) ? { ...bill, atTable: false } : bill;
         }),
       );
       return c.json(answer);

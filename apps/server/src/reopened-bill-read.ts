@@ -191,7 +191,6 @@ export async function removableDiscounts(tx: Transaction, billId: string) {
 export async function readBillsOffTable(
   tx: Transaction,
   billIds: readonly string[],
-  scope: "finishedTables" | "all" = "finishedTables",
 ): Promise<Map<string, { paidAt: string | null }>> {
   if (billIds.length === 0) return new Map();
   const rows = await tx
@@ -203,10 +202,7 @@ export async function readBillsOffTable(
       and(
         inArray(workingOrders.id, [...billIds]),
         isNull(billReopenings.closedAt),
-        or(
-          eq(parties.state, "closed"),
-          scope === "all" ? isNull(workingOrders.partyId) : undefined,
-        ),
+        or(eq(parties.state, "closed"), isNull(workingOrders.partyId)),
       ),
     );
   return new Map(rows.map(({ id, paidAt }) => [id, { paidAt }]));

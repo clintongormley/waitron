@@ -271,7 +271,7 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
   const earlierDay = earlierBusinessDayCheck(await readVenueClock(tx), now);
   const ids = raw.map((row) => row.id);
   const reopened = await readReopenedInvoices(tx, ids);
-  const offTables = await readBillsOffTable(tx, ids, "all");
+  const offTables = await readBillsOffTable(tx, ids);
   return raw.map((stored) => {
     const invoice = reopened.get(stored.id);
     const offTable = offTables.get(stored.id);

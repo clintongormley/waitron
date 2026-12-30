@@ -415,34 +415,31 @@ describe("× pressed on a till that has not read the bill since", () => {
     return removeDiscount(bill.tabId, discount!, seen);
   }
 
-  it("is refused on a finished table's bill once money was refunded, so the bill does not owe it", async () => {
+  it("takes the discount off a finished table after a refund and collects the difference", async () => {
     const bill = await finished();
-
-    expect(await refundedSince(bill)).toMatchObject({
-      status: 409,
-      json: { code: "working_order.out_of_date" },
-    });
-
+    ok(await refundedSince(bill));
+    expect(heldDiscounts(bill.tabId)).toEqual([]);
     const after = ok(await reopening(bill.tabId));
-    expect(after).toMatchObject({
-      bill: { total: "38.00", overpaid: "6.00", stillOwed: "-6.00" },
-      removable: [],
-    });
-    expect(heldDiscounts(bill.tabId)).toHaveLength(1);
+    expect(after).toMatchObject({ bill: { total: "48.00", stillOwed: "4.00" } });
+    expect(after.bill).not.toHaveProperty("overpaid");
+    await pay(bill.tabId, "cash", "4.00");
+    expect(ok(await reopening(bill.tabId))).toMatchObject({ reopened: false });
   });
 
-  it("takes a discount of the receipt's own off a finished table's bill, which then owes it", async () => {
+  it("takes a discount of the receipt's own off a finished table's bill, and pays the balance", async () => {
     const party = await seatedWith(venue, "Octopus", "Croquettes", TORTE);
-    ok(await discountDish(party.tabId, "Octopus", "5.00"));
+    ok(await discountDish(party.tabId, "Octopus", "9.00"));
     ok(await serve(venue, party, party.tabId));
-    await pay(party.tabId, "card", "43.00");
+    await pay(party.tabId, "card", "39.00");
     await finishTable(venue, party);
     await reopen(party.tabId);
 
     const [own] = heldDiscounts(party.tabId);
     ok(await removeDiscount(party.tabId, own!));
     expect(heldDiscounts(party.tabId)).toEqual([]);
-    expect(ok(await reopening(party.tabId))).toMatchObject({ bill: { stillOwed: "5.00" } });
+    expect(ok(await reopening(party.tabId))).toMatchObject({ bill: { stillOwed: "9.00" } });
+    await pay(party.tabId, "cash", "9.00");
+    expect(ok(await reopening(party.tabId))).toMatchObject({ reopened: false });
   });
 
   it("takes the discount off a bill at its table, where Pay takes what is then owed", async () => {

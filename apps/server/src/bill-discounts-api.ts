@@ -27,7 +27,6 @@ import type { Logger } from "./logger.js";
 import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
-import { readBillsOffTable, removableDiscounts } from "./reopened-bill-read.js";
 import { discountTakeOff, readDiscountTakingOff } from "./reopening-discount-take-off.js";
 import { keepTakeOff } from "./reopening-take-offs.js";
 import { requestCfg } from "./request-config.js";
@@ -60,8 +59,7 @@ import "./errors.js";
  * discount, every row given with it, off a bill that is open with no sale or reopened, or placed
  * with no sale. A Remove sent again under its
  * submission id is answered as it was the first time. One naming a discount the bill no longer
- * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again; so is
- * one {@link removableDiscounts} bars off the table.
+ * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again.
  * A Remove that would take another held discount past its limit needs an approver's PIN, as the
  * comp window's discount would (`adjustment.approval_required`, naming those discounts).
  */
@@ -187,10 +185,7 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
   const named = bill!.held.get(discountId)!;
-  const refundedSince =
-    (await readBillsOffTable(tx, [orderId])).has(orderId) &&
-    !(await removableDiscounts(tx, orderId)).includes(discountId);
-  if (refundedSince || revision !== expectedRevision) {
+  if (revision !== expectedRevision) {
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
   await requireOrderBillEditor(tx, orderId, { operatorId: personId, expectedEdit });
