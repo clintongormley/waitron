@@ -1053,6 +1053,24 @@ describe("what closing a reopened bill may file that no other correction may (A1
         });
       }
 
+      it.each(["spent elsewhere", "only here", "cash", "unlinked"])(
+        "reverses a booking deduction only with proof it was spent elsewhere (%s)",
+        async (kind) => {
+          const advance = await paidOnAccount("18.18", "1.82", "20.00");
+          const meal = () => dayClose([advance], { base: "8.18", gross: "9.00" }, [null], []);
+          const { bill, change } = await meal();
+          if (kind !== "unlinked")
+            await payment(bill.billId, advance, 2000, kind === "cash" ? "cash" : "booking_advance");
+          if (kind !== "only here") await meal();
+          if (kind === "spent elsewhere")
+            expect(await filedAsReopening(bill, change)).toMatchObject({
+              total: 2000,
+              restatedTotal: 2500,
+            });
+          else expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
+        },
+      );
+
       it("takes the bill's own advance off again, whole", async () => {
         const { bill, cut, raised } = await cutToNothing();
         await paidOn(bill.billId, cut);

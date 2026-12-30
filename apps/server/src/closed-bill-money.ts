@@ -4,6 +4,7 @@ import {
   receivedBeforeTip,
   workingOrders,
   billPayments,
+  advanceUsedElsewhereSql,
   correctivesOf,
   invoiceCorrections,
   refunds as refundRows,
@@ -276,7 +277,9 @@ function overBillSql(sale: SQL, less: SQL): SQL {
   return sql`max(0, min(
           av.total + coalesce((select sum(ac.total) from sales ac
             where ${correctivesOf(sql`ac`, sql`av.id`)}), 0) - ${less},
-          case when ap.method = 'booking_advance' then ap.applied else av.total end)
+          case when ap.method <> 'booking_advance' then av.total
+            when ${advanceUsedElsewhereSql(sql`av.id`, sql`ap.working_order_id`)} is not null then 0
+            else ap.applied end)
         + coalesce((select sum(dl.line_gross) from sale_lines dl
           cross join sales dc on dc.id = dl.sale_id
           left join returned_sale_bills db on db.sale_id = dc.id

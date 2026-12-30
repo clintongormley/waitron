@@ -17,6 +17,7 @@ import {
   invoiceCorrections,
   invoiceSeries,
   standingDocumentId,
+  advanceUsedElsewhereSql,
   standingDeduction,
   returnedRows,
   sales,
@@ -298,6 +299,10 @@ export async function readBillAdvances(
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
+      spentElsewhere: sql<number>`case when ${billPayments.method} = 'booking_advance'
+        and exists (select 1 from bill_reopenings br where br.working_order_id = ${billPayments.workingOrderId})
+        then ${advanceUsedElsewhereSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`)} is not null
+        else 0 end`,
       deducted: sql<number>`exists (select 1 from sales own
         where own.working_order_id = ${billPayments.workingOrderId}
           and ${standingDeduction(sql`own.id`, sql`${sales.id}`)} < 0)`,
@@ -377,7 +382,10 @@ export async function readBillAdvances(
     .groupBy(refunds.saleId);
 
   for (const advance of advances) {
-    const { groups, gross } = keptCredit(advance, own.get(advance.saleId)!);
+    const { groups, gross } = keptCredit(
+      advance.spentElsewhere ? { ...advance, applied: 0, kept: 0 } : advance,
+      own.get(advance.saleId)!,
+    );
     // Once the advance's receipt is made a full invoice, the payer holds that invoice: it names
     // the ticket, while the money stays keyed on the receipt.
     const paper =
@@ -416,8 +424,9 @@ export async function readBillAdvances(
       },
       // A backed-out advance stands at zero, yet what is left on its payment pays the invoice that
       // took it off.
-      left:
-        compareDecimal(gross, ZERO) === 0
+      left: advance.spentElsewhere
+        ? ZERO
+        : compareDecimal(gross, ZERO) === 0
           ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,

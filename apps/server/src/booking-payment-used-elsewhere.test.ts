@@ -284,3 +284,39 @@ it("charges and files the meal when each box refunded half the booking payment",
   expect((await advances.filedAs(await advances.restId(billId))).total).toBe("5.00");
   expect(await filed(now)).toBe("5.00");
 });
+
+it.each(["cash", "day close"])(
+  "counts no booking money spent elsewhere on reopening (%s)",
+  async (finish) => {
+    const { now, old, billId, mia } = await paidThere();
+    await answerNotPaid(now, billId);
+    on(now).ok(await take(now, billId, mia));
+    await returnedTo(now, old);
+    await cash(now, billId, "5.00");
+    papersGone(now);
+    const { reopen, onAdvance, listed, nextDayClose } = on(now);
+    await reopen(billId);
+    expect((await onAdvance.balance(billId)).outstanding).toBe("10.00");
+    expect(await offered(now, billId)).toEqual([]);
+    if (finish === "cash") {
+      await cash(now, billId, "10.00");
+      expect(on(now).billOf(billId).status).toBe("settled");
+      expect(await listed(billId)).toBe(0);
+      expect(await onAdvance.balance(billId)).toMatchObject({
+        total: "15.00",
+        outstanding: "0.00",
+        overpaid: "0.00",
+      });
+    } else {
+      await newDayCloseJob(now.venue, { at: (await nextDayClose()).at }).pass();
+      expect(await listed(billId)).toBe(0);
+      expect(await onAdvance.balance(billId)).toMatchObject({
+        status: "settled",
+        total: "15.00",
+        outstanding: "10.00",
+        overpaid: "0.00",
+      });
+    }
+    expect(await filed(now)).toBe("30.00");
+  },
+);
