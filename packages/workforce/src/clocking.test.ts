@@ -1,3 +1,4 @@
+import { readPersonHours } from "./hours-reads.js";
 import { CORE_MIGRATIONS, captureError, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -301,7 +302,7 @@ describe("workSummary", () => {
   });
 });
 
-it("uses paid breaks in planned versus actual totals", async () => {
+it("uses paid breaks in Hours totals", async () => {
   const personId = await freshPerson("Paid break worker");
   for (const [kind, at] of [
     ["clockIn", "09:00"],
@@ -310,12 +311,17 @@ it("uses paid breaks in planned versus actual totals", async () => {
     ["clockOut", "15:40"],
   ] as const)
     await run((tx) => backend[kind](tx, event(personId, `2026-01-05T${at}:00Z`)));
-  const rows = await run((tx) =>
-    backend.getPlannedVsActual(
+  const hours = await run((tx) =>
+    readPersonHours(
       tx,
-      { period: { start: "2026-01-05", end: "2026-01-06" } },
+      {
+        personId,
+        selection: { kind: "month", date: "2026-01-05" },
+        clock: { timeZone: "UTC", dayCutover: "06:00", cutoverChanges: [] },
+        now: new Date("2026-12-31T12:00Z"),
+      },
       { thresholdMinutes: 300, allowanceMinutes: 20, splitGapMinutes: 90 },
     ),
   );
-  expect(rows.find((row) => row.personId === personId)!.workedMinutes).toBe(400);
+  expect(hours.workedMinutes).toBe(400);
 });

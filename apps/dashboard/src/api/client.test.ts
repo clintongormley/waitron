@@ -1237,29 +1237,6 @@ describe("DashboardApi — approvals", () => {
   });
 });
 
-describe("DashboardApi — planned vs actual", () => {
-  it("getPlannedVsActual GETs the planned-vs-actual route with from/to", async () => {
-    const rows = [
-      {
-        personId: "p1",
-        workDate: "2026-03-02",
-        plannedMinutes: 240,
-        workedMinutes: 225,
-        lateMinutes: 15,
-        noShow: false,
-        unplanned: false,
-      },
-    ];
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(rows));
-    const api = new DashboardApi("", fetchImpl);
-    expect(await api.getPlannedVsActual("2026-03-02", "2026-03-09")).toEqual(rows);
-    expect(fetchImpl).toHaveBeenCalledWith(
-      "/management-api/planned-vs-actual?from=2026-03-02&to=2026-03-09",
-      { method: "GET", credentials: "include", signal: expect.any(AbortSignal) },
-    );
-  });
-});
-
 describe("DashboardApi — whoami + my schedule (staff self-service)", () => {
   it("getMe GETs the whoami route and returns the session and venue identity", async () => {
     const body = {

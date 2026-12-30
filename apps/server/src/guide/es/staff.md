@@ -476,15 +476,6 @@ aprobar**. Abre el mismo día para ver la solicitud. Si el panel indica que tus 
 cierra el editor y vuelve a pulsar **Corregir mis horas** antes de enviarla. Si un responsable te
 envía un cambio, responde en **Comprueba tus horas** o **Mis horas** en el TPV, o en **Mis horas** en el panel.
 
-## Compara el tiempo previsto con el real {#planned-actual}
-
-Abre **Previsto vs real** en el menú lateral del panel. Usa las flechas para cambiar de semana
-y **Hoy** para volver a la semana actual. Pulsa
-el encabezado de una columna para ordenar las filas. Usa **Personalizar columnas** para cambiar
-su orden u ocultar **Avisos**.
-
-Si ves cero minutos trabajados, consulta **Avisos** antes de preguntar por una ausencia. Un turno en curso o unas horas pendientes de aprobación también pueden mostrar cero minutos.
-
 ## Aprobar los días terminados {#approve-hours}
 
 En tu caja, abre **Más** y elige **Horas por aprobar** o **Por aprobar**. El número indica las solicitudes, los
@@ -544,9 +535,11 @@ termina al día siguiente, búscalo en el mes en que empezó.
 
 **Todo el personal** se abre con **Solo diferencias** activado. Desactívalo para ver también los turnos que coinciden con el cuadrante.
 Elige a una persona para comparar las horas trabajadas con las previstas y ver cada día hasta hoy, incluso los días sin turno.
+**Horas** compara cada turno con el cuadrante. Señala a quien no se presentó y los turnos fuera del cuadrante. Solo marca un turno como **Fuera del cuadrante** si esa persona tiene algún turno publicado ese mes. También señala las entradas con al menos 10 minutos de retraso, las salidas con al menos 10 minutos de antelación y los turnos que duran al menos 10 minutos más de lo previsto. Los descansos no cuentan como diferencias.
 
 En **Horas**, abre una jornada para revisar los fichajes.
 Si la jornada ha terminado y los fichajes son correctos, pulsa **Aprobar**. Pulsa **Editar** para proponer un cambio. Para abrir la jornada o **Editar** en otra pestaña, haz clic con Ctrl (Cmd en Mac).
+Resuelve las solicitudes y los desacuerdos en **Aprobaciones**.
 
 Si tu cuenta tiene una dirección de correo y [el correo está configurado](email.md#set-up), recibirás
 un recordatorio el día anterior al cierre si faltan fichajes por revisar o hay solicitudes

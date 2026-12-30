@@ -182,7 +182,6 @@ import { VENUE_SETTINGS_TABS, TAB_LABELS } from "./screens/venue-settings-screen
 import type { VenueSettingsPanel, VenueSettingsTab } from "./screens/venue-settings-screen.js";
 import { CORE_SETTINGS_PANELS, coreSettingsPanels } from "./screens/venue-settings-panels.js";
 import { teamNav, renderApprovals, mayApproveHours } from "./dashboard-app-team.js";
-import "./screens/planned-actual-screen.js";
 import "./screens/purchases-screen.js";
 import "./screens/devices-screen.js";
 import "./screens/printers-screen.js";
@@ -3835,10 +3834,6 @@ export class DashboardApp extends LitElement {
           this.#enabledModules,
           this.#sessionPermissions,
         );
-      case "planned-actual":
-        return html`<dashboard-planned-actual-screen
-          .api=${this.api}
-        ></dashboard-planned-actual-screen>`;
       case "purchases":
         return html`<dashboard-purchases-screen .api=${this.api}></dashboard-purchases-screen>`;
       case "devices":

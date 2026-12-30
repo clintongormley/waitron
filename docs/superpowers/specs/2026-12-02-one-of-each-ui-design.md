@@ -1,5 +1,7 @@
 # One of each in the interface — design
 
+**30 December 2026.** See [One Hours page, part 6](../plans/2026-12-30-a2677-hours.md#6-retire-planned-vs-actual) for the replacement of Planned vs actual.
+
 Status: the split, the order and the five measures below were decided with the owner on 2026-12-02
 ("go"). Each design round adds its own decisions here, or in a spec of its own linked from here.
 Anything marked "builder's call" or "my call" is not the owner's.

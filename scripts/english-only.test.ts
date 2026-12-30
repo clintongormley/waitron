@@ -314,7 +314,6 @@ describe("kept files", () => {
       "apps/dashboard/src/screens/payments-screen.delete.test.ts",
       "apps/dashboard/src/screens/payments-screen.held.test.ts",
       "apps/dashboard/src/screens/payments-screen.test.ts",
-      "apps/dashboard/src/screens/planned-actual-screen.test.ts",
       "apps/dashboard/src/screens/printers-screen.assignments.test.ts",
       "apps/dashboard/src/screens/printers-screen.bluetooth.test.ts",
       "apps/dashboard/src/screens/printers-screen.calibration.test.ts",

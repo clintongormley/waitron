@@ -111,17 +111,6 @@ export const catalanHours = {
   "approvals.day_approved": "Jornada aprovada: {name}, {day}.",
   "approvals.days_approved": "{n} jornades aprovades.",
   "approvals.change_sent": "Canvi enviat a {name}: {day}.",
-  "planned.person": "Persona",
-  "planned.day": "Dia",
-  "planned.planned": "Planificat",
-  "planned.worked": "Treballat",
-  "planned.late": "Retard",
-  "planned.flags": "Avisos",
-  "planned.no_show": "No s’ha presentat",
-  "planned.unplanned": "Sense planificar",
-  "planned.empty": "Aquesta setmana no hi ha hores planificades ni treballades.",
-  "planned.loading": "S’estan carregant les hores planificades i treballades…",
-  "planned.load_failed": "No s’han pogut carregar les hores planificades i treballades.",
   "myschedule.load_failed": "No s’ha pogut carregar el teu horari.",
   "myschedule.shifts_title": "Els meus propers torns",
   "myschedule.shifts_empty": "No tens cap torn proper",
@@ -149,7 +138,6 @@ export const catalanHours = {
   "attendance.overtaken": hoursText("ca-ES", "attendance.overtaken"),
   "attendance.uncertain": hoursText("ca-ES", "attendance.uncertain"),
   "attendance.retry_read": hoursText("ca-ES", "attendance.retry_read"),
-  "planned.title": catalanSignInAndShell["nav.planned_actual"],
   "myschedule.title": catalanSignInAndShell["nav.my_schedule"],
 };
 
@@ -177,7 +165,6 @@ export const valencianHours = {
   "attendance.automatic_counted":
     "Esta eixida automàtica ja compta per a les hores de la persona treballadora.",
   "attendance.request_stale": "Les teues hores han canviat.",
-  "planned.empty": "Esta setmana no hi ha hores planificades ni treballades.",
   "myschedule.shifts_title": "Els meus pròxims torns",
   "myschedule.shifts_empty": "No tens cap torn pròxim",
   "myschedule.cover_title": "Oferix un torn a algú de l’equip",

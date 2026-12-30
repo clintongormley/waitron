@@ -1,3 +1,4 @@
+import { readPersonHours } from "./hours-reads.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
@@ -162,8 +163,15 @@ it("does not lose a correction that moves an end outside the requested window", 
   const ids = await correct(target, "2026-02-02T18:00:00Z");
   const summary = await run((tx) => backend.workSummary(tx, { personId, period: january }, rules));
   expect(summary.workedMinutes).toBe(40860);
-  const actual = await run((tx) => backend.getPlannedVsActual(tx, { period: january }));
-  expect(actual.find((r) => r.personId === personId)?.workedMinutes).toBe(40860);
+  const actual = await run((tx) =>
+    readPersonHours(tx, {
+      personId,
+      selection: { kind: "month", date: january.start },
+      clock: { timeZone: "UTC", dayCutover: "06:00", cutoverChanges: [] },
+      now: new Date("2026-12-31T12:00Z"),
+    }),
+  );
+  expect(actual.workedMinutes).toBe(40860);
   const record = await query();
   expect(record.sessions[0]!.workedMinutes).toBe(40860);
   expect(record.entries.map((e) => e.entry.entryId)).toContain(ids.answer);

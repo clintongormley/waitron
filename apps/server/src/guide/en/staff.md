@@ -451,14 +451,6 @@ Say why, then choose **Send for approval**. Open the same day to see the request
 says your hours changed, close the editor and choose **Fix my hours** again before sending. If a manager sends you a change, answer it in **Check your
 times** or **My hours** on the till, or in the dashboard’s **My hours**.
 
-## Compare planned and worked time {#planned-actual}
-
-Open **Planned vs actual** under **Team**. Use the arrows to move one week at a time
-and **Today** to return to this week. Select a column heading to
-sort the rows. Use **Customise columns** to reorder the columns or hide **Flags**.
-
-If you see zero worked minutes, check **Flags** before you follow up. A shift still in progress or times awaiting approval can also show zero minutes.
-
 ## Approve finished days {#approve-hours}
 
 On your till, open **More** and choose **Hours to approve** or **To approve**. The number shows how many requests, disputes
@@ -516,10 +508,12 @@ shift, look in the month when the shift started.
 
 **Everyone** opens with **Only differences** on. Turn it off to see shifts that match the rota too.
 Choose a person to compare worked and planned hours and see every day through today, even days without a shift.
+**Hours** compares each shift with the rota. It marks no-shows and shifts that are not on the rota. It marks a shift as **Not on the rota** only if the person who worked it has a published shift that month. It also marks arrivals at least 10 minutes late, departures at least 10 minutes early and shifts at least 10 minutes longer than planned. Breaks don’t count as differences.
 
 Open a day in **Hours** to check the times.
 If the day has finished and the times are right, choose **Approve**. Choose **Edit** to propose a change. Ctrl-click the day or **Edit**
 (Cmd-click on a Mac) to open it in another tab.
+Decide requests and disputes in **Approvals**.
 
 If your account has an email address and [email is set up](email.md#set-up), you receive a reminder
 the day before close when the month has missing times to check or requests waiting for review.

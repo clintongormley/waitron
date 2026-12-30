@@ -3,23 +3,18 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { nowIso, withTransaction } from "@waitron/db";
+import { withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
-import { absences, rosterVersions, shiftSwaps, shifts, WorkforceBackend } from "@waitron/workforce";
+import { absences, shiftSwaps, shifts, WorkforceBackend } from "@waitron/workforce";
 import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { Logger } from "./logger.js";
 import { mountWorkforceApi } from "./workforce-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import "./errors.js";
 
-/**
- * The workforce write group's `schedule.manage` gate, swept over EVERY route of each write group with
- * a staff cookie (the sibling `workforce-api.test.ts` refuses one route per group), plus what a decide
- * writes and a populated planned-vs-actual row, each read back THROUGH the route.
- */
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
@@ -134,7 +129,7 @@ async function seedRequestedAbsence(personId: string): Promise<string> {
   return r!.id;
 }
 
-describe("Workforce API — the schedule.manage gates, the decider columns, planned-vs-actual", () => {
+describe("Workforce API — the schedule.manage gates, the decider columns", () => {
   it("refuses every roster write route to a staff-role session — 403 authorization.not_permitted", async () => {
     const { staffCookie } = await setupVenue();
     const app = mountApp();
@@ -236,9 +231,7 @@ describe("Workforce API — the schedule.manage gates, the decider columns, plan
     expect(decidedAbs.rows[0]!.decided_by_person_id).toBe(a.personId);
   });
 
-  it("refuses the swap + absence + planned-vs-actual routes to a staff-role session — 403", async () => {
-    // Three separate gate mechanisms stand behind these five routes: the shared `gated` helper and the
-    // inline swap-decide and absence-decide composes.
+  it("refuses the swap + absence routes to a staff-role session — 403", async () => {
     const { staffCookie } = await setupVenue();
     const app = mountApp();
     const missing = "00000000-0000-0000-0000-000000000000";
@@ -260,55 +253,5 @@ describe("Workforce API — the schedule.manage gates, the decider columns, plan
         decision: "approved",
       }),
     );
-    await expect403(
-      await send(
-        app,
-        "GET",
-        "/management-api/planned-vs-actual?from=2026-03-02&to=2026-03-09",
-        staffCookie,
-      ),
-    );
-  });
-
-  it("assembles the venue's planned-vs-actual", async () => {
-    // Seed one shift on a PUBLISHED roster version — the planned side is published-only, so a
-    // null-version draft would be excluded — and assert it comes back as a no-show. The windowing and
-    // scoping logic itself is covered in `workforce-api.test.ts`.
-    const v = await setupVenue();
-    // `published_at` is a text column, and `nowIso()` is the canonical spelling its writers use.
-    const [version] = await suite.db
-      .insert(rosterVersions)
-      .values({
-        periodStart: "2026-03-02",
-        periodEnd: "2026-03-08",
-        status: "published",
-        publishedAt: nowIso(),
-      })
-      .returning({ id: rosterVersions.id });
-    await suite.db.insert(shifts).values({
-      personId: v.personId,
-      startsAt: "2026-03-02T09:00:00Z",
-      startsOffsetMinutes: 0,
-      endsAt: "2026-03-02T13:00:00Z",
-      endsOffsetMinutes: 0,
-      rosterVersionId: version!.id,
-    });
-    const res = await send(
-      mountApp(),
-      "GET",
-      "/management-api/planned-vs-actual?from=2026-03-02&to=2026-03-09",
-      v.managerCookie,
-    );
-    expect(res.status).toBe(200);
-    const rows = (await res.json()) as {
-      personId: string;
-      workDate: string;
-      noShow: boolean;
-      plannedMinutes: number;
-    }[];
-    const row = rows.find((r) => r.personId === v.personId && r.workDate === "2026-03-02");
-    expect(row).toBeDefined();
-    expect(row!.noShow).toBe(true);
-    expect(row!.plannedMinutes).toBe(240);
   });
 });

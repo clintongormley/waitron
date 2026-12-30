@@ -84,7 +84,6 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     getRoster: vi.fn().mockResolvedValue({ version: null, shifts: [] }),
     listPendingSwaps: vi.fn().mockResolvedValue([]),
     listPendingAbsences: vi.fn().mockResolvedValue([]),
-    getPlannedVsActual: vi.fn().mockResolvedValue([]),
     listPurchaseInvoices: vi.fn().mockResolvedValue([]),
     listTables: vi.fn().mockResolvedValue([]),
     listDevices: vi.fn().mockResolvedValue([]),

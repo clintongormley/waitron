@@ -200,6 +200,8 @@ export function removeOldInvitationDetails(url: URL): boolean {
 
 export function movedDashboardPage(screen: string | null) {
   switch (screen) {
+    case "planned-actual":
+      return { screen: "hours", view: null };
     case "time-corrections":
       return { screen: "approvals", view: null };
     case "periods":

@@ -1,7 +1,9 @@
+import { readPeriodEntries } from "./record-reads.js";
+import { projectWorkSessions } from "./projection.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { sql } from "drizzle-orm";
 import { StatementSync } from "node:sqlite";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
@@ -13,7 +15,7 @@ import { appendToChain, readChain } from "./chain.js";
 import { verifyChain } from "./chain-hash.js";
 import { recordEntryById } from "./corrections.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
-import { readPersonHours } from "./hours-reads.js";
+import { readManagerHours, readPersonHours } from "./hours-reads.js";
 const backend = new WorkforceBackend(),
   origin = jobOrigin("dashboard");
 let personId: string, other: string, nodeId: string, target: string;
@@ -25,25 +27,25 @@ const event = (subject: string, at: string) => ({
   origin,
 });
 const suite = useVenueDb({
-  resetPerTest: false,
   migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS],
-  setup: async (db) => {
-    await seedTaxpayer(db);
-    await seedFixtureVenue(db);
-    nodeId = await seedNode(db);
-    personId = await seedPerson(db, "Worker");
-    other = await seedPerson(db, "Other");
-    await withTransaction(db, async (tx) => {
-      for (const person of [personId, other])
-        for (let day = 1; day <= 4; day++) {
-          const date = `2026-01-0${day}`;
-          await backend.clockIn(tx, event(person, `${date}T09:00:00Z`));
-          await backend.clockOut(tx, event(person, `${date}T17:00:00Z`));
-        }
-    });
-    target = db.execute<{ id: string }>(sql`select id from time_entries where sequence_no = 8`)
-      .rows[0]!.id;
-  },
+});
+beforeEach(async () => {
+  const db = suite.db;
+  await seedTaxpayer(db);
+  await seedFixtureVenue(db);
+  nodeId = await seedNode(db);
+  personId = await seedPerson(db, "Worker");
+  other = await seedPerson(db, "Other");
+  await withTransaction(db, async (tx) => {
+    for (const person of [personId, other])
+      for (let day = 1; day <= 4; day++) {
+        const date = `2026-01-0${day}`;
+        await backend.clockIn(tx, event(person, `${date}T09:00:00Z`));
+        await backend.clockOut(tx, event(person, `${date}T17:00:00Z`));
+      }
+  });
+  target = db.execute<{ id: string }>(sql`select id from time_entries where sequence_no = 8`)
+    .rows[0]!.id;
 });
 async function timeRows<T>(body: () => Promise<T>) {
   const all = StatementSync.prototype.all,
@@ -256,8 +258,19 @@ it("keeps a week's reads bounded on a year of clock history", async () => {
       ),
     ),
   );
+  const everyone = await timeRows(() =>
+    withTransaction(suite.db, (tx) =>
+      readManagerHours(tx, {
+        selection: { kind: "week", date: period.start },
+        clock: { timeZone: "UTC", dayCutover: "06:00", cutoverChanges: [] },
+        now: new Date("2026-01-05T12:00:00Z"),
+      }),
+    ),
+  );
+  expect(everyone.result.people.find((p) => p.personId === worker)?.hours.workedMinutes).toBe(3420);
+  expect(everyone.rows).toBeLessThanOrEqual(56);
   const comparison = await timeRows(() =>
-    withTransaction(suite.db, (tx) => backend.getPlannedVsActual(tx, { period })),
+    withTransaction(suite.db, (tx) => readPeriodEntries(tx, { period })),
   );
   const hours = await timeRows(() =>
     withTransaction(suite.db, (tx) =>
@@ -272,8 +285,11 @@ it("keeps a week's reads bounded on a year of clock history", async () => {
 
   expect(summary.result.workedMinutes).toBe(3420);
   expect(
-    comparison.result
-      .filter((row) => row.personId === worker)
+    projectWorkSessions(comparison.result)
+      .filter(
+        (row) =>
+          row.personId === worker && row.workDate >= period.start && row.workDate < period.end,
+      )
       .reduce((minutes, row) => minutes + row.workedMinutes, 0),
   ).toBe(3420);
   expect(hours.result.workedMinutes).toBe(3420);

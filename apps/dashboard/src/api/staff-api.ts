@@ -162,15 +162,6 @@ export interface PendingAbsence {
   createdAt: string;
 }
 
-export interface PlannedVsActualRow {
-  personId: string;
-  workDate: string;
-  plannedMinutes: number;
-  workedMinutes: number;
-  lateMinutes: number;
-  noShow: boolean;
-  unplanned: boolean;
-}
 // ── Staff self-service (my schedule) types ──────────────────────────────────────────────────────
 
 export type AbsenceKind = "holiday" | "sick_leave" | "leave" | "unpaid";
@@ -361,14 +352,6 @@ export class StaffApi extends AccountApi {
       ...(preview && { preview }),
       decision,
     });
-  }
-  // ── Planned vs actual (worked-time comparison) ───────────────────────────────────────────────────
-
-  getPlannedVsActual(from: string, to: string): Promise<PlannedVsActualRow[]> {
-    return this.#request<PlannedVsActualRow[]>(
-      `/management-api/planned-vs-actual?from=${from}&to=${to}`,
-      "GET",
-    );
   }
   listMyShifts(from: string, to: string): Promise<MyShift[]> {
     return this.#request<MyShift[]>(

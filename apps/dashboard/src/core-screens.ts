@@ -26,7 +26,6 @@ export const CORE_SCREENS = [
   "translations",
   "venue-settings",
   "approvals",
-  "planned-actual",
   "purchases",
   "devices",
   "printers",

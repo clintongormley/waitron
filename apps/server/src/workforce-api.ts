@@ -1,4 +1,3 @@
-import { readPaidBreakPolicy } from "@waitron/workforce";
 import { optionalDeclineReason } from "./attendance-request.js";
 // Loads the host registry for `management.request_invalid`, thrown by the screens below.
 import "./errors.js";
@@ -425,23 +424,6 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         });
       });
       return c.body(null, 204);
-    }),
-  );
-
-  // The venue's planned-vs-actual comparison over a half-open [from, to) local window.
-  app.get("/management-api/planned-vs-actual", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const from = requirePeriod(c.req.query("from"), "from");
-      const to = requirePeriod(c.req.query("to"), "to");
-      const rows = await gated(sessionId, SCHEDULE_PERMISSION, async (tx) =>
-        backend.getPlannedVsActual(
-          tx,
-          { period: { start: from, end: to } },
-          await readPaidBreakPolicy(tx),
-        ),
-      );
-      return c.json(rows);
     }),
   );
 }

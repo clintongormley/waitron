@@ -1,4 +1,5 @@
 import { setBreakRule } from "@waitron/workforce";
+import { mountManagementAttendanceApi } from "./management-attendance-api.js";
 import {
   insertAbsence,
   insertDraftShift,
@@ -888,38 +889,13 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
   });
 });
 
-describe("mountWorkforceApi — planned-vs-actual", () => {
-  it("answers a request with no venue", async () => {
-    const res = await send(
-      mountApp(),
-      "GET",
-      "/management-api/planned-vs-actual?from=2026-03-02&to=2026-03-09",
-    );
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual([]);
-  });
-
-  it("400s a malformed from/to (management.request_invalid)", async () => {
-    const res = await send(
-      mountApp(),
-      "GET",
-      "/management-api/planned-vs-actual?from=nope&to=2026-03-09",
-    );
-    expect(res.status).toBe(400);
-    expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "management.request_invalid" },
-    });
-  });
-
-  it("403s a staff-role session (no schedule.manage)", async () => {
-    const res = await send(
-      mountApp(),
-      "GET",
-      "/management-api/planned-vs-actual?from=2026-03-02&to=2026-03-09",
-      { cookie: staffCookie },
-    );
-    expect(res.status).toBe(403);
-  });
+it("no longer serves the separate comparison report", async () => {
+  const res = await send(
+    mountApp(),
+    "GET",
+    "/management-api/planned-vs-actual?from=2026-03-02&to=2026-03-09",
+  );
+  expect(res.status).toBe(404);
 });
 
 describe("roster warnings while planning", () => {
@@ -1222,7 +1198,7 @@ describe("roster warnings while planning", () => {
   });
 });
 
-it("uses the venue break for planned-versus-actual paid time", async () => {
+it("uses the venue break for paid time in Hours", async () => {
   const nodeId = await seedNode(suite.db);
   await suite.db.delete(convenioConfig);
   await withTransaction(suite.db, (tx) =>
@@ -1245,15 +1221,23 @@ it("uses the venue break for planned-versus-actual paid time", async () => {
       }),
     );
   const app = new Hono();
-  mountWorkforceApi(app, { db: suite.db, attendanceEnabled: false, cfg: { nodeId } }, noopLog);
+  mountManagementAttendanceApi(
+    app,
+    {
+      db: suite.db,
+      now: () => new Date("2026-08-06T09:00Z"),
+      cfg: { nodeId },
+    },
+    noopLog,
+  );
   const response = await send(
     app,
     "GET",
-    "/management-api/planned-vs-actual?from=2026-08-05&to=2026-08-06",
+    "/management-api/attendance/hours?kind=pay-period&date=2026-08-05",
   );
   expect(response.status).toBe(200);
-  expect(await response.json()).toContainEqual(
-    expect.objectContaining({ personId, workedMinutes: 400 }),
+  expect((await response.json()).people).toContainEqual(
+    expect.objectContaining({ personId, hours: expect.objectContaining({ workedMinutes: 400 }) }),
   );
 });
 

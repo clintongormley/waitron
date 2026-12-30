@@ -122,8 +122,6 @@ export {
   type HoursDifference,
   type HoursComparison,
 } from "./hours-differences.js";
-export { comparePlannedVsActual } from "./planned-vs-actual.js";
-export type { PlannedVsActual } from "./planned-vs-actual.js";
 export {
   dailyContractedTargetMinutes,
   localWallClock,

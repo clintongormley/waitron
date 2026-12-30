@@ -280,12 +280,6 @@ No punto de venda ou no panel, escolle **Corrixe as miñas horas** no día no qu
 
 Se xa enviaches unha hora para aprobar, enche só a que falta. Explica o motivo e escolle **Envía para aprobar**. Abre o mesmo día para ver a solicitude. Se o panel avisa de que as horas cambiaron, pecha o editor e volve escoller **Corrixe as miñas horas** antes de enviar. Se un responsable che envía un cambio, responde en **Comproba as túas horas** ou **As miñas horas** no punto de venda ou en **As miñas horas** no panel.
 
-## Compara o tempo previsto co traballado {#planned-actual}
-
-Abre **Previsto e real** en **Equipo**. Usa as frechas para avanzar ou retroceder unha semana e **Hoxe** para volver á actual. Selecciona a cabeceira dunha columna para ordenar as filas. Usa **Personaliza as columnas** para cambiar a orde das columnas ou agochar **Avisos**.
-
-Se ves cero minutos traballados, consulta **Avisos** antes de preguntar por unha ausencia. Unha quenda en curso ou unhas horas pendentes de aprobación tamén poden mostrar cero minutos.
-
 ## Aproba as xornadas rematadas {#approve-hours}
 
 No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprobar**. O número indica cantas solicitudes, desacordos e xornadas rematadas podes atender desde o punto de venda. En **En desacordo**, compara o cambio do responsable coa resposta da persoa traballadora. Para cambiar as horas, escolle **Edita** nunha solicitude ou nun desacordo ou abre unha fila en **Xornadas rematadas**.
@@ -319,11 +313,13 @@ Para comprobar o estado de cada día nunha exportación, busca **Aprobación da 
 
 Abre **Horas** no panel. Usa as frechas a carón do mes para cambiar de mes e **Hoxe** para volver ao actual. Comproba a data de peche e revisa as horas pendentes do mes seleccionado. Se unha quenda abrangue dous días, búscaa no mes no que comezou.
 
-**Todo o persoal** ábrese con **Só diferenzas** activado. Desactívao para ver tamén as quendas que coinciden co cadrante.
+**Todo o persoal** ábrese con **Só diferenzas** activado. Desactívao para ver tamén as quendas que coinciden co cadro de quendas.
 Escolle unha persoa para comparar as horas traballadas coas previstas e ver cada día ata hoxe, mesmo os días sen quenda.
+**Horas** compara cada quenda co cadro de quendas. Sinala quen non se presentou e as quendas fóra do previsto. Só marca unha quenda como **Fóra do previsto** se esa persoa ten algunha quenda publicada ese mes. Tamén sinala as entradas con polo menos 10 minutos de atraso, as saídas con polo menos 10 minutos de antelación e as quendas que duran polo menos 10 minutos máis do previsto. Os descansos non contan como diferenzas.
 
 En **Horas**, abre unha xornada para revisar as fichaxes.
 Se a xornada rematou e as fichaxes son correctas, preme **Aproba**. Preme **Edita** para propoñer un cambio. Para abrir o día ou **Edita** noutra lapela, fai clic con Ctrl (Cmd nun Mac).
+Resolve as solicitudes e os desacordos en **Aprobacións**.
 
 Se a túa conta ten enderezo de correo e [o correo está configurado](email.md#set-up), recibirás un aviso a véspera do peche se faltan horas por comprobar ou hai solicitudes pendentes de revisión. Abre **Horas** desde o correo e comproba que o mes coincide co do aviso.
 

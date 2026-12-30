@@ -1,4 +1,4 @@
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import {
   insertInChunks,
   isUniqueViolation,
@@ -7,10 +7,6 @@ import {
   statementChunks,
   type Transaction,
 } from "@waitron/db";
-import { projectCorrectionItems } from "./attendance-responses.js";
-import { attendanceAnswers } from "./schema/attendance-responses.js";
-import { effectiveClockEntries } from "./effective-entries.js";
-import { entryDate } from "./record-period.js";
 import { saveTipAssignments } from "./tip-assignments.js";
 import { AppError, type BusinessDayClock } from "@waitron/shared";
 import type { Origin } from "@waitron/shared";
@@ -48,7 +44,6 @@ import {
 import type { TimeRecord } from "./record-types.js";
 import {
   dailyContractedTargetMinutes,
-  groupByPerson,
   projectWorkSessions,
   summarisePeriod,
   type OvertimeModel,
@@ -62,8 +57,6 @@ import {
   type PlannedShift,
   type RosterBreach,
 } from "./roster-validation.js";
-import { comparePlannedVsActual, type PlannedVsActual } from "./planned-vs-actual.js";
-import { shiftLocalDate } from "./shift-local-date.js";
 import type { WorkTimeRuleset, PaidBreakPolicy } from "./ruleset.js";
 // Side-effect: registers this package's codes on the shared AppError registry.
 import "./errors.js";
@@ -236,87 +229,6 @@ export class WorkforceBackend {
       },
       overtimeModel,
     );
-  }
-
-  /** Planned = the currently-PUBLISHED roster version's shifts; actual = the projected work sessions. */
-  async getPlannedVsActual(
-    tx: Transaction,
-    query: { period: Period },
-    policy: PaidBreakPolicy | null = null,
-  ): Promise<PlannedVsActual[]> {
-    const plannedShifts = await this.plannedShiftsInPeriod(tx, query.period);
-    const entries = await readPeriodEntries(tx, query);
-    const sessions = projectWorkSessions(entries, policy).filter(
-      (s) => s.workDate >= query.period.start && s.workDate < query.period.end,
-    );
-    const rows = comparePlannedVsActual(plannedShifts, sessions);
-    const missed = groupByPerson(rows.filter((row) => row.noShow));
-    if (!missed.size) return rows;
-    for (const entry of effectiveClockEntries(entries)) {
-      if (entry.entryKind !== "in") continue;
-      const date = entryDate(entry);
-      const row = missed.get(entry.personId)?.find((candidate) => candidate.workDate === date);
-      if (row) row.noShow = false;
-    }
-    const leave = await tx.execute<{ person_id: string; starts_on: string; ends_on: string }>(sql`
-      select person_id, starts_on, ends_on from absences
-      where status = 'approved' and starts_on < ${query.period.end} and ends_on >= ${query.period.start}`);
-    for (const absence of leave.rows) {
-      for (const row of missed.get(absence.person_id) ?? []) {
-        if (row.workDate >= absence.starts_on && row.workDate <= absence.ends_on)
-          row.noShow = false;
-      }
-    }
-    const requested = new Set(
-      entries.filter((e) => e.correctionStatus === "requested").map((e) => e.personId),
-    );
-    const people = [...missed.keys()].filter((id) => requested.has(id));
-    if (!people.length) return rows;
-
-    const commands = groupByPerson(
-      await tx.select().from(attendanceAnswers).where(inArray(attendanceAnswers.personId, people)),
-    );
-    const byPerson = groupByPerson(entries);
-    for (const id of people) {
-      const items = projectCorrectionItems(byPerson.get(id)!, commands.get(id) ?? []);
-      for (const item of items) {
-        if (!["waiting-manager", "waiting-worker", "disputed"].includes(item.status)) continue;
-        const first = item.changes[0]!;
-        const date =
-          item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
-        const row = missed.get(id)!.find((candidate) => candidate.workDate === date);
-        if (row) row.noShow = false;
-      }
-    }
-    return rows;
-  }
-
-  /** Published-only is an owner decision (2026-08-15): a shift on a draft or superseded version, or
-   * on none, must not manufacture phantom no-shows. */
-  private async plannedShiftsInPeriod(tx: Transaction, period: Period): Promise<PlannedShift[]> {
-    const { rows } = await tx.execute<{
-      id: string;
-      person_id: string;
-      starts_at: string;
-      starts_offset_minutes: number;
-      ends_at: string;
-      ends_offset_minutes: number;
-    }>(sql`
-      select shifts.id, shifts.person_id, shifts.starts_at, shifts.starts_offset_minutes,
-        shifts.ends_at, shifts.ends_offset_minutes
-      from shifts
-      join roster_versions rv
-        on rv.id = shifts.roster_version_id and rv.status = 'published'
-      where ${shiftLocalDate} >= ${period.start}
-        and ${shiftLocalDate} < ${period.end}`);
-    return rows.map((r) => ({
-      shiftId: r.id,
-      personId: r.person_id,
-      startsAt: r.starts_at,
-      startsOffsetMinutes: r.starts_offset_minutes,
-      endsAt: r.ends_at,
-      endsOffsetMinutes: r.ends_offset_minutes,
-    }));
   }
 
   timeRecord(

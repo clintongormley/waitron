@@ -476,12 +476,15 @@ for (const spain of [false, true]) {
             );
             if (spain) {
               const planned = await fetch(
-                `${origin}/management-api/planned-vs-actual?from=2026-01-05&to=2026-01-06`,
+                `${origin}/management-api/attendance/hours?kind=pay-period&date=2026-01-05`,
                 { headers: { cookie: managementCookie! } },
               );
               expect(planned.status).toBe(200);
-              expect(await planned.json()).toContainEqual(
-                expect.objectContaining({ personId: venue.personId, workedMinutes: 400 }),
+              expect((await planned.json()).people).toContainEqual(
+                expect.objectContaining({
+                  personId: venue.personId,
+                  hours: expect.objectContaining({ workedMinutes: 400 }),
+                }),
               );
             }
           }

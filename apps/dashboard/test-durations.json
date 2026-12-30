@@ -209,8 +209,6 @@
   "src/screens/payments-screen.tabs.test.ts": 1.3,
   "src/screens/payments-screen.tender-refunds.test.ts": 2.6,
   "src/screens/payments-screen.test.ts": 9,
-  "src/screens/planned-actual-screen.a11y.test.ts": 0.7,
-  "src/screens/planned-actual-screen.test.ts": 1.4,
   "src/screens/printer-address.unsaved.test.ts": 2.5,
   "src/screens/printer-agent.unsaved.test.ts": 2.1,
   "src/screens/printer-calibration.unsaved.test.ts": 4.5,

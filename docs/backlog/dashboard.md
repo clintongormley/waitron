@@ -158,7 +158,7 @@ orders with each row's zone shown. Not to be built before that section's design.
 ### Where you can choose columns (C45, #834)
 
 The watcher kept the fixed columns in the plain report tables on 21 November 2026. C45 covered
-`wt-data-table` lists. The plain tables include Planned against actual, the report tables on
+`wt-data-table` lists. The plain tables include the report tables on
 Sales & takings, the overdue table on Overview and the top sellers on both Overview and
 Sales & takings.
 
