@@ -177,6 +177,20 @@ it("offers no change to a dish or the bill where nothing can take it, or while m
   }
 });
 
+it("offers neither a way to close the bill nor Refund while money moves", async () => {
+  const closes = { print: true, email: true, waiting: false, onPress: vi.fn() };
+  for (const [props, buttons] of [
+    [{ bill: bill([wine]), closes }, 2],
+    [{ bill: bill([wine], overpaid), refund: vi.fn() }, 1],
+  ] as const) {
+    for (const moneyMoves of [false, true]) {
+      const { el } = await mount({ ...props, moneyMoves });
+      const drawn = el.shadowRoot!.querySelectorAll("[data-foot]");
+      expect(drawn).toHaveLength(moneyMoves ? 0 : buttons);
+    }
+  }
+});
+
 it("a dish opens its sheet, whose Discount names it, and gives the focus back", async () => {
   const discount = vi.fn();
   const { el, find } = await mount({ bill: bill([wine]), discount });

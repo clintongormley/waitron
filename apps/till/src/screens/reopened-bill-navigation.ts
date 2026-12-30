@@ -387,6 +387,7 @@ export class ReopenedBillNavigation {
         .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
         .keep=${app.bill.permissions.includes("payment.take") ? (amount: string) => void this.#keep(session, amount) : undefined}
         .retry=${() => session.read()}
+        .reread=${() => session.read(true)}
         .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}
         .takeOff=${(detail: CancelItemDetail) => void app.itemCancellation().onCancelItem(new CustomEvent("cancel-item", { detail }))}
         .removing=${app.placement.billDiscounts.removing}

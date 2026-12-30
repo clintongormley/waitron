@@ -67,6 +67,18 @@ export function moneyMoves(balance: BillBalance | null): boolean {
   );
 }
 
+/** What Pay offers on a reopened bill's own screen: what is outstanding, else what the bill's cards
+ * hold once the box lets staff choose about one that never answered. Null with neither, or while a
+ * refund has no answer. */
+export function payOfferedAmount(balance: BillBalance): string | null {
+  const { outstanding, payments } = balance;
+  if (payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending"))) return null;
+  if (compareDecimal(decimal(outstanding), decimal("0")) > 0) return outstanding;
+  return payments.some(({ state, canChoose }) => state === "pending" && canChoose)
+    ? reservedOf(balance)
+    : null;
+}
+
 /** Open or placed; unlike `stillToPay`, counts an open bill with nothing outstanding. */
 export function owing(bill: Pick<PartyBill, "status">): boolean {
   return bill.status === "open" || bill.status === "placed";

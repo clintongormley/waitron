@@ -12,6 +12,7 @@ import {
   fill,
 } from "../test/customer-change-screen.js";
 import { banner, tableOrder } from "../test/party-app-fixture.js";
+import type { BillPaymentView } from "./api/payments-api.js";
 import type { TillApp } from "./till-app.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -301,6 +302,88 @@ it.each(["declined", "timeout", "lost reply"] as const)(
     expect(takeBillPayment).toHaveBeenCalledOnce();
   },
 );
+
+const paidCard = cardPaymentOf({ id: "p1", applied: "51.00" });
+const silentCard = (patch: Partial<BillPaymentView> = {}) =>
+  cardPaymentOf({
+    id: "silent",
+    submissionId: "silent-request",
+    applied: "9.00",
+    state: "pending",
+    entry: "reader",
+    ...patch,
+  });
+const noAmountShown = (el: TillApp) => inOwn(el, '[data-foot="pay"] .foot-amount-held') !== null;
+/** The bill's last 9.00 on a card nobody answered; `held`, still holding it. */
+function unanswered(patch: Partial<BillPaymentView>, held: boolean) {
+  box.listed = { ...box.listed, partyId: null, tables: [], orderNumber: 41 };
+  box.balance.payments = [paidCard, silentCard(patch)];
+  Object.assign(
+    box.balance,
+    held ? { reserved: "9.00", outstanding: "0.00" } : { reserved: "0.00" },
+  );
+}
+
+it("offers Pay on a reopened Counter bill after staff replace its unanswered card", async () => {
+  unanswered({ readerChoice: "replace" }, false);
+  const { el } = await openFromBills(cashTill());
+  expect(foot(el)).toEqual([["Pay €9.00", "primary"]]);
+  expect(noAmountShown(el)).toBe(false);
+  press(el, '[data-foot="pay"]');
+  await expect.poll(() => inDialog(el, '[data-quiet-pay-way="whole"]')).toBeTruthy();
+  expect(dialog(el)?.balance?.outstanding).toBe("9.00");
+});
+
+it("offers Pay on a reopened bill whose unanswered card waits for staff to choose", async () => {
+  unanswered({ canChoose: true }, true);
+  const { el } = await openFromBills(cashTill());
+  expect(foot(el)).toEqual([["Pay €9.00", "primary"]]);
+  expect(noAmountShown(el)).toBe(true);
+  press(el, '[data-foot="pay"]');
+  await expect.poll(() => inDialog(el, "[data-count-paid]")).toBeTruthy();
+  expect(inDialog(el, "[data-check-pending]")).toBeTruthy();
+});
+
+it("names no amount on Pay while two cards hold the rest and one waits for a choice", async () => {
+  unanswered({ canChoose: true, applied: "4.00" }, true);
+  box.balance.payments!.push(silentCard({ id: "p3", submissionId: "p3", applied: "5.00" }));
+  const { el } = await openFromBills(cashTill());
+  expect(noAmountShown(el)).toBe(true);
+  press(el, '[data-foot="pay"]');
+  await expect.poll(() => inDialog(el, "[data-count-paid]")).toBeTruthy();
+});
+
+it("offers Pay once the box lets staff choose, without news of the card", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    unanswered({}, true);
+    const stream = liveReadFixture();
+    const { el, api } = await openFromBills({ ...cashTill(), readLiveEvents: stream.read });
+    stream.event("ready");
+    await flush(el);
+    expect(foot(el)).toEqual([]);
+    api.getBillReopening!.mockClear();
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(api.getBillReopening).not.toHaveBeenCalled();
+    unanswered({ canChoose: true }, true);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await expect.poll(() => foot(el)).toEqual([["Pay €9.00", "primary"]]);
+    expect(noAmountShown(el)).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("offers no Pay beside what is outstanding while a refund has no answer", async () => {
+  box.balance.payments = [
+    {
+      ...paidCard,
+      refunds: [{ id: "r1", state: "pending", amount: "5.00" }],
+    } as unknown as BillPaymentView,
+  ];
+  const { el } = await openFromBills(cashTill());
+  expect(foot(el)).toEqual([]);
+});
 
 const invoiceTill = () =>
   vi.fn().mockResolvedValue({
