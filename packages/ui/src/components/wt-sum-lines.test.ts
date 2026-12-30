@@ -63,12 +63,22 @@ test("leaves the list unnamed when it has no label", async () => {
 
 test("puts a line's detail under its label, small and muted", async () => {
   const el = await sumLines({
-    lines: [{ label: "Paid holidays", value: "€1.74", detail: "30 days a year" }, HOUR[0]!],
-    totalLabel: "Total",
-    total: "€13.74",
+    lines: [
+      {
+        label: "Corrected 30 Dec 2026",
+        value: "+3 h",
+        detail: "Stock count in August, on paper · Alex Morgan",
+      },
+      { label: "November 2026", value: "+5 h" },
+    ],
+    totalLabel: "Owed today",
+    total: "8 h",
   });
   host.style.setProperty("--wt-color-text-muted", "rgb(25, 45, 60)");
-  expect(read(el).slice(0, 2)).toEqual(["dt: Paid holidays 30 days a year", "dd: €1.74"]);
+  expect(read(el).slice(0, 2)).toEqual([
+    "dt: Corrected 30 Dec 2026 Stock count in August, on paper · Alex Morgan",
+    "dd: +3 h",
+  ]);
   const details = list(el).querySelectorAll("small");
   expect(details).toHaveLength(1);
   const [term, value] = list(el).children;

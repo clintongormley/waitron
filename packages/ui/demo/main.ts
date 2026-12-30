@@ -129,6 +129,12 @@ const panel = (theme: "light" | "dark") => `
       total-label="One hour of work costs"
       total="€18.17"
     ></wt-sum-lines>
+    <wt-sum-lines
+      style="margin-bottom:16px"
+      label="Time off owed"
+      total-label="Owed today"
+      total="8 h"
+    ></wt-sum-lines>
     <div>
       <wt-choice-row heading="Demo">A practice server. Nothing is filed to AEAT.</wt-choice-row>
       <wt-choice-row heading="Prepare your restaurant">Enter your real menus, then practise.</wt-choice-row>
@@ -1080,10 +1086,19 @@ for (const panel of app.querySelectorAll(".panel")) {
   report.addEventListener("wt-report-download", () => {
     report.open = false;
   });
-  panel.querySelector("wt-sum-lines")!.lines = [
+  const [hourCost, timeOffOwed] = panel.querySelectorAll("wt-sum-lines");
+  hourCost!.lines = [
     { label: "Hourly wage", value: "€12.00" },
     { label: "Paid holidays", value: "€1.74" },
     { label: "Social security, 32.23%", value: "€4.43" },
+  ];
+  timeOffOwed!.lines = [
+    { label: "November 2026", value: "+5 h" },
+    {
+      label: "Corrected 30 Dec 2026",
+      value: "+3 h",
+      detail: "Stock count in August, on paper · Alex Morgan",
+    },
   ];
   const modal = panel.querySelector("wt-modal")!;
   panel.querySelector(".open-modal")!.addEventListener("click", () => {

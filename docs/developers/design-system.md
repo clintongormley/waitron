@@ -857,9 +857,10 @@ Done go in the foot, and the stepper goes beside the dish name and price in a ri
 `breakdown`.
 
 `wt-sum-lines` takes `lines` (a property only: `{ label, value, detail? }[]`), `total-label`,
-`total` and `label`, the list's name for screen readers. Pass every figure already formatted and
-the total already added up. It fires no events. A long label wraps and a figure never does. To
-change the lines, assign a new array.
+`total` and `label`, the list's name for screen readers. Pass every figure already formatted
+(`formatMoney`, `formatDayLength`) and the total already added up. It fires no events. A long label
+wraps and a figure never does. To change the lines, assign a new array. It always draws the total
+and its line, so do not use it for rows without a total.
 
 Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** in
 Table and Counter Pay. Include `amountPayStyles`. Pass the current balance, entered amount and
