@@ -17,7 +17,14 @@ import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { cashPayment, inTx, seatedWith, send } from "./testing/bill-venue.js";
+import {
+  cashPayment,
+  inTx,
+  partyRevisionOf,
+  seatedWith,
+  send,
+  takeCashContribution,
+} from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { createTable } from "./testing/live-table.js";
@@ -409,6 +416,42 @@ it("puts all waiting payments on a saved Counter bill once, only as seen", async
     { applied: 4000, person: venue.operatorId },
   ]);
   expect((await stored(id)).status).toBe("booked");
+});
+
+it("adds another booking’s payment alongside cash without replacing the seated booking", async () => {
+  const { partyId, tableId, tabId } = await seatedWith(venue, TORTE);
+  const host = await book({ bookingDate: venueToday(), status: "seated", tableId, tabId });
+  const guest = await book({ bookingDate: venueToday() });
+  const saleId = await deposit(guest);
+  await takeCashContribution(venue, tabId, "1.00");
+  const [bill] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, tabId));
+  const revision = await partyRevisionOf(venue, tabId);
+  const submissionId = randomUUID();
+  const put = (expectedPartyRevision: number) =>
+    send(venue.app, venue.cookie, "POST", `/api/bookings/${guest}/assign`, {
+      submissionId,
+      partyId,
+      expectedPartyRevision,
+      workingOrderId: tabId,
+      revision: bill!.revision,
+      payments: [{ saleId, left: "40.00" }],
+    });
+  expect(await put(revision + 1)).toEqual(refused(409, "party.out_of_date", { partyId, revision }));
+  const result = await put(revision);
+  expect(result).toEqual({ status: 200, json: { workingOrderId: tabId } });
+  expect(await put(revision)).toEqual(result);
+  expect(await stored(host)).toMatchObject({ status: "seated", tableId, tabId });
+  expect(await stored(guest)).toMatchObject({ status: "booked", tabId: null });
+  expect(
+    await suite.db
+      .select({ method: billPayments.method, applied: billPayments.applied })
+      .from(billPayments)
+      .where(eq(billPayments.workingOrderId, tabId))
+      .orderBy(billPayments.applied),
+  ).toEqual([
+    { method: "cash", applied: 100 },
+    { method: "booking_advance", applied: 4000 },
+  ]);
 });
 
 it("checks both the booking and destination zones before assignment", async () => {

@@ -6,6 +6,9 @@ import { invalid } from "./bill-allocation.js";
 import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import { whole } from "./floor-today-api.js";
+import { guardReopenedBillParty } from "./reopened-party-guard.js";
+import { releaseWhenNothingOwed } from "./after-staff-change.js";
+import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { runServiceCommand } from "./parties.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -38,16 +41,32 @@ export async function assignBookingPayments(
       return { saleId: requireBodyUuid(entry.saleId, "saleId").toLowerCase(), left: entry.left };
     })
     .sort((a, b) => a.saleId.localeCompare(b.saleId));
-  await checkZones(tx, session, [{ orderId: workingOrderId }]);
+  const partyId =
+    body.partyId === undefined ? null : requireBodyUuid(body.partyId, "partyId").toLowerCase();
+  await checkZones(tx, session, [{ orderId: workingOrderId }, ...(partyId ? [{ partyId }] : [])]);
   return runServiceCommand(
     tx,
     { kind: "bill", workingOrderId },
     submissionId,
     "booking.assign",
-    { bookingId, revision, payments },
+    { bookingId, partyId, revision, payments },
     async () => {
       const bill = await requireEditableOrder(tx, workingOrderId, revision);
-      if (bill.partyId !== null) throw invalid("partyId");
+      if (bill.partyId !== partyId) throw new AppError("bill.other_party", { workingOrderId });
+      if (partyId !== null) {
+        const expected = whole(
+          body.expectedPartyRevision,
+          "expectedPartyRevision",
+          0,
+          Number.MAX_SAFE_INTEGER,
+        );
+        await guardReopenedBillParty(
+          tx,
+          partyId,
+          { expectedPartyRevision: expected },
+          { billId: workingOrderId },
+        );
+      }
       const waiting = (await readPayments()).filter((payment) => payment.waiting);
       const seen = new Map(payments.map((p) => [p.saleId, p.left]));
       if (
@@ -58,14 +77,17 @@ export async function assignBookingPayments(
         throw new AppError("booking.payments_changed", {});
       await refusePendingPartPayment(tx, [workingOrderId], "any");
       await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
+      await assertPaymentAllergyAnswered(tx, workingOrderId, partyId);
+      const cfg = requestCfg(deps.cfg, session);
       await applySeatedAdvances(
         tx,
         deps,
-        requestCfg(deps.cfg, session),
+        cfg,
         workingOrderId,
         session.personId,
         waiting.map((p) => p.saleId),
       );
+      await releaseWhenNothingOwed(tx, deps, cfg, workingOrderId);
       return { workingOrderId };
     },
   );
