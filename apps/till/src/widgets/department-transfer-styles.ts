@@ -50,6 +50,16 @@ export const departmentTransferStyles = css`
     gap: var(--wt-space-3);
     padding: var(--wt-space-3) 0;
   }
+  wt-disclosure li {
+    align-items: flex-start;
+    padding-block: var(--wt-space-2);
+  }
+  wt-disclosure li + li {
+    border-top: 1px solid var(--wt-color-border);
+  }
+  wt-disclosure :is(time, .description > div) {
+    color: var(--wt-color-text-muted);
+  }
   .description {
     flex: 1;
     min-width: 0;

@@ -115,7 +115,10 @@ for (const locale of ["en-GB", "es-ES"]) {
           el.open = true;
           await el.updateComplete;
           check("[data-incoming=incoming-1]", 12, incoming.summary.tabLabel);
-          check("[data-sent=sent-1]", 34, sent.summary.tabLabel);
+          const answer = el.shadowRoot!.querySelector("[data-sent=sent-1]")!.textContent!;
+          expect(answer).toContain(locale === "es-ES" ? "N.º\u00a034" : "No.\u00a034");
+          expect(answer).toContain(sent.summary.tabLabel);
+          expect(answer).toContain(sent.summary.destinationDepartmentName);
           expect(el.shadowRoot!.querySelector("[data-sent=sent-1]")?.textContent).toContain(
             sent.reason,
           );
@@ -329,7 +332,11 @@ it("folds both directions of history by answer time and leaves pending requests 
     "2026-10-07T09:05:00.000Z",
     "2026-10-07T09:02:00.000Z",
   ]);
-  expect(earlier()!.textContent).toContain(sent.reason);
+  expect(earlier()!.textContent).toContain("Withdrawn by Deli counter / Mostrador");
+  expect(earlier()!.textContent).toContain("Restaurant desk / Restaurante accepted");
+  expect(earlier()!.textContent).toContain(
+    "Restaurant desk / Restaurante declined: " + sent.reason,
+  );
   expect(earlier()!.querySelector("wt-button")).toBeNull();
   el.open = false;
   await el.updateComplete;

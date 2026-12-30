@@ -75,13 +75,35 @@ export function departmentTransferList(
             <ul>
               ${history.map((row) =>
                 received.has(row)
-                  ? html`<li data-received=${row.id}>${transferSummary(row, false)}</li>`
-                  : html`<li data-sent=${row.id}>${transferSummary(row, false)}</li>`,
+                  ? html`<li data-received=${row.id}>${answer(row)}</li>`
+                  : html`<li data-sent=${row.id}>${answer(row)}</li>`,
               )}
             </ul>
           </wt-disclosure>`
     }
   `;
+}
+
+function answer(row: DepartmentTransfer) {
+  const { summary, status, resolvedAt, createdAt } = row;
+  if (!summary || status === "pending") return transferSummary(row, false);
+  const more = status === "accepted" ? summary.tableLabel : row.reason;
+  const outcome =
+    status === "withdrawn"
+      ? fill(t("department_transfer.withdrawn_by"), { source: summary.sourceDepartmentName })
+      : fill(
+          t(more ? `department_transfer.${status}_by_more` : `department_transfer.${status}_by`),
+          {
+            department: summary.destinationDepartmentName,
+            more: more ?? "",
+          },
+        );
+  const time = resolvedAt ?? createdAt;
+  return html`<div class="description">
+      ${transferOrderName(status === "accepted" ? { ...summary, tableLabel: undefined } : summary)}
+      <div>${outcome}</div>
+    </div>
+    <time datetime=${time}>${orderAge(time, Date.now())}</time>`;
 }
 
 function guardPress(element?: Element) {
