@@ -144,6 +144,10 @@ closes the bill then files the dishes' correction, if any, and that customer's d
 Refund, Keep as tip, Finish table or the day close. With every dish cancelled, only the correction to zero is
 filed ([plan](../plans/2026-12-24-n-a2369-close-button.md))._
 
+_2026-12-30 (A2651): a card the reader never answered no longer keeps a reopened bill from closing by
+itself once staff have chosen another way to pay and the rest is paid. A card counted as paid does not
+close it by itself: the bill closes once the money received pays the rest._
+
 A reopened bill is **settled** when no payment or refund on it is under way, no dish on it is waiting
 to be sent, and the money it has kept (its payments, less tips and what was given back) equals its
 total as it stands now. Money given back with its own correction before the bill was reopened stays

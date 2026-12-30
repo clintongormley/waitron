@@ -4,11 +4,19 @@ import { describe, expect, it, vi } from "vitest";
 import { computeAdjustmentReport, listAdjustmentEntries } from "@waitron/adjustments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { insertAttempting } from "@waitron/payments";
 import { resolveVenueClock } from "@waitron/reporting";
+import { centsToDecimal, workingOrderId } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
-import { fiscalRecordCount, partyRevisionOf, send, type BillVenue } from "./testing/bill-venue.js";
+import {
+  fiscalRecordCount,
+  partyRevisionOf,
+  send,
+  strandedPending,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import {
   correctedBills,
@@ -204,6 +212,51 @@ describe.each(REFUSED)(
     });
   },
 );
+
+it("refuses the whole rest in cash for a discounted dish's goodwill after staff replace a silent card", async () => {
+  const bill = await goodwillInMenu();
+  const water = await specLineId(corrected.spec, bill.tabId, "Water");
+  await discountSpecLine(corrected.spec, bill.tabId, water, 5000);
+  expect(await owes(bill)).toBe("10.00");
+  const { cfg, operator } = venue();
+  const card = await strandedPending(
+    { ...venue(), operatorId: operator.personId } as unknown as BillVenue,
+    bill.tabId,
+    400,
+    0,
+    { deviceId: cfg.origin.deviceId },
+  );
+  await inTx(venue(), (tx) =>
+    insertAttempting(tx, {
+      provider: "sumup",
+      readerDispatchedAt: new Date(venue().clock.now().instant.getTime() - 200_000),
+      billPaymentId: card,
+      origin: cfg.origin,
+      nodeId: cfg.nodeId,
+      workingOrderId: workingOrderId(bill.tabId),
+      amount: centsToDecimal(400),
+      paymentRef: randomUUID(),
+    }),
+  );
+  const [{ submissionId }] = venue().db.all<{ submissionId: string }>(
+    sql`select submission_id as submissionId from bill_payments where id = ${card}`,
+  );
+  expect(await post(`${bill.tabId}/payments/${submissionId}/replace`, {})).toMatchObject({
+    status: 200,
+    json: { outcome: "replace" },
+  });
+  expect(await owes(bill)).toBe("10.00");
+  const before = written();
+
+  expect(await pay(bill, "10.00", "cash")).toMatchObject({
+    status: 409,
+    json: { code: "bill.dish_holds_goodwill", params: { workingOrderId: bill.tabId } },
+  });
+
+  expect(written()).toEqual(before);
+  expect(await owes(bill)).toBe("10.00");
+  expect(steps.stateOf(bill)).toEqual({ settled: false, reopened: true });
+});
 
 describe("the way out of a refused payment", () => {
   it("removes the discount, then pays 30.70 and files 48.00", async () => {

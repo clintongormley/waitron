@@ -35,8 +35,9 @@ export async function refuseGoodwillGivenAway(
   const reading = deps.clock.now();
   const instant = new Date(Math.max(reading.instant.getTime(), Date.parse(givenBack.issuedAt)));
   const clock = pinnedAt(deps.clock, { ...reading, instant });
+  const options = { dishesOnly: true, chosenCardAllowed: true } as const;
   const refused = await withWriteUndone(tx, () =>
-    changeSinceLastClose(tx, { ...deps, clock }, cfg, billId, { dishesOnly: true }).then(
+    changeSinceLastClose(tx, { ...deps, clock }, cfg, billId, options).then(
       () => undefined,
       (error: unknown) => error,
     ),

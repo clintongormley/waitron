@@ -309,10 +309,12 @@ export async function refuseRefundInProgress(
     throw new AppError("bill.refund_in_progress", { workingOrderId: pending.workingOrderId });
   }
 }
+/** `"chosen-allowed"` lets through a pending card staff chose to replace or to count as paid. */
+type InFlightMode = "fixed-online-allowed" | "chosen-allowed";
 export async function refusePaymentInFlight(
   tx: Transaction,
   orderIds: readonly string[],
-  mode?: "fixed-online-allowed",
+  mode?: InFlightMode,
 ): Promise<void> {
   await refuseRefundInProgress(tx, orderIds);
   await refusePendingPartPayment(tx, orderIds, "open", mode);
@@ -323,8 +325,9 @@ export async function refusePendingPartPayment(
   tx: Transaction,
   orderIds: readonly string[],
   orders: "open" | "any",
-  mode?: "fixed-online-allowed",
+  mode?: InFlightMode,
 ): Promise<void> {
+  const fixedOnline = mode === "fixed-online-allowed" || undefined;
   const [pending] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })
     .from(billPayments)
@@ -333,7 +336,8 @@ export async function refusePendingPartPayment(
       and(
         inArray(billPayments.workingOrderId, [...orderIds]),
         eq(billPayments.state, "pending"),
-        mode &&
+        mode === "chosen-allowed" ? isNull(billPayments.readerChoice) : undefined,
+        fixedOnline &&
           or(
             isNull(billPayments.phoneId),
             ne(billPayments.kind, "contribution"),
@@ -382,7 +386,7 @@ export async function refusePendingItemsPayment(
 export async function bumpRevision(
   tx: Transaction,
   orderIds: readonly string[],
-  mode?: "fixed-online-allowed",
+  mode?: InFlightMode,
 ): Promise<void> {
   await refusePaymentInFlight(tx, orderIds, mode);
   await bumpRevisionKeepingPayment(tx, orderIds);
