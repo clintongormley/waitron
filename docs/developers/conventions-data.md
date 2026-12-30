@@ -8279,11 +8279,15 @@ request to `localhost` goes only to a literal loopback address, whatever the res
 spare's bucket-stream pipe (`apps/server/src/spare-pipe.ts`) does not use `openBoxRequest`; it
 connects with `node:tls`.
 
-**New facts between two boxes travel only in answers (2026-12-30, A950).** An older box refuses a
-question holding a key it does not know (`parseQuery`, `apps/server/src/peer-status-api.ts`). A fact
-that is "not known" is never read as "finished". The previous version's signed questions and answers
-are in `apps/server/src/peer-status-previous-version.json`. Guard:
-`apps/server/src/peer-status-upgrade.test.ts`, weaker than the rule: it holds one earlier version only.
+## A new fact between two boxes travels in the answer
+
+A new fact in the ordinary peer-status exchange goes in the answer, never in the question
+(2026-12-30, A950). An older box refuses a question holding a key it does not know (`parseQuery`,
+`apps/server/src/peer-status-api.ts`). A missing or unreadable upgrade answer is read as not known,
+never as finished. Messages signed before `upgrade` and `turn` existed are in
+`apps/server/test/peer-status-before-upgrade-vector.json`. Guard:
+`apps/server/src/peer-status-upgrade.test.ts`, weaker than the rule: it holds that one earlier
+format, and sees only the keys `askPeerStatus` adds itself, not those a caller passes in `query`.
 
 ## Root receipts moved on 2026-11-24
 

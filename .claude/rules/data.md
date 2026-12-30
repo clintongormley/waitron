@@ -403,6 +403,10 @@ are relative to this file.
   `apps/server/src/mirror-bundle-fetch.test.ts` and `apps/server/src/box-join-api.test.ts`, weaker
   than the rule.
   [Receipt](../../docs/developers/conventions-data.md#a-box-reaches-another-box-only-over-https-or-on-this-machine).
+- **A new fact in the ordinary peer-status exchange between two boxes goes in the answer, never in
+  the question: an older box refuses a question with a key it does not know.** Guard:
+  `apps/server/src/peer-status-upgrade.test.ts`, weaker than the rule.
+  [Limits](../../docs/developers/conventions-data.md#a-new-fact-between-two-boxes-travels-in-the-answer).
 - **A module with a migration set names in `requires` every other set its SQL references, puts a
   trigger on, names in a trigger body or writes at top level.** Guard: `scripts/module-graph-honesty.test.ts`,
   weaker than its name.

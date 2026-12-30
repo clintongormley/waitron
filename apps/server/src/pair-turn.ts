@@ -1,7 +1,10 @@
 import { isReleaseVersion } from "@waitron/shared";
 import { isRecord } from "./boot-peer-check.js";
 
-/** What a main box tells its spare to install, named only once its own trial of it has passed. */
+/**
+ * The version a main box tells its spare to install; set only after this box's own trial of it has
+ * passed.
+ */
 export interface PairTurn {
   kind: "waitron";
   version: string;

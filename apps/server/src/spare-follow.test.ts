@@ -853,6 +853,11 @@ describe("spare following", () => {
 
     answer = { upgrade };
     await next();
+    ask.mockRejectedValue(new Error("no answer"));
+    await next();
+    expect(await running.upgrade()).toBeNull();
+    ask.mockImplementation(async () => answer);
+    await next();
     const calls = ask.mock.calls.length;
     let release!: (value: null) => void;
     ask.mockReturnValue(new Promise<null>((resolve) => (release = resolve)));

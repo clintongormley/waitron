@@ -204,9 +204,9 @@ function operationStatus(row: HandoverOperation | null): PeerOperationStatus | n
 }
 
 /**
- * `POST /api/node/peer-status` — another box asks for this box's chart, restriction and handover
- * operation with a query signed by its own node key. The chart is answered only to a signer this
- * box's stored keys and held chart vouch for, never to an unsigned caller.
+ * `POST /api/node/peer-status` — another box asks for this box's signed status (`PeerStatusBody`)
+ * with a query signed by its own node key. The chart is answered only to a signer this box's stored
+ * keys and held chart vouch for, never to an unsigned caller.
  */
 export function mountPeerStatusApi(
   app: Hono,

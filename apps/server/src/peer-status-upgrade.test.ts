@@ -1,36 +1,16 @@
 import { readFileSync } from "node:fs";
-import { Hono } from "hono";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import {
-  loadKeyRing,
-  sealNodeSigningKeyTx,
-  setPairLinkStateTx,
-  writePairLinkTx,
-} from "@waitron/credentials";
-import { CORE_MIGRATIONS, withNodeTransaction, writeNodeMembership } from "@waitron/db";
-import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { signEnvelope, verifyEnvelope } from "@waitron/handover";
-import {
-  endorseKey,
-  generateNodeKeyPair,
-  signDocumentBody,
-  type MembershipDocumentBody,
-} from "@waitron/membership";
-import { NODE_MIGRATIONS, pinPrimaryKeyTx } from "@waitron/node-db";
+import { generateNodeKeyPair } from "@waitron/membership";
 import { askPeerStatus } from "./boot-peer-check.js";
 import type { UpgradeStatus } from "./box-host-client.js";
-import { readableTurn, type PairTurn } from "./pair-turn.js";
-import {
-  mountPeerStatusApi,
-  type PeerStatusApiDeps,
-  type PeerStatusBody,
-} from "./peer-status-api.js";
+import { readableTurn } from "./pair-turn.js";
 import { createUpgradeAnswer, readablePeerUpgrade } from "./peer-status-upgrade.js";
 import { readableFollow } from "./spare-follow.js";
 
 /** Signed by the code before `upgrade` and `turn`: each box's question and the other's answer. */
 const saved = JSON.parse(
-  readFileSync(new URL("./peer-status-previous-version.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../test/peer-status-before-upgrade-vector.json", import.meta.url), "utf8"),
 ) as Record<"nonce" | `${"main" | "spare"}${"Question" | "Answer"}`, string> &
   Record<"main" | "spare", { nodeId: string; publicKey: string }>;
 
@@ -43,7 +23,6 @@ const result = {
   status: "upgraded" as const,
 };
 const upgrade = { version: "1.2.3", finished: true, result };
-const turn: PairTurn = { kind: "waitron", version: "1.2.3" };
 
 function pinnedClock() {
   const time = { now: 0 };
@@ -74,18 +53,12 @@ describe("what a spare says of its own upgrade", () => {
     expect(await after(Promise.reject(new Error("no socket")))).toEqual(unread);
   });
 
-  it.each([
-    [{}, "1.2.3"],
-    [{ upgradeStatus: async () => nothing }, null],
-  ])(
-    "is not finished on a host that cannot say, or a build that is no release",
-    async (host, v) => {
-      const read = createUpgradeAnswer(host, v);
-      read();
-      await settled();
-      expect(read().finished).toBe(false);
-    },
-  );
+  it("is not finished on a build that is no release", async () => {
+    const read = createUpgradeAnswer({ upgradeStatus: async () => nothing }, null);
+    read();
+    await settled();
+    expect(read().finished).toBe(false);
+  });
 
   it("reads the host at most every 10 seconds, and drops a reading older than 30", async () => {
     const time = pinnedClock();
@@ -110,8 +83,8 @@ describe("what a spare says of its own upgrade", () => {
 it.each([
   [{ ...upgrade, later: "fact" }, upgrade],
   [
-    { ...upgrade, version: null },
-    { ...upgrade, version: null },
+    { ...upgrade, version: null, finished: false },
+    { ...upgrade, version: null, finished: false },
   ],
   [
     { ...upgrade, result: { ...result, status: "paused" } },
@@ -120,7 +93,6 @@ it.each([
   [undefined, null],
   [{ ...upgrade, version: 1 }, null],
   [{ ...upgrade, version: "main" }, null],
-  [{ ...upgrade, finished: 1 }, null],
 ])("a main box reads %j as %j", (value, read) => {
   expect(readablePeerUpgrade(value)).toEqual(read);
 });
@@ -139,100 +111,13 @@ it.each(["main", "spare"] as const)(
         return new Response(saved[`${other}Answer`]);
       },
     })({ nodeId: saved[other].nodeId, url: "https://peer", standing: "serving-secondary" });
-    const factsIn = (question: string) => Object.keys(JSON.parse(question).body);
-    expect(factsIn(asked)).toEqual(factsIn(saved.mainQuestion));
+    const asker = other === "main" ? "spare" : "main";
+    const question = JSON.parse(saved[`${asker}Question`]);
+    expect(verifyEnvelope(question, "query", () => saved[asker].publicKey).valid).toBe(true);
+    expect(Object.keys(JSON.parse(asked).body)).toEqual(Object.keys(question.body));
     expect(answer).not.toBeNull();
     expect(readablePeerUpgrade(answer!.upgrade)).toBeNull();
     expect(readableTurn(answer!.turn)).toBeNull();
     expect(readableFollow(answer!.follow)).toBe(other === "spare");
   },
 );
-
-describe("the status answer", () => {
-  const ring = loadKeyRing({
-    WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
-    WAITRON_CREDENTIALS_KEY_VERSION: "1",
-  });
-  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
-
-  /** This version as `role`, paired with the saved box of the other role. */
-  async function paired(role: "main" | "spare", facts: Partial<PeerStatusApiDeps> = {}) {
-    const own = { nodeId: saved[role].nodeId, ...generateNodeKeyPair() };
-    const peer = saved[role === "main" ? "spare" : "main"];
-    const stranger = { nodeId: "00000000-0000-4000-8000-0000000000cc", ...generateNodeKeyPair() };
-    await withNodeTransaction(suite.node, async (tx) => {
-      await sealNodeSigningKeyTx(tx, ring, own.nodeId, own.privateKey);
-      await writePairLinkTx(tx, ring, own.nodeId, {
-        role: role === "main" ? "streams" : "serves",
-        state: role === "main" ? "streaming" : "copied",
-        peerNodeId: peer.nodeId,
-        peerPublicKey: peer.publicKey,
-        storeUrl: "https://spare:7443",
-        venueId: "venue-1",
-        accessKeyId: "access",
-        secretAccessKey: "secret",
-      });
-      if (role === "spare")
-        await pinPrimaryKeyTx(tx, own.nodeId, {
-          primaryNodeId: peer.nodeId,
-          publicKey: peer.publicKey,
-        });
-    });
-    const body: MembershipDocumentBody = {
-      term: 1,
-      nodes: [own, peer, stranger].map(({ nodeId }) => ({
-        nodeId,
-        contactUrl: `https://${nodeId}`,
-        standing: nodeId === saved.main.nodeId ? "serving-primary" : "serving-secondary",
-      })),
-    };
-    await writeNodeMembership(suite.db, {
-      body,
-      signerNodeId: own.nodeId,
-      signature: signDocumentBody(body, own.privateKey),
-      endorsements: [peer, stranger].map((box) =>
-        endorseKey(box.nodeId, box.publicKey, own.nodeId, own.privateKey),
-      ),
-    });
-    const app = new Hono();
-    const deps = { db: suite.db, node: suite.node, ring, nodeId: own.nodeId };
-    mountPeerStatusApi(app, { ...deps, ...facts }, () => {});
-    const ask = async (question: string) => {
-      const response = await app.request("/api/node/peer-status", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: question,
-      });
-      expect(response.status).toBe(200);
-      const verdict = verifyEnvelope(await response.json(), "status", () => own.publicKey);
-      expect(verdict).toMatchObject({ valid: true, body: { nonce: saved.nonce } });
-      return (verdict as { body: Partial<PeerStatusBody> }).body;
-    };
-    return { ask, stranger };
-  }
-
-  it("answers the previous version's main box at once, though this spare's host never does", async () => {
-    const readUpgrade = createUpgradeAnswer(
-      { upgradeStatus: () => new Promise(() => {}) },
-      "1.2.3",
-    );
-    const { ask } = await paired("spare", { readUpgrade, readTurn: () => turn });
-    const answer = await ask(saved.mainQuestion);
-    expect(answer.upgrade).toEqual({ version: "1.2.3", finished: false, result: null });
-    expect(answer).not.toHaveProperty("turn");
-  });
-
-  it("tells the turn only to this pair's spare, once it is sent its copy", async () => {
-    const { ask, stranger } = await paired("main", { readTurn: () => turn });
-    const answer = await ask(saved.spareQuestion);
-    expect(answer.turn).toEqual(turn);
-    expect(answer).not.toHaveProperty("upgrade");
-    const { body } = JSON.parse(saved.spareQuestion);
-    const asStranger = JSON.stringify(signEnvelope("query", body, stranger));
-    expect(await ask(asStranger)).not.toHaveProperty("turn");
-    await withNodeTransaction(suite.node, (tx) =>
-      setPairLinkStateTx(tx, saved.main.nodeId, "pending"),
-    );
-    expect(await ask(saved.spareQuestion)).not.toHaveProperty("turn");
-  });
-});

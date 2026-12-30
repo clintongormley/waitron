@@ -297,6 +297,7 @@ export function startSpareFollow(deps: SpareFollowDeps) {
         await turns(pass);
       } catch (error) {
         remote = undefined;
+        remoteUpgrade = undefined;
         await clear();
         if (!stopped) deps.log("info", "spare.follow_waiting", { errorCode: codeOf(error) });
       }

@@ -13,7 +13,10 @@ const HOST_STALE_MS = 3 * HOST_READ_MS;
 export interface PeerUpgrade {
   /** The release the spare runs, or `null` for a build that is not one. */
   version: string | null;
-  /** Its host was read lately and has no attempt open; `false` also when that is not known. */
+  /**
+   * Its host was read lately and has no attempt open, whatever version it runs; `false` also when
+   * that is not known or `version` is `null`.
+   */
   finished: boolean;
   /** The last upgrade its host reports; `null` also when that is not known. */
   result: LastOfferedUpgrade | null;

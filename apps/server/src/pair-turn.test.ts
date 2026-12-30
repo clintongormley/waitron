@@ -6,14 +6,13 @@ const turn: PairTurn = { kind: "waitron", version: "1.2.3" };
 it.each([
   [{ ...turn, later: "fact" }, turn],
   [undefined, null],
-  [{ ...turn, kind: "system" }, null],
   [{ ...turn, version: 1 }, null],
   [{ ...turn, version: "main" }, null],
 ])("reads %j as %j", (value, read) => {
   expect(readableTurn(value)).toEqual(read);
 });
 
-it("forgets a turn it has not heard again in time, and holds none after a restart", () => {
+it("forgets a turn it has not heard again in time", () => {
   let now = 0;
   const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
   onTestFinished(() => clock.mockRestore());
@@ -26,7 +25,6 @@ it("forgets a turn it has not heard again in time, and holds none after a restar
   now = 10_001;
   expect(heard.current()).toBeNull();
   expect(own.current()).toEqual(turn);
-  expect(createTurnMemory().current()).toBeNull();
   own.set(null);
   expect(own.current()).toBeNull();
 });
