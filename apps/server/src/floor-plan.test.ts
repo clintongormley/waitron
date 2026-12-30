@@ -1279,6 +1279,7 @@ describe("floor plans without adoption", () => {
     await liveTable(z, fresh("Unplanned"));
     const { setId } = await layoutOf(z);
     expect(await readDefault(z)).toEqual({
+      departmentId: expect.any(String),
       zoneId: z,
       setId,
       setName: "Standard",
@@ -1720,7 +1721,7 @@ it("refuses a type from another department even with the same seat count", async
         },
         NOW,
       ),
-    ).rejects.toMatchObject({ code: "floor_plan.invalid", params: { field: "tables.0.typeId" } });
+    ).rejects.toMatchObject({ code: "table_type.not_found", params: { typeId: type!.id } });
   });
 });
 

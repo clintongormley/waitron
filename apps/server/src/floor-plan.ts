@@ -48,6 +48,7 @@ export interface ZonePlan {
   zoneId: string;
   setId: string;
   setName: string;
+  departmentId: string;
   /** 0 when the set has no layout of the zone yet. */
   revision: number;
   savedAt: string | null;
@@ -227,6 +228,7 @@ export async function readLayout(tx: Transaction, at: LayoutRef): Promise<ZonePl
     zoneId: at.zoneId,
     setId: at.setId,
     setName: set.name,
+    departmentId: set.departmentId,
     revision: plan?.revision ?? 0,
     savedAt: plan?.savedAt ?? null,
     tables: await planTables(tx, await layoutTables(tx, at.zoneId, plan?.id ?? null)),
@@ -387,10 +389,12 @@ async function checkSave(
   );
   const tables = input.tables.map((table, index) => {
     const typeId =
-      table.typeId ?? (table.id === undefined ? null : masterById.get(table.id)?.typeId);
+      table.typeId ??
+      (table.partKeys.length || table.id === undefined ? null : masterById.get(table.id)?.typeId);
     if (typeId === null || typeId === undefined) return table;
     const seats = types.get(typeId);
-    if (seats === undefined || table.partKeys.length > 0) throw invalid(`tables.${index}.typeId`);
+    if (seats === undefined) throw new AppError("table_type.not_found", { typeId });
+    if (table.partKeys.length > 0) throw invalid(`tables.${index}.typeId`);
     return { ...table, typeId, seats };
   });
   for (const table of tables) {

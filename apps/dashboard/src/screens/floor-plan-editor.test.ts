@@ -31,6 +31,8 @@ function terrace(revision = 3): FloorPlan {
     zoneId: "z1",
     setId: "s1",
     setName: "Standard",
+    departmentId: "dept",
+    tableTypes: [{ id: "standard", name: "Standard", seats: 4 }],
     revision,
     savedAt: revision === 0 ? null : "2026-10-01T10:00:00.000Z",
     tables: [
@@ -42,6 +44,7 @@ function terrace(revision = 3): FloorPlan {
         seats: 4,
         fixed: false,
         placement,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -53,6 +56,7 @@ function terrace(revision = 3): FloorPlan {
         seats: 2,
         fixed: false,
         placement: null,
+        typeId: "standard",
         partIds: [],
         keptSize: null,
       },
@@ -75,6 +79,7 @@ const bar: FloorPlan = {
       seats: 2,
       fixed: false,
       placement,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -149,11 +154,11 @@ it("opens the zone the URL names, headed with its name", async () => {
 it.each([
   [
     "en-GB",
-    "Tables are shared by every set. Adding, renaming or deleting one here does it in every set.",
+    "Tables are shared by every set. Adding, editing or deleting one here does it in every set.",
   ],
   [
     "es-ES",
-    "Las mesas son comunes a todos los conjuntos. Añadir, renombrar o eliminar una aquí lo hace en todos.",
+    "Las mesas son comunes a todos los conjuntos. Añadir, editar o eliminar una aquí lo hace en todos.",
   ],
 ])(
   "opens the set's layout the address names, titled zone · set, with the shared-tables line (%s)",
@@ -435,7 +440,7 @@ it("Undo that removes the selected table clears the selection", async () => {
   let n = 0;
   const added: FloorPlanDraft = addTables(
     draftFromPlan(terrace()),
-    [{ label: "T3", seats: 2, fixed: false }],
+    [{ label: "T3", typeId: "standard", seats: 2, fixed: false }],
     () => `new:${++n}`,
   );
   await fromCanvas(el, "floor-plan-change", { draft: added });
@@ -1016,6 +1021,7 @@ it("gives added tables keys no draft table holds, through saves, undo and redo",
       seats: 4,
       fixed: false,
       placement: null,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -1027,6 +1033,7 @@ it("gives added tables keys no draft table holds, through saves, undo and redo",
       seats: 4,
       fixed: false,
       placement: null,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     },
@@ -1072,6 +1079,7 @@ it("Add joined table from the list opens the window, and Add puts Long table str
       seats,
       fixed: false,
       placement: null,
+      typeId: "standard",
       partIds: [],
       keptSize: null,
     })),
@@ -1420,6 +1428,7 @@ function counters(): FloorPlan {
     seats,
     fixed: false,
     placement: null,
+    typeId: "standard",
     partIds: [],
     keptSize: null,
   });
@@ -1763,4 +1772,37 @@ it("leaves focus the person moved when the retried layout opens", async () => {
   answer(terrace());
   await expect.poll(() => root.querySelector("wt-floor-plan-canvas")).not.toBeNull();
   expect(root.activeElement).toBe(cancel);
+});
+
+it("selects a newly saved type and keeps it available in Add tables after Undo", async () => {
+  await viewport(390, 844);
+  const el = await open();
+  await expect.poll(() => sheet(el)).not.toBeNull();
+  await fromCanvas(el, "wt-table-select", { key: "m1" });
+  const panel = () => el.shadowRoot!.querySelector("floor-plan-table-panel")!;
+  const field = () => panel().shadowRoot!.querySelector("wt-combobox[name=typeId]")!;
+  field().shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+  await flush(el);
+  [...field().shadowRoot!.querySelectorAll<HTMLElement>("li[role=option]")]
+    .find((row) => row.textContent.includes("Add table type"))!
+    .click();
+  await flush(el);
+  const dialog = () =>
+    el.shadowRoot!.querySelector("wt-table-type-dialog") ??
+    panel().shadowRoot!.querySelector("wt-table-type-dialog")!;
+  const first = dialog();
+  expect(first.departmentId).toBe("dept");
+  await page.viewport(844, 390);
+  await expect.poll(() => sheet(el)).toBeNull();
+  expect(dialog()).toBe(first);
+  const detail = { id: "oval", name: "Oval", seats: 8, lostPerSide: 1, tables: 0 };
+  first.dispatchEvent(
+    new CustomEvent("wt-table-type-saved", { detail, bubbles: true, composed: true }),
+  );
+  await flush(el);
+  expect(panel().draft.tables[0]).toMatchObject({ typeId: "oval", seats: 8 });
+  expect(panel().shadowRoot!.activeElement).toBe(field());
+  await press(el, "undo");
+  expect(panel().draft.tables[0]).toMatchObject({ typeId: "standard", seats: 4 });
+  expect(el.shadowRoot!.querySelector("floor-plan-add-tables")!.types).toContainEqual(detail);
 });

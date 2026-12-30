@@ -33,6 +33,7 @@ class PanelLeaveApp extends LitElement {
   readonly nextKey = () => `new:${++this.#n}`;
   override render() {
     return html`<floor-plan-add-tables
+        .types=${[{ id: "four", name: "Square", seats: 4 }]}
         .draft=${draft}
         zoneName="Terrace"
         .nextKey=${this.nextKey}

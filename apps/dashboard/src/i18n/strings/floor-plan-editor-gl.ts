@@ -5,7 +5,7 @@ export const galicianFloorPlanEditor = {
   "floor_plan_editor.booking_warning":
     "A reserva de «{guestName}» comeza en {tableLabel} ás {time}.",
   "floor_plan_editor.shared_tables":
-    "Todos os conxuntos comparten as mesas. Se engades unha mesa, lle cambias o nome ou a eliminas aquí, o cambio aplícase a todos os conxuntos.",
+    "Todos os conxuntos comparten as mesas. Se engades unha mesa, a editas ou a eliminas aquí, o cambio aplícase a todos os conxuntos.",
   "floor_plan_editor.undo": "Desfai",
   "floor_plan_editor.redo": "Refai",
   "floor_plan_editor.tables": "Mesas",
@@ -44,9 +44,9 @@ export const galicianFloorPlanEditor = {
   "floor_plan_editor.short_name_n": "Nome curto {n}",
   "floor_plan_editor.short_names_preview": "Nomes curtos: {names}",
   "floor_plan_editor.short_name_range": "De {first} a {last}",
+  "floor_plan_editor.type": "Tipo",
   "floor_plan_editor.moveable": "Móbil",
   "floor_plan_editor.count_invalid": "O número de mesas debe estar entre 1 e 100.",
-  "floor_plan_editor.seats_invalid": "O número de prazas debe estar entre 0 e 999.",
   "floor_plan_editor.name": "Nome",
   "floor_plan_editor.short_name": "Nome curto",
   "floor_plan_editor.short_name_hint": "Aparece cando hai pouco espazo",

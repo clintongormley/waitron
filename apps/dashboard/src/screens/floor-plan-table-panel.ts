@@ -1,3 +1,5 @@
+import { typeField } from "./floor-plan-type-field.js";
+import type { PlanType } from "../api/venue-api.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
@@ -66,6 +68,9 @@ export class FloorPlanTablePanel extends LitElement {
         align-items: flex-start;
         gap: var(--wt-space-2);
       }
+      .pair:has(wt-combobox) {
+        grid-template-columns: minmax(0, 1.65fr) minmax(0, 0.8fr) minmax(0, 1.1fr);
+      }
       .shape,
       .moveable {
         position: relative;
@@ -108,6 +113,7 @@ export class FloorPlanTablePanel extends LitElement {
         border-radius: 0;
         background: transparent;
       }
+      .pair wt-combobox,
       .pair wt-number-stepper {
         min-width: 0;
       }
@@ -118,6 +124,11 @@ export class FloorPlanTablePanel extends LitElement {
   ];
 
   @property({ attribute: false }) draft!: FloorPlanDraft;
+  @property({ attribute: false }) types: readonly PlanType[] = [];
+  @property({ attribute: false }) addType!: () => void;
+  chooseType(row: PlanType) {
+    this.#patch({ typeId: row.id, seats: row.seats });
+  }
   @property() tableKey = "";
   /** The page's marks for this table; a `text` is a typed value it refused, shown in place of the
    *  draft's while the mark stands. The first mark of a field is the one shown. */
@@ -163,14 +174,10 @@ export class FloorPlanTablePanel extends LitElement {
     );
   }
 
-  #seats(table: DraftTable, value: string): void {
-    if (table.parts !== null && wholeWithin(value, 1, MAX_SEATS) === null) {
+  #seats(value: string): void {
+    const seats = wholeWithin(value, 1, MAX_SEATS);
+    if (seats === null) {
       this.#refuse("seats", value, () => t("floor_plan_editor.joined_seats_invalid"));
-      return;
-    }
-    const seats = value === "" ? null : wholeWithin(value, 0, MAX_SEATS);
-    if (value !== "" && seats === null) {
-      this.#refuse("seats", value, () => t("floor_plan_editor.seats_invalid"));
       return;
     }
     this.#accept("seats");
@@ -255,17 +262,26 @@ export class FloorPlanTablePanel extends LitElement {
           this.#patch({ shortName: value(e) }, `shortName:${this.tableKey}`)}
       ></wt-input>
       <div class="pair">
-        <wt-number-stepper
-          name="seats"
-          ?required=${joined}
-          ?clearable=${!joined}
-          label=${t("floor_plan_editor.seats")}
-          .min=${joined ? 1 : 0}
-          .max=${MAX_SEATS}
-          .value=${this.#shown("seats", table.seats)}
-          .error=${this.#error("seats")}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => this.#seats(table, value(e))}
-        ></wt-number-stepper>
+        ${
+          joined
+            ? html`<wt-number-stepper
+                name="seats"
+                required
+                label=${t("floor_plan_editor.seats")}
+                .min=${1}
+                .max=${MAX_SEATS}
+                .value=${this.#shown("seats", table.seats)}
+                .error=${this.#error("seats")}
+                @wt-change=${(e: CustomEvent<{ value: string }>) => this.#seats(value(e))}
+              ></wt-number-stepper>`
+            : typeField(
+                this.types,
+                table.typeId ?? "",
+                this.#error("typeId"),
+                (row) => this.chooseType(row),
+                this.addType,
+              )
+        }
         ${table.placement === null ? nothing : this.#shape(table)}
         <div class="moveable">
           <wt-switch

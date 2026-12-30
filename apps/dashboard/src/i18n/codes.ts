@@ -2050,6 +2050,13 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Outra persoa cambiou este plano de sala.",
     "eu-ES": "Beste norbaitek aretoaren plano hau aldatu du.",
   },
+  "floor_plan.table_type_required": {
+    "ca-ES": "Falta el tipus de taula.",
+    en: "The table has no type.",
+    es: "Falta el tipo de mesa.",
+    "gl-ES": "Falta o tipo de mesa.",
+    "eu-ES": "Mahai mota falta da.",
+  },
   "floor_plan.invalid": {
     "ca-ES": "Les dades de les taules del plànol no són vàlides.",
     en: "The floor plan has invalid table details.",

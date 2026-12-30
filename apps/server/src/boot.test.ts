@@ -2594,10 +2594,13 @@ describe("startServer, against a migrated venue directory", () => {
       const zoneId = ((await zone.json()) as { id: string }).id;
       const { setId } = await liveFixture(httpPort(), (db) => defaultLayout(db, zoneId));
       const planPath = `/floor-plan-sets/${setId}/zones/${zoneId}/floor-plan`;
+      const types = (await (
+        await send("GET", `/departments/${departmentId}/table-types`)
+      ).json()) as { id: string }[];
       const table = {
         key: "a",
         label: "Boot plan 1",
-        seats: 4,
+        typeId: types[1]!.id,
         fixed: false,
         placement: null,
         partKeys: [],
