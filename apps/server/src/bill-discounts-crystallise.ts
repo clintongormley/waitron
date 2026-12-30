@@ -528,6 +528,6 @@ export async function crystalliseBillDiscounts(
         },
       });
     }
-    await bumpRevision(tx, [billId]);
+    await bumpRevision(tx, [billId], "answered-allowed");
   });
 }
