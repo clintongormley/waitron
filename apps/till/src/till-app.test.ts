@@ -5590,10 +5590,20 @@ describe("the main-server strip", () => {
     expect(`${opened.origin}${opened.pathname}`).toBe(`${SPARE}/handover/emergency`);
   });
 
-  it.each(["online", "silent recovery", "manual check", "short outage"])(
-    "a kitchen display rereads its station as soon as the box answers after %s",
+  it.each(["online", "silent recovery", "Pass box error", "short outage"])(
+    "a kitchen display rereads its board as soon as the box answers after %s",
     async (recovery) => {
-      const read = vi.fn().mockResolvedValue({ stations: [] });
+      const pass = recovery === "Pass box error";
+      const read = vi.fn().mockResolvedValue(
+        pass
+          ? {
+              board: passBoard(),
+              stations: [],
+              zones: null,
+              display: { showNonPassStations: true },
+            }
+          : { stations: [] },
+      );
       const servers = recovery === "silent recovery" ? [bothServers[1]!] : [];
       const { el, router, fetchImpl } = await mount(servers, {
         getTill: vi
@@ -5602,9 +5612,11 @@ describe("the main-server strip", () => {
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "dev-1",
           formFactor: "kds",
-          kitchenScreens: [stationScreen],
+          kitchenScreens: pass
+            ? [{ kind: "pass", available: true, stations: [], zones: null }]
+            : [stationScreen],
         }),
-        getDeviceStationScreen: read,
+        [pass ? "getDevicePassBoard" : "getDeviceStationScreen"]: read,
       });
       expect(read).toHaveBeenCalled();
       if (recovery === "online") {
@@ -5622,6 +5634,12 @@ describe("the main-server strip", () => {
       if (recovery === "silent recovery") expect(router.noBoxAnswering).toBe(false);
       expect(router.refusesNewRequests).toBe(recovery !== "short outage");
       read.mockClear();
+      if (pass) {
+        vi.mocked(fetchImpl).mockResolvedValueOnce(new Response(null, { status: 503 }));
+        await router.checkNow();
+        await settle(el);
+        expect(read).not.toHaveBeenCalled();
+      }
       vi.mocked(fetchImpl).mockImplementation(async () => Response.json({ acceptingSales: true }));
       if (recovery === "online" || recovery === "short outage") {
         const fail = recovery === "online" ? holdNextFetch(fetchImpl) : undefined;
