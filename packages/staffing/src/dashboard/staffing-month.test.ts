@@ -352,8 +352,15 @@ describe("the Staffing view's month", () => {
       "All areas",
       "Restaurant",
       "Bar",
-      "Kitchen",
       "Terrace",
+      "Kitchen",
+    ]);
+    expect(picker(el).options.map((option) => option.group)).toEqual([
+      undefined,
+      "Departments",
+      "Departments",
+      "Departments",
+      "Prep stations",
     ]);
   });
 

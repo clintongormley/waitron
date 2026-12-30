@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { codeMessage, setLocale } from "@waitron/dashboard-kit";
 import { droppedNotice } from "./painter-parts.js";
-import { countWords, holderNames, peopleNeeded, STAFFING_STRINGS, tf } from "./strings.js";
+import { countWords, holderNames, peopleNeeded, STAFFING_STRINGS, t, tf } from "./strings.js";
 
 afterEach(() => setLocale("en"));
 
@@ -48,14 +48,14 @@ describe("staffing strings", () => {
     expect(countWords("unfilled", 3, "en")).toBe("3 unfilled");
     expect(countWords("partly", 1, "en")).toBe("1 partly uncovered");
     expect(countWords("partly", 3, "en")).toBe("3 partly uncovered");
-    expect(countWords("over", 1, "en")).toBe("1 over");
-    expect(countWords("over", 3, "en")).toBe("3 over");
+    expect(countWords("over", 1, "en")).toBe("1 not needed");
+    expect(countWords("over", 3, "en")).toBe("3 not needed");
     expect(countWords("unfilled", 1, "es")).toBe("1 sin cubrir");
     expect(countWords("unfilled", 3, "es")).toBe("3 sin cubrir");
     expect(countWords("partly", 1, "es")).toBe("1 parcialmente cubierto");
     expect(countWords("partly", 3, "es")).toBe("3 parcialmente cubiertos");
-    expect(countWords("over", 1, "es")).toBe("1 sobrante");
-    expect(countWords("over", 3, "es")).toBe("3 sobrantes");
+    expect(countWords("over", 1, "es")).toBe("1 no necesario");
+    expect(countWords("over", 3, "es")).toBe("3 no necesarios");
   });
 
   it("says one or several areas and dates were removed", () => {
@@ -108,4 +108,8 @@ it("calls a staff role a rol in Spanish, as its page does", () => {
     expect(STAFFING_STRINGS.es[key]).toMatch(/\brol(es)?\b/);
     expect(STAFFING_STRINGS.es[key]).not.toContain("puesto");
   }
+});
+
+it.each(Object.keys(STAFFING_STRINGS))("matches the shift card in %s", (locale) => {
+  expect(countWords("over", 1, locale)).toBe("1 " + t("staffing.rota.over", locale));
 });

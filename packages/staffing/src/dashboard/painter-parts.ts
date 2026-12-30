@@ -4,7 +4,8 @@ import { conjunctionList } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import { MAX_HEADCOUNT } from "../block-model.js";
-import { areaKey, type AreaRef } from "../slots.js";
+import { areaOptions } from "./area-options.js";
+import type { AreaRef } from "../slots.js";
 import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import { showHeadcount } from "./headcount-control.js";
@@ -137,11 +138,6 @@ export function areaPicker(
   disabled: boolean,
   pick: (value: string) => void,
 ) {
-  const group = (kind: string) =>
-    kind === "department" ? t("staffing.painter.departments") : t("staffing.painter.stations");
-  const options = [...areas]
-    .sort((a, b) => Number(a.area.kind === "station") - Number(b.area.kind === "station"))
-    .map(({ area, name }) => ({ value: areaKey(area), label: name, group: group(area.kind) }));
   return html`<wt-combobox
     slot="picker"
     name="area"
@@ -150,7 +146,7 @@ export function areaPicker(
     search="never"
     ?disabled=${disabled}
     .value=${shown}
-    .options=${options}
+    .options=${areaOptions(areas)}
     @wt-change=${(event: CustomEvent<{ value: string }>) => {
       event.stopPropagation();
       pick(event.detail.value);

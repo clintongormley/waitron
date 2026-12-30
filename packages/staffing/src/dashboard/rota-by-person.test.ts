@@ -257,7 +257,7 @@ it("Everyone's day headers name their attention across areas and a closed day re
   const head = (day: string) =>
     root.querySelector(`th[data-day-head="${day}"]`)!.textContent!.replace(/\s+/g, " ");
   expect(head("2026-12-04")).toContain("1 unfilled");
-  expect(head("2026-12-03")).toContain("1 over");
+  expect(head("2026-12-03")).toContain("1 not needed");
   expect(head("2026-11-30")).toContain("Closed");
   expect([...root.querySelectorAll("td")].filter((c) => c.textContent!.includes("Closed"))).toEqual(
     [],

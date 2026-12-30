@@ -105,8 +105,8 @@ const en = {
   "staffing.rota.publish_changes": "Publish changes",
   "staffing.rota.partly_count": "{count} partly uncovered",
   "staffing.rota.partly_one": "1 partly uncovered",
-  "staffing.rota.over_count": "{count} over",
-  "staffing.rota.over_one": "1 over",
+  "staffing.rota.over_count": "{count} not needed",
+  "staffing.rota.over_one": "1 not needed",
   "staffing.rota.all_filled": "All slots filled",
   "staffing.rota.nothing_to_fill": "Nothing to fill",
   "staffing.rota.no_shifts": "No shifts yet",
@@ -380,8 +380,8 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.publish_changes": "Publicar cambios",
   "staffing.rota.partly_count": "{count} parcialmente cubiertos",
   "staffing.rota.partly_one": "1 parcialmente cubierto",
-  "staffing.rota.over_count": "{count} sobrantes",
-  "staffing.rota.over_one": "1 sobrante",
+  "staffing.rota.over_count": "{count} no necesarios",
+  "staffing.rota.over_one": "1 no necesario",
   "staffing.rota.all_filled": "Todos los puestos cubiertos",
   "staffing.rota.nothing_to_fill": "Nada que cubrir",
   "staffing.rota.no_shifts": "Todavía no hay turnos",
@@ -660,8 +660,8 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.rota.publish_changes": "Argitaratu aldaketak",
   "staffing.rota.partly_count": "{count} zati batean bete gabe",
   "staffing.rota.partly_one": "1 zati batean bete gabe",
-  "staffing.rota.over_count": "{count} soberan",
-  "staffing.rota.over_one": "1 soberan",
+  "staffing.rota.over_count": "{count} ez dira behar",
+  "staffing.rota.over_one": "1 ez da behar",
   "staffing.rota.all_filled": "Lanpostu guztiak beteta",
   "staffing.rota.nothing_to_fill": "Ez dago ezer betetzeko",
   "staffing.rota.no_shifts": "Oraindik ez dago txandarik",
@@ -936,8 +936,8 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.rota.publish_changes": "Publica os cambios",
   "staffing.rota.partly_count": "{count} cubertas en parte",
   "staffing.rota.partly_one": "1 cuberta en parte",
-  "staffing.rota.over_count": "{count} de máis",
-  "staffing.rota.over_one": "1 de máis",
+  "staffing.rota.over_count": "{count} sobran",
+  "staffing.rota.over_one": "1 sobra",
   "staffing.rota.all_filled": "Todas as quendas cubertas",
   "staffing.rota.nothing_to_fill": "Non hai quendas que cubrir",
   "staffing.rota.no_shifts": "Aínda non hai quendas",
@@ -1212,8 +1212,8 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.publish_changes": "Publica els canvis",
   "staffing.rota.partly_count": "{count} parcialment cobertes",
   "staffing.rota.partly_one": "1 parcialment coberta",
-  "staffing.rota.over_count": "{count} de més",
-  "staffing.rota.over_one": "1 de més",
+  "staffing.rota.over_count": "{count} no calen",
+  "staffing.rota.over_one": "1 no cal",
   "staffing.rota.all_filled": "Totes les places cobertes",
   "staffing.rota.nothing_to_fill": "No hi ha places per cobrir",
   "staffing.rota.no_shifts": "Encara no hi ha torns",
@@ -1543,7 +1543,7 @@ export function peopleNeeded(count: number, locale?: string): string {
   return tf("staffing.grid.people_other", { count: String(count) }, locale);
 }
 
-/** A rota count in words: "1 over", "3 partly uncovered". */
+/** A rota count in words: "1 not needed", "3 partly uncovered". */
 export function countWords(
   kind: "unfilled" | "partly" | "over",
   count: number,

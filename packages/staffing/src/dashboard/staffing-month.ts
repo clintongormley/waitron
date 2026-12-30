@@ -34,6 +34,7 @@ import {
 } from "@waitron/venue-service/dashboard/season-tint";
 import { rotaTitleCandidates } from "./rota-date-title.js";
 import "@waitron/venue-service/dashboard/calendar-day-box";
+import { areaOptions } from "./area-options.js";
 import { areaKey } from "../slots.js";
 import type { StaffingArea, StaffingMonth } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
@@ -452,7 +453,7 @@ export class StaffingMonthView extends LitElement {
     const chosen = this.#chosen(areas);
     const options = [
       { value: ALL, fixed: true, label: t("staffing.month.all_areas") },
-      ...areas.map(({ area, name }) => ({ value: areaKey(area), label: name })),
+      ...areaOptions(areas),
     ];
     return html`<wt-combobox
       name="area"

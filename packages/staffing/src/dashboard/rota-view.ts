@@ -34,6 +34,7 @@ import {
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { rotaTitleCandidates, rotaWeekTitle } from "./rota-date-title.js";
+import { areaOptions } from "./area-options.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
@@ -49,7 +50,7 @@ import {
 } from "./rota-model.js";
 import { rotaSetupStep, rotaSetupSteps, rotaSetupStyles } from "./rota-setup-steps.js";
 import { countWords, t, tf } from "./strings.js";
-import "./rota-by-area.js";
+import { markCountTarget } from "./rota-by-area.js";
 import "./rota-by-person.js";
 import "./rota-day.js";
 import "./rota-popup.js";
@@ -226,6 +227,10 @@ export class RotaView extends LitElement {
           --pointer-focus-ring,
           var(--wt-field-line-width-active) solid var(--wt-color-focus)
         );
+        outline-offset: var(--wt-focus-offset);
+      }
+      .strip button[data-count-target] {
+        outline: var(--wt-state-outline);
         outline-offset: var(--wt-focus-offset);
       }
       .strip button[data-closed] {
@@ -629,6 +634,11 @@ export class RotaView extends LitElement {
     this.#go(step(this.week, days));
   }
   readonly #swipe = new HorizontalSwipe((by) => {
+    const grid = this.renderRoot.querySelector("rota-day");
+    const marked =
+      this.renderRoot.querySelector<HTMLElement>("[data-count-target]") ??
+      grid?.shadowRoot?.querySelector<HTMLElement>("[data-count-target]");
+    marked?.blur();
     const next = step(this.day, by);
     if (next >= this.week && next <= step(this.week, 6)) this.day = next;
     else {
@@ -768,8 +778,7 @@ export class RotaView extends LitElement {
       const button = this.renderRoot.querySelector<HTMLElement>(
         `[data-test=strip] [data-day="${next.businessDay}"]`,
       )!;
-      button.focus();
-      button.scrollIntoView({ block: "nearest", inline: "nearest" });
+      markCountTarget(button);
       this.#stepped[kind] = next;
       return;
     }
@@ -777,6 +786,10 @@ export class RotaView extends LitElement {
       this.narrow ? "rota-day" : show.kind === "everyone" ? "rota-by-person" : "rota-by-area",
     )!;
     await grid.updateComplete;
+    if (this.narrow) {
+      const foot = this.renderRoot.querySelector<HTMLElement>(".foot");
+      grid.style.setProperty("--rota-foot-height", `${foot?.offsetHeight ?? 0}px`);
+    }
     if (grid.focusTarget(next)) this.#stepped[kind] = next;
   }
   #labour() {
@@ -989,7 +1002,7 @@ export class RotaView extends LitElement {
                   label=${t("staffing.month.area")}
                   search="never"
                   .value=${show!.kind === "area" ? show!.key : EVERYONE}
-                  .options=${[{ value: EVERYONE, fixed: true, label: t("staffing.rota.everyone") }, ...read.areas.map((a) => ({ value: areaKey(a.area), label: a.name }))]}
+                  .options=${[{ value: EVERYONE, fixed: true, label: t("staffing.rota.everyone") }, ...areaOptions(read.areas)]}
                   @wt-change=${(e: CustomEvent<{ value: string }>) => this.#go(this.week, e.detail.value)}
                 ></wt-combobox>
                 ${
