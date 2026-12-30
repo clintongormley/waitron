@@ -675,7 +675,7 @@ describe("a put-back is refused", () => {
     ok(await putBack(bill.tabId, bill.recordId));
   });
 
-  it("for a receipt's discount too, while a card refund waits and once it is made at a finished table", async () => {
+  it("for a receipt's discount while a card refund waits, then allows removal after the refund", async () => {
     const bill = await reopened([WINE, "Croquettes"], {
       before: ({ tabId }) => steps.discountDish(tabId, WINE, "4.00"),
     });
@@ -700,8 +700,9 @@ describe("a put-back is refused", () => {
 
     ok(await steps.refund(bill.tabId, bill.cardId, "2.00", { overpaid: true }));
 
+    expect((await reopening(bill.tabId)).removable).toEqual([discountId]);
+    ok(await removeOwn());
     expect((await reopening(bill.tabId)).removable).toEqual([]);
-    expect(await removeOwn()).toMatchObject({ json: { code: "working_order.out_of_date" } });
   });
 
   it("while a card payment waits", async () => {

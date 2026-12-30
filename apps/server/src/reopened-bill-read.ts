@@ -18,7 +18,7 @@ import { readPartyBillReopen, withReopenedMoney } from "./party-bill-reopen.js";
 import { readHeldOrder } from "./working-order-held-read.js";
 import { readBillDishes, type CurrentOrderRow } from "./order-group-reads.js";
 import { newestDocumentsOf } from "./receipt-version.js";
-import { readTakeOffs, refundedSinceReopening } from "./reopening-take-offs.js";
+import { readTakeOffs } from "./reopening-take-offs.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
@@ -52,7 +52,6 @@ export type BillReopening =
       receipt?: NewestReceipt;
       dishes: CurrentOrderRow[];
       edit: Awaited<ReturnType<typeof readBillEditState>>;
-      /** The held discounts that may be taken off without the bill owing more than it did. */
       removable: string[];
     };
 
@@ -121,7 +120,7 @@ export async function readBillReopening(
     ...receipt,
     dishes: await readBillDishes(tx, billId),
     edit: await readBillEditState(tx, billId),
-    removable: await removableDiscounts(tx, billId),
+    removable: bill.discounts.map(({ id }) => id),
   };
 }
 
@@ -185,16 +184,6 @@ async function reopenable(tx: Transaction, billId: string): Promise<boolean> {
     if (isAppError(error)) return false;
     throw error;
   }
-}
-
-/** Taking one off after a refund would leave the bill owing what was refunded. */
-export async function removableDiscounts(tx: Transaction, billId: string) {
-  const { rows } = await tx.execute<{ id: string }>(sql`
-    select d.id from bill_discounts d left join working_order_lines l on l.id = d.line_id
-    where coalesce(d.working_order_id, l.working_order_id) = ${billId}
-      and not ${refundedSinceReopening(billId)}
-    order by d.rowid`);
-  return rows.map(({ id }) => id);
 }
 
 /** Of `billIds`, each one reopened away from a table, with when it was paid. */

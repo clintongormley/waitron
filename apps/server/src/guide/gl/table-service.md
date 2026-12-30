@@ -851,7 +851,10 @@ desa mesa. Ao cobrar, envíanse os pratos en espera.
 
 ## Devolver diñeiro desde un tícket {#give-money-back}
 
-Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres opcións.
+Se o tícket ofrece **Reabre a conta**, escolle esa opción, abre **Ver os pagamentos** e escolle
+**Devolve** a carón do pagamento. Se non, escolle **Devolución** no tícket.
+
+En **Que se devolve?** tes tres opcións.
 
 - **Pratos**. Marca un prato servido para aplicarlle un desconto. Onde vexas **−** e **+**, úsaos
   para escoller sobre cantas racións calculas o desconto. En **Importe que se devolve** aparece de entrada o

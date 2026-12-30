@@ -777,7 +777,10 @@ sends the waiting dishes.
 
 ## Refund from a receipt {#give-money-back}
 
-On a past receipt, choose **Refund**. **What is the refund for?** offers three choices.
+If the receipt offers **Reopen bill**, choose it, open **View payments** and choose **Refund**
+beside the payment. Otherwise, choose **Refund** on the receipt.
+
+**What is the refund for?** offers three choices.
 
 - **Dishes**. Tick a served dish to discount it. Where **−** and **+** appear, use them to
   choose how many portions to base the discount on. **Refund** starts at their value, and you can

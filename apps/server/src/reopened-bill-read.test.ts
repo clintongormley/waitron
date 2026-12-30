@@ -377,7 +377,7 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
     expect(ok(await reopening(party.tabId))).toMatchObject({ removable: [own, given!.id] });
   });
 
-  it("lists no discount as one that may go once part of the money was refunded, but does after an earlier refund", async () => {
+  it("keeps the discount removable after a refund before or during reopening", async () => {
     const bill = await finished();
     ok(await refund(bill.tabId, bill.cardId, "4.00"));
     await reopen(bill.tabId);
@@ -389,7 +389,7 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
 
     ok(await refundOverpaid(bill.tabId, bill.cardId, "2.00"));
 
-    expect(ok(await reopening(bill.tabId))).toMatchObject({ reopened: true, removable: [] });
+    expect(await removable()).toEqual(heldDiscounts(bill.tabId));
   });
 
   it("lets a discount go on a bill reopened again after a refund in its first reopening", async () => {

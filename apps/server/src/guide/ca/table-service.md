@@ -774,7 +774,10 @@ envia els plats pendents.
 
 ## Retorna diners des d’un tiquet {#give-money-back}
 
-En un tiquet anterior, tria **Devolució**. **Què es retorna?** ofereix tres opcions.
+Si el tiquet ofereix **Reobre el compte**, tria aquesta opció, obre **Mostra els pagaments** i tria
+**Fes una devolució** al costat del pagament. Si no, tria **Devolució** al tiquet.
+
+**Què es retorna?** ofereix tres opcions.
 
 - **Plats**. Marca un plat servit per fer-hi un descompte. Quan apareguin **−** i **+**, fes-los servir per
   triar en quantes racions es basa el descompte. **Import per retornar** comença amb el valor d’aquestes racions i el pots

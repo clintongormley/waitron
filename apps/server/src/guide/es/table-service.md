@@ -806,7 +806,10 @@ en la zona de esa mesa. Al cobrarla se envían los platos pendientes.
 
 ## Devolución desde un ticket {#give-money-back}
 
-En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tres opciones.
+Si el ticket ofrece **Reabrir cuenta**, elige esa opción, abre **Ver pagos** y elige **Devolver**
+junto al pago. Si no, elige **Devolución** en el ticket.
+
+**¿Qué se devuelve?** ofrece tres opciones.
 
 - **Platos**. Marca un plato servido para aplicarle un descuento. Si aparecen **−** y **+**,
   úsalos para elegir en cuántas porciones se basa el descuento. **A devolver** se rellena con su
