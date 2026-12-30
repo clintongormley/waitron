@@ -733,6 +733,7 @@ it("retains a successful rename when the permission write is refused", async () 
   await el.updateComplete;
   q(el, "save").click();
   await expect.poll(() => q(el, "form-actions")?.getAttribute("error")).toBeTruthy();
+  expect(q(el, "reload")).toBeNull();
   q(el, "save").click();
   await expect.poll(() => q(el, "editor")).toBeNull();
   expect(rename.mock.calls).toEqual([["accounts", "Books", "Accountant"]]);
@@ -872,10 +873,12 @@ it("offers Reload after a stale refusal and saves a new edit against the refresh
     true,
   );
   expect(q(el, "reload").closest("wt-form-actions")).toBe(q(el, "form-actions"));
-  q(el, "reload").click();
+  q(el, "reload").focus();
+  await userEvent.keyboard("{Enter}");
   await expect
     .poll(() => (q(el, "permission-node.manage") as HTMLElementTagNameMap["wt-switch"]).checked)
     .toBe(true);
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "editor").querySelector("h1"));
   change(el, "permission-payment.take", true);
   await el.updateComplete;
   q(el, "save").click();

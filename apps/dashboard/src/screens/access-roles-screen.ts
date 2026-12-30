@@ -268,8 +268,11 @@ export class AccessRolesScreen extends LitElement {
       await this.#load();
       if (this.editing !== role || this.loadError) return;
       const current = this.roles.find((item) => item.id === role.id);
-      if (current) this.#open(current);
-      else if (this.address.id === role.id) this.#unavailable(role.id);
+      if (current) {
+        this.#open(current);
+        await this.updateComplete;
+        this.renderRoot.querySelector("h1")?.focus();
+      } else if (this.address.id === role.id) this.#unavailable(role.id);
     } finally {
       this.busy = false;
     }
@@ -456,10 +459,6 @@ export class AccessRolesScreen extends LitElement {
       }
       scope.commit(submitted);
       if (!this.isConnected || this.#scope !== scope) return false;
-      if (role)
-        this.roles = this.roles.map((item) =>
-          item.id === role.id ? { ...item, ...changes } : item,
-        );
       return true;
     } catch (error) {
       this.stale ||= ["role.changed", "role.not_found"].includes(
@@ -469,6 +468,15 @@ export class AccessRolesScreen extends LitElement {
       else this.error = this.#failure(error);
       return false;
     } finally {
+      if (
+        role &&
+        this.isConnected &&
+        this.#scope === scope &&
+        (changes.name || changes.permissions)
+      )
+        this.roles = this.roles.map((item) =>
+          item.id === role.id ? { ...item, ...changes } : item,
+        );
       this.busy = false;
     }
   }
