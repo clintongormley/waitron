@@ -369,7 +369,7 @@ async function press(method: string, path: string, body?: unknown) {
 }
 
 /** Changes a sent line as the till's own edit of it does. */
-async function edit(bill: Bill, lineId: string, patch: object) {
+async function edit(bill: Pick<Bill, "id">, lineId: string, patch: object) {
   const { lineNo } = await rowOf(bill.id, lineId);
   const { expectedRevision: revision, expectedEdit } = await seen(bill.id);
   const body = { revision, expectedEdit, portionLineNos: [], ...patch };
@@ -836,6 +836,16 @@ describe("what the box keeps of a ×", () => {
     expect(kept).not.toContain(spec.venue.operator.personId);
   });
 
+  it("keeps the set menus once for a press of several dishes, on its last", async () => {
+    const bill = await sentBill("table");
+    await cancelTogether(bill, [bill.dailySoup, bill.sirloin]);
+    await cancel(bill, bill.tonic);
+    const [first, last, next] = await runsOf(bill.id);
+    expect(first).toBeUndefined();
+    expect(last!.before!.menus.map(({ id }) => id)).toEqual([bill.daily, bill.special]);
+    expect(next!.from).toBe((await cancelEvents(bill.id))[1]!.id);
+  });
+
   it("keeps nothing on a bill with no money off a set menu, and sorts it as any change does", async () => {
     const bill = await sentBill("table", { daily: 0, special: 0 });
     expect(await total(bill.id)).toBe("41.00");
@@ -1010,6 +1020,16 @@ function randomFrom(seed: number) {
   };
 }
 
+const giveOff = async (
+  bill: SeatedBill,
+  menus: Awaited<ReturnType<typeof sendToTable>>["menus"],
+  amounts: number[],
+) => {
+  for (const [index, { id, setMenuId, lineTotal }] of menus.entries())
+    if (amounts[index]! > 0)
+      await give(bill.id, off(setMenuId!, id, Math.min(amounts[index]!, lineTotal)));
+};
+
 describe("a random bill", () => {
   it.each(Array.from({ length: 20 }, (_, seed) => seed))(
     "ends at one total for every order of its ×, and for one press: seed %i",
@@ -1029,9 +1049,7 @@ describe("a random bill", () => {
       const totals: string[] = [];
       for (const order of [...ordersOf(picked), null]) {
         const { bill, dishes, menus } = await sendToTable(ordered);
-        for (const [index, { id, setMenuId, lineTotal }] of menus.entries())
-          if (amounts[index]! > 0)
-            await give(bill.id, off(setMenuId!, id, Math.min(amounts[index]!, lineTotal)));
+        await giveOff(bill, menus, amounts);
         const start = await linesTotal(bill.id);
         if (order === null)
           await cancelTogether(
@@ -1045,6 +1063,40 @@ describe("a random bill", () => {
         expect(Math.min(...reductions)).toBeGreaterThanOrEqual(0);
         expect(reductions.reduce((sum, cents) => sum + cents, 0)).toBe(
           start - (await linesTotal(bill.id)),
+        );
+      }
+      expect(totals).toEqual(totals.map(() => totals[0]));
+    },
+  );
+
+  it.each([0, 1, 2, 3, 4])(
+    "ends at one total with bread added to one of several Soups after the first ×: seed %i",
+    async (seed) => {
+      const random = randomFrom(seed);
+      const mains = (Object.keys(onFullMenu) as SpecDish[]).filter((name) => name !== "Soup");
+      const ordered: SpecDish[] = ["Soup", "Soup", "Soup"];
+      for (let more = 2 + random(2); more > 0; more--) ordered.push(mains[random(3)]!);
+      const amounts = ordered.map(() => 100 * (1 + random(20)));
+      const left = ordered.map((_, index) => index);
+      const [breaded] = left.splice(random(3), 1);
+      const picked = Array.from({ length: 2 }, () => left.splice(random(left.length), 1)[0]!);
+
+      const totals: string[] = [];
+      for (const order of [...ordersOf(picked), null]) {
+        const { bill, dishes, menus } = await sendToTable(ordered);
+        await giveOff(bill, menus, amounts);
+        const soup = dishes[breaded!]!;
+        const addBread = async () => {
+          await edit(bill, soup.id, { extras: [spec.bread] });
+          expect((await rowOf(bill.id, soup.id)).lineNo).toBeGreaterThan(soup.lineNo);
+        };
+        const [first, second] = (order ?? picked).map((index) => dishes[index]!.id);
+        if (order !== null) await cancel(bill, first!);
+        await addBread();
+        totals.push(
+          order === null
+            ? await cancelTogether(bill, [first!, second!])
+            : await cancel(bill, second!),
         );
       }
       expect(totals).toEqual(totals.map(() => totals[0]));

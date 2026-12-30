@@ -424,14 +424,17 @@ export async function keepsCancelledMenus(
   copies: readonly GroupingCopy[],
   lines?: readonly GroupingLine[],
 ): Promise<boolean> {
-  return (await readKeptRun(tx, billId, () => menusOf(tx, billId, copies, lines))) !== null;
+  const held = await readPendingDiscounts(tx, [billId]);
+  return (await readKeptRun(tx, billId, held, () => menusOf(tx, billId, copies, lines))) !== null;
 }
 
 /** The run of cancels one about to be written on the bill belongs to; null when it belongs to none
  * and sorts as any change does. */
 export async function runOfCancel(tx: Transaction, billId: string): Promise<CancelRun | null> {
-  const bill = await readOpenBill(tx, billId);
-  return bill && openCancelRun(tx, billId, () => menusOf(tx, billId, bill.copies));
+  if ((await openBillExact(tx, billId)) === null) return null;
+  return openCancelRun(tx, billId, async () =>
+    menusOf(tx, billId, await readGroupingCopies(tx, billId)),
+  );
 }
 
 /**
@@ -447,9 +450,13 @@ export async function regroupRun(tx: Transaction, billId: string, run: CancelRun
   return keptRunOf(tx, billId, run, await menusOf(tx, billId, copies));
 }
 
-/** {@link regroupBills} for a bill part-way through one press's cancels. */
-export async function regroupAfterCancels(tx: Transaction, billId: string): Promise<void> {
-  const run = await runOfCancel(tx, billId);
+/** {@link regroupBills} for a bill part-way through one press's cancels, of `run` once looked up. */
+export async function regroupAfterCancels(
+  tx: Transaction,
+  billId: string,
+  run?: CancelRun | null,
+): Promise<void> {
+  if (run === undefined) run = await runOfCancel(tx, billId);
   await (run === null ? regroupBills(tx, [billId]) : regroupRun(tx, billId, run));
 }
 
@@ -479,11 +486,8 @@ export async function takesSetMenus(tx: Transaction, billId: string): Promise<bo
   return (await readBillSetMenuVersions(tx, billId)).length > 0;
 }
 
-/** An open bill's stored `set_menus_exact` and the copies it is grouped over; null when not open. */
-async function readOpenBill(
-  tx: Transaction,
-  billId: string,
-): Promise<{ setMenusExact: boolean; copies: GroupingCopy[] } | null> {
+/** An open bill's stored `set_menus_exact`; null when not open. */
+async function openBillExact(tx: Transaction, billId: string): Promise<boolean | null> {
   const [bill] = await tx
     .select({
       status: workingOrders.status,
@@ -491,8 +495,18 @@ async function readOpenBill(
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, billId));
-  if (bill?.status !== "open") return null;
-  return { setMenusExact: bill.setMenusExact, copies: await readGroupingCopies(tx, billId) };
+  return bill?.status === "open" ? bill.setMenusExact : null;
+}
+
+/** {@link openBillExact} and the copies the bill is grouped over; null when not open. */
+async function readOpenBill(
+  tx: Transaction,
+  billId: string,
+): Promise<{ setMenusExact: boolean; copies: GroupingCopy[] } | null> {
+  const setMenusExact = await openBillExact(tx, billId);
+  return setMenusExact === null
+    ? null
+    : { setMenusExact, copies: await readGroupingCopies(tx, billId) };
 }
 
 /** A removal's line writes: rows deleted with their extras, and rows left at a new size. */
@@ -503,13 +517,13 @@ export interface BillRowRemoval {
 
 /**
  * By how much, in cents, {@link regroupBills} would lower the bill's total once `removal`'s writes
- * were made, writing nothing (D24).
+ * were made, writing nothing (D24). `run` is what {@link runOfCancel} answers for the bill.
  */
 export async function regroupDropAfter(
   tx: Transaction,
   billId: string,
   removal: BillRowRemoval,
-  run?: CancelRun | null,
+  run: CancelRun | null,
 ): Promise<number> {
   const bill = await readOpenBill(tx, billId);
   if (bill === null) return 0;
@@ -521,7 +535,6 @@ export async function regroupDropAfter(
       gone(line) ? [] : [{ ...line, ...removal.resized.get(line.id) }],
     );
   const lines = await linesLeft();
-  if (run === undefined) run = await runOfCancel(tx, billId);
   if (run === null) return planDrop(tx, lines, bill.copies);
   return withWriteUndone(tx, async () => {
     const alone = await restoreRun(tx, billId, run, lines);

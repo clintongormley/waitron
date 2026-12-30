@@ -62,6 +62,7 @@ import {
 import { portionEvents, refuseTooManyPortions, type PortionEvent } from "./order-portions.js";
 import { partyOfOrder, bumpPartyRevision, canonicalJson } from "./parties.js";
 import { regroupBills, regroupDropAfter, regroupRun, runOfCancel } from "./set-menu-regroup.js";
+import type { CancelRun } from "./set-menu-cancel-run.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { TradingContext } from "./trading-context.js";
 import {
@@ -115,6 +116,8 @@ export interface MenuRegroup {
   last: boolean;
   share?: number;
   first?: boolean;
+  /** The run the press belongs to, null for none; absent when no one has looked it up. */
+  run?: CancelRun | null;
 }
 interface RemovalOptions {
   menuRegroup?: MenuRegroup;
@@ -500,7 +503,12 @@ export async function cancellationShares(
     drops.push(removed + (await regroupDropAfter(tx, billId, { deleted, resized }, run)));
   }
   const last = groups.length - 1;
-  return runningShares(drops).map((share, i) => ({ share, first: i === 0, last: i === last }));
+  return runningShares(drops).map((share, i) => ({
+    share,
+    first: i === 0,
+    last: i === last,
+    run,
+  }));
 }
 
 // A menu can lose its discount if we rebuild it before the last cancellation.
@@ -556,16 +564,22 @@ async function recordRemoval(
     actorId,
     voidedQuantities,
   });
-  const run = await runOfCancel(tx, tabId);
+  const known = menuRegroup?.run;
+  const run = known === undefined ? await runOfCancel(tx, tabId) : known;
   const keep = menuRegroup ? !menuRegroup.last : await preservesPaidMenus(tx, tabId, ids);
   return async () => {
-    const before = await linesTotal(tx, tabId);
-    if (run !== null) {
+    const before = keep ? 0 : await linesTotal(tx, tabId);
+    // Later cancels of the press are handed the run too, so only the last has to record it.
+    if (run !== null && !(keep && known)) {
       const kept = await regroupRun(tx, tabId, run, keep);
-      for (const { detail } of events.slice(-1)) Object.assign(detail, { run: kept });
+      const last = events.at(-1);
+      if (last) Object.assign(last.detail, { run: kept });
     } else if (!keep) await regroupBills(tx, [tabId]);
+    // A row whose portions differ by now is cancelled one by one, each told it is the last: the
+    // next then carries on from this one's event.
+    if (!keep) delete menuRegroup?.run;
     await insertInChunks(tx, orderEvents, events);
-    return before - (await linesTotal(tx, tabId));
+    return keep ? 0 : before - (await linesTotal(tx, tabId));
   };
 }
 async function linesTotal(tx: Transaction, tabId: string): Promise<number> {
@@ -690,15 +704,16 @@ export async function regroupDropOfRemoval(
 ): Promise<number> {
   const ids = targets.map(({ id }) => id);
   if (await preservesPaidMenus(tx, tabId, ids)) return 0;
+  const run = await runOfCancel(tx, tabId);
   if (removed === null) {
     const deleted = new Set(ids);
-    return regroupDropAfter(tx, tabId, { deleted, resized: new Map() });
+    return regroupDropAfter(tx, tabId, { deleted, resized: new Map() }, run);
   }
-  const resized = await resizedDish(tx, targets[0]!, removed);
-  return regroupDropAfter(tx, tabId, {
-    deleted: new Set(),
-    resized: new Map(resized.map(({ id, quantity, lineTotal }) => [id, { quantity, lineTotal }])),
-  });
+  const parts = await resizedDish(tx, targets[0]!, removed);
+  const resized = new Map(
+    parts.map(({ id, quantity, lineTotal }) => [id, { quantity, lineTotal }]),
+  );
+  return regroupDropAfter(tx, tabId, { deleted: new Set(), resized }, run);
 }
 /**
  * Take `removed` thousandths off a dish line: its quantity and total at its stored gross price, its
