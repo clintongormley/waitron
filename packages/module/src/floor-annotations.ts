@@ -1,3 +1,4 @@
+import type { Decimal } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 
 export type BookingTableOffLayout = (
@@ -55,6 +56,18 @@ export interface FloorAnnotator {
     ): Promise<void>;
   };
   seating?: {
+    choices(
+      tx: Transaction,
+      now: Date,
+      scope: ReadonlySet<string> | null,
+      waiting: (saleIds: string[]) => Promise<ReadonlyMap<string, Decimal>>,
+    ): Promise<
+      (FloorSeatBooking & {
+        phone: string | null;
+        tableId: string | null;
+        tableLabel: string | null;
+      })[]
+    >;
     read(
       tx: Transaction,
       now: Date,
@@ -71,6 +84,7 @@ export interface FloorAnnotator {
       tableId: string,
       bookingId: string,
       seat: (party: { name: string; partySize: number }, saleIds: readonly string[]) => Promise<T>,
+      fromTableId?: string | null,
     ): Promise<T>;
   };
 }

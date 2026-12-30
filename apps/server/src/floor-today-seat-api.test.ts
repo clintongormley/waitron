@@ -669,6 +669,66 @@ it("keeps the next business day's payment off Seat even within the half-hour win
   expect(booking).not.toHaveProperty("paid");
 });
 
+it("offers late arrivals until the day changes and seats an unassigned guest after midnight", async () => {
+  const { a, bookingId } = await prepaidTable("22:30");
+  const { b, c } = await threeTables();
+  const late = await book(b, "Rae", "21:00");
+  await v.db.update(bookings).set({ tableId: null }).where(eq(bookings.id, late));
+  const read = async (api: Hono) => {
+    const response = await api.request(`/api/tables/${c}/seat-booking?choices=1`, {
+      headers: { cookie },
+    });
+    return (await response.json())?.choices as { id: string }[];
+  };
+  const early = mountedApi(undefined, new Date("2026-10-11T02:59:00Z"));
+  const choices = await read(early);
+  expect(choices).toBeDefined();
+  expect(choices.filter((row) => [late, bookingId].includes(row.id))).toMatchObject([
+    { id: late, name: "Rae", time: "21:00", tableId: null, phone: "000000000" },
+    { id: bookingId, name: "Mia", time: "22:30", tableId: a, partySize: 4, paid: "10.00" },
+  ]);
+  const seat = (api: Hono) =>
+    api.request(`/api/tables/${c}/seat`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ bookingId: late, fromTableId: null }),
+    });
+  const next = mountedApi(undefined, new Date("2026-10-11T03:00:00Z"));
+  expect((await read(next)).some((row) => row.id === late)).toBe(false);
+  expect((await seat(next)).status).toBe(409);
+  expect((await seat(early)).status).toBe(200);
+  expect((await read(early)).some((row) => row.id === late)).toBe(false);
+});
+
+it("moves the chosen booking and its payments only from the table staff saw", async () => {
+  const { a, bookingId } = await prepaidTable();
+  const { b, c } = await threeTables();
+  const seat = (fromTableId: string | null) =>
+    post(`/api/tables/${b}/seat`, { bookingId, fromTableId });
+  for (const stale of [null, c]) {
+    expect(await refusal(seat(stale))).toMatchObject({
+      body: { error: { code: "booking.invalid_transition" } },
+    });
+    expect(await heldRows(b)).toBe(0);
+  }
+  const answer = await seat(a);
+  expect(answer.status, await answer.clone().text()).toBe(200);
+  const { tabId } = await answer.json();
+  expect(await v.db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+    status: "seated",
+    tableId: b,
+    tabId,
+  });
+  expect(
+    await v.db
+      .select({ applied: billPayments.applied })
+      .from(billPayments)
+      .where(eq(billPayments.workingOrderId, tabId))
+      .orderBy(billPayments.applied),
+  ).toEqual([{ applied: 400 }, { applied: 600 }]);
+  expect(await heldRows(a)).toBe(0);
+});
+
 it("seats a booking with both payments on its open bill exactly once", async () => {
   const { a, bookingId, first, second } = await prepaidTable();
   expect(await (await readSeatBooking(a)).json()).toMatchObject({

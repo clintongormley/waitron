@@ -17,7 +17,7 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { type PinThrottle, authorize, canUseDeviceProfile } from "@waitron/identity";
-import { readJsonBody, readRawJsonBody } from "@waitron/server-kit";
+import { readJsonBody, readRawJsonBody, requireNullableBodyUuid } from "@waitron/server-kit";
 import {
   type JoinSide,
   JOIN_SIDES,
@@ -282,6 +282,7 @@ export function mountTillTableRoutes(
       const booking = await withTransaction(deps.db, async (tx) => {
         await catchUpFloor(tx);
         const warningsOnly = c.req.query("warningsOnly") === "1";
+        const choosing = c.req.query("choices") === "1" && !warningsOnly;
         const others = requireOtherTables(c.req.queries("withTableIds"), id);
         const selected = [id, ...others];
         const joins = tx
@@ -317,10 +318,19 @@ export function mountTillTableRoutes(
           !first ||
           selected.some((key) => !labels.has(key)) ||
           tables.some((t) => t.zoneId !== first.zoneId) ||
-          (!warningsOnly && (await holdersOf(tx, ids)).size)
+          (!warningsOnly && !choosing && (await holdersOf(tx, ids)).size)
         )
           return null;
         const now = deps.clock.now().instant;
+        if (choosing)
+          return {
+            choices: await bookingSeating.choices(
+              tx,
+              now,
+              await readZoneScope(tx, session.device.deviceProfileId),
+              (ids) => advancesLeftWaiting(tx, ids),
+            ),
+          };
         const card =
           warningsOnly || others.length
             ? null
@@ -361,6 +371,7 @@ export function mountTillTableRoutes(
       if (!isUuid(id)) throw new AppError("table.not_found", { tableId: id });
       const body = await readJsonBody<{
         bookingId?: unknown;
+        fromTableId?: unknown;
         guestCount?: unknown;
         name?: unknown;
         withTableIds?: unknown;
@@ -371,6 +382,10 @@ export function mountTillTableRoutes(
       if (rawBookingId !== undefined && (typeof rawBookingId !== "string" || !isUuid(rawBookingId)))
         throw invalid("bookingId");
       const bookingId = rawBookingId?.toLowerCase();
+      const fromTableId =
+        body.fromTableId === undefined
+          ? undefined
+          : (requireNullableBodyUuid(body.fromTableId, "fromTableId")?.toLowerCase() ?? null);
       const guestCount = bookingId === undefined ? requireGuestCount(body.guestCount) : null;
       const name =
         bookingId === undefined && body.name !== undefined
@@ -387,6 +402,7 @@ export function mountTillTableRoutes(
         await catchUpFloor(tx);
         await checkZones(tx, session, [
           { tableId: id },
+          ...(fromTableId ? [{ tableId: fromTableId }] : []),
           ...withTableIds.map((tableId) => ({ tableId })),
         ]);
         const open = async (count: number | null, label: string | null | undefined) => ({
@@ -414,6 +430,7 @@ export function mountTillTableRoutes(
                   await applySeatedAdvances(tx, deps, cfg, party.tabId, personId, saleIds);
                   return { ...party, guestCount: booking.partySize };
                 },
+                fromTableId,
               );
         const kitchenNote =
           initialNote === undefined
