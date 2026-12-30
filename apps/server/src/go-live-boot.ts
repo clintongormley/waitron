@@ -97,9 +97,9 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
         const details = await readDetails(deps);
         checkedForLive(details);
         const { legalName, taxId } = details.venue;
-        const { practiceNodeId: nodeId, practice, now } = deps;
+        const { practiceNodeId: nodeId, practice, ring, now } = deps;
         const db = practice.venue;
-        const seat = { db, nodeId, authorize: null, nameOf };
+        const seat = { db, ring, nodeId, authorize: null, nameOf };
         const certificate = (await deps.certificate?.read(seat, now())) ?? null;
         return { legalName, taxId, certificate, stripe: await stripeOn(db) };
       } catch (error) {

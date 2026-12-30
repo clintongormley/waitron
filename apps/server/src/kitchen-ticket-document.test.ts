@@ -39,5 +39,8 @@ it("lays out saved version 1 paper with its original times, language and note", 
 
 it("leaves stored bytes to the caller when it cannot read the document", () => {
   expect(renderSavedKitchenPrintDocument({ ...versionOne, version: 2 }, paper)).toBeUndefined();
+  expect(
+    renderSavedKitchenPrintDocument({ ...versionOne, parts: undefined }, paper, new Date()),
+  ).toBeUndefined();
   expect(renderSavedKitchenPrintDocument({ ...versionOne, parts: [] }, paper)).toBeUndefined();
 });

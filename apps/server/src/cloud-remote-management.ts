@@ -87,7 +87,8 @@ cloud/replacement/prepare cloud/replacement/reissue cloud/revoke cloud/sign-in/r
 cloud/sign-in/start cloud/start content-suggestions/jobs courses customers/copy customers/find
 device-profiles device-profiles/:id/copy diagnostics/verbosity email/failures/:messageId/retry
 email/failures/resume email/settings/test
-fiscal-certificate fiscal-certificate/read fiscal-certificate/validate
+fiscal-certificate fiscal-certificate/check fiscal-certificate/read
+fiscal-certificate/validate
 fiscal-outbox/retry fiscal-records/remedy
 folders/delete folders/move images me/attendance/commands me/schedule/absences me/schedule/swaps
 me/schedule/swaps/:swapId/accept menus menus/:id/customer-style menus/:id/delete
@@ -149,7 +150,7 @@ staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-ro
 staffing/staff-roles/:staffRoleId/holders still-to-do theme-in-use
 themes/:id venue-default-menu venue-defaults venue-details/bank-account
 venue-details/business-day-start venue-details/legal-name venue-details/registered-address
-venue-details/tax-id
+venue-details/tax-details venue-details/tax-id
 venue-languages venue-printers venue-privacy venue-service/collection
 venue-service/departments/:departmentId/settings venue-service/departments/:departmentId/transfers
 venue-service/departments/:id/receipt venue-service/holiday-area venue-service/routing/cell

@@ -18,7 +18,10 @@ import {
 import { planVenue } from "@waitron/provisioning";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { FISCAL_SLOT, sealAeatSecret } from "@waitron/fiscal-verifactu";
-import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
+import {
+  makeAuthority,
+  personalSubject,
+} from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import type { Logger } from "./logger.js";
 import { ALL_MODULES } from "./modules.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
@@ -43,7 +46,7 @@ describe("the certificate routes with the real Veri*Factu seat", () => {
   });
   const seat = FISCAL_SLOT.certificate!;
 
-  async function venue() {
+  async function venue(file = installed) {
     const ring = loadKeyRing({
       WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64"),
       WAITRON_CREDENTIALS_KEY_VERSION: "1",
@@ -85,8 +88,8 @@ describe("the certificate routes with the real Veri*Factu seat", () => {
         now: () => new Date("2026-10-18T09:00:00Z"),
       },
       {
-        pfxBase64: installed.pfx.toString("base64"),
-        passphrase: installed.passphrase,
+        pfxBase64: file.pfx.toString("base64"),
+        passphrase: file.passphrase,
         certKind: "sello",
       },
     );
@@ -199,6 +202,20 @@ describe("the certificate routes with the real Veri*Factu seat", () => {
       kind: "sello",
       installedAt: "2026-10-18T09:00:00.000Z",
     });
+  });
+
+  it("GET through the route names the person a certificate is issued to, and logs nothing", async () => {
+    const v = await venue(authority.issue(personalSubject));
+    const response = await v.app.request(path, { headers: { cookie: v.cookie } });
+    expect(await response.json()).toMatchObject({
+      installed: {
+        organisation: null,
+        taxId: null,
+        holder: { kind: "person", legalName: "TEST SAMPLE FIXTURE", taxId: "00000000T" },
+        nameDiffers: true,
+      },
+    });
+    expect(v.logged).toEqual([]);
   });
 });
 

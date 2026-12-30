@@ -1,3 +1,4 @@
+import { storedListing } from "../state/adjust-target.js";
 import { moveTitle } from "../widgets/held-orders.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -123,6 +124,24 @@ export function counterMovePicker(screen: TillCounterScreen) {
   ></till-held-orders>`;
 }
 
+export function counterUnsent(screen: TillCounterScreen): boolean {
+  const { store, heldOrders, setMenuBill } = screen;
+  if (!store.persisted) return true;
+  const listing = storedListing(store, screen.storedLines);
+  if (!listing) return false;
+  // A set-menu charge gets a send time when saved, even before its dishes go to the kitchen.
+  const charges =
+    heldOrders.find((order) => order.id === store.id)?.partyId === null
+      ? setMenuBill?.setMenus
+      : undefined;
+  return listing.lines.every(
+    (row) =>
+      row.state === null &&
+      row.firedAt === null &&
+      (row.sentAt === null || charges?.some(({ lineId }) => lineId === row.id)),
+  );
+}
+
 export function counterBillActions(
   basket: TillBasket,
   busy: boolean,
@@ -196,8 +215,12 @@ export function counterBillActions(
             },
           )
         : nothing,
-      basket.counterTicket && !basket.readOnly && !basket.counterRound && basket.store.lineCount
-        ? billActionRow("held.discard", emit("counter-discard"), {
+      basket.counterTicket &&
+      !basket.readOnly &&
+      !basket.counterRound &&
+      basket.store.lineCount &&
+      basket.counterUnsent
+        ? billActionRow("counter.cancel_order", emit("counter-discard"), {
             action: "discard",
             direct: true,
             disabled: busy,

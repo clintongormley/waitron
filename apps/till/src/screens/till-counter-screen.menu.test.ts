@@ -1,3 +1,6 @@
+import { line } from "../../test/bill-pay-app.js";
+import { bill } from "../../test/set-menu-widgets.js";
+import { heldSummary } from "../../test/till-app-shared.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -112,7 +115,7 @@ it("keeps the stopped main price when the staff menu stays open after Lunch", as
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])(
-  "offers Move and Discard last on the open order in %s",
+  "offers Move and Cancel order last on the open order in %s",
   async (locale) => {
     const previous = currentLocale();
     onTestFinished(() => setLocale(previous));
@@ -124,7 +127,7 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     await menu.updateComplete;
     expect([...menu.querySelectorAll("wt-menu-row")].slice(-2).map((row) => row.label)).toEqual([
       catalanOrderEntry["held.move_to_table"],
-      catalanOrderEntry["held.discard"],
+      catalanOrderEntry["counter.cancel_order"],
     ]);
     let discarded = "";
     el.addEventListener("discard-order", (event) => (discarded = (event as CustomEvent).detail.id));
@@ -148,6 +151,65 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     await expect.poll(() => discarded).toBe(store.id);
   },
 );
+
+it("offers cancellation after a rename only while every saved dish and extra is unsent", async () => {
+  const store = new WorkingOrderStore();
+  store.loadFrom(
+    "wo-1",
+    [{ product: salad, quantity: "1", workingOrderLineId: "dish" }],
+    "Alex",
+    2,
+  );
+  const { el } = await mountBrowser({ store, heldOrders: [heldSummary] });
+  const dish = line({ id: "dish", lineNo: 1, sentAt: null, firedAt: null, state: null });
+  const saved = { orderId: store.id, revision: 1, lines: [dish] };
+  async function offered() {
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("till-basket")!.updateComplete;
+    return !!counterTicketMenu(el).querySelector('[data-action="discard"]');
+  }
+  expect(await offered()).toBe(false);
+  el.storedLines = { ...saved, orderId: "other" };
+  expect(await offered()).toBe(false);
+  el.storedLines = saved;
+  expect(await offered()).toBe(true);
+  el.storedLines = {
+    ...saved,
+    lines: [dish, { ...dish, id: "extra", lineNo: 2, parentLineNo: 1, state: "queued" }],
+  };
+  expect(await offered()).toBe(false);
+  el.storedLines = { ...saved, lines: [{ ...dish, firedAt: heldSummary.openedAt }] };
+  expect(await offered()).toBe(false);
+  el.storedLines = { ...saved, lines: [{ ...dish, sentAt: heldSummary.openedAt }] };
+  expect(await offered()).toBe(false);
+});
+
+it("ignores the send time only on a Counter set-menu charge", async () => {
+  const store = new WorkingOrderStore();
+  store.loadFrom("wo-1", [{ product: salad, quantity: "1", workingOrderLineId: "dish" }]);
+  const charge = line({
+    id: bill.setMenus[0]!.lineId,
+    sentAt: heldSummary.openedAt,
+    firedAt: null,
+    state: null,
+  });
+  const { el } = await mountBrowser({
+    store,
+    heldOrders: [heldSummary],
+    setMenuBill: bill,
+    storedLines: {
+      orderId: store.id,
+      revision: 0,
+      lines: [charge, line({ id: "dish", lineNo: 2, sentAt: null, firedAt: null, state: null })],
+    },
+  });
+  const action = () => counterTicketMenu(el).querySelector('[data-action="discard"]');
+  expect(action()).toBeTruthy();
+  el.heldOrders = [{ ...heldSummary, partyId: "party" }];
+  await el.updateComplete;
+  await el.shadowRoot!.querySelector("till-basket")!.updateComplete;
+  expect(action()).toBeNull();
+});
 
 describe("fixed Counter menu browser", () => {
   it("keeps the menu available while a closed zone still has a running period", async () => {

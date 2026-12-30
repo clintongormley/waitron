@@ -87,7 +87,7 @@ declare module "@waitron/shared" {
      * note names the change (./producer-change.ts). */
     "sif.producer_changed": Record<string, never>;
     /** A new installation for a changed producer cannot open yet (./identity-change.ts). */
-    "sif.identity_change_waiting": { reason: string };
+    "sif.identity_change_waiting": { reason: string; field?: "taxId" };
 
     /**
      * Thrown by `appendToChain` (./chain.ts) once `MAX_APPEND_ATTEMPTS` attempts have each lost a
@@ -463,6 +463,10 @@ declare module "@waitron/shared" {
     /** `installCertificate` (./certificate-install.ts): another install changed the vault after the
      * dialog read the card. */
     "fiscal.certificate_changed": Record<string, never>;
+
+    /** `prepareCertificateSave`: no remembered valid answer fits, or the certificate has expired or is
+     * not valid yet, so nothing is saved. */
+    "fiscal.certificate_not_validated": Record<string, never>;
 
     /** `installCertificate`: a malformed request body. Names the field, never its value. */
     "fiscal.certificate_request_invalid": { field: string };

@@ -359,10 +359,14 @@ na lapela **Tíckets** do departamento.
 ## Configurar os datos da empresa para as facturas {#business-details}
 
 Abre **Axustes do local → Negocio**. Para actualizar o nome ou razón social, rexistra primeiro
-o novo nome na Axencia Tributaria. Logo escolle **Cambia** xunto a **Nome ou razón social**.
+o novo nome na Axencia Tributaria. Logo escolle **Cambia** xunto a **Nome ou razón social e NIF**.
 
-Se fixeches as probas cun NIF incorrecto, escolle **Cambia** xunto a **NIF** mentres sigas en
-Preparación.
+En Preparación, comproba o NIF antes de instalar o certificado do teu asesor. Se non tes
+un certificado instalado, escolle **Cambia** e escribe o NIF correcto. Ao instalar o certificado
+do teu asesor, conserva o teu NIF e escolle **Valida o certificado**.
+Se xa tes un certificado instalado e o NIF é incorrecto, escolle **Substitúe o certificado**
+e abre o certificado do NIF correcto.
+Escolle **Usa este nome e este NIF** só se os datos son os do teu negocio.
 As facturas anteriores conservan o NIF antigo.
 
 Todas as facturas completas levan impreso o domicilio fiscal da empresa. Se é incorrecto ou está
@@ -746,8 +750,8 @@ Se un extra ten o seu propio ×, tócao para cancelar só ese extra.
 ## Mover un pedido aparcado a unha mesa {#move-parked-order}
 
 En **Mostrador**, abre o pedido e escolle **Move a unha mesa** no menú **⋮**. Waitron garda o
-pedido antes de que escollas a mesa. Se cancelas, o pedido gardado queda aberto. Para descartar
-un pedido sen enviar, escolle **Descarta** no mesmo menú.
+pedido antes de que escollas a mesa. Se cancelas, o pedido gardado queda aberto. Se aínda non enviaches
+ningún prato, toca **Cancela o pedido** no mesmo menú para cancelalo ao instante.
 
 Se un pedido sen enviar nesa mesa impide o cambio, escolle **Asume o pedido** para cada conta da
 lista. Pecha a mensaxe e volve escoller a mesa.

@@ -34,7 +34,7 @@ nuevo**.
 Si se rechaza el certificado al terminar una configuración interrumpida, corrígelo primero. Después
 se te pedirá que confirmes de nuevo que eres quien inició la configuración antes de continuar.
 
-Si el servidor no pudo comprobar el certificado, pulsa **Siguiente** de nuevo en la configuración o **Guardar** de nuevo en la ventana del certificado. Si la comprobación no consigue terminar tras varios intentos, exporta de nuevo el certificado con cifrado moderno o elige otro archivo.
+Si el servidor no pudo comprobar el certificado, pulsa **Siguiente** de nuevo en la configuración o **Validar de nuevo** en la ventana del certificado. Si la comprobación no consigue terminar tras varios intentos, exporta de nuevo el certificado con cifrado moderno o elige otro archivo.
 
 Si la configuración se detiene durante la activación, sigue [los pasos de recuperación](backup-recovery.md#interrupted-setup).
 
@@ -42,14 +42,14 @@ Si la configuración se detiene durante la activación, sigue [los pasos de recu
 
 Abre **Ajustes del local → Negocio** para instalar o sustituir el certificado. Si se te pide al instalarlo, [confirma tu identidad](staff.md#account-access).
 
+Elige el archivo, introduce la contraseña y pulsa **Continuar**. Revisa la razón social y el NIF y pulsa **Validar certificado**. La ventana sigue abierta mientras Waitron consulta a la AEAT. Cuando veas **Válido**, pulsa **Guardar** para instalar el certificado.
+
 En un servidor de preparación puedes instalarlo cuando quieras; las ventas de práctica nunca se envían a la AEAT.
 
 Si no se cargan los datos del certificado tras instalarlo, pulsa **Reintentar** para consultar el certificado guardado sin volver a instalarlo.
 
 Si al sustituir un certificado la AEAT responde con un error o la comprobación falla de forma
-inesperada, el certificado actual sigue instalado. Elige otro archivo en la ventana del certificado o
-pulsa **Guardar** para repetir la comprobación. Pulsa **Cancelar** para parar sin sustituir el
-certificado actual.
+inesperada, el certificado actual sigue instalado. Pulsa **Validar de nuevo** para repetir la comprobación o **Volver** para elegir otro archivo o salir con **Cancelar**.
 
 Si la ficha del certificado dice que la AEAT no aceptó el certificado, los registros fiscales
 esperan. Instala un certificado nuevo.
@@ -67,8 +67,8 @@ Recibes una de estas tres respuestas:
   aceptado o no permite enviar registros para tu NIF. Pulsa **Sustituir certificado** para instalar
   otro.
 - **No se ha podido comprobar**: Waitron no ha podido leer el archivo del certificado, no ha podido
-  contactar con la AEAT o ha recibido un error de la AEAT. Si la AEAT no ha respondido, puede haber
-  rechazado el certificado.
+  contactar con la AEAT o ha recibido un error de la AEAT.
+  También puede ocurrir que la AEAT no responda.
 
 La ventana indica cuál es el motivo. Si aparece **Validar de nuevo**, púlsalo para
 repetir la comprobación.

@@ -320,11 +320,15 @@ a **Departaments**, al tauler.
 
 ## Configura les dades de l’empresa per a les factures {#business-details}
 
-Obre **Ajustos del local → Negoci**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social**
+Obre **Ajustos del local → Negoci**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social i NIF**
 després de registrar el nom nou a Hisenda.
 
-Si has fet les proves amb un NIF incorrecte, tria **Canvia** al costat de **NIF** mentre encara
-siguis a Preparació.
+A Preparació, comprova el NIF abans d’instal·lar el certificat del teu assessor. Si no tens cap
+certificat instal·lat, tria **Canvia** i escriu el NIF correcte. Quan instal·lis el certificat
+del teu assessor, conserva el teu NIF i tria **Valida el certificat**.
+Si ja tens un certificat instal·lat i el NIF és incorrecte, tria **Substitueix el certificat**
+i obre el certificat del NIF correcte.
+Tria **Fes servir aquest nom i aquest NIF** només si les dades són les del teu negoci.
 Les factures anteriors conserven el NIF antic.
 
 Totes les factures completes porten l’adreça fiscal de l’empresa. Si és incorrecta o incompleta,
@@ -672,7 +676,7 @@ Si un extra té una × pròpia, toca-la per cancel·lar només aquest extra.
 
 Al **Taulell**, obre la comanda i tria **Mou a una taula** des del seu menú **⋮**.
 Waitron desa la comanda abans que triïs taula. Si cancel·les, la comanda desada continua oberta.
-Per descartar una comanda que encara no has enviat, tria **Descarta** al mateix menú.
+Si encara no has enviat cap plat, toca **Cancel·la la comanda** al mateix menú per cancel·lar-la a l’instant.
 
 Si una comanda pendent d’enviar d’aquella taula
 impedeix el moviment, tria **Fes-te càrrec de la comanda** per a cada compte de la llista. Tanca el missatge i torna a triar

@@ -69,9 +69,13 @@ export const VERIFACTU_DASHBOARD: DashboardContribution = {
       readPermission: "fiscal.view",
       create: (ctx) => {
         const client = new AeatCertificateClient(ctx.request);
+        const card = createRef<HTMLElementTagNameMap["dashboard-aeat-certificate-card"]>();
         return {
+          changeTaxDetails: () => void card.value?.openWindow(true),
           render: (readOnly = false, onConnectionFailure) =>
             html`<dashboard-aeat-certificate-card
+              ${ref(card)}
+              .taxWindow=${ctx.taxWindow}
               .client=${client}
               .readOnly=${readOnly}
               .onConnectionFailure=${onConnectionFailure}

@@ -321,11 +321,15 @@ en **Departaments**, en el tauler.
 
 ## Configura les dades del negoci per a les factures {#business-details}
 
-Obri **Ajustos del local → Negoci**. Per a actualitzar la teua raó social, tria **Canvia** al costat de **Nom o raó social**
+Obri **Ajustos del local → Negoci**. Per a actualitzar la teua raó social, tria **Canvia** al costat de **Nom o raó social i NIF**
 després de registrar el nom nou en l’Agència Tributària.
 
-Si has fet les proves amb un NIF incorrecte, tria **Canvia** al costat de **NIF** mentre encara
-estigues en Preparació.
+En Preparació, comprova el NIF abans d’instal·lar el certificat del teu assessor. Si no tens cap
+certificat instal·lat, tria **Canvia** i escriu el NIF correcte. Quan instal·les el certificat
+del teu assessor, conserva el teu NIF i tria **Valida el certificat**.
+Si ja tens un certificat instal·lat i el NIF és incorrecte, tria **Substituïx el certificat**
+i obri el certificat del NIF correcte.
+Tria **Usa este nom i este NIF** només si les dades són les del teu negoci.
 Les factures anteriors conserven el NIF antic.
 
 Cada factura completa imprimix el domicili fiscal del teu negoci. Si és incorrecte o incomplet,
@@ -680,7 +684,7 @@ Si un extra té una × pròpia, toca-la per a cancel·lar només eixe extra.
 
 En **Taulell**, obri la comanda i tria **Mou a una taula** en el menú **⋮**.
 Waitron guarda la comanda abans que tries la taula. Si cancel·les, la comanda guardada continua
-oberta. Per a descartar una comanda sense enviar, tria **Descarta** en el mateix menú.
+oberta. Si encara no has enviat cap plat, toca **Cancel·la la comanda** en el mateix menú per a cancel·lar-la a l’instant.
 
 Si una comanda sense enviar d’eixa taula
 bloqueja el trasllat, tria **Fes-te càrrec de la comanda** en cada compte de la llista. Tanca el

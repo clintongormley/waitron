@@ -1334,6 +1334,7 @@ What each element sends, and what its code does not show at a glance:
   button is too narrow for both. Its window is `wt-modal class="pairing-dialog" size="standard"`.
   While it is open, give the window behind it `class="pairing-underlay"`, which hides it and its
   scrim.
+- Add `guideLinkStyles` to the host styles. Give the link or button the class `guide-link` and put `<wt-icon name="help" aria-hidden="true"></wt-icon>` before its text.
 - `answerView(answer)`: pass the result of `certificateAnswer(answer, practice)`, or `null` before
   there is an answer, and keep it on the page so that screen readers announce the change. Add
   `answerStyles` to the window.
@@ -3745,7 +3746,7 @@ Pass the open action and the action or amount. Pass the ready time in Ready to h
 `preparationTiming`: a late row writes "Late 12 min" in bold amber, a forgotten one "Forgotten 23 min"
 in bold red.
 The row keeps the number, time and amount visible when it shortens the name or dish list.
-A tap on the row opens the order. The separate action handles its own tap. Move to a table and Discard belong in the open order’s bill menu.
+A tap on the row opens the order. The separate action handles its own tap. Move to a table and, on unsent orders, Cancel order belong in the open order’s bill menu.
 Pass a preview only for an order closed with payment deferred. Opening it shows the full list below
 the heading. For a paid order, send `open-paid-order` with its ID. `CounterPaidOrder` uses
 `remainingDishes` with an undefined label to draw read-only sent rows. A string label selects the

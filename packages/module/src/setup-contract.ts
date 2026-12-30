@@ -20,14 +20,12 @@ export interface SetupContribution {
   }): HTMLElement | null;
   createPromotion?(context: ModulePromotionContext): ModulePromotionEntry;
   /** The sentence for a test the authority refused, and which entry corrects it, left out when
-   * the module names none: the tax ID and the name, or the certificate. `taxId` is empty when none
+   * the module names none: the tax ID or the certificate. `taxId` is empty when none
    * was given. */
-  testRefusal?(refusal: {
-    locale: string;
-    code: string | null;
-    taxId: string;
-    legalName: string;
-  }): { text: string; corrects?: "name" | "certificate" };
+  testRefusal?(refusal: { locale: string; code: string | null; taxId: string }): {
+    text: string;
+    corrects?: "taxId" | "certificate";
+  };
   create(context: { locale: string; request: unknown; api: InitialSetupActions }): HTMLElement;
 }
 

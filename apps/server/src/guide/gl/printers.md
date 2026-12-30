@@ -223,7 +223,10 @@ dunha factura enviada a unha impresora de tíckets, usa **Pedidos**.
 
 Podes escoller papel máis estreito para xustificantes de pagamento e de devolución,
 informes de vendas por categoría, tíckets e avisos de cociña e tíckets de recollida.
-A cola conserva os datos orixinais e axústaos ao novo rolo. Os traballos antigos poden
+A cola conserva os datos orixinais e axústaos ao novo rolo.
+Se a cola indica que se imprimiu un tícket
+de cociña, a copia leva a marca de reimpresión e a hora á que o reimprimiches.
+Os traballos antigos poden
 ofrecer menos impresoras. Os demais documentos só se reimprimen na súa propia impresora.
 
 Podes volver imprimir un xustificante de devolución durante sete días.

@@ -32,7 +32,7 @@ this attempt**, then **Enter new setup details**; if that is not offered, use **
 If a certificate is refused while finishing an interrupted setup, correct it first. Setup then
 asks you to confirm ownership again before you continue.
 
-If the box could not check the certificate, try **Next** again in setup or **Save** again in the certificate window. If the check repeatedly cannot finish, export the certificate again with modern encryption or choose another file.
+If the box could not check the certificate, try **Next** again in setup or **Validate again** in the certificate window. If the check repeatedly cannot finish, export the certificate again with modern encryption or choose another file.
 
 If setup stops during activation, follow [the recovery steps](backup-recovery.md#interrupted-setup).
 
@@ -40,13 +40,14 @@ If setup stops during activation, follow [the recovery steps](backup-recovery.md
 
 Open **Venue settings → Business** to install or replace the certificate. If asked when you install it, [confirm your sign-in](staff.md#account-access).
 
+Choose the file, enter its passphrase and select **Continue**. Check the legal name and tax ID, then select **Validate certificate**. The window stays open while Waitron checks with AEAT. When you see **Valid**, select **Save** to install the certificate.
+
 On a Preparation box you can install it at any time; practice sales are never sent to the tax agency.
 
 If the certificate details fail to load after you install it, select **Try again** to read the saved certificate without installing it again.
 
 If AEAT answers with an error, or the check fails unexpectedly, while you replace a certificate, the
-current one stays installed. Choose another file in the certificate window, or select **Save** to
-check again. Select **Cancel** to stop without replacing the current certificate.
+current one stays installed. Select **Validate again** to check again, or **Back** to choose another file or to leave with **Cancel**.
 
 If the card says AEAT did not accept the certificate, fiscal records wait. Install a new
 certificate.
@@ -64,7 +65,8 @@ You get one of three answers:
   accepted by AEAT, or cannot submit records for your tax ID. Select **Replace certificate** to
   install another one.
 - **Could not be checked**: Waitron could not read the certificate file, could not reach AEAT, or got
-  an error from AEAT. If AEAT did not answer at all, it may have refused the certificate.
+  an error from AEAT.
+  AEAT may also leave the check unanswered.
 
 The window says which reason applies. If **Validate again** is shown, select it to
 repeat the check.

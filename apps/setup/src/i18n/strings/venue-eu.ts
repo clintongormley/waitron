@@ -174,8 +174,6 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "erantsita",
   "review.cert_not_attached": "erantsi gabe",
   "review.back": "Atzera",
-  "review.aeat_id_format": "{taxId} IFZren formatua ez da zuzena.",
-  "review.aeat_incorrect_id": "AEATren arabera, {taxId} IFZ ez da zuzena.",
   "review.aeat_unreachable": "Waitron zerbitzaria ezin izan da AEATrekin harremanetan jarri.",
   "review.aeat_unreadable": "Ezin izan da AEATren erantzuna irakurri.",
   "review.aeat_reply": "AEATren erantzuna",
@@ -217,7 +215,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert.back": "Atzera",
   "cert.next": "Hurrengoa",
   "cert_help.aria_label": "Esportatu sinadura-ziurtagiria",
-  "cert_help.heading": "Lortu ziurtagiriaren fitxategia",
+  "cert_help.heading": "Non aurkitu zure ziurtagiria",
   "cert_help.intro": "Esportatu sinadura-ziurtagiria instalatuta dagoen ordenagailuan.",
   "cert_help.choose": "Aukeratu behean ordenagailu edo nabigatzaile horri dagozkion jarraibideak.",
   "cert_help.transfer":

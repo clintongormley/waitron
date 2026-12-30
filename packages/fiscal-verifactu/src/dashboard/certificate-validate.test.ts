@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
-import { held, permission, savedCard } from "../../test/certificate-window-fixtures.js";
+import { held, permission, savedCard, taxWindow } from "../../test/certificate-window-fixtures.js";
 import { AeatCertificateClient, type CertificateCardView } from "./client.js";
 import "./certificate-card.js";
 
@@ -48,7 +48,7 @@ async function open({
     calls.push({ args, signal: (args[3] as { signal: AbortSignal }).signal, wait });
     return wait.promise;
   }) as DashboardRequest);
-  Object.assign(card, { permissionContinuation: auth.hook, readOnly });
+  Object.assign(card, { taxWindow, permissionContinuation: auth.hook, readOnly });
   host.append(card);
   const onCard = (selector: string) => card.shadowRoot!.querySelector<HTMLElement>(selector);
   await vi.waitFor(() => expect(onCard("[data-state=loaded]")).not.toBeNull());
@@ -66,7 +66,7 @@ async function open({
     return button && `${button.variant} ${button.textContent.trim()}`;
   };
   const error = () => root.querySelector("wt-form-actions")!.error;
-  const native = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+  const native = root.querySelector("wt-modal")!.shadowRoot!.querySelector("dialog")!;
   const answer = async (value: Record<string, unknown>) => {
     await press(find("validate-again") ? "validate-again" : "validate");
     calls.at(-1)!.wait[value.code ? "reject" : "resolve"](value);
@@ -74,6 +74,38 @@ async function open({
   };
   return { card, onCard, panel, auth, box, calls, find, press, words, look, error, answer, native };
 }
+
+it.each([
+  ["Sample Alex", "12345678Z", "Sample Alex · 12345678Z"],
+  [null, null, "not recorded"],
+])(
+  "shows the same personal holder in Validate and on the card (%s)",
+  async (legalName, taxId, who) => {
+    const holder = { kind: "person" as const, legalName, taxId };
+    const { card, words } = await open({
+      card: {
+        installed: { ...installed, organisation: null, taxId: null, taxIdMatches: null, holder },
+      },
+    });
+    const row = (key: string) =>
+      card.shadowRoot!.querySelector(`dd[data-test=${key}]`)!.textContent.trim();
+    expect.soft(row("issued-to")).toBe(legalName ?? "not recorded");
+    expect.soft(row("tax-id")).toBe(taxId ?? "not recorded");
+    expect(words("dd")[0]).toBe(who);
+  },
+);
+
+it.each([
+  [1280, 448],
+  [390, 382],
+])("keeps the compact width before and after a refusal at %i px", async (width, expected) => {
+  await page.viewport(width, 844);
+  const { native, answer } = await open();
+  expect(native.offsetWidth).toBe(expected);
+  await answer({ reason: "aeat_refused" });
+  expect(native.offsetWidth).toBe(expected);
+  expect(native.scrollWidth).toBe(native.clientWidth);
+});
 
 it("opening sends nothing, and a fast double press sends one request", async () => {
   const { calls, find, look, words, panel, press, native } = await open();

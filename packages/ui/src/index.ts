@@ -19,6 +19,7 @@ export {
 export * from "./bill-money/whose-money.js";
 export { applyTokens } from "./tokens/index.js";
 export { personInitials } from "./person-initials.js";
+export { guideLinkStyles } from "./guide-link.js";
 export { detailListStyles, detailRow } from "./detail-list.js";
 export { choicesBesideClose } from "./choices-beside-close.js";
 export { saveFile, saveFileUrl } from "./save-file.js";

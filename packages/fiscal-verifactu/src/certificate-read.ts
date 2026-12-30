@@ -9,18 +9,24 @@ import { latestInstall } from "./certificate-record.js";
 
 export type ReadFileDeps = Parameters<NonNullable<FiscalCertificateSeat["readFile"]>>[0];
 
+type Issued = Pick<CertificateDetails, "organisation" | "taxId" | "person" | "validUntil">;
+
 /** A person's name counts only with a valid personal tax ID, as in `inspectSetupAeatCert`. */
-function issuedTo({ organisation, taxId, person, validUntil }: CertificateDetails) {
+export function issuedTo({ organisation, taxId, person, validUntil }: Issued) {
   const id = person && getCountryPack("ES")?.taxIdentifier?.validate(person.taxId);
   const named =
     person && id?.valid && id.kind !== "entity"
       ? { legalName: person.legalName, taxId: id.normalized }
       : { legalName: organisation, taxId };
-  const kind = organisation === null && taxId === null ? "person" : "company";
+  const kind = organisation === null && taxId === null ? ("person" as const) : ("company" as const);
   return { holder: { kind, ...named }, validUntil: validUntil.toISOString() };
 }
 
 const nameKey = (name: string) => foldForSearch(name).replace(/[\s.,]/g, "");
+
+export function nameDiffers(legalName: string | null, saved: string) {
+  return legalName !== null && nameKey(legalName) !== nameKey(saved);
+}
 
 /** Says whose certificate a file holds. It asks AEAT nothing and changes nothing. */
 export async function readCertificateFile(deps: ReadFileDeps, rawBody: unknown, now: Date) {
@@ -49,12 +55,11 @@ export async function readCertificateFile(deps: ReadFileDeps, rawBody: unknown, 
   }
   const { fingerprint } = checked.details;
   const issued = issuedTo(checked.details);
-  const { legalName } = issued.holder;
   return {
     outcome: "read",
     ...issued,
     fingerprint,
     installed: fingerprint === saved.installed?.fingerprint,
-    nameDiffers: legalName !== null && nameKey(legalName) !== nameKey(saved.taxpayer.legalName),
+    nameDiffers: nameDiffers(issued.holder.legalName, saved.taxpayer.legalName),
   };
 }
