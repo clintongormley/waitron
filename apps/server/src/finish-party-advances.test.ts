@@ -1181,6 +1181,7 @@ describe("a refund of a booking's payment", () => {
   /** The booking's payment as the Dashboard's Bookings list reads it. */
   async function shownOnBooking(saleId: string) {
     const services = bookingAdvanceServices(venue().cfg, {
+      db: venue().db,
       admission: testTradingAdmission(),
       backend: venue().backend,
       clock: venue().clock,

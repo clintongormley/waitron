@@ -141,6 +141,7 @@ export async function issueBookingPayment(
   const { venue } = at;
   const { bookingId, tableId, day } = booking;
   const services = bookingAdvanceServices(venue.cfg, {
+    db: venue.db,
     admission: testTradingAdmission(),
     backend: venue.backend,
     clock: venue.clock,

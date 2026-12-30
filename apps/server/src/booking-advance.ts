@@ -19,6 +19,7 @@ import {
   refunds,
   sales,
   workingOrders,
+  type Database,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -51,6 +52,7 @@ import { sendFiledInvoice } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import {
+  bookingBalance,
   creditBookingAdvances,
   giveBackBookingAdvance,
   refuseWaitingAdvances,
@@ -327,6 +329,8 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
     .select({
       saleId: advanceOutcomes.advanceSaleId,
       kind: advanceOutcomes.outcome,
+      source: refunds.source,
+      amount: advanceOutcomes.amount,
       refundId: advanceOutcomes.refundId,
       method: refunds.method,
       note: refunds.note,
@@ -341,14 +345,23 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
         inArray(advanceOutcomes.advanceSaleId, [...saleIds]),
         inArray(advanceOutcomes.outcome, ["kept", "given_back"]),
       ),
-    );
+    )
+    .orderBy(advanceOutcomes.id);
   const drawers = await refundDrawers(
     tx,
     rows.flatMap((row) => (row.refundId ? [row.refundId] : [])),
     Date.now(),
   );
+  const cardReturns = new Map<string, NonNullable<DescribedAdvance["cardReturns"]>>();
+  const amounts = new Map<string, DescribedAdvance["outcomeAmount"]>();
   const outcomes = new Map<string, DescribedAdvance["outcome"]>();
   for (const row of rows) {
+    const amount = centsToDecimal(row.amount);
+    if (row.source === "payment_check") {
+      cardReturns.set(row.saleId, [...(cardReturns.get(row.saleId) ?? []), amount]);
+      continue;
+    }
+    amounts.set(row.saleId, amount);
     const on = localCalendarDate(new Date(row.issuedAt), row.offset);
     if (row.kind === "kept") outcomes.set(row.saleId, { kind: "kept", on });
     else if (row.refundId)
@@ -362,7 +375,7 @@ async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
             : drawers!.get(row.refundId)!,
       });
   }
-  return outcomes;
+  return { outcomes, cardReturns, amounts };
 }
 
 /** What has gone back each way from each of `saleIds` with a refund, whichever receipt it
@@ -422,9 +435,13 @@ export async function describeAdvances(
 ): Promise<DescribedAdvance[]> {
   if (saleIds.length === 0) return [];
   const byId = await currentDocuments(tx, saleIds);
-  const waiting = await advancesLeftWaiting(tx, saleIds);
+  const { left: waiting, found } = await bookingBalance(tx, saleIds);
   const places = await advancePlacesOf(tx, saleIds, Date.now());
-  const outcomes = await outcomesOf(tx, saleIds);
+  const { outcomes, cardReturns, amounts } = await outcomesOf(tx, saleIds);
+  for (const row of found) {
+    const id = row.saleId!;
+    cardReturns.set(id, [...(cardReturns.get(id) ?? []), centsToDecimal(row.amount)]);
+  }
   const billTables = await billTablesOf(tx, saleIds);
   const refunded = await refundedOf(tx, [...billTables.keys()]);
   const targets = await correctionTargetsFor(
@@ -448,6 +465,11 @@ export async function describeAdvances(
       kind: row.kind,
       waiting: left !== null,
       left,
+      ...(!used &&
+        cardReturns.has(saleId) && {
+          cardReturns: cardReturns.get(saleId)!,
+          ...(amounts.has(saleId) && { outcomeAmount: amounts.get(saleId)! }),
+        }),
       outcome: used || left !== null ? null : (outcomes.get(saleId) ?? null),
       correctiveGoes:
         target === undefined
@@ -462,9 +484,9 @@ export async function describeAdvances(
 /** Core's booking-payment verbs, filed from the dashboard under `cfg` as it reads at each call. */
 export function bookingAdvanceServices(
   cfg: TradingContext,
-  deps: BookingAdvanceDeps,
+  deps: BookingAdvanceDeps & { db: Database },
 ): BookingAdvanceServices {
-  const fromDashboard = (): SaleOriginConfig => ({ ...cfg, origin: jobOrigin("dashboard") });
+  const fromDashboard = () => ({ ...cfg, origin: jobOrigin("dashboard") });
   return {
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
     readBookingPaymentDelivery: async (tx, tableId) =>

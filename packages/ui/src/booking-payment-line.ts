@@ -18,6 +18,8 @@ export interface BookingPaymentFacts {
   invoiceNumber: string;
   total: string;
   issuedOn: string;
+  cardReturns?: string[];
+  outcomeAmount?: string;
   outcome:
     | { kind: "kept"; on: string; place?: never }
     | {
@@ -209,6 +211,20 @@ export function paymentState(
     >${after}`;
 }
 
+export function paymentStates(payment: BookingPaymentFacts, locale: string) {
+  const returns = (payment.cardReturns ?? []).map((amount) =>
+    fill(billMoneyWords(locale)["give_back.refunded_card_any"], {
+      amount: formatMoney(amount, locale),
+    }),
+  );
+  const state = paymentState(payment, locale);
+  if (state === null) return returns;
+  return [
+    ...returns,
+    payment.outcomeAmount ? html`${state} · ${formatMoney(payment.outcomeAmount, locale)}` : state,
+  ];
+}
+
 export function waitingForDrawer(payment: BookingPaymentFacts) {
   return [payment.place, payment.outcome?.place].some(
     (place) => typeof place === "object" && place.opening === "waiting",
@@ -246,9 +262,9 @@ export function paymentLines<T extends BookingPaymentFacts>(
   showNotes = false,
 ): TemplateResult[] {
   return payments.map((payment) => {
-    const state = paymentState(payment, locale);
+    const states = paymentStates(payment, locale);
     return html`<span part="booking-payment-line"
         >${paymentLine(payment, locale, href?.(payment))}</span
-      >${showNotes ? paymentNote(payment.note, locale) : nothing}${drawerWarning(payment.place, locale)}${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}${showNotes && payment.outcome?.kind === "given_back" ? paymentNote(payment.outcome.note, locale) : nothing}${drawerWarning(payment.outcome?.place, locale)}`;
+      >${showNotes ? paymentNote(payment.note, locale) : nothing}${drawerWarning(payment.place, locale)}${states.map((state) => html`<span part="booking-payment-line">${state}</span>`)}${showNotes && payment.outcome?.kind === "given_back" ? paymentNote(payment.outcome.note, locale) : nothing}${drawerWarning(payment.outcome?.place, locale)}`;
   });
 }

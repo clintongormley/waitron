@@ -166,6 +166,7 @@ try {
       core: {
         ...moduleCoreServices(cfg, enabledTableRemovals(ALL_MODULES), () => new Date()),
         bookingAdvances: bookingAdvanceServices(cfg, {
+          db: store.venue,
           admission: testTradingAdmission(),
           backend,
           clock: systemClock(),

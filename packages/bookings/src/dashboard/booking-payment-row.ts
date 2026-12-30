@@ -6,7 +6,7 @@ import {
   paymentLine,
   paymentNote,
   paymentLines as sharedPaymentLines,
-  paymentState,
+  paymentStates,
 } from "@waitron/ui/src/booking-payment-line.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { t, tf } from "./strings.js";
@@ -33,11 +33,10 @@ const hrefFrom = (invoicePreviewHref?: InvoicePreviewHref) => (payment: BookingP
 export const paymentLines = (b: Booking, invoicePreviewHref?: InvoicePreviewHref) =>
   sharedPaymentLines(b.payments, currentLocale(), hrefFrom(invoicePreviewHref), true);
 
-function paymentStateLine(payment: BookingPayment): TemplateResult | typeof nothing {
-  const state = paymentState(payment, currentLocale());
-  return state === null
-    ? nothing
-    : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
+function paymentStateLine(payment: BookingPayment) {
+  return paymentStates(payment, currentLocale()).map(
+    (state) => html`<span class="payment-line" data-test="payment-state">${state}</span>`,
+  );
 }
 
 /** The ⋮'s items for each of the booking's payments: Refund… on one still waiting, then Email. */

@@ -103,7 +103,9 @@ Elige **Enviar por correo** para enviar el ticket o la factura a la dirección q
 móvil, elige el documento por su número en el menú de la fila.
 Si falta el correo de contacto y puedes cambiar los ajustes del local, elige **Ir a Recibos** para añadirlo.
 
-Cuando una reserva tiene un pago que ninguna cuenta ha usado todavía, **No presentada** y
+Si la comprobación diaria detecta una devolución a la tarjeta, la reserva la muestra por separado. Solo puedes quedarte con el saldo o devolverlo. Si ya se devolvió todo, puedes cancelar la reserva o marcarla como no presentada sin elegir qué hacer con el pago.
+
+Cuando aún queda dinero por conservar o devolver en una reserva, **No presentada** y
 **Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente. Elige **Quedarse con** el
 importe para conservar el dinero, o **Devolver…** para elegir de dónde sale el dinero. En los dos casos, Waitron rectifica a cero el ticket o la factura del pago en
 ese momento. **Volver** en el diálogo lo cierra y deja la reserva como estaba. En el móvil,

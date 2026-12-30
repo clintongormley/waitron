@@ -15,9 +15,10 @@ import { testTradingAdmission } from "./trading-admission.js";
 
 export const copyLog: Mock<Logger> = vi.fn();
 
-const bookingsOf = ({ cfg, backend, clock }: OrderVenue) => ({
+const bookingsOf = ({ db, cfg, backend, clock }: OrderVenue) => ({
   customerBookings: BOOKINGS_CUSTOMERS,
   bookingAdvances: bookingAdvanceServices(cfg, {
+    db,
     admission: testTradingAdmission(),
     backend,
     clock,

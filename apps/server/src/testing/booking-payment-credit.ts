@@ -12,6 +12,7 @@ export function bookingPaymentCredit(venue: () => BillVenue, adminSession: () =>
     opts: { backend?: FiscalBackend; email?: boolean; admission?: TradingAdmission } = {},
   ) {
     return bookingAdvanceServices(venue().cfg, {
+      db: venue().db,
       admission: opts.admission ?? testTradingAdmission(),
       backend: opts.backend ?? venue().backend,
       clock: venue().clock,

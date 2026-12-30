@@ -52,6 +52,7 @@ beforeEach(async () => {
 
 function services(opts: { email?: boolean } = {}) {
   return bookingAdvanceServices(venue().cfg, {
+    db: venue().db,
     admission: testTradingAdmission(),
     backend: venue().backend,
     clock: venue().clock,

@@ -225,3 +225,24 @@ it("keeps the unanswered amount and local date whole without naming a receipt", 
     "Advance payment: €10.00 · card · 27 Dec 2026",
   );
 });
+
+it("lists the amount already back on the card separately from the balance kept or refunded", () => {
+  const payment = { ...advance, cardReturns: ["10.00"], place: "card" as const };
+  expect(lines(payment, "en-GB").slice(1)).toEqual(["€10.00 refunded on the card"]);
+  expect(
+    lines(
+      { ...payment, outcomeAmount: "30.00", outcome: { kind: "kept", on: "2026-12-14" } },
+      "en-GB",
+    ).slice(1),
+  ).toEqual(["€10.00 refunded on the card", "Kept by the restaurant · €30.00"]);
+  expect(
+    lines(
+      {
+        ...payment,
+        outcomeAmount: "30.00",
+        outcome: { kind: "given_back", on: "2026-12-14", place: "outside_waitron" },
+      },
+      "en-GB",
+    ).slice(1),
+  ).toEqual(["€10.00 refunded on the card", "Refunded outside Waitron · 14 Dec 2026 · €30.00"]);
+});

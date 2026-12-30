@@ -86,6 +86,7 @@ const bookingVenue: VenueDbOptions = {
         () => new Date(RECORDED_AT),
       ),
       bookingAdvances: bookingAdvanceServices(venue.cfg, {
+        db: venue.db,
         admission: testTradingAdmission(),
         backend: venue.backend,
         clock: clockAtIso(RECORDED_AT),
