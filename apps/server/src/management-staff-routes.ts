@@ -1,4 +1,4 @@
-import { setPersonStaffRoles } from "@waitron/staffing";
+import { listStaffRoles, setPersonStaffRoles } from "@waitron/staffing";
 import { joinTipLists, leaveTipLists } from "@waitron/workforce";
 import { type Transaction, withTransaction } from "@waitron/db";
 import {
@@ -42,6 +42,18 @@ async function queueInvitationAnswer(
     return { invitationSent: false, problem: "email.unconfigured", uncertain: false };
   await queueInvitation(tx, input);
   return { invitationSent: true, delivery: mode === "local_capture" ? "captured" : "queued" };
+}
+
+async function staffRoleNames(tx: Transaction) {
+  const names = new Map<string, string[]>();
+  for (const role of await listStaffRoles(tx)) {
+    for (const id of role.holderIds) {
+      const held = names.get(id) ?? [];
+      held.push(role.name);
+      names.set(id, held);
+    }
+  }
+  return names;
 }
 
 function roleIds(value: unknown, field: string): string[] {
@@ -121,6 +133,7 @@ export function mountManagementStaffRoutes(
           "",
           "displayName",
           "legalName",
+          "staffRoles",
           "role",
           "email",
           "telephone",
@@ -134,7 +147,11 @@ export function mountManagementStaffRoutes(
       };
       return c.json(
         await withTransaction(deps.db, (tx) =>
-          listPersonsPage(tx, { managementSessionId: sessionId, ...query }),
+          listPersonsPage(
+            tx,
+            { managementSessionId: sessionId, ...query },
+            deps.staffingEnabled ? staffRoleNames : undefined,
+          ),
         ),
       );
     }),

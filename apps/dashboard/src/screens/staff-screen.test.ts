@@ -2433,3 +2433,20 @@ describe("account email outcome messages", () => {
     }
   });
 });
+
+it("restores sorting by staff roles before the first Users page arrives", async () => {
+  sessionStorage.setItem(
+    "waitron.staff.table",
+    JSON.stringify({ sortKey: "staffRoles", sortDirection: "descending" }),
+  );
+  const api = stubApi();
+  const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+    api,
+    staffingEnabled: true,
+  });
+  await flush(el);
+  expect(api.listStaffPage).toHaveBeenNthCalledWith(
+    1,
+    expect.objectContaining({ sortKey: "staffRoles", sortDirection: "descending" }),
+  );
+});

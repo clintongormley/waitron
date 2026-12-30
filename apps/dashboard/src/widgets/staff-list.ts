@@ -5,6 +5,7 @@ import { itemEditLink, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import {
   phoneRowJoined,
+  phoneRowLabelled,
   type TablePhoneRow,
 } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -33,6 +34,7 @@ export interface EditPersonDetail {
 
 @customElement("dashboard-staff-list")
 export class StaffList extends LitElement {
+  @property({ type: Boolean }) staffingEnabled = false;
   @property({ type: Boolean }) loading = false;
   @property({ attribute: false }) readError?: TableReadError;
   @property({ attribute: false }) accessRoles: AccessRole[] = [];
@@ -60,6 +62,7 @@ export class StaffList extends LitElement {
 
   #tableView() {
     const inputs = [
+      this.staffingEnabled,
       currentLocale(),
       this.accessRoles,
       this.currentPersonId,
@@ -79,6 +82,14 @@ export class StaffList extends LitElement {
         .join(", ");
     const heldRoleNames = (person: PersonSummary) =>
       roleNames(person) || t("person.no_access_role");
+    const staffRoleNames = (person: PersonSummary) => person.staffRoleNames?.join(", ") ?? "";
+    const staffRoles: DataTableColumn<PersonSummary> = {
+      key: "staffRoles",
+      choosable: "shown",
+      label: t("person.job_roles"),
+      cell: (person) => staffRoleNames(person) || "—",
+      sortValue: staffRoleNames,
+    };
     const columns: DataTableColumn<PersonSummary>[] = [
       {
         key: "displayName",
@@ -90,7 +101,7 @@ export class StaffList extends LitElement {
       },
       {
         key: "legalName",
-        choosable: "shown",
+        choosable: "hidden",
         label: t("staff.field_legal_name"),
         cell: (person) =>
           person.lastNames || person.firstNames
@@ -114,6 +125,7 @@ export class StaffList extends LitElement {
             .map(([value, label]) => ({ value, label })),
         },
       },
+      ...(this.staffingEnabled ? [staffRoles] : []),
       {
         key: "email",
         choosable: "shown",
@@ -198,7 +210,16 @@ export class StaffList extends LitElement {
       phoneRow: (person) => ({
         title: person.displayName,
         end: personStatus(person),
-        detail: phoneRowJoined([roleNames(person), person.email ?? ""], " · "),
+        detail: phoneRowJoined(
+          [
+            roleNames(person),
+            person.staffRoleNames?.length
+              ? phoneRowLabelled(t("person.job_roles"), staffRoleNames(person))
+              : nothing,
+            person.email ?? "",
+          ],
+          " · ",
+        ),
       }),
     });
   }

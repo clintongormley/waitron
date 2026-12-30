@@ -748,6 +748,7 @@ export interface PersonSummary {
   /** The person's login email. Null is reserved for internal principals and low-level fixtures. */
   email: string | null;
   roleIds: string[];
+  staffRoleNames?: string[];
   status: "pending" | "active" | "suspended";
   hasPassword: boolean;
   hasTotp: boolean;
@@ -816,7 +817,8 @@ export interface PersonPageQuery {
   search: string;
   roleIds: string[];
   status: "current" | "all" | PersonSummary["status"];
-  sortKey: "" | "displayName" | "legalName" | "role" | "email" | "telephone" | "status";
+  sortKey:
+    "" | "displayName" | "legalName" | "role" | "staffRoles" | "email" | "telephone" | "status";
   sortDirection: "ascending" | "descending";
   locale: string;
 }
@@ -831,11 +833,13 @@ export interface PersonPage {
 export async function listPersonsPage(
   tx: Transaction,
   args: PersonPageQuery & { managementSessionId: string },
+  staffRoleNames?: (tx: Transaction) => Promise<Map<string, string[]>>,
 ): Promise<PersonPage> {
   await authorizeManager(tx, {
     managementSessionId: args.managementSessionId,
     permission: "person.manage",
   });
+  const namesByPerson = await staffRoleNames?.(tx);
   const customRoles = args.sortKey === "role" ? await readCustomRoleNames(tx) : [];
   const roleText = sql<string>`coalesce((select group_concat(role_label, ', ') from (
     select case r.built_in_key ${sql.join(
@@ -881,16 +885,25 @@ export async function listPersonsPage(
   const page = Math.min(args.page, Math.max(0, Math.ceil(total / 50) - 1));
   // Users keep the UI's locale/decimal comparator; large-table reads must sort in SQL or measure first.
   const keysQuery = tx
-    .select({ personId: persons.id, rank, text: sortTexts[args.sortKey || "displayName"] })
+    .select({
+      personId: persons.id,
+      rank,
+      text:
+        args.sortKey === "staffRoles" ? sql<string>`''` : sortTexts[args.sortKey || "displayName"],
+    })
     .from(persons)
     .where(where)
     .orderBy(persons.displayName, persons.id);
   const keys = await keysQuery;
+  if (args.sortKey === "staffRoles")
+    for (const key of keys) key.text = namesByPerson?.get(key.personId)?.join(", ") ?? "";
   const compare = createLabelComparator(args.locale);
   const direction = args.sortKey && args.sortDirection === "descending" ? -1 : 1;
   keys.sort((a, b) => a.rank - b.rank || compare(a.text, b.text) * direction);
   const ids = keys.slice(page * 50, (page + 1) * 50).map((row) => row.personId);
   const rows = ids.length === 0 ? [] : await readPersonSummaries(tx, ids);
+  if (namesByPerson)
+    for (const row of rows) row.staffRoleNames = namesByPerson.get(row.personId) ?? [];
   const byId = new Map(rows.map((row) => [row.personId, row]));
   return { rows: ids.map((id) => byId.get(id)!), total, page, pageSize: 50, anyPeople };
 }

@@ -10,6 +10,8 @@ Para quitar un filtro, preme **✕** na súa etiqueta baixo a barra de ferrament
 
 A busca e a ordenación por columnas abranguen todas as persoas que cumpren os filtros. Usa **Páxina anterior** e **Páxina seguinte** para ver os resultados de 50 en 50.
 
+Para agrupar as persoas polo traballo que fan, ordena por **Roles do persoal**. Para ver os apelidos, abre **Personaliza as columnas** e selecciona **Apelidos, nome**.
+
 ## Nomes e datos de contacto {#staff-details}
 
 Ao engadir unha persoa, activa **Participa nas propinas** só se entra hoxe na lista.
