@@ -40,7 +40,6 @@ import { bookingAdvanceServices } from "./booking-advance.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
   cashPayment,
-  refundAsManager,
   inTx,
   partyRevisionOf,
   refundAsManager,
@@ -1107,7 +1106,7 @@ it("replaces and clears a table booking with its money, keeping the party name",
       previousBookingId,
       paid,
       clear: id === previousBookingId,
-      fromTableId: id === previousBookingId ? tableId : terrace,
+      fromTableId: (await stored(id)).tableId,
       expectedPartyRevision: await partyRevisionOf(venue, workingOrderId),
       revision: await billRevisionOf(venue, workingOrderId),
     };
@@ -1137,6 +1136,14 @@ it("replaces and clears a table booking with its money, keeping the party name",
   expect(await suite.db.select().from(parties).where(eq(parties.id, partyId)).get()).toMatchObject({
     name: "Marta Ruiz",
   });
+  expect((await read(second)).json.booking).toMatchObject({
+    payments: [{ saleId, waiting: true, left: "40.00" }],
+  });
+  expect(await choose(second, null, "40.00")).toEqual(ok);
+  expect(await stored(second)).toMatchObject(linked);
+  expect(await rows()).toMatchObject([
+    { fingerprint: `booking_advance:${saleId}:take`, applied: 4000 },
+  ]);
 });
 
 it.each([false, true])(
