@@ -514,21 +514,22 @@ Open **Hours** in the dashboard. Use the arrows beside the month to move between
 **Today** to return to the current one. Check the closing date, then review the selected month's unresolved hours. For an overnight
 shift, look in the month when the shift started.
 
-Choose a worker and date, or find the day in the worked-hours list. Use Ctrl-click, Cmd-click
-or middle-click on **Open day to propose a change** to see that day on **Hours** in another tab.
-Use the same shortcut on a request’s **Details** to open its day with the request selected.
-Use it on **Edit** inside the day to open the editor on **Hours** in another tab.
+**Everyone** opens with **Only differences** on. Turn it off to see shifts that match the rota too.
+Choose a person to compare worked and planned hours and see every day through today, even days without a shift.
+
+If the times are right on a finished day, choose **Approve** in **Hours**.
+Open a day to check the times or choose **Edit** to propose a change. Ctrl-click the day or **Edit**
+(Cmd-click on a Mac) to open it in another tab.
 
 If your account has an email address and [email is set up](email.md#set-up), you receive a reminder
 the day before close when the month has missing times to check or requests waiting for review.
-Open **Hours** from the email and choose the month it names.
+Open **Hours** from the email and check that the month matches the reminder.
 
 If you have **Manage backups, updates and certificates**, choose **Change** beside the closing date. In **Venue settings**, under **Venue**, choose **Edit** on **Staff hours**. Use − or + to change **Working days before the month closes**, or type the number, then choose **Save**. The default
 gives you three working days to check the hours. Weekends and public holidays on the venue's calendar
 do not use up that time. Set it to zero to close when the venue’s day changes on the first of the next month.
 
-After close, use **Closed total** for the month. If you correct hours later, **Change after closure**
-shows you the closed total, the current total and the difference.
+If you correct hours after the month closes, choose the person to see the total at close and how much you’ve added or removed since.
 
 To update figures you have already sent for an earlier month, export the whole first month
 that closes after the change. Look for **Adjustments from earlier months** in the PDF or

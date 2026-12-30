@@ -8,6 +8,7 @@ import {
   PHONE_FONT,
 } from "@waitron/ui/src/test-helpers.js";
 import { attendanceItem, hoursView } from "../../test/hours-view-fixtures.js";
+import { attendancePrompt } from "../../test/attendance-questions.js";
 import { expectOpensAsLink } from "../../test/link-helpers.js";
 import { HoursView } from "./hours-view.js";
 import { hoursText } from "./strings.js";
@@ -784,4 +785,385 @@ it("with an address a day is a link that opens once by click, Enter or Space, an
   el.dayHref = undefined;
   await el.updateComplete;
   expect(row().localName).toBe("button");
+});
+
+it("distinguishes an empty month from ordinary shifts hidden by Only differences", async () => {
+  const hours = hoursView();
+  hours.record.entries = [];
+  const manager = {
+    people: [{ personId: hours.personId, displayName: "Cam", hours }],
+    absenceKindName: () => "Holiday",
+    monthly: true,
+    href: () => "/hours",
+  };
+  const { el } = await mount({ dashboard: true, view: null, manager });
+  const message = () => el.shadowRoot!.querySelector('[role="status"]')?.textContent;
+  expect(message()).toBe("No differences this month.");
+  expect(el.shadowRoot!.querySelector("wt-switch")).toHaveProperty("checked", true);
+  el.manager = { ...manager, monthly: false };
+  await el.updateComplete;
+  expect(message()).toBe("No differences this period.");
+  el.manager = { ...manager, onlyDifferences: false };
+  await el.updateComplete;
+  expect(message()).toBeUndefined();
+  el.manager = { ...manager, people: [] };
+  await el.updateComplete;
+  expect(message()).toBe("No shifts or hours this month.");
+  expect(el.shadowRoot!.querySelector("wt-switch")).toBeNull();
+  el.manager = { ...manager, monthly: false, people: [] };
+  await el.updateComplete;
+  expect(message()).toBe("No shifts or hours this period.");
+});
+
+it("Everyone keeps approved differences, automatic outs and requests, but not pending approval alone", async () => {
+  const amy = hoursView({ personId: "a" });
+  amy.record.entries = [];
+  amy.days[0]!.approval = { status: "approved", digest: "signed" };
+  amy.days[0]!.comparison = {
+    plannedMinutes: 490,
+    clockedMinutes: 480,
+    shifts: [
+      {
+        startedAt: "2026-01-05T09:00:00Z",
+        endedAt: "2026-01-05T17:00:00Z",
+        plannedMinutes: 490,
+        clockedMinutes: 480,
+        differences: [{ kind: "late", minutes: 10 }],
+      },
+    ],
+  };
+  const ben = hoursView({ personId: "b" });
+  ben.pending.items = [attendanceItem({ personId: "b", date: "2026-01-06" })];
+  const cam = hoursView({ personId: "c" });
+  cam.record.entries = [];
+  cam.days[0]!.approval = { status: "pending", digest: "pending" };
+  const manager = {
+    absenceKindName: () => "Holiday",
+    people: [
+      { personId: "c", displayName: "Cam", hours: cam },
+      { personId: "b", displayName: "Ben", hours: ben },
+      { personId: "a", displayName: "Amy", hours: amy },
+    ],
+    href: (id: string, date: string) => `/hours/person/${id}/day/${date}`,
+  };
+  const { el } = await mount({ dashboard: true, view: null, manager });
+  const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>("a[data-day]")];
+  expect(rows().map((row) => row.pathname)).toEqual([
+    "/hours/person/b/day/2026-01-06",
+    "/hours/person/a/day/2026-01-05",
+    "/hours/person/b/day/2026-01-05",
+  ]);
+  expect(rows()[1]!.textContent).toContain("Amy");
+  expect(rows()[1]!.querySelector('wt-lozenge[tone="neutral"]')?.textContent).toContain(
+    "10 min late",
+  );
+  expect(rows()[2]!.textContent).toContain("Clocked out automatically");
+  el.style.width = "1100px";
+  const automatic = rows()[2]!.querySelector("wt-lozenge")!;
+  const times = rows()[2]!.querySelector(".line")!.getBoundingClientRect();
+  expect(automatic.getBoundingClientRect().left).toBeGreaterThan(times.right);
+  expect(automatic.getBoundingClientRect().top).toBeLessThan(times.bottom);
+  el.style.width = "360px";
+  expect(
+    automatic.getBoundingClientRect().top -
+      rows()[2]!.querySelector(".line")!.getBoundingClientRect().bottom,
+  ).toBe(4);
+  const open = vi.fn();
+  el.addEventListener("hours-day", open);
+  rows()[2]!.click();
+  expect(open.mock.calls[0]![0].detail).toEqual({ personId: "b", date: "2026-01-05" });
+  el.manager = { ...manager, onlyDifferences: false };
+  await el.updateComplete;
+  expect(rows()).toHaveLength(4);
+  expect(rows()[3]!.textContent).toContain("Not approved yet");
+  el.manager = { ...manager, personId: "c" };
+  await el.updateComplete;
+  expect(rows().map((row) => row.pathname)).toEqual([
+    "/hours/person/c/day/2026-01-06",
+    "/hours/person/c/day/2026-01-05",
+  ]);
+});
+
+it("keeps a changed closed day and requested leave without adding unchanged or future days", async () => {
+  const hours = hoursView();
+  const entry = hours.record.entries[0]!;
+  entry.author = { kind: "manager", personId: "boss" };
+  entry.closedPeriodIds = ["close"];
+  entry.entry.recordedAt = "2026-01-13T10:00:00Z";
+  hours.closures = [
+    {
+      closureId: "close",
+      period: hours.period,
+      clock: hours.clock,
+      scheduledCloseAt: "2026-01-12T10:00:00Z",
+      closedAt: "2026-01-12T10:00:00Z",
+      closureHash: "hash",
+      frozenWorkedMinutes: 440,
+    },
+  ];
+  hours.record.closedPeriodImpacts = [
+    {
+      closureId: "close",
+      personId: "p1",
+      beforeWorkedMinutes: 440,
+      afterWorkedMinutes: 480,
+      deltaWorkedMinutes: 40,
+    },
+  ];
+  hours.days[1]!.leave = { kind: "holiday", status: "requested" };
+  hours.days.push({ date: "2026-01-07", sessions: [], workedMinutes: 0 });
+  const manager = {
+    people: [{ personId: "p1", displayName: "Lee", hours }],
+    href: () => "/hours",
+    absenceKindName: () => "Holiday",
+  };
+  const { el } = await mount({ view: null, manager, dashboard: true });
+  const root = el.shadowRoot!;
+  expect(root.querySelectorAll("[data-day]")).toHaveLength(2);
+  expect(root.querySelector('[data-day="2026-01-05"]')?.textContent).toContain(
+    "Changed after the close",
+  );
+  expect(root.querySelector('[data-day="2026-01-06"]')?.textContent).toContain(
+    "Holiday waiting for approval",
+  );
+  expect(root.querySelector('[data-day="2026-01-06"] .minutes')?.textContent).toBe("");
+  el.locale = "es-ES";
+  el.manager = { ...manager };
+  await el.updateComplete;
+  expect
+    .soft(root.querySelector('[data-day="2026-01-06"]')?.textContent)
+    .toContain(hoursText("es-ES", "hours.holiday_waiting", { kind: "Holiday" }));
+  el.locale = "en-GB";
+  entry.effective = false;
+  el.manager = { ...manager };
+  await el.updateComplete;
+  expect(root.querySelector('[data-day="2026-01-05"]')).toBeNull();
+  entry.effective = true;
+  hours.days[1]!.leave.status = "approved";
+  entry.entry.eventAt = "2026-01-06T00:30:00.000Z";
+  for (const shift of [hours.record.sessions[0]!, hours.days[0]!.sessions[0]!]) {
+    shift.startedAt = "2026-01-05T16:30:00.000Z";
+    shift.endedAt = entry.entry.eventAt;
+  }
+  el.manager = { ...manager };
+  await el.updateComplete;
+  expect(
+    [...root.querySelectorAll<HTMLElement>("[data-day]")].map((row) => row.dataset.day),
+  ).toEqual(["2026-01-05"]);
+
+  entry.entry.recordedAt = entry.entry.eventAt;
+  el.manager = { ...manager };
+  await el.updateComplete;
+  expect(root.querySelectorAll("[data-day]")).toHaveLength(0);
+  hours.pending.items = [attendanceItem({ date: "2026-01-05" })];
+  el.manager = { ...manager, personId: "p1" };
+  await el.updateComplete;
+  const mark = root.querySelector('[data-day="2026-01-05"] wt-lozenge');
+  expect(mark?.getAttribute("tone")).toBe("neutral");
+  expect(root.querySelectorAll("[data-day]")).toHaveLength(2);
+  expect(root.querySelector('[data-day="2026-01-06"]')?.textContent).toContain("Holiday");
+});
+
+it("puts each difference beside its own shift and shows the rota time for a no-show", async () => {
+  const hours = hoursView();
+  hours.record.entries = [];
+  const day = hours.days[0]!;
+  const session = day.sessions[0]!;
+  day.comparison = {
+    plannedMinutes: 550,
+    clockedMinutes: 480,
+    shifts: [
+      {
+        startedAt: session.startedAt,
+        endedAt: session.endedAt,
+        plannedMinutes: 490,
+        clockedMinutes: 480,
+        differences: [{ kind: "late", minutes: 10 }],
+      },
+      {
+        startedAt: null,
+        endedAt: null,
+        rota: {
+          startsAt: "2026-01-05T19:00:00Z",
+          endsAt: "2026-01-05T20:00:00Z",
+          startsOffsetMinutes: 60,
+          endsOffsetMinutes: 60,
+        },
+        plannedMinutes: 60,
+        clockedMinutes: 0,
+        differences: [{ kind: "no-show" }],
+      },
+    ],
+  };
+  const { el } = await mountOnPhone({
+    dashboard: true,
+    view: null,
+    manager: {
+      people: [{ personId: "p1", displayName: "Lee", hours }],
+      href: () => "/hours",
+      absenceKindName: () => "Holiday",
+    },
+  });
+  el.style.width = "350px";
+  const row = el.shadowRoot!.querySelector<HTMLElement>("[data-day]")!;
+  expect(row.innerText.replace(/\s+/g, " ")).toMatch(
+    /10:00.*18:00.*10 min late.*Shift on the rota: 20:00.*21:00.*No-show/,
+  );
+  expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  const name = row.querySelector("span:nth-child(2) > strong")!;
+  const times = row.querySelector(".line")!;
+  expect(times.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    name.getBoundingClientRect().bottom,
+  );
+  el.style.width = "760px";
+  const shift = times.getBoundingClientRect();
+  const late = row.querySelector("wt-lozenge")!.getBoundingClientRect();
+  expect.soft(shift.left).toBeGreaterThan(name.getBoundingClientRect().right);
+  expect.soft(late.left).toBeGreaterThan(shift.right);
+  expect(late.top).toBeLessThan(shift.bottom);
+  el.style.width = "500px";
+  expect(textLineCount(row.querySelector(".rota .range")!)).toBe(1);
+  const end = session.endedAt;
+  session.endedAt = "2026-01-05T12:00:00Z";
+  day.sessions.push({ ...session, startedAt: "2026-01-05T13:00:00Z", endedAt: end });
+  day.comparison.shifts[0]!.differences.push({ kind: "early", minutes: 20 });
+  el.requestUpdate();
+  await el.updateComplete;
+  const lines = el.shadowRoot!.querySelectorAll(".shift");
+  expect(lines[0]!.textContent).toContain("10 min late");
+  expect(lines[1]!.textContent).toContain("Left 20 min early");
+  day.sessions = [];
+  day.leave = { kind: "holiday", status: "approved" };
+  day.comparison.shifts.shift();
+  el.manager = { ...el.manager!, personId: "p1" };
+  await el.updateComplete;
+  const leave = el.shadowRoot!.querySelector('[data-day="2026-01-05"] .facts')!;
+  expect(leave.textContent?.trim()).toBe("Holiday");
+  expect(getComputedStyle(leave.querySelector("small")!).fontSize).toBe("14px");
+});
+
+it("keeps unanswered questions on the work day and distinguishes who must answer", async () => {
+  const hours = hoursView();
+  hours.record.entries = [];
+  const prompt = attendancePrompt({ personId: "p1", businessDay: "2026-01-05" });
+  hours.pending.prompts = [
+    prompt,
+    {
+      ...prompt,
+      kind: "missing-times",
+      automaticEntryId: null,
+      workDate: "2026-01-06",
+      history: [],
+    },
+  ];
+  hours.pending.items = [attendanceItem({ date: "2026-01-05" })];
+  const manager = {
+    people: [{ personId: "p1", displayName: "Lee Smith", hours }],
+    href: () => "/hours",
+    absenceKindName: () => "",
+  };
+  const { el } = await mount({ dashboard: true, manager, view: null });
+  const marks = (day: string) =>
+    [...el.shadowRoot!.querySelectorAll(`[data-day="${day}"] wt-lozenge`)].map((mark) =>
+      mark.textContent?.trim(),
+    );
+  expect(marks("2026-01-06")).toEqual(["Waiting for Lee"]);
+  expect(marks("2026-01-05")).toEqual(["Waiting for approval"]);
+  hours.pending.items[0]!.status = "waiting-worker";
+  el.manager = { ...manager, personId: "p1" };
+  await el.updateComplete;
+  expect(marks("2026-01-05")).toEqual(["Waiting for Lee"]);
+});
+
+it("totals one person's rota through today and shows the change from the closed total", async () => {
+  const hours = hoursView({ period: { start: "2026-01-01", end: "2026-02-01" } });
+  hours.days[0]!.comparison = { plannedMinutes: 460, clockedMinutes: 480, shifts: [] };
+  hours.days[1]!.comparison = { plannedMinutes: 60, clockedMinutes: 0, shifts: [] };
+  hours.days.push({
+    date: "2026-01-07",
+    sessions: [],
+    workedMinutes: 0,
+    comparison: { plannedMinutes: 120, clockedMinutes: 0, shifts: [] },
+  });
+  const manager = {
+    people: [{ personId: "p1", displayName: "Lee", hours }],
+    href: () => "/hours",
+    absenceKindName: () => "Holiday",
+    monthly: true,
+  };
+  const { el } = await mount({ view: null, manager, dashboard: true });
+  const totals = () => el.shadowRoot!.querySelector("wt-amount-block");
+  expect(totals()).toBeNull();
+  el.manager = { ...manager, personId: "p1" };
+  await el.updateComplete;
+  expect(totals()?.querySelector("[data-total]")?.textContent).toBe("8 h");
+  expect(totals()?.textContent).toContain("Worked this month");
+  expect(totals()?.textContent).toContain("Shifts on the rota so far: 8 h 40 min");
+
+  hours.businessDay = "2026-02-05";
+  for (const [before, expected] of [
+    [440, "At the close: 7 h 20 min (40 min added since)"],
+    [495, "At the close: 8 h 15 min (15 min removed since)"],
+  ] as const) {
+    hours.record.closedPeriodImpacts = [
+      {
+        closureId: "close",
+        personId: "p1",
+        beforeWorkedMinutes: before,
+        afterWorkedMinutes: 480,
+        deltaWorkedMinutes: 480 - before,
+      },
+    ];
+    el.manager = { ...manager, personId: "p1" };
+    await el.updateComplete;
+    expect(totals()?.textContent).toContain("Shifts on the rota: 10 h 40 min");
+    expect(totals()?.textContent).toContain(expected);
+  }
+});
+
+it("distinguishes a zero-minute shift from a day off or a shift still in progress", async () => {
+  const hours = hoursView();
+  const day = hours.days[0]!;
+  day.workedMinutes = 0;
+  day.sessions[0]!.endedAt = day.sessions[0]!.startedAt;
+  const manager = {
+    personId: "p1",
+    people: [{ personId: "p1", displayName: "Lee", hours }],
+    href: () => "/hours",
+    absenceKindName: () => "Holiday",
+  };
+  const { el } = await mount({ dashboard: true, manager, view: null });
+  const minutes = () => [...el.shadowRoot!.querySelectorAll(".minutes")].map((n) => n.textContent);
+  expect(minutes()).toEqual(["", "0 min"]);
+  const start = { ...hours.record.entries[0]!.entry, entryKind: "in" as const };
+  day.sessions = [];
+  hours.openShifts = [{ start, breakStart: null }];
+  day.comparison = {
+    plannedMinutes: 60,
+    clockedMinutes: 0,
+    shifts: [
+      {
+        startedAt: start.eventAt,
+        endedAt: null,
+        plannedMinutes: 60,
+        clockedMinutes: 0,
+        differences: [{ kind: "late", minutes: 25 }],
+      },
+    ],
+  };
+  el.style.width = "360px";
+  el.manager = { ...manager, time: () => "10:00" };
+  await el.updateComplete;
+  expect(minutes()).toEqual(["", ""]);
+  const open = el.shadowRoot!.querySelector("[data-open-shift]")!;
+  const range = document.createRange();
+  range.setStartBefore(open.querySelector("time")!);
+  range.setEndBefore(open.querySelector("wt-lozenge")!);
+  expect(range.getBoundingClientRect().height).toBeLessThan(30);
+  expect(el.shadowRoot!.querySelector("[data-open-shift]")?.textContent).toContain("25 min late");
+  expect(
+    [...el.shadowRoot!.querySelectorAll("[data-open-shift] wt-lozenge")].map(
+      (mark) => mark.textContent,
+    ),
+  ).toEqual(["Working now", "25 min late"]);
 });

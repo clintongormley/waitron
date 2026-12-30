@@ -319,12 +319,16 @@ Para comprobar o estado de cada día nunha exportación, busca **Aprobación da 
 
 Abre **Horas** no panel. Usa as frechas a carón do mes para cambiar de mes e **Hoxe** para volver ao actual. Comproba a data de peche e revisa as horas pendentes do mes seleccionado. Se unha quenda abrangue dous días, búscaa no mes no que comezou.
 
-Escolle unha persoa e unha data ou busca o día na lista de horas traballadas. Preme Ctrl ou Cmd e fai clic en **Abre o día para propoñer un cambio** ou preme co botón central para ver ese día en **Horas** noutra lapela. Usa o mesmo atallo en **Detalles** dunha solicitude para abrir o día coa solicitude seleccionada ou en **Edita** dentro do día para abrir o editor en **Horas** noutra lapela.
+**Todo o persoal** ábrese con **Só diferenzas** activado. Desactívao para ver tamén as quendas que coinciden co cadrante.
+Escolle unha persoa para comparar as horas traballadas coas previstas e ver cada día ata hoxe, mesmo os días sen quenda.
 
-Se a túa conta ten enderezo de correo e [o correo está configurado](email.md#set-up), recibirás un aviso a véspera do peche se faltan horas por comprobar ou hai solicitudes pendentes de revisión. Abre **Horas** desde o correo e escolle o mes que indica.
+Se as fichaxes dunha xornada rematada son correctas, preme **Aproba** en **Horas**.
+Abre un día para revisar as fichaxes ou preme **Edita** para propoñer un cambio. Para abrir o día ou **Edita** noutra lapela, fai clic con Ctrl (Cmd nun Mac).
+
+Se a túa conta ten enderezo de correo e [o correo está configurado](email.md#set-up), recibirás un aviso a véspera do peche se faltan horas por comprobar ou hai solicitudes pendentes de revisión. Abre **Horas** desde o correo e comproba que o mes coincide co do aviso.
 
 Se tes o permiso **Xestiona as copias de seguridade, as actualizacións e os certificados**, preme **Cambia** a carón da data de peche. En **Axustes do local**, abre **Local** e preme **Edita** en **Horas do persoal**. Usa − ou + para cambiar **Días laborables antes de pechar o mes** ou escribe o número e preme **Garda**. De partida tes tres días laborables para comprobar as horas. As fins de semana e os festivos do calendario do local non contan. Pon cero para pechar cando cambie o día do local o primeiro día do mes seguinte.
 
-Tras o peche, usa **Total ao pechar** para ese mes. Se corrixes horas despois, **Cambio posterior ao peche** amosa o total ao pechar, o actual e a diferenza.
+Se corrixes horas despois do peche, escolle a persoa para ver o total ao pechar e canto se engadiu ou se restou desde entón.
 
 Para actualizar cifras que xa enviaches dun mes anterior, exporta enteiro o primeiro mes que peche tras o cambio. Busca **Axustes de meses anteriores** no PDF ou as filas **adjustments** en Excel. Os minutos positivos aumentan o total anterior e os negativos redúceno.

@@ -522,21 +522,21 @@ Obre **Hores** al tauler. Fes servir les fletxes al costat del mes per canviar d
 **Avui** per tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn
 que acaba l’endemà, mira el mes en què va començar.
 
-Tria una persona treballadora i una data, o busca el dia a la llista d’hores treballades. Fes Ctrl-clic, Cmd-clic
-o clic amb el botó del mig a **Obre la jornada per proposar un canvi** per veure aquell dia a **Hores** en una altra pestanya.
-Fes servir la mateixa drecera a **Detalls** d’una sol·licitud per obrir-ne el dia amb la sol·licitud seleccionada.
-Fes-la servir a **Edita** dins del dia per obrir l’editor a **Hores** en una altra pestanya.
+**Tot el personal** s’obre amb **Només diferències** activat. Desactiva’l per veure també els torns que coincideixen amb el quadrant.
+Tria una persona per comparar les hores treballades amb les previstes i veure cada dia fins avui, fins i tot els dies sense torn.
+
+Si els fitxatges d’una jornada acabada són correctes, tria **Aprova** a **Hores**.
+Obre una jornada per revisar els fitxatges o tria **Edita** per proposar un canvi. Fes Ctrl-clic (Cmd-clic en un Mac) a la jornada o a **Edita** per obrir-ho en una altra pestanya.
 
 Si el teu compte té una adreça electrònica i [el correu està configurat](email.md#set-up), reps un recordatori
 el dia abans del tancament quan el mes té hores que falten per comprovar o sol·licituds pendents de revisió.
-Obre **Hores** des del correu i tria el mes que s’hi indica.
+Obre **Hores** des del correu i comprova que el mes coincideix amb el del recordatori.
 
 Si tens el permís **Gestiona les còpies de seguretat, les actualitzacions i els certificats**, tria **Canvia** al costat de la data de tancament. A **Ajustos del local**, obre **Local** i tria **Edita** a **Hores del personal**. Fes servir − o + per canviar **Dies laborables abans de tancar el mes**, o escriu el número, i després tria **Desa**. Per defecte
 tens tres dies laborables per comprovar les hores. Els caps de setmana i els festius del calendari del local
 no consumeixen aquest termini. Posa-hi zero per tancar quan canviï el dia del local el primer dia del mes següent.
 
-Després del tancament, fes servir el **Total en tancar** del mes. Si corregeixes hores més endavant, **Canvi posterior al tancament**
-et mostra el total en tancar, el total actual i la diferència.
+Si corregeixes hores després del tancament, tria la persona per veure el total en tancar i quant s’hi ha afegit o restat des d’aleshores.
 
 Per actualitzar les xifres que ja has enviat d’un mes anterior, exporta el primer mes sencer
 que tanqui després del canvi. Busca **Ajustos de mesos anteriors** al PDF o

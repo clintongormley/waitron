@@ -55,7 +55,7 @@ export const regionalWarnings = [
 
 export const galicianMonthly = {
   subject: "Revisa as horas de xaneiro de 2026",
-  text: "Hai 1 incidencia pendente. As horas de xaneiro de 2026 péchanse o 5 feb. 2026 00:00 CET.\n\nAbre Horas\nhttps://box.test/hours",
+  text: "Hai 1 incidencia pendente. As horas de xaneiro de 2026 péchanse o 5 feb. 2026 00:00 CET.\n\nAbre Horas\nhttps://box.test/hours/month/2026-01",
 };
 
 export const galicianAttendance = {

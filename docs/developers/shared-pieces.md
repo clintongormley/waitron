@@ -417,6 +417,13 @@ Use the existing hint for the name of the guest who already has the dish.
 
 - Use `emptyReadMessage` and `emptyReadMessageStyles` for the muted empty sentence in an existing list frame. A `wt-data-table` takes the sentence through `emptyMessage`. In a picker window whose choices have their own borderless layout, place an empty answer in a `wt-card`. [Source](../../packages/ui/src/empty-read-message.ts)
 
+For a manager’s list, pass `manager` to [`workforce-hours-view`](../../packages/workforce/src/hours-ui/hours-view.ts).
+It reuses the day rows. When you list everyone, names sit above the shifts on a phone and
+beside them from 500 px. Each shift has its own differences.
+For one person, it shows worked time, rota time through today and changes since the close.
+Everyone starts with **Only differences** on. The list distinguishes a period without shifts or
+hours from one where the switch hides every row. Only the latter shows the switch when empty.
+
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,
 worked and rota totals, day rows and payroll note from the hours snapshot. Each app supplies
 its locale, owns its reads and handles the selected period or day. Pass `dayHref` to draw each day
@@ -503,10 +510,13 @@ The till's screen also owns its commands and day editor; the dashboard's uses
 uses too. Both send an answer only when `currentItem` finds the request in a fresh read of its day
 still showing what its card showed. An in-place opening from a Finished days row checks
 `finishedDayCurrent`. **Open day to propose a change** uses the same address as Finished days
-once you choose a worker and a date. The dashboard supplies `requestEditHref` for **Edit** on
+once you choose a worker and a date. The dashboard supplies `incompatibleTimes` for requests whose times no longer fit the record.
+The dashboard supplies `requestEditHref` for **Edit** on
 a request or dispute. A saved dashboard link uses the day picker’s read.
-On Dashboard **Hours**, the picker and the day cards rendered by `dashboard-hours-record`
-link to the inline day. **Details** also selects its request there. Both screens use
+On Dashboard **Hours**, the picker includes **Everyone**. Its list uses
+`workforce-hours-view`. Day links open `workforce-hours-day-dialog`. Back from a day
+opened on **Everyone** returns focus to the row when it is still there. A saved request link selects
+the request. Both screens use
 `dayAddressRefusal` and `dayAddressRequest` to check the saved choice.
 
 Approvals and both **My schedule** screens use [`formatScheduledShift`](../../packages/workforce/src/hours-ui/time.ts)

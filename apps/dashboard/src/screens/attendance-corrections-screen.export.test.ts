@@ -38,6 +38,20 @@ async function open(theme?: "light" | "dark") {
     .toBe(false);
   return { ...m, dialog };
 }
+it("puts outlined Export beside the Hours title and updates without a Refresh button", async () => {
+  const m = await mountManagerHours({
+    live: true,
+    exportOptions: { available: true, canExportAll: true },
+  });
+  await record(m.root);
+  await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
+  const title = m.root.querySelector("h1")!;
+  const button = m.root.querySelector("wt-button[data-export]")!;
+  expect(button.parentElement).toBe(title.parentElement);
+  expect(button.getAttribute("variant")).toBe("secondary");
+  expect(m.root.querySelector("[data-hours-refresh]")).toBeNull();
+});
+
 it("starts with the chosen person and period, and downloads Everyone as representatives XLSX", async () => {
   const m = await open();
   expect(m.dialog.mode).toBe("manager");
@@ -86,7 +100,9 @@ it("retains a dirty export across live Hours updates and retires it on a replace
   m.data.hours.people[0]!.hours.workedMinutes = 540;
   m.liveData!.invalidate([{ type: "time_entries" }]);
   await expect
-    .poll(() => m.root.querySelector("dashboard-hours-record")?.view?.workedMinutes)
+    .poll(
+      () => m.root.querySelector("workforce-hours-view")?.manager?.people[0]?.hours.workedMinutes,
+    )
     .toBe(540);
   await m.dialog.updateComplete;
   expect(m.dialog.open).toBe(true);
@@ -123,24 +139,6 @@ it("keeps an existing proposal draft when export is requested behind the modal",
   ).toBe("Keep this proposal");
   expect(m.dialog.open).toBe(false);
 });
-it("retries a failed availability read through Hours Refresh without losing the Hours view", async () => {
-  const m = await open();
-  const request = m.el.request;
-  let attempts = 0;
-  m.el.request = (path, ...args) => {
-    if (path.includes("export-options") && attempts++ === 0)
-      return Promise.reject({ code: "connection.lost" });
-    return request(path, ...args);
-  };
-  await expect
-    .poll(() => m.root.querySelector("[data-read-error]")?.textContent)
-    .toContain("Export options could not be loaded.");
-  expect(m.root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
-  await expect.poll(() => m.root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
-  await click(m.root, "[data-hours-refresh]");
-  await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
-  expect(m.root.querySelector("[data-read-error]")).toBeNull();
-});
 it("retries only export options when that read alone failed", async () => {
   const m = await open();
   const request = m.el.request;
@@ -152,12 +150,16 @@ it("retries only export options when that read alone failed", async () => {
       return Promise.reject({ code: "connection.lost" });
     return request(path, ...args);
   };
-  await expect.poll(() => m.root.querySelector("[data-first-read-retry]")).toBeTruthy();
-  await expect.poll(() => m.root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
+  await expect
+    .poll(() => m.root.querySelector("[data-read-error]")?.textContent)
+    .toContain("Export options could not be loaded.");
+  expect(m.root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+  await expect.poll(() => m.root.querySelector("workforce-hours-view")?.manager).toBeTruthy();
   paths.length = 0;
   offline = false;
   await click(m.root, "[data-first-read-retry]");
   await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
+  expect(m.root.querySelector("[data-read-error]")).toBeNull();
   expect(paths).toEqual([expect.stringContaining("export-options")]);
 });
 it("offers export again after Retry recovers a failed lookups read", async () => {
@@ -172,7 +174,7 @@ it("offers export again after Retry recovers a failed lookups read", async () =>
   const retry = "[data-read-error] [data-first-read-retry]";
   await expect.poll(() => m.root.querySelector(retry)).toBeTruthy();
   await click(m.root, retry);
-  await expect.poll(() => m.root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
+  await expect.poll(() => m.root.querySelector("workforce-hours-view")?.manager).toBeTruthy();
   await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
 });
 

@@ -518,6 +518,7 @@ export class HoursApprovalQueue extends LitElement {
   }
 
   @property() refusalTarget: "page" | "hours" | "finished" = "hours";
+  @property() incompatibleTimes = "";
   @property() dashboardHours = "";
   @property() dashboardEmpty = "";
   @property({ type: Boolean }) reading = false;
@@ -614,6 +615,7 @@ export class HoursApprovalQueue extends LitElement {
         ${detailRow(this.#t("hours.rota"), facts?.rota.length ? facts.rota.map((shift) => html`<p>${rotaRangeLabel(shift, date)}</p>`) : this.#t("hours.no_shift"))}
       </dl>
       ${disputed ? nothing : quoted(item.reason)}
+      ${!disputed && !item.readyToApply && this.incompatibleTimes ? html`<p>${this.incompatibleTimes}</p>` : nothing}
       <div class="actions">
         ${settle("approve") ? html`<wt-button .loading=${this.decision?.action === "approve" && this.decision.id === "hours-" + item.id} aria-label=${buttonName(approve)} data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${approve}</wt-button>` : nothing}
         ${

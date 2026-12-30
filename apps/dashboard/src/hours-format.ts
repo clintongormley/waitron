@@ -49,27 +49,31 @@ const labelCandidates = new Map<string, readonly string[]>();
 
 /** One sample year's labels from `periodLabel` and `requestedPeriodLabel` for monthly, weekly and
  *  fortnightly pay periods in the current language, so ‹ › and Today stay put while stepping. */
-export function periodLabelCandidates(): readonly string[] {
+export function periodLabelCandidates(monthly = false): readonly string[] {
   const locale = currentLocale();
-  let labels = labelCandidates.get(locale);
+  const key = monthly ? locale + "-month" : locale;
+  let labels = labelCandidates.get(key);
   if (!labels) {
     const day = (date: string, days: number) =>
       dateOf(new Date(utc(date).getTime() + days * MS_PER_DAY));
     const firstOfMonth = (index: number) => dateOf(new Date(Date.UTC(2026, index, 1)));
     const week = { start: "2026-01-05", end: "2026-01-12" };
-    labels = [
-      ...new Set([
-        ...Array.from({ length: 12 }, (_, index) => [
-          periodLabel({ start: firstOfMonth(index), end: firstOfMonth(index + 1) }),
-          requestedPeriodLabel(week, day(firstOfMonth(index), 27)),
-        ]).flat(),
-        ...Array.from({ length: 53 }, (_, index) => {
-          const start = day("2025-12-29", index * 7);
-          return [7, 14].map((length) => periodLabel({ start, end: day(start, length) }));
-        }).flat(),
-      ]),
-    ];
-    labelCandidates.set(locale, labels);
+    const months = Array.from({ length: 12 }, (_, index) =>
+      periodLabel({ start: firstOfMonth(index), end: firstOfMonth(index + 1) }),
+    );
+    labels = monthly
+      ? months
+      : [
+          ...new Set([
+            ...months,
+            ...months.map((_, index) => requestedPeriodLabel(week, day(firstOfMonth(index), 27))),
+            ...Array.from({ length: 53 }, (_, index) => {
+              const start = day("2025-12-29", index * 7);
+              return [7, 14].map((length) => periodLabel({ start, end: day(start, length) }));
+            }).flat(),
+          ]),
+        ];
+    labelCandidates.set(key, labels);
   }
   return labels;
 }

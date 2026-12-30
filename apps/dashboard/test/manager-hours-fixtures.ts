@@ -63,6 +63,7 @@ export function deferred<T>() {
 }
 export async function mountManagerHours(
   options: {
+    businessDay?: string;
     live?: boolean;
     theme?: "light" | "dark";
     fail?: boolean;
@@ -81,6 +82,7 @@ export async function mountManagerHours(
       people: [{ personId: "worker", displayName: "Ana Worker" }],
     } satisfies AttendanceLookups,
   };
+  if (options.businessDay) data.hours.businessDay = options.businessDay;
   data.hours.monthClose = options.monthClose;
   const reads: { path: string; passive: string | null }[] = [],
     commands: AttendanceCommand[] = [];
@@ -202,10 +204,10 @@ export async function change(root: ParentNode, name: string, value: string) {
 export async function record(root: ParentNode) {
   await expect
     .poll(() =>
-      root.querySelector("dashboard-hours-record")?.shadowRoot?.querySelector("[data-total]"),
+      root.querySelector("workforce-hours-view")?.shadowRoot?.querySelector("[data-total]"),
     )
     .toBeTruthy();
-  return root.querySelector("dashboard-hours-record")!;
+  return root.querySelector("workforce-hours-view")!;
 }
 export function expectDecisionFooter(day: ParentNode, href: string) {
   const footer = day.querySelector("wt-form-actions")!;
@@ -223,7 +225,7 @@ export function expectDecisionFooter(day: ParentNode, href: string) {
 
 export async function openDay(root: ParentNode, date = "2026-01-05") {
   const view = await record(root);
-  await click(view.shadowRoot!, `[data-fix="${date}"]`);
+  await click(view.shadowRoot!, `[data-day="${date}"]`);
   const dialog = () => root.querySelector("workforce-hours-day-dialog");
   await expect.poll(() => dialog()?.open).toBe(true);
   await dialog()!.updateComplete;

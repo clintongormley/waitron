@@ -542,22 +542,21 @@ Abre **Horas** en el panel. Usa las flechas junto al mes para cambiar de mes y *
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno
 termina al día siguiente, búscalo en el mes en que empezó.
 
-Elige un trabajador y una fecha, o busca el día en la lista de horas. Haz clic con Ctrl o Cmd,
-o con el botón central, en **Abrir jornada para proponer un cambio** para ver ese día en
-**Horas** en otra pestaña. Usa el mismo atajo en **Detalles** para abrir la jornada con la
-solicitud seleccionada.
-Usa el mismo atajo en **Editar** dentro de la jornada para abrir el editor en **Horas** en otra pestaña.
+**Todo el personal** se abre con **Solo diferencias** activado. Desactívalo para ver también los turnos que coinciden con el cuadrante.
+Elige a una persona para comparar las horas trabajadas con las previstas y ver cada día hasta hoy, incluso los días sin turno.
+
+Si los fichajes de una jornada terminada son correctos, pulsa **Aprobar** en **Horas**.
+Abre una jornada para revisar los fichajes o pulsa **Editar** para proponer un cambio. Para abrir la jornada o **Editar** en otra pestaña, haz clic con Ctrl (Cmd en Mac).
 
 Si tu cuenta tiene una dirección de correo y [el correo está configurado](email.md#set-up), recibirás
 un recordatorio el día anterior al cierre si faltan fichajes por revisar o hay solicitudes
-pendientes. Abre **Horas** desde el correo y elige el mes indicado.
+pendientes. Abre **Horas** desde el correo y comprueba que el mes coincide con el del recordatorio.
 
 Si tienes **Gestionar copias de seguridad, actualizaciones y certificados**, pulsa **Cambiar** junto a la fecha de cierre. En **Ajustes del local**, abre **Local** y pulsa **Editar** en **Horas del personal**. Cambia **Días laborables antes de cerrar el mes** con − o +, o escribe el número, y pulsa **Guardar**. Por defecto tienes tres días laborables para revisar las horas. Los fines
 de semana y los festivos del calendario del local no consumen ese plazo. Elige cero para
 cerrar a la hora de cambio de día del local el primer día del mes siguiente.
 
-Después del cierre, usa el **Total al cierre** del mes. Si corriges horas más adelante, **Cambio
-posterior al cierre** te muestra el total al cierre, el total actual y la diferencia.
+Si corriges horas después del cierre, elige a la persona para ver el total al cierre y cuánto se ha añadido o restado desde entonces.
 
 Para actualizar las cifras que ya enviaste de un mes anterior, exporta el primer mes
 completo que se cierre después del cambio. Busca **Ajustes de meses anteriores** en el PDF

@@ -332,6 +332,20 @@ it("an admin can self-approve, a non-admin cannot, and nobody can self-decline o
 });
 
 it.each([
+  ["en-GB", "These times cannot be applied to the current record."],
+  ["es-ES", "Estas horas no se pueden aplicar al registro actual."],
+] as const)("shows incompatible times on a live request in %s", async (language, message) => {
+  setLocale(language);
+  const m = await mount({ live: true });
+  expect(m.view.textContent).not.toContain(message);
+  m.data.items = [{ ...item, readyToApply: false }];
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => m.view.querySelector("article")?.textContent).toContain(message);
+  expect(m.view.querySelector("[data-approve-request]")).toBeNull();
+  expect(m.commands).toEqual([]);
+});
+
+it.each([
   ["no longer ready", { readyToApply: false }],
   ["overtaken", { status: "overtaken" as const }],
 ])("a request %s since the list was read is refused without sending", async (_name, patch) => {

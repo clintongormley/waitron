@@ -42,6 +42,7 @@ export interface ManagerDayEditorHost {
 type Selection = "personId" | "date";
 
 export interface DayPicker {
+  everyone?: boolean;
   personId: string;
   date: string;
   people: readonly { personId: string; displayName: string }[] | undefined;
@@ -158,30 +159,46 @@ export class ManagerDayEditor implements ReactiveController {
     else await this.page.reread();
   }
 
+  personPicker(
+    picker: Pick<DayPicker, "personId" | "people" | "disabled" | "select" | "everyone">,
+  ) {
+    const { personId, disabled } = picker;
+    return html`<wt-combobox
+      name="attendancePerson"
+      ?show-empty-option=${picker.everyone}
+      .label=${t(picker.everyone ? "attendance_export.person" : "attendance.worker")}
+      .placeholder=${t("attendance.choose_worker")}
+      .value=${personId}
+      .options=${[
+        ...(picker.everyone ? [{ value: "", label: t("attendance_export.everyone") }] : []),
+        ...(picker.people?.map((person) => ({
+          value: person.personId,
+          label: person.displayName,
+        })) ?? []),
+      ]}
+      .disabled=${disabled}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        if (this.idle) picker.select("personId", event.detail.value);
+      }}
+    ></wt-combobox>`;
+  }
+
   picker(picker: DayPicker) {
     const { personId, date, disabled, openDayHref } = picker;
     const openDisabled = disabled || !personId || !date;
-    const select = (event: CustomEvent<{ value: string }>, field: Selection) => {
-      event.stopPropagation();
-      if (this.idle) picker.select(field, event.detail.value);
-    };
     return html`<div class="selectors">
-        <wt-combobox
-          name="attendancePerson"
-          .label=${t("attendance.worker")}
-          .placeholder=${t("attendance.choose_worker")}
-          .value=${personId}
-          .options=${picker.people?.map((person) => ({ value: person.personId, label: person.displayName })) ?? []}
-          .disabled=${disabled}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => select(event, "personId")}
-        ></wt-combobox>
+        ${this.personPicker(picker)}
         <wt-input
           name="attendanceDay"
           type="date"
           .label=${t("attendance.date")}
           .value=${date}
           .disabled=${disabled}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => select(event, "date")}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            if (this.idle) picker.select("date", event.detail.value);
+          }}
         ></wt-input>
       </div>
       ${
