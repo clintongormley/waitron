@@ -1584,15 +1584,18 @@ mismo cliente. Necesitas **Cobrar pagos** para reabrir una cuenta. Si su ticket 
 de trabajo anterior, también necesitas **Emitir tickets y facturas rectificativos**, o el PIN de
 alguien que tenga ese permiso, y la cuenta no admite platos nuevos.
 
-Mientras a una cuenta reabierta le quede algo por pagar, o tenga dinero pagado de más, **⋮** ofrece
-**Imprimir la cuenta** y **Enviar por correo**. Cualquiera de los dos vuelve a cerrar la cuenta. Si algo ha
-cambiado, los clientes reciben un ticket o una factura corregidos con todos los platos, lo pagado y lo
-que queda por pagar. Si no ha cambiado nada, reciben una copia. En una cuenta reabierta, **Imprimir la
-cuenta** imprime en la impresora de tickets de este dispositivo y no muestra los platos sin
-servir. Con un cliente nuevo, puede imprimir en la impresora de facturas en su lugar.
-También puedes cobrar sin imprimir antes. Si has reabierto una cuenta por error, elige
-**Cerrar sin cambios** en **⋮**: no se emite ni se imprime nada. Cuando a la cuenta [no le queda nada por
-pagar](table-service.md#close-paid-bill), ese botón aparece en lugar de **Cobrar**.
+Mientras a una cuenta reabierta le quede algo por pagar, o tenga dinero pagado de más, el botón que la
+vuelve a cerrar está en la parte inferior del pedido, en lugar de **Enviar**. Si la has reabierto por
+error, elige **Cerrar sin cambios**: no se emite ni se imprime nada. Cuando algo ha cambiado, el botón es
+**Imprimir la cuenta**, y los clientes reciben un ticket o una factura corregidos con todos los platos, lo
+pagado y lo que queda por pagar. Si añades platos, **Enviar** vuelve a aparecer hasta que los envíes.
+**Enviar por correo**, en **⋮**, también cierra la cuenta: envía el ticket o la factura corregidos, o una
+copia si no ha cambiado nada.
+
+En una cuenta reabierta, **Imprimir la cuenta** imprime en la impresora de tickets de este dispositivo y
+no muestra los platos sin servir. Con un cliente nuevo, puede imprimir en la impresora de facturas en su
+lugar. También puedes cobrar sin imprimir antes. Cuando a la cuenta [no le queda nada por
+pagar](table-service.md#close-paid-bill), el botón que la cierra aparece en lugar de **Cobrar**.
 
 Si los clientes se van antes de que se sirva nada, elige **Cerrar sin cobrar** en **⋮**. Cuando hay
 que corregir un ticket o una factura, necesitas **Emitir tickets y facturas rectificativos**.

@@ -1522,15 +1522,17 @@ Et cal **Cobra pagaments** per tornar a obrir un compte. Si el tiquet o la factu
 anterior, també et cal **Emet rebuts i factures rectificatius** o el PIN d’algú que tingui aquest permís,
 i al compte no s’hi poden afegir plats nous.
 
-Mentre un compte reobert encara tingui diners per pagar, o s’hagi pagat de més, **⋮** ofereix **Imprimeix
-el compte** i **Envia per correu**. Qualsevol de les dues opcions torna a tancar el compte. Si ha canviat
-alguna cosa, els clients reben un tiquet o una factura corregits amb tots els plats, el que s’ha pagat i
-el que queda per pagar. Si no ha canviat res, reben una còpia. En un compte reobert, **Imprimeix el
-compte** imprimeix a la impressora de tiquets d’aquest dispositiu i no llista els plats que encara
-no s’han servit. Amb un client nou, pot imprimir a la impressora de factures en lloc d’aquesta.
-També pots cobrar sense imprimir abans. Si has tornat a obrir un compte per error, tria
-**Tanca sense canvis** a **⋮**: no s’emet ni s’imprimeix res. Quan al compte [no li queda res per
-pagar](table-service.md#close-paid-bill), aquest botó surt en lloc de **Cobra**.
+Mentre un compte reobert encara tingui diners per pagar, o s’hagi pagat de més, el botó que el torna a
+tancar és a baix de la comanda, en lloc d’**Envia**. Si l’has tornat a obrir per error, tria **Tanca sense
+canvis**: no s’emet ni s’imprimeix res. Quan ha canviat alguna cosa, el botó és **Imprimeix el compte**, i
+els clients reben un tiquet o una factura corregits amb tots els plats, el que s’ha pagat i el que queda per
+pagar. Si afegeixes plats, **Envia** torna a aparèixer fins que els hagis enviat. **Envia per correu**, a
+**⋮**, també tanca el compte: envia el tiquet o la factura corregits, o una còpia si no ha canviat res.
+
+En un compte reobert, **Imprimeix el compte** imprimeix a la impressora de tiquets d’aquest dispositiu i no
+llista els plats que encara no s’han servit. Amb un client nou, pot imprimir a la impressora de factures en
+lloc d’aquesta. També pots cobrar sense imprimir abans. Quan al compte [no li queda res per
+pagar](table-service.md#close-paid-bill), el botó que el tanca surt en lloc de **Cobra**.
 
 Si els clients marxen abans que els serveixis res, tria **Tanca sense cobrar** a **⋮**. Si cal
 rectificar un tiquet o una factura, et cal **Emet rebuts i factures rectificatius**.

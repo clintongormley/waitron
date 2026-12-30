@@ -1635,15 +1635,17 @@ Para reabrir unha conta precisas o permiso **Cobra pagamentos**. Se o tícket ou
 anterior, tamén precisas **Emite tíckets e facturas rectificativas** ou o PIN de quen teña ese permiso,
 e a conta non admite pratos novos.
 
-Mentres quede algo por pagar nunha conta reaberta, ou se pagase de máis, **⋮** ofrece **Imprime a conta**
-e **Envía por correo**. Calquera das dúas opcións volve pechar a conta. Se cambiou algo, os clientes
-reciben un tícket ou unha factura corrixidos con todos os pratos, o que se pagou e o que queda por pagar.
-Se non cambiou nada, reciben unha copia. Nunha conta reaberta, **Imprime a conta** imprime na
-impresora de tíckets deste dispositivo e non amosa os pratos sen servir. Cun cliente novo, pode imprimir na impresora de facturas no seu lugar.
-Tamén podes cobrar sen imprimir
-antes. Se reabriches unha conta por erro, escolle **Pecha sen cambios** en **⋮**: non se emite nin se
-imprime nada. Cando á conta [non lle queda nada por pagar](table-service.md#close-paid-bill), ese botón
-aparece no lugar de **Cobra**.
+Mentres quede algo por pagar nunha conta reaberta, ou se pagase de máis, o botón que a volve pechar está na
+parte inferior do pedido, no lugar de **Envía**. Se a reabriches por erro, escolle **Pecha sen cambios**: non
+se emite nin se imprime nada. Cando algo cambiou, o botón é **Imprime a conta**, e os clientes reciben un
+tícket ou unha factura corrixidos con todos os pratos, o que se pagou e o que queda por pagar. Se engades
+pratos, **Envía** volve aparecer ata que os envíes. **Envía por correo**, en **⋮**, tamén pecha a conta:
+envía o tícket ou a factura corrixidos, ou unha copia se non cambiou nada.
+
+Nunha conta reaberta, **Imprime a conta** imprime na impresora de tíckets deste dispositivo e non amosa os
+pratos sen servir. Cun cliente novo, pode imprimir na impresora de facturas no seu lugar. Tamén podes cobrar
+sen imprimir antes. Cando á conta [non lle queda nada por pagar](table-service.md#close-paid-bill), o botón
+que a pecha aparece no lugar de **Cobra**.
 
 Se marchan antes de que sirvas nada, escolle **Pecha sen cobrar** en **⋮**. Se cómpre corrixir
 un tícket ou unha factura, precisas o permiso **Emite tíckets e facturas rectificativas**.

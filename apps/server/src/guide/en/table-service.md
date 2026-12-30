@@ -1520,14 +1520,17 @@ to the same customer. You need **Take payments** to reopen a bill. If its receip
 also need **Issue corrective receipts and invoices**, or the PIN of someone who has it, and the bill
 takes no new dishes.
 
-While a reopened bill still has money to pay, or is overpaid, **⋮** offers **Print the bill** and
-**Email**. Either one closes the bill again. If something has changed, the guests get a corrected receipt or
-invoice with all the dishes, what has been paid and what is still owed. If nothing has changed, they
-get a copy. On a reopened bill, **Print the bill** prints on this device's receipt printer and does not
+While a reopened bill still has money to pay, or is overpaid, the button that closes it again is at the
+bottom of the order, in place of **Send**. If you reopened it by mistake, choose **Close, no changes**:
+nothing is issued or printed. Once something has changed, the button is **Print the bill**, and the guests
+get a corrected receipt or invoice with all the dishes, what has been paid and what is still owed. If you
+add dishes, **Send** comes back until you have sent them. **Email** in **⋮** also closes the bill: it sends
+the corrected receipt or invoice, or a copy if nothing has changed.
+
+On a reopened bill, **Print the bill** prints on this device's receipt printer and does not
 list dishes not yet served. With a new customer, it may print on the invoice printer instead.
-You can also take the payment without printing first. If you
-reopened a bill by mistake, choose **Close, no changes** in **⋮**: nothing is issued or printed. When the
-bill has [nothing left to pay](table-service.md#close-paid-bill), that button is in place of **Pay**.
+You can also take the payment without printing first. When the
+bill has [nothing left to pay](table-service.md#close-paid-bill), the button that closes it is in place of **Pay**.
 
 If the guests leave before anything is served, choose **Close without paying** from **⋮**. Where a
 receipt or invoice has to be corrected, this needs **Issue corrective receipts and invoices**.
