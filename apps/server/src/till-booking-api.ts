@@ -17,6 +17,7 @@ import { refuseForDiskStop } from "./disk-full-state.js";
 import { fingerprint } from "./parties.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { assertProfileAction, assertTakesTender } from "./device-session.js";
+import { readCorrectionReceiptPrint } from "./partial-corrective.js";
 import { requestCfg } from "./request-config.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { Transaction } from "@waitron/db";
@@ -149,6 +150,7 @@ export function mountTillBookingApi(
           await checkBeforeRefund({ ...deps, log, refundProviderFor }, receipt);
       }
     }
+    let receiptFailed = false;
     await authorized(
       session,
       id,
@@ -161,7 +163,8 @@ export function mountTillBookingApi(
             assertProfileAction(current.device, "open-cash-drawer");
           }
           return seat.cancel(tx, id, core, async (saleIds) => {
-            await creditBookingAdvances(tx, { ...deps, log }, requestCfg(deps.cfg, current), {
+            const cfg = requestCfg(deps.cfg, current);
+            const credits = await creditBookingAdvances(tx, { ...deps, log }, cfg, {
               ...settlement,
               saleIds,
               outcome: settlement.deposit === "give_back" ? "given_back" : "kept",
@@ -169,6 +172,13 @@ export function mountTillBookingApi(
               authorizedBy,
               authz: { sessionId: current.sessionId, override },
             });
+            for (const credit of credits) {
+              const print = await readCorrectionReceiptPrint(tx, cfg, credit);
+              if (print?.status === "not_queued" || print?.status === "failed") {
+                receiptFailed = true;
+                break;
+              }
+            }
           });
         }
         if (change.tableId) await checkZones(tx, current, [{ tableId: change.tableId }]);
@@ -176,7 +186,7 @@ export function mountTillBookingApi(
       },
       settlement && (settlement.deposit ?? "correct"),
     );
-    return c.body(null, 204);
+    return receiptFailed ? c.json({ receiptFailed }) : c.body(null, 204);
   }
   async function authorized<T>(
     session: Session,
