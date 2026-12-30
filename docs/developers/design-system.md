@@ -3541,7 +3541,7 @@ actions) is in [DESIGN.md](../../DESIGN.md) → Typography, Layout and Component
 - `cardFrameStyles` from `@waitron/ui` holds the card frame's declarations. Interpolate it inside a
   selector when a screen needs that frame with its own phone override; it is a declaration fragment,
   not a complete stylesheet for a Lit styles array.
-- `apps/dashboard/src/widgets/settings-card.ts` (`settingsCard`, `settingsRows`) draws each fact and
+- `packages/ui/src/settings-card.ts` (`settingsCard`, `settingsRows`) draws each fact and
   its label ([Hierarchy](../../DESIGN.md#hierarchy)); on wide screens the label column is
   `--wt-settings-label-width` wide.
 

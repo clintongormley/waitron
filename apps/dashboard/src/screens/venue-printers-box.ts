@@ -1,6 +1,13 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
+import {
+  settingsCard,
+  settingsCardStyles,
+  baseStyles,
+  draftScopeFor,
+  saveActionState,
+  type DraftScope,
+} from "@waitron/ui";
 import type { ComboboxOption } from "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -16,7 +23,6 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
 
 type Choice = ChoicePrinter & { id: string; name: string };
 type Draft = Omit<VenuePrinters, "revision">;

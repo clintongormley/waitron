@@ -2,6 +2,8 @@ import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-r
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  settingsCard,
+  settingsCardStyles,
   baseStyles,
   encodePathSegment,
   itemEditLink,
@@ -24,7 +26,6 @@ import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { countOf } from "../widgets/count-text.js";
 import { listNameBadgeStyles, listNameWithBadge } from "../widgets/list-name-badge.js";
-import { settingsCard, settingsCardStyles } from "../widgets/settings-card.js";
 import { themeDeleteCopy, themeDeleteImpact } from "../widgets/theme-delete.js";
 import "../widgets/theme-name-dialog.js";
 import type { ThemeNameDialog, ThemeNameRequest } from "../widgets/theme-name-dialog.js";

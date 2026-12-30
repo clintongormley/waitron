@@ -410,3 +410,30 @@ test.each(["light", "dark"] as const)(
     expect(contrastRatio(token(el, "--wt-color-text"), hex)).toBeGreaterThanOrEqual(4.5);
   },
 );
+
+test("settings stack through 48rem and align notes with the value on wider screens", async () => {
+  const { innerWidth, innerHeight } = window;
+  const el = mount();
+  const grid = document.createElement("dl");
+  grid.style.cssText =
+    "display:grid;width:600px;grid-template-columns:var(--wt-settings-columns);gap:var(--wt-settings-gap);margin-inline-start:var(--wt-settings-note-indent);margin-bottom:var(--wt-settings-value-space)";
+  el.append(grid);
+  try {
+    for (const width of [768, 769]) {
+      await page.viewport(width, 800);
+      const style = getComputedStyle(grid);
+      expect([
+        style.gridTemplateColumns,
+        style.gap,
+        style.marginInlineStart,
+        style.marginBottom,
+      ]).toEqual(
+        width === 768
+          ? ["600px", "4px", "0px", "8px"]
+          : ["260px 324px", "12px 16px", "276px", "0px"],
+      );
+    }
+  } finally {
+    await page.viewport(innerWidth, innerHeight);
+  }
+});

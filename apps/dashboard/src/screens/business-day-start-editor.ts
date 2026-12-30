@@ -15,6 +15,9 @@ import {
   formatDayLength,
 } from "@waitron/dashboard-kit";
 import {
+  settingsCard,
+  settingsCardStyles,
+  settingsRows,
   formMessage,
   formMessageStyles,
   baseStyles,
@@ -41,7 +44,6 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 type Draft = { dayCutover: string };
 type Waiting = { effectiveBusinessDay: string; dayCutover: string; startsAt: string };

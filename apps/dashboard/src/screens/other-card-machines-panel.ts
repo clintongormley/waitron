@@ -3,6 +3,7 @@ import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
+  settingsCardStyles,
   bottomMessage,
   baseStyles,
   draftScopeFor,
@@ -26,7 +27,6 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { settingsCardStyles } from "../widgets/settings-card.js";
 
 const NAME_MAX = 60;
 

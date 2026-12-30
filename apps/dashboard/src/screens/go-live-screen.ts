@@ -12,6 +12,7 @@ import {
 } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import {
+  settingsCardStyles,
   FormFeedback,
   TickingClock,
   baseStyles,
@@ -50,7 +51,6 @@ import {
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { answeredByBox } from "../widgets/new-recovery-pack.js";
 import { refusalActionStyles } from "../widgets/refusal-action.js";
-import { settingsCardStyles } from "../widgets/settings-card.js";
 import { openCloudButton } from "./cloud-venue-refused.js";
 import {
   asRefusal,

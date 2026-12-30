@@ -3,6 +3,9 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
+  settingsCard,
+  settingsCardStyles,
+  settingsRows,
   guideLinkStyles,
   bottomMessage,
   baseStyles,
@@ -88,7 +91,6 @@ import "../widgets/theme-logo-field.js";
 import type { HandAction, HandFixed, ThemeAdvanced } from "../widgets/theme-advanced.js";
 import type { TextAction } from "../widgets/theme-text.js";
 import { copyName } from "../widgets/theme-names.js";
-import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 import "../widgets/hard-to-read-dialog.js";
 import "../widgets/theme-name-dialog.js";
 import type { ThemeNameDialog } from "../widgets/theme-name-dialog.js";

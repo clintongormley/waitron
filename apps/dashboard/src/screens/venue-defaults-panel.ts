@@ -8,6 +8,9 @@ import {
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  settingsCard,
+  settingsCardStyles,
+  settingsRows,
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -27,7 +30,6 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { vatRateText } from "../i18n/domain.js";
 import { t } from "../i18n/t.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
-import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 type Draft = Pick<VenueDefaults, "defaultTakeawayVatRate">;
 

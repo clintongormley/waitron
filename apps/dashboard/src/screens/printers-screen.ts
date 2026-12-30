@@ -5,6 +5,7 @@ import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import { createLabelComparator } from "@waitron/shared";
 import { keyed } from "lit/directives/keyed.js";
 import {
+  settingsCardStyles,
   DialogEntryHistory,
   rowActionTail,
   rowLinkChevron,
@@ -172,7 +173,6 @@ import {
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { PanelRetry } from "./panel-retry.js";
 import { printersScreenStyles } from "./printers-screen.styles.js";
-import { settingsCardStyles } from "../widgets/settings-card.js";
 import { pageSize, printerDetailsStyles, renderPrinterDetails } from "./printer-details-view.js";
 import {
   printerEditForm,

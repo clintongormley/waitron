@@ -33,32 +33,20 @@ export const settingsCardStyles = css`
   }
   .settings-rows {
     display: grid;
-    grid-template-columns: var(--wt-settings-label-width) minmax(0, 1fr);
-    gap: var(--wt-space-3) var(--wt-space-4);
+    grid-template-columns: var(--wt-settings-columns);
+    gap: var(--wt-settings-gap);
     margin: 0;
   }
   .settings-rows + .settings-note {
-    margin-inline-start: calc(var(--wt-settings-label-width) + var(--wt-space-4));
+    margin-inline-start: var(--wt-settings-note-indent);
   }
   .settings-rows dt {
     color: var(--wt-color-text-muted);
   }
   .settings-rows dd {
-    margin: 0;
+    margin: 0 0 var(--wt-settings-value-space);
     color: var(--wt-color-text);
     overflow-wrap: anywhere;
-  }
-  @media (max-width: 48rem) {
-    .settings-rows {
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--wt-space-1);
-    }
-    .settings-rows + .settings-note {
-      margin-inline-start: 0;
-    }
-    .settings-rows dd {
-      margin: 0 0 var(--wt-space-2);
-    }
   }
 `;
 

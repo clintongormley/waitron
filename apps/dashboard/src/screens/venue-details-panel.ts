@@ -12,6 +12,9 @@ import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  settingsCard,
+  settingsCardStyles,
+  settingsRows,
   baseStyles,
   draftScopeFor,
   EMPTY_REQUIRED,
@@ -39,7 +42,6 @@ import {
 } from "@waitron/country-packs";
 import { DashboardQueries } from "../api/query-controller.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
-import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueDetailsModel, VenueDetailValues, VenueDetailField } from "../api/venue-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";

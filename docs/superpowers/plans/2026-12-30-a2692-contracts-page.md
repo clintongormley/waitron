@@ -149,6 +149,8 @@ files:
 
 `wt-number-stepper` learns `step` (1, or 0.5), `decimalLocale`, and to show four digits beside its unit. − and + go to the next half; a typed `37,5` or `37.5` is kept as typed until the field is left, and other parts of an hour, such as 37.75, are accepted. Without the new properties it behaves as before.
 
+The shared settings card takes its phone layout from the structural tokens so it keeps the Dashboard breakpoint without hardcoding a size in the component.
+
 The tab: the card **For the whole venue** with Break and Edit (13, without social security), the list (Name, Most hours in a week, Rest between working days, People), **Add profile** beside the tabs. The window it opens, and a row opens, is part 2b; the page is in no menu yet. A rule that is off reads "Not checked" in the list. Empty, the shared "nothing here" line.
 
 **Tests** — `wt-number-stepper.test.ts`: from 37 to 37.5 to 38; 37.5 down to 37; "37,5" in Spanish and Catalan; a whole-number field still refuses halves; 1500 beside "h" not cut. `rule-profiles-tab.test.ts`: counts, "1 person" and "2 people" on a phone, filter-free search. `venue-rules-window.test.ts`: both numbers required; 0 minutes saves as no break and the card says "None"; the grey sentence. The window with its `.a11y`, `.unsaved` and `.save-state` case.
@@ -163,6 +165,9 @@ files:
 - packages/workforce/src/*.ts
 - packages/workforce/package.json
 - packages/ui/src/settings-card*.ts
+- packages/ui-core/src/tokens/structure.css
+- packages/ui-core/src/tokens/structure.test.ts
+- docs/superpowers/plans/2026-12-30-a2692-contracts-page.md
 - packages/ui/src/index.ts
 - packages/ui/src/components/wt-number-stepper*.ts
 - packages/ui/demo/*.ts

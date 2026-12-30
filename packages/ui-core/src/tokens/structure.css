@@ -169,6 +169,10 @@
 
   /* Dashboard views. The menu list's is the room its name column leaves for Status. */
   --wt-settings-label-width: 260px;
+  --wt-settings-columns: var(--wt-settings-label-width) minmax(0, 1fr);
+  --wt-settings-gap: var(--wt-space-3) var(--wt-space-4);
+  --wt-settings-note-indent: calc(var(--wt-settings-label-width) + var(--wt-space-4));
+  --wt-settings-value-space: 0;
   --wt-approval-action-min-width: 8rem;
   --wt-overview-card-min-width: 14rem;
   --wt-menu-list-status-room: 8.5rem;
@@ -233,5 +237,14 @@
 @media (width > 48rem) and (height > 30rem) {
   :where([data-wt-theme-root]) {
     --wt-font-size-news: min(calc(var(--wt-font-size-md) * 64 / 14), 16vw);
+  }
+}
+
+@media (max-width: 48rem) {
+  :where([data-wt-theme-root]) {
+    --wt-settings-columns: minmax(0, 1fr);
+    --wt-settings-gap: var(--wt-space-1);
+    --wt-settings-note-indent: 0;
+    --wt-settings-value-space: var(--wt-space-2);
   }
 }

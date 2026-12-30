@@ -6,6 +6,9 @@ import {
   type VenueConnectionFailure,
 } from "@waitron/dashboard-kit";
 import {
+  settingsCard,
+  settingsCardStyles,
+  settingsRows,
   baseStyles,
   draftScopeFor,
   EMPTY_REQUIRED,
@@ -26,7 +29,6 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
-import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 const validCloseGrace = (value: string) => /^(?:[0-9]|10)$/.test(value);
 
