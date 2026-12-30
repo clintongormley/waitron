@@ -72,11 +72,31 @@ export function copyDraft(value: Draft): Draft {
   return { ...value, lineIds: [...value.lineIds], portionCounts: { ...value.portionCounts } };
 }
 
+/** For **Refund €3.00 · Tip** (`tipOnly`): the receipt's extra money is only the tips left on it. */
+export function tipsOf(view: GiveBackView, tipOnly: boolean): GiveBackView {
+  if (!tipOnly) return view;
+  return {
+    ...view,
+    extraPaid: sumDecimals(view.ways.map((way) => decimal(way.tipLeft ?? "0.00"))),
+  };
+}
+
+/** Whether the tip can be refunded now, so its window opens on it. */
+export const tipReady = (view: GiveBackView, ways: readonly GiveBackWay[]): boolean =>
+  view.choices.extra.available && ways.some(usable);
+
 export function offeredWays(
   view: GiveBackView,
   purpose: GiveBackPurpose,
   takesCash: boolean,
+  tipOnly: boolean,
 ): GiveBackWay[] {
+  const ways = waysFor(view, purpose, takesCash);
+  if (!tipOnly) return ways;
+  return ways.flatMap((way) => (way.tipLeft ? [{ ...way, extraLeft: way.tipLeft }] : []));
+}
+
+function waysFor(view: GiveBackView, purpose: GiveBackPurpose, takesCash: boolean): GiveBackWay[] {
   const destinations = view.refundDestinations;
   if (!destinations)
     return view.ways.filter((way) => positive(purpose === "extra" ? way.extraLeft : way.moneyLeft));

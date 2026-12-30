@@ -428,7 +428,7 @@ export function refundPanelHeadings(
     view?: GiveBackView | null;
     tipOnly?: boolean;
     collection?: string;
-    correction?: "invoice" | "receipt" | undefined;
+    correction?: "invoice" | "receipt" | false | undefined;
     receipt: string;
     place: string;
     amount: string;

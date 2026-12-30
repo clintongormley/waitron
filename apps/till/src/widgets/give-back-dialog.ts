@@ -17,7 +17,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { SidewaysFoot } from "./sideways-foot.js";
 import { RefundDrawer } from "./refund-payout.js";
-import { money, sumOf, type EarlierPress, type RefundFoot } from "./give-back-result.js";
+import { money, type EarlierPress, type RefundFoot } from "./give-back-result.js";
 import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
@@ -64,6 +64,8 @@ import {
   positive,
   reasonAndNotes,
   stillOffered,
+  tipReady,
+  tipsOf,
   tickDish,
   usable,
   type Draft,
@@ -263,14 +265,9 @@ export class TillGiveBackDialog extends LitElement {
   async #load(): Promise<GiveBackView | undefined> {
     this.loadRefusal = null;
     try {
-      this.view = this.#refundView(await readRefundWithLost(this));
+      this.view = tipsOf(await readRefundWithLost(this), this.tipOnly);
       if (this.cancelCollectionId) this.#fillCollection(this.view);
-      else if (
-        this.tipOnly &&
-        this.purpose === null &&
-        this.view.choices.extra.available &&
-        this.#offered("extra").some(usable)
-      )
+      else if (this.tipOnly && !this.purpose && tipReady(this.view, this.#offered("extra")))
         this.#choose("extra");
       return this.view;
     } catch (error) {
@@ -288,16 +285,9 @@ export class TillGiveBackDialog extends LitElement {
     }
     this.reasonsLoading = false;
   }
-  #refundView(view: GiveBackView) {
-    if (!this.tipOnly) return view;
-    const extraPaid = sumOf(view.ways.map((way) => way.tipLeft ?? "0.00"));
-    return { ...view, extraPaid };
-  }
   #offered(purpose: GiveBackPurpose): GiveBackWay[] {
     if (this.cancelCollectionId) return this.view!.ways;
-    const ways = offeredWays(this.view!, purpose, this.capabilities.includes("take-cash"));
-    if (!this.tipOnly) return ways;
-    return ways.flatMap((way) => (way.tipLeft ? [{ ...way, extraLeft: way.tipLeft }] : []));
+    return offeredWays(this.view!, purpose, this.capabilities.includes("take-cash"), this.tipOnly);
   }
   #way(): GiveBackWay | undefined {
     if (!this.purpose) return undefined;
@@ -646,7 +636,7 @@ export class TillGiveBackDialog extends LitElement {
     return this.#send({
       send: async (override) => {
         const { view, status } = await checkReceipt(this, () => this.#open(), override);
-        if (view) this.view = this.#refundView(view);
+        if (view) this.view = tipsOf(view, this.tipOnly);
         this.pendingStatus = status;
         return { step: null };
       },
@@ -933,11 +923,7 @@ export class TillGiveBackDialog extends LitElement {
       {
         collection: this.cancelCollectionId ? this.collectionNumber : undefined,
         correction:
-          "correct" in form && form.correct
-            ? this.fullInvoice
-              ? "invoice"
-              : "receipt"
-            : undefined,
+          "correct" in form && !!form.correct && (this.fullInvoice ? "invoice" : "receipt"),
         tipOnly: this.tipOnly,
         receipt: this.invoiceNumber,
         place: this.orderLabel,
