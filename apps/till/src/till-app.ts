@@ -5478,8 +5478,10 @@ export class TillApp extends TillStartup {
     this.#documentDelivery.showTicket(invoiceIssuedNow);
     if (settlement !== null) {
       this.settlementDocument = settlement;
-      if (settlement.found && workingOrderId && this.#ownBill?.billId === workingOrderId)
+      if (settlement.found && workingOrderId && this.#ownBill?.billId === workingOrderId) {
+        this.#ownBill.paidHere = true;
         void this.#ownBill.read();
+      }
       if (this.result?.invoiceType !== "F1")
         void this.#documentDelivery.readInvoicePrinters("receipt");
     } else {

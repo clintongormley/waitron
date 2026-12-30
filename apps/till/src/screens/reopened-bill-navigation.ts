@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { isNetworkFailure } from "../api/client.js";
-import type { NewestReceipt } from "../api/orders-api.js";
+import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
 import type { ClosingCorrection, TransactionReceipt } from "../api/payments-api.js";
 import { clockTime, fill, t } from "../i18n/t.js";
 import { reopenedBillKind, reopenedBillOf } from "../navigation.js";
@@ -51,7 +51,7 @@ export class ReopenedBillNavigation {
   /** How this till has just closed the bill on screen, for the line above its receipt. */
   #closed?: string | undefined;
   /** A read found the bill closed, and this is its newest receipt. */
-  #found?: { receipt: NewestReceipt | undefined; closedAt: string | undefined } | undefined;
+  #found?: Extract<BillReopening, { reopened: false }> | undefined;
   /** A refund has saved, and its document may still be on its way. */
   #refunded = false;
   readonly #close: PaidBillClose;
@@ -103,7 +103,7 @@ export class ReopenedBillNavigation {
         app.refunds().app.billRefunding?.billId === billId,
       left: (at) => {
         if (this.session !== opened) return;
-        if ("receipt" in at) {
+        if ("reopened" in at) {
           this.#found = at;
           return this.#showFound();
         }
@@ -159,9 +159,10 @@ export class ReopenedBillNavigation {
       return;
     const refunding = this.app.refunds().app.billRefunding;
     if (refunding?.billId === billId && refunding.busy) return;
-    const { receipt, closedAt } = this.#found;
+    const { receipt, closedAt, correction } = this.#found;
     const message =
       this.#closed ??
+      (this.session?.paidHere && correction ? closedWords(correction) : undefined) ??
       (closedAt
         ? fill(t("close_paid.closed_at"), {
             time: clockTime(Date.parse(closedAt), this.session?.timeZone),

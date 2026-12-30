@@ -1,7 +1,7 @@
 import type { TillApi } from "../api/client.js";
 import type { TabLines } from "../api/kitchen-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
-import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
+import type { BillReopening } from "../api/orders-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { DiscountRemoval } from "./bill-discounts-controller.js";
@@ -18,6 +18,7 @@ export type OwnScreenBill = Extract<BillReopening, { reopened: true }> & {
 export class ReopenedBillSession {
   bill?: OwnScreenBill;
   changedElsewhere = false;
+  paidHere = false;
   /** The first read's stage, until it has answered. */
   stage: FirstReadView = "quiet";
   /** The venue's, or this device's until the box has said. */
@@ -41,11 +42,7 @@ export class ReopenedBillSession {
       changed(): void;
       editing?(): boolean;
       /** The bill is closed, or is at a table: its own screen has nothing left to show. */
-      left(
-        at:
-          | { partyId: string }
-          | { receipt: NewestReceipt | undefined; closedAt: string | undefined },
-      ): void;
+      left(at: { partyId: string } | Extract<BillReopening, { reopened: false }>): void;
     },
   ) {
     const stages = watchFirstRead((stage) => {
@@ -112,7 +109,7 @@ export class ReopenedBillSession {
           ]);
           money.catch(() => undefined);
           const found = await api.getBillReopening(billId, { signal });
-          if (!found.reopened) return { receipt: found.receipt, closedAt: found.closedAt };
+          if (!found.reopened) return found;
           if (found.atTable && found.bill.partyId !== null) return { partyId: found.bill.partyId };
           const [tab, balance] = await money;
           return { ...found, tab, balance };

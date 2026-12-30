@@ -1017,6 +1017,7 @@ describe("the line above the receipt after this till closed the bill", () => {
     const { el } = await openFromBills({ readLiveEvents: stream.read });
     box.reopened = false;
     box.closedAt = "2026-01-02T18:34:00.000Z";
+    box.correction = { saleId: box.receipt.saleId, fullInvoice: false, way: "printed" };
     stream.event("ready");
     stream.event("change", '[{"type":"working_orders"}]');
     await expect.poll(() => receipt(el)).not.toBeNull();

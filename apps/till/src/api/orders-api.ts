@@ -40,7 +40,7 @@ import type {
   CustomItemRate,
   CopiedBillAnswer,
 } from "./order-types.js";
-import type { TillSaleResult, BillParty } from "./payments-api.js";
+import type { TillSaleResult, BillParty, ClosingCorrection } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 /** An order's dishes: `ordered` counts the order's dishes less cancellations, extras left out and a
@@ -315,6 +315,7 @@ export type BillReopening =
       revision: number;
       mayReopen: boolean;
       closedAt?: string;
+      correction?: ClosingCorrection;
       receipt?: NewestReceipt;
     }
   | {

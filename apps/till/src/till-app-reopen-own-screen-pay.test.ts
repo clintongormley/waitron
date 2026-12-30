@@ -45,6 +45,7 @@ import {
   press,
   receipt,
   resetBox,
+  said,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 
 usePressClock();
@@ -152,6 +153,12 @@ it.each([true, false])(
     api.getBillReopening!.mockClear();
     box.reopened = false;
     box.receipt = { saleId: "sale-new", workingOrderId: null };
+    box.closedAt = "2026-12-29T18:34:00Z";
+    box.correction = {
+      saleId: "sale-new",
+      fullInvoice: false,
+      ...(early ? { way: "emailed", recipient: "guest@example.test" } : { way: "printed" }),
+    };
     if (early) {
       stream.event("ready");
       stream.event("change", '[{"type":"working_orders"}]');
@@ -167,6 +174,11 @@ it.each([true, false])(
     expect(api.getTransactionReceipt!).not.toHaveBeenCalled();
     paidBack(el)!.click();
     await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(said(el)).toBe(
+      early
+        ? "Bill closed. The corrected receipt is being emailed to guest@example.test."
+        : "Bill closed. The corrected receipt is printing.",
+    );
     expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith(
       "sale-new",
       expect.anything(),
@@ -194,6 +206,7 @@ it.each(["declined", "timeout", "lost reply"] as const)(
       if (outcome === "lost reply") {
         box.reopened = false;
         box.receipt = { saleId: "sale-new", workingOrderId: null };
+        box.correction = { saleId: "sale-new", fullInvoice: false, way: "printed" };
         Object.assign(box.balance, { status: "settled", received: "60.00", outstanding: "0.00" });
         throw new TypeError("Failed to fetch");
       }
@@ -231,6 +244,7 @@ it.each(["declined", "timeout", "lost reply"] as const)(
         "sale-new",
         expect.anything(),
       );
+      expect(said(el)).toBe("Bill closed. The corrected receipt is printing.");
       expect(takeBillPayment).toHaveBeenCalledOnce();
       return;
     }

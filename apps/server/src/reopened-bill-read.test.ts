@@ -556,6 +556,9 @@ describe("the receipt GET /api/working-orders/:id/reopening names", () => {
 
     const corrected = { saleId: corrections(bill.tabId)[0]!.id, workingOrderId: null };
     expect(await receipt()).toEqual(corrected);
+    expect(ok(await reopening(bill.tabId))).toMatchObject({
+      correction: { saleId: corrected.saleId, way: "printed" },
+    });
     await reopen(bill.tabId);
     expect(await receipt()).toEqual(corrected);
     ok(await closeUnchanged(bill.tabId));

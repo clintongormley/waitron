@@ -93,6 +93,7 @@ export let box: {
   unchanged: boolean;
   listed: BillRow;
   closedAt?: string;
+  correction?: ZeroCloseResult["correction"];
   receipt: NewestReceipt;
   lines: TabLine[];
   removable: string[];
@@ -148,6 +149,7 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
         }
       : {
           reopened: false,
+          ...(box.correction && { correction: box.correction }),
           ...(box.closedAt && { closedAt: box.closedAt }),
           revision: 7,
           mayReopen: box.mayReopen,
