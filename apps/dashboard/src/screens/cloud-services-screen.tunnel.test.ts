@@ -333,7 +333,7 @@ it.each([
     setup,
     health,
     expected,
-    observedAt = new Date().toISOString(),
+    observedAt: string | null = new Date().toISOString(),
   ) => {
     setLocale("en");
     const api = new DashboardApi("", async () =>
