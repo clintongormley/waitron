@@ -36,6 +36,10 @@ import type {
   DashboardTable,
 } from "./client.js";
 
+export function canComplete(b: Booking): boolean {
+  return b.status === "seated" && !b.payments.some((payment) => payment.usedOn?.countsOnOpenBill);
+}
+
 /** What a page showing bookings gives their actions, and is told by them. */
 export interface BookingActionsPage {
   api: () => BookingApi;
@@ -418,7 +422,7 @@ export class BookingActions {
                   this.page.edit(b);
                 },
               })}`
-          : b.status === "seated"
+          : canComplete(b)
             ? html`<wt-button icon="menu-finish" @click=${() => this.complete(b)}
                 >${t("booking.complete")}</wt-button
               >`

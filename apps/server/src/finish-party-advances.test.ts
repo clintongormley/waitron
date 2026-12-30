@@ -1266,6 +1266,9 @@ describe("a refund of a booking's payment", () => {
       const refunded = await refund(billId, paid!.id, back, { submissionId });
 
       ok(refunded);
+      expect((await shownOnBooking(advance)).usedOn?.countsOnOpenBill === true).toBe(
+        left !== "0.00",
+      );
       expect(refunded.json.refund).toMatchObject({
         method: "cash",
         appliedAmount: back,
@@ -1273,6 +1276,7 @@ describe("a refund of a booking's payment", () => {
       });
       expect(await drawers()).toBe(drawersBefore + 1);
       ok(await pressClose(venue(), venue().cookie, billId));
+      expect((await shownOnBooking(advance)).usedOn?.countsOnOpenBill).toBeUndefined();
       const total = left === "0.00" ? `-${back}` : left;
       expect(await corrections(billId)).toEqual(["R5 I 0.00", `${as} ${total}`]);
       expect(await correctiveBreakdowns(advance)).toEqual([[["10.00", ...breakdown]]]);
@@ -1668,6 +1672,7 @@ describe("a refund of a booking's payment", () => {
     ok(await refund(billId, paid!.id, "8.00", { outside: true }));
     ok(await refund(billId, paid!.id, "2.00"));
 
+    expect((await shownOnBooking(advances[0]!)).usedOn?.countsOnOpenBill).toBeUndefined();
     expect(await shownOnBooking(advances[0]!)).toMatchObject({
       usedOn: { refunded: "2.00", refundedOutside: "8.00" },
     });

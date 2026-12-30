@@ -2572,7 +2572,7 @@ En tancar-lo, tria com entregar el tiquet o la factura.
 
 ## Aplica el pagament d’una reserva a un compte {#booking-payment}
 
-Abans d’asseure el grup des de la reserva, comprova quant ha pagat. Waitron afig el pagament al compte automàticament. Si els comensals fan una comanda de 17,50 € des del mòbil i ja han pagat 10,00 €, el mòbil els demana 7,50 €.
+Abans d’asseure el grup des de la reserva, comprova quant ha pagat. Waitron afig el pagament al compte automàticament. Si els comensals fan una comanda de 17,50 € des del mòbil i ja han pagat 10,00 €, el mòbil els demana 7,50 € ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 
 Mentre el pagament d’una reserva espera, **Cobra** mostra **Posa el pagament d’una reserva en este compte** a la part de
 dalt. Hi apareixen els pagaments de les reserves de hui i d’ahir que estan reservades o assegudes i
@@ -2587,7 +2587,7 @@ a la cuina, Waitron et pregunta primer per les al·lèrgies si encara no has res
 
 Si el pagament cobrix el compte, Waitron envia de seguida a la cuina els plats pendents de pagament. El compte continua obert.
 
-Suposa que l’empresa ha pagat 10,00 € en reservar.
+Suposa que una empresa ha pagat 10,00 € en reservar.
 
 - Si el menjar costa 14,00 €, cobra els 4,00 € pendents a **Cobra**.
 - Si costa 10,00 €, el compte continua obert. Tanca’l quan acaben els comensals.
@@ -2597,7 +2597,7 @@ Suposa que l’empresa ha pagat 10,00 € en reservar.
 Afegir el pagament no mou efectiu i per això no torna a comptar al tancament de caixa del dia.
 Si un altre terminal ja ha usat el pagament, Waitron rebutja el segon intent.
 
-Si se’n van sense demanar res, tria **Tanca la taula** per retornar el pagament o conservar-lo com a propina.
+Si se’n van sense demanar res, tria **Tanca la taula** per a retornar el pagament o conservar-lo com a propina.
 
 **Retorna una part del pagament.** Quan l’empresa ha pagat més del que ha arribat a la taula, pots
 retornar la diferència en efectiu, o triar **Fora de Waitron** si l’envies tu, per exemple per

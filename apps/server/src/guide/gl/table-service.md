@@ -2610,7 +2610,7 @@ Ao pechala, escolle como entregar o tícket ou a factura.
 
 ## Usa o pagamento dunha reserva nunha conta {#booking-payment}
 
-Antes de sentar o grupo desde a reserva, comproba canto pagou. Waitron engade o pagamento á conta automaticamente. Se os comensais fan un pedido de 17,50 € desde o móbil e xa pagaron 10,00 €, o móbil pídelles 7,50 €.
+Antes de sentar o grupo desde a reserva, comproba canto pagou. Waitron engade o pagamento á conta automaticamente. Se os comensais fan un pedido de 17,50 € desde o móbil e xa pagaron 10,00 €, o móbil pídelles 7,50 € ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
 
 Se hai algún pagamento de reserva pendente de usar, na parte superior de **Cobra** verás
 **Poñer o pagamento dunha reserva nesta conta**. Aparecen os pagamentos aínda sen usar de reservas de hoxe e de
@@ -2626,7 +2626,7 @@ pagamento a esta conta. Non podes pasalo a outra. Se hai que pagar os pratos ant
 
 Se o pagamento cobre a conta, Waitron envía decontado á cociña os pratos pendentes de pagamento. A conta segue aberta.
 
-Supoñamos que a empresa pagou 10,00 € ao reservar.
+Supoñamos que unha empresa pagou 10,00 € ao reservar.
 
 - Se a comida custa 14,00 €, cobra os 4,00 € pendentes en **Cobra**.
 - Se custa 10,00 €, a conta segue aberta. Péchaa cando rematen os comensais.

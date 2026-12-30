@@ -51,7 +51,7 @@ import { TickingClock } from "@waitron/ui/src/ticking-clock.js";
 import { paymentLineStyles, waitingForDrawer } from "@waitron/ui/src/booking-payment-line.js";
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
-import { BookingActions } from "./booking-actions.js";
+import { BookingActions, canComplete } from "./booking-actions.js";
 import { paymentLines, paymentPanel } from "./booking-payment-row.js";
 import { tablesInNumberOrder } from "./booking-form.js";
 import type { Booking, BookingApi, DashboardTable } from "./client.js";
@@ -346,7 +346,7 @@ export class BookingsScreen extends LitElement {
         >
       </div>`;
     }
-    if (b.status === "seated") {
+    if (canComplete(b)) {
       return html`<div class="controls">
         <wt-button
           size="sm"

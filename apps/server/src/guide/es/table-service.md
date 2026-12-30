@@ -2536,7 +2536,7 @@ Al cerrarla, elige cómo entregar el ticket o la factura.
 
 ## Usar el pago de una reserva en una cuenta {#booking-payment}
 
-Antes de sentar al grupo desde la reserva, comprueba cuánto ha pagado. Waitron añade el pago a la cuenta automáticamente. Si los comensales piden por el móvil por un importe de 17,50 € y ya han pagado 10,00 €, el móvil les pide 7,50 €.
+Antes de sentar al grupo desde la reserva, comprueba cuánto ha pagado. Waitron añade el pago a la cuenta automáticamente. Si los comensales piden por el móvil por un importe de 17,50 € y ya han pagado 10,00 €, el móvil les pide 7,50 € ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
 Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Poner el pago de una reserva en esta cuenta**.
 Lista los pagos de las reservas de hoy y de ayer que están reservadas o sentadas y que
@@ -2551,7 +2551,7 @@ salir a cocina, Waitron pregunta primero por las alergias, salvo que ya hayas re
 
 Si el pago cubre la cuenta, Waitron envía a cocina los platos pendientes de pago en ese momento. La cuenta sigue abierta.
 
-Supón que la empresa pagó 10,00 € al reservar.
+Supón que una empresa pagó 10,00 € al reservar.
 
 - Si la comida cuesta 14,00 €, cobra los 4,00 € pendientes en **Cobrar**.
 - Si cuesta 10,00 €, la cuenta sigue abierta. Ciérrala cuando terminen los comensales.
