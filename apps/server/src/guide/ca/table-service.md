@@ -1655,16 +1655,23 @@ de l’altra taula.
 
 ## Traspassa un compte del Taulell a un altre departament {#department-transfers}
 
-Obre un compte desat al **Taulell** i tria **⋮ → Traspassos → Sol·licita el traspàs**. Selecciona el
-**Departament de destinació** i tria **Desa**. El teu departament continua sent-ne el responsable fins que
-l’accepta qui el rep. Per retirar una sol·licitud pendent, obre **Més** (☰) a la llista del Taulell.
-Tria **Traspassos entre departaments → Retira la sol·licitud**.
+Obre la comanda desada al **Taulell** i tria **⋮ → Mou a un altre departament**.
+Toca **Sol·licita a Restaurant** per enviar la sol·licitud de seguida. El teu departament
+continua a càrrec de la comanda fins que Restaurant l’accepti.
+
+Per retirar-la, tria **⋮ → Esperant resposta: Restaurant → Retira la sol·licitud**.
+Si passen tres minuts sense resposta, també pots tocar l’avís a **Taules** o al
+**Taulell** per retirar-la. Restaurant encara pot respondre.
+
+Obre **Més → Traspassos entre departaments** per veure les sol·licituds pendents que
+has enviat i rebut. Desplega **Anteriors** per veure les que s’han respost o retirat
+durant la jornada actual.
 
 També pots traspassar una comanda del Taulell ja pagada si has enviat tots els plats
 i encara queden plats de cuina per servir. El compte continua pagat. Si deixes la taula en blanc,
 la comanda passa al Taulell del departament de destinació. Si no té taulell, tria una taula.
 
-Per revisar un compte que arriba, toca **Accepta el traspàs** a **Taules** o a la cua del **Taulell**. També pots
+Per revisar una sol·licitud de Bar, toca **Sol·licitud de traspàs de Bar** a **Taules** o a la cua del **Taulell**. També pots
 obrir **Traspassos entre departaments** i triar **Mostra el compte actual** al costat de la sol·licitud rebuda. Comprova
 **Productes demanats** i **Feina pendent a l’estació**, i tria **Accepta el traspàs**. Confirma o
 tria la **Zona de destinació** i, si cal, una **Taula de destinació**. Després toca **Desa**.
@@ -1822,7 +1829,7 @@ aquells plats. Respon la pregunta sobre al·lèrgies si apareix. Toca **Cobra** 
 pendent. Toca la resta de la fila per obrir la taula o un recompte amb una fletxa per trobar una taula ocupada o
 lliure.
 
-Toca una fila **Accepta el traspàs** per revisar la sol·licitud. El temps al costat del títol indica quant fa que
+Toca la fila **Sol·licitud de traspàs de Bar** per revisar la sol·licitud. El temps al costat del títol indica quant fa que
 la sol·licitud espera. Cerca la fila a la llista de tasques o damunt del plànol si fas servir
 **Plànol** en una pantalla estreta.
 

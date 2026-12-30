@@ -1721,16 +1721,23 @@ ningún plato de la otra mesa.
 
 ## Traspasar una cuenta de Mostrador a otro departamento {#department-transfers}
 
-Abre una cuenta guardada en **Mostrador** y elige **⋮ → Traspasos → Solicitar traspaso**.
-Selecciona el **Departamento de destino** y pulsa **Guardar**. Tu departamento sigue siendo
-responsable hasta que el mostrador receptor acepte. Para retirar una solicitud pendiente,
-abre **Más** (☰) en la lista de Mostrador. Elige **Traspasos entre departamentos → Retirar solicitud**.
+Abre el pedido guardado en **Mostrador** y elige **⋮ → Mover a otro departamento**.
+Toca **Solicitar a Restaurante** para enviar la solicitud al momento. El pedido sigue
+a cargo de tu departamento hasta que Restaurante acepte.
+
+Para retirarla, elige **⋮ → Esperando respuesta: Restaurante → Retirar solicitud**.
+Si pasan tres minutos sin respuesta, también puedes tocar el aviso en **Mesas** o
+**Mostrador** para retirarla. Restaurante aún puede responder.
+
+Abre **Más → Traspasos entre departamentos** para ver las solicitudes pendientes que
+has enviado y recibido. Despliega **Anteriores** para ver las que se han respondido
+o retirado en la jornada actual.
 
 También puedes traspasar un pedido de Mostrador ya pagado si has enviado todos los platos
 y aún quedan platos de cocina por servir. La cuenta sigue pagada. Si dejas la mesa en blanco,
 el pedido pasa al Mostrador del departamento de destino. Si no tiene mostrador, elige una mesa.
 
-Para revisar una cuenta entrante, toca **Aceptar traspaso** en **Mesas** o en la cola de
+Para revisar una solicitud de Bar, toca **Solicitud de traspaso de Bar** en **Mesas** o en la cola de
 **Mostrador**. También puedes abrir **Traspasos entre departamentos** y elegir **Ver cuenta actual** junto a la
 solicitud. Revisa **Productos pedidos** y **Trabajo pendiente en la estación**, y elige
 **Aceptar traspaso**. Confirma o elige la **Zona de destino** y, si hace falta, una **Mesa de
@@ -1901,7 +1908,7 @@ el cobro de la primera cuenta pendiente.
 Toca el resto de una fila para abrir la mesa, o un recuento con flecha para encontrar una mesa
 ocupada o libre.
 
-Toca una fila de **Aceptar traspaso** para revisar la solicitud. El tiempo junto al título
+Toca la fila **Solicitud de traspaso de Bar** para revisar la solicitud. El tiempo junto al título
 indica cuánto lleva esperando. Busca la fila en la lista de tareas o encima de las mesas si usas
 el mapa en una pantalla estrecha.
 
