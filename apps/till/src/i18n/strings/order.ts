@@ -125,8 +125,7 @@ export const catalanOrderEntry = {
     "La comanda ha canviat en un altre dispositiu i s’ha tornat a carregar.",
   "held.discard_editing": "Una altra persona està editant aquest compte.",
   "held.discard_holds_money": "La comanda encara reté diners d’un pagament.",
-  "held.discard_unsent":
-    "La comanda no es pot cancel·lar mentre el compte tingui plats sense enviar.",
+  "held.discard_unsent": "Aquest compte té canvis sense enviar. No s’ha cancel·lat la comanda.",
   "held.extra_blocks_raise":
     "No es pot augmentar la quantitat perquè el plat té un extra que ja no està disponible.",
   "held.extra_not_offered":
@@ -738,8 +737,7 @@ export const valencianOrderEntry = {
   "dining.takeaway": "Per a emportar",
   "form.combobox_search": "Busca",
   "held.discard_editing": "Una altra persona està editant este compte.",
-  "held.discard_unsent":
-    "La comanda no es pot cancel·lar mentre el compte tinga plats sense enviar.",
+  "held.discard_unsent": "Este compte té canvis sense enviar. No s’ha cancel·lat la comanda.",
   "held.extra_not_offered":
     "Un extra d’esta comanda ja no està disponible. Continua en la comanda fins que es dese un canvi en la finestra del plat, que el traurà. Mentrestant, no es pot augmentar la quantitat del plat. Si ja no es pot vendre i no s’ha enviat a l’estació, no es pot cobrar mentre continue en la comanda.",
   "held.no_tables": "No hi ha cap taula per a moure-hi la comanda",

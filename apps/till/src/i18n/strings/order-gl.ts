@@ -111,7 +111,7 @@ export const galicianOrderEntry = {
   "held.changed_elsewhere": "Cambiouse este pedido noutro dispositivo. Volveuse cargar.",
   "held.discard_editing": "Outra persoa está a editar esta conta.",
   "held.discard_holds_money": "Este pedido aínda ten cartos dun pagamento.",
-  "held.discard_unsent": "Este pedido non se pode cancelar mentres a conta teña pratos sen enviar.",
+  "held.discard_unsent": "Esta conta ten cambios sen enviar. Non se cancelou o pedido.",
   "held.extra_blocks_raise":
     "Non se pode aumentar a cantidade deste prato porque ten un extra que xa non se ofrece.",
   "held.extra_not_offered":

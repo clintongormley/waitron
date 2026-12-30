@@ -2503,7 +2503,7 @@ export const en = {
   "held.stale": "That order is no longer available.",
   "held.open_failed": "The order could not be opened.",
   "held.discard_editing": "Someone else is editing this bill.",
-  "held.discard_unsent": "This order cannot be cancelled while its bill has unsent dishes.",
+  "held.discard_unsent": "This bill has unsent changes. The order was not cancelled.",
   "held.discard_holds_money": "This order still holds money from a payment.",
   "held.reread_failed": "The order could not be read again.",
   "held.changed_elsewhere": "This order was changed on another device. It has been reloaded.",
@@ -5683,8 +5683,7 @@ export const es: Record<StringKey, string> = {
   "held.stale": "Ese pedido ya no está disponible.",
   "held.open_failed": "No se pudo abrir el pedido.",
   "held.discard_editing": "Otra persona está editando esta cuenta.",
-  "held.discard_unsent":
-    "Este pedido no se puede cancelar mientras su cuenta tenga platos sin enviar.",
+  "held.discard_unsent": "Esta cuenta tiene cambios sin enviar. No se ha cancelado el pedido.",
   "held.discard_holds_money": "Este pedido aún tiene dinero de un pago.",
   "held.reread_failed": "No se pudo volver a cargar el pedido.",
   "held.changed_elsewhere":

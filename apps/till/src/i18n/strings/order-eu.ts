@@ -110,7 +110,7 @@ export const basqueOrderEntry = {
   "held.discard_editing": "Beste norbait kontu hau editatzen ari da.",
   "held.discard_holds_money": "Eskaera honetan ordainketa bateko dirua geratzen da oraindik.",
   "held.discard_unsent":
-    "Ezin da eskaera hau bertan behera utzi kontuan bidali gabeko platerak dauden bitartean.",
+    "Kontu honetan bidali gabeko aldaketak daude. Eskaera ez da bertan behera utzi.",
   "held.extra_blocks_raise":
     "Hemen ezin da elementu honen kantitatea handitu: jada eskaintzen ez den gehigarri bat du.",
   "held.extra_not_offered":

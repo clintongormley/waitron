@@ -1213,7 +1213,7 @@ describe("till-app: discarding a parked table bill", () => {
     {
       code: "bill.unsent_dishes",
       locale: "en",
-      message: "This order cannot be cancelled while its bill has unsent dishes.",
+      message: "This bill has unsent changes. The order was not cancelled.",
     },
     {
       code: "bill.unsent_dishes",
