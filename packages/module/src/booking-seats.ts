@@ -75,6 +75,7 @@ export interface DescribedAdvance {
   left: Decimal | null;
   /** Stored card returns covering exactly the uncorrected balance, by venue date. */
   correctionDue?: { amount: Decimal; on: string }[];
+  pendingRefund?: { id: string; amount: Decimal };
   originalCard?: { tenderId: string; last4: string | null };
   cardReturns?: Decimal[];
   outcomeAmount?: Decimal;

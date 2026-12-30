@@ -72,10 +72,10 @@ async function refuseUnlessConfirmed(
   return documents;
 }
 
-async function allBeingRefunded(tx: Transaction, left: ReadonlyMap<string, Decimal>) {
-  if (!left.size) return true;
-  const pending = await tx
-    .select({ saleId: refunds.saleId, amount: refunds.appliedAmount })
+export async function pendingBookingRefunds(tx: Transaction, left: ReadonlyMap<string, Decimal>) {
+  if (!left.size) return [];
+  return tx
+    .select({ id: refunds.id, saleId: refunds.saleId, amount: refunds.appliedAmount })
     .from(refunds)
     .where(
       and(
@@ -85,6 +85,10 @@ async function allBeingRefunded(tx: Transaction, left: ReadonlyMap<string, Decim
         eq(refunds.state, "pending"),
       ),
     );
+}
+
+async function allBeingRefunded(tx: Transaction, left: ReadonlyMap<string, Decimal>) {
+  const pending = await pendingBookingRefunds(tx, left);
   return [...left].every(([id, amount]) =>
     pending.some((row) => row.saleId === id && row.amount === decimalToCents(amount)),
   );
