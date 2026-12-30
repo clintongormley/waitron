@@ -248,7 +248,6 @@ const owedPass = () =>
     new Date(Date.now() + 11 * 60_000),
   );
 
-/** Prints a copy of the bill's receipt from the dashboard's Orders, answering its job. */
 async function copyFromOrders(sale: typeof sales.$inferSelect): Promise<string> {
   const copy = await send(
     venue.orders,
@@ -2100,13 +2099,16 @@ describe("a receipt whose print gave up", () => {
     await reportJob(jobId, { status: "printing", claimedAt: new Date().toISOString() });
     await deleted();
   };
-  const copiedFirst = async (jobId: string, tabId: string) => {
-    await jobPrinted(await copyFromOrders((await saleOf(tabId))!));
+  const copiedFirst = async (jobId: string, tabId: string, copyPrints = true) => {
+    const copyId = await copyFromOrders((await saleOf(tabId))!);
+    if (copyPrints) await jobPrinted(copyId);
     await noPower(jobId);
   };
+  const copyWaits = (jobId: string, tabId: string) => copiedFirst(jobId, tabId, false);
   const GAVE_UP: [string, (jobId: string, tabId: string) => Promise<unknown>, boolean][] = [
     ["without power", noPower, false],
     ["without power, after a copy from Orders printed", copiedFirst, true],
+    ["without power, while a copy from Orders waits", copyWaits, true],
     ["with no reason given", jobGaveUp, false],
     ["after the printer stopped answering", failedWith("print_job.stopped_answering"), false],
     ["when its printer was deleted before collecting it", deleted, false],
