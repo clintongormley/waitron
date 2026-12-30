@@ -1,6 +1,10 @@
 import { formatRecentMinute } from "@waitron/shared";
 import { html, nothing } from "lit";
-import type { AttendanceInbox, CorrectionItem } from "@waitron/dashboard-modules";
+import type {
+  AttendanceDayView,
+  AttendanceInbox,
+  CorrectionItem,
+} from "@waitron/dashboard-modules";
 import { currentLocale, t } from "../i18n/t.js";
 import { hoursTime } from "../hours-format.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -49,6 +53,7 @@ export function managerAttendanceHistory(
   timeZone: string,
   periodStart: string | undefined,
   kind: string,
+  row?: AttendanceDayView["record"]["entries"][number],
 ) {
   const author = entry.extension?.authorKind ?? "worker";
   const label =
@@ -69,8 +74,62 @@ export function managerAttendanceHistory(
       · ${t("attendance.recorded")}: <time datetime=${entry.recordedAt}>${recordedAt}</time>
     </p>
     ${entry.correctionReason ? html`<p>${entry.correctionReason}</p>` : nothing}
-    ${entry.extension?.selfApproved ? html`<p>${t("attendance.self_approved")}</p>` : nothing}
+    ${row?.effective && row.author.kind === "automatic" ? html`<small>${t("attendance.automatic_counted")}</small>` : nothing}
+    ${row?.confirmedByWorker ? html`<small>${t("attendance.confirmed_by_worker")}</small>` : nothing}
+    ${row?.selfApproved || entry.extension?.selfApproved ? html`<small>${t("attendance.self_approved")}</small>` : nothing}
   </li>`;
 }
 
 type AttendancePrompt = AttendanceInbox["prompts"][number];
+
+export function managerDayHistory(
+  view: AttendanceDayView,
+  person: (id: string) => string,
+  periodStart?: string,
+) {
+  type Entry = AttendanceDayView["record"]["entries"][number]["entry"];
+  const byId = new Map(view.record.entries.map(({ entry }) => [entry.entryId, entry]));
+  for (const item of view.items)
+    for (const entry of item.history) if (!byId.has(entry.entryId)) byId.set(entry.entryId, entry);
+  function historyRow(entry: Entry) {
+    let corrected = entry;
+    while (!corrected.extension?.missingEntryKind && corrected.correctsEntryId) {
+      const next = byId.get(corrected.correctsEntryId);
+      if (!next) break;
+      corrected = next;
+    }
+    const request = view.items.find(
+      (i) =>
+        i.requestEntryIds.includes(entry.entryId) || i.responseEntryIds.includes(entry.entryId),
+    );
+    const repeated =
+      request &&
+      request.requestEntryIds[0] !== entry.entryId &&
+      (request.reason === entry.correctionReason ||
+        request.declineReason === entry.correctionReason);
+    return managerAttendanceHistory(
+      repeated ? { ...entry, correctionReason: null } : entry,
+      person,
+      view.timeZone,
+      periodStart,
+      corrected.extension?.missingEntryKind ?? corrected.entryKind,
+      rows.get(entry.entryId),
+    );
+  }
+
+  const rows = new Map(view.record.entries.map((r) => [r.entry.entryId, r]));
+  return html`<ul class="day-history">
+    ${[...byId.values()].sort((a, b) => a.sequenceNo - b.sequenceNo).map(historyRow)}
+    ${view.items.map(
+      (item) =>
+        html`<li>
+          ${attendanceStatus(item.status)}${item.declineReason ? ` · ${item.declineReason}` : nothing}
+          ${
+            byId.get(item.requestEntryIds[0]!)?.correctionReason === item.reason
+              ? nothing
+              : html`<p>${item.reason}</p>`
+          }
+        </li>`,
+    )}
+  </ul>`;
+}

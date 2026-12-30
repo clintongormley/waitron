@@ -328,6 +328,15 @@ it("keeps a worker request as history while a manager proposal is a prompt with 
   );
   const value = await inbox();
   expect(value.items.map((i) => i.status)).toEqual(["waiting-manager", "waiting-worker"]);
+  const managed = await run((tx) =>
+    api.readAttendanceDay(tx, { personId, date: "2026-01-05", manager: true }),
+  );
+  expect(
+    managed.items.find((i) => i.status === "waiting-worker")?.comparison?.requested.minutes,
+  ).toEqual([420]);
+  expect(
+    (await day()).items.find((i) => i.status === "waiting-worker")?.comparison,
+  ).toBeUndefined();
   expect(value.prompts).toHaveLength(1);
   const prompt = value.prompts[0]!;
   expect(prompt).toMatchObject({

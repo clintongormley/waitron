@@ -6,6 +6,7 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
+import { approvalMessageDate } from "../hours-format.js";
 import { formatBusinessDate, isCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -182,7 +183,7 @@ export class HoursApprovalScreen extends LitElement {
   #dayWords(personId: string, date: string) {
     return {
       name: personName(personId, this.lookups!.people),
-      day: formatBusinessDate(date, currentLocale()),
+      day: approvalMessageDate(date),
     };
   }
   readonly #editor = new ManagerDayEditor(this, {

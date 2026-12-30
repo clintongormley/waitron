@@ -7,13 +7,12 @@ import {
   change,
   click,
   deferred,
+  expectDecisionFooter,
   managerHours,
   mountManagerHours,
   openDay,
   record,
 } from "../../test/manager-hours-fixtures.js";
-const dayRefusal = (root: ShadowRoot) =>
-  root.querySelector<HTMLElementTagNameMap["wt-banner"]>("[data-day] h2 + .list-refusal wt-banner");
 let locale: string;
 beforeEach(() => {
   locale = currentLocale();
@@ -46,9 +45,25 @@ it("opens the configured pay period, counted automatic hours and retained worker
   expect(view.shadowRoot!.querySelector("[data-total]")!.textContent?.trim()).toBe(
     "Worked time: 0 min",
   );
-  await openDay(m.root);
-  expect(m.root.querySelector("[data-day]")!.textContent).toContain("Retained worker");
-  expect(m.root.querySelector("[data-edit-day]")).toBeTruthy();
+  const row = view.shadowRoot!.querySelector<HTMLElement>('[data-fix="2026-01-05"]')!;
+  row.focus();
+  await userEvent.keyboard("{Enter}");
+  const dialog = () => m.root.querySelector("workforce-hours-day-dialog")?.shadowRoot;
+  await expect
+    .poll(() => dialog()?.querySelector("wt-dialog")?.heading)
+    .toContain("Retained worker");
+  const edit = dialog()!.querySelector<HTMLElement>("[data-edit-day]")!;
+  expect(edit).toBeTruthy();
+  edit.focus();
+  await userEvent.keyboard("{Enter}");
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => editor.open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => editor.open).toBe(false);
+  await expect.poll(() => dialog()?.activeElement).toBe(edit);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => dialog()).toBeUndefined();
+  await expect.poll(() => view.shadowRoot!.activeElement).toBe(row);
 });
 
 it("links the monthly close date to Venue settings for an editor", async () => {
@@ -121,7 +136,7 @@ it("keeps the period and day in place without shapes during Refresh", async () =
   await vi.advanceTimersByTimeAsync(350);
   expect(m.root.querySelector("wt-placeholder")).toBeNull();
   expect(m.root.querySelector("dashboard-hours-record")).toBe(view);
-  expect(m.root.querySelector("[data-day]")).toBeTruthy();
+  expect(m.root.querySelector("workforce-hours-day-dialog")?.open).toBe(true);
   refresh.resolve(managerHours());
 });
 
@@ -205,28 +220,6 @@ it.each([true, false])("omits a closing line without a date, canEdit %s", async 
   await record(m.root);
   expect(m.root.querySelector("[data-month-close]")).toBeNull();
 });
-
-it.each(["approve", "decline"])(
-  "%s reads the current day before using the existing command owner and rereads Hours with a silent feed",
-  async (action) => {
-    const m = await mountManagerHours();
-    await record(m.root);
-    await click(m.root, "[data-detail]");
-    await expect.poll(() => m.root.querySelector(`[data-${action}]`)).toBeTruthy();
-    expect(m.reads.some((r) => r.path.includes("/day?personId=worker&date=2026-01-05"))).toBe(true);
-    await click(m.root, `[data-${action}]`);
-    await expect.poll(() => m.commands.length).toBe(1);
-    expect(m.commands[0]).toEqual({
-      action,
-      commandId: expect.any(String),
-      itemId: "request",
-      expectedRevision: "authoritative-day",
-    });
-    await expect
-      .poll(() => m.reads.filter((r) => r.path.includes("/hours?")).length)
-      .toBeGreaterThan(1);
-  },
-);
 
 it("uses the returned period bounds for previous and next, and ignores an old period reply", async () => {
   const m = await mountManagerHours();
@@ -362,14 +355,18 @@ it("keeps the requested month visible and can return from a failed read", async 
   expect(m.root.querySelector("[data-hours-period]")?.textContent?.trim()).toBe("January 2026");
 });
 
-it("brings the opened day into view below a long hours record", async () => {
-  const m = await mountManagerHours();
+it("keeps the pending decision in view over a long hours record", async () => {
+  const hours = managerHours();
+  hours.people[0]!.hours.days[0]!.leave = { kind: "sick_leave", status: "requested" };
+  const m = await mountManagerHours({ held: Promise.resolve(hours) });
   const view = await record(m.root);
   view.style.minHeight = "200vh";
-  await openDay(m.root);
-  const title = m.root.querySelector("[data-day] h2")!;
-  await expect.poll(() => title.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
-  expect(title.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+  const day = await openDay(m.root);
+  expect(day.querySelector("[data-waiting]")?.textContent).toContain("Old pending hours");
+  expect(day.textContent).toContain("Sick leave waiting for approval");
+  const decision = expectDecisionFooter(day, "/approvals");
+  await expect.poll(() => decision.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  expect(decision.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
 });
 
 it("includes the year when a manager opens a day from another year", async () => {
@@ -379,18 +376,28 @@ it("includes the year when a manager opens a day from another year", async () =>
     eventAt: "2025-01-05T09:00:00.000Z",
     offsetMinutes: 60,
   });
+  m.data.hours.period = { start: "2025-01-01", end: "2025-02-01" };
   await change(m.root, "attendanceDay", "2025-01-05");
   await click(m.root, "[data-open-day]");
   await expect
-    .poll(() => m.root.querySelector("[data-day] h2")?.textContent)
+    .poll(
+      () =>
+        m.root.querySelector("workforce-hours-day-dialog")?.shadowRoot?.querySelector("wt-dialog")
+          ?.heading,
+    )
     .toContain("5 Jan 2025");
-  expect(m.root.querySelector("[data-day] time")?.textContent).toContain("5 Jan 2025, 10:00");
+  expect(
+    m.root
+      .querySelector("workforce-hours-day-dialog")
+      ?.shadowRoot?.querySelector("wt-disclosure time")?.textContent,
+  ).toContain("5 Jan 2025, 10:00");
 });
 
 it("a worker response refreshes counted and frozen changes without replacing a staged manager proposal", async () => {
   const m = await mountManagerHours({ live: true });
-  await openDay(m.root);
-  await click(m.root, "[data-edit-day]");
+  m.data.hours.people[0]!.hours.pending.items = [];
+  const day = await openDay(m.root);
+  await click(day, "[data-edit-day]");
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   await change(editor.shadowRoot!, "attendanceReason", "Keep this proposal");
@@ -419,7 +426,7 @@ it("a worker response refreshes counted and frozen changes without replacing a s
   editor.dispatchEvent(
     new CustomEvent("correction-save", {
       detail: {
-        changes: m.data.hours.people[0]!.hours.pending.items[0]!.changes,
+        changes: managerHours().people[0]!.hours.pending.items[0]!.changes,
         reason: "Keep this proposal",
       },
     }),
@@ -427,7 +434,7 @@ it("a worker response refreshes counted and frozen changes without replacing a s
   expect(m.commands).toEqual([]);
 });
 
-it("summary recovery clears a read failure while an action refusal survives later reads", async () => {
+it("summary recovery clears a read failure", async () => {
   const m = await mountManagerHours({ live: true });
   await record(m.root);
   m.fail();
@@ -436,20 +443,13 @@ it("summary recovery clears a read failure while an action refusal survives late
   m.fail(false);
   await click(m.root, "[data-hours-refresh]");
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
-  await click(m.root, "[data-detail]");
-  await expect.poll(() => m.root.querySelector("[data-approve]")).toBeTruthy();
-  m.refuse("correction.not_permitted");
-  await click(m.root, "[data-approve]");
-  await expect.poll(() => dayRefusal(m.root)).toBeTruthy();
-  m.liveData!.invalidate([{ type: "time_entries" }]);
-  await click(m.root, "[data-hours-refresh]");
-  expect(dayRefusal(m.root)!.message).toContain("cannot authorise");
 });
 
 it("names the Hours page on the editor's back control", async () => {
   const m = await mountManagerHours();
-  await openDay(m.root);
-  await click(m.root, "[data-edit-day]");
+  m.data.hours.people[0]!.hours.pending.items = [];
+  const day = await openDay(m.root);
+  await click(day, "[data-edit-day]");
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   expect(editor.shadowRoot!.querySelector("wt-top-bar")!.backLabel).toBe("Hours");
@@ -459,8 +459,9 @@ it.each(["keyboard and Escape", "pointer and Back"] as const)(
   "returns focus to the day's Edit after the editor closes, opened by %s",
   async (how) => {
     const m = await mountManagerHours();
-    await openDay(m.root);
-    const edit = m.root.querySelector<HTMLElement>("[data-edit-day]")!;
+    m.data.hours.people[0]!.hours.pending.items = [];
+    const day = await openDay(m.root);
+    const edit = day.querySelector<HTMLElement>("[data-edit-day]")!;
     const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
     if (how === "keyboard and Escape") {
       edit.focus();
@@ -476,15 +477,16 @@ it.each(["keyboard and Escape", "pointer and Back"] as const)(
           .shadowRoot!.querySelector<HTMLElement>("wt-button")!,
       );
     await expect.poll(() => editor.open).toBe(false);
-    await expect.poll(() => m.root.activeElement).toBe(edit);
+    await expect.poll(() => day.activeElement).toBe(edit);
     expect(edit.shadowRoot!.activeElement?.localName).toBe("button");
   },
 );
 
 it("a lost proposal recovers its receipt, closes the editor and reports a following refresh as a read failure", async () => {
   const m = await mountManagerHours();
-  await openDay(m.root);
-  await click(m.root, "[data-edit-day]");
+  m.data.hours.people[0]!.hours.pending.items = [];
+  const day = await openDay(m.root);
+  await click(day, "[data-edit-day]");
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   await change(editor.shadowRoot!, "attendanceReason", "Closed late");
@@ -498,8 +500,11 @@ it("a lost proposal recovers its receipt, closes the editor and reports a follow
   m.fail();
   receipt.resolve({ commandId: m.commands[0]!.commandId, entryIds: ["one"], replayed: true });
   await expect.poll(() => editor.open).toBe(false);
-  await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeTruthy();
-  expect(dayRefusal(m.root)).toBeNull();
+  await expect
+    .poll(() => m.root.querySelector("[data-read-error] [data-first-read-retry]"))
+    .toBeTruthy();
+  expect(m.root.querySelector("wt-toast")?.message).toContain("Change sent to Ana Worker");
+  expect(day.isConnected).toBe(false);
   expect(m.commands).toHaveLength(1);
 });
 
@@ -554,24 +559,42 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("retries an absent proposal receipt with the original UUID and body", async () => {
-  const m = await mountManagerHours();
-  await openDay(m.root);
-  await click(m.root, "[data-edit-day]");
-  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
-  await editor.updateComplete;
-  await change(editor.shadowRoot!, "attendanceReason", "Finish was later");
-  await change(editor.shadowRoot!, "attendanceTime0", "19:30");
-  await editor.updateComplete;
-  m.refuse("lost");
-  await click(editor.shadowRoot!, "[data-save]");
-  await expect.poll(() => editor.shadowRoot!.querySelector("[data-retry-command]")).toBeTruthy();
-  const original = structuredClone(m.commands[0]);
-  m.refuse("");
-  await click(editor.shadowRoot!, "[data-retry-command]");
-  await expect.poll(() => editor.open).toBe(false);
-  expect(m.commands).toEqual([original, original]);
-});
+it.each(["editor", "day", "list"])(
+  "retries an absent proposal receipt with the original UUID and body from %s",
+  async (source) => {
+    const m = await mountManagerHours();
+    m.data.hours.people[0]!.hours.pending.items = [];
+    const day = await openDay(m.root);
+    await click(day, "[data-edit-day]");
+    const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+    await editor.updateComplete;
+    await change(editor.shadowRoot!, "attendanceReason", "Finish was later");
+    await change(editor.shadowRoot!, "attendanceTime0", "19:30");
+    await editor.updateComplete;
+    m.refuse("lost");
+    await click(editor.shadowRoot!, "[data-save]");
+    await expect.poll(() => editor.shadowRoot!.querySelector("[data-retry-command]")).toBeTruthy();
+    const original = structuredClone(m.commands[0]);
+    m.refuse("");
+    if (source !== "editor") {
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => editor.open).toBe(false);
+      expect(day.querySelector("wt-form-actions")?.error).toBe("No response was recorded.");
+      expect(m.root.querySelector("[data-retry-command]")).toBeNull();
+      if (source === "list") {
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(() => m.root.querySelector("[data-retry-command]")).toBeTruthy();
+        await click(m.root, "[data-retry-command]");
+      } else await click(day, "[data-retry-command]");
+    } else await click(editor.shadowRoot!, "[data-retry-command]");
+    await expect.poll(() => editor.open).toBe(false);
+    await expect.poll(() => m.commands).toEqual([original, original]);
+    await expect
+      .poll(() => m.root.querySelector("wt-toast")?.message)
+      .toContain("Change sent to Ana Worker");
+    expect(m.root.querySelector("workforce-hours-day-dialog")).toBeNull();
+  },
+);
 it("a replacement session cannot receive a prior session's held Hours", async () => {
   const pending = deferred<ReturnType<typeof managerHours>>();
   const m = await mountManagerHours({ held: pending.promise });
@@ -586,7 +609,7 @@ it("a replacement session cannot receive a prior session's held Hours", async ()
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(m.root.querySelector("dashboard-hours-record")).toBeNull();
   expect(m.root.textContent).not.toContain("Old pending hours");
-  expect(m.root.querySelector("[data-day]")).toBeNull();
+  expect(m.root.querySelector("workforce-hours-day-dialog")).toBeNull();
 });
 it("reads the initial period alongside lookups but blocks choosing a period until they arrive", async () => {
   const lookups = deferred<unknown>();
@@ -640,7 +663,10 @@ it("starts one stream with Hours before lookups, hiding day actions until the vi
     const view = await record(m.root);
     expect(view.view?.personId).toBe("worker");
     await openDay(m.root);
-    expect(m.root.querySelector("[data-day]")!.textContent).toContain("Ana Worker");
+    expect(
+      m.root.querySelector("workforce-hours-day-dialog")!.shadowRoot!.querySelector("wt-dialog")!
+        .heading,
+    ).toContain("Ana Worker");
     expect(m.reads.every((read) => read.passive === "1")).toBe(true);
     expect(streams).toHaveLength(1);
     expect(streams[0]!.close).not.toHaveBeenCalled();
@@ -790,4 +816,129 @@ it("includes the year when the closing day was last year", async () => {
   });
   await record(m.root);
   expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("4 Dec 2025 05:00");
+});
+
+it.each(["saved", "changed", "export failed", "refresh failed", "gl-ES"])(
+  "approves one finished day from Hours (%s)",
+  async (result) => {
+    if (result === "gl-ES") setLocale(result);
+    const m = await mountManagerHours({ failExport: result === "export failed" });
+    const hours = m.data.hours.people[0]!.hours;
+    hours.pending.items = [];
+    const day = {
+      personId: "worker",
+      date: "2026-01-05",
+      revision: "day-revision",
+      timeZone: "Europe/Madrid",
+      record: hours.record,
+      items: [],
+      approval: { status: "pending", digest: "shown-times" },
+    };
+    m.hold("/day?", Promise.resolve(day));
+    const view = await record(m.root);
+    await click(view.shadowRoot!, '[data-fix="2026-01-05"]');
+    const dialog = () => m.root.querySelector("workforce-hours-day-dialog")?.shadowRoot;
+    await expect.poll(() => dialog()?.querySelector("[data-edit-day]")).toBeTruthy();
+    const changed = result === "changed" || result === "refresh failed";
+    if (changed) m.refuse("attendance.state_changed");
+    m.hold(
+      "/day?",
+      Promise.resolve({
+        ...day,
+        approval: { status: changed ? "pending" : "approved", digest: "fresh" },
+      }),
+    );
+    m.reads.length = 0;
+    if (result === "refresh failed") m.fail();
+    await click(dialog()!, "[data-approve-day]");
+    await expect.poll(() => m.reads.some((r) => r.path.includes("/day?"))).toBe(true);
+    expect(m.reads.some((r) => r.path.includes("/hours?"))).toBe(true);
+    expect(m.commands).toEqual([
+      { days: [{ personId: "worker", date: "2026-01-05", digest: "shown-times" }] },
+    ]);
+    if (result === "refresh failed") {
+      await expect.poll(() => dialog()?.querySelector(".first-content-read")).toBeTruthy();
+      expect(dialog()?.querySelector("wt-form-actions")?.error).toBe(
+        "The hours changed before approval.",
+      );
+    } else if (changed) {
+      await expect
+        .poll(() => dialog()?.querySelector("wt-form-actions")?.error)
+        .toBe("The hours changed before approval.");
+      expect(dialog()?.querySelector("[data-approve-day]")).toBeTruthy();
+    } else {
+      await expect.poll(() => dialog()).toBeUndefined();
+      if (result === "gl-ES") expect(m.root.querySelector("wt-toast")?.message).toMatch(/[^.]\.$/);
+      else expect(m.root.querySelector("wt-toast")?.message).toContain("Day approved: Ana Worker");
+      await expect
+        .poll(() => view.shadowRoot!.activeElement)
+        .toBe(view.shadowRoot!.querySelector('[data-fix="2026-01-05"]'));
+    }
+  },
+);
+
+const leaveCases = [
+  ["sick_leave", "Sick leave waiting for approval"],
+  ["leave", "Waiting for approval Leave"],
+  ["unpaid", "Waiting for approval Unpaid leave"],
+] as const;
+it.each(leaveCases)("links a leave request (%s) only while pending", async (kind, label) => {
+  const hours = managerHours();
+  const worker = hours.people[0]!.hours;
+  worker.pending.items = [];
+  worker.days[0]!.leave = { kind, status: "requested" };
+  worker.days[1]!.leave = { kind: "holiday", status: "approved" };
+  const m = await mountManagerHours({ held: Promise.resolve(hours) });
+  m.data.hours = hours;
+  const view = await record(m.root);
+  await click(view.shadowRoot!, '[data-fix="2026-01-05"]');
+  const dialog = () => m.root.querySelector("workforce-hours-day-dialog")?.shadowRoot;
+  await expect.poll(() => dialog()?.querySelector("wt-dialog")?.open).toBe(true);
+  expectDecisionFooter(dialog()!, "/approvals");
+  expect(dialog()?.textContent?.replace(/\s+/g, " ")).toContain(label);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => dialog()).toBeUndefined();
+  worker.record.entries = [];
+  worker.record.sessions = [];
+  await click(view.shadowRoot!, '[data-fix="2026-01-06"]');
+  await expect.poll(() => dialog()?.querySelector("[data-edit-day]")).toBeTruthy();
+  expect(dialog()?.querySelector('[href="/approvals"]')).toBeNull();
+  expect(dialog()?.querySelector("wt-amount-block")?.textContent).toContain("Holiday");
+  expect(dialog()?.textContent).not.toContain("No recorded times");
+});
+
+it("uses the chosen period for differences and leave when opening a date outside the list", async () => {
+  const m = await mountManagerHours();
+  await record(m.root);
+  const feb = managerHours();
+  feb.period = { start: "2026-02-01", end: "2026-03-01" };
+  const h = feb.people[0]!.hours;
+  h.pending.items = [];
+  const date = "2026-02-05",
+    endedAt = date + "T17:00:00.000Z";
+  h.record.entries[0]!.entry.eventAt = endedAt;
+  h.days[0]!.date = date;
+  h.days[0]!.leave = { kind: "sick_leave", status: "requested" };
+  const totals = { plannedMinutes: 500, clockedMinutes: 480 };
+  h.days[0]!.comparison = {
+    ...totals,
+    shifts: [
+      {
+        ...totals,
+        startedAt: date + "T09:00:00.000Z",
+        endedAt,
+        differences: [{ kind: "early", minutes: 20 }],
+      },
+    ],
+  };
+  m.data.hours = feb;
+  await change(m.root, "attendanceDay", date);
+  await click(m.root, "[data-open-day]");
+  const dialog = () => m.root.querySelector("workforce-hours-day-dialog")?.shadowRoot;
+  await expect.poll(() => dialog()?.querySelector("wt-dialog")?.open).toBe(true);
+  expect(m.reads.some((r) => r.path.includes("/hours?") && r.path.includes("date=" + date))).toBe(
+    true,
+  );
+  expect(dialog()?.textContent).toContain("Left 20 min early");
+  expectDecisionFooter(dialog()!, "/approvals");
 });

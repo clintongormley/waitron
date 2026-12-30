@@ -75,8 +75,9 @@ it.each([
     await expect.poll(() => m.reads.some((r) => r.path.includes("export-options"))).toBe(true);
     await new Promise(requestAnimationFrame);
     expect(m.root.querySelector("[data-export]")).toBeNull();
-    await openDay(m.root);
-    expect(m.root.querySelector("[data-edit-day]")).toBeTruthy();
+    m.data.hours.people[0]!.hours.pending.items = [];
+    const day = await openDay(m.root);
+    expect(day.querySelector("[data-edit-day]")).toBeTruthy();
   },
 );
 it("retains a dirty export across live Hours updates and retires it on a replacement session", async () => {
@@ -106,8 +107,9 @@ it("keeps an existing proposal draft when export is requested behind the modal",
   m.dialog.open = false;
   m.dialog.dispatchEvent(new CustomEvent("export-close"));
   await m.el.updateComplete;
-  await openDay(m.root);
-  await click(m.root, "[data-edit-day]");
+  m.data.hours.people[0]!.hours.pending.items = [];
+  const day = await openDay(m.root);
+  await click(day, "[data-edit-day]");
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await editor.updateComplete;
   await change(editor.shadowRoot!, "attendanceReason", "Keep this proposal");

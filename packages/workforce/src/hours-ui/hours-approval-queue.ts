@@ -1,6 +1,5 @@
 import { detailListStyles, detailRow } from "@waitron/ui/src/detail-list.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
-import type { ApprovalHours } from "../attendance-contract.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   canApproveDay,
@@ -37,13 +36,9 @@ import type {
   CorrectionItem,
   FinishedAttendanceDay,
 } from "../attendance-contract.js";
+import { approvalLines, disputeReply, firstName } from "./correction-versions.js";
 import { hoursText, type hoursViewEnglish } from "./strings.js";
-import {
-  attendanceHourArticle,
-  rotaRangeLabel,
-  shortAttendanceLabel,
-  storedAttendanceTime,
-} from "./time.js";
+import { rotaRangeLabel, shortAttendanceLabel, storedAttendanceTime } from "./time.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -132,9 +127,7 @@ export function personName(
   return personId;
 }
 
-export function firstName(name: string): string {
-  return name.split(" ")[0]!;
-}
+export { firstName };
 
 function recordedEntry(item: CorrectionItem, change: AttendanceChange) {
   const target = change.target;
@@ -161,17 +154,6 @@ export function requestedTimes(item: CorrectionItem) {
     changeKind(item, end!) === "out"
     ? formatTimeRange(labels[0]!, labels[1]!)
     : labels.join(" · ");
-}
-
-function disputeReply(item: CorrectionItem): string | null | undefined {
-  return item.status === "disputed"
-    ? item.history
-        .filter(
-          (entry) =>
-            item.responseEntryIds.includes(entry.entryId) && entry.correctionStatus === "disputed",
-        )
-        .at(-1)?.correctionReason
-    : undefined;
 }
 
 /** Everything a request's card shows, the worker's time included. */
@@ -586,52 +568,6 @@ export class HoursApprovalQueue extends LitElement {
     return formatBusinessDate(date, this.locale);
   }
 
-  #hours(
-    hours: ApprovalHours | undefined,
-    date: string,
-    row: "asked" | "dispute" | "clocked" | "recorded",
-  ) {
-    if (!hours) return nothing;
-    if (!hours.times.length) return this.#t("hours.nothing");
-    const show = (text: string | TemplateResult) =>
-      row === "asked" ? html`<strong>${text}</strong>` : text;
-    const value = (text: string) => html`<bdi class="hours-value">${text}</bdi>`;
-    type Time = ApprovalHours["times"][number];
-    const label = (t: Time) =>
-      shortAttendanceLabel(storedAttendanceTime(t.at, t.offsetMinutes), date);
-    const lines: TemplateResult[] = [];
-    let shift = 0;
-    for (const [index, time] of hours.times.entries()) {
-      const next = hours.times[index + 1];
-      if (time.kind === "in") {
-        const end = hours.times.slice(index + 1).find((t) => t.kind === "out" || t.kind === "in");
-        if (end?.kind !== "out") {
-          lines.push(
-            html`<p>
-              ${attendanceHourArticle(this.#t("attendance.missing_out_question"), time.at, time.offsetMinutes).replace("{time}", label(time))}
-            </p>`,
-          );
-          continue;
-        }
-        const minutes = hours.minutes[shift++];
-        const range = value(formatTimeRange(label(time), label(end)));
-        lines.push(
-          html`<p>
-            ${show(row !== "clocked" && minutes !== undefined ? html`${range} · ${value(formatDayLength(minutes))}` : range)}
-            ${(row === "clocked" || row === "recorded") && end.automatic ? html`<span>${this.#t("hours.time_added_by_waitron", { time: label(end) })}</span>` : nothing}
-          </p>`,
-        );
-      } else if (time.kind === "break_start") {
-        lines.push(
-          html`<p>
-            ${show(next?.kind === "break_end" ? html`${this.#t("hours.break_label")} ${value(formatTimeRange(label(time), label(next)))}` : this.#t("hours.entry_break_start") + " " + label(time))}
-          </p>`,
-        );
-      }
-    }
-    return lines;
-  }
-
   #item(item: CorrectionItem, blocked: boolean) {
     const name = this.#name(item.personId);
     const date = workerDate(item);
@@ -647,7 +583,7 @@ export class HoursApprovalQueue extends LitElement {
     const quoted = (reason: string) => html`<p>${this.#t("hours.quoted_reason", { reason })}</p>`;
     const clocked = detailRow(
       this.#t("hours.clocked"),
-      this.#hours(facts?.clocked, date, disputed ? "recorded" : "clocked"),
+      approvalLines(this.locale, facts?.clocked, date, disputed ? "recorded" : "clocked"),
     );
     const proposed =
       item.requestedByPersonId === this.personId
@@ -672,9 +608,9 @@ export class HoursApprovalQueue extends LitElement {
       ${disputed && this.dashboard ? html`<wt-lozenge tone="warning" wrap>${this.#t("hours.disputed")}</wt-lozenge>` : nothing}
       <dl class="details">
         ${disputed ? clocked : nothing}
-        ${detailRow(disputed ? proposed : this.#t("hours.asks_for"), html`${this.#hours(facts?.requested, date, disputed ? "dispute" : "asked")}${unlinked.map((change) => html`<p>${this.#t("attendance.time")} ${shortAttendanceLabel(storedAttendanceTime(change.at, change.offsetMinutes), date)}</p>`)}${disputed ? quoted(item.reason) : nothing}`)}
+        ${detailRow(disputed ? proposed : this.#t("hours.asks_for"), html`${approvalLines(this.locale, facts?.requested, date, disputed ? "dispute" : "asked")}${unlinked.map((change) => html`<p>${this.#t("attendance.time")} ${shortAttendanceLabel(storedAttendanceTime(change.at, change.offsetMinutes), date)}</p>`)}${disputed ? quoted(item.reason) : nothing}`)}
         ${item.tipDepartmentNames?.length ? detailRow(this.#t("hours.department"), item.tipDepartmentNames.join(", ")) : nothing}
-        ${disputed ? detailRow(this.#t("hours.dispute_worker_says", { name: worker }), html`${facts?.worker ? this.#hours(facts.worker, date, "dispute") : nothing}${reply ? quoted(reply) : nothing}`) : clocked}
+        ${disputed ? detailRow(this.#t("hours.dispute_worker_says", { name: worker }), html`${facts?.worker ? approvalLines(this.locale, facts.worker, date, "dispute") : nothing}${reply ? quoted(reply) : nothing}`) : clocked}
         ${detailRow(this.#t("hours.rota"), facts?.rota.length ? facts.rota.map((shift) => html`<p>${rotaRangeLabel(shift, date)}</p>`) : this.#t("hours.no_shift"))}
       </dl>
       ${disputed ? nothing : quoted(item.reason)}

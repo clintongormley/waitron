@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   formatBusinessDate,
@@ -38,10 +38,17 @@ import {
   attendanceQuestionBody,
   attendanceQuestionBodyStyles,
 } from "./attendance-question-body.js";
+import { approvalLines, disputeReply, firstName } from "./correction-versions.js";
 import { placeDayQuestions, type DayQuestions } from "./hours-day-questions.js";
 import { hoursAmountStyles } from "./hours-view.js";
 import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
-import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
+import type { HoursComparison, HoursDifference } from "../hours-differences.js";
+import {
+  attendanceStatusKey,
+  hoursDifferenceText,
+  hoursText,
+  type hoursViewEnglish,
+} from "./strings.js";
 import { tillUsedRow, timeRowStyles } from "./till-used-row.js";
 
 type RotaShift = {
@@ -188,6 +195,42 @@ export class HoursDayDialog extends LitElement {
         border-radius: var(--wt-radius-lg);
         background: var(--wt-color-surface);
       }
+      :host([dashboard]) .waiting.manager {
+        margin-inline: 0;
+      }
+      [data-waiting] section + section {
+        margin-block-start: var(--wt-space-3);
+      }
+      .time-row wt-lozenge {
+        display: block;
+        width: fit-content;
+        margin-block-start: var(--wt-space-1);
+      }
+      wt-disclosure:has(.day-history)::part(header) {
+        padding-inline: var(--wt-space-2) 0;
+        margin-inline-start: calc(-1 * var(--wt-space-2));
+      }
+      wt-disclosure:has(.day-history)::part(body) {
+        padding-inline: 0;
+      }
+      .waiting.manager section .reason {
+        margin-block-start: var(--wt-space-1);
+      }
+      .day-history li {
+        padding-block: var(--wt-space-2);
+      }
+      .day-history li + li {
+        border-block-start: 1px solid var(--wt-color-border);
+      }
+      .day-history small,
+      .day-history p {
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
+      }
+      .day-history time,
+      .hours-value {
+        white-space: nowrap;
+      }
       .waiting h3 {
         margin-block-end: var(--wt-space-2);
         color: var(--wt-color-text-muted);
@@ -203,6 +246,18 @@ export class HoursDayDialog extends LitElement {
   @property({ attribute: false }) view: AttendanceDayView | null = null;
   @property({ attribute: false }) shifts?: readonly RotaShift[];
   @property({ attribute: false }) staff: readonly { personId: string; displayName: string }[] = [];
+  @property({ attribute: false }) manager?: {
+    name: string;
+    viewerId?: string;
+    closed?: boolean;
+    leave?: string;
+    dateLabel?: string;
+    shifts: HoursComparison["shifts"];
+    pendingLeave?: TemplateResult;
+    history?: TemplateResult;
+    refusal?: string;
+    actions?: TemplateResult;
+  };
   @property() locale = "en-GB";
   @property({ type: Boolean, reflect: true }) dashboard = false;
   @property() date = "";
@@ -365,6 +420,126 @@ export class HoursDayDialog extends LitElement {
     </article>`;
   }
 
+  #versions(view: AttendanceDayView) {
+    const name = firstName(this.manager!.name);
+    return view.items.map((item) => {
+      if (
+        item.status !== "waiting-manager" &&
+        item.status !== "waiting-worker" &&
+        item.status !== "disputed"
+      )
+        return nothing;
+      const manager = this.staff.find((person) => person.personId === item.requestedByPersonId);
+      const heading =
+        item.status === "waiting-manager"
+          ? this.#t("hours.pending_request")
+          : item.status === "waiting-worker"
+            ? this.#t("hours.waiting_for_worker", { name })
+            : this.#t("hours.disputed");
+      const author =
+        item.status === "waiting-manager"
+          ? this.#t("hours.named_request", { name })
+          : item.requestedByPersonId === this.manager?.viewerId
+            ? this.#t("hours.own_proposal")
+            : manager
+              ? this.#t("hours.named_proposal", { name: firstName(manager.displayName) })
+              : this.#t("hours.manager_proposed");
+      const entries = new Map(view.record.entries.map(({ entry }) => [entry.entryId, entry]));
+      for (const entry of item.history) entries.set(entry.entryId, entry);
+      const version = (
+        side: "requested" | "worker",
+        changes: CorrectionItem["changes"],
+        reason?: string | null,
+      ) => {
+        const times = changes.map(({ target, at, offsetMinutes }) => {
+          const entry = "entryId" in target ? entries.get(target.entryId) : undefined;
+          const root = entry && originalEntry(entry, entries);
+          return {
+            kind:
+              "missingKind" in target
+                ? target.missingKind
+                : (root?.extension?.missingEntryKind ?? root?.entryKind),
+            time: shortAttendanceTime(at, offsetMinutes, view.date),
+          };
+        });
+        const facts = item.comparison?.[side];
+        return html`${approvalLines(this.locale, facts, view.date, "asked")}${times.map(
+          ({ kind, time }, i) => {
+            if (facts && kind) return nothing;
+            const next = times[i + 1];
+            if (kind === "break_start" && next?.kind === "break_end")
+              return html`<p>
+                ${this.#t("hours.break_label")} ${time}${TIME_RANGE_SEPARATOR}${next.time}
+              </p>`;
+            if (kind === "break_end" && times[i - 1]?.kind === "break_start") return nothing;
+            const label =
+              kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
+                ? this.#t(`hours.time_${kind}`)
+                : this.#t("attendance.time");
+            return html`<p>${label} ${time}</p>`;
+          },
+        )}${reason ? html`<p class="reason">${this.#t("hours.quoted_reason", { reason })}</p>` : nothing}`;
+      };
+      return html`<article class="waiting manager" data-waiting>
+        <h3>${heading}</h3>
+        <section>${author}${version("requested", item.changes, item.reason)}</section>
+        ${
+          item.status === "disputed"
+            ? html`<section>
+                ${this.#t("hours.dispute_worker_says", { name })}
+                ${version("worker", item.workerVersion?.changes ?? [], disputeReply(item))}
+              </section>`
+            : nothing
+        }
+      </article>`;
+    });
+  }
+
+  get #differenceTone() {
+    return this.manager?.closed || this.view?.approval?.status === "approved"
+      ? "neutral"
+      : "warning";
+  }
+  #marks(position: "total" | "in" | "out", at?: string) {
+    const shifts = this.manager?.shifts;
+    if (!shifts) return nothing;
+    const single = shifts.filter((s) => s.startedAt !== null).length === 1;
+    return shifts.flatMap((shift) => {
+      const { startedAt, endedAt, rota, adjoining } = shift;
+      const place = (difference: HoursDifference) => {
+        switch (difference.kind) {
+          case "no-show":
+            return null;
+          case "shorter":
+            return single ? "total" : "out";
+          case "late":
+          case "unplanned":
+            return "in";
+          case "early":
+            return "out";
+          case "longer":
+            return rota &&
+              startedAt &&
+              endedAt &&
+              Date.parse(rota.startsAt) - Date.parse(startedAt) >
+                Date.parse(endedAt) - Date.parse((adjoining?.at(-1) ?? rota).endsAt)
+              ? "in"
+              : "out";
+        }
+      };
+      const time = position === "in" ? startedAt : endedAt;
+      if (at && (!time || Date.parse(at) !== Date.parse(time))) return [];
+      return shift.differences
+        .filter((d) => place(d) === position)
+        .map(
+          (d) =>
+            html`<wt-lozenge tone=${this.#differenceTone} wrap
+              >${hoursDifferenceText(this.locale, d)}</wt-lozenge
+            >`,
+        );
+    });
+  }
+
   #times(view: AttendanceDayView, waiting: readonly CorrectionItem[], questions: DayQuestions) {
     const rows = new Map(view.record.entries.map((row) => [row.entry.entryId, row]));
     const entries = this.#entries(view);
@@ -390,9 +565,13 @@ export class HoursDayDialog extends LitElement {
       const addedBy = this.staff.find(({ personId }) => personId === row.author.personId);
       const author =
         row.author.kind === "automatic"
-          ? this.#t(
-              row.confirmedByWorker ? "hours.added_by_waitron_confirmed" : "hours.added_by_waitron",
-            )
+          ? this.manager
+            ? this.#t("hours.manager_automatic", { name: firstName(this.manager.name) })
+            : this.#t(
+                row.confirmedByWorker
+                  ? "hours.added_by_waitron_confirmed"
+                  : "hours.added_by_waitron",
+              )
           : row.author.personId !== view.personId
             ? addedBy
               ? this.#t("hours.added_by_name", { name: addedBy.displayName })
@@ -401,7 +580,7 @@ export class HoursDayDialog extends LitElement {
       const notes = [
         author,
         row.confirmedByWorker &&
-          row.author.kind !== "automatic" &&
+          (this.manager || row.author.kind !== "automatic") &&
           this.#t("attendance.confirmed_by_worker"),
         row.selfApproved && this.#t("attendance.self_approved"),
         row.disputed && this.#t("attendance.disputed"),
@@ -433,6 +612,7 @@ export class HoursDayDialog extends LitElement {
                 ? html`${TIME_RANGE_SEPARATOR}${end.time}${breakNotes(start.notes, "hours.entry_break_start")}${breakNotes(end.notes, "hours.entry_break_end")}`
                 : start.notes.map((note) => html` <small>${note}</small>`)
             }
+            ${kind === "in" || kind === "out" ? this.#marks(kind, entry.eventAt) : nothing}
             ${outcomes
               .filter((item) =>
                 item.changes.some(
@@ -475,9 +655,30 @@ export class HoursDayDialog extends LitElement {
       (a, b) => a.at - b.at,
     );
     const empty = !entries.length && !drawn.length;
-    const times = empty
-      ? html`<div class="times">${emptyReadMessage(this.#t("attendance.no_times"))}</div>`
-      : html`<dl class="times">${drawn.map(({ row }) => row)}</dl>`;
+    const missed = this.manager?.shifts.filter((s) =>
+      s.differences.some((d) => d.kind === "no-show"),
+    );
+    const times =
+      empty && this.manager?.leave
+        ? nothing
+        : empty && !missed?.length
+          ? html`<div class="times">${emptyReadMessage(this.#t("attendance.no_times"))}</div>`
+          : html`<dl class="times">
+              ${drawn.map(({ row }) => row)}
+              ${missed?.map(({ rota }) =>
+                rota
+                  ? html`<div class="time-row">
+                      <dt>${this.#t(empty ? "hours.clocked" : "hours.rota_shift")}</dt>
+                      <dd>
+                        ${empty ? this.#t("hours.nothing") : html`${shortAttendanceTime(rota.startsAt, rota.startsOffsetMinutes, this.date)}${TIME_RANGE_SEPARATOR}${shortAttendanceTime(rota.endsAt, rota.endsOffsetMinutes, this.date)}`}
+                        <wt-lozenge tone=${this.#differenceTone} wrap
+                          >${this.#t("hours.no-show")}</wt-lozenge
+                        >
+                      </dd>
+                    </div>`
+                  : nothing,
+              )}
+            </dl>`;
     return html`${times}
     ${outcomes
       .filter(
@@ -518,13 +719,21 @@ export class HoursDayDialog extends LitElement {
     const stage = !this.dashboard && this.firstRead === "unreachable" ? "waiting" : this.firstRead;
     const view = this.#view();
     const questions = (view && this.#questions) || { inRow: new Map(), ownRows: [], order: [] };
-    const title = this.date ? formatBusinessDate(this.date, this.locale) : this.#t("hours.mine");
+    const dateTitle = this.date
+      ? formatBusinessDate(this.date, this.locale)
+      : this.#t("hours.mine");
+    const title = this.manager
+      ? `${this.manager.name} · ${this.manager.dateLabel ?? dateTitle}`
+      : dateTitle;
+    const running = this.manager?.shifts.some((s) => s.startedAt !== null && s.endedAt === null);
     const waiting = view?.items.filter((item) => item.status === "waiting-manager") ?? [];
-    const fixable = view && !waiting.length && !questions.order.length;
+    const fixable = !this.manager && view && !waiting.length && !questions.order.length;
     const readFailure = this.error && !this.canRetry && !this.actionFailure;
-    const rota = this.shifts?.filter((shift) =>
-      storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).startsWith(this.date),
-    );
+    const rota = this.manager
+      ? view?.rotaShifts
+      : this.shifts?.filter((shift) =>
+          storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).startsWith(this.date),
+        );
     const content = html` <div class="body" aria-busy=${this.reading ? "true" : "false"}>
       ${
         readFailure
@@ -540,24 +749,27 @@ export class HoursDayDialog extends LitElement {
           : nothing
       }
       ${
-        view && !waiting.length
+        view && (this.manager || !waiting.length)
           ? html`<wt-amount-block>
-              <span slot="label">${this.#t("hours.worked")}</span>
-              ${formatDayLength(view.record.sessions.reduce((sum, row) => sum + row.workedMinutes, 0))}
+              <span slot="label">${running ? nothing : this.#t("hours.worked")}</span>
+              ${running ? this.#t("hours.working_now") : formatDayLength(view.record.sessions.reduce((sum, row) => sum + row.workedMinutes, 0))}
               ${
-                rota?.length
-                  ? html`<span slot="breakdown"
-                      >${this.#t("hours.rota_day")}
-                      ${rota.map((shift, index) => html`${index ? " · " : nothing}${shortAttendanceTime(shift.startsAt, shift.startsOffsetMinutes, this.date)}${TIME_RANGE_SEPARATOR}${shortAttendanceTime(shift.endsAt, shift.endsOffsetMinutes, this.date)}`)}
-                    </span>`
-                  : nothing
+                this.manager?.leave
+                  ? html`<span slot="breakdown">${this.manager.leave}</span>`
+                  : rota?.length
+                    ? html`<span slot="breakdown"
+                        >${this.#t("hours.rota_day")}
+                        ${rota.map((shift, index) => html`${index ? " · " : nothing}<bdi class="hours-value">${shortAttendanceTime(shift.startsAt, shift.startsOffsetMinutes, this.date)}${TIME_RANGE_SEPARATOR}${shortAttendanceTime(shift.endsAt, shift.endsOffsetMinutes, this.date)}</bdi>`)}
+                      </span>`
+                    : nothing
               }
+              ${this.manager ? html`<span slot="breakdown">${this.#marks("total")}</span>` : nothing}
             </wt-amount-block>`
           : nothing
       }
       ${
         view
-          ? this.#times(view, waiting, questions)
+          ? html`${this.manager ? this.#versions(view) : nothing}${this.manager?.pendingLeave}${this.#times(view, this.manager ? view.items : waiting, questions)}${this.manager?.history}`
           : this.reading && !readFailure && this.firstRead !== "quiet"
             ? html`<div class="first-content-read">
                 ${
@@ -572,7 +784,7 @@ export class HoursDayDialog extends LitElement {
               </div>`
             : nothing
       }
-      ${view ? waiting.map((item) => this.#proposal(view, item)) : nothing}
+      ${view && !this.manager ? waiting.map((item) => this.#proposal(view, item)) : nothing}
     </div>`;
     const actions = html`
       ${
@@ -627,10 +839,14 @@ export class HoursDayDialog extends LitElement {
               <wt-form-actions
                 slot="footer"
                 class="dashboard-actions"
-                .error=${readFailure ? "" : this.error}
+                .error=${(readFailure ? "" : this.error) || this.manager?.refusal || ""}
               >
-                ${actions}
-                <wt-button variant="secondary" .disabled=${this.busy} @click=${this.#cancel}
+                ${actions} ${view && !readFailure ? this.manager?.actions : nothing}
+                <wt-button
+                  slot=${this.manager ? "cancel" : nothing}
+                  variant="secondary"
+                  .disabled=${this.busy}
+                  @click=${this.#cancel}
                   >${this.#t("hours.day_close")}</wt-button
                 >
               </wt-form-actions>`

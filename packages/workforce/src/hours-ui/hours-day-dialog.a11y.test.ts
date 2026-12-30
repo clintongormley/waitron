@@ -105,3 +105,26 @@ describe.each(["light", "dark"] as const)("chosen attendance day in %s", (theme)
     },
   );
 });
+
+it.each(["light", "dark"] as const)(
+  "names the manager dialog for the selected worker in %s",
+  async (theme) => {
+    const el = (await mountThemed(
+      "<workforce-hours-day-dialog></workforce-hours-day-dialog>",
+      theme,
+    )) as HoursDayDialog;
+    const view = hoursDay();
+    Object.assign(el, {
+      open: true,
+      dashboard: true,
+      date: view.date,
+      view,
+      manager: { name: "Marta Ruiz", shifts: [] },
+    });
+    await el.updateComplete;
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    await dialog.updateComplete;
+    expect(dialog.ariaLabel).toBe("Marta Ruiz · Wed 14 Oct");
+    await expectNoA11yViolations(host);
+  },
+);

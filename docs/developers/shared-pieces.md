@@ -441,6 +441,11 @@ already considering a request. The till also passes the open questions as `promp
 rota shift at its start, anything else after the rows), with no **Fix my hours** foot while a
 question is drawn on that day. The dashboard passes none.
 
+For a manager’s view, pass `manager` to the same day dialog. It pairs the differences
+with the recorded times and shows the person’s name beside the date. A dispute shows
+both versions with their breaks and reasons. Supply history and actions from the
+screen that opened the day.
+
 [Check your times](../../packages/workforce/src/hours-ui/attendance-questions.ts) renders the same
 question cards in both apps. A rota card shows the local calendar date the shift starts on,
 matching **Fix my hours** even when the business day began the day before.

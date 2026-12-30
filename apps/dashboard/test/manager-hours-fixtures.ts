@@ -66,6 +66,7 @@ export async function mountManagerHours(
     live?: boolean;
     theme?: "light" | "dark";
     fail?: boolean;
+    failExport?: boolean;
     held?: Promise<ManagerHours>;
     hold?: { match: string; promise: Promise<unknown> };
     exportOptions?: { available: boolean; canExportAll: boolean };
@@ -110,6 +111,7 @@ export async function mountManagerHours(
         if (receiptFailure) throw new Error("receipt offline");
         return Response.json(receipt);
       }
+      if (path.includes("export-options") && options.failExport) throw new Error("offline");
       if (path.includes("export-options")) return Response.json(data.exportOptions);
       if (path.includes("/export?")) return new Response("record");
       if (path.endsWith("/lookups")) return Response.json(data.lookups);
@@ -205,8 +207,25 @@ export async function record(root: ParentNode) {
     .toBeTruthy();
   return root.querySelector("dashboard-hours-record")!;
 }
+export function expectDecisionFooter(day: ParentNode, href: string) {
+  const footer = day.querySelector("wt-form-actions")!;
+  const labels = [...footer.querySelectorAll("wt-button")].map((button) =>
+    button.textContent?.trim(),
+  );
+  expect(labels.sort()).toEqual(["Close", "Go to Approvals"]);
+  const decision = footer.querySelector<HTMLElement>(`[href="${href}"]`)!;
+  expect(decision.textContent?.trim()).toBe("Go to Approvals");
+  expect(
+    day.querySelector("[data-edit-day], [data-approve], [data-decline], [data-approve-day]"),
+  ).toBeNull();
+  return decision;
+}
+
 export async function openDay(root: ParentNode, date = "2026-01-05") {
   const view = await record(root);
   await click(view.shadowRoot!, `[data-fix="${date}"]`);
-  await expect.poll(() => root.querySelector("[data-day]")).toBeTruthy();
+  const dialog = () => root.querySelector("workforce-hours-day-dialog");
+  await expect.poll(() => dialog()?.open).toBe(true);
+  await dialog()!.updateComplete;
+  return dialog()!.shadowRoot!;
 }

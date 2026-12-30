@@ -21,6 +21,10 @@ export const catalanHours = {
   "attendance_export.unavailable":
     "L’exportació del registre de jornada no està disponible en aquest local.",
   "attendance_export.options_load_failed": "No s’han pogut carregar les opcions d’exportació.",
+  "hours.open_mine": "Obre Les meves hores",
+  "hours.pending_sick_leave": "Baixa pendent d’aprovació",
+  "hours.pending_holiday": "Vacances pendents d’aprovació",
+  "hours.go_to_approvals": "Ves a Aprovacions",
   "hours.tab": "Hores",
   "hours.refresh": "Actualitza",
   "hours.window": "Període",
@@ -169,6 +173,7 @@ export const catalanHours = {
 };
 
 export const valencianHours = {
+  "hours.open_mine": "Obri Les meues hores",
   "attendance_export.invalid_date": hoursText("ca-ES-valencia", "attendance.date_required"),
   "approvals.decline_swap": "Vols rebutjar este canvi de torn?",
   "approvals.remove_one": "Torn que es llevarà:",

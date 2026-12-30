@@ -176,7 +176,7 @@ export function projectAttendanceInboxWork(
 }
 export async function readAttendanceDay(
   tx: Transaction,
-  scope: { personId: string; date: string },
+  scope: { personId: string; date: string; manager?: boolean },
   policy: PaidBreakPolicy | null = null,
 ): Promise<AttendanceDayView> {
   requireId(scope.personId);
@@ -223,7 +223,9 @@ export async function readAttendanceDay(
   const pending = items.filter(
     (item) =>
       requestDay(item) === scope.date &&
-      (item.status === "waiting-manager" || item.status === "disputed"),
+      (item.status === "waiting-manager" ||
+        item.status === "disputed" ||
+        (scope.manager && item.status === "waiting-worker")),
   );
   if (pending.length) {
     const compare = comparisonsForPerson(entries, policy);
