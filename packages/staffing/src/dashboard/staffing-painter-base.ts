@@ -20,6 +20,7 @@ import {
   type CalendarViewHost,
 } from "@waitron/dashboard-kit";
 import {
+  submitOnEnter,
   draftScopeFor,
   saveActionState,
   type DraftScope,
@@ -586,6 +587,10 @@ export abstract class StaffingPainterBase<
             size="compact"
             heading=${tf(edit.index === undefined ? "staffing.grid.add_day" : "staffing.grid.change_day", { day: edit.column.label })}
             .beforeClose=${this.beforeBlockClose}
+            @keydown=${(event: KeyboardEvent) => {
+              if (event.target instanceof HTMLElement && event.target.matches("wt-number-stepper"))
+                submitOnEnter(event, this.renderRoot.querySelector("[data-test=apply-hours]"));
+            }}
             @wt-close=${(e: Event) => {
               e.stopPropagation();
               this.closeBlock();

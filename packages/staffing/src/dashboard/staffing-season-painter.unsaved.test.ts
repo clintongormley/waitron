@@ -244,3 +244,25 @@ it.each(["escape", "cancel"] as const)(
     expect(grid(painter).days.get("2")).toEqual([headChef]);
   },
 );
+
+it("Enter opens a block and saves a changed count back to the focused block", async () => {
+  const painter = await mount();
+  const root = grid(painter).shadowRoot!;
+  const block = root.querySelector<HTMLElement>('.day[data-column="2"] button.block')!;
+  block.focus();
+  await userEvent.keyboard("{Enter}");
+  await settle(painter);
+  const input = editor(painter)
+    .querySelector("wt-number-stepper")!
+    .shadowRoot!.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(editor(painter).open).toBe(true);
+  await addOne(painter);
+  input.focus();
+  await userEvent.keyboard("{Enter}");
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([{ ...headChef, headcount: 2 }]);
+  expect(editor(painter)).toBeNull();
+  expect(root.activeElement).toBe(block);
+});
