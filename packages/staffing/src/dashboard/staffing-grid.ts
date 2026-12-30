@@ -81,6 +81,7 @@ function drawnSpan(
 export class StaffingGrid extends LitElement {
   static override styles = [periodColourStyles, paintGridStyles, staffingGridStyles];
 
+  @property({ attribute: false }) editBlock?: (column: StaffingColumn, index: number) => void;
   /** Kept stable between renders: the copy chooser reads them while it is open. */
   @property({ attribute: false }) columns: readonly StaffingColumn[] = [];
   /** A null day follows the season. */
@@ -354,6 +355,11 @@ export class StaffingGrid extends LitElement {
 
   async #select(key: string, index: number, trigger: HTMLElement): Promise<void> {
     if (this.#stroke.takeDraggedClick() || this.#takeDroppedClick()) return;
+    if (this.editBlock)
+      return this.editBlock(
+        this.columns.find((c) => c.key === key)!,
+        index,
+      );
     const block = this.#day(key)[index]!;
     this.picked = { key, index, block };
     trigger.focus();
@@ -414,7 +420,7 @@ export class StaffingGrid extends LitElement {
     if (related instanceof Node && (related === owner || this.menu.contains(related))) return;
     this.#unpick();
   }
-  async #focusAfter(key: string, index: number): Promise<void> {
+  async focusAfter(key: string, index: number): Promise<void> {
     await this.updateComplete;
     const column = this.renderRoot.querySelector<HTMLElement>(`.day[data-column="${key}"]`);
     (column?.querySelector<HTMLElement>(`button.block[data-index="${index}"]`) ?? column)?.focus();
@@ -460,12 +466,12 @@ export class StaffingGrid extends LitElement {
     if (this.picked?.key === selected.key && this.picked.index === selected.index)
       this.picked = { ...this.picked, block: blocks[selected.index]! };
     this.#emit(selected.key, blocks);
-    void this.#focusAfter(selected.key, selected.index);
+    void this.focusAfter(selected.key, selected.index);
   }
   #cancel(): void {
     const selected = this.selected!;
     this.#closeOwn();
-    void this.#focusAfter(selected.key, selected.index);
+    void this.focusAfter(selected.key, selected.index);
   }
   #setRole(staffRoleId: string): void {
     if (this.draft !== null) this.draft = { ...this.draft, staffRoleId };
@@ -481,9 +487,12 @@ export class StaffingGrid extends LitElement {
     return headcount;
   }
   #deleteAt(key: string, index: number): void {
-    const day = deleteBlock(this.#day(key), index);
+    const day = deleteBlock(
+      this.#value(key) ?? copyBlocks(this.#shownBlocks(key), this.#cutover(key)),
+      index,
+    );
     this.#emit(key, day);
-    void this.#focusAfter(key, Math.min(index, day.length - 1));
+    void this.focusAfter(key, Math.min(index, day.length - 1));
   }
   #onBlockKeydown(event: KeyboardEvent, key: string, index: number): void {
     if (!isDeleteKey(event)) return;
@@ -539,7 +548,7 @@ export class StaffingGrid extends LitElement {
     const title = `${column.label}, ${this.#formatBlock(block).spokenText}`;
     // The name ends with the drawn text as one run, so a spoken command naming it matches (WCAG 2.5.3).
     const label = `${title}: ${this.#drawn(block).filter(Boolean).join(" ")}`;
-    if (this.readOnly || inherited)
+    if (this.readOnly || (inherited && !this.editBlock))
       return html`<div
         class=${inherited ? "block inherited" : "block"}
         role="img"
@@ -555,7 +564,7 @@ export class StaffingGrid extends LitElement {
     const picked = this.picked?.key === column.key && this.picked.index === index;
     return html`<button
       type="button"
-      class="block"
+      class=${inherited ? "block inherited" : "block"}
       data-index=${index}
       data-colour=${colour ?? nothing}
       aria-label=${label}

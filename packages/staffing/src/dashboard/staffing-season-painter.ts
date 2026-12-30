@@ -255,6 +255,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     const invalid = this.invalidColumns(read, shown);
     return html`<staffing-grid
       .target=${`${this.seasonId}/${shown}`}
+      .editBlock=${this.editBlock}
       .columns=${columns}
       .days=${this.draft.get(shown) ?? NOTHING_BY_KEY}
       .guides=${this.guides(read.guides[shown], columns)}

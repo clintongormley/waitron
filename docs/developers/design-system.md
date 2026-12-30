@@ -2987,7 +2987,7 @@ Pass `days` with a key, a short label, a spoken name including the hours and a l
 blocks. Count each block’s start and end in minutes from the business day’s start.
 Set `selected` to the current key. When you receive `day-pick`, use `event.detail` as the new key.
 
-Import `hoursFields` from the same package for From and To. Pass the draft times, the business day’s
+Import `hoursFields` from the same package for From and To. Include `addHoursStyles` in your editor’s styles to put both fields on one line. Pass the draft times, the business day’s
 start, the error for To and a callback that receives `startsAt` or `endsAt` and the chosen time.
 By default you can choose the business day’s boundary even at 06:10. Pass `{ quartersOnly: true }`
 as the fifth argument to offer only quarter hours. For a day starting at 06:10, the earliest start

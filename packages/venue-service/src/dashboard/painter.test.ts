@@ -1,6 +1,6 @@
 import { hoursActions } from "./paint-hours-dialog.js";
 import { render } from "lit";
-import { hoursFields } from "./paint-grid-add-hours.js";
+import { hoursFields, addHoursStyles } from "./paint-grid-add-hours.js";
 import { PainterDayStrip } from "./painter-day-strip.js";
 import { describe, expect, it } from "vitest";
 import * as painter from "@waitron/venue-service/painter";
@@ -32,6 +32,7 @@ describe("@waitron/venue-service/painter", () => {
       PainterDayStrip,
       PainterDayList: expect.any(Function),
       hoursFields,
+      addHoursStyles,
       hoursActions,
       stepAt,
       stepMinuteAt,

@@ -156,23 +156,23 @@ it("draws each date's scale and inherited blocks from its own business-day start
   }
 });
 
-it("shows inherited blocks only while the date follows, with no edit controls", async () => {
+it("shows inherited blocks only while the date follows, and lets staff edit them", async () => {
   const read = specialDayStaffing();
   const dates = read.areas[0]!.dates;
   dates[0]!.seasonBlocks = [sous];
   dates[1]!.seasonBlocks = [{ ...headChef, startsAt: "06:00" }];
   const { painter } = await mount({ read: async () => read });
   const inherited = (key: string) =>
-    grid(painter).shadowRoot!.querySelector(`.day[data-column="${key}"] [role=img]`);
+    grid(painter).shadowRoot!.querySelector(`.day[data-column="${key}"] button.inherited`);
   expect(inherited("eve")).toBeNull();
   expect(inherited("day")?.getAttribute("aria-label") ?? "").toContain("Head chef");
   const note = grid(painter).shadowRoot!.querySelector(".follows")!;
   expect(note.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     inherited("day")!.getBoundingClientRect().top,
   );
-  expect(
-    grid(painter).shadowRoot!.querySelector('.day[data-column="day"] button.block'),
-  ).toBeNull();
+  expect(grid(painter).shadowRoot!.querySelector('.day[data-column="day"] button.block')).toBe(
+    inherited("day"),
+  );
   await paint(painter, "eve", null);
   expect(inherited("eve")?.getAttribute("aria-label") ?? "").toContain("Sous chef");
   await paint(painter, "day", []);
@@ -1067,21 +1067,23 @@ it("reads the staff roles again when a role changes, not when a person does", as
 
 it("the block editor's Save reaches the special day's draft", async () => {
   const { painter } = await mount();
-  const editor = grid(painter).shadowRoot!.querySelector<HTMLElement>(".menu")!;
+
   await userEvent.click(
     grid(painter).shadowRoot!.querySelector<HTMLElement>(
       '.day[data-column="eve"] button.block[data-index="0"]',
     )!,
   );
   await grid(painter).updateComplete;
-  expect(editor.matches(":popover-open")).toBe(true);
+  await settle(painter);
+  const editor = root(painter).querySelector("wt-modal")!;
+  expect(editor.open).toBe(true);
   expect(saveButton(painter).disabled).toBe(true);
   editor
     .querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("wt-number-stepper")!
     .shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!
     .click();
   await settle(painter);
-  editor.querySelector<HTMLElement>('[data-test="save-block"]')!.click();
+  editor.querySelector<HTMLElement>('[data-test="apply-hours"]')!.click();
   await settle(painter);
   expect(grid(painter).days.get("eve")).toEqual([{ ...headChef, headcount: 2 }]);
   expect(saveButton(painter).disabled).toBe(false);
@@ -1257,4 +1259,47 @@ it("keeps keyboard focus on Try again if staffing alone fails again", async () =
   await userEvent.keyboard("{Enter}");
   await settle(painter);
   expect(root(painter).activeElement === retry()).toBe(true);
+});
+
+it("the block window retains inherited neighbours at both ends of a move", async () => {
+  const data = specialDayStaffing();
+  const neighbour = { ...sous, startsAt: "09:00" };
+  for (const [i, blocks] of [
+    [0, [neighbour, headChef]],
+    [2, [sous]],
+  ] as const) {
+    Object.assign(data.areas[i]!.dates[0]!, { blocks: null, seasonBlocks: blocks });
+  }
+  const save = vi.fn(async () => {});
+  const { painter } = await mount({ read: async () => data, save });
+  const button = grid(painter).shadowRoot!.querySelector<HTMLElement>(
+    "button.block[data-index='1']",
+  );
+  expect(button).toBeTruthy();
+  button!.click();
+  await settle(painter);
+  root(painter)
+    .querySelector("wt-modal [name=area]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:st-kitchen" } }));
+  await settle(painter);
+  byTest(painter, "apply-hours")!.click();
+  await settle(painter);
+  expect(picker(painter).value).toBe("station:st-kitchen");
+  saveButton(painter).click();
+  await settle(painter);
+  expect(save).toHaveBeenCalledWith("xmas", [
+    { area: { kind: "department", id: "dep-restaurant" }, dateId: "eve", blocks: [neighbour] },
+    { area: { kind: "station", id: "st-kitchen" }, dateId: "eve", blocks: [sous, headChef] },
+  ]);
+});
+
+it("Delete on an inherited block keeps the rest of the date", async () => {
+  const data = specialDayStaffing();
+  data.areas[0]!.dates[1]!.seasonBlocks = [headChef, sous];
+  const { painter } = await mount({ read: async () => data });
+  grid(painter)
+    .shadowRoot!.querySelector("button.inherited")!
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+  await settle(painter);
+  expect(grid(painter).days.get("day")).toEqual([sous]);
 });

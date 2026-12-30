@@ -189,6 +189,12 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     return this.dateColumns.columns;
   }
 
+  protected override inherited(area: string, key: string) {
+    return this.read!.areas.find((a) => areaKey(a.area) === area)!.dates.find(
+      (d) => d.dateId === key,
+    )!.seasonBlocks;
+  }
+
   private content(read: SpecialDayStaffing | undefined, shown: string, chosen: string | undefined) {
     if (!read) return this.loadingFeedback();
     if (!read.areas.length)
@@ -204,6 +210,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     return html`<staffing-grid
       followable
       .target=${`${this.specialDayId}/${shown}`}
+      .editBlock=${this.editBlock}
       .columns=${columns}
       .days=${this.draft.get(shown) ?? NOTHING_BY_KEY}
       .seasonBlocks=${new Map(area.dates.map(({ dateId, seasonBlocks }) => [dateId, seasonBlocks]))}

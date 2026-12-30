@@ -175,16 +175,15 @@ it("an edit kept while the painter is put back in a later task still asks before
   expect(unload()).toBe(true);
 });
 
-const editor = (painter: StaffingSeasonPainter) =>
-  grid(painter).shadowRoot!.querySelector<HTMLElement>(".menu")!;
+const editor = (painter: StaffingSeasonPainter) => painter.shadowRoot!.querySelector("wt-modal")!;
 /** Clicks the head chef's block on Tuesday, which opens the grid's block editor on it. */
 async function openEditor(painter: StaffingSeasonPainter) {
   const block = grid(painter).shadowRoot!.querySelector<HTMLElement>(
     '.day[data-column="2"] button.block[data-index="0"]',
   )!;
   await userEvent.click(block);
-  await grid(painter).updateComplete;
-  expect(editor(painter).matches(":popover-open")).toBe(true);
+  await settle(painter);
+  expect(editor(painter).open).toBe(true);
 }
 async function addOne(painter: StaffingSeasonPainter) {
   editor(painter)
@@ -194,28 +193,52 @@ async function addOne(painter: StaffingSeasonPainter) {
   await settle(painter);
 }
 
-it("a block editor's unsaved change asks nothing: Save stays quiet, the page has no leave warning, and Cancel closes the painter at once", async () => {
+it("the block editor protects its own changes while the week stays clean", async () => {
   const painter = await mount();
   await openEditor(painter);
   await addOne(painter);
   expect(frameButton(painter, "save").disabled).toBe(true);
-  expect(unload()).toBe(false);
-  expect(editor(painter).matches(":popover-open")).toBe(true);
-  const close = closed(painter);
-  frameButton(painter, "cancel").click();
-  await close;
-  await expect.poll(() => app.open.mock.calls.length).toBe(1);
-  expect(question().open).toBe(false);
+  expect(unload()).toBe(true);
+  const leaving = editor(painter).requestClose("escape");
+  await choose("keep");
+  expect(await leaving).toBe(false);
+  expect(editor(painter).open).toBe(true);
+  expect(app.open).not.toHaveBeenCalled();
 });
 
 it("the block editor's Save becomes a painter edit that asks before leaving", async () => {
   const painter = await mount();
   await openEditor(painter);
   await addOne(painter);
-  editor(painter).querySelector<HTMLElement>('[data-test="save-block"]')!.click();
+  editor(painter).querySelector<HTMLElement>('[data-test="apply-hours"]')!.click();
   await settle(painter);
   expect(grid(painter).days.get("2")).toEqual([{ ...headChef, headcount: 2 }]);
   expect(frameButton(painter, "save").variant).toBe("primary");
   expect(frameButton(painter, "save").disabled).toBe(false);
   expect(unload()).toBe(true);
 });
+
+it.each(["escape", "cancel"] as const)(
+  "discarding a move in the block window with %s leaves the week clean",
+  async (reason) => {
+    const painter = await mount();
+    grid(painter).shadowRoot!.querySelector<HTMLElement>("button.block")!.click();
+    await settle(painter);
+    const modal = painter.shadowRoot!.querySelector("wt-modal");
+    expect(modal?.open).toBe(true);
+    modal!
+      .querySelector("[name=area]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:st-kitchen" } }));
+    await settle(painter);
+    expect(unload()).toBe(true);
+    const done = new Promise<void>((resolve) =>
+      modal!.addEventListener("wt-close", () => resolve(), { once: true }),
+    );
+    const leaving = modal!.requestClose(reason);
+    if (reason === "escape") await choose("discard");
+    expect(await leaving).toBe(true);
+    await done;
+    expect(unload()).toBe(false);
+    expect(grid(painter).days.get("2")).toEqual([headChef]);
+  },
+);

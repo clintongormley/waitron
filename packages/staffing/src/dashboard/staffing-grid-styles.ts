@@ -99,6 +99,8 @@ export const staffingGridStyles = css`
     background: var(--wt-color-surface);
     border: 1px dashed var(--wt-color-border);
     color: var(--wt-color-text);
+  }
+  div.block.inherited {
     pointer-events: none;
   }
   .block.inherited::after {

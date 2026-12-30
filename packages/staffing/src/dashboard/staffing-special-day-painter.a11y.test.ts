@@ -102,7 +102,9 @@ const states: Record<string, () => Promise<void>> = {
     const grid = shadow(el).querySelector("staffing-grid")!;
     await grid.updateComplete;
     expect(grid.days.get("eve")).toBeNull();
-    expect(grid.shadowRoot!.querySelector('.day[data-column="eve"] [role=img]')).not.toBeNull();
+    expect(
+      grid.shadowRoot!.querySelector('.day[data-column="eve"] button.inherited'),
+    ).not.toBeNull();
   },
   "staff role dialog": async () => {
     const el = await painter();

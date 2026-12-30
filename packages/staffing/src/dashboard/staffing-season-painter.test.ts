@@ -1324,3 +1324,29 @@ it("keeps the editor open for a deleted season after saving", async () => {
   );
   expect(painter.missing).not.toHaveBeenCalled();
 });
+
+it("the block window stages a move and saves both areas together", async () => {
+  const save = vi.fn(async () => {});
+  const { painter } = await mount({ save });
+  grid(painter).shadowRoot!.querySelector<HTMLElement>("button.block")!.click();
+  await settle(painter);
+  const modal = root(painter).querySelector("wt-modal");
+  expect(modal?.heading).toBe("Change staffing on Tuesday");
+  const from = modal!.querySelector("[name=from]")!.getBoundingClientRect();
+  const to = modal!.querySelector("[name=to]")!.getBoundingClientRect();
+  expect(to.left).toBeGreaterThan(from.right);
+  modal!
+    .querySelector("[name=area]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:st-kitchen" } }));
+  await settle(painter);
+  byTest(painter, "apply-hours")!.click();
+  await settle(painter);
+  expect(picker(painter).value).toBe("station:st-kitchen");
+  expect(save).not.toHaveBeenCalled();
+  saveButton(painter).click();
+  await settle(painter);
+  expect(save).toHaveBeenCalledWith("winter", [
+    { area: { kind: "department", id: "dep-restaurant" }, weekday: 2, blocks: [] },
+    { area: { kind: "station", id: "st-kitchen" }, weekday: 2, blocks: [headChef] },
+  ]);
+});

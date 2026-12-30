@@ -24,12 +24,18 @@ import {
   type LeaveCoordinator,
 } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { addHoursStyles } from "@waitron/venue-service/painter";
 import { RetryFocus, painterViewSwitch } from "@waitron/venue-service/dashboard/painter-parts";
-import { areaKey, roleWorksIn, type AreaRef } from "../slots.js";
+import { areaKey, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
 import type { StaffRole } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import { columnErrorsKeeper, guidesKeeper, staffRoleDialog } from "./painter-parts.js";
-import { t } from "./strings.js";
+import { t, tf } from "./strings.js";
+import { blockFields } from "./staffing-block-dialog.js";
+import type { StaffingColumn } from "./staffing-grid.js";
+import { copyBlocks, sameBlock, moveBlock, deleteBlock, changeBlock } from "../block-model.js";
+import type { LeaveReason } from "@waitron/ui";
+type BlockDraft = StaffingBlock & { area: string };
 
 interface Refused {
   message: string;
@@ -39,11 +45,11 @@ interface Refused {
 }
 
 export abstract class StaffingPainterBase<
-  R extends { areas: { area: AreaRef }[] },
-  D extends Map<string, unknown>,
+  R extends { cutover: string; areas: { area: AreaRef; name: string }[] },
+  D extends Map<string, Map<string, StaffingBlock[] | null>>,
   E,
 > extends LitElement {
-  static readonly loadingStyles = [firstReadNoticeStyles, emptyReadMessageStyles];
+  static readonly loadingStyles = [firstReadNoticeStyles, emptyReadMessageStyles, addHoursStyles];
 
   constructor() {
     super();
@@ -128,6 +134,7 @@ export abstract class StaffingPainterBase<
   }
 
   override disconnectedCallback(): void {
+    this.closeBlock();
     this.#stopFirstRead?.();
     this.scope?.dispose();
     this.scope = undefined;
@@ -182,6 +189,7 @@ export abstract class StaffingPainterBase<
     this.firstRead = "quiet";
     if (this.readFor !== id) {
       this.#stopFirstRead = watchFirstRead((stage) => (this.firstRead = stage));
+      this.closeBlock();
       this.generation = {};
       this.readFor = id;
       this.read = undefined;
@@ -318,7 +326,124 @@ export abstract class StaffingPainterBase<
     return roles.some(({ id }) => id === this.chosen) ? this.chosen : roles[0]?.id;
   }
 
+  @state() private block?: {
+    column: StaffingColumn;
+    index: number;
+    original: BlockDraft;
+    draft: BlockDraft;
+    leave: ReturnType<typeof draftScopeFor<BlockDraft>>;
+  };
+
+  protected inherited?(area: string, key: string): StaffingBlock[];
+
+  private blocks(area: string, column: StaffingColumn) {
+    const day = this.draft.get(area)!.get(column.key);
+    return day === null
+      ? copyBlocks(this.inherited!(area, column.key), column.cutover!)
+      : (day ?? []);
+  }
+
+  protected readonly editBlock = (column: StaffingColumn, index: number) => {
+    if (this.readOnly || this.saving) return;
+    const area = this.areaShown(this.read!);
+    const original = { ...this.blocks(area, column)[index]!, area };
+    const draft = { ...original };
+    const leave = draftScopeFor(this, {
+      id: {},
+      parent: this.scope?.id,
+      current: () => draft,
+      snapshot: (v) => ({ ...v }),
+      equal: (a, b) => a.area === b.area && sameBlock(a, b),
+      restore: (v) => {
+        Object.assign(draft, v);
+        this.requestUpdate();
+      },
+    });
+    leave.scope.commit(original);
+    this.block = { column, index, original, draft, leave };
+  };
+
+  private closeBlock() {
+    this.block?.leave.scope.dispose();
+    this.block = undefined;
+  }
+
+  private async applyBlock(remove: boolean) {
+    const { column, index, original, draft } = this.block!;
+    const source = this.blocks(original.area, column);
+    const { area, ...value } = draft;
+    const target = remove ? original.area : area;
+    const next = this.copyDraft(this.draft);
+    let at: number;
+    if (target !== original.area) {
+      const moved = moveBlock(source, index, this.blocks(target, column), value);
+      next.get(original.area)!.set(column.key, moved.source);
+      next.get(target)!.set(column.key, moved.destination);
+      at = moved.destination.length - 1;
+    } else {
+      const day = remove ? deleteBlock(source, index) : changeBlock(source, index, value);
+      next.get(target)!.set(column.key, day);
+      at = Math.min(index, day.length - 1);
+    }
+    if (
+      this.refused?.column === column.key &&
+      (this.refused.area === original.area || this.refused.area === target)
+    )
+      this.refused = undefined;
+    this.draft = next;
+    this.scope?.changed();
+    this.pick(target);
+    this.closeBlock();
+    await this.updateComplete;
+    await this.renderRoot.querySelector("staffing-grid")?.focusAfter(column.key, at);
+  }
+
+  private readonly beforeBlockClose = async (reason: LeaveReason) => {
+    const { scope, coordinator } = this.block!.leave;
+    return (
+      !coordinator ||
+      (await coordinator.request({ scopes: [scope.id], reason, proceed() {} })) === "proceeded"
+    );
+  };
+
   protected roleDialog(area: AreaRef | undefined) {
+    const edit = this.block;
+    if (edit) area = this.read!.areas.find((a) => areaKey(a.area) === edit.draft.area)?.area;
+    const update = () => {
+      edit!.leave.scope.changed();
+      this.requestUpdate();
+    };
+    return html`${
+      edit
+        ? html`<wt-modal
+            open
+            size="compact"
+            heading=${tf("staffing.grid.change_day", { day: edit.column.label })}
+            .beforeClose=${this.beforeBlockClose}
+            @wt-close=${(e: Event) => {
+              e.stopPropagation();
+              this.closeBlock();
+            }}
+          >
+            ${blockFields(
+              edit.draft,
+              edit.original,
+              this.read!.areas,
+              this.staffRoles,
+              () => {
+                this.dialogOpen = true;
+              },
+              update,
+              edit.column.cutover ?? this.read!.cutover,
+              (remove) => void this.applyBlock(remove),
+            )}
+          </wt-modal>`
+        : nothing
+    }
+    ${this.renderRole(area, edit?.draft, update)}`;
+  }
+
+  private renderRole(area: AreaRef | undefined, draft: BlockDraft | undefined, update: () => void) {
     return this.readOnly
       ? nothing
       : staffRoleDialog(
@@ -330,11 +455,13 @@ export abstract class StaffingPainterBase<
           (saved) => {
             if (!this.staffRoles.some(({ id }) => id === saved.id))
               this.staffRoles = [...this.staffRoles, saved].sort(compareNamedLabels);
-            if (area && roleWorksIn(saved.worksIn, area)) this.chosen = saved.id;
+            if (draft) update();
+            else if (area && roleWorksIn(saved.worksIn, area)) this.chosen = saved.id;
           },
           () => {
             this.dialogOpen = false;
           },
+          draft,
         );
   }
 }
