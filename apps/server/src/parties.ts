@@ -37,7 +37,6 @@ import {
 } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 import type { Logger } from "./logger.js";
-import type { TakenOff } from "./reopening-take-offs.js";
 import { enqueuePartyNameChange } from "./kitchen-ticket-corrections.js";
 import { floorDeletionFor } from "./floor-delete.js";
 import { bookingTableOffLayout } from "./booking-floor-layout.js";
@@ -116,8 +115,6 @@ export interface PartyBill {
   /** Its pending discounts; none on a settled or abandoned bill. */
   discounts: PendingDiscountView[];
   setMenuCopies: ServedSetMenuCopy[];
-  /** What came off its receipt since it was last reopened, oldest first; absent with nothing. */
-  takenOff?: TakenOff[];
   revision: number;
   invoiceType: "F1" | "F2";
   invoiceDelivery?: BillInvoiceDelivery;

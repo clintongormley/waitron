@@ -16,6 +16,13 @@ import { readTakeOffs, type TakenOff } from "./reopening-take-offs.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { TradingContext } from "./trading-context.js";
 
+type TillPartyBill = PartyBill &
+  PartyBillReopen & {
+    wholeOverpaid?: string;
+    /** What came off its receipt since it was last reopened, oldest first; absent with nothing. */
+    takenOff?: TakenOff[];
+  };
+
 /** {@link readPartyBills} as `GET /api/parties/:id/bills` answers it: with each bill's unsent
  * amount, whether a booking's payment waits at the party, each bill's reopening, and what a
  * settled bill still owes or was paid over. */
@@ -25,7 +32,7 @@ export async function readTillPartyBills(
   cfg: TradingContext,
   log: Logger,
   partyId: string,
-): Promise<(PartyBill & PartyBillReopen & { wholeOverpaid?: string })[]> {
+): Promise<TillPartyBill[]> {
   const read = await readPartyBills(tx, partyId, log);
   const offered = (bill: { status: string }) => bill.status === "open" || bill.status === "placed";
   const waits =
