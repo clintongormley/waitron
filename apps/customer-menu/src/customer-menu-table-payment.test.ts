@@ -243,6 +243,21 @@ it("keeps one balance while the first round waits for a waiter and after accepta
   expect(article.element().querySelector("[data-pay-received]")).toHaveTextContent("Paid €8.00");
 });
 
+it("shows the excess while a covered round waits for a waiter", async () => {
+  const { read, respond, show, order } = await payFirstBasket();
+  order.state = "waiting";
+  read.mockImplementation(async (url, init) => respond(url, init));
+  await show(true, { total: "8.00", paid: "10.00", owed: "0.00" });
+  await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  const article = page.getByRole("article");
+  await expect.element(article).toBeVisible();
+  expect([...article.element().querySelectorAll(".balance dd")].map((d) => d.textContent)).toEqual([
+    "€8.00",
+    "€10.00",
+    "€2.00",
+  ]);
+});
+
 it("sends a covered first round without asking for payment", async () => {
   const { show } = await payFirstBasket();
   await show(false, { total: "8.00", paid: "10.00", owed: "0.00" });
