@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
 import { userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
@@ -19,6 +19,7 @@ import {
   settle,
   specialDayApi,
   storedDay,
+  widePainter,
   type SpecialDayAnswers,
   type Write,
 } from "../testing/special-day-painter-fixture.js";
@@ -29,6 +30,7 @@ import {
 } from "../testing/clock-change-conflict.js";
 
 let painter: SpecialDayPainter | undefined;
+beforeAll(widePainter);
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   painter?.remove();

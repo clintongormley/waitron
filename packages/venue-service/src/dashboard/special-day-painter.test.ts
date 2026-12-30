@@ -1,5 +1,5 @@
 import { GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, applyTokens, setHelpMode } from "@waitron/ui";
@@ -19,6 +19,7 @@ import {
   settle,
   specialDayApi,
   storedDay,
+  widePainter,
   type SpecialDayAnswers,
   type Write,
 } from "../testing/special-day-painter-fixture.js";
@@ -30,6 +31,7 @@ import {
 } from "../testing/clock-change-conflict.js";
 
 let painter: SpecialDayPainter | undefined;
+beforeAll(widePainter);
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   setHelpMode(false);
@@ -242,23 +244,37 @@ describe("a stored special day", () => {
     expect(saveButton(painter).disabled).toBe(true);
   });
 
-  it.each([1280, 390])(
+  it.each([1280, 390, 360])(
     "Delete sits after Cancel with the danger look, and Save stands alone at the end (%i px)",
     async (width) => {
       const old = [window.innerWidth, window.innerHeight];
       try {
+        if (width === 360) setLocale("es");
         await page.viewport(width, 844);
         const { painter } = await mount();
         const bar = frame(painter).shadowRoot!;
         const remove = part<HTMLElement & { variant: string }>(painter, "delete")!;
         expect(remove.variant).toBe("danger");
+        if (width === 360) {
+          expect(remove.textContent!.trim()).toBe("Eliminar día especial");
+          for (const action of [
+            frameButton(painter, "cancel"),
+            remove,
+            frameButton(painter, "save"),
+          ])
+            expect(
+              getComputedStyle(action.shadowRoot!.querySelector("button")!).paddingInline,
+            ).toBe("8px");
+        }
         const [quit, at, keep] = [
           bar.querySelector("[data-test=cancel]")!.getBoundingClientRect(),
           remove.getBoundingClientRect(),
           bar.querySelector("[data-test=save]")!.getBoundingClientRect(),
         ];
         expect(quit.right).toBeLessThanOrEqual(at.left);
-        expect(keep.left - at.right).toBeGreaterThanOrEqual(16);
+        if (width === 360) expect(Math.round(keep.left - at.right)).toBeGreaterThanOrEqual(12);
+        else expect(keep.left - at.right).toBeGreaterThanOrEqual(16);
+        if (width < 720) expect(at.left - quit.right).toBe(8);
         for (const [x, y] of [
           [quit, at],
           [at, keep],
@@ -1061,7 +1077,7 @@ describe("Delete", () => {
   it("in Spanish the bar's button, the heading and the confirm button share one verb", async () => {
     setLocale("es");
     const { painter } = await mount();
-    expect(part(painter, "delete")!.textContent!.trim()).toBe("Eliminar");
+    expect(part(painter, "delete")!.textContent!.trim()).toBe("Eliminar día especial");
     part(painter, "delete")!.click();
     await settle(painter);
     await dialog(painter)!.updateComplete;
@@ -1351,6 +1367,21 @@ it("scrolls the painting hint with the phone date picker while keeping Save in v
   }
 });
 
+it("lets staff open a saved day's details on a sideways phone", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(844, 390);
+    const { painter } = await mount();
+    const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
+    expect(details.open).toBe(false);
+    await userEvent.click(details.shadowRoot!.querySelector("button")!);
+    await details.whenSettled();
+    expect(painter.shadowRoot!.querySelector("wt-input[name=name]")!.checkVisibility()).toBe(true);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
 it("folds a stored day's details on a phone and opens them for a name refusal", async () => {
   const previous = [window.innerWidth, window.innerHeight] as const;
   try {
@@ -1382,12 +1413,15 @@ it("folds a stored day's details on a phone and opens them for a name refusal", 
   }
 });
 
-it("starts a new dated day on the phone with room for its grid and no early error", async () => {
+it("starts a new dated day on the phone with its details open and no early error", async () => {
   const previous = [window.innerWidth, window.innerHeight] as const;
   try {
     await page.viewport(390, 844);
     const { painter } = await mount({ specialDayId: null, date: "2026-12-14" });
     const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
+    expect(details.open).toBe(true);
+    details.shadowRoot!.querySelector("button")!.click();
+    await details.whenSettled();
     expect(details.open).toBe(false);
     expect(details.heading).toBe("Add a name · 14 Dec");
     const heading = details.shadowRoot!.querySelector('[part="heading"]')!;
@@ -2019,7 +2053,7 @@ describe("the heading names the day, says it is a special day and lists its date
     expect(frame(painter).heading).toBe("Christmas dinners: día especial, 14–⁠15 dic, 25 dic");
   });
 
-  it("a day of five scattered dates at 390 px wraps its heading and keeps ✕, Cancel, Delete and Save on screen", async () => {
+  it("a day of five scattered dates at 390 px keeps its dates in the summary and ✕, Cancel, Delete and Save on screen", async () => {
     const old = [window.innerWidth, window.innerHeight];
     try {
       await page.viewport(390, 844);
@@ -2029,10 +2063,11 @@ describe("the heading names the day, says it is a special day and lists its date
         },
       });
       const title = titleOf(painter);
-      expect(title.textContent).toBe(
-        "Christmas dinners: special day, 1 Dec, 3 Dec, 5 Dec, 7 Dec, 9 Dec",
+      expect(title.textContent).toBe("Edit special day");
+      expect(painter.shadowRoot!.querySelector("wt-disclosure")!.heading).toBe(
+        "Christmas dinners · 1 Dec, 3 Dec, 5 Dec, 7 Dec, 9 Dec",
       );
-      expect(lines(title).length).toBeGreaterThan(1);
+      expect(lines(title)).toHaveLength(1);
       expect(brokenWords(title)).toEqual([]);
       for (const each of [
         frameButton(painter, "dismiss"),

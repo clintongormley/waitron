@@ -113,6 +113,7 @@ const en = {
   "calendar.area_required":
     "{year}: only official holidays for the whole province are shown until you choose the holiday area here.",
   "special.new": "Add special day",
+  "special.delete_day": "Delete special day",
   "special.add_name": "Add a name",
   "special.edit": "Edit special day",
   "special.dates": "Dates",
@@ -1194,6 +1195,7 @@ const es: Record<keyof typeof en, string> = {
   "calendar.area_required":
     "{year}: solo se muestran los festivos oficiales de toda la provincia hasta que elijas aquí la zona de festivos.",
   "special.new": "Añadir día especial",
+  "special.delete_day": "Eliminar día especial",
   "special.add_name": "Añadir un nombre",
   "special.edit": "Editar día especial",
   "special.dates": "Fechas",
@@ -2531,6 +2533,7 @@ const ca = {
   "calendar.area_required":
     "{year}: fins que triïs aquí la zona de festius, només es mostren els festius oficials de tota la província.",
   "special.new": "Afegeix un dia especial",
+  "special.delete_day": "Elimina el dia especial",
   "special.add_name": "Afegeix un nom",
   "special.edit": "Edita el dia especial",
   "special.dates": "Dates",
@@ -3437,6 +3440,7 @@ const valencian = {
   "calendar.area_required":
     "{year}: fins que tries ací la zona de festius, només es mostren els festius oficials de tota la província.",
   "special.new": "Afig un dia especial",
+  "special.delete_day": "Elimina el dia especial",
   "special.add_name": "Afig un nom",
   "special.add_dates": "+ Afig dates…",
   "special.remove_date": "Trau {date}",
@@ -4546,6 +4550,7 @@ const gl = {
   "floor_plans.replace_invalid": "Este conxunto non se pode usar como substituto.",
   "floor_plans.is_default": "Non se pode eliminar o conxunto predeterminado.",
   "special.new": "Engade día especial",
+  "special.delete_day": "Eliminar día especial",
   "special.add_name": "Engade un nome",
   "special.edit": "Edita día especial",
   "special.dates": "Datas",
@@ -5623,6 +5628,7 @@ const eu = {
   "calendar.area_required":
     "{year} · Jaiegunen eremua hemen aukeratu arte, probintzia osoko jaiegun ofizialak soilik agertuko dira.",
   "special.new": "Gehitu egun berezia",
+  "special.delete_day": "Ezabatu egun berezia",
   "special.add_name": "Gehitu izena",
   "special.edit": "Editatu egun berezia",
   "special.dates": "Datak",

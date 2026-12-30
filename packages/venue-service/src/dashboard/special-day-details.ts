@@ -34,7 +34,7 @@ export const specialDayDetailsStyles = css`
     margin-inline-end: var(--wt-space-1);
     color: var(--wt-color-danger);
   }
-  @media (width >= 720px) {
+  @media (width >= 720px) and (height >= 480px) {
     wt-disclosure::part(header) {
       display: none;
     }

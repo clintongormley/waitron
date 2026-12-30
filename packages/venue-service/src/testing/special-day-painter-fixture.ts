@@ -7,8 +7,15 @@ import type { ClosedRange, ServiceRange } from "../service-day.js";
 import type { SpecialDayDetail, SpecialDayInput, SpecialDaySummary } from "../special-days.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { painterModel, type Write } from "./season-painter-fixture.js";
+import { resizeViewport } from "./window-settled.js";
 
 export { painterModel, type Write };
+
+export async function widePainter() {
+  const previous = [innerWidth, innerHeight] as const;
+  await resizeViewport(1280, 900);
+  return () => resizeViewport(...previous);
+}
 
 /** What the special-day list answers for a stored day. */
 export function summaryOf(day: Pick<SpecialDayDetail, "id" | "name" | "dates">): SpecialDaySummary {

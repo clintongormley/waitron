@@ -306,6 +306,11 @@ export class SpecialDayPainter extends LitElement {
         container-type: size;
         --paint-grid-fill: ${paintGridFill(2)};
       }
+      @media (width < 720px), (height < 480px) {
+        wt-button[slot="actions"]::part(button) {
+          padding-inline: var(--wt-space-2);
+        }
+      }
       @media (width < 720px) {
         .body {
           container-type: size;
@@ -415,7 +420,7 @@ export class SpecialDayPainter extends LitElement {
   @state() private month = "";
   @state() private monthRead?: OpeningHoursMonth;
   @state() private detailsOpen?: boolean;
-  private readonly phone = watchPainterPhone(this);
+  private readonly phone = watchPainterPhone(this, true);
   @state() private deleting?: { busy: boolean; message: string };
   /** The same-named special day offered before a new day on a public holiday, until answered. */
   @state() private offered?: { id: string; name: string };
@@ -1652,6 +1657,7 @@ export class SpecialDayPainter extends LitElement {
   }
 
   private heading(): string {
+    if (this.phone.matches && this.specialDayId !== null) return t("special.edit");
     const name = this.draft.name.trim();
     if (name) {
       const dates = formatDateRuns(this.draft.dates.map(({ date }) => date));
@@ -1702,7 +1708,7 @@ export class SpecialDayPainter extends LitElement {
       <wt-disclosure
         .heading=${summary || t("special.edit")}
         ?data-missing-name=${missingName}
-        .open=${!this.phone.matches || needsAttention || (!this.loading && (this.detailsOpen ?? !dates.length))}
+        .open=${!this.phone.matches || needsAttention || (!this.loading && (this.detailsOpen ?? (this.specialDayId === null || !dates.length)))}
         ?has-error=${needsAttention}
         @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
           this.detailsOpen = event.detail.open;
@@ -1831,6 +1837,7 @@ export class SpecialDayPainter extends LitElement {
     const notice = bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");
     return html`<painter-frame
         phoneFooter
+        .phoneList=${this.phone.matches}
         .open=${this.open}
         .band=${"special"}
         .heading=${this.heading()}
@@ -1872,7 +1879,7 @@ export class SpecialDayPainter extends LitElement {
                 @click=${() => {
                   this.deleting = { busy: false, message: "" };
                 }}
-                >${t("hours.delete")}</wt-button
+                >${t("special.delete_day")}</wt-button
               >`
             : nothing
         }
