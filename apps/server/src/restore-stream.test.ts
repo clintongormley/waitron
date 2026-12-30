@@ -67,7 +67,7 @@ import {
 } from "./restore-stream.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { runRestore } from "./restore-command.js";
-import { restoreAdminVerifiers, restoreDiscardPending } from "./restore-flow.js";
+import { readRestoreFlow, restoreAdminVerifiers, restoreDiscardPending } from "./restore-flow.js";
 import { runStagedRestore, stageStreamRestore } from "./restore-request.js";
 import { sealNodeState, writeSealedStateRow } from "./sealed-state.js";
 import { writeStreamSettings } from "./stream-host.js";
@@ -2390,6 +2390,9 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
       });
       await stageStreamRestore({ ...deps, emergencyRestore });
       expect(await restoreDiscardPending(deps.stateDir)).toBe(true);
+      expect((await readRestoreFlow(deps.stateDir))?.request?.emergencyRestore).toBe(
+        emergencyRestore || undefined,
+      );
       if (emergencyRestore) {
         expect(await restoreAdminVerifiers(deps.stateDir)).toBeNull();
         return;
@@ -2527,9 +2530,9 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
     expect(await leftovers(deps.stateDir)).toEqual(["flows/restore/admin-verifiers"]);
   });
 
-  it("a real busy lock retains the staged database and retry then restores it", async () => {
+  it.each([false, true])("retries a locked restore (emergency %s)", async (emergency) => {
     const deps = await stageDeps();
-    await stageStreamRestore(deps);
+    await stageStreamRestore({ ...deps, emergencyRestore: emergency });
     const source = join(deps.stateDir, "flows/restore/venue.db");
     const original = await stat(source);
     const venueDir = await fresh("waitron-busy-staged-venue-");

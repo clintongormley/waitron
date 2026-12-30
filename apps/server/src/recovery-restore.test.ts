@@ -48,6 +48,7 @@ async function fixture(
   phase: "staged" | "placing" | "first-start" | "unreadable",
   log?: Logger,
   lastErrorCode = "restore.flow_unreadable",
+  emergencyRestore = false,
 ) {
   const stateDir = await mkdtemp(join(tmpdir(), "restore-discard-"));
   dirs.push(stateDir);
@@ -63,10 +64,18 @@ async function fixture(
     {
       version: 1,
       phase: phase === "unreadable" ? "staged" : phase,
-      request: { version: 1, environment: "preproduction" },
+      request: {
+        version: 1,
+        environment: "preproduction",
+        ...(emergencyRestore && { kind: "stream", emergencyRestore }),
+      },
     },
     async (dir) => {
-      await writeFile(join(dir, "admin-verifiers"), JSON.stringify(hashes), { mode: 0o600 });
+      await writeFile(
+        join(dir, "admin-verifiers"),
+        JSON.stringify(emergencyRestore ? [] : hashes),
+        { mode: 0o600 },
+      );
     },
   );
   if (phase === "unreadable")
@@ -116,6 +125,40 @@ async function fixture(
     );
   return { stateDir, venueDir, request, discard, onRetry, app };
 }
+it.each(["staged", "placing"] as const)(
+  "keeps a saved emergency restore retrying during %s",
+  async (phase) => {
+    const f = await fixture(phase, undefined, "storage.disk_full", true);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const stop = f.app.startRetry();
+    try {
+      vi.advanceTimersByTime(299_000);
+      expect((await f.request("/recovery-api/status")).status).toBe(200);
+      const html = await (await f.request("/?setup")).text();
+      expect(html).toContain("<h1>The box is restoring your backup</h1>");
+      expect(html).not.toContain("<form");
+      expect((await f.discard()).status).toBe(409);
+      vi.advanceTimersByTime(1000);
+      expect(f.onRetry).toHaveBeenCalledOnce();
+    } finally {
+      stop();
+    }
+  },
+);
+
+it("keeps the stopped page for an ordinary restore with unreadable credentials", async () => {
+  const f = await fixture("staged");
+  await writeFile(join(f.stateDir, "flows/restore/admin-verifiers"), "broken");
+  const stop = f.app.startRetry();
+  try {
+    expect(await (await f.request("/")).text()).toContain(
+      "<h1>Recovering from backup did not finish</h1>",
+    );
+  } finally {
+    stop();
+  }
+});
+
 it("starts five fresh minutes after Stop cancels a discard", async () => {
   const f = await fixture("staged");
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

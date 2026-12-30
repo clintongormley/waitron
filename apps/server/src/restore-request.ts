@@ -268,6 +268,7 @@ export type RestoreRequest<E extends RestoreTarget = DeploymentEnvironment> =
 
 /** What staging's checks read from the copy being restored. */
 export interface StagingChecks {
+  emergencyRestore?: boolean;
   openedRecovery?: OpenedArchiveRecovery;
   diskRoot?: Buffer | void;
   adminVerifiers: readonly string[];
@@ -369,6 +370,7 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
         version: 1,
         phase: "staged",
         request: {
+          ...(checked?.emergencyRestore && { emergencyRestore: true }),
           version: snapshot ? 2 : 1,
           environment: request.environment === "copy" ? checked?.environment : request.environment,
           ...(request.kind === "stream"
@@ -492,7 +494,12 @@ export async function stageStreamRestore(
           const diskRoot = await deps.enrolRestoreDiskKey?.(validated);
           // Keep the pending attachment through retry, but grant no right to discard a stopped box's restore.
           if (deps.emergencyRestore) checks.adminVerifiers = [];
-          return { ...checks, diskRoot, environment: validated.manifest.environment };
+          return {
+            ...checks,
+            emergencyRestore: deps.emergencyRestore,
+            diskRoot,
+            environment: validated.manifest.environment,
+          };
         } finally {
           await validated.discard();
         }

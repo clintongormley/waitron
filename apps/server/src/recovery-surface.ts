@@ -1,3 +1,4 @@
+import { readRestoreFlow } from "./restore-flow.js";
 import { recoverySignInFields, SIGN_IN_STYLE } from "./recovery-sign-in.js";
 import { mountSetup } from "./start-clock-waiting.js";
 import { spaceCache, spaceUsed } from "./start-failure-space.js";
@@ -330,8 +331,26 @@ export function recoveryApp(given: RecoveryDeps) {
     arm();
     return stopRetry;
   };
+  const mark = `<meta name="waitron-start" content="${id}"></head>`;
+  const emergency =
+    deps.restore &&
+    readRestoreFlow(deps.restore.roots.stateDir)
+      .then((flow) => flow?.request?.emergencyRestore === true)
+      .catch(() => false);
   app.use(async (c, next) => {
     const { method, path } = c.req;
+    if (
+      path !== "/recovery-api/report-sent" &&
+      path !== "/box-screen" &&
+      path !== "/recovery-api/status" &&
+      enabled &&
+      emergency &&
+      (await emergency)
+    ) {
+      if (method !== "GET" || path !== "/") return c.body(null, 409);
+      c.header("Cache-Control", "no-store");
+      return c.html(restartingPage(boxMessageLocale(c), false, true).replace("</head>", mark));
+    }
     const move = method === "POST" && path === movePath;
     if (move && (requested || restarting)) return c.body(null, 409);
     const form = move || (method === "POST" && path.startsWith("/recovery-api/"));
@@ -352,7 +371,6 @@ export function recoveryApp(given: RecoveryDeps) {
       arm();
     }
     if (c.res.headers.get("Content-Type")?.startsWith("text/html")) {
-      const mark = `<meta name="waitron-start" content="${id}"></head>`;
       c.res = new Response((await c.res.text()).replace("</head>", mark), c.res);
     }
   });
