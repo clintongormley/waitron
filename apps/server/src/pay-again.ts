@@ -22,9 +22,12 @@ export async function payAgainOf(tx: Transaction, bill: BillBalance, nodeId: str
       left join parties t on t.id = w.party_id
     where s.id = ${bill.saleId} and s.node_id = ${nodeId}
       and (t.id is null or t.closed_at is not null)
-      and exists (select 1 from refunds r where (r.source = 'payment_check' or (r.state = 'completed' and r.failed_at is not null)) and (r.sale_id = s.id
-        or r.sale_id in (select a.advance_sale_id from bill_advances a
-          join bill_payments p on p.id = a.bill_payment_id where p.working_order_id = w.id)))
+      and (exists (select 1 from refunds r
+        where (r.source = 'payment_check' or (r.state = 'completed' and r.failed_at is not null))
+          and (r.sale_id = s.id or r.sale_id in (select a.advance_sale_id from bill_advances a
+            join bill_payments p on p.id = a.bill_payment_id where p.working_order_id = w.id)))
+        or exists (select 1 from bill_payments p join refunds r on r.bill_payment_id = p.id
+          where p.working_order_id = w.id and r.state = 'completed' and r.failed_at is not null))
       and not exists (select 1 from sales c where ${correctivesOf(sql`c`, sql`s.id`)})
       and not exists (select 1 from collection_schedule o
         where o.order_id = w.id and o.cancelled_at is not null)`);

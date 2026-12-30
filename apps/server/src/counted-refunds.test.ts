@@ -33,7 +33,12 @@ import { attestBillCardRefund, attestTenderRefund } from "./tender-refund-sends.
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { seatedWith, takeContribution, refundAsManager } from "./testing/bill-venue.js";
-import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  balanceOf,
+  finishTable,
+  reopenInPlace,
+  serve,
+} from "./testing/split-after-print-fixture.js";
 
 let at: AdvanceVenue;
 const database = useVenueDb({
@@ -109,7 +114,7 @@ function provider() {
 
 async function partialRefund() {
   const v = at.venue;
-  const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
+  const { tabId, partyId } = await seatedWith(v, "Octopus", "Croquettes");
   const payment = await takeContribution(v, tabId, "20.00", { method: "card" });
   const s = provider();
   const part = () => refundAsManager(v, tabId, payment, "5.00");
@@ -121,8 +126,25 @@ async function partialRefund() {
       amount: decimal("5.00"),
       timestamp: v.clock.now().instant.toISOString(),
     });
-  return { ...s, part, show, tabId };
+  return { ...s, part, show, tabId, partyId };
 }
+
+it("offers Pay on a finished table when a counted refund goes through late", async () => {
+  const v = at.venue;
+  const s = await partialRefund();
+  await s.count();
+  await takeContribution(v, s.tabId, "10.00");
+  await serve(v, s, s.tabId);
+  await finishTable(v, s);
+  s.show();
+  await s.recover();
+  expect((await balanceOf(v, s.tabId)).json).toMatchObject({
+    outstanding: "5.00",
+    payAgain: { edit: { billId: s.tabId } },
+  });
+  await takeContribution(v, s.tabId, "5.00");
+  expect((await balanceOf(v, s.tabId)).json.outstanding).toBe("0.00");
+});
 
 it("stops a second card send if a manager counts the first after the check", async () => {
   const s = await partialRefund();
