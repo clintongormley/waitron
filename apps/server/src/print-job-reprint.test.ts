@@ -1,3 +1,4 @@
+import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { formatOrderNumberSlip } from "./order-number-slip.js";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -53,7 +54,7 @@ import { printSaleReceipt } from "./till-sale.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { inTx, send as rawGroupSend } from "./testing/bill-venue.js";
 import { observedGroupSender } from "./testing/group-composition-fixture.js";
-import { decodeTicket, opensDrawer } from "./testing/decode-ticket.js";
+import { decodeTicket, opensDrawer, printedLines } from "./testing/decode-ticket.js";
 import { createTable } from "./testing/live-table.js";
 import { cancelLine } from "./testing/cancel-line.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
@@ -111,11 +112,12 @@ const layOut = (
   language: string | null,
 ) => layOutSaleReceipt(venue.backend, tx, venue.cfg, saleId, duplicate, printer, language);
 
-function printApi(): Hono {
+function printApi(now?: () => Date): Hono {
   const app = new Hono();
   mountPrintApi(
     app,
     {
+      ...(now && { now }),
       db: venue.db,
       cfg: venue.cfg,
       pairingMode: createPairingMode(),
@@ -129,8 +131,8 @@ function printApi(): Hono {
   return app;
 }
 
-function resend(jobId: string, printerId?: string) {
-  return printApi().request(`/management-api/print-jobs/${jobId}/resend`, {
+function resend(jobId: string, printerId?: string, now?: () => Date) {
+  return printApi(now).request(`/management-api/print-jobs/${jobId}/resend`, {
     method: "POST",
     headers: { cookie: venue.adminDashboard, "content-type": "application/json" },
     body: JSON.stringify(printerId === undefined ? {} : { printerId }),
@@ -936,6 +938,67 @@ describe("the print queue's resend to another printer", () => {
       expect(await jobRow(id)).toMatchObject({ status: "failed", lastError: "print_job.moved" });
   });
 
+  it("dates each finished copy on the original and a narrower printer", async () => {
+    const id = await kitchenTicket(at80);
+    const original = await jobRow(id);
+    const sendTime = printedLines(original.payload)
+      .join(" ")
+      .match(/\d{2}:\d{2}/)?.[0];
+    expect(sendTime).toBeDefined();
+    const target = await printerAt(at58);
+    let source = id;
+    for (const [minute, printer] of [
+      ["20", undefined],
+      ["31", target],
+    ] as const) {
+      const response = await resend(
+        source,
+        printer,
+        () => new Date("2026-12-29T14:" + minute + ":00Z"),
+      );
+      expect(response.status).toBe(202);
+      const { jobId } = (await response.json()) as { jobId: string };
+      const copy = await jobRow(jobId);
+      expect(copy.payload).not.toEqual(original.payload);
+      expect(copy.resendOf).toBe(id);
+      const lines = printedLines(copy.payload);
+      const mark = kitchenTicketWords("es").reprint.replace("{time}", "15:" + minute);
+      expect(lines.filter((line) => line.includes("***"))).toEqual(["*** " + mark + " ***"]);
+      expect(lines.some((line) => line.endsWith(sendTime!))).toBe(true);
+      expect(lines).toContain("OCTO × 1");
+      if (printer) expect(readPrintArea(copy.payload!)?.widthDots).toBe(360);
+      await setJob(jobId, { status: "done" });
+      source = jobId;
+    }
+    expect(await jobRow(id)).toEqual(original);
+
+    const waiting = await reprint(id, target);
+    await inTx(venue, (tx) => updatePrinter(tx, target, { active: false }));
+    const moved = await printApi(() => new Date("2026-12-29T14:45:00Z")).request(
+      "/management-api/print-jobs/move-stuck",
+      {
+        method: "POST",
+        headers: { cookie: venue.adminDashboard, "content-type": "application/json" },
+        body: JSON.stringify({
+          sourcePrinterId: target,
+          targetPrinterId: kitchenPrinterId,
+          jobIds: [waiting.jobId],
+        }),
+      },
+    );
+    expect(await moved.json()).toEqual({ moved: 1, skipped: 0 });
+    const [last] = await inTx(venue, (tx) =>
+      tx
+        .select()
+        .from(printJobs)
+        .where(eq(printJobs.resendOf, id))
+        .orderBy(sql`rowid desc`),
+    );
+    expect(printedLines(last!.payload)[0]).toBe(
+      "*** " + kitchenTicketWords("es").reprint.replace("{time}", "15:45") + " ***",
+    );
+  });
+
   it("moves a kitchen ticket and a correction slip together to a narrower printer", async () => {
     const source = await printerAt(at80);
     const target = await printerAt(at58);
@@ -979,6 +1042,7 @@ describe("the print queue's resend to another printer", () => {
         .orderBy(sql`rowid`),
     );
     expect(copies.map(({ resendOf }) => resendOf)).toEqual([ticket, slip]);
+    expect(printedLines(copies[0]!.payload).join(" ")).not.toContain("***");
     expect(copies.map(({ payload }) => readPrintArea(payload!)?.widthDots)).toEqual([360, 360]);
     for (const id of [ticket, slip])
       expect(await jobRow(id)).toMatchObject({ status: "failed", lastError: "print_job.moved" });
@@ -1145,6 +1209,8 @@ describe("the print queue's resend to another printer", () => {
       expect(copy).toMatchObject({ printerId: target, resendOf: source });
       expect(readPrintArea(copy.payload!)?.widthDots).toBe(360);
       expect(decodeTicket(copy.payload!)).toContain(text);
+      const prefix = kitchenTicketWords("es").reprint.split("{time}")[0]!;
+      expect(decodeTicket(copy.payload!)).not.toContain(prefix);
 
       await setJob(jobId, { status: "done" });
       await inTx(venue, (tx) => updatePrinter(tx, target, at80fine));
@@ -1155,6 +1221,11 @@ describe("the print queue's resend to another printer", () => {
       expect(resized).toMatchObject({ printerId: target, resendOf: source });
       expect(readPrintArea(resized.payload!)?.widthDots).toBe(576);
       expect(decodeTicket(resized.payload!)).toContain(text);
+      if (kind === "ticket") {
+        expect(decodeTicket(resized.payload!)).toContain(prefix);
+        const repeated = await reprint(source, target);
+        expect(decodeTicket((await jobRow(repeated.jobId)).payload!)).toContain(prefix);
+      } else expect(decodeTicket(resized.payload!)).not.toContain(prefix);
     },
   );
 

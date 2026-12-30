@@ -1,3 +1,4 @@
+import { reprintJobOn } from "./print-job-reprint.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { randomUUID } from "node:crypto";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -177,6 +178,33 @@ describe("A669 paper stored copies", () => {
     expect(narrowText).toContain("*** " + kitchenTicketWords("es").hold + " ***");
     expect(narrowText).not.toContain("New note");
     expect(printedCommands(narrow).filter((c) => c.name === "GS V")).toHaveLength(1);
+
+    const copy = await inTx(v, async (tx) => {
+      await tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, next.id));
+      const { jobId } = await reprintJobOn(
+        tx,
+        async () => {
+          throw new Error("Unexpected sale");
+        },
+        next.id,
+        undefined,
+        OPERATOR,
+        new Date("2026-12-29T14:31:00Z"),
+        { seen: () => true },
+      );
+      const [row] = await tx.select().from(printJobs).where(eq(printJobs.id, jobId));
+      return row!.payload;
+    });
+    const mark = kitchenTicketWords("es").reprint.replace("{time}", "15:31");
+    const updated = printedLines(copy);
+    expect(updated.filter((line) => line.includes(mark))).toHaveLength(2);
+    const prefix = kitchenTicketWords("es").reprint.split("{time}")[0]!;
+    expect(updated).toEqual(
+      printedLines(next.payload).map((line) =>
+        line.includes(prefix) ? "*** " + mark + " ***" : line,
+      ),
+    );
+    expect(printedCommands(copy).filter((c) => c.name === "GS V")).toHaveLength(1);
   });
 
   it("leaves unticked work without a heading or guest block", async () => {

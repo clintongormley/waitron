@@ -52,6 +52,7 @@ export function supportsPrintJobDocument(version: unknown, builder: unknown): bo
 export function renderSavedPrintJobDocument(
   value: unknown,
   printer: EscSetting,
+  copyTime?: Date,
 ): Uint8Array | undefined {
   if (
     typeof value !== "object" ||
@@ -60,7 +61,7 @@ export function renderSavedPrintJobDocument(
     !("builder" in value) ||
     !supportsRollDocument(value.version, value.builder)
   )
-    return renderSavedKitchenPrintDocument(value, printer);
+    return renderSavedKitchenPrintDocument(value, printer, copyTime);
   const document = value as PrintJobDocument;
   try {
     const { builder, input } = document;
