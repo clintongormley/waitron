@@ -130,6 +130,8 @@ export const catalanFindBill = {
   "found_booking.change": "Canvia la reserva",
   "found_booking.cancel": "Cancel·la la reserva",
   "found_booking.which_table": "Quina taula?",
+  "found_booking.which_bill": "Quin compte?",
+  "found_booking.table_closed": "El compte de {table} està tancat.",
   "found_booking.no_seated": "No hi ha taules ocupades.",
   "found_booking.put": "Posa {amount} en un compte",
   "found_booking.has_advance": "Aquesta reserva té un pagament a compte de {amount}.",
@@ -232,6 +234,8 @@ export const catalanFindBill = {
 export const valencianFindBill = {
   "find_page.coming_up": "Pròximes",
   "found_booking.which_table": "Quina taula?",
+  "found_booking.which_bill": "Quin compte?",
+  "found_booking.table_closed": "El compte de {table} està tancat.",
   "found_booking.no_seated": "No hi ha taules ocupades.",
   "found_booking.put": "Posa {amount} en un compte",
   "found_booking.has_advance": "Esta reserva té un pagament a compte de {amount}.",

@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { sentCurrent, sentDish, sentGroup } from "../../test/sent-row-fixtures.js";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, panelBackButton } from "./test-helpers.js";
+import { cleanupWidgets, partyBillOf, mountWidget, panelBackButton } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./seat-dialog.js";
 import type { SeatConfirmDetail, TillSeatDialog } from "./seat-dialog.js";
@@ -343,4 +344,108 @@ it("searches only seated tables and follows changes while the payment choice sta
   await expect.element(dining).toHaveAccessibleName(/Dining 2/);
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect.element(page.getByRole("button", { name: "Find a bill" })).toBeVisible();
+});
+
+async function paymentTable() {
+  const { table, party } = await import("../../test/draft-app-fixture.js");
+  const { foundBooking, waitingDeposit } = await import("../../test/find-bill-fixtures.js");
+  const booking = foundBooking({ id: "booking-8", payments: [waitingDeposit()] });
+  const api = {
+    getBooking: vi.fn(async () => ({ booking, authorizers: [] })),
+    readCurrentOrders: vi.fn(async () => sentCurrent()),
+    getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
+    assignBookingPayments: vi.fn(async () => ({ workingOrderId: "wo-4" })),
+  };
+  const floor = { tables: [table("t4", "Dining 4", party())] };
+  const { el } = await mountWidget<TillSeatDialog>("till-seat-dialog", {
+    tableLabel: "8",
+    api,
+    floor,
+    booking: {
+      id: booking.id,
+      time: "21:30",
+      name: "Garcia",
+      partySize: 4,
+      note: null,
+      paid: "40.00",
+    },
+  });
+  const opened: unknown[] = [];
+  el.addEventListener("open-table", (event) => opened.push((event as CustomEvent).detail));
+  await page.getByRole("button", { name: "Put €40.00 on a bill" }).click();
+  await page.getByRole("button", { name: "A table" }).click();
+  return { api, booking, opened, el, dining: page.getByRole("button", { name: /Dining 4/ }) };
+}
+
+it.each([true, false])(
+  "opens the returned bill after assignment (existing bill %s)",
+  async (existing) => {
+    const { api, booking, opened, dining } = await paymentTable();
+    if (!existing) api.getPartyBills.mockResolvedValue([]);
+    await dining.click();
+    await expect
+      .poll(() => opened, { timeout: 1500 })
+      .toEqual([{ tableId: "t4", seated: true, billId: "wo-4" }]);
+    expect(api.getPartyBills).toHaveBeenCalledWith("v1");
+    expect(api.assignBookingPayments).toHaveBeenCalledWith(
+      booking,
+      {
+        partyId: "v1",
+        expectedPartyRevision: 3,
+        ...(existing ? { workingOrderId: "wo-4", revision: 1 } : {}),
+      },
+      expect.any(String),
+    );
+  },
+);
+
+it("keeps Back and the tables after a closed bill and replaces the refusal when the party goes", async () => {
+  const { api, el, dining } = await paymentTable();
+  api.getPartyBills.mockResolvedValueOnce([partyBillOf("v1", "wo-4", 1, { status: "settled" })]);
+  await dining.click();
+  const closed = page.getByText("Dining 4's bill is closed.");
+  await expect.element(closed, { timeout: 1500 }).toBeVisible();
+  api.getPartyBills.mockImplementationOnce(async () => {
+    el.floor = { tables: [] };
+    await el.updateComplete;
+    return [];
+  });
+  await dining.click();
+  await expect.element(page.getByText("The party is no longer at this table.")).toBeVisible();
+  expect(closed.elements()).toHaveLength(0);
+  expect(api.assignBookingPayments).not.toHaveBeenCalled();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Find a bill" })).toBeVisible();
+});
+
+it("asks even with one open bill among several and applies only the chosen revision", async () => {
+  const { api, dining, booking, opened } = await paymentTable();
+  api.getPartyBills.mockResolvedValue([
+    partyBillOf("v1", "paid", 1, { status: "settled" }),
+    partyBillOf("v1", "wo-4", 2, { revision: 6, total: "14.00" }),
+  ]);
+  api.readCurrentOrders.mockResolvedValue(
+    sentCurrent(
+      [sentDish("Soup", { workingOrderId: "paid" })],
+      [sentGroup("group", [sentDish("Salad", { workingOrderId: "wo-4" })])],
+    ),
+  );
+  await dining.click();
+  await expect.element(page.getByText("Dining 4 · Which bill?"), { timeout: 1500 }).toBeVisible();
+  expect(page.getByText("Bill 1").elements()).toHaveLength(0);
+  await expect.element(page.getByText("Salad")).toBeVisible();
+  await expect.element(page.getByText("€14.00")).toBeVisible();
+  expect(api.assignBookingPayments).not.toHaveBeenCalled();
+  await page.getByText("Bill 2").click();
+  await expect.poll(() => opened).toEqual([{ tableId: "t4", seated: true, billId: "wo-4" }]);
+  expect(api.assignBookingPayments).toHaveBeenCalledWith(
+    booking,
+    {
+      partyId: "v1",
+      expectedPartyRevision: 3,
+      workingOrderId: "wo-4",
+      revision: 6,
+    },
+    expect.any(String),
+  );
 });

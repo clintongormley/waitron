@@ -54,6 +54,7 @@ const tileCounts = [1, 2, 3, 4, 5, 6, 7];
 
 @customElement("till-seat-dialog")
 export class TillSeatDialog extends LitElement {
+  @property({ attribute: false }) api?: import("./booking-payment-choice.js").PaymentApi;
   @property({ attribute: false }) floor?: PaymentFloor;
   static override styles = [
     baseStyles,
@@ -472,7 +473,7 @@ export class TillSeatDialog extends LitElement {
         <div class="fields" ?hidden=${loading}>
           ${!inPad && this.retryBookings ? firstReadNotice({ failed: "seat.bookings_failed" }, this.retryBookings, true) : nothing}
           ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
-          ${showBooking && this.booking?.paid ? html`<till-booking-payment-choice .floor=${this.floor} .bookingId=${this.booking.id} .amount=${formatMoney(this.booking.paid, currentLocale())}></till-booking-payment-choice>` : nothing}
+          ${showBooking && this.booking?.paid ? html`<till-booking-payment-choice .api=${this.api} .floor=${this.floor} .bookingId=${this.booking.id} .amount=${formatMoney(this.booking.paid, currentLocale())}></till-booking-payment-choice>` : nothing}
           ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map(bookingWarning)}</div>` : nothing}
           ${showBooking ? html`<p class="walk-in-divider">${t("seat.or_walk_in")}</p>` : nothing}
           ${

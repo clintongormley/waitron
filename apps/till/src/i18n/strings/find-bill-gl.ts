@@ -129,6 +129,8 @@ export const galicianFindBill = {
   "found_booking.change": "Cambia a reserva",
   "found_booking.cancel": "Cancela a reserva",
   "found_booking.which_table": "Que mesa?",
+  "found_booking.which_bill": "Que conta?",
+  "found_booking.table_closed": "A conta de {table} está pechada.",
   "found_booking.no_seated": "Non hai mesas ocupadas.",
   "found_booking.put": "Poñer {amount} nunha conta",
   "found_booking.has_advance": "Esta reserva ten un pagamento a conta de {amount}.",

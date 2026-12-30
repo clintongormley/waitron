@@ -1,12 +1,6 @@
-import type { PaymentFloor } from "./booking-payment-choice.js";
-import "./booking-payment-choice.js";
-import {
-  addDecimal,
-  decimal,
-  formatMoney,
-  formatWeekdayDate,
-  MAX_GUEST_COUNT,
-} from "@waitron/shared";
+import { waitingAmount, type PaymentFloor } from "./booking-payment-choice.js";
+
+import { formatWeekdayDate, MAX_GUEST_COUNT } from "@waitron/shared";
 import {
   baseStyles,
   detailListStyles,
@@ -82,16 +76,6 @@ function changeOf(booking: FoundBooking, draft: Draft): BookingChange {
 
 const sameDraft = (a: Draft, b: Draft) =>
   (Object.keys(a) as (keyof Draft)[]).every((key) => a[key] === b[key]);
-
-function waitingAmount({ payments }: FoundBooking): string {
-  const waiting = payments.filter((payment) => payment.waiting);
-  if (waiting.length === 0) return "";
-  const amount = waiting.reduce(
-    (total, payment) => addDecimal(total, decimal(payment.left ?? payment.total)),
-    decimal("0.00"),
-  );
-  return formatMoney(amount, currentLocale());
-}
 
 /** A booking found by Find a bill, to read, change or cancel. `found-booking-close` says whether
  * the results it was opened from may be out of date. */
@@ -309,7 +293,7 @@ export class TillFoundBookingDialog extends LitElement {
         ${row(t("found_booking.notes"), booking.notes)}
       </dl>
       ${bookingText.paymentLines(booking.payments, currentLocale())}
-      ${amount && ["booked", "seated", "completed"].includes(booking.status) ? html`<till-booking-payment-choice .floor=${this.floor} .bookingId=${booking.id} .amount=${amount} .disabled=${this.busy}></till-booking-payment-choice>` : nothing}`;
+      ${amount && ["booked", "seated", "completed"].includes(booking.status) ? html`<till-booking-payment-choice .api=${this.api} .booking=${booking} .floor=${this.floor} .bookingId=${booking.id} .amount=${amount} .disabled=${this.busy}></till-booking-payment-choice>` : nothing}`;
   }
 
   #fields(draft: Draft) {
