@@ -2072,10 +2072,10 @@ export class SetupApp extends LitElement {
       if (request.mode === "demo" && this.#cloudSignInTab) request.demoCloudSignIn = true;
       if (request.mode === "prepare" && this.#cloudSignInTab) request.prepareCloudSignIn = true;
       const locale = currentLocale();
-      const cloudSignInTab =
-        request.mode === "prepare" || request.mode === "demo"
-          ? (this.#cloudAdminTab ?? this.#cloudSignInTab)
-          : this.#cloudSignInTab;
+      const prepareOrDemo = request.mode === "prepare" || request.mode === "demo";
+      const cloudSignInTab = prepareOrDemo
+        ? (this.#cloudAdminTab ?? this.#cloudSignInTab)
+        : this.#cloudSignInTab;
       const cloudSignInArgs: [string?] = cloudSignInTab ? [cloudSignInTab] : [];
       awaitingReply = true;
       const result = await (this.#firstSession
@@ -2091,7 +2091,7 @@ export class SetupApp extends LitElement {
           )
         : this.api.provision(
             request,
-            this.#localeChosen ? locale : undefined,
+            prepareOrDemo || this.#localeChosen ? locale : undefined,
             locale,
             ...cloudSignInArgs,
           ));
