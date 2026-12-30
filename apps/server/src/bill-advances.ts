@@ -17,6 +17,8 @@ import {
   invoiceCorrections,
   invoiceSeries,
   standingDocumentId,
+  standingDeduction,
+  returnedRows,
   sales,
   refunds,
   workingOrders,
@@ -261,15 +263,14 @@ export interface AdvancePaymentMoney {
    * shows and Refund opens; the money stays on `saleId`. */
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
-  /** What is left of its advance: the advance's total plus its correctives; once they bring it to
-   * zero, what its payment took less the refunds filed corrections gave back from it. */
+  /** A receipt that still deducts the advance keeps its payment, even if the old box
+   * refunded it. Otherwise a booking refund from that box reduces a zeroed advance's payment. */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
   waitingTip?: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
   tipGivenBack: number;
-  /** The applied amounts, in cents, of those refunds that are no leg of a Correct invoice: what
-   * Refund a payment gave back; `left` still counts it. */
+  /** Refunded cents still included in `left` outside an invoice correction. */
   givenBack: number;
 }
 
@@ -297,6 +298,9 @@ export async function readBillAdvances(
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
+      deducted: sql<number>`exists (select 1 from sales own
+        where own.working_order_id = ${billPayments.workingOrderId}
+          and ${standingDeduction(sql`own.id`, sql`${sales.id}`)} < 0)`,
       kept: keptOfPaymentSql,
       waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
         join invoice_corrections c on c.id = k.invoice_correction_id
@@ -340,6 +344,10 @@ export async function readBillAdvances(
   const refundsBack = await tx
     .select({
       saleId: refunds.saleId,
+      returned:
+        sql<number>`sum(case when ${returnedRows.rowId} is not null then ${refunds.appliedAmount} else 0 end)`.mapWith(
+          Number,
+        ),
       tips: sql<number>`sum(${refunds.tipAmount})`.mapWith(Number),
       filed:
         sql<number>`sum(case when ${invoiceCorrections.state} = 'filed' then ${refunds.appliedAmount} else 0 end)`.mapWith(
@@ -351,6 +359,7 @@ export async function readBillAdvances(
         ),
     })
     .from(refunds)
+    .leftJoin(returnedRows, eq(returnedRows.rowId, refunds.id))
     .leftJoin(invoiceCorrectionRefunds, eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id))
     .leftJoin(
       invoiceCorrections,
@@ -386,6 +395,10 @@ export async function readBillAdvances(
     });
     credits.set(advance.workingOrderId, list);
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
+    const returnedBack =
+      advance.method === "booking_advance" && compareDecimal(gross, ZERO) === 0 && !advance.deducted
+        ? (givenBack?.returned ?? 0)
+        : 0;
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       ...(advance.method === "booking_advance" && {
@@ -405,10 +418,10 @@ export async function readBillAdvances(
       // took it off.
       left:
         compareDecimal(gross, ZERO) === 0
-          ? centsToDecimal(advance.applied - (givenBack?.filed ?? 0))
+          ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,
-      givenBack: givenBack?.plain ?? 0,
+      givenBack: (givenBack?.plain ?? 0) - returnedBack,
     });
   }
   return { credits, payments };
