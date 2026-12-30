@@ -8,6 +8,7 @@ import {
   advanceOutcomes,
   advancePlaces,
   billAdvances,
+  billPayments,
   diningTables,
   orderTableLabels,
   refunds,
@@ -291,7 +292,8 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
       issued: sql<number>`exists (select 1 from ${sales} where ${sales.workingOrderId} = ${workingOrders.id})`,
     })
     .from(billAdvances)
-    .innerJoin(workingOrders, eq(workingOrders.id, billAdvances.workingOrderId))
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
     .where(inArray(billAdvances.advanceSaleId, [...saleIds]));
   const open = rows.filter((row) => !row.issued);
   const labels = open.length === 0 ? new Map() : await orderTableLabels(tx, open);
