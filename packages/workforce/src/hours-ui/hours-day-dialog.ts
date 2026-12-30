@@ -709,7 +709,7 @@ export class HoursDayDialog extends LitElement {
           : this.#t(attendanceStatusKey(item.status))
       }
       ${item.selfApproved ? html` · ${this.#t("attendance.self_approved")}` : nothing}
-      ${item.reason ? html` · ${item.reason}` : nothing}
+      ${item.status !== "kept" && item.reason ? html` · ${item.reason}` : nothing}
     </small>`;
   }
 

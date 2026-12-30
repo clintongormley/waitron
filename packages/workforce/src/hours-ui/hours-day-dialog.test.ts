@@ -164,7 +164,7 @@ describe("chosen-day attendance detail", () => {
     const view = hoursDay();
     view.items = [dayRequest({ status: "kept", keptByName: "Marta Ruiz", noHours })];
     const { el } = await mount({ view });
-    expect(el.shadowRoot!.querySelector("[data-item]")?.textContent).toContain(expected);
+    expect(el.shadowRoot!.querySelector("[data-item]")?.textContent?.trim()).toBe(expected);
   });
 
   it("terminal/disputed/proposed history stays visible without manager settlement buttons", async () => {
