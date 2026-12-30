@@ -232,6 +232,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "group.line_held": 409,
   "bill.nothing_outstanding": 409,
   "advance.exceeds_bill": 409,
+  "advance.customer_different": 409,
   "advance.not_waiting": 409,
   "advance.taken_off_final_invoice": 409,
   "advance.correction_open": 409,

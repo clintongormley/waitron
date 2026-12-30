@@ -9,7 +9,9 @@ import { AppError, decimalToCents, type Decimal } from "@waitron/shared";
 import { linkBookingAdvance, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { readTillBalance } from "./guest-split.js";
 import type { BillBalance } from "./bill-balance.js";
-import { advancesLeftWaiting } from "./booking-advance-left.js";
+import { readBillInvoices } from "./merge-invoice.js";
+import { identityOf, sameIdentity } from "./reopened-choices.js";
+import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { waitingBookingAdvances } from "./booking-advance-waiting.js";
 import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { checkTradingFor, findSubmission } from "./bill-payments.js";
@@ -103,6 +105,18 @@ export async function applySeatedAdvances(
   const reading = deps.clock.now();
   await checkTradingFor(tx, deps, cfg, reading);
   await requireEconomicWrite(tx, cfg, deps.admission);
+  const [bill] = await readBillInvoices(tx, [workingOrderId]);
+  const customer = identityOf(bill!);
+  if (customer !== null) {
+    const documents = await currentDocuments(tx, [...waiting.keys()]);
+    for (const { taxId, identifierType, identifierCountryCode } of documents.values()) {
+      if (
+        taxId !== null &&
+        !sameIdentity(customer, { taxId, identifierType, identifierCountryCode })
+      )
+        throw new AppError("advance.customer_different", { legalName: bill!.recipientLegalName! });
+    }
+  }
   for (const [advanceSaleId, left] of waiting)
     await receiveAdvance(
       tx,

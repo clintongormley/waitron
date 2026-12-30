@@ -890,6 +890,7 @@ declare module "@waitron/shared" {
     "advance.exceeds_bill": { mealTotal: string; advances: string };
     /** The booking's payment `advanceSaleId` is not one Pay lists today, or a bill has already
      * taken it off, or nothing is left of it. */
+    "advance.customer_different": { legalName: string };
     "advance.not_waiting": { advanceSaleId: string };
     /** A refund of the advance `saleId` after the invoice `finalSaleId` took it off, unless it can
      * correct both (`refuseUncorrectableAdvance`), or it gives back no more than the advance holds over
