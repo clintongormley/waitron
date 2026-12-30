@@ -4895,11 +4895,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
   `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov. Its Year/Month/Week switch and painter rows take
   one-of-each round 10.
-- **Table types (choosing a type in the floor plan editor is not built, A1013 stage 1):** `mockups/2026-12-29-online-booking/pictures/` `07-table-types-*`,
+- **Table types (A1013 stage 1):** `mockups/2026-12-29-online-booking/pictures/` `07-table-types-*`,
   `08-table-type-*`, `09-floor-plan-*` and `09-add-tables-1280`, with `91-es-table-type-*` and
   `94-dark-table-type-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Spec for this entry
-  and the next two: `2026-12-29-online-booking-design.md`. Once the editor's part is built,
-  Type stands in place of Seats in the pictures of "Floor plans" above. Deleting a type that tables use
+  and the next two: `2026-12-29-online-booking-design.md`. In the floor plan
+  editor, Type stands where the pictures of "Floor plans" above show Seats, both in the panel of one
+  table and in Add tables, where every table added together gets the same type. A joined table has no
+  type and keeps Seats. The closed field shows only the type's name. The open list shows each type's
+  seats in grey under its name, the same line as in Made of (the watcher, 30 Dec 2026 02:57; not an
+  owner decision), and ends with "Add table type…", which opens the type's window over the editor and
+  chooses the type once it is saved. An empty Type turns red without a sentence, as every required
+  field does. The line under the editor's title reads "Tables are shared by every set. Adding,
+  editing or deleting one here does it in every set." The grey line under Moveable in picture 09 is
+  not built (A2630). Deleting a type that tables use
   says only "10 tables use 'Table for 4'.", with Close (the watcher, 30 Dec 2026 01:43; not an owner
   decision). States with no picture, for all three entries: "States that are not drawn" in
   `design.md` beside the folder, except "Needs a type" and "Choose a department", which are not built,
