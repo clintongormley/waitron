@@ -127,19 +127,6 @@ export const staffingGridStyles = css`
   .block .name {
     font-weight: var(--wt-font-weight-bold);
   }
-  /* At most a quarter of the block, so a short block keeps both edges and a body to click. */
-  .edge {
-    position: absolute;
-    inset-inline: 0;
-    block-size: min(var(--wt-space-2), 25%);
-    cursor: ns-resize;
-  }
-  .edge[data-edge="start"] {
-    inset-block-start: 0;
-  }
-  .edge[data-edge="end"] {
-    inset-block-end: 0;
-  }
   .preview {
     border: 2px dashed var(--wt-color-text);
     pointer-events: none;

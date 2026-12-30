@@ -466,13 +466,23 @@ test("dragging a block's bottom edge resizes its end; its top edge resizes its s
   ]);
 });
 
-test("an unpicked block has no edges, and a drag from its top quarter paints a new block", async () => {
-  const el = await grid({ mon: [headChef] }, { chosen: "sc" });
+test("hover and keyboard focus reveal handles before opening the window, and the body still paints", async () => {
+  const el = await grid({ mon: [headChef], tue: [sous] }, { chosen: "sc" });
+  el.editBlock = () => expect.fail("opened the editor");
+  await el.updateComplete;
   const seen = changes(el);
-  expect(block(el, "mon").querySelector(".edge")).toBeNull();
+  await userEvent.hover(block(el, "mon"));
+  const top = edge(el, "mon", 0, "start");
+  expect(top).not.toBeNull();
+  expect(getComputedStyle(top).opacity).toBe("1");
+  expect(getComputedStyle(top, "::after").content).toBe('""');
+  expect(getComputedStyle(edge(el, "tue", 0, "end")).opacity).toBe("0");
+  column(el, "tue").focus();
+  await userEvent.tab();
+  expect(getComputedStyle(edge(el, "tue", 0, "end")).opacity).toBe("1");
   const at = block(el, "mon").getBoundingClientRect();
-  const under = el.shadowRoot!.elementFromPoint(at.left + at.width / 2, at.top + 2)!;
-  expect(under).toBe(block(el, "mon"));
+  const under = el.shadowRoot!.elementFromPoint(at.left + at.width / 2, at.top + at.height / 4)!;
+  expect(under.closest("button")).toBe(block(el, "mon"));
   await drag(el, "mon", 180, 300, under);
   expect(seen).toEqual([
     {
@@ -482,13 +492,23 @@ test("an unpicked block has no edges, and a drag from its top quarter paints a n
   ]);
 });
 
-test("clicking a block picks it: focused, marked, and only its edges resize it", async () => {
+test("resizing an inherited block keeps the other role on the date", async () => {
+  const el = await grid({ mon: null }, { followable: true });
+  el.editBlock = () => expect.fail("opened the editor");
+  el.seasonBlocks = new Map([["mon", [headChef, sous]]]);
+  await el.updateComplete;
+  const seen = changes(el);
+  await drag(el, "mon", 630, 720, edge(el, "mon", 0, "end"));
+  expect(seen).toEqual([{ key: "mon", blocks: [{ ...headChef, endsAt: "18:00" }, sous] }]);
+});
+
+test("clicking a block picks it: focused, marked, and dragging its edge resizes it", async () => {
   const el = await grid({ mon: [headChef, sous] });
   const seen = changes(el);
   await pickBlock(el, "mon", 0);
   expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 0));
   expect(block(el, "mon", 0).hasAttribute("data-picked")).toBe(true);
-  expect(block(el, "mon", 1).querySelector(".edge")).toBeNull();
+  expect(getComputedStyle(edge(el, "mon", 1, "start")).opacity).toBe("0");
   await drag(el, "mon", 630, 720, edge(el, "mon", 0, "end"));
   expect(seen).toEqual([{ key: "mon", blocks: [{ ...headChef, endsAt: "18:00" }, sous] }]);
 });
@@ -528,14 +548,9 @@ test("a click on a button outside the grid unpicks the block", async () => {
     strip.left + strip.width / 2,
     strip.top + strip.height / 2,
   )!;
-  expect(under).toBe(block(el, "mon"));
+  expect(under).toBe(edge(el, "mon", 0, "end"));
   await drag(el, "mon", 630, 720, under);
-  expect(seen).toEqual([
-    {
-      key: "mon",
-      blocks: [headChef, { staffRoleId: "sc", headcount: 1, startsAt: "16:30", endsAt: "18:00" }],
-    },
-  ]);
+  expect(seen).toEqual([{ key: "mon", blocks: [{ ...headChef, endsAt: "18:00" }] }]);
 });
 
 test("picking a second block unpicks the first", async () => {
@@ -544,7 +559,7 @@ test("picking a second block unpicks the first", async () => {
   await pickBlock(el, "mon", 1);
   expect(picked(el)).toBe(block(el, "mon", 1));
   expect(el.shadowRoot!.querySelectorAll("[data-picked]")).toHaveLength(1);
-  expect(block(el, "mon", 0).querySelector(".edge")).toBeNull();
+  expect(block(el, "mon", 0).hasAttribute("data-picked")).toBe(false);
   expect(edge(el, "mon", 1, "end")).not.toBeNull();
 });
 
@@ -583,7 +598,7 @@ test("the host replacing the picked block, a new target, or turning read-only un
   el.readOnly = false;
   await el.updateComplete;
   expect(picked(el)).toBeNull();
-  expect(block(el, "mon", 0).querySelector(".edge")).toBeNull();
+  expect(block(el, "mon", 0).hasAttribute("data-picked")).toBe(false);
 });
 
 test("a focusout while the document has no focus keeps the pick", async () => {

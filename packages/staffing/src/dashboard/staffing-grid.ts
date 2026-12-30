@@ -227,9 +227,9 @@ export class StaffingGrid extends LitElement {
     if (this.#stroke.preview !== null && this.selected !== null) this.#closeMenu();
     const resizing = this.#resizing;
     if (
-      changes.has("days") &&
+      (changes.has("days") || changes.has("seasonBlocks")) &&
       resizing !== null &&
-      !sameBlock(this.#day(resizing.key)[resizing.index], resizing.block)
+      !sameBlock(this.#shownBlocks(resizing.key)[resizing.index], resizing.block)
     ) {
       this.#dropStroke();
       this.#resizing = null;
@@ -311,7 +311,7 @@ export class StaffingGrid extends LitElement {
         (node): node is HTMLElement =>
           node instanceof HTMLElement && node.classList.contains("edge"),
       );
-    const block = this.#day(key)[Number(edge?.dataset.index)];
+    const block = this.#shownBlocks(key)[Number(edge?.dataset.index)];
     if (edge === undefined || block === undefined) {
       if (this.chosen !== undefined && this.#stroke.start(event, key)) this.#resizing = null;
       return;
@@ -324,7 +324,7 @@ export class StaffingGrid extends LitElement {
   }
   /** The blocks a stretch leaves in its column. */
   #stretched(stretch: Stretch): StaffingBlock[] | null {
-    const day = this.#day(stretch.key);
+    const day = this.#shownBlocks(stretch.key);
     const resizing = this.#resizing;
     const cutover = this.#cutover(stretch.key);
     if (resizing !== null) {
@@ -332,7 +332,7 @@ export class StaffingGrid extends LitElement {
       const moved = stretch.start === resizing.anchor ? stretch.end : stretch.start;
       return resizeBlock(day, resizing.index, resizing.edge, clockAt(moved, cutover), cutover);
     }
-    return addBlock(this.#shownBlocks(stretch.key), {
+    return addBlock(day, {
       staffRoleId: this.chosen!,
       headcount: this.headcount,
       startsAt: clockAt(stretch.start, cutover),
@@ -351,7 +351,7 @@ export class StaffingGrid extends LitElement {
       picked.index === resizing.index
     )
       this.picked = { ...picked, block: blocks[picked.index]! };
-    if (blocks !== null && !sameBlocks(blocks, this.#day(stretch.key)))
+    if (blocks !== null && !sameBlocks(blocks, this.#shownBlocks(stretch.key)))
       this.#emit(stretch.key, blocks);
   }
 
@@ -582,6 +582,7 @@ export class StaffingGrid extends LitElement {
       aria-haspopup="dialog"
       aria-controls="block-menu"
       aria-expanded=${expanded ? "true" : "false"}
+      data-resizable
       ?data-picked=${picked}
       style=${style}
       @click=${(event: Event) =>
@@ -589,12 +590,9 @@ export class StaffingGrid extends LitElement {
       @keydown=${(event: KeyboardEvent) => this.#onBlockKeydown(event, column.key, index)}
       @focusout=${(event: FocusEvent) => this.#onFocusout(event)}
     >
-      ${this.#content(block)}${
-        picked
-          ? html`<span class="edge" data-edge="start" data-index=${index} aria-hidden="true"></span
-              ><span class="edge" data-edge="end" data-index=${index} aria-hidden="true"></span>`
-          : nothing
-      }
+      ${this.#content(block)}
+      <span class="edge" data-edge="start" data-index=${index} aria-hidden="true"></span>
+      <span class="edge" data-edge="end" data-index=${index} aria-hidden="true"></span>
     </button>`;
   }
   #guideDepartments(): readonly string[] {
