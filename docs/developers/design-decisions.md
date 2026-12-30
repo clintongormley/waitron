@@ -453,13 +453,13 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
   - A sent Counter order opened from Bills: one Pay for tables and Bills, owner, 21 Dec 2026 23:31, A2229; the built pages, 23 Dec 2026 17:09, "Land it when green (Recommended)"; A2298, #6970. The wait and the read-only line are not the owner's.
   - After a card reader times out, the earlier card's sentence: the watcher, 16 Dec 2026 12:45, A2081.
   - A waiting or unanswered card's row: A2092, #6333. Naming the bill: owner, 17 Dec 2026 22:37, "Land, then name the bill", on #6333; no frame; A2100, #6403. Charge's question inside Pay: the watcher, 14 Dec 2026 13:48 and 14:10, A2051, #6044.
-  - The Counter's three entries to An amount, and its Paid: owner, 9 Dec, "there should be no distinction between a counter and a table bill", cohesive Pay review point 7; the watcher, 14 Dec 03:32 and 04:13; A2031, #6000.
+  - One Pay for Counter and table bills: owner, 9 Dec, "there should be no distinction between a counter and a table bill", cohesive Pay review point 7. The watcher cleared the three entries to An amount and Paid, 14 Dec 03:32 and 04:13; A2031, #6000.
   - Pay's Hardware sheet: opening with no reader, owner, 19 Oct 2026, A796. Printers alone, and the reason on Charge: A2308, #6938, not the owner's.
 - **Paid** — Built in #5508. The two accepted scrolls: the watcher, 9 Dec. Set aside: the slip link in the foot in `till/` `k` 4 and `bc` 2, and the paid-foot drawings' `A-*` frames and `today/`.
   - A bill paid in two or more payments: owner, 30 Dec 2026, "Yes, land it (Recommended)", A2659, #7925.
   - Still on Bill after Pay for items: the watcher, 27 Dec 2026 08:24, 09:24, 09:36 and 09:58; the look and the replaced card's row, lane P's reads 1 and 2; not the owner's; A2500, #7492.
   - The main button at a table: New sale and the arrow, the watcher, 26 Dec 2026 09:22, from the owner's A2084 spec §5.8, not the owner's; A2445, #7450. An extra held by an advance or set aside by the day close: A2397, #7392.
-- **Print or email on Pay** — Its own entry, `d1-*`, approved 22 Dec except the drawings' red line, is now in the Payment entry.
+- **Print or email on Pay** — Its own entry (`d1-pay-full-invoice-*`, `d1-split-guest-*`, `d1-amount-*`, `d1-items-no-printer-*` and `d1-confirmation-*`), approved 22 Dec except the drawings' red line, is now in the Payment entry.
 - **Defer payment** — The built window: owner, 23 Dec 2026 16:33, "Land it when green (Recommended)", #6959. Not the owner's: the sideways layout, the five-second wait, the button grey for a wrong address, and a device that can neither print nor email.
 - **Discounts on the bill** — A2393, #7194. The label and Remove button that `dt-a` to `dt-e` draw on a discount's line are replaced.
   - The word: owner, 25 Dec 2026 09:48, "I see a discount line in there saying 100%. We agreed that it should just read Discount, didn't we?" (`~/waitron-campaign-shared/desk/done/20261224-2313-n-7143-unsent-dish-date.md`).
