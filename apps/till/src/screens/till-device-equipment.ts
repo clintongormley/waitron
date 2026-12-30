@@ -201,12 +201,16 @@ export class TillDeviceEquipment {
         this.#holdIfLatest(sent, equipment);
     },
   });
-  /** The PIN screen's reads, so the server hears this device's clock with nobody signed in. */
+  #pinDeviceId?: string;
+  get pinDeviceId() {
+    return this.#pinDeviceId;
+  }
+
   readonly #pinScreenPoll = new EquipmentPoll({
     live: () => this.callbacks.live(),
     read: (signal) => this.callbacks.api().getDeviceEquipment({ signal }),
     onEquipment: (read) => {
-      if (read.formFactor === "kds" && read.deviceId === this.callbacks.deviceId()) {
+      if (read.formFactor === "kds" && read.deviceId === this.#pinDeviceId) {
         this.callbacks.openKitchen();
         return;
       }
@@ -229,16 +233,17 @@ export class TillDeviceEquipment {
       this.callbacks.setPinNotices([]);
     },
   });
-  startPinScreenPoll(refreshIfUp = true): void {
-    if (
-      this.callbacks.deviceId() !== undefined &&
-      !this.callbacks.deviceMode() &&
-      !this.#equipmentPoll.running
-    )
-      this.#pinScreenPoll.start(false, refreshIfUp);
+  startPinScreenPoll(retryDeviceId?: string): void {
+    // Boot clears the identity before reading it. Keep the prior id only for matching poll replies.
+    const deviceId = this.callbacks.deviceId() ?? retryDeviceId;
+    if (deviceId !== undefined && !this.callbacks.deviceMode() && !this.#equipmentPoll.running) {
+      this.#pinDeviceId = deviceId;
+      this.#pinScreenPoll.start(false, retryDeviceId === undefined);
+    }
   }
 
   stopPinScreenPoll(): void {
+    this.#pinDeviceId = undefined;
     this.#pinScreenPoll.stop();
     this.callbacks.setWaitingTables();
     this.callbacks.setPinClockNotice(undefined);

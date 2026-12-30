@@ -7,7 +7,7 @@ import { groups } from "./screens/till-table-order-screen.current-orders.test-he
 import { sentCurrent, sentDish } from "../test/sent-row-fixtures.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import {
   api,
   floor,
@@ -23,7 +23,7 @@ import {
   table,
   till,
 } from "../test/allergy-app-fixture.js";
-import { deferred } from "../test/clock-app.js";
+import { deferred, holdNext } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { ServerRouter } from "./api/server-router.js";
 import type { CurrentOrders } from "./api/kitchen-api.js";
@@ -268,7 +268,7 @@ async function kitchenDisplay(
   return { el, stream };
 }
 
-it.each(["signed out", "session ended", "setup retry"])(
+it.each(["signed out", "session ended", "setup retry", "identity retry", "manual retry"])(
   "Grill opens Station on a devices change and switches subscriptions back (%s)",
   switchGrill,
 );
@@ -299,7 +299,17 @@ async function switchGrill(scenario: string) {
   await flush(el);
   stream.event("ready");
   await flush(el);
-  if (scenario === "session ended") await signIn(el);
+  if (scenario === "session ended") {
+    const held = holdNext(api.listDefaultZoneOffers);
+    await signIn(el);
+    await held.asked;
+    equipment.mockResolvedValueOnce({ ...pos, formFactor: "kds", roles: [] });
+    stream.event("change", '[{"type":"devices"}]');
+    await flush(el);
+    expect(setup).toHaveBeenCalledOnce();
+    held.release();
+    await flush(el);
+  }
   expect(stream.reads.at(-1)!.types).toContain("bill_payments");
   expect(stream.reads.at(-1)!.types).toContain("devices");
   const changed = () => stream.event("change", '[{"type":"devices"}]');
@@ -307,6 +317,12 @@ async function switchGrill(scenario: string) {
   changed();
   await flush(el);
   if (scenario !== "session ended") expect(lock(el)).not.toBeNull();
+  if (scenario === "signed out") {
+    equipment.mockResolvedValueOnce({ deviceId: "another", formFactor: "kds", roles: [] });
+    changed();
+    await flush(el);
+    expect(setup).toHaveBeenCalledOnce();
+  }
   identity.mockResolvedValue({
     ...pos,
     formFactor: "kds",
@@ -314,6 +330,9 @@ async function switchGrill(scenario: string) {
   });
   equipment.mockResolvedValue({ ...pos, formFactor: "kds", roles: [] });
   setup.mockResolvedValue(till("kds"));
+  if (scenario === "identity retry") identity.mockRejectedValueOnce(new Error("offline"));
+  if (scenario === "manual retry")
+    api.getDeviceStationScreen!.mockRejectedValueOnce(new Error("offline"));
   if (scenario === "setup retry") setup.mockRejectedValueOnce(new Error("offline"));
   changed();
   await flush(el);
@@ -325,7 +344,12 @@ async function switchGrill(scenario: string) {
     });
     await vi.advanceTimersByTimeAsync(15_000);
   }
-  if (scenario === "setup retry") {
+  if (scenario === "manual retry") {
+    setup.mockRejectedValueOnce(new Error("offline"));
+    lock(el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await flush(el);
+  }
+  if (scenario.endsWith("retry")) {
     expect(lock(el)).not.toBeNull();
     await vi.advanceTimersByTimeAsync(15_000);
   }
@@ -336,6 +360,7 @@ async function switchGrill(scenario: string) {
   ).toMatchObject({ label: "Pat", items: [{ name: "Burger" }] });
   expect(stream.reads.at(-2)!.signal?.aborted).toBe(true);
   expectKitchenTypes(stream.reads.at(-1)!.types);
+  expect(el.shadowRoot!.textContent).not.toContain(t("boot.error"));
   identity.mockResolvedValue(pos);
   setup.mockResolvedValue(till("pos"));
   emit(el.shadowRoot!.querySelector("till-station-screen")!, "kitchen-screen-changed");

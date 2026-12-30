@@ -1889,9 +1889,11 @@ export class TillApp extends TillStartup {
       !this.loginPending &&
       !this.booting;
     if (!locked()) return;
+    const deviceId = this.#equipmentFlow.pinDeviceId ?? this.deviceId;
+    if (this.errorKey === "boot.error") this.errorKey = undefined;
     await this.boot();
     // A failed setup read stops the poll. An immediate live refresh would retry in a loop.
-    if (locked()) this.#equipmentFlow.startPinScreenPoll(false);
+    if (locked() && deviceId) this.#equipmentFlow.startPinScreenPoll(deviceId);
   }
 
   readonly #equipmentFlow = new TillDeviceEquipment({
@@ -6082,7 +6084,7 @@ export class TillApp extends TillStartup {
         .deviceName=${this.deviceName}
         .kitchenLoading=${this.formFactor === "kds" && this.booting}
         .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
-        .retryKitchen=${() => this.kitchenScreens.retryFromLock(this, () => this.boot())}
+        .retryKitchen=${() => this.kitchenScreens.retryFromLock(this, () => this.#openKitchenFromLock())}
         .legalName=${this.issuer?.venueName ?? ""}
         .deviceId=${this.deviceId}
         .canChooseDevice=${this.devTab || this.devDevices !== undefined}
