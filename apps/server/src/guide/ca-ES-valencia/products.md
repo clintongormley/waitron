@@ -12,6 +12,9 @@ fas clic a la fila d’un producte o d’una variant, o a **Edita** al menú de 
 usa el botó **Enrere** del navegador per tornar a la llista. Si has fet canvis, tria **Continua editant** o **Descarta els canvis**. Quan obris una
 variant des del seu producte, **Enrere** et torna al producte.
 
+Si en tornar a la pestanya l’editor no pot carregar les dades, tria **Torna-ho a provar**.
+Els canvis es mantenen al formulari. Guarda’ls a banda.
+
 L’editor té tres targetes. La primera conté el nom amb la foto, **Categoria** i **Disponible**.
 La tercera conté el preu, **Variants** i **Extres i opcions**. Entre totes dues, **Detalls** conté la resta:
 l’estació de preparació, com apareix el producte a la carta, els al·lèrgens i la dieta, l’IVA i la comanda.

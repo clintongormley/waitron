@@ -2739,10 +2739,23 @@ describe("Products browser history", () => {
       expect(m.editor()).toBe(editor);
       expect(editor.currentValue.name).toBe("Edited Burger");
       const message = () => formMessageOf(editor.shadowRoot!.querySelector("wt-form-actions")!);
-      expect((await message())?.textContent?.trim()).toBe(
-        failure.status ? subject : codeMessage("connection.failed"),
+      expect(await message()).toBeNull();
+      const retry = editor.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(retry?.textContent?.trim()).toBe("Try again");
+      expect(editor.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+        alert()?.textContent?.trim(),
       );
-      liveData.refresh();
+      if (failure.status === 404) liveData.refresh();
+      else {
+        retry!.focus();
+        retry!.click();
+        await expect
+          .poll(
+            () =>
+              editor.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.activeElement?.localName,
+          )
+          .toBe("h2");
+      }
       await expect.poll(() => alert()).toBeNull();
       expect(await message()).toBeNull();
       expect(read).toHaveBeenCalledTimes(2);

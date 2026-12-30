@@ -498,7 +498,11 @@ export class ProductEditorDialog implements ReactiveController {
     this.#child.cancel();
   }
 
-  render(choices: ProductEditorChoices, busy = this.busy, readWarning = "") {
+  render(
+    choices: ProductEditorChoices,
+    busy = this.busy,
+    readWarning: ReturnType<typeof html> | typeof nothing = nothing,
+  ) {
     const locales = choices.contentLanguages?.languages ?? [];
     const variantAddress = this.effects.variantAddress?.();
     const refusals = this.#childRefusalErrors();

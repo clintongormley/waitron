@@ -12,6 +12,9 @@ Para comparar dos productos sin perder tu sitio en la lista, mantén pulsada la 
 pestaña nueva. Si lo abres en la misma pestaña, usa el botón **Atrás** del navegador para volver a la lista. Si has hecho cambios, elige **Seguir editando** o **Descartar cambios**. Cuando
 abras una variante desde su producto, **Atrás** te devuelve a ese producto.
 
+Si al volver a la pestaña el editor no puede cargar los datos, elige **Reintentar**.
+Tus cambios siguen en el formulario. Guárdalos por separado.
+
 El editor tiene tres tarjetas. La primera reúne el nombre con su foto, **Categoría** y **Disponible**.
 La tercera reúne el precio, **Variantes** y **Extras y opciones**. Entre las dos, **Detalles** reúne el
 resto: la estación de preparación, cómo aparece el producto en la carta, los alérgenos y la dieta, el
