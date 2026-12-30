@@ -6833,6 +6833,7 @@ describe("a handheld's zones", () => {
     checkWithdrawal,
   );
   async function checkWithdrawal(where: string) {
+    await pageAt(where === "here" ? 1280 : 390, 844);
     vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     try {
       const stream = liveReadFixture();
@@ -6866,6 +6867,7 @@ describe("a handheld's zones", () => {
         ["payment.take"],
       );
       await vi.waitFor(() => expect(shell(el).transferCount).toBe(1));
+      asPage(el.parentElement!, el);
       const reminder = () => floor(el)!.shadowRoot!.querySelector("[data-transfer-job=sent-1]");
       const reads = sent.mock.calls.length;
       await vi.advanceTimersByTimeAsync(Date.parse(request.createdAt) + 179_999 - Date.now());
@@ -6890,19 +6892,40 @@ describe("a handheld's zones", () => {
       pastEarlyPress(399);
       action.click();
       expect(withdraw).not.toHaveBeenCalled();
+      const confirmation = () =>
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+          "wt-toast[data-transfer-confirmation]",
+        );
       if (where === "here") {
+        sent.mockRejectedValueOnce(new TypeError("offline"));
         pastEarlyPress(1);
         action.click();
         expect(withdraw).toHaveBeenCalledExactlyOnceWith("sent-1");
         await vi.waitFor(() => expect(panel.open).toBe(false));
+        expect(confirmation()?.open).toBe(true);
+        expect(reminder()).toBeNull();
       }
       sent.mockResolvedValue({ requests: [{ ...request, status: "withdrawn" }] });
       stream.event("change", JSON.stringify([{ type: "department_transfer_requests" }]));
       await vi.waitFor(() => expect(shell(el).transferCount).toBe(1));
       await vi.waitFor(() => expect(panel.open).toBe(false));
       expect(reminder()).toBeNull();
+      expect(confirmation()?.open).toBe(true);
+      expect(confirmation()?.message.replaceAll("\u00a0", " ")).toBe(
+        "Request withdrawn: No. 11 · Marta",
+      );
+      const controls = shell(el).shadowRoot!.querySelector(".floor-controls")!;
+      await vi.waitFor(() => {
+        expect(
+          controls.getBoundingClientRect().top - confirmation()!.getBoundingClientRect().bottom,
+        ).toBeGreaterThanOrEqual(8);
+      });
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(confirmation()?.open).toBe(false);
+      expect(panel.shadowRoot!.querySelector("[data-notification=sent-1]")).toBeNull();
     } finally {
       vi.useRealTimers();
+      await resetPage();
     }
   }
 

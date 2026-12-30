@@ -149,7 +149,17 @@ export class DepartmentTransferMonitor {
     this.#update({});
   }
 
-  refresh(): void {
+  refresh(withdrawn?: DepartmentTransfer): void {
+    if (withdrawn) {
+      // A read started before the withdrawal can still return the old reminder.
+      this.#sourceFlight = undefined;
+      this.#sourceDirty = false;
+      this.#update({
+        sent: this.#snapshot.sent.map((row) =>
+          row.id === withdrawn.id ? { ...row, ...withdrawn, summary: row.summary } : row,
+        ),
+      });
+    }
     void this.#readIncoming();
     this.#readSource();
   }

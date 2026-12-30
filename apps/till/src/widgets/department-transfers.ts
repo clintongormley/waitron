@@ -583,7 +583,7 @@ export class TillDepartmentTransfers extends LitElement {
     return reads.length === 0 ? undefined : Promise.all(reads);
   }
 
-  #emit(type: string, detail?: { requestId: string }): void {
+  #emit(type: string, detail?: { requestId: string; withdrawn?: DepartmentTransfer }): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
@@ -635,7 +635,6 @@ export class TillDepartmentTransfers extends LitElement {
       if (this.#read === read) this.loading = false;
     }
   }
-
   async #withdraw(row: DepartmentTransfer): Promise<void> {
     if (
       !this.isConnected ||
@@ -652,9 +651,9 @@ export class TillDepartmentTransfers extends LitElement {
     this.actionError = "";
     try {
       const result = await this.api.withdrawDepartmentTransfer(row.id);
-      if (this.#write === identity && this.requested?.id === row.id) this.requested = result;
       if (this.#write === identity) {
-        this.#emit("transfer-changed", { requestId: row.id });
+        if (this.requested?.id === row.id) this.requested = result;
+        this.#emit("transfer-changed", { requestId: row.id, withdrawn: result });
         if (this.entry?.reminder) this.#emit("close-transfers");
       }
     } catch (error) {
@@ -885,6 +884,7 @@ export class TillDepartmentTransfers extends LitElement {
         (row) => void this.#withdraw(row),
         () => this.#emit("close-transfers"),
       );
+    const notices = snapshot.notifications.filter((row) => row.status !== "withdrawn");
     const dialog = this.allergy;
     const fromJob = this.entry !== undefined && this.entry.requestId === this.selected;
     return html`
@@ -911,11 +911,11 @@ export class TillDepartmentTransfers extends LitElement {
           : nothing
       }
       ${
-        snapshot.notifications.length === 0
+        notices.length === 0
           ? nothing
           : html`<section class="notices" aria-label=${t("department_transfer.notifications")}>
               <ul aria-live="polite">
-                ${snapshot.notifications.map(
+                ${notices.map(
                   (row) =>
                     html`<li data-notification=${row.id}>
                       ${this.#summary(

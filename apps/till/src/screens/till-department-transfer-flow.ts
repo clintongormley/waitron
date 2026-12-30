@@ -1,5 +1,6 @@
 import type { OrderSheetInsets } from "./table-action-panel-placement.js";
-import type { TransferSource } from "./counter-transfer-menu.js";
+import { fill, t } from "../i18n/t.js";
+import { transferOrderName, type TransferSource } from "./counter-transfer-menu.js";
 import { html, nothing } from "lit";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { TillApi } from "../api/client.js";
@@ -54,6 +55,7 @@ export class TillDepartmentTransferFlow {
   #api?: TillApi;
   #read = 0;
   snapshot?: TransferSnapshot;
+  #confirmation = "";
   #queue: boolean | TransferEntry | TransferSource = false;
   readonly #copies: { label: string; lines: OrderLine[] }[] = [];
   get hasCopies() {
@@ -71,6 +73,7 @@ export class TillDepartmentTransferFlow {
     if (this.snapshot !== undefined || this.#queue !== false) this.#options.host.requestUpdate();
     clearTimeout(this.#reminder);
     this.jobs = undefined;
+    this.#confirmation = "";
     this.snapshot = undefined;
     this.#queue = false;
   }
@@ -99,6 +102,16 @@ export class TillDepartmentTransferFlow {
           !next.sent.some((row) => row.id === entry.requestId && row.status === "pending")
         )
           this.#queue = false;
+        if (previous?.sent !== next.sent) {
+          const waiting = new Set(
+            previous?.sent.filter((row) => row.status === "pending").map((row) => row.id),
+          );
+          const withdrawn = next.sent.find(
+            (row) => row.status === "withdrawn" && waiting.has(row.id),
+          );
+          const order = transferOrderName(withdrawn?.summary);
+          if (order) this.#confirmation = fill(t("department_transfer.withdrawn_order"), { order });
+        }
         const prior = sourceRequests(previous);
         const accepted = [...sourceRequests(next).values()].filter(
           (row) =>
@@ -214,25 +227,36 @@ export class TillDepartmentTransferFlow {
     const entry = source && "requestId" in source ? source : undefined;
     return this.snapshot === undefined
       ? nothing
-      : html`<till-department-transfers
-          .currentTabId=${order?.tabId ?? this.currentTabId}
-          .currentTabLabel=${order?.label ?? this.#options.counterBillName() ?? ""}
-          .serviceZones=${this.#options.serviceZones()}
-          @transfer-changed=${() => this.#monitor?.refresh()}
-          @refresh-transfers=${() => this.#monitor?.refresh()}
-          .api=${this.#options.host.api}
-          .snapshot=${this.snapshot}
-          .showLateSendPrompt=${this.#options.presentLateSend}
-          .open=${this.#queue !== false}
-          .entry=${entry?.orderInsets ? { ...entry, overdue: this.jobs?.some((job) => job.id === entry.requestId) } : entry}
-          @close-transfers=${() => {
-            this.#queue = false;
-            this.#options.host.requestUpdate();
-          }}
-          @dismiss-transfer=${(event: CustomEvent<{ requestId: string }>) => {
-            event.stopPropagation();
-            this.#monitor?.dismiss(event.detail.requestId);
-          }}
-        ></till-department-transfers>`;
+      : html`<wt-toast
+            data-transfer-confirmation
+            tone="info"
+            .message=${this.#confirmation}
+            .open=${!!this.#confirmation}
+            close-label=${t("department_transfer.close")}
+            @wt-close=${() => {
+              this.#confirmation = "";
+              this.#options.host.requestUpdate();
+            }}
+          ></wt-toast>
+          <till-department-transfers
+            .currentTabId=${order?.tabId ?? this.currentTabId}
+            .currentTabLabel=${order?.label ?? this.#options.counterBillName() ?? ""}
+            .serviceZones=${this.#options.serviceZones()}
+            @transfer-changed=${(event: CustomEvent<{ withdrawn?: DepartmentTransfer }>) => this.#monitor?.refresh(event.detail.withdrawn)}
+            @refresh-transfers=${() => this.#monitor?.refresh()}
+            .api=${this.#options.host.api}
+            .snapshot=${this.snapshot}
+            .showLateSendPrompt=${this.#options.presentLateSend}
+            .open=${this.#queue !== false}
+            .entry=${entry?.orderInsets ? { ...entry, overdue: this.jobs?.some((job) => job.id === entry.requestId) } : entry}
+            @close-transfers=${() => {
+              this.#queue = false;
+              this.#options.host.requestUpdate();
+            }}
+            @dismiss-transfer=${(event: CustomEvent<{ requestId: string }>) => {
+              event.stopPropagation();
+              this.#monitor?.dismiss(event.detail.requestId);
+            }}
+          ></till-department-transfers>`;
   }
 }
