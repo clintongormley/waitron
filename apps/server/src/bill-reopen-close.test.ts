@@ -3,7 +3,7 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatInvoiceNumber, recordCorrection } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import {
@@ -26,6 +26,7 @@ import {
   seriesId as brandSeriesId,
 } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { completeBillPayment } from "./bill-payment-settlement.js";
 import { closeReopenedBill } from "./bill-reopen-close.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { readBillUnsent } from "./bill-unsent.js";
@@ -33,6 +34,7 @@ import { readReceiptEmailDocument } from "./invoice-document.js";
 import { readIssuedSales } from "./sale-due.js";
 import { TradingAdmission } from "./trading-admission.js";
 import {
+  capturedPendingPayment,
   fiscalRecordCount,
   inTx,
   paymentRows,
@@ -69,7 +71,10 @@ import {
   printed,
   reopenInPlace,
   revisionOf,
+  split,
 } from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -348,7 +353,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     ]);
   });
 
-  it("refuses Close, no changes on a bill that changed, leaving it reopened and filing nothing", async () => {
+  it("refuses an unchanged close of a bill that changed, leaving it reopened and filing nothing", async () => {
     const party = await printedBill(TORTE, "Croquettes");
     await reopen(party.tabId);
     await giveAway(party.tabId, "Croquettes");
@@ -363,6 +368,18 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(filed()).toEqual(was);
     expect(await statusOf(venue, party.tabId)).toBe("open");
     expect(await reopeningsOf(party.tabId)).toEqual([expect.objectContaining({ closedAt: null })]);
+  });
+
+  it("closes a printed €28.00 bill nobody paid or changed as printed and unpaid again, filing and printing nothing", async () => {
+    const { tabId } = await printedBill(TORTE, "Croquettes");
+    const was = { filed: filed(), jobs: await jobs() };
+    await reopen(tabId);
+
+    ok(await close(tabId, "unchanged"));
+
+    expect({ filed: filed(), jobs: await jobs() }).toEqual(was);
+    expect(await statusOf(venue, tabId)).toBe("placed");
+    expect(await owing(tabId)).toEqual({ amountDue: "28.00", owed: "28.00" });
   });
 
   it("prints an unchanged bill, filing nothing and queueing a copy of its receipt", async () => {
@@ -426,6 +443,36 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     expect(await shown()).toMatchObject({ total: "48.00", credited: null });
     const added = (await jobs()).filter((job) => !was.jobs.some(({ id }) => id === job.id));
     expect(added).toEqual([expect.objectContaining({ receiptCopy: false })]);
+  });
+
+  it("refuses Print while another till's card has no answer, filing nothing: the card still counts once", async () => {
+    const { tabId } = await printedBill(TORTE, "Croquettes");
+    await reopen(tabId);
+    await giveAway(tabId, "Croquettes");
+    const cardId = await capturedPendingPayment(venue, tabId, 1800);
+    const was = filed();
+
+    expect(refusal(await close(tabId, "print"))).toEqual({
+      status: 409,
+      code: "order.payment_in_flight",
+      params: { workingOrderId: tabId },
+    });
+
+    expect(filed()).toEqual(was);
+    const deps = {
+      admission: testTradingAdmission(),
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+    };
+    await inTx(venue, (tx) => completeBillPayment(tx, deps, venue.cfg, cardId, new Date()));
+
+    expect(filed()).toEqual({ sales: was.sales + 1, records: was.records + 1 });
+    expect(await owing(tabId)).toEqual({ amountDue: "18.00", owed: "0.00" });
+    expect(await statusOf(venue, tabId)).toBe("settled");
+    expect(await tendersOfBill(venue, tabId)).toEqual([
+      expect.objectContaining({ method: "card", amount: 1800 }),
+    ]);
   });
 
   it("leaves a placed bill with a dish added placed, owing the dish", async () => {
@@ -1383,6 +1430,177 @@ describe("Print the bill on a reopened bill", () => {
   });
 });
 
+describe("Print on a reopened bill, answering what it did", () => {
+  function noReceiptPrinter() {
+    const [device, set] = [venue.deviceId, sql`update devices set receipt_printer_id =`];
+    const { id } = venue.db.get<{ id: string }>(
+      sql`select receipt_printer_id as id from devices where id = ${device}`,
+    )!;
+    const restore = () => void venue.db.run(sql`${set} ${id} where id = ${device}`);
+    venue.db.run(sql`${set} null where id = ${device}`);
+    onTestFinished(restore);
+    return restore;
+  }
+
+  /** A printed, unpaid €28.00 bill, reopened with a €20.00 dish added. */
+  async function changedBill() {
+    const party = await printedBill(TORTE, "Croquettes");
+    printedAll();
+    await reopen(party.tabId);
+    await order(party, "Octopus");
+    return party;
+  }
+
+  async function closedWithNoPrinter() {
+    const party = await changedBill();
+    const receiptId = await ownSale(party.tabId);
+    const was = { filed: filed(), jobs: await jobs() };
+    const restorePrinter = noReceiptPrinter();
+    const answer = await close(party.tabId, "print");
+    return { party, receiptId, was, answer, restorePrinter };
+  }
+
+  it("files one correction, prints it once and answers it printed", async () => {
+    const { tabId } = await changedBill();
+    const receiptId = await ownSale(tabId);
+    const was = { filed: filed(), jobs: await jobs() };
+
+    const answer = await close(tabId, "print");
+
+    ok(answer);
+    const [correction, ...more] = await correctivesOf(receiptId);
+    expect(more).toEqual([]);
+    expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
+    expect((await ticketsSince(was.jobs)).map(({ saleId }) => saleId)).toEqual([correction!.id]);
+    expect(answer.json).toMatchObject({
+      workingOrderId: tabId,
+      invoice: { invoiceNumber: await invoiceNumberOf(correction!.id), total: "48.00" },
+    });
+    expect(answer.json.correction).toEqual({
+      saleId: correction!.id,
+      fullInvoice: false,
+      way: "printed",
+    });
+    expect(await undeliveredSaleIds(venue)).not.toContain(correction!.id);
+  });
+
+  it("files the same one correction on a till with no printer, prints nothing and lists it", async () => {
+    const { party, receiptId, was, answer } = await closedWithNoPrinter();
+
+    ok(answer);
+    const correctives = await correctivesOf(receiptId);
+    expect(correctives).toEqual([{ id: expect.any(String), restatesSaleId: receiptId }]);
+    const correction = correctives[0]!.id;
+    expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
+    expect(await jobs()).toEqual(was.jobs);
+    expect(await reopeningsOf(party.tabId)).toEqual([
+      expect.objectContaining({ closedHow: "printed", correctiveSaleId: correction }),
+    ]);
+    expect(answer.json).toMatchObject({
+      workingOrderId: party.tabId,
+      invoice: { invoiceNumber: await invoiceNumberOf(correction), total: "48.00" },
+    });
+    expect(answer.json.correction).toEqual({
+      saleId: correction,
+      fullInvoice: false,
+      way: "listed",
+    });
+    expect(await undeliveredSaleIds(venue)).toContain(correction);
+  });
+
+  it("closes the bill and lists its one correction when its print cannot be queued", async () => {
+    const { tabId } = await changedBill();
+    const receiptId = await ownSale(tabId);
+    const was = { filed: filed(), jobs: await jobs() };
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warned.mockRestore());
+    venue.db.run(sql`create temp trigger refuse_queueing before insert on print_jobs
+      begin select raise(abort, 'queueing refused'); end`);
+    onTestFinished(() => void venue.db.run(sql`drop trigger if exists temp.refuse_queueing`));
+
+    const answer = await close(tabId, "print");
+
+    ok(answer);
+    const [correction, ...more] = await correctivesOf(receiptId);
+    expect(more).toEqual([]);
+    expect(filed()).toEqual({ sales: was.filed.sales + 1, records: was.filed.records + 1 });
+    expect(await jobs()).toEqual(was.jobs);
+    expect(await statusOf(venue, tabId)).toBe("placed");
+    expect(answer.json.correction).toEqual({
+      saleId: correction!.id,
+      fullInvoice: false,
+      way: "listed",
+    });
+    expect(await undeliveredSaleIds(venue)).toContain(correction!.id);
+  });
+
+  it("closes an unchanged bill on a till with no printer, filing, printing and listing nothing", async () => {
+    const { tabId } = await printedBill(TORTE);
+    printedAll();
+    await reopen(tabId);
+    const was = [filed(), await jobs(), await undeliveredSaleIds(venue)];
+    noReceiptPrinter();
+
+    const answer = await close(tabId, "print");
+
+    ok(answer);
+    expect(answer.json).toMatchObject({
+      workingOrderId: tabId,
+      invoice: { invoiceNumber: await invoiceNumberOf(await ownSale(tabId)) },
+    });
+    expect(answer.json).not.toHaveProperty("correction");
+    expect([filed(), await jobs(), await undeliveredSaleIds(venue)]).toEqual(was);
+    expect(await statusOf(venue, tabId)).toBe("placed");
+  });
+
+  it("answers no invoice or correction to Email or an unchanged close", async () => {
+    const [changed, unchanged] = [await changedBill(), await printedBill(TORTE)];
+    await reopen(unchanged.tabId);
+
+    for (const answer of [
+      await closeByEmail(changed.tabId),
+      await close(unchanged.tabId, "unchanged"),
+    ]) {
+      ok(answer);
+      expect(answer.json).not.toHaveProperty("invoice");
+      expect(answer.json).not.toHaveProperty("correction");
+    }
+  });
+
+  it.each(["Email", "Print"])(
+    "lets the closed document's %s deliver a listed correction while the bill still owes",
+    async (way) => {
+      const { party, receiptId, was, restorePrinter } = await closedWithNoPrinter();
+      const correction = (await correctivesOf(receiptId))[0]!.id;
+      const after = filed();
+      expect(await owing(party.tabId)).toMatchObject({ owed: "48.00" });
+      const path = `/api/sales/${party.tabId}`;
+
+      if (way === "Email") {
+        const request = { medium: "email", recipient: "guest@example.test" };
+        const body = { ...request, requestKey: randomUUID() };
+        ok(await send(emailing(), venue.cookie, "POST", `${path}/deliveries`, body));
+        expect(await emailsOf(correction)).toContainEqual(request);
+        venue.db.run(sql`update invoice_deliveries set status = 'sent' where medium = 'email'`);
+      } else {
+        restorePrinter();
+        const { status } = await venue.app.request(`${path}/reprint`, {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie: venue.cookie },
+          body: "{}",
+        });
+        expect(status).toBe(200);
+        expect((await ticketsSince(was.jobs)).map(({ saleId }) => saleId)).toEqual([correction]);
+        printedAll();
+      }
+
+      expect(await undeliveredSaleIds(venue)).not.toContain(correction);
+      expect(filed()).toEqual(after);
+      expect(await statusOf(venue, party.tabId)).toBe("placed");
+    },
+  );
+});
+
 describe("A reopened bill closed with more paid than its new total", () => {
   it("is listed €9.50 overpaid, and Finish table refuses until the €9.50 goes back", async () => {
     const { partyId, tabId } = await settled.settledCardBill();
@@ -1421,5 +1639,30 @@ describe("A reopened bill closed with more paid than its new total", () => {
     ok(left);
     expect(left.json).toMatchObject({ state: "open" });
     await settled.expectHeldOverpaid(tabId, "5.00");
+  });
+});
+
+describe("Reopen bill asked from Pay, naming the bill's revision", () => {
+  const splitAt = (billId: string, expectedRevision: number) =>
+    split(venue, billId, venue.cookie, venue.app, { expectedRevision });
+
+  it("refuses a bill reopened, changed and printed since, and takes one that has not moved", async () => {
+    const { tabId } = await printedBill(TORTE, "Croquettes");
+    const asked = await billRevisionOf(venue, tabId);
+    await reopen(tabId);
+    await giveAway(tabId, "Croquettes");
+    ok(await close(tabId, "print"));
+    const now = await billRevisionOf(venue, tabId);
+    const was = filed();
+
+    expect(refusal(await splitAt(tabId, asked))).toEqual({
+      status: 409,
+      code: "working_order.out_of_date",
+      params: { workingOrderId: tabId, revision: now },
+    });
+    expect(filed()).toEqual(was);
+    expect(await statusOf(venue, tabId)).toBe("placed");
+
+    ok(await splitAt(tabId, now));
   });
 });

@@ -37,6 +37,7 @@ const paid: PartyBill = {
   reopened: false,
 };
 const reopened: PartyBill = { ...paid, status: "open", revision: 6, reopened: true };
+const printed: PartyBill = { ...paid, status: "placed", outstanding: "30.00", hasPayments: false };
 const rosa = { personId: "r1", displayName: "Rosa" };
 const earlierDay = { code: "authorization.not_permitted", permission: "sale.rectify", status: 403 };
 
@@ -48,15 +49,17 @@ const reopenRow = (el: TillApp) =>
   );
 const errorWords = (el: TillApp) => banner(el)?.textContent ?? "";
 
-/** The bills at table 4: `reopenBill` answers each of `answers` in turn, and reopens the paid one
+const openPaid = (...answers: unknown[]) => openBill(paid, ...answers);
+
+/** The bills at table 4: `reopenBill` answers each of `answers` in turn, and reopens `bill`
  * where the answer is not a refusal. */
-async function openPaid(...answers: unknown[]) {
-  let bills = [tabBill, paid];
+async function openBill(bill: PartyBill, ...answers: unknown[]) {
+  let bills = [tabBill, bill];
   const land = () => (bills = [tabBill, reopened]);
   const api = {
     getPartyBills: vi.fn(async () => bills),
     getTablesState: vi.fn(async () => [
-      seated({}, { revision: bills[1] === paid ? 3 : 4 }),
+      seated({}, { revision: bills[1] === bill ? 3 : 4 }),
       table7,
     ]),
     reopenBill: vi.fn(async () => {
@@ -112,6 +115,64 @@ it("reopens a paid bill at its table at one press, asking nothing and cancelling
   expect(api.splitAfterPrint).not.toHaveBeenCalled();
   expect(api.listApprovers).not.toHaveBeenCalled();
   expectReopenedHere(el);
+});
+
+it("reopens a printed, unpaid bill at one press, asking nothing and cancelling no receipt", async () => {
+  const { el, api } = await openBill(printed);
+  expect(reopenRow(el)!.querySelector("wt-menu-row")!.hasAttribute("chevron")).toBe(false);
+
+  await pressReopen(el);
+
+  expect(api.reopenBill.mock.calls).toEqual([
+    ["wo-check", { expectedRevision: 5 }, { signal: expect.any(AbortSignal) }],
+  ]);
+  expect(el.shadowRoot!.querySelector("till-cancel-credit-dialog")).toBeNull();
+  expect(api.splitAfterPrint).not.toHaveBeenCalled();
+  expect(api.listApprovers).not.toHaveBeenCalled();
+  expect(tableOrder(el)!.orderId).toBe("wo-check");
+  expect(tableOrder(el)!.bills).toEqual([tabBill, reopened]);
+  expect(errorWords(el)).toBe("");
+});
+
+it("asks for a PIN when the printed bill is from an earlier business day", async () => {
+  const { el, api } = await openBill(printed, earlierDay);
+
+  await pressReopen(el);
+
+  expect(pinWindow(el)).not.toBeNull();
+  await chooseApprover(pinWindow(el)!, "r1");
+  await authorise(el, "2468");
+
+  expect(api.reopenBill.mock.calls.map((call: unknown[]) => call[1])).toEqual([
+    { expectedRevision: 5 },
+    { expectedRevision: 5, approver: { personId: "r1", pin: "2468" } },
+  ]);
+  expect(pinWindow(el)).toBeNull();
+  expect(tableOrder(el)!.bills).toEqual([tabBill, reopened]);
+});
+
+it("closes the PIN window and asks whether the table paid when the box refuses a copied bill after the PIN", async () => {
+  const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-check" };
+  const { el, api } = await openBill({ ...printed, fromCopy: true }, earlierDay, cause);
+  await pressReopen(el);
+  await chooseApprover(pinWindow(el)!, "r1");
+
+  await authorise(el, "2468");
+
+  expect(api.reopenBill).toHaveBeenCalledTimes(2);
+  await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
+  expect(pinWindow(el)).toBeNull();
+  expect(errorWords(el)).toBe("");
+});
+
+it("a bill recorded as left unpaid still opens the old window", async () => {
+  const { el, api } = await openBill({ ...printed, leftUnpaid: true });
+  expect(reopenRow(el)!.querySelector("wt-menu-row")!.hasAttribute("chevron")).toBe(true);
+
+  await pressReopen(el);
+
+  expect(el.shadowRoot!.querySelector("till-cancel-credit-dialog")).not.toBeNull();
+  expect(api.reopenBill).not.toHaveBeenCalled();
 });
 
 it("reopens an earlier day's bill once someone with the right gives their PIN", async () => {

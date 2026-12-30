@@ -3,6 +3,7 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
 import type { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
+import "../widgets/close-bill-dialog.js";
 import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
 import { paidTableFoot, tableOrderFoot, waitingFoot } from "./table-order-foot-options.js";
 
@@ -105,9 +106,15 @@ export class TableOrderDock {
     const paid = paidTableFoot(this.screen, draft);
     const { paidBill, orderId } = this.screen;
     const closes = this.options.pay().closesBill(draft);
+    const reopened = this.options.pay().reopenedFoot(draft);
+    const step = orderId ? paidBill?.closeStep(orderId) : null;
     const balanceAtFoot = draft !== null || this.options.pay().footPays();
     const hasFoot =
-      balanceAtFoot || paid !== undefined || closes || !!waitingFoot(this.screen, false);
+      balanceAtFoot ||
+      paid !== undefined ||
+      closes ||
+      !!reopened ||
+      !!waitingFoot(this.screen, false);
     const docked = sent || hasFoot || finishRefusal !== nothing || this.screen.servedUndoPending;
     const sendHelp = draft !== null && !this.screen.tablePayFirst && draft.lineCount > 0;
     return {
@@ -115,6 +122,15 @@ export class TableOrderDock {
       foot: html`
         <slot name="served-undo"></slot>
         ${renderCloseEmailDialog(this.screen, (orderId && paidBill?.emailStep(orderId)) || null)}
+        ${
+          step
+            ? html`<till-close-bill-dialog
+                .step=${step}
+                .tableName=${this.screen.tableHeading}
+                .panelInset=${this.screen.orderPaneInset}
+              ></till-close-bill-dialog>`
+            : nothing
+        }
         ${this.options.dishes().undoBar("order")} ${finishRefusal}
         ${!sent && balanceAtFoot ? this.options.pay().stillToPay(draft) : nothing}
         ${

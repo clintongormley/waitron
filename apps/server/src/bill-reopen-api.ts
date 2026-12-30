@@ -1,7 +1,6 @@
 import type { Hono } from "hono";
-import { eq } from "drizzle-orm";
 import { readWaitingCustomers, withIssuanceTransaction } from "@waitron/core";
-import { withTransaction, workingOrders, type Transaction } from "@waitron/db";
+import { withTransaction, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -10,20 +9,23 @@ import { asObject } from "./bill-payments-api.js";
 import { reopenBill } from "./bill-reopen.js";
 import {
   closeAndDeliverReopenedBill,
+  closeAndPrintReopenedBill,
   closeReopenedBill,
   emailClosedBill,
   ownSaleOf,
-  printClosedBill,
   type ReopenCloseHow,
 } from "./bill-reopen-close.js";
+import { requireRevisionOf } from "./bill-reopen-state.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
-import { assertMayReopenPrinted, assertProfileAction } from "./device-session.js";
+import { readEmailNow } from "./corrective-delivery.js";
+import { assertMayReopenPrinted } from "./device-session.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import type { Logger } from "./logger.js";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
-import { enqueueReceiptReprint } from "./receipt-again.js";
-import { billCopiesOf, billDocumentsOf, type ReceiptCopy } from "./receipt-version.js";
+import { billDocumentsOf, readBillTicket } from "./receipt-version.js";
+import { deviceMayPrintReceipts } from "./receipt-print.js";
+import { readClosingCorrection } from "./refund-receipt-way.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
@@ -42,7 +44,9 @@ import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
 /** Reopen a closed bill, and close a reopened one. Each answers the bill as {@link readBill} reads it,
- * except that a Counter order, once closed, is read sent or paid. */
+ * except that a Counter order, once closed, is read sent or paid. A close with Print also answers
+ * `invoice` and, when it filed one, `correction`, as a payment that closes the bill does; its `way`
+ * is `listed` when it was not printed. */
 export function mountBillReopenApi(
   app: Hono,
   deps: TillApiDeps,
@@ -93,16 +97,14 @@ export function mountBillReopenApi(
       const session = await requireSession(deps, c, { permission: "payment.take" });
       await assertRequestDevice(deps, c, session);
       assertMayReopenPrinted(session.device, { stopsDishes: false });
-      const cfg = requestCfg(deps.cfg, session);
+      const requested = requestCfg(deps.cfg, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
       const body = asObject(await readRawJsonBody<unknown>(c));
       const how = CLOSE_HOW[requireEnum(body.how, "how", ["unchanged", "print", "email"])];
-      // The close prints on the till's own receipt printer; like Print the bill, it takes no printer
-      // from the request.
+      // Like Print the bill, the close takes no printer from the request.
       if (body.printerId !== undefined)
         throw new AppError("management.request_invalid", { field: "printerId" });
       const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
-      if (how === "printed") assertProfileAction(session.device, "print-receipt", "receipt");
       const email =
         how === "emailed"
           ? {
@@ -118,42 +120,34 @@ export function mountBillReopenApi(
           // As Print the bill does: closing would strand dishes still being entered.
           await refuseOtherEditor(tx, id, session.personId);
           await assertBillHasNoUnsent(tx, id);
+          const { deviceId } = requested.origin;
+          const cfg = {
+            ...requested,
+            printsNothing: !(await deviceMayPrintReceipts(tx, deviceId)),
+          };
           const answered = () =>
             bill.partyId === null
               ? readClosedCounterOrder(tx, id)
               : readBill(tx, cfg, id, bill.partyId);
-          if (how !== "unchanged" && (await readWaitingCustomers(tx, [id])).has(id)) {
-            const pressed = { ...cfg, receiptWay: { billId: id, email: email?.recipient ?? null } };
+          if (how === "printed") {
+            await closeAndPrintReopenedBill(tx, deps, cfg, id, session.personId);
+            const correction = await readClosingCorrection(tx, id);
+            return {
+              ...(await answered()),
+              invoice: await readBillTicket(deps.backend, tx, cfg, id),
+              ...(correction && { correction }),
+            };
+          }
+          if (email !== undefined && (await readWaitingCustomers(tx, [id])).has(id)) {
+            if (!(await readEmailNow(tx, deps, await ownSaleOf(tx, id))).emailAvailable)
+              throw new AppError("invoice_delivery.email_unavailable", {});
+            const pressed = { ...cfg, receiptWay: { billId: id, email: email.recipient } };
             await closeAndDeliverReopenedBill(tx, deps, pressed, id, session.personId, () => how);
             return answered();
           }
           const { correctiveSaleId } = await closeReopenedBill(tx, deps, cfg, id, how, {
             personId: session.personId,
           });
-          if (how === "printed") {
-            const { owedEarlier } = await billCopiesOf(
-              deps.backend,
-              tx,
-              cfg,
-              id,
-              await ownSaleOf(tx, id),
-            );
-            await printClosedBill(tx, deps, cfg, id, correctiveSaleId, session.personId);
-            await deliverOwedEarlier(
-              tx,
-              owedEarlier,
-              session.personId,
-              async ({ saleId, readTicket }: ReceiptCopy) =>
-                enqueueReceiptReprint(
-                  tx,
-                  cfg,
-                  await readTicket(),
-                  saleId,
-                  undefined,
-                  session.personId,
-                ),
-            );
-          }
           if (email !== undefined) {
             const { owedEarlier } = await billDocumentsOf(
               tx,
@@ -198,22 +192,3 @@ const CLOSE_HOW = {
   print: "printed",
   email: "emailed",
 } as const satisfies Record<string, ReopenCloseHow>;
-
-/** The bill `id`'s party, once its revision is `expectedRevision`. */
-async function requireRevisionOf(
-  tx: Transaction,
-  id: string,
-  expectedRevision: number,
-): Promise<{ partyId: string | null }> {
-  const [bill] = await tx
-    .select({ revision: workingOrders.revision, partyId: workingOrders.partyId })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, id));
-  if (bill === undefined) throw new AppError("working_order.not_found", { workingOrderId: id });
-  if (bill.revision !== expectedRevision)
-    throw new AppError("working_order.out_of_date", {
-      workingOrderId: id,
-      revision: bill.revision,
-    });
-  return { partyId: bill.partyId };
-}

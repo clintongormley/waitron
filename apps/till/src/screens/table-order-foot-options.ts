@@ -88,6 +88,7 @@ export function waitingFoot(screen: TillTableOrderScreen, hasDraft: boolean) {
 interface TableOrderFootControls {
   finish: boolean;
   closes: OrderFoot["closes"];
+  reopened: OrderFoot["reopened"];
   pays: boolean;
   help: TemplateResult | undefined;
   selected(line: OrderLine): boolean;
@@ -159,6 +160,7 @@ export function tableOrderFoot(
       store === null || payAndSend ? null : newOrderItems(store.lines.filter(controls.sendable)),
     sendDisabled: store !== null && controls.sendDisabled(store),
     sendLoading: store !== null && controls.sendLoading(store),
+    reopened: controls.reopened,
     onPay: payAndSend ? controls.onSend : controls.onPay,
     onSend: controls.onSend,
   });

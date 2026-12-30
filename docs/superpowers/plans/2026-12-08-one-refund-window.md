@@ -577,6 +577,20 @@ is built. Part of the rest of Task 3.1 was already on `main` (the picker's Reope
 words), and the till closes a reopened bill with `closeZeroBill`, so check both tasks against the code
 before building more._
 
+_2026-12-29 (A1950, Task 3.8's first slice): **Reopen bill** in the ⋮ menu of a printed, unpaid bill at
+its table now uses `reopenBill` too: the same bill opens at one press and no receipt is cancelled. While
+a reopened bill owes money or is overpaid, **Close**, in **Send**'s place at the foot of the order, closes it:
+at once while nothing on it has changed, and otherwise after a page that asks how the guests want their
+receipt or invoice. **Send** itself stands there while a dish is unsent (owner, 30 December). This replaces
+the choice between **Close, no changes** and **Print the bill** / **Email** described below, and
+`printClosedBill` is now `closeAndPrintReopenedBill`, which closes the bill also where nothing can print.
+Still on the old way, which cancels the receipt and copies the dishes to a new bill: a bill recorded as
+left unpaid, at its table or from Bills; **Split equally** and **An amount** in Pay on a printed bill
+that is not open again, kept so that each guest can have a receipt of their own (watcher, 29 December
+20:49); and Pay for items in the three cases it copies. After an emergency switch, that old way used on
+both boxes can still leave 0.00 at the tax agency for a bill paid once; the alert `bill.corrected_twice`
+names it (`apps/server/src/old-box-twice.test.ts`). Task 3.8 is not done until these are moved over._
+
 Coordination (the watcher's):
 
 - Lane F's held PR 2 remainder, PR 4b and PR 5 are re-planned against the spec (§6 of the spec).

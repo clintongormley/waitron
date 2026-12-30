@@ -119,12 +119,18 @@ function needsReceiptPaper(
  * what the bill needs, and with dishes on it; the server's other refusals are said when it is
  * pressed. `dishes` is the count of the bill's sent dishes when the till has read them; for a bill it
  * has not read, the bills read's total stands in, so an open bill off screen at 0.00 is not offered,
- * given away or empty.
+ * given away or empty. A reopened bill has Close instead.
  */
 export function printBillOffered(
   bill: Pick<
     PartyBill,
-    "status" | "invoiceNumber" | "leftUnpaid" | "total" | "invoiceType" | "invoiceDelivery"
+    | "status"
+    | "invoiceNumber"
+    | "leftUnpaid"
+    | "total"
+    | "invoiceType"
+    | "invoiceDelivery"
+    | "reopened"
   >,
   equipment: DeviceEquipment | null,
   seen: {
@@ -134,7 +140,7 @@ export function printBillOffered(
     takesPayment: boolean;
   },
 ): boolean {
-  if (!seen.takesPayment || seen.paymentUnanswered) return false;
+  if (!seen.takesPayment || seen.paymentUnanswered || bill.reopened) return false;
   if (!seen.printsReceipts && needsReceiptPaper(bill, equipment)) return false;
   if (bill.invoiceNumber !== undefined || bill.leftUnpaid === true || !owing(bill)) return false;
   return seen.dishes === undefined
@@ -164,6 +170,16 @@ export function stillToPay(
  * filed sale), else its outstanding. */
 export function stillOwed(bill: Pick<PartyBill, "outstanding" | "stillOwed">): string {
   return bill.stillOwed ?? bill.outstanding;
+}
+
+/** A reopened bill with money left to pay or give back. */
+export function reopenedUnsettled(
+  bill: Pick<PartyBill, "reopened" | "outstanding" | "stillOwed" | "overpaid">,
+): boolean {
+  return (
+    bill.reopened === true &&
+    (!isZeroDecimal(decimal(amountToPay(stillOwed(bill)))) || overpaidOf(bill) !== null)
+  );
 }
 
 /** What a bill has received: its total less what it still owes. */
@@ -207,14 +223,18 @@ export function paidInPart(bill: { status?: PartyBill["status"]; hasPayments: bo
   return bill.hasPayments && (bill.status === undefined || bill.status === "open");
 }
 
+/** A table's bill holding an issued receipt, not one already reopened, which can be paid in parts
+ * as it is. */
 export function issuedTableBill(
   open: Pick<BillPaying, "surface" | "printed" | "billId">,
-  bills: readonly Pick<PartyBill, "workingOrderId" | "receiptAvailable">[],
+  bills: readonly Pick<PartyBill, "workingOrderId" | "receiptAvailable" | "reopened">[],
 ): boolean {
   return (
     open.surface === "table" &&
     open.printed === true &&
-    bills.some((bill) => bill.workingOrderId === open.billId && bill.receiptAvailable)
+    bills.some(
+      (bill) => bill.workingOrderId === open.billId && bill.receiptAvailable && !bill.reopened,
+    )
   );
 }
 

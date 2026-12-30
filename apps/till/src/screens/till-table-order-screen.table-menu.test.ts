@@ -2333,6 +2333,149 @@ describe("A1760-2: Merge bills is offered only when its picker lists a bill", ()
   });
 });
 
+describe("a reopened bill and Merge bills", () => {
+  const reopened = partyBill("wo-1", 1, "10.00", { reopened: true, receiptAvailable: true });
+  const dishes = partyBill("wo-2", 2, "4.50");
+
+  it("offers no Merge on a reopened bill, nor a reopened bill as the partner", async () => {
+    const bills = [reopened, dishes];
+    const own = await mountScreen({ bills, orderId: "wo-1" });
+    expect(billActionsOf(own).items).toContain("Move dishes");
+    expect(billActionsOf(own).items).not.toContain("Merge bills");
+
+    const beside = await mountScreen({ bills });
+    expect(billActionsOf(beside).items).not.toContain("Merge bills");
+
+    const third = await mountScreen({ bills: [...bills, partyBill("wo-3", 3, "6.00")] });
+    await userEvent.click(menu(third));
+    await userEvent.click(item(third, '[data-action="merge"]')!);
+    await third.updateComplete;
+    const panel = third.shadowRoot!.querySelector<HTMLElement>("[data-action-panel]")!;
+    expect(panel.querySelector('[data-target="wo-3"]')).not.toBeNull();
+    expect(panel.querySelector('[data-target="wo-1"]')).toBeNull();
+  });
+
+  it("still offers a reopened bill to Move dishes", async () => {
+    const el = await mountScreen({ bills: [reopened, dishes] });
+    await userEvent.click(menu(el));
+    await userEvent.click(item(el, '[data-action="move-dishes"]')!);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-move-dishes-to="wo-1"]')).not.toBeNull();
+  });
+});
+
+describe("Close or Send at the foot, and no closing row in the menu, on a reopened bill", () => {
+  const owes = { reopened: true, receiptAvailable: true, invoiceNumber: "A/1", hasPayments: true };
+  const reopened = partyBill("wo-1", 1, "10.00", owes);
+  const overpaid = partyBill("wo-1", 1, "-9.50", { ...owes, total: "54.00", overpaid: "9.50" });
+  const settled = partyBill("wo-1", 1, "0.00", { ...owes, total: "54.00" });
+  const ways = { print: true, email: true, waiting: false };
+  type Shown = Partial<TillTableOrderScreen>;
+  const oneBeer = () => {
+    const store = new DraftStore();
+    store.appendLines([{ product: beer, quantity: "1" }]);
+    return store;
+  };
+
+  async function rows(
+    bill: PartyBill,
+    { waiting = false, ...over }: Shown & { waiting?: boolean } = {},
+  ) {
+    const press = vi.fn();
+    const paidBill = {
+      buttons: () => ({ ...ways, waiting }),
+      closes: () => ({ ...ways, invoice: null }),
+      press,
+      emailStep: () => null,
+      closeStep: () => null,
+      leave: () => {},
+      changing: () => false,
+    } as never;
+    const el = await mountScreen({ bills: [bill], orderId: "wo-1" });
+    Object.assign(el, { paidBill, ...over });
+    await el.updateComplete;
+    pastEarlyPress();
+    const offered = billActionsOf(el).items.filter((label) =>
+      ["Print the bill", "Email", "Close"].includes(label!),
+    );
+    const feet = [
+      ...el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
+        "[data-order-foot-bar] [data-foot]",
+      ),
+    ];
+    const foot = feet.map((button) => button.textContent!.replace(/\s+/g, " ").trim());
+    const right = feet.find((button) => button.dataset.foot !== "pay");
+    return { press, offered, foot, right };
+  }
+  const PAY = "Pay €10.00";
+
+  it.each([
+    ["that owes", reopened, [PAY]],
+    ["that is overpaid", overpaid, []],
+  ])("offers Close at the foot of a bill %s, and presses it", async (_, bill, pay) => {
+    const { press, foot, right } = await rows(bill);
+    expect(foot).toEqual([...pay, "Close"]);
+    expect(right!.variant).toBe(pay.length ? "secondary" : "primary");
+    right!.click();
+    expect(press.mock.calls).toEqual([["wo-1", "close"]]);
+  });
+
+  it.each<[string, PartyBill, Parameters<typeof rows>[1], string[], string[]]>([
+    ["not reopened", partyBill("wo-1", 1, "10.00"), {}, ["Print the bill"], [PAY, "Send"]],
+    ["without Take payments", reopened, { takesPayment: false, canSettle: false }, [], ["Send"]],
+    ["while a payment has no answer", reopened, { billPaymentHeld: true }, [], [PAY, "Send"]],
+    ["where receipts may not print", reopened, { canPrintReceipt: false }, [], [PAY, "Close"]],
+    ["overpaid where receipts may not print", overpaid, { canPrintReceipt: false }, [], ["Close"]],
+    ["holding a dish not sent", reopened, { draftStore: oneBeer() }, [], ["Pay €13.00", "Send 1"]],
+    [
+      "just sent, its dishes still to be read",
+      reopened,
+      { ordersBeforeLastSend: true },
+      [],
+      [PAY, "Send"],
+    ],
+    ["whose unsent dishes are not read", reopened, { billDraftReady: false }, [], [PAY, "Send"]],
+    [
+      "with a New order kept to look at",
+      reopened,
+      { retainedDraft: { lines: [] } as never },
+      [],
+      [PAY, "Send"],
+    ],
+    [
+      "whose dishes are newer than its total",
+      reopened,
+      { linesRead: { billId: "wo-1" }, revision: 99 },
+      [],
+      [PAY, "Send"],
+    ],
+    ["for a person who takes no orders", reopened, { draftStore: null }, [], [PAY, "Close"]],
+    ["overpaid for a person who takes no orders", overpaid, { draftStore: null }, [], ["Close"]],
+  ])("offers only what it may on a bill %s", async (_, bill, till, menu, expected) => {
+    const { offered, foot } = await rows(bill, till);
+    expect(offered).toEqual(menu);
+    expect(foot).toEqual(expected);
+  });
+
+  it("leaves a bill with nothing to pay or give back to its closing buttons", async () => {
+    const { offered, foot } = await rows(settled);
+    expect(offered).toEqual([]);
+    expect(foot).toEqual(["Print receipt", "Email receipt"]);
+  });
+
+  it.each<[string, Parameters<typeof rows>[1]]>([
+    ["what it would file is read or another change is out", { waiting: true }],
+    ["the screen is busy", { busy: true }],
+    ["a close waits for its answer", { billPrintPending: true }],
+  ])("greys Close while %s", async (_, till) => {
+    for (const bill of [reopened, overpaid]) {
+      const { right } = await rows(bill, till);
+      expect([right!.disabled, right!.variant]).toEqual([true, "secondary"]);
+      cleanupWidgets();
+    }
+  });
+});
+
 describe("A1760: Close this bill on an empty bill", () => {
   const empty = partyBill("wo-2", 2, "0.00");
   const other = partyBill("wo-1", 1, "10.00");

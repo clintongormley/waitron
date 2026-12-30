@@ -1635,9 +1635,10 @@ describe("payment choices on an issued table bill", () => {
     takesOrders = true,
     tipsEnabled = false,
     printedFull = false,
+    shown = printed,
   ) {
     const invoice = printedFull ? fullInvoice : {};
-    let bills = [{ ...printed, ...invoice }];
+    let bills = [{ ...shown, ...invoice }];
     const splitAfterPrint = vi.fn(async () => {
       bills = [
         { ...cancelled, ...invoice },
@@ -1654,7 +1655,7 @@ describe("payment choices on an issued table bill", () => {
           getBillBalance: vi.fn(async (id: string) =>
             id === "wo-5"
               ? balanceOf({ workingOrderId: id })
-              : balanceOf({ status: "placed", saleId: "printed-sale" }),
+              : balanceOf({ status: shown.status, saleId: "printed-sale" }),
           ),
           getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("120.00", "F2")),
           previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
@@ -1789,7 +1790,9 @@ describe("payment choices on an issued table bill", () => {
       .shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!
       .click();
     await expect.poll(() => inDialog(el, "till-split-equally")).not.toBeNull();
-    expect(splitAfterPrint.mock.calls).toEqual([["wo-4", { signal: expect.any(AbortSignal) }]]);
+    expect(splitAfterPrint.mock.calls).toEqual([
+      ["wo-4", { signal: expect.any(AbortSignal), expectedRevision: printed.revision }],
+    ]);
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(sent()).toEqual([]);
   });
@@ -1862,6 +1865,24 @@ describe("payment choices on an issued table bill", () => {
     },
   );
 
+  it.each([
+    ["Split equally on a bill already reopened sends no reopen", "share", "till-split-equally"],
+    [
+      "An amount on a bill already reopened sends no reopen and offers no Separate receipt",
+      "contribution",
+      "[data-amount-pay]",
+    ],
+  ] as const)("%s", async (_, way, step) => {
+    const again = { ...printed, status: "open" as const, reopened: true };
+    const { el, splitAfterPrint } = await openPrintedPay(false, true, false, false, again);
+    await choosePayWay(el, way);
+    await expect.poll(() => inDialog(el, step)).not.toBeNull();
+    expect(inDialog(el, "[data-amount-receipt] wt-segmented-control")).toBeNull();
+    expect(reopenDialog(el)).toBeNull();
+    expect(splitAfterPrint).not.toHaveBeenCalled();
+    expect(tableOrder(el).orderId).toBe("wo-4");
+  });
+
   it("shows the reopened bill paid, with no Pay, when another till pays it as its dishes are read", async () => {
     const { el, splitAfterPrint } = await openPrintedPay();
     const readLines = vi.mocked(api.getTabLines).getMockImplementation()!;
@@ -1913,6 +1934,7 @@ describe("payment choices on an issued table bill", () => {
       expect(tableOrder(el).orderId).toBe("wo-5");
       expect(splitAfterPrint).toHaveBeenCalledExactlyOnceWith("wo-4", {
         signal: expect.any(AbortSignal),
+        expectedRevision: printed.revision,
       });
 
       await type(el, "amount", "30");
@@ -1946,6 +1968,32 @@ describe("payment choices on an issued table bill", () => {
     },
   );
 
+  it("says another till changed the bill since Pay asked, and shows what it is now", async () => {
+    const { el, splitAfterPrint } = await openPrintedPay();
+    splitAfterPrint.mockImplementationOnce(async () => {
+      vi.mocked(api.getPartyBills).mockResolvedValue([
+        { ...printed, revision: 9, total: "110.00", outstanding: "110.00" },
+      ]);
+      vi.mocked(api.getBillBalance).mockResolvedValue(
+        balanceOf({ status: "placed", total: "110.00", outstanding: "110.00" }),
+      );
+      throw { code: "working_order.out_of_date", status: 409 };
+    });
+    await choosePayWay(el, "share");
+    const root = reopenDialog(el)!.shadowRoot!;
+    await reopenDialog(el)!.updateComplete;
+    await userEvent.click(root.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!);
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")?.error)
+      .toBe(codeMessage("working_order.out_of_date"));
+    expect(splitAfterPrint).toHaveBeenCalledExactlyOnceWith("wo-4", {
+      signal: expect.any(AbortSignal),
+      expectedRevision: printed.revision,
+    });
+    await userEvent.click(root.querySelector<HTMLElement>("[data-cancel-credit-close]")!);
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("110.00");
+  });
+
   it("keeps the printed bill when the reopen is refused for unserved dishes on a payments-only till", async () => {
     const { el, splitAfterPrint } = await openPrintedPay(false, false);
     splitAfterPrint.mockRejectedValueOnce({
@@ -1974,6 +2022,7 @@ describe("payment choices on an issued table bill", () => {
     expect(tableOrder(el).orderId).toBe("wo-4");
     expect(splitAfterPrint).toHaveBeenCalledExactlyOnceWith("wo-4", {
       signal: expect.any(AbortSignal),
+      expectedRevision: printed.revision,
     });
     expect(sent()).toEqual([]);
   });

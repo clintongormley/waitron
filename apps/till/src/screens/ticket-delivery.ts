@@ -24,10 +24,17 @@ export function originalEmailEnded(status: InvoiceDeliveryStatus | null | undefi
 }
 
 // The server's `owesOriginal` (apps/server/src/owed-receipts.ts) prints nothing at close beside
-// any original attempt that may have arrived.
-export const originalMayHaveArrived = (status: InvoiceDeliveryStatus | null | undefined): boolean =>
+// any original attempt that may have arrived. Asked to, it prints a `full` invoice's original after
+// an email of unknown outcome.
+export const originalMayHaveArrived = (
+  status: InvoiceDeliveryStatus | null | undefined,
+  full = false,
+): boolean =>
   status?.history.some(
-    ({ designation, status: ended }) => designation === "original" && ended !== "failed",
+    ({ designation, medium, status: ended }) =>
+      designation === "original" &&
+      ended !== "failed" &&
+      !(full && medium === "email" && ended === "unknown"),
   ) === true;
 
 /** How a correction not yet sent stands: `status` can be the earlier receipt's, so only whether the

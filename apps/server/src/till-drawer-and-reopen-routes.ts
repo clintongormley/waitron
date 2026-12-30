@@ -20,6 +20,7 @@ import { refuseBillDestination } from "./till-bill-move-routes.js";
 import {
   parseDrawerOverride,
   overridePinAttempts,
+  requireRevision,
   requireUuidId,
   requireMoveTarget,
   otherPartyRead,
@@ -122,10 +123,14 @@ export function mountTillDrawerAndReopenRoutes(
       const body = await readJsonBody<unknown>(c);
       if (typeof body !== "object" || body === null || Array.isArray(body))
         throw new AppError("management.request_invalid", { field: "body" });
-      const { stopUnserved } = body as { stopUnserved?: unknown };
+      const { stopUnserved, expectedRevision } = body as Record<string, unknown>;
       if (stopUnserved !== undefined && typeof stopUnserved !== "boolean")
         throw new AppError("management.request_invalid", { field: "stopUnserved" });
       if (stopUnserved === true) assertMayReopenPrinted(session.device, { stopsDishes: true });
+      const asked =
+        expectedRevision === undefined
+          ? undefined
+          : requireRevision(expectedRevision, "expectedRevision");
       const destination = reopenDestination(body as Record<string, unknown>, personId);
       const saleDeps = {
         db: deps.db,
@@ -138,7 +143,9 @@ export function mountTillDrawerAndReopenRoutes(
       };
       const stop = { stopUnserved: stopUnserved === true, mayStop: mayStopDishes(session.device) };
       if (destination === undefined)
-        return c.json(await splitAfterPrint(saleDeps, cfg, id, { personId, sessionId }, stop));
+        return c.json(
+          await splitAfterPrint(saleDeps, cfg, id, { personId, sessionId }, stop, asked),
+        );
       const sendCfg = sendingCfg(cfg, c, session.device);
       return c.json(
         await withIssuanceTransaction(

@@ -297,7 +297,9 @@ async function deliver(
   personId: string,
   written: { creditSaleId: SaleId; invoiceSaleId: SaleId } & Sending,
 ): Promise<InvoiceDeliveryAttempt | null> {
-  const { creditSaleId, invoiceSaleId, delivery, credit = delivery } = written;
+  const { creditSaleId, invoiceSaleId } = written;
+  const delivery = cfg.printsNothing && written.delivery?.medium === "a4" ? null : written.delivery;
+  const { credit = delivery } = written;
   const requestKey = written.requestKey ?? reissueRequestKey(invoiceSaleId);
   const printOriginal = async (saleId: SaleId, enrol?: { personId: string; requestKey: string }) =>
     enqueueOriginalReceipt(

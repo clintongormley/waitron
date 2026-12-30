@@ -12,6 +12,7 @@ import {
   canCloseRefundedZeroBill,
   emptyOpenBill,
   finishBlocker,
+  issuedTableBill,
   leftToPay,
   mayClosePaid,
   paidOpenBill,
@@ -271,6 +272,15 @@ describe("printBillOffered", () => {
   ] as const)("%s: %#", (_, over, sight, expected) => {
     expect(printBillOffered(bill(over), null, sight)).toBe(expected);
   });
+
+  const reopened = { reopened: true, invoiceNumber: "A/1", receiptAvailable: true };
+  it.each<[string, Partial<PartyBill>]>([
+    ["that owes", {}],
+    ["that is overpaid", { outstanding: "-5.00", overpaid: "5.00", hasPayments: true }],
+    ["with nothing to pay or give back", { outstanding: "0.00", hasPayments: true }],
+  ])("is not offered on a reopened bill %s", (_, over) => {
+    expect(printBillOffered(bill({ ...reopened, ...over }), null, seen)).toBe(false);
+  });
 });
 
 describe("printBillOffered for a full invoice saved on another device", () => {
@@ -303,6 +313,18 @@ describe("printBillOffered for a full invoice saved on another device", () => {
         noReceipts,
       ),
     ).toBe(offered);
+  });
+});
+
+describe("issuedTableBill", () => {
+  const open = { surface: "table", printed: true, billId: "wo-1" } as const;
+
+  it("a printed bill is an issued table bill", () => {
+    expect(issuedTableBill(open, [bill({ status: "placed", receiptAvailable: true })])).toBe(true);
+  });
+
+  it("a reopened bill is not an issued table bill", () => {
+    expect(issuedTableBill(open, [bill({ reopened: true, receiptAvailable: true })])).toBe(false);
   });
 });
 

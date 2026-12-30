@@ -910,6 +910,9 @@ table and at the Counter, `closes.invoice` draws Pay's invoice line above the bu
 **Print invoice** and **Email invoice**, when the bill closes as a full invoice (at a table, a reopened bill keeps its own closing buttons under the line); while the buttons wait, **Change** and **Receipt instead** fade and do nothing. On the
 Counter pass `CounterFoot.closes`, with `saves` when Pay's checks and save come first.
 
+On a reopened bill with money left to pay or give back, pass `reopened` to draw **Close** in place of
+**Send**. Its `waiting` greys the button.
+
 For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**.
 Keep the table order's action size at the `wt-foot-button-bar` default of 52 px at both widths.

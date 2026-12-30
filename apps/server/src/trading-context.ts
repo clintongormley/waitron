@@ -14,6 +14,8 @@ export interface RequestEffects {
    * invoice when one waits, or null to print it. Another bill closed in the same request keeps its
    * own way. */
   receiptWay?: { billId: string; email: string | null };
+  /** The till may not print: a full invoice due to print, on A4 too, is recorded as not delivered. */
+  printsNothing?: boolean;
 }
 
 export interface TradingContext extends NodeIdentityConfig, FiscalRuntimeContext, RequestEffects {

@@ -12,7 +12,11 @@ import type { CounterError } from "../state/counter-error.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { latestCorrectiveOf } from "../state/reopened-bill.js";
-import type { CancelCrediting, ReopenedPaymentWay } from "../state/till-app-types.js";
+import type {
+  CancelCrediting,
+  MealEndAnswer,
+  ReopenedPaymentWay,
+} from "../state/till-app-types.js";
 import { CANCEL_MAY_HAVE_LANDED, type ReadBills } from "../till-app-helpers.js";
 import {
   cancelCreditRefusalOf,
@@ -29,7 +33,7 @@ import {
   type OverrideConfirmDetail,
 } from "../widgets/supervisor-override-dialog.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
-import { isPaid } from "./table-bill-controls.js";
+import { reopensInPlace } from "./table-bill-controls.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 
 export interface CancelCreditHost {
@@ -42,6 +46,7 @@ export interface CancelCreditHost {
   readonly shadowRoot: ShadowRoot | null;
   readonly copiedBills: Pick<CopiedBillQuestion, "refused">;
   cancelCrediting: CancelCrediting | null;
+  mealEndAnswers: ReadonlyMap<string, MealEndAnswer>;
   errorKey: CounterError | undefined;
   closePayForBill(billId: string): void;
   payPanelInset(pane: { billId: string } | "find-bill"): number;
@@ -67,7 +72,8 @@ export class CancelCredit {
 
   #cancelCreditings = 0;
 
-  /** Reopen bill chosen on an invoiced bill: its dialog opens, or a paid bill reopens at once. */
+  /** Reopen bill chosen on an invoiced bill: its dialog opens, or one that
+   * {@link reopensInPlace} reopens at once. */
   open(event: Event): void {
     const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
     this.#open(workingOrderId);
@@ -83,7 +89,7 @@ export class CancelCredit {
     if (party === null || bill === undefined || this.host.cancelCrediting !== null) return;
     const opening: CancelCrediting = {
       id: ++this.#cancelCreditings,
-      ...(paymentWay === undefined ? {} : { paymentWay }),
+      ...(paymentWay === undefined ? {} : { paymentWay, revision: bill.revision }),
       partyId: party.id,
       workingOrderId,
       invoiceNumber: bill.invoiceNumber ?? null,
@@ -92,7 +98,7 @@ export class CancelCredit {
       busy: false,
       done: null,
     };
-    if (isPaid(bill) && paymentWay === undefined)
+    if (reopensInPlace(bill) && paymentWay === undefined)
       void this.#reopenPaid({ ...opening, paid: { revision: bill.revision, error: null } });
     else this.host.cancelCrediting = opening;
   }
@@ -110,6 +116,8 @@ export class CancelCredit {
     const otherBill = () => this.host.activeTabId !== open.workingOrderId;
     if (this.host.orderParty?.id !== open.partyId || !listed || otherBill()) return this.close();
     this.host.errorKey = undefined;
+    const answers = [...this.host.mealEndAnswers].filter(([id]) => id !== open.workingOrderId);
+    this.host.mealEndAnswers = new Map(answers);
     this.host.cancelCrediting = { ...open, busy: true, paid: { ...open.paid!, error: null } };
     const sent = this.host.sentNow();
     const left = () => this.host.hasLeftParty(open.partyId, sent);
@@ -127,6 +135,7 @@ export class CancelCredit {
       limit.done();
     }
     if (refused !== undefined && this.#cancelCreditingNow(open.id) !== null && !left()) {
+      if (this.host.copiedBills.refused(refused, open.workingOrderId)) return this.close();
       const wantsRight = finishRightLacking(refused) === "sale.rectify";
       if (approver !== undefined && (wantsRight || pinRefusalKey(refusalOf(refused).code))) {
         const error = approverRefusal(refused, approver.personId);
@@ -198,6 +207,7 @@ export class CancelCredit {
       answer = await this.host.api.splitAfterPrint(open.workingOrderId, {
         signal: limit.signal,
         stopUnserved,
+        expectedRevision: open.revision,
       });
     } catch (error) {
       if (this.host.copiedBills.refused(error, open.workingOrderId)) return this.close();

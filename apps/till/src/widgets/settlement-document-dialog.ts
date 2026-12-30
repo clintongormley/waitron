@@ -392,8 +392,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     if (this.shadowRoot?.activeElement?.hasAttribute("data-check-pending"))
       void this.renderRoot.querySelector("till-paid-screen")?.focusBack({ preserveFocus: true });
     if (this.#tapped || !changed.has("result") || this.result === undefined) return;
-    const full = this.result.invoiceType === "F1" && !this.undelivered?.correction;
-    const choice = full ? "invoice" : "receipt";
+    const { closed, correction } = this.undelivered ?? {};
+    const full = closed ? deliversAsFullInvoice(this.result) : this.result.invoiceType === "F1";
+    const choice = full && !correction ? "invoice" : "receipt";
     if (choice === this.choice) return;
     this.choice = choice;
     this.printDocument = choice;
@@ -844,7 +845,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const status = this.originalReceiptPrint?.status;
     if (
       !correction &&
-      (originalMayHaveArrived(this.deliveries) ||
+      (originalMayHaveArrived(this.deliveries, full) ||
         (status !== undefined && status !== "not_queued" && status !== "failed"))
     )
       return { why: "", controls: nothing };

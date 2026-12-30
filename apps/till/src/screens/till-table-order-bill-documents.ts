@@ -14,18 +14,27 @@ import {
   overpaidOf,
   owing,
   printBillOffered,
+  reopenedUnsettled,
   shownBills,
 } from "../state/bill-state.js";
 import "../widgets/bill-code-sheet.js";
 import { servableDishes, serveListed } from "../widgets/dish-format.js";
+import { focusIn } from "../widgets/focus-in.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
+import type { ReopenedFoot } from "../widgets/order-foot.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { orderSheetPlacement } from "./table-action-panel-placement.js";
-import { billActions, correctedToZero, discountBillRow, isPaid } from "./table-bill-controls.js";
+import {
+  billActions,
+  correctedToZero,
+  discountBillRow,
+  isPaid,
+  reopensInPlace,
+} from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 import type { TableOrderActionWindow } from "./till-table-order-action-window.js";
@@ -104,7 +113,10 @@ export class TableOrderBillDocuments {
       live && shown.status === "open" && !empty
         ? verb("move-dishes", "table.action_move_dishes")
         : nothing,
-      live && shown.status === "open" && this.options.actionWindow.otherBills().length > 0
+      live &&
+      shown.status === "open" &&
+      !shown.reopened &&
+      this.options.actionWindow.otherBills().length > 0
         ? verb("merge", "table.action_merge_bills")
         : nothing,
       live && this.options.movable() ? verb("move-bill", "table.action_move_bill") : nothing,
@@ -253,21 +265,59 @@ export class TableOrderBillDocuments {
                       >
                         ${t("bill.print")}
                       </wt-button>`
-                    : nothing
+                    : this.#closesReopened(firstUnpaid)
+                      ? html`<wt-button
+                          data-close-bill
+                          .disabled=${host.busy || host.billPrintPending}
+                          @click=${() =>
+                            void host.paidBill!.closeShowing(firstUnpaid.workingOrderId)}
+                        >
+                          ${t("bill_pay.close")}
+                        </wt-button>`
+                      : nothing
                 }`
         }
       </div>
     </div>`;
   }
 
-  /** The till reads the dishes and the payments awaiting an answer of the bill on screen only. */
+  /** Whether this person may close `bill` now, reopened with money left to pay or give back. */
+  #closesReopened(bill: PartyBill): boolean {
+    const { host } = this.options;
+    return (
+      host.paidBill !== undefined &&
+      reopenedUnsettled(bill) &&
+      host.takesPayment &&
+      !this.#paymentUnanswered(bill.workingOrderId)
+    );
+  }
+
+  /** Close, at the order's foot of a reopened bill still to be settled. */
+  reopenedFoot(bill: PartyBill): ReopenedFoot | undefined {
+    if (!this.#closesReopened(bill)) return undefined;
+    const { host } = this.options;
+    const id = bill.workingOrderId;
+    return {
+      waiting: host.busy || host.billPrintPending || host.paidBill!.buttons(id).waiting,
+      onPress: () => void host.paidBill!.press(id, "close"),
+    };
+  }
+
+  /** The till reads the payments awaiting an answer of the bill on screen only. */
+  #paymentUnanswered(billId: string): boolean {
+    const { host } = this.options;
+    return (
+      billId === host.orderId && (host.paymentConfirmation !== undefined || host.billPaymentHeld)
+    );
+  }
+
+  /** The till reads the dishes of the bill on screen only. */
   printOffered(bill: PartyBill): boolean {
     const { host } = this.options;
     const onScreen = bill.workingOrderId === host.orderId;
     return printBillOffered(bill, host.deviceEquipment, {
       dishes: onScreen ? host.lines.length : undefined,
-      paymentUnanswered:
-        onScreen && (host.paymentConfirmation !== undefined || host.billPaymentHeld),
+      paymentUnanswered: this.#paymentUnanswered(bill.workingOrderId),
       printsReceipts: host.canPrintReceipt,
       takesPayment: host.takesPayment,
     });
@@ -339,9 +389,20 @@ export class TableOrderBillDocuments {
   }
 
   #printChoiceOpener?: HTMLElement | null;
+  /** Close's page was drawn at the last update. */
+  #closePage = false;
 
   refocusAfterChoice(): void {
     const root = this.options.host.renderRoot as ShadowRoot;
+    const closing = root.activeElement?.closest<HTMLElementTagNameMap["wt-button"]>(
+      '[data-foot="reopened-close"]',
+    );
+    const page = root.querySelector("till-close-bill-dialog") !== null;
+    const left = this.#closePage && !page && root.activeElement === null;
+    this.#closePage = page;
+    // A greyed button loses the focus to the page once it has drawn itself.
+    if (closing?.disabled || left)
+      void focusIn(this.options.host, "[data-table-menu]", { preventScroll: true });
     if (root.querySelector("[data-bill-print-panel]")) {
       if (this.#printChoiceOpener === undefined)
         this.#printChoiceOpener =
@@ -416,7 +477,7 @@ export class TableOrderBillDocuments {
           ? billActionRow(
               "split.action",
               () => this.options.dispatch("split-after-print-bill", target),
-              { hook: "reopen", disabled: host.busy, direct: isPaid(bill) },
+              { hook: "reopen", disabled: host.busy, direct: reopensInPlace(bill) },
             )
           : nothing,
     };

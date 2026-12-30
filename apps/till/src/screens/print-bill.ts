@@ -243,6 +243,17 @@ export class PrintBill {
     if (billId !== undefined) await this.host.rereadAmounts(billId, asked.visit);
   }
 
+  /** Says of the party's bill that Close issued it, or `lost`, as a press of Print is answered. */
+  sayIssued(billId: string, lost?: CounterError): void {
+    const partyId = this.host.orderParty?.id;
+    if (partyId === undefined) return;
+    const press = this.#mealEndPressOf(partyId, billId, ++this.#mealEndPresses);
+    this.#sayMealEnd(
+      press,
+      lost ? { error: lost } : { shown: { workingOrderId: billId, printed: true } },
+    );
+  }
+
   #mealEndPartyCurrent(asked: BillComposition): boolean {
     return (
       this.host.api === asked.api &&

@@ -17,7 +17,7 @@ import { refuseDiscountsCutDown } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readBillExcess } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { billReopenRefusal } from "./bill-reopen-state.js";
+import { billReopenRefusal, requireRevisionOf } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
 import { copyAllergyWorkingTicks } from "./kitchen-allergy.js";
 import { readSplitOrderLabel } from "./receipt-order.js";
@@ -93,19 +93,22 @@ export async function splitAfterPrint(
   id: string,
   operator: { personId: string; sessionId: string },
   stop = KEEP_UNSERVED,
+  expectedRevision?: number,
 ): Promise<SplitAfterPrint> {
   return withIssuanceTransaction(deps.db, async (tx) => {
-    const reopened = await reopenToSplitIn(tx, deps, cfg, id, operator, { stop });
+    const reopened = await reopenToSplitIn(tx, deps, cfg, id, operator, { stop, expectedRevision });
     return reopenedAnswer(tx, deps, cfg, reopened, operator.personId);
   });
 }
 
 /** How a bill is reopened: `read` is the bill as the caller has read it in this transaction, when
- * it has; `placeNamed`, that the request names a table or the counter for the reopened bill. */
+ * it has; `placeNamed`, that the request names a table or the counter for the reopened bill;
+ * `expectedRevision`, the revision the till showed the bill at. */
 export interface ReopenOptions {
   read?: BillRead;
   stop?: UnservedStop;
   placeNamed?: boolean;
+  expectedRevision?: number;
 }
 
 /** Reopen bill's refusals, which write nothing; answers the bill's party and ticket, and the
@@ -115,9 +118,10 @@ export async function refuseReopen(
   deps: Pick<TillSaleDeps, "admission" | "backend">,
   cfg: DeviceRequestConfig,
   id: string,
-  { read, stop = KEEP_UNSERVED, placeNamed = false }: ReopenOptions = {},
+  { read, stop = KEEP_UNSERVED, placeNamed = false, expectedRevision }: ReopenOptions = {},
 ): Promise<{ partyId: string; invoice: IssuedInvoice; unserved: UnservedBillDish[] }> {
   const placed = await lockPlacedOrder(tx, deps, cfg, id, read);
+  if (expectedRevision !== undefined) await requireRevisionOf(tx, id, expectedRevision);
   const refused = await refuseSplitBill(tx, id, placed.partyId, placed.invoice, placeNamed);
   await refuseSplitMoney(tx, id);
   return { ...refused, unserved: await refuseUnservedDishes(tx, id, stop) };

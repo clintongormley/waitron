@@ -61,6 +61,7 @@ import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
 import { printsAsFullInvoice } from "./invoice-typing.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
+import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
 import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
@@ -69,11 +70,11 @@ import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { readCloseDelivery } from "./party-bill-reopen.js";
 import { enqueueReceiptReprint } from "./receipt-again.js";
-import { enqueueOriginalReceipt, resolveReceiptPrinter } from "./receipt-print.js";
+import { enqueueOriginalReceipt } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { storedActingConfig } from "./request-config.js";
 import { hasInvoice } from "./sent-order-open.js";
-import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
+import { billCopiesOf, receiptDocumentsOf } from "./receipt-version.js";
 import { correctionPrints } from "./restated-receipt-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -511,32 +512,48 @@ export function warnOfClose(
   }
 }
 
-export async function printClosedBill(
+/**
+ * Closes the open reopening of `billId` as {@link closeAndDeliverReopenedBill} does, printing what
+ * it files. With no customer waiting, it also prints the bill's receipts again when it filed
+ * nothing, then the bill's earlier documents still owed. A till that cannot print closes all the
+ * same: what it filed and those earlier documents are listed as not delivered. The caller sets
+ * `cfg.printsNothing` for one that may not.
+ */
+export async function closeAndPrintReopenedBill(
   tx: Transaction,
-  deps: Pick<TillSaleDeps, "backend">,
+  deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   billId: string,
-  correctiveSaleId: SaleId | null,
-  personId: string | null,
+  personId: string,
 ): Promise<void> {
-  if (correctiveSaleId === null) {
-    for (const { saleId, ticket } of await readReceiptCopies(
-      deps.backend,
-      tx,
-      cfg,
-      billId,
-      await ownSaleOf(tx, billId),
-    ))
+  const waits = (await readWaitingCustomers(tx, [billId])).has(billId);
+  const printing = { ...cfg, receiptWay: { billId, email: null } };
+  let filed = false;
+  await closeAndDeliverReopenedBill(tx, deps, printing, billId, personId, (changed) => {
+    filed = changed;
+    return "printed";
+  });
+  if (waits) return;
+  const own = await ownSaleOf(tx, billId);
+  const { documents, owedEarlier } = await billCopiesOf(deps.backend, tx, cfg, billId, own);
+  if (!(await correctiveReceiptPrints(tx, cfg))) {
+    for (const { saleId } of owedEarlier) await recordReceiptUndelivered(tx, saleId, personId);
+    return;
+  }
+  const printAgain = (saleId: SaleId, ticket: TillSaleResult) =>
+    enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId);
+  if (!filed)
+    for (const { saleId, readTicket } of documents) {
+      const ticket = await readTicket();
       if (
         !(await owesInvoiceOriginal(tx, saleId, ticket)) ||
         typeof (await queueBillOriginal(tx, deps, cfg, saleId, personId, true)) === "string"
       )
-        await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId ?? undefined);
-    return;
-  }
-  if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)
-    throw new AppError("receipt.no_printer", {});
-  await queueBillOriginal(tx, deps, cfg, correctiveSaleId, personId);
+        await printAgain(saleId, ticket);
+    }
+  await deliverOwedEarlier(tx, owedEarlier, personId, async ({ saleId, readTicket }) =>
+    printAgain(saleId, await readTicket()),
+  );
 }
 
 async function owesInvoiceOriginal(tx: Transaction, saleId: SaleId, ticket: TillSaleResult) {

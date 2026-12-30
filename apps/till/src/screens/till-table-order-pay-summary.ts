@@ -48,6 +48,8 @@ import {
   retryBillBalance,
   TabPayStore,
 } from "./bill-money-notice.js";
+import type { ReopenedFoot } from "../widgets/order-foot.js";
+import type { TableOrderBillDocuments } from "./till-table-order-bill-documents.js";
 import type { BillPayDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
 interface TableOrderPayOptions {
@@ -60,7 +62,7 @@ interface TableOrderPayOptions {
   readonly refusals: RefusalFoot;
   nameForLine(line: TabLine): string;
   money(amount: string): string;
-  mealEndOutcome(): TemplateResult | typeof nothing;
+  documents(): Pick<TableOrderBillDocuments, "outcome" | "reopenedFoot">;
   discountFoot(): TemplateResult | typeof nothing;
   retryQuote(): void;
   dispatch(type: string, detail: unknown): void;
@@ -121,6 +123,7 @@ export class TableOrderPaySummary {
   footControls(store: WorkingOrderStore | null) {
     return {
       pays: this.footPays(),
+      reopened: this.reopenedFoot(store),
       payOffered: () => this.payAndSendOffered(),
       payAmount: () => this.#draftBillDue(store) ?? this.#payEstimate(store),
       payAmountPending: () => this.payQuoteOut(store) || this.#cardsTakeAll(store),
@@ -147,7 +150,7 @@ export class TableOrderPaySummary {
     const docked = draft !== null || this.footPays();
     const totals = this.#billTotals(draft);
     const actions = this.options.selecting ? nothing : this.#paySection(totals !== nothing);
-    return html`${this.options.mealEndOutcome()} ${beingPaidNotice(this.balanceShown())}
+    return html`${this.options.documents().outcome()} ${beingPaidNotice(this.balanceShown())}
       ${bookingPaymentNotice(this.balanceShown())} ${this.options.discountFoot()}
       ${this.#billAmount(draft, totals !== nothing)} ${docked ? nothing : this.stillToPay(draft)}
       ${totals}
@@ -193,6 +196,21 @@ export class TableOrderPaySummary {
       pay !== null &&
       compareDecimal(decimal(pay), decimal("0")) === 0
     );
+  }
+
+  /** What stands in Send's place on a reopened bill still to be settled; undefined leaves Send, which
+   * goes first while a dish is unsent or its send is still being read back. */
+  reopenedFoot(draft: WorkingOrderStore | null): ReopenedFoot | undefined {
+    const { screen } = this;
+    const bill = this.options.shownBill;
+    return bill === undefined ||
+      !screen.billDraftReady ||
+      screen.retainedDraft !== null ||
+      screen.ordersBeforeLastSend ||
+      this.billHasUnsent() ||
+      this.payQuoteOut(draft)
+      ? undefined
+      : this.options.documents().reopenedFoot(bill);
   }
 
   billDraftLines(draft: WorkingOrderStore | null): readonly OrderLine[] {

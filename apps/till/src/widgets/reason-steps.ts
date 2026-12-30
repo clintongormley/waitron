@@ -190,7 +190,8 @@ const PRESS_KEYS = new Set(["Enter", " "]);
  * straight onto its button, so the repeats of an Enter still held from the press before are
  * cancelled, however long it is held. */
 class IgnoreEarlyPress extends Directive {
-  readonly #drawnAt = performance.now();
+  #drawnAt = performance.now();
+  #step: unknown;
   #installed = false;
   #earlyPress = false;
 
@@ -199,11 +200,15 @@ class IgnoreEarlyPress extends Directive {
     if (part.type !== PartType.ELEMENT) throw new Error("ignoreEarlyPress goes on an element");
   }
 
-  render(): typeof nothing {
+  /** A changed `step` starts the wait again on a button that stays drawn. */
+  render(step?: unknown): typeof nothing {
+    void step;
     return nothing;
   }
 
-  override update(part: ElementPart): typeof nothing {
+  override update(part: ElementPart, [step]: [unknown?]): typeof nothing {
+    if (step !== this.#step) this.#drawnAt = performance.now();
+    this.#step = step;
     if (this.#installed) return nothing;
     this.#installed = true;
     const early = () => performance.now() - this.#drawnAt < EARLY_PRESS_MS;
