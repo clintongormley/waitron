@@ -285,16 +285,21 @@ it("acceptance requires an explicit receiving zone and submits the displayed tab
   );
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-save-transfer]")).toBeNull());
 });
-it("decline requires a nonblank reason and preserves it after a refusal", async () => {
-  const { el, writes } = await mount("department_transfer.not_pending");
+it("declines without entering a reason", async () => {
+  const { el, writes } = await mount();
   click(el, "[data-decline]");
   await el.updateComplete;
   click(el, "[data-save-transfer]");
+  await vi.waitFor(() =>
+    expect(writes).toEqual([
+      { url: "/api/department-transfers/incoming-1/decline", body: { reason: "" } },
+    ]),
+  );
+});
+it("preserves a decline reason after a refusal", async () => {
+  const { el, writes } = await mount("department_transfer.not_pending");
+  click(el, "[data-decline]");
   await el.updateComplete;
-  expect(writes).toEqual([]);
-  expect(
-    el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=reason]")!.error,
-  ).toBe(EMPTY_REQUIRED);
   await change(el, "reason", "  Closing soon  ");
   click(el, "[data-save-transfer]");
   await vi.waitFor(() =>

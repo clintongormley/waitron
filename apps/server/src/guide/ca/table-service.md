@@ -1678,7 +1678,8 @@ tria la **Zona de destinació** i, si cal, una **Taula de destinació**. Despré
 Si tries una taula, confirma les al·lèrgies quan se’t demani. La comanda es converteix en un compte a la taula
 i conserva els pagaments. Si la taula ja té un compte, el compte nou es manté separat.
 
-Per rebutjar el traspàs, tria **Rebutja el traspàs**, introdueix el **Motiu del rebuig** i toca **Desa**.
+Per rebutjar el traspàs, tria **Rebutja el traspàs**. Pots deixar un motiu per al departament
+d’origen abans de tocar **Desa**.
 
 Si **Traspassos entre departaments** no pot carregar una llista, un compte o les seves opcions, tria **Torna-ho a provar** al tauler.
 

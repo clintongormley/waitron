@@ -1790,8 +1790,8 @@ unha **Mesa de destino**. Toca **Garda**. Se escolles unha mesa, confirma as ale
 cando cho pidan. O pedido pasa a ser unha conta nesa mesa e conserva os pagamentos. Se a mesa
 xa tiña unha conta, a nova queda á parte.
 
-Para rexeitar o traspaso, escolle **Rexeita o traspaso**, escribe o **Motivo do rexeitamento**
-e toca **Garda**.
+Para rexeitar o traspaso, escolle **Rexeita o traspaso**. Podes deixar un motivo para o departamento
+de orixe antes de tocar **Garda**.
 
 Se en **Traspasos entre departamentos** non se pode cargar unha lista, unha conta ou as súas
 opcións, escolle **Téntao de novo** no panel.

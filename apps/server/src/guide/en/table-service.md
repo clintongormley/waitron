@@ -1674,7 +1674,8 @@ choose the **Destination zone** and, if needed, a **Destination table**, then ta
 If you choose a table, confirm any allergies when asked. The order becomes a bill there
 and keeps any payments. If the table already has a bill, the new bill stays separate.
 
-To refuse the transfer, choose **Decline transfer**, enter the **Reason for declining** and tap **Save**.
+To refuse the transfer, choose **Decline transfer**. You can leave a reason for the sending
+department before you tap **Save**.
 
 If **Department transfers** cannot load a list, a tab or its choices, choose **Try again** in the panel.
 

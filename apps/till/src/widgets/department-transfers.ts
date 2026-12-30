@@ -47,7 +47,7 @@ import { limited, TABLE_REQUEST_LIMIT_MS, asRefusal } from "../state/draft-sync.
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
 import { shownName } from "../state/floor-today.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
@@ -305,7 +305,7 @@ export class TillDepartmentTransfers extends LitElement {
       ? !this.destinations.some((row) => row.id === this.destinationDepartmentId)
       : this.action === "accept"
         ? !this.#validZone() || !this.#validTable()
-        : !this.reason.trim();
+        : false;
   }
 
   #tableRequired(): boolean {
@@ -751,7 +751,7 @@ export class TillDepartmentTransfers extends LitElement {
           ? t("department_transfer.choose_table")
           : refusal("tableId") || EMPTY_REQUIRED
         : refusal("tableId");
-    const reasonError = this.attempted && !this.reason.trim() ? EMPTY_REQUIRED : refusal("reason");
+
     return html`<div
       class="fields"
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]"))}
@@ -789,10 +789,9 @@ export class TillDepartmentTransfers extends LitElement {
               ></wt-combobox>`
           : html`<wt-textarea
               name="reason"
-              required
-              .label=${t("department_transfer.reason")}
+              .label=${fill(t("department_transfer.reason_optional"), { department: this.detail!.request.summary?.sourceDepartmentName ?? this.serviceZones.find((zone) => zone.departmentId === this.detail!.request.sourceDepartmentId)?.departmentName ?? "" })}
               .value=${this.reason}
-              .error=${reasonError}
+              .error=${refusal("reason")}
               ?disabled=${this.busy}
               @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change("reason", event)}
             ></wt-textarea>`

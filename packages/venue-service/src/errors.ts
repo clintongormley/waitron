@@ -59,7 +59,6 @@ declare module "@waitron/shared" {
     "department_transfer.structure_unsupported": { tabId: string };
     "department_transfer.table_required": { field: "tableId" };
     "department_transfer.destination_invalid": { field: "zoneId" | "tableId" };
-    "department_transfer.reason_required": Record<string, never>;
     "working_order.out_of_date": { workingOrderId: string; revision: number };
     "order.dining_fixed": { dining: Dining };
     "order.payment_in_flight": { workingOrderId: string };

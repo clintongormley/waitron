@@ -1744,8 +1744,8 @@ destino**, y toca **Guardar**. Si eliges una mesa, confirma las alergias si se t
 El pedido pasa a ser una cuenta de esa mesa y conserva los pagos.
 Si la mesa ya tiene una cuenta, la nueva queda aparte.
 
-Para rechazar el traspaso, elige **Rechazar traspaso**, introduce el
-**Motivo del rechazo** y toca **Guardar**.
+Para rechazar el traspaso, elige **Rechazar traspaso**. Puedes dejar un motivo para el departamento
+de origen antes de tocar **Guardar**.
 
 Si **Traspasos entre departamentos** no puede cargar una lista, una cuenta o sus opciones, pulsa **Reintentar** en el panel.
 

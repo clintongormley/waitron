@@ -367,14 +367,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Este dispositiu no pot gestionar este traspàs.",
     "gl-ES": "Este dispositivo non pode xestionar este traspaso.",
   },
-  "department_transfer.reason_required": {
-    "eu-ES": "Baztertzeko arrazoia falta da.",
-    en: "The reason for declining is missing.",
-    es: "Falta el motivo del rechazo.",
-    "ca-ES": "Falta el motiu del rebuig.",
-    "ca-ES-valencia": "Falta el motiu del rebuig.",
-    "gl-ES": "Falta o motivo do rexeitamento.",
-  },
   "department_transfer.pending": {
     "eu-ES": "Eskaera hau beste sail baten zain dago jada.",
     en: "This order is already waiting for another department.",
@@ -408,12 +400,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta solicitude de traspaso xa non está pendente.",
   },
   "department_transfer.table_required": {
-    "eu-ES": "Gailu honek ez du mostradorerik erabilgarri. Mahai bat behar da.",
-    en: "This device has no counter available. A table is required.",
-    es: "Este dispositivo no tiene ningún mostrador disponible. Se necesita una mesa.",
-    "ca-ES": "Aquest dispositiu no té cap taulell disponible. Cal una taula.",
-    "ca-ES-valencia": "Este dispositiu no té cap taulell disponible. Cal una taula.",
-    "gl-ES": "Este dispositivo non ten ningún mostrador dispoñible. Cómpre unha mesa.",
+    "eu-ES": "Mahai bat behar da.",
+    en: "A table is required.",
+    es: "Se necesita una mesa.",
+    "ca-ES": "Cal una taula.",
+    "ca-ES-valencia": "Cal una taula.",
+    "gl-ES": "Cómpre unha mesa.",
   },
   "department_transfer.destination_invalid": {
     "eu-ES": "Helmuga horrek ezin du eskualdaketa jaso.",

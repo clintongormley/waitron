@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "cbc8bcc6-3271-4fbd-bee3-84452d6db848",
+  "id": "6490db25-8603-4283-b7f5-08a3997415e3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -20366,6 +20366,13 @@
         }
       },
       "indexes": {
+        "department_transfer_requests_resolved_idx": {
+          "name": "department_transfer_requests_resolved_idx",
+          "columns": [
+            "resolved_at"
+          ],
+          "isUnique": false
+        },
         "department_transfer_requests_one_pending_key": {
           "name": "department_transfer_requests_one_pending_key",
           "columns": [
@@ -20472,7 +20479,7 @@
         },
         "department_transfer_requests_decline_reason_ck": {
           "name": "department_transfer_requests_decline_reason_ck",
-          "value": "\"department_transfer_requests\".\"status\" <> 'declined' or (\"department_transfer_requests\".\"reason\" is not null and length(trim(\"department_transfer_requests\".\"reason\")) > 0)"
+          "value": "\"department_transfer_requests\".\"reason\" is null or length(trim(\"department_transfer_requests\".\"reason\", char(9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279))) > 0"
         }
       }
     },

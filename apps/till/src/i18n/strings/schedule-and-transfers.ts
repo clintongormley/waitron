@@ -58,7 +58,7 @@ export const catalanScheduleAndTransfers = {
   "department_transfer.destination_table": "Taula de destinació",
   "department_transfer.table": "Taula de destinació (opcional)",
   "department_transfer.no_table": "Sense taula",
-  "department_transfer.reason": "Motiu del rebuig",
+  "department_transfer.reason_optional": "Motiu que veurà {department} (opcional)",
   "department_transfer.choose_zone": "Tria una zona de destinació.",
   "department_transfer.choose_table":
     "Tria una taula de la zona de destinació o deixa-ho sense taula.",
@@ -159,7 +159,7 @@ export const galicianScheduleAndTransfers = {
   "department_transfer.destination_table": "Mesa de destino",
   "department_transfer.table": "Mesa de destino (opcional)",
   "department_transfer.no_table": "Sen mesa",
-  "department_transfer.reason": "Motivo do rexeitamento",
+  "department_transfer.reason_optional": "Motivo que verá {department} (opcional)",
   "department_transfer.choose_zone": "Escolle unha zona de destino.",
   "department_transfer.choose_table":
     "Escolle unha mesa da zona de destino ou deixa a conta sen mesa.",

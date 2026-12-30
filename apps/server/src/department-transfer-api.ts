@@ -384,9 +384,9 @@ export function mountDepartmentTransferApi(
       const session = await requireSession(deps, c, { action: "take-orders" });
       const requestId = uuid(c.req.param("id"), "requestId");
       const body = asObject(await readRawJsonBody<unknown>(c));
-      if (typeof body.reason !== "string" || !body.reason.trim())
-        throw new AppError("department_transfer.reason_required", {});
-      const reason = body.reason;
+      const { reason } = body;
+      if (reason !== undefined && typeof reason !== "string")
+        throw new AppError("management.request_invalid", { field: "reason" });
       const result = await withTransaction(deps.db, async (tx) => {
         const receiver = await actor(tx, session);
         return VENUE_SERVICE.declineDepartmentTransfer(tx, requestId, receiver, reason);

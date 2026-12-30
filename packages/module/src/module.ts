@@ -649,7 +649,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     requestId: string,
     receiver: DepartmentTransferReceiver,
-    reason: string,
+    reason?: string,
   ): Promise<DepartmentTransfer>;
   listServiceZones(tx: Transaction): Promise<readonly ServiceZoneSummary[]>;
   /** Null means no running period could be identified. Check zone hours and publication separately.

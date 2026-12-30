@@ -1753,7 +1753,8 @@ després tria **Accepta el traspàs**. Confirma o tria la **Zona de destinació*
 Si tries una taula, confirma les al·lèrgies quan t’ho demane. La comanda passa a ser un compte d’eixa
 taula i conserva els pagaments. Si la taula ja té un compte, el compte nou queda a part.
 
-Per a rebutjar el traspàs, tria **Rebutja el traspàs**, escriu el **Motiu del rebuig** i toca **Guarda**.
+Per a rebutjar el traspàs, tria **Rebutja el traspàs**. Pots deixar un motiu per al departament
+d’origen abans de tocar **Guarda**.
 
 Si **Traspassos entre departaments** no pot carregar una llista, un compte o les seues opcions, tria
 **Torna-ho a provar** en el panell.

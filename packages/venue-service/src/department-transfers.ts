@@ -369,7 +369,7 @@ async function resolveRequest(
   tx: Transaction,
   requestId: string,
   receiver: DepartmentTransferActor,
-  values: { status: "accepted" | "declined"; destinationZoneId?: string; reason?: string },
+  values: { status: "accepted" | "declined"; destinationZoneId?: string; reason?: string | null },
 ) {
   const [resolved] = await tx
     .update(departmentTransferRequests)
@@ -483,12 +483,14 @@ export async function declineDepartmentTransfer(
   tx: Transaction,
   requestId: string,
   receiver: DepartmentTransferReceiver,
-  reason: string,
+  reason?: string,
 ) {
   const request = await pendingRequest(tx, requestId);
   await checkReceiver(tx, request.destinationDepartmentId, receiver);
-  if (!reason.trim()) throw new AppError("department_transfer.reason_required", {});
-  return resolveRequest(tx, requestId, receiver, { status: "declined", reason: reason.trim() });
+  return resolveRequest(tx, requestId, receiver, {
+    status: "declined",
+    reason: reason?.trim() || null,
+  });
 }
 
 export async function listDepartmentTransferDestinations(
@@ -590,7 +592,7 @@ async function departmentRequests(
       and(
         eq(departmentTransferRequests[side], departmentId),
         or(
-          eq(departmentTransferRequests.status, "pending"),
+          isNull(departmentTransferRequests.resolvedAt),
           gte(departmentTransferRequests.resolvedAt, since),
         ),
       ),

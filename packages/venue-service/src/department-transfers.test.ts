@@ -1221,14 +1221,16 @@ describe("departmental tab transfers", () => {
       await withTransaction(suite.db, (tx) => getOrderServiceContext(tx, v.tab)),
     ).toMatchObject({ departmentId: v.a, zoneId: v.az });
   });
-  it("requires a decline reason and records the receiving person without moving the tab", async () => {
+  it("stores a blank decline reason as null", async () => {
+    const v = await pending();
+    const result = await withTransaction(suite.db, (tx) =>
+      service.declineDepartmentTransfer(tx, v.request.id, receiver(v), "  "),
+    );
+    expect(result).toMatchObject({ status: "declined", reason: null, resolvedBy: "receiver" });
+  });
+  it("trims a decline reason and records the receiving person without moving the tab", async () => {
     const v = await pending();
     expect(service).toHaveProperty("declineDepartmentTransfer", expect.any(Function));
-    await expect(
-      withTransaction(suite.db, (tx) =>
-        service.declineDepartmentTransfer(tx, v.request.id, receiver(v), "  "),
-      ),
-    ).rejects.toMatchObject({ code: "department_transfer.reason_required" });
     const result = await withTransaction(suite.db, (tx) =>
       service.declineDepartmentTransfer(tx, v.request.id, receiver(v), "  Closing soon  "),
     );

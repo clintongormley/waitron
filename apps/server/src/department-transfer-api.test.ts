@@ -846,12 +846,23 @@ describe("department transfer till writes", () => {
       });
       expect((await state(f.tab)).requests[0]!.status).toBe("pending");
     });
-  it("refuses an absent decline reason", async () => {
+  it("declines without a reason", async () => {
     const f = await ready();
     const id = await pending(f);
-    expect(await post(f.desk.cookie, resolutionPath(id, "decline"), { reason: " " })).toMatchObject(
-      { status: 400, body: { error: { code: "department_transfer.reason_required" } } },
-    );
+    expect(await post(f.desk.cookie, resolutionPath(id, "decline"), {})).toMatchObject({
+      status: 200,
+      body: { id, status: "declined", reason: null },
+    });
+  });
+  it("refuses a non-text decline reason", async () => {
+    const f = await ready();
+    const id = await pending(f);
+    expect(
+      await post(f.desk.cookie, resolutionPath(id, "decline"), { reason: null }),
+    ).toMatchObject({
+      status: 400,
+      body: { error: { code: "management.request_invalid", params: { field: "reason" } } },
+    });
     expect((await state(f.tab)).requests[0]!.status).toBe("pending");
   });
   it("refuses a malformed request id and missing request", async () => {
