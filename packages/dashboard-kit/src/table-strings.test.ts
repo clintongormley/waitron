@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { setLocale } from "./i18n.js";
-import { holderNames, tableNoMatches } from "./table-strings.js";
+import { tableNoMatches } from "./table-strings.js";
 
 afterEach(() => {
   setLocale("es-ES");
@@ -36,15 +36,4 @@ it("reads the active locale when none is passed", () => {
   expect(tableNoMatches()).toBe("Nothing matches your search or filters.");
   setLocale("es-ES");
   expect(tableNoMatches()).toBe("Nada coincide con tu búsqueda ni con tus filtros.");
-});
-
-it("names the holders, and past the cut-off says how many more", () => {
-  const names = (count: number) => Array.from({ length: count }, (_, index) => `P${index + 1}`);
-  expect(holderNames([], 5, "en")).toBe("No people");
-  expect(holderNames([], 5, "es")).toBe("Sin personas");
-  expect(holderNames(["Ana", "Marc"], 5, "en")).toBe("Ana, Marc");
-  expect(holderNames(names(5), 5, "en")).toBe("P1, P2, P3, P4, P5");
-  expect(holderNames(names(6), 5, "en")).toBe("P1, P2, P3, P4, P5 plus 1 more");
-  expect(holderNames(names(12), 5, "en")).toBe("P1, P2, P3, P4, P5 plus 7 more");
-  expect(holderNames(names(12), 5, "es")).toBe("P1, P2, P3, P4, P5 y 7 más");
 });

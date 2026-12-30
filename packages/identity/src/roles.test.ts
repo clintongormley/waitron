@@ -171,14 +171,14 @@ it.each([["person.admin"], ["person.manage"], ["person.admin", "person.manage"]]
       sql`update roles set permissions = ${JSON.stringify(rights)} where built_in_key = 'manager'`,
     );
     await seedPersons(suite.db, [
-      { displayName: "Zoe" },
+      { displayName: "Zola" },
       { displayName: "Alex" },
-      { displayName: "Álvaro" },
+      { displayName: "Zoë" },
     ]);
     const roles = await withTransaction(suite.db, (tx) => identity.listAccessRoles(tx, token));
     expect(roles[0]?.holderCount).toBe(3);
     if (rights.length === 2) {
-      expect(roles[0]?.holderNames).toEqual(["Alex", "Álvaro", "Zoe"]);
+      expect(roles[0]?.holderNames).toEqual(["Alex", "Zoë", "Zola"]);
       expect(roles[1]?.holderNames).toEqual([]);
     } else {
       for (const role of roles) expect(role).not.toHaveProperty("holderNames");
