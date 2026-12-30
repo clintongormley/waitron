@@ -26,6 +26,10 @@ The news arrives on an open bill before its first receipt. Keep the result throu
 
 Expect 20–40 product lines and 50–110 test lines. Stop before exceeding 120 and 220 respectively. Lane L reads before push. The owner lands.
 
+**30 December, 16:51, watcher amendment.** Include a full refund split across the boxes.
+Each gives back €5 of €10. Take the old box’s share out of the payment once. Check that
+Pay asks €5 for the remaining dish, the bill closes and €5 is filed.
+
 Land-check:
 product: 1-120
 tests: 20-220
@@ -34,3 +38,4 @@ files:
 - apps/server/src/bill-advances.ts
 - apps/server/src/booking-payment-used-elsewhere.test.ts
 - docs/superpowers/plans/2026-12-30-i-a2614-returned-booking.md
+- docs/backlog.md

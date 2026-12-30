@@ -263,7 +263,8 @@ export interface AdvancePaymentMoney {
    * shows and Refund opens; the money stays on `saleId`. */
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
-  /** The payment still available to this bill after corrections and returned refunds. */
+  /** A receipt that still deducts the advance keeps its payment, even if the old box
+   * refunded it. Otherwise a booking refund from that box reduces a zeroed advance's payment. */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
   waitingTip?: Decimal;

@@ -141,7 +141,10 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 ### Fiscal records, invoices and the asesor
 
-- **After a switch, check that a linked bill closes when the old box kept the booking payment as a charge.** A2614-OWN covers a full refund only.
+- **After a switch, two bills with a booking payment still fail to close (A2652).**
+  If the receipt came before the refund news, Pay shows an overpayment. If the day close issued
+  it, Reopen also fails. If the old box kept the payment as a charge, the bill stays open after
+  the guest pays the balance.
 
 - **Reopening a bill with goodwill after a VAT change.**
   [Detail](backlog/fiscal.md#reopening-a-bill-after-a-vat-change)
