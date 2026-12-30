@@ -1076,6 +1076,9 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
 
   it("answers two candidate events as ambiguous, none as none, and SumUp unreachable as unreachable", async () => {
     const { fake, provider, transactionId } = await refundable();
+    expect(await provider.lookupRefund(query(transactionId))).toEqual({ kind: "unreachable" });
+    const payment = (await fake.findTransaction({ id: transactionId }))!;
+    vi.spyOn(fake, "findTransaction").mockResolvedValueOnce({ ...payment, refundEvents: [] });
     const none = await provider.lookupRefund(query(transactionId));
     for (const id of ["a", "b"]) {
       fake.addRefundEvent(transactionId, {

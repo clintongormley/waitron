@@ -149,7 +149,10 @@ const SHUTDOWN_GRACE_MS = 2_000;
 const liveOf = perDatabase(() => new Set<string>());
 const resolversOf = perDatabase(() => ({
   stopping: false,
-  pending: new Map<Promise<RefundRow>, { id: string; controller: AbortController }>(),
+  pending: new Map<
+    Promise<RefundRow>,
+    { id: string; controller: AbortController; resolution: Resolution }
+  >(),
 }));
 export function startTenderRefundResolvers(db: Database): void {
   resolversOf(db).stopping = false;
@@ -707,7 +710,7 @@ async function resolve(
     try {
       return await deps.refundProviderFor?.(refund.provider!);
     } catch (error) {
-      if (refund.billPaymentId !== null) throw error;
+      if (refund.billPaymentId !== null && !countedOpen(refund)) throw error;
       return undefined;
     }
   });
@@ -719,7 +722,8 @@ async function resolve(
     return provider.sendRefund === undefined || expired()
       ? refund
       : send(deps, provider, refund, resolution);
-  const found = await shareEqual(deps, refund, await lookup(deps, provider, refund, signal));
+  const reply = await lookup(deps, provider, refund, signal);
+  const found = provider.existingRefundRefs ? await shareEqual(deps, refund, reply) : reply;
   resolution.lookup = found;
   const window = provider.refundResendWindowMs ?? null;
   const age = deps.clock.now().instant.getTime() - Date.parse(refund.sentAt);
@@ -768,9 +772,21 @@ export async function recoverCardRefund(deps: TenderRefundDeps, refundId: string
 }
 
 export async function checkCountedRefund(deps: TenderRefundDeps, id: string) {
-  const { release } = await claimPendingRefund(deps, id, read);
-  if (!release) return;
-  return resolveClaimedRefund(deps, id, "loop", release, jobOrigin("payment_check"));
+  const { refund, release } = await claimPendingRefund(deps, id, read);
+  if (release) return resolveClaimedRefund(deps, id, "loop", release, jobOrigin("payment_check"));
+  for (const [task, running] of resolversOf(deps.db).pending) {
+    if (running.id !== id) continue;
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<null>((done) => {
+      timer = setTimeout(() => done(null), 10000);
+    });
+    try {
+      const row = await Promise.race([task, timeout]);
+      return { refund: row ?? refund, lookup: row ? running.resolution.lookup : null };
+    } finally {
+      clearTimeout(timer!);
+    }
+  }
 }
 
 function claimPendingRefund(
@@ -842,7 +858,7 @@ export async function resolveClaimedRefund(
       pending.delete(task);
       release();
     });
-  pending.set(task, { id: refundId, controller });
+  pending.set(task, { id: refundId, controller, resolution });
   const deadline = new Promise<RefundRow>((resolveDeadline, rejectDeadline) => {
     timer = setTimeout(() => {
       expired = true;

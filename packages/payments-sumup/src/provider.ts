@@ -759,6 +759,10 @@ export class SumUpCloudProvider implements PaymentProvider {
     processorRef: string,
     report?: (completed: CompletedRefunds) => void,
   ): Promise<string[]> {
+    return (await this.refundEvents(processorRef, report)).map((event) => event.id);
+  }
+
+  private async refundEvents(processorRef: string, report?: (completed: CompletedRefunds) => void) {
     const t = await this.opts.client.findTransaction({ id: processorRef });
     if (
       t?.refundEvents === undefined ||
@@ -767,7 +771,7 @@ export class SumUpCloudProvider implements PaymentProvider {
     )
       throw new Error("SumUp listed no readable events of the transaction");
     report?.(this.completedRefunds(t, true));
-    return t.refundEvents.map((event) => event.id);
+    return t.refundEvents;
   }
 
   /** A `REFUND` event of the transaction for the same amount, not one of `excludeRefs` nor of
@@ -775,14 +779,14 @@ export class SumUpCloudProvider implements PaymentProvider {
    * `refsBeforeSend`, an event stamped before `sentAt` may be a refund made before the send, so it
    * is `ambiguous`, never a match. */
   async lookupRefund(query: RefundLookupQuery): Promise<RefundLookup> {
-    let t: SumUpTransaction | null;
+    let events: SumUpRefundEvent[];
     try {
-      t = await this.opts.client.findTransaction({ id: query.processorRef });
+      events = await this.refundEvents(query.processorRef);
     } catch {
       return { kind: "unreachable" };
     }
     const sentAt = query.sentAt.getTime();
-    const candidates = (t?.refundEvents ?? []).filter(
+    const candidates = events.filter(
       (event) =>
         Date.parse(event.timestamp) >= sentAt - CLOCK_ALLOWANCE_MS &&
         compareDecimal(event.amount, query.amount) === 0 &&
