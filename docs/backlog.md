@@ -705,7 +705,6 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 - **A2677.** Show planned and worked hours together, with Everyone and a day view. Retire Planned vs actual once Hours covers it.
 - **A2678.** Warn about rota clashes and leave, show gaps and keep Add shift in reach.
 - **A2680.** Address the Staff roles and Access roles findings from the Team review.
-- **A2681.** In Users, save details and roles together, choose staff roles when adding someone and show them in the list.
 
 - **Wages / labour cost (SP16).** Gated on the labour advisor; not fiscal.
   [Detail](backlog/workforce.md#wages--labour-cost-sp16).

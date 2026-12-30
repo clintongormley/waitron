@@ -12,6 +12,8 @@ Quita un filtro con la **✕** de su etiqueta, debajo de la barra de herramienta
 
 La búsqueda y la ordenación por columnas abarcan a todas las personas que coinciden con los filtros. Usa **Página anterior** y **Página siguiente** para recorrer los resultados, de 50 en 50.
 
+En un ordenador, para ver los apellidos, abre **Personalizar columnas** y muestra **Apellidos, nombre**.
+
 ## Nombres y datos de contacto {#staff-details}
 
 Al añadir a alguien, activa **Participa en las propinas** solo si entra hoy en la lista.

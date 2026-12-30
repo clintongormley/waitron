@@ -1550,6 +1550,8 @@ it("refreshes Users pages passively and watches all inputs to their displayed so
     { type: "persons" },
     { type: "person_roles" },
     { type: "roles" },
+    { type: "staff_roles" },
+    { type: "person_staff_roles" },
   ]);
   expect(query.quietWhileConnected).toBe(true);
   await query.read();

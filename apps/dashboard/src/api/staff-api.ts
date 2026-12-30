@@ -29,6 +29,7 @@ export interface PersonSummary {
   telephone?: string | null;
   locale?: string | null;
   roleIds: string[];
+  staffRoleNames?: string[];
   status: "pending" | "active" | "suspended";
   hasPassword: boolean;
   hasTotp: boolean;
@@ -40,7 +41,8 @@ export interface PersonPageQuery {
   search: string;
   roleIds: string[];
   status: "current" | "all" | PersonSummary["status"];
-  sortKey: "" | "displayName" | "legalName" | "role" | "email" | "telephone" | "status";
+  sortKey:
+    "" | "displayName" | "legalName" | "role" | "staffRoles" | "email" | "telephone" | "status";
   sortDirection: "ascending" | "descending";
   locale: string;
 }

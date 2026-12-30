@@ -306,6 +306,49 @@ describe("staff-list", () => {
     expect(event.composed).toBe(true);
   });
 
+  it("names staff roles even without an access role and shows a dash for none", async () => {
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
+      staffingEnabled: true,
+      people: [
+        { ...people[0]!, roleIds: [], staffRoleNames: ["Bar", "Host"] },
+        { ...people[1]!, staffRoleNames: [] },
+      ],
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const keys = table.columns.map((c) => c.key);
+    expect(keys[keys.indexOf("role") + 1]).toBe("staffRoles");
+    const rows = table.shadowRoot!.querySelectorAll("tbody tr");
+    expect(rows[0]!.textContent).toContain("Bar, Host");
+    expect(rows[1]!.querySelectorAll("td, th")[2]!.textContent!.trim()).toBe("—");
+    await page.viewport(390, 844);
+    await expect
+      .poll(() =>
+        table
+          .shadowRoot!.querySelector('[part="phone-row-detail"]')
+          ?.textContent?.trim()
+          .replaceAll("\u00a0", " "),
+      )
+      .toBe(t("person.job_roles") + ": Bar, Host · ada@x.com");
+    el.staffingEnabled = false;
+    await el.updateComplete;
+    expect(table.columns.some((c) => c.key === "staffRoles")).toBe(false);
+  });
+
+  it("keeps a saved choice to show surnames and hide phone numbers", async () => {
+    localStorage.setItem(
+      "waitron.staff.table:columns",
+      JSON.stringify({ legalName: true, telephone: false }),
+    );
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", { people });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const checked = (key: string) =>
+      table.shadowRoot!.querySelector<HTMLInputElement>(`input[data-column="${key}"]`)!.checked;
+    expect(checked("legalName")).toBe(true);
+    expect(checked("telephone")).toBe(false);
+  });
+
   it("shows legal names and phone in the administrative columns", async () => {
     const detailed: PersonSummary[] = [
       {
@@ -321,6 +364,9 @@ describe("staff-list", () => {
       people: detailed,
     });
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector("tbody tr")!.textContent).not.toContain("Lovelace");
+    table.shadowRoot!.querySelector<HTMLInputElement>('input[data-column="legalName"]')!.click();
     await table.updateComplete;
     const text = table.shadowRoot!.querySelector("tbody tr")!.textContent!;
     expect(text).toContain("Lovelace, Ada Augusta");
@@ -345,7 +391,7 @@ describe("staff-list", () => {
         box.checked,
       ]),
     ).toEqual([
-      ["legalName", true],
+      ["legalName", false],
       ["role", true],
       ["email", true],
       ["telephone", true],
@@ -429,6 +475,10 @@ describe("staff-list sorting", () => {
     });
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
+    if (key === "legalName") {
+      table.shadowRoot!.querySelector<HTMLInputElement>('input[data-column="legalName"]')!.click();
+      await table.updateComplete;
+    }
     table.shadowRoot!.querySelector<HTMLButtonElement>(`button[data-sort=${key}]`)!.click();
     await table.updateComplete;
     return [...table.shadowRoot!.querySelectorAll("tbody tr")].map((row) =>

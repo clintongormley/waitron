@@ -12,6 +12,8 @@ Trau un filtre triat amb la **✕** de la seua etiqueta, sota la barra d’eines
 
 La cerca i l’ordenació per columnes abasten totes les persones que coincidixen amb els filtres. Usa **Pàgina anterior** i **Pàgina següent** per a recórrer els resultats, de 50 en 50.
 
+A l’ordinador, per a vore els cognoms, obri **Personalitza les columnes** i mostra **Cognoms, nom**.
+
 ## Noms i dades de contacte {#staff-details}
 
 Quan afiges algú, activa **Participa en les propines** només si entra hui a la llista.
