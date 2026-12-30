@@ -2347,3 +2347,42 @@ it.each(["en", "es"])(
     expect(painter.specialDayId).toBe("preferred");
   },
 );
+
+it("shows one fixed Closed row on the phone for a shut department and its zones", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const { painter } = await mount({
+      season: () => ({ ranges: [{ periodId: "p1", startsAt: "12:00", endsAt: "14:00" }] }),
+    });
+    const root = painter.shadowRoot!;
+    const strip = root.querySelector("painter-day-strip")!;
+    const boxes = () => root.querySelectorAll<HTMLInputElement>('input[name^="closed."]');
+    const fixed = () => {
+      const list = root.querySelector("painter-day-list")!;
+      expect(list?.rows.map((row) => row.name)).toEqual(["Closed"]);
+      expect(list.shadowRoot!.querySelector("button")).toBeNull();
+      expect(part(painter, "add-hours")).toBeNull();
+      expect(root.querySelector("paint-grid")).toBeNull();
+    };
+    strip.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+    await settle(painter);
+    expect(boxes()).toHaveLength(1);
+    expect(boxes()[0]!.labels![0]!.textContent).toContain("closed all day");
+    const hours = strip.days[1]!.blocks;
+    boxes()[0]!.click();
+    await settle(painter);
+    fixed();
+    expect(strip.days[1]!.blocks).toEqual([]);
+    expect(strip.days[0]!.blocks.length).toBeGreaterThan(0);
+    await pickArea(painter, "zone:z1");
+    expect(boxes()).toHaveLength(0);
+    fixed();
+    await pickArea(painter, "d1");
+    boxes()[0]!.click();
+    await settle(painter);
+    expect(strip.days[1]!.blocks).toEqual(hours);
+  } finally {
+    await page.viewport(...previous);
+  }
+});

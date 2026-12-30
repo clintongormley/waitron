@@ -42,7 +42,7 @@ import {
 } from "../paint-model.js";
 import type { SpecialDayDetail, SpecialDayInput, SpecialDaySummary } from "../special-days.js";
 import { phoneArea } from "./season-painter-phone.js";
-import { phoneDates } from "./special-day-phone.js";
+import { departmentTick, phoneDates, specialPhoneStyles } from "./special-day-phone.js";
 import type { AddDates, RemoveDates } from "./add-dates-calendar.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import type { PaintChange, PaintColumn, PaintPeriod } from "./paint-grid.js";
@@ -308,35 +308,6 @@ export class SpecialDayPainter extends LitElement {
         container-type: size;
         --paint-grid-fill: ${paintGridFill(2)};
       }
-      @media (width < 720px), (height < 480px) {
-        wt-button[slot="actions"]::part(button) {
-          padding-inline: var(--wt-space-2);
-        }
-      }
-      @media (width < 720px), (height < 480px) {
-        .body {
-          container-type: size;
-          overflow-y: auto;
-        }
-        .body > * {
-          flex-shrink: 0;
-        }
-        .body[data-date-picker] {
-          border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
-        }
-        .edit-layout {
-          flex: none;
-          flex-direction: column;
-        }
-        .panel {
-          inline-size: auto;
-          overflow-y: visible;
-        }
-        .dates {
-          flex: none;
-          block-size: min(100cqb, var(--wt-space-6) * 16);
-        }
-      }
       p {
         margin: 0;
       }
@@ -368,6 +339,7 @@ export class SpecialDayPainter extends LitElement {
         cursor: pointer;
       }
     `,
+    specialPhoneStyles,
   ];
 
   constructor() {
@@ -1541,7 +1513,7 @@ export class SpecialDayPainter extends LitElement {
       chosen.closedAllDay
         ? nothing
         : html`${this.pickerFor()}
-            <div class="dates">${this.paintArea(locked)}</div>`
+            <div class="dates">${this.paintArea(locked, chosen.date)}</div>`
     }`;
   }
   private venueClosures(locked: boolean) {
@@ -1570,7 +1542,7 @@ export class SpecialDayPainter extends LitElement {
     </div>`;
   }
 
-  private paintArea(locked: boolean) {
+  private paintArea(locked: boolean, phoneDate?: LocalDate) {
     const department = this.department();
     const shut = this.closedDates();
     const notices = html`${
@@ -1591,25 +1563,33 @@ export class SpecialDayPainter extends LitElement {
     }`;
     const zone = department && this.zone(department);
     const owner = department ? (zone ? zoneKey(zone.id) : departmentKey(department.id)) : undefined;
-    const ticks = this.draft.dates.map(
-      ({ date, closedAllDay }) =>
-        html` <div slot=${`column-head-${date}`} class="closure-ticks">
-          ${
-            department && !zone
-              ? html`<label class="tick calendar-tick">
-                  <input
-                    type="checkbox"
-                    name=${`closed.${date}`}
-                    aria-label=${`${format("painter.department_closed", { department: department.name })}, ${formatLongDate(date)}`}
-                    .checked=${closedAllDay || this.departmentClosed(owner!, date)}
-                    ?disabled=${locked || closedAllDay}
-                    @change=${(event: Event) => this.setDepartmentClosed(owner!, date, (event.target as HTMLInputElement).checked)}
-                  />${t("hours.closed")}</label
-                >`
-              : nothing
-          }
-        </div>`,
-    );
+    const tick = (date: LocalDate, closed = false) =>
+      department && !zone
+        ? departmentTick(
+            date,
+            department.name,
+            closed || this.departmentClosed(owner!, date),
+            locked || closed,
+            !!phoneDate,
+            (checked) => this.setDepartmentClosed(owner!, date, checked),
+          )
+        : nothing;
+    if (phoneDate && department) {
+      if (this.seasonPending || this.seasonFailed) return notices;
+      if (shut.has(phoneDate) || (zone && !this.closedWithin(department).get(phoneDate)?.length))
+        return html`<strong>${columnLabel(phoneDate)}</strong>${tick(phoneDate)}
+          <painter-day-list
+            .rows=${[{ name: t("hours.closed"), muted: true }]}
+          ></painter-day-list>`;
+    }
+    const ticks = phoneDate
+      ? nothing
+      : this.draft.dates.map(
+          ({ date, closedAllDay }) =>
+            html`<div slot=${`column-head-${date}`} class="closure-ticks">
+              ${tick(date, closedAllDay)}
+            </div>`,
+        );
     const columnErrors = (shown: string | undefined) =>
       this.refused?.column && (this.refused.owner === undefined || this.refused.owner === shown)
         ? new Map([[this.refused.column, this.refused.mark ?? this.refused.message]])
@@ -1639,7 +1619,7 @@ export class SpecialDayPainter extends LitElement {
     const periods = zone ? this.zonePeriods(department) : department.periods;
     const stopped = this.loading || !!this.loadFailed || this.offered !== undefined;
     const within = zone ? this.closedWithin(department) : undefined;
-    return html`${notices}${
+    return html`${notices}${phoneDate ? tick(phoneDate) : nothing}${
       this.readOnly
         ? nothing
         : paintRow({

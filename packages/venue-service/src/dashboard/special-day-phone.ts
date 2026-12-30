@@ -1,7 +1,7 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import type { LocalDate } from "../hours-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
-import { format, formatShortDate } from "./hours-view.js";
+import { format, formatLongDate, formatShortDate } from "./hours-view.js";
 import type { ZoneDay } from "./painter-zone-picker.js";
 import { phoneDay } from "./season-painter-phone.js";
 import { t } from "./strings.js";
@@ -53,3 +53,54 @@ export function phoneDates(options: {
       />${format("hours.close_venue_date", { date: formatShortDate(chosen.date, false) })}
     </label>`;
 }
+
+export function departmentTick(
+  date: LocalDate,
+  department: string,
+  checked: boolean,
+  disabled: boolean,
+  phone: boolean,
+  change: (checked: boolean) => void,
+) {
+  const label = format("painter.department_closed", { department });
+  return html`<label class="tick calendar-tick">
+    <input
+      type="checkbox"
+      name=${`closed.${date}`}
+      aria-label=${`${label}, ${formatLongDate(date)}`}
+      .checked=${checked}
+      ?disabled=${disabled}
+      @change=${(event: Event) => change((event.target as HTMLInputElement).checked)}
+    />${phone ? label : t("hours.closed")}</label
+  >`;
+}
+
+export const specialPhoneStyles = css`
+  @media (width < 720px), (height < 480px) {
+    wt-button[slot="actions"]::part(button) {
+      padding-inline: var(--wt-space-2);
+    }
+    .body {
+      container-type: size;
+      overflow-y: auto;
+    }
+    .body > * {
+      flex-shrink: 0;
+    }
+    .body[data-date-picker] {
+      border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+    }
+    .edit-layout {
+      flex: none;
+      flex-direction: column;
+    }
+    .panel {
+      inline-size: auto;
+      overflow-y: visible;
+    }
+    .dates {
+      flex: none;
+      block-size: min(100cqb, var(--wt-space-6) * 16);
+    }
+  }
+`;
