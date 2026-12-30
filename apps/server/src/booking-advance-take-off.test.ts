@@ -50,7 +50,7 @@ import { guestBillBalance } from "./guest-table.js";
 import { expectClosedByButton, pressClose } from "./testing/exactly-paid-fixture.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { reopenInPlace, revisionOf } from "./testing/split-after-print-fixture.js";
 import {
   bookedParty as bookedPartyAt,
   issueBookingPayment,
@@ -880,11 +880,11 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     expect(await bookingStatus(bookingId)).toBe("completed");
   });
 
-  it.each(["10.00", "12.00", "22.00", "5.00", "cancel", "discard", "seated"])(
+  it.each(["10.00", "12.00", "22.00", "5.00", "cancel", "discard", "seated", "send seated"])(
     "checks allergies before sending dishes paid by a booking advance at a pay-first table (%s)",
     (mode) =>
       withTablePayFirst(venue, async () => {
-        const seated = mode === "seated";
+        const seated = mode === "seated" || mode === "send seated";
         const amount = seated || mode === "cancel" || mode === "discard" ? "10.00" : mode;
         const day = venueToday();
         const tableId = (
@@ -948,16 +948,17 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             ]);
             await insertTabRound(tx, venue.cfg, round, round.rows);
           });
-        await addRound();
         const read = () =>
           venue.db.all(
             sql`select l.sent_at, t.id as ticket, t.quantity from working_order_lines l left join ticket_items t on t.working_order_line_id=l.id where l.working_order_id=${id}`,
           );
-        expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
-
+        if (mode !== "send seated") {
+          await addRound();
+          expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
+        }
         const partyId = seat.json.partyId as string;
         const draft =
-          mode === "discard"
+          mode === "discard" || mode === "send seated"
             ? await inTx(venue, (tx) =>
                 saveDraftForTest(tx, partyId, venue.operatorId, {
                   billId: id,
@@ -977,6 +978,31 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
                 }),
               )
             : null;
+        if (mode === "send seated" && draft) {
+          const order = await send(
+            venue.app,
+            venue.cookie,
+            "POST",
+            `/api/parties/${partyId}/drafts/${draft.id}/submit`,
+            {
+              expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
+              submissionId: randomUUID(),
+              expectedPartyRevision: revisionOf(venue, partyId),
+              draftRevision: draft.revision,
+              dining: "eat_in",
+              intent: "pay-and-send",
+              allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+              groups: [{ lineIds: draft.lines.map(({ id }) => id), release: "fire" }],
+            },
+          );
+          expect(order.status, JSON.stringify(order.json)).toBe(200);
+          expect(read()).toEqual([
+            { sent_at: expect.anything(), ticket: expect.anything(), quantity: 1000 },
+          ]);
+          expect(await statusOf(id)).toBe("open");
+          expect(await bookingStatus(bookingId)).toBe("seated");
+          return;
+        }
         const submissionId = randomUUID();
         if (seated) {
           const phone = await inTx(venue, (tx) =>
