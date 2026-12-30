@@ -67,6 +67,11 @@ async function opened(
     }
     if (path === "/api/working-orders/bill/payments")
       return json({ payments: [{ submissionId: "attempt", state: "declined" }] });
+    const sent = box.writes[0]?.body?.submissionId;
+    if (path === `/api/working-orders/${sent}/payments`)
+      return json({
+        payments: box.booking.payments.map(() => ({ submissionId: sent, state: "received" })),
+      });
     if (init?.method === "GET") {
       box.reads++;
       if (box.down) return refuse("server.internal", 500);
@@ -484,15 +489,17 @@ it.each([1180, 390])("draws its three buttons in their order at %i px", async (w
   }
 });
 
+const pendingAdvance = {
+  billId: "bill",
+  submissionId: "attempt",
+  amount: "10.00",
+  createdAt: "2026-12-26T23:10:00Z",
+};
+
 it("checks an unanswered advance instead of cancelling the booking or charging again", async () => {
   const { el, box } = await opened(
     {
-      pendingReaderPayment: {
-        billId: "bill",
-        submissionId: "attempt",
-        amount: "10.00",
-        createdAt: "2026-12-26T23:10:00Z",
-      },
+      pendingReaderPayment: pendingAdvance,
     },
     [() => json({ billId: "bill" })],
   );
@@ -515,12 +522,7 @@ it("checks an unanswered advance instead of cancelling the booking or charging a
 
 it("releases Check again when the reader check gets no reply", async () => {
   const { el } = await opened({
-    pendingReaderPayment: {
-      billId: "bill",
-      submissionId: "attempt",
-      amount: "10.00",
-      createdAt: "2026-12-26T23:10:00Z",
-    },
+    pendingReaderPayment: pendingAdvance,
   });
   vi.spyOn(el.api, "checkBillReaderPayment").mockImplementation(
     (_id, _submission, options) =>
@@ -547,12 +549,7 @@ it("releases Check again when the reader check gets no reply", async () => {
 it("keeps Check again available when the refreshed booking cannot be read", async () => {
   const { el, box } = await opened(
     {
-      pendingReaderPayment: {
-        billId: "bill",
-        submissionId: "attempt",
-        amount: "10.00",
-        createdAt: "2026-12-26T23:10:00Z",
-      },
+      pendingReaderPayment: pendingAdvance,
     },
     [() => json({ outcome: "pending" })],
   );
@@ -637,13 +634,22 @@ it("reports a refused charge even when the box returns 507", async () => {
   await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("storage.disk_full")));
 });
 
-it("reports an unanswered charge when there is no pending payment", async () => {
-  const { el } = await reviewCard(() => {
-    throw new TypeError("disconnected");
-  });
-  await page.getByRole("button", { name: "Charge €10.00" }).click();
-  await vi.waitFor(() => expect(refusal(el)).toBe(t("deferred_close.unanswered")));
-});
+it.each([false, true])(
+  "reports a lost answer only for a charge not received (received %s)",
+  async (received) => {
+    const { el, box } = await reviewCard(() => {
+      throw new TypeError("disconnected");
+    });
+    if (received) box.booking = foundBooking({ payments: [waitingDeposit({ place: "card" })] });
+    await page.getByRole("button", { name: "Charge €10.00" }).click();
+    await vi.waitFor(() => {
+      expect(box.reads).toBe(2);
+      expect(el.shadowRoot!.querySelector("wt-menu-row")?.disabled).toBe(false);
+    });
+    expect(refusal(el)).toBe(received ? "" : t("deferred_close.unanswered"));
+    expect(box.writes).toHaveLength(1);
+  },
+);
 
 it("keeps waiting after a refused Stop and retains the booking amount on decline", async () => {
   const reader = deferred<Response>();
@@ -710,23 +716,18 @@ it("asks a manager for the same charge and returns to Check again on timeout", a
   expect(pinWindow(el)).toBeNull();
 });
 
-it("reads the booking after a lost reply instead of offering a fresh charge", async () => {
+it.each([false, true])("keeps Check again and any charge warning (charged %s)", async (charged) => {
   const { el, box } = await reviewCard(() => {
+    if (charged) return refuse("sale.charged_not_recorded", 507);
     throw new TypeError("disconnected");
   });
-  box.booking = foundBooking({
-    pendingReaderPayment: {
-      submissionId: "attempt",
-      billId: "bill",
-      amount: "10.00",
-      createdAt: "2026-12-29T21:00:00Z",
-    },
-  });
+  box.booking = foundBooking({ pendingReaderPayment: pendingAdvance });
   await page.getByRole("button", { name: "Charge €10.00" }).click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-menu-row")?.label).toBe("Check again"),
   );
   expect(box.writes).toHaveLength(1);
+  expect(refusal(el)).toBe(charged ? codeMessage("sale.charged_not_recorded") : "");
 });
 
 it("shows a failed print on the Paid error line after an unread status", async () => {
@@ -855,12 +856,7 @@ it("keeps the full invoice and email on retry after a decline", async () => {
   await page.getByRole("button", { name: "Charge €10.00" }).click();
   await vi.waitFor(() => expect(refusal(el)).toBe(t("bill_pay.card_declined")));
   box.booking = foundBooking({
-    pendingReaderPayment: {
-      billId: "bill",
-      submissionId: "attempt",
-      amount: "10.00",
-      createdAt: "2026-12-26T23:10:00Z",
-    },
+    pendingReaderPayment: pendingAdvance,
   });
   pastEarlyPress();
   await page.getByRole("button", { name: t("bill_pay.retry") }).click();

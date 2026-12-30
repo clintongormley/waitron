@@ -29,7 +29,7 @@ import {
   readerNotShown,
 } from "../state/pay-equipment.js";
 import { stoppedOnReader } from "../till-app-helpers.js";
-import { bookingDeliveryStatus } from "./found-booking-dialog-delivery.js";
+import { bookingDeliveryStatus, type PaidAdvance } from "./found-booking-dialog-delivery.js";
 import { DELIVERY_REREAD_MS } from "../screens/ticket-delivery.js";
 import { cardDeclineReason } from "./tender-pay-card.js";
 import { refusalText } from "./pay-refusal.js";
@@ -206,14 +206,7 @@ export class TillFoundBookingDialog extends LitElement {
   @state() private payStep?: "amount" | "review";
   @state() private amount = "";
   @state() private waiting?: { card: SentCard; stop: BillReaderStop };
-  @state() private paid?: {
-    amount: string;
-    reader: string;
-    failed?: boolean;
-    billId: string;
-    paymentId: string;
-    line: string;
-  };
+  @state() private paid?: PaidAdvance;
   @state() private recipient?: InvoiceRecipientDetail["recipient"];
   @state() private editingInvoice = false;
   @state() private byEmail = false;
@@ -648,8 +641,16 @@ export class TillFoundBookingDialog extends LitElement {
         }
       } catch (error) {
         if (!wholeBillSendUnanswered(error)) throw error;
+        const network = isNetworkFailure(error);
+        const bill = network
+          ? await this.api.getBillBalance(submissionId).catch(() => undefined)
+          : undefined;
+        const received = bill?.payments.some(
+          (p) => p.submissionId === submissionId && p.state === "received",
+        );
+        if (received) this.#clearDocument();
         await this.#returnToBooking();
-        if (!this.found?.booking.pendingReaderPayment) throw error;
+        if (!network || (!received && !this.found?.booking.pendingReaderPayment)) throw error;
         return;
       } finally {
         limit.done();

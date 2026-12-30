@@ -137,14 +137,12 @@ describe("A737 Find a bill page", () => {
     const answer = deferred<{ outcome: "declined" }>();
     const take = vi.fn(() => answer.promise);
     const { el, view } = await open({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({
-          ...till,
-          inactivityTimeoutSeconds: 30,
-          cardProvider: "sumup",
-          capabilities: ["integrated-card-payment", "print-receipt"],
-        }),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        inactivityTimeoutSeconds: 30,
+        cardProvider: "sumup",
+        capabilities: ["integrated-card-payment", "print-receipt"],
+      }),
       getBooking: vi
         .fn()
         .mockResolvedValue({ booking: foundBooking(), authorizers: [], emailAvailable: true }),
