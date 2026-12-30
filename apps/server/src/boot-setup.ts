@@ -234,7 +234,10 @@ export function mountSetupRoutes({
       boxName,
       requestFromBox: seams.requestFromBox,
       joinAttempt,
-      prepareRecovery: recoveryPreparation,
+      prepareRecovery: async (source, ...args) => {
+        if (config.node && source.kind !== "bucket") throw new AppError("setup.not_ready", {});
+        return recoveryPreparation(source, ...args);
+      },
       recoveryOperationPath: readVariable(base, "WAITRON_RECOVERY_OPERATION_FILE"),
       receiveArchive: receiveRestoreArchive(
         join(config.stateDir, RESTORE_STAGING_DIR),

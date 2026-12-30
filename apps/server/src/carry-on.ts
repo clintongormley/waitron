@@ -1,3 +1,5 @@
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
+import { mountLiveRestore } from "./recovery-setup.js";
 import type { KeyRing } from "@waitron/credentials";
 import "./errors.js";
 import type { Context, Hono } from "hono";
@@ -103,6 +105,7 @@ export interface CarryOnDeps {
   nodeId: string;
   /** Unlocks a stored authenticator secret, so a person who has one can sign in. */
   credentialKeyRing: KeyRing;
+  restoreApp?: () => Hono;
   emergency?: HandoverRestriction;
   /** Whether a request reached the box over HTTPS from this page; tests replace it. */
   secure?: (c: Context) => boolean;
@@ -186,6 +189,7 @@ function formSection(
   destination: string,
   spare: boolean,
   shutdown?: (typeof SHUTDOWN_WAIT_WORDS)[WaitingUiLocale],
+  restore = false,
 ): string {
   const words = WAITING_PAGE_WORDS[locale].carryOn;
   const invalid = (field: Field) =>
@@ -202,7 +206,7 @@ function formSection(
     : "";
   const bottom =
     view.message === undefined ? "" : `${formLine(view.message, "carry-on-message")}\n`;
-  const intro = shutdown ? "" : `<h2>${escapeHtml(words.heading)}</h2>`;
+  const intro = shutdown || restore ? "" : `<h2>${escapeHtml(words.heading)}</h2>`;
   const off = withBoxAddress(spare ? words.spareOff : words.switchedOff, other, locale);
   const choices = shutdown
     ? ""
@@ -211,7 +215,9 @@ function formSection(
 `;
   const actions = shutdown
     ? `<button class="secondary" type="submit" name="decision" value="keep">${escapeHtml(shutdown.keep)}</button> <button type="submit" name="decision" value="carry">${escapeHtml(shutdown.carry)}</button>`
-    : `<button type="submit">${escapeHtml(words.action)}</button>`;
+    : restore
+      ? `<button type="submit" name="decision" value="restore">${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].recoverTitle)}</button>`
+      : `<button type="submit">${escapeHtml(words.action)}</button>`;
   return `${intro}
 <form method="post" action="/carry-on" id="carry-on" class="box-form">
 <input type="hidden" name="returnTo" value="${escapeHtml(destination)}">
@@ -316,6 +322,9 @@ export function mountCarryOn(
           locale,
         );
 
+  const openRestore =
+    deps.restoreApp &&
+    mountLiveRestore(app, deps.restoreApp, deps.secure ?? isSecure, deps.beginCarryOn);
   app.post("/carry-on", async (c) => {
     const locale = pageLanguage(
       WAITING_PAGE_WORDS,
@@ -331,8 +340,17 @@ export function mountCarryOn(
       locale,
     );
     let destination = "/";
+    let restoring = false;
     const drawForm = (view: FormView) =>
-      formSection(view, other, locale, destination, deps.waitingForSpare(other, locale), shutdown);
+      formSection(
+        view,
+        other,
+        locale,
+        destination,
+        deps.waitingForSpare(other, locale),
+        shutdown,
+        restoring,
+      );
     const page = async (
       section: string,
       status: 200 | 400 | 401 | 403 | 409 | 429 | 500,
@@ -382,6 +400,8 @@ export function mountCarryOn(
     }
     const text = (key: string) => (typeof form[key] === "string" ? form[key] : "");
     destination = pageReturnPath(text("returnTo"));
+    restoring = text("decision") === "restore";
+    if (restoring && !openRestore) return c.notFound();
 
     let knownBefore: string | null;
     try {
@@ -491,10 +511,14 @@ export function mountCarryOn(
     }
     try {
       const newer = await deps.readNewerMain?.();
-      if (newer != null) {
+      if (restoring || newer != null) {
         turn.abandon();
+        if (!newer) return page(formLine(words.failed), 409);
+        const eligible = openRestore && newer.successorNodeId === deps.emergency?.successorNodeId;
+        if (restoring && eligible) return openRestore(c);
+        restoring = !!eligible;
         return page(
-          `<p role="alert">${escapeHtml(words.bucketMain)}</p>\n${newer.contactUrl === "" ? "" : openBoxButton(newer.contactUrl, words.openMain)}`,
+          `<p role="alert">${escapeHtml(words.bucketMain)}</p>\n${newer.contactUrl === "" ? "" : openBoxButton(newer.contactUrl, words.openMain)}${restoring ? drawForm(BLANK) : ""}`,
           409,
           true,
         );

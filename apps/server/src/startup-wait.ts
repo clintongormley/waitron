@@ -42,6 +42,7 @@ export interface WaitingDeps {
   modules: readonly WaitronModule[];
   cors: MiddlewareHandler;
   pageCheck: MiddlewareHandler;
+  restoreApp?: () => Hono;
   store?: StreamHostDeps["store"];
   intervalMs?: number;
   secure?: (c: Context) => boolean;
@@ -101,6 +102,7 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
       : {
           carryOn: {
             emergency,
+            restoreApp: emergency ? deps.restoreApp : undefined,
             successorUrl: successor?.contactUrl,
             db,
             ...(wait.kind === "shutdown" ? { shutdown: wait.clear } : {}),

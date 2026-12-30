@@ -367,6 +367,7 @@ describe("the start check on a real start", () => {
       let publisher: StreamHost | undefined;
       let publishCopy!: () => Promise<void>;
       const restarted = vi.fn();
+      let answering = false;
       try {
         const booted = await boot(suite, {
           spareUrl: "https://spare.example",
@@ -375,6 +376,10 @@ describe("the start check on a real start", () => {
           enrolled: true,
           seams: {
             peerCheck: async () => ({
+              ...(answering && {
+                peerAnswered: true as const,
+                reply: { urls: ["https://spare.example"] },
+              }),
               result: "wait",
               successorNodeId: null,
               waitingOn: [SPARE.nodeId],
@@ -553,7 +558,55 @@ describe("the start check on a real start", () => {
           if (refused) {
             expect(stop).toMatchObject({ successorNodeId: SPARE.nodeId, membershipTerm: 3 });
             expect(await suite.node.select().from(nodeHandoverEvents)).toEqual([]);
-            expect(await carried.text()).toContain("https://spare.example");
+            const refusal = await carried.text();
+            expect(refusal).toContain("https://spare.example");
+            expect(refusal).toContain('value="restore"');
+            const base = `http://127.0.0.1:${httpPort()}`;
+            const restore = (password = "dashPass123") =>
+              fetch(base + "/carry-on", {
+                method: "POST",
+                redirect: "manual",
+                body: new URLSearchParams({
+                  email: "owner@example.test",
+                  password,
+                  switchedOff: "yes",
+                  noOtherRecovery: "yes",
+                  decision: "restore",
+                }),
+              });
+            expect((await restore("wrong")).status).toBe(401);
+            answering = true;
+            const live = await restore();
+            expect(live.status).toBe(409);
+            expect(live.headers.has("set-cookie")).toBe(false);
+            answering = false;
+            const opened = await restore();
+            expect(opened.status).toBe(303);
+            expect(opened.headers.get("location")).toBe("/?recover=live");
+            const cookie = opened.headers.get("set-cookie")!.split(";")[0]!;
+            const post = (route: string, auth = cookie) =>
+              fetch(base + route, {
+                method: "POST",
+                headers: { cookie: auth, "content-type": "application/json" },
+                body: "{}",
+              });
+            const preview = "/setup-api/restore-bucket/preview";
+            expect((await post(preview, "")).status).toBe(404);
+            expect((await post(preview)).status).toBe(400);
+            answering = true;
+            expect((await post("/setup-api/restore-bucket")).status).toBe(409);
+            answering = false;
+            expect((await post("/setup-api/restore-bucket")).status).toBe(400);
+            for (const route of [
+              "/setup-api/provision",
+              "/setup-api/reset-incomplete-adopt",
+              "/api/box/go-live",
+              "/setup-api/restore",
+            ]) {
+              expect((await post(route)).status, route).toBe(404);
+            }
+            expect(await readHandoverRestriction(suite.node, booted.nodeId)).toEqual(stop);
+            expect(await suite.node.select().from(nodeHandoverEvents)).toEqual([]);
           } else {
             expect(stop).toBeNull();
             expect(await suite.node.select().from(nodeHandoverEvents)).toHaveLength(1);

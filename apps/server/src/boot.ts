@@ -65,7 +65,7 @@ import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { and, eq, isNotNull } from "drizzle-orm";
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import {
   installChangeFeed,
   subscribeToChanges,
@@ -1047,23 +1047,7 @@ async function bootServer(
   const declarationPages = { root: releaseDeclaration, build, kept: () => keptDeclarations };
   mountDeclarationPages(app, declarationPages, log);
 
-  if (config.node === undefined) {
-    // SETUP MODE — this box is bound to no venue. Beyond the routes mounted above, it serves
-    // `/health` and the unauthenticated setup surface, and runs no background work: there is
-    // nothing to submit yet.
-    //
-    // `ensureBoxSecrets` runs regardless of `config.tls`: the box's own vault key must exist whichever
-    // front-door cert is served. An operator's `WAITRON_TLS_*` pair still wins as the served cert.
-    const ensured = await ensureBoxSecrets({
-      stateDir: config.stateDir,
-      hostnames: BOX_LEAF_HOSTNAMES,
-      now,
-      listIpv4: boxAddresses,
-    });
-    // `ensureBoxSecrets` may have just written `secrets.env`, so the ring is merged afresh, as a
-    // trading start merges it: an environment key wins, or what setup seals would not open there.
-    const ring = loadKeyRing(await loadBoxEnv(base, config.stateDir));
-    setupKeyRing = ring;
+  const setupRoutes = (app: Hono, ring: ReturnType<typeof loadKeyRing>) =>
     mountSetupRoutes({
       app,
       config,
@@ -1099,6 +1083,25 @@ async function bootServer(
         refuseUnreleasedBuild(nextConfig.environment, seams.builtRelease ?? builtRelease());
       },
     });
+
+  if (config.node === undefined) {
+    // SETUP MODE — this box is bound to no venue. Beyond the routes mounted above, it serves
+    // `/health` and the unauthenticated setup surface, and runs no background work: there is
+    // nothing to submit yet.
+    //
+    // `ensureBoxSecrets` runs regardless of `config.tls`: the box's own vault key must exist whichever
+    // front-door cert is served. An operator's `WAITRON_TLS_*` pair still wins as the served cert.
+    const ensured = await ensureBoxSecrets({
+      stateDir: config.stateDir,
+      hostnames: BOX_LEAF_HOSTNAMES,
+      now,
+      listIpv4: boxAddresses,
+    });
+    // `ensureBoxSecrets` may have just written `secrets.env`, so the ring is merged afresh, as a
+    // trading start merges it: an environment key wins, or what setup seals would not open there.
+    const ring = loadKeyRing(await loadBoxEnv(base, config.stateDir));
+    setupKeyRing = ring;
+    setupRoutes(app, ring);
     const tls = config.tls ?? { certFile: ensured.certFile, keyFile: ensured.keyFile };
     const server = startListening({ ...config, tls }, app, now, log);
     attachRequestReceiveLimits(server as HttpsServer);
@@ -1292,6 +1295,11 @@ async function bootServer(
   };
   if (await hasReplacementMark(config.stateDir)) return replacementHold();
   const startupWait = {
+    restoreApp: () => {
+      const restore = new Hono();
+      setupRoutes(restore, ring);
+      return restore;
+    },
     db,
     node: store.node,
     nodeId: node.nodeId,

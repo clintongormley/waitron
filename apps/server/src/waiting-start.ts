@@ -70,6 +70,7 @@ export interface WaitingStartDeps {
    * page offers neither form.
    */
   carryOn?: {
+    restoreApp?: () => Hono;
     successorUrl?: string;
     emergency?: import("@waitron/node-db").HandoverRestriction;
     db: Database;
