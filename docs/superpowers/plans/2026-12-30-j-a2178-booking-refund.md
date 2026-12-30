@@ -23,7 +23,9 @@ Both screens preselect an eligible original card between Cash and Outside Waitro
 
 ## PR 2a split cleared by the watcher on 30 December at 04:15
 
-The watcher cleared up to 1,000 product lines and 950 test lines for 2a-1 at 05:01 on 30 December. After P’s fixes I expect about 970 product and 920 test lines, reusing the Dashboard’s words, the till’s RefundDrawer and its refund result. When the whole payment already went back, Cancel files the stored return and closes the booking in one press. A filing refusal leaves it open.
+The watcher cleared up to 1,100 product lines and 1,020 test lines for 2a-1 at 05:25 on 30 December. After P’s fixes I expect about 1,100 product and 1,020 test lines, reusing the Dashboard’s words, the till’s RefundDrawer and its refund result. When the whole payment already went back, Cancel files the stored return and closes the booking in one press. A filing refusal leaves it open.
+
+The size includes 41 translation lines moved from Dashboard to UI and the booking draft helpers moved out of the dialog (24 lines removed, 30 added with imports, exports and formatting). The PIN window uses the till’s existing approver lookup for all the permissions the box checks.
 
 The completed booking’s **Issue corrected receipt…** or **Issue corrected invoice…** uses Manage bookings (`booking.manage`) and `sale.rectify`. The return is already stored. No money moves, so this action needs no `sale.refund`. Use P’s 03:21 wording.
 
@@ -47,8 +49,8 @@ For both PRs, make each named test fail first, then pass.
 
 ```
 Land-check:
-product: 430-1000
-tests: 380-950
+product: 430-1100
+tests: 380-1020
 files:
 - apps/server/src/testing/booking-payment-credit.ts
 - apps/server/src/testing/booked-party.ts
@@ -77,6 +79,7 @@ files:
 - apps/till/src/api/find-bill-*.ts
 - apps/till/src/widgets/found-booking-dialog*.ts
 - apps/till/src/widgets/booking-cancel*.ts
+- apps/till/src/widgets/give-back-steps.ts
 - apps/till/src/widgets/give-back-result.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/*.ts

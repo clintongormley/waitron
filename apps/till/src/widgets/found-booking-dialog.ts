@@ -1,5 +1,6 @@
+import { readApprovers } from "./give-back-steps.js";
 import { bookingDialogStyles } from "./found-booking-dialog-styles.js";
-import { BookingCancel, correctionOnly } from "./booking-cancel.js";
+import { BookingCancel, correctionOnly, correctionRights } from "./booking-cancel.js";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { deliveryEmailError } from "./delivery-email-error.js";
 import { renderPayInvoiceLine } from "./pay-invoice-line.js";
@@ -63,7 +64,14 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { wholeBillSendUnanswered, isNetworkFailure, type TillApi } from "../api/client.js";
-import type { BookingChange, FoundBooking } from "../api/find-bill-types.js";
+import {
+  NO_TABLE,
+  type Draft,
+  draftOf,
+  changeOf,
+  sameDraft,
+} from "./found-booking-dialog-draft.js";
+import type { FoundBooking } from "../api/find-bill-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
@@ -81,17 +89,7 @@ import {
 } from "./supervisor-override-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
-const NO_TABLE = "none";
-
-type Draft = { bookingDate: string; bookingTime: string; partySize: number; tableId: string };
 type Write = (override?: OverrideConfirmDetail) => Promise<void>;
-
-const draftOf = (booking: FoundBooking): Draft => ({
-  bookingDate: booking.bookingDate,
-  bookingTime: booking.bookingTime.slice(0, 5),
-  partySize: booking.partySize,
-  tableId: booking.tableId ?? NO_TABLE,
-});
 
 /** The refusals after which the results may be out of date. `server.internal` also stands for no
  * answer, when the box may have saved the change. */
@@ -102,20 +100,6 @@ const RESULTS_CHANGED = new Set([
   "server.internal",
   "service_zone.not_allowed",
 ]);
-
-function changeOf(booking: FoundBooking, draft: Draft): BookingChange {
-  const saved = draftOf(booking);
-  const { bookingDate, bookingTime, partySize, tableId } = draft;
-  const moved = bookingDate !== saved.bookingDate || bookingTime !== saved.bookingTime;
-  return {
-    ...(moved && { bookingDate, bookingTime }),
-    ...(partySize !== saved.partySize && { partySize }),
-    ...(tableId !== saved.tableId && { tableId: tableId === NO_TABLE ? null : tableId }),
-  };
-}
-
-const sameDraft = (a: Draft, b: Draft) =>
-  (Object.keys(a) as (keyof Draft)[]).every((key) => a[key] === b[key]);
 
 /** A booking found by Find a bill, to read, change or cancel. `found-booking-close` says whether
  * the results it was opened from may be out of date. */
@@ -174,7 +158,12 @@ export class TillFoundBookingDialog extends LitElement {
   @state() private refusal = "";
   /** The box has said, by a read or a refusal, that this booking can no longer be changed. */
   @state() private closed = false;
-  @state() private approval?: { write: Write; reason: string; error: ApproverRefusal | null };
+  @state() private approval?: {
+    authorizers?: Awaited<ReturnType<TillApi["listApprovers"]>>;
+    write: Write;
+    reason: string;
+    error: ApproverRefusal | null;
+  };
   readonly #feedback = new FormFeedback(this);
   #changed = false;
   #scope?: DraftScope<Draft>;
@@ -298,7 +287,12 @@ export class TillFoundBookingDialog extends LitElement {
     this.#endDraft();
   }
 
-  async #send(reason: string, write: Write, override?: OverrideConfirmDetail): Promise<void> {
+  async #send(
+    reason: string,
+    write: Write,
+    override?: OverrideConfirmDetail,
+    settlement?: Parameters<TillApi["listApprovers"]>[0],
+  ): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.refusal = "";
@@ -321,12 +315,23 @@ export class TillFoundBookingDialog extends LitElement {
       const code = asRefusal(error)?.refused ?? "server.internal";
       const unapproved = code === "authorization.not_permitted";
       if (override && (unapproved || APPROVER_REFUSALS.has(code))) {
-        this.approval = { write, reason, error: approverRefusal(error, override.personId) };
+        this.approval = {
+          ...this.approval,
+          write,
+          reason,
+          error: approverRefusal(error, override.personId),
+        };
         return;
       }
-      if (unapproved && this.found!.authorizers.length > 0) {
-        this.approval = { write, reason, error: null };
-        return;
+      if (unapproved) {
+        const authorizers = settlement
+          ? await readApprovers(this.api, settlement).catch(() => null)
+          : this.found!.authorizers;
+        if (!authorizers) return this.#refuse("server.internal");
+        if (authorizers.length) {
+          this.approval = { write, reason, authorizers, error: null };
+          return;
+        }
       }
       this.approval = undefined;
       const over = code === "booking.invalid_transition";
@@ -851,10 +856,15 @@ export class TillFoundBookingDialog extends LitElement {
                     this.refusal = "";
                     const update = () => this.requestUpdate();
                     this.cancelStep = new BookingCancel(booking, this.api, update);
-                  } else
-                    void this.#send(t("found_booking.cancel"), (override) =>
-                      this.api.cancelBooking(booking.id, override, correctionOnly(booking)),
+                  } else {
+                    const correction = correctionOnly(booking);
+                    void this.#send(
+                      t("found_booking.cancel"),
+                      (override) => this.api.cancelBooking(booking.id, override, correction),
+                      undefined,
+                      correction && correctionRights,
                     );
+                  }
                 }}
                 >${t("found_booking.cancel")}</wt-button
               >${
@@ -884,35 +894,25 @@ export class TillFoundBookingDialog extends LitElement {
         if (cancel.done) this.#close();
         else if (!cancel.back()) this.cancelStep = undefined;
       };
-      return html`<wt-dialog
-          ${trackDialog()}
-          open
-          .heading=${cancel.heading}
-          .beforeClose=${this.#mayLeave}
-          @wt-close=${(event: Event) => {
-            event.stopPropagation();
-            if (event.target === event.currentTarget) back();
-          }}
-        >
-          ${cancel.render(
-            this.busy,
-            this.#phone.matches,
-            this.refusal,
-            back,
-            async () => {
-              this.busy = true;
-              this.refusal = "";
-              try {
-                await cancel.refund(this.devices?.equipment);
-              } catch (error) {
-                this.#refuse(asRefusal(error)?.refused ?? "server.internal");
-              } finally {
-                this.busy = false;
-              }
-            },
-            () => void this.#send(cancel.heading, cancel.send),
-          )} </wt-dialog
-        >${this.#pin()}`;
+      return html`${cancel.dialog(
+        this.busy,
+        this.#phone.matches,
+        this.refusal,
+        back,
+        this.#mayLeave,
+        async () => {
+          this.busy = true;
+          this.refusal = "";
+          try {
+            await cancel.refund(this.devices?.equipment);
+          } catch (error) {
+            this.#refuse(asRefusal(error)?.refused ?? "server.internal");
+          } finally {
+            this.busy = false;
+          }
+        },
+        (reason, rights) => void this.#send(reason, cancel.send, undefined, rights),
+      )}${this.#pin()}`;
     }
     if (booking && this.payStep)
       return html`<wt-dialog
@@ -974,7 +974,7 @@ export class TillFoundBookingDialog extends LitElement {
     return approval === undefined
       ? nothing
       : html`<till-supervisor-override-dialog
-          .authorizers=${this.found!.authorizers}
+          .authorizers=${approval.authorizers ?? this.found!.authorizers}
           .error=${approval.error}
           .reason=${approval.reason}
           @override-cancel=${(event: Event) => {

@@ -43,6 +43,7 @@ async function opened(
   const box = {
     booking: foundBooking(booking),
     drawers: [{ id: "bar", name: "Bar" }] as { id: string; name: string }[] | null,
+    permissions: [] as string[],
     reads: 0,
     down: false,
     stallBill: false,
@@ -55,6 +56,10 @@ async function opened(
       return json({ status: "done", printerName: "Bar" });
     if (path.startsWith("/api/sales/") && path.endsWith("/deliveries"))
       return json({ current: { medium: "email", status: "sent", designation: "original" } });
+    if (path === "/api/adjustment-approvers") {
+      box.permissions = new URL(String(url), location.origin).searchParams.getAll("permission");
+      return json([manager]);
+    }
     if (path === "/api/refund-drawers") return json({ drawers: box.drawers });
     if (path === "/api/address-lookup") return json({ available: false });
     if (path === "/api/tables/state" && !box.down) {
@@ -237,6 +242,39 @@ it("names the assigned drawer and reads the new choices on returning to Refund",
   await vi.waitFor(() => expect(box.writes[0]?.body.place).toBe("terrace"));
 });
 
+it("asks only managers who can correct and refund, naming the amount in the PIN window", async () => {
+  const { el, box } = await opened(
+    { payments: [waitingDeposit({ left: "30.00", place: "card" })] },
+    [() => refuse("authorization.not_permitted", 403), () => refuse("pin.invalid", 401)],
+    [manager, { personId: "m2", displayName: "Bookings only" }],
+  );
+  await press(el, "cancel");
+  await press(el, "refund");
+  await page.getByText("Cash", { exact: true }).click();
+  await press(el, "confirm");
+  await vi.waitFor(() => expect(pinWindow(el)).not.toBeNull());
+  expect(pinWindow(el)!.authorizers).toEqual([manager]);
+  expect(box.permissions.sort()).toEqual(["booking.manage", "sale.rectify", "sale.refund"]);
+  expect(pinWindow(el)!.reason).toBe("Cancel and refund €30.00");
+  send(pinWindow(el)!, "override-confirm", { personId: "m1", pin: "0000" });
+  await vi.waitFor(() =>
+    expect(pinWindow(el)?.error).toEqual({ code: "pin.invalid", personId: "m1" }),
+  );
+  expect(pinWindow(el)!.authorizers).toEqual([manager]);
+});
+
+it("asks for correction rights without refund rights when all the money went back", async () => {
+  const payment = waitingDeposit({ waiting: false, left: null, place: "card" });
+  const { el, box } = await opened(
+    { payments: [{ ...payment, correctionDue: [{ amount: "40.00", on: "2026-06-02" }] }] },
+    [() => refuse("authorization.not_permitted", 403)],
+  );
+  await press(el, "cancel");
+  await vi.waitFor(() => expect(pinWindow(el)).not.toBeNull());
+  expect(box.permissions.sort()).toEqual(["booking.manage", "sale.rectify"]);
+  expect(pinWindow(el)!.reason).toBe("Cancel booking");
+});
+
 it("keeps only the balance the approver saw", async () => {
   const { el, box, closed } = await opened(
     { payments: [waitingDeposit({ left: "30.00", place: "card" })] },
@@ -245,6 +283,8 @@ it("keeps only the balance the approver saw", async () => {
   await press(el, "cancel");
   await press(el, "keep");
   await vi.waitFor(() => expect(pinWindow(el)).not.toBeNull());
+  expect(box.permissions.sort()).toEqual(["booking.manage", "sale.rectify"]);
+  expect(pinWindow(el)!.reason).toBe(words(button(el, "keep")));
   const override = { personId: "m1", pin: "1234" };
   send(pinWindow(el)!, "override-confirm", override);
   await vi.waitFor(() => expect(closed).toEqual([true]));
