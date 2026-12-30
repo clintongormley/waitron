@@ -5165,8 +5165,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **A booking's emails to the guest (drawn by `bookingEmail`, not sent yet, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
   `19-email-confirmed-390`, `19-email-request-390`, `19-email-declined-390` and
   `19-email-reminder-390`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Cancelled and
-  changed follow `19-email-confirmed-390`, with the words in `design.md` beside the folder. Patterns,
-  "Emails".
+  changed follow `19-email-confirmed-390`, with the words in `design.md` beside the folder. The
+  reminder says "See you tomorrow" («Nos vemos mañana»); one that goes out on the booking's own day
+  says "See you today" («Nos vemos hoy»), from midnight at the venue at the start of that business
+  day (the watcher, 30 Dec 2026 03:55; the words, lane P; not an owner decision; D826, #7883).
+  Patterns, "Emails".
 - **Booking a table (the guest's page; not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
   `20-guest-choose`, `21-guest-book`, `22-guest-change`, `23-guest-cannot`, `24-guest-wide` and
   `25-guest-spanish`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Spec:
