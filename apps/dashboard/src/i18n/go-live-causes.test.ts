@@ -63,8 +63,15 @@ box.shutdown_in_progress | the box is finishing another change. | el servidor es
 go_live.refused {"reason":"person_no_email"} | your account has no email address. | tu cuenta no tiene correo electrónico. | users users
 server.unreleased_build | this box runs a test version of Waitron. | este servidor usa una versión de prueba de Waitron. | open_box_status open_box_status
 cloud.unavailable | the box could not reach Waitron Cloud. | el servidor no ha podido conectar con Waitron Cloud. | try_again start_again
-cloud.binding_conflict | Waitron Cloud refused the change. | Waitron Cloud ha rechazado el cambio. | cloud_services cloud_services
-cloud.registration_conflict | Waitron Cloud refused the change. | Waitron Cloud ha rechazado el cambio. | cloud_services cloud_services
+cloud.binding_conflict | Waitron Cloud refused the change. | Waitron Cloud ha rechazado el cambio. | cloud_services start_again
+cloud.registration_conflict | Waitron Cloud refused the change. | Waitron Cloud ha rechazado el cambio. | cloud_services start_again
+cloud.binding_conflict {"reason":"billing_business_change"} | this restaurant’s plan in Waitron Cloud still belongs to another business. | el plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio. | cloud_services cloud_services
+cloud.binding_conflict {"reason":"permission_denied"} | this Waitron Cloud account has no active owner. | esta cuenta de Waitron Cloud no tiene ningún propietario activo. | cloud_services cloud_services
+cloud.binding_conflict {"reason":"billing_business_change","accountUrl":"https://cloud.test/account"} | this restaurant’s plan in Waitron Cloud still belongs to another business. | el plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio. | cloud_services open_cloud
+cloud.binding_conflict {"reason":"permission_denied","accountUrl":"https://cloud.test/account"} | this Waitron Cloud account has no active owner. | esta cuenta de Waitron Cloud no tiene ningún propietario activo. | cloud_services open_cloud
+cloud.binding_conflict {"reason":"backup_settings_missing"} | Waitron Cloud cannot store this restaurant’s backups. | Waitron Cloud no puede guardar las copias de seguridad de este restaurante. | try_again start_again
+go_live.refused {"reason":"live_on_another_box"} | this restaurant now sells on another box. | este restaurante ya vende en otro servidor. | - -
+go_live.refused {"reason":"cloud_unfinished"} | the connection to Waitron Cloud is not finished. | la conexión con Waitron Cloud no está terminada. | cloud_services cloud_services
 cloud.state_invalid | the saved Cloud connection cannot be read. | no se puede leer la conexión Cloud guardada. | cloud_services cloud_services
 go_live.refused {"reason":"fiscal_test","status":"rejected","rejectionCodes":["4102","fiscal.certificate_not_accepted"]} | the tax agency did not accept the certificate, and gave no reason. | Hacienda no ha aceptado el certificado y no ha dado el motivo. | - start_again
 go_live.refused {"reason":"fiscal_test","status":"rejected","rejectionCodes":["4112"]} | this certificate cannot be used for tax ID B12345678. | este certificado no sirve para el NIF B12345678. | - start_again
@@ -100,7 +107,8 @@ const sentence = (cause: string) => cause[0]!.toUpperCase() + cause.slice(1);
 it.each(rows(CAUSES))("words $name", ({ error, en, es, action: next }) => {
   const [before, failed] = next!.split(" ");
   const because = `Going live failed because ${en}`;
-  expect(answer(error, "failed")).toEqual({ text: because, action: action(failed) });
+  const account = failed === "open_cloud" ? "https://cloud.test/account" : undefined;
+  expect(answer(error, "failed")).toEqual({ text: because, action: action(failed), account });
   expect(answer(error, "failed", "es-ES").text).toBe(`El paso a En vivo ha fallado porque ${es}`);
   if (before === "*") return;
   const cannot = `Going live cannot start. ${sentence(en!)} Nothing has changed.`;
@@ -115,19 +123,40 @@ it.each(rows(BEFORE_ONLY))("words $name before the start", ({ error, en, es, act
   expect(answer(error, "before", "es-ES").text).toBe(es);
 });
 
-const CLOUD_REASONS = `
-cloud.binding_conflict {"reason":"billing_business_change"} | This restaurant’s plan in Waitron Cloud still belongs to another business. | - | cloud_services cloud_services
-cloud.binding_conflict {"reason":"permission_denied"} | This Waitron Cloud account has no active owner. | - | cloud_services cloud_services
-cloud.binding_conflict {"reason":"backup_settings_missing"} | Waitron Cloud cannot store this restaurant’s backups. | - | try_again start_again
+// The language and the sentence before the start; in Basque, how a failure's sentence ends too.
+const CLOUD_WORDS = `
+go_live.refused {"reason":"live_on_another_box"} | ca-ES | Aquest restaurant ja ven en un altre servidor.
+go_live.refused {"reason":"cloud_unfinished"} | ca-ES | La connexió amb Waitron Cloud no està acabada.
+cloud.binding_conflict {"reason":"permission_denied"} | ca-ES | Aquest compte de Waitron Cloud no té cap propietari actiu.
+cloud.binding_conflict {"reason":"billing_business_change"} | ca-ES | El pla d’aquest restaurant a Waitron Cloud encara pertany a una altra empresa.
+cloud.binding_conflict {"reason":"backup_settings_missing"} | ca-ES | Waitron Cloud no pot desar les còpies de seguretat d’aquest restaurant.
+cloud.state_invalid | ca-ES | No es pot llegir la connexió desada amb Waitron Cloud.
+go_live.refused {"reason":"live_on_another_box"} | ca-ES-valencia | Este restaurant ja ven en un altre servidor.
+go_live.refused {"reason":"cloud_unfinished"} | ca-ES-valencia | La connexió amb Waitron Cloud no està acabada.
+cloud.binding_conflict {"reason":"permission_denied"} | ca-ES-valencia | Este compte de Waitron Cloud no té cap propietari actiu.
+cloud.binding_conflict {"reason":"billing_business_change"} | ca-ES-valencia | El pla d’este restaurant a Waitron Cloud encara pertany a una altra empresa.
+cloud.binding_conflict {"reason":"backup_settings_missing"} | ca-ES-valencia | Waitron Cloud no pot guardar les còpies de seguretat d’este restaurant.
+cloud.state_invalid | ca-ES-valencia | No es pot llegir la connexió guardada amb Waitron Cloud.
+go_live.refused {"reason":"live_on_another_box"} | gl-ES | Este restaurante xa vende noutro servidor.
+go_live.refused {"reason":"cloud_unfinished"} | gl-ES | A conexión con Waitron Cloud non está rematada.
+cloud.binding_conflict {"reason":"permission_denied"} | gl-ES | Esta conta de Waitron Cloud non ten ningún propietario activo.
+cloud.binding_conflict {"reason":"billing_business_change"} | gl-ES | O plan deste restaurante en Waitron Cloud aínda pertence a outra empresa.
+cloud.binding_conflict {"reason":"backup_settings_missing"} | gl-ES | Waitron Cloud non pode gardar as copias de seguridade deste restaurante.
+go_live.refused {"reason":"live_on_another_box"} | eu-ES | Jatetxe honek dagoeneko beste Waitron zerbitzari batean saltzen du. | saltzen duelako.
+go_live.refused {"reason":"cloud_unfinished"} | eu-ES | Waitron Cloudekiko konexioa ez dago amaituta. | dagoelako amaituta.
+cloud.binding_conflict {"reason":"permission_denied"} | eu-ES | Waitron Cloudeko kontu honek ez du jabe aktiborik. | duelako jabe aktiborik.
+cloud.binding_conflict {"reason":"billing_business_change"} | eu-ES | Jatetxe honen Waitron Cloudeko plana oraindik beste enpresa batena da. | batena delako.
+cloud.binding_conflict {"reason":"backup_settings_missing"} | eu-ES | Waitron Cloudek ezin ditu gorde jatetxe honen segurtasun-kopiak. | ezin dituelako gorde jatetxe honen segurtasun-kopiak.
 `;
 
-it.each(rows(CLOUD_REASONS))("says why Cloud refused: $name", ({ error, en, action: next }) => {
-  const [before, failed] = next!.split(" ");
-  const cannot = `Going live cannot start. ${en} Nothing has changed.`;
-  expect(answer(error, "before")).toEqual({ text: cannot, action: before });
-  const because = `Going live failed because Waitron Cloud refused the change. ${en}`;
-  expect(answer(error, "failed")).toEqual({ text: because, action: failed });
-});
+it.each(rows(CLOUD_WORDS))(
+  "words $name in $en",
+  ({ error, en: locale, es: before, action: end }) => {
+    expect(answer(error, "before", locale).text).toContain(` ${before} `);
+    const ending = end ?? before!.slice(1);
+    expect(answer(error, "failed", locale).text.endsWith(ending)).toBe(true);
+  },
+);
 
 it.each([
   refused("not_preparation"),
@@ -224,6 +253,7 @@ it.each([
 });
 
 const LABELS = `
+open_cloud | Open Waitron Cloud | Abrir Waitron Cloud
 try_again | Try again | Reintentar
 start_again | Start again | Empezar de nuevo
 check_card_payments | Check card payments | Comprobar pagos con tarjeta

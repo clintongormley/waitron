@@ -51,7 +51,9 @@ import { FirstListRead } from "../widgets/first-list-read.js";
 import { answeredByBox } from "../widgets/new-recovery-pack.js";
 import { refusalActionStyles } from "../widgets/refusal-action.js";
 import { settingsCardStyles } from "../widgets/settings-card.js";
+import { openCloudButton } from "./cloud-venue-refused.js";
 import {
+  asRefusal,
   DETAILS,
   failureKey,
   goLiveAction,
@@ -81,11 +83,6 @@ const GO_BACK = "go-live.back";
 type TimeAction = boolean | "set" | "after-set";
 const ASK_AGAIN_MS = 2_000;
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-const asRefusal = (error: unknown): GoLiveError => ({
-  code: codeOf(error),
-  params: paramsOf(error) ?? {},
-});
 
 /** Going live on the same box, from the form to the recovery pack. Emits `go-live-cancelled` when the person goes back to Preparation, with the form empty, and
  * `go-live-done` when they go to the live Dashboard. From the pack page its detail is the report of
@@ -567,8 +564,9 @@ export class GoLiveScreen extends LitElement {
   }
 
   /** The control for `action`; nothing where there is none to give. */
-  #action(action: GoLiveAction | undefined, variant: "primary" | "secondary") {
+  #action(action: GoLiveAction | undefined, variant: "primary" | "secondary", account?: string) {
     if (action === undefined) return nothing;
+    if (action === "open_cloud") return account ? openCloudButton(account, variant) : nothing;
     const { label, page: address } = goLiveAction(action);
     const button = (press: () => unknown) =>
       html`<wt-button variant=${variant} ?loading=${this.busy === "check"} @click=${press}
@@ -810,11 +808,11 @@ export class GoLiveScreen extends LitElement {
   #ended(ended: Exclude<GoLiveEnded, { live: true }>) {
     if ("refused" in ended) return this.#refusal(lostTheRight());
     const { failed, stopped, pressed } = ended;
-    const { text, action: own } = this.#cause(failed, "failed", pressed);
+    const { text, action: own, account } = this.#cause(failed, "failed", pressed);
     const action = this.mayStart ? "start_again" : own;
     // While the box is stopped no other page can save anything.
     const helps = !stopped || action === "free_space" || action === "see_space";
-    const way = helps ? this.#action(action, "primary") : nothing;
+    const way = helps ? this.#action(action, "primary", account) : nothing;
     const { refused } = this;
     const error = refused ? codeMessage(refused.code, currentLocale(), refused.params) : text;
     const back = helps

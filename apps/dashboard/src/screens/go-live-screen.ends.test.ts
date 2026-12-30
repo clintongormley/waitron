@@ -204,6 +204,28 @@ describe("a run that failed", () => {
     },
   );
 
+  const accountUrl = "https://cloud.test/account";
+  const cloud = (reason?: string, params = {}) => ({
+    code: "cloud.binding_conflict",
+    params: { ...(reason && { reason }), ...params },
+  });
+  const OWNER = "this Waitron Cloud account has no active owner.";
+  it.each([
+    [cloud("permission_denied", { accountUrl }), OWNER, "Open Waitron Cloud", accountUrl],
+    [cloud("permission_denied"), OWNER, "Cloud services", "/cloud"],
+    [cloud(), "Waitron Cloud refused the change.", AGAIN, undefined],
+  ])(
+    "leads to the Cloud account in a new tab, else to Cloud services or the form: %o",
+    async (error, cause, way, href) => {
+      const m = await mount(goLiveChecking);
+      await m.end({ failed: error, stopped: false, pressed });
+      await vi.waitFor(() => expect(m.line()).toBe(`Going live failed because ${cause}`));
+      expect(m.buttons()).toEqual(["secondary Go back to Preparation", `primary ${way}`]);
+      expect(m.main().href).toBe(href);
+      expect(m.main().target).toBe(href === accountUrl ? "_blank" : undefined);
+    },
+  );
+
   const accepted = { ...pressed, certificateAccepted: true as const };
   const unanswered = refused("fiscal_test", { status: "uncertain", rejectionCodes: [] });
   it.each([

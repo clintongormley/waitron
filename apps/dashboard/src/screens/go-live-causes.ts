@@ -1,7 +1,7 @@
 import type { DashboardContribution } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
 import { boxTimeWord } from "@waitron/ui/src/i18n/box-time.js";
-import { codeMessage } from "../i18n/codes.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { TABLE_LABEL } from "../i18n/strings/go-live.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -24,6 +24,7 @@ const ACTIONS = {
   users: ["nav.staff", "/staff"],
   open_box_status: ["disk_stop.open_box_status", "/box-status"],
   cloud_services: ["nav.cloud", "/cloud"],
+  open_cloud: ["suggestions.open_cloud"],
   sign_in_administrator: ["go_live.sign_in_administrator"],
 } as const satisfies Record<string, readonly [StringKey, string?]>;
 
@@ -39,6 +40,11 @@ export interface GoLiveError {
   code: string;
   params: object;
 }
+
+export const asRefusal = (error: unknown): GoLiveError => ({
+  code: codeOf(error),
+  params: paramsOf(error) ?? {},
+});
 
 /** The box fills in `freeable` only after it has said that the run failed. */
 export const failureKey = (error?: object) =>
@@ -63,6 +69,8 @@ export interface GoLiveContext {
 export interface GoLiveCause {
   text: string;
   action?: GoLiveAction;
+  /** The Cloud account's address, for `open_cloud`. */
+  account?: string;
 }
 
 interface Params {
@@ -73,6 +81,7 @@ interface Params {
   amount?: string;
   place?: string | number | null;
   freeable?: number | null;
+  accountUrl?: string;
 }
 
 interface Clause {
@@ -84,10 +93,15 @@ interface Clause {
 /** One action before the start, another after a failure. */
 type ByWhen = Record<GoLiveContext["when"], GoLiveAction | undefined>;
 const AGAIN: ByWhen = { before: "try_again", failed: "start_again" };
+const SERVICES_OR_AGAIN: ByWhen = { before: "cloud_services", failed: "start_again" };
+const ACCOUNT: ByWhen = { before: "cloud_services", failed: "open_cloud" };
 const ADMIN: ByWhen = { before: "sign_in_administrator", failed: undefined };
 
-/** By code, or by the reason of a `go_live.refused`. */
-const CAUSES = new Map<string, [StringKey, GoLiveAction | ByWhen]>([
+/** Codes whose reason, where there is one, names the cause. */
+const REASONED = ["go_live.refused", "cloud.binding_conflict"];
+
+/** By code, or by the reason of one of `REASONED`. */
+const CAUSES = new Map<string, [StringKey, (GoLiveAction | ByWhen)?]>([
   ["business_day_waiting", ["go_live.business_day_waiting", "open_venue_settings"]],
   ["reader_test", ["go_live.reader_test", "card_readers"]],
   ["no_internet", ["go_live.no_internet", "connect"]],
@@ -102,8 +116,13 @@ const CAUSES = new Map<string, [StringKey, GoLiveAction | ByWhen]>([
   ["person_no_email", ["go_live.no_email", "users"]],
   ["server.unreleased_build", ["go_live.test_version", "open_box_status"]],
   ["cloud.unavailable", ["go_live.cloud_unreached", AGAIN]],
-  ["cloud.binding_conflict", ["go_live.cloud_refused", "cloud_services"]],
-  ["cloud.registration_conflict", ["go_live.cloud_refused", "cloud_services"]],
+  ["live_on_another_box", ["go_live.live_elsewhere"]],
+  ["cloud_unfinished", ["go_live.cloud_unfinished", "cloud_services"]],
+  ["permission_denied", ["go_live.cloud_no_owner", ACCOUNT]],
+  ["billing_business_change", ["go_live.cloud_other_plan", ACCOUNT]],
+  ["backup_settings_missing", ["go_live.cloud_no_backups", AGAIN]],
+  ["cloud.binding_conflict", ["go_live.cloud_refused", SERVICES_OR_AGAIN]],
+  ["cloud.registration_conflict", ["go_live.cloud_refused", SERVICES_OR_AGAIN]],
   ["cloud.state_invalid", ["go_live.cloud_unreadable", "cloud_services"]],
 ]);
 
@@ -116,12 +135,6 @@ const CHANGED = new Map<string | null | undefined, StringKey>([
   ["address", "go_live.changed_address"],
   ["legal_name", "go_live.changed_legal_name"],
   ["tax_id", "go_live.changed_tax_id"],
-]);
-
-const CLOUD_REASONS = new Map<string | undefined, [StringKey, GoLiveAction | ByWhen]>([
-  ["billing_business_change", ["cloud.billing_business_change", "cloud_services"]],
-  ["permission_denied", ["cloud.permission_denied", "cloud_services"]],
-  ["backup_settings_missing", ["cloud.backup_settings_missing", AGAIN]],
 ]);
 
 /** A table stands in the sentence; any other label, or the order's number, in brackets. */
@@ -145,7 +158,7 @@ function moneyOpen({ kind, count = 1, amount = "0", place }: Params): Clause {
   return { clause, values: { ...values, place: placeWords(place) }, action };
 }
 
-/** The product's own causes, by `key`: the code, or the reason of a `go_live.refused`. */
+/** The product's own causes, by `key`: the code, or its reason. */
 function ownCause(key: string, params: Params, when: "before" | "failed"): Clause | undefined {
   if (key === "money_open") return moneyOpen(params);
   if (key === "space_low") {
@@ -161,7 +174,9 @@ function ownCause(key: string, params: Params, when: "before" | "failed"): Claus
   const known = CAUSES.get(key);
   if (known === undefined) return undefined;
   const [words, action] = known;
-  return { clause: t(words), action: typeof action === "string" ? action : action[when] };
+  const next = typeof action === "object" ? action[when] : action;
+  const unknown = next === "open_cloud" && !params.accountUrl;
+  return { clause: t(words), action: unknown ? "cloud_services" : next };
 }
 
 /** What stops Go live, and the action that helps, if one does. */
@@ -173,26 +188,17 @@ export function goLiveCause(error: GoLiveError, context: GoLiveContext): GoLiveC
     return { text: t("go_live.details_changed") };
   const frame = (cause: string) =>
     fill(when === "before" ? "go_live.cannot_start" : "go_live.failed", { cause });
-  const why = code === "cloud.binding_conflict" ? CLOUD_REASONS.get(params.reason) : undefined;
-  if (why !== undefined) {
-    const [words, action] = why;
-    return {
-      text:
-        when === "before"
-          ? frame(t(words))
-          : `${frame(pickWords(t("go_live.cloud_refused"), when, {}))} ${t(words)}`,
-      action: typeof action === "string" ? action : action[when],
-    };
-  }
   if (code === "setup.clock_step_unsaved")
     return { text: t("box_status.clock.admin.set.refused.pending_step"), action: AGAIN[when] };
   const clock = code === "sif.allocation_invalid" && CLOCK_REASONS.includes(params.reason ?? "");
-  const key = code === "go_live.refused" ? (params.reason ?? "") : code;
+  const key = (REASONED.includes(code) && params.reason) || code;
   const found =
     contributed?.(error, when) ?? ownCause(clock ? "time_not_synchronised" : key, params, when);
   if (found === undefined) return { text: codeMessage("server.internal"), action: AGAIN[when] };
   const cause = pickWords(found.clause, when, { legalName, taxId, ...found.values });
-  return { text: frame(cause), action: found.action };
+  const { action } = found;
+  const account = action === "open_cloud" ? params.accountUrl : undefined;
+  return { text: frame(cause), action, account };
 }
 
 /** For somebody who lost the right during a run, which may go on without them. */

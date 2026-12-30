@@ -54,6 +54,12 @@ export const englishGoLive = {
   "go_live.cloud_unreached": "the box could not reach Waitron Cloud.",
   "go_live.cloud_refused": "Waitron Cloud refused the change.",
   "go_live.cloud_unreadable": "the saved Cloud connection cannot be read.",
+  "go_live.live_elsewhere": "this restaurant now sells on another box.",
+  "go_live.cloud_unfinished": "the connection to Waitron Cloud is not finished.",
+  "go_live.cloud_no_owner": "this Waitron Cloud account has no active owner.",
+  "go_live.cloud_other_plan":
+    "this restaurant’s plan in Waitron Cloud still belongs to another business.",
+  "go_live.cloud_no_backups": "Waitron Cloud cannot store this restaurant’s backups.",
   "go_live.free_space": "Free up space",
   "go_live.see_space": "See what takes up space",
   "go_live.open_venue_settings": "Open Venue settings",
@@ -126,6 +132,13 @@ export const spanishGoLive = {
   "go_live.cloud_unreached": "el servidor no ha podido conectar con Waitron Cloud.",
   "go_live.cloud_refused": "Waitron Cloud ha rechazado el cambio.",
   "go_live.cloud_unreadable": "no se puede leer la conexión Cloud guardada.",
+  "go_live.live_elsewhere": "este restaurante ya vende en otro servidor.",
+  "go_live.cloud_unfinished": "la conexión con Waitron Cloud no está terminada.",
+  "go_live.cloud_no_owner": "esta cuenta de Waitron Cloud no tiene ningún propietario activo.",
+  "go_live.cloud_other_plan":
+    "el plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio.",
+  "go_live.cloud_no_backups":
+    "Waitron Cloud no puede guardar las copias de seguridad de este restaurante.",
   "go_live.free_space": "Liberar espacio",
   "go_live.see_space": "Ver qué ocupa espacio",
   "go_live.open_venue_settings": "Abrir Ajustes del local",
@@ -198,7 +211,14 @@ export const catalanGoLive = {
   "go_live.test_version": "aquest servidor fa servir una versió de prova de Waitron.",
   "go_live.cloud_unreached": "el servidor no ha pogut connectar amb Waitron Cloud.",
   "go_live.cloud_refused": "Waitron Cloud ha rebutjat el canvi.",
-  "go_live.cloud_unreadable": "no s’ha pogut llegir la connexió desada a Waitron Cloud.",
+  "go_live.cloud_unreadable": "no es pot llegir la connexió desada amb Waitron Cloud.",
+  "go_live.live_elsewhere": "aquest restaurant ja ven en un altre servidor.",
+  "go_live.cloud_unfinished": "la connexió amb Waitron Cloud no està acabada.",
+  "go_live.cloud_no_owner": "aquest compte de Waitron Cloud no té cap propietari actiu.",
+  "go_live.cloud_other_plan":
+    "el pla d’aquest restaurant a Waitron Cloud encara pertany a una altra empresa.",
+  "go_live.cloud_no_backups":
+    "Waitron Cloud no pot desar les còpies de seguretat d’aquest restaurant.",
   "go_live.free_space": "Allibera espai",
   "go_live.see_space": "Mostra què ocupa espai",
   "go_live.open_venue_settings": "Obre Ajustos del local",
@@ -234,7 +254,13 @@ export const valencianGoLive = {
     "Els teus lectors de targetes deixen de funcionar fins que tornes a connectar Stripe.",
   "go_live.another_box": "este restaurant té un altre servidor.",
   "go_live.test_version": "este servidor usa una versió de prova de Waitron.",
-  "go_live.cloud_unreadable": "no s’ha pogut llegir la connexió guardada a Waitron Cloud.",
+  "go_live.cloud_unreadable": "no es pot llegir la connexió guardada amb Waitron Cloud.",
+  "go_live.live_elsewhere": "este restaurant ja ven en un altre servidor.",
+  "go_live.cloud_no_owner": "este compte de Waitron Cloud no té cap propietari actiu.",
+  "go_live.cloud_other_plan":
+    "el pla d’este restaurant a Waitron Cloud encara pertany a una altra empresa.",
+  "go_live.cloud_no_backups":
+    "Waitron Cloud no pot guardar les còpies de seguretat d’este restaurant.",
   "go_live.open_venue_settings": "Obri Ajustos del local",
   "go_live.sign_in_administrator":
     "Inicia la sessió com a administrador per a passar a En\u00a0servei",

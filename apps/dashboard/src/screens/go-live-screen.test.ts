@@ -476,7 +476,8 @@ describe("stopped when the page opens", () => {
     [refused("person_no_email"), "/staff/person/p%2F1"],
     [{ code: "server.unreleased_build", params: {} }, "/box-status"],
     [{ code: "cloud.registration_conflict", params: {} }, "/cloud"],
-
+    [refused("cloud_unfinished"), "/cloud"],
+    [refused("live_on_another_box"), undefined],
     [refused("person_not_allowed", { person: null }), undefined],
   ])("leads from %o to %s", async (refusal, href) => {
     const m = await stopped(refusal, { personId: "p/1" });
