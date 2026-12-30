@@ -430,6 +430,7 @@ export class TillGiveBackDialog extends LitElement {
       request: withCorrective(request, answer.corrective, this.draft.corrective),
       ...reasonAndNotes(this.reasons!, this.draft),
       expected: answer.parts,
+      ...(answer.returned && { returned: answer.returned }),
       refundsSeen,
       leftUnderWay: moneyPlus(answer.leftUnderWay, answer.returned ?? "0.00"),
     };

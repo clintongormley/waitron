@@ -481,7 +481,10 @@ export async function giveBack(
       throw new AppError("give_back.changed", { saleId });
     throw error;
   });
-  if (partsKey(comparablePartsOf(plan.parts)) !== partsKey(ask.expected))
+  if (
+    plan.returned !== ask.returned ||
+    partsKey(comparablePartsOf(plan.parts)) !== partsKey(ask.expected)
+  )
     throw new AppError("give_back.changed", { saleId });
   const canChoose =
     ask.request.way !== OUTSIDE_WAITRON &&

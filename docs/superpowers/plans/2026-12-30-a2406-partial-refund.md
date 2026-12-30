@@ -43,3 +43,13 @@ files:
 - docs/superpowers/plans/2026-12-30-a2406-partial-refund.md
 - docs/backlog.md
 - docs/backlog/replication-cloud.md
+
+## 30 December 2026 review fixes
+
+Lane E questions.md, watcher at 10:09 and 10:43, allows 350 product and 530 test lines
+for the rule. Compare the amount SumUp already returned with the preview before paying.
+Two windows showing nothing to pay must never send €5 on the second press. Check card
+and cash, a repeated press and a fresh correction. Reuse the Refund window and its ending
+for lane P’s zero payout, partial and split wording. Cover ordinary cash extras, lost cash
+replies, staff cancellation and interrupted filing after a tip. Lane L settles the deposit
+rule. Keep the provider decision, other card lookup, late list and automatic filing as agreed.

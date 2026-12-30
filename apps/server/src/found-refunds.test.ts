@@ -230,6 +230,34 @@ it.each([
   },
 );
 
+it.each(["cash", "card"])("refuses a stale zero payout on %s", async (method) => {
+  const v = venue();
+  const bill = await seated("Wine box");
+  const paid = await card(bill, "25.00");
+  const { saleId, id } = await steps.tenderOf(paid);
+  await learn(paid, [listed("5.00")]);
+  const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+  const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+  const url = `/api/transactions/${saleId}/give-back`;
+  const request = ask(
+    "goodwill",
+    "5.00",
+    method === "cash" ? { way: "cash", cashInstead: true } : { way: id },
+  );
+  const preview = () => giveBackBody(v, cookie, saleId, request, reason);
+  const first = await preview();
+  const second = await preview();
+  const before = v.card.refundCalls.length;
+  expect((await send(v.app, cookie, "POST", url, first)).status).toBe(200);
+  expect(await send(v.app, cookie, "POST", url, second)).toMatchObject({
+    status: 409,
+    json: { code: "give_back.changed" },
+  });
+  expect(v.card.refundCalls).toHaveLength(before);
+  expect(correctedTotals(saleId)).toEqual([{ total: -500 }]);
+  expect(await closedMoney(bill)).toEqual({ kept: 2000, owed: 0 });
+});
+
 it.each(["cash", "difference", "declined", "plain"] as const)(
   "keeps the earlier return separate for %s",
   async (mode) => {

@@ -168,6 +168,7 @@ export interface GiveBackWrite {
   outsideNote?: string;
   ids: GiveBackSubmissionIds;
   expected: ComparablePart[];
+  returned?: string;
   /** The refunds the press knows of: those its window had read (`GiveBackView.refundIds`) and, for a
    * rest, those its first press made. */
   refundsSeen: string[];
@@ -207,6 +208,9 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
     ...parseOutsideNote(body, request.way === OUTSIDE_WAITRON),
     ids,
     expected: comparablePartsOf(body.expected),
+    ...(body.returned === undefined
+      ? {}
+      : { returned: centsToDecimal(moneyCents(body.returned, "returned")) }),
     refundsSeen: sortedIds(body.refundsSeen, "refundsSeen"),
   };
 }

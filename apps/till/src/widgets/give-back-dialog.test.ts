@@ -2893,6 +2893,7 @@ describe("sending", () => {
       expect(text(root(el).querySelector("[data-left]"))).toBe(elsewhereText(returned));
       submit(el).click();
       await vi.waitFor(() => expect(heading(el)).toBe(paid === "0.00" ? "Done" : "Refunded"));
+      expect(api.giveBack.mock.calls[0]![1]).toMatchObject({ returned });
       expect(text(root(el).querySelector("[data-outcome]"))).toContain(
         paid === "0.00" ? elsewhereText(returned) : "€2.00",
       );
