@@ -1,3 +1,4 @@
+import { readOrderDetail } from "./orders-detail.js";
 import { takeOver } from "./testing/taken-over.js";
 import { partSubmissionId } from "./give-back-press.js";
 import * as checks from "./counted-refunds.js";
@@ -998,7 +999,9 @@ it("does not give cash on a second press after the first finds the card refund o
   const stored = () => at.venue.db.select().from(refunds).all();
   expect(rows).toMatchObject(stored().map(({ id, submissionId }) => ({ id, submissionId })));
   expect(rows[0]).toMatchObject({ superseded: true });
+  s.reads.length = 0;
   expect((await s.cash()).status).toBe(409);
+  expect(s.reads).toEqual([]);
   await s.recover();
   expect((await s.balance()).overpaid).toBe("0.00");
   expect(stored().map((r) => [r.method, r.state])).toEqual([
@@ -1204,6 +1207,7 @@ it("files the refund after a switch with the same id either box would use", asyn
   expect(s.totals()).toEqual([1000, -500]);
   expect(v.db.select().from(refunds).all().at(-1)).toMatchObject({
     id: partSubmissionId(`late:${first!.id}`, 1),
+    lateRefundOf: first!.id,
     counted: false,
     lastLookupAnswer: null,
   });
@@ -1215,6 +1219,7 @@ it("counts two late returns and the cash replacement", async () => {
   await s.count();
   expect((await s.cash()).status).toBe(200);
   s.show();
+  await s.recover();
   s.events.push({ ...s.events[0]!, id: "second" });
   await s.recover();
   await s.recover(240000);
@@ -1225,3 +1230,19 @@ it("counts two late returns and the cash replacement", async () => {
   await takeContribution(at.venue, s.id, "10.00");
   expect((await s.balance()).outstanding).toBe("0.00");
 });
+
+it.each([true, false])(
+  "lists the confirmed refund once on the Dashboard with cash %s",
+  async (cash) => {
+    const s = await lateAdvance();
+    if (cash) expect((await s.cash()).status).toBe(200);
+    s.show();
+    await s.recover();
+    const detail = await inTx(at.venue, (tx) => readOrderDetail(tx, s.id, "all", false));
+    expect(detail.row.saleId).toBeNull();
+    expect(detail.payments[0]!.refunds.map((r) => [r.method, r.state])).toEqual([
+      ["card", "completed"],
+      ...(cash ? [["cash", "completed"]] : []),
+    ]);
+  },
+);

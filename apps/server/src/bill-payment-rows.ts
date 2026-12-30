@@ -200,7 +200,6 @@ export async function readHeld(
   for (const payment of held) {
     if (returned.has(payment.row.id)) {
       payment.netApplied = payment.netTip = ZERO;
-      delete payment.lateRefund;
     }
   }
   return { held, advances: read };

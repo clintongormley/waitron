@@ -1,3 +1,4 @@
+import { arrivedLate } from "./counted-refunds.js";
 import { customerColumns, formatInvoiceNumber, storedCounterparty } from "@waitron/core";
 import { sameCustomer } from "@waitron/country-packs";
 import type { RecipientIdentifierType } from "@waitron/country";
@@ -803,7 +804,9 @@ async function readBillPayments(
       // A refund on `saleId` is listed under that sale's tender.
       .filter(
         (refund) =>
-          refund.paymentId === payment.id && (refund.saleId === null || refund.saleId !== saleId),
+          refund.paymentId === payment.id &&
+          (refund.saleId === null || refund.saleId !== saleId) &&
+          !arrivedLate(refunds, refund),
       )
       .map((refund) =>
         orderRefundOf({ ...refund, applied: refund.appliedAmount, tip: refund.tipAmount }),

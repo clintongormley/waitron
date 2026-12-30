@@ -529,7 +529,7 @@ function toView(
       : {}),
     refunds: own.map((refund) => ({
       ...toRefundView(refund, payment.method),
-      ...(refund.state === "failed" && arrivedLate(own, refund) && { superseded: true as const }),
+      ...(arrivedLate(own, refund) && { superseded: true as const }),
       ...failedRefundReturned(choices.tx, refund),
       ...(refund.source === "dashboard" && { dashboard: true as const }),
       ...(refund.requestedBy !== null && { by: choices.names.get(refund.requestedBy)! }),

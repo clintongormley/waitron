@@ -111,7 +111,7 @@ export async function authorizeAdvanceRefund(
     .select({
       authorizedBy: refunds.authorizedBy,
       amount: refunds.appliedAmount,
-      fingerprint: refunds.fingerprint,
+      lateRefundOf: refunds.lateRefundOf,
       sale: refunds.saleId,
       method: refunds.method,
       providerStatus: refunds.providerStatus,
@@ -147,10 +147,13 @@ export async function authorizeAdvanceRefund(
     )
     .orderBy(sql`${billKeptTips}.rowid`);
   let back = [...standing, ...kept].reduce((sum, part) => sum + part.amount, 0);
-  const late = standing.find((r) => r.fingerprint.startsWith("late:"));
+  const late = standing.find((r) => r.lateRefundOf);
   if (late) {
+    const original = tx.select().from(refunds).where(eq(refunds.id, late.lateRefundOf!)).get();
     const covered = Math.min(back, await standsAtCents(tx, target));
     if (
+      original?.appliedAmount !== late.amount ||
+      original.authorizedBy !== late.authorizedBy ||
       standing.length !== 1 ||
       kept.length ||
       late.method !== "card" ||

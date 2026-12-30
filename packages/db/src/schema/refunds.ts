@@ -32,6 +32,7 @@ export const refunds = table(
     saleId: id("sale_id"),
     tenderId: id("tender_id"),
     submissionId: id("submission_id").notNull(),
+    lateRefundOf: id("late_refund_of"),
     fingerprint: label("fingerprint").notNull(),
     appliedAmount: money("applied_amount").notNull(),
     tipAmount: money("tip_amount").notNull().default(0),
@@ -107,6 +108,12 @@ export const refunds = table(
       foreignColumns: [persons.id],
       name: "refunds_attested_by_fk",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.lateRefundOf],
+      foreignColumns: [t.id],
+      name: "refunds_late_refund_fk",
+    }).onDelete("restrict"),
+    unique("refunds_late_refund_key").on(t.lateRefundOf),
     unique("refunds_bill_submission_key").on(t.billPaymentId, t.submissionId),
     unique("refunds_sale_submission_key").on(t.saleId, t.submissionId),
     uniqueIndex("refunds_pending_tender_key")

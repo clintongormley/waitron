@@ -573,6 +573,7 @@ BEGIN
     AND new.tender_id IS old.tender_id
     AND new.submission_id IS old.submission_id
     AND new.fingerprint IS old.fingerprint
+    AND new.late_refund_of IS old.late_refund_of
     AND new.applied_amount IS old.applied_amount
     AND new.tip_amount IS old.tip_amount
     AND new.kept_tip_amount IS old.kept_tip_amount

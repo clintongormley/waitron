@@ -37,15 +37,15 @@ export async function storeLateDepositRefund(
   )
     return;
   if ((await advanceOwnGroups(tx, [sale])).get(sale)!.gross === "0.00") return;
-  const fingerprint = `late:${row.id}`;
   // Both boxes can hear of the same return after a switch.
-  const id = partSubmissionId(fingerprint, 1);
+  const id = partSubmissionId(`late:${row.id}`, 1);
   return tx
     .insert(refunds)
     .values({
       id,
       submissionId: id,
-      fingerprint,
+      fingerprint: row.fingerprint,
+      lateRefundOf: row.id,
       saleId: sale,
       tenderId: row.tenderId,
       appliedAmount: row.appliedAmount,
@@ -67,7 +67,7 @@ export async function storeLateDepositRefund(
     .returning();
 }
 
-export const waitingLate = sql`${refunds.fingerprint} glob 'late:*' and not exists
+export const waitingLate = sql`${refunds.lateRefundOf} is not null and not exists
   (select 1 from invoice_correction_refunds l where l.tender_refund_id=${refunds.id})`;
 
 export async function fileLate(deps: TenderRefundDeps, row: typeof refunds.$inferSelect) {

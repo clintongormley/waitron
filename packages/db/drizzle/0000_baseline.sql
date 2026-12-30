@@ -2104,6 +2104,7 @@ CREATE TABLE `refunds` (
 	`sale_id` text,
 	`tender_id` text,
 	`submission_id` text NOT NULL,
+	`late_refund_of` text,
 	`fingerprint` text NOT NULL,
 	`applied_amount` integer NOT NULL,
 	`tip_amount` integer DEFAULT 0 NOT NULL,
@@ -2143,6 +2144,7 @@ CREATE TABLE `refunds` (
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`attested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`late_refund_of`) REFERENCES `refunds`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "refunds_source_ck" CHECK("refunds"."source" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer', 'payment_check')),
 	CONSTRAINT "refunds_source_device_ck" CHECK(("refunds"."source" = 'device') = ("refunds"."device_id" is not null)),
 	CONSTRAINT "refunds_actor_ck" CHECK(case when "refunds"."source" = 'customer' then
@@ -2176,6 +2178,7 @@ CREATE UNIQUE INDEX `refunds_provider_event_key` ON `refunds` (`provider`,`provi
 CREATE INDEX `refunds_recovery_idx` ON `refunds` (`state`,`next_retry_at`,`created_at`,`id`);--> statement-breakpoint
 CREATE INDEX `refunds_created_at_idx` ON `refunds` (`created_at`);--> statement-breakpoint
 CREATE INDEX `refunds_completed_at_idx` ON `refunds` (`completed_at`);--> statement-breakpoint
+CREATE UNIQUE INDEX `refunds_late_refund_key` ON `refunds` (`late_refund_of`);--> statement-breakpoint
 CREATE UNIQUE INDEX `refunds_bill_submission_key` ON `refunds` (`bill_payment_id`,`submission_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `refunds_sale_submission_key` ON `refunds` (`sale_id`,`submission_id`);--> statement-breakpoint
 CREATE TABLE `venue_credentials` (
@@ -3978,6 +3981,7 @@ BEGIN
     AND new.tender_id IS old.tender_id
     AND new.submission_id IS old.submission_id
     AND new.fingerprint IS old.fingerprint
+    AND new.late_refund_of IS old.late_refund_of
     AND new.applied_amount IS old.applied_amount
     AND new.tip_amount IS old.tip_amount
     AND new.kept_tip_amount IS old.kept_tip_amount

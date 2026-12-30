@@ -294,7 +294,7 @@ async function recordOutcome(
     (tx) => recordOutcomeIn(tx, deps, id, evidence, signal, raisedBy),
     deps.log,
   );
-  if (saved.fingerprint.startsWith("late:")) await fileLate(deps, saved);
+  if (saved.lateRefundOf) await fileLate(deps, saved);
   return saved;
 }
 async function recordOutcomeIn(

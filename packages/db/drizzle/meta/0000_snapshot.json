@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8bab4759-299a-4146-804f-4951c8d10cb5",
+  "id": "1f312d4b-179e-4c2e-9620-eaafb4f5af97",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -13686,6 +13686,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "late_refund_of": {
+          "name": "late_refund_of",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "fingerprint": {
           "name": "fingerprint",
           "type": "text",
@@ -13961,6 +13968,13 @@
           ],
           "isUnique": false
         },
+        "refunds_late_refund_key": {
+          "name": "refunds_late_refund_key",
+          "columns": [
+            "late_refund_of"
+          ],
+          "isUnique": true
+        },
         "refunds_bill_submission_key": {
           "name": "refunds_bill_submission_key",
           "columns": [
@@ -14076,6 +14090,19 @@
           "tableTo": "persons",
           "columnsFrom": [
             "attested_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "refunds_late_refund_fk": {
+          "name": "refunds_late_refund_fk",
+          "tableFrom": "refunds",
+          "tableTo": "refunds",
+          "columnsFrom": [
+            "late_refund_of"
           ],
           "columnsTo": [
             "id"

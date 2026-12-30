@@ -160,19 +160,19 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
       indexed by refunds_sale_submission_key
       where kr.sale_id = ${sale} and +kr.state = 'completed'
         and not exists(select 1 from invoice_correction_refunds kl where kl.tender_refund_id = kr.id))
-    - (select coalesce(sum(ar.applied_amount - case when ar.fingerprint glob 'late:*'
+    - (select coalesce(sum(ar.applied_amount - case when ar.late_refund_of is not null
         and ad.state='filed' then ad.gross else 0 end), 0) from bill_payments ab
       join bill_advances aa on aa.bill_payment_id = ab.id
       join refunds ar on ar.sale_id = aa.advance_sale_id
       left join invoice_correction_refunds al on al.tender_refund_id = ar.id
       left join invoice_corrections ad on ad.id = al.invoice_correction_id
       where ab.working_order_id = ${advancesOf} and +ar.state = 'completed'
-        and (+ar.source = 'payment_check' or ar.failed_at is not null or ar.fingerprint glob 'late:*' or exists(select 1 from invoice_corrections ac
+        and (+ar.source = 'payment_check' or ar.failed_at is not null or ar.late_refund_of is not null or exists(select 1 from invoice_corrections ac
           join invoice_correction_refunds af on af.invoice_correction_id = ac.id
           join refunds prior on prior.id = af.tender_refund_id
           where ac.original_sale_id = ${sale} and ac.state = 'filed'
             and +prior.state = 'completed' and prior.rowid < ar.rowid))
-        and (al.id is null or ad.state='discarded' or ar.fingerprint glob 'late:*'))
+        and (al.id is null or ad.state='discarded' or ar.late_refund_of is not null))
     + (select coalesce(sum(kp.applied - coalesce((
       select sum(kb.applied_amount) from refunds kb
       where kb.bill_payment_id = kp.id and +kb.state = 'completed'), 0)), 0)

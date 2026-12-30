@@ -16,13 +16,15 @@ export const countedOpen = (r: typeof refunds.$inferSelect) =>
   (r.providerStatus === null || r.providerStatus === "pending");
 
 /** Whether a counted refund of a deposit came through and is stored as a refund of its own. */
-export const arrivedLate = (rows: readonly { fingerprint: string }[], counted: { id: string }) =>
-  rows.some((row) => row.fingerprint === `late:${counted.id}`);
+export const arrivedLate = (
+  rows: readonly { lateRefundOf: string | null }[],
+  counted: { id: string; state: string },
+) => counted.state === "failed" && rows.some((row) => row.lateRefundOf === counted.id);
 
 export const countedSql = sql`${refunds.state} = 'failed' and ${refunds.attestedBy} is not null
   and ${refunds.sentAt} is not null and coalesce(${refunds.providerStatus},'pending') = 'pending'
   and not exists (select 1 from refunds arrived where arrived.sale_id = ${refunds.saleId}
-    and arrived.fingerprint = 'late:' || ${refunds.id})`;
+    and arrived.late_refund_of = ${refunds.id})`;
 
 export async function checkBeforeRefund(
   deps: TenderRefundDeps,
@@ -173,7 +175,7 @@ export async function alertLateRefund(tx: Transaction, row: Row, now: Date) {
     bill: string;
   }>(sql`select c.id,${parent(sql`c`)} as bill from refunds c
     where c.state='completed' and ((c.failed_at is not null and c.attested_by is not null)
-      or c.fingerprint glob 'late:*')
+      or c.late_refund_of is not null)
       and ${parent(sql`c`)}=(select ${parent(sql`m`)} from refunds m where m.id=${row.id})
       and (exists(select 1 from refunds r where r.state='completed' and r.id<>c.id and r.created_at between coalesce(c.failed_at,c.created_at) and c.completed_at and ${parent(sql`r`)}=${parent(sql`c`)})
       or exists(select 1 from bill_kept_tips k join bill_payments q on q.id=k.bill_payment_id where q.working_order_id=${parent(sql`c`)} and k.kept_at between coalesce(c.failed_at,c.created_at) and c.completed_at)

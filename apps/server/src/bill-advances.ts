@@ -337,7 +337,7 @@ export async function readBillAdvances(
     tx,
     advances.map((advance) => advance.saleId),
   );
-  const late = sql`${refunds.fingerprint} glob 'late:*'`;
+  const late = sql`${refunds.lateRefundOf} is not null`;
   const credited = sql`case when ${late} then ${invoiceCorrections.gross} else ${refunds.appliedAmount} end`;
   const refundsBack = await tx
     .select({
@@ -349,7 +349,7 @@ export async function readBillAdvances(
         ),
       late: sql<number>`sum(case when ${late} and ${invoiceCorrections.state}='filed' then ${refunds.appliedAmount}-${credited}
         when (${refunds.failedAt} is not null and ${invoiceCorrections.state} = 'discarded')
-        or (${refunds.fingerprint} glob 'late:*' and coalesce(${invoiceCorrections.state},'') <> 'filed')
+        or (${refunds.lateRefundOf} is not null and coalesce(${invoiceCorrections.state},'') <> 'filed')
         then ${refunds.appliedAmount} else 0 end)`.mapWith(Number),
       plain:
         sql<number>`sum(case when ${invoiceCorrectionRefunds.id} is null then ${refunds.appliedAmount} else 0 end)`.mapWith(
