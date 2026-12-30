@@ -1,3 +1,5 @@
+import { fireLines } from "./working-order-kitchen-fire.js";
+import { priceTabRound, insertTabRound } from "./working-order-open.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -700,3 +702,41 @@ it("leaves a reopened bill open through the correction sweep after a booking ref
   expect((await pressClose(venue(), venue().cookie, b.billId)).status).toBe(200);
   await expectHeldAndDeclared(b, 600);
 });
+
+for (const way of ["Close", "day end"]) {
+  it.each([
+    ["sent at 23:50", "2027-03-31T23:50:00+02:00", "2027-03-31"],
+    ["sent at 00:20", "2027-04-01T00:20:00+02:00", null],
+    ["on hold", "2027-04-01T00:20:00+02:00", null],
+  ] as const)(
+    `${way} dates a booking meal with the last dish %s`,
+    async (dish, time, operationDate) => {
+      vi.setSystemTime(new Date("2027-03-31T23:30:00+02:00"));
+      try {
+        const b = await booked("full", ["Salad"]);
+        await steps.pay(b.billId, "cash", "5.00");
+        await apply(b, "15.00");
+        vi.setSystemTime(new Date(time));
+        await inTx(venue(), async (tx) => {
+          const round = await priceTabRound(tx, venue().cfg, b.billId, [
+            { menuItemId: at.offerFor("Snack"), quantity: "1" },
+          ]);
+          const lines = await insertTabRound(tx, venue().cfg, round, round.rows);
+          if (dish !== "on hold") await fireLines(tx, venue().cfg, b.billId, lines);
+        });
+        vi.setSystemTime(new Date("2027-04-01T00:40:00+02:00"));
+        if (way === "day end") await closeBillOnNextDay(venue(), b.billId);
+        else expect((await pressClose(venue(), venue().cookie, b.billId)).status).toBe(200);
+        expect(filedOf(venue(), b.billId)).toMatchObject([
+          {
+            total: way === "day end" && dish === "on hold" ? 100 : 500,
+            issueDate: "2027-04-01",
+            operationDate,
+          },
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+}

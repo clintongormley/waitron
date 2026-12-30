@@ -92,7 +92,7 @@ import {
 } from "./receipt-print.js";
 import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
 import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
-import { latestAcceptance, earlier, reportedAt } from "./sale-day.js";
+import { bookedMealEnd, latestAcceptance, earlier, reportedAt } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { hasInvoice, withSentOrderOpen } from "./sent-order-open.js";
 import {
@@ -473,6 +473,7 @@ async function issueOrSettleWhenFullyPaid(
   const stored = await priceStoredOrderForIssuance(tx, workingOrderId, {
     refuseUnsentUnavailable: options.moneyMoved !== true,
   });
+  const paidRows = holding.concat(found.ready.bookingPayments).map(({ row }) => row);
   const invoice = await priceOrderInvoice(
     tx,
     deps.clock,
@@ -484,13 +485,11 @@ async function issueOrSettleWhenFullyPaid(
     deps.log,
     earlier(
       options.mealEndedBy,
-      options.datedByLatestAcceptance === undefined &&
-        !(options.closeZero === "pressed" && found.ready.bookingPayments.length > 0)
-        ? undefined
-        : await latestAcceptance(
-            tx,
-            holding.concat(found.ready.bookingPayments).map(({ row }) => row),
-          ),
+      options.datedByLatestAcceptance
+        ? await latestAcceptance(tx, paidRows)
+        : options.closeZero === "pressed" && found.ready.bookingPayments.length > 0
+          ? await bookedMealEnd(tx, workingOrderId, paidRows)
+          : undefined,
     ),
   );
   const { priced, meal, clock, gross, language, operationDate } = invoice;
