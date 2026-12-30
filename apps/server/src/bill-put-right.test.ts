@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { listOpenIncidents } from "@waitron/core";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
@@ -215,7 +216,7 @@ it("files the wine again when staff leave it on, naming no dish on the paper, an
   const paper = await on(box).advances.readTicket(id);
   expect(paper.total).toBe("14.00");
   expect(paper.lines).toMatchObject([
-    { descriptions: { "es-ES": "Importe de la rectificación" }, gross: "14.00" },
+    { descriptions: { "es-ES": receiptLabelsFor("es-ES").rectificationAmount }, gross: "14.00" },
   ]);
   await raiseCorrectedTwice(venue.db, new Date());
   expect((await inTx(venue, listOpenIncidents)).map(({ code }) => code)).toEqual([
