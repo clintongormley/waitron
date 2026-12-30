@@ -9,6 +9,7 @@ import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deferred } from "../../test/clock-app.js";
+import { stalledRead } from "../../test/stalled-read.js";
 import { TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { foundBooking, json, waitingDeposit } from "../../test/find-bill-fixtures.js";
@@ -40,6 +41,7 @@ async function opened(
     booking: foundBooking(booking),
     reads: 0,
     down: false,
+    stallBill: false,
     tables: Promise.resolve(),
     writes: [] as Write[],
   };
@@ -68,10 +70,12 @@ async function opened(
     if (path === "/api/working-orders/bill/payments")
       return json({ payments: [{ submissionId: "attempt", state: "declined" }] });
     const sent = box.writes[0]?.body?.submissionId;
-    if (path === `/api/working-orders/${sent}/payments`)
+    if (path === `/api/working-orders/${sent}/payments`) {
+      if (box.stallBill) return stalledRead(init?.signal);
       return json({
         payments: box.booking.payments.map(() => ({ submissionId: sent, state: "received" })),
       });
+    }
     if (init?.method === "GET") {
       box.reads++;
       if (box.down) return refuse("server.internal", 500);
@@ -654,19 +658,15 @@ it.each([false, true])(
 it("returns to the booking when the charge reply is lost and the bill read stalls", async () => {
   const charge = deferred<Response>();
   const { el, box } = await reviewCard(() => charge.promise);
-  vi.spyOn(el.api, "getBillBalance").mockImplementation(
-    (_id, options) =>
-      new Promise((_, reject) =>
-        options?.signal?.addEventListener("abort", () =>
-          reject(new DOMException("", "AbortError")),
-        ),
-      ),
-  );
+  box.stallBill = true;
   await page.getByRole("button", { name: "Charge €10.00" }).click();
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
     charge.reject(new TypeError("disconnected"));
-    await vi.advanceTimersByTimeAsync(150_001);
+    await vi.advanceTimersByTimeAsync(24_999);
+    expect(box.reads).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(box.reads).toBe(2);
   } finally {
     vi.useRealTimers();
   }
