@@ -618,6 +618,13 @@ it("keeps the whole week for someone working in the area and includes holders of
   const ana = read.people.find((p) => p.personId === "ana")!;
   const shift = read.shifts[0]!;
   read.shifts.push({ ...shift, shiftId: "bar", area });
+  read.shifts.push({
+    ...shift,
+    shiftId: "previous",
+    personId: "ibra",
+    businessDay: "2026-11-29",
+    area,
+  });
   const match = read.days[4]!.areas[0]!.match;
   read.days[4]!.areas.push({
     area,

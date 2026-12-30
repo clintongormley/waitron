@@ -675,11 +675,9 @@ export class RotaView extends LitElement {
   #choose(area: string, by: Layout) {
     this.open("rota", { week: this.week, area, by });
   }
-  #go(week: string, area = this.params.area) {
-    this.open("rota", {
-      week,
-      ...(area ? { area } : {}),
-    });
+  #go(week: string) {
+    const area = this.params.area;
+    this.open("rota", { week, ...(area ? { area } : {}) });
   }
   /** A week arrow: the phone keeps its weekday in the week it moves to. */
   #stepWeek(days: number) {
@@ -909,6 +907,10 @@ export class RotaView extends LitElement {
   }
   /** The phone's week: a button per day, marked when it needs attention and muted when Closed. */
   #strip(read: RotaWeek, show: Show) {
+    const people =
+      this.layout === "person" && show.kind === "area"
+        ? new Set(peopleShown(read, show).map((p) => p.personId))
+        : undefined;
     return html`<div
       class="strip"
       role="group"
@@ -919,13 +921,14 @@ export class RotaView extends LitElement {
         const { counts, closed } = rotaModel(read, show).days.get(businessDay)!;
         const attention =
           counts.unfilled + counts.partly + counts.over > 0 ||
-          read.shifts.some(
-            (s) =>
-              ((s.businessDay === businessDay &&
-                (show.kind === "everyone" || (s.area && areaKey(s.area) === show.key))) ||
-                notInSlot.some((n) => n.shiftId === s.shiftId)) &&
-              conflict(read, s.personId, s),
-          );
+          read.shifts.some((s) => {
+            const loose = notInSlot.some((n) => n.shiftId === s.shiftId);
+            if (!loose && s.businessDay !== businessDay) return false;
+            const visible = people
+              ? people.has(s.personId)
+              : loose || show.kind === "everyone" || (s.area && areaKey(s.area) === show.key);
+            return visible && conflict(read, s.personId, s);
+          });
         return html`<button
           type="button"
           data-day=${businessDay}

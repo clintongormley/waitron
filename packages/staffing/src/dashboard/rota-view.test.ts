@@ -2665,3 +2665,35 @@ it("counts a warning for an inactive employee's shift in Everyone", async () => 
   const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
   expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning");
 });
+
+it("marks a conflict in another area on the phone only when Person shows that shift", async () => {
+  const api = rotaApi(async (w) => {
+    const read = rotaWeek(w);
+    read.shifts.push({
+      ...read.shifts[2]!,
+      personId: "ana",
+      shiftId: "bar",
+      area: read.areas[1]!.area,
+    });
+    const day = read.days[1]!.businessDay;
+    read.absences.push({ personId: "ana", startsOn: day, endsOn: day });
+    return read;
+  }).api;
+  const el = await mount(api, "390px", { area: "department:restaurant" });
+  const marked = () =>
+    q(el, '[data-test=strip] [data-day="2026-12-01"]')!.hasAttribute("data-attention");
+  expect(marked()).toBe(false);
+  Object.assign(el, { layout: "person" });
+  await el.updateComplete;
+  expect(marked()).toBe(true);
+});
+
+it("closes the slot picker when switching layouts in the same area", async () => {
+  const el = await mount();
+  area(el).shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();
+  await el.updateComplete;
+  expect(q(el, "slot-picker")).toBeTruthy();
+  Object.assign(el, { layout: "person" });
+  await el.updateComplete;
+  expect(q(el, "slot-picker")).toBeNull();
+});

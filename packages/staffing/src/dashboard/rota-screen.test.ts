@@ -546,3 +546,22 @@ it.each(["area", "layout"])("Back restores the first view after choosing %s", as
   expect(area()?.value).toBe("everyone");
   expect(by()?.value).toBe("role");
 });
+
+it("keeps the selected area when opening a person's shift elsewhere", async () => {
+  const { screen } = await mount(
+    shiftWeek + "department%3Arestaurant/by/person/shift/filled",
+    managers,
+    (w) => {
+      const read = rotaWeek(w);
+      read.shifts.push({
+        ...read.shifts[2]!,
+        personId: "ana",
+        shiftId: "bar",
+        area: read.areas[1]!.area,
+      });
+      return read;
+    },
+  );
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+  expect(location.pathname).toBe(shiftWeek + "department%3Arestaurant/by/person/shift/filled");
+});
