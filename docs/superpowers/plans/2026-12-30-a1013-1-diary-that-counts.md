@@ -55,7 +55,7 @@ Pictures in `~/waitron-campaign-shared/mockups/2026-12-29-online-booking/picture
 
 | | Pull request | Needs | Product | Tests |
 | --- | --- | --- | ---: | ---: |
-| 1 | Table types, stored and served | – | 330–480 | 350–550 |
+| 1 | Table types, stored and served | – | 330–600 | 350–700 |
 | 2 | Table types on the Floor plans tab | 1 | 380–560 | 330–520 |
 | 3 | Type in the floor plan editor | 1, 2 | 150–280 | 200–360 |
 | 4 | The arranger | – | 320–480 | 500–800 |
@@ -171,9 +171,26 @@ Conditions the spec implies that are easy to miss. Each has its test in the pull
 
 ```
 Land-check:
-product: 330-480
-tests: 350-550
+product: 330-600
+tests: 350-700
 files:
+- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
+- packages/provisioning/src/configuration-transfer*
+- packages/provisioning/test/configuration-bundle.ts
+- packages/venue-service/src/index.ts
+- packages/venue-service/src/move-table-types.ts
+- packages/venue-service/src/service-delete.ts
+- scripts/transferred-fields.ts
+- scripts/personal-log-params.test.ts
+- scripts/schema-constraints.test.ts
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- apps/server/scripts/demo-seed/testing/madrid-semantics.ts
+- apps/server/src/cloud-remote-management.ts
+- apps/server/src/configuration-import.test.ts
+- apps/server/src/configuration-transfer.test.ts
+- apps/server/src/first-setup-command-start-again.test.ts
+- apps/server/src/service-delete.integration.test.ts
+- apps/server/src/testing/clear-provision-fixture.ts
 - packages/shared/src/table-type*
 - packages/shared/src/index.ts
 - packages/db/src/schema/table-types*

@@ -7,6 +7,8 @@ export const FILING_REFUSALS = new Set([
 
 /** Refusals saying the shown correction is out of date: it is read again, so the right step shows. */
 export const REREAD_AFTER = new Set([
+  "bill.refund_confirmed",
+  "give_back.changed",
   "invoice_correction.split_changed",
   "invoice_correction.still_correctable",
   "invoice_correction.nothing_back",

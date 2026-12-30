@@ -1104,6 +1104,8 @@ declare module "@waitron/shared" {
      * bill's payments, what its lines charge, and its invoice stay as they are.
      */
     "bill.refund_in_progress": { workingOrderId: string };
+    "bill.refund_confirmed": { provider: string; money: string };
+    "bill.refund_not_sent": { provider: string };
     /** No refund of a bill payment with this id; `refundId` is the id the caller sent. */
     "bill.refund_not_found": { refundId: string };
     /** A manager's action was refused: the refund is no longer pending, or its request is still
@@ -1251,6 +1253,10 @@ declare module "@waitron/shared" {
     "floor_plan.out_of_date": { zoneId: string; revision: number };
     /** A layout save's entry is out of range; `field` is its path, such as `tables.0.seats`. */
     "floor_plan.invalid": { field: string };
+    "table_type.invalid": { field: string };
+    "table_type.name_taken": { name: string };
+    "table_type.not_found": { typeId: string };
+    "table_type.in_use": { name: string; tables: number };
     /** No floor plan set with this id among the venue's active departments' sets. */
     "floor_plan_set.not_found": { setId: string };
     /** A floor plan set request names something the set cannot take; `field` names it. */

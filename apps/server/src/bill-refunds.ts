@@ -265,13 +265,8 @@ export interface RefundPayment {
   provided: Awaited<ReturnType<typeof findPaymentByBillPayment>> | undefined;
 }
 
-/**
- * How the payment goes back, for the profile check a refund makes before its transaction: in cash
- * (a booking's payment too; a refund going outside Waitron skips this check), to a card keyed on a
- * separate terminal (a `manual` provider row), or to a card on a connected reader. `undefined` when
- * the bill has no such payment, which the refund itself then refuses. No update in the tree sets a
- * payment's `method` or its provider row's `provider`.
- */
+// The device check and refund check can share this read because the payment method and
+// its provider do not change.
 export function refundTender({ found, provided }: RefundPayment): TenderKind | undefined {
   if (found === undefined) return undefined;
   if (found.payment.method !== "card") return "cash";
@@ -379,7 +374,6 @@ export async function refundPayment(
     throw invalid("overpaid");
   let release: (() => void) | undefined;
   let releaseFiling: (() => void) | undefined;
-  /** The correction to file once a reader card's refund toward it is answered. */
   let toFile: string | undefined;
   try {
     const needed = async (): Promise<RefundPermission | undefined> => {
@@ -404,6 +398,7 @@ export async function refundPayment(
         )
       ).permission;
     };
+    let recheck: ((tx: Transaction) => void) | undefined;
     const begin = (checked: SecretCheck | undefined) => {
       const override =
         operator.attempts === undefined ? undefined : withCheck(req.override, checked);
@@ -600,6 +595,7 @@ export async function refundPayment(
               overpaid: money(excess ?? ZERO),
             });
         }
+        if (!req.skipOpening) recheck?.(tx);
 
         // A second till can still show the old Keep after a payout. The
         // payment's ordinary tip must never cover that second request.
@@ -861,8 +857,14 @@ export async function refundPayment(
         throw invalid("split");
       });
     };
-    const card = !req.cashInstead && !req.outside && paymentId;
-    await checkBeforeRefund(deps, workingOrderId, card);
+    if (!req.outside && !(await findSubmission(deps.db, workingOrderId, req.submissionId)).refund) {
+      const kind = refundTender(
+        paid ?? (await readRefundPayment(deps.db, workingOrderId, paymentId)),
+      );
+      const card = !req.cashInstead && kind === "reader-card";
+      if (kind !== "hand-keyed-card" || !req.manualConfirmed)
+        recheck = await checkBeforeRefund(deps, workingOrderId, card);
+    }
     const begun =
       operator.attempts === undefined
         ? await begin(undefined)

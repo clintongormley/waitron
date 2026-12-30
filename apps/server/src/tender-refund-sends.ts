@@ -312,7 +312,7 @@ async function recordOutcomeIn(
         ? evidence.lookup.providerRefundRef
         : null;
   const late = countedOpen(refund) && evidence.kind === "lookup";
-  if (late && (outcome === "pending" || !providerRef)) return refund;
+  if (late && !providerRef) return refund;
   if (refund.state !== "pending" && !late) {
     if (outcome !== "pending" && outcome !== refund.state)
       await raiseConflict(tx, refund, providerRef, reading.instant, raisedBy);
@@ -331,7 +331,7 @@ async function recordOutcomeIn(
   const [saved] = await tx
     .update(refunds)
     .set({
-      state: outcome,
+      state: late && outcome === "pending" ? "failed" : outcome,
       ...attestationColumns(attestation),
       ...(outcome === "pending" ? {} : { nextRetryAt: null }),
       ...(providerRef === null ? {} : { providerRefundRef: providerRef, providerStatus: outcome }),
@@ -680,7 +680,7 @@ async function resolve(
     try {
       return await deps.refundProviderFor?.(refund.provider!);
     } catch (error) {
-      if (refund.billPaymentId !== null) throw error;
+      if (refund.billPaymentId !== null && !countedOpen(refund)) throw error;
       return undefined;
     }
   });

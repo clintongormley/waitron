@@ -22,7 +22,7 @@ import {
   type MadridColumnDrops,
 } from "./testing/madrid-dropped-columns.js";
 import { afterEach, expect, it, vi } from "vitest";
-import { STARTER_COURSE_NAMES } from "@waitron/venue-service";
+import { STARTER_COURSE_NAMES, STARTER_TABLE_NAMES } from "@waitron/venue-service";
 import { createHash } from "node:crypto";
 import {
   canonicalMadridSemantics,
@@ -837,6 +837,9 @@ for (const locale of ["en", "es"] as const) {
     delete historicalSeeded.tables.tip_openings;
     delete historicalSeeded.tables.tip_members;
     delete historicalSeeded.tables.tip_rules;
+    delete historicalSeeded.tables.table_types;
+    for (const row of Object.values(historicalSeeded.tables.floor_plan_tables!.rows))
+      delete row.type_id;
     const historicalMenus = historicalSeeded.tables.catalogues!;
     historicalMenus.foreignKeys = historicalMenus.foreignKeys.filter(
       (key) => key.from !== "customer_menu_style_id",
@@ -3864,6 +3867,51 @@ for (const locale of ["en", "es"] as const) {
         ...personKey("department_id", id),
         table: "departments",
       });
+      const types: CanonicalMadridSemantics["tables"][string] = {
+        columns: [
+          tipColumn("id", 1),
+          tipColumn("department_id", 0),
+          tipColumn("name", 0),
+          { ...tipColumn("seats", 0), type: "INTEGER" },
+          { ...tipColumn("lost_per_side", 0), type: "INTEGER" },
+        ],
+        foreignKeys: [{ ...departmentKey(0), on_delete: "NO ACTION" }],
+        rows: {},
+      };
+      const masters = expected[phase].tables.floor_plan_tables!;
+      masters.columns.splice(4, 0, tipColumn("type_id", 0, 0));
+      masters.foreignKeys.push({
+        ...personKey("type_id", 2),
+        table: "table_types",
+        on_delete: "NO ACTION",
+      });
+      const zones = expected[phase].tables.floor_zones!.rows;
+      for (const [departmentId, dept] of Object.entries(expected[phase].tables.departments!.rows)) {
+        const deli = dept.dining === "takeaway";
+        const sizes = phase === "seeded" && !deli ? [2, 4, 6, 8] : [2, 4, 6];
+        for (const seats of sizes) {
+          const pattern =
+            (deli || seats === 8) && locale === "en"
+              ? "Table for N"
+              : STARTER_TABLE_NAMES["Table for N"].es;
+          const name = pattern.replace("N", String(seats));
+          const id = `@table_types:${stable([departmentId, name])}`;
+          types.rows[id] = {
+            id,
+            department_id: departmentId,
+            name,
+            seats,
+            lost_per_side: seats === 2 ? 0 : 1,
+          };
+          for (const row of Object.values(masters.rows)) {
+            if (zones[String(row.zone_id)]!.department_id === departmentId && row.seats === seats)
+              row.type_id = id;
+          }
+        }
+      }
+      types.rows = byName(types.rows);
+      expected[phase].tables.table_types = types;
+      phases[phase]!.table_types = phase === "before" ? 0 : phase === "provisioned" ? 3 : 7;
       expected[phase].tables.tip_rules = {
         columns: [tipColumn("department_id", 1), tipColumn("starts_on", 2), tipColumn("method", 0)],
         foreignKeys: [departmentKey(0)],

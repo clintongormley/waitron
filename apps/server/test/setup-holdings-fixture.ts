@@ -28,7 +28,7 @@ const ADJUSTMENT_LINE = `insert into adjustment_lines
           '00000000-0000-4000-8000-000000000003', 1, 1000)`;
 
 // The rows a real activation stopped at `committed` leaves with the helper's module set.
-const ACTIVATION_ROWS = 106;
+const ACTIVATION_ROWS = 109;
 
 type Held = Pick<Awaited<ReturnType<typeof heldSetup>>, "roots" | "host">;
 

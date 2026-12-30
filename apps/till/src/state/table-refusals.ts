@@ -49,6 +49,7 @@ export const TABLE_REFUSALS: ReadonlySet<string> = new Set([
   "bill.reopened_away",
   "bill.not_overpaid",
   "bill.overpaid_changed",
+  "bill.refund_confirmed",
   "working_order.not_open",
   "storage.disk_full",
   "clock.unconfirmed",

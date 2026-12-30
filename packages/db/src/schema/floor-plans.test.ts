@@ -429,6 +429,7 @@ describe("floor plan tables", () => {
       tx.select().from(floorPlanTables).where(eq(floorPlanTables.id, masterId)),
     );
     expect(master).toEqual({
+      typeId: null,
       partOfTableId: null,
       id: masterId,
       zoneId: ZONE,

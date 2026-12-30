@@ -20,6 +20,7 @@ export async function clearProvisionFixture(db: Database): Promise<void> {
       "floor_plan_sets",
       "kitchen_courses",
       "floor_zones",
+      "table_types",
       "departments",
       "venue_credentials",
       "activity_log",
