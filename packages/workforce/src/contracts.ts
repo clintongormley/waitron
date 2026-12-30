@@ -42,23 +42,19 @@ async function readStored(tx: Transaction, personIds: string[]) {
     .innerJoin(employments, eq(employmentTerms.employmentId, employments.id))
     .where(inArray(employments.personId, personIds))
     .orderBy(asc(employmentTerms.startsOn));
+  const termsOf = new Map<string, StoredContract["terms"]>(contracts.map(({ id }) => [id, []]));
+  for (const { terms } of rows)
+    termsOf.get(terms.employmentId)!.push({
+      id: terms.id,
+      startsOn: terms.startsOn,
+      fullTime: terms.fullTime,
+      minutesPerWeek: terms.minutesPerWeek,
+      profileId: terms.profileId,
+      differences: terms.differences,
+    });
   const byPerson = new Map<string, StoredContract[]>(personIds.map((id) => [id, []]));
   for (const { id, personId, startDate, endDate } of contracts)
-    byPerson.get(personId)!.push({
-      id,
-      startDate,
-      endDate,
-      terms: rows
-        .filter(({ terms }) => terms.employmentId === id)
-        .map(({ terms }) => ({
-          id: terms.id,
-          startsOn: terms.startsOn,
-          fullTime: terms.fullTime,
-          minutesPerWeek: terms.minutesPerWeek,
-          profileId: terms.profileId,
-          differences: terms.differences,
-        })),
-    });
+    byPerson.get(personId)!.push({ id, startDate, endDate, terms: termsOf.get(id)! });
   return byPerson;
 }
 

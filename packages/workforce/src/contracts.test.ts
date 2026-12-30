@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { CORE_MIGRATIONS, newId } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { persons } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { routed } from "../test/contracts.js";
 import type { ContractDraft } from "./contracts.js";
@@ -106,7 +107,7 @@ async function manager() {
 
 const invalid = (field: string) => ({ status: 400, code: "contract.invalid", params: { field } });
 
-it.each([2250, 2265, 0])("saves and reads %i minutes a week", async (minutesPerWeek) => {
+it.each([2250, 2265, 0, 10_080])("saves and reads %i minutes a week", async (minutesPerWeek) => {
   const { ana, read, save } = await manager();
   const profile = await floorProfile();
   expect(await read()).toEqual({
@@ -148,6 +149,11 @@ it.each([2250, 2265, 0])("saves and reads %i minutes a week", async (minutesPerW
       terms: [{ id: expect.any(String), startsOn: "2026-01-01", ...values }],
     },
   ]);
+  const typedBy = await suite.db
+    .select({ name: persons.displayName })
+    .from(employmentTerms)
+    .leftJoin(persons, eq(employmentTerms.createdByPersonId, persons.id));
+  expect(typedBy).toEqual([{ name: "manager" }]);
 });
 
 const bad = (values: Record<string, unknown>) => [{ ...contract("2026-01-01"), ...values }];
@@ -218,6 +224,20 @@ it("keeps a contract from the day it starts, and removes one that starts tomorro
   expect(await refused(1, [next])).toEqual({ status: 409, code: "contract.started", params: {} });
   expect((await save(1, [current])).status).toBe(200);
   expect((await read()).contracts).toEqual([current]);
+});
+
+it("keeps terms from the day they start, and removes ones that start tomorrow", async () => {
+  const { start, refused, save, read } = await manager();
+  const rows = [terms("2026-01-01"), terms(TODAY), terms("2026-12-31")];
+  const [saved] = await start([contract("2026-01-01", null, rows)]);
+  const [first, current, next] = saved!.terms;
+  expect(await refused(1, [{ ...saved, terms: [first, next] }])).toEqual({
+    status: 409,
+    code: "contract.started",
+    params: {},
+  });
+  expect((await save(1, [{ ...saved, terms: [first, current] }])).status).toBe(200);
+  expect((await read()).contracts).toEqual([{ ...saved, terms: [first, current] }]);
 });
 
 it("refuses a save made from an older reading and changes nothing", async () => {
