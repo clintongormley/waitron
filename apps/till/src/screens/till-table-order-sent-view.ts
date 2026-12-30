@@ -191,7 +191,7 @@ export class TableOrderSentView {
           if (group !== undefined) this.options.requestFireGroup(group);
         }}
       ></till-sent-orders>
-      ${this.#follow.render()}
+      <div data-spoken-totals>${this.#follow.render()}</div>
     </div>`;
   }
 

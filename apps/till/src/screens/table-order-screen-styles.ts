@@ -388,8 +388,14 @@ export const tableOrderScreenStyles = css`
   }
 
   /* Nothing sent: no box, so no gap above the first course. */
-  [data-sent-orders]:not(:has(> :not(till-sent-orders[data-empty], [data-totals-said]))) {
+  [data-sent-orders]:not(:has(> :not(till-sent-orders[data-empty], [data-spoken-totals]))) {
     display: none;
+  }
+
+  /* Keeps its hidden line inside the order's own scrolling: below a long order, it would make the
+     page itself scroll. */
+  [data-spoken-totals] {
+    position: relative;
   }
 
   [data-waiting-order] {
