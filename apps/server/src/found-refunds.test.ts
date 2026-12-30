@@ -54,6 +54,9 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     advanceVenue = await provisionAdvanceVenue(db);
+    db.run(
+      sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt') where name = 'Counter till'`,
+    );
   },
 });
 const venue = () => advanceVenue.venue;
@@ -786,4 +789,28 @@ it("stores nothing for a payment that no bill has received", async () => {
   expect(
     venue().db.select().from(paymentRefunds).where(eq(paymentRefunds.paymentId, alone.id)).all(),
   ).toEqual([]);
+});
+
+it.each(["overpayment", "tip"])("gives back the remaining %s in cash", async (kind) => {
+  const v = venue();
+  const bill = await seated("Wine box");
+  const paid = await card(bill, "25.00", kind === "tip" ? "2.00" : "0.00");
+  const { saleId } = await steps.tenderOf(paid);
+  if (kind === "tip") {
+    await learn(paid, [listed("25.00")]);
+  } else {
+    expect((await reopenInPlace(v, bill)).status).toBe(200);
+    expect((await steps.billDiscount(bill, "15.00")).status).toBe(200);
+    await steps.closeReopenedByPrint(bill);
+  }
+  const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+  const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+  const amount = kind === "tip" ? "2.00" : "15.00";
+  const request = ask("extra", amount, { cashInstead: true });
+  const body = await giveBackBody(v, cookie, saleId, request, reason);
+  const result = await send(v.app, cookie, "POST", `/api/transactions/${saleId}/give-back`, body);
+  expect(result.status, JSON.stringify(result.json)).toBe(200);
+  expect(result.json.parts).toMatchObject([{ kind: "extra", state: "completed", amount }]);
+  const after = await send(v.app, cookie, "GET", `/api/transactions/${saleId}/give-back`);
+  expect(after.json.extraPaid).toBe("0.00");
 });

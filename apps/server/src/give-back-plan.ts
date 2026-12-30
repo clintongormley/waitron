@@ -553,7 +553,8 @@ export async function planWithRights(
     throw new AppError("give_back.changed", { saleId });
   if (
     (combined &&
-      Math.min(amount, wayMoney - extraApplied) !== cents(request.cashAmount ?? request.amount)) ||
+      (correction === undefined ? amount : Math.min(amount, wayMoney - extraApplied)) !==
+        cents(request.cashAmount ?? request.amount)) ||
     refund + extraApplied > wayMoney ||
     (request.cashInstead && refund + extra + rest === leftUnderWay)
   )
