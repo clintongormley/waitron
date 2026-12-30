@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { foldForUniqueness, readSettings, readVenueClock, type Transaction } from "@waitron/db";
-import { AppError, businessDayAt } from "@waitron/shared";
+import { addDay, AppError, businessDayAt } from "@waitron/shared";
 import { readWorkDefaults, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { employments } from "./schema/employments.js";
@@ -127,16 +127,24 @@ export async function saveRuleProfile(
   const currentDay = await today(tx);
   const kept = new Set<string>();
   let previous = "";
+  let firstChange = "";
   for (const change of changes as { id: unknown; startsOn: unknown; figures: unknown }[]) {
     if (!isRecordDate(change?.startsOn) || change.startsOn <= previous) invalid("startsOn");
     const { startsOn } = change;
+    firstChange ||= startsOn;
     previous = startsOn;
     const existing = saved.find((row) => row.id === change.id);
     if (existing) {
       if (existing.startsOn !== startsOn) invalid("startsOn");
       kept.add(existing.id);
       const figures = profileFigures(existing.figures, change.figures);
-      await tx.update(versions).set({ figures }).where(eq(versions.id, existing.id));
+      // The first row supplies every earlier day. Its creation date must not undo a backdated change.
+      const from =
+        existing === saved[0] && firstChange < startsOn ? addDay(firstChange, -1) : startsOn;
+      await tx
+        .update(versions)
+        .set({ figures, startsOn: from })
+        .where(eq(versions.id, existing.id));
     } else {
       if (change.id !== null || saved.some((row) => row.startsOn === startsOn)) invalid("versions");
       const source = inForce(saved, startsOn) ?? saved[0];

@@ -7,6 +7,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { routed } from "../test/contracts.js";
 import { seedEmployment } from "../test/fixtures.js";
+import { inForce } from "./dated-changes.js";
 import { profileFigures } from "./rule-profiles.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 
@@ -64,7 +65,7 @@ interface Profile {
   uses: { personId: string; from: string; before: string | null }[];
 }
 
-async function manager() {
+async function manager(rest: number | null = null) {
   const { app, cookie } = await routed(suite.db, "manager");
   const request = (method: string, suffix = "", body?: unknown) =>
     app.request("/management-api/rule-profiles" + suffix, {
@@ -77,7 +78,8 @@ async function manager() {
     expect(response.status).toBe(200);
     return (await response.json()) as { today: string; start: RuleFigures; profiles: Profile[] };
   };
-  const create = (name: string) => request("POST", "", { name, figures });
+  const create = (name: string) =>
+    request("POST", "", { name, figures: { ...figures, minRestMinutes: rest } });
   const created = await create("Floor");
   expect(created.status).toBeGreaterThanOrEqual(200);
   expect(created.status).toBeLessThan(300);
@@ -218,4 +220,27 @@ it("refuses a new id on an existing date without losing the saved figures", asyn
   expect(refused.status).toBe(400);
   expect(await refused.json()).toMatchObject({ error: { code: "work_rules.invalid" } });
   expect((await read()).profiles).toEqual([profile]);
+});
+
+it("keeps the original rest before a change backdated past creation", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-30T14:00:00Z"));
+  try {
+    const { profile, save, read } = await manager(720);
+    const earlier = {
+      id: null,
+      startsOn: "2026-12-15",
+      figures: { ...figures, minRestMinutes: 600 },
+    };
+    expect((await save([earlier, ...profile.versions])).status).toBe(200);
+    const { versions } = (await read()).profiles[0]!;
+    expect(
+      ["2026-12-01", "2026-12-20", "2027-01-05"].map(
+        (day) => (inForce(versions, day) ?? versions[0]!).figures.minRestMinutes,
+      ),
+    ).toEqual([720, 600, 600]);
+    expect(versions[0]!.id).toBe(profile.versions[0]!.id);
+  } finally {
+    vi.useRealTimers();
+  }
 });
