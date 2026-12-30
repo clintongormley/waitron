@@ -207,6 +207,8 @@ Pots crear una unitat, una llista d’extres o una llista d’opcions sense aban
 edites. Obri el formulari niat i guarda l’element nou: quan hi tornes, el producte ja l’usa.
 Els camps del producte sense guardar es mantenen si no es pot guardar el formulari niat o el cancel·les.
 
+Si falta un extra, tria **Producte nou…** a la llista d’extres. Guarda l’extra, després la llista i finalment el producte original.
+
 ## Tria l’ordre de plat {#course}
 
 Els locals nous a Espanya comencen amb **Begudes**, **Plats per compartir**, **Entrants**, **Plats principals**, **Postres**

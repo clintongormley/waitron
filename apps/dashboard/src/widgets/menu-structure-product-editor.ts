@@ -38,6 +38,7 @@ type Lookups = Pick<ProductEditorChoices, "units" | "courses" | "extraLists" | "
 
 interface Effects {
   api(): DashboardApi;
+  reloadProducts?(): Promise<void>;
   address?(): MenuStructureAddress;
   savedProduct?(id: string): boolean;
   canExport?(): boolean;
@@ -74,6 +75,7 @@ export class MenuStructureProductEditor {
   ) {
     this.#dialog = new ProductEditorDialog(host, {
       api: effects.api,
+      reloadProducts: effects.reloadProducts,
       variantAddress: () => effects.address?.().variants,
       variantLink: (parent, id, action) => this.#variantLink(parent, id, action),
       canExport: effects.canExport,
@@ -165,7 +167,7 @@ export class MenuStructureProductEditor {
     return { units, courses, extraLists, optionLists };
   }
 
-  async openNew(current: () => boolean): Promise<void> {
+  async openNew(current: () => boolean, name: string): Promise<void> {
     const api = this.#background();
     const [lookups, categories, menuSettings] = await Promise.all([
       this.#readLookups(),
@@ -175,7 +177,7 @@ export class MenuStructureProductEditor {
     if (!current()) return;
     this.#lookup = lookups;
     this.#newChoices = { categories, menuSettings };
-    this.#dialog.openNew(null);
+    this.#dialog.openNew(null, name);
   }
 
   #focusTarget(): void {

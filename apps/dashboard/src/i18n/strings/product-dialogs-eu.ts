@@ -27,6 +27,7 @@ export const basqueProductDialogs = {
   "extras.min_picks": "Gutxieneko hautapenak",
   "extras.name": "Izena",
   "extras.new_product": "Produktu berria…",
+  "extras.new_product_named": "Produktu berria «{name}»",
   "extras.no_products_found": "Ez dago bilaketarekin bat datorren produkturik.",
   "extras.picks_heading": "Hautapen kopurua",
   "extras.picks_invalid":

@@ -13,7 +13,9 @@ Open **Extras** and choose **Add extras list** for products you want to charge f
 Open **Options** and choose **Add options list** for choices the kitchen needs to see.
 
 Use **Extras** for things a diner adds to a dish. **Add a product** lets you pick an existing product
-or choose **New product…** to create one while you work on the list. Save the product to add it to
+or choose **New product…** to create one while you work on the list.
+Type Cheese in the search box and choose **New product “Cheese”** to start with the name filled in.
+Save the product to add it to
 your draft, then save the list. The product starts on no menu. If it has active variants, pick the
 one you want to add, for example **Wine (Glass)**.
 

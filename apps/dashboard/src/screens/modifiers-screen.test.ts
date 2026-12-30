@@ -1293,14 +1293,15 @@ it("hands both forms the venue's content languages", async () => {
 async function newExtraProduct(form: ExtraListForm): Promise<void> {
   const picker = form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!;
   await picker.updateComplete;
-  await userEvent.click(page.elementLocator(picker.shadowRoot!.querySelector("button")!));
+  await userEvent.click(page.getByRole("combobox", { name: t("extras.product") }));
   await expect.element(page.getByRole("option", { name: t("extras.new_product") })).toBeVisible();
   await userEvent.click(page.getByRole("option", { name: t("extras.new_product") }));
 }
 
 async function openExtraProductEditor(screen: ModifiersScreen) {
   await newExtraProduct(extraForm(screen));
-  const editor = () => screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor");
+  const editor = () =>
+    extraForm(screen).shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor");
   await vi.waitFor(() => expect(editor()?.open).toBe(true));
   return editor()!;
 }
@@ -1571,6 +1572,30 @@ it("adds a newly saved measured product to the existing draft after retrying its
   );
 });
 
+it("reopens the product picker after cancelling a list while the units load", async () => {
+  const client = extraProductApi({
+    listUnits: vi
+      .fn()
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockResolvedValue([]),
+  });
+  const screen = await mount(client);
+  const add = screen.shadowRoot!.querySelector<HTMLElement>('[data-test="add-extra-list"]')!;
+  add.click();
+  await screen.updateComplete;
+  const form = extraForm(screen);
+  await newExtraProduct(form);
+  expect(client.listUnits).toHaveBeenCalledOnce();
+  const closed = dialogClosed(form.shadowRoot!.querySelector("wt-modal")!);
+  form.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel"]')!.click();
+  await closed;
+  add.click();
+  await screen.updateComplete;
+  expect(form.creatingProduct).toBe(false);
+  const editor = await openExtraProductEditor(screen);
+  expect(editor.currentValue.name).toBe("");
+});
+
 it("keeps the extras draft open and reports a lookup failure at the picker", async () => {
   setLocale("en-GB");
   const client = extraProductApi({
@@ -1583,9 +1608,9 @@ it("keeps the extras draft open and reports a lookup failure at the picker", asy
   await vi.waitFor(() =>
     expect(form.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull(),
   );
-  expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
-    false,
-  );
+  expect(
+    extraForm(screen).shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open,
+  ).toBe(false);
   const errorPanel = form.shadowRoot!.querySelector("[data-first-read-failed]")!;
   expect(errorPanel.textContent).toContain(t("extras.new_product_load"));
   expect(
@@ -1595,9 +1620,9 @@ it("keeps the extras draft open and reports a lookup failure at the picker", asy
   expect(form.open).toBe(true);
   form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open).toBe(
-      true,
-    ),
+    expect(
+      extraForm(screen).shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor")?.open,
+    ).toBe(true),
   );
 });
 
@@ -1661,6 +1686,33 @@ it("returns to the picker to choose a variant of the saved product", async () =>
   expect(picker.hint).toBe("");
 });
 
+it.each([
+  ["unit", "dashboard-unit-form"],
+  ["categories", "dashboard-category-create-form"],
+  ["options", "dashboard-option-list-form"],
+  ["extras", "dashboard-extra-list-form"],
+] as const)("keeps both drafts when cancelling the inner %s form", async (kind, tag) => {
+  const screen = await mount(extraProductApi());
+  await clickInTable(screen, "extra-lists", "edit-extra-e1");
+  const outer = extraForm(screen);
+  await fillExtraDraftField(outer, "name", "Toppings");
+  const product = await openExtraProductEditor(screen);
+  await fillExtraDraftField(product, "name", "Cheese");
+  product.dispatchEvent(
+    new CustomEvent("wt-create-related", { detail: { kind }, bubbles: true, composed: true }),
+  );
+  await outer.updateComplete;
+  const child = outer.shadowRoot!.querySelector(tag)!;
+  await vi.waitFor(() => expect(child.open).toBe(true));
+  child.shadowRoot!.querySelector<HTMLElement>('[slot="cancel"]')!.click();
+  await vi.waitFor(() => expect(child.open).toBe(false));
+  await afterDialogCloses(screen);
+  expect(outer.open).toBe(true);
+  expect(outer.shadowRoot!.querySelector('[name="name"]')).toMatchObject({ value: "Toppings" });
+  expect(product.open).toBe(true);
+  expect(product.currentValue.name).toBe("Cheese");
+});
+
 it("keeps the original extras draft open when saving a list from the new product", async () => {
   setLocale("en-GB");
   const saved = { ...extraList, id: "sauces", name: "Sauces" };
@@ -1677,9 +1729,8 @@ it("keeps the original extras draft open when saving a list from the new product
   await modifiers.updateComplete;
   await userEvent.click(page.elementLocator(modifiers.shadowRoot!.querySelector("button")!));
   await userEvent.click(page.getByRole("option", { name: t("editor.create_extra_list") }));
-  const child = [...screen.shadowRoot!.querySelectorAll("dashboard-extra-list-form")].find(
-    (form) => form !== outer,
-  )!;
+  const child = outer.shadowRoot!.querySelector("dashboard-extra-list-form")!;
+  expect(child.canCreateProduct).toBe(false);
   await vi.waitFor(() => expect(child.open).toBe(true));
   await fillExtraDraftField(child, "name", saved.name);
   await chooseOption(child.shadowRoot!.querySelector('[name="add-product"]')!, BREAD);

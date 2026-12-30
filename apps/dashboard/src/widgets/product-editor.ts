@@ -398,6 +398,7 @@ export class ProductEditor extends LitElement {
   /** The menu-settings answer's `takeawayVatToday`: the venue's day, never the browser's. */
   @property({ attribute: false }) takeawayVatToday: string | null = null;
   readonly #vatSchedule = new TakeawayVatSchedule(this, (rates) => this.#takeRates(rates));
+  @property({ attribute: false }) newName = "";
   @property({ attribute: false }) newCategoryId: string | null = null;
   @property({ attribute: false }) value: ProductEditorDraft | null = null;
   @property({ attribute: false }) units: UnitChoice[] = [];
@@ -436,11 +437,8 @@ export class ProductEditor extends LitElement {
   #detailsStartOpen = false;
   private submitted = false;
   private generation = 0;
-  /** The field to put focus in once the update that reported an error has rendered. */
   #focusField: string | null = null;
-  /** The standing messages, keyed by field, as of this render; what `error` reads. */
   #errorsNow: Record<string, string> = {};
-  /** The keys of `#errorsNow` shown under a field, as of this render. */
   #fieldKeysNow: readonly string[] = [];
   #rowsNow: Record<number, string> = {};
   #listNames: ReadonlyMap<string, string> = new Map();
@@ -518,6 +516,10 @@ export class ProductEditor extends LitElement {
       this.#draftScope?.dispose();
       this.#draftScope = undefined;
       this.#baseline = undefined;
+      if (!this.value && this.newName) {
+        this.#baseline = structuredClone(this.currentValue);
+        this.draft.name = this.newName;
+      }
     }
     if (this.open && (changed.has("variantId") || changed.has("value") || changed.has("open")))
       this.restoreVariant(changed.get("variantId") != null);

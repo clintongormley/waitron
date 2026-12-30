@@ -54,6 +54,7 @@ export interface ProductEditorChoices {
 
 interface Effects {
   api(): DashboardApi;
+  reloadProducts?(): Promise<void>;
   variantAddress?(): ProductVariantAddress | undefined;
   variantLink?: ProductEditor["variantLink"];
   choices(): ProductEditorChoices;
@@ -82,6 +83,7 @@ export class ProductEditorDialog implements ReactiveController {
   busy = false;
   reading = false;
   #initialField = "";
+  #newName = "";
   #newCategoryId: string | null = null;
   #categorySeed = "";
   #categoryParent: string | null = null;
@@ -150,8 +152,9 @@ export class ProductEditorDialog implements ReactiveController {
     this.reading = false;
   }
 
-  openNew(categoryId: string | null): void {
+  openNew(categoryId: string | null, name = ""): void {
     this.close();
+    this.#newName = name;
     this.effects.clearError();
     this.#newCategoryId = this.effects.choices().categories.some(({ id }) => id === categoryId)
       ? categoryId
@@ -492,7 +495,8 @@ export class ProductEditorDialog implements ReactiveController {
    * reopened inside that task needs no check: `wt-dialog.ts` drops the late report for a dialog
    * that is open again.
    */
-  #cancelChild(kind: ProductChildKind): void {
+  #cancelChild(event: Event, kind: ProductChildKind): void {
+    event.stopPropagation();
     if (this.#child.kind !== kind) return;
     this.#editingList = null;
     this.#child.cancel();
@@ -529,6 +533,7 @@ export class ProductEditorDialog implements ReactiveController {
         .dineInVatRate=${choices.menuSettings?.dineInVatRate ?? ""}
         .takeawayVatToday=${choices.menuSettings?.takeawayVatToday ?? null}
         .defaultColor=${choices.menuSettings?.defaultColor ?? null}
+        .newName=${this.#newName}
         .newCategoryId=${this.#newCategoryId}
         .readWarning=${readWarning}
         .fieldErrors=${this.#fieldErrors}
@@ -603,7 +608,7 @@ export class ProductEditorDialog implements ReactiveController {
         .categories=${categories}
         .fieldErrors=${refusals.category}
         @wt-submit=${this.#submitCategory}
-        @wt-cancel=${() => this.#cancelChild("categories")}
+        @wt-cancel=${(event: Event) => this.#cancelChild(event, "categories")}
       ></dashboard-category-create-form>
       <dashboard-unit-form
         .open=${this.#child.kind === "unit"}
@@ -612,7 +617,7 @@ export class ProductEditorDialog implements ReactiveController {
         .locales=${locales}
         .fieldErrors=${refusals.unit}
         @wt-submit=${this.#submitUnit}
-        @wt-cancel=${() => this.#cancelChild("unit")}
+        @wt-cancel=${(event: Event) => this.#cancelChild(event, "unit")}
       ></dashboard-unit-form>
       ${
         // Both list forms carry translated name fields, so they wait for the content languages
@@ -625,10 +630,14 @@ export class ProductEditorDialog implements ReactiveController {
                 .busy=${this.#child.busy}
                 .languages=${choices.contentLanguages}
                 .value=${this.#editingList?.kind === "extras" ? (this.#editingList.value as ExtraList) : null}
+                .api=${this.#api}
+                .canReadCourses=${this.effects.canReadCourses?.() ?? true}
+                .canCreateProduct=${!!this.effects.reloadProducts}
+                .reloadProducts=${this.effects.reloadProducts}
                 .products=${choices.products}
                 .fieldErrors=${refusals.lists}
                 @wt-submit=${this.#submitExtraList}
-                @wt-cancel=${() => this.#cancelChild("extras")}
+                @wt-cancel=${(event: Event) => this.#cancelChild(event, "extras")}
               ></dashboard-extra-list-form>
               <dashboard-option-list-form
                 data-product-related
@@ -643,7 +652,7 @@ export class ProductEditorDialog implements ReactiveController {
                 }
                 .fieldErrors=${refusals.lists}
                 @wt-submit=${this.#submitOptionList}
-                @wt-cancel=${() => this.#cancelChild("options")}
+                @wt-cancel=${(event: Event) => this.#cancelChild(event, "options")}
               ></dashboard-option-list-form>`
           : nothing
       }

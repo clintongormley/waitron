@@ -125,8 +125,7 @@ it.each(["", "Parent draft"])(
     await userEvent.click(page.elementLocator(trigger));
     await expect.element(page.getByRole("option", { name: "New product…" })).toBeVisible();
     await userEvent.click(page.getByRole("option", { name: "New product…" }));
-    const editor = () =>
-      screen.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor");
+    const editor = () => form.shadowRoot!.querySelector<ProductEditor>("dashboard-product-editor");
     await vi.waitFor(() => expect(editor()?.open).toBe(true));
     const product = editor()!;
     await field(product, "name", "Child draft");
@@ -239,7 +238,7 @@ for (const kind of ["extras", "options"] as const) {
       if (related && kind === "extras") {
         expect(
           form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!.options,
-        ).not.toContainEqual(expect.objectContaining({ action: true }));
+        ).toContainEqual(expect.objectContaining({ value: "new-product", action: true }));
       }
       await field(form, "name", " Saved list ");
       if (related) {

@@ -235,6 +235,7 @@ export class ProductsScreen extends LitElement {
     return variantNavigationScopes(destination, this.renderRoot);
   }
   readonly #editor = new ProductEditorDialog(this, {
+    reloadProducts: () => this.#watchProducts(),
     api: () => this.api,
     variantAddress: () => this.#variants,
     variantLink: (_parent, id, action) =>

@@ -27,6 +27,7 @@ export const galicianProductDialogs = {
   "extras.min_picks": "Mínimo de seleccións",
   "extras.name": "Nome",
   "extras.new_product": "Novo produto…",
+  "extras.new_product_named": "Novo produto «{name}»",
   "extras.no_products_found": "Ningún produto coincide coa busca.",
   "extras.picks_heading": "Número de seleccións",
   "extras.picks_invalid":

@@ -24,6 +24,7 @@ export const catalanProductDialogs = {
   "extras.min_picks": "Mínim d’eleccions",
   "extras.name": "Nom",
   "extras.new_product": "Producte nou…",
+  "extras.new_product_named": "Producte nou «{name}»",
   "extras.no_products_found": "Cap producte coincideix amb la cerca.",
   "extras.picks_heading": "Nombre d’eleccions",
   "extras.picks_invalid": "El nombre d’eleccions ha de ser enter i dins del límit permès.",

@@ -207,6 +207,8 @@ You can create a unit, an extras list or an options list without abandoning a pr
 editing. Open the nested form and save the new item: when you return, the product already uses it.
 The unsaved product fields remain in place if the nested save fails or you cancel it.
 
+If an extra is missing, choose **New product…** in the extras list. Save the extra, then the list, then the original product.
+
 ## Choose the course {#course}
 
 New venues in Spain start with **Drinks**, **Sharing plates**, **Starters**, **Mains**, **Desserts**

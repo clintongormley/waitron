@@ -15,6 +15,7 @@ A **Opcions**, tria **Afig una llista d’opcions** per a les eleccions que ha d
 
 Fes servir **Extres** per al que el client afig al plat. Amb **Afig un producte** pots
 triar un producte existent o crear-ne un amb **Producte nou…** sense eixir de la llista.
+Escriu Formatge al camp de busca i tria **Producte nou «Formatge»** perquè el nom ja isca emplenat.
 Guarda el producte per afegir-lo a l’esborrany i després guarda la llista. D’entrada, el producte
 no figura a cap carta. Si té variants actives, tria la que vols afegir, com ara **Vi (Copa)**.
 
