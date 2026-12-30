@@ -907,6 +907,10 @@ describe("a refund the old box recorded before an emergency switch", () => {
   it.each([
     ["still waits", { state: "pending", failedAt: null, providerStatus: null }],
     ["was completed", MADE],
+    [
+      "failed locally while the card company still showed it under way",
+      { providerStatus: "pending" },
+    ],
     ["failed after two sends without confirmation", { providerStatus: null, sendCount: 2 }],
     ["was never sent, yet is listed as returned", { ...NEVER_SENT, providerStatus: "completed" }],
     ["is listed as returned", { providerStatus: "completed" }],

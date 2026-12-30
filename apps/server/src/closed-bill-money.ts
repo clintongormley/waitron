@@ -434,8 +434,9 @@ export async function closedBillMoney(
   );
 }
 
-// A documented refusal leaves no provider status. It settles the only send, but a refusal
-// on a retry says nothing about the first send. Cancelled collections use canRetryCollection.
+// The old box may have paid after its last copy. An outright refusal settles only the
+// send it answered, and a recorded full return still blocks. Cancelled collections
+// use canRetryCollection.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(
     tx

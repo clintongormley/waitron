@@ -383,7 +383,7 @@ who kept a tip or when. The tip total can be wrong if the bill history is missin
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
 even if it failed. There are five exceptions.
-The first four (A2668, A2683, A2690) do not cover a cancelled collection order, and count whichever box recorded the answer,
+The first four exclude cancelled collection orders. The first three (A2668, A2683) count whichever box recorded the answer,
 before or after the last copy. First, the refund was sent and the card company's own record says it failed. Second,
 a manager recorded that the refund was not made, whether or not the copy shows it as sent. Third, the refund failed with
 no send recorded, unless the old box had recorded that the card company listed the whole payment as returned. The new box does not check for that when it asks about the refund.
@@ -402,8 +402,12 @@ filed where €25.00 is right, with the alert that the invoice was corrected twi
 copy shows as sent.
 Recording a manager's word does not ask the card company, with or without a switch: a mistaken "not made" lets the
 money go back twice, and a mistaken "made" stops it going back.
-Fourth, the card company refused the only attempt outright. In the switch tests, staff can then give €5 back once
-in cash, by card or outside Waitron without a manager recording “not made”. A refusal on a retry does not settle an unanswered first attempt.
+Fourth (A2690), the last copy shows the card company refused the only attempt outright, with no record of a full return.
+Staff can give the money back in cash, by card or outside Waitron without a manager recording “not made”.
+A refusal on a retry does not settle an unanswered first attempt.
+If the old box paid €5 in cash after its last copy, the new box can pay the same €5 again.
+In the review experiment, returning the records left two −€5 corrections and raised `bill.corrected_twice`.
+
 The fifth exception is a declined SumUp refund at collection cancellation. Staff can try the card again on a recorded sale once every emergency source box with
 a refund on that payment has returned its records, unless a payment difference or a full return
 blocks it. If the refund failed here but completed there,
