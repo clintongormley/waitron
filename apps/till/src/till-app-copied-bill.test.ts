@@ -135,6 +135,9 @@ it("offers no Paid on the old box on a reopened bill from the copy", async () =>
   await sheet(el)!.updateComplete;
 
   expect(sheet(el)!.bill.reopened).toBe(true);
+  expect(text(sheet(el)!.shadowRoot!.querySelector("[data-copied-heading]"))).toBe(
+    "Has this table paid?",
+  );
   expect(sheet(el)!.shadowRoot!.querySelector("[data-copied-paid]")).toBeNull();
   expect(sheet(el)!.shadowRoot!.querySelector("[data-copied-normal]")).not.toBeNull();
 });
@@ -155,6 +158,16 @@ it("asks before Refund on a reopened table bill from the copy, then opens Refund
   const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
   order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
   await expect.poll(() => sheet(el)).not.toBeNull();
+  const question = sheet(el)!.shadowRoot!;
+  expect(text(question.querySelector("[data-copied-heading]"))).toBe("Already refunded?");
+  expect(text(question.querySelector("[data-copied-body]"))).toContain("refunded on the old box");
+  expect(text(question.querySelector("[data-copied-normal]"))).toBe("Go to Refund");
+  vi.mocked(api.answerCopiedBill).mockRejectedValueOnce({ code: "bill.refund_in_progress" });
+  await inSheet(el, "[data-copied-normal]");
+  await vi.waitFor(() => expect(sheet(el)?.bill.refusal).toBeDefined());
+  expect(text(sheet(el)!.shadowRoot!.querySelector("[data-copied-heading]"))).toBe(
+    "Already refunded?",
+  );
   expect(refund()).toBeNull();
   vi.mocked(api.getPartyBills).mockResolvedValue([{ ...bill, fromCopy: undefined, revision: 6 }]);
   await inSheet(el, "[data-copied-normal]");
@@ -162,20 +175,20 @@ it("asks before Refund on a reopened table bill from the copy, then opens Refund
 });
 
 it("asks before a separate terminal refund from View payments on a copied reopened bill", async () => {
-  const extra = { outstanding: "-1.80", overpaid: "1.80" };
+  const extra = { outstanding: "0.00", overpaid: "0.00" };
   const bill = { ...marked, ...extra, reopened: true, hasPayments: true, invoiceNumber: "A/1" };
   const { el, order } = await openMarked({
     getPartyBills: vi.fn().mockResolvedValue([bill]),
     getBillBalance: vi.fn().mockResolvedValue(
       balanceOf({
         ...extra,
-        received: "121.80",
+        received: "120.00",
         payments: [
           paymentOf({
             id: "card",
             method: "card",
             entry: "manual",
-            applied: "121.80",
+            applied: "120.00",
             tendered: null,
             change: null,
             refundNeeds: { toCard: "sale.refund", inCash: "sale.refund" },
@@ -191,6 +204,9 @@ it("asks before a separate terminal refund from View payments on a copied reopen
   await press(el, '[data-payment-refund="card"]');
   expect(refund()).toBeNull();
   await expect.poll(() => sheet(el)).not.toBeNull();
+  expect(text(sheet(el)!.shadowRoot!.querySelector("[data-copied-heading]"))).toBe(
+    "Already refunded?",
+  );
   vi.mocked(api.getPartyBills).mockResolvedValue([{ ...bill, fromCopy: undefined, revision: 6 }]);
   await inSheet(el, "[data-copied-normal]");
   await expect.poll(() => refund()).not.toBeNull();

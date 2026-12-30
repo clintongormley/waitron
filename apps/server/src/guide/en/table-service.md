@@ -1544,7 +1544,9 @@ After an emergency switch or a restore, this box starts from a copy of the old b
 that was open in that copy may have been paid on the old box afterwards, so before you take payment,
 print, reopen or close one of those bills, or move dishes onto or off it, the till asks **Has this
 table paid?** For a Counter order it asks **Has this order been paid?** Ask the guests, then choose an answer. **Back to the bill**, a swipe down from the handle, or a tap outside the sheet leaves the question
-unanswered. The till asks again the next time you work on the bill. On a reopened bill, answer before you start a refund, including on a separate card terminal.
+unanswered. The till asks again the next time you work on the bill.
+
+On a reopened bill, **Refund** asks **Already refunded?** instead, because the money may have been refunded on the old box. Choose **Go to Refund** to continue. If the overpaid amount was already refunded there, choose **Outside Waitron** in the refund window to record it.
 
 - **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as
   usual. If the bill is from an earlier day and its receipt was not issued before the switch or restore, do it

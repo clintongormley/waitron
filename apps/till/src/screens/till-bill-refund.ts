@@ -611,7 +611,7 @@ export class BillRefunds {
   #asked(billId: string, current: () => boolean): boolean | Promise<boolean> {
     const { partyBills, copiedBills } = this.actions;
     const reopened = partyBills.some((bill) => bill.workingOrderId === billId && bill.reopened);
-    return !reopened || copiedBills.goOn(billId, "table", current);
+    return !reopened || copiedBills.goOn(billId, "table", current, "refund");
   }
 
   async onBillRefund(event: Event): Promise<void> {

@@ -1547,7 +1547,9 @@ Després d’un canvi d’emergència o d’una restauració, aquest servidor co
 obert en aquella còpia pot haver-se pagat més tard a l’antic servidor. Per això, abans de cobrar, imprimir,
 reobrir o tancar un d’aquests comptes, o de moure-hi o treure’n plats, la caixa et pregunta **La taula ja
 ha pagat?** Per a una comanda de Taulell et pregunta **Ja s’ha pagat aquesta comanda?** Pregunta-ho als clients i tria una resposta. **Torna al compte**, lliscar cap avall des del tirador o tocar fora de la finestra deixa la pregunta
-sense respondre. La caixa la torna a fer la pròxima vegada que obris el compte. Si has reobert el compte, respon abans de començar una devolució, també si fas servir un datàfon independent.
+sense respondre. La caixa la torna a fer la pròxima vegada que obris el compte.
+
+En un compte reobert, **Retorna** pregunta **Ja s’ha retornat?**, perquè és possible que els diners es retornessin al servidor anterior. Tria **Ves a la devolució** per continuar. Si l’import pagat de més ja s’hi va retornar, tria **Fora de Waitron** a la finestra de devolució per registrar-lo.
 
 - **No ha pagat: compte normal** el torna a deixar com un compte ordinari. Cobra amb **Cobra** com
   sempre. Si el compte és d’un dia anterior i el tiquet no es va emetre abans del canvi o de la

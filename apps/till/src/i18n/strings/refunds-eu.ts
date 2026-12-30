@@ -304,6 +304,10 @@ export const basqueRefunds = {
   "find_page.joined_deferred": "ordainketa geroratua",
   "find_page.joined_other": "beste bat",
   "find_page.joined_card_digits": "txartela ··{last4}",
+  "copied_bill.refund_heading": "Dagoeneko itzuli da?",
+  "copied_bill.refund_body":
+    "Waitron zerbitzari hau abiarazteko erabilitako kopiatik dator kontu hau. Baliteke gero dirua aurreko Waitron zerbitzarian itzuli izana.",
+  "copied_bill.go_to_refund": "Joan itzulketara",
   "copied_bill.heading": "Mahai honek ordaindu du?",
   "copied_bill.counter": "Eskaera hau ordaindu da?",
   "copied_bill.body":

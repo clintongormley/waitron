@@ -6,6 +6,10 @@ export const catalanFloor = {
   "bill_pay.items_own_bill_printed": "Es corregeix el tiquet i es torna a obrir el compte.",
   "bill_pay.items_own_bill_printed_full":
     "Es corregeix la factura ({customer}) i es torna a obrir el compte.",
+  "copied_bill.refund_heading": "Ja s’ha retornat?",
+  "copied_bill.refund_body":
+    "El compte prové de la còpia amb què es va posar en marxa aquest servidor. És possible que els diners es retornessin després al servidor anterior.",
+  "copied_bill.go_to_refund": "Ves a la devolució",
   "copied_bill.heading": "La taula ja ha pagat?",
   "copied_bill.counter": "Ja s’ha pagat aquesta comanda?",
   "copied_bill.guest": "El client va pagar al servidor anterior?",
@@ -385,6 +389,8 @@ export const catalanFloor = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianFloor = {
+  "copied_bill.refund_body":
+    "El compte prové de la còpia amb què es va posar en marxa este servidor. És possible que els diners es retornaren després en el servidor anterior.",
   "copied_bill.counter": "Ja s’ha pagat esta comanda?",
   "floor.job_receipt_to_correct": "Corregix el tiquet",
   "floor.job_invoice_to_correct": "Corregix la factura",
