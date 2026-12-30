@@ -2873,6 +2873,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     circle, 02:17; teal Send anyway and the saved-guest line, 03:24; the warning while editing,
     03:38; Back on a later Send's first page, 11:09. No label on the Counter for a dish given to
     nobody: owner, 16 Dec 2026, 09:45 ("No label on the Counter (Recommended)").
+- **Booking requests and Bookings on the till (not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
+  `18-till-390` (the requests' one row on All zones), `18-till-zone-1280` (the same row beside a zone's
+  map), `18-till-more-390` and `18-till-bookings-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
+  The count on More shows whole, not cut flat at the top as drawn. Decline is the till's own window
+  with the words of `14-decline`. States with no picture: "States that are not drawn" in `design.md`
+  beside the folder.
 - **Taking dishes off a bill:** `mockups/2026-12-08-cancel-items/`: Remove on an unsent dish's ⋮
   with its Undo bar (`c1`, `c1b`); dishes still unserved at Finish table, all on one sheet (`c7`,
   `c7b`, `c11`); a manager's approval as a step (`c5`, `c5b`). Approved 8 Dec; `c5`, 11 and 12 Dec.
@@ -4862,6 +4868,29 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
   `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov. Its Year/Month/Week switch and painter rows take
   one-of-each round 10.
+- **Table types (not built, A1013 stage 1):** `mockups/2026-12-29-online-booking/pictures/` `07-table-types-*`,
+  `08-table-type-*`, `09-floor-plan-*` and `09-add-tables-1280`, with `91-es-table-type-*` and
+  `94-dark-table-type-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Spec for this entry
+  and the next two: `2026-12-29-online-booking-design.md`. Once built, they replace Seats in the
+  pictures of "Floor plans" above, where Type stands instead, and add the types under the plans on the
+  department's tab. States with no picture, for all three entries: "States that are not drawn" in
+  `design.md` beside the folder, except "Needs a type" and "Choose a department", which are not built,
+  because no old data is converted (the spec's note, 30 Dec 2026).
+- **Bookings (not built, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
+  `17-diary-any-time-*` (by period), `11-diary-tables-1280` (Tables, wide screens only),
+  `12-edit-booking-*`, `13-table-taken-*`, `14-decline-*`, `15-pause-*`, `16-paused-*`, with
+  `92-es-diary-*`, `93-dark-diary-tables-1280` and `95-dark-diary-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
+  Stage 1 has no requests, no ⋮ beside the title, no Booked by and no guest's email, language or
+  allergies; stage 2 adds them. The windows for a booking's money keep their own entry, "No-show,
+  Cancel, Refund… and Record a payment" (Till). `00-today-*` shows the page as it was, for comparison.
+- **Online booking settings (not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
+  `01-settings-*`, `01-settings-season-*`, `02-settings-open-*`, `02-dates-daily-1280` and
+  `02-dates-weekly-1280` (the department's Online booking tab); `03-profile-quiet-*`,
+  `04-profile-busy-*` and `04-profile-sizes-*` (a profile); `05-paint-hours-*` (painting booking
+  hours); `06-calendar-*` (Online booking under the Calendar's Show); with the Spanish `90-*` and
+  `91-es-paint-hours-*`, `91-es-profile-*`, and the dark `94-dark-paint-hours-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
+  Once built, the painter's switch has three choices, Opening hours, Staffing and Online booking; the
+  rest of "Calendar" above stays. Set aside: `first-round/`, which the owner did not approve.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
 - **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
@@ -5097,6 +5126,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Hours, missing clock times, bank account, role and account notices to staff:** no drawing. They
   follow the layout of `invitation-light` in the same folder, with no main figure. As built:
   `reports5/final/` there, and `reports5/bank-final/` for the bank account. Patterns, "Emails".
+- **A booking's emails to the guest (not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
+  `19-email-confirmed-390`, `19-email-request-390`, `19-email-declined-390` and
+  `19-email-reminder-390`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Cancelled and
+  changed follow `19-email-confirmed-390`, with the words in `design.md` beside the folder. Patterns,
+  "Emails".
+- **Booking a table (the guest's page; not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
+  `20-guest-choose`, `21-guest-book`, `22-guest-change`, `23-guest-cannot`, `24-guest-wide` and
+  `25-guest-spanish`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Spec:
+  `2026-12-29-online-booking-design.md`. States with no picture: "States that are not drawn" in
+  `design.md` beside the folder.
 - **Customer menu (the guest's phone):** `shots/guest-menu-mock-18.png`; its
   front page and list of menus, below. Spec: `2026-11-24-customer-menu-design.md`. Approved 24 Nov. On a box with a Cloud address, "Report illegal
   content" («Denunciar contenido ilegal») is the last line of the menu, of each dish or set menu and
