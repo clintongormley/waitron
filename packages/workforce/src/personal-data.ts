@@ -51,6 +51,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
         endsOn: absences.endsOn,
         status: absences.status,
         note: absences.note,
+        declineReason: absences.declineReason,
         decidedBy: persons.displayName,
         decidedAt: absences.decidedAt,
         createdAt: absences.createdAt,
@@ -98,6 +99,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
         requester: requester.displayName,
         offeredTo: offeredTo.displayName,
         status: shiftSwaps.status,
+        declineReason: shiftSwaps.declineReason,
         decidedBy: decider.displayName,
         decidedAt: shiftSwaps.decidedAt,
         createdAt: shiftSwaps.createdAt,
@@ -240,6 +242,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
               return {
                 direction: mine ? "requested_by_me" : "offered_to_me",
                 otherPerson: mine ? row.offeredTo : row.requester,
+                declineReason: row.declineReason,
                 status: row.status,
                 decidedBy: row.decidedBy,
                 decidedAt: row.decidedAt,
@@ -277,7 +280,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
             })),
             responses: responseRows.map((row) => {
               const input = row.input;
-              const reason: string | null = "reason" in input ? input.reason : null;
+              const reason: string | null = "reason" in input ? (input.reason ?? null) : null;
               return {
                 action: row.action,
                 byYou: row.requestedByPersonId === personId,

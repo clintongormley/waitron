@@ -24,6 +24,7 @@ export interface SetAbsenceStatusInput {
   beforeRemoval?: (id: string) => Promise<void>;
   /** Null when unattributed. */
   decidedByPersonId: string | null;
+  declineReason?: string;
 }
 
 /**
@@ -95,6 +96,7 @@ export async function setAbsenceStatus(
     update absences
     set status = ${input.status},
         decided_by_person_id = ${input.decidedByPersonId},
+        decline_reason = ${input.status === "rejected" ? (input.declineReason ?? null) : null},
         decided_at = ${nowIso()}
     where id = ${input.absenceId} and status = 'requested'
     returning id`);

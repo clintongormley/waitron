@@ -546,6 +546,23 @@ it.each(["pending", "rejected", "sending", "sent", "unknown", "cancelled"] as co
   },
 );
 
+it("keeps the employee's request and the manager's decline reason separate on the day", async () => {
+  const request = await command(pair());
+  await send(request);
+  await send(
+    await command({ action: "decline", itemId: request.commandId, reason: "  Closed  " }),
+    manager,
+  );
+  expect((await workDay()).items).toContainEqual(
+    expect.objectContaining({
+      status: "declined",
+      reason: "Forgot both times",
+      declineReason: "Closed",
+    }),
+  );
+  await intact();
+});
+
 it("declining a paired answer reopens its missing times without rearming email", async () => {
   const questionId = await question();
   const payload = pair();

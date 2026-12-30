@@ -14,6 +14,10 @@ import { hoursText } from "./strings.js";
 export type QuestionEmit = (event: Event, type: string, detail: unknown) => void;
 
 export const attendanceQuestionBodyStyles = css`
+  .decline-reason {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
   ul {
     display: grid;
     gap: var(--wt-space-2);

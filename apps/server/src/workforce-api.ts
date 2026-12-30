@@ -1,3 +1,4 @@
+import { optionalDeclineReason } from "./attendance-request.js";
 import type { ModuleTimeRecordExport } from "@waitron/module";
 // Loads the host registry for `management.request_invalid`, thrown by the screens below.
 import "./errors.js";
@@ -324,7 +325,7 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const swapId = requireUuidParam(c.req.param("swapId"), "SwapId");
-      const body = await readJsonBody<{ decision?: unknown }>(c);
+      const body = await readJsonBody<{ reason?: unknown; decision?: unknown }>(c);
       const decision = requireDecision(body.decision);
       await withTransaction(deps.db, async (tx) => {
         const { authorizedBy } = await authorizeManager(tx, {
@@ -334,6 +335,7 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         await decideSwap(tx, {
           swapId,
           decision,
+          declineReason: optionalDeclineReason(body.reason),
           decidedByPersonId: authorizedBy,
         });
       });
@@ -354,7 +356,9 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const absenceId = requireUuidParam(c.req.param("absenceId"), "AbsenceId");
-      const body = await readJsonBody<{ decision?: unknown; preview?: unknown }>(c);
+      const body = await readJsonBody<{ reason?: unknown; decision?: unknown; preview?: unknown }>(
+        c,
+      );
       const decision = requireDecision(body.decision);
       await withTransaction(deps.db, async (tx) => {
         const { authorizedBy } = await authorizeManager(tx, {
@@ -366,6 +370,7 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
           preview: body.preview,
           beforeRemoval: (id) => markAttendanceSourceChanged(tx, "shift", id),
           status: decision,
+          declineReason: optionalDeclineReason(body.reason),
           decidedByPersonId: authorizedBy,
         });
       });

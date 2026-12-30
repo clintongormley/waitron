@@ -655,6 +655,8 @@ picker’s `openDay` callback. The browser handles opening the link in another t
 On Dashboard **Hours**, `dashboard-hours-record` accepts `dayHref(date)` for the same inline
 day link as the picker. A plain click still emits `hours-day`. Opening in place or using browser
 history within Hours keeps the displayed period. A fresh visit reads the linked day’s period.
+For a declined request in `workforce-hours-day-dialog`, supply the manager’s text in `declineReason` and the employee’s in `reason`.
+
 On Dashboard **My hours**, pass `dayHref(date)` to `workforce-hours-view`, `fixHref` to
 `workforce-hours-day-dialog` and `editHref(questionId)` to `workforce-attendance-questions` to draw
 each day row and **Fix my hours** as links. A plain click still emits `hours-day`, `fix-entry` or

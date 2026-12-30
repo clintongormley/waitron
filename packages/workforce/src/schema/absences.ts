@@ -28,6 +28,7 @@ export const absences = table(
     status: absenceStatus("status").notNull().default("requested"),
     note: label("note"),
     decidedByPersonId: id("decided_by_person_id"),
+    declineReason: label("decline_reason"),
     decidedAt: tsString("decided_at"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },

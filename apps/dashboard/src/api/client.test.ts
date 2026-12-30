@@ -1325,6 +1325,7 @@ describe("DashboardApi — whoami + my schedule (staff self-service)", () => {
         toShiftId: null,
         status: "requested",
         createdAt: "2026-05-05T00:00:00Z",
+        otherPersonName: "Colleague",
         direction: "offered_to_me",
         paused: false,
         fromShift: null,

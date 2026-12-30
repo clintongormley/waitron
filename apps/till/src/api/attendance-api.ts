@@ -47,6 +47,8 @@ export interface MyShift {
  * `offered_to_me` or `requested_by_me`.
  */
 export interface MySwap {
+  otherPersonName: string;
+  declineReason?: string;
   id: string;
   requestedByPersonId: string;
   fromShiftId: string;
@@ -66,6 +68,7 @@ type ShiftTiming = Pick<
 >;
 /** One of my absences, any status (`GET /api/schedule/absences`). */
 export interface MyAbsence {
+  declineReason?: string;
   id: string;
   personId: string;
   kind: AbsenceKind;

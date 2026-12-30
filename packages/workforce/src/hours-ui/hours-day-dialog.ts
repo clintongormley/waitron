@@ -168,6 +168,10 @@ export class HoursDayDialog extends LitElement {
       p {
         margin: 0;
       }
+      .reason {
+        white-space: pre-line;
+      }
+      small,
       p {
         overflow-wrap: anywhere;
       }
@@ -364,12 +368,22 @@ export class HoursDayDialog extends LitElement {
   #times(view: AttendanceDayView, waiting: readonly CorrectionItem[], questions: DayQuestions) {
     const rows = new Map(view.record.entries.map((row) => [row.entry.entryId, row]));
     const entries = this.#entries(view);
-    const asked = new Set(
-      [
-        ...questions.ownRows.map(({ prompt }) => prompt),
-        ...[...questions.inRow.values()].flat(),
-      ].flatMap(({ itemId }) => itemId ?? []),
+    const prompts = [
+      ...questions.ownRows.map(({ prompt }) => prompt),
+      ...[...questions.inRow.values()].flat(),
+    ];
+    const asked = new Set(prompts.flatMap(({ itemId }) => itemId ?? []));
+    const shownAnswers = new Set(
+      prompts.flatMap((prompt) =>
+        prompt.subject || prompt.kind === "proposal"
+          ? []
+          : prompt.history.map((entry) => entry.entryId),
+      ),
     );
+    for (const item of this.inboxItems) {
+      if (item.status === "declined" && item.responseEntryIds.some((id) => shownAnswers.has(id)))
+        asked.add(item.id);
+    }
     const outcomes = view.items.filter((item) => !waiting.includes(item) && !asked.has(item.id));
     const timeParts = (entry: (typeof entries)[number]) => {
       const row = rows.get(entry.entryId)!;
@@ -477,6 +491,14 @@ export class HoursDayDialog extends LitElement {
   }
 
   #outcome(item: CorrectionItem) {
+    if (item.status === "declined") {
+      const quote = (reason: string) =>
+        html`<span class="reason">${this.#t("hours.quoted_reason", { reason })}</span>`;
+      return html`<small data-item=${item.id}>
+        ${item.reason ? html`${quote(item.reason)}<br />` : nothing}
+        ${this.#t("attendance.declined")}${item.declineReason ? html` · ${quote(item.declineReason)}` : nothing}
+      </small>`;
+    }
     return html`<small data-item=${item.id}
       >${this.#t(attendanceStatusKey(item.status))}
       ${item.selfApproved ? html` · ${this.#t("attendance.self_approved")}` : nothing}

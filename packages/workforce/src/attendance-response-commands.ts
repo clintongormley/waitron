@@ -149,6 +149,11 @@ async function normalize(
           ...(command.replaces !== undefined && { replaces: command.replaces }),
         };
   }
+  if (command.action === "decline") {
+    const reason = command.reason?.trim();
+    if (reason && reason.length > 500) invalid("reason");
+    return { action: "decline", itemId: command.itemId, ...(reason && { reason }) };
+  }
   if (command.action === "disagree") {
     const reason = command.reason.trim();
     if (!reason || reason.length > 500) invalid("reason");

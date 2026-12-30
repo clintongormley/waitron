@@ -474,3 +474,32 @@ describe("My hours' day with open questions (h4f)", () => {
     expect(notWorking).toEqual([]);
   });
 });
+
+it("shows a manager's reason once when an automatic clock-out question returns", async () => {
+  const [item] = thursdayProposal({
+    direction: "worker_request",
+    status: "declined",
+    requestedByPersonId: "worker",
+    responseEntryIds: ["answer"],
+    declineReason: "Already closed",
+  });
+  const request = item.history[1]!;
+  request.recordedByPersonId = "worker";
+  request.extension = { ...request.extension!, authorKind: "worker", direction: "worker_request" };
+  const answer = attendanceEntry({
+    ...request,
+    entryId: "answer",
+    correctionStatus: "declined",
+    sequenceNo: 4,
+    recordedByPersonId: "manager",
+    extension: { ...request.extension, authorKind: "manager", respondsToEntryId: request.entryId },
+  });
+  const prompt = { ...automaticOut, history: [...automaticOut.history, request, answer] };
+  const el = await mount({
+    view: { ...thursday(), items: [item] },
+    prompts: [prompt],
+    inboxItems: [item],
+  });
+  expect(words(el.shadowRoot!.querySelector("[data-prompt]")!)).toContain("Already closed");
+  expect(words(el.shadowRoot!).match(/Already closed/g)).toHaveLength(1);
+});

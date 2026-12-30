@@ -58,6 +58,15 @@ it.each(
 )("parses manager action $action", (value) => {
   expect(parse(value, "manager")).toEqual(value);
 });
+it("trims an optional manager decline reason and omits blank text", () => {
+  const decline = { ...base, action: "decline", itemId };
+  expect(parse({ ...decline, reason: "   " }, "manager")).toEqual(decline);
+  expect(parse({ ...decline, reason: "  Closed  " }, "manager")).toEqual({
+    ...decline,
+    reason: "Closed",
+  });
+});
+
 it("accepts a day edit with two retimes and a replaced item only on the manager path", () => {
   const proposal = {
     ...base,

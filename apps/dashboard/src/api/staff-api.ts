@@ -181,6 +181,8 @@ export interface MyShift {
 }
 
 export interface MySwap {
+  otherPersonName: string;
+  declineReason?: string;
   id: string;
   requestedByPersonId: string;
   fromShiftId: string;
@@ -195,6 +197,7 @@ export interface MySwap {
 }
 
 export interface MyAbsence {
+  declineReason?: string;
   id: string;
   personId: string;
   kind: AbsenceKind;

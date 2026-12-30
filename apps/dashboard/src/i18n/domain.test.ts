@@ -179,7 +179,7 @@ it("names every absence status, raw fallback for an unknown token (staff portal)
   expect(absenceStatusName("requested", "eu-ES")).toBe("Eskatuta");
   expect(absenceStatusName("requested", "es")).toBe("Solicitada");
   expect(absenceStatusName("approved", "es")).toBe("Aprobada");
-  expect(absenceStatusName("rejected", "en")).toBe("Rejected");
+  expect(absenceStatusName("rejected", "en")).toBe("Declined");
   expect(absenceStatusName("unknown_status", "es")).toBe("unknown_status");
 });
 
@@ -189,7 +189,7 @@ it("names every swap status, raw fallback for an unknown token (staff portal)", 
   expect(swapStatusName("accepted", "es")).toBe("Aceptado");
   expect(swapStatusName("approved", "eu-ES")).toBe("Onartuta");
   expect(swapStatusName("approved", "es")).toBe("Aprobado");
-  expect(swapStatusName("rejected", "en")).toBe("Rejected");
+  expect(swapStatusName("rejected", "en")).toBe("Declined");
   expect(swapStatusName("unknown_status", "es")).toBe("unknown_status");
 });
 

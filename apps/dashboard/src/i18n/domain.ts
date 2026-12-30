@@ -118,7 +118,7 @@ const ABSENCE_STATUS_NAMES: NameTable = {
     "gl-ES": "Aprobada",
   },
   rejected: {
-    en: "Rejected",
+    en: "Declined",
     es: "Rechazada",
     "ca-ES": "Rebutjada",
     "eu-ES": "Baztertuta",
@@ -150,7 +150,7 @@ const SWAP_STATUS_NAMES: NameTable = {
     "gl-ES": "Aprobado",
   },
   rejected: {
-    en: "Rejected",
+    en: "Declined",
     es: "Rechazado",
     "ca-ES": "Rebutjat",
     "eu-ES": "Baztertuta",

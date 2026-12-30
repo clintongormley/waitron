@@ -193,6 +193,7 @@ describe("listSwapsForPerson", () => {
     expect(byId.get(offeredToMe)!.direction).toBe("offered_to_me");
     expect(byId.get(offeredToMe)).toEqual({
       id: offeredToMe,
+      otherPersonName: expect.stringMatching(/^other-/),
       requestedByPersonId: other,
       fromShiftId: theirShift,
       toPersonId: me,

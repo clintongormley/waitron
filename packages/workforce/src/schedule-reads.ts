@@ -38,7 +38,9 @@ export interface PersonSwapRow {
   toPersonId: string;
   toShiftId: string | null;
   status: ShiftSwapStatus;
+  declineReason?: string;
   createdAt: string;
+  otherPersonName: string;
   direction: SwapDirection;
   paused: boolean;
   fromShift: ShiftTiming | null;
@@ -54,6 +56,7 @@ export interface PersonAbsenceRow {
   endsOn: string;
   status: AbsenceStatus;
   note: string | null;
+  declineReason?: string;
   createdAt: string;
 }
 
@@ -117,7 +120,7 @@ export async function listSwapsForPerson(
   tx: Transaction,
   input: { personId: string },
 ): Promise<PersonSwapRow[]> {
-  const rows = await selectSwapShifts(tx, { staffHours: true })
+  const rows = await selectSwapShifts(tx, input.personId)
     .where(
       or(
         eq(shiftSwaps.requestedByPersonId, input.personId),
@@ -130,6 +133,8 @@ export async function listSwapsForPerson(
     const decided = swap.status === "approved" || swap.status === "rejected";
     return {
       ...swap,
+      otherPersonName: row.otherPersonName!,
+      ...(row.declineReason && { declineReason: row.declineReason }),
       direction: swap.requestedByPersonId === input.personId ? "requested_by_me" : "offered_to_me",
       paused: !decided && swapIsPaused(row),
       fromShift: canShowSwapHours(fromRosterStatus, decided, row.fromHasPublishedHours)
@@ -152,9 +157,10 @@ export async function listAbsencesForPerson(
     ends_on: string;
     status: AbsenceStatus;
     note: string | null;
+    decline_reason: string | null;
     created_at: string;
   }>(sql`
-    select id, person_id, absence_kind, starts_on, ends_on, status, note, created_at
+    select id, person_id, absence_kind, starts_on, ends_on, status, note, decline_reason, created_at
     from absences
     where person_id = ${input.personId}
     order by starts_on desc`);
@@ -166,6 +172,7 @@ export async function listAbsencesForPerson(
     endsOn: r.ends_on,
     status: r.status,
     note: r.note,
+    ...(r.decline_reason && { declineReason: r.decline_reason }),
     createdAt: r.created_at,
   }));
 }
