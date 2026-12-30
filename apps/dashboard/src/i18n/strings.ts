@@ -235,6 +235,9 @@ export const en = {
   "permission.person.email": "Change other people’s email addresses",
   "permission.schedule.manage": "Manage the rota",
   "permission.workforce.correct": "Correct working time",
+  "permission.staff_pay.manage": "See and change pay and staff cost",
+  "permission.staff_pay.manage.help":
+    "See and change pay in contracts and see what the rota costs.",
   "permission.workforce.self_approve": "Approve your own working time",
   "permission.menu.manage": "Manage menus",
   "permission.venue.view": "View venue settings",
@@ -5888,6 +5891,9 @@ export const es: Record<StringKey, string> = {
   "permission.person.email": "Cambiar correos de otras personas",
   "permission.schedule.manage": "Gestionar turnos",
   "permission.workforce.correct": "Corregir horas trabajadas",
+  "permission.staff_pay.manage": "Ver y cambiar los salarios y el coste de personal",
+  "permission.staff_pay.manage.help":
+    "Ver y cambiar los salarios en los contratos y ver el coste de los turnos.",
   "permission.workforce.self_approve": "Aprobar tus propias horas",
   "permission.menu.manage": "Gestionar las cartas",
   "permission.venue.view": "Ver ajustes del local",

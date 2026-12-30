@@ -122,6 +122,9 @@ export const basqueUsersAndAccessRoles = {
   "permission.person.email": "Aldatu besteen helbide elektronikoak",
   "permission.schedule.manage": "Kudeatu txanden egutegia",
   "permission.workforce.correct": "Zuzendu lanorduak",
+  "permission.staff_pay.manage": "Ikusi eta aldatu soldatak eta langileen kostua",
+  "permission.staff_pay.manage.help":
+    "Ikusi eta aldatu soldatak kontratuetan eta ikusi txanden kostua.",
   "permission.workforce.self_approve": "Onartu zure lanorduak",
   "permission.menu.manage": "Kudeatu kartak",
   "permission.venue.view": "Ikusi lokalaren ezarpenak",
