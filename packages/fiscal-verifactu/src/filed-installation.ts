@@ -32,7 +32,7 @@ export function keptCodes(text: unknown): KeptCodes | null {
 
 /**
  * The number a record files for an installation, worked out from the codes kept with THAT
- * installation (`bases`, as stored). Throws when they cannot be read: filing never guesses a number.
+ * installation (`bases`, as JSON). Throws when they cannot be read.
  */
 export function filedInstallation(sif: {
   readonly numeroInstalacion: string;

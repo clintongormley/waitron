@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { recordSale } from "@waitron/core";
@@ -23,6 +23,7 @@ import { VerifactuBackend } from "./backend.js";
 import { verifyBackupFiscalChains } from "./backup-verification-chain.js";
 import { appendToChain } from "./chain.js";
 import { readActiveConflicts } from "./conflict-evidence.js";
+import { filedInstallation } from "./filed-installation.js";
 import { openFilingCase } from "./filing-cases.js";
 import { readFilingOverview } from "./filing-overview.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
@@ -287,17 +288,42 @@ it("the chain checks accept a box that kept no codes", async () => {
   expect(await chainChecks(barB.db)).toEqual(["ok", true]);
 });
 
-it.each(UNREADABLE)("a sale on kept codes nobody can read records nothing (%s)", async (text) => {
-  const db = barB.db;
-  const box = await install(db, await seedVenue(db), "0FY3V", B2);
-  await withoutIdentityTriggers(db, async (tx) =>
-    tx.execute(sql`update verifactu_identities set bases = ${text} where bases is not null`),
-  );
+it.each([
+  ["B2-0FY3V", B2],
+  ["0FY3V", PLAIN],
+])(
+  "a box whose kept codes cannot be read files %s, from its open series, and its copy is still refused",
+  async (number, bases) => {
+    const db = barB.db;
+    const box = await install(db, await seedVenue(db), "0FY3V", bases);
+    // An activation leaves only its own four series open.
+    await db
+      .update(invoiceSeries)
+      .set({ retiredAt: new Date() })
+      .where(eq(invoiceSeries.code, "A"));
+    await db
+      .insert(invoiceSeries)
+      .values(
+        bases
+          .filter(({ purpose }) => purpose !== "standard")
+          .map(({ code, purpose }) => ({ nodeId: box.nodeId, code: `${code}-0FY3V`, purpose })),
+      );
+    const kept = JSON.stringify(bases);
+    const damaged = [...UNREADABLE, kept.slice(0, -9), kept.replace("purpose", "purpse")];
+    for (const text of damaged) {
+      await withoutIdentityTriggers(db, async (tx) =>
+        tx.execute(sql`update verifactu_identities set bases = ${text} where bases is not null`),
+      );
+      await sell(db, box);
+    }
 
-  await expect(sell(db, box)).rejects.toThrow(TypeError);
+    expect(filed(db).map(({ box }) => box)).toEqual(damaged.map(() => number));
+    expect(await chainChecks(db)).toEqual(["broken", false]);
+  },
+);
 
-  expect(filed(db)).toEqual([]);
-  expect(db.all(sql`select id from sales`)).toEqual([]);
+it("filedInstallation throws on codes that cannot be read", () => {
+  expect(() => filedInstallation({ numeroInstalacion: "0FY3V", bases: "{" })).toThrow(TypeError);
 });
 
 describe("the box number a person sees", () => {
