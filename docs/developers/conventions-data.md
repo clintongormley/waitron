@@ -1452,7 +1452,9 @@ Limits, for a €15.00 bill on the spare with a €10.00 booking payment on it:
 - The old box gave the €10.00 back and has not yet filed the correction, as with a reopened bill it
   has not closed: €5.00 is asked until the correction comes back. Where staff take the €5.00 first,
   the bill closes, and €5.00 stays filed for the €15.00 meal until Reopen bill, which asks the €10.00
-  in Pay while Bills says €0.00. Paying it files €15.00.
+  in Pay while Bills says €0.00. Paying it files €15.00. If the guest has gone, Finish table frees the
+  table first; after Reopen bill and Print, Close without paying does once every dish is served, and
+  records the €10.00 as unpaid even where the old box kept it.
 - A card deposit paid on the bill itself, given back by the old box when the spare's bill is already
   closed: €5.00 stands filed for a €15.00 meal, and nobody is told.
 - The spare's payment check finds the €10.00 card refund at the provider before the old box's records

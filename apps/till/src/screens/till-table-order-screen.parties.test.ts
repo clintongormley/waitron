@@ -424,6 +424,14 @@ describe("till-table-order-screen: Finish table", () => {
     expect(refusal.querySelector("[data-take-payment]")).toBeNull();
   });
 
+  it("points the refusal's Take payment at a closed bill that still owes", async () => {
+    const el = await mountScreen({
+      finishRefused: true,
+      bills: [{ ...paidTab, outstanding: "10.00" }],
+    });
+    expect(shadow(el).querySelector("[data-finish-refusal] [data-take-payment]")).not.toBeNull();
+  });
+
   it("points the refusal's Take payment at another unpaid bill before the one on screen", async () => {
     const el = await mountScreen({
       finishRefused: true,

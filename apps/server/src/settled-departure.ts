@@ -2,18 +2,23 @@ import { eq } from "drizzle-orm";
 import { correctionTargetFor, latestVersionOf } from "@waitron/core";
 import { parties, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { AppError, centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
+import { AppError, centsToDecimal, decimalToCents, saleId as brandSaleId } from "@waitron/shared";
+import { readBillBalance } from "./bill-balance.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
+import type { ClosingBill } from "./close-without-paying-counter.js";
 import type { Logger } from "./logger.js";
+import { unservedDishes } from "./meal-end.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import { optionalDocument } from "./optional-document.js";
 import { departureOwesReceipt } from "./owed-receipts.js";
 import { checkAndBumpParty, readBillsOfParties } from "./parties.js";
 import { deliverDepartureReceipt } from "./receipt-undelivered.js";
+import { handedOver, servedOrCharged } from "./served-dishes.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
+  closePartyIfReady,
   insertDeparture,
   type RecordedDeparture,
   type UnpaidDepartureRequest,
@@ -25,6 +30,7 @@ import "./errors.js";
  * receipt is filed and settled already, so nothing is issued or filed, and its party may already be closed.
  * A receipt still owed, with no original queued and no later version replacing it, is delivered
  * here, as the job that prints owed receipts skips a bill left unpaid.
+ * With `closing`, it then closes the party unless something else keeps it open.
  */
 export async function leaveSettledUnpaid(
   tx: Transaction,
@@ -34,6 +40,7 @@ export async function leaveSettledUnpaid(
   req: UnpaidDepartureRequest,
   by: { operatorId: string; authorizedBy: string },
   log: Logger | undefined,
+  closing?: Parameters<typeof closePartyIfReady>[1],
 ): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
   const bill = (await readBillsOfParties(tx, [partyId]))
     .get(partyId)
@@ -80,9 +87,26 @@ export async function leaveSettledUnpaid(
     },
   );
   await clearBillRequestIfPaid(tx, req.billId, log);
+  if (closing !== undefined)
+    await closePartyIfReady(tx, closing, partyId, by.operatorId, req.expectedEdits);
   const [party] = await tx
     .select({ state: parties.state })
     .from(parties)
     .where(eq(parties.id, partyId));
   return { state: party!.state === "open" ? "open" : "closed", departures };
+}
+
+/** What a settled bill still owes and what Pay says it received, in cents. Undefined when it owes
+ * nothing, was left unpaid, has a dish not served, or has none served: closing it would file. */
+export async function settledCloseMoney(
+  tx: Transaction,
+  { workingOrderId: billId, status, leftUnpaid }: ClosingBill,
+): Promise<{ settledOwed: number; paid: number } | undefined> {
+  if (status !== "settled" || leftUnpaid) return undefined;
+  const settledOwed = await settledBillOwing(tx, billId);
+  const unserved = !(await handedOver(tx, billId)) && (await unservedDishes(tx, billId)).length > 0;
+  if (settledOwed === undefined || unserved || (await servedOrCharged(tx, billId)).length === 0)
+    return undefined;
+  const { received } = await readBillBalance(tx, billId, { now: null });
+  return { settledOwed, paid: decimalToCents(received) };
 }
