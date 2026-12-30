@@ -173,7 +173,8 @@ export interface RecordCorrectionInput {
    * staff approver must still hold it (`authorizeCorrectionApproval`), with nobody signed in.
    * A customer request requires its matching refund. A `reopenedBillId` files a whole credit for the open session's person without `sale.rectify`
    * (`authorizeReopenedCredit`). A `reopeningId` files the correction closing that open reopening,
-   * with nobody signed in (`authorizeReopening`). An `advanceCorrectionId` files on the
+   * with nobody signed in (`authorizeReopening`); with `difference` its lines put right what several
+   * corrections left filed, naming none of them, so it restates nothing. An `advanceCorrectionId` files on the
    * approval of the open correction's completed refunds of the named advance payment, whose sum is
    * exactly what it files; their authorizer needs no separate `sale.rectify` permission
    * (`authorizeAdvanceRefund`). `asFirstAuthorised`, only beside `repeats`, files for whoever
@@ -184,7 +185,7 @@ export interface RecordCorrectionInput {
     | { invoiceCorrectionId: string }
     | { advanceCorrectionId: string; billPaymentId: string }
     | { reopenedBillId: string; tillSessionId: string }
-    | { reopeningId: string }
+    | { reopeningId: string; difference?: true }
     | { asFirstAuthorised: true };
   /** The correction the authority refused that this one issues again, dated now, beside its own
    * `correctsSaleId`, `reason` and `fullInvoice`, a `total` of zero and no `lines`: the refused one
@@ -323,7 +324,7 @@ export async function recordApprovedCorrection(
     "advanceCorrectionId" in input.authz
       ? await authorizeAdvanceRefund(tx, input.authz, correctsSaleId, input.total)
       : "reopeningId" in input.authz
-        ? await authorizeReopening(tx, { reopeningId: input.authz.reopeningId, correctsSaleId })
+        ? await authorizeReopening(tx, { ...input.authz, correctsSaleId })
         : "reopenedBillId" in input.authz
           ? await authorizeReopenedCredit(tx, {
               saleId: correctsSaleId,
@@ -546,13 +547,15 @@ export async function recordApprovedCorrection(
   const change = repeated && storedFigures(repeated);
   // A receipt since made a full invoice stands at nothing, so its refused change files alone.
   const filesAlone = repeated && (await correctionTargetFor(tx, correctsSaleId)) !== correctsSaleId;
-  const restated = filesAlone
-    ? null
-    : await restatementFor(
-        tx,
-        { correctsSaleId, rectifiesSaleId, invoice: original, earlier },
-        { totalCents, lines: input.lines, vatBreakdown },
-      );
+  const difference = "reopeningId" in input.authz && input.authz.difference;
+  const restated =
+    filesAlone || difference
+      ? null
+      : await restatementFor(
+          tx,
+          { correctsSaleId, rectifiesSaleId, invoice: original, earlier },
+          { totalCents, lines: input.lines, vatBreakdown },
+        );
   const restatement =
     (change && restated ? replacingWithout(change, restated) : restated) ?? undefined;
   const { billId } = authorization;
