@@ -1,4 +1,5 @@
 import { html, type ReactiveController, type ReactiveControllerHost } from "lit";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TakenOff } from "../api/take-offs-api.js";
 import { fill, t } from "../i18n/t.js";
@@ -73,9 +74,19 @@ export class TakenOffFollow implements ReactiveController {
       this.#say(totalsText(bill));
     }
     // A sheet still open keeps the focus until it closes.
-    const at = document.activeElement;
-    if (this.#target && (at === null || at === document.body || at.contains(this.host)))
-      void this.#move(this.#target);
+    if (this.#target && this.#free()) void this.#move(this.#target);
+  }
+
+  #free(): boolean {
+    const at = deepActiveElement();
+    if (!at || at.contains(this.host)) return true;
+    if (!composedContains(this.host, at)) return false;
+    let node: Node | null = at;
+    while (node && node !== this.host) {
+      if (node instanceof Element && node.matches(":popover-open")) return false;
+      node = node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+    }
+    return true;
   }
 
   #changed(now: readonly TakenOff[]): Target | undefined {

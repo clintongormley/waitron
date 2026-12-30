@@ -3746,6 +3746,25 @@ describe("TillApi", () => {
     ]);
   });
 
+  it("putBack puts back one entry of what was taken off a reopened bill", async () => {
+    const answer = { revision: 8, party: 21 };
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(answer));
+    const { signal } = new AbortController();
+    const command = { submissionId: "s-1", expectedRevision: 7, expectedEdit: null };
+
+    await expect(
+      new TillApi("", fetchStub).putBack("wo-1", "record-1", command, { signal }),
+    ).resolves.toEqual(answer);
+
+    const [path, init] = fetchStub.mock.calls[0]!;
+    expect([path, init.method, JSON.parse(init.body), init.signal]).toEqual([
+      "/api/working-orders/wo-1/take-offs/record-1/put-back",
+      "POST",
+      command,
+      signal,
+    ]);
+  });
+
   it("getBillReopening asks the box where a reopened bill stands", async () => {
     const answer = { reopened: false, revision: 7, mayReopen: true };
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(answer));

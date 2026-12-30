@@ -1,3 +1,4 @@
+import type { WtRowActions } from "@waitron/ui";
 import type { StyleInfo } from "lit/directives/style-map.js";
 import { orderSheetPlacement } from "../screens/table-action-panel-placement.js";
 import type { TillBasket } from "./basket.js";
@@ -47,6 +48,34 @@ export function sentDishStep(
       if (!step.showing()) return;
       step.close();
       more()?.querySelector<HTMLElement>('[slot="opener"]')?.focus();
+    },
+  };
+}
+
+/** The same from a dish of a reopened bill's own screen, whose sheets all rise from the bottom. */
+export function ownScreenStep(
+  root: ParentNode,
+  lineId: string,
+  step: SentDishStepState,
+): SentDishStep {
+  const row = <T extends Element>(within: string) =>
+    root
+      .querySelector("till-reopened-bill-screen")
+      ?.shadowRoot?.querySelector<T>(`[data-sent-lines~="${CSS.escape(lineId)}"] ${within}`);
+  return {
+    style: {},
+    anchor: null,
+    floor: null,
+    clear: null,
+    back: () => {
+      if (!step.showing() || step.busy) return;
+      step.close();
+      row<WtRowActions>("[data-sent-more]")?.show();
+    },
+    dismiss: () => {
+      if (!step.showing()) return;
+      step.close();
+      row<HTMLElement>("[data-sent-row]")?.focus();
     },
   };
 }

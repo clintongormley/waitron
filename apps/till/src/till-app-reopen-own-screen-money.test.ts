@@ -708,14 +708,20 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
       menu.shadowRoot!.querySelector(":popover-open"),
     ).length;
 
-  it("closes a dish's sheet once another till has made it free, and puts the focus on the title", async () => {
+  /** Another till's refund is waiting on the card, so nothing on the bill can change. */
+  const moving = () => {
+    given("20.00");
+    box.balance = { ...box.balance, payments: [paidCard([refundOf({ state: "pending" })])] };
+  };
+
+  it("closes a dish's sheet once another till's refund waits, and puts the focus on the title", async () => {
     const stream = liveReadFixture();
     const { el } = await openFromBills({ readLiveEvents: stream.read });
     dishOf(el, "Red wine").click();
     await expect.poll(() => openSheets(el)).toBe(1);
     await flush(el);
 
-    given("20.00");
+    moving();
     news(stream);
     await expect.poll(() => dishOf(el, "Red wine").disabled).toBe(true);
     await flush(el);
@@ -732,13 +738,21 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     expect(dishOf(el, "Red wine").getAttribute("aria-expanded")).toBe("false");
   });
 
+  /** What the dish's sheet offers. */
+  const offers = (el: TillApp, name: string) =>
+    [
+      ...dishOf(el, name)
+        .closest(".sent-row")!
+        .querySelectorAll("[data-sent-line-comp], [data-sent-line-void]"),
+    ].map((row) => (row.hasAttribute("data-sent-line-void") ? "take off" : "discount"));
+
   it("leaves the focus where it is when another till makes a dish free", async () => {
     const stream = liveReadFixture();
     const { el } = await openFromBills({ readLiveEvents: stream.read });
     dishOf(el, "Steak").focus();
     given("20.00");
     news(stream);
-    await expect.poll(() => dishOf(el, "Red wine").disabled).toBe(true);
+    await expect.poll(() => offers(el, "Red wine")).toEqual(["take off"]);
     await flush(el);
     expect(focused()).toBe("steak");
   });
@@ -762,13 +776,13 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
   it("puts the focus on the title once this till has made a dish free", async () => {
     const { el } = await openFromBills(discounts());
     await giveFree(el, "Red wine");
-    await expect.poll(() => dishOf(el, "Red wine").disabled).toBe(true);
+    await expect.poll(() => offers(el, "Red wine")).toEqual(["take off"]);
     await flush(el);
     expect(openSheets(el)).toBe(0);
     expect(focused()).toBe("order-table-title");
   });
 
-  it("puts the focus on the title when Discount is left after another till made its dish free", async () => {
+  it("puts the focus on the title when Discount is left once another till's refund waits", async () => {
     const stream = liveReadFixture();
     const { el } = await openFromBills({ ...discounts(), readLiveEvents: stream.read });
     dishOf(el, "Red wine").click();
@@ -778,7 +792,7 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
       .querySelector<HTMLElement>("[data-sent-line-comp]")!
       .click();
     await expect.poll(() => sheet(el)).not.toBeNull();
-    given("20.00");
+    moving();
     news(stream);
     await expect.poll(() => dishOf(el, "Red wine").disabled).toBe(true);
     await flush(el);

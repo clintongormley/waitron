@@ -14,6 +14,7 @@ import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { CancelItemRequest } from "../api/line-cancel-types.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { codeMessage, refusalForDisplay } from "../i18n/codes.js";
+import { t } from "../i18n/t.js";
 import { failedTillRead } from "../state/first-read.js";
 import { hasWholePortions } from "../state/adjust-target.js";
 import { isBillMoneyRefusal } from "../state/bill-payment.js";
@@ -56,14 +57,14 @@ const DISH_GONE: ReadonlySet<unknown> = new Set([
   "tab.not_open",
 ]);
 
-interface ItemCancellationHost {
+export interface ItemCancellationHost {
   readonly api: TillApi;
   readonly isConnected: boolean;
   readonly operatorSession: number;
   readonly orderVisit: number;
   readonly counterShown: boolean;
   readonly store: Pick<WorkingOrderStore, "id" | "loadGeneration" | "revision">;
-  readonly orderParty: TableParty | null;
+  readonly orderParty: Pick<TableParty, "id"> | null;
   readonly activeTabId: string | undefined;
   readonly tabLines: readonly TabLine[];
   readonly partyBills: readonly PartyBill[];
@@ -231,7 +232,10 @@ export class ItemCancellation {
         id: ++this.host.cancelItems,
         lineId,
         ...lineIds,
-        ...(event.detail.preparationStarted ? { preparationStarted: true as const } : {}),
+        ...(event.detail.preparationStarted || event.detail.offBill
+          ? { preparationStarted: true as const }
+          : {}),
+        ...(event.detail.offBill ? { offBill: true as const } : {}),
         name: line?.name ?? recorded?.name ?? "",
         wholeLine: !hasWholePortions({
           unitPrecision: line?.unitPrecision ?? recorded?.unitPrecision ?? 0,
@@ -362,6 +366,7 @@ export class ItemCancellation {
           reduction: preview.reduction,
           authorizers,
           error: null,
+          ...(open.offBill ? { reason: t("adjust.approval_any") } : {}),
         },
       };
     } catch (error) {

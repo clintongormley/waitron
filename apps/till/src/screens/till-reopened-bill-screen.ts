@@ -173,7 +173,10 @@ export class TillReopenedBillScreen extends LitElement {
     super.updated(changed);
     // What held the focus, a dish's sheet or its Discount, can go without giving it back.
     const lost =
-      this.opened === null && document.activeElement === document.body && !this.#follow.moving;
+      this.opened === null &&
+      this.removing === null &&
+      document.activeElement === document.body &&
+      !this.#follow.moving;
     if (!this.bill || (this.#focused === this.billId && !lost)) return;
     this.#focused = this.billId;
     this.#focusTitle();

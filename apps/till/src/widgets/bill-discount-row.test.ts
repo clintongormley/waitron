@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { takenDiscount } from "../../test/taken-off-fixtures.js";
+import type { TakenOffDiscount } from "../api/take-offs-api.js";
+import type { PutBackDetail } from "./bill-discount-row.js";
 import { html, render } from "lit";
 import type { PendingDiscountView } from "@waitron/shared";
 import { applyTokens } from "@waitron/ui";
@@ -216,6 +219,46 @@ describe("the bill's foot", () => {
 
     expect(inRow(row!, "[data-discount-mark]")).toBeNull();
     expect(row!.hasAttribute("marked")).toBe(false);
+  });
+});
+
+describe("what was taken off", () => {
+  const taken = (over: Partial<TakenOffDiscount> = {}) => ({
+    ...takenDiscount({ kind: "bill" }),
+    ...over,
+  });
+
+  it("draws a removed discount after the standing ones, its amount crossed out, with × to put it back", async () => {
+    const rows = await drawn(discountFoot(view([tenPercent], { takenOff: [taken()] })));
+    expect(rows).toHaveLength(2);
+    const row = rows[1]!;
+    expect(row.shadowRoot!.textContent).toContain("Discount removed");
+    const amounts = [...row.shadowRoot!.querySelectorAll("*")].filter((part) =>
+      getComputedStyle(part).textDecorationLine.includes("line-through"),
+    );
+    expect(amounts.map((part) => part.textContent!.replace(/[\u2060\s]/g, ""))).toContain("−€9.00");
+    const heard = vi.fn();
+    host.addEventListener("put-back", (event) =>
+      heard((event as CustomEvent<PutBackDetail>).detail),
+    );
+    inRow(row, "[data-put-back]")!.click();
+    expect(heard).toHaveBeenCalledExactlyOnceWith({ recordId: "record-discount" });
+    expect(inRow(row, "[data-discount-remove]")).toBeNull();
+  });
+
+  it("has no × where the box says it cannot be put back", async () => {
+    const [row] = await drawn(discountFoot(view([], { takenOff: [taken({ canPutBack: false })] })));
+    expect(row!.shadowRoot!.textContent).toContain("Discount removed");
+    expect(inRow(row!, "[data-put-back]")).toBeNull();
+  });
+
+  it("waits, with its own × turning, while it is put back, and holds every other ×", async () => {
+    const [standing, row] = await drawn(
+      discountFoot(view([tenPercent], { takenOff: [taken()], removing: "record-discount" })),
+    );
+    const x = inRow(row!, "[data-put-back]") as HTMLElementTagNameMap["wt-button"];
+    expect(x.loading).toBe(true);
+    expect(remove(standing!).disabled).toBe(true);
   });
 });
 

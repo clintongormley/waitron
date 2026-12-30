@@ -47,6 +47,7 @@ function setUp(
     ...rest,
     api: {
       removeDiscount: vi.fn().mockResolvedValue({ revision: 3, party: null }),
+      putBack: vi.fn().mockResolvedValue({ revision: 3, party: null }),
       listApprovers: vi.fn().mockResolvedValue([]),
       ...api,
     },
@@ -68,6 +69,44 @@ function setUp(
 }
 
 describe("BillDiscountsController", () => {
+  it("puts back what was taken off with the bill's revision, and notes the party's new one", async () => {
+    const { host, removal, ports, controller } = setUp({
+      partyId: "v1",
+      api: { putBack: vi.fn().mockResolvedValue({ revision: 3, party: 21 }) },
+    });
+
+    host.dispatchEvent(new CustomEvent("put-back", { detail: { recordId: "record-1" } }));
+    expect(controller.removing).toBe("record-1");
+    host.dispatchEvent(new CustomEvent("put-back", { detail: { recordId: "record-2" } }));
+    await vi.waitFor(() => expect(controller.removing).toBeNull());
+
+    expect(ports.removal).toHaveBeenCalledWith(false);
+    expect(removal.api.putBack).toHaveBeenCalledExactlyOnceWith(
+      "wo-42",
+      "record-1",
+      { expectedRevision: 2, expectedEdit: edit, submissionId: expect.any(String) },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(ports.noteParty).toHaveBeenCalledExactlyOnceWith({ id: "v1", revision: 21 });
+    expect(removal.reread).toHaveBeenCalledOnce();
+    expect(ports.refused).not.toHaveBeenCalled();
+  });
+
+  it("reads the bill again before it says why something could not be put back", async () => {
+    const refusal = { code: "bill.refund_in_progress", status: 409 };
+    const { host, removal, ports, controller } = setUp({
+      api: { putBack: vi.fn().mockRejectedValue(refusal) },
+    });
+
+    host.dispatchEvent(new CustomEvent("put-back", { detail: { recordId: "record-1" } }));
+    await vi.waitFor(() => expect(controller.removing).toBeNull());
+
+    expect(ports.refused).toHaveBeenCalledExactlyOnceWith({ code: refusal.code });
+    expect(vi.mocked(removal.reread).mock.invocationCallOrder[0]).toBeLessThan(
+      ports.refused.mock.invocationCallOrder[0]!,
+    );
+  });
+
   it("sends the discount's id with the bill's revision and reads the bill again", async () => {
     const { removal, ports, controller } = setUp();
 

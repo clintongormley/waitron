@@ -119,6 +119,7 @@ import { changedDishQuestion } from "./widgets/changed-dish-dialog.js";
 import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-dish-question.js";
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
+import { withOwnBill } from "./screens/own-bill-cancellation.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
 import { leavingSheet } from "./widgets/leaving-sheet.js";
 import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
@@ -272,6 +273,7 @@ import {
 } from "./screens/table-sent-line-change.js";
 import {
   ItemCancellation,
+  type ItemCancellationHost,
   type CancelItemDetail,
   type CancellationOpening,
 } from "./screens/item-cancellation.js";
@@ -1025,7 +1027,8 @@ export class TillApp extends TillStartup {
     const reread = () =>
       this.#tableReads.rereadAmounts(orderId, visit).then(() => this.#tableDraftFlow.refresh());
     const expectedEdit = bill?.expectedEdits[0] ?? null;
-    return { api: this.api, orderId, revision: this.tabRevision, expectedEdit, current, reread };
+    const [revision, partyId] = [this.tabRevision, this.orderParty?.id];
+    return { api: this.api, orderId, revision, expectedEdit, current, reread, partyId };
   }
 
   async #refreshMakeNow(): Promise<void> {
@@ -5053,7 +5056,7 @@ export class TillApp extends TillStartup {
   readonly #itemCancellation = this.#createItemCancellation(this);
 
   #createItemCancellation(app: TillApp): ItemCancellation {
-    return new ItemCancellation({
+    const table: ItemCancellationHost = {
       get api() {
         return app.api;
       },
@@ -5151,7 +5154,8 @@ export class TillApp extends TillStartup {
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
       printOwedReceipt: (billId) => app.#documentDelivery.printOwedReceipt(billId),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
-    });
+    };
+    return new ItemCancellation(withOwnBill(table, () => app.#ownBill));
   }
 
   #newTableSale(counter?: string): void {
@@ -5754,6 +5758,7 @@ export class TillApp extends TillStartup {
       tableOpener: () => this.#tableOpener,
       tableServiceActions: () => this.#tableServiceActions,
       tillAdjustments: () => this.#tillAdjustments,
+      itemCancellation: () => this.#itemCancellation,
       transfers: () => this.#transfers,
       warningAnswers: () => this.#warningAnswers,
       basketHeld: () => this.basketHeld,

@@ -10,7 +10,12 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { CounterError } from "./counter-error.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";
-import { NO_DISCOUNTS, type RemoveDiscountDetail } from "../widgets/bill-discount-row.js";
+import type { PutBackCommand } from "../api/take-offs-api.js";
+import {
+  NO_DISCOUNTS,
+  type PutBackDetail,
+  type RemoveDiscountDetail,
+} from "../widgets/bill-discount-row.js";
 import type { DiscountCheckDetail, DiscountCheckView } from "../widgets/discounts-check-dialog.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { billGross, lineAdjustTarget } from "./adjust-target.js";
@@ -32,8 +37,10 @@ import {
 } from "./past-limit-words.js";
 
 export interface DiscountRemoval {
-  api: Pick<TillApi, "removeDiscount" | "listApprovers">;
+  api: Pick<TillApi, "removeDiscount" | "putBack" | "listApprovers">;
   orderId: string;
+  /** The bill's party, whose new revision a put-back answers with; unset where none is kept. */
+  partyId?: string | undefined;
   revision: number;
   expectedEdit: BillEditExpected | null;
   /** False once the person has left that bill, or the operator session has ended. */
@@ -46,6 +53,8 @@ export interface DiscountRemoval {
 }
 
 type RemoveAnswer = Awaited<ReturnType<TillApi["removeDiscount"]>>;
+
+type Write = (command: PutBackCommand, signal: AbortSignal) => Promise<RemoveAnswer>;
 
 export interface BillDiscountsPorts {
   printOwedReceipt(id: string): void;
@@ -177,6 +186,9 @@ export class BillDiscountsController implements ReactiveController {
     host.addController(this);
     host.addEventListener("remove-discount", (event) => {
       void this.remove((event as CustomEvent<RemoveDiscountDetail>).detail);
+    });
+    host.addEventListener("put-back", (event) => {
+      void this.#putBack((event as CustomEvent<PutBackDetail>).detail.recordId);
     });
     const checked = (event: Event) => (event as CustomEvent<DiscountCheckDetail>).detail.discountId;
     host.addEventListener(
@@ -466,6 +478,26 @@ export class BillDiscountsController implements ReactiveController {
     }
   }
 
+  /** Puts back what `recordId` names among what has been taken off the bill on screen. */
+  async #putBack(recordId: string): Promise<void> {
+    if (this.#removing !== null) return;
+    const shown = this.#ports.removal(false);
+    if (shown === null) return;
+    const removal = { ...shown };
+    const { api, orderId, partyId } = removal;
+    this.#setRemoving(recordId);
+    try {
+      const sent = await this.#attempt(false, removal, async (command, signal) => {
+        const { revision, party } = await api.putBack(orderId, recordId, command, { signal });
+        const known = party !== null && partyId !== undefined;
+        return { revision, party: known ? { id: partyId, revision: party } : null };
+      });
+      if (typeof sent !== "boolean") this.#ports.refused(refusalOf(sent.error));
+    } finally {
+      this.#setRemoving(null);
+    }
+  }
+
   /** The PIN step a refused Remove waits on, or null while none does. */
   get approval(): RemoveApprovalView | null {
     const asking = this.#asking;
@@ -569,9 +601,19 @@ export class BillDiscountsController implements ReactiveController {
   async #attempt(
     counter: boolean,
     removal: DiscountRemoval,
-    discountId: string,
+    asked: string | Write,
     approver?: { personId: string; pin: string },
   ): Promise<boolean | { error: unknown }> {
+    const write: Write =
+      typeof asked === "function"
+        ? asked
+        : (command, signal) =>
+            removal.api.removeDiscount(
+              removal.orderId,
+              asked,
+              { ...command, ...(approver === undefined ? {} : { approver }) },
+              { signal },
+            );
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     const unlock = removal.lockEdits?.();
     try {
@@ -579,10 +621,9 @@ export class BillDiscountsController implements ReactiveController {
         expectedRevision: removal.revision,
         expectedEdit: removal.expectedEdit,
         submissionId: crypto.randomUUID(),
-        ...(approver === undefined ? {} : { approver }),
       };
       const answer = await this.#ports.send(
-        (signal) => removal.api.removeDiscount(removal.orderId, discountId, observed, { signal }),
+        (signal) => write(observed, signal),
         limit.signal,
         removal.current,
       );
