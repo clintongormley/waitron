@@ -1,6 +1,6 @@
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { AppError } from "@waitron/shared";
-import { projectWorkSessions, type TimeEntryRecord, type WorkSession } from "./projection.js";
+import { projectWorkSessions, type TimeEntryRecord } from "./projection.js";
 import { compareRecording, effectiveClockEntries, sameSubject } from "./effective-entries.js";
 import type { EntryAuthor, TimeRecord, PayPeriodClosure } from "./record-types.js";
 import { recordInPeriod } from "./record-period.js";
@@ -31,6 +31,17 @@ function authorFor(entry: TimeEntryRecord): EntryAuthor {
     return { kind, personId: entry.recordedByPersonId };
   throw new AppError("attendance.invalid", { reason: "incomplete_attribution" });
 }
+export function breakPolicyForDate(
+  closures: readonly PayPeriodClosure[],
+  current: PaidBreakPolicy | null,
+) {
+  return (date: string) => {
+    const closed = closures.find(({ period }) => period.start <= date && date < period.end);
+    // An omitted policy in a closing means the break was unpaid.
+    return closed ? (closed.snapshot.paidBreakPolicy ?? null) : current;
+  };
+}
+
 export function projectTimeRecord(
   entries: readonly TimeEntryRecord[],
   closures: readonly PayPeriodClosure[] = [],
@@ -45,25 +56,10 @@ export function projectTimeRecord(
     groups.set(root, rows);
   }
   const effectiveIds = new Set(effectiveClockEntries(entries).map((e) => e.entryId));
-  const sessionsByPolicy = new Map<string, WorkSession[]>();
-  const sessionsWith = (breakPolicy: PaidBreakPolicy | null) => {
-    const key = JSON.stringify(
-      breakPolicy && [
-        breakPolicy.thresholdMinutes,
-        breakPolicy.allowanceMinutes,
-        breakPolicy.splitGapMinutes,
-      ],
-    );
-    const cached = sessionsByPolicy.get(key);
-    if (cached !== undefined) return cached;
-    const sessions = projectWorkSessions(entries, breakPolicy).sort(
-      (a, b) => a.personId.localeCompare(b.personId) || a.startedAt.localeCompare(b.startedAt),
-    );
-    sessionsByPolicy.set(key, sessions);
-    return sessions;
-  };
   const record: TimeRecord = {
-    sessions: sessionsWith(policy),
+    sessions: projectWorkSessions(entries, breakPolicyForDate(closures, policy)).sort(
+      (a, b) => a.personId.localeCompare(b.personId) || a.startedAt.localeCompare(b.startedAt),
+    ),
     entries: [...entries].sort(compareRecording).map((entry) => {
       const group = groups.get(recordRoot(entry, byId).entryId)!;
       const corrected = group.some(
@@ -96,10 +92,7 @@ export function projectTimeRecord(
       closureHash: closure.closureHash,
       snapshot: structuredClone(closure.snapshot),
     });
-    const current = recordInPeriod(
-      { ...record, sessions: sessionsWith(closure.snapshot.paidBreakPolicy ?? null) },
-      closure.period,
-    );
+    const current = recordInPeriod(record, closure.period);
     const frozenEntries = closure.snapshot.entries;
     const frozenById = new Map(frozenEntries.map((e) => [e.entry.entryId, e.entry]));
     const roots = new Set([

@@ -1152,6 +1152,40 @@ async function minutesForDepartment(
   return totals.get(department.departmentId)!;
 }
 
+it("keeps January's unpaid pause in hours and tips when February starts paying it", async () => {
+  for (const date of ["2026-01-05", "2026-02-05"]) {
+    await event("clockIn", date + "T09:00:00Z");
+    await event("breakStart", date + "T12:00:00Z");
+    await event("breakEnd", date + "T12:20:00Z");
+    await event("clockOut", date + "T15:40:00Z");
+  }
+  await listWorker();
+  await freeze();
+  await f.run(async (tx) => {
+    await api.setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: true });
+    const policy = await api.readPaidBreakPolicy(tx);
+    const tips = await minutesForDepartment(
+      tx,
+      { start: "2026-01-01", end: "2026-03-01" },
+      clock,
+      policy,
+    );
+    expect.soft(tips.get("2026-01-05")?.get(f.personId)).toBe(380);
+    expect(tips.get("2026-02-05")?.get(f.personId)).toBe(400);
+    const hours = await api.readPersonHours(
+      tx,
+      {
+        personId: f.personId,
+        selection: { kind: "month", date: "2026-01-05" },
+        clock,
+        now,
+      },
+      policy,
+    );
+    expect(hours.workedMinutes).toBe(380);
+  });
+});
+
 it("counts tip minutes on the trading day of clock-in and updates only after approval", async () => {
   await shift();
   await event("clockIn", "2026-01-06T01:00:00Z");

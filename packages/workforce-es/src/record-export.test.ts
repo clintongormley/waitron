@@ -100,9 +100,9 @@ async function day(automatic = false, personId = worker) {
     .entryId;
 }
 const close = (closingPeriod = period, now = "2026-02-01T06:00:00Z") =>
-  run((tx) =>
+  run(async (tx) =>
     closePayPeriod(tx, {
-      paidBreakPolicy: null,
+      paidBreakPolicy: await readPaidBreakPolicy(tx),
       nodeId,
       period: closingPeriod,
       clock: { timeZone: "UTC", dayCutover: "06:00", cutoverChanges: [] },
@@ -925,6 +925,9 @@ it("exports credited work and raw pauses using the venue break", async () => {
     readAttendanceDay(tx, { personId: worker, date: "2026-01-05" }, await readPaidBreakPolicy(tx)),
   );
   expect(screen.record.sessions[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
+  await close();
+  await run((tx) => setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: false }));
+  expect(cells(await doc(), "sessions")[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
 });
 it.each([
   ["en", "Paid totals may include breaks; recorded pauses stay visible."],

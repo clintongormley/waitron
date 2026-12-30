@@ -121,12 +121,11 @@ function finishBreak(open: OpenShift, at: string) {
   open.breakStartedAt = undefined;
 }
 
-function closeShift(
-  personId: string,
-  open: OpenShift,
-  out: TimeEntryRecord,
-  policy: PaidBreakPolicy | null,
-) {
+type BreakPolicy = PaidBreakPolicy | null | ((workDate: string) => PaidBreakPolicy | null);
+
+function closeShift(personId: string, open: OpenShift, out: TimeEntryRecord, rule: BreakPolicy) {
+  const workDate = localDate(open.start.eventAt, open.start.offsetMinutes);
+  const policy = typeof rule === "function" ? rule(workDate) : rule;
   const spanMs = Date.parse(out.eventAt) - Date.parse(open.start.eventAt);
   const creditMs =
     policy !== null &&
@@ -137,7 +136,7 @@ function closeShift(
       : 0;
   const session = {
     personId,
-    workDate: localDate(open.start.eventAt, open.start.offsetMinutes),
+    workDate,
     startedAt: open.start.eventAt,
     startOffsetMinutes: open.start.offsetMinutes,
     endedAt: out.eventAt,
@@ -167,7 +166,7 @@ export function groupByPerson<T extends { personId: string }>(
  */
 export function projectWorkSessions(
   entries: readonly TimeEntryRecord[],
-  policy: PaidBreakPolicy | null = null,
+  policy: BreakPolicy = null,
   visit?: (
     session: WorkSession,
     entryId: string,

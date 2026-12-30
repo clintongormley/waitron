@@ -702,7 +702,7 @@ it("freezes explicit paid-break totals and replays the saved closure unchanged",
     saved.snapshot.summaries.find((row) => row.personId === worker)!.summary!.workedMinutes,
   ).toBe(400);
   const record = await run((tx) => backend.timeRecord(tx, { period, personId: worker }, null));
-  expect(record.sessions[0]).toMatchObject({ workedMinutes: 380, breakMinutes: 20 });
+  expect(record.sessions[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
   expect(record.closedPeriodImpacts).toEqual([]);
   expect(await close({ paidBreakPolicy: null })).toEqual(saved);
   const november = await close({
