@@ -3909,10 +3909,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   receipt whose print gave up, a guest's own full invoice recorded as not delivered or whose print
   or email failed or may not have arrived, and any of these documents whose print is stuck. A print
   is stuck while it waits at a printer that is switched off, or when, a minute after it was asked
-  for, no printer has taken it or its printer cannot be reached. It is never stuck when one of its
-  tries may have left paper. Asking for the email ends the stuck print, so no second original comes
-  out. A receipt recorded as not delivered, or whose print is stuck, says "Not delivered." («No se
-  ha entregado.») in the same amber outline, also when the box cannot send email and the outline has
+  for, no printer has taken it or its last try failed, also one that stopped halfway. The next paper
+  or email is then still the original, so a guest whose paper did come out can hold two. Asking for
+  the email ends the stuck print, so the first printer never prints it later. A receipt recorded as
+  not delivered, or whose print is stuck, says "Not delivered." («No se ha entregado.») in the same
+  amber outline, also when the box cannot send email and the outline has
   no button. If a printer answered late, it says "May not have been delivered." When the last try
   failed and the box will try again, it says "Printing failed. Automatic retry is pending." («La
   impresión falló. Hay un reintento automático pendiente.») instead, and when the print gave up,
@@ -3925,18 +3926,26 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   it; nothing more is said about the cancelled print. With no other printer, or while a bill's
   receipt is being printed or emailed, the sheet lists no printer and says "This receipt is already
   waiting for delivery." («Este ticket ya está pendiente de entrega.») 12 px above its pale button.
-  While a print that may have left paper waits, no email is offered and the receipt does not say
-  "Not delivered.", unless an earlier email failed. A bill's sheet then says that the receipt is
-  already waiting, unless an earlier delivery of it failed: then it offers a copy marked DUPLICADO.
-  A guest's own receipt prints only such a copy. The Print again row names the first of the other
-  printers when the print is stuck, and no printer when a waiting receipt's sheet lists none. On any
-  other receipt it names this device's own receipt printer, also while that is switched off; the
-  sheet then says that it is off. (Emailing a stuck or failed document, and the words for a stuck
-  print: the watcher, 29 Dec 2026 02:48 and 03:13. Printing a stuck receipt at another printer: the
-  watcher, 29 Dec 2026 05:27 and 06:41. A printer that cannot be reached: the watcher, 29 Dec 2026
-  09:17. A print that may have left paper: the watcher, 29 Dec 2026 10:33, after lane L's read. The
-  Spanish words, the sheet's sentence and its place, and the row's printer: lane P's reads. Not
-  owner decisions; A2011.) When a receipt's email failed the outline says "Not delivered.";
+  Before its print is stuck, a bill's sheet says that the receipt is already waiting, also for one
+  listed as not delivered. It offers a copy marked DUPLICADO instead when an email of the receipt
+  failed before, or while a listed receipt is being printed. A guest's own receipt prints only such
+  a copy until its print is stuck; one opened while its print was stuck, with no failed delivery
+  before, says that it is already waiting once that print has moved. The sheet of a receipt listed
+  as not delivered, or whose print gave up, halfway or not, lists every receipt printer the device
+  can use that is switched on, its own first, and prints on the one chosen. After a failed email it
+  may list only the device's own printer, or none. On every document the Print again row names the
+  printer the sheet opens on: the first of the other printers when the print is stuck, this device's
+  own receipt printer while it is switched on and listed, and otherwise the first one listed, which
+  on a full invoice can be an office printer. When a waiting receipt's sheet lists none, the row
+  names none. When any other receipt's sheet lists none, the row names this device's own printer, if
+  it has one, and the sheet says that it is switched off. When another printer is listed, the sheet
+  does not say that the device's own is off. (Emailing a stuck or failed document, and the words for
+  a stuck print: the watcher, 29 Dec 2026 02:48 and 03:13. Printing a stuck receipt at another
+  printer: the watcher, 29 Dec 2026 05:27 and 06:41. A printer that cannot be reached: the watcher,
+  29 Dec 2026 09:17. The Spanish words, the sheet's sentence and its place, and the row's printer:
+  lane P's reads. None of these is an owner decision. A print that stopped halfway: owner, 30 Dec
+  2026, "No, stay with the original"; A2011.) When a receipt's email failed the outline says "Not
+  delivered.";
   when the box never learned whether the email arrived, "May not have been delivered."; under
   either, **Send the email again** (left out when the mail server refused the address) and **Send to
   another address**. Once it is emailed the outline is grey and says "Receipt sent by email." Once
@@ -3948,6 +3957,29 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   guest's own receipt: the watcher, 25 Dec 2026 08:49. Never empty, and no "Not delivered." once
   printed: lane P's reads, not owner decisions. The owner said yes to landing the button on a listed
   corrected receipt, 25 Dec 2026 16:53; A2392, #7191.)
+  Once the box has given up on a receipt's print, also one that stopped halfway, the next paper is
+  the original, on Print again, on the bill's own Reprint ("Print the receipt" in its ⋮) and on
+  Orders alike. All three also print the original of a receipt listed as not delivered. Once any
+  paper of it has printed, they say DUPLICADO, and so they do when an email of it may have arrived.
+  While the box is still trying, only Print again moves the original, once the print is stuck;
+  Reprint and Orders say DUPLICADO. They say it too for a paid receipt that nothing has tried to
+  print or email and that is not listed. For an unpaid bill, those two print the original only once
+  a print of it gave up. While a bill staff recorded as left without paying is still unpaid and its
+  print gave up, all three say DUPLICADO. (A second try after an uncertain print: owner, 30 Dec
+  2026, "No, stay with the original". All three places: owner, 30 Dec 2026 11:37, "Yes, all three
+  places (Recommended)"; A2011, #7885.) In Bills, Retry original is left out while Print again lists
+  a receipt printer; it stays when Print again lists none, or only an A4 printer, and for a full
+  invoice on a till that could not read which device it is, where Print again is not drawn.
+  (Watcher, 30 Dec 2026 04:56, not an owner decision; A2011.)
+  **Orders' print window:** for a receipt the title is "Print the receipt" («Imprimir el ticket»)
+  and the button "Print on Comedor" («Imprimir en Comedor»), because the window cannot know whether
+  the original or a copy will print. Once the box takes the print, the window stays open and a line
+  inside it says "Receipt A/1207 queued for Comedor." («Ticket A/1207 puesto en cola para
+  Comedor.»). For a full invoice the window does know: "Print on Comedor" for the original, "Print a
+  copy on Comedor" («Imprimir una copia en Comedor») for a copy. After it, the sentence is "Invoice
+  A/1207 queued for Comedor." («Factura A/1207 puesta en cola para Comedor.»), or "Copy of invoice
+  A/1207 queued for Comedor." for a copy. A refused print keeps the window open. (Lane N's build and
+  lane P's reads, not an owner decision; A2011.)
   The on-screen receipt's tables (no frame): a price, amount, unit or figure heading never breaks
   while its row can fit on one line; a dish's name wraps between words in the width left. Where the
   card is too narrow for its text (a 320 px phone, or larger text), each dish on a full invoice keeps
@@ -4135,8 +4167,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Customer document says
   "Receipt could not print", "Printing failed.", "Receipt not sent", "Invoice correction not
   delivered" or, for a new invoice, "Full invoice not delivered" on one red line, and offers "Print on Bar printer" above Send by email, 8 px apart,
-  while a printer can print. A correction's first paper from there is the original; later ones say
-  DUPLICADO. Send by email is off while the print is being asked for. If the print is refused,
+  while a printer can print. When a correction could not print, also when its print stopped halfway,
+  the next paper from there is the original; once one has printed, later ones say DUPLICADO. So does
+  the first paper of a receipt's correction whose email may have arrived. Send by email is off while
+  the print is being asked for. If the print is refused,
   "Printing failed." takes the red line's place above the buttons; there is never a second one. Once
   the print is taken, the red line and both buttons go, and the window says "Receipt printing", or
   "The original is waiting to print." for a full invoice. Once an email is asked for they go too,
@@ -4198,7 +4232,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   No sentence: owner, 28 Dec 2026 09:54, "Yes, everywhere (Recommended)", A2565. That the list's
   name turns red, and full-screen Pay's line and button: lane P, the last two accepted by the
   watcher, 28 Dec 2026 14:40; not an owner decision; #7703.)
-  While its table is open, a paid bill's ⋮ offers **Reopen bill** («Reabrir cuenta») as its last
+  The row in a bill's ⋮ that prints its receipt says "Print the receipt" («Imprimir el ticket»),
+  because the original or a copy may print. With more than one receipt language it opens a window
+  with that same title, "Receipt language" («Idioma del ticket») and the button "Print"
+  («Imprimir»), also for a full invoice. A refund slip's window keeps "Reprint receipt" and
+  "Reprint". (Lane P's reads, not an owner decision; A2011.) While its table is open, a paid bill's
+  ⋮ offers **Reopen bill** («Reabrir cuenta») as its last
   row, with no arrow, to someone with Take payments. It reopens the same bill at one press, with
   no question. For a bill of an earlier business day the PIN window opens, unless the person has
   Issue corrective receipts and invoices, and says "Reopen bill" above Who approves. The row is
