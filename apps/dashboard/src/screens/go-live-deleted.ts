@@ -10,6 +10,7 @@ export function goLiveDeleted(card: {
   disabled: boolean;
   change: (understood: boolean) => void;
 }) {
+  const error = card.attempted && !card.understood ? EMPTY_REQUIRED : undefined;
   return html`<section class="settings-card" aria-labelledby="deleted">
     <h2 id="deleted">${t("go_live.deleted_title")}</h2>
     <p>${t("go_live.deleted")}</p>
@@ -21,14 +22,7 @@ export function goLiveDeleted(card: {
     <div class="agree">
       ${tickGroup({
         name: "understand",
-        rows: [
-          {
-            id: "understand",
-            label: t("go_live.understand"),
-            required: true,
-            error: card.attempted && !card.understood ? EMPTY_REQUIRED : undefined,
-          },
-        ],
+        rows: [{ id: "understand", label: t("go_live.understand"), required: true, error }],
         disabled: card.disabled,
         getSelected: () => new Set(card.understood ? ["understand"] : []),
         change: (selected) => card.change(selected.has("understand")),

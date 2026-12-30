@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, type WtButton, type WtInput, type WtSwitch } from "@waitron/ui";
-import type { GoLiveCertificateRow, GoLiveCertificateRowState } from "@waitron/dashboard-kit";
+import type { GoLiveCertificateRowState } from "@waitron/dashboard-kit";
 import type { GoLivePage, GoLiveView } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectHintUnderLabel, mountWidget } from "../widgets/test-helpers.js";
@@ -45,10 +45,7 @@ async function open(page: GoLivePage = goLivePage) {
     tick: () => find<HTMLInputElement>("input[name=understand]"),
     button: () => find<WtButton>("[data-test=go-live]"),
     foot: () => find<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions").error,
-    row: () =>
-      find<GoLiveCertificateRow & { view: GoLiveCertificateRowState }>(
-        "vf-go-live-certificate-row",
-      ),
+    row: () => find<{ view: GoLiveCertificateRowState }>("vf-go-live-certificate-row"),
     held: () => [m.shared().checked, m.letters()?.value],
     async toggle() {
       await userEvent.click(m.shared().shadowRoot!.querySelector("input")!);
