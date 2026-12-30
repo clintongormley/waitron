@@ -538,3 +538,38 @@ it("omits retired hierarchy requests and the separate zone editor write", () => 
   ])
     expect(api).not.toHaveProperty(name);
 });
+
+it("reads table counts passively for the department and refreshes after a change", async () => {
+  const row = { id: "a", name: "Bench", seats: 4, lostPerSide: 0, tables: 2 };
+  const request = vi.fn().mockResolvedValueOnce([row]).mockResolvedValueOnce([]);
+  const api = new VenueServiceApi(request);
+  const apply = vi.fn();
+  const stop = api.watchTableTypes("room/bar", apply, vi.fn(), vi.fn());
+  try {
+    await vi.waitFor(() => expect(apply).toHaveBeenCalledWith([row]));
+    expect(request).toHaveBeenCalledWith(
+      "/management-api/departments/room%2Fbar/table-types",
+      "GET",
+      undefined,
+      { passive: true },
+    );
+    api.rereadTableTypes();
+    await vi.waitFor(() => expect(apply).toHaveBeenLastCalledWith([]));
+  } finally {
+    stop();
+  }
+});
+
+it("adds a type to its department and edits or deletes by type id", async () => {
+  const request = vi.fn().mockResolvedValueOnce({ id: "a/b" });
+  const api = new VenueServiceApi(request);
+  const fields = { name: "Bench", seats: 4, lostPerSide: 0 };
+  expect(await api.addTableType("room/bar", fields)).toEqual({ id: "a/b" });
+  await api.changeTableType("a/b", { ...fields, seats: 5 });
+  await api.deleteTableType("a/b");
+  expect(request.mock.calls).toEqual([
+    ["/management-api/departments/room%2Fbar/table-types", "POST", fields],
+    ["/management-api/table-types/a%2Fb", "PATCH", { ...fields, seats: 5 }],
+    ["/management-api/table-types/a%2Fb", "DELETE"],
+  ]);
+});
