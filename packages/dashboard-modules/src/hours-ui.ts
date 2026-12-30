@@ -25,5 +25,6 @@ export { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
 export {
   basqueScheduleWords,
   galicianScheduleWords,
+  hoursDifferenceText,
   hoursText,
 } from "@waitron/workforce/hours-strings";

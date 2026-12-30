@@ -104,6 +104,7 @@ describe("the public surface", () => {
         "readAttendanceManagerQueue",
         "readPersonHours",
         "readManagerHours",
+        "hoursDifferences",
         "countMonthlyHoursIssues",
         "readMissingTimes",
         "reconcileAttendanceResponses",

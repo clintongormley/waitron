@@ -166,7 +166,7 @@ export function mountManagementAttendanceApi(
           const clock = await readVenueClock(tx);
           const hours = await readManagerHours(
             tx,
-            { ...scope, clock, now },
+            { ...scope, clock, now, canManageLeave: holds(authority, "schedule.manage") },
             (await deps.exporter?.paidBreakPolicy?.(tx)) ?? null,
           );
           const settings = await readPayPeriodSettings(tx);

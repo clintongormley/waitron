@@ -1,4 +1,9 @@
-import { seedAttendanceDay } from "@waitron/workforce/test/fixtures.js";
+import {
+  insertAbsence,
+  insertDraftShift,
+  insertRosterVersion,
+  seedAttendanceDay,
+} from "@waitron/workforce/test/fixtures.js";
 import {
   removeBuiltInPermissionForTest,
   seedPersons,
@@ -21,6 +26,7 @@ import {
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   WorkforceBackend,
+  rosterVersions,
   readAttendanceInbox,
   setPayPeriodSettings,
   timeEntries,
@@ -665,4 +671,38 @@ it("another worker's actual target, question and proposal confer no own authorit
   const value = (await (await ask(own + path())).json()) as PersonHours;
   expect(value.pending.items).toEqual([]);
   expect(value.record.entries.every((e) => e.entry.personId === venue.personId)).toBe(true);
+});
+
+it("withholds a leave request and the no-show from a supervisor without schedule.manage", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const personId = venue.personId;
+    const rosterVersionId = await insertRosterVersion(tx, {});
+    await insertDraftShift(tx, {
+      personId,
+      rosterVersionId,
+      startsAt: "2026-01-06T09:00:00Z",
+      endsAt: "2026-01-06T17:00:00Z",
+    });
+    await tx
+      .update(rosterVersions)
+      .set({ status: "published", publishedAt: "2026-01-04T10:00:00Z" })
+      .where(eq(rosterVersions.id, rosterVersionId));
+    await insertAbsence(tx, { personId, kind: "sick_leave", note: "private note" });
+  });
+  await setBuiltInRoleForTest(suite.db, venue.personId, "supervisor");
+  async function day(cookie: string) {
+    const response = await ask(
+      "/management-api/attendance/" + path("pay-period"),
+      undefined,
+      cookie,
+    );
+    expect(response.status).toBe(200);
+    const value = (await response.json()) as ManagerHours;
+    expect(JSON.stringify(value)).not.toContain("private note");
+    return value.people.find((p) => p.personId === venue.personId)!.hours.days[5]!;
+  }
+  expect((await day(ownerCookie)).leave).toEqual({ kind: "sick_leave", status: "requested" });
+  const hidden = await day(staffCookie);
+  expect(hidden).not.toHaveProperty("leave");
+  expect(hidden.comparison?.shifts).toMatchObject([{ plannedMinutes: 480, differences: [] }]);
 });

@@ -84,7 +84,7 @@ it("query keys distinguish each selected scope and every hours source is declare
   for (const query of [own, inbox, manager]) {
     const expected =
       query === inbox ? dependencies : [...dependencies, "settings.workforce", "taxpayer"];
-    if (query === manager) expected.push("shifts", "roster_versions");
+    if (query === manager) expected.push("shifts", "roster_versions", "absences");
     expect(query.dependencies.map((d) => d.type).sort()).toEqual([...expected].sort());
     await query.read();
   }
@@ -156,4 +156,11 @@ it("a cached query retains the selection represented by its key", async () => {
   selected.date = "2026-02-01";
   await query.read();
   expect(calls[0]!.path).toBe("/box/management-api/me/attendance/hours?kind=week&date=2026-01-05");
+});
+
+it("renders each shift difference through the shared Hours and Approvals wording", async () => {
+  const { hoursDifferenceText } = await import("@waitron/dashboard-modules/hours-ui");
+  expect(hoursDifferenceText("en-GB", { kind: "early", minutes: 75 })).toBe(
+    "Left 1 h 15 min early",
+  );
 });

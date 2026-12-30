@@ -18,7 +18,12 @@ import { persons } from "@waitron/identity";
 import { businessDayBounds, type BusinessDayClock } from "@waitron/shared";
 import { attendanceFixture } from "../test/attendance-fixture.js";
 import { shifts } from "./schema/shifts.js";
-import { insertRosterVersion, seedAttendanceDay } from "../test/fixtures.js";
+import {
+  insertAbsence,
+  insertDraftShift,
+  insertRosterVersion,
+  seedAttendanceDay,
+} from "../test/fixtures.js";
 import * as api from "./index.js";
 import { savedTipAssignments } from "./tip-assignments.js";
 import * as attendanceReads from "./attendance-reads.js";
@@ -1828,4 +1833,114 @@ it("opens a shortened shift in the department active at its corrected start", as
     api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
   );
   expect(day.tipShifts?.[0]?.changes).toEqual([{ at: 0, departments: ["deli"] }]);
+});
+
+it("matches a February clock-in to January's published shift without a January no-show", async () => {
+  await f.run(async (tx) => {
+    const rosterVersionId = await insertRosterVersion(tx, {
+      periodStart: "2026-01-26",
+      periodEnd: "2026-02-01",
+    });
+    const night = {
+      personId: f.personId,
+      startsAt: "2026-01-31T22:00:00Z",
+      endsAt: "2026-02-01T02:00:00Z",
+      startsOffsetMinutes: 0,
+      endsOffsetMinutes: 0,
+    };
+    await insertDraftShift(tx, { ...night, rosterVersionId });
+    await tx
+      .update(api.rosterVersions)
+      .set({ status: "published", publishedAt: "2026-01-25T10:00:00Z" })
+      .where(eq(api.rosterVersions.id, rosterVersionId));
+    await insertDraftShift(tx, { ...night, startsAt: "2026-02-01T00:00:00Z" });
+  });
+  await event("clockIn", "2026-02-01T00:15:00Z");
+  await event("clockOut", "2026-02-01T02:00:00Z");
+  expect((await managerMonth("2026-02-01")).days[0]?.comparison).toMatchObject({
+    plannedMinutes: 240,
+    clockedMinutes: 105,
+    shifts: [{ differences: [{ kind: "late", minutes: 135 }] }],
+  });
+  expect((await managerMonth("2026-01-31")).days.at(-1)?.comparison).toBeUndefined();
+});
+
+it("keeps approved leave on its own dates and ignores rejected leave", async () => {
+  await f.run(async (tx) => {
+    await insertAbsence(tx, { personId: f.personId, status: "approved", endsOn: "2026-01-06" });
+    await insertAbsence(tx, { personId: f.personId, status: "rejected", startsOn: "2026-01-07" });
+  });
+  const result = await f.run((tx) =>
+    api.readManagerHours(tx, {
+      selection: { kind: "month", date: "2026-01-01" },
+      clock,
+      now,
+      canManageLeave: true,
+    }),
+  );
+  expect(
+    result.people
+      .find((p) => p.personId === f.personId)
+      ?.hours.days.filter((d) => d.leave)
+      .map((d) => d.date),
+  ).toEqual(["2026-01-05", "2026-01-06"]);
+});
+
+async function publishShift(startsAt: string, endsAt: string) {
+  return f.run(async (tx) => {
+    const id = await insertDraftShift(tx, { personId: f.personId, startsAt, endsAt });
+    await tx
+      .update(api.rosterVersions)
+      .set({ status: "published", publishedAt: "2026-01-01T10:00:00Z" });
+    return id;
+  });
+}
+
+it("holds back a no-show when the question belongs to last month's business day", async () => {
+  const id = await publishShift("2026-02-01T00:30:00Z", "2026-02-01T03:30:00Z");
+  const firstDay = async () =>
+    (await managerMonth("2026-02-01")).days[0]?.comparison?.shifts[0]?.differences;
+  expect(await firstDay()).toEqual([{ kind: "no-show" }]);
+  const day = {
+    businessDay: "2026-01-31",
+    startAt: "2026-01-31T04:00:00.000Z",
+    endAt: "2026-02-01T04:00:00.000Z",
+  };
+  await f.run(async (tx) =>
+    api.upsertAttendanceQuestion(
+      tx,
+      {
+        personId: f.personId,
+        day,
+        shiftKey: "rota:" + id,
+        kind: "missing-times",
+        missingKinds: ["in", "out"],
+        openEntryId: null,
+        automaticEntryId: null,
+        evidenceKeys: [],
+      },
+      now,
+      await seedAttendanceDay(tx, day),
+    ),
+  );
+  expect(await firstDay()).toEqual([]);
+});
+
+it("checks the rest of the month for a rota even with weekly pay", async () => {
+  await f.run((tx) => api.setPayPeriodSettings(tx, { frequency: "weekly", anchorDate: null }));
+  await publishShift("2026-01-06T09:00:00Z", "2026-01-06T17:00:00Z");
+  await shift("2026-01-21");
+  const week = await managerMonth("2026-01-21");
+  expect(
+    week.days.find((d) => d.date === "2026-01-21")?.comparison?.shifts[0]?.differences,
+  ).toEqual([{ kind: "unplanned" }]);
+});
+
+it("matches an open clock-in at month end to tomorrow's published shift", async () => {
+  await publishShift("2026-02-01T00:00:00Z", "2026-02-01T06:00:00Z");
+  await event("clockIn", "2026-01-31T23:50:00Z");
+  expect((await managerMonth("2026-01-31")).days.at(-1)?.comparison?.shifts).toMatchObject([
+    { plannedMinutes: 360, endedAt: null, differences: [] },
+  ]);
+  expect((await managerMonth("2026-02-01")).days[0]?.comparison).toBeUndefined();
 });

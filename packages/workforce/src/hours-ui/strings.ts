@@ -1,7 +1,14 @@
-import { staffCatalogueText } from "@waitron/shared";
+import type { HoursDifference } from "../hours-differences.js";
+import { formatDayLength, staffCatalogueText } from "@waitron/shared";
 import type { CorrectionItem } from "../attendance-contract.js";
 
 export const hoursViewEnglish = {
+  "hours.late": "{time} late",
+  "hours.early": "Left {time} early",
+  "hours.shorter": "{time} shorter than the rota",
+  "hours.longer": "{time} longer than the rota",
+  "hours.no-show": "No-show",
+  "hours.unplanned": "Not on the rota",
   "hours.worked_would_be": "Worked would be {time}.",
   "hours.changes_at": "Changes at",
   "hours.add_change": "Add a change of department",
@@ -185,6 +192,12 @@ export const hoursViewEnglish = {
 };
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
+  "hours.late": "Llegó {time} tarde",
+  "hours.early": "Salió {time} antes",
+  "hours.shorter": "{time} menos que en el cuadrante",
+  "hours.longer": "{time} más que en el cuadrante",
+  "hours.no-show": "No se presentó",
+  "hours.unplanned": "Fuera del cuadrante",
   "hours.worked_would_be": "El tiempo trabajado sería de {time}.",
   "hours.changes_at": "Cambia a las",
   "hours.add_change": "Añadir un cambio de departamento",
@@ -370,6 +383,12 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
 };
 
 export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
+  "hours.late": "Ha arribat {time} tard",
+  "hours.early": "Ha sortit {time} abans",
+  "hours.shorter": "{time} menys del previst",
+  "hours.longer": "{time} més del previst",
+  "hours.no-show": "No s’ha presentat",
+  "hours.unplanned": "Fora del previst",
   "hours.worked_would_be": "El temps treballat seria de {time}.",
   "hours.changes_at": "Canvia a les",
   "hours.add_change": "Afegeix un canvi de departament",
@@ -555,6 +574,7 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
 };
 
 export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, string>> = {
+  "hours.early": "Ha eixit {time} abans",
   "hours.shift_overlap": "Este torn se solapa amb un altre.",
   "hours.break_overlap": "Este descans se solapa amb un altre.",
   "hours.shift_time_order": "L’eixida ha de ser posterior a l’entrada.",
@@ -611,6 +631,12 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
 };
 
 export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = {
+  "hours.late": "Chegou {time} tarde",
+  "hours.early": "Saíu {time} antes",
+  "hours.shorter": "{time} menos do previsto",
+  "hours.longer": "{time} máis do previsto",
+  "hours.no-show": "Non se presentou",
+  "hours.unplanned": "Fóra do previsto",
   "hours.worked_would_be": "O tempo traballado sería de {time}.",
   "hours.changes_at": "Cambia ás",
   "hours.add_change": "Engade un cambio de departamento",
@@ -829,6 +855,12 @@ export const basqueScheduleWords = {
 };
 
 export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
+  "hours.late": "{time} berandu iritsi da",
+  "hours.early": "{time} lehenago joan da",
+  "hours.shorter": "Aurreikusitakoa baino {time} gutxiago",
+  "hours.longer": "Aurreikusitakoa baino {time} gehiago",
+  "hours.no-show": "Ez da agertu",
+  "hours.unplanned": "Ordutegitik kanpo",
   "hours.worked_would_be": "Lan egindako denbora {time} izango litzateke.",
   "hours.changes_at": "Aldaketa ordua",
   "hours.add_change": "Gehitu sail aldaketa",
@@ -1044,4 +1076,12 @@ export function hoursText(
     staffCatalogueText(locale, (tag) => regionalHoursText[tag]?.[key]) ??
     (locale.startsWith("es") ? hoursViewSpanish : hoursViewEnglish)[key];
   return values ? text.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole) : text;
+}
+
+export function hoursDifferenceText(locale: string, difference: HoursDifference) {
+  return hoursText(
+    locale,
+    `hours.${difference.kind}`,
+    "minutes" in difference ? { time: formatDayLength(difference.minutes) } : undefined,
+  );
 }

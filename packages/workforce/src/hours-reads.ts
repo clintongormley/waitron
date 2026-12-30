@@ -47,7 +47,15 @@ import {
 } from "./pay-period-reads.js";
 import type { PayPeriodClosure } from "./record-types.js";
 import { readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
-import { projectWorkSessions, type TimeEntryRecord, type Period } from "./projection.js";
+import { hoursDifferences } from "./hours-differences.js";
+import { entryDate } from "./record-period.js";
+import { absences } from "./schema/absences.js";
+import {
+  groupByPerson,
+  projectWorkSessions,
+  type TimeEntryRecord,
+  type Period,
+} from "./projection.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { entriesFromOpenShift, openShiftsFor } from "./open-shift-context.js";
 import { monthlyIssues } from "./hours-monthly-issues.js";
@@ -190,12 +198,13 @@ async function personInWindow(
   window: { period: Period; businessDay: string },
   policy: PaidBreakPolicy | null,
   saved: readonly PayPeriodClosure[],
-  manager = false,
+  waiting?: Set<string>,
 ): Promise<PersonHours> {
   const { personId } = input;
   if (typeof personId !== "string" || !personId) throw invalid();
   const { period, businessDay } = window;
-  const monthly = manager && period.start.endsWith("-01") && period.end.endsWith("-01");
+  const monthly =
+    waiting !== undefined && period.start.endsWith("-01") && period.end.endsWith("-01");
   const { inputs, entries, inbox } = await hoursInbox(tx, personId, monthly);
   const record = await readTimeRecord(tx, { personId, period }, policy, saved);
   const approvals = dayApprovalsForPerson(record.entries.map(({ entry }) => entry));
@@ -218,6 +227,15 @@ async function personInWindow(
       .map((row) => row.entry.entryId),
   };
   const byId = new Map(entries.map((e) => [e.entryId, e]));
+  // The business day that owns a question may be in the preceding month.
+  if (waiting) {
+    for (const { subject } of inbox.prompts) {
+      if (subject?.kind === "rota-shift")
+        waiting.add(
+          entryDate({ eventAt: subject.startsAt, offsetMinutes: subject.startsOffsetMinutes }),
+        );
+    }
+  }
   if (monthly) {
     openShifts = monthlyIssues(period, effective, byId, inputs, pending, openShifts);
   }
@@ -288,7 +306,7 @@ export async function readPersonHours(
 }
 export async function readManagerHours(
   tx: Transaction,
-  input: HoursInput,
+  input: HoursInput & { canManageLeave?: boolean },
   policy: PaidBreakPolicy | null = null,
 ): Promise<ManagerHours> {
   const window = await windowFor(tx, input);
@@ -297,19 +315,80 @@ export async function readManagerHours(
     .from(persons)
     .orderBy(asc(persons.displayName), asc(persons.id));
   const saved = await readClosures(tx, { period: window.period });
+  const { period } = window;
+  // A shift can cross the boundary in either direction. Only its clock-in day owns the comparison.
+  const around = { start: addDay(period.start, -1), end: addDay(period.end, 1) };
+  const month = { frequency: "monthly", anchorDate: null } as const;
+  const first = resolvePayPeriod(month, period.start).start;
+  const last = resolvePayPeriod(month, addDay(period.end, -1)).end;
+  const rota = groupByPerson(
+    await publishedShifts(
+      tx,
+      {
+        from: first < around.start ? first : around.start,
+        to: last > around.end ? last : around.end,
+      },
+      null,
+    ),
+  );
+  const entries = groupByPerson(await readPeriodEntries(tx, { period: around }));
+  const leave = groupByPerson(
+    await tx
+      .select({
+        personId: absences.personId,
+        startsOn: absences.startsOn,
+        endsOn: absences.endsOn,
+        kind: absences.kind,
+        status: absences.status,
+      })
+      .from(absences)
+      .where(and(lt(absences.startsOn, period.end), gte(absences.endsOn, period.start))),
+  );
   const people: ManagerHours["people"] = [];
-  for (const row of rows)
-    people.push({
-      ...row,
-      hours: await personInWindow(
-        tx,
-        { ...input, personId: row.personId },
-        window,
-        policy,
-        saved,
-        true,
-      ),
+  for (const row of rows) {
+    const { personId } = row;
+    const waiting = new Set<string>();
+    const hours = await personInWindow(tx, { ...input, personId }, window, policy, saved, waiting);
+    people.push({ ...row, hours });
+    for (const prompt of hours.pending.prompts) {
+      if (prompt.subject?.kind === "rota-shift") continue;
+      const date = prompt.workDate ?? prompt.businessDay;
+      if (date) waiting.add(date);
+    }
+    for (const item of hours.pending.items) {
+      const first = item.changes[0]!;
+      waiting.add(
+        item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes }),
+      );
+    }
+    const away = new Set<string>();
+    for (const absence of leave.get(personId) ?? []) {
+      if (absence.status === "rejected") continue;
+      for (const day of hours.days) {
+        if (day.date < absence.startsOn || day.date > absence.endsOn) continue;
+        away.add(day.date);
+        if (input.canManageLeave) day.leave = { kind: absence.kind, status: absence.status };
+      }
+    }
+    const times = entries.get(personId) ?? [];
+    const comparisons = hoursDifferences({
+      rota: (rota.get(personId) ?? []).map(({ shift }) => ({
+        startsAt: shift.startsAt,
+        endsAt: shift.endsAt,
+        startsOffsetMinutes: shift.startsOffsetMinutes,
+        endsOffsetMinutes: shift.endsOffsetMinutes,
+      })),
+      sessions: projectWorkSessions(times),
+      open: openShiftsFor(effectiveClockEntries(times).sort(compareEvents)).map((s) => s.start),
+      now: input.now.getTime(),
+      waiting,
+      leave: away,
     });
+    for (const day of hours.days) {
+      const comparison = comparisons[day.date];
+      if (comparison) day.comparison = comparison;
+    }
+  }
   return {
     selection: { ...input.selection },
     ...window,
