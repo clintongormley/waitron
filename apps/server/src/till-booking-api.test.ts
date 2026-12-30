@@ -1,4 +1,5 @@
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
+import { guestBillBalance } from "./guest-table.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -7,6 +8,8 @@ import { bookingReleaseDetail } from "./booking-release.js";
 import { BOOKINGS_CUSTOMERS, bookings } from "@waitron/bookings";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import {
+  invoiceSeries,
+  printJobs,
   invoiceCorrections,
   taxpayer,
   captureError,
@@ -864,9 +867,21 @@ it.each(["unused", "cash", "printed", "changed"])(
       failure.mockRestore();
     }
     const invoices = await suite.db.select().from(sales);
+    const numbers = await suite.db.select().from(invoiceSeries);
+    const jobs = await suite.db.select().from(printJobs);
+    const guest = (billId: string) =>
+      suite.db.withReadTransaction((tx) =>
+        guestBillBalance(tx, { billId, number: 1, name: null }, new Date(), venue.zoneId),
+      );
+    expect(await guest(source.tabId)).toMatchObject({ paid: "11.00", owed: "7.00" });
+    expect(await guest(target.tabId)).toMatchObject({ paid: "0.00", owed: "18.00" });
     const result = { status: 200, json: { workingOrderId: target.tabId } };
     expect(await move()).toEqual(result);
     expect(await move()).toEqual(result);
+    expect(await guest(source.tabId)).toMatchObject({ paid: "0.00", owed: "18.00" });
+    expect(await guest(target.tabId)).toMatchObject({ paid: "11.00", owed: "7.00" });
+    expect(await suite.db.select().from(invoiceSeries)).toEqual(numbers);
+    expect(await suite.db.select().from(printJobs)).toEqual(jobs);
     expect(links()).toEqual(
       ids.sort().map((advance_sale_id) => ({
         advance_sale_id,
