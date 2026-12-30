@@ -324,17 +324,33 @@ it("keeps the original booking when the new minute is skipped", async () => {
 });
 
 it("changes only what was sent, a date and its time together", async () => {
-  const id = await book();
+  await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
+  const first = "2026-12-23";
+  const later = "2026-12-30";
+  const id = await book({ bookingDate: first });
   const before = await stored(id);
-  const later = addDay(day, 7);
   const other = await table("Terrace 4", venue.zoneId);
   for (const [sent, written] of [
     [{ partySize: 6 }, { partySize: 6 }],
-    [{ bookingDate: later, bookingTime: "21:00" }, { bookingDate: later }],
+    [
+      { bookingDate: later, bookingTime: "21:00" },
+      {
+        bookingDate: later,
+        businessDay: later,
+        arrivesAt: "2026-12-30T20:00:00.000Z",
+        untilAt: "2026-12-30T22:00:00.000Z",
+      },
+    ],
     // Sent from a screen that still shows the first day.
     [
-      { bookingDate: day, bookingTime: "19:30" },
-      { bookingDate: day, bookingTime: "19:30:00" },
+      { bookingDate: first, bookingTime: "19:30" },
+      {
+        bookingDate: first,
+        bookingTime: "19:30:00",
+        businessDay: first,
+        arrivesAt: "2026-12-23T18:30:00.000Z",
+        untilAt: "2026-12-23T20:30:00.000Z",
+      },
     ],
     [{ tableId: other }, { tableId: other }],
     [{ tableId: null }, { tableId: null }],
