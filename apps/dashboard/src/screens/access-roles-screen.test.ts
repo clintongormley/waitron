@@ -1036,3 +1036,22 @@ it("leaves focus the person moved when the retried list loads", async () => {
   await expect.poll(() => root.querySelector("wt-data-table")!.rows.length).toBe(3);
   expect(root.activeElement).toBe(refresh);
 });
+
+it("lists the first five holders and shows everyone on the role page", async () => {
+  const holderNames = ["Alex", "Bea", "Chris", "Dan", "Emma", "Finn"];
+  const { el } = await mount({
+    listAccessRoles: async () => [
+      roles[0]!,
+      roles[1]!,
+      { ...roles[2]!, holderCount: 6, holderNames },
+    ],
+  });
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  expect(table.shadowRoot!.textContent).toContain("Alex, Bea, Chris, Dan, Emma plus 1 more");
+  table
+    .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="accounts"] .row-activate')!
+    .click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.textContent).toContain(holderNames.join(", "));
+});

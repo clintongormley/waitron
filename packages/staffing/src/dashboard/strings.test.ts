@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { codeMessage, setLocale } from "@waitron/dashboard-kit";
 import { droppedNotice } from "./painter-parts.js";
-import { countWords, holderNames, peopleNeeded, STAFFING_STRINGS, t, tf } from "./strings.js";
+import { countWords, peopleNeeded, STAFFING_STRINGS, t, tf } from "./strings.js";
 
 afterEach(() => setLocale("en"));
 
@@ -23,17 +23,6 @@ describe("staffing strings", () => {
     expect(
       tf("staffing.role.places_unavailable_other", { places: "«Barra» y «Cocina»" }, "es"),
     ).toBe("«Barra» y «Cocina» ya no están disponibles.");
-  });
-
-  it("names the holders, and past the cut-off says how many more", () => {
-    const names = (count: number) => Array.from({ length: count }, (_, index) => `P${index + 1}`);
-    expect(holderNames([], 5, "en")).toBe("No people");
-    expect(holderNames([], 5, "es")).toBe("Sin personas");
-    expect(holderNames(["Ana", "Marc"], 5, "en")).toBe("Ana, Marc");
-    expect(holderNames(names(5), 5, "en")).toBe("P1, P2, P3, P4, P5");
-    expect(holderNames(names(6), 5, "en")).toBe("P1, P2, P3, P4, P5 plus 1 more");
-    expect(holderNames(names(12), 5, "en")).toBe("P1, P2, P3, P4, P5 plus 7 more");
-    expect(holderNames(names(12), 5, "es")).toBe("P1, P2, P3, P4, P5 y 7 más");
   });
 
   it("says how many people a block needs in the singular and the plural", () => {

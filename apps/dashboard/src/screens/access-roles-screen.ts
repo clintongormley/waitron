@@ -12,7 +12,7 @@ import {
   navigationGuardFor,
   UrlStateController,
 } from "@waitron/ui";
-import { invalidFieldsMessage, tableNoMatches } from "@waitron/dashboard-kit";
+import { holderNames, invalidFieldsMessage, tableNoMatches } from "@waitron/dashboard-kit";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
@@ -59,6 +59,10 @@ function roleBadge(qualifier?: string) {
   return qualifier
     ? html`<wt-lozenge part="row-badge" tone="neutral">${qualifier}</wt-lozenge>`
     : nothing;
+}
+
+function peopleCell(role: AccessRole) {
+  return role.holderNames ? holderNames(role.holderNames) : String(role.holderCount);
 }
 
 @customElement("dashboard-access-roles-screen")
@@ -548,8 +552,8 @@ export class AccessRolesScreen extends LitElement {
         key: "people",
         choosable: "shown",
         label: t("access_roles.people"),
-        numeric: true,
-        cell: (role) => String(role.holderCount),
+        numeric: !this.roles.some((role) => role.holderNames),
+        cell: peopleCell,
         sortValue: (role) => role.holderCount,
       },
       {
@@ -606,6 +610,7 @@ export class AccessRolesScreen extends LitElement {
     const nameError =
       this.nameRefusal || (this.#feedback.attempted && !this.name.trim() ? EMPTY_REQUIRED : "");
     const permissions = this.roles.find((r) => r.builtInKey === "admin")!.permissions;
+    const holders = this.roles.find((item) => item.id === role?.id);
     const canChange = !role || this.#canChange(role);
     return html`<div class="editor" data-test="editor">
       <div class="toolbar">
@@ -632,6 +637,7 @@ export class AccessRolesScreen extends LitElement {
       </div>
       <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>
       ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
+      ${holders ? html`<p class="note">${phoneRowLabelled(t("access_roles.people"), holders.holderNames ? holderNames(holders.holderNames, holders.holderCount) : String(holders.holderCount))}</p>` : nothing}
       <form
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-test=save]"))}
         @submit=${(e: Event) => {
@@ -836,7 +842,7 @@ export class AccessRolesScreen extends LitElement {
                   detail: phoneRowJoined(
                     [
                       roleBadge(qualifier),
-                      phoneRowLabelled(t("access_roles.people"), String(role.holderCount)),
+                      phoneRowLabelled(t("access_roles.people"), peopleCell(role)),
                     ],
                     " · ",
                   ),

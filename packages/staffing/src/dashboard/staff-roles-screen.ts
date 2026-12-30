@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
+  holderNames,
   QueryController,
   readFailure,
   codeMessage,
@@ -39,11 +40,11 @@ import type { StaffRolesList } from "../staffing-types.js";
 import type { ListedStaffRole, StaffingArea, StaffRole, StaffingApi } from "./client.js";
 import { staffRoleHref, staffRolesPath } from "./staff-role-address.js";
 import { staffRoleDeleteCopy } from "./staff-role-delete-copy.js";
-import { holderNames, t, tf } from "./strings.js";
+import { t, tf } from "./strings.js";
 import "./staff-role-dialog.js";
 
 /** How many holders' names the People column shows before "plus N more". */
-export const HOLDER_NAMES_SHOWN = 5;
+export { HOLDER_NAMES_SHOWN } from "@waitron/dashboard-kit";
 
 const NO_STAFF_ROLES: readonly ListedStaffRole[] = [];
 
@@ -59,10 +60,7 @@ function worksInCell(role: ListedStaffRole) {
   if (role.worksIn === null)
     return html`<span part="everywhere">${t("staffing.role.everywhere")}</span>`;
   if (role.places.length === 0) return t("staffing.role.no_places");
-  const names = placeLabels(role.places).slice(0, 3).join(", ");
-  return role.places.length <= 3
-    ? names
-    : tf("staffing.role.holders_more", { names, count: String(role.places.length - 3) });
+  return holderNames(placeLabels(role.places), 3);
 }
 
 function nameCell(role: ListedStaffRole) {
@@ -71,7 +69,7 @@ function nameCell(role: ListedStaffRole) {
   >`;
 }
 
-const peopleCell = (role: ListedStaffRole) => holderNames(role.holderNames, HOLDER_NAMES_SHOWN);
+const peopleCell = (role: ListedStaffRole) => holderNames(role.holderNames);
 
 function phoneRow(role: ListedStaffRole) {
   return {

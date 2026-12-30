@@ -18,6 +18,7 @@ export interface AccessRole {
   name: string | null;
   permissions: string[];
   holderCount: number;
+  holderNames?: string[];
 }
 
 export interface PersonSummary {
