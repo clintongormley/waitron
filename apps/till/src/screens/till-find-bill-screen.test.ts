@@ -35,7 +35,7 @@ import {
 } from "../../test/find-bill-fixtures.js";
 import type { TillApi } from "../api/client.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
-import type { TransactionRow } from "../api/find-bill-types.js";
+import type { BillRow, TransactionRow } from "../api/find-bill-types.js";
 import {
   holdPressClock,
   pastEarlyPress,
@@ -45,6 +45,7 @@ import {
 usePressClock();
 const modules = import.meta.glob("./till-find-bill-screen.ts");
 type Screen = HTMLElement & {
+  chooseBookingBill?: (bill: BillRow) => void;
   permissions: string[];
   capabilities: string[];
   equipment: DeviceEquipment | null;
@@ -63,13 +64,18 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-async function mount(source = findBillApi(), language = "en-GB") {
+async function mount(
+  source = findBillApi(),
+  language = "en-GB",
+  chooseBookingBill?: Screen["chooseBookingBill"],
+) {
   const load = modules["./till-find-bill-screen.ts"];
   expect(load, "Find a bill screen").toBeTypeOf("function");
   await load!();
   setLocale(language);
   const mounted = await mountWidget<Screen>("till-find-bill-screen", {
     api: source.api,
+    chooseBookingBill,
     active: true,
   });
   return { ...mounted, ...source };
@@ -702,6 +708,43 @@ it("starts Payments without a status and drops the payment status on returning t
   await ready(el);
   expect(last().type).toBe("open");
   expect(last().status).toBeUndefined();
+});
+
+it("chooses only open bills for a booking through search, date and status changes", async () => {
+  const counter = billRow({ tables: [] });
+  const departed = billRow({
+    workingOrderId: "past",
+    partyId: "old",
+    departedAt: "2026-10-15T13:00:00Z",
+  });
+  const source = findBillApi(async () =>
+    json({
+      ...openPage([counter, departed], [transactionRow()]),
+      upcoming: [upcomingBooking()],
+    }),
+  );
+  const selected = vi.fn();
+  const { el } = await mount(source, "en-GB", selected);
+  const last = () => Object.fromEntries(requests(source.fetcher).at(-1)!.searchParams);
+  const bills = async () =>
+    expect((await ready(el)).map((button) => button.dataset.bill)).toEqual(["bill-1", "past"]);
+  await bills();
+  expect(last()).toMatchObject({ type: "open", preset: "any" });
+  await type(el, "Lucy");
+  await vi.waitFor(() => expect(last()).toMatchObject({ q: "Lucy", type: "open", preset: "any" }));
+  await bills();
+  await choose(el, "yesterday");
+  await bills();
+  expect(last()).toMatchObject({ type: "open", preset: "yesterday" });
+  expect(sheetOf(el, "kind")).toBeNull();
+  expect(sheetOf(el, "status")!.querySelector('[data-choice="paid"]')).toBeNull();
+  await userEvent.click(shown(el)[1]!);
+  expect(selected).toHaveBeenCalledWith(departed);
+  await pick(el, "status", "parked");
+  await bills();
+  expect(last()).toMatchObject({ type: "open", status: "parked", preset: "yesterday" });
+  await userEvent.click(shown(el)[0]!);
+  expect(selected).toHaveBeenLastCalledWith(counter);
 });
 
 it("keeps Ready while searching and drops its status when leaving Bills", async () => {
