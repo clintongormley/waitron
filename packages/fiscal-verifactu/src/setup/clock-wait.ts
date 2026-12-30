@@ -3,11 +3,7 @@ import { formatAbsoluteTime, formatZoneName } from "@waitron/shared";
 import { html, nothing, type ReactiveControllerHost } from "lit";
 import type { HourClockDecision } from "../hour-clock.js";
 import "@waitron/ui/src/components/wt-button.js";
-import {
-  createWaitCountdown,
-  formatRemaining,
-  type WaitCountdown,
-} from "@waitron/ui/src/wait-countdown.js";
+import { createWaitCountdown, formatRemaining, type WaitCountdown } from "./wait-countdown.js";
 import { detailRow } from "./check-venue.js";
 import type { FiscalSetupLocale } from "./strings.js";
 import type { BoxTimeAction, BoxTimeView } from "@waitron/ui/src/components/wt-box-time-dialog.js";
