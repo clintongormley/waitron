@@ -333,7 +333,7 @@ export async function portionEvents(
     const voided =
       event.kind === "dish.cancelled" ? event.voidedQuantities?.get(lineId) : undefined;
     const dish = voided && !voided.recalled && byId.get(lineId);
-    return !binding && !dish
+    return !binding && !voided
       ? []
       : [
           {

@@ -16,12 +16,14 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimalToCents } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
 import { unservedDishes } from "./meal-end.js";
 import { ALL_MODULES, enabledBookingPayments } from "./modules.js";
+import { moveLinesToGroup } from "./order-group-edits.js";
 import { placeGuestGroups } from "./order-group-submission.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { mountTillApi } from "./till-api.js";
@@ -49,6 +51,7 @@ import {
   addSpecDish,
   addSpecDishesToFullMenu,
   makeSpecRowOfTwo,
+  offerOnFullMenu,
   sendSpecDishes,
   sendSpecDraft,
   setupSetMenuSpecVenue,
@@ -70,6 +73,7 @@ let cookie: string;
 let ownerId: string;
 let onFullMenu: Record<SpecDish, string>;
 let tonic: string;
+let wine: string;
 let earlierVersion: string;
 let reasonId: string;
 let house: string;
@@ -88,6 +92,15 @@ useVenueDb({
     earlierVersion = spec.daily.versionId;
     onFullMenu = await addSpecDishesToFullMenu(spec);
     tonic = await addSpecDish(spec, "Tonic", "2.00");
+    const { id } = await inTx(spec.venue, (tx) =>
+      createProduct(tx, {
+        categoryId: null,
+        name: "Wine",
+        pricingUnit: "weight",
+        unitPrice: "10.00",
+      }),
+    );
+    wine = await offerOnFullMenu(spec, id);
     await inTx(spec.venue, async (tx) => {
       reasonId = await reasonIdOf(tx, CANCEL_REASON);
       house = await reasonIdOf(tx, REASONS.house);
@@ -317,8 +330,8 @@ async function payFor(bill: Bill, lineId: string, applied: string) {
   await press("POST", `/api/working-orders/${bill.id}/item-payments`, request);
 }
 
-async function recall(bill: Bill, lineId: string, menuItemId: string) {
-  const { partyId } = bill.seated!;
+async function recall(bill: SeatedBill, lineId: string, menuItemId: string) {
+  const { partyId } = bill.seated;
   const { expectedRevision: expectedBillRevision, expectedEdit } = await seen(bill.id);
   await press("POST", `/api/parties/${partyId}/bills/${bill.id}/recall`, {
     submissionId: crypto.randomUUID(),
@@ -391,7 +404,7 @@ async function sendToTable(ordered: readonly SpecDish[]) {
   await sendSpecDraft(spec, seated.partyId, draft.id, "fire");
   const rows = await specRows(spec, seated.tabId);
   return {
-    bill: { id: seated.tabId },
+    bill: { id: seated.tabId, seated },
     dishes: rows.filter(({ setMenuRole }) => setMenuRole !== "set_menu"),
     menus: rows.filter(({ setMenuRole }) => setMenuRole === "set_menu"),
   };
@@ -404,6 +417,35 @@ interface RowOfTwoCase {
   money: Partial<NewPendingDiscount>[];
   cancelled: number[];
   end: string;
+}
+
+type SeatedBill = Required<Pick<Bill, "id" | "seated">>;
+
+/** Orders half a kilo of wine, held, then moves 0.2 of it to another held course: that part's id. */
+async function holdPartOfWine({ id, seated }: SeatedBill) {
+  const { venue } = spec;
+  const line = { menuItemId: wine, menuVersionId: spec.daily.versionId, quantity: "0.5" };
+  const draft = await saveSetMenuDraft(venue, seated, line);
+  await sendSpecDraft(spec, seated.partyId, draft.id);
+  const whole = (await specRows(spec, id)).find(({ name }) => name === "Wine")!;
+  const command = await commandFor(venue, seated.partyId);
+  await inTx(venue, async (tx) =>
+    moveLinesToGroup(
+      tx,
+      venue.cfg,
+      seated.partyId,
+      [{ lineId: whole.id, quantity: "0.2" }],
+      "new",
+      {
+        ...command,
+        submissionId: crypto.randomUUID(),
+        expectedEdits: [await readBillEditState(tx, id)],
+      },
+    ),
+  );
+  const part = (await specRows(spec, id)).find(({ splitFrom }) => splitFrom === whole.id)!;
+  expect(part).toMatchObject({ quantity: 200, cohortId: null });
+  return part.id;
 }
 
 const WHERE = ["table", "counter"] as const;
@@ -549,6 +591,32 @@ describe("what comes between two ×", () => {
     expect(Object.keys(ends)).toHaveLength(6);
   });
 
+  it("ends the same once part of a measured drink, moved to another course, is recalled", async () => {
+    const ends = [];
+    for (const order of ordersOf([1, 4])) {
+      const { bill, dishes, menus } = await sendToTable([
+        "Soup",
+        "Soup",
+        "Sea bass",
+        "Sea bass",
+        "Hake",
+      ]);
+      expect(menus).toHaveLength(2);
+      for (const [index, amount] of [2000, 900].entries())
+        await give(bill.id, off(menus[index]!.setMenuId!, menus[index]!.id, amount));
+      const part = await holdPartOfWine(bill);
+      await cancel(bill, dishes[order[0]!]!.id);
+      await recall(bill, part, wine);
+      ends.push(await cancel(bill, dishes[order[1]!]!.id));
+      expect((await cancelEvents(bill.id)).map(({ detail }) => detail.recalled)).toEqual([
+        undefined,
+        true,
+        undefined,
+      ]);
+    }
+    expect(ends).toEqual(["33.00", "33.00"]);
+  });
+
   it("puts back a set menu whose line number a drink ordered since has taken", async () => {
     const bill = await sentBill("table");
     const { lineNo } = await rowOf(bill.id, bill.special);
@@ -638,7 +706,7 @@ describe("a change to no dish of a set menu between two ×", () => {
     ["10% off a drink", tenPercentOffDrink, -20],
     ["a second portion of a drink", (bill: Bill) => edit(bill, bill.tonic, { quantity: "2" }), 200],
     ["a drink ordered by the guest", guestOrdersDrink, 200],
-    ["a drink recalled", (bill: Bill) => recall(bill, bill.tonic, tonic), -200],
+    ["a drink recalled", (bill: Bill) => recall(bill as SeatedBill, bill.tonic, tonic), -200],
     ["a drink paid for", (bill: Bill) => payFor(bill, bill.tonic, "2.00"), -200],
     [
       "a drink and a note",
