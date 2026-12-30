@@ -117,7 +117,6 @@ export async function removableDiscounts(tx: Transaction, billId: string) {
   const { rows } = await tx.execute<{ id: string }>(sql`
     select d.id from bill_discounts d left join working_order_lines l on l.id = d.line_id
     where coalesce(d.working_order_id, l.working_order_id) = ${billId}
-      and d.reapplies_adjustment_id is null
       and not ${refundedSinceReopening(billId)}
     order by d.rowid`);
   return rows.map(({ id }) => id);

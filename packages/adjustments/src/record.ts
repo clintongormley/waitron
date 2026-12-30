@@ -99,8 +99,8 @@ export async function recordAdjustment(tx: Transaction, row: NewAdjustment): Pro
 
 /** Records that the record `held` gives again no longer counts, because staff took the discount off or
  * put back the dish it cancelled, a move dropped it or its set menu was gone at the close: an amount
- * of nothing giving that record again. Writes nothing for a discount
- * no receipt had. */
+ * of nothing giving that record again, whose id it answers. Writes nothing, and
+ * answers null, for a discount no receipt had. */
 export async function recordDiscountTakenOff(
   tx: Transaction,
   workingOrderId: string,
@@ -110,10 +110,10 @@ export async function recordDiscountTakenOff(
   >,
   requestedBy: string,
   approvedBy: string | null,
-): Promise<void> {
-  if (held.reappliesAdjustmentId === null) return;
+): Promise<string | null> {
+  if (held.reappliesAdjustmentId === null) return null;
   const nothing = centsToDecimal(0);
-  await recordAdjustment(tx, {
+  return recordAdjustment(tx, {
     workingOrderId,
     line: null,
     quantity: null,

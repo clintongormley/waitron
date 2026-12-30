@@ -29,6 +29,7 @@ import {
   send,
   statusOf,
   strandedPending,
+  withSimplifiedInvoiceLimit,
   type Answer,
 } from "./testing/bill-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
@@ -632,6 +633,35 @@ describe("a put-back is refused", () => {
     ok(await putBack(bill.tabId, bill.recordId));
   });
 
+  it("for a receipt's discount too, while a card refund waits and once it is made at a finished table", async () => {
+    const bill = await reopened([WINE, "Croquettes"], {
+      before: ({ tabId }) => steps.discountDish(tabId, WINE, "4.00"),
+    });
+    const removeOwn = async () =>
+      till(
+        "DELETE",
+        `/api/working-orders/${bill.tabId}/discounts/${discountId}`,
+        await seenNow(bill.tabId),
+      );
+    const discountId = (await everything(bill.tabId)).discounts[0]!.id;
+    ok(await removeOwn());
+    await takeOff(bill.tabId, "Croquettes");
+    const [entry] = await takenOff(bill.tabId);
+    const off = { ...bill, recordId: entry!.recordId };
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "timeout" } });
+    ok(await steps.refund(bill.tabId, bill.cardId, "2.00", { overpaid: true }));
+    await expectRefused(off, {}, "bill.refund_in_progress");
+    venue.db.run(sql`update refunds set state = 'failed', failed_at = ${new Date().toISOString()}
+      where state = 'pending'`);
+    ok(await putBack(bill.tabId, off.recordId));
+    expect((await reopening(bill.tabId)).removable).toEqual([discountId]);
+
+    ok(await steps.refund(bill.tabId, bill.cardId, "2.00", { overpaid: true }));
+
+    expect((await reopening(bill.tabId)).removable).toEqual([]);
+    expect(await removeOwn()).toMatchObject({ json: { code: "working_order.out_of_date" } });
+  });
+
   it("while a card payment waits", async () => {
     const bill = await wineOff({ finished: false });
     await strandedPending(venue, bill.tabId, 100);
@@ -687,5 +717,22 @@ describe("a put-back is refused", () => {
     expect(await everything(bill.tabId)).toEqual(after);
     expect(await billRevisionOf(venue, bill.tabId)).toBe(first.revision);
     await expectRefused(bill, {}, "management.request_invalid");
+  });
+
+  it("once the bill would then pass the simplified invoice limit", async () => {
+    const bill = await wineOff({ finished: false });
+    await addCroquettesWithBeer(bill, "2");
+    const press = (limit: string) =>
+      withSimplifiedInvoiceLimit(venue, limit, async (app) =>
+        send(app, venue.cookie, "POST", putBackPath(bill.tabId, bill.recordId), {
+          ...(await seenNow(bill.tabId)),
+        }),
+      );
+    const before = await everything(bill.tabId);
+    expect(await press("62.99")).toMatchObject({
+      json: { code: "sale.total_exceeds_simplified_limit" },
+    });
+    expect(await everything(bill.tabId)).toEqual(before);
+    ok(await press("63.00"));
   });
 });

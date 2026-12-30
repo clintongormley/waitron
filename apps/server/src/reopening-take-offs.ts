@@ -29,6 +29,7 @@ import { money } from "./bill-allocation.js";
 import { receiptDishesAmong } from "./kept-cancelled-dishes.js";
 import type { CurrentOrderExtra } from "./order-group-reads.js";
 import { canonicalJson } from "./parties.js";
+import { dishesToRelease, type DiscountBefore } from "./reopening-discount-take-off.js";
 import { readStaffDishUnits, type StaffUnit } from "./staff-unit-names.js";
 
 interface TakenOffBase {
@@ -73,7 +74,7 @@ interface RowChange<T> {
   now: Partial<T> | null;
 }
 
-interface BillChange {
+export interface BillChange {
   lines: RowChange<Line>[];
   cancellations: RowChange<Cancellation>[];
   tickets: RowChange<Ticket>[];
@@ -294,12 +295,16 @@ export async function recordTakeOff(
       setMenusExact: { was: before.setMenusExact, now: after.setMenusExact },
     },
   };
-  await tx.insert(reopeningTakeOffs).values({
-    recordId,
-    reopeningId: taking.reopeningId,
-    before: kept,
-    canPutBack: taking.canPutBack,
-  });
+  const { reopeningId, canPutBack } = taking;
+  await keepTakeOff(tx, recordId, { reopeningId, before: kept, canPutBack });
+}
+
+export async function keepTakeOff(
+  tx: Transaction,
+  recordId: string,
+  kept: { reopeningId: string; before: DishBefore | DiscountBefore; canPutBack: boolean },
+): Promise<void> {
+  await tx.insert(reopeningTakeOffs).values({ recordId, ...kept });
 }
 
 /** Whether money was refunded on `billId` since it was reopened: putting back what was taken off
@@ -318,7 +323,7 @@ export function refundedSinceReopening(billId: string) {
 export async function readTakeOffs(
   tx: Transaction,
   billId: string,
-): Promise<{ shown: TakenOff; change: BillChange }[]> {
+): Promise<{ shown: TakenOff; before: DishBefore | DiscountBefore }[]> {
   const rows = await tx
     .select({
       recordId: reopeningTakeOffs.recordId,
@@ -343,20 +348,27 @@ export async function readTakeOffs(
     .orderBy(sql`${reopeningTakeOffs}.rowid`);
   if (rows.length === 0) return [];
   const current = await readBillRows(tx, billId);
-  return rows.map((row) => {
-    const { shown, change } = row.before as DishBefore;
-    return {
-      shown: {
-        recordId: row.recordId,
-        kind: "dish",
-        amount: money(centsToDecimal(row.reduction)),
-        reasonName: row.reasonName,
-        canPutBack: row.canPutBack && row.barred === 0 && restorable(current, change),
-        ...shown,
-      },
-      change,
-    };
-  });
+  const takenOff: Awaited<ReturnType<typeof readTakeOffs>> = [];
+  for (const row of rows) {
+    const { recordId, reasonName } = row;
+    const before = row.before as DishBefore | DiscountBefore;
+    const may = row.canPutBack && row.barred === 0;
+    if (before.kind === "discount") {
+      const { kind, discount } = before;
+      const canPutBack = may && (await dishesToRelease(tx, billId, before)) !== null;
+      const amount = discount.takes;
+      takenOff.push({
+        shown: { recordId, kind, amount, reasonName, canPutBack, discount },
+        before,
+      });
+      continue;
+    }
+    const { kind, shown, change } = before;
+    const canPutBack = may && restorable(current, change);
+    const amount = money(centsToDecimal(row.reduction));
+    takenOff.push({ shown: { recordId, kind, amount, reasonName, canPutBack, ...shown }, before });
+  }
+  return takenOff;
 }
 
 /** Whether every row the take-off changed is as it left it, and no dish that would change set menu,
