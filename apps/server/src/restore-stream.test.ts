@@ -2263,7 +2263,9 @@ describe("restoreFromStream (the command line's whole path)", () => {
     const restoreGeneration = async (args: RestoreGenerationArgs) => {
       await copyFixture(args);
       const copy = new DatabaseSync(args.outPath);
-      copy.prepare("insert into deployment values (1, ?, 0)").run(stamp);
+      copy
+        .prepare("insert into deployment (id, environment, stamped_at) values (1, ?, 0)")
+        .run(stamp);
       copy.close();
     };
     const deps = await prepareDeps(await bucket(), { restoreGeneration });
