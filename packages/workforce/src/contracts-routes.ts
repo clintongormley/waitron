@@ -3,6 +3,7 @@ import { authorizeManager } from "@waitron/identity";
 import type { ModuleRoutes } from "@waitron/module";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { readContracts, readPersonContracts, savePersonContracts } from "./contracts.js";
 import { setBreakRule, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import {
   createRuleProfile,
@@ -14,12 +15,18 @@ import "./errors.js";
 
 const profiles = "/management-api/rule-profiles";
 const profilePath = "/management-api/rule-profiles/:id";
+const contracts = "/management-api/contracts";
+const contractPath = "/management-api/contracts/:personId";
 const run = createErrorBoundary(
   {
     "management_session.required": 401,
     "management_session.expired": 401,
     "person.suspended": 403,
     "authorization.not_permitted": 403,
+    "person.not_found": 404,
+    "contract.changed": 409,
+    "contract.overlaps": 409,
+    "contract.started": 409,
     "rule_profile.changed": 409,
     "rule_profile.in_use": 409,
     "rule_profile.name_taken": 409,
@@ -42,6 +49,29 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
         return action(tx, authorizedBy);
       });
 
+    app.get(contracts, (c) =>
+      run(c, log, async () => c.json(await manage(requireManagementSession(c), readContracts))),
+    );
+    app.get(contractPath, (c) =>
+      run(c, log, async () =>
+        c.json(
+          await manage(requireManagementSession(c), (tx) =>
+            readPersonContracts(tx, c.req.param("personId")),
+          ),
+        ),
+      ),
+    );
+    app.put(contractPath, (c) =>
+      run(c, log, async () => {
+        const session = requireManagementSession(c);
+        const body = await readJsonBody<Record<string, unknown>>(c);
+        return c.json(
+          await manage(session, (tx, managerId) =>
+            savePersonContracts(tx, managerId, c.req.param("personId"), body),
+          ),
+        );
+      }),
+    );
     app.get(profiles, (c) =>
       run(c, log, async () => c.json(await manage(requireManagementSession(c), readRuleProfiles))),
     );

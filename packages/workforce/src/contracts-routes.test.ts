@@ -6,30 +6,31 @@ import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WORKFORCE_SETTINGS } from "./pay-periods.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
-const base = "/management-api/rule-profiles";
+const api = "/management-api";
+const base = api + "/rule-profiles";
 
 describe.each(["staff", "supervisor"] as const)("%s without schedule.manage", (role) => {
   it.each([
-    ["GET", ""],
-    ["POST", ""],
-    ["PUT", "/venue-rules"],
-    ["PUT", "/floor"],
-    ["DELETE", "/floor"],
-  ])(
-    "requires a management session and schedule management for %s /rule-profiles%s",
-    async (method, suffix) => {
-      const { app, cookie } = await routed(suite.db, role);
-      const url = base + suffix;
-      const body = method === "PUT" || method === "POST" ? "{}" : undefined;
-      const anonymous = await app.request(url, { method, body });
-      const staff = await app.request(url, {
-        method,
-        body,
-        headers: { cookie, "content-type": "application/json" },
-      });
-      expect([anonymous.status, staff.status]).toEqual([401, 403]);
-    },
-  );
+    ["GET", "/rule-profiles"],
+    ["POST", "/rule-profiles"],
+    ["PUT", "/rule-profiles/venue-rules"],
+    ["PUT", "/rule-profiles/floor"],
+    ["DELETE", "/rule-profiles/floor"],
+    ["GET", "/contracts"],
+    ["GET", "/contracts/ana"],
+    ["PUT", "/contracts/ana"],
+  ])("requires a management session and schedule management for %s %s", async (method, suffix) => {
+    const { app, cookie } = await routed(suite.db, role);
+    const url = api + suffix;
+    const body = method === "PUT" || method === "POST" ? "{}" : undefined;
+    const anonymous = await app.request(url, { method, body });
+    const staff = await app.request(url, {
+      method,
+      body,
+      headers: { cookie, "content-type": "application/json" },
+    });
+    expect([anonymous.status, staff.status]).toEqual([401, 403]);
+  });
 });
 
 it("saves the break once and refuses an older edit without overwriting it", async () => {

@@ -13,6 +13,18 @@ const day = [...record, "shifts", "roster_versions"] as const;
 const hours = [...record, "pay_period_settings", "settings.workforce", "taxpayer"] as const;
 
 export const QUERY_DEPENDENCIES = {
+  contracts: [
+    "persons",
+    "employments",
+    "employment_terms",
+    "contract_revisions",
+    "rule_profiles",
+    "rule_profile_versions",
+    "taxpayer",
+    "settings.business_day",
+    "settings.venue",
+    "day_cutover_changes",
+  ],
   "rule-profiles": [
     "rule_profiles",
     "rule_profile_versions",

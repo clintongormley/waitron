@@ -1,0 +1,420 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
+import { CORE_MIGRATIONS, newId } from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { routed } from "../test/contracts.js";
+import type { ContractDraft } from "./contracts.js";
+import { WORKFORCE_MIGRATIONS } from "./migrations.js";
+import { employments } from "./schema/employments.js";
+import { employmentTerms, ruleProfiles, ruleProfileVersions } from "./schema/work-rules.js";
+
+const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
+const TODAY = "2026-12-30";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${TODAY}T14:00:00Z`));
+});
+afterEach(() => void vi.useRealTimers());
+
+type Terms = ContractDraft["terms"][number];
+const terms = (startsOn: string, values: Partial<Terms> = {}): Terms => ({
+  id: null,
+  startsOn,
+  fullTime: false,
+  minutesPerWeek: 1800,
+  profileId: null,
+  differences: {},
+  ...values,
+});
+const contract = (
+  startDate: string,
+  endDate: string | null = null,
+  rows = [terms(startDate)],
+): ContractDraft => ({ id: null, startDate, endDate, terms: rows });
+
+async function worker(displayName: string, status?: "pending" | "suspended") {
+  const [person] = await seedPersons(suite.db, { displayName, pinHash: "scrypt$00$00", status });
+  return person!.id;
+}
+
+async function floorProfile() {
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Floor", nameFolded: "floor" })
+    .returning();
+  const [version] = await suite.db
+    .insert(ruleProfileVersions)
+    .values({
+      profileId: profile!.id,
+      startsOn: "0001-01-01",
+      figures: NEUTRAL_WORK_RULES.profileStart,
+    })
+    .returning();
+  return { id: profile!.id, versionId: version!.id };
+}
+
+interface Window {
+  today: string;
+  person: { personId: string; name: string; status: string };
+  revision: number;
+  contracts: (ContractDraft & { id: string })[];
+  profiles: { id: string; name: string; versions: unknown[] }[];
+}
+
+async function manager() {
+  const { app, cookie } = await routed(suite.db, "manager");
+  const request = (method: string, suffix: string, body?: unknown) =>
+    app.request("/management-api/contracts" + suffix, {
+      method,
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const ana = await worker("Ana");
+  const read = async (personId = ana) => {
+    const response = await request("GET", "/" + personId);
+    expect(response.status).toBe(200);
+    return (await response.json()) as Window;
+  };
+  const save = (revision: number, contracts: unknown, personId = ana) =>
+    request("PUT", "/" + personId, { revision, contracts });
+  const refusal = async (response: Response) => {
+    const { error } = (await response.json()) as { error: { code: string; params: unknown } };
+    return { status: response.status, code: error.code, params: error.params };
+  };
+  return {
+    ana,
+    request,
+    read,
+    save,
+    refusal,
+    /** Saves the first set of a person's contracts and answers it as it is then read. */
+    async start(contracts: ContractDraft[], personId = ana) {
+      expect((await save(0, contracts, personId)).status).toBe(200);
+      return (await read(personId)).contracts;
+    },
+    async refused(revision: number, contracts: unknown) {
+      const before = await read();
+      const answer = await refusal(await save(revision, contracts));
+      expect(await read()).toEqual(before);
+      return answer;
+    },
+  };
+}
+
+const invalid = (field: string) => ({ status: 400, code: "contract.invalid", params: { field } });
+
+it.each([2250, 2265, 0])("saves and reads %i minutes a week", async (minutesPerWeek) => {
+  const { ana, read, save } = await manager();
+  const profile = await floorProfile();
+  expect(await read()).toEqual({
+    today: TODAY,
+    person: { personId: ana, name: "Ana", status: "active" },
+    revision: 0,
+    contracts: [],
+    profiles: [
+      {
+        id: profile.id,
+        name: "Floor",
+        revision: 1,
+        versions: [
+          {
+            id: profile.versionId,
+            startsOn: "0001-01-01",
+            figures: NEUTRAL_WORK_RULES.profileStart,
+          },
+        ],
+      },
+    ],
+  });
+  const values = {
+    fullTime: true,
+    minutesPerWeek,
+    profileId: profile.id,
+    differences: { minRestMinutes: 600, maxDayMinutes: null },
+  };
+  const draft = contract("2026-01-01", "2027-06-30", [terms("2026-01-01", values)]);
+  const saved = await save(0, [draft]);
+  expect([saved.status, await saved.json()]).toEqual([200, { revision: 1 }]);
+  const after = await read();
+  expect(after.revision).toBe(1);
+  expect(after.contracts).toEqual([
+    {
+      id: expect.any(String),
+      startDate: "2026-01-01",
+      endDate: "2027-06-30",
+      terms: [{ id: expect.any(String), startsOn: "2026-01-01", ...values }],
+    },
+  ]);
+});
+
+const bad = (values: Record<string, unknown>) => [{ ...contract("2026-01-01"), ...values }];
+const badTerms = (values: Record<string, unknown>) =>
+  bad({ terms: [{ ...terms("2026-01-01"), ...values }] });
+it.each<[string, unknown]>([
+  ["contracts", undefined],
+  ["contracts", [null]],
+  ["id", bad({ id: undefined })],
+  ["startDate", bad({ startDate: undefined })],
+  ["startDate", bad({ startDate: "2026-02-30" })],
+  ["endDate", bad({ endDate: undefined })],
+  ["endDate", bad({ endDate: "2025-12-31" })],
+  ["terms", bad({ terms: null })],
+  ["terms", bad({ terms: [] })],
+  ["terms", bad({ terms: [null] })],
+  ["id", badTerms({ id: undefined })],
+  ["startsOn", badTerms({ startsOn: "2026-01-02" })],
+  ["startsOn", bad({ terms: [terms("2026-01-01"), terms("2026-01-01")] })],
+  ["startsOn", bad({ terms: [terms("2026-01-01"), terms("2026-02-30")] })],
+  ["startsOn", bad({ endDate: "2026-01-31", terms: [terms("2026-01-01"), terms("2026-02-01")] })],
+  ["fullTime", badTerms({ fullTime: 1 })],
+  ["minutesPerWeek", badTerms({ minutesPerWeek: 2250.5 })],
+  ["minutesPerWeek", badTerms({ minutesPerWeek: -30 })],
+  ["minutesPerWeek", badTerms({ minutesPerWeek: 10_081 })],
+  ["minutesPerWeek", badTerms({ minutesPerWeek: null })],
+  ["profileId", badTerms({ profileId: undefined })],
+  ["profileId", badTerms({ profileId: "not-a-profile" })],
+])("refuses a wrong %s and saves nothing: %j", async (field, contracts) => {
+  const { refused } = await manager();
+  expect(await refused(0, contracts)).toEqual(invalid(field));
+});
+
+it("refuses differing rules that are missing or not a figure", async () => {
+  const { refused } = await manager();
+  const answer = { status: 400, code: "work_rules.invalid" };
+  expect(await refused(0, badTerms({ differences: undefined }))).toEqual({
+    ...answer,
+    params: { field: "differences" },
+  });
+  expect(await refused(0, badTerms({ differences: { minRestMinutes: -1 } }))).toEqual({
+    ...answer,
+    params: { field: "minRestMinutes" },
+  });
+});
+
+it("refuses two contracts that share a day, naming the other one's dates", async () => {
+  const { start, refused, save, read } = await manager();
+  const [first] = await start([contract("2026-01-01", "2026-01-31")]);
+  expect(await refused(1, [first, contract("2026-01-31")])).toEqual({
+    status: 409,
+    code: "contract.overlaps",
+    params: { startDate: "2026-01-01", endDate: "2026-01-31" },
+  });
+  expect((await save(1, [contract("2026-02-01"), first])).status).toBe(200);
+  const both = (await read()).contracts;
+  expect(both.map(({ startDate }) => startDate)).toEqual(["2026-01-01", "2026-02-01"]);
+  expect(await refused(2, [{ ...both[0]!, endDate: null }, both[1]])).toEqual({
+    status: 409,
+    code: "contract.overlaps",
+    params: { startDate: "2026-02-01", endDate: null },
+  });
+});
+
+it("keeps a contract from the day it starts, and removes one that starts tomorrow", async () => {
+  const { start, refused, save, read } = await manager();
+  const [current, next] = await start([contract(TODAY, TODAY), contract("2026-12-31")]);
+  expect(await refused(1, [next])).toEqual({ status: 409, code: "contract.started", params: {} });
+  expect((await save(1, [current])).status).toBe(200);
+  expect((await read()).contracts).toEqual([current]);
+});
+
+it("refuses a save made from an older reading and changes nothing", async () => {
+  const { start, refused, save, read } = await manager();
+  const [saved] = await start([contract("2026-01-01")]);
+  expect((await save(1, [{ ...saved, endDate: "2027-01-31" }])).status).toBe(200);
+  expect(await refused(1, [{ ...saved, endDate: "2027-03-31" }])).toEqual({
+    status: 409,
+    code: "contract.changed",
+    params: {},
+  });
+  expect(await read()).toMatchObject({ revision: 2, contracts: [{ endDate: "2027-01-31" }] });
+});
+
+it("accepts one of two saves made at the same moment", async () => {
+  const { save, read } = await manager();
+  const answers = await Promise.all([
+    save(0, [contract("2026-01-01")]),
+    save(0, [contract("2026-02-01")]),
+  ]);
+  expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+  const { revision, contracts } = await read();
+  expect([revision, contracts.length]).toEqual([1, 1]);
+});
+
+const three = () =>
+  contract("2026-01-01", null, [
+    terms("2026-01-01", { minutesPerWeek: 2400 }),
+    terms("2026-03-01", { minutesPerWeek: 1200 }),
+    terms("2027-02-01", { minutesPerWeek: 2160 }),
+  ]);
+
+it("corrects terms that have started but keeps every one and its day", async () => {
+  const { start, refused, save, read } = await manager();
+  const [saved] = await start([three()]);
+  const [first, second, planned] = saved!.terms;
+  const started = { status: 409, code: "contract.started", params: {} };
+  const having = (...rows: unknown[]) => [{ ...saved, terms: rows }];
+  expect(await refused(1, having(first, planned))).toEqual(started);
+  expect(await refused(1, having({ ...second, startsOn: "2026-01-01" }, planned))).toEqual(started);
+  expect(await refused(1, having({ ...first, id: null }, second, planned))).toEqual(started);
+  expect(await refused(1, having(first, { ...second, startsOn: "2026-04-01" }, planned))).toEqual(
+    invalid("startsOn"),
+  );
+  expect(await refused(1, having(first, second, second))).toEqual(invalid("id"));
+  const corrected = { ...second, minutesPerWeek: 1440, fullTime: true };
+  expect((await save(1, having(first, corrected, planned))).status).toBe(200);
+  expect((await read()).contracts).toEqual([{ ...saved, terms: [first, corrected, planned] }]);
+});
+
+it("replaces a planned change on its own day and adds one for days already past", async () => {
+  const { start, save, read } = await manager();
+  const [saved] = await start([three()]);
+  const [first, second, planned] = saved!.terms;
+  const rows = [
+    first,
+    second,
+    terms("2026-12-15", { minutesPerWeek: 900 }),
+    { ...planned!, id: null, minutesPerWeek: 600 },
+  ];
+  expect((await save(1, [{ ...saved, terms: rows }])).status).toBe(200);
+  const after = (await read()).contracts[0]!.terms;
+  expect(after.map((row) => [row.startsOn, row.minutesPerWeek])).toEqual([
+    ["2026-01-01", 2400],
+    ["2026-03-01", 1200],
+    ["2026-12-15", 900],
+    ["2027-02-01", 600],
+  ]);
+  expect(after.slice(0, 2)).toEqual([first, second]);
+});
+
+it.each<[string, number[]]>([
+  ["2025-11-01", [2400, 1200, 2160]],
+  ["2026-02-28", [2400, 1200, 2160]],
+  ["2026-03-01", [1200, 2160]],
+  ["2026-04-01", [1200, 2160]],
+])("moves the start to %s and drops only terms that ended before it", async (day, hours) => {
+  const { start, refused, save, read } = await manager();
+  const [saved] = await start([three()]);
+  const kept = saved!.terms.slice(-hours.length);
+  const moved = { ...saved!, startDate: day, terms: [{ ...kept[0]!, startsOn: day }] };
+  moved.terms.push(...kept.slice(1));
+  const tooFew = { ...moved, terms: [{ ...kept[1]!, startsOn: day }, ...kept.slice(2)] };
+  expect((await refused(1, [tooFew])).code).toBe("contract.started");
+  expect((await save(1, [moved])).status).toBe(200);
+  const after = (await read()).contracts;
+  expect(after).toEqual([moved]);
+  expect(after[0]!.terms.map((row) => row.minutesPerWeek)).toEqual(hours);
+});
+
+it("ends a contract before terms that had started, and drops them", async () => {
+  const { start, refused, save, read } = await manager();
+  const [saved] = await start([three()]);
+  const [first, second] = saved!.terms;
+  const lastDay = { ...saved!, endDate: "2026-03-01", terms: [first] };
+  expect((await refused(1, [lastDay])).code).toBe("contract.started");
+  expect(await refused(1, [{ ...saved, endDate: "2026-02-28", terms: [first, second] }])).toEqual(
+    invalid("startsOn"),
+  );
+  const ended = { ...saved!, endDate: "2026-02-28", terms: [first] };
+  expect((await save(1, [ended])).status).toBe(200);
+  expect((await read()).contracts).toEqual([ended]);
+});
+
+it("never touches another person's contract or terms", async () => {
+  const { start, refused, read, save, refusal } = await manager();
+  const ben = await worker("Ben");
+  const [his] = await start([contract("2026-01-01")], ben);
+  const [hers] = await start([contract("2026-01-01")]);
+  const hisTerms = { ...his!.terms[0]!, minutesPerWeek: 60 };
+  for (const contracts of [
+    [his],
+    [hers, { ...contract("2027-01-01"), id: his!.id }],
+    [{ ...hers, terms: [hisTerms] }],
+    [{ ...contract("2025-01-01", "2025-12-31"), terms: [{ ...hisTerms, startsOn: "2025-01-01" }] }],
+    [hers, hers],
+  ])
+    expect(await refused(1, contracts)).toEqual(invalid("id"));
+  expect((await read(ben)).contracts).toEqual([his]);
+  expect(await refusal(await save(0, [], newId()))).toMatchObject({
+    status: 404,
+    code: "person.not_found",
+  });
+});
+
+it("keeps the differing rules the window does not show yet", async () => {
+  const { start, save, read } = await manager();
+  const [saved] = await start([contract("2026-01-01")]);
+  const first = saved!.terms[0]!;
+  await suite.db
+    .update(employmentTerms)
+    .set({ differences: { holidayDays: 35, minRestMinutes: 600 } })
+    .where(eq(employmentTerms.id, first.id!));
+  const rows = [
+    { ...first, differences: { maxDayMinutes: 480, holidayDays: 99 } },
+    terms("2027-01-01", { differences: { maxWeekMinutes: null } }),
+  ];
+  expect((await save(1, [{ ...saved, terms: rows }])).status).toBe(200);
+  expect((await read()).contracts[0]!.terms.map((row) => row.differences)).toEqual([
+    { holidayDays: 35, maxDayMinutes: 480 },
+    { holidayDays: 35, maxWeekMinutes: null },
+  ]);
+});
+
+it("lists active and invited people by name with their contracts", async () => {
+  const { ana, request, start, read, save } = await manager();
+  const zoe = await worker("Zoe", "pending");
+  const sam = await worker("Sam", "suspended");
+  const profile = await floorProfile();
+  const contracts = await start([contract("2026-01-01")]);
+  const [his] = await start([contract("2026-01-01")], sam);
+  const list = await request("GET", "");
+  expect(list.status).toBe(200);
+  expect(await list.json()).toEqual({
+    today: TODAY,
+    people: [
+      { personId: ana, name: "Ana", status: "active", contracts },
+      { personId: zoe, name: "Zoe", status: "pending", contracts: [] },
+      { personId: expect.any(String), name: "manager", status: "active", contracts: [] },
+    ],
+    profiles: [{ id: profile.id, name: "Floor" }],
+  });
+  expect((await save(1, [{ ...his, endDate: TODAY }], sam)).status).toBe(200);
+  expect(await read(sam)).toMatchObject({
+    person: { personId: sam, name: "Sam", status: "suspended" },
+    contracts: [{ id: his!.id, endDate: TODAY }],
+  });
+  expect((await request("GET", "/" + newId())).status).toBe(404);
+});
+
+it("takes the business day, not the calendar day, as today", async () => {
+  vi.setSystemTime(new Date("2026-12-31T01:00:00Z"));
+  const { read } = await manager();
+  expect((await read()).today).toBe(TODAY);
+});
+
+it("keeps today's weekly hours where the rota and the monthly closing still read them", async () => {
+  const { start, save } = await manager();
+  const stored = () =>
+    suite.db
+      .select({
+        minutes: employments.contractedMinutesPerWeek,
+        type: employments.contractType,
+      })
+      .from(employments)
+      .orderBy(sql`${employments.startDate}`);
+  const [saved] = await start([three()]);
+  expect(await stored()).toEqual([{ minutes: 1200, type: "part_time" }]);
+  const ended = {
+    ...saved,
+    endDate: "2026-02-28",
+    terms: [{ ...saved!.terms[0], fullTime: true }],
+  };
+  const next = contract("2027-01-01", null, [terms("2027-01-01", { minutesPerWeek: 300 })]);
+  expect((await save(1, [ended, next])).status).toBe(200);
+  expect(await stored()).toEqual([
+    { minutes: 2400, type: "full_time" },
+    { minutes: 300, type: "part_time" },
+  ]);
+});

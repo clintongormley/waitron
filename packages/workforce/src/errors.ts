@@ -16,6 +16,11 @@ declare module "@waitron/shared" {
     "pay_period.invalid": { reason: string };
     /** A profile's figures or a person's differences; an inner field is dotted (`split.allowed`). */
     "work_rules.invalid": { field: string };
+    /** Another save of this person's contracts came first. */
+    "contract.changed": Record<string, never>;
+    /** A contract, or terms still inside its dates, was left out after its first day. */
+    "contract.started": Record<string, never>;
+    "contract.invalid": { field: string };
     "rule_profile.name_taken": Record<string, never>;
     "rule_profile.in_use": { people: number };
     "rule_profile.not_found": Record<string, never>;
