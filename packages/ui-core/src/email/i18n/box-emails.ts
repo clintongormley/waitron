@@ -418,7 +418,7 @@ export const BACKUP_DOWNLOADED_EMAIL_WORDS = {
 export const WAITING_FOR_SPARE_EMAIL_WORDS = {
   en: {
     subject: "{venue}: the main box is not selling",
-    text: 'The main box, {main}, has been waiting since {since} for an answer from the spare box, {spare}. Until it knows whether the spare box has taken over, it records no sales and sends nothing to the tax agency. It asks again every 15 seconds, and starts selling by itself once the spare box answers that it has not taken over. If the spare box is switched off, an administrator can choose "{action}" on {main}\'s own page.',
+    text: "The main box, {main}, has been waiting since {since} for an answer from the spare box, {spare}. Until it knows whether the spare box has taken over, it records no sales and sends nothing to the tax agency. It asks again every 15 seconds, and starts selling by itself once the spare box answers that it has not taken over. If the spare box is switched off, an administrator can choose “{action}” on {main}'s own page.",
   },
   "ca-ES": {
     subject: "{venue}: el servidor principal no està fent vendes",

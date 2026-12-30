@@ -159,7 +159,7 @@ Si hi ha un servidor de reserva, este instal·la primer la versió nova. El prin
 la instal·la a la nit, quan el de reserva ja la té. Si un dels dos servidors mostra la
 pàgina de recuperació, la versió reparada no s’instal·la sola. Si el servidor de reserva falla en els pocs
 minuts en què el principal canvia de versió, pot ser que al matí el principal encara l’espere i no
-venga. Al cap de deu minuts, el servidor envia un correu als responsables, si el restaurant té el seu propi
+venga. Al cap de deu minuts, el servidor principal envia un correu als responsables, si el restaurant té el seu propi
 servidor de correu. Torna a vendre a soles quan el de reserva respon. Si el de reserva està apagat, la
 pàgina del principal permet a un administrador triar
 [**Pren el relleu com a servidor principal**](servers.md#carry-on).
@@ -500,6 +500,10 @@ estos casos.
 - Queden uns 2 GB lliures o menys després d’eliminar les còpies antigues que pot eliminar.
 - El disc està ple i no es pot guardar res.
 - El rellotge marca una data anterior al 28 d’octubre de 2024 i no es poden registrar vendes.
+- En arrancar, el servidor principal fa deu minuts que espera una resposta del servidor de reserva i
+  no fa vendes ([per què espera](servers.md#waiting)). Necessites un servidor de correu propi per a rebre
+  este avís. Ho torna a provar cada minut fins que el correu ix o s’acaba l’espera. Si es reinicia
+  mentres espera, pots tornar a rebre’l.
 - El servidor ha ajustat el rellotge o ho ha intentat sense poder confirmar el canvi.
 - Ha eliminat còpies antigues per a fer espai.
 - No s’ha fet una còpia per falta d’espai.
@@ -531,8 +535,8 @@ o rellotge, o mentres encara no hi ha espai per a una còpia, pots tornar a rebr
 
 Un servidor connectat a Cloud i sense servidor de correu propi pot enviar
 avisos de poc espai, còpies, actualitzacions que han tornat a la versió anterior i
-correccions de l’hora. Per a rebre els de factures que poden faltar a l’Agència Tributària, de disc ple
-o de rellotge inutilitzable, configura el teu servidor a **Sistema → Correu electrònic**.
+correccions de l’hora. Per a rebre els de factures que poden faltar a l’Agència Tributària, de disc ple,
+de rellotge inutilitzable o d’un servidor principal que espera el de reserva, configura el teu servidor a **Sistema → Correu electrònic**.
 
 Cada ajust del rellotge té el seu correu. Si se’n fa un altre en menys d’un minut, el primer
 avís queda resolt. Una vegada resolt, si el servidor de correu rebutja definitivament l’adreça

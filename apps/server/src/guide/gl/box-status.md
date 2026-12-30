@@ -155,7 +155,7 @@ Se hai un servidor de reserva, este instala primeiro a versión nova. O principa
 instálaa pola noite, cando o de reserva xa a ten. Se un dos dous servidores amosa a
 páxina de recuperación, a versión reparada non se instala soa. Se o servidor de reserva falla nos poucos
 minutos en que o principal cambia de versión, pode que pola mañá o principal aínda agarde por el e non
-venda. Aos dez minutos, o servidor envía un correo aos responsables, se o restaurante ten o seu propio
+venda. Aos dez minutos, o servidor principal envía un correo aos responsables, se o restaurante ten o seu propio
 servidor de correo. Volve vender por si só en canto o de reserva responde. Se o de reserva está apagado, a
 páxina do principal permite que un administrador escolla
 [**Toma o relevo como servidor principal**](servers.md#carry-on).
@@ -465,6 +465,10 @@ O servidor envía un correo a quen ten **Xestiona as copias de seguridade, as ac
 - Quedan uns 2 GB libres ou menos despois de eliminar as copias antigas que pode eliminar.
 - O disco está cheo e non se pode gardar nada.
 - O reloxo marca unha data anterior ao 28 de outubro de 2024 e non se pode rexistrar ningunha venda.
+- Ao arrancar, o servidor principal leva dez minutos agardando unha resposta do servidor de reserva e
+  non fai vendas ([por que agarda](servers.md#waiting)). Precisas un servidor de correo propio para recibir
+  este aviso. Volve tentalo cada minuto ata que o correo sae ou remata a espera. Se se reinicia mentres
+  agarda, podes recibilo outra vez.
 - O servidor axustou o reloxo ou tentouno e non puido confirmar o cambio.
 - Eliminou copias antigas para facer sitio.
 - Non se fixo unha copia por falta de espazo.
@@ -494,7 +498,8 @@ haber espazo para unha copia, podes recibir o mesmo correo outra vez.
 
 Un servidor conectado a Cloud e sen servidor de correo propio pode enviar avisos de
 pouco espazo, copias de seguridade, actualizacións desfeitas e correccións do reloxo. Para recibir
-avisos de facturas que poden faltar na Axencia Tributaria, de disco cheo ou dun reloxo que impide vender,
+avisos de facturas que poden faltar na Axencia Tributaria, de disco cheo, dun reloxo que impide vender
+ou dun servidor principal que agarda polo de reserva,
 engade o teu servidor de correo en **Sistema → Correo electrónico**.
 
 Cada axuste do reloxo xera o seu propio correo, mesmo se hai outro axuste antes dun minuto, o que marca

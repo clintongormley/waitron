@@ -160,7 +160,7 @@ Si hay un servidor de reserva, este instala primero la versión nueva. El princi
 la instala por la noche, cuando el de reserva ya la tiene. Si uno de los dos servidores
 muestra la página de recuperación, la versión reparada no se instala sola. Si el servidor de reserva falla en los pocos
 minutos en que el principal cambia de versión, puede que por la mañana el principal siga esperándolo y no
-venda. A los diez minutos, el servidor envía un correo a los responsables, si el restaurante tiene su propio
+venda. A los diez minutos, el servidor principal envía un correo a los encargados y administradores, si el restaurante tiene su propio
 servidor de correo. Vuelve a vender por sí solo en cuanto el de reserva responde. Si el de reserva está apagado, la
 página del principal permite a un administrador elegir
 [**Tomar el relevo como servidor principal**](servers.md#carry-on).
@@ -503,6 +503,10 @@ correo cuando:
 - su disco está lleno, así que no se puede guardar nada;
 - su reloj marca una fecha anterior al 28 de octubre de 2024, así que no se puede registrar ninguna
   venta;
+- el servidor principal lleva diez minutos, al arrancar, esperando una respuesta del servidor de
+  reserva, así que no hace ventas ([por qué espera](servers.md#waiting)). Necesitas tu propio servidor
+  de correo para este aviso. Lo vuelve a intentar cada minuto hasta que el correo sale o termina la
+  espera. Si se reinicia mientras espera, puedes volver a recibirlo;
 - puso su propio reloj en hora, o lo intentó y no pudo confirmar que el cambio se aplicara;
 - borró copias de seguridad antiguas para hacer sitio;
 - no se hizo una copia de seguridad por falta de espacio;
@@ -536,7 +540,8 @@ correo otra vez. Un servidor
 conectado a Cloud y sin servidor de correo propio puede enviar alertas por falta de espacio, copias de
 seguridad, actualizaciones revertidas y correcciones del reloj.
 Añade tu propio servidor de correo en **Sistema → Correo** para recibir alertas por facturas que
-puedan faltar en la Agencia Tributaria, por disco lleno o por un reloj inutilizable.
+puedan faltar en la Agencia Tributaria, por disco lleno, por un reloj inutilizable o porque el servidor
+principal espera al de reserva.
 
 Cada vez que el servidor pone su reloj en hora envía su propio correo, aunque lo vuelva a poner en
 hora antes de un minuto, lo que marca como resuelto el aviso del primer cambio. Cuando el aviso de

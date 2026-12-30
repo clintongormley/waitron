@@ -147,7 +147,7 @@ With a spare box, the spare installs the new version first. The main box keeps s
 at night, once the spare runs that version. If either box shows the recovery page, the repaired version is not
 installed by itself. If the spare box fails in the few minutes in which the
 main box changes version, the main box may still be waiting for it in the morning and sells nothing.
-After ten minutes the box emails the managers, if the restaurant has its own mail server.
+After ten minutes the main box emails the managers, if the restaurant has its own mail server.
 It starts selling by itself as soon as the spare answers. If the spare is switched off, the page on
 the main box lets an administrator choose
 [**Take over as the main box**](servers.md#carry-on).
@@ -465,6 +465,10 @@ The box emails everyone who has **Manage backups, updates and certificates** and
 - its disk has about 2 GB free or less, after deleting any old backups it may;
 - its disk is full, so nothing can be saved;
 - its clock is set before 28 October 2024, so no sale can be recorded;
+- the main box has waited ten minutes at startup for an answer from the spare box, so it is not
+  selling ([why it waits](servers.md#waiting)). You need your own mail server for this warning. The box
+  tries again every minute until the email goes out or the wait ends. If it restarts while it waits, you
+  may get the warning again;
 - it set its own clock, or tried to and could not confirm the change took;
 - it deleted old backups to make room;
 - a backup was not made for lack of room;
@@ -493,7 +497,8 @@ restart while the disk or the clock stays in trouble, or while there is still no
 can send the same email again.
 A box connected to Cloud with no mail server of its own can send alerts about low space, backups,
 rolled-back upgrades and clock corrections. Add your own mail server in **System → Email** for alerts
-about invoices the tax agency may be missing, a full disk or an unusable clock.
+about invoices the tax agency may be missing, a full disk, an unusable clock or a main box that is
+waiting for its spare box.
 
 Each time the box sets its clock it sends its own email, even when it sets the clock again within a
 minute, which marks the first change's alert handled. Once a change's alert is handled, the box

@@ -2399,7 +2399,7 @@ describe("the managers' email while the main box waits for its spare", () => {
     const locales = ["en-GB", "es-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const;
     const { rig } = await box("accepted", { locales: [...locales] });
     await minutes(11);
-    const words = /box\.example,.* 30\/12\/2026 03:50 .*spare\.example.*["«](.+)["»]/;
+    const words = /box\.example,.* 30\/12\/2026 03:50 .*spare\.example.*[“«](.+)[”»]/;
     const buttons = rig.messages.map((mail) => words.exec(textPart(mail))?.[1]);
     const page = locales.map((l) => WAITING_PAGE_WORDS[l === "eu-ES" ? "es-ES" : l].carryOn.action);
     expect(buttons.sort()).toEqual(page.sort());

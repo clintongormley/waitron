@@ -100,12 +100,13 @@ installation to keep up with security updates."
      comes inside a Waitron version.
      [Plan](../superpowers/plans/2026-12-30-a-a950-two-boxes.md), in six parts. The first three are
      built: a newer spare can take over from an older main box, the two boxes can tell each other how
-     an upgrade stands, and a spare installs the version its main box names. Of
-     the fourth, only the managers' email is open, for a main box that still waits for its spare: at
-     night the main box installs a version once its spare runs it, and goes back by itself if the new
-     version waits for a silent spare; by hand, each box can be upgraded. A main box installs a build
-     without a release number by hand only while its spare is silent. The rehearsal and the words for a
-     version that went back are open too, and two real boxes have not been tried.
+     an upgrade stands, and a spare installs the version its main box names. The fourth
+     is built too: at night the main box installs a version once its spare runs it, and goes back by
+     itself if the new version waits for a silent spare; by hand, each box can be upgraded; and a main box
+     that has waited ten minutes for its spare emails the managers through the restaurant's own mail
+     server. A main box installs a build without a release number by hand only while its spare is silent.
+     The rehearsal and the words for a version that went back are open, and two real boxes have not been
+     tried.
   2. **Update a spare box's system too.** Only the main box offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
   upgrades already have.
