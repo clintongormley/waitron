@@ -27,7 +27,7 @@ import {
 } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
-import { printed } from "./testing/split-after-print-fixture.js";
+import { billRevisionOf, printed } from "./testing/split-after-print-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import {
   onlyCounter,
@@ -564,8 +564,8 @@ it("checks both the booking and destination zones before assignment", async () =
   const assign = (id: string, saleId: string, target: object) =>
     send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
       submissionId: randomUUID(),
-      ...target,
       revision: 0,
+      ...target,
       payments: [{ saleId, left: "40.00" }],
     });
   const a = await deposit(far);
@@ -579,6 +579,7 @@ it("checks both the booking and destination zones before assignment", async () =
   expect(
     await assign(near, b, {
       workingOrderId: party.tabId,
+      revision: await billRevisionOf(venue, party.tabId),
       partyId: party.partyId,
       expectedPartyRevision: party.revision,
     }),
