@@ -155,7 +155,7 @@ d’acabar, el servidor deixa de copiar i no restaura res. Torna a obrir la pàg
 Tria **Revisa la còpia**. Si t’ho demana, tria **Configura este com a servidor Waitron principal** només si el servidor anterior, el que el va substituir i els de reserva estan apagats definitivament. Si un altre servidor continua gestionant el restaurant, tria **Afig este servidor com a reserva** per unir-t’hi. Si la pàgina indica que un servidor continuava en marxa, comprova de nou quin servidor continua en marxa abans de triar.
 
 Comprova el local, l’empresa, la data i l’hora de la còpia i el **Mode** abans de continuar.
-El servidor restaurat funcionarà en el mode indicat, **Real** o **Preparació o demostració**. A **Més sobre esta
+El servidor restaurat funcionarà en el mode indicat, **En servei** o **Preparació o demostració**. A **Més sobre esta
 còpia** trobaràs la resta de dades. Mantín separades la producció i la preproducció. Si el manifest està malmés o
 incomplet, tria una altra còpia completa. Si el format no és compatible, instal·la una versió de Waitron que l’admeta
 abans de tornar-ho a provar.

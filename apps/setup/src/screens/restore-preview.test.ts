@@ -233,7 +233,8 @@ it.each([
   ["preproduction", "en-GB", "Mode", "Preparation or demo"],
   ["production", "es-ES", "Modo", "En vivo"],
   ["preproduction", "es-ES", "Modo", "Preparación o demostración"],
-  ["production", "ca-ES", "Mode", "Real"],
+  ["production", "ca-ES", "Mode", "En servei"],
+  ["production", "gl-ES", "Modo", "En servizo"],
   ["preproduction", "ca-ES", "Mode", "Preparació o demostració"],
 ] as const)(
   "shows a %s backup that files nothing with its mode once, in %s, and offers no restore",
