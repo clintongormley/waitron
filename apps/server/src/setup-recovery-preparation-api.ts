@@ -203,7 +203,7 @@ export function mountRecoveryPreparationApi(
       let source: RecoveryPreparationSource;
       if (rawSource?.kind === "bucket") {
         const raw = exact(rawSource, ["kind", "bucket", "masterKey"]);
-        source = { kind: "bucket", ...bucketRestoreSource(raw), environment: "copy" };
+        source = { kind: "bucket", ...(await bucketRestoreSource(raw, deps)), environment: "copy" };
       } else {
         source = fileOrCloudSource(rawSource);
       }

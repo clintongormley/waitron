@@ -168,9 +168,22 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
       operationBlocked = true;
       log("error", "setup.operation_conflict", {});
     }
+    const saved = deps.liveRestoreOnly
+      ? await deps.savedBucket?.().catch(() => undefined)
+      : undefined;
+    if (saved) c.header("Cache-Control", "no-store");
     return c.json(
       {
         provisioned: false,
+        ...(saved && {
+          savedBucket: {
+            endpoint: saved.endpoint,
+            region: saved.region,
+            prefix: saved.prefix,
+            bucket: saved.bucket,
+            accessKeyId: saved.accessKeyId,
+          },
+        }),
         ...(deps.liveRestoreOnly && { liveRestoreOnly: true }),
         environment: deps.environment,
         ...(deps.installationOrigin === undefined

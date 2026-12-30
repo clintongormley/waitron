@@ -610,7 +610,18 @@ describe("the start check on a real start", () => {
             };
             await stoppedPage("Back");
             const session = await fetch(base + "/setup-api/status", { headers: { cookie } });
-            expect(await session.json()).toMatchObject({ liveRestoreOnly: true });
+            const settings = await session.json();
+            expect(settings).toMatchObject({
+              liveRestoreOnly: true,
+              savedBucket: {
+                bucket: "copies",
+                region: "eu-west-1",
+                accessKeyId: "test",
+                prefix: "",
+              },
+            });
+            expect(JSON.stringify(settings)).not.toContain("test-secret");
+            expect(settings.savedBucket).not.toHaveProperty("secretAccessKey");
             const post = (route: string, auth = cookie) =>
               fetch(base + route, {
                 method: "POST",

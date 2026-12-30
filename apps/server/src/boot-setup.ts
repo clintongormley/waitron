@@ -1,3 +1,4 @@
+import { readStreamSettings } from "./stream-host.js";
 import { isLiveCopyId } from "./cloud-restore-request.js";
 import { receiveRestoreArchive, type DriveHost } from "./drive-backup-files.js";
 import type { BoxHostClient } from "./box-host-client.js";
@@ -213,6 +214,7 @@ export function mountSetupRoutes({
     {
       installationOrigin: config.installationOrigin,
       liveRestoreOnly: config.node !== undefined,
+      savedBucket: async () => (await readStreamSettings(db, ring))?.bucket,
       writeDiskMasterKey: localHost.writeDiskMasterKey,
       advertisedOrigin: config.managementOrigin,
       environment: config.environment,

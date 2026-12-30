@@ -1122,7 +1122,7 @@ export class SetupApp extends LitElement {
     void this.#boot();
   }
 
-  #liveRestoreOnly = false;
+  #liveRestoreOnly?: SetupStatus;
   /** Late initial reads must not overwrite a newer user-initiated connection check. */
   async #boot(): Promise<void> {
     const generation = ++this.#connectionGeneration;
@@ -1134,7 +1134,7 @@ export class SetupApp extends LitElement {
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       this.#applyStatus(status);
       if (status.liveRestoreOnly) {
-        this.#liveRestoreOnly = true;
+        this.#liveRestoreOnly = status;
         this.screen = "restore-bucket";
         return;
       }
@@ -3275,6 +3275,7 @@ export class SetupApp extends LitElement {
           .answered=${this.bucketAnswered}
           .otherKey=${this.restoreOtherKey}
           .successorRefused=${this.restoreSuccessorRefused}
+          .savedBucket=${this.#liveRestoreOnly?.savedBucket}
           .request=${this.bucketRequest}
           .fromFile=${this.liveBackup}
         ></setup-restore-bucket-screen>`;

@@ -61,6 +61,7 @@ export interface BucketRestoreInput extends BucketRestorePreviewInput {
  */
 export interface SetupDeps {
   liveRestoreOnly?: boolean;
+  savedBucket?: () => Promise<BucketConfig | undefined>;
   installationOrigin?: "usb";
   writeDiskMasterKey?: WriteDiskMasterKey;
   /** A master key the box already has, in place of a new one; undefined when there is none. */

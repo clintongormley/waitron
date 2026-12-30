@@ -28,6 +28,7 @@ export type FetchLike = typeof fetch;
 
 export interface SetupStatus {
   liveRestoreOnly?: boolean;
+  savedBucket?: Omit<RecoveryBucket, "secretAccessKey">;
   installationOrigin?: "usb";
   provisioned: boolean;
   environment: "production" | "preproduction";

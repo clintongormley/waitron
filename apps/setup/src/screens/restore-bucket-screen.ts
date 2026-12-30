@@ -115,6 +115,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   @property({ attribute: false }) request?: KeptBucketRestoreRequest;
   /** The backup file's page filled this one in, and Back returns there. */
   @property({ attribute: false }) fromFile?: BucketCopy;
+  @property({ attribute: false }) savedBucket?: Omit<RecoveryBucket, "secretAccessKey">;
   @state() private bucket: RecoveryBucket = initialBucket;
   @state() private results?: Awaited<ReturnType<SetupApi["findStorageBackups"]>>;
   @state() private search?: AbortController;
@@ -262,6 +263,8 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("savedBucket") && this.savedBucket && !this.request)
+      this.bucket = { ...this.savedBucket, secretAccessKey: "" };
     this.#baseline ??= this.fromFile
       ? { bucket: this.fromFile.bucket, masterKey: this.fromFile.masterKey }
       : this.#form();
@@ -359,7 +362,16 @@ export class SetupRestoreBucketScreen extends LitElement {
     this.#edited(field);
   }
 
+  #saved(field: BucketLocationField) {
+    return (
+      field === "secretAccessKey" &&
+      this.savedBucket !== undefined &&
+      sameBucket(this.bucket, { ...this.savedBucket, secretAccessKey: "" })
+    );
+  }
+
   #missing(field: BucketLocationField): boolean {
+    if (this.#saved(field)) return false;
     return (
       requiredBucketFields.some((name) => name === field) &&
       (this.bucket[field] ?? "").trim() === ""
@@ -474,12 +486,12 @@ export class SetupRestoreBucketScreen extends LitElement {
       label=${t(`restore_bucket.field.${field}`)}
       type=${field === "secretAccessKey" ? "password" : "text"}
       .passwordVisibility=${field === "secretAccessKey" ? { ...passwordVisibility(), show: t("restore_bucket.show_secret"), hide: t("restore_bucket.hide_secret") } : undefined}
-      ?required=${requiredBucketFields.some((name) => name === field)}
+      ?required=${!this.#saved(field) && requiredBucketFields.some((name) => name === field)}
       ?disabled=${!!this.search}
       autocomplete="off"
       autocapitalize="none"
       .spellcheck=${false}
-      hint=${field === "endpoint" ? t("restore_bucket.endpoint_hint") : ""}
+      hint=${this.#saved(field) ? t("restore_bucket.saved") : field === "endpoint" ? t("restore_bucket.endpoint_hint") : ""}
       error=${error ?? ""}
       .value=${this.bucket[field] ?? ""}
       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#bucketChanged(field, event)}

@@ -1300,6 +1300,8 @@ Checking the result later does not send the list.
 
 **A2550 (owner, 2026-12-28).** A replaced box stays stopped without a Carry on button. Restore the live backup to return service to it.
 
+**A2684 (30 December 2026).** After an emergency switch to a spare, the old main box can offer **Take over as the main box** again when the spare stops answering. A completed planned handover stays final. If the live backup confirms the replacement, the old box offers **Recover from backup** instead. [Switching back](../../apps/server/src/guide/en/servers.md#handed-over).
+
 The [remaining slices](../superpowers/plans/2026-11-26-h-a1418-box-stop-intent.md) cover more
 shutdown choices. Other evidence that a box was replaced still needs a decision.
 A1557 (2026-11-20) added [the shared backup operation](../../apps/server/src/backup-supervisor.ts)

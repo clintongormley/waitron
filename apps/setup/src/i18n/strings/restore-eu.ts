@@ -92,6 +92,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.field.region": "Eskualdea",
   "restore_bucket.field.prefix": "Karpeta",
   "restore_bucket.field.accessKeyId": "Sarbide-gakoaren IDa",
+  "restore_bucket.saved": "Gordeta",
   "restore_bucket.field.secretAccessKey": "Sarbide-gako sekretua",
   "restore_bucket.show_secret": "Erakutsi sarbide-gako sekretua",
   "restore_bucket.hide_secret": "Ezkutatu sarbide-gako sekretua",

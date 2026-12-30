@@ -15,7 +15,13 @@ import { downloadStorageBackup, findStorageBackups } from "./restore-storage.js"
 import type { SetupDeps } from "./setup-api-deps.js";
 import { directError, runBucketRestore, runRestore } from "./setup-api-errors.js";
 import { assertOwnerTransport, hasOwnerTransport } from "./setup-recovery-preparation-api.js";
-import { asMasterKey, asObject, asString, invalidRequest } from "./setup-request-fields.js";
+import {
+  asMasterKey,
+  asObject,
+  asString,
+  invalidRequest,
+  restoreBucket,
+} from "./setup-request-fields.js";
 import "./errors.js";
 
 const runDriveList = createErrorBoundary(
@@ -43,7 +49,7 @@ export function mountSetupDriveRoutes(
       const request = c.req.raw;
       if (!isJsonRequest(request)) invalidRequest("body");
       const body = asObject(await readDriveJson(request, SETUP_DRIVE_BODY_MAX), "body");
-      const bucket = readBucketConfig(body.bucket, invalidRequest);
+      const bucket = await restoreBucket(body.bucket, deps);
       const listing = deps.liveRestoreOnly ? { listFiles: async () => [] } : undefined;
       return c.json(await findStorageBackups(bucket, request.signal, listing), 200);
     }),

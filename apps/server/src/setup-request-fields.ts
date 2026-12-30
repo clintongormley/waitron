@@ -1,3 +1,4 @@
+import type { SetupDeps } from "./setup-api-deps.js";
 import { AppError } from "@waitron/shared";
 import { readBucketConfig } from "@waitron/stream";
 import "./errors.js";
@@ -29,9 +30,27 @@ export function asMasterKey(value: unknown, field: string): string {
   return key;
 }
 
-export function bucketRestoreSource(body: Record<string, unknown>) {
+export async function restoreBucket(raw: unknown, deps: SetupDeps) {
+  const given = raw as Record<string, unknown> | null;
+  if (deps.liveRestoreOnly && given?.secretAccessKey === "") {
+    const saved = await deps.savedBucket?.();
+    // Never sign a request to a changed destination with the box's stored secret.
+    if (
+      saved &&
+      (given.endpoint ?? "") === (saved.endpoint ?? "") &&
+      given.region === saved.region &&
+      given.bucket === saved.bucket &&
+      (given.prefix ?? "") === saved.prefix &&
+      given.accessKeyId === saved.accessKeyId
+    )
+      return readBucketConfig(saved, invalidRequest);
+  }
+  return readBucketConfig(raw, invalidRequest);
+}
+
+export async function bucketRestoreSource(body: Record<string, unknown>, deps: SetupDeps) {
   return {
-    bucket: readBucketConfig(body.bucket, invalidRequest),
+    bucket: await restoreBucket(body.bucket, deps),
     masterKey: asMasterKey(body.masterKey, "masterKey"),
   };
 }

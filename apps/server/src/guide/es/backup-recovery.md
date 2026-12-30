@@ -26,7 +26,9 @@ Deja apagado el servidor anterior incluso después de confirmar la sustitución 
 
 Revisa los pagos antes de volver a cobrar. Un cliente puede haber pagado con el móvil sin que la venta figure en el servidor anterior. El datáfono puede haber cobrado sin que se imprima el recibo. Los cobros en efectivo posteriores a la copia, las facturas sin enviar y las comandas sin imprimir pueden estar solo en el servidor anterior.
 
-Para volver a usar este servidor, guarda la copia de seguridad más reciente del servidor de sustitución y apágalo. En este servidor, detén el servicio de Waitron y ejecuta el comando de restauración indicado en la sección sobre los comandos del operador (`bin-restore.js`) de la guía de instalación. Usa las credenciales que permiten abrir y autorizar la copia elegida. Vuelve a iniciar el servicio cuando el comando termine correctamente.
+Para volver a usar este servidor, guarda la copia de seguridad más reciente del servidor de sustitución y apágalo. Si aparece **Recuperar desde una copia de seguridad**, elige esa opción, vuelve a iniciar sesión e introduce la clave maestra. Este servidor rellena los datos guardados de la ubicación de la copia de seguridad. En un servidor nuevo, ten también a mano los datos de almacenamiento.
+
+Para restaurar desde la línea de comandos, detén el servicio de Waitron y ejecuta el comando de restauración indicado en la sección sobre los comandos del operador (`bin-restore.js`) de la guía de instalación. Usa las credenciales que permiten abrir y autorizar la copia elegida. Vuelve a iniciar el servicio cuando el comando termine correctamente.
 
 Si el comando de restauración se interrumpe, ejecútalo de nuevo antes de iniciar el servicio.
 

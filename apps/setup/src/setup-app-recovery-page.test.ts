@@ -56,7 +56,13 @@ it.each([true, false])("only a stopped box opens live restore directly (%s)", as
       resolution: false,
       intercept(path) {
         if (stopped && path === "/setup-api/status")
-          return Response.json({ environment: "production", liveRestoreOnly: true });
+          return Response.json({
+            environment: "production",
+            liveRestoreOnly: true,
+            savedBucket: { bucket: "copies", region: "eu-west-1", prefix: "", accessKeyId: "key" },
+          });
+        if (path === "/setup-api/recovery/storage")
+          return Response.json({ backups: [], incomplete: false });
       },
     });
     const assign = vi.fn();
@@ -71,6 +77,15 @@ it.each([true, false])("only a stopped box opens live restore directly (%s)", as
     await expect.poll(() => q(el, "screen-restore-bucket")).not.toBeNull();
     expect(requests.map(({ path }) => path)).toEqual(["/setup-api/status"]);
     const screen = q(el, "screen-restore-bucket")!;
+    const input = (field: string) =>
+      screen.shadowRoot!.querySelector<import("@waitron/ui").WtInput>(`[data-test=${field}]`)!;
+    expect(input("bucket").value).toBe("copies");
+    expect(input("accessKeyId").value).toBe("key");
+    expect(input("region").value).toBe("eu-west-1");
+    expect(input("secretAccessKey").value).toBe("");
+    expect(input("secretAccessKey").hint).toBe("Saved");
+    await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!);
+    await expect.poll(() => requests.at(-1)?.path).toBe("/setup-api/recovery/storage");
     await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!);
     await expect.poll(() => assign.mock.calls).toEqual([["/?box-language=en-GB"]]);
   } finally {
