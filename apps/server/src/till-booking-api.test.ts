@@ -27,6 +27,7 @@ import {
 } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
+import { printed } from "./testing/split-after-print-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import {
   onlyCounter,
@@ -416,6 +417,72 @@ it("puts all waiting payments on a saved Counter bill once, only as seen", async
     { applied: 4000, person: venue.operatorId },
   ]);
   expect((await stored(id)).status).toBe("booked");
+});
+
+it.each(["existing", "missing"])(
+  "links a walk-in party to the paying booking (%s bill)",
+  async (kind) => {
+    const { partyId, tableId, tabId, revision } = await seatedWith(venue);
+    const id = await book({ bookingDate: venueToday() });
+    const saleId = await deposit(id);
+    const [bill] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, tabId));
+    const body = {
+      submissionId: randomUUID(),
+      partyId,
+      expectedPartyRevision: revision,
+      payments: [{ saleId, left: "40.00" }],
+    };
+    const put = (target: object) =>
+      send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, { ...body, ...target });
+    const target = kind === "existing" ? { workingOrderId: tabId, revision: bill!.revision } : {};
+    if (kind === "missing") {
+      expect(await put({})).toEqual(refused(409, "booking.payments_changed"));
+      await suite.db
+        .update(workingOrders)
+        .set({ status: "abandoned" })
+        .where(eq(workingOrders.id, tabId));
+      expect(await put({ payments: [{ saleId, left: "39.00" }] })).toEqual(
+        refused(409, "booking.payments_changed"),
+      );
+      expect(
+        await suite.db.select().from(workingOrders).where(eq(workingOrders.partyId, partyId)),
+      ).toHaveLength(1);
+    }
+    const result = await put(target);
+    expect(result).toEqual({
+      status: 200,
+      json: { workingOrderId: kind === "existing" ? tabId : expect.any(String) },
+    });
+    expect(await put(target)).toEqual(result);
+    const assigned = result.json.workingOrderId as string;
+    expect(await stored(id)).toMatchObject({ status: "seated", tableId, tabId: assigned });
+    expect(
+      await suite.db
+        .select({ applied: billPayments.applied })
+        .from(billPayments)
+        .where(eq(billPayments.workingOrderId, assigned)),
+    ).toEqual([{ applied: 4000 }]);
+  },
+);
+
+it("leaves a booking and its payment alone when the table bill was printed to pay", async () => {
+  const { partyId, tabId } = await printed(venue, await seatedWith(venue, TORTE));
+  const id = await book({ bookingDate: venueToday() });
+  const saleId = await deposit(id);
+  const [bill] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, tabId));
+  const result = await send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {
+    submissionId: randomUUID(),
+    partyId,
+    expectedPartyRevision: await partyRevisionOf(venue, tabId),
+    workingOrderId: tabId,
+    revision: bill!.revision,
+    payments: [{ saleId, left: "40.00" }],
+  });
+  expect(result).toEqual(refused(409, "working_order.not_open", { workingOrderId: tabId }));
+  expect(await stored(id)).toMatchObject({ status: "booked", tableId: terrace, tabId: null });
+  expect(
+    await suite.db.select().from(billPayments).where(eq(billPayments.workingOrderId, tabId)),
+  ).toEqual([]);
 });
 
 it("adds another booking’s payment alongside cash without replacing the seated booking", async () => {

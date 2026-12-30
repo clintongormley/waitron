@@ -170,7 +170,8 @@ export function mountTillBookingApi(
             tx,
             deps,
             current,
-            id,
+            seat,
+            booking,
             body,
             async () => (await seat.withPayments(tx, [booking], core))[0]!.payments,
           );

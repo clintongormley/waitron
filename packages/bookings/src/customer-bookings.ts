@@ -1,7 +1,13 @@
 import { and, asc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { addDay } from "@waitron/shared";
 import type { CustomerBookings } from "@waitron/module";
-import { advanceStatus, bookingsWhere, updateBooking, withPayments } from "./bookings.js";
+import {
+  advanceStatus,
+  bookingsWhere,
+  linkSeatedBooking,
+  updateBooking,
+  withPayments,
+} from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
@@ -10,6 +16,7 @@ const oneOf = (ids: readonly string[]) =>
   sql`(select value from json_each(${JSON.stringify(ids)}))`;
 
 export const BOOKINGS_CUSTOMERS: CustomerBookings = {
+  linkSeatedBooking,
   async read(tx, orderIds) {
     return bookingsWhere(tx, inArray(bookings.tabId, [...orderIds]));
   },
