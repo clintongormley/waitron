@@ -2015,10 +2015,15 @@ describe("a Restaurant profile on another department's zone", () => {
     for (const [method, path, body] of [
       ["GET", `/api/bookings/${far!.id}`],
       ["PATCH", `/api/bookings/${far!.id}`, { partySize: 6 }],
-      ["PATCH", `/api/bookings/${near!.id}`, { tableId: f.deliTable }],
       ["POST", `/api/bookings/${far!.id}/cancel`, {}],
     ] as const)
-      expect(await send(restaurant, method, path, body)).toEqual(notAllowed(f.deliTables));
+      expect(await send(restaurant, method, path, body)).toEqual({
+        status: 404,
+        body: { error: { code: "booking.not_found", params: { bookingId: far!.id } } },
+      });
+    expect(
+      await send(restaurant, "PATCH", `/api/bookings/${near!.id}`, { tableId: f.deliTable }),
+    ).toEqual(notAllowed(f.deliTables));
     expect((await send(deli, "GET", `/api/bookings/${far!.id}`)).status).toBe(200);
   });
 

@@ -163,10 +163,10 @@ it("shows only the chosen table's live bookings that day, within the till's zone
     ],
   });
   await onlyCounter(venue);
-  expect((await list()).status).toBe(403);
+  expect(await list()).toEqual(refused(404, "booking.not_found", { bookingId: id }));
   const near = await table("Counter", venue.counterZone);
   const atCounter = (key: string) => read(`${key}/also-booked?tableId=${near}&date=${day}`);
-  expect((await atCounter(id)).status).toBe(403);
+  expect(await atCounter(id)).toEqual(refused(404, "booking.not_found", { bookingId: id }));
   expect((await atCounter(randomUUID())).status).toBe(404);
   expect(await atCounter(free)).toEqual({ status: 200, json: [] });
   expect((await read(`${free}/also-booked?tableId=${terrace}&date=${day}`)).status).toBe(403);
@@ -267,10 +267,11 @@ it("refuses a table outside the zones, now or chosen", async () => {
   const free = await book({ tableId: null });
   await onlyCounter(venue);
   const outside = refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId });
-  expect(await read(hidden)).toEqual(outside);
-  expect(await change(hidden, { partySize: 6, ...approve() })).toEqual(outside);
-  expect(await change(hidden, { tableId: null, ...approve() })).toEqual(outside);
-  expect(await cancel(hidden)).toEqual(outside);
+  const missing = refused(404, "booking.not_found", { bookingId: hidden });
+  expect(await read(hidden)).toEqual(missing);
+  expect(await change(hidden, { partySize: 6, ...approve() })).toEqual(missing);
+  expect(await change(hidden, { tableId: null, ...approve() })).toEqual(missing);
+  expect(await cancel(hidden)).toEqual(missing);
   expect(await change(free, { tableId: terrace, ...approve() })).toEqual(outside);
   expect(await stored(hidden)).toMatchObject({ partySize: 4, status: "booked", tableId: terrace });
   expect((await stored(free)).tableId).toBeNull();
@@ -285,7 +286,7 @@ it("refuses a table outside the zones, now or chosen", async () => {
 it.each([
   [
     "a booking moved to a hidden table",
-    "service_zone.not_allowed",
+    "booking.not_found",
     (tx: Transaction, id: string) =>
       tx.update(bookings).set({ tableId: terrace }).where(eq(bookings.id, id)),
   ],
@@ -440,9 +441,7 @@ it("paid Cancel checks rights and zone before refunding outside Waitron", async 
     await cancel(id, { ...body, payments: [{ ...body.payments[0], amount: "30.00" }] }),
   ).toEqual(refused(409, "booking.payments_changed"));
   await onlyCounter(venue);
-  expect(await cancel(id, body)).toEqual(
-    refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId }),
-  );
+  expect(await cancel(id, body)).toEqual(refused(404, "booking.not_found", { bookingId: id }));
   expect((await stored(id)).status).toBe("booked");
   expect(await suite.db.select().from(refunds)).toEqual([]);
   expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
@@ -834,7 +833,9 @@ it("checks both the booking and destination zones before assignment", async () =
   const b = await deposit(near);
   await onlyCounter(venue);
   const outside = refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId });
-  expect(await assign(far, a, { workingOrderId: counter })).toEqual(outside);
+  expect(await assign(far, a, { workingOrderId: counter })).toEqual(
+    refused(404, "booking.not_found", { bookingId: far }),
+  );
   expect(await assign(near, b, { workingOrderId: counter })).toEqual(
     refused(400, "management.request_invalid", { field: "partyId" }),
   );
@@ -961,7 +962,7 @@ it("takes one advance and returns the same invoice on retry after the booking ch
 });
 
 it("checks booking approval, card access, amount, document and zone before sending anything", async () => {
-  const { take } = await readerBooking();
+  const { id, take } = await readerBooking();
   expect((await take({})).json.code).toBe("authorization.not_permitted");
   expect((await take(approve(), venue.cookieNoCard)).json.code).toBe("device.forbidden_action");
   for (const bad of [{ amount: "0.00" }, { delivery: null }, { invoice: { kind: "full" } }])
@@ -971,7 +972,7 @@ it("checks booking approval, card access, amount, document and zone before sendi
       .code,
   ).toBe("invoice_delivery.printer_invalid");
   await onlyCounter(venue);
-  expect((await take()).status).toBe(403);
+  expect(await take()).toEqual(refused(404, "booking.not_found", { bookingId: id }));
   expect(venue.card.collectCalls).toEqual([]);
   expect(await suite.db.select().from(workingOrders)).toEqual([]);
 });

@@ -122,7 +122,14 @@ export function mountTillBookingApi(
     const booking = (await seat?.find(tx, [id]))?.found.find((each) => each.id === id);
     if (seat === undefined || booking === undefined)
       throw new AppError("booking.not_found", { bookingId: id });
-    if (booking.tableId !== null) await checkZones(tx, session, [{ tableId: booking.tableId }]);
+    if (booking.tableId !== null) {
+      try {
+        await checkZones(tx, session, [{ tableId: booking.tableId }]);
+      } catch (error) {
+        if (!(error instanceof AppError && error.code === "service_zone.not_allowed")) throw error;
+        throw new AppError("booking.not_found", { bookingId: id });
+      }
+    }
     return { seat, booking };
   }
 
