@@ -401,6 +401,7 @@ export const basqueSettlement = {
   "found_booking.table_closed": "{table}: kontua itxita dago.",
   "found_booking.no_seated": "Ez dago mahai beterik.",
   "found_booking.put": "Jarri {amount} kontu batean",
+  "found_booking.move": "Eraman {amount} beste kontu batera",
   "found_booking.has_advance": "Erreserba honetan {amount} ordaindu dira aldez aurretik.",
   "found_booking.closed": "Ezin da jada erreserba hau aldatu.",
   "found_booking.load_failed": "Ezin izan da erreserba kargatu.",

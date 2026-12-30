@@ -133,6 +133,7 @@ export const galicianFindBill = {
   "found_booking.table_closed": "A conta de {table} está pechada.",
   "found_booking.no_seated": "Non hai mesas ocupadas.",
   "found_booking.put": "Poñer {amount} nunha conta",
+  "found_booking.move": "Mover {amount} a outra conta",
   "found_booking.has_advance": "Esta reserva ten un pagamento a conta de {amount}.",
   "found_booking.closed": "Xa non se pode cambiar esta reserva.",
   "found_booking.load_failed": "Non se puido cargar a reserva.",

@@ -2520,6 +2520,8 @@ Antes de sentar al grupo desde la reserva, comprueba cuánto ha pagado. Waitron 
 
 Si los clientes ya están sentados, abre su reserva en **Cuentas**. También puedes usar la ficha de la reserva al sentar al grupo. Elige **Poner 10,00 € en una cuenta** → **Una mesa**. Solo ves mesas con clientes sentados. Solo aparecen las cuentas abiertas. Elige la que tiene sus platos. Waitron añade todos los pagos pendientes juntos y abre la cuenta.
 
+Si elegiste una cuenta equivocada, abre la reserva en **Cuentas**. Cuando aparezca **Mover 10,00 € a otra cuenta**, pulsa esa opción y elige la mesa y la cuenta correctas. Si la cuenta ya está pagada, verás la hora del pago.
+
 Si el pago se facturó a otro cliente, elige una cuenta a su nombre o usa **Devolver…** en **Reservas** del panel y cobra la comida por separado. Si el ticket no lleva nombre y el cliente quiere el pago a su nombre, abre el ticket en **Cuentas** y elige **Pasar a factura completa** si aparece la opción antes de cerrar la cuenta.
 
 Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Poner el pago de una reserva en esta cuenta**.

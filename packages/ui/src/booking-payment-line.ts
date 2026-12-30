@@ -28,7 +28,12 @@ export interface BookingPaymentFacts {
       }
     | null;
   /** What has gone back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
-  usedOn: { table: string | null; refunded?: string; refundedOutside?: string } | null;
+  usedOn: {
+    paidTime?: string;
+    table: string | null;
+    refunded?: string;
+    refundedOutside?: string;
+  } | null;
 }
 
 /** For a shadow root that draws {@link paymentLine} or {@link paymentLines} itself. */
@@ -160,6 +165,8 @@ export function paymentState(
       ["payment.state_refunded_outside", refundedOutside],
     ] as const)
       if (back !== undefined) used = fill(said[key], { used, amount: formatMoney(back, locale) });
+    if (payment.usedOn.paidTime)
+      used += ` · ${billMoneyWords(locale)["paid.title"]} ${payment.usedOn.paidTime}`;
     return used;
   }
   const { outcome } = payment;

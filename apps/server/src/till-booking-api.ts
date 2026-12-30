@@ -59,7 +59,7 @@ export function mountTillBookingApi(
   log: Logger,
   pinThrottle: PinThrottle,
 ): void {
-  const core = bookingAdvanceServices(deps.cfg, { ...deps, log });
+  const core = bookingAdvanceServices(deps.cfg, { ...deps, log, includePaidTime: true });
 
   /** The booking `id`, refused at a table outside the device's zones, and what reads and writes it. */
   async function found(

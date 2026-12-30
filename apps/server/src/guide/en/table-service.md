@@ -2400,6 +2400,8 @@ Before you seat the party from its booking, check the amount already paid. Waitr
 
 If the guests are already seated, open their booking in **Bills**. You can also use the booking card when seating guests. Choose **Put €10.00 on a bill** → **A table**. You see only tables with seated guests. Only open bills appear. Choose the one with their dishes. Waitron adds all the waiting payments together and opens the bill.
 
+If you chose the wrong bill, open the booking in **Bills**. When **Move €10.00 to another bill** appears, choose it and select the correct table and bill. Once the bill is paid, you see the payment time instead.
+
 If the payment was invoiced to another customer, choose a bill in their name or use **Refund…** in **Bookings** on the dashboard and charge the meal separately. If the receipt has no name and the guest wants the payment in their name, open the receipt in **Bills** and choose **Make it a full invoice** when available before closing the bill.
 
 While a booking's payment is waiting, **Pay** shows **Put a booking payment on this bill** at the top. It lists the

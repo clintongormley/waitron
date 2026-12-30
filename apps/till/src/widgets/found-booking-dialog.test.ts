@@ -505,3 +505,25 @@ it("keeps a future booking visible without offering its waiting payment", async 
   expect(button(el, "change")).toBeTruthy();
   expect(page.getByRole("button", { name: /Put .* on a bill/ }).elements()).toHaveLength(0);
 });
+
+it("offers the amount still on the bill through the table picker", async () => {
+  const payments = [waitingDeposit({ waiting: false, left: null, usedOn: { table: "Garden" } })];
+  const move = {
+    fromOrderId: "old",
+    fromRevision: 1,
+    payments: [{ saleId: "sale-4", left: "6.00" }],
+  };
+  await opened({ status: "seated", payments, move });
+  await page.getByRole("button", { name: "Move €6.00 to another bill" }).click();
+  await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
+});
+
+it("shows when the bill was paid without offering Move", async () => {
+  const usedOn = { table: "Garden", paidTime: "14:40" };
+  const payments = [waitingDeposit({ waiting: false, left: null, usedOn })];
+  const { el } = await opened({ status: "completed", payments });
+  expect(words(el.shadowRoot!.querySelector(".body"))).toContain(
+    "Used on Garden's bill · Paid 14:40",
+  );
+  expect(el.shadowRoot!.querySelector("till-booking-payment-choice")).toBeNull();
+});

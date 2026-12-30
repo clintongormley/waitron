@@ -29,6 +29,7 @@ import {
   AppError,
   centsToDecimal,
   decimalToCents,
+  formatClockTime,
   jobOrigin,
   localCalendarDate,
   saleId as brandSaleId,
@@ -63,7 +64,10 @@ import { printOnVenueInvoicePrinter, printOnVenueReceiptPrinter } from "./venue-
 import { readVenuePrinters } from "./venue-printers.js";
 import { recipientColumns } from "./working-order-invoice.js";
 
+import { venueTimeZoneIn } from "./venue-time-zone.js";
+
 export interface BookingAdvanceDeps {
+  includePaidTime?: boolean;
   admission: TradingAdmission;
   backend: FiscalBackend;
   clock: TrustedClock;
@@ -284,6 +288,7 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
     .select({
       saleId: billAdvances.advanceSaleId,
       id: workingOrders.id,
+      settledAt: workingOrders.settledAt,
       status: workingOrders.status,
       partyId: workingOrders.partyId,
       deliveryTableId: workingOrders.deliveryTableId,
@@ -302,6 +307,7 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
       row.saleId,
       {
         table: row.issued ? row.label || null : (labels.get(row.id) ?? null),
+        settledAt: row.settledAt,
         open: row.status === "open" || row.status === "placed",
       },
     ]),
@@ -324,8 +330,10 @@ export async function describeAdvances(
   const billTables = await billTablesOf(tx, saleIds);
   for (const id of await advancesUsedElsewhere(tx, saleIds)) {
     waiting.delete(id);
-    if (!billTables.has(id) && !outcomes.has(id)) billTables.set(id, { table: null, open: false });
+    if (!billTables.has(id) && !outcomes.has(id))
+      billTables.set(id, { table: null, open: false, settledAt: null });
   }
+  const zone = deps.includePaidTime ? await venueTimeZoneIn(tx) : undefined;
   const refunded = await refundedOf(tx, [...billTables.keys()]);
   const targets = await correctionTargetsFor(
     tx,
@@ -359,6 +367,7 @@ export async function describeAdvances(
       usedOn: used
         ? {
             table: used.table,
+            ...(zone && used.settledAt && { paidTime: formatClockTime(used.settledAt, zone) }),
             ...back,
             ...(used.open && returned < row.total && { countsOnOpenBill: true as const }),
           }

@@ -539,3 +539,13 @@ it("refreshes a changed bill and waits for another choice before applying the pa
     expect.any(String),
   );
 });
+
+it("does not turn Seat into Move when another waiter assigned the same amount", async () => {
+  const { api, booking, dining } = await paymentTable();
+  const payments = [{ saleId: "sale-4", left: "40.00" }];
+  booking.payments = [];
+  booking.move = { fromOrderId: "old", fromRevision: 1, payments };
+  await dining.click();
+  await expect.element(page.getByText(/This booking's payments changed/)).toBeVisible();
+  expect(api.assignBookingPayments).not.toHaveBeenCalled();
+});

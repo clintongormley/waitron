@@ -24,13 +24,12 @@ export type PaymentApi = Pick<
   TillApi,
   "readCurrentOrders" | "getPartyBills" | "getBooking" | "assignBookingPayments"
 >;
-export function waitingAmount({ payments }: FoundBooking): string {
-  const waiting = payments.filter((payment) => payment.waiting);
-  if (waiting.length === 0) return "";
-  const amount = waiting.reduce(
-    (total, payment) => addDecimal(total, decimal(payment.left ?? payment.total)),
-    decimal("0.00"),
-  );
+export function waitingAmount({ payments, move }: FoundBooking): string {
+  const amounts =
+    move?.payments.map((p) => p.left) ??
+    payments.filter((p) => p.waiting).map((p) => p.left ?? p.total);
+  if (!amounts.length) return "";
+  const amount = amounts.map((value) => decimal(value)).reduce(addDecimal, decimal("0.00"));
   return formatMoney(amount, currentLocale());
 }
 
@@ -164,7 +163,8 @@ export class BookingPaymentChoice extends LitElement {
       if (!this.isConnected || api !== this.api || bookingId !== this.bookingId) return;
       if (!this.floor?.tables.some((row) => row.id === table.id && row.party?.id === party.id))
         return void (this.refusal = t("party.changed_gone"));
-      if (waitingAmount(booking) !== this.amount) return this.#paymentsChanged();
+      if ((!this.booking && booking.move) || waitingAmount(booking) !== this.amount)
+        return this.#paymentsChanged();
       const open = bills.filter(owing);
       if (bills.length && !open.length) {
         this.refusal = fill(t("found_booking.table_closed"), { table: shownName(table) });
@@ -216,7 +216,9 @@ export class BookingPaymentChoice extends LitElement {
   }
 
   override render() {
-    const label = fill(t("found_booking.put"), { amount: this.amount });
+    const label = fill(t(this.booking?.move ? "found_booking.move" : "found_booking.put"), {
+      amount: this.amount,
+    });
     const back = () => {
       this.refusal = "";
       if (this.choices) this.choices = undefined;

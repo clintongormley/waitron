@@ -30,7 +30,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import * as advances from "./bill-advances.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
-import { AppError, addDay, saleId as brandSaleId } from "@waitron/shared";
+import { AppError, addDay, formatClockTime, saleId as brandSaleId } from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -424,6 +424,12 @@ it("completes each paying booking when its bill closes, even without its own tab
   expect.soft((await stored(walkIn)).status).toBe("completed");
   expect((await stored(guest)).status).toBe("booked");
   await settle(party.tabId);
+  const [bill] = await inTx(venue, (tx) =>
+    tx.select().from(workingOrders).where(eq(workingOrders.id, party.tabId)),
+  );
+  expect((await read(guest)).json.booking).toMatchObject({
+    payments: [{ usedOn: { paidTime: formatClockTime(bill!.settledAt!, "Europe/Madrid") } }],
+  });
   expect((await stored(guest)).status).toBe("completed");
   expect(await stored(host)).toMatchObject({ status: "seated", tabId: party.tabId });
 });

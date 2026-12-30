@@ -349,3 +349,15 @@ it("puts just the waiting amounts on the chosen bill in one request", async () =
     ],
   });
 });
+
+it("sends the source revision and corrected group when moving", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({ workingOrderId: "bill" }));
+  const move = { fromOrderId: "old", fromRevision: 3, payments: [{ saleId: "s", left: "6.00" }] };
+  const party = { partyId: "p", expectedPartyRevision: 1 };
+  await new TillApi("", fetcher).assignBookingPayments(foundBooking({ move }), party, "s");
+  expect(JSON.parse(String(fetcher.mock.calls[0]![1]?.body))).toEqual({
+    ...party,
+    ...move,
+    submissionId: "s",
+  });
+});

@@ -156,9 +156,11 @@ export class FindBillApi extends DrawerApi {
     return this.#request(`/api/bookings/${encodeURIComponent(booking.id)}/assign`, "POST", {
       ...destination,
       submissionId,
-      payments: booking.payments
-        .filter((payment) => payment.waiting)
-        .map(({ saleId, left }) => ({ saleId, left })),
+      ...(booking.move ?? {
+        payments: booking.payments
+          .filter((payment) => payment.waiting)
+          .map(({ saleId, left }) => ({ saleId, left })),
+      }),
     });
   }
   alsoBooked(id: string, tableId: string, date: string): Promise<TableBooking[]> {
