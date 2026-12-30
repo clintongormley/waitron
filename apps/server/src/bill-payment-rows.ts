@@ -94,6 +94,7 @@ export function canChooseReaderPayment(
 export interface PaymentMoney {
   row: PaymentRow;
   netApplied: Decimal;
+  lateRefund?: number;
   netTip: Decimal;
   ofAdvance: boolean;
 }
@@ -122,6 +123,7 @@ export function moneyOf(
         .reduce((sum, refund) => sum + refund.tipAmount, 0);
     return {
       row,
+      ...(advance?.lateRefund && { lateRefund: advance.lateRefund }),
       netApplied: advance?.left ?? centsToDecimal(net.applied),
       netTip: centsToDecimal(net.tip - tipBackFromTender),
       ofAdvance: advance !== undefined,
@@ -195,7 +197,10 @@ export async function readHeld(
   const read = advances ?? (await advancesPaidBy(tx, workingOrderIds, advanced));
   const held = moneyOf(rows, await completedRefundsOf(tx, rows), read.payments);
   for (const payment of held) {
-    if (returned.has(payment.row.id)) payment.netApplied = payment.netTip = ZERO;
+    if (returned.has(payment.row.id)) {
+      payment.netApplied = payment.netTip = ZERO;
+      delete payment.lateRefund;
+    }
   }
   return { held, advances: read };
 }
@@ -261,7 +266,9 @@ export function fundsOf(
           ({ row, netApplied, ofAdvance }) =>
             row.state === "received" && (ofAdvance || compareDecimal(netApplied, ZERO) > 0),
         )
-        .map((payment) => payment.netApplied),
+        .map(({ netApplied, lateRefund }) =>
+          lateRefund ? subtractDecimal(netApplied, centsToDecimal(lateRefund)) : netApplied,
+        ),
     ),
     reserved: sumDecimals(money.filter(isReserved).map(({ row }) => centsToDecimal(row.applied))),
   };
@@ -327,6 +334,16 @@ export function heldBookingPayments(payments: PaymentMoney[]): PaymentMoney[] {
   return payments.filter(
     (payment) => payment.row.method === "booking_advance" && receivedHoldsMoney(payment),
   );
+}
+
+// Repaying the excess restores money already on an advance, not a tender on the final receipt.
+export function settlementMoney(held: PaymentMoney[], advances: BillAdvances, due: Decimal) {
+  const own = held.filter(({ row }) => !advances.payments.has(row.id));
+  const excess = held.reduce((sum, p) => sum + (p.lateRefund ?? 0), 0);
+  if (!excess || due !== ZERO || !own.length) return own;
+  const paid = fundsOf(own[0]!.row.workingOrderId, due, own).received;
+  if (decimalToCents(paid) !== excess) return own;
+  return own.map((p) => ({ ...p, netApplied: ZERO }));
 }
 
 /** The tenders a bill's invoice is settled with from its part payments ({@link settlingPayments}),
@@ -461,10 +478,8 @@ export async function readPaymentsByBill(
     if (holdsMoney([payment])) holdingMoney.add(bill);
     if (state === "received") {
       const waiting = money.advances.payments.get(payment.row.id)?.waitingTip ?? ZERO;
-      received.set(
-        bill,
-        addDecimal(received.get(bill) ?? ZERO, subtractDecimal(payment.netApplied, waiting)),
-      );
+      const net = subtractDecimal(payment.netApplied, centsToDecimal(payment.lateRefund ?? 0));
+      received.set(bill, addDecimal(received.get(bill) ?? ZERO, subtractDecimal(net, waiting)));
     }
     if (isReserved(payment))
       reserved.set(

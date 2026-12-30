@@ -270,6 +270,8 @@ export interface AdvancePaymentMoney {
   /** The applied amounts, in cents, of those refunds that are no leg of a Correct invoice: what
    * Refund a payment gave back; `left` still counts it. */
   givenBack: number;
+  /** A late card refund that the advance can no longer cover with a correction. */
+  lateRefund?: number;
 }
 
 /** The named bills' advances, each with its correctives (`correctivesOf`) included, oldest first
@@ -343,6 +345,8 @@ export async function readBillAdvances(
         sql<number>`sum(case when ${invoiceCorrections.state} = 'filed' then ${refunds.appliedAmount} else 0 end)`.mapWith(
           Number,
         ),
+      late: sql<number>`sum(case when ${refunds.failedAt} is not null and ${invoiceCorrections.state} = 'discarded'
+        then ${refunds.appliedAmount} else 0 end)`.mapWith(Number),
       plain:
         sql<number>`sum(case when ${invoiceCorrectionRefunds.id} is null then ${refunds.appliedAmount} else 0 end)`.mapWith(
           Number,
@@ -404,6 +408,7 @@ export async function readBillAdvances(
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: givenBack?.plain ?? 0,
+      ...(givenBack?.late && { lateRefund: givenBack.late }),
     });
   }
   return { credits, payments };

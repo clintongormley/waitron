@@ -43,6 +43,7 @@ import { ZERO } from "./bill-allocation.js";
 import { type Attestation, attestationColumns } from "./payment-attestation.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
+  settlementMoney,
   settlingPayments,
   partPaymentTenders,
   type PaymentMoney,
@@ -279,9 +280,9 @@ export async function readyToIssue(
   )
     return notYet;
   const payments = moneyOf(rows, refunds, advances.payments);
-  const held = payments.filter(({ row }) => !advancePayments.has(row.id));
   const figures = options.figures ?? (await readBillFigures(tx, workingOrderId, advances));
   const { issued, due } = figures;
+  const held = settlementMoney(payments, advances, due);
   const zero = compareDecimal(due, ZERO) === 0;
   const advancesPaidAll = zero && issued === undefined && crediting;
   const issuedAfterRefund = issued !== undefined && options.refundCompletedAt !== undefined;

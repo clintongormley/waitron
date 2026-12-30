@@ -65,6 +65,12 @@ export async function storeLateDepositRefund(
     correctionId = correction.id;
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
+    if (
+      error.code === "invoice_correction.chain_unsound" ||
+      error.code === "clock.unusable" ||
+      error.code === "invoice_correction.refund_pending"
+    )
+      return row;
     return "ordinary";
   }
   const [arrived] = await tx

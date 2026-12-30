@@ -939,27 +939,35 @@ it.each(["bill", "give back", "receipt"])(
   },
 );
 
-async function lateAdvance(split = false) {
+async function lateAdvance(kind: "single" | "split" | "whole" = "single") {
   const on = dayCloseReopenedSteps(() => at);
-  const id = await on.advances.seated("Small plate", "Small plate", "Small plate");
-  const sale = await on.advances.cardDeposit(id, split ? "5.00" : "10.00", "reader");
-  if (split) await on.advances.advance(id, "5.00");
+  const whole = kind === "whole";
+  const amount = whole ? "10.00" : "5.00";
+  const id = await on.advances.seated(
+    "Small plate",
+    "Small plate",
+    "Small plate",
+    ...(whole ? ["Small plate"] : []),
+  );
+  const sale = await on.advances.cardDeposit(id, kind === "split" ? "5.00" : "10.00", "reader");
+  if (kind !== "single") await on.advances.advance(id, "5.00");
   await on.onAdvance.cancel(id, "Small plate");
   await on.onAdvance.cancel(id, "Small plate");
+  if (whole) await on.onAdvance.cancel(id, "Small plate");
   const s = provider();
-  await on.onAdvance.refundAdvance(id, sale, "5.00");
+  await on.onAdvance.refundAdvance(id, sale, amount);
   const first = await s.count();
   const show = () =>
     s.events.push({
       id: "late",
-      amount: decimal("5.00"),
+      amount: decimal(amount),
       status: "REFUNDED",
       timestamp: first.sentAt!,
     });
   const balance = () => on.onAdvance.balance(id);
   const cash = async () => {
     const payment = (await balance()).payments.find((p) => p.saleId === sale)!;
-    return refundAsManager(at.venue, id, payment.id, "5.00", { overpaid: true, cashInstead: true });
+    return refundAsManager(at.venue, id, payment.id, amount, { overpaid: true, cashInstead: true });
   };
   const print = async () => {
     const v = at.venue;
@@ -1037,7 +1045,7 @@ it.each([true, false])(
 );
 
 it.each(["cash", "tip"])("alerts when the other payment covered the excess by %s", async (way) => {
-  const s = await lateAdvance(true);
+  const s = await lateAdvance("split");
   const v = at.venue;
   const payment = (await s.balance()).payments.find((p) => p.method === "cash")!;
   const result =
@@ -1099,4 +1107,37 @@ it("leaves a different equal refund to the daily check after a late one is accou
       .map((r) => r.providerRefundRef)
       .sort(),
   ).toEqual(["another", "late"]);
+});
+
+it("retries a late refund after the records check recovers without giving cash again", async () => {
+  const s = await lateAdvance();
+  s.show();
+  const backend = at.venue.backend;
+  const check = vi.spyOn(backend, "checkIntegrity").mockResolvedValueOnce({
+    ok: false,
+    checked: 1,
+    issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+  } as Awaited<ReturnType<typeof backend.checkIntegrity>>);
+  try {
+    await s.recover();
+    expect(s.totals()).toEqual([1000]);
+  } finally {
+    check.mockRestore();
+  }
+  await s.recover(300000);
+  expect((await s.cash()).status).toBe(409);
+  await s.print();
+  expect(s.totals()).toEqual([1000, -500, 0]);
+});
+
+it("collects the whole advance returned twice before Print, without filing the repayment", async () => {
+  const s = await lateAdvance("whole");
+  expect((await s.cash()).status).toBe(200);
+  s.show();
+  await s.recover();
+  expect((await s.balance()).outstanding).toBe("10.00");
+  expect(s.totals()).toEqual([1000, 500, -1000]);
+  await takeContribution(at.venue, s.id, "10.00");
+  expect((await s.balance()).outstanding).toBe("0.00");
+  expect(s.totals()).toEqual([1000, 500, -1000, 0]);
 });
