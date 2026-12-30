@@ -380,8 +380,6 @@ export async function updatePersonDetails(
     });
   await assertDisplayNameAvailable(tx, displayName, person.id);
   await assertEmailAvailable(tx, email, person.id);
-  // Check details under the original rights, then save roles before an email change ends the session.
-  await saveRoles?.();
   const becomesSuspended = status === "suspended" && person.status !== "suspended";
   try {
     await tx
@@ -405,6 +403,8 @@ export async function updatePersonDetails(
   } catch (error) {
     asPersonUniqueViolation(error, { displayName, email });
   }
+  // Role notices need the new address, but the editor's session must still be valid.
+  await saveRoles?.();
   if (becomesSuspended) await deleteSignInRows(tx, person.id);
   if (email !== person.email || status !== person.status)
     await revokePersonAccess(tx, person.id, authorizedBy);

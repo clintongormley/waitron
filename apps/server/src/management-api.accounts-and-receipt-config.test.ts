@@ -1224,8 +1224,17 @@ describe("Management API staff + session routes", () => {
     expect(stale.status).toBe(409);
     expect(await stale.json()).toMatchObject({ error: { code: "person.job_roles_changed" } });
     await check("The Clerk", builtIns.staff, []);
+    await suite.db
+      .update(persons)
+      .set({ email: null, emailFolded: null })
+      .where(eq(persons.id, staffId));
     expect((await edit([await ensureFixtureJobRole(suite.db)])).status).toBe(204);
     await check("New clerk", builtIns.supervisor, [staffId]);
+    expect(
+      suite.db.all(
+        sql`select id from outgoing_mail where person_id=${staffId} and kind='role_membership_changed'`,
+      ),
+    ).toHaveLength(2);
   });
 
   it.each(["email", "roles", "both"])(

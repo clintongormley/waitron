@@ -88,6 +88,9 @@ export class PersonForm extends LitElement {
         border-top: 1px solid var(--wt-color-border);
         margin: 0 0 var(--wt-space-4);
       }
+      wt-placeholder {
+        height: var(--wt-field-height);
+      }
       .field {
         display: block;
         margin-bottom: var(--wt-space-4);
@@ -413,6 +416,8 @@ export class PersonForm extends LitElement {
           @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
             event.stopPropagation();
             this.selectedRoleIds = [...event.detail.values];
+            if (this.error === "role.not_permitted" || this.error === "role.not_found")
+              this.#feedback.dismiss("_form");
             this.#scope?.changed();
           }}
         ></wt-combobox>
@@ -427,7 +432,8 @@ export class PersonForm extends LitElement {
                         this.busy || !!this.staffFailure,
                         (ids) => {
                           this.staffRoleIds = ids;
-                          this.#feedback.dismiss("_form");
+                          if (this.error === "staff_role.not_found")
+                            this.#feedback.dismiss("_form");
                           this.#scope?.changed();
                         },
                       )

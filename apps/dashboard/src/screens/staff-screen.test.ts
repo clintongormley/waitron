@@ -795,6 +795,9 @@ describe("staff-screen", () => {
     retry!.click();
     await flush(el);
     await expect.poll(() => form(el).shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
+    expect(
+      form(el).shadowRoot!.querySelector("wt-placeholder")!.getBoundingClientRect().height,
+    ).toBeGreaterThan(0);
     resolve([{ id: "cook", name: "Cook", holderIds: [] }]);
     await flush(el);
     expect(picker()).not.toBeNull();
