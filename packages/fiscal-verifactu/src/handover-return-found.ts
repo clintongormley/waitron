@@ -47,3 +47,16 @@ export async function matchedHere(tx: Transaction, row: ReturnRow): Promise<bool
     });
   return found !== undefined;
 }
+
+// Only the confirmed refund moves money. Its failed request can hold the SumUp number.
+export function splitRefunds(rows: ReturnRow[]) {
+  const counted = rows.filter((r) => {
+    if (r.state !== "failed" || !r.attested_by) return false;
+    const late = rows.find((l) => l.late_refund_of === r.id && l.state === "completed");
+    return late && late.sale_id === r.sale_id && late.tender_id === r.tender_id;
+  });
+  const refunds = rows
+    .filter((r) => !counted.includes(r))
+    .map((r) => (r.late_refund_of ? { ...r } : r));
+  return { counted, refunds };
+}

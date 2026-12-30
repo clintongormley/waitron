@@ -167,7 +167,8 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
       left join invoice_correction_refunds al on al.tender_refund_id = ar.id
       left join invoice_corrections ad on ad.id = al.invoice_correction_id
       where ab.working_order_id = ${advancesOf} and +ar.state = 'completed'
-        and (+ar.source = 'payment_check' or ar.failed_at is not null or ar.late_refund_of is not null or exists(select 1 from invoice_corrections ac
+        and (+ar.source = 'payment_check' or ar.failed_at is not null or (ar.late_refund_of is not null
+          and not exists(select 1 from returned_rows where row_id=ar.id)) or exists(select 1 from invoice_corrections ac
           join invoice_correction_refunds af on af.invoice_correction_id = ac.id
           join refunds prior on prior.id = af.tender_refund_id
           where ac.original_sale_id = ${sale} and ac.state = 'filed'

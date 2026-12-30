@@ -23,7 +23,7 @@ import {
   withRecoverableWrite,
   type Transaction,
 } from "@waitron/db";
-import { heldAnotherWay, matchedHere, repeatedOffCard } from "./handover-return-found.js";
+import * as found from "./handover-return-found.js";
 import { refundFigure, paymentFigures } from "./handover-return-figures.js";
 import { checkFiscalChains } from "./handover-chain-check.js";
 import type { ChainRange } from "./handover-unreturned.js";
@@ -111,7 +111,9 @@ export async function readReturnedOriginals(
       where s.repeats_sale_id is not null
   ) select id from parents)`;
   const refunds = tx.all<ReturnRow>(sql`select * from refunds
-    where sale_id in ${saleIds} and state <> 'failed' order by id`);
+    where sale_id in ${saleIds} and (state <> 'failed' or exists
+      (select 1 from refunds late where late.late_refund_of=refunds.id))
+    order by late_refund_of is not null, id`);
   const captures = tx.all<ReturnRow>(sql`select p.* from payments p where exists (
     select 1 from refunds r where r.sale_id in ${saleIds}
       and r.state = 'pending' and r.provider = p.provider and r.provider_payment_ref = p.payment_ref
@@ -244,7 +246,7 @@ function kept(tx: Transaction, table: string, id: ReturnRow[string]) {
 
 function matchesReturn(tx: Transaction, table: string, row: ReturnRow) {
   const own = held(tx, table, row.id);
-  if (!own) return table === "refunds" && heldAnotherWay(tx, row);
+  if (!own) return table === "refunds" && found.heldAnotherWay(tx, row);
   const pending = table === "refunds" && row.state === "pending";
   return (
     canonicalize(normalized(table, own, pending)) === canonicalize(normalized(table, row, pending))
@@ -358,6 +360,8 @@ async function storeBatch(
   if (!returnBatchFits(returned))
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
   returned = unpackPayments(returned);
+  const { counted, refunds } = found.splitRefunds(returned.refunds);
+  returned = { ...returned, refunds };
   if (
     returned.refunds.some((row) => row.state !== "completed" && row.state !== "pending") ||
     returned.orders.some((row) => !workingOrders.status.enumValues.includes(row.status as never))
@@ -491,7 +495,7 @@ async function storeBatch(
       setAside.add(String(sale.id));
       continue;
     }
-    const disputedRefunds: [ReturnRow, ReturnRow][] = [];
+    const disputedRefunds: [ReturnRow, ReturnRow?][] = [];
     const applyRefunds = async (paymentTx: Transaction, rows: ReturnRow[]) => {
       for (const refund of rows) {
         const existing = held(paymentTx, "refunds", refund.id);
@@ -502,7 +506,7 @@ async function storeBatch(
           comparison?.senderSale &&
           conflict &&
           conflict.sale_id === sale.id &&
-          (comparison.eligible || (!existing && repeatedOffCard(paymentTx, refund)))
+          (comparison.eligible || (!existing && found.repeatedOffCard(paymentTx, refund)))
         ) {
           const bothDrawers =
             !existing &&
@@ -511,9 +515,24 @@ async function storeBatch(
             conflict.node_id !== refund.node_id;
           if (bothDrawers || !matchesReturn(paymentTx, "refunds", refund))
             disputedRefunds.push([refund, conflict]);
-        } else if (!existing && !(await matchedHere(paymentTx, refund))) {
+        } else if (!existing && !(await found.matchedHere(paymentTx, refund))) {
           for (const id of refundStaffIds(refund))
             await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
+          if (refund.late_refund_of) {
+            const first = counted.find((r) => r.id === refund.late_refund_of);
+            if (!held(paymentTx, "refunds", refund.late_refund_of)) {
+              if (first) {
+                for (const id of refundStaffIds(first))
+                  await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
+                await insertRow(paymentTx, "refunds", first);
+              } else {
+                disputedRefunds.push([refund]);
+                refund.late_refund_of = null;
+              }
+            } else if (first?.provider_refund_ref)
+              paymentTx.run(sql`update refunds set provider_refund_ref=${first.provider_refund_ref}, provider_status='pending'
+                where id=${first.id} and state='failed' and provider_refund_ref is null and attested_by is not null`);
+          }
           // A refund still under way counts when this box hears its answer.
           if (refund.state === "completed") await insertReturned(paymentTx, now, "refunds", refund);
           else await insertRow(paymentTx, "refunds", refund);
@@ -528,7 +547,7 @@ async function storeBatch(
             saleId: String(sale.id),
             differenceKey: `refund:${refund.id}`,
             oldBox: [refundFigure(refund)],
-            newBox: [refundFigure(local)],
+            newBox: local ? [refundFigure(local)] : [],
           });
         }
     };

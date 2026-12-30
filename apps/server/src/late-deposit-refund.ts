@@ -80,7 +80,8 @@ export async function storeLateDepositRefund(
     });
 }
 
-export const waitingLate = sql`${refunds.lateRefundOf} is not null and not exists
+export const waitingLate = sql`${refunds.lateRefundOf} is not null
+  and not exists (select 1 from returned_rows where row_id=${refunds.id}) and not exists
   (select 1 from invoice_correction_refunds l where l.tender_refund_id=${refunds.id})`;
 
 export async function fileLate(deps: TenderRefundDeps, row: typeof refunds.$inferSelect) {
@@ -89,6 +90,10 @@ export async function fileLate(deps: TenderRefundDeps, row: typeof refunds.$infe
     await requireEconomicWrite(tx, deps.cfg, deps.admission);
     if (await correctionOfLeg(tx, row.id)) return;
     if (await openCorrectionOf(tx, row.saleId!)) return;
+    if ((await advancesTakenOff(tx, [row.saleId!])).has(row.saleId!)) {
+      const advance = await billOfAdvance(tx, row.saleId!);
+      if (!advance || !(await isReopenedIn(tx, null, advance.workingOrderId))) return;
+    }
     const { submissionId, reason } = row;
     const authorizedBy = row.authorizedBy!;
     const personId = row.requestedBy!;

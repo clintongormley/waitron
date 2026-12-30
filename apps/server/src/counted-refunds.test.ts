@@ -1367,14 +1367,15 @@ it.each(["print", "pay"])(
   },
 );
 
-it.each(["before", "counted", "missing"])(
+it.each(["before", "counted", "unnumbered", "missing"])(
   "returns a numbered late refund on a %s copy",
   async (when) => {
     await stampDeployment(at.venue.db, "preproduction");
     let copy: AdvanceVenue | undefined;
     const s = await lateAdvance("single", async () => {
-      if (when !== "counted") copy = await takeOverOnCopy(at);
+      if (when === "before" || when === "missing") copy = await takeOverOnCopy(at);
     });
+    if (when === "unnumbered") copy = await takeOverOnCopy(at);
     s.show();
     s.events[0]!.status = "PENDING";
     await s.recover();
@@ -1410,6 +1411,8 @@ it.each(["before", "counted", "missing"])(
     } else {
       await comesBack(at, spare, now);
       await comesBack(at, spare, now);
+      at = spare;
+      await provider().recover(700000);
       const balance = await dayCloseReopenedSteps(() => spare).onAdvance.balance(s.id);
       expect(balance).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
       const history = await readPaymentsSince(db, { kind: "all" });
