@@ -33,6 +33,8 @@
   },
   "dependencies": {
     "@waitron/dashboard-kit": "workspace:*",
+    "@waitron/country": "workspace:*",
+    "@waitron/country-packs": "workspace:*",
     "@waitron/db": "workspace:*",
     "@waitron/identity": "workspace:*",
     "@waitron/module": "workspace:*",

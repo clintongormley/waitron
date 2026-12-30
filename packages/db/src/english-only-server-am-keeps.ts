@@ -110,10 +110,6 @@ export const SERVER_AM_KEEPS = {
     reason: "the issuer key on the fiscal wire and accented names and addresses to mask",
     findings: 8,
   },
-  "apps/server/src/management-attendance-api.test.ts": {
-    reason: "the Spain workforce agreement schema export",
-    findings: 2,
-  },
   "apps/server/src/menu-api.test.ts": { reason: BYTE_LIMIT, findings: 1 },
   "apps/server/src/mirror-bundle-fetch.test.ts": { reason: INSTALLATION, findings: 4 },
 };

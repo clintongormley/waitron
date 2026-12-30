@@ -1,5 +1,5 @@
+import { readPaidBreakPolicy } from "@waitron/workforce";
 import type { Transaction } from "@waitron/db";
-import type { ModuleTimeRecordExport } from "@waitron/module";
 import type { DailyCloseInput } from "@waitron/reporting";
 import { centsToDecimal, decimal, divideDecimal, type OutputLanguage } from "@waitron/shared";
 import { addDays } from "@waitron/venue-service";
@@ -36,12 +36,11 @@ export async function accountantTips(
   tx: Transaction,
   input: DailyCloseInput,
   to: string,
-  exporter: ModuleTimeRecordExport | undefined,
   language: OutputLanguage,
 ): Promise<WorkbookSheet | undefined> {
   if (!(await hasClockIn(tx))) return;
   to = lastTipDay(input, to);
-  const daily = await readDailyTips(tx, input, (await exporter?.paidBreakPolicy?.(tx)) ?? null, to);
+  const daily = await readDailyTips(tx, input, await readPaidBreakPolicy(tx), to);
   const totals = monthlyTips(daily, input.businessDay, to);
   if (!totals.length) return;
   const { names, labels, multipleDepartments } = await tipLabels(tx, totals);

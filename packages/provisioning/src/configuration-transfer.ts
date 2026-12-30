@@ -204,7 +204,7 @@ export async function buildConfigurationBundle(
   };
 }
 
-const CONFIGURATION_FORMAT = 76;
+const CONFIGURATION_FORMAT = 77;
 
 export interface ConfigurationBundle {
   preparation?: PreparationSource;

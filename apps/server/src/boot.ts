@@ -1986,7 +1986,6 @@ async function bootServer(
     app,
     {
       db,
-      exporter: timeRecordExporter,
       guestRing: seams.guestOrder?.tables?.ring ?? ring,
       customerMenuOrigin,
       isPrimary: () => holders.singletonRole.current === "primary",
@@ -2745,7 +2744,6 @@ async function bootServer(
       cfg: { nodeId: dataNodeId },
       venueLocale,
       workforceEnabled,
-      exporter: timeRecordExporter,
       hasReturnedInvoices: nodeBackend.hasReturnedInvoices?.bind(nodeBackend),
       returnedInvoices: nodeBackend.returnedInvoices?.bind(nodeBackend),
     },
@@ -2812,7 +2810,6 @@ async function bootServer(
       db,
       attendanceEnabled: workforceEnabled && isSingletonPrimary,
       cfg: { nodeId: tradingContext.nodeId },
-      exporter: timeRecordExporter,
       ...(enabledAtStart.some((module) => module.name === "workforce-es")
         ? {}
         : {

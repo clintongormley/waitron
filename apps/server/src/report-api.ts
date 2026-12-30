@@ -1,5 +1,4 @@
 import { accountantTips } from "./accountant-tips.js";
-import type { ModuleTimeRecordExport } from "@waitron/module";
 import { namedTipShares } from "./tip-shares.js";
 import { readPaymentDifferences } from "./return-payment-differences.js";
 import { optionalSearch } from "./orders-list.js";
@@ -80,7 +79,6 @@ import type { Logger } from "./logger.js";
  */
 export interface ReportApiDeps {
   workforceEnabled?: boolean;
-  exporter?: ModuleTimeRecordExport;
   hasReturnedInvoices?: FiscalBackend["hasReturnedInvoices"];
   returnedInvoices?: FiscalBackend["returnedInvoices"];
   db: Database;
@@ -530,13 +528,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           businessDay,
           tipShares:
             deps.workforceEnabled && holds(authority, REPORT_EXPORT_PERMISSION)
-              ? await namedTipShares(
-                  tx,
-                  input,
-                  deps.exporter,
-                  businessDay,
-                  holds(authority, "workforce.correct"),
-                )
+              ? await namedTipShares(tx, input, businessDay, holds(authority, "workforce.correct"))
               : undefined,
           vat: close.vat,
           cash,
@@ -584,7 +576,6 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
             ? await namedTipShares(
                 tx,
                 { ...common, businessDay: from },
-                deps.exporter,
                 to,
                 holds(authority, "workforce.correct"),
               )
@@ -618,7 +609,6 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
             tx,
             { ...clock, nodeIds, businessDay: from },
             to,
-            deps.exporter,
             outputLanguage(deps.venueLocale),
           );
         }

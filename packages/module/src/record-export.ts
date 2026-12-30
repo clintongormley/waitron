@@ -9,11 +9,6 @@ export interface ModuleTimeRecordExport {
     overtimeModel: "daily-accrual" | "period-net";
     dailyTargetMinutes: number | null;
   } | null>;
-  paidBreakPolicy?(tx: Transaction): Promise<{
-    thresholdMinutes: number;
-    allowanceMinutes: number;
-    splitGapMinutes: number;
-  } | null>;
   prepare(tx: Transaction, input: RecordExportInput): Promise<() => Promise<RecordExportDocument>>;
 }
 export function selectTimeRecordExport(

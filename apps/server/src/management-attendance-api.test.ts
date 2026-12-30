@@ -1,5 +1,5 @@
+import { setBreakRule } from "@waitron/workforce";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
-import { convenioConfig, WORKFORCE_ES_RECORD_EXPORT } from "@waitron/workforce-es";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { beforeEach, expect, it } from "vitest";
@@ -434,13 +434,9 @@ it("a different permitted manager cannot recover another requester's command rec
 });
 
 it("delivers paid totals through every attendance read route", async () => {
-  await suite.db.insert(convenioConfig).values({
-    breakThresholdMinutes: 300,
-    splitMinSegmentMinutes: 180,
-    splitMaxSegmentMinutes: 300,
-    splitMinGapMinutes: 90,
-    continuousPaidBreakMinutes: 20,
-  });
+  await withTransaction(suite.db, (tx) =>
+    setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: true }),
+  );
   const backend = new WorkforceBackend();
   for (const [kind, at] of [
     ["clockIn", "09:00"],
@@ -464,7 +460,6 @@ it("delivers paid totals through every attendance read route", async () => {
       db: suite.db,
       cfg: venue.cfg,
       now: () => new Date("2026-01-07T09:00:00Z"),
-      exporter: WORKFORCE_ES_RECORD_EXPORT,
     },
     () => {},
   );

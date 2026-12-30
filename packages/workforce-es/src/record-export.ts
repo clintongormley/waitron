@@ -1,4 +1,5 @@
-import { resolvePaidBreakPolicy, resolveWorkTimeRuleset } from "./convenio.js";
+import { readPaidBreakPolicy } from "@waitron/workforce";
+import { resolveWorkTimeRuleset } from "./convenio.js";
 import { inArray } from "drizzle-orm";
 import { readVenue, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
@@ -84,7 +85,7 @@ export async function prepareTimeRecordExport(
       personId: selected.personId,
       period: selected.period,
     },
-    await resolvePaidBreakPolicy(tx),
+    await readPaidBreakPolicy(tx),
   );
   const ids = new Set<string>();
   const collect = (value: Pick<TimeRecord, "sessions" | "entries">) => {
@@ -114,7 +115,6 @@ export async function prepareTimeRecordExport(
 }
 export const WORKFORCE_ES_RECORD_EXPORT = {
   prepare: prepareTimeRecordExport,
-  paidBreakPolicy: resolvePaidBreakPolicy,
   async workSummaryRules(tx: Transaction) {
     try {
       return await resolveWorkTimeRuleset(tx);

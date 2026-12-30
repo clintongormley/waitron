@@ -31,8 +31,8 @@ export const SERVER_BOOT_KEEPS = {
     findings: 30,
   },
   "apps/server/src/boot.till-clock.test.ts": {
-    reason: "uses the Spanish workforce agreement schema and checks its table name",
-    findings: 3,
+    reason: "checks the Spanish workforce agreement table name",
+    findings: 1,
   },
   "apps/server/src/box-alert-email.test.ts": {
     reason: "checks Spanish alert subjects, dates, plurals and message wording",

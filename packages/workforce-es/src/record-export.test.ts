@@ -1,3 +1,4 @@
+import { setBreakRule, readPaidBreakPolicy } from "@waitron/workforce";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
@@ -907,15 +908,10 @@ it("passes on work-rule read errors other than a missing agreement", async () =>
   ).rejects.toBe(error);
 });
 
-it("exports credited work and raw pauses using the enabled agreement policy", async () => {
-  await suite.db.insert(api.convenioConfig).values({
-    id: 1,
-    breakThresholdMinutes: 300,
-    splitMinSegmentMinutes: 180,
-    splitMaxSegmentMinutes: 300,
-    splitMinGapMinutes: 90,
-    continuousPaidBreakMinutes: 20,
-  });
+it("exports credited work and raw pauses using the venue break", async () => {
+  await withTransaction(suite.db, (tx) =>
+    setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: true }),
+  );
   for (const [kind, at] of [
     ["clockIn", "09:00"],
     ["breakStart", "12:00"],
@@ -925,11 +921,10 @@ it("exports credited work and raw pauses using the enabled agreement policy", as
     await run((tx) => backend[kind](tx, event(`2026-01-05T${at}:00Z`)));
   const value = await doc();
   expect(cells(value, "sessions")[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
-  expect(await run((tx) => api.WORKFORCE_ES_RECORD_EXPORT.paidBreakPolicy(tx))).toEqual({
-    thresholdMinutes: 300,
-    allowanceMinutes: 20,
-    splitGapMinutes: 90,
-  });
+  const screen = await run(async (tx) =>
+    readAttendanceDay(tx, { personId: worker, date: "2026-01-05" }, await readPaidBreakPolicy(tx)),
+  );
+  expect(screen.record.sessions[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
 });
 it.each([
   ["en", "Paid totals may include breaks; recorded pauses stay visible."],

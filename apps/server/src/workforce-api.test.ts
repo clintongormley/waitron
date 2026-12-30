@@ -1,3 +1,4 @@
+import { setBreakRule } from "@waitron/workforce";
 import {
   insertAbsence,
   insertDraftShift,
@@ -1221,16 +1222,12 @@ describe("roster warnings while planning", () => {
   });
 });
 
-it("uses the enabled provider for planned-versus-actual paid time", async () => {
+it("uses the venue break for planned-versus-actual paid time", async () => {
   const nodeId = await seedNode(suite.db);
   await suite.db.delete(convenioConfig);
-  await suite.db.insert(convenioConfig).values({
-    breakThresholdMinutes: 300,
-    splitMinSegmentMinutes: 180,
-    splitMaxSegmentMinutes: 300,
-    splitMinGapMinutes: 90,
-    continuousPaidBreakMinutes: 20,
-  });
+  await withTransaction(suite.db, (tx) =>
+    setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: true }),
+  );
   const backend = new WorkforceBackend();
   for (const [kind, at] of [
     ["clockIn", "09:00"],
@@ -1248,16 +1245,7 @@ it("uses the enabled provider for planned-versus-actual paid time", async () => 
       }),
     );
   const app = new Hono();
-  mountWorkforceApi(
-    app,
-    {
-      db: suite.db,
-      attendanceEnabled: false,
-      cfg: { nodeId },
-      exporter: workforceEs.WORKFORCE_ES_RECORD_EXPORT,
-    },
-    noopLog,
-  );
+  mountWorkforceApi(app, { db: suite.db, attendanceEnabled: false, cfg: { nodeId } }, noopLog);
   const response = await send(
     app,
     "GET",

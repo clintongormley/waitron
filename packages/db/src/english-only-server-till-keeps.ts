@@ -32,10 +32,6 @@ export const SERVER_TILL_KEEPS = {
     reason: "the Spanish invoice's printed heading and customer label",
     findings: 2,
   },
-  "apps/server/src/till-attendance-api.test.ts": {
-    reason: "workforce-es's collective agreement settings table, whose name is Spanish",
-    findings: 2,
-  },
   "apps/server/src/till-box-clock-api.test.ts": { reason: VERIFACTU_NAMES, findings: 8 },
   "apps/server/src/till-money.write-session.test.ts": { reason: VERIFACTU_NAMES, findings: 1 },
   "apps/server/src/till-sale-integrated.db.test.ts": {

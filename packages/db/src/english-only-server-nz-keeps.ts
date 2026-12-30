@@ -90,7 +90,7 @@ export const SERVER_NZ_KEEPS = {
   },
   "apps/server/src/workforce-api.test.ts": {
     reason: "workforce-es agreement table and missing agreement error code",
-    findings: 16,
+    findings: 15,
   },
   "apps/server/src/working-order.pay-and-dispatch.test.ts": {
     reason: "Spanish tax QR caption on the sale and its replay",
