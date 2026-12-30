@@ -2142,7 +2142,7 @@ This covers what goes through the venue's own mail server: a guest's receipts, i
 - **When:** a table shows grey Food on its way from five minutes after a dish is sent, only while every waiting dish is still inside its station's **Late after** time (owner, 26 Nov 2026, the till spec's floor table). It turns to amber Late when any dish reaches its station's **Late after** time, so a station set to five goes straight to Late, and to red Forgotten at that station's forgotten time. A table shows the minutes of its oldest dish in its most urgent group, Forgotten first. A Counter order shows its age from its oldest dish still being prepared, and turns Late at the same station time. The kitchen boards keep their own warnings. (Late at **Late after** and the Counter's order age: watcher, 14 Dec 2026 20:00 and 20:15, A2055, built in #6068; not an owner decision.)
 - **A zone's alert:** a 12 px dot in the alert's colour: green for dishes ready to collect, red for Forgotten, amber for Late and the other jobs that need somebody (a guest's call, a guest's order waiting for a waiter, an allergy alert, a receipt or invoice to correct and an invoice to issue included), purple for a table that wants to pay, blue for an order not sent or a delivery, grey for food on its way, and a dashed amber ring for a table that needs clearing or moving. In the zone list the dot stands alone and its words are for a screen reader only. On All zones the words and minutes follow it on one line, in the same colour, 15 px (`Forgotten 23 min`). When they do not fit beside the name, the whole alert goes under it.
 - **All zones (the till's home):** one boxed row for each zone (`wt-choice-tile size="row"`, at least 56 px tall, 8 px apart, 16 px from a phone's edges, three to a line on a wide till). Counters come first, then seating areas, then Parked, then Kitchen, at every width; counters sit under Counters and seating areas under Seating, those two labels only when the device has both. Within each group the zones are in name order, never sorted by urgency. A row has the name in bold 17 px, then that zone's most urgent alert, then ›. On All zones' rows only, Forgotten comes first, then Late, then dishes ready to collect. The map and the zone list also use name order. With no alert, a seating area says how many tables are free ("5 free") and a counter how many orders are ready ("2 ready"), in grey with no dot; a counter with none ready says nothing. A due booking shows as "Booking due at 20:30", in amber, when nothing more urgent is waiting. There is no map, card, Key or jobs list. A waiting transfer, and a sent one with no answer for 3 minutes, is a jobs-list row above the zones, edge to edge.
-- **Parked on All zones:** after the zones, under Parked, newest first, each the Counter's plain parked row, not frame 1's boxed tile: the number and the table its bill came from, then one grey line with the dishes, who parked it most recently and the minutes since, the time never cut; the amount at the right, with what is left to pay under it. Tapping the row opens the order; it has no › and no ⋮. It lists only orders parked at counters this device can use (the watcher, 17 Dec 2026 15:41; not an owner decision). Plain rows: owner, 17 Dec 2026 22:50, "Land, then rows (Recommended)" (#6338).
+- **Parked on All zones:** after the zones, under Parked, newest first, each the Counter's plain parked row, not frame 1's boxed tile: the number and the table its bill came from, then one grey line with the dishes, who parked it most recently and the minutes since, the time never cut; the amount at the right, with what is left to pay under it. Tapping the row opens the order; it has no › and no ⋮. It lists only orders parked at counters this device can use, and orders with no table yet in its seating areas (the watcher, 17 Dec 2026 15:41; the seating areas, A2110 6a, #6527; not an owner decision). Plain rows: owner, 17 Dec 2026 22:50, "Land, then rows (Recommended)" (#6338).
 - **Kitchen on All zones:** last, under the grey group label Kitchen / Cocina, shown only when there is a row. One boxed row (`wt-choice-tile size="row"`, the zone rows' piece, three to a line on a wide till) for each kitchen station this device can open or collect from: the station's name, then its status on the same line. Dishes to collect show as the collect alert, with its green dot and words ("Collect 2 min ago"); the Pass's "1 to send out" keeps its green dot. A station's cooking count is muted ink with no dot ("1 cooking"); with an alert it follows it after " · ", also muted (the tile's `hintSuffix`). A station with nothing to show keeps its row with nothing after the name. When the status does not fit beside the name, the whole status goes under it, as a zone's alert does. A row with one destination opens it directly. A station with both a collection list and a kitchen screen opens a sheet headed with the station's name, offering To collect and Kitchen screens (Para recoger, Pantallas de cocina) (`wt-step-sheet`, `wt-answer-row`). Kitchen is not shown on Bills. Owner, 19 Dec 2026 19:26, option 1, landed by the owner 20 Dec 2026 10:14 (#6420); both marks on one row and the choice sheet: the watcher, 19 Dec 2026 19:55, not an owner decision. No frame.
 - **All zones while the box can't be reached:** the notice takes its own space above the zone rows, under a waiting transfer's row. Parked rows and the transfer's row are faded and cannot be opened. Rooms and counters still open.
 - **A room's title line:** 60 px, white, across the full width at the top, the room's name 20 px in and 18 px semibold, nothing at the right, a hairline under it. It stays below every notice. Bills has the same title line (A2540 part 2a, #7607). On a phone held sideways it is left out while the bar names the room.
@@ -2578,599 +2578,140 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 
 ### Till
 
-- **Every till sheet's surface, how it comes in, and the screen behind it:**
-  `mockups/2026-12-09-calmer-phone-till/` `m2b`, `m2e`, `m3a`–`m3f`. Approved 10 Dec.
-  They win over every older picture below that draws a sheet over a dark layer, and over the round 1
-  sheet in "Shared pieces on every screen"; that picture keeps its contents and layout. Rules:
-  Patterns, "Pop-ups, sheets and dialogs"; Motion.
-- **Floor, phone (map, jobs list; its bottom bar and zone sheet are replaced by the till's bar, A2084 2b-ii):** `till/` `t` A, `z` 1, `aa`, `ag`,
-  `ak`; `mockups/2026-12-01-floor-menu/` `floor-plan.html#phone`, `key.html`,
-  `join-seats.html#phone`, `split.html`, `table-sheet.html`. Spec: till redesign §9, §14.3;
-  `2026-12-01-till-floor-plan-fit-swipe-design.md`. Approved 26 Nov; 1 Dec (spec status lines).
-  Later words win for the zone sheet: the Counter entry, board `c4`; and for `key.html`, at every
-  width: Patterns, "The floor map's Key", and the 9 Dec note in that spec's §9. The two zone arrows
-  stand at the ends of the paging dots, above the bottom bar, on every floor page and on a
-  counter's list, not halfway up the map (owner, 10 Dec; the counter's list, 13 Dec 2026, A2043).
-  `mockups/2026-12-09-calmer-phone-till/` `f1`, `f3` (the map) and `f4` (the list's heading) win over
-  the older pictures: no row of table buttons above the map or in a bar (approved 10 Dec, "Build it
-  as drawn"; #6238; Patterns, "The unsent pencil on the floor map"). Their arrows at the map's sides
-  are set aside. `f1b`, no pencil while somebody is taking that order, is built as a minute after the last save (#6256). Splitting a table (`split.html`) has no "T8 takes…",
-  "T7 keeps…" or "Single dishes go on a new bill" line, and a set menu's dishes say "in menu", or
-  "+€x" for a paid addition (owner, 11 Dec).
-- **One alert per table, in its own zone (built: Checked, #5792; one word and one colour for lateness, #5888; one row per table in the jobs list, #6029):**
-  `mockups/2026-12-09-one-alert-per-table/`
-  `a1`–`a7` (the jobs list, the map and its Key, All zones, a late table, the Counter, the zone
-  list). Approved 9 to 12 Dec: "It goes", "Bare icon + key line", "Grey" for food on its way, and the last drawings, 12 Dec, "Yes, the line goes": a room's page shows only that
-  room, with no "ready to hand over" line either. `q6b`: a due booking on a table with another job
-  keeps its own row (owner, 14 Dec 2026, "Own row, Move button (Recommended)"). The list's heading is
-  Jobs, not `a2b`'s "Other jobs" (owner, 13 Dec 2026, A2043, #5974); `a1`'s room page has
-  no heading when nothing is above its jobs (built, #6238). All zones is now the short home (A2084,
-  below). Rules: "Floor jobs list", below. Set aside: `a2b`'s All zones, `a2c`, and
-  `till/aa`'s "Rows are jobs, not tables".
-- **All zones, the till's home, and a room's title line (A2084 PR 1, built, #6245):**
-  `mockups/2026-12-16-order-first/` `o1` frames 1 and 2, `o6` frame 16. Spec:
-  `2026-12-16-a2084-order-first-and-till-bar-design.md` §3, §4. Decided 16 Dec 2026; the built
-  screens approved by the owner on 17 Dec 2026 09:49 with counters first ("Put counters first, then
-  land it"). Later words win: Counters, then Seating, then Parked, then Kitchen, at every width, where the frames
-  put Seating first; "Booking due at 20:30" in amber, not frame 1's blue "Booking 20:30". Not built yet: frame 1b's note, and every parked order in the venue.
-  Frame 1's boxed parked tiles are replaced by the Counter's plain row (owner, 17 Dec 2026 22:50).
-  Bills: A2540's drawing (`~/waitron-campaign-p/designs/a2540/`), part 2a,
-  #7607; spec §8 no longer counts. Frame 2's Map/List switch is set aside (spec §4, §10).
-  The bar of frames 1–3 and 16–17 is built in A2084 2b-ii (#6607), its first button reading Tables,
-  not Floor (the watcher, A1900). Rules: Patterns, "Lateness on the till's floor".
-  Set aside: `mockups/2026-12-14-all-zones-phone-map/` (`z1`–`z4`, All zones' Map and List) and its
-  plan, `2026-12-15-a2043-3-all-zones-phone-map.md`.
-- **A refused action:** `mockups/2026-12-13-one-error-look/` `e1b` (a wrong PIN), `e3` (the red
-  line on a form), `t-r2-…-line` (the order screen), `t-r4-…-line` and `t-r5-…-line` (a till window
-  and sheet). Later words win: 12px from the line to the buttons, where `t-r4` draws 36 and `t-r5`
-  about 22, and weight 600, where the frames draw 700. `t-r5`'s Close Bill 1 sheet is not a screen;
-  Close without paying draws its line. Spec: `2026-12-13-a2037-one-look-per-error-design.md`. Approved 13 Dec (Patterns,
-  "Refusal line"). Still current from `mockups/2026-12-09-refusal-look/` (approved 9 Dec): `r1`
-  (Pay faded), `r6` and `r7` (the plain pop-up), `r8` and `r8b` for the foot buttons' fit, and the
-  floating box where there are no buttons, `r7b`, `r9`, `r10`, `r14` and `r16`. Set aside: every
-  box over buttons or keys there (`r2`, `r2b`, `r3`, `r4`, `r5`, `r11`, `r12`, `r12x`, `r13`, `r15`),
-  and `e1`, `e2` and the `t-r*` pictures without `-line`.
-- **Floor, wide, and the till's bar:** `till/ai` (bar at the bottom); `floor-plan.html#wide`,
-  `join-seats.html#wide`; `till/cf` panel 1 for the opening state. Spec: till redesign
-  §9.10, §14.1. Approved 26 Nov; `ai` again 6 Dec; opening look 7 Dec. Set aside: frame `m`'s
-  top tabs, and `floor-plan.html#overview`'s All zones of room maps (All zones is now the short
-  home, A2084, above).
-- **Floor ☰ menu:** `mockups/2026-12-09-calmer-phone-till/` `m1a`–`m1h` (the first layer by rights
-  and state, and `m1e` the Cash layer). Plan: `2026-12-12-a1975-calmer-phone-till.md`. Approved 10 Dec. What This
-  device opens: `#phone` of the 1 Dec file below, without second lines. The first layer's order and Cash were built in #6216. Set
-  aside: `set-aside/` in that folder; the 1 Dec file's `#top-busy`, `#top-quiet`, `#bills` and `#wide`; `aj` 1's one-layer
-  ☰; `floor-menu.html`. Help sits in the sheet at every width, as `m1a`–`m1h` draw it on a phone (A2084 §2, #6420). Kitchen on All zones: no frame; the owner's words, 19 Dec 2026 19:26 (#6420).
-- **Floor zone sheet:** `mockups/2026-12-01-floor-menu/floor-menu-two-layers.html` `#zone`, `#zones2`.
-  Spec: `2026-12-01-till-floor-menu-two-layers-design.md`. Approved 1 Dec. Set aside: `#zones`.
-  Later words win for the zone list: Seating and Counters groups, a seating area's alert as a dot, a
-  counter's "2 ready" (the Counter entry, board `c4`).
-- **Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot,
-  the Send check):** `mockups/2026-12-09-order-screen-quieter/` `b1` frames 1–3, `b3` frames 11–12,
-  `b5`; on a tablet or till, `b6` frame 13 (the phone's screen as the order column, no Menu
-  button) and frame 14's caption (the Send check opens in the order column); Menu and Tables are in the till's bar at every width, with no ⌂ and no Menu in the foot (#6636; Patterns, "The till's bar and its More sheet"); the title's back arrow, and the empty phone menu's, are as `~/waitron-campaign-p/designs/a2519` draws them (owner, 27 Dec 2026). Selecting and dragging new dishes and the selection foot: `till/` `af` 2–3, `bi`; selecting sent dishes: `mockups/2026-12-12-sent-dishes-selected/` `s1`, `s4`–`s6`, `s7-1`, approved 16 Dec without Discount, and Cancel, `s2` and `s7-2` (#6311; set aside: `s3`, `sent-selected-light.png`, `sent-selected-dark.png`); a served dish's tick sits in the last column, and a row with the unfold arrow keeps its tick beside the price, because the arrow has that column (lane P, #6237); the
-  words of a folded row follow Quantities and weights, "folding unsent dishes", whose 13 Dec rule
-  replaces `af`'s mixed fold ("3 Burger · 2 Chips · 1 Salad"); seating a party: `till/u`. Spec: `2026-12-09-phone-order-screen-quieter-design.md` §1, §2, §5, §7, §10.
-  Approved 9 Dec (the spec's status line); the same at every width, 9 Dec (spec §10, which `b6` draws). Set aside:
-  `till/` `d`, `g`, `af` 1, and the order column of `m` and `s`. A table's order is always eat-in and has no Eat here or Take away choice (owner, 28 Dec 2026 00:43, "Always eat-in"; A2523, #7603). A takeaway bill moved to a table stays takeaway (owner, 14 Nov 2026, A1522, "Stays Take away") and shows a grey `wt-lozenge`, "Take away" («Para llevar»), above its dishes, on a strip that runs the full width of the order at every width. An eat-in bill shows nothing, whatever its department sells. (The badge and the strip: lane P's read and the watcher, 28 Dec 2026 03:08, not an owner decision.)
-  The Send check at a table is the Counter's check sheet (`till-late-send-dialog`'s check; see the
-  Counter's "one check at Pay or Send"), drawn the same at every width: when the till has marked
-  dishes as closed, Allergies? (when asked) and Kitchen closed share one sheet with the Counter's
-  words, tiles and foot. Send anyway only chooses, keeps its tick, and fits one line in English and
-  two in Spanish at 390 px; Send n sends; Remove these n takes the marked dishes off and leaves the
-  rest unsent, and is disabled while a sent submission has no answer from the box, as after a lost
-  reply, when the red line reads "Request unsuccessful, please try again." above a live Send n. An
-  allergy question alone keeps the 14 Dec allergy window and its one-tap None (the watcher, 20 Dec
-  2026 20:11; not an owner decision). A closure the box reports first keeps its own station or zone
-  window. On a tablet or till the sheet opens in the order column (`b6`, frame 14's caption).
-  Owner, 9 Dec 2026: `b3` frame 11, spec §§5 and 10; built in #6616.
-  The foot of a first bill with nothing left to pay: `mockups/2026-12-24-a2369-close-button/` `1`,
-  `1b`, `1c`, `1d-no-printer-assigned`, `1d-no-printer-assigned-pressed` and `1e` (owner, 24 Dec
-  2026 15:59, "Yes, as drawn (Recommended)"; all but `1e` redrawn after that answer; A2369, #7156;
-  Patterns, "Closing a bill with nothing left to pay"). The full invoice above these
-  buttons, at a table and at the Counter, has no drawing; its box is Pay's, `d1-pay-full-invoice-*`. A reopened bill's foot: `2`, `2b`, `2c` and `2d` in the same folder (same owner answer; for `2d` also 27 Dec 2026, "As drawn, the name waits"; its customer box stands above the buttons, not under View payments, and the title's "· Reopened" stands in place of its blue note; A2369, A2531). One that still owes or is overpaid, and the page its Close opens: `~/waitron-campaign-p/designs/a1950-close/pictures/`.
-- **Menu sheet and period dropdown:** `mockups/2026-11-27-period-line/shots-light/` and
-  `shots-dark/` `1400x1300-full.png` (second version); the veil under the open box,
-  `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md`
-  §4. Approved 27 Nov; veil 30 Nov. Set aside:
-  `period-line-light.png`, `-dark.png`.
-  **When there is no menu to order from** (A2302, #6957): one `emptyReadMessage` sentence under the
-  menu box, at the Counter and at a table. On a phone's Counter it also shows in a new order with no
-  dishes; on a wide till the Counter's order column stays blank. It reads "Dining room: closed,
-  opens at 20:00." («Comedor: cerrado, abre a las 20:00.»), or "Dining room: closed." («Comedor:
-  cerrado.») after the business day's last service or on a day off; the closed zone's own sentence,
-  with no time ("Terrace is closed.", «Terraza está cerrada.»); "No menu is published." («No hay
-  ninguna carta publicada.»), which comes before the others; "No menu for this zone." («No hay carta
-  para esta zona.»); or, while a period runs but nothing can be ordered, "Nothing can be ordered
-  now." («Ahora no se puede pedir nada.»). Under a closed department or zone, a person with a
-  Dashboard sign-in who may change the hours has an outlined **Opening hours** («Horario de
-  apertura») button; under the no-menu-published sentence, one who may manage menus has **Menus**
-  («Cartas»). Each is the shared button at its normal height, with bold ink words, ends in the muted
-  new-tab icon and opens the Dashboard in a new tab. This is the one place the next opening shows
-  outside the open dropdown. A stopped station is unchanged: its line under the search box, and
-  faded tiles with the clock in the top left corner that can still be tapped. Owner, 23 Dec 2026
-  11:56, "yes build it", to `proposal-3.png`. "No menu is published." without "yet": the watcher, 23
-  Dec 2026 14:07, not an owner decision.
-  **An order while closed** (A2315, #7015): under a closed department's sentence, a person who may
-  take orders has a secondary **Continue anyway** («Continuar de todos modos») button, 44 px tall
-  and as wide as its words, when there is a service to offer. Where **Opening hours** also shows, it
-  goes on its own line underneath, 8 px below, both centred. Pressing it opens the menu for that
-  order only, at the Counter and at a table: the zone's main menu for the next service while one is
-  still to come that day, otherwise for the last service; on a day off, for the most recent service.
-  If that menu is not published, the service's first published menu opens. The menu box still says
-  Now · Closed, and Next where there is one, and ticks the menu on show. Keyboard focus moves to the
-  menu box, or on a phone's Counter to the menu sheet. The choice ends when the order is sent or
-  paid, or the person leaves the table, and the sentence and button come back. Dishes left unsent at
-  a table stay in the order, marked "Not on sale now", until someone presses Continue anyway again.
-  Other tills, guests' menus and online orders stay closed. A closed zone has no such button. Owner,
-  23 Dec 2026 18:12, "1, this one order (Recommended)", to `comparison-4.png`, column 1. The day
-  off's menus: the watcher, 23 Dec 2026 16:57; the end on leaving: the watcher, 24 Dec 2026 00:08;
-  the place above Opening hours: lane P; none of these is an owner decision.
-  **One price and one search result per dish** (A1523, #6967): a dish or size that the zone's main
-  menu also sells separately shows and charges the main menu's price, whichever menu it is opened
-  from; any other keeps its own menu's price (owner, 23 Dec 2026 12:10, "Yes, build it
-  (Recommended)"). A dish the main menu lists only as an extra stays for sale on the staff menu at
-  the staff price (watcher, 23 Dec 2026 16:03; not an owner decision). A menu whose period has ended
-  follows that period's main menu. Search shows a dish once across the menus on now: under the open
-  menu when it lists the dish, otherwise under the first menu that does (once: owner, 23 Dec 2026
-  12:11, "Once (Recommended)"). When both menus sell the dish in sizes, a size sold only on another
-  menu joins the same result. When only one of them has sizes, the result takes the main menu's
-  form, plain or with sizes, and the other form is reached by opening its own menu; the staff menu's
-  form shows only when the main menu does not sell the dish separately (watcher, 23 Dec 2026 15:38;
-  not an owner decision). A period that has ended keeps its own group (lane G's build, not an owner
-  decision). Set aside: the repeated results in A1523's v4 `search` picture.
-- **Till menu, an open category and Home (table and Counter, A2115, #6465):**
-  `mockups/2026-12-16-order-first/` `o2` frame 4 (an open category) and `o3` frame 9 (Home). Spec:
-  `2026-12-16-a2084-order-first-and-till-bar-design.md` §5.2. Decided 16 Dec 2026 in the owner's
-  design session over drawings (§1). Opening a category shows every dish inside it on one page, in
-  menu order, instead of one folder at a time. Each sub-category, and each one inside it, is a
-  heading in small grey capitals (13 px, 0.06 em letter spacing, 14 px above its tiles); a category
-  with no sub-categories shows its tiles under the breadcrumb, with no headings and no shortcuts.
-  Under the breadcrumb, one outlined pill per heading, in menu order: 36 px tall, 14 px bold, 8 px
-  apart, drawn with the shared `togglePillStyles` and never shown pressed; a row that does not fit
-  scrolls sideways. A tap scrolls to the heading and moves focus to it. The pills and the breadcrumb
-  scroll away with the dishes (watcher, 19 Dec 2026 22:18). The customer menu keeps its own links,
-  which mark the current section. Home shows the category tiles and the venue's explicit Home
-  placements: dishes placed on Home, venue shortcuts, set menus and Custom item; a category's
-  dishes appear only once it is opened (owner, §1; the placements kept by the watcher, 19 Dec 2026
-  22:01). Every dish grid follows one width rule: two to a line at 360 px on the Counter, three at
-  390 px, four at 1024 px (watcher, 19 Dec 2026 22:18); this wins over §5.2's "three to a line on a phone" and
-  over frame 4. Not taken from these frames: the path still starts with the house icon; Home's
-  tiles keep the folder icon and outline; frame 9's "Sent to Terrace 2" notice (§5.8) and the bar
-  (A2084, lane J) are not part of this entry.
-- **Dish options sheet (an unsent dish, at a table or on the Counter):**
-  `mockups/2026-12-09-order-screen-quieter/b3` frame 10. Spec:
-  `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside: `till/f` 1.
-  Built in #6117.
-  - **Sheet:** it rises from the bottom with a grab bar, inside the order column on a tablet or
-    till. Everything in it keeps the dish sheet's side margins, the arrow included.
-  - **Top:** an icon-only Back arrow on its own line, then the dish's name over its price with the
-    – n + stepper at the right, drawn by `wt-dish-facts` (the arrow's line: watcher, 15 Dec 2026
-    06:05). While the
-    row's own size is sold out, the price is followed by `· Sold out` («Agotado»), or that stands alone
-    where there is no price, and the number cannot go above the row's (A2537, #7544; not an owner
-    decision). A weighed dish has no stepper; its amount is typed under the note. A size sold in
-    another unit than the dish the sheet opened with asks for its own amount, here and in Menu Add:
-    a weighed or measured size has an empty Amount field under the note, showing its unit, and a
-    counted one has the stepper at 1; between two counted units the count stays. The heading is then
-    the name alone, and Add shows no price until there is an amount. Going back to a size in the
-    first unit shows that unit's amount again. A folded group has no stepper or amount; its count is
-    on the dish sheet, and it offers no size that would ask for an amount except the one it has.
-    (The size in another unit: the watcher, 25 Dec 2026 14:13, not an owner decision; A2389, #7204.)
-  - **Back:** returns to the order, not to the dish sheet, and asks before dropping changes. It
-    stays available while the order is busy (watcher, 15 Dec 2026 06:05).
-  - **Choices:** equal boxes, two to a row, where frame 10 draws each only as wide as its words
-    (owner, 16 Dec 2026 09:41, "Equal boxes"). No course field; a required choice starts unpicked
-    unless the venue set a default, and also while that default is sold out, until it is back on
-    sale (owner's 9 Dec 2026 spec, `2026-12-09-phone-order-screen-quieter-design.md` §4; A2099,
-    #6408).
-    Each group's name, "Note" and "Contains" are group labels: small, bold, capitals, muted. Menu
-    Add and a sent dish's Options draw their group names the same way.
-  - **Size prices:** each size's box shows its full price with its own unit, `€48.00/kg` /
-    `48,00 €/kg`, and a size sold as Each shows the price alone, `€12.00`. The price is small and grey at
-    the box's right. When the longest word of the name has no room beside it, the price goes on its
-    own line under the name, at the name's left edge; each box does this on its own, so the price
-    beside it in the row can stay at the right. A word is split only when it is wider than the
-    name's line, which keeps room for the ✓ at its end; a price wider than the whole box, as with a
-    venue's own long unit, wraps inside it. When a dish's sizes are sold in different units, its
-    menu tile's price range names no unit, `€12.00–€48.00`, and Menu Add shows the chosen size's
-    price under the heading. When they share one, the range names it, `€40.00–€48.00/kg`. Lane P's
-    read, cleared by the watcher, 25 Dec 2026 14:48; the price under a long name: lane P; not an
-    owner decision (A2389, #7217).
-  - **Foot:** Remove and Done at equal widths. Remove has red text and the ordinary border, and the
-    order's Undo brings the dish back. Done returns to the order, saving any change. Done, and Menu
-    Add's Add, follow Required (Inputs): each works until its first press. A press with a required
-    choice missing puts '‹group name› — choose one.' in red under that group's last choice; a group
-    allowing several says '‹group name› — choose at least ‹n›.', ‹n› being its minimum, or
-    '‹group name› — choose ‹n›.' when its minimum equals its maximum (watcher, 17 Dec 2026 23:16,
-    A2099, #6408; not an owner decision). The
-    sentence uses the venue's own name for the group. The press marks every such group, moves the
-    cursor to the first (whose focus ring runs 4 px round the whole group, inside the sheet's side
-    margins), and only then greys the button until every required choice is made. A required group
-    that cannot be met, with every choice sold out or too few left for its minimum, keeps the button
-    greyed from the start, with no sentence. Owner, 17 Dec 2026 10:14, "Follow the 13 Dec rule"
-    (A2097, desk `done/20261217-0522-g-required-choice-groups.md`); the group that cannot be met and
-    the wording for several, the watcher, 17 Dec 2026 22:43, not an owner decision (#6396). Change
-    dish, on a dish already sent, follows the same rule, with the same sentences in the same place,
-    once something has changed (the watcher, 21 Dec 2026 20:30, A2216, #6707; not an owner
-    decision).
-- **Set menus on the order:** the price column of `mockups/2026-11-27-set-menus-on-the-till/`
-  `sm-ab` 2, with the menu named: a covered dish says "in Menu of the day" («en Menú del día»),
-  never a bare "in menu"; a supplement or paid extra says "+€5.00", an à la carte dish its own
-  price, on the order screen as `mockups/2026-12-09-order-screen-quieter/` `b1` and `b6` draw it,
-  with no Courses/Bill switch at any width (owner, 9 Dec 2026, A1984 spec §1: "Drop it, pay opens
-  the bill"). The Counter uses the same words once the box has saved the dish in a menu. A folded
-  row shows the sum of its dishes: €21.50 and +€8.00 read €29.50, two +€5.00 read +€10.00, and
-  dishes included in two menus with nothing extra to pay name both while the Counter's order is not
-  sent. Once sent, at a table and at the Counter alike, dishes in different kinds of set menu have
-  rows of their own, so a row names one kind; identical dishes in menus of the same kind share a
-  row. At the Counter, a sent dish wholly cancelled but still charged says "Cancelled, charged"
-  («Cancelado, cobrado») on a quiet line under its name and has no ×; one that charges nothing says
-  "Cancelled" («Cancelado»). (Lane P's words; landed: owner, 30 Dec 2026, "Yes, land it
-  (Recommended)"; A2616, #7914.) When every dish in a row is in a menu, its sheet, new or sent,
-  repeats the row's words; otherwise the sheet shows the price of each. The menu's name wraps in a column no wider than 18 characters or 36% of the window,
-  whichever is smaller; money stays on one line. On a dish whose order moved zone, the crossed-out
-  old price sits in that same column, before the name. If a saved Counter dish's count is raised,
-  the name goes until the order is saved again, and no old price is struck out. Split keeps "in
-  menu". Menu named and folded sums: owner, 9 Dec 2026, A1984 spec §8.3; the Counter, §10. The
-  column's cap, the sheet's words, the moved dish and the raised count: the watcher, 21 Dec 2026
-  17:31, 18:14 and 18:50, not owner decisions (#6696). Each set menu is read in Pay's Items list,
-  Items review and Paid's list of dishes still owed as `sm-ab` 3's lines without the course word
-  under each dish: the menu's name in bold with no count of one, its dishes one step in on the
-  page's grey under it, and a supplement as `+€1.50`. The Items list, Paid and the guest's **Choose
-  dishes** draw them with `wt-dish-pick-row` and the shared
-  `packages/ui/src/bill-money/set-menu-rows.ts`, on the till through
-  `apps/till/src/widgets/set-menu-pay-rows.ts`. The review draws them with
-  `till-set-menu-bill-view`, which adds `sm-ac` 1's grey "still to order" row and draws the menu's
-  price bold and a dish's price regular, as `sm-ab` 3 does (watcher, 14 and 15 Dec 2026, A1913,
-  #6091; Paid, A2065, #6132). Order shows no count of them (watcher, 14 Dec 2026, A1984, #5990).
-  Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a. Approved 27 Nov. Set aside: `sm-ab`
-  1; the switch in `sm-ab` 2–3 and its Bill view in `sm-ab` 3 and `sm-ac`; `sm-ad`.
-- **A dish's sheet, new or sent (a tap on any dish row; nothing opens inside the list):**
-  `mockups/2026-12-09-order-screen-quieter/b4` frames 7–9. Spec:
-  `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside:
-  `mockups/2026-12-01-sent-dish-sheets/` phone 1. Built in #6061; on the Counter in #6138.
-  - **Header:** the dish's name (a weighed dish's amount follows it, `Cheese 250 g`), then one muted
-    line, then its allergens and diets on their own row through `wt-dish-facts`, chevron at the
-    row's end. The – n + stepper sits at the right (spec §4, owner 9 Dec 2026). The muted line joins
-    its facts with a spaced middle dot, in this order: price, state,
-    **Sold out** («Agotado») on a dish not sent yet that has sold out, who took the order once sent,
-    and `n of m served` where part is served:
-    `€2.00 each · Sent 21:45 · Taken by David · 2 of 4 served` /
-    `2,00 € c/u · Enviado a las 21:45 · Pedido tomado por David · 2 de 4 servidos`. The price is
-    plain at one (`€5.00`), `€5.00 each` / `5,00 € c/u` above one, and per unit when weighed
-    (`€12.00 / kg`), for a new or sent dish, at a table and on the Counter alike (frames 7 and 8,
-    owner, 9 Dec 2026, #6189; a sent dish at one, `mockups/2026-12-16-guests/` frame 5, A2086). The
-    states are not sent, Sent hh:mm (when its group went to the kitchen, also for a dish with no
-    kitchen work), Preparing, Ready, At the pass, Held, Served hh:mm, and Cancelled, charged
-    (watcher, 16 Dec 2026 19:32 and 19:52). **Taken by** / **Pedido tomado por** names the staff
-    member credited with the order (whoever sent it from their device), in every sent state
-    including Served and Cancelled, charged, in the same muted grey as the price, and is left out
-    when nobody is recorded. It never names who sent, served or cancelled the dish (owner, 17 Dec
-    2026: "who took the order rather than who sent it to the kitchen or who delivered it… It doesn't
-    need to be very visible"; watcher, 17 Dec 2026 09:52 and 10:38; #6251). A dish a guest sent from
-    their phone says **Online** / **En línea** in that place and names nobody, also when a waiter
-    sent the rest of its course. A row of identical dishes names everyone who took one, waiters
-    first and Online last: `Taken by David · Online`. The step that asks whether the kitchen has
-    started it says the same after the time (spec `2026-12-22-online-ordering-design.md` §6,
-    approved by the owner 22 Dec 2026; naming everyone is not an owner decision; A2299, #6989). A
-    guest who gave an allergy from their phone is **Online 1** / **En línea 1** wherever the till, a
-    kitchen screen or a kitchen ticket names them, in that screen's or ticket's own language (the
-    watcher, 24 Dec 2026 09:21; not an owner decision; A2276, #7149). A fact that fits the column
-    moves to the next line whole (`dotParts`, `packages/ui/src/dot-parts.ts`). The order list does
-    not show who took a dish (owner, 16 Dec 2026). A cancelled dish that charges nothing, its extras
-    included, is left out of a table's order and out of Done, so "Cancelled, charged" never stands
-    beside €0.00. It is left out of Pay's Items too, so choosing every dish listed there pays the
-    whole bill. The Paid screen's dishes left to pay, and a paid Counter order, leave the same dish
-    out (A2385). Move dishes leaves it out on a bill that has a receipt; on a bill without one it
-    stays listed, so that it can move with the rest. When only some of a free dish is cancelled, the
-    order lists what is left. The plain list shown while the current orders cannot be read follows
-    the order's rule. A cancelled dish in a set menu stays in all of these, because the menu charges
-    for it, and on the order its price column names the menu (the watcher, 25 Dec 2026 03:01 and
-    03:45, for leaving the row out; the set menu's dish, the bill without a receipt, the Paid screen
-    and the paid Counter order: A2385, #7165; not owner decisions).
-    A sold-out dish not sent yet reads `€3.00 each · Not sent · Sold out` /
-    `3,00 € c/u · Sin enviar · Agotado`; its + is greyed, and − and Remove still work (A2537, #7544;
-    not an owner decision).
-  - **Serve buttons:** a sent dish still to serve has Serve 1 and Serve n under the header. The
-    sheet closes once the last of that dish is served, on this till or another, so Undo, Pay and
-    Tables can be pressed at once. With some left, or when the serve is refused, it stays. A dish
-    already served when its sheet was opened keeps its sheet (A2311, #6951; the watcher, 23 Dec 2026
-    10:19; not an owner decision). A served dish has the checkmarked **Served · Undo** / **Servido ·
-    Deshacer** button in their place: same size and style, same Undo (frame 9; watcher, 14 Dec 2026
-    17:57). Buttons and stepper sit inside the sheet's text margins.
-  - **Rows:** `wt-menu-row` with a leading icon and a › on every row except Remove, and no "…"
-    (watcher, 14 Dec 2026 18:31).
-  - **Served dish:** Options first, showing what was recorded, and no Move to another station (frame
-    9; watcher, 14 Dec 2026 18:31).
-  - **Partly served dish:** Options first, showing what was recorded, then **Undo served** /
-    **Deshacer servido** as its own row; it keeps Move to station.
-  - **Remove at one:** – at 1 asks "Remove {dish}?" / «¿Quitar {dish}?» as a step inside the sheet,
-    with a red Remove row (frame 7 caption).
-  - **A table's new dish:** no Discount (watcher, 14 Dec 2026 19:06). The Counter keeps Discount on
-    its saved dish.
-  - **Move to another bill on one portion:** one sent or served portion of a saved line of several
-    has it too, in the same place as on a whole dish (spec §4, frames 8–9, owner, 9 Dec 2026; built
-    in #6111).
-  - **An opened sent portion** looks like the portions beside it; only its sheet shows that it is
-    open (spec §4 and `b4`, "Nothing opens inside the list", owner, 9 Dec 2026; #6111).
-  - **Move to another bill on a new dish:** a table's new dish that can be edited has it too, between
-    Note and Remove (spec §4, frame 7, owner, 9 Dec 2026; built in #6189). A new dish inside a set
-    menu has no such row (the plan the watcher cleared, 16 Dec 2026 04:50).
-- **Sent-dish sheets (Cancel, Discount, Move to station):** `mockups/2026-12-01-sent-dish-sheets/`
-  phones 2–5; the dish's allergens and diets, `mockups/2026-12-02-built-twice/dD-chevron-pair.png`.
-  Spec: `2026-12-01-till-sent-dish-sheets-design.md`; one-of-each round 13. Approved 1 Dec; dish
-  facts 2 Dec. Set aside: `void-approaches.html` B and C. No answer in the Cancel sheet carries an
-  amount, at a table or on the Counter (owner, 27 Dec 2026, 21:40, "should we remove the prices from
-  all the cancel / still charge etc lines"). A paid bill's dish has the same answers as an unpaid one, without amounts, and "Has the kitchen started it?" is not asked first. The dish's row, the window for changing a sent dish and the Cancel window's heading say **Cancel dish** («Cancelar plato»); the Counter, and one dish chosen from several, keep "Cancel Salad". Every answer leads to "Why? (optional)", which ends with No reason; only "Started, don't charge" needs a reason. The Back line names the dish as the lists do: "Not started yet · Salad", "Not started yet · Salad × 2". After a reason that needs a note, the button counts the portions: "Cancel dish" or "Cancel 2 dishes"; a weighed dish counts as one. The approval line reads "Cancel dish · Salad × 2 · −€20.00 · Not served", €0.00 when the charge stays, and no amount where the till cannot know it. For several ticked dishes it counts them, "Cancel 2 dishes · Salad · Water · Not served", with no amount unless the charge stays. When a booking's payment, an earlier refund, a refund under way or a bill already corrected to zero is in the way, nothing is cancelled: the answers come back with the red line under them, "Not started yet" and "Started, don't charge" are grey until the quantity changes, and "Not started, still charge" («Sin empezar, se cobra») is added; where no "Started" answer stands beside it, it says "Cancel, still charge". A dish given free comes off a paid bill only with the last paid dish, and that dish only with the free one; the red line says so: "This dish can only be cancelled together with the free dish." Cancelling gives no money back; what follows is in "Taking dishes off a bill". (Owner, 26 Dec 2026, 13:10, "Yes, as drawn (Recommended)", drawings `~/waitron-campaign-p/designs/a2403/` `2a`, `2`, `2b`, `7b`, `8`; no amounts on the answers: owner, 27 Dec 2026, 21:40; the earlier refund and the line for several dishes: lane P's reads; the bill corrected to zero and the free dish: the watcher, 29 Dec 2026, 10:25 and 10:33; none of these last four is an owner decision; A2421.)
-- **The allergy window (table Send, a table bill's Pay and Counter Pay):** `mockups/2026-12-14-allergy-window/` `a1`–`a5`
-  (frames 1–16). Spec: `2026-12-14-allergy-window-design.md`. Approved 14 Dec, board by board.
-  Built so far: the guest step's allergen buttons (frames 3–4, #6072; Patterns, "Tabs, pick-one bar
-  and on/off pills"); the question, guest, dish and Allergy alert steps as one sheet for table Send,
-  Change, the table name's Allergies and Move to a table (frames 2–8 and 14–16, #6105), for
-  Counter Pay (frames 9–12, #6170), for accepting a transfer at a table (#6199) and for paying a
-  table's bill, from the table or Bills, when paying sends dishes and the table has no answer
-  (#7380; the watcher, 26 Dec 2026, A2466, not an owner decision). The kitchen's copies of a dish given to a guest are built too (frame 13: Station, Pass, the "Allergy changed" notice and paper, #6275), and so is a dish shared by the table (frame 13: Station, Pass, the notices and paper, #6283); the Counter's copy has no "For the table" line (owner, "No label on the Counter (Recommended)", 16 Dec 2026, `desk/done/20261216-0320-h-6170-for-the-table.md`, carried to the kitchen by the watcher, 17 Dec 2026 01:29). Keeping the last shared warning at the Counter, Moved slips showing the current warning, and the first Counter answer rechecking earlier dishes are the watcher's (17 Dec 2026 03:38), not owner decisions. Set aside:
-  the window #5978 drew.
-  - **The sheet:** one till sheet, rising from the bottom on a phone and inside the order
-    column on a tablet or till. Over Pay on a wide till it sits in Pay's column, also when Pay was
-    opened from Bills. Saving the answer carries on with the same payment; Cancel returns to
-    Pay with nothing taken or sent. At a table that pays first, with dishes still to send and no
-    answer yet, putting a booking's payment on the bill asks too, even when it covers only part of
-    the bill; the dishes still wait until the bill is paid. A table that
-    left without paying and has since been closed is not asked (the watcher, 26 Dec 2026, A2466 and
-    A2472; not an owner decision). Accepting a transfer with a table chosen asks the same question
-    before saving; the sheet rises over the request's window, centred at the foot of the screen on
-    a tablet or till. With a counter or an area without a table chosen, nothing is asked. If the box refuses the allergy
-    details, does not answer, or finds the same party changed, the sheet stays open with its
-    answers, as in Move to a table, and the refusal shows once, as the red line above its buttons;
-    a different party starts the question again. A table that cannot take the order (for example
-    one that needs moving) closes the sheet, and the refusal stands in red under "Destination", the
-    table still chosen (the watcher, 16 Dec 2026 07:47 and 17 Dec 2026 01:44;
-    shown to the owner, who asked only that the refusal show once, 17 Dec 2026 10:11, #6199). Its guest and dish steps have the back arrow in the heading
-    (Pop-ups, sheets and dialogs, "A window's further step"). A later Send opens on the first
-    guest's dishes; Back there opens the saved guest's form and keeps the dishes chosen. At the
-    Counter the steps replace Pay's questions inside the same sheet. Pay, Send and every step share
-    one title size (22 px) and 52 px buttons, and their buttons and dish rows share one left and
-    right edge. Back on the first guest's form returns to Pay.
-  - **Guests:** one already entered shows above the form as one muted line, "May: milk", and the
-    saved-guest list uses the same line. Delete is as wide as its word, at the left edge, in the
-    form and in the list.
-  - **Dishes:** each is a `wt-choice-tile round-check` row at least 64 px tall, which grows with its
-    content and keeps about 12 px clear above and below: the count and name, its allergen marks
-    muted under it, each extra on its own line with its marks, and an empty circle at the end. A
-    chosen dish is the ordinary chosen tile with a filled teal tick. One chosen for another guest is
-    muted, cannot be tapped and says "May's" / «De May» in place of the circle. When staff edit
-    saved allergies, a dish given to a guest who is allergic to something in it says
-    "Contains: milk" in bold red on its row, at the alert's text size; Save still works.
-  - **Allergy alert's labels:** a dish given to a guest says "For May" / «Para May» at the right of
-    its name, at tables and on the Counter. A dish given to nobody says "For the table" / «Para la
-    mesa» there at a table, and has no label on a Counter order, where its name stands alone above
-    "Contains: milk" and the guests' allergies.
-  - **Buttons:** Cancel and the main button share the width equally. Allergy alert has a red
-    triangle and heading with no back arrow; Back is at the left and Send anyway (Continue anyway
-    at the Counter and in a table bill's Pay, where the last dish page's button is Continue), the
-    ordinary teal main button, at the right, each at its own width on one line, level with the
-    edges of the alert's text. Where they do not fit, each takes a full-width row, Back on top.
-    Deleting a guest from Pay does not mention sending the order.
-  - **Decisions:** the boards, owner, 14 Dec 2026. The watcher, 15 Dec 2026: the arrow and the
-    circle, 02:17; teal Send anyway and the saved-guest line, 03:24; the warning while editing,
-    03:38; Back on a later Send's first page, 11:09. No label on the Counter for a dish given to
-    nobody: owner, 16 Dec 2026, 09:45 ("No label on the Counter (Recommended)").
-- **Booking requests and Bookings on the till (not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
-  `18-till-390` (the requests' one row on All zones), `18-till-zone-1280` (the same row beside a zone's
-  map), `18-till-more-390` and `18-till-bookings-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
-  The count on More shows whole, not cut flat at the top as drawn. Decline is the till's own window
-  with the words of `14-decline`. States with no picture: "States that are not drawn" in `design.md`
-  beside the folder.
-- **Taking dishes off a bill:** `mockups/2026-12-08-cancel-items/`: Remove on an unsent dish's ⋮
-  with its Undo bar (`c1`, `c1b`); dishes still unserved at Finish table, all on one sheet (`c7`,
-  `c7b`, `c11`); a manager's approval as a step (`c5`, `c5b`). Approved 8 Dec; `c5`, 11 and 12 Dec.
-  Patterns, "PIN and approval steps", wins over `c5` for Cancel in place of Back and for the dots.
-  Set aside: `c8`, `c10`, `c12`, `c13`. Finish table asks what happened to each unserved dish with
-  `c7`'s cards (`wt-choice-tile size="row"`), each with only its name (owner, 23 Dec 2026, 14:03,
-  "Remove all of the grey reason sentences"; no amounts: owner, 27 Dec 2026, 21:40, A2361; this wins
-  over the sentences drawn in `c7` and `c7b`), under "3 dishes not served on Bill 1" (built in
-  #6826), where a weighed dish counts as one dish, whatever its weight (A2364). Nothing is chosen
-  beforehand. The button is grey until every dish has its answer and the table its reason, with a
-  note where that reason needs one; this is an exception to Required. The red button counts the
-  window's dishes, whatever their answers, and never shows an amount: "Cancel dish" («Cancelar
-  plato») or "Cancel 3 dishes" («Cancelar 3 platos»). When every dish stays charged it is teal and
-  says "Finish table", and it finishes the table (owner, 26 Dec 2026, 13:10, "Yes, as drawn
-  (Recommended)", A2403). Under each bill's dishes stands one line for the bill, on every bill: 22
-  px, bold, a thin line above and below, "Refund €3.50" («Devolución») or "Still to pay €7.00"
-  («Queda por pagar»). It shows once every dish of that bill has its answer, changes as staff tap,
-  and stays in sight while that bill's dishes scroll. When nothing goes back it reads "Refund —",
-  never €0.00 (owner, 27 Dec 2026, 21:38, "Yes, no €0.00 anywhere (Recommended)"). One bill's
-  refund is never set against another's debt. A bill that owes does not grey the button, and no
-  red line names it: the dishes come off, and the table stays unfinished until the amount is paid
-  or taken off with a discount (the watcher, 28 Dec 2026, 14:10, on the owner's words of 26 Dec
-  2026, 22:33, "the staff can add their own discount to fix it.no extra logic"; A2403). (Drawing
-  `~/waitron-campaign-p/designs/a2361/`, which the owner answered on 27 Dec 2026 with the
-  two changes above; on every bill: the watcher, the same day; A2361, #7618.) What this device can
-  give back is not asked here and lowers no amount; it matters only at Refund (lane P's drawing,
-  26 Dec 2026; not an owner decision; A2403). On a paid bill with a set menu, also after an
-  earlier
-  refund has broken the menu up, on a paid bill that already has a correction, goodwill included
-  (A2350), on a paid bill with a discount on a dish that still costs something (A2361), and on a
-  paid bill where a dish given free holds a share of the price paid, as a drink with its own VAT
-  rate can on a takeaway bill, whether that dish is waiting, served or cancelled, the box prices all
-  the dishes taken off together, in the bill's own order, so the amount is the same whatever the
-  order of the taps, and the guest ends up paying what they would have paid without it (owner, 23
-  Dec 2026, 11:36, "Same as before paying (Recommended)"; after a menu breaks up: the watcher, 24
-  Dec 2026, 15:55; with a free dish: the watcher, 24 Dec 2026, 18:45, A2377; with any discount:
-  owner, 25 Dec 2026, 14:36, "yes land it", A2361). On these bills a missing dish comes back at its
-  discounted price, and an amount off covers what is left first: with €10.00 off a Soup, a Hake and
-  a Water and €6.00 paid, a Hake that never came gives back all €6.00 (owner, 25 Dec 2026, 09:53,
-  "Yes, land it (Recommended)", A2350). A dish given free stays free after it is served, so the
-  amount keeps to that rule. The paid dishes can all come back although a dish given free was
-  served, also when only some of its portions were: a €19.00 menu of which only the free water
-  arrived gives back €19.00 (owner, 24 Dec 2026, 17:45, "Yes, give back €19.00 (Recommended)",
-  A2335), and a €30.00 wine that never came gives back €30.00 although the soup of a menu given free
-  was served (owner, 24 Dec 2026, 21:15, "Yes, land it (Recommended)", A2377). Taking a dish off can
-  break up a set menu, and the menu's own discount goes with it, so the refund can fall, with no
-  warning on the dish: with a menu at 75% off, and a €15.00 tart and the menu's soup both missing,
-  the bill gives back €1.00. When what is left costs more than was paid, the line reads "Still to
-  pay". Waitron adds no discount by itself; staff who want to give one reopen the bill (owner, 26
-  Dec 2026, 22:33, "the staff can add their own discount to fix it.no extra logic"). On one of these
-  bills, taking dishes off can never leave the bill below a booking's payment after Keep the
-  difference, or a dish below its part of a refund already made, goodwill included (A2335, A2377,
-  A2350, A2353, A2395; not an owner decision). On such a bill, where the dishes chosen would do
-  that, as dishes never sent or still held can from the start, the red line above the button says
-  so: "The booking's payment (€10.00) is more than this bill would come to (€6.00).", or "A dish on
-  this bill holds part of a refund already made, so its price cannot go below that part." The lines
-  of the bills the box prices do not show, each dish not started has a card that keeps the charge,
-  and the button is grey until enough dishes are charged again (for a booking's payment, that
-  it gives the reason and staff can keep the charge: owner, 24 Dec 2026, 17:45, the same answer; the
-  words are lane P's and the watcher's, 24 Dec 2026, 17:05; for a refund already made: A2353, not an
-  owner decision). What the bill
-  would come to is its dishes less what was already given back on it, and reads €0.00 when that is
-  below zero (A2353, lane P's reads 2 and 3; not an owner decision). A payment with its own receipt
-  or invoice, a guest's or a booking's, does not stop the refund, on any paid bill: a €7.80 dish
-  that never came gives back €7.80 although the last payment was only €2.20, and a company that paid
-  €10.00 for its booking gets €8.00 back, in cash or Outside Waitron, when only €2.00 of dishes came
-  (both: owner, 25 Dec 2026, 10:37, "Y", `desk/done/20261225-0633-c-7142-unserved-dish.md`; A2353,
-  #7142; A2395, #7242 and #7387). A booking's payment after Keep the difference does not go
-  back yet; that limit is to go (owner, 26 Dec 2026, 09:58,
-  `desk/done/20261226-0233-c-7242-booking-refund-cash.md`). While the box works the amount out, the
-  words and amount of each bill it is pricing are hidden and the button is off. Their row keeps its
-  height and its two thin lines. After 0.3 s two grey shapes stand in the row, and after 5 s one
-  "Still waiting for the box…" floats over the button. If the amounts cannot be read, the
-  failed-load panel sits above the button, "don't charge" is off on those dishes, and the charge can
-  still be kept; an answer that changes no "don't charge" choice leaves the panel there (lane P's
-  reads 1 and 2; not an owner decision). (Built in #6969.) An unsent dish is a plain line, "Not sent
-  to the kitchen · take it off the bill"; on a device that does not hand orders over, a held dish
-  with a kitchen ticket says only "Take it off the bill" (the watcher, 22 Dec 2026 15:19; not an
-  owner decision). Where the charge must stay, the dish reads "Cancel, still charge" as text; if it
-  was sent and its start is unknown, "Has the kitchen started it?" comes first, with the required
-  star, for a free or already refunded dish too (the watcher, 22 Dec 2026 14:13; not an owner
-  decision). A dish with
-  money already refunded shows "€5.00 already refunded" («Ya se han devuelto 5,00 €») in place of
-  the choices, and the total leaves it out (the watcher, 22 Dec 2026 12:07, #6496; not an owner
-  decision). A dish given free that holds a share of the price paid shows "Given free: no refund"
-  while any of it is still to be served, never "already refunded" (the watcher, 22 Dec 2026 13:12,
-  #6496; the words: lane P's read 1, A2377; not owner decisions). The whole price stands on the paid
-  dishes, and the free dish comes off the bill with the last of them. Once all of it is served, it
-  is not listed. A dish not started can also stay charged, on a card of its own, once its bill has
-  owed money; or after the box refuses because a booking's payment after Keep the difference is
-  more than the bill would come to, or because a dish holds part of a refund already made; or
-  while the amounts cannot be read; or when someone without Take payments goes back from the PIN
-  step (the watcher, 22 Dec 2026 15:19 and 26 Dec 2026 02:53). Beside the "Started" answers the
-  card says "Not started, still charge" («Sin empezar, se cobra»; owner, 26 Dec 2026, 13:10,
-  `8b-finish-booking`, A2403). Elsewhere it says "Cancel, still charge", and the dish's plain line
-  becomes a card, "Take it off the bill", still ticked. The cards stay until the window's dishes
-  are read again, so that the choice can be taken back (A2335, A2353, A2361). Not owner decisions,
-  except where named. Finish table is one sheet, titled "Finish Table 7" in bold with
-  ✕, in the middle of the screen on a tablet or till (built in #6856). Where a listed dish can be
-  marked served, and the device's profile hands orders over, **Mark sent dishes served** («Marcar
-  enviados como servidos») stands once, outlined, first on the sheet, 12 px under the title row and
-  above every bill's dishes. It marks the sent dishes of all the listed bills served and closes the
-  sheet. The bill that was open stays open, with the "Octopus · Served" bar and Undo for five
-  seconds, and staff press Finish table again. A dish on hold or not sent stays as it is, and on
-  such a device its line says so: "Still on hold · take it off the bill" («Aún en espera · quitarlo
-  de la cuenta») or "Not sent to the kitchen · take it off the bill" («Sin enviar a cocina ·
-  quitarlo de la cuenta»). A sent dish with no kitchen station says "Take it off the bill". While it
-  is serving, the button keeps its place and its look with the spinner on it, and the red button
-  is grey with no spinner. While the red button's answer is awaited, while the reasons load,
-  or when an earlier Finish has no answer, the button stays in its place, grey. A refusal keeps the
-  sheet open, with the red line above the red button; when someone else changed the table or
-  the box did not answer, the sheet closes, the table is read again and the order shows the message.
-  A changed answer, reason or note is asked about before the sheet closes. The button is not on the
-  Reason, note or approval steps (the button and the Served bar: the watcher, 27 Dec 2026 04:54 and
-  05:16; the line for a dish on hold: lane P's read 1, cleared by the watcher 05:26; its place: lane
-  P's drawing; the spinner: lane P's read 1; A2492, #7455; not owner decisions). One Reason row
-  covers every dish. It shows the reason's name and an arrow, starts on the venue's Not served
-  reason where it has one, and carries the required star; with none chosen it says "Choose a reason"
-  in regular weight. It opens "Why?" inside the sheet, with the current reason ticked (the star and
-  the tick: the watcher, 22 Dec 2026 21:09; not an owner decision). A reason that needs a note opens
-  "Add a few words", with the red button still under it (`c11`, without its counter link) and 16
-  px between the note box and the line above the button; Back returns to the dishes. Nothing in the
-  sheet sends the food to the counter (owner, 24 Dec 2026, "Then we can remove it entirely from the
-  cancel order workflow"; frame 4 of `mockups/2026-12-24-a2379-finish-table-counter/`): Move this
-  bill does (Table and bill menus entry). The approval is a step in the same sheet and names the
-  table, the action and what comes off: "Finish Table 7 · Cancel dish · −€10.00" («Cerrar la mesa
-  7 · Cancelar plato · −10,00 €»), with no amount while a bill owes (owner, 26 Dec 2026, 13:10,
-  `7-finish-pin`). Someone without Take payments can have it approved by a person who holds every
-  right they lack; the PIN covers the cancellation, not the refund (the watcher, 26 Dec 2026,
-  02:53; not an owner decision; A2403). While the box
-  checks the PIN the step stays open and sends once, and a refusal keeps every choice (the watcher,
-  22 Dec 2026 18:09; not an owner decision). A press on the button that begins within half a second
-  of its appearing does nothing (the watcher, 22 Dec 2026 18:18; not an owner decision). Cancel
-  dish gives no money back and issues no document: the table stays open on the first bill that
-  changed, with its totals in view: Overpaid with Refund and, where it is offered, Keep as tip, or
-  Still to pay with Pay. Staff can change discounts first. Each bill is settled by itself, and
-  that issues its corrected receipt; then the next changed bill that is overpaid or owes opens in
-  the same way, unless staff have left the table or gone to another bill. When every dish of a
-  paid bill is off, Refund opens by itself for all of it, before any other changed bill; closing
-  it leaves Overpaid and its buttons on the order. Taking off, refunding or keeping the last money
-  never finishes the table: the guests may be ordering something else, so the order stays, empty,
-  with Finish table at the bottom. Only when staff pressed Finish table and that same press leaves
-  nothing to pay, refund or decide does it finish the table. An empty bill with nothing paid
-  closes at once. The Refund window asks how the receipt goes as for any other refund (Refunds
-  entry). The corrected receipt or invoice of a payment with its own receipt, when it cannot be
-  printed, is listed only under Alerts (owner, 25 Dec 2026, 10:37; A2353, #7142). (Discounts
-  before settling, and a bill closing when nothing is left on it: owner, 25 Dec 2026; drawings
-  `~/waitron-campaign-p/designs/a2403/` `3`, `4` and `6`: owner, 26 Dec 2026, 13:10, "Yes, as
-  drawn (Recommended)"; an emptied bill first: the watcher, 28 Dec 2026, 14:10; the next changed
-  bill: the watcher, 28 Dec 2026, 17:34; that the guests stay seated after the last dish: the
-  watcher, 28 Dec 2026, 17:50; the last three not owner decisions; A2403. This replaces
-  one-refund-window O17 of 8 Dec 2026.) If a
-  card refund fails, the window stays open however the receipt went, with any choice and address
-  kept; the red line says "The card refund of €9.50 did not go through, so nothing was refunded."
-  («La devolución de 9,50 € con tarjeta no se completó, así que no se ha devuelto nada.»), and
-  Refund stays pressable. (Lane N's build and lane P's reads, not owner decisions; A2011, #7012.)
-  When SumUp already shows that payment refunded, the line says "SumUp shows €9.50 already
-  refunded." instead, and Cash then leaves that card's share out unless no other share is left. A
-  refund tried from the bill's own window on an ordinary bill says the same, also when it was first
-  shown as waiting. In Bills, the windows that refund a kept tip or an overpaid amount say it
-  as the large line, in place of "Nothing was refunded", for a card or a cash refund. When part of
-  the cash already went back, the large line gives that amount and SumUp's sentence is the red line
-  (A2404). (Not owner decisions; A1342, #7187.)
-- **Close without paying (the ⋮ menu's last row):**
-  `mockups/2026-12-09-close-without-paying/` `b1`–`b4`, in place of Record unpaid departure and Nothing
-  was served. The bill decides the ending: with a dish served, "Record €24.50 unpaid"; with none,
-  "Cancel Bill 1". Approved 9 Dec. Patterns, "PIN and approval steps", wins over `b3` for Cancel and
-  the dots. Set aside: `mockups/2026-12-08-cancel-bill/`. Built in #5992
-  (`apps/till/src/widgets/close-without-paying-screen.ts`). A printed cancelled bill's ⋮ offers
-  neither Reopen bill nor Close without paying (the watcher, 16 Dec 2026 06:57 and 07:08, A1986,
-  #6294). At a table, a reopened bill's ⋮ does not offer Close without paying, because the box
-  refuses it once a dish has been sent (lane P's read of A2531, 28 Dec 2026, not an owner
-  decision).
-  A sent Counter order's ⋮ offers it as its last row too, a plain row with no line under its words,
-  and the bill decides the ending the same way. It is greyed while a card payment is unconfirmed, and
-  not shown while the order has changes not yet sent (owner approved the pictures, 20 Dec 2026 23:39,
-  A1988-2, #6618).
-  - **Top line:** one muted line names the receipt ("Receipt S/412 · printed at 21:06"; from another
-    day, "Receipt S/412 · printed: Yesterday 21:06"), else the payments ("Paid €20.00 by card"),
-    else nothing.
-  - **Groups:** the list is read-only: Served, with a green check, "stays on the bill"; then Sent and
-    Held, "comes off". Each has the shared course heading with its total at the right, and a group
-    with no dishes is not drawn.
-  - **A dish coming off:** its quantity and name are muted and its price is struck through, with no
-    price in its place. A dish whose charge stays on the bill keeps its price unstruck.
-  - **Totals:** under a 2 px line, Served and Paid (with a minus) in muted text, then Unpaid, bold
-    and extra large; with nothing paid, Unpaid alone. On a cancel that gives money back: Paid, Tip
-    when a card tip goes back, then Refund, bold and extra large, which includes the tip.
-  - **Foot:** one main button, teal for "Record €24.50 unpaid", red for "Cancel Bill 1" and "Cancel
-    and refund €20.00". Back joins it at the left only when a message shows above them. "A corrected
-    receipt prints." shows there, muted and centred, when one will.
-  - **After "Someone else changed this bill.":** each dish that is new or has moved, and the bottom
-    total if it changed, are tinted `surface-lifted` until the main button is next pressed.
-  - **After the press, when its receipt went nowhere:** when no print of the receipt it filed, a
-    bill's first or a corrected one, could be queued and it is not going by email, the till says so.
-    The reason is "No receipt printer is available to this device." or "No receipt printer is
-    assigned to this device." On the floor and the Counter's list it is the floating red box, "Receipt
-    could not print." and then the reason; for any other cause, a switched-off printer included, that
-    first sentence alone. On an order that stays open it is the red line in the foot: the reason
-    alone, or "Receipt could not print" for any other cause. The line shows behind the refund window
-    and stays when that closes, until the next press on the order. A Counter order with no Pay or Send
-    keeps the foot for it: the divider, 10 px, the line 12 px in from each side, then the foot's usual
-    space below (22 px on a phone, 12 px in the wide order column). When the refund that opened with
-    the cancellation settles that Counter order, the floating red box shows on the screen the till
-    returns to. Nothing shows once the till has left that table or order, or for a full invoice
-    (Alerts lists one that was not sent). A receipt the till asks for because a payment, a refund,
-    Keep as tip or an edit closed the bill follows the Refusal line entry instead, also after the
-    till has left (A2384, #7168). No frame (plan cleared by the watcher, 22 Dec 2026 03:58, changes
-    ordered 10:56; A2011, #6786; not an owner decision).
+Who decided each point in the entries from here to "Close without paying", and the older drawings they set aside: [design-decisions.md](docs/developers/design-decisions.md#till).
+
+- **Every till sheet's surface, how it comes in, and the screen behind it:** `mockups/2026-12-09-calmer-phone-till/` `m2b`, `m2e`, `m3a`–`m3f`. Approved 10 Dec. They win over every older picture below that draws a sheet over a dark layer, and over the round 1 sheet in "Shared pieces on every screen"; that picture keeps its contents and layout. Rules: Patterns, "Pop-ups, sheets and dialogs"; Motion.
+- **Floor, phone (map, jobs list):** `till/` `t` A, `z` 1, `aa`, `ag`, `ak`; `mockups/2026-12-01-floor-menu/` `floor-plan.html#phone`, `key.html`, `join-seats.html#phone`, `split.html`, `table-sheet.html`. Spec: till redesign §9, §14.3; `2026-12-01-till-floor-plan-fit-swipe-design.md`. Approved 26 Nov; 1 Dec. `mockups/2026-12-09-calmer-phone-till/` `f1`, `f3` (the map) and `f4` (the list's heading), approved 10 Dec, win over the older pictures; the arrows at the map's sides in these three are set aside.
+  - The till's bar replaces the bottom bar and zone sheet drawn there. Later words win for `key.html`, at every width: Patterns, "The floor map's Key", and the 9 Dec note in that spec's §9.
+  - The two zone arrows stand at the ends of the paging dots, above the bottom bar, on every floor page and on a counter's list, not halfway up the map.
+  - The pencil, when it is left out (`f1b`), and no row of table buttons: Patterns, "The unsent pencil on the floor map".
+  - Splitting a table (`split.html`) has no "T8 takes…", "T7 keeps…" or "Single dishes go on a new bill" line, and a set menu's dishes say "in menu", or "+€x" for a paid addition.
+- **One alert per table, in its own zone:** `mockups/2026-12-09-one-alert-per-table/` `a1`–`a7` (the jobs list, the map and its Key, All zones, a late table, the Counter, the zone list) and `q6b`, except `a2c` and `a2b`'s All zones, which is now the short home (next entry). Approved 9 to 12 Dec. They win over "Rows are jobs, not tables" in `till/aa`. A room's page shows only that room, with no "ready to hand over" line either. A due booking on a table with another job keeps its own row (`q6b`). The list's heading is Jobs, not `a2b`'s "Other jobs"; `a1`'s room page has no heading when nothing is above its jobs. Rules: "Floor jobs list", below; Patterns, "Lateness on the till's floor" and "The floor map's Key".
+- **All zones, the till's home, and a room's title line:** `mockups/2026-12-16-order-first/` `o1` frames 1 and 2, `o6` frame 16. Spec: `2026-12-16-a2084-order-first-and-till-bar-design.md` §3, §4. Decided 16 Dec; the built screens approved 17 Dec. The till's bar is frames 1–3 and 16–17 in the same folder; where they differ, Patterns, "The till's bar and its More sheet", wins. Patterns, "Lateness on the till's floor" and "The till's bar and its More sheet", win over the frames for the order of the groups, the due booking's words and colour, the plain parked rows, no Map/List switch, and Tables as the bar's first button. Bills: `~/waitron-campaign-p/designs/a2540/`; spec §8 no longer counts. Not built yet: frame 1b's note.
+- **A refused action:** `mockups/2026-12-13-one-error-look/` `e1b` (a wrong PIN), `e3` (the red line on a form), `t-r2-…-line` (the order screen), `t-r4-…-line` and `t-r5-…-line` (a till window and sheet). Spec: `2026-12-13-a2037-one-look-per-error-design.md`. Approved 13 Dec. Rules: Patterns, "Refusal line". Later words win: 12px from the line to the buttons, where `t-r4` draws 36 and `t-r5` about 22, and weight 600, where the frames draw 700. `t-r5`'s Close Bill 1 sheet is not a screen; Close without paying draws its line. Still current from `mockups/2026-12-09-refusal-look/` (approved 9 Dec): `r1` (Pay faded), `r6` and `r7` (the plain pop-up), `r8` and `r8b` for the foot buttons' fit, and the floating box where there are no buttons, `r7b`, `r9`, `r10`, `r14` and `r16`.
+- **Floor, wide, and the till's bar:** `till/ai` (bar at the bottom); `floor-plan.html#wide`, `join-seats.html#wide`; `till/cf` panel 1 for the opening state. Spec: till redesign §9.10, §14.1. Approved 26 Nov; `ai` again 6 Dec; opening look 7 Dec. No top tabs (frame `m`).
+- **Floor ☰ menu:** `mockups/2026-12-09-calmer-phone-till/` `m1a`–`m1h` (the first layer by rights and state, and `m1e` the Cash layer). Plan: `2026-12-12-a1975-calmer-phone-till.md`. Approved 10 Dec. They win over the one-layer ☰ of `till/aj` 1. What This device opens: `mockups/2026-12-01-floor-menu/floor-menu-two-layers.html` `#phone`, without second lines. Help at every width: Patterns, "The till's bar and its More sheet". Kitchen on All zones has no frame: Patterns, "Lateness on the till's floor".
+- **Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot, the Send check):** `mockups/2026-12-09-order-screen-quieter/` `b1` frames 1–3, `b3` frames 11–12, `b5`; on a tablet or till, `b6` frame 13 (the phone's screen as the order column, no Menu button) and frame 14's caption (the Send check opens in the order column). Spec: `2026-12-09-phone-order-screen-quieter-design.md` §1, §2, §5, §7, §10. Approved 9 Dec, the same at every width; not the order column of `till/` `m` and `s`.
+  - **Menu, Tables and Back:** Menu and Tables are in the till's bar at every width, with no ⌂ and no Menu in the foot (Patterns, "The till's bar and its More sheet"). The title's back arrow, and the empty phone menu's: `~/waitron-campaign-p/designs/a2519`, approved 27 Dec.
+  - **Selecting dishes:** selecting and dragging new dishes and the selection foot, `till/` `af` 2–3, `bi`; selecting sent dishes, `mockups/2026-12-12-sent-dishes-selected/` `s1`, `s4`–`s6`, `s7-1`, approved 16 Dec without Discount, and Cancel, `s2` and `s7-2`. A served dish's tick sits in the last column; a row with the unfold arrow keeps its tick beside the price, because the arrow has that column. A folded row's words follow Quantities and weights, "folding unsent dishes", not `af`'s mixed fold.
+  - **Seating a party:** `till/u`.
+  - **Eat in or take away:** a table's order is always eat-in and has no Eat here or Take away choice. A takeaway bill moved to a table stays takeaway and shows a grey `wt-lozenge`, "Take away" («Para llevar»), above its dishes, on a strip that runs the full width of the order at every width. An eat-in bill shows nothing, whatever its department sells.
+  - **The Send check at a table** is the Counter's check sheet (`till-late-send-dialog`'s check; see the Counter's "one check at Pay or Send"), drawn the same at every width; on a tablet or till it opens in the order column. When the till has marked dishes as closed, Allergies? (when asked) and Kitchen closed share one sheet with the Counter's words, tiles and foot. Send anyway only chooses, keeps its tick, and fits one line in English and two in Spanish at 390 px; Send n sends; Remove these n takes the marked dishes off and leaves the rest unsent, and is disabled while a sent submission has no answer from the box, as after a lost reply, when the red line reads "Request unsuccessful, please try again." above a live Send n. An allergy question alone keeps the 14 Dec allergy window and its one-tap None. A closure the box reports first keeps its own station or zone window.
+  - **The foot of a first bill with nothing left to pay:** `mockups/2026-12-24-a2369-close-button/` `1`, `1b`, `1c`, `1d-no-printer-assigned`, `1d-no-printer-assigned-pressed` and `1e`, approved 24 Dec. The full invoice above these buttons, at a table and at the Counter, has no drawing; its box is Pay's, `d1-pay-full-invoice-*`. Rules: Patterns, "Closing a bill with nothing left to pay".
+  - **A reopened bill's foot:** `2`, `2b`, `2c` and `2d` in the same folder, approved 24 Dec (`2d` also 27 Dec). `2d`'s customer box stands above the buttons, not under View payments, and the title's "· Reopened" stands in place of its blue note. One that still owes or is overpaid, and the page its Close opens: `~/waitron-campaign-p/designs/a1950-close/pictures/`.
+- **Menu sheet and period dropdown:** `mockups/2026-11-27-period-line/shots-light/` and `shots-dark/` `1400x1300-full.png` (second version); the veil under the open box, `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md` §4. Approved 27 Nov; veil 30 Nov.
+  - **When there is no menu to order from** (`proposal-3.png`, approved 23 Dec): one `emptyReadMessage` sentence under the menu box, at the Counter and at a table. On a phone's Counter it also shows in a new order with no dishes; on a wide till the Counter's order column stays blank. This sentence is the one place the next opening shows outside the open dropdown. "No menu is published." comes before the others:
+    - "Dining room: closed, opens at 20:00." («Comedor: cerrado, abre a las 20:00.»), or "Dining room: closed." («Comedor: cerrado.») after the business day's last service or on a day off;
+    - the closed zone's own sentence, with no time ("Terrace is closed.", «Terraza está cerrada.»);
+    - "No menu is published." («No hay ninguna carta publicada.»);
+    - "No menu for this zone." («No hay carta para esta zona.»);
+    - while a period runs but nothing can be ordered, "Nothing can be ordered now." («Ahora no se puede pedir nada.»).
+  - **Its buttons:** under a closed department or zone, a person with a Dashboard sign-in who may change the hours has an outlined **Opening hours** («Horario de apertura») button; under the no-menu-published sentence, one who may manage menus has **Menus** («Cartas»). Each is the shared button at its normal height, with bold ink words, ends in the muted new-tab icon and opens the Dashboard in a new tab.
+  - **A stopped station** keeps its line under the search box, and faded tiles with the clock in the top left corner that can still be tapped.
+  - **An order while closed** (`comparison-4.png`, column 1, approved 23 Dec): under a closed department's sentence, a person who may take orders has a secondary **Continue anyway** («Continuar de todos modos») button, 44 px tall and as wide as its words, when there is a service to offer. Where **Opening hours** also shows, it goes on its own line underneath, 8 px below, both centred. A closed zone has no such button.
+    - Pressing it opens the menu for that order only, at the Counter and at a table: the zone's main menu for the next service while one is still to come that day, otherwise for the last service; on a day off, for the most recent service. If that menu is not published, the service's first published menu opens.
+    - The menu box still says Now · Closed, and Next where there is one, and ticks the menu on show. Keyboard focus moves to the menu box, or on a phone's Counter to the menu sheet.
+    - The choice ends when the order is sent or paid, or the person leaves the table, and the sentence and button come back. Dishes left unsent at a table stay in the order, marked "Not on sale now", until someone presses Continue anyway again. Other tills, guests' menus and online orders stay closed.
+  - **One price per dish:** a dish or size that the zone's main menu also sells separately shows and charges the main menu's price, whichever menu it is opened from; any other keeps its own menu's price. A dish the main menu lists only as an extra stays for sale on the staff menu at the staff price. A menu whose period has ended follows that period's main menu.
+  - **One search result per dish:** search shows a dish once across the menus on now: under the open menu when it lists the dish, otherwise under the first menu that does. When both menus sell the dish in sizes, a size sold only on another menu joins the same result. When only one of them has sizes, the result takes the main menu's form, plain or with sizes, and the other form is reached by opening its own menu; the staff menu's form shows only when the main menu does not sell the dish separately. A period that has ended keeps its own group.
+- **Till menu, an open category and Home (table and Counter):** `mockups/2026-12-16-order-first/` `o2` frame 4 (an open category) and `o3` frame 9 (Home). Spec: `2026-12-16-a2084-order-first-and-till-bar-design.md` §5.2. Decided 16 Dec.
+  - **An open category** shows every dish inside it on one page, in menu order, instead of one folder at a time. Each sub-category, and each one inside it, is a heading in small grey capitals (13 px, 0.06 em letter spacing, 14 px above its tiles); a category with no sub-categories shows its tiles under the breadcrumb, with no headings and no shortcuts.
+  - **Shortcuts:** under the breadcrumb, one outlined pill per heading, in menu order: 36 px tall, 14 px bold, 8 px apart, drawn with the shared `togglePillStyles` and never shown pressed; a row that does not fit scrolls sideways. A tap scrolls to the heading and moves focus to it. The pills and the breadcrumb scroll away with the dishes. The customer menu keeps its own links, which mark the current section.
+  - **Home** shows the category tiles and the venue's explicit Home placements: dishes placed on Home, venue shortcuts, set menus and Custom item; a category's dishes appear only once it is opened.
+  - **Every dish grid's width:** two to a line at 360 px on the Counter, three at 390 px, four at 1024 px; this wins over §5.2's "three to a line on a phone" and over frame 4.
+  - **Not taken from these frames:** the path still starts with the house icon; Home's tiles keep the folder icon and outline; frame 9's "Sent to Terrace 2" notice (§5.8) and the bar are not part of this entry.
+- **Dish options sheet (an unsent dish, at a table or on the Counter):** `mockups/2026-12-09-order-screen-quieter/b3` frame 10. Spec: `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec.
+  - **Sheet:** it rises from the bottom with a grab bar, inside the order column on a tablet or till. Everything in it keeps the dish sheet's side margins, the arrow included.
+  - **Top:** an icon-only Back arrow on its own line, then the dish's name over its price with the – n + stepper at the right, drawn by `wt-dish-facts`. While the row's own size is sold out, the price is followed by `· Sold out` («Agotado»), or that stands alone where there is no price, and the number cannot go above the row's. A weighed dish has no stepper; its amount is typed under the note. A folded group has no stepper or amount; its count is on the dish sheet, and it offers no size that would ask for an amount except the one it has.
+  - **A size sold in another unit** than the dish the sheet opened with asks for its own amount, here and in Menu Add: a weighed or measured size has an empty Amount field under the note, showing its unit, and a counted one has the stepper at 1; between two counted units the count stays. The heading is then the name alone, and Add shows no price until there is an amount. Going back to a size in the first unit shows that unit's amount again.
+  - **Back:** returns to the order, not to the dish sheet, and asks before dropping changes. It stays available while the order is busy.
+  - **Choices:** equal boxes, two to a row, where frame 10 draws each only as wide as its words. No course field; a required choice starts unpicked unless the venue set a default, and also while that default is sold out, until it is back on sale. Each group's name, "Note" and "Contains" are group labels: small, bold, capitals, muted. Menu Add and a sent dish's Options draw their group names the same way.
+  - **Size prices:** each size's box shows its full price with its own unit, `€48.00/kg` / `48,00 €/kg`, and a size sold as Each shows the price alone, `€12.00`. The price is small and grey at the box's right. When the longest word of the name has no room beside it, the price goes on its own line under the name, at the name's left edge; each box does this on its own, so the price beside it in the row can stay at the right. A word is split only when it is wider than the name's line, which keeps room for the ✓ at its end; a price wider than the whole box, as with a venue's own long unit, wraps inside it. When a dish's sizes are sold in different units, its menu tile's price range names no unit, `€12.00–€48.00`, and Menu Add shows the chosen size's price under the heading. When they share one, the range names it, `€40.00–€48.00/kg`.
+  - **Foot:** Remove and Done at equal widths. Remove has red text and the ordinary border, and the order's Undo brings the dish back. Done returns to the order, saving any change.
+  - **A required choice missing:** Done, and Menu Add's Add, follow Required (Inputs): each works until its first press. That press puts '‹group name› — choose one.' in red under that group's last choice; a group allowing several says '‹group name› — choose at least ‹n›.', ‹n› being its minimum, or '‹group name› — choose ‹n›.' when its minimum equals its maximum. The sentence uses the venue's own name for the group. The press marks every such group, moves the cursor to the first (whose focus ring runs 4 px round the whole group, inside the sheet's side margins), and only then greys the button until every required choice is made. A required group that cannot be met, with every choice sold out or too few left for its minimum, keeps the button greyed from the start, with no sentence. Change dish, on a dish already sent, follows the same rule, with the same sentences in the same place, once something has changed.
+- **Set menus on the order:** the price column of `mockups/2026-11-27-set-menus-on-the-till/` `sm-ab` 2, with the menu named, on the order screen as `mockups/2026-12-09-order-screen-quieter/` `b1` and `b6` draw it, with no Courses/Bill switch, and no Bill view (`sm-ab` 3, `sm-ac`), at any width. Spec: `2026-11-24-set-menus-automatic-grouping-design.md` §2a. Approved 27 Nov.
+  - **Words:** a covered dish says "in Menu of the day" («en Menú del día»), never a bare "in menu"; a supplement or paid extra says "+€5.00", an à la carte dish its own price. The Counter uses the same words once the box has saved the dish in a menu. Split keeps "in menu". When every dish in a row is in a menu, its sheet, new or sent, repeats the row's words; otherwise the sheet shows the price of each.
+  - **A folded row** shows the sum of its dishes: €21.50 and +€8.00 read €29.50, two +€5.00 read +€10.00, and dishes included in two menus with nothing extra to pay name both while the Counter's order is not sent. Once sent, at a table and at the Counter alike, dishes in different kinds of set menu have rows of their own, so a row names one kind; identical dishes in menus of the same kind share a row.
+  - **Cancelled at the Counter:** a sent dish wholly cancelled but still charged says "Cancelled, charged" («Cancelado, cobrado») on a quiet line under its name and has no ×; one that charges nothing says "Cancelled" («Cancelado»).
+  - **The column:** the menu's name wraps in a column no wider than 18 characters or 36% of the window, whichever is smaller; money stays on one line. On a dish whose order moved zone, the crossed-out old price sits in that same column, before the name. If a saved Counter dish's count is raised, the name goes until the order is saved again, and no old price is struck out.
+  - **On Pay and Paid:** each set menu is read in Pay's Items list, Items review and Paid's list of dishes still owed as `sm-ab` 3's lines without the course word under each dish: the menu's name in bold with no count of one, its dishes one step in on the page's grey under it, and a supplement as `+€1.50`. The Items list, Paid and the guest's **Choose dishes** draw them with `wt-dish-pick-row` and the shared `packages/ui/src/bill-money/set-menu-rows.ts`, on the till through `apps/till/src/widgets/set-menu-pay-rows.ts`. The review draws them with `till-set-menu-bill-view`, which adds `sm-ac` 1's grey "still to order" row and draws the menu's price bold and a dish's price regular, as `sm-ab` 3 does. Order shows no count of them.
+- **A dish's sheet, new or sent (a tap on any dish row; nothing opens inside the list):** `mockups/2026-12-09-order-screen-quieter/b4` frames 7–9. Spec: `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec.
+  - **Header:** the dish's name (a weighed dish's amount follows it, `Cheese 250 g`), then one muted line, then its allergens and diets on their own row through `wt-dish-facts`, chevron at the row's end. The – n + stepper sits at the right.
+  - **The muted line** joins its facts with a spaced middle dot, in this order: price, state, **Sold out** («Agotado») on a dish not sent yet that has sold out, who took the order once sent, and `n of m served` where part is served: `€2.00 each · Sent 21:45 · Taken by David · 2 of 4 served` / `2,00 € c/u · Enviado a las 21:45 · Pedido tomado por David · 2 de 4 servidos`. A fact that fits the column moves to the next line whole (`dotParts`, `packages/ui/src/dot-parts.ts`).
+    - **Price:** plain at one (`€5.00`), `€5.00 each` / `5,00 € c/u` above one, and per unit when weighed (`€12.00 / kg`), for a new or sent dish, at a table and on the Counter alike (`mockups/2026-12-16-guests/` frame 5 for a sent dish at one).
+    - **States:** not sent, Sent hh:mm (when its group went to the kitchen, also for a dish with no kitchen work), Preparing, Ready, At the pass, Held, Served hh:mm, and Cancelled, charged.
+    - **Taken by** / **Pedido tomado por** names the staff member credited with the order (whoever sent it from their device), in every sent state including Served and Cancelled, charged, in the same muted grey as the price, and is left out when nobody is recorded. It never names who sent, served or cancelled the dish. The order list does not show who took a dish.
+    - **From a guest's phone:** a dish a guest sent says **Online** / **En línea** in that place and names nobody, also when a waiter sent the rest of its course. A row of identical dishes names everyone who took one, waiters first and Online last: `Taken by David · Online`. The step that asks whether the kitchen has started it says the same after the time. A guest who gave an allergy from their phone is **Online 1** / **En línea 1** wherever the till, a kitchen screen or a kitchen ticket names them, in that screen's or ticket's own language.
+    - **Sold out, not sent:** `€3.00 each · Not sent · Sold out` / `3,00 € c/u · Sin enviar · Agotado`; its + is greyed, and − and Remove still work.
+  - **A cancelled dish that charges nothing,** its extras included, is left out of a table's order, of Done, of Pay's Items (so choosing every dish listed there pays the whole bill), of the Paid screen's dishes left to pay and of a paid Counter order; "Cancelled, charged" never stands beside €0.00. Move dishes leaves it out on a bill that has a receipt; on a bill without one it stays listed, so that it can move with the rest. When only some of a free dish is cancelled, the order lists what is left. The plain list shown while the current orders cannot be read follows the order's rule. A cancelled dish in a set menu stays in all of these, because the menu charges for it, and on the order its price column names the menu.
+  - **Serve buttons:** a sent dish still to serve has Serve 1 and Serve n under the header. The sheet closes once the last of that dish is served, on this till or another, so Undo, Pay and Tables can be pressed at once. With some left, or when the serve is refused, it stays. A dish already served when its sheet was opened keeps its sheet. A served dish has the checkmarked **Served · Undo** / **Servido · Deshacer** button in their place: same size and style, same Undo. Buttons and stepper sit inside the sheet's text margins.
+  - **Rows:** `wt-menu-row` with a leading icon and a › on every row except Remove, and no "…".
+  - **Served dish:** Options first, showing what was recorded, and no Move to another station.
+  - **Partly served dish:** Options first, showing what was recorded, then **Undo served** / **Deshacer servido** as its own row; it keeps Move to station.
+  - **Remove at one:** – at 1 asks "Remove {dish}?" / «¿Quitar {dish}?» as a step inside the sheet, with a red Remove row.
+  - **A table's new dish:** no Discount. The Counter keeps Discount on its saved dish.
+  - **Move to another bill:** one sent or served portion of a saved line of several has it too, in the same place as on a whole dish. A table's new dish that can be edited has it, between Note and Remove; a new dish inside a set menu does not.
+  - **An opened sent portion** looks like the portions beside it; only its sheet shows that it is open.
+- **Sent-dish sheets (Cancel, Discount, Move to station):** `mockups/2026-12-01-sent-dish-sheets/` phones 2–5; the dish's allergens and diets, `mockups/2026-12-02-built-twice/dD-chevron-pair.png`; cancelling a dish (drawn on a paid bill; the words are the same on an unpaid one), `~/waitron-campaign-p/designs/a2403/` `2a`, `2`, `2b`, `7b`, `8`. Spec: `2026-12-01-till-sent-dish-sheets-design.md`; one-of-each round 13. Approved 1 Dec; dish facts 2 Dec; `a2403` 26 Dec.
+  - **Cancel's words:** the dish's row, the window for changing a sent dish and the Cancel window's heading say **Cancel dish** («Cancelar plato»); the Counter, and one dish chosen from several, keep "Cancel Salad".
+  - **Its answers:** none carries an amount, at a table or on the Counter. A paid bill's dish has the same answers as an unpaid one, and "Has the kitchen started it?" is not asked first. Every answer leads to "Why? (optional)", which ends with No reason; only "Started, don't charge" needs a reason. The Back line names the dish as the lists do: "Not started yet · Salad", "Not started yet · Salad × 2". After a reason that needs a note, the button counts the portions: "Cancel dish" or "Cancel 2 dishes"; a weighed dish counts as one.
+  - **The approval line** reads "Cancel dish · Salad × 2 · −€20.00 · Not served", €0.00 when the charge stays, and no amount where the till cannot know it. For several ticked dishes it counts them, "Cancel 2 dishes · Salad · Water · Not served", with no amount unless the charge stays.
+  - **When it cannot be cancelled without the charge:** when a booking's payment, an earlier refund, a refund under way or a bill already corrected to zero is in the way, nothing is cancelled: the answers come back with the red line under them, "Not started yet" and "Started, don't charge" are grey until the quantity changes, and "Not started, still charge" («Sin empezar, se cobra») is added; where no "Started" answer stands beside it, it says "Cancel, still charge". A dish given free comes off a paid bill only with the last paid dish, and that dish only with the free one; the red line says so: "This dish can only be cancelled together with the free dish."
+  - Cancelling gives no money back; what follows is in "Taking dishes off a bill".
+- **The allergy window (table Send, a table bill's Pay and Counter Pay):** `mockups/2026-12-14-allergy-window/` `a1`–`a5` (frames 1–16). Spec: `2026-12-14-allergy-window-design.md`. Approved 14 Dec. Built: the question, guest, dish and Allergy alert steps as one sheet for table Send, Change, the table name's Allergies and Move to a table (frames 2–8 and 14–16), for Counter Pay (frames 9–12), for accepting a transfer at a table and for paying a table's bill, from the table or Bills, when paying sends dishes and the table has no answer; the kitchen's copies of a dish given to a guest (frame 13: Station, Pass, the "Allergy changed" notice and paper) and of one shared by the table (frame 13: Station, Pass, the notices and paper). The allergen buttons (frames 3–4): Patterns, "Tabs, pick-one bar and on/off pills".
+  - **The sheet:** one till sheet, rising from the bottom on a phone and inside the order column on a tablet or till. Over Pay on a wide till it sits in Pay's column, also when Pay was opened from Bills. At the Counter the steps replace Pay's questions inside the same sheet, and Back on the first guest's form returns to Pay. Pay, Send and every step share one title size (22 px) and 52 px buttons, and their buttons and dish rows share one left and right edge.
+  - **Over Pay:** saving the answer carries on with the same payment; Cancel returns to Pay with nothing taken or sent. At a table that pays first, with dishes still to send and no answer yet, putting a booking's payment on the bill asks too, even when it covers only part of the bill; the dishes still wait until the bill is paid. A table that left without paying and has since been closed is not asked.
+  - **Accepting a transfer** with a table chosen asks the same question before saving; the sheet rises over the request's window, centred at the foot of the screen on a tablet or till. With a counter or an area without a table chosen, nothing is asked. If the box refuses the allergy details, does not answer, or finds the same party changed, the sheet stays open with its answers, as in Move to a table, and the refusal shows once, as the red line above its buttons; a different party starts the question again. A table that cannot take the order (for example one that needs moving) closes the sheet, and the refusal stands in red under "Destination", the table still chosen.
+  - **Back:** the guest and dish steps have the back arrow in the heading (Pop-ups, sheets and dialogs, "A window's further step"). A later Send opens on the first guest's dishes; Back there opens the saved guest's form and keeps the dishes chosen.
+  - **Guests:** one already entered shows above the form as one muted line, "May: milk", and the saved-guest list uses the same line. Delete is as wide as its word, at the left edge, in the form and in the list.
+  - **Dishes:** each is a `wt-choice-tile round-check` row at least 64 px tall, which grows with its content and keeps about 12 px clear above and below: the count and name, its allergen marks muted under it, each extra on its own line with its marks, and an empty circle at the end. A chosen dish is the ordinary chosen tile with a filled teal tick. One chosen for another guest is muted, cannot be tapped and says "May's" / «De May» in place of the circle. When staff edit saved allergies, a dish given to a guest who is allergic to something in it says "Contains: milk" in bold red on its row, at the alert's text size; Save still works.
+  - **Allergy alert's labels:** a dish given to a guest says "For May" / «Para May» at the right of its name, at tables and on the Counter. A dish given to nobody says "For the table" / «Para la mesa» there at a table, and has no label on a Counter order, where its name stands alone above "Contains: milk" and the guests' allergies. The kitchen's copy of a Counter order has no "For the table" line either.
+  - **Shared warnings:** the last shared warning stays at the Counter, a Moved slip shows the current warning, and the first Counter answer checks earlier dishes again.
+  - **Buttons:** Cancel and the main button share the width equally. Allergy alert has a red triangle and heading with no back arrow; Back is at the left and Send anyway (Continue anyway at the Counter and in a table bill's Pay, where the last dish page's button is Continue), the ordinary teal main button, at the right, each at its own width on one line, level with the edges of the alert's text. Where they do not fit, each takes a full-width row, Back on top. Deleting a guest from Pay does not mention sending the order.
+- **Booking requests and Bookings on the till (not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/` `18-till-390` (the requests' one row on All zones), `18-till-zone-1280` (the same row beside a zone's map), `18-till-more-390` and `18-till-bookings-*`. Approved 30 Dec. The count on More shows whole, not cut flat at the top as drawn. Decline is the till's own window with the words of `14-decline`. States with no picture: "States that are not drawn" in `design.md` beside the folder.
+- **Taking dishes off a bill:** `mockups/2026-12-08-cancel-items/`: Remove on an unsent dish's ⋮ with its Undo bar (`c1`, `c1b`); dishes still unserved at Finish table, all on one sheet (`c7`, `c7b`, `c11`); a manager's approval as a step (`c5`, `c5b`). Later drawings win: `~/waitron-campaign-p/designs/a2361/` (the line for each bill) and `a2403/` `3`, `4`, `6`, `7-finish-pin`, `8b-finish-booking`. Approved 8 Dec; `c5`, 11 and 12 Dec; `a2403`, 26 Dec; `a2361`, 27 Dec. Patterns, "PIN and approval steps", wins over `c5` for Cancel in place of Back and for the dots.
+  - **Finish table's sheet** is one sheet, titled "Finish Table 7" in bold with ✕, in the middle of the screen on a tablet or till. It asks what happened to each unserved dish, under "3 dishes not served on Bill 1", where a weighed dish counts as one dish, whatever its weight. Each answer is one of `c7`'s cards (`wt-choice-tile size="row"`) with only its name: no amount, and none of the grey sentences `c7` and `c7b` draw. Nothing is chosen beforehand. Nothing in the sheet sends the food to the counter (frame 4 of `mockups/2026-12-24-a2379-finish-table-counter/`): Move this bill does (Table and bill menus entry). A changed answer, reason or note is asked about before the sheet closes.
+  - **The red button** is grey until every dish has its answer and the table its reason, with a note where that reason needs one; this is an exception to Required. It counts the window's dishes, whatever their answers, and never shows an amount: "Cancel dish" («Cancelar plato») or "Cancel 3 dishes" («Cancelar 3 platos»). When every dish stays charged it is teal and says "Finish table", and it finishes the table. A press on the sheet's main button that begins within half a second of its appearing does nothing.
+  - **The line for each bill,** under its dishes, on every bill: 22 px, bold, a thin line above and below, "Refund €3.50" («Devolución») or "Still to pay €7.00" («Queda por pagar»). It shows once every dish of that bill has its answer, changes as staff tap, and stays in sight while that bill's dishes scroll. When nothing goes back it reads "Refund —", never €0.00. One bill's refund is never set against another's debt. A bill that owes does not grey the button, and no red line names it: the dishes come off, and the table stays unfinished until the amount is paid or taken off with a discount. What this device can give back is not asked here and lowers no amount; it matters only at Refund.
+  - **Paid bills whose dishes the box prices together:** a paid bill with a set menu, also after an earlier refund has broken the menu up; a paid bill that already has a correction, goodwill included; a paid bill with a discount on a dish that still costs something; and a paid bill where a dish given free holds a share of the price paid, as a drink with its own VAT rate can on a takeaway bill, whether that dish is waiting, served or cancelled.
+    - The box prices all the dishes taken off together, in the bill's own order, so the amount is the same whatever the order of the taps, and the guest ends up paying what they would have paid without them. A missing dish comes back at its discounted price, and an amount off covers what is left first: with €10.00 off a Soup, a Hake and a Water and €6.00 paid, a Hake that never came gives back all €6.00.
+    - A dish given free stays free after it is served, so the amount keeps to that rule. The paid dishes can all come back although a dish given free was served, also when only some of its portions were: a €19.00 menu of which only the free water arrived gives back €19.00, and a €30.00 wine that never came gives back €30.00 although the soup of a menu given free was served.
+    - Taking a dish off can break up a set menu, and the menu's own discount goes with it, so the refund can fall, with no warning on the dish: with a menu at 75% off, and a €15.00 tart and the menu's soup both missing, the bill gives back €1.00. When what is left costs more than was paid, the line reads "Still to pay". Waitron adds no discount by itself; staff who want to give one reopen the bill.
+    - Taking dishes off can never leave the bill below a booking's payment after Keep the difference, or a dish below its part of a refund already made, goodwill included. Where the dishes chosen would do that, as dishes never sent or still held can from the start, the red line above the button says so: "The booking's payment (€10.00) is more than this bill would come to (€6.00).", or "A dish on this bill holds part of a refund already made, so its price cannot go below that part." The lines of the bills the box prices do not show, each dish not started has a card that keeps the charge, and the button is grey until enough dishes are charged again. What the bill would come to is its dishes less what was already given back on it, and reads €0.00 when that is below zero.
+  - **A payment with its own receipt or invoice,** a guest's or a booking's, does not stop the refund, on any paid bill: a €7.80 dish that never came gives back €7.80 although the last payment was only €2.20, and a company that paid €10.00 for its booking gets €8.00 back, in cash or Outside Waitron, when only €2.00 of dishes came. A booking's payment after Keep the difference does not go back yet; that limit is to go.
+  - **While the box works the amount out,** the words and amount of each bill it is pricing are hidden and the button is off. Their row keeps its height and its two thin lines. After 0.3 s two grey shapes stand in the row, and after 5 s one "Still waiting for the box…" floats over the button. If the amounts cannot be read, the failed-load panel sits above the button, "don't charge" is off on those dishes, and the charge can still be kept; an answer that changes no "don't charge" choice leaves the panel there.
+  - **Dishes with a plain line instead of a choice:**
+    - An unsent dish: "Not sent to the kitchen · take it off the bill" («Sin enviar a cocina · quitarlo de la cuenta»).
+    - A dish on hold, on a device whose profile hands orders over: "Still on hold · take it off the bill" («Aún en espera · quitarlo de la cuenta»). On one that does not, a held dish with a kitchen ticket says only "Take it off the bill".
+    - A sent dish with no kitchen station: "Take it off the bill".
+    - Money already refunded: "€5.00 already refunded" («Ya se han devuelto 5,00 €») in place of the choices, and the total leaves it out.
+    - A dish given free that holds a share of the price paid: "Given free: no refund" while any of it is still to be served, never "already refunded". The whole price stands on the paid dishes, and the free dish comes off the bill with the last of them. Once all of it is served, it is not listed.
+  - **Where the charge must stay,** the dish reads "Cancel, still charge" as text; if it was sent and its start is unknown, "Has the kitchen started it?" comes first, with the required star, for a free or already refunded dish too.
+  - **A dish not started can also stay charged,** on a card of its own: once its bill has owed money; after the box refuses because a booking's payment after Keep the difference is more than the bill would come to, or because a dish holds part of a refund already made; while the amounts cannot be read; or when someone without Take payments goes back from the PIN step. Beside the "Started" answers the card says "Not started, still charge" («Sin empezar, se cobra»). Elsewhere it says "Cancel, still charge", and the dish's plain line becomes a card, "Take it off the bill", still ticked. The cards stay until the window's dishes are read again, so that the choice can be taken back.
+  - **Mark sent dishes served** («Marcar enviados como servidos») shows where a listed dish can be marked served and the device's profile hands orders over: once, outlined, first on the sheet, 12 px under the title row and above every bill's dishes. It is not on the Reason, note or approval steps.
+    - It marks the sent dishes of all the listed bills served and closes the sheet (asking first about a changed answer, reason or note); a dish on hold or not sent stays as it is. The bill that was open stays open, with the "Octopus · Served" bar and Undo for five seconds, and staff press Finish table again.
+    - While it is serving, the button keeps its place and its look with the spinner on it, and the red button is grey with no spinner. While the red button's answer is awaited, while the reasons load, or when an earlier Finish has no answer, the button stays in its place, grey.
+    - A refusal keeps the sheet open, with the red line above the red button; when someone else changed the table or the box did not answer, the sheet closes, the table is read again and the order shows the message.
+  - **One Reason row** covers every dish. It shows the reason's name and an arrow, starts on the venue's Not served reason where it has one, and carries the required star; with none chosen it says "Choose a reason" in regular weight. It opens "Why?" inside the sheet, with the current reason ticked. A reason that needs a note opens "Add a few words", with the red button still under it (`c11`, without its counter link) and 16 px between the note box and the line above the button; Back returns to the dishes.
+  - **The approval** is a step in the same sheet and names the table, the action and what comes off: "Finish Table 7 · Cancel dish · −€10.00" («Cerrar la mesa 7 · Cancelar plato · −10,00 €»), with no amount while a bill owes. Someone without Take payments can have it approved by a person who holds every right they lack; the PIN covers the cancellation, not the refund. While the box checks the PIN the step stays open and sends once, and a refusal keeps every choice.
+  - **After Cancel dish:** it gives no money back and issues no document. The table stays open on the first bill that changed, with its totals in view: Overpaid with Refund and, where it is offered, Keep as tip, or Still to pay with Pay. Staff can change discounts first. Each bill is settled by itself, and that issues its corrected receipt; then the next changed bill that is overpaid or owes opens in the same way, unless staff have left the table or gone to another bill.
+    - When every dish of a paid bill is off, Refund opens by itself for all of it, before any other changed bill; closing it leaves Overpaid and its buttons on the order.
+    - Taking off, refunding or keeping the last money never finishes the table: the guests may be ordering something else, so the order stays, empty, with Finish table at the bottom. Only when staff pressed Finish table and that same press leaves nothing to pay, refund or decide does it finish the table. An empty bill with nothing paid closes at once.
+    - The Refund window asks how the receipt goes as for any other refund (Refunds entry). The corrected receipt or invoice of a payment with its own receipt, when it cannot be printed, is listed only under Alerts.
+  - **If a card refund fails,** the window stays open however the receipt went, with any choice and address kept; the red line says "The card refund of €9.50 did not go through, so nothing was refunded." («La devolución de 9,50 € con tarjeta no se completó, así que no se ha devuelto nada.»), and Refund stays pressable. When SumUp already shows that payment refunded, the line says "SumUp shows €9.50 already refunded." instead, and Cash then leaves that card's share out unless no other share is left. A refund tried from the bill's own window on an ordinary bill says the same, also when it was first shown as waiting. In Bills, the windows that refund a kept tip or an overpaid amount say it as the large line, in place of "Nothing was refunded", for a card or a cash refund. When part of the cash already went back, the large line gives that amount and SumUp's sentence is the red line.
+- **Close without paying (the ⋮ menu's last row):** `mockups/2026-12-09-close-without-paying/` `b1`–`b4`, in place of Record unpaid departure and Nothing was served (`apps/till/src/widgets/close-without-paying-screen.ts`). Approved 9 Dec; the Counter, 20 Dec. The bill decides the ending: with a dish served, "Record €24.50 unpaid"; with none, "Cancel Bill 1". Patterns, "PIN and approval steps", wins over `b3` for Cancel and the dots.
+  - **Where it is offered:** a printed cancelled bill's ⋮ offers neither Reopen bill nor Close without paying. At a table, a reopened bill's ⋮ does not offer Close without paying, because the box refuses it once a dish has been sent. A sent Counter order's ⋮ offers it as its last row too, a plain row with no line under its words, and the bill decides the ending the same way. It is greyed there while a card payment is unconfirmed, and not shown while the order has changes not yet sent.
+  - **Top line:** one muted line names the receipt ("Receipt S/412 · printed at 21:06"; from another day, "Receipt S/412 · printed: Yesterday 21:06"), else the payments ("Paid €20.00 by card"), else nothing.
+  - **Groups:** the list is read-only: Served, with a green check, "stays on the bill"; then Sent and Held, "comes off". Each has the shared course heading with its total at the right, and a group with no dishes is not drawn.
+  - **A dish coming off:** its quantity and name are muted and its price is struck through, with no price in its place. A dish whose charge stays on the bill keeps its price unstruck.
+  - **Totals:** under a 2 px line, Served and Paid (with a minus) in muted text, then Unpaid, bold and extra large; with nothing paid, Unpaid alone. On a cancel that gives money back: Paid, Tip when a card tip goes back, then Refund, bold and extra large, which includes the tip.
+  - **Foot:** one main button, teal for "Record €24.50 unpaid", red for "Cancel Bill 1" and "Cancel and refund €20.00". Back joins it at the left only when a message shows above them. "A corrected receipt prints." shows there, muted and centred, when one will.
+  - **After "Someone else changed this bill.":** each dish that is new or has moved, and the bottom total if it changed, are tinted `surface-lifted` until the main button is next pressed.
+  - **After the press, when its receipt went nowhere:** when no print of the receipt it filed, a bill's first or a corrected one, could be queued and it is not going by email, the till says so. The reason is "No receipt printer is available to this device." or "No receipt printer is assigned to this device."
+    - On the floor and the Counter's list it is the floating red box, "Receipt could not print." and then the reason; for any other cause, a switched-off printer included, that first sentence alone.
+    - On an order that stays open it is the red line in the foot: the reason alone, or "Receipt could not print" for any other cause. The line shows behind the refund window and stays when that closes, until the next press on the order. A Counter order with no Pay or Send keeps the foot for it: the divider, 10 px, the line 12 px in from each side, then the foot's usual space below (22 px on a phone, 12 px in the wide order column).
+    - When the refund that opened with the cancellation settles that Counter order, the floating red box shows on the screen the till returns to.
+    - Nothing shows once the till has left that table or order, or for a full invoice (Alerts lists one that was not sent). A receipt the till asks for because a payment, a refund, Keep as tip or an edit closed the bill follows the Refusal line entry instead, also after the till has left. No frame.
 - **A receipt or invoice to correct (till):** `mockups/2026-12-24-a2369-close-button/` `4a` (the
   map), `4b` (the jobs list), `4c` (the Bills picker) and `4d` (the Key; its "Sat down" is now Order
   waiting, and it also names an invoice to issue). Approved 24 Dec 2026 15:59, "Yes, as drawn (Recommended)" (A2369). Later words win on a wide till: the list beside the map is as wide as the order column and meets the screen's right edge, with no right border and no rounded right corners, where `4a` draws a narrower list with a margin (lane P's read of #7520, not an owner decision; A2518).
