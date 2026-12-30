@@ -10,7 +10,7 @@ Abre **Vender** para comprobar las ventas, los envíos a Hacienda, las impresora
 
 ## Abre la página {#open}
 
-En la pantalla del servidor, el panel muestra **Abrir en el teléfono** al guardar o elegir un archivo, imprimir desde el navegador o elegir **Pasar a En vivo**. Conecta el teléfono a la misma red, escanea el código, inicia sesión y repite la acción en el teléfono. Para abrir un enlace externo, basta con escanear el código. Las impresoras de Waitron siguen imprimiendo como siempre.
+En la pantalla del servidor, el panel muestra **Abrir en el teléfono** al guardar o elegir un archivo o imprimir desde el navegador. Conecta el teléfono a la misma red, escanea el código, inicia sesión y repite la acción en el teléfono. Para abrir un enlace externo, basta con escanear el código. Si eliges **Pasar a En vivo**, la ventana se llama **Pasa a En vivo desde tu móvil u ordenador**: escanea el código e inicia sesión, y la página se abre allí. Las impresoras de Waitron siguen imprimiendo como siempre.
 
 En la pantalla del servidor solo puedes ver y guardar un informe de problema nuevo si has iniciado sesión, tienes conexión y puedes guardar informes. No puedes descargarlo allí.
 

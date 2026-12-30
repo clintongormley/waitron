@@ -95,7 +95,7 @@ describe("setup-cert-screen", () => {
   it("explains the passphrase with a hint in the empty field and no ?", async () => {
     const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {});
     const passphrase = q(el, "[data-test=passphrase]")!;
-    expect(passphrase.getAttribute("hint")).toBe("The passphrase set when exporting");
+    expect(passphrase.getAttribute("hint")).toBe("The password set when exporting");
     expect(passphrase.querySelector("wt-help-tooltip")).toBeNull();
   });
 

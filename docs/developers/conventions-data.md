@@ -5276,7 +5276,7 @@ clients read an empty socket path as the default, `/run/waitron-box/box.sock`.
   (`createSetupClockSet`, `apps/server/src/setup-clock-set.ts`), source `setup`, naming the
   administrator on first setup and nobody on restore, whose step goes into the note
   `<state>/setup-clock-step.json` (`reset: "deleted"`), one entry per step. Go live adds the steps made
-  in Preparation to live's note, with source `admin`. At the first full start
+  on its own page in Preparation to live's note, with source `admin`. At the first full start
   that is neither a mirror nor fenced, `raiseSetupClockSteps` makes each entry a `clock.corrected`
   alert under its id, each later one marking the earlier handled as on a running box, hands each to
   the email duty, then deletes the note; an id already present is not inserted again. A step whose
@@ -8030,9 +8030,9 @@ detail in it is read. The page takes no certificate file: **Change** and **Repla
 the box again. After the tax agency's own refusal of the certificate, **Validate certificate** opens the Validate
 window of Venue settings, and the page asks again whenever that one closes. `GET /api/box/go-live/page` gives what that page opens with: practice's name
 and tax ID, the certificate card and whether Stripe is on, or the refusal that a run's first look
-or the press's reading and check of the details would give. When the time service is not synchronised and neither
-the tax agency's test service nor `github.com` takes a connection on port 443, the page is told `no_internet`
-instead; a run still says `time_not_synchronised`. It leaves out the look's last question,
+or the press's reading and check of the details would give. When the page would be refused
+`time_not_synchronised` and neither the tax agency's test service nor `github.com` takes a connection on port 443,
+it is told `no_internet` instead; a run still says `time_not_synchronised`. It leaves out the look's last question,
 whether files can move between the box's folders (`venue_folder`): asking makes and moves folders, and two at once can collide.
 While a run is on or saved it says only that, and asks neither Cloud nor the time service. A refusal can say more than its reason
 (`go-live-refused.ts`): the one detail that changed, the open payment or refund, who may not go live,
@@ -8078,8 +8078,8 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   still counts from the press" in `go-live-api.boot.test.ts`.
   The limit: once the page has been open for more than about a minute and a half, Go live can take the
   name that another box of the same tax number got in the same minute. Opening the page again after
-  the other box has its name prevents it. The owner chose no wait over keeping two such boxes apart
-  (30 December 2026: "We should use no wait"). Test: "two boxes for one tax number: the second's page is
+  the other box has its name prevents it. The owner chose no wait counted from the press, and a
+  prefix per venue to keep such boxes apart (30 December 2026: "We should use no wait"; A2627). Test: "two boxes for one tax number: the second's page is
   opened just after the first has its name; the names differ".
 - Each try's tax agency test files under a random series code, so tries within one minute do not
   repeat an invoice number. Test: "a failed run is tried again %s, under another test invoice number".

@@ -196,7 +196,7 @@ export const venueEn = {
   "cert.loaded": "Certificate loaded.",
   "cert.loaded_named": "Certificate loaded — {name}.",
   "cert.passphrase_label": "Certificate password",
-  "cert.passphrase_hint": "The passphrase set when exporting",
+  "cert.passphrase_hint": "The password set when exporting",
   "cert.show_passphrase": "Show certificate password",
   "cert.hide_passphrase": "Hide certificate password",
   "cert.file_unreadable": "The certificate file could not be read.",
