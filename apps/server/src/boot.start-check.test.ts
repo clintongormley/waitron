@@ -595,6 +595,14 @@ describe("the start check on a real start", () => {
             expect(answer).toContain("The other box answered");
             expect(answer).toContain("This box is not taking sales.");
             answering = false;
+            bucket.down = true;
+            const unavailable = await restore();
+            expect(unavailable.status).toBe(409);
+            const retry = await unavailable.text();
+            expect(retry).toContain("Request unsuccessful, please try again.");
+            expect(retry).toContain('value="restore"');
+            expect(retry).toContain("Open the other box");
+            bucket.down = false;
             const opened = await restore();
             expect(opened.status).toBe(303);
             expect(opened.headers.get("location")).toBe("/?recover=live");

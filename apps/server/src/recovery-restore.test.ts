@@ -157,7 +157,7 @@ it.each([
   ["staged", "storage.disk_full"],
   ["placing", "storage.disk_full"],
   ["placing", "restore.archive_resource_limit"],
-  ["first-start", "unknown.failure"],
+  ["placing", "unknown.failure"],
 ] as const)("keeps a saved emergency restore retrying during %s after %s", async (phase, code) => {
   const f = await fixture(phase, undefined, code, true);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

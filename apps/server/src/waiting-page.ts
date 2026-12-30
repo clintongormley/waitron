@@ -70,7 +70,7 @@ export function leaveWhenDoneScript(destination: string, state: string): string 
       const response = await fetch(destination, { cache: "no-store", headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
       const waiting = response.headers.get("${WAITING_HEADER.toLowerCase()}");
       const changed = waiting && waiting !== ${JSON.stringify(state)};
-      const editing = changed && [...document.querySelectorAll('form input:not([type="hidden"], details:not([open]) *)')].some(input =>
+      const editing = changed && waiting !== "replaced" && [...document.querySelectorAll('form input:not([type="hidden"], details:not([open]) *)')].some(input =>
         input.type === "checkbox" ? input.checked : input.value !== "");
       if (response.ok && (!waiting || (changed && !editing))) {
         if (destination === "/" && location.pathname === "/" && location.hash === "#box-guides")
