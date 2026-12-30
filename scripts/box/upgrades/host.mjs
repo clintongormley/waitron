@@ -527,12 +527,16 @@ export async function createUpgradeHost({
     releaseState = undefined;
   };
   let identityNote = null;
+  let spareRan = false;
   return {
     paths,
     host: {
       async abortPreparation() {
         try {
           await restoreRestartPolicies(boxDirectory, run);
+          // A switch closes Waitron and counts on Docker, which was told not to start it again.
+          if (spareRan && !(await appIsRunning(compose, run)))
+            await run("docker", [...compose, "start", "app"]);
         } finally {
           await Promise.allSettled(tags.splice(0).map((tag) => removeImageTag(tag, run)));
         }
@@ -642,6 +646,7 @@ export async function createUpgradeHost({
           const unhealthyBefore = await notHealthy(compose, run);
           if (bypass && unhealthyBefore.includes("stopped"))
             throw new OfferedUpgradeDeferred("backup");
+          spareRan = spare && !unhealthyBefore.includes("stopped");
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
           return { old, candidate: next, unhealthyBefore, hasVenue, spare: spare || undefined };
         } catch (error) {
@@ -880,14 +885,11 @@ export const HANDOVER_CLOSED_STATES = [
 async function assertStillSpare(stateDirectory) {
   let waiting = false;
   try {
-    const sources = await Promise.all(
-      ["ready.json", "placed.json"].map(async (name) => {
-        try {
-          return (await readAppJson(join(stateDirectory, "pair-copy", name))).source;
-        } catch (error) {
-          if (error.code !== "ENOENT") throw error;
-        }
-      }),
+    // `placed.json` is not read: it stays after a switch that nobody finished.
+    const staged = await readAppJson(join(stateDirectory, "pair-copy", "ready.json")).catch(
+      (error) => {
+        if (error.code !== "ENOENT") throw error;
+      },
     );
     const nodeId = await readBoxId(stateDirectory);
     const node = new DatabaseSync(join(stateDirectory, "venue", "node.db"), { readOnly: true });
@@ -898,7 +900,7 @@ async function assertStillSpare(stateDirectory) {
         : [];
       waiting =
         mode === "mirror" &&
-        sources.every((source) => source === undefined) &&
+        staged?.source === undefined &&
         operations.every(({ state }) => HANDOVER_CLOSED_STATES.includes(state));
     } finally {
       node.close();

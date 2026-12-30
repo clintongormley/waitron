@@ -427,12 +427,14 @@ async function checkUpgradeOffer(
   return blocked === undefined ? selected : deferred(blocked);
 }
 
+const unreadableSettings = "upgrade check skipped: the saved upgrade settings are unreadable";
+
 async function checkUpgradeWindow(boxDirectory, run, offeredInstall = false) {
   let saved;
   try {
     saved = await readUpgradeSettings(`${boxDirectory}.upgrade-settings.json`);
   } catch {
-    throw new Error("upgrade check skipped: the saved upgrade settings are unreadable");
+    throw new Error(unreadableSettings);
   }
   if (offeredInstall) {
     if (!saved.automatic) throw new Error("automatic upgrades are paused");
@@ -602,7 +604,8 @@ export async function runUpgradeCli(
     try {
       return await checkUpgradeWindow(boxDirectory, run);
     } catch (error) {
-      if (await spareVersion(boxDirectory, run)) return;
+      // The installation itself stops at unreadable settings, on a spare too.
+      if (error.message !== unreadableSettings && (await spareVersion(boxDirectory, run))) return;
       throw error;
     }
   }

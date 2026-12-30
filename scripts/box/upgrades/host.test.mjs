@@ -2738,6 +2738,10 @@ describe("a chosen version that does not open", () => {
         for (const service of services) docker[service].running = docker.stuck === service;
         return { stdout: "" };
       }
+      if (args.at(-2) === "start") {
+        begin(args.at(-1));
+        return { stdout: "" };
+      }
       if (args[0] === "update") {
         for (const service of services)
           if (args.includes(`${service}-id`)) docker[service].rule = args[1].split("=")[1];
@@ -3794,6 +3798,7 @@ describe("a chosen version that does not open", () => {
       const copy = (name, text) => writeFileSync(join(box.root, "state/pair-copy", name), text);
       mkdirSync(join(box.root, "state/pair-copy"));
       copy("ready.json", "{}"); // What a spare's joining copy leaves, which is no switch.
+      copy("placed.json", '{"source":"followed-copy"}'); // Stays after a switch nobody finished.
       box.docker.spare = () => answer;
       box.docker.backup = () => "failed";
       box.docker.offer = () => {
@@ -3841,6 +3846,9 @@ describe("a chosen version that does not open", () => {
       vi.setSystemTime(start);
       await expect(box.hours()).resolves.toBeUndefined();
       expect(box.questions()).toBe(asked);
+      await writeFile(`${box.root}.upgrade-settings.json`, "{");
+      box.docker.spare = () => names("1.2.3");
+      await expect(box.hours()).rejects.toThrow("unreadable");
     });
 
     it("needs no group offer, which only a box without a main box's word waits for", async () => {
@@ -3869,8 +3877,7 @@ describe("a chosen version that does not open", () => {
     const switches = [
       ["has become the main box", (box) => box.sql("update box set mode = 'primary'", box.node)],
       ["holds a copy for a switch", (box) => box.copy("ready.json", '{"source":"followed-copy"}')],
-      ["has placed that copy", (box) => box.copy("placed.json", '{"source":"selected-backup"}')],
-      ["holds an unreadable copy record", (box) => box.copy("placed.json", "{")],
+      ["holds an unreadable copy record", (box) => box.copy("ready.json", "{")],
       ["is part way through a switch", (box) => box.operation("prepared")],
     ];
 
@@ -3882,6 +3889,17 @@ describe("a chosen version that does not open", () => {
       };
       expect(await box.apply()).toEqual(changed);
       await untouched(box);
+    });
+
+    it("starts again when a switch had closed it to restart it", async () => {
+      const box = await spareBox();
+      box.docker.spare = () => {
+        if (box.docker.app.rule !== "no") return names("1.2.3");
+        box.docker.app.running = false;
+        return "";
+      };
+      expect(await box.apply()).toEqual(changed);
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 1 });
     });
 
     it.each(switches)("opens again at once if, while closing, it %s", async (_, act) => {
