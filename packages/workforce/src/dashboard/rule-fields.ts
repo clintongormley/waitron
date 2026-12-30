@@ -2,7 +2,7 @@ import { formatDayLength } from "@waitron/shared";
 import { html, nothing } from "lit";
 import type { RuleFigures } from "@waitron/country";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { parseDecimalInput } from "@waitron/ui";
+import { EMPTY_REQUIRED, parseDecimalInput } from "@waitron/ui";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
@@ -60,7 +60,18 @@ export function ruleFigures(draft: RuleDraft) {
   return figures;
 }
 
-export function hourRule(key: HourKey, draft: RuleDraft, edit: (next: RuleDraft) => void) {
+export function invalidHours(draft: RuleDraft) {
+  return (Object.keys(labels) as HourKey[]).filter(
+    (key) => (draft.allowed || !isSplitLimit(key)) && minutes(draft[key]) === undefined,
+  );
+}
+
+export function hourRule(
+  key: HourKey,
+  draft: RuleDraft,
+  edit: (next: RuleDraft) => void,
+  check = false,
+) {
   const field = draft[key];
   const label = t(labels[key]);
   const change = (patch: Partial<Hour>) => edit({ ...draft, [key]: { ...field, ...patch } });
@@ -77,6 +88,7 @@ export function hourRule(key: HourKey, draft: RuleDraft, edit: (next: RuleDraft)
     ${
       field.on
         ? html`<wt-number-stepper
+            .error=${check && minutes(field) === undefined ? (field.value ? t("positiveHours") : EMPTY_REQUIRED) : ""}
             required
             hide-label
             name=${key}
@@ -122,7 +134,7 @@ export function splitSummary(draft: RuleDraft) {
   return limits ? t("limited").replace("{limits}", limits) : t("unlimited");
 }
 
-export function splitCard(draft: RuleDraft, edit: (next: RuleDraft) => void) {
+export function splitCard(draft: RuleDraft, edit: (next: RuleDraft) => void, check = false) {
   return html`<wt-disclosure card heading=${t("splitTitle")} summary=${splitSummary(draft)}>
     <div class="rule">
       <wt-switch
@@ -135,6 +147,6 @@ export function splitCard(draft: RuleDraft, edit: (next: RuleDraft) => void) {
         }}
       ></wt-switch>
     </div>
-    ${draft.allowed ? splitKeys.map((key) => hourRule(key, draft, edit)) : nothing}
+    ${draft.allowed ? splitKeys.map((key) => hourRule(key, draft, edit, check)) : nothing}
   </wt-disclosure>`;
 }

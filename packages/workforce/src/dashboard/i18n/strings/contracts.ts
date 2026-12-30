@@ -1,6 +1,28 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  hours: { en: "Hours", es: "Horas", "ca-ES": "Hores", "gl-ES": "Horas", "eu-ES": "Orduak" },
+  restTitle: {
+    en: "Rest and days off",
+    es: "Descansos y días libres",
+    "ca-ES": "Descansos i dies lliures",
+    "gl-ES": "Descansos e días libres",
+    "eu-ES": "Atsedenak eta egun libreak",
+  },
+  taken: {
+    en: "A profile already has this name.",
+    es: "Ya hay un perfil con este nombre.",
+    "ca-ES": "Ja hi ha un perfil amb aquest nom.",
+    "gl-ES": "Xa hai un perfil con este nome.",
+    "eu-ES": "Badago izen hori duen profil bat.",
+  },
+  positiveHours: {
+    en: "Enter zero or more hours.",
+    es: "Escribe cero horas o más.",
+    "ca-ES": "Escriu zero hores o més.",
+    "gl-ES": "Escribe cero horas ou máis.",
+    "eu-ES": "Idatzi zero ordu edo gehiago.",
+  },
   dayLimit: {
     en: "Most hours in a day",
     es: "Máximo de horas por día",
