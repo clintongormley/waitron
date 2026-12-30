@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   adjustments,
   deletePendingDiscounts,
@@ -10,13 +10,17 @@ import {
 import { bookings } from "@waitron/bookings";
 import {
   billSetMenuCopies,
+  kitchenCourses,
   orderEvents,
+  products,
   readVenueInvoiceLocales,
   saveVenueFields,
+  sales,
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createProduct } from "@waitron/menu";
+import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { addSetMenuDishes, createProduct, setTakeawayVatRate } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimalToCents } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
@@ -31,6 +35,7 @@ import { REASONS } from "./testing/adjustment-venue.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
+import { reopeningsOf } from "./testing/bill-reopenings.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import {
@@ -52,6 +57,7 @@ import {
   addSpecDishesToFullMenu,
   makeSpecRowOfTwo,
   offerOnFullMenu,
+  printSpecBill,
   sendSpecDishes,
   sendSpecDraft,
   setupSetMenuSpecVenue,
@@ -141,14 +147,23 @@ const off = (setMenuId: string, setMenuLineId: string, amount: number) => ({
 });
 
 /** A sent Daily with a Soup and the Sirloin, a sent Special with a Soup and the Sea bass, and a
- * Tonic: 41.00, less `daily` and `special` cents off each menu. */
-async function sentBill(where: Where, { daily = 1200, special = 1500 } = {}): Promise<Bill> {
+ * Tonic: 41.00, less `daily` and `special` cents off each menu. At a table, `takenAwayWith` is a
+ * full-menu offer sent with them, on a bill to take away. */
+async function sentBill(
+  where: Where,
+  { daily = 1200, special = 1500, takenAwayWith = null as string | null } = {},
+): Promise<Bill> {
   const { venue } = spec;
   let seated: Bill["seated"];
   let id: string;
   if (where === "table") {
     seated = await seatWithNoAllergies(venue, await venue.table(crypto.randomUUID()));
     id = seated.tabId;
+    if (takenAwayWith !== null)
+      await venue.db
+        .update(workingOrders)
+        .set({ dining: "takeaway" })
+        .where(eq(workingOrders.id, id));
     const lines = DISHES.map((dish) => {
       const from = dish === "dailySoup" || dish === "sirloin" ? spec.daily : spec.special;
       return { menuItemId: from.items[NAMES[dish]], setMenuId: from.menuId };
@@ -156,7 +171,11 @@ async function sentBill(where: Where, { daily = 1200, special = 1500 } = {}): Pr
     const draft = await saveSetMenuDraft(
       venue,
       seated,
-      ...[...lines, { menuItemId: tonic }].map((line) => ({
+      ...[
+        ...lines,
+        { menuItemId: tonic },
+        ...(takenAwayWith === null ? [] : [{ menuItemId: takenAwayWith }]),
+      ].map((line) => ({
         ...line,
         menuVersionId: spec.daily.versionId,
         quantity: "1",
@@ -313,14 +332,19 @@ async function payCash(bill: Bill, amount: string) {
   );
 }
 
-async function payAndReopen(bill: Bill) {
-  const { venue } = spec;
-  const paid = await cashPayment({ ...venue, app }, cookie, bill.id, await total(bill.id));
+async function payAll(bill: Bill) {
+  const paid = await cashPayment({ ...spec.venue, app }, cookie, bill.id, await total(bill.id));
   expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-  const reopened = await send(app, cookie, "POST", `/api/working-orders/${bill.id}/reopen`, {
+}
+
+const reopen = async (bill: Bill) =>
+  press("POST", `/api/working-orders/${bill.id}/reopen`, {
     expectedRevision: await revisionOf(bill.id),
   });
-  expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+
+async function payAndReopen(bill: Bill) {
+  await payAll(bill);
+  await reopen(bill);
 }
 
 async function payFor(bill: Bill, lineId: string, applied: string) {
@@ -1118,4 +1142,103 @@ describe("a random bill", () => {
       expect(totals).toEqual(totals.map(() => totals[0]));
     },
   );
+});
+
+/** The bill of {@link sentBill} to take away, with a Coffee in its Special: the Coffee is at 21%, all
+ * else at 10%. The Special's 12.95 is shared by what its dishes cost alone, 6.00, 19.00 and 0.90, so
+ * 0.45 of it is the Coffee's. With a drink at 5.00 instead, these pass even with no run kept. The
+ * file's last tests, as they change the Special for them all. */
+describe("a bill with two VAT rates", () => {
+  let coffee: string;
+  beforeAll(async () => {
+    const { id } = await inTx(spec.venue, async (tx) => {
+      for (const product of await tx.select({ id: products.id }).from(products))
+        await setTakeawayVatRate(tx, product.id, "10.00");
+      const [course] = await tx
+        .insert(kitchenCourses)
+        .values({ name: "Drink", displayOrder: 30 })
+        .returning({ id: kitchenCourses.id });
+      const drink = await createProduct(tx, {
+        categoryId: null,
+        name: "Coffee",
+        pricingUnit: "each",
+        unitPrice: "0.90",
+        takeawayVatRate: "21.00",
+      });
+      await tx.update(products).set({ courseId: course!.id }).where(eq(products.id, drink.id));
+      await addSetMenuDishes(tx, spec.special.menuId, [
+        { productId: drink.id, excludedVariantIds: [] },
+      ]);
+      return drink;
+    });
+    coffee = await offerOnFullMenu(spec, id);
+  });
+
+  const takenAway = async () => {
+    const bill = await sentBill("table", { daily: 950, special: 705, takenAwayWith: coffee });
+    expect(await total(bill.id)).toBe("24.45");
+    return bill;
+  };
+  /** Then takes off the Daily's discount, as staff are asked to once the Daily is gone. */
+  const cancelBoth = async (bill: Bill, dishes: readonly Dish[]) => {
+    for (const dish of dishes) await cancel(bill, bill[dish]);
+    expect(await total(bill.id)).toBe("14.95");
+    await removeDiscount(bill, spec.daily);
+  };
+  const filed = (saleId: string) =>
+    filedInvoicesOf(spec.venue.db, saleId, new Date()).map(
+      ({ kind, total, breakdown, errors }) => ({
+        kind,
+        total,
+        breakdown: [...breakdown].sort(),
+        errors,
+      }),
+    );
+  const ticketOf = async (bill: Bill) => {
+    const [sale] = await spec.venue.db
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.workingOrderId, bill.id));
+    return filed(sale!.id);
+  };
+  const LEFT = {
+    total: "14.95",
+    breakdown: [
+      ["10.00", "13.19", "1.31"],
+      ["21.00", "0.37", "0.08"],
+    ],
+    errors: [],
+  };
+
+  it.each(ORDERS)("files the same at each rate for $dishes", async ({ dishes }) => {
+    const bill = await takenAway();
+    await cancelBoth(bill, dishes);
+    await payAll(bill);
+    expect(await ticketOf(bill)).toEqual([{ kind: "F2", ...LEFT }]);
+  });
+
+  it.each(ORDERS)("corrects a printed bill to the same at each rate for $dishes", async (o) => {
+    const bill = await takenAway();
+    await printSpecBill(spec, bill.seated!.partyId, bill.id);
+    expect(await ticketOf(bill)).toEqual([
+      {
+        kind: "F2",
+        total: "24.45",
+        breakdown: [
+          ["10.00", "21.82", "2.18"],
+          ["21.00", "0.37", "0.08"],
+        ],
+        errors: [],
+      },
+    ]);
+    await reopen(bill);
+    await cancelBoth(bill, o.dishes);
+    await press("POST", `/api/working-orders/${bill.id}/close-reopened`, {
+      how: "print",
+      expectedRevision: await revisionOf(bill.id),
+    });
+    await payAll(bill);
+    const [reopening] = reopeningsOf(spec.venue.db, bill.id);
+    expect(filed(reopening!.correctiveSaleId!)).toEqual([{ kind: "R5", ...LEFT }]);
+  });
 });
