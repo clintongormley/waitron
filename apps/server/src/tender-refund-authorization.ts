@@ -63,6 +63,9 @@ async function tenderToRefund(
     if (!request.invoiceCorrection) return undefined;
     const capture = (await capturesFor(tx, saleId, [id])).get(id);
     if (!capture) {
+      const submission = canonicaliseUuid(request.submissionId);
+      const correction = canonicaliseUuid(request.invoiceCorrection.id);
+      if (!submission || !correction) return undefined;
       const [prior] = await tx
         .select({ manual: refunds.manual })
         .from(refunds)
@@ -77,9 +80,9 @@ async function tenderToRefund(
         .where(
           and(
             eq(invoiceCorrections.originalSaleId, saleId),
-            eq(invoiceCorrections.id, request.invoiceCorrection.id),
+            eq(invoiceCorrections.id, correction),
             eq(refunds.billPaymentId, id),
-            eq(refunds.submissionId, request.submissionId),
+            eq(refunds.submissionId, submission),
             eq(refunds.state, "completed"),
             eq(refunds.method, "card"),
           ),

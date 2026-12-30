@@ -128,7 +128,12 @@ export async function refundIdsOn(tx: Transaction, paying: readonly PaymentSale[
         eq(sales.id, paying[0]!.saleId),
         or(
           gt(billPayments.held, 0),
-          and(isNull(receiptTenders.id), isNull(billAdvances.id)),
+          and(
+            isNull(receiptTenders.id),
+            isNull(billAdvances.id),
+            sql`not exists (select 1 from tenders t join bill_payments p on p.id = t.bill_payment_id
+              where t.sale_id = ${sales.id} and p.rowid > ${billPayments}.rowid)`,
+          ),
           inArray(
             billPayments.workingOrderId,
             tx.select({ id: billReopenings.workingOrderId }).from(billReopenings),

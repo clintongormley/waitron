@@ -576,10 +576,11 @@ it("replays only the completed card refund after reopening again", async () => {
   const done = await pressTill(url, leg);
   expect(done.json).toMatchObject({ state: "completed" });
   await steps.reopen(bill);
-  const repeat = await pressTill(url, leg);
+  const repeat = await pressTill(url, { ...leg, submissionId: leg.submissionId.toUpperCase() });
   expect(repeat.status, JSON.stringify(repeat.json)).toBe(200);
   expect(repeat.json).toMatchObject({ id: done.json.id, state: "completed" });
-  expect((await pressTill(url, { ...leg, submissionId: randomUUID() })).status).toBe(409);
+  const fresh = await pressTill(url, { ...leg, submissionId: randomUUID() });
+  expect(fresh).toMatchObject({ status: 409, json: { code: "tender.refund_unavailable" } });
   expect(ledger().kept).toBe("2.85");
 });
 
