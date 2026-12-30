@@ -218,14 +218,29 @@ async function credited(old: AdvanceVenue, saleId: string, outcome: "given_back"
   expect(await dashboard.credit([saleId], { outcome })).toHaveLength(1);
 }
 
+/** Takes `plates` off the bill and gives `amount` of its payment back. */
+async function giveBack(box: AdvanceVenue, billId: string, plates: number, amount: string) {
+  for (let plate = 0; plate < plates; plate++)
+    await on(box).onAdvance.cancel(billId, "Small plate");
+  const [payment] = (await on(box).onAdvance.balance(billId)).payments;
+  const given = { overpaid: true, outside: true } as const;
+  on(box).ok(await on(box).settled.refund(billId, payment!.id, amount, given));
+}
+
 /** The old box takes the payment on its copy of the bill, then gives 5.00 of it back. */
 async function halfBack(old: AdvanceVenue, billId: string, advanceSaleId: string) {
   await takePayment(old, billId, advanceSaleId);
-  await on(old).onAdvance.cancel(billId, "Small plate");
-  await on(old).onAdvance.cancel(billId, "Small plate");
-  const [payment] = (await on(old).onAdvance.balance(billId)).payments;
-  const given = { overpaid: true, outside: true } as const;
-  on(old).ok(await on(old).settled.refund(billId, payment!.id, "5.00", given));
+  await giveBack(old, billId, 2, "5.00");
+}
+
+/** The old box takes the payment on its copy of the bill, gives 8.00 back and keeps 2.00 as a tip. */
+async function restKeptAsTip(old: AdvanceVenue, billId: string, advanceSaleId: string) {
+  await takePayment(old, billId, advanceSaleId);
+  await giveBack(old, billId, 3, "8.00");
+  const { app, cookie } = old.venue;
+  const url = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+  const rest = { submissionId: randomUUID(), overpaid: "2.00" };
+  on(old).ok(await send(app, cookie, "POST", url, rest));
 }
 
 /** The meal is paid and 15.00 stands filed for it. */
@@ -341,5 +356,40 @@ it.each(["given_back", "kept"] as const)(
     await on(box).reopen(billId);
     expect(await money(box, billId)).toBe("open 15.00, 10.00 owed, 0.00 over");
     await paidAndFiled(box, billId, "10.00");
+  },
+);
+
+it.each<[string, Receipt | null, number[]]>([
+  ["a receipt printed", "printed", [1000, 500, -800, -200, 1000]],
+  ["nothing printed", null, [1000, -800, -200, 1500]],
+])(
+  "charges the whole meal, %s here, once 8.00 went back and 2.00 was kept as a tip",
+  async (_, how, filed) => {
+    const { old, box, billId, advanceSaleId } = await booked();
+    if (how) await receiptHere(box, billId, how);
+    await restKeptAsTip(old, billId, advanceSaleId);
+    await news(old, box);
+    const status = how ? "placed" : "open";
+    expect(await money(box, billId)).toBe(`${status} 15.00, 15.00 owed, 0.00 over`);
+    await paidAndFiled(box, billId, "15.00");
+    expect(documents(box)).toEqual(filed);
+  },
+);
+
+it.each<[string, (old: AdvanceVenue, billId: string, saleId: string) => Promise<void>, number[]]>([
+  ["kept it all", (old, _, saleId) => credited(old, saleId, "kept"), [-1000]],
+  ["gave 8.00 back and kept 2.00 as a tip", restKeptAsTip, [-800, -200]],
+])(
+  "asks again for the 5.00 this box gave back of a payment of which the old box %s",
+  async (_, there, filed) => {
+    const { old, box, billId, advanceSaleId } = await booked();
+    await giveBack(box, billId, 2, "5.00");
+    await there(old, billId, advanceSaleId);
+    await news(old, box);
+    expect(await money(box, billId)).toBe("open 5.00, 10.00 owed, 0.00 over");
+    await cash(box, billId, "10.00");
+    expect(await money(box, billId)).toBe("settled 5.00, 0.00 owed, 0.00 over");
+    expect(documents(box)).toEqual([1000, -500, ...filed, 1000]);
+    expect(byRate(box)).toEqual({ "10.00": 500 });
   },
 );

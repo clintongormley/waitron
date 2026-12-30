@@ -1325,7 +1325,7 @@ switch, or has no sent time. What is still wrong:
 - A printed, unpaid bill sold a snack here before the full invoice came, 3.00 of its deposit then given back: that
   3.00 waits and Pay is refused until staff reopen and close the bill, at the right 34.00 (run).
 - A booking payment. This box takes a 10.00 one off a 15.00 meal and prints 5.00, or the day close files it. When the
-  old box's records say that box gave the 10.00 back, or kept it as a charge for not coming, this box corrects the
+  old box's records say that box gave the 10.00 back, or kept it or part of it as a charge or a tip, this box corrects the
   receipt to 15.00 by itself and Pay asks 15.00; 10.00 when only 5.00 went back (A2652). It names nobody and no alert
   comes. If the guest had paid the 5.00 before the records came, 5.00 stays filed until staff reopen the bill, when Pay
   asks 10.00. Money the old box kept as a charge stays taken: the guest pays 15.00 for the meal as well.

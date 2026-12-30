@@ -415,8 +415,8 @@ export async function readBillAdvances(
       advance.method === "booking_advance" && compareDecimal(gross, ZERO) === 0 && !advance.deducted
         ? (givenBack?.returned ?? 0)
         : 0;
-    // That box took the receipt back and gave no money back: a charge for not coming.
-    const keptAsCharge = advance.takenBackThere && (givenBack?.returned ?? 0) === 0;
+    // That box took the whole receipt back and kept money of it, as a charge or a tip.
+    const keptThere = advance.takenBackThere && (givenBack?.returned ?? 0) < advance.total;
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       ...(advance.method === "booking_advance" && {
@@ -433,11 +433,11 @@ export async function readBillAdvances(
       },
       // A backed-out advance can still pay the invoice that took it off, even at zero credit.
       left:
-        advance.spentElsewhere || keptAsCharge
+        advance.spentElsewhere || (keptThere && compareDecimal(gross, ZERO) === 0)
           ? ZERO
           : compareDecimal(gross, ZERO) === 0
-          ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
-          : gross,
+            ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
+            : gross,
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: (givenBack?.plain ?? 0) - returnedBack,
       ...(givenBack?.late && { lateRefund: givenBack.late }),
