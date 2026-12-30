@@ -20,6 +20,7 @@ import {
   flush,
   line,
   balanceOf,
+  paymentOf,
   lock,
   openDialog,
   openTable,
@@ -135,6 +136,28 @@ it("offers no Paid on the old box on a reopened bill from the copy", async () =>
   expect(sheet(el)!.bill.reopened).toBe(true);
   expect(sheet(el)!.shadowRoot!.querySelector("[data-copied-paid]")).toBeNull();
   expect(sheet(el)!.shadowRoot!.querySelector("[data-copied-normal]")).not.toBeNull();
+});
+
+it("asks before Refund on a reopened table bill from the copy, then opens Refund", async () => {
+  const extra = { outstanding: "-1.80", overpaid: "1.80" };
+  const bill = { ...marked, ...extra, reopened: true, hasPayments: true, invoiceNumber: "A/1" };
+  const { el, order } = await openMarked({
+    getPartyBills: vi.fn().mockResolvedValue([bill]),
+    getBillBalance: vi.fn().mockResolvedValue(
+      balanceOf({
+        ...extra,
+        received: "121.80",
+        payments: [paymentOf({ applied: "121.80", tendered: "121.80" })],
+      }),
+    ),
+  });
+  const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+  order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+  await expect.poll(() => sheet(el)).not.toBeNull();
+  expect(refund()).toBeNull();
+  vi.mocked(api.getPartyBills).mockResolvedValue([{ ...bill, fromCopy: undefined, revision: 6 }]);
+  await inSheet(el, "[data-copied-normal]");
+  await expect.poll(() => refund()?.suggested).toBe("1.80");
 });
 
 it("Not paid sends the answer with the bill's revision, then opens the payment", async () => {

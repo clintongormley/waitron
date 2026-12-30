@@ -2,6 +2,7 @@ import { payoutParts, rememberRefundDrawer } from "@waitron/ui";
 import { refundSubmissions } from "../widgets/refund-payout.js";
 import { refundedCard } from "../widgets/bill-refund-ways.js";
 import { refusalForDisplay } from "../i18n/codes.js";
+import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { PrintBillHost } from "./print-bill.js";
 import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
 import type { TableBillConflictsHost } from "./table-bill-conflicts.js";
@@ -311,8 +312,10 @@ export type RefundActions = Pick<
   | "payInvoiceFacts"
   | "partyBills"
   | "resend"
-> &
-  Pick<TableBillConflictsHost, "tableMenus" | "tables"> & { errorKey: CounterError | undefined };
+> & { readonly copiedBills: Pick<CopiedBillQuestion, "goOn"> } & Pick<
+    TableBillConflictsHost,
+    "tableMenus" | "tables"
+  > & { errorKey: CounterError | undefined };
 
 export interface RefundHost {
   readonly element: LitElement;
@@ -498,6 +501,14 @@ export class BillRefunds {
           ? !this.app.hasLeftCounterOrder(order.billId, session) &&
             generation === this.app.loadGeneration
           : order?.billId === this.actions.activeTabId && order?.visit === this.actions.orderVisit);
+    if (
+      excess !== null &&
+      order?.surface === "table" &&
+      this.actions.partyBills.some((bill) => bill.workingOrderId === order.billId && bill.reopened)
+    ) {
+      const going = this.actions.copiedBills.goOn(order.billId, "table", current);
+      if (going !== true && !(await going)) return;
+    }
     const open = await this.app.openPay(order, current);
     const now = open === null ? null : this.app.billPayingNow(open.id);
     if (now === null) {

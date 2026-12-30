@@ -327,7 +327,7 @@ import { pausingNotice } from "./state/staff-notices.js";
 import "./widgets/box-time-dialog.js";
 import "./widgets/payments-paused-dialog.js";
 
-import { BillRefunds } from "./screens/till-bill-refund.js";
+import { BillRefunds, type RefundActions } from "./screens/till-bill-refund.js";
 import { refundFromRefusal, type BillRefundRefusal } from "./screens/refund-from-refusal.js";
 import { withoutDrawer } from "./widgets/refund-payout.js";
 import type { ReceiptRefundStatus } from "./widgets/payment-taken.js";
@@ -4352,6 +4352,7 @@ export class TillApp extends TillStartup {
   ): CloseWithoutPayingHost &
     CancelCreditHost &
     PrintBillHost &
+    RefundActions &
     TableBillActionsHost &
     TableBillConflictsHost {
     return {
