@@ -95,8 +95,16 @@ export function managerDayHistory(
       if (!next) break;
       corrected = next;
     }
+    const request = view.items.find(
+      (i) =>
+        i.requestEntryIds.includes(entry.entryId) || i.responseEntryIds.includes(entry.entryId),
+    );
+    const repeated =
+      request &&
+      (request.reason === entry.correctionReason ||
+        request.declineReason === entry.correctionReason);
     return managerAttendanceHistory(
-      entry,
+      repeated ? { ...entry, correctionReason: null } : entry,
       person,
       view.timeZone,
       periodStart,
@@ -105,7 +113,6 @@ export function managerDayHistory(
   }
 
   const rows = new Map(view.record.entries.map((r) => [r.entry.entryId, r]));
-  const reasons = new Set([...byId.values()].map((e) => e.correctionReason));
   return html`<ul class="day-history">
     ${[...byId.values()]
       .sort((a, b) => a.sequenceNo - b.sequenceNo)
@@ -119,8 +126,8 @@ export function managerDayHistory(
     ${view.items.map(
       (item) =>
         html`<li>
-          ${attendanceStatus(item.status)}${item.declineReason && !reasons.has(item.declineReason) ? ` · ${item.declineReason}` : nothing}
-          ${reasons.has(item.reason) ? nothing : html`<p>${item.reason}</p>`}
+          ${attendanceStatus(item.status)}${item.declineReason ? ` · ${item.declineReason}` : nothing}
+          <p>${item.reason}</p>
         </li>`,
     )}
   </ul>`;

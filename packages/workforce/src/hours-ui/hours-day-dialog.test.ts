@@ -1076,6 +1076,7 @@ describe("manager's day", () => {
       dayRequest({
         status: "disputed",
         requestedByPersonId: "boss",
+        changes: [{ target: { entryId: "lost" }, at: "2026-10-14T11:15:00Z", offsetMinutes: 120 }],
         comparison: {
           rota: [],
           clocked: version("10:00", 120),
@@ -1091,6 +1092,10 @@ describe("manager's day", () => {
     });
     expect(el.shadowRoot!.querySelector("[data-waiting]")!.textContent).toMatch(
       /Disputed.*You proposed.*10:00–13:00 · 3 h.*Marta says.*10:00–13:30 · 3 h 30 min/s,
+    );
+    expect(el.shadowRoot!.querySelector("[data-waiting]")!.textContent).toContain("13:15");
+    expect(getComputedStyle(el.shadowRoot!.querySelector(".hours-value")!).whiteSpace).toBe(
+      "nowrap",
     );
   });
   it("names the worker on a request and keeps a proposal waiting for their reply distinct", async () => {

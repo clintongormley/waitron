@@ -675,7 +675,8 @@ day’s `comparison.shifts` (or an empty list). Pass `manager.dateLabel` to incl
 when the day falls outside the period’s starting year. The dialog reads the rota from
 `view.rotaShifts`. It shows pending changes and disputes from `view.items` above the
 recorded times. Pass `staff` to name the manager who proposed a disputed change.
-You can replace these cards with a Lit template in `manager.waiting`. Supply
+You can replace these cards with a Lit template in `manager.waiting`. Pass a pending leave
+notice in `manager.pendingLeave` to show it alongside any time requests. Supply
 `manager.history` below the times and `manager.actions` beside **Close**. The dialog hides
 these while reading the day and omits **Fix my hours** in this mode.
 Pass the signed-in person’s id in `manager.viewerId` for “You proposed”. Set `manager.closed`

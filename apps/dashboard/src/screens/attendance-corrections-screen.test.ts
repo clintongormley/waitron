@@ -367,7 +367,25 @@ describe("dashboard attendance corrections", () => {
   );
   it("keeps both reasons in History when a manager declines a request", async () => {
     const m = await mount();
-    m.data.day.items = [{ ...item, status: "declined", declineReason: "Already recorded" }];
+    const proposal = item.history[0]!;
+    m.data.day.items = [
+      {
+        ...item,
+        status: "declined",
+        declineReason: "Already recorded",
+        responseEntryIds: ["reply"],
+        history: [
+          proposal,
+          {
+            ...proposal,
+            entryId: "reply",
+            sequenceNo: 4,
+            correctionStatus: "declined",
+            extension: { ...proposal.extension!, respondsToEntryId: proposal.entryId },
+          },
+        ],
+      },
+    ];
     await change(m.root, "attendancePerson", "worker");
     await change(m.root, "attendanceDay", "2026-10-14");
     await click(m.root, "[data-open-day]");
@@ -377,6 +395,12 @@ describe("dashboard attendance corrections", () => {
         ?.shadowRoot?.querySelector("wt-disclosure");
     await expect.poll(() => history()?.textContent).toContain("Closed the shop late");
     expect(history()!.textContent).toContain("Declined · Already recorded");
+    expect(history()!.textContent?.match(/Closed the shop late/g)).toHaveLength(1);
+    expect(
+      [...history()!.querySelectorAll("li")].find((row) =>
+        row.textContent?.includes("Closed the shop late"),
+      )?.textContent,
+    ).toContain("Declined");
   });
   it("a direct Edit on a chosen empty day sends one whole-day proposal, and closes the saved editor before a failed refresh", async () => {
     const m = await mount({ empty: true });

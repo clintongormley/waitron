@@ -356,11 +356,14 @@ it("keeps the requested month visible and can return from a failed read", async 
 });
 
 it("keeps the pending decision in view over a long hours record", async () => {
-  const m = await mountManagerHours();
+  const hours = managerHours();
+  hours.people[0]!.hours.days[0]!.leave = { kind: "sick_leave", status: "requested" };
+  const m = await mountManagerHours({ held: Promise.resolve(hours) });
   const view = await record(m.root);
   view.style.minHeight = "200vh";
   const day = await openDay(m.root);
   expect(day.querySelector("[data-waiting]")?.textContent).toContain("Old pending hours");
+  expect(day.textContent).toContain("Sick leave waiting for approval");
   const decision = expectDecisionFooter(day, "/approvals");
   await expect.poll(() => decision.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
   expect(decision.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
@@ -556,7 +559,7 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it.each(["editor", "day"])(
+it.each(["editor", "day", "list"])(
   "retries an absent proposal receipt with the original UUID and body from %s",
   async (source) => {
     const m = await mountManagerHours();
@@ -573,12 +576,16 @@ it.each(["editor", "day"])(
     await expect.poll(() => editor.shadowRoot!.querySelector("[data-retry-command]")).toBeTruthy();
     const original = structuredClone(m.commands[0]);
     m.refuse("");
-    if (source === "day") {
+    if (source !== "editor") {
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => editor.open).toBe(false);
       expect(day.querySelector("wt-form-actions")?.error).toBe("No response was recorded.");
       expect(m.root.querySelector("[data-retry-command]")).toBeNull();
-      await click(day, "[data-retry-command]");
+      if (source === "list") {
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(() => m.root.querySelector("[data-retry-command]")).toBeTruthy();
+        await click(m.root, "[data-retry-command]");
+      } else await click(day, "[data-retry-command]");
     } else await click(editor.shadowRoot!, "[data-retry-command]");
     await expect.poll(() => editor.open).toBe(false);
     await expect.poll(() => m.commands).toEqual([original, original]);

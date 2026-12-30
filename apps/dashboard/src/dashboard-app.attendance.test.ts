@@ -712,6 +712,31 @@ it("keeps the Venue settings link when opening an Hours day and protects an Edit
   expect(link()).toBe("/venue-settings/view/venue");
 });
 
+it("keeps the day closed on Back after saving from Hours", async () => {
+  const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", "/hours");
+  const root = hoursScreen(el);
+  await expect
+    .poll(() => root.querySelector("[data-month-close] wt-button")?.getAttribute("href"))
+    .toBe("/venue-settings/view/venue");
+  await change(root, "attendanceDay", "2026-01-05");
+  await userEvent.click(root.querySelector("[data-open-day]")!);
+  await expect.poll(() => managerWindow(root)?.querySelector("[data-edit-day]")).toBeTruthy();
+  await userEvent.click(managerWindow(root)!.querySelector("[data-edit-day]")!);
+  const editor = approvalEditor(root);
+  await expect.poll(() => editor.open).toBe(true);
+  await change(editor.shadowRoot!, "attendanceTime0", "19:30");
+  await page.elementLocator(editor).getByRole("textbox", { name: "Why" }).fill("Worked later");
+  await userEvent.click(editor.shadowRoot!.querySelector("[data-save]")!);
+  await expect.poll(() => location.pathname).toBe("/hours");
+  const popped = new Promise((resolve) =>
+    window.addEventListener("popstate", resolve, { once: true }),
+  );
+  history.back();
+  await popped;
+  expect(location.pathname).toBe("/hours");
+  expect(managerWindow(root)).toBeFalsy();
+});
+
 it("leaves a replaced Hours day closed when its held read returns after Back", async () => {
   const pending = deferred<void>();
   const { el, requests } = await mount(

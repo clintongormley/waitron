@@ -98,6 +98,7 @@ type HoursDay = {
   linked: boolean;
   requestId: string | null;
   editing: boolean;
+  saved?: boolean;
 };
 
 @customElement("dashboard-attendance-corrections-screen")
@@ -139,6 +140,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private dayError: { error: unknown } | null = null;
   @state() private addressRefusal = "";
   #openedDay?: HoursDay;
+  #editedDay?: HoursDay;
   readonly #url = new UrlStateController(this, () => this.#restoreDay(), dashboardPath);
   readonly #editEntry = new DialogEntryHistory(this.#url, "hoursEdit");
   readonly #listRefusals = new ListRefusalActions(this, ".screen", () => {
@@ -171,7 +173,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     view: () => this.view,
     loaded: () => !!this.lookups,
     restart: () => this.#start(),
-    saved: () => this.#saved("approvals.change_sent"),
+    saved: () => this.#saved("approvals.change_sent", this.#editedDay),
     closed: () => {
       this.#commands.actionError = "";
       const day = this.#openedDay;
@@ -508,6 +510,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (this.#openedDay?.linked) {
       const day = this.#openedDay;
       if (day.personId === personId && day.date === date) {
+        if (day.saved && !editing) return this.#dropDay();
         if (day.requestId !== requestId || day.editing !== editing) {
           this.#editor.close();
           this.#listRefusals.clear();
@@ -682,6 +685,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       this.view.personId === this.lookups?.viewer.personId
     )
       return;
+    this.#editedDay = this.#openedDay;
     this.#editor.show(
       {
         view: structuredClone(this.view),
@@ -732,7 +736,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       }
       if (generation !== this.#generation) return;
       await this.#commands.reread();
-      if (opened === this.#openedDay) this.#saved("approvals.day_approved");
+      if (opened === this.#openedDay) this.#saved("approvals.day_approved", opened);
     });
   }
   @state() private message = "";
@@ -748,14 +752,15 @@ export class AttendanceCorrectionsScreen extends LitElement {
       );
     }
   }
-  #saved(key: "approvals.day_approved" | "approvals.change_sent") {
-    const day = this.#openedDay;
+  #saved(key: "approvals.day_approved" | "approvals.change_sent", day?: HoursDay) {
     if (!day) return;
     this.message = fill(key, {
       name: this.#person(day.personId),
       day: formatBusinessDate(day.date, currentLocale()),
     });
-    this.#dropDay();
+    if (day !== this.#openedDay) return;
+    if (day.editing && this.#editEntry.owns(hoursTimesEditor)) day.saved = true;
+    else this.#dropDay();
     this.#focusDay = day.date;
   }
   #dayDialog(
@@ -787,13 +792,11 @@ export class AttendanceCorrectionsScreen extends LitElement {
         viewerId: this.lookups?.viewer.personId,
         closed: !!this.hours?.monthClose?.closedAt,
         leave: !pendingLeave && leaveName,
-        waiting:
-          pendingLeave &&
-          !view.items.some((i) => i.status.startsWith("waiting") || i.status === "disputed")
-            ? html`<article class="waiting manager" data-waiting>
-                ${leave.kind === "holiday" || leave.kind === "sick_leave" ? t(`hours.pending_${leave.kind}`) : leaveName}
-              </article>`
-            : undefined,
+        pendingLeave: pendingLeave
+          ? html`<article class="waiting manager" data-waiting>
+              ${leave.kind === "holiday" || leave.kind === "sick_leave" ? t(`hours.pending_${leave.kind}`) : leaveName}
+            </article>`
+          : undefined,
         dateLabel: hoursDate(view.date, this.#openedDay?.periodStart),
         shifts: day?.comparison?.shifts ?? [],
         refusal:

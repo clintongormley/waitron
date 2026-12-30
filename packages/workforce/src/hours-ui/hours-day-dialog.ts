@@ -219,6 +219,9 @@ export class HoursDayDialog extends LitElement {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
+      .hours-value {
+        white-space: nowrap;
+      }
       .waiting h3 {
         margin-block-end: var(--wt-space-2);
         color: var(--wt-color-text-muted);
@@ -241,6 +244,7 @@ export class HoursDayDialog extends LitElement {
     leave?: string;
     dateLabel?: string;
     shifts: HoursComparison["shifts"];
+    pendingLeave?: TemplateResult;
     waiting?: TemplateResult;
     history?: TemplateResult;
     refusal?: string;
@@ -451,23 +455,22 @@ export class HoursDayDialog extends LitElement {
           };
         });
         const facts = item.comparison?.[side];
-        return html`${
-          facts
-            ? approvalLines(this.locale, facts, view.date, "asked")
-            : times.map(({ kind, time }, i) => {
-                const next = times[i + 1];
-                if (kind === "break_start" && next?.kind === "break_end")
-                  return html`<p>
-                    ${this.#t("hours.break_label")} ${time}${TIME_RANGE_SEPARATOR}${next.time}
-                  </p>`;
-                if (kind === "break_end" && times[i - 1]?.kind === "break_start") return nothing;
-                const label =
-                  kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
-                    ? this.#t(`hours.time_${kind}`)
-                    : this.#t("attendance.time");
-                return html`<p>${label} ${time}</p>`;
-              })
-        }${reason ? html`<p>${this.#t("hours.quoted_reason", { reason })}</p>` : nothing}`;
+        return html`${approvalLines(this.locale, facts, view.date, "asked")}${times.map(
+          ({ kind, time }, i) => {
+            if (facts && kind) return nothing;
+            const next = times[i + 1];
+            if (kind === "break_start" && next?.kind === "break_end")
+              return html`<p>
+                ${this.#t("hours.break_label")} ${time}${TIME_RANGE_SEPARATOR}${next.time}
+              </p>`;
+            if (kind === "break_end" && times[i - 1]?.kind === "break_start") return nothing;
+            const label =
+              kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
+                ? this.#t(`hours.time_${kind}`)
+                : this.#t("attendance.time");
+            return html`<p>${label} ${time}</p>`;
+          },
+        )}${reason ? html`<p>${this.#t("hours.quoted_reason", { reason })}</p>` : nothing}`;
       };
       return html`<article class="waiting manager" data-waiting>
         <h3>${heading}</h3>
@@ -758,7 +761,7 @@ export class HoursDayDialog extends LitElement {
       }
       ${
         view
-          ? html`${this.manager ? (this.manager.waiting ?? this.#versions(view)) : nothing}${this.#times(view, this.manager ? view.items : waiting, questions)}${this.manager?.history}`
+          ? html`${this.manager ? (this.manager.waiting ?? this.#versions(view)) : nothing}${this.manager?.pendingLeave}${this.#times(view, this.manager ? view.items : waiting, questions)}${this.manager?.history}`
           : this.reading && !readFailure && this.firstRead !== "quiet"
             ? html`<div class="first-content-read">
                 ${
