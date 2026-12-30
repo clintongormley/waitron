@@ -2959,7 +2959,24 @@ follows it too (A762 plan, Decision 10). Nothing guards it across screens. A sec
 directly before that line, or let the row take the full width while it has a message. The sign-in screens put their own way in outside `wt-form-actions`; see
 "Dashboard authentication".
 
-In `painter-frame`, set `dirty` when the draft changes. Set `invalid` after a failed check to keep Save disabled until the fields are valid. Pass a failed Save in `refusal` and information such as dropped edits in `notice`.
+For a row of day buttons, import `PainterDayStrip` from `@waitron/venue-service/painter`.
+Pass `days` with a key, a short label, a spoken name including the hours and a list of coloured
+blocks. Count each block’s start and end in minutes from the business day’s start.
+Set `selected` to the current key. When you receive `day-pick`, use `event.detail` as the new key.
+
+Import `PainterDayList` from the same package and pass `rows` in business-day order.
+Give each row a `name` and, for part of a day, `times`. Use `colour` for a period,
+`striped` for a zone closure and `muted` for background hours. Supply `open` only
+when the person can change that row. It turns the whole row into a button with a chevron.
+If Save identifies a day or row, set `invalid` on that day or row to mark it in red.
+
+Pass the stored block’s `startsAt` on an editable row so the season editor can return focus to it.
+For **Copy to…**, import `CopyChooser` from `@waitron/venue-service/painter`. Set `modal: true`
+for the phone list. Leave it unset to open the choices beside the day menu in the grid.
+
+On wide screens, pass `changeHours` to `paint-grid` to open your hours window. For an existing block you get the day key and start time. For new hours you also get a proposed block with the selected period. Clicking empty space picks the quarter you clicked. Enter starts at the business day boundary. With this callback, a touch drag paints only after a hold.
+
+In `painter-frame`, set `phoneList` while showing the day list to keep the actions in the footer. In read-only mode the footer offers Close. Set `dirty` when the draft changes. Set `invalid` after a failed check to keep Save disabled until the fields are valid. Pass a failed Save in `refusal` and information such as dropped edits in `notice`.
 For a failed read, put `firstReadNotice` in the header’s `hint` slot, as in `special-day-painter`. The frame draws the refusal with `formMessage` under the
 top bar or, when the buttons move to the phone footer, directly above them.
 

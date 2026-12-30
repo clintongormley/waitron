@@ -38,6 +38,8 @@ Si un tancament de tot el dia impedeix canviar l’inici de la jornada del local
 
 ## Pinta el tancament d’una zona {#zone-closures}
 
+Al mòbil, a la setmana habitual, tria la zona sota el departament. Tria un dia i prem **Afegeix hores de tancament**.
+
 A la setmana habitual o en un dia especial, tria un **Departament** i després una **Zona**. El text de sota de cada zona indica si segueix l’horari del departament. Pinta tot el tram **Tancat** de la zona, encara que passi de l’hora de tancament actual del departament.
 
 Torna a triar el departament per pintar-ne els períodes.
@@ -85,9 +87,13 @@ Revisa els festius oficials després de canviar la ciutat del local. Si tries un
 
 A **Calendari**, tria una temporada i selecciona **Defineix l’horari** per editar-ne la setmana habitual. Selecciona **Edita el nom, el color i les dates** per canviar quan comença. Abans de desar, consulta la previsualització per veure quins dies seguiran un horari diferent.
 
+Al mòbil, tria un departament i un dia. Prem una hora per canviar-la o tria **Afegeix horaris**. Fes servir **⋮** per copiar el dia a altres dies. Prem **Desa** a la setmana per conservar els canvis.
+
+En una pantalla gran, fes clic en un bloc per canviar-ne l’horari o en un espai buit per afegir hores. Per pintar el període triat, arrossega cap avall en un dia. En una pantalla tàctil, mantén premut abans d’arrossegar.
+
 Per deixar el Calendari tal com és en aquesta pestanya, obre **Defineix l’horari** o **Edita el nom, el color i les dates** en una pestanya nova. Si només pots consultar l’horari, obre el nom de la temporada en una pestanya nova.
 
-Fes servir **Afegeix un període** a sobre de la graella si necessites un període nou. Comprova les setmanes i els departaments o les zones que s’indiquen a sobre de **Desa**.
+Per afegir un període, prem **Afegeix un període** a sobre de la graella. Al mòbil, tria **Afegeix un període** a la llista **Període** de la finestra d’horaris.
 
 Tria **+ Afegeix una temporada** per començar una temporada amb una còpia de l’horari que s’aplica en la seva data d’inici. Per eliminar una temporada, tria **Elimina** al seu menú. Comprova quins horaris es perdran i confirma **Elimina**.
 
@@ -117,7 +123,7 @@ A la llista de Períodes, prem **Torna-ho a provar** una vegada per tornar a car
 
 La confirmació d’**Elimina** mostra les temporades i els dies especials que fan servir el període. Per mantenir aquest horari, tria un altre període. Les seves cartes i les seves últimes comandes passaran a aplicar-se. Per tancar en aquest horari, tria l’opció amb el nom del departament, com ara **Tanca Restaurant en aquestes hores**. També es tanca l’horari dels dies especials. Si la confirmació indica que, en eliminar-lo, el departament tancarà tots els dies de l’any, afegeix abans un altre període per mantenir-lo obert.
 
-Quan deses un període nou, el Calendari obre la setmana de la temporada actual amb aquest període seleccionat. Arrossega per la setmana per donar-li horari i tria **Desa**. Si surts de la setmana abans de definir-ne l’horari, fes servir **Defineix l’horari** a la fila del període per tornar-hi.
+Quan deses un període nou, el Calendari obre la setmana de la temporada actual amb aquest període seleccionat. En una pantalla gran, fes clic en un espai buit. Al mòbil, tria un dia i prem **Afegeix horaris**. Confirma la setmana amb **Desa**. Si surts de la setmana abans de definir-ne l’horari, fes servir **Defineix l’horari** a la fila del període per tornar-hi.
 
 Desplega **Últimes comandes** quan editis un període. Defineix un límit a cada fila, una per cada estació de preparació a què les cartes del període envien plats. Per exemple, tria **15 minuts abans del final** per a Cuina i **1 hora després del final** per a Barra. Segueix **Estacions de preparació** per canviar on van els plats.
 

@@ -12,6 +12,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { WEEK_DISPLAY_ORDER } from "../hours-types.js";
 import {
+  copyDay,
   rebaseDays,
   refill,
   samePaint,
@@ -21,6 +22,9 @@ import {
 } from "../paint-model.js";
 import { seasonLastDay } from "../season-rules.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
+import { CopyChooser, paintPopupStyles } from "./paint-grid-parts.js";
+import { HoursEdit } from "./paint-hours-dialog.js";
+import { addHoursStyles } from "./paint-grid-add-hours.js";
 import type { PaintChange, PaintColumn } from "./paint-grid.js";
 import { format, formatMonthDay } from "./hours-view.js";
 import { chosenSeasonId, seasonWeek } from "./season-choice.js";
@@ -30,12 +34,11 @@ import { t } from "./strings.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
 import { refusalOf } from "./refusal.js";
 import { periodColourStyles } from "./period-colour-styles.js";
-import { paintKeyboardHint, paintRow, paintRowStyles } from "./paint-row.js";
+import { paintRow, paintRowStyles } from "./paint-row.js";
 import {
   painterZonePicker,
   painterZonePickerStyles,
   watchPainterZoneStrips,
-  zoneBrushHint,
 } from "./painter-zone-picker.js";
 import {
   seasonStepper,
@@ -48,11 +51,11 @@ import {
   departmentOf,
   droppedNotice,
   ownerName,
-  listOf,
   refusalReason,
   removedPeriods,
 } from "./painter-labels.js";
-import "./painter-frame.js";
+import { watchPainterPhone } from "./painter-frame.js";
+import { phoneStyles, phoneWeek } from "./season-painter-phone.js";
 import "./paint-grid.js";
 import { PeriodEditing } from "./period-editing.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
@@ -69,6 +72,7 @@ interface Refused {
   message: string;
   owner?: string;
   column?: string;
+  row?: number;
   reason?: string;
 }
 export interface PainterNavigation {
@@ -152,14 +156,12 @@ export class SeasonPainter extends LitElement {
     paintRowStyles,
     painterZonePickerStyles,
     seasonStepperStyles,
+    phoneStyles,
+    paintPopupStyles,
+    addHoursStyles,
     css`
       :host {
         display: contents;
-      }
-      @media (width < 720px) {
-        painter-frame:has([slot="hint"]) {
-          --painter-frame-gap: var(--wt-space-1);
-        }
       }
       .period-saved {
         margin: 0;
@@ -194,7 +196,6 @@ export class SeasonPainter extends LitElement {
   @property() zoneId = "";
   @property() initialPeriodId = "";
   private savedPeriodId?: string;
-  private revealSavedBrush = false;
   /** For a person who may only look: no paint row, no Save, and a grid that cannot change. */
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) otherView?: PainterAlternate;
@@ -205,8 +206,10 @@ export class SeasonPainter extends LitElement {
     api: () => this.api,
     model: () => this.model,
     readOnly: () => this.readOnly,
+    draftParent: () => this.editing?.scopeId,
     chose: (id) => {
-      this.chosen = id;
+      if (this.editing) this.editing.choosePeriod(id);
+      else this.chosen = id;
     },
   });
   private baseline: Draft = new Map();
@@ -228,7 +231,52 @@ export class SeasonPainter extends LitElement {
   private scope?: DraftScope<Draft>;
   private coordinator?: LeaveCoordinator;
 
+  @state() private editing?: HoursEdit;
+  private currentOwner() {
+    const department = this.department();
+    if (!department) return;
+    const zone = this.zone(department);
+    return zone ? zoneKey(zone.id) : departmentKey(department.id);
+  }
+  private readonly changeHours = (day: string, startsAt: string, addition?: Paint) => {
+    const owner = this.currentOwner();
+    if (!owner || this.readOnly || this.saving || this.editing) return;
+    const block =
+      addition ??
+      this.draft
+        .get(owner)
+        ?.get(day)
+        ?.find((p) => p.startsAt === startsAt);
+    if (block)
+      this.editing = new HoursEdit(
+        this,
+        this.scope?.id,
+        this.seasonId + "/" + owner,
+        day,
+        block,
+        this.model.dayCutover,
+        () => this.closeHours(),
+        !!addition,
+      );
+  };
+  private async focusHours(key: string, block?: Paint) {
+    await this.updateComplete;
+    const grid = this.renderRoot.querySelector("paint-grid");
+    if (grid) return grid.focusHours(key, block?.startsAt);
+    const list = this.renderRoot.querySelector("painter-day-list");
+    await list?.updateComplete;
+    const row = list?.shadowRoot?.querySelector<HTMLElement>(
+      `button[data-starts="${block?.startsAt}"]`,
+    );
+    (row ?? this.renderRoot.querySelector<HTMLElement>("[data-test=add-hours]"))?.focus();
+  }
+  private closeHours() {
+    this.editing?.dispose();
+    this.editing = undefined;
+  }
   override disconnectedCallback() {
+    this.chooser.close(false);
+    this.closeHours();
     this.scope?.dispose();
     this.scope = undefined;
     this.coordinator = undefined;
@@ -240,7 +288,6 @@ export class SeasonPainter extends LitElement {
     if (changes.has("initialPeriodId") && this.initialPeriodId) {
       this.chosen = this.initialPeriodId;
       this.savedPeriodId = this.initialPeriodId;
-      this.revealSavedBrush = true;
     }
     if (!this.model) return;
     const previous = (changes.get("model") as Model | undefined) ?? this.model;
@@ -272,6 +319,35 @@ export class SeasonPainter extends LitElement {
         this.zoneId = after.zoneId;
         this.navigate();
       }
+    }
+    if (
+      this.chooser.from &&
+      (!this.open ||
+        this.readOnly ||
+        this.saving ||
+        !this.phone.matches ||
+        changes.has("departmentId") ||
+        changes.has("zoneId") ||
+        changes.has("seasonId") ||
+        this.selectedDay !== this.chooser.from)
+    )
+      this.chooser.close(false);
+    const edit = this.editing;
+    if (edit) {
+      const owner = this.currentOwner();
+      if (
+        !owner ||
+        !this.open ||
+        this.readOnly ||
+        edit.target !== this.seasonId + "/" + owner ||
+        edit.cutover !== this.model.dayCutover ||
+        (!edit.adding &&
+          !this.draft
+            .get(owner)
+            ?.get(edit.key)
+            ?.some((p) => samePaint([p], [edit.original])))
+      )
+        this.closeHours();
     }
     if (this.isConnected && !this.scope) {
       const { scope, coordinator } = draftScopeFor(this, {
@@ -306,23 +382,6 @@ export class SeasonPainter extends LitElement {
     const { departments, zones } = this.edited();
     return departments.length + zones.length > 0;
   }
-  protected override updated() {
-    if (!this.revealSavedBrush || !this.renderRoot.querySelector(".period-saved")) return;
-    this.revealSavedBrush = false;
-    const brush = this.renderRoot.querySelector<HTMLElement>(
-      ".pot wt-choice-tile[selected]",
-    )?.parentElement;
-    const strip = brush?.parentElement;
-    if (!brush || !strip) return;
-    requestAnimationFrame(() => {
-      if (strip.scrollWidth <= strip.clientWidth) return;
-      const bounds = strip.getBoundingClientRect();
-      const { left, right } = brush.getBoundingClientRect();
-      if (left < bounds.left || right > bounds.right)
-        strip.scrollLeft += (left + right - bounds.left - bounds.right) / 2;
-    });
-  }
-
   private commitBaseline(baseline: Draft) {
     this.baseline = baseline;
     this.scope?.commit(copyDraft(baseline));
@@ -494,14 +553,12 @@ export class SeasonPainter extends LitElement {
     }
     this.navigate();
   }
-  private paint(key: string, event: CustomEvent<PaintChange>) {
-    event.stopPropagation();
+  private paint(key: string, detail: PaintChange) {
     this.savedPeriodId = undefined;
     const week = copyWeek(this.draft.get(key) ?? new Map());
-    week.set(event.detail.key, event.detail.day);
+    week.set(detail.key, detail.day);
     this.notice = "";
-    if (this.refused?.owner === key && this.refused.column === event.detail.key)
-      this.refused = undefined;
+    if (this.refused?.owner === key && this.refused.column === detail.key) this.refused = undefined;
     const draft = new Map(this.draft).set(key, week);
     this.draft = draft;
     this.scope?.changed();
@@ -603,9 +660,10 @@ export class SeasonPainter extends LitElement {
       this.refused = { message: conflict };
       return;
     }
-    const match = /^(departments|zones)\.(\d+)(?=\.|$)(?:\.days\.(\d+)(?=\.|$))?/.exec(
-      typeof params?.field === "string" ? params.field : "",
-    );
+    const match =
+      /^(departments|zones)\.(\d+)(?=\.|$)(?:\.days\.(\d+)(?=\.|$)(?:\.(?:slots|ranges)\.(\d+)(?=\.|$))?)?/.exec(
+        typeof params?.field === "string" ? params.field : "",
+      );
     const zoned = match?.[1] === "zones";
     const id = match ? (zoned ? zones : departments)[Number(match[2])] : undefined;
     if (!match || id === undefined) {
@@ -622,9 +680,11 @@ export class SeasonPainter extends LitElement {
           ? format("painter.refused_in", { name, message: reason })
           : format("painter.refused_on", { name, day: weekdayLabel(weekday), message: reason }),
       owner,
+      row: match[4] === undefined ? undefined : Number(match[4]),
       column: weekday === undefined ? undefined : String(weekday),
       reason,
     };
+    if (weekday !== undefined) this.selectedDay = String(weekday);
     this.pick(zoned ? `zone:${id}` : id);
   }
 
@@ -646,8 +706,35 @@ export class SeasonPainter extends LitElement {
       step: (by) => void this.step(by),
     });
   }
-  private picker(department: Department) {
+  private readonly chooser = new CopyChooser(this, {
+    modal: true,
+    columns: () => this.columns(),
+    trigger: () => this.renderRoot.querySelector<HTMLElement>(".day-heading wt-row-actions"),
+    copy: (from, to) => {
+      const owner = this.currentOwner()!;
+      const week = this.draft.get(owner) ?? NOTHING_BY_KEY;
+      const copied = copyDay(week, from, to);
+      for (const key of to) {
+        const day = copied.get(key)!;
+        if (!samePaint(day, week.get(key) ?? [])) this.paint(owner, { key, day });
+      }
+    },
+  });
+  private readonly phone = watchPainterPhone(this, true);
+  @state() private selectedDay = "1";
+  private weekDays(department: Department, id?: string) {
     const ranges = this.draft.get(departmentKey(department.id));
+    const closures = id ? this.draft.get(zoneKey(id)) : undefined;
+    return WEEK_DISPLAY_ORDER.map((weekday) => {
+      const day = String(weekday);
+      return {
+        dayCutover: this.model.dayCutover,
+        ranges: (ranges?.get(day) ?? []).filter(isPeriodPaint),
+        closures: closures?.get(day) ?? [],
+      };
+    });
+  }
+  private picker(department: Department) {
     return painterZonePicker({
       departments: this.model.departments,
       department,
@@ -656,17 +743,8 @@ export class SeasonPainter extends LitElement {
       disabled: this.saving,
       readOnly: this.readOnly,
       pick: (value) => this.pick(value),
-      zoneDays: (id) => {
-        const closures = this.draft.get(zoneKey(id));
-        return WEEK_DISPLAY_ORDER.map((weekday) => {
-          const day = String(weekday);
-          return {
-            dayCutover: this.model.dayCutover,
-            ranges: (ranges?.get(day) ?? []).filter(isPeriodPaint),
-            closures: closures?.get(day) ?? [],
-          };
-        });
-      },
+      hideHint: true,
+      zoneDays: (id) => this.weekDays(department, id),
     });
   }
   private behind?: {
@@ -691,6 +769,22 @@ export class SeasonPainter extends LitElement {
       };
     return this.behind.map;
   }
+  private hoursHelp(zone: boolean) {
+    const key = zone
+      ? "painter.zone_explain"
+      : this.phone.matches
+        ? "painter.phone_explain"
+        : matchMedia("(pointer: coarse)").matches
+          ? "painter.touch_explain"
+          : "painter.explain";
+    return html`<wt-help-tooltip
+      mode="help-mode"
+      aria-label=${t("painter.help")}
+      guide-href=${guideHref("seasons")}
+      guide-label=${t("painter.guide")}
+      >${t(key)}</wt-help-tooltip
+    >`;
+  }
   private paintRow(
     department: Department,
     chosen: string | null,
@@ -698,20 +792,13 @@ export class SeasonPainter extends LitElement {
   ) {
     return paintRow({
       slot: "row",
-      help: html`<wt-help-tooltip
-        mode="help-mode"
-        aria-label=${t("painter.help")}
-        guide-href=${guideHref("opening-hours")}
-        guide-label=${t("painter.guide")}
-        >${t(zone ? "painter.zone_explain" : "painter.explain")}</wt-help-tooltip
-      >`,
+      help: this.hoursHelp(!!zone),
       pots: [...(zone ? [] : this.periods.pots(department)), { id: null, name: t("hours.closed") }],
       chosen,
       choose: (id) => {
         this.chosen = id;
       },
       newPeriod: zone ? undefined : () => this.periods.open(department),
-      after: zone ? zoneBrushHint(department.name, zone.name) : undefined,
     });
   }
   /** Kept per locale, so the grid sees the same columns from one render to the next. */
@@ -729,14 +816,6 @@ export class SeasonPainter extends LitElement {
     return this.weekColumns.columns;
   }
 
-  private coverageOwners(shown: string): string {
-    const { departments, zones } = this.edited();
-    const names = [...departments.map(departmentKey), ...zones.map(zoneKey)].map((key) =>
-      ownerName(this.model, key),
-    );
-    return names.length ? listOf(names) : shown;
-  }
-
   override render() {
     const department = this.model && this.department();
     const season = this.model?.seasons.find(({ id }) => id === this.seasonId);
@@ -751,13 +830,22 @@ export class SeasonPainter extends LitElement {
     const underlay = zone
       ? (this.draft.get(departmentKey(department.id)) ?? NOTHING_BY_KEY)
       : NOTHING_BY_KEY;
-    const range = {
-      from: formatMonthDay(season.startsOn),
-      to: formatMonthDay(seasonLastDay(this.model.seasons, season.startsOn)),
-    };
+    const phoneList = this.phone.matches;
+    const controls = html`
+      ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
+      ${this.seasonChip()}
+      ${
+        !this.readOnly && saved
+          ? html`<p slot="row" class="period-saved" data-test="period-saved">
+              ${format("period.saved_in_week", { name: saved.name })}
+            </p>`
+          : nothing
+      }
+    `;
     return html`<painter-frame
         .open=${this.open}
         phoneFooter
+        .phoneList=${phoneList}
         .band=${seasonTints(this.model!.seasons).get(season.id) ?? "grey"}
         .heading=${format("painter.week", { season: season.name })}
         .scope=${this.scope}
@@ -775,50 +863,75 @@ export class SeasonPainter extends LitElement {
           this.forget();
         }}
       >
-        ${this.readOnly ? nothing : paintKeyboardHint()}
-        ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
-        ${this.seasonChip()}
-        <p slot="summary" data-test="week-summary">${format("painter.week_shows", range)}</p>
+        ${phoneList ? nothing : controls}
         ${
-          this.readOnly
-            ? nothing
-            : html`<p slot="coverage" data-test="covers">
-                ${format("painter.week_covers", {
-                  ...range,
-                  owners: this.coverageOwners(zone?.name ?? department.name),
-                })}
-              </p>`
+          phoneList
+            ? phoneWeek({
+                controls,
+                help: this.readOnly ? nothing : this.hoursHelp(!!zone),
+                departments: this.model.departments,
+                department,
+                zoneId: zone?.id,
+                days: (owner, id) => this.weekDays(owner, id),
+                pick: (value) => this.pick(value),
+                selected: this.selectedDay,
+                chosen,
+                refused: this.refused?.owner === key ? this.refused : undefined,
+                chooser: this.chooser,
+                clear: () => this.paint(key, { key: this.selectedDay, day: [] }),
+                edit:
+                  this.readOnly || this.saving
+                    ? undefined
+                    : (startsAt, endsAt) =>
+                        this.changeHours(
+                          this.selectedDay,
+                          startsAt,
+                          endsAt ? { startsAt, endsAt, periodId: chosen } : undefined,
+                        ),
+                select: (day) => {
+                  this.selectedDay = day;
+                },
+              })
+            : html` ${this.picker(department)}
+                ${this.readOnly ? nothing : this.paintRow(department, chosen, zone)}
+                <paint-grid
+                  .target=${`${this.seasonId}/${key}`}
+                  .columns=${this.columns()}
+                  .days=${this.draft.get(key) ?? NOTHING_BY_KEY}
+                  .underlay=${underlay}
+                  .closedBehind=${zone ? this.closedBehind(department, underlay) : NOTHING_BY_KEY}
+                  .periods=${department.periods}
+                  .chosen=${chosen}
+                  .cutover=${this.model.dayCutover}
+                  .closedErases=${zone === undefined}
+                  .readOnly=${this.readOnly}
+                  .paintable=${zone ? CLOSED_ONLY : undefined}
+                  .columnErrors=${
+                    this.refused?.owner === key && this.refused.column !== undefined
+                      ? new Map([[this.refused.column, this.refused.reason!]])
+                      : NOTHING_BY_KEY
+                  }
+                  .changeHours=${this.changeHours}
+                  @paint-change=${(event: CustomEvent<PaintChange>) => {
+                    event.stopPropagation();
+                    this.paint(key, event.detail);
+                  }}
+                ></paint-grid>`
         }
-        ${this.picker(department)}
-        ${this.readOnly ? nothing : this.paintRow(department, chosen, zone)}
-        ${
-          !this.readOnly && saved
-            ? html`<p slot="row" class="period-saved" data-test="period-saved">
-                ${format("period.saved_in_week", { name: saved.name })}
-              </p>`
-            : nothing
-        }
-        <paint-grid
-          .target=${`${this.seasonId}/${key}`}
-          .columns=${this.columns()}
-          .days=${this.draft.get(key) ?? NOTHING_BY_KEY}
-          .underlay=${underlay}
-          .closedBehind=${zone ? this.closedBehind(department, underlay) : NOTHING_BY_KEY}
-          .periods=${department.periods}
-          .chosen=${chosen}
-          .cutover=${this.model.dayCutover}
-          .closedErases=${zone === undefined}
-          .readOnly=${this.readOnly}
-          .paintable=${zone ? CLOSED_ONLY : undefined}
-          .columnErrors=${
-            this.refused?.owner === key && this.refused.column !== undefined
-              ? new Map([[this.refused.column, this.refused.reason!]])
-              : NOTHING_BY_KEY
-          }
-          @paint-change=${(event: CustomEvent<PaintChange>) => this.paint(key, event)}
-        ></paint-grid>
       </painter-frame>
-      ${this.periods.render()}`;
+      ${this.editing?.render(
+        weekdayLabel(Number(this.editing.key)),
+        this.draft.get(key)?.get(this.editing.key) ?? [],
+        this.periods.pots(department),
+        !!zone,
+        () => this.periods.open(department),
+        (day, block) => {
+          const column = this.editing!.key;
+          this.paint(key, { key: column, day });
+          void this.focusHours(column, block);
+        },
+      )}
+      ${this.periods.render(false, this.editing ? t("hours.save") : undefined)}`;
   }
 }
 

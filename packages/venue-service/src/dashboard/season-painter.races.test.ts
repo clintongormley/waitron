@@ -4,9 +4,18 @@ import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-k
 import type { MenuWeekDay, OpeningHoursModel } from "../menu-timetable-types.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
-import { drag, frame, grid, painterModel, settle } from "../testing/season-painter-fixture.js";
+import {
+  drag,
+  frame,
+  grid,
+  painterModel,
+  settle,
+  useSeasonGrid,
+} from "../testing/season-painter-fixture.js";
 import type { SeasonPainter } from "./season-painter.js";
 import "./season-painter.js";
+
+useSeasonGrid();
 
 type WeeksBody = {
   departments: { departmentId: string; days: MenuWeekDay[] }[];

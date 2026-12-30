@@ -1,3 +1,4 @@
+import { preventTouchContextMenu } from "@waitron/ui";
 import { formatTimeRange } from "@waitron/shared";
 import { showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
@@ -57,6 +58,9 @@ export class PaintGrid extends LitElement {
       .scroll {
         scroll-padding-inline: calc(var(--fade-from) + var(--fade-start)) var(--fade-end);
       }
+      .day[data-hold] {
+        touch-action: auto;
+      }
       .day:focus-visible {
         outline: none;
       }
@@ -105,7 +109,30 @@ export class PaintGrid extends LitElement {
       button.block[aria-expanded="true"] {
         outline: var(--wt-state-outline);
       }
-      button.block:focus-visible::after {
+      button.block[data-resizable]:hover {
+        padding-block-start: calc(var(--wt-space-2) - var(--wt-field-line-width-active));
+      }
+      [data-edge] {
+        position: absolute;
+        inset-inline: 0;
+        block-size: min(var(--wt-space-2), 25%);
+        cursor: ns-resize;
+        opacity: 0;
+      }
+      button:is(:hover, :focus-visible) [data-edge] {
+        opacity: 1;
+      }
+      [data-edge="start"] {
+        inset-block-start: 0;
+      }
+      [data-edge="end"] {
+        inset-block-end: 0;
+      }
+      [data-edge="start"]::after {
+        inset-block-start: 0;
+      }
+      button.block:not([data-resizable]):focus-visible::after,
+      [data-edge]::after {
         content: "";
         position: absolute;
         box-sizing: border-box;
@@ -216,23 +243,47 @@ export class PaintGrid extends LitElement {
   @property() target = "";
 
   @state() private selected: { key: string; startsAt: string } | null = null;
+  @property({ attribute: false }) changeHours?: (
+    key: string,
+    startsAt: string,
+    addition?: Paint,
+  ) => void;
   @query(".menu") private menu!: HTMLElement;
   readonly #fade = new OverflowFade(this);
+  #resizing?: Paint;
+  #strokePeriod() {
+    return this.#resizing ? this.#resizing.periodId : this.chosen;
+  }
+  #startStroke(event: PointerEvent, key: string) {
+    const target = event.target as HTMLElement;
+    const edge = target.dataset.edge;
+    if (!edge || event.pointerType === "touch") {
+      if (this.#stroke.start(event, key)) this.#resizing = undefined;
+      return;
+    }
+    const block = this.#day(key)[Number(target.closest("button")!.dataset.index)]!;
+    const [start, end] = stepSpan(block, this.#cutover(key));
+    const [anchor, held] = edge === "start" ? [end, start] : [start, end];
+    if (this.#stroke.start(event, key, anchor, held)) this.#resizing = block;
+  }
   readonly #stroke = new ColumnStroke(this, {
     cutover: (key) => this.#cutover(key),
+    opensHours: () => !!this.changeHours,
     canStart: (key) => !this.readOnly && this.chosen !== undefined && !this.closedAllDay.has(key),
     canRelease: () => this.chosen !== undefined,
     released: (stretch) => {
       const cutover = this.#cutover(stretch.key);
       const paint: Paint = {
-        periodId: this.chosen!,
+        periodId: this.#strokePeriod()!,
         startsAt: clockAt(stretch.start, cutover),
         endsAt: clockAt(stretch.end, cutover),
       };
-      this.#emit(
-        stretch.key,
-        paintStretch(this.#day(stretch.key), paint, cutover, this.closedErases),
-      );
+      const day = this.#day(stretch.key);
+      const block = this.#resizing;
+      const index = block ? day.findIndex((p) => samePaint([p], [block])) : -1;
+      if (block && index < 0) return;
+      const base = block ? deleteBlock(day, index) : day;
+      this.#emit(stretch.key, paintStretch(base, paint, cutover, this.closedErases));
     },
   });
   readonly #addHours = new AddHours(
@@ -321,6 +372,7 @@ export class PaintGrid extends LitElement {
 
   async #select(key: string, startsAt: string, trigger: HTMLElement): Promise<void> {
     if (this.#stroke.takeDraggedClick()) return;
+    if (this.changeHours) return this.changeHours(key, startsAt);
     this.selected = { key, startsAt };
     await this.updateComplete;
     this.#stopWatchingMenu?.();
@@ -345,6 +397,9 @@ export class PaintGrid extends LitElement {
     next?.focus({ preventScroll: true });
     this.#fade.refresh();
     next?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  focusHours(key: string, startsAt?: string) {
+    return this.#focusAfter(key, startsAt);
   }
   #dayBody(key: string): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>(`.day[data-column="${key}"]`);
@@ -447,6 +502,21 @@ export class PaintGrid extends LitElement {
     void this.#focusAfter(key, block.startsAt);
     return true;
   }
+  #clickDay(event: MouseEvent, column: PaintColumn) {
+    if (
+      !this.changeHours ||
+      this.readOnly ||
+      this.closedAllDay.has(column.key) ||
+      (event.target as Element).closest("button") ||
+      this.#stroke.takeDraggedClick()
+    )
+      return;
+    const day = event.currentTarget as HTMLElement;
+    const box = day.getBoundingClientRect();
+    const minute = Math.max(0, ((event.clientY - box.top) / box.height) * DAY);
+    void this.#addHours.open(column, this.#cutover(column.key), day, minute);
+  }
+
   #onGridKeydown(event: KeyboardEvent, column: PaintColumn, startsAt?: string): void {
     this.#stroke.forgetDrag();
     if (
@@ -513,8 +583,9 @@ export class PaintGrid extends LitElement {
       data-colour=${this.#colour(paint.periodId) ?? nothing}
       tabindex="-1"
       aria-label=${`${name} ${formatTimeRange(paint.startsAt, paint.endsAt)}, ${column.label}`}
+      ?data-resizable=${!!this.changeHours}
       aria-haspopup="dialog"
-      aria-controls="block-menu"
+      aria-controls=${this.changeHours ? nothing : "block-menu"}
       aria-expanded=${expanded ? "true" : "false"}
       style=${this.#position(start, end)}
       @click=${(event: Event) =>
@@ -522,6 +593,7 @@ export class PaintGrid extends LitElement {
       @keydown=${(event: KeyboardEvent) => this.#onGridKeydown(event, column, paint.startsAt)}
     >
       <span>${name}</span> ${formatTimeRange(paint.startsAt, paint.endsAt)}
+      ${this.changeHours ? html`<span data-edge="start"></span><span data-edge="end"></span>` : nothing}
     </button>`;
   }
   #underlay(paint: Paint, cutover: string) {
@@ -539,25 +611,26 @@ export class PaintGrid extends LitElement {
   }
   #preview(column: PaintColumn, cutover: string) {
     const stretch = this.#stroke.preview;
-    if (stretch === null || stretch.key !== column.key || this.chosen === undefined) return nothing;
+    const period = this.#strokePeriod();
+    if (stretch === null || stretch.key !== column.key || period === undefined) return nothing;
     const replaced = [
       ...new Set(
         this.#day(column.key)
           .filter((paint) => {
             const [start, end] = stepSpan(paint, cutover);
-            return paint.periodId !== this.chosen && start < stretch.end && stretch.start < end;
+            return paint.periodId !== period && start < stretch.end && stretch.start < end;
           })
           .map((paint) => this.#name(paint.periodId)),
       ),
     ];
-    const colour = this.#colour(this.chosen);
+    const colour = this.#colour(period);
     return html`<div
       class=${colour === undefined ? "preview closed" : "preview block"}
       data-colour=${colour ?? nothing}
       style=${this.#position(stretch.start, stretch.end)}
     >
       <span
-        >${`${this.#name(this.chosen)} ${formatTimeRange(clockAt(stretch.start, cutover), clockAt(stretch.end, cutover))}`}</span
+        >${`${this.#name(period)} ${formatTimeRange(clockAt(stretch.start, cutover), clockAt(stretch.end, cutover))}`}</span
       >${
         replaced.length > 0
           ? html`<span>${t("paint.replaces").replace("{names}", replaced.join(", "))}</span>`
@@ -663,9 +736,14 @@ export class PaintGrid extends LitElement {
               )}
               data-column=${column.key}
               tabindex=${this.readOnly || shut ? "-1" : "0"}
+              ?data-hold=${!!this.changeHours}
+              @contextmenu=${this.changeHours && !this.readOnly ? preventTouchContextMenu : nothing}
               ?data-adding=${this.#addHours.key === column.key}
-              @lostpointercapture=${this.#stroke.abort}
-              @pointerdown=${(event: PointerEvent) => this.#stroke.start(event, column.key)}
+              @click=${(event: MouseEvent) => this.#clickDay(event, column)}
+              @lostpointercapture=${(event: PointerEvent) => {
+                if (event.target === event.currentTarget) this.#stroke.abort(event);
+              }}
+              @pointerdown=${(event: PointerEvent) => this.#startStroke(event, column.key)}
               @keydown=${(event: KeyboardEvent) => this.#onGridKeydown(event, column)}
             >
               ${hourLines(cutover)}

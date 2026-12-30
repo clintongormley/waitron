@@ -1,3 +1,4 @@
+import { PainterDayStrip } from "./painter-day-strip.js";
 import { describe, expect, it } from "vitest";
 import * as painter from "@waitron/venue-service/painter";
 import { PainterFrame } from "./painter-frame.js";
@@ -25,6 +26,8 @@ describe("@waitron/venue-service/painter", () => {
   it("exposes the painter frame and the helpers another module's painter draws with", () => {
     expect({ ...painter }).toEqual({
       PainterFrame,
+      PainterDayStrip,
+      PainterDayList: expect.any(Function),
       stepAt,
       stepMinuteAt,
       clockAt,

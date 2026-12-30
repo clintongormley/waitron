@@ -8,7 +8,7 @@ import { format, zoneEdgeCaption } from "./hours-view.js";
 import { t } from "./strings.js";
 
 type Department = OpeningHoursModel["departments"][number];
-interface ZoneDay {
+export interface ZoneDay {
   dayCutover: string;
   ranges: readonly ServiceRange[];
   closures: readonly ClosedRange[];
@@ -20,7 +20,7 @@ function dayCaption({ dayCutover, ranges, closures }: ZoneDay): string | undefin
   return zoneEdgeCaption(joinPlacedRanges(hours.ranges), hours.closed) ?? t("painter.zone_own");
 }
 
-function zoneCaption(days: readonly ZoneDay[], department: string) {
+export function zoneCaption(days: readonly ZoneDay[], department: string) {
   const captions = new Set(days.filter(({ ranges }) => ranges.length > 0).map(dayCaption));
   if (captions.size > 1) return { differs: true, text: t("painter.zone_own") };
   const caption = captions.values().next().value;
@@ -181,6 +181,7 @@ export function painterZonePicker(options: {
   zoneId: string | undefined;
   disabled: boolean;
   readOnly: boolean;
+  hideHint?: boolean;
   pick: (value: string) => void;
   zoneDays: (zoneId: string) => readonly ZoneDay[] | undefined;
 }) {
@@ -244,7 +245,7 @@ export function painterZonePicker(options: {
                 })}
               </div>
             </div>
-            ${readOnly ? nothing : html`<p class="zone-hint">${before}<strong>${t("hours.closed")}</strong>${after}</p>`}`
+            ${readOnly || options.hideHint ? nothing : html`<p class="zone-hint">${before}<strong>${t("hours.closed")}</strong>${after}</p>`}`
         : nothing
     }
   </div>`;

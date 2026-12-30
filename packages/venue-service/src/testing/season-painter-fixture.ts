@@ -1,10 +1,17 @@
 import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
-import { vi } from "vitest";
+import { resizeViewport } from "./window-settled.js";
+import { beforeAll, afterAll, vi } from "vitest";
 import { type DashboardRequest } from "@waitron/dashboard-kit";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { OpeningHoursApi } from "../dashboard/opening-hours-client.js";
 import type { SeasonPainter } from "../dashboard/season-painter.js";
 import type { PaintGrid } from "../dashboard/paint-grid.js";
+
+export function useSeasonGrid() {
+  const size = [innerWidth, innerHeight] as const;
+  beforeAll(() => resizeViewport(1280, 900));
+  afterAll(() => resizeViewport(...size));
+}
 
 const week = <T>(on: Record<number, T[]>) =>
   Array.from({ length: 7 }, (_, weekday) => ({ weekday, entries: on[weekday] ?? [] }));

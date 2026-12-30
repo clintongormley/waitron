@@ -114,6 +114,10 @@ Use the existing hint for the name of the guest who already has the dish.
 - `formMessage()` draws the same refusal for a screen that lays out its own buttons.
   Include `formMessageStyles` in the screen's styles and put the message before its controls.
   See **Print categories** on Sales. [Source](../../packages/ui-core/src/components/wt-form-actions.ts)
+- [`paint-grid`](../../packages/venue-service/src/dashboard/paint-grid.ts) draws hours in day columns. Pass `changeHours` to open the editor’s hours window and let people resize blocks by dragging either edge.
+- [`CopyChooser`](../../packages/venue-service/src/dashboard/paint-grid-parts.ts) lets you copy one day to several others. Use its compact window for the phone list and its popup for the wide grid.
+- [`painter-day-strip`](../../packages/venue-service/src/dashboard/painter-day-strip.ts) gives each day a button with a small timetable. Use it to choose the day above a phone editor’s list.
+- [`painter-day-list`](../../packages/venue-service/src/dashboard/painter-day-list.ts) shows the chosen day’s hours. Give each editable row an action to open its window.
 - `painter-frame` draws a Calendar or staffing Save refusal under the top bar or above the phone footer buttons. Pass refresh notices separately. Set `invalid` to disable Save while keeping the colour of a changed draft. Put the retry panel for a failed special day read in the header’s `hint` slot. [Source](../../packages/venue-service/src/dashboard/painter-frame.ts)
 - `wt-form-error-summary` draws a summary of a form’s validation errors. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors. Pass the count to `wt-form-actions` on a long form and show a factual request refusal there on either form. [Forms](design-system.md#forms)
 

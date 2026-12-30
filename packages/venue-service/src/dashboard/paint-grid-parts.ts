@@ -2,9 +2,13 @@ import { css, html, nothing, type ReactiveController, type ReactiveControllerHos
 import { styleMap } from "lit/directives/style-map.js";
 import { capturePointer, releasePointer } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   formMessage,
+  reachedDragThreshold,
+  startHoldTimer,
   formMessageStyles,
   popoverVisibilityStyles,
   popupSurfaceStyles,
@@ -152,6 +156,7 @@ export class OverflowFade implements ReactiveController {
 
 export interface ColumnStrokeOptions {
   includeChangeover?: boolean;
+  opensHours?: () => boolean;
   cutover: (key: string) => string;
   /** Whether a primary-button press on this column begins a stroke. */
   canStart: (key: string) => boolean;
@@ -162,6 +167,7 @@ export interface ColumnStrokeOptions {
 }
 
 interface Gesture {
+  moved?: boolean;
   pointerId: number;
   key: string;
   column: HTMLElement;
@@ -183,6 +189,10 @@ export class ColumnStroke implements ReactiveController {
   #gesture: Gesture | null = null;
   #dragged = false;
   #pointerY = 0;
+  #waiting?: { x: number; y: number; cancel: () => void };
+  #stopScroll = (event: TouchEvent) => {
+    if (!this.#waiting) event.preventDefault();
+  };
   #frame: number | null = null;
   /** The edge band the pointer is in (-1 top, 1 bottom, 0 neither), where it last moved to and the
    *  frame time it has rested there since; `-Infinity` once it has scrolled or been past that edge,
@@ -208,7 +218,7 @@ export class ColumnStroke implements ReactiveController {
     this.#host.requestUpdate();
   }
 
-  /** True once for the click that ends a kept stroke, which the host then ignores. */
+  /** True once for the click that ends a drag, which the host then ignores. */
   takeDraggedClick(): boolean {
     const dragged = this.#dragged;
     this.#dragged = false;
@@ -248,6 +258,16 @@ export class ColumnStroke implements ReactiveController {
       origin,
       shift,
     };
+    if (event.pointerType === "touch" && this.#options.opensHours?.()) {
+      this.#waiting = {
+        x: event.clientX,
+        y: event.clientY,
+        cancel: startHoldTimer(() => {
+          this.#waiting = undefined;
+        }),
+      };
+      column.addEventListener("touchmove", this.#stopScroll, { passive: false });
+    }
     window.addEventListener("pointermove", this.#move);
     window.addEventListener("pointerup", this.#release);
     window.addEventListener("pointercancel", this.abort);
@@ -256,6 +276,11 @@ export class ColumnStroke implements ReactiveController {
   #move = (event: PointerEvent): void => {
     const gesture = this.#gesture;
     if (gesture === null || event.pointerId !== gesture.pointerId) return;
+    if (this.#waiting) {
+      if (reachedDragThreshold(event.clientX - this.#waiting.x, event.clientY - this.#waiting.y))
+        this.stop();
+      return;
+    }
     this.#pointerY = event.clientY;
     this.#stretchTo(event.clientY);
     const side = Math.sign(this.#edgeDepth().depth);
@@ -268,7 +293,10 @@ export class ColumnStroke implements ReactiveController {
     const gesture = this.#gesture!;
     const minute = this.#minuteAtY(clientY + gesture.shift, gesture.column, gesture.key);
     // Captured only once it moves: a captured click lands on the column, not the block clicked.
-    if (minute !== gesture.origin) capturePointer(gesture.column, gesture.pointerId);
+    if (minute !== gesture.origin) {
+      gesture.moved = true;
+      capturePointer(gesture.column, gesture.pointerId);
+    }
     const start = Math.min(gesture.anchor, minute);
     const end = Math.max(gesture.anchor, minute);
     const preview = this.#preview;
@@ -316,13 +344,17 @@ export class ColumnStroke implements ReactiveController {
     this.#move(event);
     const stretch = this.#preview;
     this.stop();
-    if (stretch === null || !this.#options.canRelease()) return;
-    // The click a drag ends with comes in the same task as its pointerup; a later one is a real click.
+    if (
+      !this.#options.canRelease() ||
+      (!stretch && !(gesture.moved && this.#options.opensHours?.()))
+    )
+      return;
     this.#dragged = true;
+    // The click a drag ends with comes in the same task as its pointerup; a later one is a real click.
     setTimeout(() => {
       this.#dragged = false;
     });
-    this.#options.released(stretch);
+    if (stretch) this.#options.released(stretch);
   };
   abort = (event: PointerEvent): void => {
     if (event.pointerId === this.#gesture?.pointerId) this.stop();
@@ -336,6 +368,9 @@ export class ColumnStroke implements ReactiveController {
     this.#frame = null;
     this.#edge = { side: 0, since: null, y: 0 };
     const gesture = this.#gesture;
+    this.#waiting?.cancel();
+    this.#waiting = undefined;
+    gesture?.column.removeEventListener("touchmove", this.#stopScroll);
     this.#gesture = null;
     this.#setPreview(null);
     if (gesture !== null) releasePointer(gesture.column, gesture.pointerId);
@@ -343,6 +378,7 @@ export class ColumnStroke implements ReactiveController {
 }
 
 export interface CopyChooserOptions {
+  modal?: boolean;
   columns: () => readonly { key: string; label: string }[];
   /** The control the chooser opens beside and gives the focus back to. */
   trigger: (key: string) => HTMLElement | null;
@@ -386,6 +422,7 @@ export class CopyChooser {
   async open(key: string): Promise<void> {
     this.#set({ key, ticked: new Set() });
     await this.#host.updateComplete;
+    if (this.#options.modal) return;
     const popup = this.#popup!;
     this.#stopWatching?.();
     this.#stopWatching = showAnchoredPopup(popup, this.#options.trigger(key)!, "above", () => ({
@@ -441,6 +478,52 @@ export class CopyChooser {
     const from = columns.find(({ key }) => key === copying?.key);
     const heading = t("paint.copy_day_to").replace("{day}", from?.label ?? "");
     const ready = (copying?.ticked.size ?? 0) > 0 && copying?.refusal === undefined;
+    const choices =
+      !copying || !from
+        ? nothing
+        : html`
+            ${columns
+              .filter(({ key }) => key !== copying.key)
+              .map(
+                ({ key, label }) =>
+                  html`<label
+                    ><input
+                      type="checkbox"
+                      name=${`copyTo-${key}`}
+                      .checked=${copying.ticked.has(key)}
+                      @change=${(event: Event) =>
+                        this.#tick(key, (event.target as HTMLInputElement).checked)}
+                    />${label}</label
+                  >`,
+              )}
+            ${formMessage(copying.refusal ?? "")}
+          `;
+    const actions = html`
+      <wt-button slot="cancel" variant="secondary" @click=${() => this.close(true)}
+        >${t("hours.cancel")}</wt-button
+      >
+      <wt-button
+        variant=${ready ? "primary" : "secondary"}
+        ?disabled=${!ready}
+        @click=${() => void this.#copy()}
+        >${t("paint.copy")}</wt-button
+      >
+    `;
+    if (this.#options.modal)
+      return !copying || !from
+        ? nothing
+        : html`<wt-modal
+            open
+            size="compact"
+            heading=${heading}
+            @wt-close=${(event: Event) => {
+              event.stopPropagation();
+              this.close(true);
+            }}
+          >
+            <div class="copy-days">${choices}</div>
+            <wt-form-actions slot="footer">${actions}</wt-form-actions>
+          </wt-modal>`;
     return html`<div
       class="chooser"
       id="copy-chooser"
@@ -453,46 +536,84 @@ export class CopyChooser {
       }}
     >
       ${
-        copying === null || from === undefined
+        !copying || !from
           ? nothing
           : html`<h2>${heading}</h2>
-              ${columns
-                .filter(({ key }) => key !== copying.key)
-                .map(
-                  ({ key, label }) =>
-                    html`<label
-                      ><input
-                        type="checkbox"
-                        name=${`copyTo-${key}`}
-                        .checked=${copying.ticked.has(key)}
-                        @change=${(event: Event) =>
-                          this.#tick(key, (event.target as HTMLInputElement).checked)}
-                      />${label}</label
-                    >`,
-                )}
-              ${formMessage(copying.refusal ?? "")}
-              <div class="actions">
-                <wt-button variant="secondary" @click=${() => this.close(true)}
-                  >${t("hours.cancel")}</wt-button
-                >
-                <wt-button
-                  variant=${ready ? "primary" : "secondary"}
-                  ?disabled=${!ready}
-                  @click=${() => void this.#copy()}
-                  >${t("paint.copy")}</wt-button
-                >
-              </div>`
+              ${choices}
+              <div class="actions">${actions}</div>`
       }
     </div>`;
   }
 }
 
+export const paintPopupStyles = css`
+  ${formMessageStyles}
+  ${popoverVisibilityStyles}
+  .menu,
+  .chooser {
+    position: fixed;
+    box-sizing: border-box;
+    overflow: auto;
+    margin: 0;
+    padding: var(--wt-space-2);
+    ${popupSurfaceStyles}
+    --wt-form-actions-surface: var(--wt-color-surface);
+  }
+  .menu:is(:popover-open, .\\:popover-open),
+  .chooser:is(:popover-open, .\\:popover-open) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-1);
+  }
+  .menu p {
+    margin: 0;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+  .menu wt-button {
+    width: 100%;
+  }
+  .chooser h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .copy-days label,
+  .chooser label {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    min-height: var(--wt-tap-min);
+    cursor: pointer;
+  }
+  .copy-days label + label {
+    border-block-start: 1px solid var(--wt-color-border);
+  }
+  .copy-days input {
+    inline-size: var(--wt-space-5);
+    block-size: var(--wt-space-5);
+    margin: 0;
+  }
+  .copy-days input,
+  .chooser input[type="checkbox"] {
+    accent-color: var(--wt-color-primary);
+  }
+  .chooser .form-message {
+    max-inline-size: calc(var(--wt-space-6) * 10);
+    --wt-form-message-margin: var(--wt-space-3) 0 var(--wt-space-2);
+  }
+  .chooser .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--wt-space-2);
+  }
+`;
+
 /** The grid's frame: the scroll box with its overflow fade, the column layout, the sticky
  *  headings, the time ruler, the day columns and their hour lines, and the popover menu and
  *  copy chooser. A host may stretch the days to a taller `--paint-grid-fill`. */
 export const paintGridStyles = css`
-  ${formMessageStyles}
-  ${popoverVisibilityStyles}
+  ${paintPopupStyles}
 
   :host {
     display: block;
@@ -627,53 +748,5 @@ export const paintGridStyles = css`
     position: absolute;
     inset-inline: 0;
     border-block-start: 1px solid var(--wt-color-border);
-  }
-  .menu,
-  .chooser {
-    position: fixed;
-    box-sizing: border-box;
-    overflow: auto;
-    margin: 0;
-    padding: var(--wt-space-2);
-    ${popupSurfaceStyles}
-    --wt-form-actions-surface: var(--wt-color-surface);
-  }
-  .menu:is(:popover-open, .\\:popover-open),
-  .chooser:is(:popover-open, .\\:popover-open) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
-  }
-  .menu p {
-    margin: 0;
-    font-size: var(--wt-font-size-sm);
-    color: var(--wt-color-text-muted);
-  }
-  .menu wt-button {
-    width: 100%;
-  }
-  .chooser h2 {
-    margin: 0;
-    font-size: var(--wt-font-size-md);
-    font-weight: var(--wt-font-weight-bold);
-  }
-  .chooser label {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-    min-height: var(--wt-tap-min);
-    cursor: pointer;
-  }
-  .chooser input[type="checkbox"] {
-    accent-color: var(--wt-color-primary);
-  }
-  .chooser .form-message {
-    max-inline-size: calc(var(--wt-space-6) * 10);
-    --wt-form-message-margin: var(--wt-space-3) 0 var(--wt-space-2);
-  }
-  .chooser .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--wt-space-2);
   }
 `;

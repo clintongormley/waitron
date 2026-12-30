@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -18,12 +18,15 @@ import {
   withBar,
   withDays,
   type Write,
+  useSeasonGrid,
 } from "../testing/season-painter-fixture.js";
 import "./season-painter.js";
 import {
   clockChangeConflict,
   clockChangeConflictSentence,
 } from "../testing/clock-change-conflict.js";
+
+useSeasonGrid();
 
 let painter: SeasonPainter | undefined;
 beforeEach(() => setLocale("en"));
@@ -79,19 +82,18 @@ async function paintRestaurantAndTerrace(el: SeasonPainter) {
   await drag(el, "4", 0, 3 * 60);
 }
 
-it("shows the keyboard hint and saves hours added on an empty weekday", async () => {
+it("saves hours added on an empty weekday", async () => {
   const { painter, writes } = await mount();
-  const hint = painter.shadowRoot!.querySelector<HTMLElement>('[slot="hint"] kbd')!;
-  expect(hint?.checkVisibility()).toBe(true);
-  expect(hint.textContent).toBe("Tab");
+  expect(painter.shadowRoot!.querySelector('[slot="hint"]')).toBeNull();
   button(painter, "paint-p2").click();
   await settle(painter);
   const root = grid(painter).shadowRoot!;
   root.querySelector<HTMLElement>('.day[data-column="3"]')!.focus();
   await userEvent.keyboard("{Enter}");
-  const add = [...root.querySelectorAll(".add-hours:popover-open wt-button")].find(
-    (button) => button.textContent?.trim() === "Add",
-  )!;
+  await painter.updateComplete;
+  const dialog = painter.shadowRoot!.querySelector("wt-modal");
+  expect(dialog?.heading).toBe("Add hours on Wednesday");
+  const add = dialog!.querySelector("wt-button[data-test=apply-hours]")!;
   await userEvent.click(add);
   await settle(painter);
   expect(saveButton(painter).disabled).toBe(false);
@@ -1206,4 +1208,43 @@ it("closing the painter before the model after a save forgets that save", async 
   expect(grid(painter).days.get("3")).toEqual(earlyWednesday);
   expect(grid(painter).days.get("4")).toEqual(earlyThursday);
   expect(painter.edited()).toEqual({ departments: ["d1"], zones: [] });
+});
+
+it("opens the refused day on a phone and marks its second period past the Closed gap", async () => {
+  const { painter } = await mount(
+    withDays(painterModel(), "d1", { 3: [slot("p1", "12:00", "14:00")] }),
+    [
+      {
+        code: "menu_timetable.invalid",
+        params: { field: "departments.0.days.0.slots.1.periodId" },
+      },
+    ],
+  );
+  button(painter, "paint-p2").click();
+  await settle(painter);
+  await drag(painter, "3", 14 * 60, 17 * 60);
+  try {
+    await page.viewport(390, 844);
+    const root = painter.shadowRoot!;
+    const strip = () => root.querySelector("painter-day-strip");
+    await expect.poll(() => strip()?.selected).toBe("1");
+    saveButton(painter).click();
+    await expect.poll(() => frame(painter).refusal).toContain("Wednesday");
+    expect(strip()!.selected).toBe("3");
+    expect(strip()!.shadowRoot!.querySelector("[aria-invalid=true][selected]")).not.toBeNull();
+    const list = root.querySelector("painter-day-list")!;
+    expect(
+      [...list.shadowRoot!.querySelectorAll("[aria-invalid=true]")].map((r) =>
+        r.textContent?.replace(/\s/g, ""),
+      ),
+    ).toEqual(["Dinner20:00–23:00"]);
+    list.shadowRoot!.querySelector<HTMLButtonElement>("[aria-invalid=true]")!.click();
+    await painter.updateComplete;
+    button(painter, "delete-hours").click();
+    await painter.updateComplete;
+    expect(frame(painter).refusal).toBe("");
+    expect(strip()!.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });

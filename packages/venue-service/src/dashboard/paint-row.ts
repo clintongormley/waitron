@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-icon.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { itemEditLink } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -114,7 +115,14 @@ export const paintRowStyles = css`
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
   }
+  .hours-period {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--wt-space-2);
+  }
   .edit {
+    --wt-action-native-icon-color: var(--wt-color-primary-text);
     text-decoration: none;
     padding-inline: var(--wt-space-2);
     color: var(--wt-color-primary-text);
@@ -131,7 +139,7 @@ export const paintRowStyles = css`
   .swatch.closed {
     background: repeating-linear-gradient(
       135deg,
-      var(--wt-color-border) 0 var(--wt-space-1),
+      var(--wt-color-text-muted) 0 var(--wt-space-1),
       transparent 0 calc(var(--wt-space-1) * 2)
     );
   }
@@ -200,10 +208,14 @@ export function paintRow(options: {
   </div>`;
 }
 
-function periodPencil(pot: PaintPot, edit: NonNullable<PaintPot["edit"]>, disabled: boolean) {
+export function periodPencil(
+  pot: PaintPot,
+  edit: NonNullable<PaintPot["edit"]>,
+  disabled: boolean,
+) {
   const label = format("painter.edit_period", { name: pot.name });
   const test = `edit-${pot.id}`;
-  const content = html`<span aria-hidden="true">✎</span>`;
+  const content = html`<wt-icon name="pencil" aria-hidden="true"></wt-icon>`;
   return disabled
     ? html`<button
         type="button"

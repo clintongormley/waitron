@@ -13,8 +13,11 @@ import {
   settle,
   slot,
   withDays,
+  useSeasonGrid,
 } from "../testing/season-painter-fixture.js";
 import "./season-painter.js";
+
+useSeasonGrid();
 
 class PainterApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -233,5 +236,33 @@ it("keeps an edited day when a fresh model arrives before the painter, put back 
     { periodId: "p2", startsAt: "20:00", endsAt: "23:00" },
   ]);
   expect(unload()).toBe(true);
+  expect(save(painter).disabled).toBe(false);
+});
+
+it("keeps a shorter Lunch pending inside Change hours, then saves only to the week draft", async () => {
+  const painter = await mount();
+  grid(painter)
+    .shadowRoot!.querySelector<HTMLButtonElement>('button[data-starts="13:00"]')!
+    .click();
+  await painter.updateComplete;
+  const dialog = painter.shadowRoot!.querySelector("wt-modal");
+  expect(dialog?.heading).toBe("Change hours on Monday");
+  const apply = dialog!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "wt-button[data-test=apply-hours]",
+  )!;
+  expect(apply.disabled).toBe(true);
+  dialog!
+    .querySelector('[name="to"]')!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "15:30" } }));
+  await painter.updateComplete;
+  expect(dialog!.textContent).toContain("Closed 15:30–16:00");
+  expect(apply.disabled).toBe(false);
+  await settle(painter);
+  expect(save(painter).disabled).toBe(true);
+  void dialog!.requestClose("escape");
+  await choose("keep");
+  apply.click();
+  await settle(painter);
+  expect(grid(painter).days.get("1")).toEqual([slot("p1", "13:00", "15:30")]);
   expect(save(painter).disabled).toBe(false);
 });

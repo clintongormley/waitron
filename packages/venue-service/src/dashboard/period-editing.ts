@@ -250,7 +250,7 @@ export class PeriodEditing implements ReactiveController {
     ...args: Parameters<OpeningHoursApi["watchLastOrderChoices"]>
   ) => this.options.api().watchLastOrderChoices(...args);
 
-  render(inDepartment = false): unknown {
+  render(inDepartment = false, addLabel = t("painter.add_and_paint")): unknown {
     const editor = this.editor;
     if (!editor) return nothing;
     const model = this.options.model();
@@ -277,7 +277,7 @@ export class PeriodEditing implements ReactiveController {
         .watchLastOrderChoices=${this.watchLastOrderChoices}
         .busy=${this.busy}
         .draftParent=${this.options.draftParent?.()}
-        .submitLabel=${fromPainter ? t("painter.add_and_paint") : ""}
+        .submitLabel=${fromPainter ? addLabel : ""}
         @period-save=${(event: CustomEvent<SaveDetail>) => void this.save(event)}
         @period-close=${(event: Event) => {
           event.stopPropagation();

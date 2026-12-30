@@ -10,8 +10,17 @@ import type { OpeningHoursYear } from "../opening-hours-calendar.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import type { SeasonPainter } from "./season-painter.js";
 import { monthModel } from "../testing/opening-hours-month-fixture.js";
-import { drag, frame, grid, settle, withBar } from "../testing/season-painter-fixture.js";
+import {
+  drag,
+  frame,
+  grid,
+  settle,
+  withBar,
+  useSeasonGrid,
+} from "../testing/season-painter-fixture.js";
 import "./opening-hours-screen.js";
+
+useSeasonGrid();
 
 type Screen = HTMLElementTagNameMap["dashboard-opening-hours-screen"];
 

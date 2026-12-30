@@ -38,6 +38,8 @@ Se un peche de día completo che impide cambiar o inicio da xornada comercial do
 
 ## Pinta o peche dunha zona {#zone-closures}
 
+No móbil, na semana habitual, escolle a zona baixo o departamento. Escolle un día e preme **Engade horas de peche**.
+
 Na semana habitual ou nun día especial, escolle un **Departamento** e despois unha **Zona**. O texto baixo cada zona indica se segue o horario do departamento. Pinta como **Pechado** todo o tramo en que a zona vai estar pechada, aínda que pase da hora de peche actual do departamento.
 
 Volve escoller o departamento para pintar os seus períodos.
@@ -85,9 +87,13 @@ Revisa os festivos se cambias a cidade do local. Ao escoller outra zona de festi
 
 En **Calendario**, escolle unha temporada e preme **Define o horario** para editar a semana habitual. Preme **Edita nome, cor e datas** para cambiar cando comeza. Antes de gardar, consulta na vista previa que días cambiarán de horario.
 
+No móbil, escolle un departamento e un día. Preme unha hora para cambiala ou escolle **Engade un horario**. Usa **⋮** para copiar o día a outros días. Preme **Garda** na semana para conservar os cambios.
+
+Nunha pantalla grande, fai clic nun bloque para cambiar o horario ou nun espazo baleiro para engadir horas. Para pintar o período elixido, arrastra cara abaixo nun día. Nunha pantalla táctil, mantén premido antes de arrastrar.
+
 Para deixar o calendario como está nesta lapela, abre **Define o horario** ou **Edita nome, cor e datas** noutra lapela. Se só podes consultar o horario, abre o nome da temporada noutra lapela.
 
-Se necesitas un período novo, preme **Engade un período** sobre a cuadrícula. Revisa as semanas e os departamentos ou zonas que figuran sobre **Garda**.
+Para engadir un período, preme **Engade un período** sobre a cuadrícula. No móbil, escolle **Engade un período** na lista **Período** da xanela de horarios.
 
 Escolle **+ Engade temporada** para crear unha temporada cunha copia do horario vixente na data en que comeza. Para eliminar unha temporada, escolle **Elimina** no seu menú. Comproba que horarios se perderán e confirma con **Elimina**.
 
@@ -117,7 +123,7 @@ Na lista de períodos, preme **Téntao de novo** unha vez para volver cargar á 
 
 A confirmación de **Elimina** amosa as temporadas e os días especiais que usan o período. Para conservar eses horarios, escolle outro período. Aplicaranse as súas cartas e as súas horas límite para os últimos pedidos. Para pechar nesas horas, escolle a opción co nome do departamento, por exemplo **Pecha Restaurante nesas horas**. Así pechará tamén nesas horas os días especiais. Se a confirmación indica que ao eliminar o período o departamento pechará todos os días do ano, engade antes outro período para mantelo aberto.
 
-Ao gardar un período novo, o calendario abre a semana da temporada actual co período seleccionado. Arrastra sobre a semana para asignarlle horas e preme **Garda**. Se saes da semana antes de asignarlle horas, preme **Define o horario** na fila do período para volver.
+Ao gardar un período novo, o calendario abre a semana da temporada actual co período seleccionado. Nunha pantalla grande, preme nun espazo baleiro. No móbil, escolle un día e preme **Engade un horario**. Confirma a semana con **Garda**. Se saes da semana antes de asignarlle horas, preme **Define o horario** na fila do período para volver.
 
 Ao editar un período, desprega **Últimos pedidos**. Fixa unha hora límite en cada fila. Hai unha por cada estación de preparación á que as cartas do período envían pratos. Por exemplo, escolle **15 minutos antes do final** para Cociña e **1 hora despois do final** para Barra. Abre **Estacións de preparación** para cambiar o destino dos pratos.
 
