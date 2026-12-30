@@ -417,6 +417,7 @@ export async function readBillAdvances(
         total: centsToDecimal(paper.total),
         vatBreakdown: paper.vatBreakdown,
       },
+      // A backed-out advance can still pay the invoice that took it off, even at zero credit.
       left: advance.spentElsewhere
         ? ZERO
         : compareDecimal(gross, ZERO) === 0

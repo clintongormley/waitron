@@ -283,7 +283,7 @@ export const spentOnReopeningSql = (advance: SQL, bill: SQL) =>
 /** What the advance `av`, paid by `ap`, is for in cents over what the settled bill's sale `sale` and
  * the corrections its reopenings filed take off for it; a deduction reversed outside a reopening
  * still counts, as in {@link owedCentsSql}. A booking's payment counts for no more than the bill took
- * of it, and nothing once reopening reverses a payment spent elsewhere. `less` is what the
+ * of it, subject to `spentOnReopeningSql`. `less` is what the
  * advance no longer holds although its receipts still say it does. */
 function overBillSql(sale: SQL, less: SQL): SQL {
   return sql`max(0, min(
