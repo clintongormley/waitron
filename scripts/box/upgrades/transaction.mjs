@@ -135,6 +135,7 @@ async function saveOfferedResult(directory, marker, resultPath) {
       toVersion,
       status,
       ...(status === "upgraded" && marker.serverNotOpened && { notOpened: true }),
+      ...(marker.reason && { reason: marker.reason }),
     });
   } catch (error) {
     process.stderr.write(`could not save offered upgrade result: ${failureText(error)}\n`);
@@ -145,7 +146,7 @@ async function saveOfferedResult(directory, marker, resultPath) {
 /** From the saved `finishedAt` on, no copy is put back. */
 async function openOrGoBack(directory, host, marker, resultPath) {
   const candidate = marker.images.candidate;
-  const opened = await host.open(candidate);
+  const opened = await host.open(candidate, marker.main);
   if (opened === false) return marker;
   if (opened.length > 0) {
     const serverNotOpened =
@@ -165,8 +166,10 @@ async function openOrGoBack(directory, host, marker, resultPath) {
       notOpened = await written();
     }
     if (notOpened === null) {
-      const failure = `the new version did not open (${opened.join(", ")})`;
-      return restore(directory, host, { ...marker, failure }, resultPath);
+      marker = { ...marker, failure: `the new version did not open (${opened.join(", ")})` };
+      if (opened.every((part) => [...marker.unhealthyBefore, "spare"].includes(part)))
+        marker.reason = "spare"; // Until `reopen` has asked the old version.
+      return restore(directory, host, marker, resultPath);
     }
     marker = { ...marker, notOpened, failedParts: opened };
   }
@@ -187,6 +190,9 @@ async function reopen(directory, host, marker, resultPath) {
   const resume = decides && (chosen || marker.restored || unhealthy) ? host.start : host.resume;
   // Pre-Docker recovery returns false until the selected image can reopen the venue.
   if ((await resume(marker.images[marker.target])) === false) return marker;
+  // Only the spare's silence lets the new version be tried again.
+  if (marker.reason && marker.finishedAt === undefined && !(await host.oldWaitsForSpare()))
+    marker = { ...marker, reason: "version" };
   marker = await saveOfferedResult(directory, marker, resultPath);
   await fs.rm(join(directory, "copies"), { recursive: true, force: true });
   await syncDirectory(directory);
@@ -227,8 +233,8 @@ async function restore(directory, host, marker, resultPath) {
  * before pulling and returns exact old/candidate IDs; stop verifies every writer drained.
  * installCandidate/checkCandidate stay contained; resume uses ordinary boot's fiscal guards
  * and tolerates repetition after an interrupted cleanup. New attempts also use open
- * (one start, answering the parts that are not healthy), halt (stop and lock) and start
- * (without waiting).
+ * (one start, answering the parts that are not healthy), halt (stop and lock), start
+ * (without waiting) and oldWaitsForSpare (after going back, asks the old version).
  * The host owns the fixed volume/config inventory and its free-space check before this call.
  * It supplies a fresh attempt directory and the default state-volume layout.
  */

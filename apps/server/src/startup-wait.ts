@@ -57,6 +57,7 @@ type Wait =
       kind: "peer";
       waitingOn: readonly string[];
       reply?: StartPeerCheckOutcome["reply"];
+      pauseSales?: true;
       held: Awaited<ReturnType<typeof readNodeMembership>>;
       check: () => Promise<StartPeerCheckOutcome>;
     }
@@ -83,6 +84,7 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
     cors: deps.cors,
     pageCheck: deps.pageCheck,
     reply: wait.kind === "peer" ? wait.reply : undefined,
+    pauseSales: wait.kind === "peer" ? wait.pauseSales : undefined,
     spareIds: held?.body.nodes
       .filter((row) => row.standing === "serving-secondary")
       .map((row) => row.nodeId),

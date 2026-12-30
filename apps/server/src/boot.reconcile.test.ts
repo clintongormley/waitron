@@ -294,7 +294,9 @@ it.each(["removed", "removed-without-successor", "removed-at-held-term"] as cons
     const refusesSales = async () => {
       const response = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
       expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ acceptingSales: false });
+      const node: unknown = await response.json();
+      expect(node).toMatchObject({ acceptingSales: false, standing: "serving-primary" });
+      expect(node).not.toHaveProperty("waitingFor");
     };
     await withReturningBox(stateDir, async () => {
       await refusesSales();

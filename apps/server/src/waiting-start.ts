@@ -61,6 +61,8 @@ export interface WaitingStartDeps {
   waitingOn: readonly string[];
   spareIds?: readonly string[];
   reply?: StartPeerCheckOutcome["reply"];
+  /** Another box says that it replaced this one or does not know it: no wait for a spare. */
+  pauseSales?: true;
   /** The page's name for each box (`readBoxAddresses`: its address, never its venue name). */
   addressesOf: (ids: readonly string[]) => Promise<readonly (string | null)[]>;
   /**
@@ -140,14 +142,18 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     {
       nodeId: deps.nodeId,
       acceptingSales: false,
-      waitingFor: deps.bucketDeadline === undefined ? undefined : "bucket",
+      waitingFor: (standing) => {
+        if (deps.bucketDeadline !== undefined) return "bucket";
+        const waits = standing === "serving-primary" && waitingOn.length > 0 && !pauseSales;
+        return waits ? "spare" : undefined;
+      },
       environment: deps.environment,
       readMembership: deps.readMembership,
     },
     log,
   );
   let waitingOn = deps.waitingOn;
-  let reply = deps.reply;
+  let { reply, pauseSales } = deps;
   let section: WaitingPageSection | undefined;
   if (deps.carryOn !== undefined) {
     const { carryOn } = deps;
@@ -425,7 +431,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       void leave({ kind: "checked", outcome });
       return;
     }
-    if (outcome) reply = outcome.reply;
+    if (outcome) ({ reply, pauseSales } = outcome);
     if (outcome?.waitingOn !== undefined) waitingOn = outcome.waitingOn;
     if (!carrying) schedule();
   };

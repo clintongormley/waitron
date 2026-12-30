@@ -2701,6 +2701,11 @@ describe("a chosen version that does not open", () => {
       calls.push(args);
       if (args.at(-1).includes("/tmp/waitron-upgrade-spare.sock"))
         return { stdout: docker.spare?.() ?? "" };
+      if (args.at(-1).includes("/api/node")) {
+        const stdout = docker.node?.(docker.app) ?? "";
+        if (docker.down(args)) throw new Error("Cannot connect to the Docker daemon");
+        return { stdout };
+      }
       if (docker.producer && args.at(-1) === "{{json .Config}}")
         return { stdout: docker.producer(args[2]) };
       if (args.at(-1).includes("/recovery-api/status")) return { stdout: docker.page?.() ?? "" };
@@ -2856,6 +2861,9 @@ describe("a chosen version that does not open", () => {
     async (route) => {
       const box = await allowedUpgrade();
       if (route === "manual") {
+        const last = { status: "rolled-back", toVersion: "1.2.3", reason: "spare" };
+        const saved = JSON.stringify({ ...last, finishedAt: "2026" });
+        await writeFile(`${box.root}.upgrade-result.json`, saved);
         expect(await box.applyByHand(() => true)).toMatchObject({ target: "candidate" });
         await expect(box.result()).rejects.toMatchObject({ code: "ENOENT" });
       } else {
@@ -4037,6 +4045,169 @@ describe("a chosen version that does not open", () => {
       expect(spare).toBe(true);
       await writeFile(join(await box.attempt(), "attempt.json"), JSON.stringify(older));
       await expect(box.recover()).rejects.toThrow(paired);
+    });
+  });
+
+  describe("on the main box of a pair", () => {
+    const waits = '{"acceptingSales":false,"waitingFor":"spare"}';
+    const sells = '{"acceptingSales":true}';
+    const isNew = (container) => container.image === "sha256:app:new";
+    const asks = (args) => args.at(-1).includes("/api/node");
+    const result = async (box) =>
+      JSON.parse(await readFile(`${box.root}.upgrade-result.json`, "utf8"));
+
+    /** Cut while opening, saved with `mark`; each answer takes 100 of the 180 seconds. */
+    async function opensWith(fromNew, fromOld = [], mark = { main: true }, agent) {
+      const box = await cutWhileOpening();
+      const attempt = await box.attempt();
+      for (const state of [join(box.root, "state"), join(attempt, "copies/0")])
+        box.sql(
+          `create table node_membership (id, document); insert into node_membership values
+          (1, '{"body":{"nodes":[{"nodeId":"one","standing":"serving-primary"},
+            {"nodeId":"two","standing":"serving-secondary"}]}}')`,
+          join(state, "venue/venue.db"),
+        );
+      const save = async (more) => {
+        const marker = JSON.stringify({ ...(await box.marker()), ...more });
+        await writeFile(join(attempt, "attempt.json"), marker);
+      };
+      await save(mark);
+      box.docker.opening = () => {};
+      if (agent) box.docker.agentOpening = agent;
+      box.docker.node = (container) => {
+        box.elapse(100_000);
+        const answers = isNew(container) ? fromNew : fromOld;
+        return answers.length > 1 ? answers.shift() : answers[0];
+      };
+      return { ...box, save };
+    }
+
+    it.each([
+      ["the old one reaches it", [waits], sells, "version"],
+      ["the old one waits too", [waits], waits, "spare"],
+      ["its last answer said so", [waits, ""], sells, "version"],
+      ["it said so late", ["", waits], sells, "version"],
+      ["its first answer came after the deadline", ["", "", waits], sells, "version"],
+      ["its print agent failed too", [waits], waits, undefined, hangs],
+    ])("goes back when the new version waits: %s", async (_, answers, old, reason, agent) => {
+      const box = await opensWith(answers, [old], undefined, agent);
+      await box.recover();
+      const [, path] = /path:"([^"]+)"/.exec(box.calls.find(asks).at(-1));
+      const api = new URL("../../../apps/server/src/node-api.ts", import.meta.url);
+      expect(readFileSync(api, "utf8")).toContain(`app.get("${path}"`);
+      expect(box.docker.app).toMatchObject(oldAgain);
+      const saved = await result(box);
+      expect([saved.status, saved.reason]).toEqual(["rolled-back", reason]);
+    });
+
+    it.each([
+      ["the spare answers in time", [waits, sells]],
+      ["it never answers the question", [""]],
+      ["a question was lost as it opened", [waits, "", sells]],
+      ["it waits for something else", ['{"acceptingSales":false,"waitingFor":"bucket"}']],
+    ])("stays on the new version when %s", async (_, answers) => {
+      const box = await opensWith(answers, []);
+      await box.recover();
+      expect(box.docker.app).toMatchObject({ ...opensAgain, starts: 2 });
+      const saved = await result(box);
+      expect([saved.status, saved.reason]).toEqual(["upgraded", undefined]);
+    });
+
+    it("gives a server that hangs no extra minute to answer", async () => {
+      const box = await opensWith([]);
+      Object.assign(box.docker, { opening: hangs, node: () => (box.elapse(20_000), "") });
+      await box.recover();
+      expect(box.calls.filter(asks)).toHaveLength(1);
+    });
+
+    it("looks no further once a box without the mark has opened", async () => {
+      const box = await opensWith([sells], [], {});
+      const from = box.calls.length;
+      await box.recover();
+      const looks = ([verb, , more]) => verb === "inspect" && more === undefined;
+      expect(box.calls.slice(from).filter(looks)).toEqual([]);
+    });
+
+    it.each(["as it opens", "as it stops"])("stays when it writes %s", async (when) => {
+      const box = await opensWith([waits]);
+      const write = () => box.sql(SALE);
+      if (when === "as it opens") box.docker.opening = write;
+      else box.docker.stopping = () => ((box.docker.stopping = () => {}), write());
+      await box.recover();
+      expect(box.docker.app).toMatchObject(opensAgain);
+      expect(box.count("sales")).toBe(2);
+      expect(await result(box)).toMatchObject({ status: "upgraded" });
+    });
+
+    it.each([
+      ["one box", {}, false],
+      ["a spare", { spare: true }, false],
+      ["an older attempt", { unhealthyBefore: undefined }, true],
+    ])("without the mark nothing new is asked, done or saved: %s", async (_, mark, older) => {
+      const box = await opensWith([waits], [waits], mark);
+      const before = await box.marker();
+      const file = join(await box.attempt(), "attempt.json");
+      const from = box.calls.length;
+      let last;
+      // Slow to open, so that the installer looks again after the first wait.
+      if (!older) box.docker.agentOpening = (agent) => (agent.health = "unhealthy");
+      box.docker.down = (args) => {
+        if (args[1] === "print-agent-id") box.docker["print-agent"].health = "healthy";
+        if (args.includes("rm")) last ??= JSON.parse(readFileSync(file, "utf8"));
+        return false;
+      };
+      await box.recover();
+      const steps = box.calls.slice(from).flat();
+      const starts = steps.filter((word) => /^--(no-start|wait|restart=.+)$/.test(word));
+      const [no, always] = ["--restart=no", "--restart=unless-stopped"];
+      const reopened = ["--no-start", always, always];
+      expect(starts).toEqual(
+        older
+          ? [always, always, "--wait"]
+          : ["--no-start", no, always, "--wait", ...reopened, ...reopened],
+      );
+      expect(steps).not.toContain("exec");
+      const finishedAt = expect.any(String);
+      expect(last).toEqual({ ...before, finishedAt });
+      const saved = { ...before.versions, status: "upgraded", finishedAt };
+      expect(await result(box)).toEqual({ ...saved, attemptId: expect.any(String) });
+      expect(box.docker.app).toMatchObject({ ...opensAgain, starts: 2 });
+    });
+
+    it.each([
+      "asking the new version",
+      "closing it",
+      "putting back",
+      "starting the old one",
+      "asking the old one",
+      "cleaning up",
+    ])("ends the same after a power cut while %s", async (moment) => {
+      const mark = { main: true, unhealthyBefore: ["print-agent"] };
+      const box = await opensWith([waits], [waits], mark, hangs);
+      const { docker } = box;
+      const cut = () => (docker.down = () => true);
+      const { node } = docker;
+      const asking = moment.startsWith("asking the new");
+      if (moment.startsWith("asking"))
+        docker.node = (app) => (isNew(app) === asking && cut(), node(app));
+      else if (moment === "closing it") docker.stopping = cut;
+      else if (moment === "cleaning up") docker.down = (args) => args.includes("rm");
+      else docker.down = (args) => args.includes("up") && !isNew(docker.app);
+      await expect(box.recover()).rejects.toThrow("Cannot connect to the Docker daemon");
+      if (moment === "putting back") {
+        await box.save({ phase: "restoring", target: undefined });
+        rmSync(join(box.root, "state/venue/venue.db"));
+      }
+      Object.assign(docker, { down: () => false, stopping: () => {}, node });
+      for (const name of ["app", "print-agent"]) docker[name].running = false;
+      const asked = box.calls.filter(asks).length;
+      await box.recover("offline-recovery");
+      await box.recover();
+      expect(docker.app).toMatchObject(oldAgain);
+      expect(box.count("sales")).toBe(1);
+      expect(await result(box)).toMatchObject({ status: "rolled-back", reason: "spare" });
+      expect(await box.attempts()).toEqual([]);
+      if (moment === "cleaning up") expect(box.calls.filter(asks)).toHaveLength(asked);
     });
   });
 

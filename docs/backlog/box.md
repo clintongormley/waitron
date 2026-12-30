@@ -101,7 +101,9 @@ installation to keep up with security updates."
      system updates to comes inside a Waitron version.
      [Plan](../superpowers/plans/2026-12-30-a-a950-two-boxes.md), in six parts. The first three are
      built: a newer spare can take over from an older main box, the two boxes can tell each other how
-     an upgrade stands, and a spare installs the version its main box names. No main box names one yet.
+     an upgrade stands, and a spare installs the version its main box names. No main box names one
+     yet. Of the fourth, the first of three pieces is built: a main box whose new version waits for
+     a silent spare goes back by itself.
   2. **Update a spare box's system too.** Only the main box offers an update.
 - **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
   upgrades already have.

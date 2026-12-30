@@ -196,10 +196,12 @@ async function decidePermission(box, edit) {
   }
 }
 
-async function wentBack(boxDirectory, version) {
+/** A version that only waited for a silent spare counts for one night: from `nightStart` on. */
+async function wentBack(boxDirectory, version, nightStart = Infinity) {
   // Without a readable result the version is tried once more, which writes it again.
   const last = await readableJson(upgradeResultPath(boxDirectory));
-  return last?.status === "rolled-back" && last.toVersion === version;
+  if (last?.status !== "rolled-back" || last.toVersion !== version) return false;
+  return last.reason !== "spare" || !(Date.parse(last.finishedAt) < nightStart);
 }
 
 const noAnswer = "release-check-unavailable";
@@ -402,7 +404,8 @@ async function checkUpgradeOffer(
   );
   if (!offeredInstall && selected.version) return { status: "offered", version: selected.version };
   if (!offeredInstall) return nothingWaits(selected) ? { status: "none" } : selected;
-  const returned = selected.version && (await wentBack(boxDirectory, selected.version));
+  const returned =
+    selected.version && (await wentBack(boxDirectory, selected.version, window?.startMs));
   if (selected.version) blocked ??= returned ? "version-returned" : selected.reason;
   if (selected.version && window !== undefined && !page) {
     const last = await readableJson(upgradeWaitingPath(boxDirectory));
@@ -510,6 +513,7 @@ export async function recheckOfferedUpgrade(
   let budget;
   try {
     const window = spare ? { endMs: Infinity } : await checkUpgradeWindow(boxDirectory, run, true);
+    if (await wentBack(boxDirectory, target, window.startMs)) throw new Error("version-returned");
     if (serviceDeadline !== undefined) {
       const reserve = 30 * 60_000;
       const service = serviceDeadline - performance.now() - reserve;
@@ -751,7 +755,7 @@ async function clearFinishedOffer(boxDirectory, marker) {
   await recordWaiting(boxDirectory, undefined, undefined);
   const { mode, target, versions, finishedAt, failure, notOpened } = marker;
   if (mode !== "manual" || target !== "candidate" || !finishedAt || failure || notOpened) return;
-  if (versions && (await wentBack(boxDirectory, versions.toVersion)))
+  if (versions && (await wentBack(boxDirectory, versions.toVersion, 0)))
     await fs.rm(upgradeResultPath(boxDirectory), { force: true });
 }
 

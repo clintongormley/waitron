@@ -112,6 +112,18 @@ const stopEverything = (compose, run) =>
     "10",
   ]);
 
+/** What the started Waitron answers to `path`; `undefined` for a refusal or no answer. */
+async function askServer(compose, run, path) {
+  // Ending `docker exec` may leave the script running, so it also ends itself.
+  const script = `setTimeout(()=>process.exit(),8000).unref();require("node:https").get({host:"127.0.0.1",port:Number(process.env.WAITRON_HTTP_PORT||443),path:"${path}",rejectUnauthorized:false},(s)=>{let b="";s.on("data",(c)=>(b+=c)).on("end",()=>{if(s.statusCode===200)process.stdout.write(b)})})`;
+  const args = [...compose, "exec", "-T", "app", "node", "-e", script];
+  try {
+    return JSON.parse((await run("docker", args, undefined, { timeout: 10_000 })).stdout);
+  } catch {
+    return undefined;
+  }
+}
+
 /** The parts Docker does not call healthy; only "stopped" if the server does not run. */
 async function notHealthy(compose, run) {
   const parts = [];
@@ -122,6 +134,22 @@ async function notHealthy(compose, run) {
     if (!state?.Running || state.Health?.Status !== "healthy") parts.push(service);
   }
   return parts;
+}
+
+/** The parts that have not opened at `deadline`; with `main`, "spare" while it waits for that box. */
+async function partsNotOpen(compose, run, deadline, main) {
+  let waits;
+  while (true) {
+    const parts = await notHealthy(compose, run);
+    if (parts.includes("stopped")) return parts;
+    const answer = main ? await askServer(compose, run, "/api/node") : {};
+    if (answer) waits = answer.waitingFor === "spare";
+    // One lost question must decide nothing: a healthy server gets a minute more to answer.
+    const extra = answer || parts.includes("app") ? 0 : 60_000;
+    if (waits) parts.push("spare");
+    if ((answer && parts.length === 0) || performance.now() >= deadline + extra) return parts;
+    await delay(1000);
+  }
 }
 
 function openingSteps(boxDirectory, run, { offline = false, hold, release }) {
@@ -135,7 +163,10 @@ function openingSteps(boxDirectory, run, { offline = false, hold, release }) {
   return {
     resume: reopenWith(),
     start: reopenWith({ wait: false }),
-    async open(images) {
+    /** Asks the version put back what the new one was asked, for as long. */
+    oldWaitsForSpare: async () =>
+      (await partsNotOpen(compose, run, performance.now() + 3 * 60_000, true)).includes("spare"),
+    async open(images, main) {
       await pinImages(boxDirectory, images);
       if (offline) return false;
       release();
@@ -143,16 +174,11 @@ function openingSteps(boxDirectory, run, { offline = false, hold, release }) {
       try {
         // Restarted by Docker, a server that crashed would write an alert, which counts as a change.
         await reopenImages(boxDirectory, images, run, { rules: { app: "no" }, wait: true });
-        return [];
+        if (!main) return [];
       } catch (error) {
         process.stderr.write(`the new version did not open yet: ${error.message}\n`);
       }
-      while (true) {
-        const parts = await notHealthy(compose, run);
-        if (parts.length === 0 || parts.includes("stopped") || performance.now() >= deadline)
-          return parts;
-        await delay(1000);
-      }
+      return partsNotOpen(compose, run, deadline, main);
     },
     async halt() {
       await stopEverything(compose, run);
@@ -252,23 +278,14 @@ async function appIsRunning(compose, run) {
 
 /** Only the failure page's own answer counts; after any other, the box may still sell. */
 export async function showsFailurePage(compose, run) {
-  // Ending `docker exec` may leave the script running, so it also ends itself.
-  const script =
-    'setTimeout(()=>process.exit(),8000).unref();require("node:https").get({host:"127.0.0.1",port:Number(process.env.WAITRON_HTTP_PORT||443),path:"/recovery-api/status",rejectUnauthorized:false},(s)=>{let b="";s.on("data",(c)=>(b+=c)).on("end",()=>{if(s.statusCode===200)process.stdout.write(b)})})';
-  const args = [...compose, "exec", "-T", "app", "node", "-e", script];
-  try {
-    const { stdout } = await run("docker", args, undefined, { timeout: 10_000 });
-    const { level, refused, lastErrorCode } = JSON.parse(stdout);
-    return (
-      level === "recovery" &&
-      refused === false &&
-      typeof lastErrorCode === "string" &&
-      // Another part of Waitron still holds the data.
-      lastErrorCode !== "provisioning.database_holder_stalled"
-    );
-  } catch {
-    return false;
-  }
+  const answer = await askServer(compose, run, "/recovery-api/status");
+  return (
+    answer?.level === "recovery" &&
+    answer.refused === false &&
+    typeof answer.lastErrorCode === "string" &&
+    // Another part of Waitron still holds the data.
+    answer.lastErrorCode !== "provisioning.database_holder_stalled"
+  );
 }
 
 /**
@@ -758,7 +775,7 @@ export async function recoverInstalledUpgrade({
       recorded.phase === "restoring" && recorded.copied
         ? join(directory, "copies", "0")
         : undefined,
-      recorded.spare, // Asking again could leave the box closed.
+      recorded.spare || recorded.main, // Asking again could leave the box closed.
     ));
   let marker;
   try {

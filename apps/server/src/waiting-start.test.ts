@@ -248,6 +248,7 @@ describe("the waiting start", () => {
       term: 3,
       standing: "serving-primary",
       acceptingSales: false,
+      waitingFor: "spare",
       environment: "preproduction",
     });
     const health = await h.app().request("/health");
@@ -274,6 +275,18 @@ describe("the waiting start", () => {
     const page = await h.app().request("/legal/declaration");
     expect(page.status).toBe(404);
     expect(await page.text()).toContain(DECLARATION_PAGE_WORDS.en.noneTitle);
+    await h.waiting.server.close();
+  });
+
+  const rows = CHART.body.nodes.map((row) => ({ ...row, standing: "sell-only" as const }));
+  const newer = { ...CHART, body: { ...CHART.body, nodes: rows } };
+  it.each<[string, Partial<WaitingStartDeps>]>([
+    ["no box keeps it waiting", { waitingOn: [] }],
+    ["its own list says it was replaced", { readMembership: () => Promise.resolve(newer) }],
+  ])("does not say that it waits for its spare when %s", async (_, deps) => {
+    const h = harness(undefined, deps);
+    const node = await h.app().request("/api/node");
+    expect(await node.json()).not.toHaveProperty("waitingFor");
     await h.waiting.server.close();
   });
 
