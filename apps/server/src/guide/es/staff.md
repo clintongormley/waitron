@@ -475,6 +475,8 @@ Si ves cero minutos trabajados, consulta **Avisos** antes de preguntar por una a
 
 ## Aprobar los días terminados {#approve-hours}
 
+Antes de aprobar una solicitud, compara **Pide**, **Fichado** y **Cuadrante**. Revisa los descansos debajo de cada turno. Si la entrada y la salida coinciden, un descanso distinto puede explicar la diferencia de horas.
+
 En tu caja, abre **Más** y elige **Horas por aprobar** o **Por aprobar**. El número indica las solicitudes, los
 desacuerdos y los días terminados que puedes atender desde la caja. En la sección **En desacuerdo**,
 compara el cambio del responsable con la respuesta de la persona. Para cambiar las horas, pulsa

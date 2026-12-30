@@ -1,3 +1,7 @@
+import { approvalComparison, requestDay } from "./attendance-comparison.js";
+import { publishedShifts } from "./schedule-reads.js";
+import { nextDate } from "./record-dates.js";
+import type { RotaShift } from "./attendance-contract.js";
 import { savedTipAssignments } from "./tip-assignments.js";
 import { departments, type Transaction } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
@@ -129,6 +133,39 @@ export async function readAttendanceManagerQueue(
     }
   }
   finishedDays.sort((a, b) => b.date.localeCompare(a.date) || a.personId.localeCompare(b.personId));
+  const dates = [...items.map(requestDay), ...finishedDays.map((day) => day.date)].sort();
+  if (dates.length) {
+    const planned = new Map<string, RotaShift[]>();
+    for (const { personId, shift } of await publishedShifts(
+      tx,
+      { from: dates[0]!, to: nextDate(dates.at(-1)!) },
+      null,
+    )) {
+      const { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes } = shift;
+      const key =
+        personId + "/" + entryDate({ eventAt: startsAt, offsetMinutes: startsOffsetMinutes });
+      const shifts = planned.get(key) ?? [];
+      shifts.push({ startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes });
+      planned.set(key, shifts);
+    }
+    for (const item of items) {
+      const rota = planned.get(item.personId + "/" + requestDay(item)) ?? [];
+      item.comparison = approvalComparison(
+        item,
+        entriesByPerson.get(item.personId)!,
+        rota,
+        totalsOptions?.paidBreakPolicy ?? null,
+      );
+    }
+    for (const day of finishedDays) {
+      const rota = planned.get(day.personId + "/" + day.date);
+      if (rota)
+        day.plannedMinutes = rota.reduce(
+          (sum, s) => sum + (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 60000,
+          0,
+        );
+    }
+  }
   return { items, finishedDays };
 }
 

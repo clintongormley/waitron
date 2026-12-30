@@ -450,6 +450,8 @@ If you see zero worked minutes, check **Flags** before you follow up. A shift st
 
 ## Approve finished days {#approve-hours}
 
+Before you approve a request, compare **Asks for**, **Clocked** and **Rota**. Check the breaks under each shift. If the times look the same, a different break can explain the change in hours.
+
 On your till, open **More** and choose **Hours to approve** or **To approve**. The number shows how many requests, disputes
 and finished days you can act on from the till. Under **Disputed**, compare the manager’s change
 with the worker’s reply. To change hours, choose **Edit** on a request or dispute, or open a row under

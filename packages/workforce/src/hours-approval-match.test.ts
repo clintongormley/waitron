@@ -110,5 +110,20 @@ it("matches every request the queue read lists against its own day read", async 
       day.items.find(({ id }) => id === item.id),
     );
     expect(currentItem(day, item)).toBeDefined();
+    if (item.status === "disputed")
+      expect(item.comparison).toMatchObject({
+        requested: { minutes: [390] },
+        clocked: { minutes: [480] },
+        worker: { minutes: [480] },
+      });
+    day.rotaShifts = [
+      {
+        startsAt: "2026-01-05T09:00:00Z",
+        endsAt: "2026-01-05T15:00:00Z",
+        startsOffsetMinutes: 0,
+        endsOffsetMinutes: 0,
+      },
+    ];
+    expect(currentItem(day, item)).toBeUndefined();
   }
 });

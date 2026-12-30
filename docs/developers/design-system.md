@@ -634,6 +634,10 @@ that supplies the address opens the editor and handles its history. On the dashb
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
 above the first group’s rows.
 
+Pass the hours approval queue each request’s `comparison` from the box. Its `minutes` values
+follow the completed shifts in time order and include the venue’s paid break allowance.
+The dashboard marks a dispute with a warning lozenge. The till uses its section heading.
+
 On My hours, draw the inline panel with `firstReadNotice` in the `read-error` slot of
 `workforce-hours-view`. For a refused retry after Questions closes, pass `"refusal"` as the
 third argument to `ListRefusalActions.render`. Position the message absolutely in that slot,

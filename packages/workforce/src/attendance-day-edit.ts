@@ -1,3 +1,4 @@
+import type { TimeEntryRecord } from "./projection.js";
 import type { AttendanceChange, AttendanceDayView } from "./attendance-contract.js";
 import { effectiveClockEntries, originalEntry } from "./effective-entries.js";
 import { projectWorkSessions } from "./projection.js";
@@ -62,39 +63,44 @@ export function dayEditorRows(view: AttendanceDayView, requested: AttendanceChan
 
 export function previewDayMinutes(view: AttendanceDayView, changes: AttendanceChange[]): number {
   const entries = view.record.entries.map(({ entry }) => entry);
+  return projectWorkSessions(
+    previewEntries(view.personId, entries, changes),
+    view.paidBreakPolicy,
+  ).reduce((total, session) => total + session.workedMinutes, 0);
+}
+
+export function previewEntries(
+  personId: string,
+  entries: TimeEntryRecord[],
+  changes: AttendanceChange[],
+) {
   const byId = new Map(entries.map((entry) => [entry.entryId, entry]));
   const effective = new Map(effectiveClockEntries(entries).map((entry) => [entry.entryId, entry]));
-  const candidate = changes.flatMap<(typeof entries)[number]>(
-    ({ target, at, offsetMinutes }, sequenceNo) => {
-      if ("missingKind" in target)
-        return [
+  return changes.flatMap<(typeof entries)[number]>(({ target, at, offsetMinutes }, sequenceNo) => {
+    if ("missingKind" in target)
+      return [
+        {
+          personId,
+          entryId: `added-${sequenceNo}`,
+          entryKind: target.missingKind,
+          nodeId: "",
+          sequenceNo,
+          recordedAt: at,
+          eventAt: at,
+          offsetMinutes,
+        },
+      ];
+    const entry = effective.get(target.entryId);
+    return entry
+      ? [
           {
-            personId: view.personId,
-            entryId: `added-${sequenceNo}`,
-            entryKind: target.missingKind,
-            nodeId: "",
-            sequenceNo,
-            recordedAt: at,
+            ...entry,
+            correctsEntryId: null,
             eventAt: at,
             offsetMinutes,
+            extension: originalEntry(entry, byId).extension,
           },
-        ];
-      const entry = effective.get(target.entryId);
-      return entry
-        ? [
-            {
-              ...entry,
-              correctsEntryId: null,
-              eventAt: at,
-              offsetMinutes,
-              extension: originalEntry(entry, byId).extension,
-            },
-          ]
-        : [];
-    },
-  );
-  return projectWorkSessions(candidate, view.paidBreakPolicy).reduce(
-    (total, session) => total + session.workedMinutes,
-    0,
-  );
+        ]
+      : [];
+  });
 }

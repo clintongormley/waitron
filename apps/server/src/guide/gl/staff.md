@@ -273,6 +273,8 @@ Se ves cero minutos traballados, consulta **Avisos** antes de preguntar por unha
 
 ## Aproba as xornadas rematadas {#approve-hours}
 
+Antes de aprobar unha solicitude, compara **Pide**, **Fichado** e **Previsto**. Revisa os descansos debaixo de cada quenda. Se a entrada e a saída coinciden, un descanso distinto pode explicar a diferenza de horas.
+
 No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprobar**. O número indica cantas solicitudes, desacordos e xornadas rematadas podes atender desde o punto de venda. En **En desacordo**, compara o cambio do responsable coa resposta da persoa traballadora. Para cambiar as horas, escolle **Edita** nunha solicitude ou nun desacordo ou abre unha fila en **Xornadas rematadas**.
 
 Usa **Engade un descanso** dentro da quenda ou **Engade unha quenda** baixo a lista. Se un descanso non ten fin antes da saída da quenda, enche **Fin do descanso**. Unha hora con **(+1)** pertence ao día seguinte. Podes cambiar a data na mesma fila. Revisa o total novo, escribe o **Motivo** e escolle **Garda e envía a** seguido do nome da persoa.

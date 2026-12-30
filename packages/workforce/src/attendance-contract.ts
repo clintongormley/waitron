@@ -57,7 +57,17 @@ export interface AttendanceResponseReceipt {
   entryIds: string[];
   createdAt: string;
 }
+export interface ApprovalHours {
+  times: FinishedAttendanceDay["times"];
+  minutes: number[];
+}
 export interface CorrectionItem {
+  comparison?: {
+    clocked: ApprovalHours;
+    requested: ApprovalHours;
+    worker?: ApprovalHours;
+    rota: RotaShift[];
+  };
   proposedTips?: TipEdit["changes"][];
   tipDepartmentNames?: string[];
   tipDepartment?: string | null;
@@ -153,6 +163,7 @@ export interface AttendanceDayApprovalTarget {
   digest: string;
 }
 export interface FinishedAttendanceDay extends AttendanceDayApprovalTarget {
+  plannedMinutes?: number;
   workedMinutes?: number;
   breakMinutes?: number;
   times: { kind: ClockEntryKind; at: string; offsetMinutes: number; automatic: boolean }[];

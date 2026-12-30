@@ -32,6 +32,22 @@ afterEach(cleanup);
 
 const other = { personId: "worker", date: "2026-10-13", digest: "A".repeat(64) };
 const own = { personId: "p1", date: "2026-10-12", digest: "B".repeat(64) };
+const times = [
+  { kind: "in", at: "2026-10-13T08:00:00.000Z", offsetMinutes: 120, automatic: false },
+  { kind: "out", at: "2026-10-13T15:00:00.000Z", offsetMinutes: 120, automatic: true },
+] as const;
+const comparison = {
+  clocked: { times: [times[0], { ...times[1], automatic: false }], minutes: [420] },
+  requested: {
+    times: [times[0], { ...times[1], automatic: false, at: "2026-10-13T16:00:00Z" }],
+    minutes: [480],
+  },
+  worker: {
+    times: [times[0], { ...times[1], automatic: false, at: "2026-10-13T23:15:00Z" }],
+    minutes: [915],
+  },
+  rota: [],
+};
 const requested = attendanceItem({
   id: "request",
   date: other.date,
@@ -43,6 +59,7 @@ const requested = attendanceItem({
 });
 const disputed = attendanceItem({
   id: "disputed",
+  comparison,
   date: other.date,
   status: "disputed",
   workerVersion: { changes: requested.changes },
@@ -57,10 +74,6 @@ const disputed = attendanceItem({
     }),
   ],
 });
-const times = [
-  { kind: "in", at: "2026-10-13T08:00:00.000Z", offsetMinutes: 120, automatic: false },
-  { kind: "out", at: "2026-10-13T15:00:00.000Z", offsetMinutes: 120, automatic: true },
-] as const;
 const lookups = (canSelfApprove = false): AttendanceLookups => ({
   viewer: { personId: "p1", canSelfApprove },
   people: [
@@ -204,13 +217,20 @@ it("identifies the automatic time as the old time on a request", async () => {
         changes: [
           { target: { entryId: "original-out" }, at: "2026-10-13T21:15:00Z", offsetMinutes: 120 },
         ],
+        comparison: {
+          ...comparison,
+          clocked: {
+            times: [times[0], { ...times[1], at: "2026-10-13T21:48:00Z" }],
+            minutes: [828],
+          },
+        },
         history: [attendanceEntry({ entryId: "original-out", eventAt: "2026-10-13T21:48:00Z" })],
       },
     ],
     finishedDays: [],
   });
   const card = root.querySelector("article")!;
-  const change = card.querySelector("p")!;
+  const change = card.querySelectorAll("dd")[1]!.querySelector("p")!;
   const note = change.querySelector("span")!;
   expect(note.textContent).toContain("(23:48 added by Waitron)");
   expect(getComputedStyle(note).color).toBe(getComputedStyle(change).color);
@@ -228,19 +248,22 @@ it("labels each side of a dispute with the person who gave that time", async () 
   });
   const [ownCard, colleagueCard, unknownCard] = root.querySelectorAll("article");
   expect([...ownCard!.querySelectorAll("dt")].map((label) => label.textContent?.trim())).toEqual([
-    "You changed",
+    "Clocked",
+    "You proposed",
     "Javier says",
+    "Rota",
   ]);
-  expect(colleagueCard!.querySelector("dt")?.textContent?.trim()).toBe("Ana changed");
-  expect(unknownCard!.querySelector("dt")?.textContent?.trim()).toBe("Manager’s change");
-  const change = ownCard!.querySelector<HTMLParagraphElement>("dd p")!;
-  expect(change.innerText).toBe("clock-out 17:00 → 18:00");
-  const times = change.querySelector("span")!;
-  expect(getComputedStyle(times).fontWeight).toBe(getComputedStyle(change).fontWeight);
-  expect(ownCard!.querySelectorAll("dd")[1]!.textContent?.trim()).toMatch(
-    /^Wed,? 14 Oct 01:15: “I closed the bar\.”$/,
-  );
-  expect(ownCard!.textContent).toContain("Both versions stay on the record.");
+  expect(colleagueCard!.querySelectorAll("dt")[1]?.textContent?.trim()).toBe("Ana proposed");
+  expect(unknownCard!.querySelectorAll("dt")[1]?.textContent?.trim()).toBe("A manager proposed");
+  const [clock, proposal, worker, rota] = ownCard!.querySelectorAll("dd");
+  expect(clock!.textContent).toContain("10:00–17:00 · 7 h");
+  expect(proposal!.querySelector("p")!.innerText).toBe("10:00–18:00");
+  expect(proposal!.querySelector("strong")).toBeNull();
+  expect(proposal!.textContent).toContain(`“${disputed.reason}”`);
+  expect(worker!.textContent).toContain("10:00–01:15 (+1) · 15 h 15 min");
+  expect(worker!.textContent).toContain("“I closed the bar.”");
+  expect(rota!.textContent).toBe("No shift");
+  expect(ownCard!.textContent).not.toContain("Both versions stay on the record.");
   expect(root.querySelector("#disputed")?.textContent).toBe("Disputed · 3");
 });
 
@@ -373,12 +396,14 @@ it.each([
       expect(names.map(lineCount)).toEqual([1, 1]);
       const days = [...root.querySelectorAll(".finished .day-facts > span:not(.spoken-duration)")];
       expect(new Set(days.map((day) => day.getBoundingClientRect().left)).size).toBe(1);
-      const labels = [...root.querySelectorAll(".dispute dt")];
+      const labels = [...root.querySelectorAll("article dt")];
       expect(labels.map((label) => label.textContent!.trim())).toEqual([
-        "Administrator changed",
+        "Clocked",
+        "Administrator proposed",
         "Lucia says",
+        "Rota",
       ]);
-      expect(labels.map(lineCount)).toEqual([1, 1]);
+      expect(labels.map(lineCount)).toEqual([1, 1, 1, 1]);
     } finally {
       await page.viewport(size.width, size.height);
     }
@@ -623,7 +648,7 @@ it("speaks Spanish when the app's locale is Spanish", async () => {
     es("hours.approve_all", { count: "1" }),
   );
   expect(root.textContent).toContain(es("hours.dispute_worker_says", { name: "Javier" }));
-  expect(root.textContent).toContain(es("hours.both_versions"));
+  expect(root.textContent).toContain(es("hours.manager_proposed"));
   expect(root.textContent).toContain(es("hours.cannot_approve_own"));
   expect(root.querySelector("[data-worked] .spoken-duration")?.textContent).toBe(
     formatDuration(420 * 60_000, "es-ES"),
@@ -646,6 +671,13 @@ it("names added times, unknown entries and unknown people plainly", async () => 
     items: [
       attendanceItem({
         id: "missing",
+        comparison: {
+          ...comparison,
+          requested: {
+            times: [{ ...times[0], kind: "break_start", at: "2026-10-13T10:00:00Z" }],
+            minutes: [],
+          },
+        },
         personId: "stranger",
         status: "waiting-manager",
         changes: [
@@ -657,7 +689,7 @@ it("names added times, unknown entries and unknown people plainly", async () => 
           { target: { entryId: "unknown" }, at: "2026-10-13T11:00:00Z", offsetMinutes: 120 },
         ],
       }),
-      { ...disputed, workerVersion: undefined },
+      { ...disputed, workerVersion: undefined, comparison: { ...comparison, worker: undefined } },
       { ...disputed, id: "silent", responseEntryIds: [] },
     ],
     finishedDays: [
@@ -668,11 +700,13 @@ it("names added times, unknown entries and unknown people plainly", async () => 
   expect(request!.querySelector("header strong")?.textContent).toBe("stranger");
   expect(request!.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-13");
   expect([...request!.querySelectorAll("p")].slice(0, 2).map((p) => p.innerText)).toEqual([
-    "Break start 12:00",
+    "Break started 12:00",
     "Time 13:00",
   ]);
-  expect(dispute!.querySelectorAll("dd")[1]!.textContent?.trim()).toBe("“I closed the bar.”");
-  expect(silent!.querySelectorAll("dd")[1]!.textContent?.trim()).toMatch(/^Wed,? 14 Oct 01:15$/);
+  expect(dispute!.querySelectorAll("dd")[2]!.textContent?.trim()).toBe("“I closed the bar.”");
+  expect(silent!.querySelectorAll("dd")[2]!.textContent?.trim()).toBe(
+    "10:00–01:15 (+1) · 15 h 15 min",
+  );
   expect(root.querySelector(".day-facts small")).toBeNull();
 });
 
@@ -1028,7 +1062,59 @@ it("shows the requested departments once alongside the forgotten clock-in", asyn
     ],
   };
   const { root } = await mount({ items: [item], finishedDays: [] });
-  const lines = [...root.querySelectorAll("article p")].map((p) => p.textContent);
-  expect(lines[0]).toContain(" · Bar, Deli");
-  expect(lines[1]).not.toContain("Deli");
+  expect(root.querySelector("article dt:last-of-type")?.closest("dl")?.textContent).toContain(
+    "Department",
+  );
+  expect(root.querySelector("article")?.textContent?.match(/Bar, Deli/g)).toEqual(["Bar, Deli"]);
 });
+
+it.each([true, false])(
+  "shows a break change beside the clock and rota (dashboard: %s)",
+  async (dashboard) => {
+    const pause = { ...times[0], kind: "break_start" as const, at: "2026-10-13T10:00:00Z" };
+    const resume = { ...pause, kind: "break_end" as const, at: "2026-10-13T10:30:00Z" };
+    const clocked = { times: [times[0], pause, resume, times[1]], minutes: [390] };
+    const asked = {
+      times: [
+        times[0],
+        pause,
+        { ...resume, at: "2026-10-13T10:15:00Z" },
+        { ...times[1], automatic: false },
+      ],
+      minutes: [415],
+    };
+    const comparison = {
+      clocked,
+      requested: asked,
+      worker: clocked,
+      rota: [
+        {
+          startsAt: "2026-10-13T08:30:00Z",
+          startsOffsetMinutes: 120,
+          endsAt: "2026-10-13T15:15:00Z",
+          endsOffsetMinutes: 120,
+        },
+      ],
+    };
+    const { root } = await mount(
+      {
+        items: [
+          { ...requested, comparison },
+          { ...disputed, comparison },
+        ],
+        finishedDays: [],
+      },
+      { dashboard },
+    );
+    const [ask, dispute] = root.querySelectorAll("article");
+    const rows = [...ask!.querySelectorAll("dd")].map((row) => row.textContent);
+    expect(rows[0]).toContain("10:00–17:00 · 6 h 55 min");
+    expect(rows[0]).toContain("Break 12:00–12:15");
+    expect(rows[1]).toContain("Break 12:00–12:30");
+    expect(rows[1]).toContain("17:00 added by Waitron");
+    expect(rows[2]).toContain("10:30–17:15");
+    expect(dispute!.querySelector('wt-lozenge[tone="warning"]') !== null).toBe(dashboard);
+    expect(dispute!.textContent).toContain(disputed.reason);
+    expect(dispute!.textContent).toContain("I closed the bar.");
+  },
+);

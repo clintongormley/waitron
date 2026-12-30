@@ -730,6 +730,10 @@ it("reads the day's rota shifts, leaving out another day's, and has none on a da
       endsOffsetMinutes: 60,
     },
   ]);
+  const { end } = await shift();
+  expect((await queue()).finishedDays[0]?.plannedMinutes).toBe(390);
+  await request(end);
+  expect((await queue()).items[0]?.comparison?.rota).toEqual((await day()).rotaShifts);
   expect(await day("2026-01-07")).not.toHaveProperty("rotaShifts");
 });
 
@@ -1023,4 +1027,48 @@ it("lists a manager's proposal by the time of its earliest entry, not that time'
   }));
   const { prompts } = projectAttendanceInboxWork(personId, recorded, inputs);
   expect(prompts.map((p) => p.id)).toEqual([proposed.entryIds[0], question!.id]);
+});
+
+it("compares a break-only request across split shifts with a paid break and overnight finish", async () => {
+  for (const [kind, at] of [
+    ["clockIn", "05T09:00"],
+    ["clockOut", "05T12:00"],
+    ["clockIn", "05T18:00"],
+    ["breakStart", "05T21:00"],
+    ["breakEnd", "05T21:30"],
+    ["clockOut", "06T01:00"],
+  ] as const)
+    await run((tx) =>
+      backend[kind](tx, {
+        nodeId,
+        personId,
+        at: `2026-01-${at}:00Z`,
+        offsetMinutes: 0,
+        origin,
+      }),
+    );
+  const end = (await readRecordedEntries(suite.db, { personId })).find(
+    (e) => e.entryKind === "break_end",
+  )!;
+  await request(end.entryId, "2026-01-05T21:20:00Z");
+  const { items } = await run((tx) =>
+    api.readAttendanceManagerQueue(tx, {
+      paidBreakPolicy: { thresholdMinutes: 360, allowanceMinutes: 15, splitGapMinutes: 60 },
+    }),
+  );
+  expect(items[0]?.comparison).toMatchObject({
+    clocked: { minutes: [180, 405] },
+    requested: { minutes: [180, 415] },
+    rota: [],
+  });
+  const facts = items[0]!.comparison!;
+  expect(facts.requested.times.map((t) => t.at.slice(8, 16))).toEqual([
+    "05T09:00",
+    "05T12:00",
+    "05T18:00",
+    "05T21:00",
+    "05T21:20",
+    "06T01:00",
+  ]);
+  expect(facts.clocked.times[4]?.at).toContain("21:30");
 });
