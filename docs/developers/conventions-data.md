@@ -1432,23 +1432,33 @@ and of the limits only the split table's.
 
 _2026-12-29 (A2614):_ once the correction that brought a payment's receipt to zero has come back,
 an open bill takes off what the payment took less what the old box refunded of it
-(`refundedByReplacedBoxSql` with `refundCameBackAt`). A refund counts once it is completed and came
-back, whenever the payment went on the bill. One already in the last copy does not: the bill counted
-it before the switch.
+(`refundedByReplacedBoxSql` with `refundCameBackAt`), and Bills shows the same. A refund counts once
+it is completed: from when it came back or, where it came back waiting, from when it completed here,
+whenever the payment went on the bill. One already completed in the last copy does not: the bill
+counted it before the switch. Nor does one a correction filed here already counts.
 
 Limits, for a €15.00 bill on the spare with a €10.00 booking payment on it:
 
 - The old box kept the €10.00 and the bill is still open: €5.00 is asked, and the bill then stays
-  open with nothing to pay. Print files €15.00, which is right.
+  open with nothing to pay. Print files €15.00, which is right, but the bill never finishes: Pay and
+  Bills say €0.00 is owed, Finish table is refused (`party.bill_outstanding`), and Reopen bill makes
+  Pay ask €10.00 again while Bills still says €0.00. With €4.00 given back and €6.00 kept, €9.00 is
+  asked, and Reopen bill then asks €6.00.
 - The old box kept the €10.00 and the bill was already closed: €5.00 stands filed for a €15.00 meal,
   and nobody is told.
 - The old box gave the €10.00 back and has not yet filed the correction, as with a reopened bill it
-  has not closed: €5.00 is asked until the correction comes back.
-- The bill stays open across a planned switch back to the old box: €5.00 is asked again there, and
-  after a later switch to the spare (run with the switches added by hand).
+  has not closed: €5.00 is asked until the correction comes back. Where staff take the €5.00 first,
+  the bill closes, and €5.00 stays filed for the €15.00 meal.
+- A card deposit paid on the bill itself, given back by the old box when the spare's bill is already
+  closed: €5.00 stands filed for a €15.00 meal, and nobody is told.
+- The spare's payment check finds the €10.00 card refund at the provider before the old box's records
+  come back: it counts as the spare's own and €5.00 is asked. The "refund found" alert speaks.
+
+A planned switch back to the old box with the bill still open, and a later switch to the spare, go on
+asking €15.00 (run with the switches added by hand).
 
 Guards: `packages/db/src/correctives-of.test.ts` and `apps/server/src/return-deposit-refund.test.ts`,
-weaker than the rule: named cases only, and of the limits only the first.
+weaker than the rule: named cases only, and of the limits only the first, up to Print.
 
 ## A quantity counts whole thousandths and a rate whole basis points, and neither is the money scale
 

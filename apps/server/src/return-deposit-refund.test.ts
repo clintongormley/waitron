@@ -7,7 +7,9 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { raiseAdvancesElsewhere } from "./bill-refund-alerts.js";
+import { readFindBill } from "./find-bill-bills.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
@@ -308,6 +310,9 @@ it.each<[string, (at: Booked) => Promise<unknown>, asks: string, before?: true]>
       overpaid: "0.00",
       payments: [{ left, givenBack: act === discounted ? "4.00" : "0.00" }],
     });
+    expect(await inTx(now.venue, (tx) => readFindBill(tx, billId))).toMatchObject({
+      stillOwed: asks,
+    });
     await settled.pay(billId, "cash", asks);
     const kept = how.includes("kept");
     expect(billOf(billId).status).toBe(kept ? "open" : "settled");
@@ -323,7 +328,51 @@ it.each<[string, (at: Booked) => Promise<unknown>, asks: string, before?: true]>
   },
 );
 
-it.each(["the old box, before the last copy", "this box"])(
+/** The old box asks for `back` of a card deposit and hears no answer, which goes through. Both boxes
+ * then learn of it, the old one keeps the rest as a tip and closes, and its records are back. */
+async function unheardRefund(back: string, tip: string, before = false) {
+  const old = await provisionOldBox(main.db);
+  const billId = await on(old).advances.seated("Small plate", "Small plate", "Small plate");
+  const mia = await on(old).advances.cardDeposit(billId, "10.00", "reader");
+  const refund = async () => {
+    old.venue.card.scriptNextRefund({ made: "completed", answer: "throw" });
+    await emptied({ old, billId, mia, other: "" }, billId, back, "0.00");
+  };
+  if (before) await refund();
+  const now = await takeOverOnCopy(old);
+  if (!before) {
+    await justBefore(refund);
+    await answerNotPaid(now, billId);
+  }
+  await returnedTo(now, old);
+  for (const { venue } of [now, old])
+    await recoverTenderRefunds({
+      ...venue,
+      admission: testTradingAdmission(),
+      refundProviderFor: async () => venue.card,
+    });
+  if (tip !== "0.00") on(old).ok(await keepAsTip(old, billId, tip));
+  expect((await pressClose(old.venue, old.venue.cookie, billId)).status).toBe(200);
+  await returnedTo(now, old);
+  return on(now).onAdvance.balance(billId);
+}
+
+it.each([
+  ["10.00", "0.00", "15.00"],
+  ["4.00", "6.00", "9.00"],
+])(
+  "counts %s given back to a card just before the switch, which completed only here",
+  async (back, tip, asks) => expect((await unheardRefund(back, tip)).outstanding).toBe(asks),
+);
+
+it("counts once a card refund the last copy held waiting, its correction here not filed", async () =>
+  expect((await unheardRefund("10.00", "0.00", true)).payments).toMatchObject([
+    { left: "0.00", givenBack: "0.00" },
+    { applied: "5.00" },
+  ]));
+
+const SLOW = "the old box, before the last copy, with this box's clock a minute behind,";
+it.each(["the old box, before the last copy,", SLOW, "this box"])(
   "still counts the 6.00 left of a payment once %s gave 4.00 of it back",
   async (by) => {
     const old = await provisionOldBox(main.db);
@@ -334,7 +383,9 @@ it.each(["the old box, before the last copy", "this box"])(
     const giveBack = async (box: AdvanceVenue) =>
       on(box).advances.giveBack(await on(box).receipts.ownSale(billId), "9.00");
     if (by !== "this box") await giveBack(old);
-    const now = await takeOverOnCopy(old);
+    const copied = async () => void (now = await takeOverOnCopy(old));
+    let now!: AdvanceVenue;
+    await (by === SLOW ? justBefore(copied) : copied());
     const { db, cfg, adminId } = now.venue;
     if (by === "this box") await giveBack(now);
     const [was, is] = [old.venue.cfg.nodeId, cfg.nodeId];
@@ -346,7 +397,7 @@ it.each(["the old box, before the last copy", "this box"])(
     await on(now).reopen(billId);
     expect(await on(now).onAdvance.balance(billId)).toMatchObject({
       outstanding: "0.00",
-      payments: [{ left: "6.00" }, { applied: "5.00" }],
+      payments: [{ left: "6.00", givenBack: "0.00" }, { applied: "5.00" }],
     });
   },
 );
