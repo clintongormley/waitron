@@ -4292,12 +4292,10 @@ describe("dashboard-app", () => {
       async (enabled) => {
         history.replaceState(null, "", "/staff");
         const api = stubApi({
-          getMe: vi
-            .fn()
-            .mockResolvedValue({
-              ...venueViewer(["person.manage"]),
-              modules: enabled ? ["staffing"] : [],
-            }),
+          getMe: vi.fn().mockResolvedValue({
+            ...venueViewer(["person.manage"]),
+            modules: enabled ? ["staffing"] : [],
+          }),
           listStaff: vi.fn().mockResolvedValue(people),
         });
         const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
