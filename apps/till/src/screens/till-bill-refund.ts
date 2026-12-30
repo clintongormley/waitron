@@ -504,11 +504,9 @@ export class BillRefunds {
     if (
       excess !== null &&
       order?.surface === "table" &&
-      this.actions.partyBills.some((bill) => bill.workingOrderId === order.billId && bill.reopened)
-    ) {
-      const going = this.actions.copiedBills.goOn(order.billId, "table", current);
-      if (going !== true && !(await going)) return;
-    }
+      !(await this.#asked(order.billId, current))
+    )
+      return;
     const open = await this.app.openPay(order, current);
     const now = open === null ? null : this.app.billPayingNow(open.id);
     if (now === null) {
@@ -610,8 +608,16 @@ export class BillRefunds {
     await focusAfterRefundView(this.app.element, "refund-ack", refundId);
   }
 
-  onBillRefund(event: Event): void {
+  #asked(billId: string, current: () => boolean): boolean | Promise<boolean> {
+    const { partyBills, copiedBills } = this.actions;
+    const reopened = partyBills.some((bill) => bill.workingOrderId === billId && bill.reopened);
+    return !reopened || copiedBills.goOn(billId, "table", current);
+  }
+
+  async onBillRefund(event: Event): Promise<void> {
     const { paymentId } = (event as CustomEvent<{ paymentId: string }>).detail;
+    const { id, billId } = this.app.billPaying!;
+    if (!(await this.#asked(billId, () => this.app.billPaying?.id === id))) return;
     const open = this.app.billPaying!;
     if (open.balance?.cancelled) this.app.billPaying = { ...open, refunded: null };
     this.#refundPayment(
