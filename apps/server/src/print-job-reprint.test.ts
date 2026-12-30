@@ -938,6 +938,16 @@ describe("the print queue's resend to another printer", () => {
       expect(await jobRow(id)).toMatchObject({ status: "failed", lastError: "print_job.moved" });
   });
 
+  it("keeps the original bytes on a first delivery retried on its own printer", async () => {
+    const id = await kitchenTicket(at80);
+    await setJob(id, exhausted);
+    const original = await jobRow(id);
+    const response = await resend(id);
+    expect(response.status).toBe(202);
+    const { jobId } = (await response.json()) as { jobId: string };
+    expect((await jobRow(jobId)).payload).toEqual(original.payload);
+  });
+
   it("dates each finished copy on the original and a narrower printer", async () => {
     const id = await kitchenTicket(at80);
     const original = await jobRow(id);
