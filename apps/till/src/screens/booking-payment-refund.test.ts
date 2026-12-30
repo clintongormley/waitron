@@ -570,7 +570,7 @@ describe("in the payments of an unpaid bill", () => {
       },
       payments: [
         booked({ refundableWithoutOwing: "0.00" }),
-        cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
+        cardPaymentOf({ id: "phone", entry: "online", applied: "20.00" }),
       ],
     });
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-give-back]"))).toContain("€20.00");
@@ -582,29 +582,24 @@ describe("in the payments of an unpaid bill", () => {
       status: state,
       total: "24.00",
       received: "30.00",
-      outstanding: "14.00",
-      overpaid: "20.00",
+      outstanding: "-6.00",
+      overpaid: "6.00",
       refundDestinations: {
         keptTip: [],
         overpaid: [
-          { method: "card", paymentId: "phone", maximum: "20.00", available: true, reason: null },
+          { method: "card", paymentId: "phone", maximum: "6.00", available: true, reason: null },
         ],
       },
       payments: [
         booked({ refundableWithoutOwing: "0.00" }),
-        cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
+        cardPaymentOf({ id: "phone", entry: "online", applied: "20.00" }),
       ],
     });
     const root = tableOrder(el).shadowRoot!;
-    expect.soft(text(root.querySelector("[data-bill-received]"))).toContain("€10.00");
-    expect.soft(root.querySelector("[data-keep-as-tip]")).toBeNull();
-    expect(text(root.querySelector('[data-foot="pay"]'))).toContain("€14.00");
-    expect(text(root.querySelector("[data-bill-totals]"))).toContain("Still to pay");
-    expect(text(root.querySelector("[data-bill-totals]"))).toContain("€14.00");
-    expect(text(root.querySelector(".bill-order-totals"))).toContain(
-      "Phone payment for sold-out dishes",
-    );
-    expect(text(root.querySelector("[data-give-back]"))).toContain("€20.00");
+    expect(text(root.querySelector("[data-bill-received]"))).toContain("€30.00");
+    expect(text(root.querySelector("[data-bill-totals]"))).not.toContain("Still to pay");
+    expect(text(root.querySelector("[data-last]"))).toContain("€6.00");
+    expect(text(root.querySelector("[data-give-back]"))).toContain("€6.00");
   });
 
   it("opens Refund on its own receipt", async () => {

@@ -464,7 +464,6 @@ export const galicianOrderEntry = {
   "table.flag_kept": "Queda no pedido ata que se poida enviar",
   "table.flag_sold_out": "{dish} esgotouse despois de engadilo.",
   "table.foot_send": "Envía {n}",
-  "table.sold_out_phone": "Pagamento co móbil de pratos esgotados",
   "table.give_back": "Devolve {amount}",
   "table.group_change_timing": "Cambia cando se envían estes pratos",
   "table.group_earlier": "Adianta",

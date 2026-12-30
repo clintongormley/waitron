@@ -439,88 +439,25 @@ describe("bill money notices", () => {
   });
 });
 
-it("keeps the phone refund apart when adding an €8 draft to €24 of food", () => {
+it.each([
+  ["0.00", "24.00", "Overpaid", "€6.00"],
+  ["8.00", "24.00", "Overpaid", "€6.00"],
+  ["24.00", "34.00", "Still to pay", "€4.00"],
+  ["0.00", "8.00", "Overpaid", "€22.00"],
+  ["0.00", "10.00", "Overpaid", "€20.00"],
+])("counts both payments on a draft from €%s to €%s", (total, draftTotal, label, amount) => {
   overpaid({
-    draftTotal: "32.00",
+    draftTotal,
     balance: balance({
-      total: "24.00",
+      total,
       received: "30.00",
-      outstanding: "14.00",
-      overpaid: "20.00",
-      payments: [
-        card("10.00"),
-        cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
-      ],
+      outstanding: (Number(total) - 30).toFixed(2),
+      overpaid: total === "0.00" ? "20.00" : (30 - Number(total)).toFixed(2),
+      payments: [card("10.00"), cardPaymentOf({ id: "phone", entry: "online", applied: "20.00" })],
     }),
   });
-  expect(text(host.querySelector("[data-bill-received]"))).toContain("€10.00");
-  expect(text(host)).toContain("€22.00");
-  expect(text(host)).toContain("Phone payment for sold-out dishes");
-  expect(text(host)).toContain("€20.00");
+  expect(text(host.querySelector("[data-bill-received]"))).toContain("€30.00");
+  expect(text(host.querySelector("[data-last]"))).toContain(label);
+  expect(text(host.querySelector("[data-last]"))).toContain(amount);
+  expect(host.querySelector(".bill-money-notice")).toBeNull();
 });
-
-it.each([
-  { total: "0.00", outstanding: "-10.00", overpaid: "20.00" },
-  { total: "8.00", outstanding: "-2.00", overpaid: "22.00" },
-])(
-  "separates the phone hold from unused booking money when adding dishes to €$total",
-  ({ total, outstanding, overpaid: extra }) => {
-    overpaid({
-      draftTotal: "24.00",
-      balance: balance({
-        total,
-        received: "30.00",
-        outstanding,
-        overpaid: extra,
-        payments: [
-          card("10.00"),
-          cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
-        ],
-      }),
-    });
-    expect.soft(text(host.querySelector("[data-bill-received]"))).toContain("€10.00");
-    expect(text(host)).toContain("€14.00");
-    expect(text(host.querySelector(".bill-money-notice"))).toContain(
-      "Phone payment for sold-out dishes €20.00",
-    );
-  },
-);
-
-it.each(["8.00", "10.00"])(
-  "keeps the phone refund apart on a fully covered €%s draft",
-  (draftTotal) => {
-    overpaid({
-      draftTotal,
-      balance: balance({
-        total: "0.00",
-        received: "30.00",
-        outstanding: "-10.00",
-        overpaid: "20.00",
-        payments: [
-          card("10.00"),
-          cardPaymentOf({ id: "phone", entry: "online", applied: "0.00", held: "20.00" }),
-        ],
-      }),
-    });
-    expect.soft(text(host.querySelector("[data-bill-received]"))).toContain("€10.00");
-    expect(text(host.querySelector(".bill-money-notice"))).toContain(
-      "Phone payment for sold-out dishes €20.00",
-    );
-  },
-);
-
-it.each([undefined, "14.00"])(
-  "does not call an ordinary excess a sold-out phone payment (draft %s)",
-  (draftTotal) => {
-    overpaid({
-      ...(draftTotal && { draftTotal }),
-      balance: balance({
-        received: "15.00",
-        outstanding: draftTotal ? "-2.00" : "2.00",
-        overpaid: "7.00",
-      }),
-    });
-    expect(text(host.querySelector("[data-bill-received]"))).toContain("€15.00");
-    expect(text(host)).not.toContain("Phone payment for sold-out dishes");
-  },
-);
