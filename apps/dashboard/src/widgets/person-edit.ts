@@ -21,8 +21,15 @@ import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import type { DashboardApi } from "../api/client.js";
-import type { JobRole, PersonEditDetails, AccessRole, PersonSummary } from "../api/staff-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import type {
+  JobRole,
+  PersonEditDetails,
+  PersonRoleChanges,
+  PersonChanges,
+  AccessRole,
+  PersonSummary,
+} from "../api/staff-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { accessRoleName } from "../i18n/domain.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -104,20 +111,14 @@ export class PersonEdit extends LitElement {
   @state() private jobRoles: JobRole[] = [];
   @state() private jobRoleIds: string[] = [];
   @state() private jobRolesLoaded = false;
-  @state() private jobRolesBusy = false;
   @state() private jobRolesError: { error: unknown } | null = null;
   #expectedJobRoleIds: string[] = [];
-  #jobScope?: DraftScope<string[]>;
-  readonly #jobScopeId = {};
   #jobRead = 0;
   @state() private accessRoles: AccessRole[] = [];
   @state() private accessRoleIds: string[] = [];
   @state() private accessRolesLoaded = false;
-  @state() private accessRolesBusy = false;
   @state() private accessRolesError: { error: unknown } | null = null;
   #expectedAccessRoleIds: string[] = [];
-  #accessScope?: DraftScope<string[]>;
-  readonly #accessScopeId = {};
   #accessRead = 0;
   @property({ type: Boolean, reflect: true }) open = false;
   @property({ type: Boolean }) busy = false;
@@ -144,15 +145,10 @@ export class PersonEdit extends LitElement {
   #leave?: LeaveCoordinator;
   #baseline?: PersonEditDetails;
 
-  get roleWriteInProgress(): boolean {
-    return this.jobRolesBusy || this.accessRolesBusy;
-  }
-
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.busy &&
-    !this.roleWriteInProgress &&
     (await this.#leave!.request({
-      scopes: [this, this.#jobScopeId, this.#accessScopeId],
+      scopes: [this],
       reason,
       proceed() {},
     })) === "proceeded";
@@ -221,11 +217,13 @@ export class PersonEdit extends LitElement {
       this.#baseline ??= this.#submissionValue();
       const { coordinator, scope } = draftScopeFor<PersonEditDetails>(this, {
         id: this,
-        current: () => this.#submissionValue(),
+        current: () => ({ ...this.#submissionValue(), ...this.#roleChanges() }),
         snapshot: (value) => ({ ...value }),
         equal: sameValue,
         restore: (value) => {
           this.details = { ...value };
+          this.accessRoleIds = [...this.#expectedAccessRoleIds];
+          this.jobRoleIds = [...this.#expectedJobRoleIds];
         },
       });
       this.#leave = coordinator;
@@ -374,6 +372,7 @@ export class PersonEdit extends LitElement {
   }
 
   #validate(): Partial<Record<EditableField | "telephone", string>> {
+    if (sameValue(this.#submissionValue(), this.#baseline)) return {};
     const errors: Partial<Record<EditableField | "telephone", string>> = {};
     if (this.details.firstNames.trim() === "") errors.firstNames = EMPTY_REQUIRED;
     if (this.details.lastNames.trim() === "") errors.lastNames = EMPTY_REQUIRED;
@@ -392,15 +391,32 @@ export class PersonEdit extends LitElement {
     return errors;
   }
 
+  #roleChanges(): PersonRoleChanges {
+    const changes: PersonRoleChanges = {};
+    if (this.accessRolesLoaded && !sameValue(this.accessRoleIds, this.#expectedAccessRoleIds))
+      changes.accessRoles = {
+        roleIds: this.accessRoleIds,
+        expectedRoleIds: this.#expectedAccessRoleIds,
+      };
+    if (this.jobRolesLoaded && !sameValue(this.jobRoleIds, this.#expectedJobRoleIds))
+      changes.staffRoles = {
+        staffRoleIds: this.jobRoleIds,
+        expectedStaffRoleIds: this.#expectedJobRoleIds,
+      };
+    return changes;
+  }
+
   #save(event: Event): void {
     event.stopPropagation();
     if (this.busy || saveActionState(this.#scope).unchanged) return;
+    const details = this.#submissionValue();
+    const changed = !sameValue(details, this.#baseline);
     this.#feedback.press("_form");
     if (Object.keys(this.#validate()).length > 0) {
       void this.#feedback.focus(this.shadowRoot!);
       return;
     }
-    this.#emit("save-person", { ...this.#submissionValue() });
+    this.#emit("save-person", { ...(changed ? details : {}), ...this.#roleChanges() });
   }
 
   #submissionValue(): PersonEditDetails {
@@ -414,15 +430,20 @@ export class PersonEdit extends LitElement {
     };
   }
 
-  closeSaved(submitted: PersonEditDetails): boolean {
-    this.#baseline = { ...submitted };
-    this.#scope?.commit(submitted);
+  closeSaved(submitted: PersonChanges): boolean {
+    const { accessRoles, staffRoles, ...details } = submitted;
+    if (accessRoles) {
+      this.#expectedAccessRoleIds = accessRoles.roleIds;
+      this.person = { ...this.person!, roleIds: accessRoles.roleIds };
+    }
+    if (staffRoles) this.#expectedJobRoleIds = staffRoles.staffRoleIds;
+    this.#baseline = { ...this.#baseline!, ...details };
+    this.#scope?.commit(this.#baseline);
     return this.closeIfUnchanged();
   }
 
   closeIfUnchanged(): boolean {
-    if (this.#scope?.isDirty() || this.#jobScope?.isDirty() || this.#accessScope?.isDirty())
-      return false;
+    if (this.#scope?.isDirty()) return false;
     this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
     this.#reportClose();
     return true;
@@ -448,8 +469,6 @@ export class PersonEdit extends LitElement {
 
   #disposeJobRoles(): void {
     this.#jobRead++;
-    this.#jobScope?.dispose();
-    this.#jobScope = undefined;
     this.jobRolesLoaded = false;
   }
 
@@ -466,86 +485,28 @@ export class PersonEdit extends LitElement {
         .map((r) => r.id)
         .sort();
       this.#expectedJobRoleIds = [...this.jobRoleIds];
-      this.#jobScope?.dispose();
-      const { scope } = draftScopeFor<string[]>(this, {
-        id: this.#jobScopeId,
-        current: () => this.jobRoleIds,
-        snapshot: (value) => [...value],
-        equal: (a, b) => sameValue([...a].sort(), [...b].sort()),
-        restore: (value) => {
-          this.jobRoleIds = [...value];
-        },
-      });
-      this.#jobScope = scope;
-      scope.commit(this.jobRoleIds);
       this.jobRolesLoaded = true;
     } catch (error) {
       if (read === this.#jobRead) this.jobRolesError = { error };
     }
   }
 
-  async #saveJobRoles(event: Event): Promise<void> {
-    event.stopPropagation();
-    if (
-      !this.jobRolesLoaded ||
-      this.jobRolesBusy ||
-      this.busy ||
-      saveActionState(this.#jobScope).unchanged
-    )
-      return;
-    const submitted = [...this.jobRoleIds];
-    this.jobRolesBusy = true;
-    this.jobRolesError = null;
-    try {
-      const { staffRoleIds } = await this.api!.setPersonJobRoles(
-        this.person!.personId,
-        submitted,
-        this.#expectedJobRoleIds,
-      );
-      this.#expectedJobRoleIds = [...staffRoleIds];
-      this.jobRoleIds = [...staffRoleIds];
-      this.#jobScope?.commit(staffRoleIds);
-    } catch (error) {
-      this.jobRolesError = { error };
-    } finally {
-      this.jobRolesBusy = false;
-    }
-  }
-
   #jobRolesEditor() {
     if (!this.canManageSchedule) return nothing;
-    const save = saveActionState(this.#jobScope);
-    return html`<section
-      class="fields job-roles"
-      data-test="job-roles"
-      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save-job-roles]"))}
-    >
+    return html`<section class="fields job-roles" data-test="job-roles">
       <div class="lookup">
         ${staffRolePicker(
           this.jobRoles,
           this.jobRoleIds,
-          !this.jobRolesLoaded || this.busy || this.jobRolesBusy,
+          !this.jobRolesLoaded || this.busy,
           (values) => {
             this.jobRoleIds = values;
-            this.#jobScope?.changed();
+            this.#scope?.changed();
           },
         )}
         ${this.#jobs.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
       </div>
       ${this.jobRolesLoaded ? nothing : this.#readNotice(this.#jobs, this.jobRolesError, () => this.#loadJobRoles(), t("device_profiles.roles_load_failed"))}
-      <wt-form-actions
-        data-test="job-role-actions"
-        .error=${this.jobRolesLoaded && this.jobRolesError ? codeMessage(codeOf(this.jobRolesError.error)) : ""}
-      >
-        ${this.jobRolesLoaded && this.jobRolesError ? html`<wt-button slot="cancel" data-test="reload-job-roles" variant="secondary" ?disabled=${this.jobRolesBusy} @click=${() => void this.#loadJobRoles()}>${t("person.reload_job_roles")}</wt-button>` : nothing}
-        <wt-button
-          data-test="save-job-roles"
-          variant=${save.variant}
-          ?disabled=${!this.jobRolesLoaded || save.unchanged || this.busy || this.jobRolesBusy}
-          @click=${(event: Event) => void this.#saveJobRoles(event)}
-          >${t("person.save_job_roles")}</wt-button
-        >
-      </wt-form-actions>
     </section>`;
   }
 
@@ -559,8 +520,6 @@ export class PersonEdit extends LitElement {
 
   #disposeAccessRoles(): void {
     this.#accessRead++;
-    this.#accessScope?.dispose();
-    this.#accessScope = undefined;
     this.accessRolesLoaded = false;
   }
 
@@ -580,64 +539,17 @@ export class PersonEdit extends LitElement {
           this.person!.roleIds),
       ].sort();
       this.#expectedAccessRoleIds = [...this.accessRoleIds];
-      this.#accessScope?.dispose();
-      const { scope } = draftScopeFor<string[]>(this, {
-        id: this.#accessScopeId,
-        current: () => this.accessRoleIds,
-        snapshot: (value) => [...value],
-        equal: (a, b) => sameValue([...a].sort(), [...b].sort()),
-        restore: (value) => {
-          this.accessRoleIds = [...value];
-        },
-      });
-      this.#accessScope = scope;
-      scope.commit(this.accessRoleIds);
       this.accessRolesLoaded = true;
     } catch (error) {
       if (read === this.#accessRead) this.accessRolesError = { error };
     }
   }
 
-  async #saveAccessRoles(event: Event): Promise<void> {
-    event.stopPropagation();
-    if (
-      !this.accessRolesLoaded ||
-      this.accessRolesBusy ||
-      this.busy ||
-      saveActionState(this.#accessScope).unchanged
-    )
-      return;
-    const submitted = [...this.accessRoleIds];
-    this.accessRolesBusy = true;
-    this.accessRolesError = null;
-    try {
-      const { roleIds } = await this.api!.setPersonAccessRoles(
-        this.person!.personId,
-        submitted,
-        this.#expectedAccessRoleIds,
-      );
-      this.#expectedAccessRoleIds = [...roleIds];
-      if (sameValue(this.accessRoleIds, submitted)) this.accessRoleIds = [...roleIds];
-      this.#accessScope?.commit(roleIds);
-      this.person = { ...this.person!, roleIds: [...roleIds] };
-      this.#emit("access-roles-saved", { personId: this.person.personId, roleIds: [...roleIds] });
-    } catch (error) {
-      this.accessRolesError = { error };
-    } finally {
-      this.accessRolesBusy = false;
-    }
-  }
-
   #accessRolesEditor() {
     if (!this.canAdminister) return nothing;
-    const save = saveActionState(this.#accessScope);
     const changeable = this.accessRoles.filter((role) => this.#canGrant(role));
     const locked = this.accessRoleIds.filter((id) => !changeable.some((role) => role.id === id));
-    return html`<section
-      class="fields access-roles"
-      data-test="access-roles"
-      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save-access-roles]"))}
-    >
+    return html`<section class="fields access-roles" data-test="access-roles">
       <div class="lookup">
         <wt-combobox
           multiple
@@ -661,29 +573,16 @@ export class PersonEdit extends LitElement {
               };
             }),
           ]}
-          ?disabled=${!this.accessRolesLoaded || this.busy || this.accessRolesBusy}
+          ?disabled=${!this.accessRolesLoaded || this.busy}
           @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
             event.stopPropagation();
             this.accessRoleIds = [...new Set([...locked, ...event.detail.values])].sort();
-            this.#accessScope?.changed();
+            this.#scope?.changed();
           }}
         ></wt-combobox>
         ${this.#access.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
       </div>
       ${this.accessRolesLoaded ? nothing : this.#readNotice(this.#access, this.accessRolesError, () => this.#loadAccessRoles(true), t("access_roles.load_error"))}
-      <wt-form-actions
-        data-test="access-role-actions"
-        .error=${this.accessRolesLoaded && this.accessRolesError ? codeMessage(codeOf(this.accessRolesError.error)) : ""}
-      >
-        ${this.accessRolesLoaded && this.accessRolesError ? html`<wt-button slot="cancel" data-test="reload-access-roles" variant="secondary" ?disabled=${this.accessRolesBusy} @click=${() => void this.#loadAccessRoles(true)}>${t("person.reload_access_roles")}</wt-button>` : nothing}
-        <wt-button
-          data-test="save-access-roles"
-          variant=${save.variant}
-          ?disabled=${!this.accessRolesLoaded || save.unchanged || this.busy || this.accessRolesBusy}
-          @click=${(event: Event) => void this.#saveAccessRoles(event)}
-          >${t("person.save_access_roles")}</wt-button
-        >
-      </wt-form-actions>
     </section>`;
   }
 
@@ -724,7 +623,7 @@ export class PersonEdit extends LitElement {
         heading=${person ? `${t("action.edit")} ${person.displayName}` : t("person.edit")}
         .open=${this.open}
         .opener=${this.opener}
-        .dismissible=${!this.busy && !this.roleWriteInProgress}
+        .dismissible=${!this.busy}
         .beforeClose=${this.#leave ? this.#beforeClose : undefined}
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
         @wt-close=${(event: Event) => {
@@ -796,6 +695,24 @@ export class PersonEdit extends LitElement {
             : nothing
         }
         <wt-form-actions slot="footer" .error=${person ? bottom : ""}>
+          ${
+            errors._form &&
+            (this.error === "person.roles_changed" || this.error === "person.job_roles_changed")
+              ? html`<wt-button
+                  slot="cancel"
+                  data-test=${this.error === "person.roles_changed" ? "reload-access-roles" : "reload-job-roles"}
+                  variant="secondary"
+                  ?disabled=${this.busy}
+                  @click=${() => {
+                    this.#feedback.dismiss("_form");
+                    if (this.error === "person.roles_changed") void this.#loadAccessRoles(true);
+                    else void this.#loadJobRoles();
+                    this.#scope?.changed();
+                  }}
+                  >${t("person.reload_job_roles")}</wt-button
+                >`
+              : nothing
+          }
           <wt-button
             slot="cancel"
             data-test="cancel"

@@ -53,6 +53,12 @@ export interface PersonPage {
   anyPeople: boolean;
 }
 
+export interface PersonRoleChanges {
+  accessRoles?: { roleIds: string[]; expectedRoleIds: string[] };
+  staffRoles?: { staffRoleIds: string[]; expectedStaffRoleIds: string[] };
+}
+export type PersonChanges = PersonRoleChanges & Partial<PersonEditDetails>;
+
 export interface PersonEditDetails {
   displayName: string;
   firstNames: string;
@@ -225,17 +231,6 @@ export class StaffApi extends AccountApi {
     );
     return read.staffRoles;
   }
-  setPersonJobRoles(
-    personId: string,
-    staffRoleIds: readonly string[],
-    expectedStaffRoleIds: readonly string[],
-  ): Promise<{ staffRoleIds: string[] }> {
-    return this.#request(
-      `/management-api/staffing/people/${encodeURIComponent(personId)}/staff-roles`,
-      "PUT",
-      { staffRoleIds, expectedStaffRoleIds },
-    );
-  }
   listAccessRoles(): Promise<AccessRole[]> {
     return this.#request<AccessRole[]>("/management-api/access-roles", "GET");
   }
@@ -266,17 +261,6 @@ export class StaffApi extends AccountApi {
   deleteAccessRole(id: string): Promise<{ removedFrom: number }> {
     return this.#request(`/management-api/access-roles/${encodeURIComponent(id)}`, "DELETE");
   }
-  setPersonAccessRoles(
-    personId: string,
-    roleIds: string[],
-    expectedRoleIds: string[],
-  ): Promise<{ roleIds: string[] }> {
-    return this.#request(
-      `/management-api/staff/${encodeURIComponent(personId)}/access-roles`,
-      "PUT",
-      { roleIds, expectedRoleIds },
-    );
-  }
   listStaffPage(query: PersonPageQuery): Promise<PersonPage> {
     const { roleIds, ...values } = query;
     const params = new URLSearchParams(
@@ -303,10 +287,7 @@ export class StaffApi extends AccountApi {
   resendInvitation(id: string): Promise<InvitationResult> {
     return this.#request<InvitationResult>(`/management-api/staff/${id}/invitation`, "POST");
   }
-  savePerson(
-    id: string,
-    details: Omit<PersonEditDetails, "locale"> & { locale?: string | null },
-  ): Promise<void> {
+  savePerson(id: string, details: PersonChanges): Promise<void> {
     return this.#request<void>(`/management-api/staff/${id}`, "PUT", details);
   }
   resetPin(id: string): Promise<void> {

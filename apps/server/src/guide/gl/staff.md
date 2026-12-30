@@ -34,7 +34,7 @@ Para desactivar unha conta, escolle **Desactiva** no menú da fila da persoa e c
 
 Podes definir o primeiro PIN dun compañeiro no punto de venda mentres a conta estea pendente, tamén despois de **Restablece o acceso** ou de reactivala. A conta aparece activa en Usuarios e a persoa pode iniciar sesión nos puntos de venda que admita o seu rol. Máis adiante pode definir o primeiro contrasinal do panel con **Esquecín o contrasinal**. Waitron avísaa por correo do cambio de contrasinal e a persoa conserva o PIN.
 
-Abre **Roles de acceso — que pode facer**, marca os roles que precise a persoa e desmarca os que queiras quitar. Preme **Garda os roles de acceso**. Os roles bloqueados quedan marcados. Só podes cambiar un rol se tes todos os seus permisos. Unha persoa **Sen rol de acceso** pode iniciar sesión e usar as súas propias páxinas. As invitacións e os contrasinais temporais seguen a valer tras cambiar os roles. Garda os nomes e os datos de contacto por separado.
+Abre **Roles de acceso — que pode facer**, marca os roles que precise a persoa e desmarca os que queiras quitar. Preme **Garda**. Os roles bloqueados quedan marcados. Só podes cambiar un rol se tes todos os seus permisos. Unha persoa **Sen rol de acceso** pode iniciar sesión e usar as súas propias páxinas. As invitacións e os contrasinais temporais seguen a valer tras cambiar os roles.
 
 Para configurar o correo das contas, abre [Configuración do correo](email.md#set-up). Se unha invitación tarda máis duns minutos, revisa o cartafol de correo non desexado do destinatario e a configuración do correo antes de volver enviala. Só vale o último contrasinal temporal. Waitron permite reenviar a invitación unha vez por minuto.
 
@@ -166,7 +166,9 @@ Na lista de roles do persoal, escolle **Elimina…** no menú da fila. Antes de 
 
 ## Roles do persoal de cada persoa {#job-roles}
 
-Para incluír unha persoa no cadro de quendas e na lista de acceso dos dispositivos que admiten o seu rol, abre o seu editor en **Usuarios**, escolle os **Roles do persoal** e preme **Garda os roles do persoal**. Precisas permiso para xestionar o cadro de quendas. Estas etiquetas gárdanse por separado dos datos da persoa. Se alguén as cambia mentres editas, preme **Volve cargar** para ver os últimos roles antes de escoller de novo.
+En **Usuarios**, escolle os **Roles do persoal** cando engadas ou edites unha persoa para incluíla no cadro de quendas e na lista de acceso dos dispositivos que admiten o seu rol. Precisas permiso para xestionar o cadro de quendas.
+
+Preme **Garda** unha soa vez para gardar os datos e os dous tipos de roles. Se alguén cambiou unha lista de roles, **Volve cargar** substitúe só esa lista. Revisa os roles e volve gardar.
 
 ## Busca un perfil de dispositivo {#device-profiles}
 

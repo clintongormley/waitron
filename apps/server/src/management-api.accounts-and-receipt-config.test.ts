@@ -318,16 +318,18 @@ describe("Management API staff + session routes", () => {
       sql`select id from persons where email='owner@example.test'`,
     );
     const edit = (id: string, cookie: string) =>
-      app.request(`/management-api/staff/${id}/access-roles`, {
+      app.request(`/management-api/staff/${id}`, {
         method: "PUT",
         headers: { "content-type": "application/json", cookie },
-        body: JSON.stringify({ roleIds: [builtIns.staff], expectedRoleIds: [builtIns.admin] }),
+        body: JSON.stringify({
+          accessRoles: { roleIds: [builtIns.staff], expectedRoleIds: [builtIns.admin] },
+        }),
       });
     const responses = await Promise.all([
       edit(owner.rows[0]!.id, ownerCookie),
       edit(managerId, managerCookie),
     ]);
-    expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
+    expect(responses.map((response) => response.status).sort()).toEqual([204, 409]);
     const refused = responses.find((response) => response.status === 409)!;
     expect(await refused.json()).toMatchObject({ error: { code: "person.last_admin" } });
     const remaining = { rows: [{ count: 0 }] };
@@ -1252,11 +1254,15 @@ describe("Management API staff + session routes", () => {
     const cookie = await login(app, MANAGER_EMAIL);
     const role = await withTransaction(suite.db, (tx) => createStarterStaffRole(tx, "Host"));
     const expectedStaffRoleIds = [await ensureFixtureJobRole(suite.db)];
-    const edit = (server: Hono) =>
+    const edit = (
+      server: Hono,
+      session = cookie,
+      staffRoles: unknown = { staffRoleIds: [role], expectedStaffRoleIds },
+    ) =>
       server.request(`/management-api/staff/${staffId}`, {
         method: "PUT",
-        headers: { "content-type": "application/json", cookie },
-        body: JSON.stringify({ staffRoles: { staffRoleIds: [role], expectedStaffRoleIds } }),
+        headers: { "content-type": "application/json", cookie: session },
+        body: JSON.stringify({ staffRoles }),
       });
     const disabled = mountApp(
       undefined,
@@ -1269,6 +1275,12 @@ describe("Management API staff + session routes", () => {
       false,
     );
     expect((await edit(disabled)).status).toBe(400);
+    expect((await edit(app, "")).status).toBe(401);
+    for (const bad of [
+      { staffRoleIds: null, expectedStaffRoleIds: [] },
+      { staffRoleIds: [], expectedStaffRoleIds: "no" },
+    ])
+      expect((await edit(app, cookie, bad)).status).toBe(400);
     expect((await edit(app)).status).toBe(204);
     await suite.db
       .update(roles)
@@ -1276,7 +1288,11 @@ describe("Management API staff + session routes", () => {
         permissions: defaultPermissionsFor("manager").filter((p) => p !== "schedule.manage"),
       })
       .where(eq(roles.builtInKey, "manager"));
-    expect((await edit(app)).status).toBe(403);
+    const refused = await edit(app);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "authorization.not_permitted", params: { permission: "schedule.manage" } },
+    });
   });
 
   it("PUT saves a complete administrative edit atomically", async () => {
@@ -2732,7 +2748,7 @@ describe("Management API — fresh sign-in for people changes", () => {
         action === "invite"
           ? invitationBody("Invited", "invited@example.test")
           : action === "role"
-            ? { roleIds: [builtIns.supervisor], expectedRoleIds: [builtIns.staff] }
+            ? { accessRoles: { roleIds: [builtIns.supervisor], expectedRoleIds: [builtIns.staff] } }
             : {
                 displayName: action === "own-email" ? "Administrator" : "The Clerk",
                 firstNames: "Clerk",
@@ -2745,7 +2761,7 @@ describe("Management API — fresh sign-in for people changes", () => {
         app.request(
           action === "invite"
             ? "/management-api/staff"
-            : `/management-api/staff/${staffId}${action === "role" ? "/access-roles" : edit ? "" : `/${action}`}`,
+            : `/management-api/staff/${staffId}${edit ? "" : `/${action}`}`,
           {
             method: edit ? "PUT" : "POST",
             headers: { "content-type": "application/json", cookie: session },
@@ -2784,13 +2800,7 @@ describe("Management API — fresh sign-in for people changes", () => {
       await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie));
       const accepted = await request(cookie);
       expect(accepted.status).toBe(
-        action === "invite"
-          ? 201
-          : action === "role"
-            ? 200
-            : edit || action === "deactivate"
-              ? 204
-              : 200,
+        action === "invite" ? 201 : edit || action === "deactivate" ? 204 : 200,
       );
       const [person] = await suite.db.select().from(persons).where(eq(persons.id, staffId));
       if (action.endsWith("email")) expect(person!.email).toBe("changed@example.test");
@@ -3586,19 +3596,23 @@ it("keeps the original invitation usable after promotion to Supervisor and Admin
   await app.flushMail();
   expect(sent).toHaveLength(1);
   const originalCode = sent[0]!.code;
-  const supervised = await app.request(`/management-api/staff/${id}/access-roles`, {
+  const supervised = await app.request(`/management-api/staff/${id}`, {
     method: "PUT",
     headers: { cookie: adminCookie, "content-type": "application/json" },
-    body: JSON.stringify({ roleIds: [builtIns.supervisor], expectedRoleIds: [builtIns.staff] }),
+    body: JSON.stringify({
+      accessRoles: { roleIds: [builtIns.supervisor], expectedRoleIds: [builtIns.staff] },
+    }),
   });
-  expect(supervised.status).toBe(200);
+  expect(supervised.status).toBe(204);
   expect(await builtInRoleForTest(suite.db, id)).toBe("supervisor");
-  const promoted = await app.request(`/management-api/staff/${id}/access-roles`, {
+  const promoted = await app.request(`/management-api/staff/${id}`, {
     method: "PUT",
     headers: { cookie: adminCookie, "content-type": "application/json" },
-    body: JSON.stringify({ roleIds: [builtIns.admin], expectedRoleIds: [builtIns.supervisor] }),
+    body: JSON.stringify({
+      accessRoles: { roleIds: [builtIns.admin], expectedRoleIds: [builtIns.supervisor] },
+    }),
   });
-  expect(promoted.status).toBe(200);
+  expect(promoted.status).toBe(204);
   expect(await builtInRoleForTest(suite.db, id)).toBe("admin");
   const complete = (code: string | undefined) =>
     app.request("/management-api/account-actions/complete", {

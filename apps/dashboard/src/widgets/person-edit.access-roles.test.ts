@@ -38,19 +38,10 @@ const person: PersonSummary = {
 };
 afterEach(cleanupWidgets);
 async function mount(held = ["manager"], viewerAdmin = true, stale = false, accessRoles = roles) {
-  let current = held;
-  const calls: unknown[][] = [];
+  const calls: unknown[] = [];
   const api = Object.assign(new DashboardApi(""), {
     listAccessRoles: async () => accessRoles,
-    listStaff: async () => [{ ...person, roleIds: current }],
-    setPersonAccessRoles: async (...args: unknown[]) => {
-      calls.push(args);
-      if (stale) {
-        current = ["waiter"];
-        throw { code: "person.roles_changed" };
-      }
-      return { roleIds: args[1] as string[] };
-    },
+    listStaff: async () => [{ ...person, roleIds: ["waiter"] }],
   });
   vi.spyOn(api.background, "getLocales").mockResolvedValue({
     locales: [...SUPPORTED_LOCALES],
@@ -69,9 +60,13 @@ async function mount(held = ["manager"], viewerAdmin = true, stale = false, acce
   const field = () =>
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>('[name="accessRoles"]')!;
   await expect.poll(() => field()?.disabled).toBe(false);
+  el.addEventListener("save-person", (event) => {
+    calls.push((event as CustomEvent).detail);
+    if (stale) el.error = "person.roles_changed";
+  });
   return { el, field, calls };
 }
-it("saves the picked access roles with the membership baseline independently of details", async () => {
+it("saves the picked access roles with the membership baseline together with details", async () => {
   const { el, field, calls } = await mount();
   const firstNames = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     "[data-test=edit-first-names]",
@@ -90,19 +85,14 @@ it("saves the picked access roles with the membership baseline independently of 
   expect(field().getBoundingClientRect().top - language.getBoundingClientRect().bottom).toBeCloseTo(
     firstNameGap,
   );
-  const details = vi.fn();
-  el.addEventListener("save-person", details);
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
-  await expect.poll(() => calls).toEqual([["p1", ["manager", "waiter"], ["manager"]]]);
-  expect(details).not.toHaveBeenCalled();
-  await expect
-    .poll(
-      () =>
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-          '[data-test="save-access-roles"]',
-        )!.disabled,
-    )
-    .toBe(true);
+  expect(el.shadowRoot!.querySelectorAll("wt-form-actions")).toHaveLength(1);
+  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
+  expect(calls).toMatchObject([
+    {
+      firstNames: "Alex",
+      accessRoles: { roleIds: ["manager", "waiter"], expectedRoleIds: ["manager"] },
+    },
+  ]);
   expect(firstNames.value).toBe("Alex");
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!.disabled,
@@ -127,10 +117,17 @@ it("keeps locked and unknown roles picked when a changeable role is removed", as
   await page.getByRole("option", { name: "Manager", exact: true, selected: true }).click();
   await userEvent.keyboard("{Escape}");
   await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
+  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
   await expect
     .poll(() => calls)
-    .toEqual([["p1", ["admin", "cash", "legacy"], ["admin", "cash", "legacy", "manager"]]]);
+    .toEqual([
+      {
+        accessRoles: {
+          roleIds: ["admin", "cash", "legacy"],
+          expectedRoleIds: ["admin", "cash", "legacy", "manager"],
+        },
+      },
+    ]);
 });
 it.each([
   ["ca-ES", "Personal", "Personal (integrat)"],
@@ -148,10 +145,17 @@ it.each([
     await page.getByRole("option", { name: label, exact: true }).click();
     await userEvent.keyboard("{Escape}");
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
     await expect
       .poll(() => calls)
-      .toEqual([["p1", ["custom-personal", "waiter"], ["custom-personal"]]]);
+      .toEqual([
+        {
+          accessRoles: {
+            roleIds: ["custom-personal", "waiter"],
+            expectedRoleIds: ["custom-personal"],
+          },
+        },
+      ]);
   },
 );
 it("uses the Dashboard language in Access roles search", async () => {
@@ -170,7 +174,7 @@ it("aligns the access role field with its save button in a wide dialog", async (
   await page.viewport(1280, 800);
   try {
     const { el, field } = await mount();
-    const button = el.shadowRoot!.querySelector('[data-test="save-access-roles"]')!;
+    const button = el.shadowRoot!.querySelector('[data-test="save"]')!;
     expect(field().getBoundingClientRect().right).toBeCloseTo(button.getBoundingClientRect().right);
   } finally {
     await page.viewport(...viewport);
@@ -180,7 +184,7 @@ it("keeps a stale draft until explicit reload reads the new membership", async (
   const { el, field, calls } = await mount(["manager"], true, true);
   await chooseOptions(field(), ["manager", "waiter"]);
   await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
+  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
   await expect.poll(() => calls.length).toBe(1);
   await expect
     .poll(() => el.shadowRoot!.querySelector('[data-test="reload-access-roles"]'))
@@ -193,12 +197,12 @@ it("keeps a stale draft until explicit reload reads the new membership", async (
   await expect.poll(retry).not.toBeNull();
   expect(field().disabled).toBe(true);
   retry()!.click();
+  await expect.poll(() => field().disabled).toBe(false);
   await expect
     .poll(
       () =>
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-          '[data-test="save-access-roles"]',
-        )!.disabled,
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!
+          .disabled,
     )
     .toBe(true);
   expect(field().values).toEqual(["waiter"]);
@@ -233,22 +237,20 @@ it("a name-only save does not write access-role memberships", async () => {
     telephone: null,
     locale: null,
   });
-  expect(calls).toEqual([]);
+  expect(calls).toHaveLength(1);
 });
 
 it("reports saved memberships and reopens with those roles selected", async () => {
   const { el, field } = await mount();
   const saved = vi.fn();
-  el.addEventListener("access-roles-saved", saved);
+  el.addEventListener("save-person", saved);
   await chooseOptions(field(), ["waiter"]);
   await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
-  await expect.poll(() => saved.mock.calls.length).toBe(1);
-  expect((saved.mock.calls[0]![0] as CustomEvent).detail).toEqual({
-    personId: "p1",
-    roleIds: ["waiter"],
-  });
-  el.open = false;
+  el.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
+  expect(saved).toHaveBeenCalledOnce();
+  const submitted = (saved.mock.calls[0]![0] as CustomEvent).detail;
+  expect(submitted).toEqual({ accessRoles: { roleIds: ["waiter"], expectedRoleIds: ["manager"] } });
+  expect(el.closeSaved(submitted)).toBe(true);
   await el.updateComplete;
   el.open = true;
   await el.updateComplete;

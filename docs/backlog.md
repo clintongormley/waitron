@@ -691,7 +691,6 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 - **A2676.** Combine Approvals and To approve, with a count for each kind of request.
 - **A2677.** Show planned and worked hours together, with Everyone and a day view.
 - **A2678.** Warn about rota clashes and leave, show gaps and keep Add shift in reach.
-- **A2679.** Warn before disabling a user and bring roles and changes under one Save.
 - **A2680.** Address the Staff roles and Access roles findings from the Team review.
 - **A2681.** Draw Copy last week for the rota and get the owner's decision before building it.
 

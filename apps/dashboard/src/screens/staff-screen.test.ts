@@ -386,7 +386,7 @@ describe("staff-screen", () => {
     );
   });
 
-  it("keeps saved details when the person leaves the page with access-role edits still open", async () => {
+  it("saves details and access roles together even when the edited name leaves the filtered page", async () => {
     const person = { ...people[0]!, displayName: "Alias", telephone: null };
     const readPage = vi
       .fn()
@@ -412,14 +412,15 @@ describe("staff-screen", () => {
     await vi.waitFor(() =>
       expect(api.savePerson).toHaveBeenCalledWith(
         "p1",
-        expect.objectContaining({ displayName: "Zed" }),
+        expect.objectContaining({
+          displayName: "Zed",
+          accessRoles: { roleIds: ["staff"], expectedRoleIds: ["manager"] },
+        }),
       ),
     );
     await vi.waitFor(async () => expect(await drawn(el)).toEqual([]));
-    expect(edit.open).toBe(true);
-    expect(edit.person?.displayName).toBe("Zed");
-    expect(await nativeDisabled(edit, "save")).toBe(true);
-    expect((roles as HTMLElement & { values: string[] }).values).toEqual(["staff"]);
+    expect(edit.open).toBe(false);
+    expect(api.savePerson).toHaveBeenCalledOnce();
   });
 
   it("keeps a failed row action open for retry and ignores invalid or self-disable requests", async () => {
@@ -1254,8 +1255,10 @@ describe("staff-screen — row edit", () => {
       await chooseOptions(roles, ["staff"]);
       savedLocale = "es-ES";
       await saveThroughEdit(el);
-      await vi.waitFor(() => expect(editForm(el).person?.locale).toBe("es-ES"));
-      expect(editForm(el).open).toBe(true);
+      await vi.waitFor(() => expect(editForm(el).open).toBe(false));
+      await vi.waitFor(() => expect(list(el).people[0]?.locale).toBe("es-ES"));
+      await openEdit(el, "p1");
+      expect(editForm(el).person?.locale).toBe("es-ES");
       expect(writes).toHaveLength(1);
       expect(writes[0]).not.toHaveProperty("locale");
       await saveThroughEdit(el, "edit-telephone", "+44 20 7946 0001");

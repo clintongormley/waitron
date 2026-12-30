@@ -90,28 +90,6 @@ export function mountManagementStaffRoutes(
     }),
   );
 
-  app.put("/management-api/staff/:id/access-roles", (c) =>
-    run(c, log, async () => {
-      const managementSessionId = requireManagementSession(c);
-      const personId = requirePersonId(c.req.param("id"));
-      const body = await readJsonBody<{ roleIds?: unknown; expectedRoleIds?: unknown }>(c);
-      for (const field of ["roleIds", "expectedRoleIds"] as const) {
-        if (!Array.isArray(body[field]) || body[field].some((id) => typeof id !== "string"))
-          throw new AppError("management.request_invalid", { field });
-      }
-      return c.json(
-        await withTransaction(deps.db, (tx) =>
-          setPersonAccessRoles(tx, {
-            managementSessionId,
-            personId,
-            roleIds: body.roleIds as string[],
-            expectedRoleIds: body.expectedRoleIds as string[],
-          }),
-        ),
-      );
-    }),
-  );
-
   app.get("/management-api/staff/page", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);

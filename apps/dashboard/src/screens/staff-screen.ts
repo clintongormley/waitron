@@ -31,7 +31,7 @@ import "../widgets/person-edit.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   AccessRole,
-  PersonEditDetails,
+  PersonChanges,
   PersonSummary,
   PersonPageQuery,
 } from "../api/staff-api.js";
@@ -285,11 +285,7 @@ export class StaffScreen extends LitElement {
 
   blocksNavigation(): true | Promise<void> | undefined {
     if (this.#pendingSave) return this.#pendingSave;
-    if (
-      this.#editing ||
-      this.renderRoot.querySelector("dashboard-person-edit")?.roleWriteInProgress
-    )
-      return true;
+    if (this.#editing) return true;
   }
 
   #requestPage(): void {
@@ -531,16 +527,21 @@ export class StaffScreen extends LitElement {
     }
   }
 
-  #onSavePerson(event: CustomEvent<PersonEditDetails>): void {
+  #onSavePerson(event: CustomEvent<PersonChanges>): void {
     event.stopPropagation();
     const id = this.editingPerson?.personId;
     if (id === undefined || this.#editing) return;
     const save = this.#runEditAction(id, async () => {
-      const locale = event.detail.locale === this.#localeBaseline ? undefined : event.detail.locale;
-      await this.api.savePerson(id, { ...event.detail, locale });
+      const changes = { ...event.detail };
+      if (changes.locale === this.#localeBaseline) delete changes.locale;
+      await this.api.savePerson(id, changes);
       if (this.editingPerson?.personId === id) {
-        this.#localeBaseline = event.detail.locale;
-        this.editingPerson = { ...this.editingPerson, ...event.detail };
+        if (event.detail.locale !== undefined) this.#localeBaseline = event.detail.locale;
+        this.editingPerson = {
+          ...this.editingPerson,
+          ...event.detail,
+          roleIds: event.detail.accessRoles?.roleIds ?? this.editingPerson.roleIds,
+        };
         this.shadowRoot!.querySelector("dashboard-person-edit")!.closeSaved(event.detail);
       }
     });
@@ -906,15 +907,6 @@ export class StaffScreen extends LitElement {
         .canChangeEmail=${this.canChangeEmail}
         .viewerPermissions=${this.viewerPermissions}
         .viewerAdmin=${this.accessRoles.some((role) => role.builtInKey === "admin" && this.viewerRoleIds.includes(role.id))}
-        @access-roles-saved=${(event: CustomEvent<{ personId: string; roleIds: string[] }>) => {
-          const { personId, roleIds } = event.detail;
-          this.people = this.people.map((person) =>
-            person.personId === personId ? { ...person, roleIds } : person,
-          );
-          if (this.editingPerson?.personId === personId)
-            this.editingPerson = { ...this.editingPerson, roleIds };
-          void this.#load();
-        }}
         .api=${this.api}
         .canManageSchedule=${this.canManageSchedule}
         .busy=${this.#editing}
@@ -925,7 +917,7 @@ export class StaffScreen extends LitElement {
         .open=${this.editOpen}
         .error=${this.editOpen ? this.errorKey : null}
         .errorField=${this.errorField}
-        @save-person=${(e: CustomEvent<PersonEditDetails>) => this.#onSavePerson(e)}
+        @save-person=${(e: CustomEvent<PersonChanges>) => this.#onSavePerson(e)}
         @resend-invitation=${(e: Event) => void this.#onResendInvitation(e)}
         @wt-close=${() => this.#closeEdit()}
       ></dashboard-person-edit>
