@@ -110,6 +110,21 @@ export async function giveBackOnReader(
   }
 }
 
+async function fileAfterPayment(
+  deps: TenderRefundDeps,
+  cfg: DeviceRequestConfig,
+  correctionId: string,
+  refundId?: string,
+) {
+  await fileCorrectionAutomatically(deps, correctionId, cfg.origin).catch((error: unknown) => {
+    deps.log?.("error", "invoice_correction.automatic_filing_failed", {
+      correctionId,
+      ...(refundId !== undefined && { refundId }),
+      errorCode: codeOf(error),
+    });
+  });
+}
+
 async function runReaderParts(
   deps: TenderRefundDeps,
   cfg: DeviceRequestConfig,
@@ -137,15 +152,7 @@ async function runReaderParts(
     if (settled === null) break;
     refusalReason = settled.refusalReason;
     if (settled.correctionId !== undefined && settled.state === "completed")
-      await fileCorrectionAutomatically(deps, settled.correctionId, cfg.origin).catch(
-        (error: unknown) => {
-          deps.log?.("error", "invoice_correction.automatic_filing_failed", {
-            correctionId: settled.correctionId,
-            refundId: settled.id,
-            errorCode: codeOf(error),
-          });
-        },
-      );
+      await fileAfterPayment(deps, cfg, settled.correctionId, settled.id);
     if (settled.correctionId !== undefined && settled.state === "failed") {
       const correctionId = settled.correctionId;
       // Refused (a stepdown, say), the correction stays open and the answer shows it under way.
@@ -245,7 +252,7 @@ async function readerPart(
     });
     if (reserved === "repeated") return reserved;
     if (reserved.fileOnly !== undefined) {
-      await fileCorrectionAutomatically(deps, reserved.fileOnly, cfg.origin);
+      await fileAfterPayment(deps, cfg, reserved.fileOnly);
       return null;
     }
     const held = release!;

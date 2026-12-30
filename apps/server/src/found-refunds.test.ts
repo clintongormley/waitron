@@ -388,25 +388,55 @@ it("counts the deferred balance as paid when refunding a dish", async () => {
 });
 
 it.each([
-  ["7.00", "2.00", -700],
-  ["5.00", "0.00", -500],
+  ["24.00", "19.00"],
+  ["25.00", "20.00"],
+])("replays the cash paid for a %s correction", async (amount, cashGiven) => {
+  const v = venue();
+  const paid = await card(await seated("Wine box"), "25.00");
+  const { saleId } = await steps.tenderOf(paid);
+  await learn(paid, [listed("5.00")]);
+  const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
+  const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
+  const request = ask("goodwill", amount, { cashInstead: true, cashAmount: "20.00" });
+  const body = await giveBackBody(v, cookie, saleId, request, reason);
+  const press = () => send(v.app, cookie, "POST", `/api/transactions/${saleId}/give-back`, body);
+  const first = await press();
+  expect(first.json.parts).toMatchObject([{ cashGiven }]);
+  expect((await press()).json).toMatchObject({ replayed: true, parts: first.json.parts });
+});
+
+it.each([
+  ["7.00", "2.00", -700, "0.00"],
+  ["5.00", "0.00", -500, "0.00"],
+  ["5.00", "0.00", -500, "2.00"],
 ] as const)(
-  "recovers a %s correction after filing was interrupted",
-  async (amount, moneyBack, total) => {
+  "recovers a %s correction with %s back (total %i, extra %s) after filing was interrupted",
+  async (amount, moneyBack, total, extra) => {
     const v = venue();
-    const bill = await seated("Wine box");
-    const paid = await card(bill, "25.00");
+    const paid =
+      extra === "0.00" ? await card(await seated("Wine box"), "25.00") : (await tipped()).cardId;
     const { saleId, id: way } = await steps.tenderOf(paid);
     await learn(paid, [listed("5.00")]);
     const cookie = await inTx(v, (tx) => adminTillCookie(tx, v));
     const reason = await inTx(v, async (tx) => (await listAdjustmentReasons(tx))[0]!.id);
     const url = `/api/transactions/${saleId}/give-back`;
-    const body = await giveBackBody(v, cookie, saleId, ask("goodwill", amount, { way }), reason);
+    const body = await giveBackBody(
+      v,
+      cookie,
+      saleId,
+      ask("goodwill", amount, { way, extra }),
+      reason,
+    );
     using interrupted = vi
       .spyOn(filing, "fileCorrectionAutomatically")
       .mockRejectedValueOnce(new Error("interrupted"));
     const result = await send(v.app, cookie, "POST", url, body);
-    expect(result.json.underWay).toMatchObject({ moneyBack, left: "0.00" });
+    expect(result.status).toBe(200);
+    if (extra !== "0.00")
+      expect(result.json.parts).toContainEqual(
+        expect.objectContaining({ kind: "extra", amount: extra, state: "completed" }),
+      );
+    expect(result.json.underWay).toMatchObject({ moneyBack, left: "0.00", covered: "5.00" });
     interrupted.mockRestore();
     const deps = { ...v, admission: testTradingAdmission() };
     await filing.sweepInvoiceCorrections(deps, v.clock.now().instant);

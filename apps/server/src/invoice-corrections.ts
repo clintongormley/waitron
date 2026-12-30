@@ -130,6 +130,8 @@ export interface InvoiceCorrectionView {
   left: string;
   /** A full outside return covering `left`, or the part that stopped a cancelled order’s refund. */
   returned?: string;
+  /** Provider money already deducted from left. */
+  covered?: string;
   collectionCancelled?: true;
   reason: string;
   openedAt: string;
@@ -579,6 +581,11 @@ function summaryFrom(row: InvoiceCorrectionRow, { refunds, money }: CorrectionLe
     // A reopened bill's advance can have given back more than its first refund asked.
     gross: centsToDecimal(Math.max(row.gross, back + pending)),
     moneyBack: centsToDecimal(back - money.kept),
+    ...(row.state === "open" &&
+      row.source !== "customer" &&
+      money.covered > 0 && {
+        covered: centsToDecimal(money.covered),
+      }),
     pending: centsToDecimal(pending),
     left: centsToDecimal(
       correctionLeft(row, money) + (row.source === "customer" ? money.covered : 0),

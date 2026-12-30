@@ -4113,6 +4113,25 @@ describe("an open refund SumUp already made", () => {
     await vi.waitFor(() => expect(unread(el)).toBe(`${SAID} ${t("tender_refund.read_failed")}`));
   });
 
+  it("shows the outside part alongside the split still under way", async () => {
+    const open = { ...OPEN, gross: "20.00", left: "3.00", moneyBack: "12.00", covered: "5.00" };
+    const { el } = await mount(open, returnedApi(open, [CARD_ROW]));
+    expect(back(el)).toBe("€12.00 refunded so far, of €20.00.");
+    expect(refundLabel(el)).toBe("Refund €3.00");
+    expect(text(root(el))).toContain("SumUp shows €5.00 already refunded.");
+  });
+
+  it("counts the provider return once when staff cancelled the order", async () => {
+    const open = { ...OPEN, gross: "25.00", left: "20.00", covered: "5.00", returned: "5.00" };
+    const { el } = await mount(
+      open,
+      returnedApi(open, [{ ...CARD_ROW, appliedRemaining: "20.00" }]),
+    );
+    await cancelledOrder(el);
+    expect(refundLabel(el)).toBe("Refund €20.00");
+    expect(text(root(el))).toContain("You still owe the guest €20.00.");
+  });
+
   it("keeps the balance when Check again finds a partial return on a cancelled order", async () => {
     const open = { ...OPEN, gross: "25.00", left: "25.00", returned: "5.00" };
     const api = returnedApi(open, [{ ...CARD_ROW, appliedRemaining: "20.00" }]);
