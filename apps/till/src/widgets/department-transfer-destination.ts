@@ -1,3 +1,5 @@
+import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
+import { transferOrderName } from "../screens/counter-transfer-menu.js";
 import { inNumberOrder } from "@waitron/ui";
 import type { ComboboxOption } from "@waitron/ui/src/components/wt-combobox.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -5,6 +7,22 @@ import type { ServiceZoneSummary } from "../api/menu-api.js";
 import { fill, t } from "../i18n/t.js";
 import { needsMovingToday, shownName } from "../state/floor-today.js";
 import { tableTargetHint } from "./table-targets.js";
+
+function withoutTable(zone: ServiceZoneSummary) {
+  return fill(t("department_transfer.zone_no_table"), { zone: zone.name });
+}
+
+export function acceptanceMessage(
+  tab: DepartmentTransferDetail["tab"],
+  zone: ServiceZoneSummary,
+  table?: TableState,
+) {
+  const noTable = !table && zone.serviceMode === "table_tab";
+  return fill(t(noTable ? "department_transfer.now_in" : "department_transfer.now_at"), {
+    order: transferOrderName({ orderNumber: tab.orderNumber, tabLabel: tab.label })!,
+    place: table ? shownName(table) : noTable ? withoutTable(zone) : zone.name,
+  });
+}
 
 export function transferDestinations(
   zones: readonly ServiceZoneSummary[],
@@ -43,7 +61,7 @@ export function transferDestinations(
       options.push({
         value: `zone:${zone.id}`,
         group,
-        label: fill(t("department_transfer.zone_no_table"), { zone: zone.name }),
+        label: withoutTable(zone),
       });
   }
   return options;

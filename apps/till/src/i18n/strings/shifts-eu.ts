@@ -60,6 +60,8 @@ export const basqueShifts = {
   "department_transfer.decline": "Baztertu eskualdaketa",
   "department_transfer.destination": "Helmuga",
   "department_transfer.zone_no_table": "{zone}, mahairik gabe",
+  "department_transfer.now_at": "{order} hemen dago: {place}",
+  "department_transfer.now_in": "{order} hemen dago: {place}",
   "department_transfer.no_table": "Mahairik gabe",
   "department_transfer.reason_optional": "{department} sailak ikusiko duen arrazoia (aukerakoa)",
   "department_transfer.notifications": "Eskualdaketen jakinarazpenak",

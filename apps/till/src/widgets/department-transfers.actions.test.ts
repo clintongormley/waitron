@@ -282,17 +282,30 @@ it("acceptance requires an explicit receiving zone and submits the displayed tab
   );
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-save-transfer]")).toBeNull());
 });
-it("declines without entering a reason", async () => {
-  const { el, writes } = await mount();
-  click(el, "[data-decline]");
-  await el.updateComplete;
-  click(el, "[data-save-transfer]");
-  await vi.waitFor(() =>
-    expect(writes).toEqual([
-      { url: "/api/department-transfers/incoming-1/decline", body: { reason: "" } },
-    ]),
-  );
-});
+it.each([false, true])(
+  "declines without entering a reason, returning to the list only if others wait (%s)",
+  async (others) => {
+    const { el, writes } = await mount();
+    const close = vi.fn();
+    el.addEventListener("close-transfers", close);
+    if (others)
+      el.snapshot = {
+        ...el.snapshot,
+        incoming: [request, { ...request, id: "second", tabId: "tab-2" }],
+      };
+    click(el, "[data-decline]");
+    await el.updateComplete;
+    click(el, "[data-save-transfer]");
+    await vi.waitFor(() =>
+      expect(writes).toEqual([
+        { url: "/api/department-transfers/incoming-1/decline", body: { reason: "" } },
+      ]),
+    );
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-current-tab]")).toBeNull());
+    expect(close).toHaveBeenCalledTimes(others ? 0 : 1);
+    if (others) expect(el.shadowRoot!.querySelector("[data-incoming=second]")).not.toBeNull();
+  },
+);
 it("preserves a decline reason after a refusal", async () => {
   const { el, writes } = await mount("department_transfer.not_pending");
   click(el, "[data-decline]");
@@ -527,8 +540,8 @@ it("a table outside the chosen zone is refused locally beside the table field", 
   ).toBe(true);
 });
 
-async function acceptAtTable() {
-  const table = { ...tableRow(), id: "table-one", label: "1", shortName: "1" };
+async function acceptAtTable(label = "1") {
+  const table = { ...tableRow(), id: "table-one", label, shortName: "1" };
   const { el, writes } = await mount(undefined, [table]);
   click(el, "[data-accept]");
   await vi.waitFor(() =>
@@ -544,7 +557,9 @@ async function acceptAtTable() {
 }
 
 it("acceptance sends a selected table in its chosen zone", async () => {
-  const { el, writes, question } = await acceptAtTable();
+  const { el, writes, question } = await acceptAtTable("Table 1");
+  const changed = vi.fn();
+  el.addEventListener("transfer-changed", changed);
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { options: { value: string; label: string }[] }>(
       "[name=destination]",
@@ -552,7 +567,7 @@ it("acceptance sends a selected table in its chosen zone", async () => {
   ).toEqual([
     {
       value: "table-one",
-      label: "1",
+      label: "Table 1",
       group: "Terrace",
       trailing: t("floor.free"),
       disabled: false,
@@ -596,6 +611,13 @@ it("acceptance sends a selected table in its chosen zone", async () => {
     release();
   }
   await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+  await vi.waitFor(() =>
+    expect(changed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        detail: expect.objectContaining({ acceptedAt: "No.\u00a012 · Lunch is at Table 1" }),
+      }),
+    ),
+  );
 });
 
 it("offers the zone's tables in number order before no table", async () => {

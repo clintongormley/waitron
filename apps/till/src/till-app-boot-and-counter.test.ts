@@ -58,7 +58,7 @@ import { TillApp } from "./till-app.js";
 import { SessionActivity } from "./session-activity.js";
 import { ServerRouter } from "./api/server-router.js";
 import { TillApi as TillClient } from "./api/client.js";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { DEV_DEVICE_STORAGE_KEY } from "./api/dev-device.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -5985,6 +5985,19 @@ describe("department transfers across operator lifetimes", () => {
       expect(status()).toBe(t("department_transfer.open").replace("{count}", "0")),
     );
     expect(transferRoot(el)?.querySelector("[data-current-tab]")).toBeNull();
+    const toast = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+      "[data-transfer-confirmation]",
+    )!;
+    expect(toast.open).toBe(true);
+    expect(toast.message).toBe(
+      fill(t("department_transfer.now_in"), {
+        order:
+          fill(t("find_page.order_number"), { number: "12" }).replaceAll(" ", "\u00a0") +
+          " · Lunch",
+        place: fill(t("department_transfer.zone_no_table"), { zone: "Terrace" }),
+      }),
+    );
+    expect(transferPanel(el)).toHaveProperty("open", false);
   });
 
   const transferSummary = {
@@ -6755,6 +6768,19 @@ describe("department transfers across operator lifetimes", () => {
       request.id,
     );
     expect(remaining?.closest("ul")?.querySelectorAll("[data-transfer-job]")).toHaveLength(1);
+    const toast = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+      "[data-transfer-confirmation]",
+    )!;
+    expect(toast.open).toBe(true);
+    expect(toast.message).toBe(
+      fill(t("department_transfer.now_at"), {
+        order:
+          fill(t("find_page.order_number"), { number: "12" }).replaceAll(" ", "\u00a0") +
+          " · Lunch",
+        place: zones[0]!.name,
+      }),
+    );
+    expect(transferPanel(el)).toHaveProperty("open", false);
   });
 
   it("clears a delayed old-session answer before a new operator signs in", async () => {

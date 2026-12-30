@@ -44,7 +44,7 @@ import { canRequestTransfer, type TransferSnapshot } from "../state/department-t
 import { definitelyRefused } from "../state/write-answer.js";
 import { limited, TABLE_REQUEST_LIMIT_MS, asRefusal } from "../state/draft-sync.js";
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
-import { transferDestinations } from "./department-transfer-destination.js";
+import { acceptanceMessage, transferDestinations } from "./department-transfer-destination.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -351,6 +351,7 @@ export class TillDepartmentTransfers extends LitElement {
     try {
       let requestId: string;
       let sentTo: string | undefined;
+      let acceptedAt: string | undefined;
       if (this.action === "request") {
         sentTo = this.destinations.find((row) => row.id === this.destinationDepartmentId)!.name;
         const request = await this.api.requestDepartmentTransfer(
@@ -369,6 +370,8 @@ export class TillDepartmentTransfers extends LitElement {
             zoneId: table?.zoneId ?? this.destination.slice("zone:".length),
             tableId: table?.id ?? null,
           };
+          const zone = this.#zones().find((row) => row.id === choice.zoneId)!;
+          acceptedAt = acceptanceMessage(detail.tab, zone, table);
           const current = () => this.#write === identity && this.open && this.api === api;
           const bounded = <T>(send: (signal: AbortSignal) => Promise<T>) => {
             const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -438,8 +441,15 @@ export class TillDepartmentTransfers extends LitElement {
       this.#emit("transfer-changed", {
         requestId,
         sentTo,
+        acceptedAt,
         result: sentTo === undefined ? undefined : this.requested,
       });
+      if (
+        sentTo === undefined &&
+        (this.entry?.requestId === requestId ||
+          !this.snapshot.incoming.some((row) => row.id !== requestId))
+      )
+        this.#emit("close-transfers");
     } catch (error) {
       if (this.#write !== identity) return;
       if (this.action === "accept" && asRefusal(error)?.refused === "working_order.out_of_date") {
@@ -581,7 +591,12 @@ export class TillDepartmentTransfers extends LitElement {
 
   #emit(
     type: string,
-    detail?: { requestId: string; sentTo?: string; result?: DepartmentTransfer },
+    detail?: {
+      requestId: string;
+      sentTo?: string;
+      acceptedAt?: string;
+      result?: DepartmentTransfer;
+    },
   ): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }

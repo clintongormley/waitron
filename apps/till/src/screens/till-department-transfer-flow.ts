@@ -257,9 +257,17 @@ export class TillDepartmentTransferFlow {
             .floorZones=${this.#options.floorZones()}
             .serviceZones=${this.#options.serviceZones()}
             @transfer-changed=${(
-              event: CustomEvent<{ result?: DepartmentTransfer; sentTo?: string }>,
+              event: CustomEvent<{
+                result?: DepartmentTransfer;
+                sentTo?: string;
+                acceptedAt?: string;
+              }>,
             ) => {
-              const { sentTo, result } = event.detail;
+              const { sentTo, result, acceptedAt } = event.detail;
+              if (acceptedAt) {
+                this.#confirmation = acceptedAt;
+                this.#options.host.requestUpdate();
+              }
               if (sentTo !== undefined && order) {
                 this.#confirmation = fill(t("department_transfer.sent_to"), {
                   department: sentTo,
