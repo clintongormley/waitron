@@ -1644,29 +1644,30 @@ A mesma conta ábrese de novo ao momento e conserva o tícket ou a factura e os 
 facturas rectificativas** ou o PIN de quen teña ese permiso.
 Para [pechala](table-service.md#close-paid-bill) sen cambiar nada, escolle **Pecha sen cambios**.
 
-Cando a mesa xa rematou, busca a conta en [**Contas**](table-service.md#find-a-bill), abre o seu tícket e escolle
-aí **Reabre a conta**. Precisas os mesmos permisos. A conta ábrese nunha pantalla propia, porque a súa mesa xa non
-está aberta.
+Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, busca a conta en
+[**Contas**](table-service.md#find-a-bill). Abre o seu tícket e escolle **Reabre a conta**. Precisas os mesmos
+permisos. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
 
-- **Para descontar cartos,** toca un prato e escolle **Aplica un desconto…**, ou abre **⋮** e escolle **Desconto
-  na conta**. O **×** ao lado dun desconto retírao, ata que se devolvan cartos.
+- Para descontar cartos, toca un prato e escolle **Aplica un desconto…**, ou escolle **⋮** → **Desconto na conta**.
+  Toca o **×** a carón dun desconto para retiralo. Se queda algo por cobrar, escolle **Cobra**.
+  O último pagamento pecha a conta.
 - **Para retirar un prato,** tócao, escolle **Retírao da conta** e indica por que. Pode facer falta o PIN de alguén
   con **Aproba descontos**.
 - **Para desfacer calquera dos dous cambios,** toca o **×** que ten ao lado. O que estaba no tícket segue na lista
   ata que se pecha a conta, riscado e con **Retirado** ou **Desconto retirado**, e volve exactamente como estaba. Se
-  non hai **×**, non podes volver poñelo, por exemplo cando xa se devolveron cartos.
-- **Se os comensais pagaron de máis,** o botón de abaixo di **Devolve** e o importe. Cando se devolveu todo ese
-  importe, escolle **Imprime o tícket corrixido** ou **Envía o tícket corrixido** para pechar a conta. Cunha factura
-  completa, os botóns din factura. A corrección non se emite ata entón.
-- **Se non cambiaches nada,** escolle **Pecha sen cambios**. Volver a **Contas** tamén pecha unha conta que acabas
+  non hai **×**, non podes volver poñelo.
+- Para facer unha factura completa, escolle **⋮** → **Factura completa**. Para cambiar o cliente, escolle
+  **Cambia** a carón do nome antes de cobrar o último pagamento ou pechar a conta.
+- Se os comensais pagaron de máis, escolle **Devolve**. Para devolver un pagamento concreto, abre **Ver os pagamentos**
+  e escolle **Devolve** a carón dese pagamento. Aí tamén podes ver a hora de cada devolución.
+- Se queren deixar de propina os 5,00 € que sobran, escolle **Deixa 5,00 € de propina**. Unha vez resolto o exceso,
+  escolle **Imprime o tícket corrixido** ou **Envía o tícket corrixido** para pechar a conta. Cunha factura
+  completa, os botóns din factura.
+- Se non cambiaches nada, escolle **Pecha sen cambios**. Volver a **Contas** tamén pecha unha conta que acabas
   de reabrir desde o seu tícket.
 
-Para converter o tícket en factura completa, ou para cambiar o cliente, faino desde o tícket en **Contas** antes
-de reabrir a conta. Se a conta xa está aberta e non cambiaches nada, escolle antes **Pecha sen cambios**.
-
-Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta. Ata que se
-pecha, a conta di **Reaberta** na lista **Abertas** de **Contas**: tócaa para continuar. O tícket dun pedido de
-mostrador non ofrece **Reabre a conta**.
+Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta.
+Para continuar máis tarde, abre **Contas** → **Abertas** e toca a conta marcada como **Reaberta**.
 
 En **Contas**, **Tícket corrixido por imprimir** ou **Factura corrixida por imprimir** ao lado da conta significa que
 só falta pechala.
@@ -2663,7 +2664,6 @@ SL** ou **Comensais 5,00 € · Acme SL 3,00 €**.
 
 Se na conta hai pagamentos de varias empresas, Waitron escolle cal devolver. Para escollelo ti, abre
 **Ver os pagamentos** e escolle **Devolve** a carón do pagamento desa empresa.
-Nunha conta reaberta cando a súa mesa xa rematou, **Ver os pagamentos** só mostra os pagamentos.
 
 **Conserva a diferenza.** Se o pagamento da reserva supera o que queda por pagar, pode que o
 local acordase coa empresa quedar co pagamento enteiro. Escolle **Conserva a diferenza**.

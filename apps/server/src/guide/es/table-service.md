@@ -1592,29 +1592,30 @@ La misma cuenta se abre otra vez al momento y conserva su ticket o factura y sus
 facturas rectificativos**, o el PIN de alguien que tenga ese permiso.
 Para [cerrarla](table-service.md#close-paid-bill) sin haber cambiado nada, elige **Cerrar sin cambios**.
 
-Cuando la mesa ya ha terminado, busca la cuenta en [**Cuentas**](table-service.md#find-a-bill), abre su ticket y
-elige ahí **Reabrir cuenta**. Necesitas los mismos permisos. La cuenta se abre en una pantalla propia, porque su
-mesa ya no está abierta.
+Para una mesa que ya ha terminado o un pedido de mostrador ya cobrado, busca la cuenta en
+[**Cuentas**](table-service.md#find-a-bill). Abre su ticket y elige **Reabrir cuenta**. Necesitas los mismos
+permisos. En los pedidos para recoger, **Reabrir cuenta** aparece después de la entrega.
 
-- **Para descontar dinero,** toca un plato y elige **Descuento…**, o abre **⋮** y elige **Descuento en la
-  cuenta**. La **×** junto a un descuento lo quita, hasta que se devuelva algo de dinero.
+- Para descontar dinero, toca un plato y elige **Descuento…**, o elige **⋮** → **Descuento en la cuenta**.
+  Toca la **×** junto a un descuento para quitarlo. Si queda algo por cobrar, elige **Cobrar**.
+  El último pago cierra la cuenta.
 - **Para quitar un plato,** tócalo, elige **Quitarlo de la cuenta** e indica por qué. Puede hacer falta el PIN de
   alguien con **Aprobar descuentos**.
 - **Para deshacer cualquiera de los dos,** toca la **×** que tiene al lado. Lo que estaba en el ticket sigue en la
   lista hasta que se cierra la cuenta, tachado y con **Quitado** o **Descuento quitado**, y vuelve exactamente como
-  estaba. Si no hay **×**, no puedes volver a ponerlo, por ejemplo cuando ya se ha devuelto dinero.
-- **Si los clientes han pagado de más,** el botón de abajo dice **Devolver** y el importe. Cuando se ha devuelto
-  todo ese importe, elige **Imprimir ticket corregido** o **Enviar ticket corregido** para cerrar la cuenta. Con una
-  factura completa, los botones dicen factura. La corrección no se emite hasta entonces.
-- **Si no has cambiado nada,** elige **Cerrar sin cambios**. Volver a **Cuentas** también cierra una cuenta que
+  estaba. Si no hay **×**, no puedes volver a ponerlo.
+- Para emitir una factura completa, elige **⋮** → **Factura completa**. Para cambiar el cliente, elige
+  **Cambiar** junto a su nombre antes de cobrar el último pago o cerrar la cuenta.
+- Si los clientes han pagado de más, elige **Devolver**. Para devolver un pago concreto, abre **Ver pagos**
+  y elige **Devolver** junto a ese pago. Ahí también puedes ver la hora de cada devolución.
+- Si los clientes quieren dejar el resto de propina, elige **Dejar de propina**. Una vez resuelto el exceso,
+  elige **Imprimir ticket corregido** o **Enviar ticket corregido** para cerrar la cuenta. Con una factura
+  completa, los botones dicen factura.
+- Si no has cambiado nada, elige **Cerrar sin cambios**. Volver a **Cuentas** también cierra una cuenta que
   acabas de reabrir desde su ticket.
 
-Para pasar el ticket a factura completa, o para cambiar el cliente, hazlo desde el ticket en **Cuentas** antes
-de reabrir la cuenta. Si la cuenta ya está abierta y no has cambiado nada, elige antes **Cerrar sin cambios**.
-
-Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar ni cerrar la cuenta. Hasta que se
-cierra, la cuenta dice **Reabierta** en la lista **Abiertas** de **Cuentas**: tócala para continuar. El ticket de
-un pedido de mostrador no ofrece **Reabrir cuenta**.
+Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar ni cerrar la cuenta.
+Para continuar más tarde, abre **Cuentas** → **Abiertas** y toca la cuenta marcada como **Reabierta**.
 
 En **Cuentas**, **Ticket corregido por imprimir** o **Factura corregida por imprimir** junto a la cuenta significa que
 solo falta cerrarla.
@@ -2588,7 +2589,6 @@ por Acme SL** o **Comensales 5,00 € · Acme SL 3,00 €**.
 
 Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para elegirlo tú, abre
 **Ver pagos** y elige **Devolver** junto al pago de esa empresa.
-En una cuenta reabierta cuando su mesa ya ha terminado, **Ver pagos** solo muestra los pagos.
 
 **Quedarse con la diferencia.** Cuando el pago de la reserva es mayor que lo que queda por pagar de la
 cuenta, puede que el local haya acordado con la empresa quedarse con todo el pago. Elige **Quedarse con la diferencia**.

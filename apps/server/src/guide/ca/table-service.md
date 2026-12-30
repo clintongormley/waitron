@@ -1529,29 +1529,30 @@ El mateix compte es torna a obrir a l’instant i conserva el tiquet o la factur
 rectificatius** o el PIN d’algú que tingui aquest permís.
 Per [tancar-lo](table-service.md#close-paid-bill) sense haver canviat res, tria **Tanca sense canvis**.
 
-Quan la taula ja ha acabat, busca el compte a [**Comptes**](table-service.md#find-a-bill), obre’n el tiquet i
-tria-hi **Reobre el compte**. Et calen els mateixos permisos. El compte s’obre en una pantalla pròpia, perquè la
-seva taula ja no està oberta.
+Per a una taula que ja ha acabat o una comanda de taulell ja cobrada, busca el compte a
+[**Comptes**](table-service.md#find-a-bill). Obre’n el tiquet i tria **Reobre el compte**. Et calen els
+mateixos permisos. En les comandes per recollir, l’opció apareix després del lliurament.
 
-- **Per descomptar diners,** toca un plat i tria **Aplica un descompte…**, o obre **⋮** i tria **Aplica un
-  descompte al compte**. La **×** del costat d’un descompte el treu, fins que es retornin diners.
+- Per descomptar diners, toca un plat i tria **Aplica un descompte…**, o tria **⋮** → **Aplica un descompte al compte**.
+  Toca la **×** al costat d’un descompte per treure’l. Si queda res per cobrar, tria **Cobra**.
+  L’últim pagament tanca el compte.
 - **Per treure un plat,** toca’l, tria **Treu-lo del compte** i indica per què. Pot caldre el PIN d’algú amb
   **Aprova descomptes**.
 - **Per desfer qualsevol dels dos canvis,** toca la **×** del costat. El que hi havia al tiquet es queda a la llista
   fins que es tanca el compte, ratllat i amb **Tret** o **Descompte tret**, i torna exactament com estava. Si no hi ha
-  cap **×**, no ho pots tornar a posar, per exemple quan ja s’han retornat diners.
-- **Si els clients han pagat de més,** el botó de baix diu **Retorna** i l’import. Quan s’ha retornat tot aquest
-  import, tria **Imprimeix el tiquet corregit** o **Envia el tiquet corregit** per tancar el compte. Amb una factura
-  completa, els botons diuen factura. La correcció no s’emet fins aleshores.
-- **Si no has canviat res,** tria **Tanca sense canvis**. Tornar a **Comptes** també tanca un compte que acabes de
+  cap **×**, no ho pots tornar a posar.
+- Per fer una factura completa, tria **⋮** → **Factura completa**. Per canviar el client, tria **Canvia**
+  al costat del nom abans de cobrar l’últim pagament o tancar el compte.
+- Si els clients han pagat de més, tria **Fes una devolució**. Per retornar un pagament concret, obre **Mostra els pagaments**
+  i tria **Fes una devolució** al costat del pagament. També hi pots veure l’hora de cada devolució.
+- Si els clients volen deixar la resta de propina, tria **Conserva com a propina**. Un cop resolt l’excés,
+  tria **Imprimeix el tiquet corregit** o **Envia el tiquet corregit** per tancar el compte. Amb una factura
+  completa, els botons diuen factura.
+- Si no has canviat res, tria **Tanca sense canvis**. Tornar a **Comptes** també tanca un compte que acabes de
   reobrir des del tiquet.
 
-Per passar el tiquet a factura completa, o per canviar el client, fes-ho des del tiquet a **Comptes** abans de
-reobrir el compte. Si el compte ja és obert i no has canviat res, tria abans **Tanca sense canvis**.
-
-Mentre hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte. Fins que no es
-tanca, el compte diu **Reobert** a la llista **Oberts** de **Comptes**: toca’l per continuar. El tiquet d’una
-comanda de taulell no ofereix **Reobre el compte**.
+Mentre hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte.
+Per continuar més tard, obre **Comptes** → **Oberts** i toca el compte marcat com a **Reobert**.
 
 A **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
 només falta tancar-lo.
@@ -2471,7 +2472,6 @@ diners dels comensals, cada opció diu de qui són, per exemple **Pagat per Acme
 
 Si al compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per triar-lo tu, obre
 **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’aquella empresa.
-En un compte reobert quan la seva taula ja ha acabat, **Mostra els pagaments** només mostra els pagaments.
 
 **Conserva la diferència.** Si el pagament de la reserva supera l’import pendent del compte, el local pot
 haver acordat amb l’empresa que es quedarà tot l’import. Tria **Conserva la diferència**. Et cal

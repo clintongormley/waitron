@@ -830,6 +830,7 @@ On a cancelled bill, Overpaid includes the remaining tip. Leave out the separate
 In Pay, pass the submission ID in `host.checkedElsewhere` when the card button already checks that payment.
 `paymentsList(host)` keeps payment numbers tied to the original payments and sends the
 completed refund’s ID with `bill-refund-acknowledgment`.
+Use the same list in **View payments** on a reopened bill so staff can refund a specific payment.
 
 Pass the balance, `busy` and `checkPending` to [`pendingRows()`](../../apps/till/src/widgets/bill-payments-list.ts).
 For a pending payment with `entry: "online"`, both the short list and the till’s payment history show **Being paid online**.
@@ -893,6 +894,8 @@ Set `CounterFoot.sendLoading` while the till sends the order. The shared foot sh
 Set `CounterFoot.payAmountPending` to centre the label without the amount while Pay remains available to open the payment window.
 For a sent Counter order you can edit, pass its balance as `sentBalance` to `billOrderTotals`.
 This shows the payment breakdown without adding refund controls to the order.
+On a reopened bill’s own screen, pass `refundInFoot: true` to `billOrderTotals` and supply `onKeepAsTip`.
+The foot offers **Refund** and the totals can still offer **Keep as tip**.
 On tables and at the Counter, the last line uses the title size for both the label and the amount
 when the bill has money left to pay or an overpayment. Total and Paid stay at body size.
 
