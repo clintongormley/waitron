@@ -296,7 +296,11 @@ it.each(["cash", "day close"])(
     papersGone(now);
     const { reopen, onAdvance, listed, nextDayClose } = on(now);
     await reopen(billId);
-    expect((await onAdvance.balance(billId)).outstanding).toBe("10.00");
+    const balance = await onAdvance.balance(billId);
+    expect(balance.outstanding).toBe("10.00");
+    expect(balance.payments).toContainEqual(
+      expect.objectContaining({ method: "booking_advance", left: "0.00" }),
+    );
     expect(await offered(now, billId)).toEqual([]);
     if (finish === "cash") {
       await cash(now, billId, "10.00");
@@ -318,5 +322,32 @@ it.each(["cash", "day close"])(
       });
     }
     expect(await filed(now)).toBe("30.00");
+  },
+);
+
+it.each(["closed unchanged", "first close"])(
+  "keeps the settled bill figures when records return after %s",
+  async (when) => {
+    const { now, old, billId, mia } = await paidThere();
+    await answerNotPaid(now, billId);
+    const { ok, onAdvance, nextDayClose } = on(now);
+    ok(await take(now, billId, mia));
+    if (when === "closed unchanged") {
+      await cash(now, billId, "5.00");
+      papersGone(now);
+      await onAdvance.reopen(billId);
+      ok(await onAdvance.close(billId, "unchanged"));
+    } else {
+      await onAdvance.cancel(billId, "Small plate");
+      await onAdvance.cancel(billId, "Small plate");
+      await newDayCloseJob(now.venue, { at: (await nextDayClose()).at }).pass();
+    }
+    const figures =
+      when === "closed unchanged"
+        ? { total: "15.00", overpaid: "0.00" }
+        : { total: "5.00", overpaid: "5.00" };
+    expect(await onAdvance.balance(billId)).toMatchObject({ status: "settled", ...figures });
+    await returnedTo(now, old);
+    expect(await onAdvance.balance(billId)).toMatchObject({ status: "settled", ...figures });
   },
 );

@@ -1382,7 +1382,9 @@ _2026-12-30 (A2632):_ Once the old box's records are back, Pay and the request t
 booking payment check whether another bill’s receipt still deducts that payment. A bill can still use its own payment.
 Bookings shows **Used on a bill** and offers neither Refund nor Keep. If staff already kept
 or refunded it here, the booking still shows that decision.
-A payment already applied here before the records arrive stays on the bill for its first close.
+A payment already applied here stays on the bill for its first close. If the records arrive
+after the bill has settled, even after a reopening closed unchanged, the settled figures stay
+as they were while the receipt still deducts the payment.
 If you reopen it, Pay leaves out the payment when the same check finds another bill still
 using it. The correction reverses the earlier deduction. The settled bill offers none of that
 payment back (A2689, `booking-payment-used-elsewhere.test.ts`, “spent elsewhere on reopening”).
