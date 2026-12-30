@@ -107,8 +107,7 @@ export const painterZonePickerStyles = css`
     grid-template-columns: 92px minmax(0, 1fr);
     align-items: center;
   }
-  .owner-label,
-  .zone-hint {
+  .owner-label {
     color: var(--wt-color-text-muted);
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
   }
@@ -169,9 +168,6 @@ export const painterZonePickerStyles = css`
     color: var(--wt-color-text);
     font-weight: var(--wt-font-weight-bold);
   }
-  .zone-hint {
-    margin: 0;
-  }
 `;
 
 export function painterZonePicker(options: {
@@ -180,13 +176,10 @@ export function painterZonePicker(options: {
   slot?: string;
   zoneId: string | undefined;
   disabled: boolean;
-  readOnly: boolean;
-  hideHint?: boolean;
   pick: (value: string) => void;
   zoneDays: (zoneId: string) => readonly ZoneDay[] | undefined;
 }) {
-  const { departments, department, zoneId, disabled, readOnly, pick, zoneDays } = options;
-  const [before, after] = t("painter.zone_hint").split("{closed}");
+  const { departments, department, zoneId, disabled, pick, zoneDays } = options;
   const scroll = (event: Event) => markOwnerOverflow(event.currentTarget as HTMLElement);
   return html`<div slot=${options.slot ?? nothing} class="owner-picker" data-test="owner-picker">
     <div class="owner-row">
@@ -211,48 +204,35 @@ export function painterZonePicker(options: {
     ${
       department.zones.length
         ? html`<div class="owner-row">
-              <span class="owner-label" aria-hidden="true">${t("painter.zone")}</span>
-              <div
-                class="owner-strip"
-                role="group"
-                aria-label=${t("painter.zone")}
-                @scroll=${scroll}
-              >
-                ${department.zones.map(({ id, name }) => {
-                  const days = zoneDays(id);
-                  const caption =
-                    days === undefined ? undefined : zoneCaption(days, department.name);
-                  return html`<wt-choice-tile
-                    class="zone-choice"
-                    data-test=${`zone-${id}`}
-                    label=${name}
-                    check-position="hidden"
-                    ?selected=${id === zoneId}
-                    ?disabled=${disabled}
-                    @click=${disabled ? nothing : () => pick(`zone:${id}`)}
-                  >
-                    ${
-                      caption
-                        ? html`<span
-                            slot="detail"
-                            class="zone-caption"
-                            ?data-differs=${caption.differs}
-                            >${caption.text}</span
-                          >`
-                        : nothing
-                    }
-                  </wt-choice-tile>`;
-                })}
-              </div>
+            <span class="owner-label" aria-hidden="true">${t("painter.zone")}</span>
+            <div class="owner-strip" role="group" aria-label=${t("painter.zone")} @scroll=${scroll}>
+              ${department.zones.map(({ id, name }) => {
+                const days = zoneDays(id);
+                const caption = days === undefined ? undefined : zoneCaption(days, department.name);
+                return html`<wt-choice-tile
+                  class="zone-choice"
+                  data-test=${`zone-${id}`}
+                  label=${name}
+                  check-position="hidden"
+                  ?selected=${id === zoneId}
+                  ?disabled=${disabled}
+                  @click=${disabled ? nothing : () => pick(`zone:${id}`)}
+                >
+                  ${
+                    caption
+                      ? html`<span
+                          slot="detail"
+                          class="zone-caption"
+                          ?data-differs=${caption.differs}
+                          >${caption.text}</span
+                        >`
+                      : nothing
+                  }
+                </wt-choice-tile>`;
+              })}
             </div>
-            ${readOnly || options.hideHint ? nothing : html`<p class="zone-hint">${before}<strong>${t("hours.closed")}</strong>${after}</p>`}`
+          </div>`
         : nothing
     }
   </div>`;
-}
-
-export function zoneBrushHint(department: string, zone: string) {
-  return html`<span class="zone-hint"
-    >${format("painter.zone_shorter", { department, zone })}</span
-  >`;
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import { registerIcons, setHelpMode } from "@waitron/ui";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import type { SpecialDayPainter } from "./special-day-painter.js";
@@ -19,7 +19,9 @@ import "./special-day-painter.js";
 
 registerIcons({ close: "M3 3l10 10M13 3L3 13" });
 
-afterEach(() => {
+const initialViewport = [innerWidth, innerHeight] as const;
+afterEach(async () => {
+  await page.viewport(...initialViewport);
   setHelpMode(false);
   cleanup();
   setLocale("en");
@@ -38,6 +40,8 @@ describe.each(["light", "dark"] as const)("special-day painter (%s)", (theme) =>
     "read-only",
     "offering",
   ])("%s", async (state) => {
+    const wide = state === "department closed" || state === "zone closed behind";
+    await page.viewport(wide ? 1280 : 360, wide ? 900 : 800);
     await mountThemed(`<special-day-painter></special-day-painter>`, theme);
     const painter = host.querySelector<SpecialDayPainter>("special-day-painter")!;
     painter.api = specialDayApi([], {

@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
@@ -19,6 +19,7 @@ import {
   settle,
   specialDayApi,
   storedDay,
+  widePainter,
   type SpecialDayAnswers,
   type Write,
 } from "../testing/special-day-painter-fixture.js";
@@ -29,6 +30,7 @@ import {
 } from "../testing/clock-change-conflict.js";
 
 let painter: SpecialDayPainter | undefined;
+beforeAll(widePainter);
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   painter?.remove();
@@ -128,20 +130,16 @@ async function setPaint(el: SpecialDayPainter, date: LocalDate, day: Paint[]) {
 }
 const clear = (el: SpecialDayPainter, date: LocalDate) => setPaint(el, date, []);
 
-it("shows the keyboard hint and saves paint added to one special date", async () => {
+it("saves hours added by keyboard to one special date", async () => {
   const { painter, writes } = await mount();
-  const hint = painter.shadowRoot!.querySelector<HTMLElement>('[slot="hint"] kbd')!;
-  expect(hint?.checkVisibility()).toBe(true);
-  expect(hint.textContent).toBe("Tab");
   chip(painter, "paint-p2").click();
   await settle(painter);
   const root = grid(painter).shadowRoot!;
   root.querySelector<HTMLElement>(`.day[data-column="${DEC_14}"]`)!.focus();
   await userEvent.keyboard("{Enter}");
-  const add = [...root.querySelectorAll(".add-hours:popover-open wt-button")].find(
-    (button) => button.textContent?.trim() === "Add",
-  )!;
-  await userEvent.click(add);
+  const add = part(painter, "apply-hours");
+  expect(add).not.toBeNull();
+  await userEvent.click(add!);
   await settle(painter);
   expect(saveButton(painter).disabled).toBe(false);
   await save(painter, writes);
@@ -748,6 +746,26 @@ describe("after a save", () => {
 });
 
 describe("a refused save", () => {
+  it("opens the refused date on a phone and marks only its changed hours", async () => {
+    const { painter, writes } = await mount({
+      refusals: [{ code: "special_day.invalid", params: { field: "paint.0.ranges.0.startsAt" } }],
+    });
+    await setPaint(painter, DEC_15, [dinner("19:00", "22:00")]);
+    const previous = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(390, 844);
+      const root = painter.shadowRoot!;
+      const chosen = () => root.querySelector("painter-day-strip")?.selected;
+      await expect.poll(chosen).toBe(DEC_14);
+      await save(painter, writes);
+      expect(chosen()).toBe(DEC_15);
+      const list = root.querySelector("painter-day-list")!;
+      expect(list.rows.filter((row) => row.invalid).map((row) => row.startsAt)).toEqual(["19:00"]);
+    } finally {
+      await page.viewport(...previous);
+    }
+  });
+
   it("naming no field shows beside Save only, keeps the draft, and a retry sends the same body", async () => {
     const { painter, writes } = await mount({
       refusals: [{ code: "special_day.invalid", params: {} }],

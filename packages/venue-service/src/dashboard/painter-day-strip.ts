@@ -25,20 +25,21 @@ export class PainterDayStrip extends LitElement {
       :host {
         display: flex;
         overflow-x: auto;
-        gap: var(--wt-space-1);
+        --day-gap: var(--wt-space-1);
+        gap: var(--day-gap);
       }
       @media (width < 375px) {
         :host {
-          gap: calc(var(--wt-space-1) * 0.75);
+          --day-gap: calc(var(--wt-space-1) * 0.75);
         }
       }
       wt-choice-tile {
-        flex: 1 0 var(--wt-tap-min);
-        min-inline-size: 0;
+        flex: 1 0 max(var(--wt-tap-min), (100% - 6 * var(--day-gap)) / 7);
+        min-inline-size: min-content;
       }
       wt-choice-tile::part(button) {
         justify-content: center;
-        padding-inline: 0;
+        padding-inline: var(--wt-space-1);
         padding-block: calc(
           var(--wt-space-2) + var(--wt-field-line-width-active) - var(--wt-choice-border-width)
         );
@@ -48,6 +49,7 @@ export class PainterDayStrip extends LitElement {
         box-shadow: inset 0 0 0 1px var(--wt-color-danger);
       }
       wt-choice-tile::part(label) {
+        white-space: nowrap;
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
       }

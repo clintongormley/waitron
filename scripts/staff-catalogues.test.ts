@@ -4414,20 +4414,7 @@ function checkWords(english: Strings, localized: Strings, slots?: RegExp): void 
     expect(Object.hasOwn(english, key), `${key} is missing from English`).toBe(true);
     const source = english[key];
     expect(text.trim(), `${key} is blank`).not.toBe("");
-    if (key === "painter.keyboard_keys") {
-      // The painter renders the braces as keycaps, including repeated arrows.
-      const keycaps = /\{[^}]+\}/g;
-      expect(source.match(keycaps)?.join("")).toBe("{Tab}{Enter}{←}{→}{↑}{↓}{Shift}{↑}{↓}{Delete}");
-      expect(text.match(keycaps)?.join("")).toBe(
-        localized === VENUE_SERVICE_STRINGS["eu-ES"]
-          ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maius}{↑}{↓}{Supr}"
-          : localized === VENUE_SERVICE_STRINGS["gl-ES"]
-            ? "{Tab}{Intro}{←}{→}{↑}{↓}{Maiús}{↑}{↓}{Supr}"
-            : "{Tab}{Intro}{←}{→}{↑}{↓}{Maj}{↑}{↓}{Supr}",
-      );
-    } else {
-      expect(placeholders(text, slots), `${key} placeholders`).toEqual(placeholders(source, slots));
-    }
+    expect(placeholders(text, slots), `${key} placeholders`).toEqual(placeholders(source, slots));
     expect(inlineTags(text), `${key} markup`).toEqual(inlineTags(source));
     expect(links(text), `${key} links`).toEqual(links(source));
   }

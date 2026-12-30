@@ -28,17 +28,17 @@ Si l’editor indica a sobre dels botons que l’inici de la jornada ha canviat,
 
 ## Tanca un departament en un dia especial {#department-closed}
 
-A l’editor del dia especial, tria el departament i marca **Tancat** a sota de la data. Així es tanca aquest departament tot el dia i els altres mantenen el seu horari. Un traç Tancat de tot el dia també marca aquesta casella. Desmarca-la abans de pintar un horari nou.
+A l’editor del dia especial, tria el departament i marca **Tancat** a sota de la data. Al mòbil, marca la casella amb el nom del departament i **tancat tot el dia**. Així es tanca aquest departament tot el dia i els altres mantenen el seu horari. Un traç Tancat de tot el dia també marca aquesta casella. Desmarca-la abans de pintar un horari nou.
 
-Per tancar tots els departaments, fes servir la casella **Tanca tot el local**, que és a part, a sota de la data. Desmarca-la per canviar el tancament d’un sol departament.
+Al mòbil, toca el resum per revisar les dates o canviar **Cada any**. Si hi ha diverses dates, tria’n una a la tira. Per tancar tots els departaments en aquesta data, marca **Tanca tot el local** a sobre del selector de departament. Desmarca la casella per editar cada departament per separat.
 
-A **Afegeix dates**, un quadrat verd blavós marca la data que has seleccionat. Abans de desar, comprova el nombre de dates de sobre **Desa**. Al mòbil, fes servir **Afegeix un nom** en un dia nou o toca el resum de sobre la graella per veure la llista completa de dates o canviar el nom, les dates o **Cada any**.
+Toca un horari marcat amb ↳ al mòbil o fes clic en un bloc atenuat en una pantalla més gran per canviar l’horari de la temporada només en aquesta data. Suprimeix un període per tancar aquella franja. Suprimeix el tancament per recuperar l’horari habitual. Per desfer tots els canvis d’aquesta àrea i data, tria **⋮** i després **Aplica la configuració de la temporada**.
 
 Si un tancament de tot el dia impedeix canviar l’inici de la jornada del local, desmarca els tancaments indicats i desa. Canvia l’hora d’inici i torna a pintar els tancaments.
 
 ## Pinta el tancament d’una zona {#zone-closures}
 
-Al mòbil, a la setmana habitual, tria la zona sota el departament. Tria un dia i prem **Afegeix hores de tancament**.
+Al mòbil, a la setmana habitual, tria la zona sota el departament. Tria un dia i prem **Afegeix hores de tancament**. En un dia especial, prem **Afegeix horaris** i tria **Obert** o **Tancat**.
 
 A la setmana habitual o en un dia especial, tria un **Departament** i després una **Zona**. El text de sota de cada zona indica si segueix l’horari del departament. Pinta tot el tram **Tancat** de la zona, encara que passi de l’hora de tancament actual del departament.
 

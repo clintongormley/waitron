@@ -13,8 +13,7 @@ import { placeOnDay, zoneOwnHours } from "../zone-own-hours.js";
 import { zoneCaption, type ZoneDay } from "./painter-zone-picker.js";
 import { weekdayLabel } from "./season-week-view.js";
 import { t } from "./strings.js";
-import type { PainterDayRow } from "./painter-day-list.js";
-import "./painter-day-list.js";
+import { closedGap, type PainterDayRow } from "./painter-day-list.js";
 import "./painter-day-strip.js";
 
 const A_SUNDAY = "2024-01-07";
@@ -72,10 +71,10 @@ export const phoneStyles = css`
 `;
 
 type Edit = (startsAt: string, endsAt?: string) => void;
-function phoneDay(
+export function phoneDay(
   day: ZoneDay,
   department: Department,
-  weekday: number,
+  title: string,
   zone: boolean,
   other: ZoneDay["ranges"][number] | undefined,
   refusedRow?: number,
@@ -99,12 +98,13 @@ function phoneDay(
   for (const [index, hour] of hours.entries()) {
     const previous = hours[index - 1];
     if (previous && previous.end < hour.start) {
-      rows.push({
-        name: shut,
-        times: formatTimeRange(previous.endsAt, hour.startsAt),
-        open: !zone && edit ? () => edit(previous.endsAt, hour.startsAt) : undefined,
-        muted: true,
-      });
+      rows.push(
+        closedGap(
+          previous.endsAt,
+          hour.startsAt,
+          !zone && edit ? () => edit(previous.endsAt, hour.startsAt) : undefined,
+        ),
+      );
     }
     const times = formatTimeRange(hour.startsAt, hour.endsAt);
     const period = department.periods.find(({ id }) => "periodId" in hour && id === hour.periodId);
@@ -135,7 +135,6 @@ function phoneDay(
     }
   }
   if (!rows.length) rows.push({ name: shut, muted: true });
-  const title = weekdayLabel(weekday);
   const name = [title, ...rows.map((row) => [row.name, row.times].join(" ").trim())].join(", ");
   const last = ranges.at(-1) ?? day.ranges.map(place).at(-1);
   const add =
@@ -163,8 +162,6 @@ function phoneDay(
       : undefined;
   return {
     add,
-    key: String(weekday),
-    label: formatWeekday(addDays(A_SUNDAY, weekday), currentLocale(), "narrow"),
     name,
     blocks,
     rows,
@@ -172,23 +169,17 @@ function phoneDay(
   };
 }
 
-export function phoneWeek(options: {
-  controls: TemplateResult;
-  help: TemplateResult | typeof nothing;
+interface PhoneArea {
   departments: readonly Department[];
   department: Department;
   zoneId: string | undefined;
   days: (department: Department, zone?: string) => ZoneDay[];
   pick: (value: string) => void;
-  selected: string;
-  chosen: string | null;
-  refused?: { column?: string; row?: number };
-  chooser: CopyChooser;
-  clear: () => void;
-  edit?: Edit;
-  select: (key: string) => void;
-}) {
-  const { department, zoneId, days, selected } = options;
+  disabled?: boolean;
+}
+
+export function phoneArea(options: PhoneArea) {
+  const { department, zoneId, days } = options;
   const areas = options.departments
     .filter((d) => d.active)
     .flatMap((d) => [
@@ -203,16 +194,49 @@ export function phoneWeek(options: {
         };
       }),
     ]);
+  return html`<wt-combobox
+    data-test="owner-picker"
+    name="department"
+    ?disabled=${options.disabled}
+    hide-label
+    search="never"
+    preserve-order
+    label=${t("painter.department")}
+    .options=${areas}
+    .value=${zoneId ? `zone:${zoneId}` : department.id}
+    @wt-change=${(event: CustomEvent<{ value: string }>) => {
+      event.stopPropagation();
+      options.pick(event.detail.value);
+    }}
+  ></wt-combobox>`;
+}
+
+export function phoneWeek(
+  options: PhoneArea & {
+    controls: TemplateResult;
+    help: TemplateResult | typeof nothing;
+    selected: string;
+    chosen: string | null;
+    refused?: { column?: string; row?: number };
+    chooser: CopyChooser;
+    clear: () => void;
+    edit?: Edit;
+    select: (key: string) => void;
+  },
+) {
+  const { department, zoneId, days, selected } = options;
   const schedule = days(department, zoneId);
   const week = schedule.map((day, i) => {
     const weekday = WEEK_DISPLAY_ORDER[i]!;
     const invalid = options.refused?.column === String(weekday);
     return {
       invalid,
+      key: String(weekday),
+      label: formatWeekday(addDays(A_SUNDAY, weekday), currentLocale(), "narrow"),
       ...phoneDay(
         day,
         department,
-        weekday,
+        weekdayLabel(weekday),
         zoneId !== undefined,
         schedule
           .flatMap((d) => (d === day ? [] : d.ranges))
@@ -225,20 +249,7 @@ export function phoneWeek(options: {
   const day = week.find((d) => d.key === selected)!;
   return html`<div class="phone-week">
     <div class="day-choices">
-      ${options.controls}
-      <wt-combobox
-        name="department"
-        hide-label
-        search="never"
-        preserve-order
-        label=${t("painter.department")}
-        .options=${areas}
-        .value=${zoneId ? `zone:${zoneId}` : department.id}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          options.pick(event.detail.value);
-        }}
-      ></wt-combobox>
+      ${options.controls} ${phoneArea(options)}
       <div class="day-help">
         <painter-day-strip
           .days=${week}

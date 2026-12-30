@@ -28,17 +28,17 @@ If the editor says above its buttons that the business-day start has changed, cl
 
 ## Close a department for a special day {#department-closed}
 
-In the special-day editor, choose the department and tick **Closed** under the date. This closes that department all day and leaves the others on their own hours. A full-day Closed stroke also checks this tick. Untick it before painting new hours.
+In the special-day editor, choose the department and tick **Closed** under the date. On a phone, tick the box with the department’s name and **closed all day**. This closes that department all day and leaves the others on their own hours. A full-day Closed stroke also checks this tick. Untick it before painting new hours.
 
-To close every department, use the separate **Close the whole venue** tick under that date. Untick it to change an individual department’s closure.
+On a phone, tap the summary to check the dates or change **Every year**. If you have several dates, choose one in the strip. To close every department on that date, tick **Close the whole venue** above the department picker. Untick it to edit individual departments.
 
-In **Add dates**, a teal square marks a date you have selected. Before you save, check the date count above **Save**. On a phone, use **Add a name** on a new day, or tap the summary above the grid to see the full date list or change the name, dates or **Every year**.
+Tap a time marked ↳ on a phone or click a faded block on a wider screen to change the season’s hours for this date only. Delete a period to close that time. Delete the closure to bring the usual hours back. To undo all the changes for this area and date, choose **⋮** then **Follow the season**.
 
 If an all-day closure blocks a change to the venue’s business-day start, untick the listed closures and save. Change the start time, then paint the closures again.
 
 ## Paint a zone closure {#zone-closures}
 
-On a phone, choose the zone under its department in the standard week. Pick a day and choose **Add closed hours**.
+On a phone, choose the zone under its department in the standard week. Pick a day and choose **Add closed hours**. On a special day, choose **Add hours** and pick **Open** or **Closed**.
 
 In the standard week or a special day, choose a **Department** and then a **Zone**. The caption under each zone tells you whether it follows the department’s hours. Paint the zone’s whole **Closed** stretch, even past its department’s current closing time.
 

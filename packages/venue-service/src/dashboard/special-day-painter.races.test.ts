@@ -1,4 +1,5 @@
-import { afterEach, expect, it } from "vitest";
+import { page } from "vitest/browser";
+import { afterEach, beforeAll, expect, it } from "vitest";
 import { applyTokens } from "@waitron/ui";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
@@ -14,9 +15,12 @@ import {
   settle,
   specialDayApi,
   storedDay,
+  widePainter,
   type Write,
 } from "../testing/special-day-painter-fixture.js";
 import "./special-day-painter.js";
+
+beforeAll(widePainter);
 
 let painter: SpecialDayPainter | undefined;
 let detach: (() => void) | undefined;
@@ -443,4 +447,36 @@ it("an update during a refused save is merged before retry, keeping personal pai
   expect((writes[1]!.body as Body).paint).toEqual([
     { departmentId: "d1", date: DEC_15, ranges: [dinner("19:00", "22:00")] },
   ]);
+});
+
+it.each(["Copy", "Add"])("drops a removed date and its %s window", async (action) => {
+  const { painter, server } = await racingPainter(true);
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(360, 740);
+    const root = painter.shadowRoot!;
+    const strip = () => root.querySelector("painter-day-strip");
+    await expect.poll(() => strip()?.selected).toBe(DEC_14);
+    strip()!.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+    await settle(painter);
+    expect(strip()!.selected).toBe(DEC_15);
+    const copy = action === "Copy";
+    const trigger = copy ? "[icon=menu-copy]" : "[data-test=add-hours]";
+    const dialog = () => root.querySelector(copy ? ".copy-days" : "[data-test=apply-hours]");
+    root.querySelector<HTMLElement>(trigger)!.click();
+    await settle(painter);
+    expect(dialog()).toBeTruthy();
+    const original = server.day;
+    server.day = { ...original, dates: original.dates.filter((d) => d.date !== DEC_15) };
+    painter.api.rereadWatches();
+    await expect.poll(() => strip()?.selected).toBe(DEC_14);
+    expect(dialog()).toBeNull();
+    server.day = original;
+    painter.api.rereadWatches();
+    await expect.poll(() => strip()?.days.length).toBe(3);
+    expect(strip()!.selected).toBe(DEC_14);
+    expect(dialog()).toBeNull();
+  } finally {
+    await page.viewport(...previous);
+  }
 });

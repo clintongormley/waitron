@@ -4,7 +4,7 @@ import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import type { LocalDate } from "../hours-types.js";
-import { runsOf } from "./date-runs.js";
+import { formatDateRuns, runsOf } from "./date-runs.js";
 import { format, formatLongDate, formatShortDate } from "./hours-view.js";
 import { t } from "./strings.js";
 
@@ -34,12 +34,43 @@ export const specialDayDetailsStyles = css`
     margin-inline-end: var(--wt-space-1);
     color: var(--wt-color-danger);
   }
-  @media (width >= 720px) {
+  @media (width >= 720px) and (height >= 480px) {
     wt-disclosure::part(header) {
       display: none;
     }
     wt-disclosure::part(body) {
       padding-inline: 0;
+    }
+  }
+  @media (width < 720px), (height < 480px) {
+    wt-disclosure::part(header) {
+      padding-inline: 0;
+    }
+    wt-disclosure::part(heading) {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      font-size: inherit;
+    }
+    wt-disclosure::part(body) {
+      padding-inline: 0;
+    }
+    wt-disclosure {
+      border-bottom: var(--wt-field-line-width) solid var(--wt-color-border);
+    }
+    small {
+      display: block;
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+      font-weight: normal;
+    }
+    .details-fields {
+      gap: var(--wt-space-2);
+    }
+    ul:not(:empty) {
+      display: inline-flex;
+      vertical-align: middle;
+      margin: 0 var(--wt-space-2) 0 0;
+      max-width: 100%;
     }
   }
   .required {
@@ -93,6 +124,22 @@ export const specialDayDetailsStyles = css`
     margin-block-start: var(--wt-space-2);
   }
 `;
+
+export function specialDayHeading(
+  phone: boolean,
+  fresh: boolean,
+  draft: { name: string; dates: readonly { date: LocalDate }[] },
+): string {
+  if (phone) return t(fresh ? "special.new" : "special.edit");
+  const name = draft.name.trim();
+  if (name) {
+    const dates = formatDateRuns(draft.dates.map(({ date }) => date));
+    return dates
+      ? format("painter.special_day", { name, dates })
+      : format("painter.special_day_undated", { name });
+  }
+  return t(fresh ? "special.new" : "special.edit");
+}
 
 interface Details {
   name: string;

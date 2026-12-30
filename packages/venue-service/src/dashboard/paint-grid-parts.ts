@@ -95,15 +95,17 @@ export interface ColumnMenuItem {
   select: () => void;
 }
 
-/** A column heading's ⋮ menu: "Copy to…", Clear, then the host's own items. */
 export function columnMenu(
   label: string,
-  actions: { copy: () => void; clear: () => void },
+  actions: { copy?: () => void; clear: () => void; followSeason?: boolean },
   extra: readonly ColumnMenuItem[] = [],
 ) {
   return html`<wt-row-actions icon="kebab" label=${t("paint.day_options").replace("{day}", label)}
-    ><wt-button icon="menu-copy" @click=${actions.copy}>${t("paint.copy_to")}</wt-button
-    ><wt-button icon="menu-clear" @click=${actions.clear}>${t("paint.clear")}</wt-button
+    >${actions.copy ? html`<wt-button icon="menu-copy" @click=${actions.copy}>${t("paint.copy_to")}</wt-button>` : nothing}
+    <wt-button
+      icon=${actions.followSeason ? "menu-follow-season" : "menu-clear"}
+      @click=${actions.clear}
+      >${t(actions.followSeason ? "paint.follow_season" : "paint.clear")}</wt-button
     >${extra.map(
       (item) => html`<wt-button icon=${item.icon} @click=${item.select}>${item.label}</wt-button>`,
     )}</wt-row-actions

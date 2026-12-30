@@ -2984,7 +2984,8 @@ Set `selected` to the current key. When you receive `day-pick`, use `event.detai
 
 Import `PainterDayList` from the same package and pass `rows` in business-day order.
 Give each row a `name` and, for part of a day, `times`. Use `colour` for a period,
-`striped` for a zone closure and `muted` for background hours. Supply `open` only
+`striped` for a closure and `muted` for background hours. Set `inherited` to show
+the season’s hours in grey with ↳ on a special day. Supply `open` only
 when the person can change that row. It turns the whole row into a button with a chevron.
 If Save identifies a day or row, set `invalid` on that day or row to mark it in red.
 
@@ -2992,9 +2993,13 @@ Pass the stored block’s `startsAt` on an editable row so the season editor can
 For **Copy to…**, import `CopyChooser` from `@waitron/venue-service/painter`. Set `modal: true`
 for the phone list. Leave it unset to open the choices beside the day menu in the grid.
 
-On wide screens, pass `changeHours` to `paint-grid` to open your hours window. For an existing block you get the day key and start time. For new hours you also get a proposed block with the selected period. Clicking empty space picks the quarter you clicked. Enter starts at the business day boundary. With this callback, a touch drag paints only after a hold.
+When clearing the changes on a date brings back the season’s hours, set `followSeason` on
+`paint-grid`. The day menu then says **Follow the season**. The grid offers **Copy to…**
+only when it has another column. If you call `columnMenu` directly, omit `copy` for a single date.
 
-In `painter-frame`, set `phoneList` while showing the day list to keep the actions in the footer. In read-only mode the footer offers Close. Set `dirty` when the draft changes. Set `invalid` after a failed check to keep Save disabled until the fields are valid. Pass a failed Save in `refusal` and information such as dropped edits in `notice`.
+On wide screens, pass `changeHours` to `paint-grid` to open your hours window. You get the day key and start time. The third argument holds proposed new hours and the fourth holds an existing block. Only one is set. With `followSeason`, the existing block can be the part of a season period still visible after changes. Clicking empty space picks the quarter you clicked. Enter starts at the business day boundary. With this callback, a touch drag paints only after a hold.
+
+In `painter-frame`, set `phoneList` while showing the day list to keep the actions in the footer. Put Delete in the `actions` slot to group it with Cancel on the left and keep Save on the right. In read-only mode the footer offers Close. Set `dirty` when the draft changes. Set `invalid` after a failed check to keep Save disabled until the fields are valid. Pass a failed Save in `refusal` and information such as dropped edits in `notice`.
 For a failed read, put `firstReadNotice` in the header’s `hint` slot, as in `special-day-painter`. The frame draws the refusal with `formMessage` under the
 top bar or, when the buttons move to the phone footer, directly above them.
 
