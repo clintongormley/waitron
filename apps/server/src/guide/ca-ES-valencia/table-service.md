@@ -677,7 +677,7 @@ Si un extra té una × pròpia, toca-la per a cancel·lar només eixe extra.
 
 En **Taulell**, obri la comanda i tria **Mou a una taula** en el menú **⋮**.
 Waitron guarda la comanda abans que tries la taula. Si cancel·les, la comanda guardada continua
-oberta. Per a descartar una comanda sense enviar, tria **Descarta** en el mateix menú.
+oberta. Si encara no has enviat cap plat, toca **Cancel·la la comanda** en el mateix menú per a cancel·lar-la a l’instant.
 
 Si una comanda sense enviar d’eixa taula
 bloqueja el trasllat, tria **Fes-te càrrec de la comanda** en cada compte de la llista. Tanca el

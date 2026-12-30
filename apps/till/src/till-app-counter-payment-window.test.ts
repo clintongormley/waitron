@@ -5216,6 +5216,7 @@ it.each(["cancel", "unpaid", "changed"])(
     const open = async () => {
       const menu = counterTicketMenu(counter);
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      expect(menu.querySelector('[data-action="discard"]')).toBeNull();
       const row = menu.querySelector('[data-action="close-without-paying"]');
       expect(row).toBeTruthy();
       expect(row!.querySelector("wt-menu-row")!.description).toBe("");

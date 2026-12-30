@@ -24,7 +24,6 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "close_without_paying.title": "menu-logout",
   "deferred_close.title": "card-clock",
   "held.move_to_table": "menu-move",
-  "held.discard": "menu-delete",
   "invoice.full": "page",
   "kitchen_note.menu_title": "pencil",
   "signal.bill_requested": "menu-bill",

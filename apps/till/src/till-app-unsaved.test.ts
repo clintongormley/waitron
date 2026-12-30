@@ -1,3 +1,4 @@
+import { line } from "../test/bill-pay-app.js";
 import { codeMessage } from "./i18n/codes.js";
 import { pushedPaths, settledAt } from "../test/window-back.js";
 import { spanishDiscardQuestion, coffeeName } from "../test/i18n/till-app-text.js";
@@ -742,19 +743,36 @@ describe("W69 held move basket protection", () => {
       expect(currentApi.setWorkingOrderLabel).not.toHaveBeenCalled();
     },
   );
-  it("keeps a new order saved and open after cancelling Move", async () => {
-    const { el } = await mountApp({ moveBill: vi.fn() });
-    const c = await toCounter(el);
-    c.store.addProduct(coffee, "2");
-    const id = c.store.id;
-    await billChoice(c, "move");
-    await page.getByRole("button", { name: t("action.cancel"), exact: true }).click();
-    expect(currentApi.parkOrder).toHaveBeenCalledOnce();
-    expect(c.store.id).toBe(id);
-    expect(c.store.persisted).toBe(true);
-    expect(c.store.lines[0]!.quantity).toBe("2");
-    expect(currentApi.moveBill).not.toHaveBeenCalled();
-  });
+  it.each(["new", "edited"])(
+    "keeps the %s order saved and open after cancelling Move",
+    async (kind) => {
+      const { c } = await loaded(
+        {
+          getTabLines: vi.fn().mockResolvedValue({
+            revision: 0,
+            lines: [line({ sentAt: null, firedAt: null, state: null })],
+          }),
+        },
+        undefined,
+        kind === "edited",
+      );
+      if (kind === "new") c.store.addProduct(coffee, "2");
+      else c.store.setLineQuantity(0, "2");
+      const id = c.store.id;
+      await billChoice(c, "move");
+      await page.getByRole("button", { name: t("action.cancel"), exact: true }).click();
+      if (kind === "new") expect(currentApi.parkOrder).toHaveBeenCalledOnce();
+      else expect(currentApi.updateWorkingOrder).toHaveBeenCalledOnce();
+      expect(c.store.id).toBe(id);
+      expect(c.store.persisted).toBe(true);
+      expect(c.store.lines[0]!.quantity).toBe("2");
+      expect(currentApi.moveBill).not.toHaveBeenCalled();
+      expect(
+        counterTicketMenu(c).querySelector('[data-action="discard"]')?.querySelector("wt-menu-row")
+          ?.label,
+      ).toBe(t("counter.cancel_order"));
+    },
+  );
   it.each(["storage.disk_full", "working_order.not_open"])(
     "keeps edits and the picker closed when saving for Move fails with %s",
     async (code) => {
@@ -777,7 +795,7 @@ describe("W69 held move basket protection", () => {
       expect(currentApi.moveBill).not.toHaveBeenCalled();
     },
   );
-  it("discards a new order locally", async () => {
+  it("cancels a new order locally", async () => {
     const { el } = await mountApp();
     const c = await toCounter(el);
     c.store.addProduct(coffee, "1");
@@ -785,8 +803,14 @@ describe("W69 held move basket protection", () => {
     await expect.poll(() => c.store.lineCount).toBe(0);
     expect(currentApi.abandonWorkingOrder).not.toHaveBeenCalled();
   });
-  it("discards the open parked order from its bill menu", async () => {
-    const { c } = await loaded();
+  it("cancels the open parked order from its bill menu", async () => {
+    const { c } = await loaded({
+      getTabLines: vi.fn().mockResolvedValue({
+        revision: 0,
+        lines: [line({ sentAt: null, firedAt: null, state: null })],
+      }),
+    });
+    await expect.poll(() => c.storedLines?.orderId).toBe("wo-1");
     await billChoice(c, "discard");
     await expect.poll(() => c.store.lineCount).toBe(0);
     expect(currentApi.abandonWorkingOrder).toHaveBeenCalledWith("wo-1", null);

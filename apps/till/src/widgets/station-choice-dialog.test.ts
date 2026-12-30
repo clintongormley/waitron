@@ -240,7 +240,7 @@ describe("till-station-choice-dialog", () => {
       "Work on this item has already started, so it stays where it is.",
       "Este artículo ya se ha empezado a preparar, así que se queda donde está.",
     ],
-    ["working_order.not_open", "This order has been discarded", "Este pedido se ha descartado"],
+    ["working_order.not_open", "This order has been cancelled", "Este pedido se ha cancelado"],
     [
       "working_order.already_collected",
       "This order has already been handed over",
@@ -288,7 +288,7 @@ describe("till-station-choice-dialog", () => {
       "An item in this order is made here at the till, so nothing was moved",
       "Un artículo de este pedido se prepara aquí en la caja, así que no se ha pasado nada",
     ],
-    ["working_order.not_open", "This order has been discarded", "Este pedido se ha descartado"],
+    ["working_order.not_open", "This order has been cancelled", "Este pedido se ha cancelado"],
     [
       "working_order.already_collected",
       "This order has already been handed over",

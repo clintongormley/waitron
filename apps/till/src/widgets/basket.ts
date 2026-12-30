@@ -90,6 +90,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean, reflect: true }) stacked = false;
   @property({ type: Boolean, reflect: true, attribute: "line-details" }) lineDetails = false;
   @property({ type: Boolean }) compactRows = false;
+  @property({ type: Boolean }) counterUnsent = false;
   @property() counterClose?: string;
   @property({ attribute: false }) counterBack?: ReturnType<typeof orderBack>;
   @property() counterHeading = "";
