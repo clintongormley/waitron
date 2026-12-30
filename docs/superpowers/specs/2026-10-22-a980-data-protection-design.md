@@ -125,6 +125,10 @@ references are in the last column and listed under each table.
 | Who did what: voids, refunds, drawer, order changes, sales | accountability, fraud | 6(1)(c) where fiscal, else 6(1)(f); **Q58** | C-LIVE; append-only rows stay (G5) | s12 |
 | Missing-clock emails | remind staff | 6(1)(c) | POL-LABOUR-OPS | s13 |
 
+_2026-12-30, A2691 part 2a: a contract (s8) also has dated terms, `employment_terms`: full or part time,
+minutes a week, the rule profile, the rules that differ for the person and who recorded them. They are in the
+person's own copy and, without who recorded them, in the configuration export._
+
 - s1 `persons` (`packages/identity/src/schema/persons.ts:31-37`)
 - s2 `persons.ts:52-62`; `management_account_actions` (`packages/identity/src/schema/management-account-actions.ts:14-19`)
 - s3 `persons.ts:38`

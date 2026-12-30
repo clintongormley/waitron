@@ -41,7 +41,7 @@ const CLASSIFIED: Record<string, Classification> = {
     ],
     out: ["id", "employment_id"],
   },
-  // It reaches a person only by who typed it, which is not about them.
+  // Who typed a version is in nobody's copy yet.
   rule_profile_versions: {
     in: [],
     out: ["id", "profile_id", "starts_on", "figures", "created_by_person_id", "created_at"],

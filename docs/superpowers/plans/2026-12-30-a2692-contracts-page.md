@@ -121,6 +121,8 @@ files:
 
 `today` is the venue's business date. People are those active or invited, by name (the Rota still lists only active ones, as today: somebody invited can have a contract before their first shift). Somebody suspended still opens by address and keeps their contract. New subscription `contracts`.
 
+**Personal data,** left by A2691 part 2a because nobody could type a row yet. The own copy of whoever records something lists it, as it lists decided absences and published rotas: add terms typed for somebody else, and profile versions, to `workforce-decisions.json` (`apps/server/src/personal-data-workforce-decisions.ts`), with its words in `personal-data-readme*.ts` and its sentence in every `staff.md`; then correct the comment on `rule_profile_versions` in `personal-data.coverage.test.ts`. The contract line under "What data" in every `data-protection.md` gains full or part time, the rule profile, the rules that differ and who recorded them. Test: a manager's copy names the terms they typed for a colleague, and not those typed by somebody else.
+
 **Tests** — `contracts.test.ts`: 2,250 minutes (37.5 h) saved and read; 2,265 (37.75 h) too; 2,250.5 and −30 refused, naming the field; 0 kept as 0; two contracts that share 31 January refused with the other's dates, 31 January and 1 February accepted; a started contract left out is refused, one that starts tomorrow is removed; two saves with revision 1: the second is refused and changes nothing; two saves at the same moment, one wins. `contracts-routes.test.ts`: 403 and 401 as above; another person's terms id in the body is refused. `cloud-remote-management.test.ts` as above.
 
 ```text
@@ -133,6 +135,8 @@ files:
 - packages/db/src/english-only*.ts
 - packages/diagnostics/src/path-patterns*.ts
 - apps/server/src/*.ts
+- apps/server/src/i18n/personal-data-readme*.ts
+- apps/server/src/guide/*/*.md
 - apps/dashboard/src/i18n/codes*.ts
 - apps/dashboard/src/api/live-queries*.ts
 - scripts/*.ts
