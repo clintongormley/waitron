@@ -3,8 +3,8 @@ import { prefixOf } from "@waitron/shared";
 export type KeptCodes = readonly { readonly code: string; readonly purpose: string }[];
 
 /**
- * The installation number as records file it: behind the prefix the codes kept with THAT
- * installation share, or alone when they share none.
+ * The installation number as records file it: behind the prefix `prefixOf` finds in the codes
+ * kept with THAT installation, or alone when it finds none.
  */
 export function filedInstallation(sif: {
   readonly numeroInstalacion: string;

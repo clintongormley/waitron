@@ -53,7 +53,7 @@ const basesOf = (codes: SeriesCodes): Bases => [
 const PLAIN = basesOf(seriesCodesFor(""));
 const B2 = basesOf(seriesCodesFor("B2"));
 
-// As `main` stored it for box 0FY3V before codes could carry a prefix.
+// What a box without a prefix files.
 const PLAIN_BLOCK =
   '{"NombreRazon":"Waitron SL","NIF":"89890001K","NombreSistemaInformatico":"Waitron","IdSistemaInformatico":"WT",' +
   `"Version":"${softwareVersion()}","NumeroInstalacion":"0FY3V",` +
@@ -104,6 +104,7 @@ const filed = (db: Database) =>
 async function withBackup<T>(
   db: Database,
   check: (before: BackupQuery, after: BackupQuery) => Promise<T>,
+  damage?: string,
 ): Promise<T> {
   const directory = await mkdtemp(join(tmpdir(), "waitron-filed-installation-"));
   try {
@@ -113,6 +114,11 @@ async function withBackup<T>(
       await backup(source, join(directory, "copy.db"));
     } finally {
       source.close();
+    }
+    if (damage !== undefined) {
+      const copy = new DatabaseSync(join(directory, "copy.db"));
+      copy.exec(damage);
+      copy.close();
     }
     const before = await openBackupQuery(join(directory, "copy.db"));
     try {
@@ -285,6 +291,26 @@ describe("checking the box number of stored records", () => {
       expect(await check(barB.db)).toEqual(["broken", false]);
     },
   );
+});
+
+it("the chain checks refuse a copy whose kept codes cannot be read", async () => {
+  await sell(barB.db, await install(barB.db, await seedVenue(barB.db), "0FY3V", B2));
+  const check = (damage?: string) =>
+    withBackup(
+      barB.db,
+      async (before, after) => [
+        await checkFiscalChains(before),
+        await verifyBackupFiscalChains(before, after),
+      ],
+      damage,
+    );
+
+  expect(await check()).toEqual(["ok", true]);
+  expect(
+    await check(
+      `pragma ignore_check_constraints = on; drop trigger verifactu_identities_guard_update; update verifactu_identities set bases = '{"x":1}'`,
+    ),
+  ).toEqual(["broken", false]);
 });
 
 describe("the box number a person sees", () => {
