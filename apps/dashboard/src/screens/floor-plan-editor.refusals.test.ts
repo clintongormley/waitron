@@ -1,3 +1,4 @@
+import { joinPairs } from "../testing/floor-plan-pairs.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -12,6 +13,7 @@ import type { FloorPlan } from "../api/venue-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import {
+  addJoinedTable,
   addTables,
   changePlacement,
   deleteTable,
@@ -1082,26 +1084,26 @@ it("a taken name from Save shows under the table's name field", async () => {
   await press(el, "save");
   expect(tablePanel(el).tableKey).toBe("m2");
   expect(panelField(el, "table-name").error).toBe("A table with that name already exists");
-  expect(panelField(el, "seats").error).toBe("");
+  expect(panelField(el, "typeId").error).toBe("");
 });
 
 it("a refusal shows only on the table it names, and comes back with it", async () => {
-  const el = await open(refusing(invalid("tables.1.seats")));
-  await change(el, patchTable(opened(), "m2", { seats: 5 }));
+  const el = await open(refusing(invalid("tables.1.typeId")));
+  await change(el, patchTable(opened(), "m2", { typeId: "small" }));
   await press(el, "save");
-  expect(panelField(el, "seats").error).toBe("The floor plan has invalid table details.");
+  expect(panelField(el, "typeId").error).toBe("The floor plan has invalid table details.");
   canvas(el).dispatchEvent(
     new CustomEvent("wt-table-select", { detail: { key: "m1" }, bubbles: true, composed: true }),
   );
   await el.updateComplete;
   expect(tablePanel(el).tableKey).toBe("m1");
   expect(tablePanel(el).fieldErrors).toEqual([]);
-  expect(panelField(el, "seats").error).toBe("");
+  expect(panelField(el, "typeId").error).toBe("");
   canvas(el).dispatchEvent(
     new CustomEvent("wt-table-select", { detail: { key: "m2" }, bubbles: true, composed: true }),
   );
   await el.updateComplete;
-  expect(panelField(el, "seats").error).toBe("The floor plan has invalid table details.");
+  expect(panelField(el, "typeId").error).toBe("The floor plan has invalid table details.");
 });
 
 /** Types as a person does: one input event per character, after clearing the field. */
@@ -1128,26 +1130,10 @@ async function select(el: FloorPlanEditor, key: string): Promise<void> {
 }
 
 function twoJoinedTables() {
-  const { tables } = joinedPlan();
-  const long = tables[3]!;
-  return {
-    ...plan(),
-    tables: [
-      { ...long, id: "m1", seats: 8 },
-      {
-        ...long,
-        id: "m2",
-        liveTableId: "l2",
-        label: "Window",
-        placement: null,
-        partIds: ["m1a", "m2a"],
-      },
-      ...tables.slice(0, 3),
-      ...plan()
-        .tables.slice(0, 2)
-        .map((t) => ({ ...t, id: t.id + "a", liveTableId: null, placement: null })),
-    ],
-  };
+  const layout = plan();
+  layout.tables.pop();
+  joinPairs(layout);
+  return layout;
 }
 
 it("a seat count typed past 999 disables Save and says so until it is fixed", async () => {
@@ -1174,21 +1160,21 @@ it("a seat count typed past 999 disables Save and says so until it is fixed", as
 
 it("a seat count with a fraction is refused and keeps Save disabled", async () => {
   await wide();
-  const el = await open(stubApi());
+  const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(twoJoinedTables()) }));
   await select(el, "m1");
   await typeIntoPanel(el, "seats", "1.5");
-  expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
+  expect(panelField(el, "seats").error).toBe("Enter 1 to 999.");
   expect(panelField(el, "seats").value).toBe("1.5");
   expect(button(el, "save").disabled).toBe(true);
 });
 
 it("Undo of another field clears a typed refusal and shows the draft's value", async () => {
   await wide();
-  const el = await open(stubApi());
+  const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(twoJoinedTables()) }));
   await select(el, "m1");
   await typeIntoPanel(el, "seats", "1000");
   await typeIntoPanel(el, "table-name", "Patio");
-  expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
+  expect(panelField(el, "seats").error).toBe("Enter 1 to 999.");
   await press(el, "undo");
   await tablePanel(el).updateComplete;
   expect(el.fieldError).toBeNull();
@@ -1199,14 +1185,14 @@ it("Undo of another field clears a typed refusal and shows the draft's value", a
 
 it("a typed refusal stays on its table while another is selected", async () => {
   await wide();
-  const el = await open(stubApi());
+  const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(twoJoinedTables()) }));
   await select(el, "m1");
   await typeIntoPanel(el, "seats", "1000");
   await select(el, "m2");
   expect(panelField(el, "seats").error).toBe("");
   expect(button(el, "save").disabled).toBe(true);
   await select(el, "m1");
-  expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
+  expect(panelField(el, "seats").error).toBe("Enter 1 to 999.");
   expect(panelField(el, "seats").value).toBe("1000");
 });
 
@@ -1248,7 +1234,10 @@ it("a refused field typed into a new table while it is saved stays marked under 
         .mockReturnValue(new Promise(() => {})),
     }),
   );
-  await change(el, withT5());
+  await change(
+    el,
+    addJoinedTable(opened(), { label: "T5", seats: 4, parts: ["m2", "m9"] }, () => "new:1"),
+  );
   await select(el, "new:1");
   await press(el, "save");
   await typeIntoPanel(el, "seats", "1000");
@@ -1257,7 +1246,7 @@ it("a refused field typed into a new table while it is saved stays marked under 
   await tablePanel(el).updateComplete;
   expect(tablePanel(el).tableKey).toBe("m5");
   expect(panelField(el, "seats").value).toBe("1000");
-  expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
+  expect(panelField(el, "seats").error).toBe("Enter 1 to 999.");
   expect(button(el, "save").disabled).toBe(true);
 });
 
@@ -1347,12 +1336,12 @@ it("a name check's mark shows in its table's row while another table is selected
 
 it("a typed refusal's reason shows in its table's row while another table is selected", async () => {
   await wide();
-  const el = await open(stubApi());
+  const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(twoJoinedTables()) }));
   await select(el, "m1");
   await typeIntoPanel(el, "seats", "1000");
   await select(el, "m2");
   await listPanel(el).updateComplete;
-  expect(rowMark(el, "m1")).toBe("Enter 0 to 999.");
+  expect(rowMark(el, "m1")).toBe("Enter 1 to 999.");
   expect(rowMark(el, "m2")).toBeNull();
 });
 
@@ -1360,8 +1349,8 @@ it("a typed refusal's reason shows in its table's row while another table is sel
 function fullPlan(): FloorPlan {
   const floor = { x: 0, y: 0, width: 999, height: 999, shape: "rect" as const, rotation: 0 };
   return {
-    ...plan(),
-    tables: plan().tables.map((t) => (t.id === "m1" ? { ...t, placement: floor } : t)),
+    ...twoJoinedTables(),
+    tables: twoJoinedTables().tables.map((t) => (t.id === "m1" ? { ...t, placement: floor } : t)),
   };
 }
 
@@ -1390,7 +1379,7 @@ it("a typed refusal's sentence comes back when the draft changes after a no-room
   await pressRow(el, "m2");
   expect(message(el)).toBe("No room on the plan.");
   await rotate(el, "m1", 90);
-  expect(panelField(el, "seats").error).toBe("Enter 0 to 999.");
+  expect(panelField(el, "seats").error).toBe("Enter 1 to 999.");
   expect(message(el)).toBe("1 field is not valid.");
 });
 

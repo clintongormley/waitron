@@ -1773,3 +1773,24 @@ it("leaves focus the person moved when the retried layout opens", async () => {
   await expect.poll(() => root.querySelector("wt-floor-plan-canvas")).not.toBeNull();
   expect(root.activeElement).toBe(cancel);
 });
+
+it("selects a newly saved type and keeps it available in Add tables after Undo", async () => {
+  const el = await open();
+  await fromCanvas(el, "wt-table-select", { key: "m1" });
+  const panel = el.shadowRoot!.querySelector("floor-plan-table-panel")!;
+  const field = panel.shadowRoot!.querySelector("wt-combobox[name=typeId]")!;
+  expect(field).not.toBeNull();
+  await chooseOption(field, "add");
+  await panel.updateComplete;
+  const dialog = panel.shadowRoot!.querySelector("wt-table-type-dialog")!;
+  expect(dialog.departmentId).toBe("dept");
+  const detail = { id: "oval", name: "Oval", seats: 8, lostPerSide: 1, tables: 0 };
+  dialog.dispatchEvent(
+    new CustomEvent("wt-table-type-saved", { detail, bubbles: true, composed: true }),
+  );
+  await flush(el);
+  expect(panel.draft.tables[0]).toMatchObject({ typeId: "oval", seats: 8 });
+  await press(el, "undo");
+  expect(panel.draft.tables[0]).toMatchObject({ typeId: "standard", seats: 4 });
+  expect(el.shadowRoot!.querySelector("floor-plan-add-tables")!.types).toContainEqual(detail);
+});

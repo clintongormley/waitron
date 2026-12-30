@@ -1911,6 +1911,8 @@ Si veus **No s’han pogut carregar els plànols de sala**, tria **Torna-ho a pr
 
 A **Departaments**, tria el teu departament i obre **Plànols de sala**. A **Tipus de taula**, tria **Afegeix un tipus de taula** o obre un tipus per canviar totes les taules que el fan servir.
 
+Al plànol, tria el **Tipus** d’una taula o de totes les que afegeixis alhora. Per a una taula unida, indica els **Seients**.
+
 Compta les places que perds a cada costat que toca una altra taula. Si una taula té quatre places i en perd una per costat unit, dues taules juntes tenen sis places i tres en tenen vuit.
 
 ## Restaura una zona al plànol d’avui {#zone-reset}

@@ -1,5 +1,11 @@
 import { typeText } from "./floor-plan-type-field.js";
-import { CHECK_FIELDS, checkText, missingFields } from "./floor-plan-editor-fields.js";
+import {
+  SERVER_FIELDS,
+  FIELD_SELECTORS,
+  CHECK_FIELDS,
+  checkText,
+  missingFields,
+} from "./floor-plan-editor-fields.js";
 import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -55,7 +61,13 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import type { DashboardApi, PlanPlacement } from "../api/client.js";
-import type { DashboardTable, FloorPlan, FloorPlanSave, FloorPlanSaved } from "../api/venue-api.js";
+import type {
+  DashboardTable,
+  PlanType,
+  FloorPlan,
+  FloorPlanSave,
+  FloorPlanSaved,
+} from "../api/venue-api.js";
 import {
   changePlacement,
   checkDraft,
@@ -136,7 +148,6 @@ interface FieldMark {
   missing?: FloorPlanField[];
 }
 
-/** A panel's refusal of typed text; any of them keeps Save disabled. */
 interface TypedMark {
   key: string;
   field: FloorPlanTypedField;
@@ -147,33 +158,11 @@ interface TypedMark {
   value: unknown;
 }
 
-/** What the table panel shows beside each field of one table. */
 export interface FloorPlanPanelError {
   field: string;
   message: string;
   text?: string;
 }
-
-const SERVER_FIELDS: Record<string, FloorPlanField> = {
-  label: "label",
-  shortName: "shortName",
-  typeId: "typeId",
-  seats: "seats",
-  fixed: "fixed",
-  "placement.shape": "shape",
-  partKeys: "parts",
-};
-
-/** Where each field sits in the table panel, label included. */
-const FIELD_SELECTORS: Record<FloorPlanField, string> = {
-  label: "[name=table-name]",
-  shortName: "[name=short-name]",
-  typeId: "[name=typeId]",
-  seats: "[name=seats]",
-  fixed: ".moveable",
-  shape: ".shape",
-  parts: "[name=made-of]",
-};
 
 function fieldValue(table: DraftTable, field: FloorPlanField): unknown {
   if (field === "shape") return table.placement?.shape ?? null;
@@ -533,6 +522,13 @@ export class FloorPlanEditor extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
+    this.addEventListener("wt-table-type-saved", (event) => {
+      if (this.layout)
+        this.layout = {
+          ...this.layout,
+          tableTypes: [...(this.layout.tableTypes ?? []), (event as CustomEvent<PlanType>).detail],
+        };
+    });
     this.addEventListener("floor-plan-change", (event) => {
       const { draft, mergeKey } = (event as CustomEvent<FloorPlanChange>).detail;
       this.#change(draft, mergeKey);
@@ -1322,6 +1318,10 @@ export class FloorPlanEditor extends LitElement {
     const tablePanel =
       this.selected !== null && draft.tables.some((table) => table.key === this.selected)
         ? html`<floor-plan-table-panel
+            .types=${this.layout?.tableTypes ?? []}
+            .departmentId=${this.layout?.departmentId ?? ""}
+            .request=${this.api.floorPlanRequest}
+            .draftParent=${this.#scopeId}
             .draft=${draft}
             .tableKey=${this.selected}
             .fieldErrors=${this.#panelErrors(this.selected)}

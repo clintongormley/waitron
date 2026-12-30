@@ -46,8 +46,11 @@ export const catalanFloorPlanEditor = {
   "floor_plan_editor.short_name_range": "De {first} a {last}",
   "floor_plan_editor.type": "Tipus",
   "floor_plan_editor.moveable": "Mòbil",
+  "floor_plan_editor.moveable_hint":
+    "Per a una reserva més gran, Waitron pot ajuntar aquesta taula amb altres de la zona.",
+  "floor_plan_editor.fixed_hint":
+    "Aquesta taula es queda al seu lloc. Per a una reserva més gran, Waitron hi pot ajuntar taules mòbils.",
   "floor_plan_editor.count_invalid": "Cal un nombre de l’1 al 100.",
-  "floor_plan_editor.seats_invalid": "Cal un nombre del 0 al 999.",
   "floor_plan_editor.name": "Nom",
   "floor_plan_editor.short_name": "Nom curt",
   "floor_plan_editor.short_name_hint": "Es mostra quan hi ha poc espai",

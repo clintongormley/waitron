@@ -21,6 +21,10 @@ const plan: FloorPlan = {
   zoneId: "z1",
   setId: "s1",
   setName: "Standard",
+  tableTypes: [
+    { id: "standard", name: "Standard", seats: 4 },
+    { id: "small", name: "Small", seats: 2 },
+  ],
   revision: 0,
   savedAt: null,
   tables: [
@@ -455,18 +459,18 @@ describe.each(["light", "dark"] as const)("floor-plan-editor a11y (%s theme)", (
         vi.fn().mockResolvedValue(plan),
         vi
           .fn()
-          .mockRejectedValue({ code: "floor_plan.invalid", params: { field: "tables.0.seats" } }),
+          .mockRejectedValue({ code: "floor_plan.invalid", params: { field: "tables.0.typeId" } }),
       ),
       theme,
     );
     const panel = await selectTable(el, "m1");
-    await chooseOption(panel.shadowRoot!.querySelector("[name=seats]")!, "5");
+    await chooseOption(panel.shadowRoot!.querySelector("[name=typeId]")!, "small");
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("wt-button[data-action=save]")!.click();
     await expect
       .poll(
         () =>
-          panel.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=seats]")!.error,
+          panel.shadowRoot!.querySelector<HTMLElement & { error: string }>("[name=typeId]")!.error,
       )
       .not.toBe("");
     const mark = () =>

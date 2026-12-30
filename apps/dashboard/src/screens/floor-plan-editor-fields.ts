@@ -46,3 +46,24 @@ export function checkText(check: DraftCheck): string {
       return t("floor_plan_editor.parts_too_few");
   }
 }
+
+export const SERVER_FIELDS: Record<string, FloorPlanField> = {
+  label: "label",
+  shortName: "shortName",
+  typeId: "typeId",
+  seats: "seats",
+  fixed: "fixed",
+  "placement.shape": "shape",
+  partKeys: "parts",
+};
+
+/** Where each field sits in the table panel, label included. */
+export const FIELD_SELECTORS: Record<FloorPlanField, string> = {
+  label: "[name=table-name]",
+  shortName: "[name=short-name]",
+  typeId: "[name=typeId]",
+  seats: "[name=seats]",
+  fixed: ".moveable",
+  shape: ".shape",
+  parts: "[name=made-of]",
+};

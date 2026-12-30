@@ -34,6 +34,7 @@ const plan: FloorPlan = {
       liveTableId: "l1",
       label: "T1",
       shortName: null,
+      typeId: "four",
       seats: 4,
       fixed: false,
       placement: m1Placement,
@@ -71,6 +72,10 @@ type Field = HTMLElement & { value: string; error: string; checked: boolean };
 
 async function open(props: Partial<FloorPlanTablePanel> = {}): Promise<FloorPlanTablePanel> {
   const { el } = await mountWidget<FloorPlanTablePanel>("floor-plan-table-panel", {
+    types: [
+      { id: "four", name: "Table for 4", seats: 4 },
+      { id: "two", name: "Small", seats: 2 },
+    ],
     draft: opened(),
     tableKey: "m1",
     ...props,
@@ -124,12 +129,12 @@ const shapeCaption = (el: FloorPlanTablePanel) =>
 it("shows the selected table's values", async () => {
   const el = await open();
   expect(field(el, "table-name")!.value).toBe("T1");
-  expect(field(el, "seats")!.value).toBe("4");
+  expect(field(el, "typeId")!.value).toBe("four");
   expect(field(el, "moveable")!.checked).toBe(true);
   expect(pressedShape(el)).toEqual(["Rectangle"]);
 });
 
-it("lays out Name, Short name, then Seats beside Shape and Moveable, and nothing more", async () => {
+it("lays out Name, Short name, then Type beside Shape and Moveable, and nothing more", async () => {
   const el = await open();
   const named = [
     ...el.shadowRoot!.querySelectorAll(".fields [name]:not(wt-icon), .fields [role=group]"),
@@ -137,11 +142,11 @@ it("lays out Name, Short name, then Seats beside Shape and Moveable, and nothing
   expect(named.map((n) => n.getAttribute("name") ?? n.getAttribute("data-field"))).toEqual([
     "table-name",
     "short-name",
-    "seats",
+    "typeId",
     "shape",
     "moveable",
   ]);
-  const seatsRow = field(el, "seats")!.parentElement!;
+  const seatsRow = field(el, "typeId")!.parentElement!;
   expect(seatsRow.contains(shapeGroup(el))).toBe(true);
   expect(seatsRow.contains(field(el, "table-name"))).toBe(false);
   expect(seatsRow.contains(field(el, "moveable"))).toBe(true);
@@ -159,26 +164,28 @@ it("names the current shape by a visible caption, with no tooltip", async () => 
   expect(shapeGroup(el)!.querySelector(".icon-tooltip")).toBeNull();
 });
 
-it("keeps Seats, Shape and Moveable on one row in a narrow panel", async () => {
+it("keeps Type, Shape and Moveable on one row in a narrow panel", async () => {
   const el = await open();
   el.style.width = "180px";
   await el.updateComplete;
-  const seats = field(el, "seats")!.getBoundingClientRect();
+  const seats = field(el, "typeId")!.getBoundingClientRect();
   const shape = shapeGroup(el)!.getBoundingClientRect();
   expect(shapeGroup(el)!.parentElement!.getBoundingClientRect().top).toBeCloseTo(seats.top, 0);
   expect(shape.right).toBeLessThanOrEqual(el.getBoundingClientRect().right);
 });
 
 for (const locale of ["en-GB", "es-ES"]) {
-  it(`puts Shape beside Seats in a 288 px panel (${locale})`, async () => {
+  it(`puts Shape beside Type in a 288 px panel (${locale})`, async () => {
     setLocale(locale);
     const el = await open();
     el.style.width = "288px";
     await el.updateComplete;
-    const seats = field(el, "seats")!.getBoundingClientRect();
+    const seats = field(el, "typeId")!.getBoundingClientRect();
     const block = shapeGroup(el)!.parentElement!.getBoundingClientRect();
     expect(Math.abs(block.top - seats.top)).toBeLessThanOrEqual(0.5);
     expect(block.left).toBeGreaterThanOrEqual(seats.right);
+    const text = field(el, "typeId")!.shadowRoot!.querySelector(".value")!;
+    expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
   });
 }
 
@@ -259,13 +266,18 @@ it("a short name of five characters reaches the draft whole, however many code u
   expect(tableOf(changes.at(-1), "m1")!.shortName).toBe(decomposed);
 });
 
-it("an empty seat count sends no seats", async () => {
+it("changes the type and displayed capacity together and explains Moveable", async () => {
   const el = await open();
   const { changes } = listen(el);
-  await set(el, "seats", "");
+  expect(el.shadowRoot!.textContent).toContain(
+    "Waitron can join this table to others in this zone.",
+  );
+  await set(el, "typeId", "two");
   expect(changes).toHaveLength(1);
-  expect(changes[0]!.mergeKey).toBe("seats:m1");
-  expect(tableOf(changes[0], "m1")!.seats).toBeNull();
+  expect(tableOf(changes[0], "m1")).toMatchObject({ typeId: "two", seats: 2 });
+  field(el, "moveable")!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.textContent).toContain("Waitron can join moveable tables to it.");
 });
 
 interface Invalid {
@@ -290,17 +302,17 @@ async function typeInto(el: FloorPlanTablePanel, name: string, keys: string): Pr
 }
 
 it("a seat count typed past 999 asks the page to refuse it, sending only the valid prefixes", async () => {
-  const el = await open();
+  const el = await open({ draft: joined(), tableKey: "long" });
   const { changes } = listen(el);
   const invalid = listenInvalid(el);
   await typeInto(el, "seats", "1000");
-  expect(changes.map((c) => tableOf(c, "m1")!.seats)).toEqual([null, 1, 10, 100]);
-  expect(invalid.at(-1)).toMatchObject({ key: "m1", field: "seats", text: "1000" });
-  expect(invalid.at(-1)!.message!()).toBe("Enter 0 to 999.");
+  expect(changes.map((c) => tableOf(c, "long")!.seats)).toEqual([1, 10, 100]);
+  expect(invalid.at(-1)).toMatchObject({ key: "long", field: "seats", text: "1000" });
+  expect(invalid.at(-1)!.message!()).toBe("Enter 1 to 999.");
 });
 
 it("a fraction or a trailing point is refused", async () => {
-  const el = await open();
+  const el = await open({ draft: joined(), tableKey: "long" });
   listen(el);
   const invalid = listenInvalid(el);
   await typeInto(el, "seats", "4.");
@@ -308,35 +320,37 @@ it("a fraction or a trailing point is refused", async () => {
 });
 
 it("a valid value after a refusal tells the page the field is fine", async () => {
-  const el = await open();
+  const el = await open({ draft: joined(), tableKey: "long" });
   const { changes } = listen(el);
   const invalid = listenInvalid(el);
   await typeInto(el, "seats", "1000");
   const input = field(el, "seats")!.shadowRoot!.querySelector("input")!;
   await userEvent.type(input, "{Backspace}");
-  expect(invalid.at(-1)).toMatchObject({ key: "m1", field: "seats", text: null });
-  expect(tableOf(changes.at(-1), "m1")!.seats).toBe(100);
+  expect(invalid.at(-1)).toMatchObject({ key: "long", field: "seats", text: null });
+  expect(tableOf(changes.at(-1), "long")!.seats).toBe(100);
 });
 
 it("shows the refused text the page hands back, and the draft's value once it goes", async () => {
   const el = await open({
-    fieldErrors: [{ field: "seats", message: "Enter 0 to 999.", text: "1000" }],
+    draft: joined(),
+    tableKey: "long",
+    fieldErrors: [{ field: "seats", message: "Enter 1 to 999.", text: "1000" }],
   });
   expect(field(el, "seats")!.value).toBe("1000");
-  expect(field(el, "seats")!.error).toBe("Enter 0 to 999.");
+  expect(field(el, "seats")!.error).toBe("Enter 1 to 999.");
   el.fieldErrors = [];
   await el.updateComplete;
-  expect(field(el, "seats")!.value).toBe("4");
+  expect(field(el, "seats")!.value).toBe("10");
   expect(field(el, "seats")!.error).toBe("");
 });
 
 it("shows a draft value again over text typed into the field", async () => {
-  const el = await open();
+  const el = await open({ draft: joined(), tableKey: "long" });
   listen(el);
   listenInvalid(el);
   await typeInto(el, "seats", "4.");
   expect(field(el, "seats")!.value).toBe("4.");
-  el.draft = patchTable(el.draft, "m1", { label: "T1x" });
+  el.draft = patchTable(el.draft, "long", { label: "T1x" });
   await el.updateComplete;
   expect(field(el, "seats")!.value).toBe("4");
 });
@@ -362,7 +376,7 @@ it("names its fields in Spanish", async () => {
   const el = await open();
   const label = (name: string) => (field(el, name) as unknown as { label: string }).label;
   expect(label("table-name")).toBe("Nombre");
-  expect(label("seats")).toBe("Plazas");
+  expect(label("typeId")).toBe(es["floor_plan_editor.type"]);
   expect(shapeCaption(el)!.textContent!.trim()).toBe("Forma");
   expect(shapeButtons(el).map((b) => b.getAttribute("aria-label"))).toEqual(["Rectángulo"]);
   expect(label("moveable")).toBe("Movible");
@@ -382,27 +396,32 @@ it("offers no Place, Remove or Delete, placed or not", async () => {
 });
 
 it("shows a refusal under the field it names", async () => {
-  const el = await open({ fieldErrors: [{ field: "seats", message: "Too many seats" }] });
-  expect(field(el, "seats")!.error).toBe("Too many seats");
+  const el = await open({ fieldErrors: [{ field: "typeId", message: "Unknown type" }] });
+  expect(field(el, "typeId")!.error).toBe("Unknown type");
   expect(field(el, "table-name")!.error).toBe("");
   el.fieldErrors = [{ field: "label", message: "A table with that name already exists" }];
   await el.updateComplete;
   expect(field(el, "table-name")!.error).toBe("A table with that name already exists");
-  expect(field(el, "seats")!.error).toBe("");
+  expect(field(el, "typeId")!.error).toBe("");
 });
 
 it("shows each marked field's own refused text and reason, the first mark of a field winning", async () => {
   const el = await open({
+    draft: joined(),
+    tableKey: "long",
     fieldErrors: [
-      { field: "seats", message: "Enter 0 to 999.", text: "1000" },
+      { field: "seats", message: "Enter 1 to 999.", text: "1000" },
       { field: "seats", message: "Too many seats", text: "5." },
     ],
   });
   expect([field(el, "seats")!.value, field(el, "seats")!.error]).toEqual([
     "1000",
-    "Enter 0 to 999.",
+    "Enter 1 to 999.",
   ]);
-  expect([field(el, "table-name")!.value, field(el, "table-name")!.error]).toEqual(["T1", ""]);
+  expect([field(el, "table-name")!.value, field(el, "table-name")!.error]).toEqual([
+    "Long table",
+    "",
+  ]);
 });
 
 it("shows a refusal of Moveable under the switch", async () => {
@@ -544,6 +563,8 @@ it("a joined table's form shows Made of with its parts chosen, and the free tabl
   ]);
   const seats = field(el, "seats") as unknown as { required: boolean; clearable: boolean };
   expect([seats.required, seats.clearable]).toEqual([true, false]);
+  expect(field(el, "typeId")).toBeNull();
+  expect(el.shadowRoot!.textContent).not.toContain("bigger booking");
 });
 
 it("taking Counter 5 out of Long table sends the change as one step", async () => {
@@ -565,8 +586,8 @@ it("a plain table's form has no Made of", async () => {
   for (const tableKey of ["m1", "c6"]) {
     const el = await open({ draft: joined(), tableKey });
     expect(madeOf(el)).toBeNull();
-    const seats = field(el, "seats") as unknown as { required: boolean; clearable: boolean };
-    expect([seats.required, seats.clearable]).toEqual([false, true]);
+    expect(field(el, "seats")).toBeNull();
+    expect(field(el, "typeId")).toHaveProperty("required", true);
     cleanupWidgets();
   }
 });
@@ -619,12 +640,12 @@ it("A671: one shape button toggles the current shape in both directions", async 
 });
 
 for (const locale of ["en-GB", "es-ES"]) {
-  it(`A671: Seats, Shape and Moveable have equal-height boxes on one row (${locale})`, async () => {
+  it(`A671: Type, Shape and Moveable have equal-height boxes on one row (${locale})`, async () => {
     setLocale(locale);
     const el = await open();
     el.style.width = "288px";
     await el.updateComplete;
-    const seats = field(el, "seats")!.getBoundingClientRect();
+    const seats = field(el, "typeId")!.getBoundingClientRect();
     const shape = shapeGroup(el)!.parentElement!.getBoundingClientRect();
     const moveable = field(el, "moveable")!.parentElement!.getBoundingClientRect();
     expect(shape.top).toBeCloseTo(seats.top, 0);
@@ -641,7 +662,7 @@ it("A671: the shape caption shares the filled field box without an opaque button
   const el = await open();
   const shape = shapeGroup(el)!.parentElement!;
   expect(getComputedStyle(shapeButtons(el)[0]!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-  const seatsBox = field(el, "seats")!.shadowRoot!.querySelector("[part=field]")!;
+  const seatsBox = field(el, "typeId")!.shadowRoot!.querySelector("[part=field]")!;
   expect(getComputedStyle(shape).backgroundColor).toBe(getComputedStyle(seatsBox).backgroundColor);
 });
 

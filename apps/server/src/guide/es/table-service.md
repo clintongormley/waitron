@@ -1996,6 +1996,8 @@ Si ves **No se pudieron cargar los planos de sala**, pulsa **Reintentar** para v
 
 En **Departamentos**, elige tu departamento y abre **Planos de sala**. En **Tipos de mesa**, elige **Añadir tipo de mesa** o abre un tipo para cambiar todas las mesas que lo usan.
 
+En el plano, elige el **Tipo** de una mesa o de todas las que añadas a la vez. Para una mesa unida, indica las **Plazas**.
+
 Cuenta las plazas que pierdes en cada lado que toca otra mesa. Si una mesa tiene cuatro plazas y pierde una por lado unido, dos mesas juntas tienen seis plazas y tres tienen ocho.
 
 ## Restablecer una zona al plano de hoy {#zone-reset}

@@ -2050,6 +2050,8 @@ cargalos.
 
 En **Departamentos**, escolle o teu departamento e abre **Planos de sala**. En **Tipos de mesa**, escolle **Engade un tipo de mesa** ou abre un tipo para cambiar todas as mesas que o usan.
 
+No plano, escolle o **Tipo** dunha mesa ou de todas as que engadas á vez. Para unha mesa xunta, indica as **Prazas**.
+
 Conta as prazas que perdes en cada lado que toca outra mesa. Se unha mesa ten catro prazas e perde unha por lado unido, dúas mesas xuntas teñen seis prazas e tres teñen oito.
 
 ## Restaurar o plano de hoxe dunha zona {#zone-reset}

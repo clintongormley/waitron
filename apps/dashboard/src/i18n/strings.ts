@@ -2500,8 +2500,11 @@ export const en = {
   "floor_plan_editor.short_name_range": "{first} to {last}",
   "floor_plan_editor.type": "Type",
   "floor_plan_editor.moveable": "Moveable",
+  "floor_plan_editor.moveable_hint":
+    "For a bigger booking, Waitron can join this table to others in this zone.",
+  "floor_plan_editor.fixed_hint":
+    "This table stays where it is. For a bigger booking, Waitron can join moveable tables to it.",
   "floor_plan_editor.count_invalid": "Enter 1 to 100.",
-  "floor_plan_editor.seats_invalid": "Enter 0 to 999.",
   "floor_plan_editor.name": "Name",
   "floor_plan_editor.short_name": "Short name",
   "floor_plan_editor.short_name_hint": "Shown where space is tight",
@@ -8154,8 +8157,11 @@ export const es: Record<StringKey, string> = {
   "floor_plan_editor.short_name_range": "{first} a {last}",
   "floor_plan_editor.type": "Tipo",
   "floor_plan_editor.moveable": "Movible",
+  "floor_plan_editor.moveable_hint":
+    "Para una reserva más grande, Waitron puede juntar esta mesa con otras de la zona.",
+  "floor_plan_editor.fixed_hint":
+    "Esta mesa se queda en su sitio. Para una reserva más grande, Waitron puede juntar mesas movibles con ella.",
   "floor_plan_editor.count_invalid": "Escribe de 1 a 100.",
-  "floor_plan_editor.seats_invalid": "Escribe de 0 a 999.",
   "floor_plan_editor.name": "Nombre",
   "floor_plan_editor.short_name": "Nombre corto",
   "floor_plan_editor.short_name_hint": "Se muestra donde hay poco espacio",

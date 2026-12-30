@@ -314,6 +314,8 @@ describe("short names", () => {
 });
 
 describe("floor plan draft", () => {
+  const fixedSmall = { label: "T5", typeId: "small", seats: 3, fixed: true };
+  const small = { label: "T5", typeId: "small", seats: 3, fixed: false };
   it("keys every master table by id", () => {
     const d = open();
     expect(d.tables.map((t) => t.key)).toEqual(["m1", "m2", "m9"]);
@@ -388,11 +390,7 @@ describe("floor plan draft", () => {
   });
 
   it("never sends a live-table adoption field for an unsaved draft table", () => {
-    const d = addTables(
-      open(),
-      [{ label: "T5", typeId: "small", seats: 3, fixed: true }],
-      counter("new"),
-    );
+    const d = addTables(open(), [fixedSmall], counter("new"));
     d.tables[3]!.liveTableId = "linked";
     expect(saveFromDraft(3, d).tables[3]).toEqual({
       key: "new:1",
@@ -406,11 +404,7 @@ describe("floor plan draft", () => {
   });
 
   it("sends a new table with neither id nor live table", () => {
-    const d = addTables(
-      open(),
-      [{ label: "T5", typeId: "small", seats: 3, fixed: true }],
-      counter("new"),
-    );
+    const d = addTables(open(), [fixedSmall], counter("new"));
     const sent = saveFromDraft(3, d).tables[3]!;
     expect(sent).toEqual({
       key: "new:1",
@@ -426,11 +420,7 @@ describe("floor plan draft", () => {
   });
 
   it("re-keys a saved draft from the answer's ids", () => {
-    const d = addTables(
-      open(),
-      [{ label: "T5", typeId: "small", seats: 3, fixed: false }],
-      counter("new"),
-    );
+    const d = addTables(open(), [small], counter("new"));
     const before = structuredClone(d);
     const r = rekeyDraft(d, { m1: "m1", m2: "m2", m9: "m9", "new:1": "m5" });
     expect(d).toEqual(before);
@@ -465,11 +455,7 @@ describe("floor plan draft", () => {
   });
 
   it("leaves a key the answer does not name as it was", () => {
-    const d = addTables(
-      open(),
-      [{ label: "T5", typeId: "small", seats: 3, fixed: false }],
-      counter("new"),
-    );
+    const d = addTables(open(), [small], counter("new"));
     const r = rekeyDraft(d, { m9: "m9" });
     expect(r.tables.map((t) => t.key)).toEqual(["m1", "m2", "m9", "new:1"]);
     expect(table(r, "new:1").id).toBeNull();
@@ -632,11 +618,7 @@ describe("floor plan draft", () => {
 
   it("deletes every selected master or new table, even one with a live link", () => {
     const d = open();
-    const fresh = addTables(
-      d,
-      [{ label: "T5", typeId: "small", seats: 3, fixed: false }],
-      counter("new"),
-    );
+    const fresh = addTables(d, [small], counter("new"));
     expect(deleteTable(d, "m9").tables.map((t) => t.key)).toEqual(["m1", "m2"]);
     expect(deleteTable(fresh, "new:1").tables.map((t) => t.key)).toEqual(["m1", "m2", "m9"]);
     fresh.tables[3]!.liveTableId = "linked";
@@ -644,14 +626,7 @@ describe("floor plan draft", () => {
   });
 
   it("adds tables unplaced with fresh keys", () => {
-    const d = addTables(
-      open(),
-      [
-        { label: "T5", typeId: "small", seats: 3, fixed: false },
-        { label: "T6", seats: null, fixed: true },
-      ],
-      counter("new"),
-    );
+    const d = addTables(open(), [small, { label: "T6", seats: null, fixed: true }], counter("new"));
     expect(d.tables.slice(3)).toEqual([
       {
         key: "new:1",
@@ -793,11 +768,7 @@ describe("floor plan draft", () => {
   });
 
   it("gives tables keyed as in another draft that draft's live tables, and leaves the rest", () => {
-    const d = addTables(
-      open(),
-      [{ label: "T5", typeId: "small", seats: 3, fixed: false }],
-      counter("new"),
-    );
+    const d = addTables(open(), [small], counter("new"));
     const from: FloorPlanDraft = {
       tables: [
         { ...table(d, "m1"), liveTableId: "l7" },

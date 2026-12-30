@@ -48,8 +48,11 @@ export const basqueFloorPlanEditor = {
   "floor_plan_editor.short_name_range": "{first} – {last}",
   "floor_plan_editor.type": "Mota",
   "floor_plan_editor.moveable": "Mugikorra",
+  "floor_plan_editor.moveable_hint":
+    "Erreserba handiago baterako, Waitronek mahai hau eremu bereko beste batzuekin elkartu dezake.",
+  "floor_plan_editor.fixed_hint":
+    "Mahai hau bere lekuan geratzen da. Erreserba handiago baterako, Waitronek mahai mugikorrak elkartu diezazkioke.",
   "floor_plan_editor.count_invalid": "Mahai kopuruak 1 eta 100 artekoa izan behar du.",
-  "floor_plan_editor.seats_invalid": "Eserleku kopuruak 0 eta 999 artekoa izan behar du.",
   "floor_plan_editor.name": "Izena",
   "floor_plan_editor.short_name": "Izen laburra",
   "floor_plan_editor.short_name_hint": "Leku gutxi dagoenean agertzen da",

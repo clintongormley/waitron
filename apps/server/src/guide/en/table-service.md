@@ -1910,6 +1910,8 @@ If you see **Floor plans could not be loaded**, choose **Try again** to reload y
 
 In **Departments**, choose your department and open **Floor plans**. Under **Table types**, choose **Add table type** or open a type to change every table that uses it.
 
+In the floor plan, choose **Type** for one table or for all the tables you add together. For a joined table, enter **Seats**.
+
 Count the seats you lose on each side that touches another table. If a table seats four and loses one seat on each joined side, two tables seat six and three seat eight.
 
 ## Reset a zone to today's plan {#zone-reset}
