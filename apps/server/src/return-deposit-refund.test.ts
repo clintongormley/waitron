@@ -426,5 +426,8 @@ it.each(["the old box, before the last copy,", SLOW, "this box"])(
       outstanding: "0.00",
       payments: [{ left: "6.00", givenBack: "0.00" }, { applied: "5.00" }],
     });
+    expect(await inTx(now.venue, (tx) => readFindBill(tx, billId))).toMatchObject({
+      stillOwed: "0.00",
+    });
   },
 );
