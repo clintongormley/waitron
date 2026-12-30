@@ -36,7 +36,7 @@ Tick **I understand this cannot be undone**, choose **Go live** and confirm it i
 
 Keep the box on and the page open. If you do close it, the box carries on: choose **Going live** in the bar at the top of the Dashboard to see how far it is.
 
-If the box cannot check its time over the internet, the page shows its time beside your device’s. If both are right, choose **Confirm the time**. The two and a half minutes then start from that moment.
+If the box cannot check its time over the internet, the page shows its time beside your device’s. If both are right, choose **Confirm the time**. In that case, the two and a half minutes start when you choose **Go live**.
 
 When the page says that your restaurant is live, every sale is real and is sent to the tax agency.
 
@@ -49,6 +49,8 @@ If you left without saving it, open **Overview** and, under **Still to do**, cho
 ## If it fails {#if-it-fails}
 
 Nothing from Preparation is lost, and the page says why if the box knows. Choose the button it offers for that cause or **Start again**, or choose **Go back to Preparation** to carry on practising. If the box had already stopped the tills and could not open them again, they cannot sell until you choose **Go back to Preparation**.
+
+If the tax agency refused your certificate and you think it would accept it now, choose **Validate certificate**, beside it on the **Go live** page, to ask again.
 
 If the box restarts but the live restaurant does not open, the box shows a page of its own. Choose **Go back to Preparation** there and enter an administrator’s password. Once the live restaurant has opened, there is no way back.
 

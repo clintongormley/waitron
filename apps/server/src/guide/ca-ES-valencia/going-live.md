@@ -36,7 +36,7 @@ Marca **Entenc que no es pot desfer**, tria **Passa a En servei** i confirma que
 
 Deixa el servidor encés i la pàgina oberta. Si la tanques, el servidor continua igualment: tria **Passant a En servei** a la barra superior del Tauler per a vore on és.
 
-Si el servidor no pot comprovar l’hora per internet, la pàgina mostra la seua hora al costat de la del teu dispositiu. Si les dos són correctes, tria **Confirma l’hora**. Llavors els dos minuts i mig comencen en eixe moment.
+Si el servidor no pot comprovar l’hora per internet, la pàgina mostra la seua hora al costat de la del teu dispositiu. Si les dos són correctes, tria **Confirma l’hora**. En eixe cas, els dos minuts i mig comencen a comptar quan tries **Passa a En servei**.
 
 Quan la pàgina diu que el teu restaurant ja està En servei, totes les vendes són reals i s’envien a l’AEAT.
 
@@ -49,6 +49,8 @@ Si vas eixir sense guardar-lo, obri **Visió general** i, a **Pendent de fer**, 
 ## Si falla {#if-it-fails}
 
 No es perd res de Preparació, i la pàgina diu per què ha fallat si el servidor ho sap. Tria el botó que oferix per a eixa causa o **Torna a començar**, o tria **Torna a Preparació** per a continuar practicant. Si el servidor ja havia parat les caixes i no les ha pogut tornar a obrir, no poden vendre fins que tries **Torna a Preparació**.
+
+Si l’Agència Tributària ha rebutjat el teu certificat i creus que ara l’acceptaria, tria **Valida el certificat**, al costat del certificat en la pàgina **Passa a En servei**, per a tornar-li-ho a preguntar.
 
 Si el servidor es reinicia però el restaurant En servei no s’obri, el servidor mostra una pàgina pròpia. Tria-hi **Torna a Preparació** i introduïx la contrasenya d’un administrador. Una vegada obert el restaurant En servei, no hi ha marxa arrere.
 

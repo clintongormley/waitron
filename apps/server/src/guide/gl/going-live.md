@@ -36,7 +36,7 @@ Marca **Entendo que non se pode desfacer**, escolle **Pasa a En servizo** e conf
 
 Deixa o servidor aceso e a páxina aberta. Se a pechas, o servidor segue igualmente: escolle **Pasando a En servizo** na barra superior do Panel para ver por onde vai.
 
-Se o servidor non pode comprobar a súa hora por internet, a páxina amosa a súa hora a carón da do teu dispositivo. Se as dúas son correctas, escolle **Confirma a hora**. Entón os dous minutos e medio empezan nese momento.
+Se o servidor non pode comprobar a súa hora por internet, a páxina amosa a súa hora a carón da do teu dispositivo. Se as dúas son correctas, escolle **Confirma a hora**. Nese caso, os dous minutos e medio empezan a contar cando escolles **Pasa a En servizo**.
 
 Cando a páxina di que o teu restaurante xa está En servizo, todas as vendas son reais e envíanse á AEAT.
 
@@ -49,6 +49,8 @@ Se saíches sen gardalo, abre **Resumo** e, en **Pendente de facer**, escolle **
 ## Se falla {#if-it-fails}
 
 Non se perde nada de Preparación, e a páxina di por que fallou se o servidor o sabe. Escolle o botón que ofrece para esa causa ou **Comeza de novo**, ou escolle **Volve a Preparación** para seguir practicando. Se o servidor xa parara os puntos de venda e non puido abrilos de novo, non poden vender ata que escollas **Volve a Preparación**.
+
+Se a Axencia Tributaria rexeitou o teu certificado e cres que agora o aceptaría, escolle **Valida o certificado**, a carón do certificado na páxina **Pasa a En servizo**, para preguntarlle de novo.
 
 Se o servidor se reinicia pero o restaurante En servizo non se abre, o servidor amosa unha páxina propia. Escolle nela **Volve a Preparación** e introduce o contrasinal dun administrador. Unha vez aberto o restaurante En servizo, non hai volta atrás.
 

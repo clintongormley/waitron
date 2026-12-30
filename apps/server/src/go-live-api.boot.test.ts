@@ -1197,6 +1197,9 @@ it("with a time a person confirmed, the wait still counts from the press", LONG,
     await openFor(180);
     expect(await confirmTime()).toMatchObject({ body: { result: "confirmed" } });
     expect(await waitsOfAPress()).toEqual([120]);
+    expect(await confirmTime()).toMatchObject({ body: { result: "confirmed" } });
+    clock.advance(180_000);
+    expect(await waitsOfAPress(), "confirmed 3 minutes before the press").toEqual([120]);
   });
 });
 it(

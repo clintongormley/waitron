@@ -36,7 +36,7 @@ Marca **Entiendo que no se puede deshacer**, elige **Pasar a En vivo** y confirm
 
 Deja el servidor encendido y la página abierta. Si la cierras, el servidor sigue igualmente: elige **Pasando a En vivo** en la barra superior del Panel para ver por dónde va.
 
-Si el servidor no puede comprobar su hora por internet, la página muestra su hora junto a la de tu dispositivo. Si las dos son correctas, elige **Confirmar la hora**. Los dos minutos y medio empiezan entonces en ese momento.
+Si el servidor no puede comprobar su hora por internet, la página muestra su hora junto a la de tu dispositivo. Si las dos son correctas, elige **Confirmar la hora**. En ese caso, los dos minutos y medio empiezan a contar cuando eliges **Pasar a En vivo**.
 
 Cuando la página dice que tu restaurante ya está En vivo, todas las ventas son reales y se envían a la AEAT.
 
@@ -49,6 +49,8 @@ Si saliste sin guardarlo, abre **Resumen** y, en **Falta por hacer**, elige **De
 ## Si falla {#if-it-fails}
 
 No se pierde nada de Preparación, y la página dice por qué ha fallado si el servidor lo sabe. Elige el botón que ofrece para esa causa o **Empezar de nuevo**, o elige **Volver a Preparación** para seguir practicando. Si el servidor ya había parado las cajas y no ha podido abrirlas de nuevo, no pueden vender hasta que elijas **Volver a Preparación**.
+
+Si Hacienda ha rechazado tu certificado y crees que ahora lo aceptaría, elige **Validar certificado**, junto al certificado en la página **Pasar a En vivo**, para volver a preguntarle.
 
 Si el servidor se reinicia pero el restaurante En vivo no se abre, el servidor muestra una página propia. Elige en ella **Volver a Preparación** e introduce la contraseña de un administrador. Una vez abierto el restaurante En vivo, no hay vuelta atrás.
 
