@@ -28,6 +28,7 @@ describe("the public surface", () => {
         "readCountryWork",
         "setBreakRule",
         "readPaidBreakPolicy",
+        "WORKFORCE_ROUTES",
         "WORKFORCE_SETTINGS",
         "attendanceDays",
         "staffActivity",

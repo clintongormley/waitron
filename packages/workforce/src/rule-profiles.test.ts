@@ -206,3 +206,16 @@ it("deletes an unused profile and reports its absence on a second delete", async
   expect(gone.status).toBe(404);
   expect(await gone.json()).toMatchObject({ error: { code: "rule_profile.not_found" } });
 });
+
+it("ignores an invalid hidden figure from the client", () => {
+  const start = NEUTRAL_WORK_RULES.profileStart;
+  expect(profileFigures(start, { ...figures, holidayDays: -1 })).toEqual({ ...start, ...figures });
+});
+
+it("refuses a new id on an existing date without losing the saved figures", async () => {
+  const { profile, save, read } = await manager();
+  const refused = await save([{ ...profile.versions[0], id: null }]);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({ error: { code: "work_rules.invalid" } });
+  expect((await read()).profiles).toEqual([profile]);
+});

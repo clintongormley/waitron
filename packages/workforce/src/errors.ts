@@ -11,6 +11,9 @@ declare module "@waitron/shared" {
     "pay_period.invalid": { reason: string };
     /** A profile's figures or a person's differences; an inner field is dotted (`split.allowed`). */
     "work_rules.invalid": { field: string };
+    "rule_profile.name_taken": Record<string, never>;
+    "rule_profile.in_use": { people: number };
+    "rule_profile.not_found": Record<string, never>;
     "rule_profile.changed": Record<string, never>;
     "pay_period.not_due": { closeAt: string };
     /** No `employments` row for this person, so there is no overtime baseline. */

@@ -1840,3 +1840,8 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
       );
   },
 );
+
+it("distinguishes an older edit from a profile that is in use", () => {
+  expect(codeMessage("rule_profile.changed", "en")).toBe("The rules have changed.");
+  expect(codeMessage("rule_profile.in_use", "en")).toBe("This rule profile is in use.");
+});
