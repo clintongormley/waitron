@@ -21,7 +21,7 @@ no llegue, no podría sustituir al principal si fallara.
 ## Añadir un servidor de reserva {#adding-a-spare}
 
 Mientras un servidor de reserva que ha terminado de unirse está apagado, el servidor principal espera
-en cada inicio hasta que un administrador [deje que siga sin él](servers.md#carry-on) o
+en cada inicio hasta que un administrador [le permita tomar el relevo](servers.md#carry-on) o
 [lo retire](servers.md#remove-a-spare).
 
 Antes de empezar, comprueba dos cosas en el servidor principal:
@@ -463,7 +463,7 @@ Tras un corte de luz o un fallo, el servidor principal puede mostrar **Comproban
 
 ## Tomar el relevo como servidor principal {#carry-on}
 
-Si sabes que el otro servidor está apagado, puedes dejar que este servidor siga sin él. Abre el servidor
+Si sabes que el otro servidor está apagado, este servidor puede tomar el relevo. Abre el servidor
 en su dirección `https://`, inicia sesión como administrador en **Tomar el relevo como servidor principal** y
 marca las dos casillas. Este servidor sigue consultando al otro. Si comprueba que el otro ha tomado el relevo, deja de aceptar ventas. Si el otro es un servidor de reserva que ya no necesitas,
 [retíralo](servers.md#remove-a-spare) cuando este servidor esté funcionando, para que deje de
@@ -471,15 +471,15 @@ esperarlo en cada inicio.
 
 Antes de borrar el servidor que no vayas a usar, descarga sus datos para conservar una copia de las ventas. Déjalo apagado hasta que lo borres.
 
-Si el otro servidor responde antes, manda su respuesta. Un servidor que ya ha pasado el local no puede
-seguir; su página lo indica en lugar de mostrar el formulario.
+Si el otro servidor responde antes, manda su respuesta. Un servidor que ya ha cedido el control del local no puede
+tomar el relevo. Su página lo indica en lugar de mostrar el formulario.
 
 Debajo del formulario, la página también ofrece **Descargar los datos de este servidor**, la misma
 descarga que en [un servidor que ya no lleva el local](servers.md#handed-over).
 
-Si la copia de seguridad confirma que otro servidor ha pasado a llevar el local, este servidor se
-niega a seguir como principal. Abre el otro servidor con el enlace. Si esa información aparece después
-de continuar, este servidor deja de aceptar ventas. Usa el nuevo servidor principal. Los servidores antiguos
+Si la copia de seguridad confirma que otro servidor ha tomado el relevo, este servidor no puede
+tomarlo. Si ves **Abrir el otro servidor**, pulsa el botón. Si la confirmación llega después
+de que este servidor tome el relevo, este servidor deja de aceptar ventas. Usa el nuevo servidor principal. Los servidores antiguos
 pueden compartir dirección: comprueba qué servidor has abierto.
 
 Mantén este servidor encendido y conserva sus datos mientras devuelve los registros. Puedes

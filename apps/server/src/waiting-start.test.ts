@@ -855,6 +855,7 @@ describe("the waiting start", () => {
       await seedSale(suite.db, remote, { ...bill, issuedAt: "2026-07-14T12:00:00.000Z" });
       expect(await page()).not.toContain("Last sale on this box");
       await seedSale(suite.db, local, { ...bill, issuedAt: "2026-07-14T11:42:00.000Z" });
+      expect((await page()).split("<section>")[0]).toContain("Last sale on this box");
       expect(await page()).toMatch(/Last sale on this box: <strong>[^<]*13:42<[/]strong>/);
       await withTransaction(suite.db, async (tx) => {
         const { revision } = await readSettings(tx, BUSINESS_DAY_SETTINGS);
@@ -995,6 +996,7 @@ describe("the waiting start", () => {
       expect(body).toContain("https://m2.test");
       expect(body).toContain('class="box-button" href="https://m2.test"');
       expect(body).toContain("backup");
+      expect(body).not.toContain("this box can take over");
       expect(await events()).toEqual([]);
       expect(await readHandoverRestriction(suite.node, NODE_ID)).toBeNull();
       await stillWaiting();

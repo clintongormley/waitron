@@ -262,7 +262,7 @@ export function mountCarryOn(
   deps: CarryOnDeps,
 ): (
   ...args: [...Parameters<WaitingPageSection>, OldBoxDownloadState?]
-) => ReturnType<WaitingPageSection> {
+) => Promise<{ page: string } | { section: string; sale: string }> {
   const passwordThrottle = deps.throttle ?? createPasswordThrottle();
   const lastSale = async (locale: WaitingUiLocale) => {
     if (deps.shutdown) return "";
@@ -282,6 +282,8 @@ export function mountCarryOn(
     locale: WaitingUiLocale,
     section: string,
     destination: string,
+    sale = "",
+    blocked = false,
   ) =>
     deps.shutdown === undefined
       ? renderWaitingPage(
@@ -290,6 +292,8 @@ export function mountCarryOn(
           section,
           destination,
           deps.waitingForSpare(other, locale) ? "spare" : undefined,
+          sale,
+          blocked,
         )
       : renderShutdownWaitingPage(locale, section, destination);
   const successorName = async (id: string | null, locale: WaitingUiLocale) =>
@@ -317,8 +321,15 @@ export function mountCarryOn(
     let destination = "/";
     const drawForm = (view: FormView) =>
       formSection(view, other, words, destination, deps.waitingForSpare(other, locale), shutdown);
-    const page = async (section: string, status: 200 | 400 | 401 | 403 | 409 | 429 | 500) =>
-      c.html(renderPage(other, locale, (await lastSale(locale)) + section, destination), status);
+    const page = async (
+      section: string,
+      status: 200 | 400 | 401 | 403 | 409 | 429 | 500,
+      blocked = false,
+    ) =>
+      c.html(
+        renderPage(other, locale, section, destination, await lastSale(locale), blocked),
+        status,
+      );
     const known = async (successor: string | null) =>
       c.html(
         flowPage(
@@ -473,6 +484,7 @@ export function mountCarryOn(
         return page(
           `<p role="alert">${escapeHtml(words.bucketMain)}</p>\n${newer.contactUrl === "" ? "" : openBoxButton(newer.contactUrl, words.openMain)}`,
           409,
+          true,
         );
       }
       await withNodeTransaction(deps.node, async (tx) => {
@@ -532,6 +544,6 @@ export function mountCarryOn(
     const section = (deps.secure ?? isSecure)(c)
       ? formSection(BLANK, other, words, destination, deps.waitingForSpare(other, locale), shutdown)
       : `<p>${escapeHtml(words.insecure)}</p>\n`;
-    return shutdown ? { page: renderPage(other, locale, section, destination) } : sale + section;
+    return shutdown ? { page: renderPage(other, locale, section, destination) } : { section, sale };
   };
 }

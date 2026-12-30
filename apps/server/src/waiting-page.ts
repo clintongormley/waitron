@@ -142,6 +142,8 @@ export function renderWaitingPage(
         refused: boolean;
         secure: boolean;
       },
+  sale = "",
+  blocked = false,
 ): string {
   const text = WAITING_PAGE_WORDS[locale];
   const words = LIVE_BOX_WORDS[locale];
@@ -183,8 +185,8 @@ ${section}`;
     locale,
     title,
     `<h1>${escapeHtml(title)}</h1>
-${body}
-${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(pageReturnPath(destination), live ? (live.main ?? "answered") : "1")}`,
+${blocked ? "" : body}
+${sale}${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(pageReturnPath(destination), live ? (live.main ?? "answered") : "1")}`,
     `${WAITING_FORM_STYLE}
 ${BOX_PAGE_DISCLOSURE_STYLE}
 .box-name { display: inline-block; max-width: 100%; }

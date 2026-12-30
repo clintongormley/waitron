@@ -216,19 +216,23 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
             secure,
           ),
         };
-      let drawn: string | { page: string };
+      let drawn: { section: string; sale: string } | { page: string };
       let downloadAction: "primary" | "secondary" = "secondary";
       try {
         drawn = await carryOnSection(c, other, locale, destination, download);
       } catch (error) {
+        if (carryOn.shutdown !== undefined) throw error;
         log("warn", "waiting_page.section_failed", failureFields(error));
         downloadAction = "primary";
-        drawn = `<p>${escapeHtml(WAITING_PAGE_WORDS[locale].carryOn.unavailable)}</p>\n`;
+        drawn = {
+          sale: "",
+          section: `<p>${escapeHtml(WAITING_PAGE_WORDS[locale].carryOn.unavailable)}</p>\n`,
+        };
       }
-      if (typeof drawn !== "string") return drawn;
+      if ("page" in drawn) return drawn;
       const intro = RESTRICTED_DOWNLOAD_WORDS[locale].waiting;
       const sectionHtml =
-        drawn +
+        drawn.section +
         downloadForm(
           intro,
           locale,
@@ -238,11 +242,18 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
           carryOn.passkey !== undefined,
           downloadAction,
         );
-      return waitingForSpare(other, locale)
-        ? { page: renderWaitingPage(other, locale, sectionHtml, destination, "spare") }
-        : sectionHtml;
+      return {
+        page: renderWaitingPage(
+          other,
+          locale,
+          sectionHtml,
+          destination,
+          waitingForSpare(other, locale) ? "spare" : undefined,
+          drawn.sale,
+        ),
+      };
     };
-    section = carryOn.shutdown === undefined ? below : carryOnSection;
+    if (carryOn.shutdown === undefined || carryOnSection !== undefined) section = below;
     if (carryOn.shutdown === undefined)
       oldBoxDataRoute({
         venue: carryOn.db,

@@ -12,7 +12,7 @@ Na páxina do servidor de reserva tamén podes ver se este pode contactar co pri
 
 ## Engade un servidor de reserva {#adding-a-spare}
 
-Mentres un servidor de reserva que xa se incorporou estea apagado, o servidor principal agarda en cada arranque ata que unha persoa co rol de Administrador [lle permita continuar sen a reserva](servers.md#carry-on) ou [a retire](servers.md#remove-a-spare).
+Mentres un servidor de reserva que xa se incorporou estea apagado, o servidor principal agarda en cada arranque ata que unha persoa co rol de Administrador [lle permita tomar o relevo](servers.md#carry-on) ou [a retire](servers.md#remove-a-spare).
 
 Antes de comezar, comproba dúas cousas no servidor principal.
 
@@ -211,15 +211,15 @@ Tras un corte de luz ou un fallo, o servidor principal pode mostrar **Comproband
 
 ## Toma o relevo como servidor principal {#carry-on}
 
-Se sabes que o outro servidor está apagado, podes deixar que este continúe sen agardar por el. Abre o servidor no seu enderezo `https://`, inicia sesión cunha conta de Administrador en **Toma o relevo como servidor principal** e marca as dúas afirmacións. Este servidor segue consultando o outro. Se comproba que o outro tomou o relevo, deixa de aceptar vendas. Se o outro é unha reserva que xa non precisas, [retíraa](servers.md#remove-a-spare) cando este servidor xa estea en marcha para que non volva agardar por ela en cada arranque.
+Se sabes que o outro servidor está apagado, este servidor pode tomar o relevo. Abre o servidor no seu enderezo `https://`, inicia sesión cunha conta de Administrador en **Toma o relevo como servidor principal** e marca as dúas afirmacións. Este servidor segue consultando o outro. Se comproba que o outro tomou o relevo, deixa de aceptar vendas. Se o outro é unha reserva que xa non precisas, [retíraa](servers.md#remove-a-spare) cando este servidor xa estea en marcha para que non volva agardar por ela en cada arranque.
 
 Antes de borrar o servidor que non vaias usar, descarga os seus datos para conservar unha copia das vendas. Déixao apagado ata que o borres.
 
-Se o outro servidor responde antes, prevalece a súa resposta. Un servidor que xa traspasou o local non pode continuar. A páxina indícao no sitio do formulario.
+Se o outro servidor responde antes, prevalece a súa resposta. Un servidor que xa traspasou o local non pode tomar o relevo. A páxina indícao no sitio do formulario.
 
 Debaixo do formulario, a páxina tamén ofrece **Descarga os datos deste servidor**, a mesma descarga que ofrece [un servidor que xa non leva o local](servers.md#handed-over).
 
-Se a copia confirma que outro servidor se fixo cargo do local, este servidor rexeita continuar. Usa o enlace para abrir o outro servidor. Se esa confirmación aparece despois de que escollas continuar, este servidor deixa de vender. Usa o novo principal. Os servidores anteriores poden compartir enderezo. Comproba cal abriste.
+Se a copia confirma que outro servidor tomou o relevo, este servidor non pode tomalo. Se ves **Abre o outro servidor**, preme o botón. Se a confirmación chega despois de que este servidor tome o relevo, este servidor deixa de vender. Usa o novo principal. Os servidores anteriores poden compartir enderezo. Comproba cal abriste.
 
 Mantén este servidor acendido e conserva os seus datos mentres devolve os rexistros. Podes restablecelo desde un terminal, pero iso borra os datos do local que garda, mesmo se a devolución se detivo ou quedou a medias.
 

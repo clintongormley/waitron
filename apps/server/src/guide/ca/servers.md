@@ -22,7 +22,7 @@ Sense aquesta connexió, el de reserva no podria prendre el relleu si fallés el
 ## Afegeix un servidor de reserva {#adding-a-spare}
 
 Si apagues un servidor de reserva ja incorporat, cada vegada que arrenqui el principal haurà
-d’esperar que un administrador [el deixi continuar sense el de reserva](servers.md#carry-on)
+d’esperar que un administrador [li permeti prendre el relleu](servers.md#carry-on)
 o [retiri el de reserva](servers.md#remove-a-spare).
 
 Abans de començar, comprova dues coses al servidor principal.
@@ -455,7 +455,7 @@ Després d’un tall de llum o una fallada, el servidor principal pot mostrar **
 
 ## Pren el relleu com a servidor principal {#carry-on}
 
-Si saps que l’altre servidor està apagat, pots continuar sense ell. Obre l’adreça `https://`
+Si saps que l’altre servidor està apagat, aquest servidor pot prendre el relleu. Obre l’adreça `https://`
 d’aquest servidor. A **Pren el relleu com a servidor principal**, inicia sessió com a administrador
 i marca les dues declaracions. El servidor continua consultant l’altre. Si comprova que l’altre ha pres el relleu, deixa de vendre. Si l’altre és una reserva que ja no et cal, quan el principal
 estigui en marxa [retira-la](servers.md#remove-a-spare) perquè no l’esperi cada vegada.
@@ -463,13 +463,13 @@ estigui en marxa [retira-la](servers.md#remove-a-spare) perquè no l’esperi ca
 Abans d’esborrar el servidor que no faràs servir, descarrega’n les dades per conservar les vendes. Mantén-lo apagat fins que l’esborris.
 
 Si l’altre respon abans, preval la resposta. Si aquest servidor ja ha traspassat el local,
-no pot continuar. La pàgina t’ho indica en lloc de mostrar el formulari.
+no pot prendre el relleu. La pàgina t’ho indica en lloc de mostrar el formulari.
 
 Sota el formulari també pots descarregar les dades igual que en
 [un servidor que ja no gestiona el local](servers.md#handed-over).
 
-Si la còpia confirma que un altre servidor ha pres el relleu, aquest no et deixa continuar.
-Obre l’altre amb l’enllaç. Si la confirmació arriba després de continuar, aquest deixa
+Si la còpia confirma que un altre servidor ha pres el relleu, aquest no pot fer-ho.
+Si veus **Obre l’altre servidor**, prem el botó. Si la confirmació arriba després que aquest servidor prengui el relleu, aquest deixa
 d’acceptar vendes. Fes servir el principal nou. Els servidors antics poden compartir adreça.
 Comprova quin has obert.
 
