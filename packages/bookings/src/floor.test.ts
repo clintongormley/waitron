@@ -1,3 +1,5 @@
+import { usualStay } from "./stay.js";
+import { addDay } from "@waitron/shared";
 import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { sql, eq } from "drizzle-orm";
@@ -19,7 +21,9 @@ beforeAll(() => {
   db = suite.db;
 });
 
+let offset: string;
 async function setupVenue(opts: { timeZone?: string } = {}): Promise<void> {
+  offset = opts.timeZone === "Pacific/Kiritimati" ? "+14:00" : "+02:00";
   await seedVenue(db, {
     name: "Front counter",
     invoiceLocales: ["es-ES"],
@@ -47,7 +51,11 @@ async function insertBooking(fields: {
   const id = newId();
   await withTransaction(db, async (tx) => {
     const personId = await seedPerson(tx, { id: "booking-reader" });
-    const slot = await bookingSlot(tx, fields.date, fields.time);
+    const slot = {
+      ...(await bookingSlot(tx, fields.date, fields.time)),
+      businessDay: fields.time < "06:00" ? addDay(fields.date, -1) : fields.date,
+      ...usualStay(new Date(fields.date + "T" + fields.time + offset)),
+    };
     await tx.execute(sql`
       insert into bookings
         (department_id, business_day, arrives_at, until_at, id, created_at, table_id, booking_date, booking_time, party_size, contact_name, created_by, status)
@@ -70,6 +78,29 @@ function annotate(
 const MADRID_NOON = new Date("2026-09-15T10:00:00Z");
 
 describe("BOOKINGS_FLOOR_ANNOTATIONS.annotate", () => {
+  it("keeps a late party across midnight only within the same business day", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Night");
+    const late = await insertBooking({ tableId, date: "2026-09-15", time: "23:50" });
+    await insertBooking({ tableId, date: "2026-09-16", time: "05:50" });
+    const at = async (utc: string) => (await annotate(new Date(utc), [tableId])).get(tableId);
+    const midnight = new Date("2026-09-15T22:05:00Z");
+    expect(await at(midnight.toISOString())).toEqual({
+      reservedTime: "23:50",
+      reservationDue: true,
+    });
+    expect(
+      await withTransaction(db, (tx) =>
+        BOOKINGS_FLOOR_ANNOTATIONS.seating!.read(tx, midnight, tableId),
+      ),
+    ).toMatchObject({ id: late });
+    expect(await at("2026-09-16T03:59:00Z")).toEqual({
+      reservedTime: "05:50",
+      reservationDue: true,
+    });
+    expect(await at("2026-09-16T04:00:00Z")).toEqual({ reservedTime: null });
+  });
+
   it("marks a table's reservation as due from its venue minute through the grace window", async () => {
     await setupVenue();
     const tableId = await makeTable("7");
@@ -186,42 +217,34 @@ describe("BOOKINGS_FLOOR_ANNOTATIONS.annotate", () => {
     expect(m.get(boundary)).toEqual({ reservedTime: "11:30", reservationDue: true });
   });
 
-  it("builds the Intl.DateTimeFormat once per timezone and reuses it across polls (memoized)", async () => {
+  it("builds each format once per zone and reuses it across floor polls", async () => {
     // Zones no other test uses, so the module cache is cold when the spy is installed.
     const tzA = "Asia/Tokyo";
     const tzB = "America/New_York";
     await setupVenue({ timeZone: tzA });
     const t = await makeTable("tz");
 
-    // Return a genuine instance: a bare construct-through spy's object makes `formatToParts` throw
-    // "incompatible receiver". It must be a `function` expression: with an arrow the count below
-    // reads two constructions instead of one, for a reason not established.
-    const OriginalDTF = Intl.DateTimeFormat;
-    const spy = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (
-      ...args: ConstructorParameters<typeof Intl.DateTimeFormat>
-    ): Intl.DateTimeFormat {
-      return new OriginalDTF(...args);
-    } as unknown as typeof Intl.DateTimeFormat);
+    const Formatter = Intl.DateTimeFormat;
+    const spy = vi.spyOn(Intl, "DateTimeFormat").mockImplementation(function (locales, options) {
+      return new Formatter(locales, options);
+    });
     try {
-      await annotate(MADRID_NOON, [t]); // same zone, twice
-      await annotate(MADRID_NOON, [t]);
-      await db.execute(
-        sql`update settings set doc = json_set(doc, '$.timeZone', ${tzB}) where module = 'business_day'`,
-      );
-      await annotate(MADRID_NOON, [t]); // a different zone
-
-      const builtFor = (tz: string): Intl.DateTimeFormat[] =>
-        spy.mock.results
-          .filter(
-            (_r, i) =>
-              (spy.mock.calls[i]![1] as Intl.DateTimeFormatOptions | undefined)?.timeZone === tz,
-          )
-          .map((r) => r.value as Intl.DateTimeFormat);
-      // One construction for tzA despite two polls (non-memoized code builds two per poll → four).
-      expect(builtFor(tzA)).toHaveLength(1);
-      // A different zone keys a distinct, separately-built formatter.
-      expect(builtFor(tzB)).toHaveLength(1);
-      expect(builtFor(tzA)[0]).not.toBe(builtFor(tzB)[0]);
+      for (const zone of [tzA, tzB]) {
+        if (zone !== tzA) {
+          await db.execute(
+            sql`update settings set doc = json_set(doc, '$.timeZone', ${zone}) where module = 'business_day'`,
+          );
+        }
+        await annotate(MADRID_NOON, [t]);
+        const formats = spy.mock.calls
+          .filter(([, options]) => options?.timeZone === zone)
+          .map((args) => JSON.stringify(args));
+        expect(formats.length).toBeGreaterThan(0);
+        expect(new Set(formats).size).toBe(formats.length);
+        spy.mockClear();
+        await annotate(MADRID_NOON, [t]);
+        expect(spy).not.toHaveBeenCalled();
+      }
     } finally {
       spy.mockRestore();
     }

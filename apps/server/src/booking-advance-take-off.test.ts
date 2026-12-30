@@ -1,3 +1,4 @@
+import { bookingRoom } from "./booking-room.js";
 import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -935,7 +936,7 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
           tx
             .insert(bookings)
             .values({
-              ...(await bookingSlot(tx, day, bookingTime)),
+              ...(await bookingSlot(tx, day, bookingTime, bookingRoom)),
               partySize: 2,
               contactName: "Green",
               tableId,
