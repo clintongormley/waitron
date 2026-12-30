@@ -55,7 +55,8 @@ export async function currentDocuments(tx: Transaction, saleIds: readonly string
   );
 }
 
-// With no bill in view, no returned bill can claim the same-bill exception.
+/** Payments deducted on a standing receipt elsewhere. Without a bill id,
+ * the same-bill exception cannot apply. */
 export async function advancesUsedElsewhere(
   tx: Transaction,
   saleIds: readonly string[],
@@ -69,6 +70,7 @@ export async function advancesUsedElsewhere(
   return new Set(rows.map(({ id }) => id));
 }
 
+/** Unlike booking completion, Pay and Dashboard credits must account for returned receipts. */
 export async function advancesLeftWaiting(
   tx: Transaction,
   saleIds: readonly string[],
