@@ -18,7 +18,9 @@ export type ClockKind = (typeof clockKinds)[number];
 const key = (target: AttendanceChange["target"]) =>
   "entryId" in target ? target.entryId : target.missingKind;
 const requested = ({ item }: ManagerDay) =>
-  item?.direction === "worker_request" ? item.changes : (item?.workerVersion?.changes ?? []);
+  item?.direction === "worker_request" || item?.status === "waiting-worker"
+    ? item.changes
+    : (item?.workerVersion?.changes ?? []);
 
 /** The day with the later times of its still-open shift, which its read supplies separately. */
 export function dayWithOpenShiftTimes(day: AttendanceDayView): AttendanceDayView {
@@ -119,7 +121,10 @@ export function managerDayRows(day: ManagerDay) {
       const startDate =
         recordedDate(view, change.target) ??
         storedAttendanceTime(change.at, change.offsetMinutes).slice(0, 10);
-      unfinished = !day.item && startDate === view.date && boundary(index) !== "out";
+      unfinished =
+        (!day.item || day.item.status === "waiting-worker") &&
+        startDate === view.date &&
+        boundary(index) !== "out";
       openOnWorkDate = (!!day.item && startDate === view.date) || unfinished;
     }
     const at = recordedAt(change);
@@ -144,13 +149,20 @@ export function managerDayRows(day: ManagerDay) {
 
 export function managerDayEdits(day: ManagerDay, changes: AttendanceChange[]) {
   const view = managerDayView(day);
+  const { item } = day;
+  const required =
+    item?.direction === "worker_request"
+      ? item.changes
+      : item?.workerVersion?.itemId
+        ? item.workerVersion.changes
+        : [];
   return changes.filter((change) => {
     const previous = recorded(view, change.target);
     return (
-      change.at !== previous?.eventAt ||
-      change.offsetMinutes !== previous.offsetMinutes ||
-      (day.item?.direction === "worker_request" &&
-        requested(day).some(({ target }) => key(target) === key(change.target)))
+      !previous ||
+      storedAttendanceTime(change.at, change.offsetMinutes) !==
+        storedAttendanceTime(previous.eventAt, previous.offsetMinutes) ||
+      required.some(({ target }) => key(target) === key(change.target))
     );
   });
 }
@@ -201,6 +213,7 @@ export function managerDayField(
     t(locale, "hours.you_proposed", { time: display(proposal.at, proposal.offsetMinutes) });
   const asked =
     request &&
+    day.item?.status !== "waiting-worker" &&
     t(locale, dispute ? "hours.worker_says" : "hours.requested_time", {
       displayName: day.name,
       time: display(request.at, request.offsetMinutes),

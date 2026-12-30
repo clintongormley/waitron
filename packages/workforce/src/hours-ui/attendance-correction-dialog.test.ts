@@ -28,11 +28,11 @@ async function mount(props: Partial<AttendanceCorrectionDialog> = {}) {
   return { el: await mountDialog({ initialChanges: [original], ...props }), host };
 }
 
-function dayWithShifts() {
+function dayWithShifts(seconds = "00") {
   const day = { ...hoursDay(), date: "2026-01-05" };
   const sample = hoursView().record.sessions[0]!;
   const row = day.record.entries[0]!;
-  const date = (time: string) => `2026-01-05T${time}:00.000Z`;
+  const date = (time: string) => `2026-01-05T${time}:${time === "17:00" ? seconds : "00"}.000Z`;
   const spans = [
     ["08:00", "11:00"],
     ["13:00", "17:00"],
@@ -1086,7 +1086,12 @@ const tipDepartments = [
   { id: "bar", name: "Bar" },
   { id: "deli", name: "Deli" },
 ];
-async function departmentDialog(early = false, selected = ["bar"], second = selected) {
+async function departmentDialog(
+  early = false,
+  selected = ["bar"],
+  second = selected,
+  waiting = false,
+) {
   const view = dayWithShifts();
   view.tipDepartments = tipDepartments;
   if (early)
@@ -1100,7 +1105,16 @@ async function departmentDialog(early = false, selected = ["bar"], second = sele
     end: Date.parse(view.record.entries[i + 1]!.entry.eventAt),
     changes: [{ at: 0, departments: i ? second : selected }],
   }));
-  const { el } = await mount({ managerDay: { name: "Javier", view } });
+  const item = waiting
+    ? dayRequest({
+        direction: "manager_proposal",
+        status: "waiting-worker",
+        changes: [
+          { target: { entryId: "time-1" }, at: "2026-01-05T11:30:00.000Z", offsetMinutes: 60 },
+        ],
+      })
+    : undefined;
+  const { el } = await mount({ managerDay: { name: "Javier", view, item } });
   return { el, sent: watch(el) };
 }
 
@@ -1109,8 +1123,8 @@ it("shows only the later shift's department field when the earlier trading day h
   expect(el.shadowRoot!.querySelectorAll("wt-combobox")).toHaveLength(1);
 });
 
-it("saves just the second shift's departments without asking the worker or requiring a reason", async () => {
-  const { el, sent } = await departmentDialog();
+it.each([false, true])("department only, waiting %s", async (waiting) => {
+  const { el, sent } = await departmentDialog(false, undefined, undefined, waiting);
   const fields = el.shadowRoot!.querySelectorAll("wt-combobox");
   expect(fields).toHaveLength(2);
   expect(fields[1]!.hideLabel).toBe(true);
@@ -1354,4 +1368,134 @@ it("opens a requested shift with the worker's department on the earlier trading 
   await userEvent.click(save(el));
   expect(sent).toHaveLength(1);
   expect(sent[0]!.detail).not.toHaveProperty("tipEdits");
+});
+
+it("keeps Save off when a department changes and the only proposed time is put back", async () => {
+  const { el } = await departmentDialog(false, undefined, undefined, true);
+  await fill(el, "attendanceTime1", "12:00");
+  await userEvent.click(el.shadowRoot!.querySelectorAll("wt-combobox")[1]!);
+  await page.getByRole("option", { name: "Deli" }).click();
+  await userEvent.keyboard("{Escape}");
+  expect(save(el).disabled).toBe(true);
+});
+
+it.each(["waiting-worker", "disputed"] as const)(
+  "keeps a requested finish answered at the recorded time when revising a %s proposal",
+  async (state) => {
+    const finish = {
+      target: { entryId: "time-3" },
+      at: "2026-01-05T17:00:00.000Z",
+      offsetMinutes: 60,
+    };
+    const item = dayRequest({
+      direction: "manager_proposal",
+      status: state,
+      changes: [finish],
+      workerVersion: {
+        itemId: "request",
+        changes: [{ ...finish, at: "2026-01-05T18:00:00.000Z" }],
+      },
+    });
+    const { el } = await mount({ managerDay: { name: "Ana", view: dayWithShifts("37"), item } });
+    const sent = watch(el);
+    await fill(el, "attendanceTime2", "13:50");
+    if (state === "disputed") await fill(el, "attendanceTime3", "18:00");
+    await fill(el, "attendanceReason", "Earlier start");
+    await userEvent.click(save(el));
+    expect(sent[0]?.detail.changes).toEqual([
+      { target: { entryId: "time-2" }, at: "2026-01-05T12:50:00.000Z", offsetMinutes: 60 },
+      finish,
+    ]);
+  },
+);
+
+it("includes the pending extension when splitting departments in that extra time", async () => {
+  const { el, sent } = await departmentDialog(false, undefined, undefined, true);
+  await page.getByRole("button", { name: "Add a change of department" }).first().click();
+  await fill(el, "change-time-0-1", "12:15");
+  await userEvent.click(el.shadowRoot!.querySelectorAll("wt-combobox")[1]!);
+  await page.getByRole("option", { name: "Deli" }).click();
+  await userEvent.keyboard("{Escape}");
+  expect(save(el).textContent?.trim()).toBe("Save and send to Javier");
+  await fill(el, "attendanceReason", "Worked in both");
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail.changes).toEqual([
+    { target: { entryId: "time-1" }, at: "2026-01-05T11:30:00.000Z", offsetMinutes: 60 },
+  ]);
+});
+
+it.each([false, true])(
+  "reopens Why and removes only the manager’s additions (worker requested %s)",
+  async (worker) => {
+    const changes = (["break_start", "break_end", "in", "out"] as const).map((missingKind, i) => ({
+      target: { missingKind },
+      at: "2026-01-05T" + ["09", "10", "18", "19"][i] + ":00:00.000Z",
+      offsetMinutes: 60,
+    }));
+    const item = dayRequest({
+      direction: "manager_proposal",
+      status: "waiting-worker",
+      reason: "Late finish",
+      changes,
+      workerVersion: worker ? { itemId: "request", changes } : undefined,
+    });
+    const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts(), item } });
+    const sent = watch(el);
+    expect.soft(el.shadowRoot!.querySelector("wt-textarea")!.value).toBe("Late finish");
+    const remove = page.getByRole("button", { name: /Remove added/ });
+    expect(remove.elements()).toHaveLength(worker ? 0 : 2);
+    if (worker) return;
+    await remove.first().click();
+    await remove.first().click();
+    await fill(el, "attendanceTime0", "08:50");
+    await userEvent.click(save(el));
+    expect(sent[0]?.detail.changes).toEqual([
+      { target: { entryId: "time-0" }, at: "2026-01-05T07:50:00.000Z", offsetMinutes: 60 },
+    ]);
+  },
+);
+
+it("keeps the later department visible after removing lunch", async () => {
+  const view = dayWithShifts();
+  view.record.entries = [];
+  view.record.sessions = [];
+  view.tipShifts = [];
+  view.tipDepartments = tipDepartments;
+  const changes = ["12", "13", "18", "19"].map((hour, i): AttendanceChange => ({
+    target: { missingKind: i % 2 ? "out" : "in" },
+    at: "2026-01-05T" + hour + ":00:00.000Z",
+    offsetMinutes: 60,
+  }));
+  const item = dayRequest({
+    direction: "manager_proposal",
+    status: "waiting-worker",
+    changes,
+    proposedTips: [[{ at: 0, departments: ["bar"] }], [{ at: 0, departments: ["deli"] }]],
+  });
+  const { el } = await mount({ managerDay: { name: "Javier", view, item } });
+  await page.getByRole("button", { name: "Remove added shift" }).first().click();
+  expect(el.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["deli"]);
+  const sent = watch(el);
+  await fill(el, "attendanceTime0", "19:10");
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail.tipEdits?.[0]?.changes[0]?.departments).toEqual(["deli"]);
+});
+
+it("drops a manager’s reverted finish and sends only the revised start", async () => {
+  const item = dayRequest({
+    direction: "manager_proposal",
+    status: "waiting-worker",
+    reason: "Late finish",
+    changes: [{ target: { entryId: "time-3" }, at: "2026-01-05T18:00:00.000Z", offsetMinutes: 60 }],
+  });
+  const { el } = await mount({ managerDay: { name: "Ana", view: dayWithShifts("37"), item } });
+  const sent = watch(el);
+  await fill(el, "attendanceTime3", "18:00");
+  expect.soft(save(el).disabled).toBe(true);
+  await fill(el, "attendanceTime2", "13:50");
+  await fill(el, "attendanceReason", "Earlier start");
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail.changes).toEqual([
+    { target: { entryId: "time-2" }, at: "2026-01-05T12:50:00.000Z", offsetMinutes: 60 },
+  ]);
 });

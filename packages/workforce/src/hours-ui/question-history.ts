@@ -210,22 +210,23 @@ export function questionAttendanceProposal(
   const mixed = new Set(item.history.map((entry) => entry.offsetMinutes)).size > 1;
   const [first, second] = item.changes;
   if (
+    item.changes.length === 2 &&
     first &&
     "missingKind" in first.target &&
-    (first.target.missingKind === "in" || first.target.missingKind === "out")
+    first.target.missingKind === "in" &&
+    second &&
+    "missingKind" in second.target &&
+    second.target.missingKind === "out"
   ) {
     const day = storedAttendanceTime(first.at, first.offsetMinutes).slice(0, 10);
-    const label = `attendance.manager_proposed_${first.target.missingKind}` as const;
     const reason = item.reason ? `: ${item.reason}` : "";
     return [
       html`<li>
-        ${dateSentence(day)} ${withHourArticle(label, first.at, first.offsetMinutes)}
-        ${questionTime(locale, first.at, first.offsetMinutes, day, timeZone, mixed)}${
-          second
-            ? html` ${withHourArticle("attendance.proposed_and_out", second.at, second.offsetMinutes)}
-              ${questionTime(locale, second.at, second.offsetMinutes, day, timeZone, mixed)}`
-            : nothing
-        }${reason}
+        ${dateSentence(day)}
+        ${withHourArticle("attendance.manager_proposed_in", first.at, first.offsetMinutes)}
+        ${questionTime(locale, first.at, first.offsetMinutes, day, timeZone, mixed)}
+        ${withHourArticle("attendance.proposed_and_out", second.at, second.offsetMinutes)}
+        ${questionTime(locale, second.at, second.offsetMinutes, day, timeZone, mixed)}${reason}
       </li>`,
     ];
   }
@@ -235,10 +236,18 @@ export function questionAttendanceProposal(
     const day = storedAttendanceTime(at, offsetMinutes).slice(0, 10);
     const proposed = questionTime(locale, at, offsetMinutes, day, timeZone, mixed);
     const reason = index === item.changes.length - 1 && item.reason ? `: ${item.reason}` : "";
+    if ("missingKind" in target && (target.missingKind === "in" || target.missingKind === "out")) {
+      const label = `attendance.manager_proposed_${target.missingKind}` as const;
+      return html`<li>
+        ${dateSentence(day)} ${withHourArticle(label, at, offsetMinutes)} ${proposed}${reason}
+      </li>`;
+    }
     return html`<li>
       ${dateSentence(day)}
       ${
-        original
+        original &&
+        storedAttendanceTime(original.eventAt, original.offsetMinutes) !==
+          storedAttendanceTime(at, offsetMinutes)
           ? html`${withHourArticle("attendance.manager_proposed", at, offsetMinutes)} ${proposed}
             ${withHourArticle("attendance.instead_of", original.eventAt, original.offsetMinutes)}
             ${questionTime(locale, original.eventAt, original.offsetMinutes, day, timeZone, mixed)}`

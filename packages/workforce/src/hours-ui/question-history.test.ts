@@ -189,3 +189,38 @@ it("quotes the manager once on the last declined time for a break-only request",
     [...host.querySelectorAll("li")].map((li) => li.textContent!.replace(/\s+/g, " ").trim()),
   ).toEqual(["Declined 12:00", "Declined 12:30 · “Already recorded”"]);
 });
+
+it("shows a missing lunch finish and both dinner edits beside the recorded times", () => {
+  const host = document.createElement("ul");
+  const time = (hour: string) => "2026-10-13T" + hour + ":00:00Z";
+  const item = attendanceItem({
+    changes: [
+      { target: { missingKind: "out" }, at: "2026-10-13T12:00:00Z", offsetMinutes: 120 },
+      { target: { entryId: "start" }, at: "2026-10-13T16:30:00Z", offsetMinutes: 120 },
+      { target: { entryId: "end" }, at: "2026-10-13T20:30:00Z", offsetMinutes: 120 },
+    ],
+    history: [
+      attendanceEntry({ entryId: "start", entryKind: "in", eventAt: time("16") }),
+      attendanceEntry({ entryId: "end", entryKind: "out", eventAt: time("20") }),
+    ],
+  });
+  render(questionAttendanceProposal("en-GB", item, "Europe/Madrid"), host);
+  expect(
+    [...host.querySelectorAll("li")].map((li) => li.textContent!.replace(/\s+/g, " ")),
+  ).toEqual([
+    expect.stringContaining("clocking out at 14:00"),
+    expect.stringContaining("18:30 instead of 18:00"),
+    expect.stringContaining("22:30 instead of 22:00"),
+  ]);
+});
+
+it("labels a finish kept as recorded without comparing it to itself", () => {
+  const host = document.createElement("ul");
+  const at = "2026-10-13T16:00:00.000Z";
+  const item = attendanceItem({
+    changes: [{ target: { entryId: "end" }, at, offsetMinutes: 120 }],
+    history: [attendanceEntry({ entryId: "end", eventAt: "2026-10-13T16:00:37.000Z" })],
+  });
+  render(questionAttendanceProposal("en-GB", item, "Europe/Madrid"), host);
+  expect(host.textContent!.replace(/\s+/g, " ")).toContain("Proposed time: 18:00 · Manager");
+});

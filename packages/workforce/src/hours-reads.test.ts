@@ -1531,7 +1531,7 @@ it("a manager splits departments without changing clock records or asking the wo
   expect(minutes.get("2026-01-05")?.get(f.personId)).toBe(300);
 });
 
-it.each(["approval", "adjustment", "split", "earlier", "dispute"])(
+it.each(["approval", "adjustment", "split", "earlier", "dispute", "replacement"])(
   "keeps the department on %s",
   async (decision) => {
     await shift("2026-01-04");
@@ -1587,6 +1587,12 @@ it.each(["approval", "adjustment", "split", "earlier", "dispute"])(
           changes: [
             forgotten.changes[0]!,
             { ...forgotten.changes[1]!, at: "2026-01-05T16:55:00Z" },
+            ...(decision === "dispute"
+              ? forgotten.changes.map((c, i) => ({
+                  ...c,
+                  at: "2026-01-05T0" + (6 + i) + ":00:00Z",
+                }))
+              : []),
           ],
           reason: "Left five minutes earlier",
           ...(decision === "split" && {
@@ -1616,14 +1622,42 @@ it.each(["approval", "adjustment", "split", "earlier", "dispute"])(
           proposedTips: [[{ at: 0, departments: ["bar"] }]],
         });
       }
-      const accepted = await send({ action: "accept", itemId: proposal.commandId });
+      let itemId = proposal.commandId;
+      if (decision === "replacement") {
+        const day = await f.run((tx) =>
+          api.readAttendanceDay(tx, { personId: f.personId, date: forgotten.date, manager: true }),
+        );
+        const waiting = day.items.find((i) => i.id === proposal.commandId);
+        expect(waiting?.proposedTips).toEqual([[{ at: 0, departments: ["bar"] }]]);
+        expect(waiting?.workerVersion?.itemId).toBe(sent.commandId);
+        const next = await send(
+          {
+            action: "propose",
+            personId: f.personId,
+            date: forgotten.date,
+            replaces: proposal.commandId,
+            changes: [
+              forgotten.changes[0]!,
+              { ...forgotten.changes[1]!, at: "2026-01-05T16:50:00Z" },
+            ],
+            reason: "Checked again",
+          },
+          f.manager,
+        );
+        itemId = next.commandId;
+      }
+      const accepted = await send({ action: "accept", itemId });
       if (decision === "split") {
         const saved = await f.run((tx) => savedTipAssignments(tx, accepted.entryIds));
         expect(saved.get(accepted.entryIds[0]!)?.[0]?.by).toBe(f.personId);
       }
       if (decision === "earlier") {
         const day = await f.run((tx) =>
-          api.readAttendanceDay(tx, { personId: f.personId, date: forgotten.date, manager: true }),
+          api.readAttendanceDay(tx, {
+            personId: f.personId,
+            date: forgotten.date,
+            manager: true,
+          }),
         );
         expect(day.tipShifts?.[0]?.changes[0]?.departments).toEqual(["deli"]);
         return;
@@ -1641,7 +1675,13 @@ it.each(["approval", "adjustment", "split", "earlier", "dispute"])(
         .get("2026-01-05")
         ?.get(f.personId) ?? 0;
     expect(await count("bar")).toBe(
-      decision === "approval" ? 480 : decision === "split" ? 180 : 475,
+      decision === "approval"
+        ? 480
+        : decision === "split"
+          ? 180
+          : decision === "replacement"
+            ? 470
+            : 475,
     );
     expect(await count("deli")).toBe(decision === "split" ? 295 : 0);
   },
@@ -1943,4 +1983,40 @@ it("matches an open clock-in at month end to tomorrow's published shift", async 
     { plannedMinutes: 360, endedAt: null, differences: [] },
   ]);
   expect((await managerMonth("2026-02-01")).days[0]?.comparison).toBeUndefined();
+});
+
+it.each([false, true])("keeps departments in clock order (remove lunch %s)", async (remove) => {
+  await shift("2026-01-04");
+  await listWorker();
+  await listWorker("2026-01-05", "bar", "Bar");
+  const date = "2026-01-05";
+  const at = (hour: number) => date + "T" + hour + ":00:00Z";
+  const pair = (hour: number) =>
+    (["in", "out"] as const).map((missingKind, i) => ({
+      target: { missingKind },
+      at: at(hour + i),
+      offsetMinutes: 0,
+    }));
+  const tip = (hour: number, id: string) => ({
+    entryId: Date.parse(at(hour)),
+    changes: [{ at: 0, departments: [id] }],
+  });
+  const base = { action: "propose" as const, personId: f.personId, date, reason: "Forgot both" };
+  const first = await send(
+    { ...base, changes: [...pair(18), ...pair(12)], tipEdits: [tip(18, "deli"), tip(12, "bar")] },
+    f.manager,
+  );
+  const day = await f.run((tx) =>
+    api.readAttendanceDay(tx, { personId: f.personId, date, manager: true }),
+  );
+  expect
+    .soft(day.items[0]?.proposedTips)
+    .toEqual([tip(12, "bar").changes, tip(18, "deli").changes]);
+  const next = await send(
+    { ...base, replaces: first.commandId, changes: remove ? pair(18) : [...pair(12), ...pair(18)] },
+    f.manager,
+  );
+  const result = await send({ action: "accept", itemId: next.commandId });
+  const saved = await f.run((tx) => savedTipAssignments(tx, result.entryIds));
+  expect(saved.get(result.entryIds[0]!)?.[0]?.departments).toEqual([remove ? "deli" : "bar"]);
 });

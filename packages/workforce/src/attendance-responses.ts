@@ -66,6 +66,26 @@ function isWorkerTime(time: TimeEntryRecord): boolean {
   );
 }
 
+/** The day editor reopens added shifts in clock order, even when dinner was entered first. */
+export function proposedArrivals(item: CorrectionItem) {
+  const arrivals = item.changes
+    .flatMap(({ target, at }, i) =>
+      "missingKind" in target && target.missingKind === "in"
+        ? [{ at: Date.parse(at), id: item.requestEntryIds[i]! }]
+        : [],
+    )
+    .sort((a, b) => a.at - b.at);
+  if (item.status !== "disputed") return arrivals;
+  const asked =
+    item.workerVersion?.changes.filter(
+      ({ target }) => "missingKind" in target && target.missingKind === "in",
+    ) ?? [];
+  return asked.flatMap(({ at }) => {
+    const same = arrivals.findIndex((row) => row.at === Date.parse(at));
+    return arrivals.splice(Math.max(0, same), 1);
+  });
+}
+
 export function projectCorrectionItems(
   entries: readonly TimeEntryRecord[],
   commands: readonly AttendanceResponseReceipt[],
@@ -201,7 +221,7 @@ export function projectCorrectionItems(
   const byItemId = new Map(items.map((item) => [item.id, item]));
   const wholeDayItems = new Set(groups.filter((group) => group.fullDay).map((group) => group.id));
   for (const item of items) {
-    if (item.status !== "disputed") continue;
+    if (item.status !== "disputed" && item.status !== "waiting-worker") continue;
     let previous = receipts.get(item.id);
     while (previous?.action === "propose" && previous.replaces) {
       const request = byItemId.get(previous.replaces);
@@ -213,7 +233,7 @@ export function projectCorrectionItems(
       }
       previous = receipts.get(previous.replaces);
     }
-    if (item.workerVersion) continue;
+    if (item.workerVersion || item.status === "waiting-worker") continue;
     const retimes = item.changes.filter(({ target }) => "entryId" in target);
     const changes = retimes.flatMap(({ target }) => {
       const time = "entryId" in target ? effective.get(target.entryId) : undefined;

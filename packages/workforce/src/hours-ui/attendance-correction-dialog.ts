@@ -97,6 +97,7 @@ import {
   draftChanges,
   rowErrors,
   invalidTips,
+  removableRow,
   tipEdits,
   departmentFields,
   workerDepartments,
@@ -197,7 +198,8 @@ export class AttendanceCorrectionDialog extends LitElement {
                   ? rotaShiftRows(day, this.rotaShift, this.missingKinds)
                   : fixMyHoursRows(day, this.missingKinds)
               : this.initialChanges.map((change) => timeDraft(change)),
-        reason: "",
+        reason:
+          this.managerDay?.item?.status === "waiting-worker" ? this.managerDay.item.reason : "",
       };
       this.#baseline = structuredClone(this.draft);
       this.#feedback.reset();
@@ -402,12 +404,12 @@ export class AttendanceCorrectionDialog extends LitElement {
       rows[1]!.time = this.#t("attendance.time_order");
     }
     const reason = this.draft.reason.trim();
-    const edits = tipEdits(this.draft, this.#baseline, this.#zone);
-    const onlyTips = !!(
-      edits.length &&
-      this.managerDay &&
-      changes &&
-      !managerDayEdits(this.managerDay, changes).length
+    const { edits, onlyTips } = tipEdits(
+      this.draft,
+      this.#baseline,
+      this.#zone,
+      this.managerDay,
+      changes,
     );
     return {
       rows,
@@ -541,7 +543,11 @@ export class AttendanceCorrectionDialog extends LitElement {
               reason,
               ...(this.#departments() && { tipDepartment: this.draft.tipDepartment }),
             }
-          : { changes, reason: onlyTips ? "" : reason, ...(edits.length && { tipEdits: edits }) },
+          : {
+              changes: onlyTips ? [] : changes,
+              reason: onlyTips ? "" : reason,
+              ...(edits.length && { tipEdits: edits }),
+            },
         bubbles: true,
         composed: true,
       }),
@@ -713,6 +719,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       managerSentence === undefined
         ? nothing
         : html` <span aria-hidden="true">${managerSentence}</span>`;
+    const removable = (index: number) => removableRow(this.draft.rows[index]!, manager);
     const timeRows = this.draft.rows.map((row, index) => {
       const field = dayFields?.[index];
       const dateSuffix = manager ? dayOffsetSuffix(row.date, referenceDate(row)) : "";
@@ -763,7 +770,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         </div>
         ${offset}
         ${field?.notes ? html`<p class="time-note">${field.notes} ${index === lastNote ? worked : nothing}</p>` : nothing}
-        ${row.kind === "break_end" && !row.original.at && !row.optional ? html`<div class="shift-remove"><wt-button class="shift-action remove" variant="ghost" .disabled=${this.busy || this.blocked} @click=${() => this.#removeRows([index - 1, index])}>${this.#t("hours.remove_break")}</wt-button></div>` : nothing}
+        ${row.kind === "break_end" && previous?.kind === "break_start" && removable(index - 1) && removable(index) && !row.optional ? html`<div class="shift-remove"><wt-button class="shift-action remove" variant="ghost" .disabled=${this.busy || this.blocked} @click=${() => this.#removeRows([index - 1, index])}>${this.#t("hours.remove_break")}</wt-button></div>` : nothing}
       </div>`;
     });
     const shifts = shiftIndices(this.draft.rows);
@@ -818,7 +825,7 @@ export class AttendanceCorrectionDialog extends LitElement {
                             <span id=${`shift-title-${shift}`}
                               >${this.#t("hours.shift_number", { number: String(i + 1) })}</span
                             >
-                            ${indices.every((index) => !this.draft.rows[index]!.original.at) ? html`<wt-button class="shift-action remove" variant="ghost" .disabled=${this.busy || this.blocked} @click=${() => this.#removeRows(indices)}>${this.#t("hours.remove_shift")}</wt-button>` : nothing}
+                            ${indices.every(removable) ? html`<wt-button class="shift-action remove" variant="ghost" .disabled=${this.busy || this.blocked} @click=${() => this.#removeRows(indices)}>${this.#t("hours.remove_shift")}</wt-button>` : nothing}
                           </div>
                         </legend>
                         ${indices.map((index) => timeRows[index])}

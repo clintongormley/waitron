@@ -20,6 +20,7 @@ import {
 } from "./corrections.js";
 import {
   projectCorrectionItems,
+  proposedArrivals,
   readAttendanceRevision,
   commandDate,
 } from "./attendance-responses.js";
@@ -379,14 +380,22 @@ export async function executeAttendanceCommand(
         replaced.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
       if (
         replaced.personId !== personId ||
-        (replaced.status !== "waiting-manager" && replaced.status !== "disputed") ||
+        (replaced.status !== "waiting-manager" &&
+          replaced.status !== "disputed" &&
+          !(replaced.status === "waiting-worker" && replaced.requestedByPersonId === authorizer)) ||
         replacedDate !== date
       )
         throw new AppError("correction.not_pending", { correctionId: payload.replaces });
       replacementSource = replaced;
-      if (replaced.direction === "worker_request") {
+      const original =
+        replaced.direction === "worker_request"
+          ? replaced
+          : replaced.workerVersion?.itemId
+            ? replaced.workerVersion
+            : undefined;
+      if (original) {
         const targets = new Set(payload.changes.map(targetOf));
-        if (replaced.changes.some((change) => !targets.has(targetOf(change))))
+        if (original.changes.some((change) => !targets.has(targetOf(change))))
           invalid("target_scope");
       }
     }
@@ -500,19 +509,16 @@ export async function executeAttendanceCommand(
       pendingTime,
     );
     if (date) {
-      const requested =
-        replacementSource?.direction === "worker_request"
-          ? replacementSource.changes
-          : replacementSource?.workerVersion?.changes;
-      const arrivals =
-        replacementSource?.requestEntryIds
-          .filter((_, i) => targetOf(replacementSource!.changes[i]!) === "in")
-          .slice(0, requested?.filter((change) => targetOf(change) === "in").length ?? 0) ?? [];
-      const savedAssignments = await savedTipAssignments(tx, arrivals);
+      const arrivals = replacementSource ? proposedArrivals(replacementSource) : [];
+      const savedAssignments = await savedTipAssignments(
+        tx,
+        arrivals.map(({ id }) => id),
+      );
       for (const [index, change] of payload.changes.entries()) {
         if (!("missingKind" in change.target) || change.target.missingKind !== "in") continue;
-        const source = arrivals.shift();
-        const prior = source ? savedAssignments.get(source) : undefined;
+        const same = arrivals.findIndex(({ at }) => at === Date.parse(change.at));
+        const [source] = arrivals.splice(Math.max(0, same), 1);
+        const prior = source ? savedAssignments.get(source.id) : undefined;
         let changes = addedTips.get(Date.parse(change.at));
         if (prior && changes) {
           changes = changes.map(
@@ -555,7 +561,7 @@ export async function executeAttendanceCommand(
   } else {
     const takingWorkerTime = payload.action === "approve" && item!.direction === "manager_proposal";
     const workerVersion = takingWorkerTime ? item!.workerVersion : undefined;
-    if (takingWorkerTime && !workerVersion)
+    if (takingWorkerTime && (item!.status !== "disputed" || !workerVersion))
       throw new AppError("correction.not_pending", { correctionId: item!.id });
     const previousFound = workerVersion?.itemId
       ? await findItem(tx, workerVersion.itemId, false)
