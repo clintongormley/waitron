@@ -1,3 +1,5 @@
+import { attestTenderRefund } from "./tender-refund-sends.js";
+import { readBillBalance } from "./bill-balance.js";
 import { bookedParty } from "./testing/booked-party.js";
 import {
   dayCloseReopenedSteps,
@@ -1302,5 +1304,52 @@ it.each(["bad", null])(
       lines: [{ cents: 3000 }],
       more: 0,
     });
+  },
+);
+
+it.each(["old", "spare", "before copy", "both"])(
+  "keeps a refund counted on %s through the emergency switch",
+  async (when) => {
+    const old = await oldBox();
+    const bill = await sell(old);
+    await saladOff(old, bill.billId);
+    await giveBackUnheard(old, bill);
+    const count = async (box: BillVenue) => {
+      const row = box.db.get<{ id: string }>(sql`select id from refunds where state='pending'`)!;
+      await attestTenderRefund(
+        { ...box, admission, refundProviderFor: async () => box.card },
+        row.id,
+        "failed",
+        { attestedBy: box.adminId, note: "Not listed" },
+      );
+    };
+    if (when === "before copy") await count(old);
+    const spare = await takeOver(old);
+    if (when === "both" || when === "old") await count(old);
+    if (when === "both" || when === "spare") await count(spare);
+    if (when === "old" || when === "spare") {
+      const box = when === "old" ? old : spare;
+      box.card.scriptLookups({ kind: "none" });
+      const cash = await refundAsManager(box, bill.billId, bill.paid, "12.00", {
+        overpaid: true,
+        cashInstead: true,
+      });
+      box.card.scriptLookups(null);
+      if (when === "old") ok(cash);
+      else expect(cash.json.code).toBe("tender.refunded_on_another_box");
+    }
+    if (when !== "both") await check(spare);
+    const pass = await returning(old, spare);
+    expect(await pass()).toBe("confirmed");
+    expect(await pass()).toBe("confirmed");
+    expect(refundsOn(spare)).toEqual([
+      { state: when === "both" ? "failed" : "completed", amount: 1200 },
+      ...(when === "old" ? [{ state: "completed", amount: 1200 }] : []),
+    ]);
+    if (when === "old")
+      expect(
+        (await inTx(spare, (tx) => readBillBalance(tx, bill.billId, { now: new Date() })))
+          .outstanding,
+      ).toBe("12.00");
   },
 );

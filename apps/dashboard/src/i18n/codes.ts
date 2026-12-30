@@ -1,5 +1,6 @@
 import { roundedShortfall } from "@waitron/shared/src/i18n/disk-space.js";
 import { basqueSignInAndShell } from "./strings/sign-in-shell-eu.js";
+import { refundCheckMessage } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { billSettlementMessages } from "@waitron/ui";
 import {
   codeMessage as registeredCodeMessage,
@@ -4861,6 +4862,8 @@ export function codeMessage(
   code: string,
   locale: string = currentLocale(),
   params?: {
+    provider?: unknown;
+    money?: unknown;
     menu?: unknown;
     menuId?: unknown;
     reason?: unknown;
@@ -4880,6 +4883,8 @@ export function codeMessage(
     productRate?: unknown;
   },
 ): string {
+  if (code === "bill.refund_confirmed" || code === "bill.refund_not_sent")
+    return refundCheckMessage(code, locale, params) ?? codeMessage("server.internal", locale);
   if (code === "cloud.menu_changed" && typeof params?.menu === "string")
     return registeredCodeMessage(code, locale).replace("{menu}", () => params.menu as string);
   if (code === "product.takeaway_vat_changed" && params && "rate" in params) {

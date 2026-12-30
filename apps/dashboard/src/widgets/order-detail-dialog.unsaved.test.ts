@@ -372,6 +372,47 @@ it("stops a card refund when the excess changes during sign-in", async () => {
   );
 });
 
+it("refreshes the amount after the bill changes during a card refund", async () => {
+  const { root, balance, refundOrderOverpayment } = await openCardRefund();
+  refundOrderOverpayment.mockImplementationOnce(async () => {
+    balance.overpaid = "3.00";
+    throw { code: "bill.changed" };
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
+    .toContain("has changed");
+  await expect.poll(() => root.querySelector(".payments")?.textContent).toContain("€3.00");
+  expect(root.querySelector("[data-send-card]")).toBeNull();
+});
+
+it("names the confirmed refund even if the new balance arrived first", async () => {
+  const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
+  refundOrderOverpayment.mockImplementationOnce(async () => {
+    balance.overpaid = "3.00";
+    el.api.liveData.invalidate([{ type: "refunds" }]);
+    await expect.poll(() => root.querySelector(".payments")?.textContent).toContain("€3.00");
+    throw { code: "bill.refund_confirmed", params: { provider: "sumup", money: "2.00" } };
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
+    .toContain("SumUp confirmed the refund of €2.00.");
+  expect(root.querySelector("[data-send-card]")).toBeNull();
+});
+
+it("says that the refund was not sent when SumUp was silent", async () => {
+  const { root, refundOrderOverpayment } = await openCardRefund();
+  refundOrderOverpayment.mockRejectedValueOnce({
+    code: "bill.refund_not_sent",
+    params: { provider: "sumup" },
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
+    .toContain("SumUp did not answer, so the card refund was not sent.");
+});
+
 it("retires the draft if a live balance change arrives before a failed refund reply", async () => {
   const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
   refundOrderOverpayment.mockImplementationOnce(async () => {

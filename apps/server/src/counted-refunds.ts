@@ -1,5 +1,5 @@
 import type { RefundLookup } from "@waitron/payments";
-import { raiseRefundFound } from "./bill-refund-alerts.js";
+import { raiseRefundFound, refundAmountOf } from "./bill-refund-alerts.js";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { billPayments, refunds, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -28,16 +28,8 @@ export async function checkBeforeRefund(
       : deps.db.get<{ id: string }>(sql`select coalesce(p.working_order_id,s.working_order_id) as id
     from sales s left join bill_advances a on a.advance_sale_id=s.id left join bill_payments p on p.id=a.bill_payment_id
     where s.id=${target.saleId}`)?.id;
-  const prior = await deps.db
-    .select()
-    .from(refunds)
-    .where(
-      and(
-        countedSql,
-        sql`(${refunds.saleId}=${sale ?? null} or ${parent(sql`${refunds}`)}=${bill ?? null})`,
-      ),
-    );
-  if (!prior.length) return;
+  const where = sql`(${refunds.saleId}=${sale ?? null} or ${parent(sql`${refunds}`)}=${bill ?? null})`;
+  const prior = await deps.db.select().from(refunds).where(where).orderBy(refunds.id);
   const card =
     typeof toCard === "boolean"
       ? toCard
@@ -48,13 +40,18 @@ export async function checkBeforeRefund(
             .where(and(eq(billPayments.id, toCard), eq(billPayments.workingOrderId, bill!)))
         )[0]?.method === "card";
   for (const row of prior) {
+    if (!countedOpen(row)) continue;
     const checked = await checkCountedRefund(deps, row.id);
     const found = checked?.lookup;
-    if (checked?.refund.state === "completed" && sale)
-      throw new AppError("give_back.changed", { saleId: sale });
-    if (checked?.refund.state === "completed" || checked?.refund.providerStatus === "failed")
-      continue;
+    if (checked?.refund.state === "completed")
+      throw new AppError("bill.refund_confirmed", {
+        provider: row.provider!,
+        money: refundAmountOf(checked.refund),
+      });
+    if (checked?.refund.providerStatus === "failed") continue;
     if (found?.kind === "none" && row.providerStatus !== "pending") continue;
+    if (card && (!found || found.kind === "unreachable"))
+      throw new AppError("bill.refund_not_sent", { provider: row.provider! });
     if (
       card ||
       !checked ||
@@ -66,6 +63,23 @@ export async function checkBeforeRefund(
         ? new AppError("bill.refund_in_progress", { workingOrderId: bill })
         : new AppError("tender.refund_in_progress", { tenderId: row.tenderId! });
   }
+  if (!card && sale !== undefined) return;
+  return (tx: Transaction, own: string[] = []) => {
+    const current = tx
+      .select({ id: refunds.id, state: refunds.state })
+      .from(refunds)
+      .where(where)
+      .orderBy(refunds.id)
+      .all()
+      .filter(({ id }) => !own.includes(id));
+    if (
+      current.length !== prior.length ||
+      current.some(({ id, state }, i) => id !== prior[i]!.id || state !== prior[i]!.state)
+    )
+      throw sale
+        ? new AppError("give_back.changed", { saleId: sale })
+        : new AppError("bill.changed", { workingOrderId: bill! });
+  };
 }
 
 type Row = typeof refunds.$inferSelect;
@@ -77,7 +91,9 @@ export async function shareEqual(
 ): Promise<RefundLookup> {
   const matches =
     answer.kind === "match" ? [answer] : answer.kind === "ambiguous" ? answer.matches : undefined;
-  if (!matches || row.providerRefundRef) return answer;
+  if (!matches) return answer;
+  if (row.providerRefundRef)
+    return matches.find((m) => m.providerRefundRef === row.providerRefundRef) ?? answer;
   const rows = await deps.db
     .select()
     .from(refunds)
@@ -102,7 +118,9 @@ export async function shareEqual(
   const free = matches.filter(
     (m) => !rows.some((r) => r.providerRefundRef === m.providerRefundRef),
   );
-  if (free.length > equal.length) return answer;
+  // A failed attempt must not hide money already returned or still on its way.
+  const priority = { completed: 0, pending: 1, failed: 2 };
+  free.sort((a, b) => priority[a.outcome] - priority[b.outcome]);
   for (const r of equal) {
     const i = free.findIndex((m) => !r.refsBeforeSend?.includes(m.providerRefundRef));
     const selected = i < 0 ? undefined : free.splice(i, 1)[0];
@@ -125,8 +143,8 @@ export async function alertLateRefund(tx: Transaction, row: Row, now: Date) {
   }>(sql`select c.id,${parent(sql`c`)} as bill from refunds c
     where c.state='completed' and c.failed_at is not null and c.attested_by is not null
       and ${parent(sql`c`)}=(select ${parent(sql`m`)} from refunds m where m.id=${row.id})
-      and (exists(select 1 from refunds r where r.state='completed' and r.id<>c.id and r.created_at>=c.failed_at and ${parent(sql`r`)}=${parent(sql`c`)})
-      or exists(select 1 from bill_kept_tips k join bill_payments q on q.id=k.bill_payment_id where q.working_order_id=${parent(sql`c`)} and k.kept_at>=c.failed_at)
+      and (exists(select 1 from refunds r where r.state='completed' and r.id<>c.id and r.created_at between c.failed_at and c.completed_at and ${parent(sql`r`)}=${parent(sql`c`)})
+      or exists(select 1 from bill_kept_tips k join bill_payments q on q.id=k.bill_payment_id where q.working_order_id=${parent(sql`c`)} and k.kept_at between c.failed_at and c.completed_at)
       or exists(select 1 from invoice_correction_refunds l join invoice_corrections i on i.id=l.invoice_correction_id where l.tender_refund_id=c.id and i.state='discarded'))`);
   for (const { id, bill } of late) {
     const [refund] = await tx.select().from(refunds).where(eq(refunds.id, id));
