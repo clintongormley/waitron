@@ -1739,26 +1739,37 @@ enviar-ne un no envia cap plat de l’altra taula.
 
 ## Traspassa un compte del Taulell a un altre departament {#department-transfers}
 
-Obri un compte guardat en **Taulell** i tria **⋮ → Traspassos → Sol·licita el traspàs**. Selecciona
-el **Departament de destinació** i tria **Guarda**. El teu departament continua sent-ne responsable
-fins que el taulell que el rep l’accepte. Per a retirar una sol·licitud pendent, obri **Més** (☰) en
-la llista del Taulell. Tria **Traspassos entre departaments → Retira la sol·licitud**.
+Obri la comanda guardada en **Taulell** i tria **⋮ → Mou a un altre departament**.
+Toca **Sol·licita a Restaurant** per a enviar la sol·licitud de seguida. El teu departament
+continua a càrrec de la comanda fins que Restaurant l’accepte.
+
+Per a retirar-la, tria **⋮ → Esperant resposta: Restaurant → Retira la sol·licitud**.
+Si passen tres minuts sense resposta, també pots tocar l’avís en **Taules** o en
+**Taulell** per a retirar-la. Restaurant encara pot respondre.
+
+Obri **Més → Traspassos entre departaments** per a vore les sol·licituds pendents que
+has enviat i rebut. Desplega **Anteriors** per a vore les que s’han respost o retirat
+durant la jornada actual.
+
+Per a vore una sol·licitud des d’una altra pantalla, toca **Obre** en l’avís.
+Si n’arriben unes quantes, toca el nombre per a vore la llista. Si tanques l’avís,
+la sol·licitud continua pendent.
 
 També pots traspassar una comanda del Taulell ja pagada si has enviat tots els plats
-i encara queden plats de cuina per servir. El compte continua pagat. Si deixes la taula en blanc,
-la comanda passa al Taulell del departament de destinació. Si no té taulell, tria una taula.
+i encara queden plats de cuina per servir. El compte continua pagat.
 
-Per a revisar un compte entrant, toca **Accepta el traspàs** en **Taules** o en la cua del
-**Taulell**. També pots obrir **Traspassos entre departaments** i triar **Mostra el compte actual** al
-costat de la sol·licitud entrant. Comprova **Productes demanats** i **Feina pendent a l’estació** i
-després tria **Accepta el traspàs**. Confirma o tria la **Zona de destinació** i, si cal, una
-**Taula de destinació**, i després toca **Guarda**.
+Per a revisar una sol·licitud de Bar, toca **Sol·licitud de traspàs de Bar** en **Taules** o en la cua del
+**Taulell**. També pots obrir **Traspassos entre departaments** i tocar la sol·licitud en **Per respondre**.
+Toca el nombre de productes per a revisar la comanda i la faena pendent.
+En **Destinació**, tria un taulell o una taula i toca **Accepta**. Si la comanda està pendent
+de pagament, també pots triar una zona sense taula.
 Si tries una taula, confirma les al·lèrgies quan t’ho demane. La comanda passa a ser un compte d’eixa
 taula i conserva els pagaments. Si la taula ja té un compte, el compte nou queda a part.
 
-Per a rebutjar el traspàs, tria **Rebutja el traspàs**, escriu el **Motiu del rebuig** i toca **Guarda**.
+Per a rebutjar el traspàs, toca **Rebutja**. Pots escriure un motiu per al departament
+d’origen abans de tornar a tocar **Rebutja**. La fletxa arrere conserva la destinació triada.
 
-Si **Traspassos entre departaments** no pot carregar una llista, un compte o les seues opcions, tria
+Si **Traspassos entre departaments** no pot carregar una llista, una comanda o les seues opcions, tria
 **Torna-ho a provar** en el panell.
 
 Si la pestanya **Traspassos** del tauler no pot carregar la configuració d’un departament, tria
@@ -1929,7 +1940,7 @@ d’al·lèrgies si n’apareix un. Toca **Cobra** per a obrir el cobrament del 
 està pendent. Toca la resta d’una fila per a obrir la taula, o un recompte amb fletxa per a trobar una
 taula ocupada o lliure.
 
-Toca una fila d’**Accepta el traspàs** per a revisar la sol·licitud. El temps al costat del títol
+Toca la fila **Sol·licitud de traspàs de Bar** per a revisar la sol·licitud. El temps al costat del títol
 indica quant de temps fa que espera la sol·licitud. Busca la fila en la llista de tasques o damunt
 del plànol si fas servir **Plànol** en una pantalla estreta.
 

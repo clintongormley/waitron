@@ -179,6 +179,7 @@ export class RefusalBox implements ReactiveController {
    * reaches the app before the screen that moves the foot on it. */
   readonly #placeNext = () => void requestAnimationFrame(this.place);
   readonly #resize = new ResizeObserver(this.#placeNext);
+  #tabCovered = false;
   #stack: HTMLElement | null = null;
   /** The stack's height and words when its foot's next step was last scrolled clear of it. */
   #revealed = "";
@@ -186,7 +187,11 @@ export class RefusalBox implements ReactiveController {
   readonly #clear: () => void | false;
 
   /** A transient refusal clears without replacing the last closed app error. */
-  constructor(host: ReactiveElement, clear: () => void | false) {
+  constructor(
+    host: ReactiveElement,
+    clear: () => void | false,
+    readonly afterPlacement?: () => void,
+  ) {
     this.#host = host;
     this.#clear = clear;
     host.addController(this);
@@ -252,14 +257,27 @@ export class RefusalBox implements ReactiveController {
     const stack = this.#stack;
     const foot = this.#foot;
     const { style } = this.#host;
-    if (foot === undefined || this.#from?.inStack) {
+    if (foot === undefined || this.#from?.inStack || this.#tabCovered) {
+      const box = foot && !this.#tabCovered ? this.#from?.floatingBox : undefined;
+      if (box?.isConnected)
+        style.setProperty(
+          "--till-foot-above",
+          `${innerHeight - box.getBoundingClientRect().top + 8}px`,
+        );
+      else style.removeProperty("--till-foot-above");
       style.removeProperty("--till-foot-left");
       style.removeProperty("--till-foot-width");
     } else {
-      const left = foot.getBoundingClientRect().left + foot.clientLeft;
+      const bounds = foot.getBoundingClientRect();
+      const top = foot.matches(".loading-screen") ? bounds.bottom : bounds.top;
+      const left = bounds.left + foot.clientLeft;
+      const gap = foot.matches(".order-dock") ? 10 : 8;
+      const refusal = stack ? stack.offsetHeight + 8 : 0;
+      style.setProperty("--till-foot-above", `${innerHeight - top + gap + refusal}px`);
       style.setProperty("--till-foot-left", `${left}px`);
       style.setProperty("--till-foot-width", `${foot.clientWidth}px`);
     }
+    this.afterPlacement?.();
     if (stack === null) {
       this.#revealed = "";
       return;
@@ -302,7 +320,8 @@ export class RefusalBox implements ReactiveController {
     ...additional: (Refusal | undefined)[]
   ) {
     // The shell keeps the tab mounted behind a drill-in. Its foot belongs to the hidden tab.
-    const foot = tabCovered && !this.#from?.inDrill ? undefined : this.#foot;
+    this.#tabCovered = tabCovered && !this.#from?.inDrill;
+    const foot = this.#tabCovered ? undefined : this.#foot;
     const unsent = !tabCovered && this.#from?.unsent === true ? billUnsentText() : undefined;
     const endUnsent = () => this.#from?.sayUnsent(false);
     const said = error && wordsOf(error);
@@ -498,6 +517,13 @@ export class RefusalFoot implements ReactiveController {
     return [...this.#host.renderRoot.querySelectorAll<HTMLElement>(selector)].find(
       (each) => each.closest("[hidden], [inert]") === null,
     );
+  }
+
+  floatingBox?: HTMLElement | undefined;
+
+  placeAbove(box?: HTMLElement): void {
+    this.floatingBox = box;
+    this.#box?.place();
   }
 
   readonly #moved = (): void => this.#box?.place();

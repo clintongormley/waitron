@@ -7,6 +7,7 @@ import { trackDialog } from "./track-dialog.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { clockTime, countText, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { awaitingClearing } from "../state/table-precedence.js";
 import { needsMovingToday, tableSentence } from "../state/floor-today.js";
 import { seatsFor } from "../state/floor-map.js";
 import { tableWarningBand, tableWarningBandStyles } from "./table-status.js";
@@ -103,9 +104,18 @@ export function tableMenuSubheading(heading: string, detail?: string, back = tru
   </header>`;
 }
 
-function summary(table: TableState, clearing?: TableState): string | undefined {
+function summary(
+  table: TableState,
+  group: readonly TableState[],
+  clearing?: TableState,
+): string | undefined {
   const { party, today } = table;
-  if (party !== null) return party.openedAt === undefined ? undefined : seatedAt(party.openedAt);
+  if (party !== null) {
+    const time = party.openedAt === undefined ? undefined : seatedAt(party.openedAt);
+    return group.some(awaitingClearing)
+      ? [time, t("floor.needs_clearing")].filter(Boolean).join(" · ")
+      : time;
+  }
   const seats = seatsFor(table);
   const shape = today?.placement?.shape;
   const state =
@@ -134,7 +144,7 @@ export function floorTableHeader(
   answeringWarnings: ReadonlySet<string> = new Set(),
 ): TemplateResult {
   return html`<div class="table-menu-header">
-      ${tableMenuSubheading(heading, summary(table, clearing), false)}
+      ${tableMenuSubheading(heading, summary(table, group, clearing), false)}
       ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
     </div>
     ${group.some((member) => member.party !== null || member.signals.some((s) => s.kind === "calling")) ? tableWarningBand(group, now, canAnswerWarnings, answeringWarnings) : nothing}`;

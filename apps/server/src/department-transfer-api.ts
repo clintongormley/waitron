@@ -152,17 +152,20 @@ export function mountDepartmentTransferApi(
   app.get("/api/department-transfers/incoming", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
-      const requests = await withTransaction(deps.db, async (tx) => {
+      const inbox = await withTransaction(deps.db, async (tx) => {
         const receiver = await monitoringActor(tx, session);
         if (receiver === null) return null;
         const rows = await VENUE_SERVICE.listIncomingDepartmentTransfers(tx, receiver);
-        return rows === null ? null : withCounts(tx, rows, "receiver");
+        if (rows === null) return null;
+        const requests = await withCounts(tx, rows.requests, "receiver");
+        return {
+          receiving: true,
+          count: requests.length,
+          requests,
+          receivedHistory: rows.receivedHistory,
+        };
       });
-      return c.json(
-        requests === null
-          ? { receiving: false, count: 0, requests: [] }
-          : { receiving: true, count: requests.length, requests },
-      );
+      return c.json(inbox ?? { receiving: false, count: 0, requests: [] });
     }),
   );
   app.get("/api/working-orders/:id/department-transfers", (c) =>
@@ -319,7 +322,13 @@ export function mountDepartmentTransferApi(
           await checkZones(tx, receiver, [{ tableId }]);
           await refuseReopened(tx, tabId);
           const command = await tableMove(tx, tabId, tableId, receiver.personId);
-          const view = await previewBillMoveAllergy(tx, tabId, tableId, command, checkPaidCounter);
+          const view = await previewBillMoveAllergy(
+            tx,
+            tabId,
+            tableId,
+            { ...command, departmentTransfer: true },
+            checkPaidCounter,
+          );
           return { ...view, expectedOtherPartyRevision: command.expectedOtherPartyRevision };
         }),
       );
@@ -366,7 +375,7 @@ export function mountDepartmentTransferApi(
           sendingCfg(requestCfg(deps.cfg, session), c, session.device),
           tabId,
           { tableId },
-          { ...move, zoneConfirmation, paidTransfer: true },
+          { ...move, zoneConfirmation, departmentTransfer: true },
           deps.attendance === undefined
             ? undefined
             : { recorder: deps.attendance, clock: deps.clock },
@@ -381,9 +390,9 @@ export function mountDepartmentTransferApi(
       const session = await requireSession(deps, c, { action: "take-orders" });
       const requestId = uuid(c.req.param("id"), "requestId");
       const body = asObject(await readRawJsonBody<unknown>(c));
-      if (typeof body.reason !== "string" || !body.reason.trim())
-        throw new AppError("department_transfer.reason_required", {});
-      const reason = body.reason;
+      const { reason } = body;
+      if (reason !== undefined && typeof reason !== "string")
+        throw new AppError("management.request_invalid", { field: "reason" });
       const result = await withTransaction(deps.db, async (tx) => {
         const receiver = await actor(tx, session);
         return VENUE_SERVICE.declineDepartmentTransfer(tx, requestId, receiver, reason);

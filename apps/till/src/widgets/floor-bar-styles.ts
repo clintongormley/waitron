@@ -112,8 +112,7 @@ export const floorScreenLayoutStyles = css`
   .screen {
     --floor-map-radius: var(--wt-radius-md);
   }
-  wt-floor-map,
-  :is(.map, [data-all-zones-paging]) [data-transfer-job] {
+  wt-floor-map {
     border-radius: var(--floor-map-radius);
     outline: 1px solid var(--wt-color-border);
     outline-offset: -1px;
@@ -129,6 +128,10 @@ export const floorScreenLayoutStyles = css`
       text-wrap: wrap;
     }
   }
+  :is(.map, [data-all-zones-paging]) > .transfer-jobs {
+    margin-inline: calc(-1 * max(var(--wt-space-3), env(safe-area-inset-left)))
+      calc(-1 * max(var(--wt-space-3), env(safe-area-inset-right)));
+  }
   .screen[data-floor-footer] {
     position: relative;
     padding: 0 max(var(--wt-space-3), env(safe-area-inset-right)) var(--wt-space-1)
@@ -142,13 +145,6 @@ export const floorScreenLayoutStyles = css`
     inset-block-start: var(--wt-space-2);
     inset-inline-end: var(--wt-space-2);
     z-index: 1;
-  }
-  :is(.map, [data-all-zones-paging]) > .transfer-jobs {
-    display: grid;
-    gap: var(--wt-space-3);
-  }
-  .screen[data-floor-footer] .map > .transfer-jobs {
-    padding-block-start: var(--wt-space-1);
   }
   .screen[data-floor-footer] {
     --floor-map-radius: calc((var(--wt-radius-md) + var(--wt-radius-lg)) / 2);

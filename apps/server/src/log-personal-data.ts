@@ -49,6 +49,7 @@ const PERSONAL_LOG_RULES: ReadonlyMap<string, (value: string) => string> = new M
   ["seasonName", maskName],
   ["layoutName", maskName],
   ["tableName", maskName],
+  ["tableLabel", maskName],
   // A custom item's typed name can name a guest.
   ["dishes", maskName],
 ]);

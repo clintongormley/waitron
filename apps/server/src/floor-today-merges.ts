@@ -11,6 +11,7 @@ import {
   type JoinSide,
 } from "@waitron/shared";
 import {
+  refuseHeld,
   refuseNeedsMoving,
   refuseUnfree,
   refuseUnmovable,
@@ -97,20 +98,18 @@ export async function mergeMembers(tx: Transaction, tableId: string): Promise<st
   return members.sort((a, b) => compareLabels(a.label, b.label)).map((m) => m.tableId);
 }
 
-/**
- * The party just seated at `tableId` takes every other member of its merge: refused
- * `tab.already_open` for a member a party holds, `table.needs_clearing` for one needing clearing,
- * `table.needs_moving` for one needing moving.
- */
 export async function seatMergeMembers(
   tx: Transaction,
   partyId: string,
   tableId: string,
+  departmentTransfer = false,
 ): Promise<void> {
   const others = (await mergeMembers(tx, tableId)).filter((id) => id !== tableId);
+  if (others.length === 0) return;
   // A refusal names the first member by table id, not by label.
   const byId = [...others].sort();
-  await refuseUnfree(tx, byId);
+  if (departmentTransfer) await refuseHeld(tx, byId);
+  else await refuseUnfree(tx, byId);
   await refuseNeedsMoving(tx, byId);
   for (const other of others) {
     await tx.insert(partyTables).values({ partyId, tableId: other });

@@ -290,6 +290,30 @@ describe("DepartmentTransferMonitor", () => {
     },
   );
 
+  it("keeps received history out of jobs and notices and clears it on losing desk access", async () => {
+    const withdrawn = { ...pending, status: "withdrawn", resolvedAt: "2026-10-07T09:05:00.000Z" };
+    let receiving = true;
+    const api = new client.TillApi("", async () =>
+      json({
+        receiving,
+        count: 0,
+        requests: [],
+        ...(receiving && { receivedHistory: [withdrawn] }),
+      }),
+    );
+    const monitor = new DepartmentTransferMonitor({ api, changed() {} });
+    monitors.push(monitor);
+    monitor.start();
+    await expect.poll(() => monitor.snapshot.receivedHistory).toEqual([withdrawn]);
+    expect(monitor.snapshot.incoming).toEqual([]);
+    expect(monitor.snapshot.notifications).toEqual([]);
+    receiving = false;
+    monitor.refresh();
+    await settle();
+    await expect.poll(() => monitor.snapshot.receivingAllowed).toBe(false);
+    expect(monitor.snapshot.receivedHistory).toEqual([]);
+  });
+
   it("reads a profile that is not the receiving desk from the queue's answer and keeps watching", async () => {
     const api = new client.TillApi("", async (url) => {
       if (String(url).endsWith("/incoming"))
@@ -551,7 +575,7 @@ it("discovers all sent tabs across reconnect without watching a selected tab, re
     status: "accepted",
     revision: 1,
   };
-  let sent = [pending, resolved];
+  let sent = [pending];
   const streams: ReadableStreamDefaultController<Uint8Array>[] = [];
   const reads: string[] = [];
   const api = new client.TillApi("", async (input) => {
@@ -580,6 +604,9 @@ it("discovers all sent tabs across reconnect without watching a selected tab, re
   monitors.push(monitor);
   monitor.watchDepartment();
   monitor.start();
+  await expect.poll(() => monitor.snapshot.sent).toEqual([pending]);
+  sent = [pending, resolved];
+  monitor.refresh();
   await expect.poll(() => monitor.snapshot.sent).toEqual([pending, resolved]);
   expect(monitor.snapshot.notifications).toEqual([resolved]);
   monitor.dismiss(resolved.id);
@@ -642,7 +669,8 @@ it("discovers the selected tab's older acceptance outside the bounded department
   monitor.watchDepartment();
   monitor.start();
   await settle();
-  await expect.poll(() => monitor.snapshot.sent).toEqual([old]);
+  await expect.poll(() => monitor.snapshot.selected).toEqual([old]);
+  expect(monitor.snapshot.notifications).toEqual([]);
 });
 
 it("does not announce an old selected-tab acceptance after the operator selects another tab", async () => {
@@ -665,7 +693,7 @@ it("does not announce an old selected-tab acceptance after the operator selects 
   const options = {
     api,
     changed() {
-      seen.push(...monitor.snapshot.sent.map((row) => row.id));
+      seen.push(...(monitor.snapshot.selected ?? []).map((row) => row.id));
     },
     currentSource: () => selected,
   };
@@ -680,7 +708,7 @@ it("does not announce an old selected-tab acceptance after the operator selects 
   answer(
     json({ requests: [{ ...pending, id: "old-acceptance", status: "accepted", revision: 1 }] }),
   );
-  await expect.poll(() => monitor.snapshot.sent).toEqual([{ ...pending, tabId: "tab-2" }]);
+  await expect.poll(() => monitor.snapshot.selected).toEqual([{ ...pending, tabId: "tab-2" }]);
   expect(seen).not.toContain("old-acceptance");
 });
 
@@ -739,4 +767,64 @@ it("drops deleted hierarchy requests on a snapshot while keeping unaffected inco
   await expect.poll(() => source.monitor.snapshot.incoming).toEqual([survivor]);
   expect(source.monitor.snapshot.notifications).toEqual([survivor]);
   expect(source.monitor.running).toBe(true);
+});
+
+it("ignores an older pending reply after withdrawal even if the new read fails", async () => {
+  let finish!: (response: Response) => void;
+  const late = new Promise<Response>((resolve) => (finish = resolve));
+  const reads = vi
+    .fn()
+    .mockResolvedValueOnce(json({ requests: [pending] }))
+    .mockReturnValueOnce(late)
+    .mockRejectedValue(new TypeError("Offline"));
+  const api = new client.TillApi("", async (url) =>
+    String(url).endsWith("/sent") ? reads() : json({ receiving: false, count: 0, requests: [] }),
+  );
+  const monitor = new DepartmentTransferMonitor({ api, changed() {} });
+  monitors.push(monitor);
+  monitor.watchDepartment();
+  monitor.start();
+  await expect.poll(() => monitor.snapshot.sent).toEqual([pending]);
+  monitor.refresh();
+  expect(reads).toHaveBeenCalledTimes(2);
+  monitor.refresh({ ...pending, status: "withdrawn" });
+  finish(json({ requests: [pending] }));
+  await expect.poll(() => monitor.snapshot.error).toBeDefined();
+  expect(monitor.snapshot.sent[0]?.status).toBe("withdrawn");
+});
+
+it("keeps waiting and visible answers through sign-out, without replaying history or dismissals", async () => {
+  const venue = crypto.randomUUID();
+  const old = { ...pending, id: "earlier", status: "accepted" as const, revision: 1 };
+  const answer = { ...pending, status: "declined" as const, revision: 1 };
+  let sent: DepartmentTransfer[] = [pending, old];
+  const api = new client.TillApi("", async (url) =>
+    String(url).endsWith("/sent")
+      ? json({ requests: sent })
+      : json({ receiving: false, count: 0, requests: [] }),
+  );
+  async function signIn(nif = venue, sending = false) {
+    const monitor = new DepartmentTransferMonitor({ api, issuerNif: () => nif, changed() {} });
+    monitors.push(monitor);
+    monitor.watchDepartment();
+    monitor.start();
+    if (sending) monitor.refresh({ ...pending, id: "just-sent", tabId: "another" });
+    await expect.poll(() => monitor.snapshot.sent).toEqual(sent);
+    return monitor;
+  }
+  const first = await signIn();
+  expect(first.snapshot.notifications).toEqual([]);
+  first.stop();
+  sent = [answer, old];
+  const other = await signIn(crypto.randomUUID());
+  expect(other.snapshot.notifications).toEqual([]);
+  other.stop();
+  const second = await signIn(venue, true);
+  expect(second.snapshot.notifications).toEqual([answer]);
+  second.stop();
+  const reloaded = await signIn();
+  expect(reloaded.snapshot.notifications).toEqual([answer]);
+  reloaded.dismiss(answer.id);
+  reloaded.stop();
+  expect((await signIn()).snapshot.notifications).toEqual([]);
 });

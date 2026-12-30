@@ -4,12 +4,13 @@ import type {
   DepartmentTransferActor,
   DepartmentTransferReceiver,
 } from "@waitron/module";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   departments,
   departmentTransferDestinations,
   departmentTransferRequests,
   readOrderPlaces,
+  readVenueClock,
   tableInService,
   billPayments,
   refunds,
@@ -21,6 +22,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
+import { businessDayStart } from "@waitron/reporting";
 import { alias } from "drizzle-orm/sqlite-core";
 import { AppError, partyTablesName } from "@waitron/shared";
 import {
@@ -262,20 +264,6 @@ export async function requestDepartmentTransfer(
   return request!;
 }
 
-export async function listDepartmentTransfers(tx: Transaction, destinationDepartmentId: string) {
-  await assertDepartment(tx, destinationDepartmentId);
-  return tx
-    .select()
-    .from(departmentTransferRequests)
-    .where(
-      and(
-        eq(departmentTransferRequests.destinationDepartmentId, destinationDepartmentId),
-        eq(departmentTransferRequests.status, "pending"),
-      ),
-    )
-    .orderBy(asc(departmentTransferRequests.createdAt), asc(departmentTransferRequests.id));
-}
-
 export async function readDepartmentTransfer(
   tx: Transaction,
   requestId: string,
@@ -306,8 +294,7 @@ export async function withdrawDepartmentTransfer(
   await assertDepartment(tx, request.sourceDepartmentId);
   if (request.sourceDepartmentId !== sender.departmentId)
     throw new AppError("department_transfer.not_allowed", {});
-  if (request.status !== "pending")
-    throw new AppError("department_transfer.not_pending", { requestId });
+  await assertPending(tx, request);
   const [withdrawn] = await tx
     .update(departmentTransferRequests)
     .set({
@@ -326,15 +313,32 @@ export async function withdrawDepartmentTransfer(
   return withdrawn!;
 }
 
-async function pendingRequest(tx: Transaction, requestId: string) {
+async function assertPending(tx: Transaction, request: DepartmentTransfer) {
+  if (request.status === "pending") return;
+  const tableLabel =
+    request.status === "accepted"
+      ? (await summarizeTransfers(tx, [request]))[0]!.summary?.tableLabel
+      : undefined;
+  throw new AppError("department_transfer.not_pending", {
+    requestId: request.id,
+    outcome: request.status,
+    ...(tableLabel === undefined ? {} : { tableLabel }),
+  });
+}
+
+async function pendingRequest(
+  tx: Transaction,
+  requestId: string,
+  receiver: DepartmentTransferReceiver,
+) {
   const [request] = await tx
     .select()
     .from(departmentTransferRequests)
     .where(eq(departmentTransferRequests.id, requestId));
   if (request === undefined) throw new AppError("department_transfer.not_found", { requestId });
   await assertDepartment(tx, request.destinationDepartmentId);
-  if (request.status !== "pending")
-    throw new AppError("department_transfer.not_pending", { requestId });
+  await checkReceiver(tx, request.destinationDepartmentId, receiver);
+  await assertPending(tx, request);
   return request;
 }
 
@@ -367,7 +371,7 @@ async function resolveRequest(
   tx: Transaction,
   requestId: string,
   receiver: DepartmentTransferActor,
-  values: { status: "accepted" | "declined"; destinationZoneId?: string; reason?: string },
+  values: { status: "accepted" | "declined"; destinationZoneId?: string; reason?: string | null },
 ) {
   const [resolved] = await tx
     .update(departmentTransferRequests)
@@ -400,8 +404,7 @@ export async function acceptDepartmentTransfer(
     zoneConfirmation?: ClosedZoneConfirmation;
   },
 ) {
-  const request = await pendingRequest(tx, requestId);
-  await checkReceiver(tx, request.destinationDepartmentId, receiver);
+  const request = await pendingRequest(tx, requestId, receiver);
   const [tab] = await tx.select().from(workingOrders).where(eq(workingOrders.id, request.tabId));
   if (tab?.status === "settled" && input.checkPaid) await input.checkPaid(tx, tab.id);
   else if (tab === undefined || (tab.status !== "open" && tab.status !== "placed"))
@@ -481,12 +484,13 @@ export async function declineDepartmentTransfer(
   tx: Transaction,
   requestId: string,
   receiver: DepartmentTransferReceiver,
-  reason: string,
+  reason?: string,
 ) {
-  const request = await pendingRequest(tx, requestId);
-  await checkReceiver(tx, request.destinationDepartmentId, receiver);
-  if (!reason.trim()) throw new AppError("department_transfer.reason_required", {});
-  return resolveRequest(tx, requestId, receiver, { status: "declined", reason: reason.trim() });
+  await pendingRequest(tx, requestId, receiver);
+  return resolveRequest(tx, requestId, receiver, {
+    status: "declined",
+    reason: reason?.trim() || null,
+  });
 }
 
 export async function listDepartmentTransferDestinations(
@@ -575,13 +579,40 @@ async function summarizeTransfers(tx: Transaction, rows: DepartmentTransfer[]) {
   return rows.map((row) => ({ ...row, ...byId.get(row.id)! }));
 }
 
+async function departmentRequests(
+  tx: Transaction,
+  departmentId: string,
+  side: "sourceDepartmentId" | "destinationDepartmentId",
+) {
+  const since = businessDayStart(new Date(), await readVenueClock(tx));
+  return tx
+    .select()
+    .from(departmentTransferRequests)
+    .where(
+      and(
+        eq(departmentTransferRequests[side], departmentId),
+        or(
+          isNull(departmentTransferRequests.resolvedAt),
+          gte(departmentTransferRequests.resolvedAt, since),
+        ),
+      ),
+    )
+    .orderBy(asc(departmentTransferRequests.createdAt), asc(departmentTransferRequests.id));
+}
+
 /** Null, not a refusal, when `receives` is false: the till polls this list. */
 export async function listIncomingDepartmentTransfers(
   tx: Transaction,
   receiver: DepartmentTransferReceiver,
 ) {
   if (!(await receives(tx, receiver.departmentId, receiver))) return null;
-  return summarizeTransfers(tx, await listDepartmentTransfers(tx, receiver.departmentId));
+  await assertDepartment(tx, receiver.departmentId);
+  const rows = await departmentRequests(tx, receiver.departmentId, "destinationDepartmentId");
+  const summaries = await summarizeTransfers(tx, rows);
+  return {
+    requests: summaries.filter((row) => row.status === "pending"),
+    receivedHistory: summaries.filter((row) => row.status !== "pending"),
+  };
 }
 
 export async function readIncomingDepartmentTransfer(
@@ -589,8 +620,7 @@ export async function readIncomingDepartmentTransfer(
   requestId: string,
   receiver: DepartmentTransferReceiver,
 ) {
-  const request = await pendingRequest(tx, requestId);
-  await checkReceiver(tx, request.destinationDepartmentId, receiver);
+  const request = await pendingRequest(tx, requestId, receiver);
   return (await summarizeTransfers(tx, [request]))[0]!;
 }
 
@@ -624,30 +654,7 @@ export async function listDepartmentSentTransfers(
   sender: DepartmentTransferActor,
 ) {
   await recordedDepartment(tx, sender.departmentId);
-  const recent = tx
-    .select({ id: departmentTransferRequests.id })
-    .from(departmentTransferRequests)
-    .where(
-      and(
-        eq(departmentTransferRequests.sourceDepartmentId, sender.departmentId),
-        ne(departmentTransferRequests.status, "pending"),
-      ),
-    )
-    .orderBy(desc(departmentTransferRequests.resolvedAt), desc(departmentTransferRequests.id))
-    .limit(100);
-  const rows = await tx
-    .select()
-    .from(departmentTransferRequests)
-    .where(
-      and(
-        eq(departmentTransferRequests.sourceDepartmentId, sender.departmentId),
-        or(
-          eq(departmentTransferRequests.status, "pending"),
-          inArray(departmentTransferRequests.id, recent),
-        ),
-      ),
-    )
-    .orderBy(asc(departmentTransferRequests.createdAt), asc(departmentTransferRequests.id));
+  const rows = await departmentRequests(tx, sender.departmentId, "sourceDepartmentId");
   if (rows.some((row) => row.status === "pending")) await assertDepartment(tx, sender.departmentId);
   return summarizeTransfers(tx, rows);
 }

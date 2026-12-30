@@ -423,8 +423,7 @@ const tillSharedTableKeys = new Set([
   "floor.destination_bill_search",
   "menu.clear_search",
   "department_transfer.accept_from",
-  "department_transfer.incoming",
-  "department_transfer.incoming_notice",
+  "department_transfer.title",
   "department_transfer.short",
   "department_transfer.tab",
   "expo.undo",
@@ -656,14 +655,29 @@ const tillScheduleAndTransferCodes = Object.fromEntries(
 );
 
 it.each([
-  ["ca-ES", "Canvis de torn que m’ofereixen", "Motiu del rebuig", "traspàs"],
-  ["ca-ES-valencia", "Canvis de torn que m’oferixen", "Motiu del rebuig", "traspàs"],
-  ["gl-ES", "Cambios de quenda que me ofrecen", "Motivo do rexeitamento", "traspaso"],
+  [
+    "ca-ES",
+    "Canvis de torn que m’ofereixen",
+    "Motiu que veurà {department} (opcional)",
+    "fins que l’altre l’accepti",
+  ],
+  [
+    "ca-ES-valencia",
+    "Canvis de torn que m’oferixen",
+    "Motiu que veurà {department} (opcional)",
+    "fins que l’altre l’accepte",
+  ],
+  [
+    "gl-ES",
+    "Cambios de quenda que me ofrecen",
+    "Motivo que verá {department} (opcional)",
+    "ata que o outro o acepte",
+  ],
 ])(
   "uses regional shift offer and transfer reason wording in %s",
   (locale, offers, reason, transfer) => {
     expect(tillText("schedule.swaps_title", locale)).toBe(offers);
-    expect(tillText("department_transfer.reason", locale)).toBe(reason);
+    expect(tillText("department_transfer.reason_optional", locale)).toBe(reason);
     const help = tillHelpText("help.more.transfers", locale);
     expect(help).toContain(transfer);
     checkWords(tillHelpEnglish, { "help.more.transfers": help });

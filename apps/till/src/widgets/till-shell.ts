@@ -227,7 +227,6 @@ export class TillShell extends LitElement {
   @state() clockMessageClosed = false;
   @property({ attribute: false }) transferCount?: number;
   @property({ type: Boolean }) transferAvailable = false;
-  @property({ attribute: false }) floorTransferActionable?: boolean;
   @property({ attribute: false }) affordances: ShellAffordance[] = [];
   @property({ attribute: false }) loadLocales?: () => Promise<{ code: string; label: string }[]>;
   /** Suppresses the whole operator `<header>`: a kitchen display shows its board, no operator
@@ -460,6 +459,7 @@ export class TillShell extends LitElement {
           <div class="drill" ?hidden=${!hasDrill}>
             <slot name="drill" @slotchange=${() => this.requestUpdate()}></slot>
           </div>
+          <slot name="transfer-notice"></slot>
         </div>
         ${
           orderBar || drillFooter

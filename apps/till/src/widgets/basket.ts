@@ -1,3 +1,4 @@
+import type { TransferSource } from "../screens/counter-transfer-menu.js";
 import { counterTopBar, type orderBack } from "../screens/order-column.js";
 import {
   type BillDiscountsView,
@@ -97,7 +98,7 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "counter-ticket" }) counterTicket = false;
   @property({ type: Boolean }) canDefer = false;
   @property({ type: Boolean }) paymentUnconfirmed = false;
-  @property({ type: Boolean }) canTransfer = false;
+  @property({ attribute: false }) transfer?: { source: TransferSource; label: string };
   @property({ attribute: false }) counterInvoice?: { disabled: boolean };
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
   @property({ attribute: false }) openedLine?: OrderLine;

@@ -403,6 +403,17 @@ describe("seatsAtFreeTable", () => {
 });
 
 describe("drop seating", () => {
+  it("keeps Join off an occupied table until cleared", () => {
+    const held = table("b", "2", { ...seatedBy(party("p", ["b"])), today: today() });
+    expect(sheetActions(held)).toContain("join-with");
+    expect(
+      sheetActions({
+        ...held,
+        signals: [{ kind: "needs_clearing", since: "2026-12-29T12:00:00Z" }],
+      }),
+    ).not.toContain("join-with");
+  });
+
   const clearing = table("b", "2", { condition: "needs_clearing" });
   const moving = table("b", "2", { today: today({ needsMoving: true }) });
   const fixed = table("a", "1", { today: today({ fixed: true }) });

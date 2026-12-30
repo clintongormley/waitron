@@ -31,7 +31,7 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     const messages = [
       "absence.invalid",
       "department_transfer.not_allowed",
-      "department_transfer.reason_required",
+      "department_transfer.table_required",
     ].map((code) => {
       const message = codeMessage(code, locale);
       expect(message, code).toBe(translations[code]?.[locale]);
@@ -42,13 +42,11 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   },
 );
 
-it("explains why a decline failed without implying the transfer stopped", () => {
+it("names the device or table restriction on a transfer", () => {
   expect(codeMessage("department_transfer.not_allowed", "en")).toBe(
     "This device cannot handle this transfer.",
   );
-  expect(codeMessage("department_transfer.reason_required", "en")).toBe(
-    "The reason for declining is missing.",
-  );
+  expect(codeMessage("department_transfer.table_required", "en")).toBe("A table is required.");
 });
 
 it("says that an allergy answer is missing in English and Spanish", () => {
@@ -72,9 +70,7 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
 );
 
 it("explains why a paid transfer needs a table", () => {
-  expect(codeMessage("department_transfer.table_required", "en-GB")).toBe(
-    "This device has no counter available. A table is required.",
-  );
+  expect(codeMessage("department_transfer.table_required", "en-GB")).toBe("A table is required.");
 });
 
 it.each([

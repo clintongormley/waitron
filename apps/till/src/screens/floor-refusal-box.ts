@@ -74,7 +74,7 @@ export class FloorRefusalBox implements ReactiveController {
 
   #place(): void {
     const box = this.#in("[data-floor-refusal]");
-    if (box === null) return;
+    if (box === null) return this.#app.placeAbove();
     const controls =
       this.#shell?.shadowRoot?.querySelector(".floor-controls") ?? this.#in(".screen")!;
     const bounds = controls.getBoundingClientRect();
@@ -84,6 +84,7 @@ export class FloorRefusalBox implements ReactiveController {
     box.style.bottom = `calc(${foot}px + var(--wt-space-2))`;
     const hidden = (this.#in("till-drag-bin")?.offsetHeight ?? 0) > 0;
     box.style.visibility = hidden ? "hidden" : "";
+    this.#app.placeAbove(hidden ? undefined : box);
   }
 
   render(refusal: FloorRefusal, offline: boolean) {

@@ -180,6 +180,24 @@ it("gives a table one entry: its most urgent job, its course, and its other jobs
   ]);
 });
 
+it("keeps clearing on the occupied member when another table leads the joined order", () => {
+  const party = { tableIds: ["t4", "t5"] };
+  const late = seated({ timingBand: "overdue", waitingSince: at(10) }, party);
+  const five = seated(
+    { id: "t5", label: "5", signals: [{ kind: "needs_clearing", since: at(2) }] },
+    party,
+  );
+  expect(floorJobs([five], now).other).toMatchObject([{ kind: "clearing", time: "2 min ago" }]);
+  expect(floorJobs([late, five], now).other).toMatchObject([
+    {
+      kind: "overdue",
+      table: { id: "t4" },
+      marks: [],
+      guestJobs: [{ kind: "clearing", text: "Clear the table", table: { id: "t5" } }],
+    },
+  ]);
+});
+
 it("gives a joined party one entry, led by the job of the member that has waited longest", () => {
   const party = { tableIds: ["t4", "t5"] };
   const newer = seated(
@@ -206,7 +224,8 @@ it("gives a joined party one entry, led by the job of the member that has waited
     course: "Mains",
     time: "23 min",
     since: Date.parse(at(23)),
-    marks: [{ icon: "floor-clear", name: "Clear the table" }],
+    marks: [],
+    guestJobs: [{ kind: "clearing", text: "Clear the table", table: { id: "t5" } }],
   });
   expect(entry?.table.id).toBe("t5");
 });

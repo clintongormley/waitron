@@ -62,91 +62,42 @@ async function mount() {
   const { el: app } = await mountWidget<SenderLeaveApp>("transfer-sender-leave-test-app", {});
   const form = app.shadowRoot!.querySelector<TillDepartmentTransfers>("till-department-transfers")!;
   await form.updateComplete;
-  form.shadowRoot!.querySelector<HTMLElement>("[data-request-transfer]")!.click();
-  await vi.waitFor(() =>
-    expect(
-      form.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
-        ?.disabled,
-    ).toBe(false),
-  );
-  const field = form.shadowRoot!.querySelector<
-    HTMLElement & { updateComplete: Promise<unknown>; value: string }
-  >("wt-combobox")!;
-  await field.updateComplete;
-  field.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { value: "restaurant" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  await form.updateComplete;
-  const input = field;
-  return { app, form, input };
-}
-async function question(app: SenderLeaveApp) {
-  await app.updateComplete;
-  const q = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  await q.updateComplete;
-  return q;
+  const row = () => form.shadowRoot!.querySelector<HTMLElement>("[data-ask=restaurant]");
+  await vi.waitFor(() => expect(row()).not.toBeNull());
+  await new Promise((resolve) => setTimeout(resolve, 410));
+  return { app, form, row };
 }
 function unload() {
   const e = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(e);
   return e.defaultPrevented;
 }
-for (const action of ["Escape", "Close"]) {
-  it(`${action} keeps a destination draft, then discards without writing`, async () => {
-    const { app, form, input } = await mount();
-    expect(unload()).toBe(true);
-    await userEvent.keyboard("{Escape}");
-    const q = await question(app);
-    await expect.poll(() => q.open).toBe(true);
-    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-    await expect.poll(() => q.open).toBe(false);
-    expect(input.value).toBe("restaurant");
-    expect(app.closes).toBe(0);
-    expect(app.writes).toEqual([]);
-    await userEvent.keyboard("{Escape}");
-    await expect.poll(() => q.open).toBe(true);
-    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect
-      .poll(() => form.shadowRoot!.querySelector("[name=destinationDepartmentId]"))
-      .toBeNull();
-    expect(unload()).toBe(false);
-    expect(app.writes).toEqual([]);
-  });
-}
-it("a transfer request commits the draft before notifying its parent", async () => {
-  const { app, form } = await mount();
+it("Escape closes without a destination draft or a write", async () => {
+  const { app } = await mount();
+  expect(unload()).toBe(false);
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(app.closes).toBe(1));
+  expect(app.writes).toEqual([]);
+});
+it("notifies the parent without an unsaved draft", async () => {
+  const { app, form, row } = await mount();
   const dirtyAtNotification: boolean[] = [];
   form.addEventListener("transfer-changed", () => dirtyAtNotification.push(unload()));
-  form.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
-  await vi.waitFor(() => expect(app.writes).toEqual([{ destinationDepartmentId: "restaurant" }]));
-  await vi.waitFor(() =>
-    expect(form.shadowRoot!.querySelector("[name=destinationDepartmentId]")).toBeNull(),
-  );
+  row()!.shadowRoot!.querySelector("button")!.click();
+  await vi.waitFor(() => expect(dirtyAtNotification).toEqual([false]));
+  expect(app.writes).toEqual([{ destinationDepartmentId: "restaurant" }]);
   expect(unload()).toBe(false);
-  expect(dirtyAtNotification).toEqual([false]);
 });
-it("a refused request and a parent rerender keep the chosen destination protected", async () => {
-  const { app, form, input } = await mount();
+it("a refusal survives a parent render without creating an unsaved draft", async () => {
+  const { app, form, row } = await mount();
   app.refusal = true;
-  form.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
-  await vi.waitFor(() => expect(app.writes).toHaveLength(1));
-  await vi.waitFor(() =>
-    expect(
-      form.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")!
-        .disabled,
-    ).toBe(false),
-  );
+  row()!.shadowRoot!.querySelector("button")!.click();
+  await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
   app.requestUpdate();
   await app.updateComplete;
-  expect(input.value).toBe("restaurant");
-  expect(unload()).toBe(true);
-  await userEvent.keyboard("{Escape}");
-  await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
-  form.remove();
-  await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(false);
+  expect(row()).toBeVisible();
   expect(unload()).toBe(false);
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(app.closes).toBe(1));
+  expect(app.writes).toHaveLength(1);
 });

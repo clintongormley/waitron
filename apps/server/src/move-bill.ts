@@ -1,10 +1,9 @@
 import { carryMergeInvoice, checkMergeInvoice } from "./merge-invoice.js";
 import { expandPortionRows } from "./order-portions.js";
-import { needsMoving, tableInService } from "@waitron/db";
+import { inspectTargetTable } from "./move-bill-target.js";
 import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import {
   billDepartures,
-  diningTables,
   nowIso,
   orderGroups,
   parties,
@@ -68,7 +67,6 @@ import {
 import {
   checkAndBumpParty,
   ensureFamilyBill,
-  holderOf,
   openParty,
   partyRevision,
   partyZone,
@@ -102,7 +100,7 @@ export interface OtherPartyRead {
 }
 
 export interface MoveBillOptions extends OtherPartyRead {
-  paidTransfer?: true;
+  departmentTransfer?: true;
   placement?: ParkPlacement;
   zoneConfirmation?: ClosedZoneConfirmation;
   submissionId?: string;
@@ -164,7 +162,7 @@ export async function previewBillMoveAllergy(
     throw new AppError("management.request_invalid", { field: "partyId" });
   if (options.otherPartyId === undefined)
     throw new AppError("management.request_invalid", { field: "otherPartyId" });
-  const table = await inspectTargetTable(tx, tableId, null, options);
+  const table = await inspectTargetTable(tx, tableId, null, options, options.departmentTransfer);
   if (table.holding === null) await refuseUnseatable(tx, table);
   await requireRelocatableBillEditors(
     tx,
@@ -252,7 +250,7 @@ async function moveBillOnce(
 
   if (path.status === "abandoned") throw new AppError("tab.not_open", { tabId: billId });
   const seatingPaid =
-    options.paidTransfer &&
+    options.departmentTransfer &&
     path.partyId === null &&
     destination.kind !== "counter" &&
     !options.placement;
@@ -525,7 +523,7 @@ async function moveBillOnce(
       operatorId: options.operatorId,
       tableId: destination.tableId,
     });
-    await seatMergeMembers(tx, partyId, destination.tableId);
+    await seatMergeMembers(tx, partyId, destination.tableId, options.departmentTransfer);
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "copy");
     await moveAllergies(partyId);
@@ -691,7 +689,7 @@ async function resolveDestination(
 ): Promise<Destination> {
   if ("counter" in to) return { kind: "counter", zoneId: to.counter.zoneId };
   const { tableId } = to;
-  const table = await readTargetTable(tx, tableId, source, options);
+  const table = await readTargetTable(tx, tableId, source, options, options.departmentTransfer);
   if (table.holding !== null && table.holding === source) {
     throw new AppError("table.already_in_party", { tableId });
   }
@@ -715,56 +713,12 @@ export async function readTargetTable(
   tableId: string,
   source: string | null,
   read: OtherPartyRead,
+  departmentTransfer = false,
 ): Promise<TargetTable> {
-  const table = await inspectTargetTable(tx, tableId, source, read);
+  const table = await inspectTargetTable(tx, tableId, source, read, departmentTransfer);
   if (table.holding !== null && table.holding !== source)
     await checkAndBumpParty(tx, table.holding, read.expectedOtherPartyRevision!, "open");
   return table;
-}
-
-async function inspectTargetTable(
-  tx: Transaction,
-  tableId: string,
-  source: string | null,
-  read: OtherPartyRead,
-): Promise<TargetTable> {
-  const { otherPartyId, expectedOtherPartyRevision } = read;
-  if (typeof otherPartyId !== "string" && expectedOtherPartyRevision !== undefined) {
-    throw new AppError("management.request_invalid", { field: "otherPartyId" });
-  }
-  const holding = await holderOf(tx, tableId);
-  if (otherPartyId === null && holding !== null && holding !== source) {
-    await refuseMovedParty(tx, holding);
-  }
-  if (typeof otherPartyId === "string" && otherPartyId !== holding) {
-    await refuseMovedParty(tx, otherPartyId);
-  }
-  if (holding !== null && holding !== source) {
-    if (expectedOtherPartyRevision === undefined) {
-      throw new AppError("management.request_invalid", { field: "expectedOtherPartyRevision" });
-    }
-    const [party] = await tx
-      .select({ state: parties.state, revision: parties.revision })
-      .from(parties)
-      .where(eq(parties.id, holding));
-    if (party?.state !== "open") throw new AppError("party.not_open", { partyId: holding });
-    if (party.revision !== expectedOtherPartyRevision)
-      throw new AppError("party.out_of_date", { partyId: holding, revision: party.revision });
-  }
-  const [table] = await tx
-    .select({
-      inService: tableInService(diningTables.id).mapWith(Boolean),
-      zoneId: diningTables.zoneId,
-      needsClearingSince: diningTables.needsClearingSince,
-      needsMoving: needsMoving(diningTables.id).mapWith(Boolean),
-    })
-    .from(diningTables)
-    .where(eq(diningTables.id, tableId));
-  if (table === undefined) throw new AppError("table.not_found", { tableId });
-  if (!table.inService) throw new AppError("table.inactive", { tableId });
-  if (table.needsClearingSince !== null) throw new AppError("table.needs_clearing", { tableId });
-  if (table.needsMoving) throw new AppError("table.needs_moving", { tableId });
-  return { holding, zoneId: table.zoneId };
 }
 
 /** A table no party holds, refused as seating refuses one in a zone that seats no one. */
