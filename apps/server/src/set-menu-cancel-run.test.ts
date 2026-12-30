@@ -32,7 +32,6 @@ import { placeGuestGroups } from "./order-group-submission.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { mountTillApi } from "./till-api.js";
 import { REASONS } from "./testing/adjustment-venue.js";
-import { advanceBills } from "./testing/advance-bills.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import { reopeningsOf } from "./testing/bill-reopenings.js";
@@ -44,6 +43,7 @@ import {
   cancelItemsRequest,
   reasonIdOf,
 } from "./testing/cancel-line.js";
+import { openedCorrection } from "./testing/invoice-correction.js";
 import {
   activeTablesOf,
   commandFor,
@@ -990,58 +990,101 @@ describe("× below the money already paid", () => {
     }
   });
 
-  it.each(ORDERS)(
-    "is refused below a booking's payment, changing nothing, for $dishes",
-    async (o) => {
-      const { venue } = spec;
-      const bill = await sentBill("table");
-      const [tableId] = await activeTablesOf(venue, bill.seated!.partyId);
-      const day = venueToday();
-      const [booking] = await venue.db
-        .insert(bookings)
-        .values({
-          bookingDate: day,
-          bookingTime: "21:00",
-          partySize: 4,
-          contactName: "Guest",
-          tableId,
-          createdBy: ownerId,
-        })
-        .returning({ id: bookings.id });
-      const at = { ...venue, app, cookie, adminId: ownerId };
-      const advanceSaleId = await issueBookingPayment(
-        { venue: at },
-        { bookingId: booking!.id, tableId: tableId!, day },
-        { invoice: "ticket", amount: "10.00" },
-      );
-      await press("POST", `/api/working-orders/${bill.id}/booking-payments`, {
+  /** The sent bill with a booking's payment of 10.00 on it: the payment's own receipt. */
+  async function payFromBooking(bill: Bill) {
+    const { venue } = spec;
+    const [tableId] = await activeTablesOf(venue, bill.seated!.partyId);
+    const day = venueToday();
+    const [booking] = await venue.db
+      .insert(bookings)
+      .values({
+        bookingDate: day,
+        bookingTime: "21:00",
+        partySize: 4,
+        contactName: "Guest",
+        tableId,
+        createdBy: ownerId,
+      })
+      .returning({ id: bookings.id });
+    const advanceSaleId = await issueBookingPayment(
+      { venue: { ...venue, app, cookie, adminId: ownerId } },
+      { bookingId: booking!.id, tableId: tableId!, day },
+      { invoice: "ticket", amount: "10.00" },
+    );
+    await press("POST", `/api/working-orders/${bill.id}/booking-payments`, {
+      submissionId: crypto.randomUUID(),
+      advanceSaleId,
+    });
+    return advanceSaleId;
+  }
+
+  it.each(ORDERS)("leaves a booking's payment as overpaid, for $dishes", async (o) => {
+    const bill = await sentBill("table");
+    await payFromBooking(bill);
+    expect(await cancel(bill, bill[o.dishes[0]])).toBe(o.after);
+    expect(await cancel(bill, bill[o.dishes[1]])).toBe("7.00");
+
+    const money = await moneyOn(bill);
+    const [{ id: paymentId }] = money.payments as [{ id: string }];
+    expect(money).toMatchObject({
+      status: "open",
+      total: "7.00",
+      overpaid: "3.00",
+      refundDestinations: {
+        overpaid: expect.arrayContaining([
+          expect.objectContaining({ method: "cash", paymentId, available: true, maximum: "3.00" }),
+        ]),
+      },
+    });
+    await press("POST", `/api/working-orders/${bill.id}/payments/${paymentId}/refunds`, {
+      submissionId: crypto.randomUUID(),
+      appliedAmount: "3.00",
+      tipAmount: "0.00",
+      reason: "Extra",
+      overpaid: true,
+      drawer: "none",
+    });
+    expect(await moneyOn(bill)).toMatchObject({
+      status: "open",
+      total: "7.00",
+      overpaid: "0.00",
+      outstanding: "0.00",
+    });
+  });
+
+  it("is refused while the booking's receipt is being corrected, changing nothing", async () => {
+    const { venue } = spec;
+    const bill = await sentBill("table");
+    const saleId = await payFromBooking(bill);
+    await openedCorrection(
+      venue,
+      saleId,
+      {
         submissionId: crypto.randomUUID(),
-        advanceSaleId,
-      });
-      expect(await cancel(bill, bill[o.dishes[0]])).toBe(o.after);
+        gross: "10.00",
+        reasonId: house,
+        note: "Paid too much",
+        expectedSplit: [{ rate: "10.00", base: "9.09", tax: "0.91" }],
+        override: { personId: ownerId, pin: "1234" },
+      },
+      cookie,
+    );
+    expect(await cancel(bill, bill.sirloin)).toBe("13.00");
 
-      const standing = async () => ({
-        rows: await specRows(spec, bill.id),
-        discounts: await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.id])),
-        events: await cancelEvents(bill.id),
-        recorded: await recorded(bill.id),
-        revision: await revisionOf(bill.id),
-      });
-      const before = await standing();
-      expect(await askCancel(bill, bill[o.dishes[1]])).toMatchObject({
-        status: 409,
-        json: { code: "bill.below_advances", params: { advances: "10.00", excess: "3.00" } },
-      });
-      expect(await standing()).toEqual(before);
-
-      await advanceBills(() => ({ venue: at }) as never).giveBack(
-        advanceSaleId,
-        "3.00",
-        "outside_waitron",
-      );
-      expect(await cancel(bill, bill[o.dishes[1]])).toBe("7.00");
-    },
-  );
+    const standing = async () => ({
+      rows: await specRows(spec, bill.id),
+      discounts: await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.id])),
+      events: await cancelEvents(bill.id),
+      recorded: await recorded(bill.id),
+      revision: await revisionOf(bill.id),
+    });
+    const before = await standing();
+    expect(await askCancel(bill, bill.dailySoup)).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances", params: { advances: "10.00", excess: "3.00" } },
+    });
+    expect(await standing()).toEqual(before);
+  });
 });
 
 it("takes only their own price off a reopened bill for two drinks cancelled one after the other", async () => {
