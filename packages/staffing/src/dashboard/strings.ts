@@ -288,7 +288,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.copy_error": "No se pudo copiar la semana: {reason}",
   "staffing.rota.not_copied_pending": "Sin copiar: {name} (invitación\u00a0pendiente)",
   "staffing.rota.not_copied_removed":
-    "Sin copiar: {name}, {dates} (área o rol de personal eliminado)",
+    "Sin copiar: {name}, {dates} (área\u00a0o\u00a0rol\u00a0de\u00a0personal\u00a0eliminado)",
   "staffing.rota.everyone": "Todo el equipo",
   "staffing.rota.everyone_search": "Turnos de todo el equipo",
   "staffing.shift.edit": "Editar turno",
@@ -853,7 +853,7 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.rota.copy_error": "Non se puido copiar a semana: {reason}",
   "staffing.rota.not_copied_pending": "Sen copiar: {name} (invitación\u00a0pendente)",
   "staffing.rota.not_copied_removed":
-    "Sen copiar: {name}, {dates} (zona ou rol do persoal eliminado)",
+    "Sen copiar: {name}, {dates} (zona\u00a0ou\u00a0rol\u00a0do\u00a0persoal\u00a0eliminado)",
   "staffing.rota.everyone": "Todo o persoal",
   "staffing.rota.everyone_search": "Todo o persoal",
   "staffing.shift.edit": "Edita a quenda",
@@ -1133,7 +1133,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.copy_error": "No s’ha pogut copiar la setmana: {reason}",
   "staffing.rota.not_copied_pending": "Sense copiar: {name} (invitació\u00a0pendent)",
   "staffing.rota.not_copied_removed":
-    "Sense copiar: {name}, {dates} (àrea o rol de personal eliminat)",
+    "Sense copiar: {name}, {dates} (àrea\u00a0o\u00a0rol\u00a0de\u00a0personal\u00a0eliminat)",
   "staffing.rota.everyone": "Tothom",
   "staffing.rota.everyone_search": "Tothom",
   "staffing.shift.edit": "Edita el torn",
