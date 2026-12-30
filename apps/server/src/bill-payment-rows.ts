@@ -357,13 +357,12 @@ export async function refuseBillHoldingMoney(
  * The {@link HeldMoney} given may hold other bills' payments too; only `workingOrderId`'s count. */
 function keptByIssuedBill({ held, advances }: HeldMoney, workingOrderId: string): Decimal[] {
   return held
-    .filter(
-      ({ row }) =>
-        row.workingOrderId === workingOrderId &&
-        row.state === "received" &&
-        !advances.payments.has(row.id),
-    )
-    .map(({ netApplied }) => netApplied);
+    .filter(({ row }) => row.workingOrderId === workingOrderId && row.state === "received")
+    .flatMap(({ row, netApplied }) => {
+      const advance = advances.payments.get(row.id);
+      if (!advance) return [netApplied];
+      return advance.lateRefund ? [subtractDecimal(ZERO, advance.lateRefund)] : [];
+    });
 }
 /** What an issued bill's own payments have kept so far ({@link keptByIssuedBill}), tips aside. */
 export async function paidOnIssuedBill(tx: Transaction, workingOrderId: string): Promise<Decimal> {
