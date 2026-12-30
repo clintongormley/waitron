@@ -124,6 +124,7 @@ function harness(recheck: WaitingStartDeps["recheck"], extra: Partial<WaitingSta
     now: () => new Date(),
     nodeId: NODE_ID,
     environment: "preproduction",
+    spareIds: [SPARE_ID],
     readMembership: () => Promise.resolve(CHART),
     cors: corsForVenue((origin) => Promise.resolve(origin === "https://m2.test")),
     waitingOn: [SPARE_ID],
@@ -1256,17 +1257,21 @@ describe("the waiting start", () => {
         '<label for="carry-on-email">Email <span class="required">*</span></label>',
       );
       expect(blank).toContain(
-        'Nobody is restoring this venue from a backup or switching it to another box right now <span class="required">*</span></label>',
+        'Nobody else is restoring this venue or switching boxes right now <span class="required">*</span></label>',
       );
     });
 
     it.each(regionalLocales)("renders both HTTPS forms in the %s preview", async (locale) => {
       const shown = await page(true, locale);
-      const { title, body, carryOn } = WAITING_PAGE_WORDS[locale];
+      const { carryOn } = WAITING_PAGE_WORDS[locale];
       const download = RESTRICTED_DOWNLOAD_WORDS[locale];
       expect.soft(shown).toContain(`<html lang="${locale}">`);
-      expect.soft(shown).toContain(`<h1>${escapeHtml(title[0])}Spare${escapeHtml(title[1])}</h1>`);
-      expect.soft(shown).toContain(`<strong>Spare</strong>${escapeHtml(body[1])}</p>`);
+      expect.soft(shown).toContain(`<h1>${escapeHtml(carryOn.spareTitle)}</h1>`);
+      expect
+        .soft(shown)
+        .toContain(
+          `<strong>Spare</strong>)</span>${escapeHtml(carryOn.spareBody.split("({a})")[1]!)}</p>`,
+        );
       expect.soft(shown).toContain('action="/carry-on"');
       expect.soft(shown).toContain(`<button type="submit">${escapeHtml(carryOn.action)}</button>`);
       expect.soft(shown).toContain(`<label for="carry-on-email">${escapeHtml(carryOn.email)}`);
@@ -1298,10 +1303,10 @@ describe("the waiting start", () => {
       expect(blank).toContain(
         '<input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" aria-required="true">',
       );
-      expect(blank).toContain("<strong>Spare</strong> is switched off");
       expect(blank).toContain(
-        "Nobody is restoring this venue from a backup or switching it to another box right now",
+        'The spare box <span class="box-name">(<strong>Spare</strong>)</span> is switched off or unplugged from the network',
       );
+      expect(blank).toContain("Nobody else is restoring this venue or switching boxes right now");
       const ticked = await (await post({ ...ADMIN, password: "wrong", ...BOTH })).text();
       expect(ticked).toContain(
         'name="password" autocomplete="current-password" aria-required="true">',
@@ -1436,14 +1441,14 @@ describe("the waiting start", () => {
       const shown = await page();
       expectLogoPage(shown, "This box has already handed over");
       expect(shown).toContain(sentence);
-      expect(shown).not.toContain("This box is waiting for");
+      expect(shown).not.toContain("This box cannot reach the spare box");
       expect(shown).not.toContain("<form");
       const answer = await post({ ...ADMIN, ...BOTH });
       expect(answer.status).toBe(409);
       const refused = await answer.text();
       expectLogoPage(refused, "This box has already handed over");
       expect(refused).toContain(sentence);
-      expect(refused).not.toContain("This box is waiting for");
+      expect(refused).not.toContain("This box cannot reach the spare box");
       expect(refused).not.toContain("<form");
       expect(refused).toContain('<a href="/">Back to this box&#39;s status</a>');
       await stillWaiting();
@@ -1551,7 +1556,7 @@ describe("the waiting start", () => {
       });
       await holdChart();
       const english = await page();
-      expect(english).toContain("<title>This box is waiting for spare.example · Waitron</title>");
+      expect(english).toContain("<title>This box cannot reach the spare box · Waitron</title>");
       expect(english).toContain("<strong>spare.example</strong>");
       expect(english).not.toContain("Bar Pepe");
       const spanish = await (
@@ -1564,6 +1569,7 @@ describe("the waiting start", () => {
       const refused = await post({ ...ADMIN });
       const refusedPage = await refused.text();
       expect(refusedPage).toContain("<strong>spare.example</strong>");
+      expect(refusedPage).toContain("may have taken over, so this box is not taking sales.");
       expect(refusedPage).not.toContain("Bar Pepe");
     });
 
@@ -1776,7 +1782,7 @@ describe("the waiting start", () => {
     it("over plain HTTP the page offers no form, and a sign-in is refused", async () => {
       const shown = await page(false);
       expect(shown).not.toContain("<form");
-      expect(shown).toContain("This box cannot carry on as the main box over HTTP.");
+      expect(shown).toContain("This box cannot take over as the main box over HTTP.");
       const answer = await post({ ...ADMIN, ...BOTH }, false);
       expect(answer.status).toBe(403);
       const refusal = await answer.text();
@@ -1964,7 +1970,7 @@ describe("the waiting start", () => {
           const response = await download({ ...fields, passkey: JSON.stringify(answer) });
           expect(response.status).toBe(401);
           const html = await response.text();
-          expect(html).toContain("<h1>This box is waiting for Spare</h1>");
+          expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
           expect(html).toContain('action="/carry-on"');
           expect(html).toContain(`const destination = ${JSON.stringify(till)};`);
           expect(passkeyFormFields(html).returnTo).toBe(till);
@@ -2026,7 +2032,7 @@ describe("the waiting start", () => {
         const wrong = await download({ ...ADMIN, password: "notThePassword" });
         expect(wrong.status).toBe(401);
         const wrongPage = await wrong.text();
-        expect(wrongPage).toContain("<h1>This box is waiting for Spare</h1>");
+        expect(wrongPage).toContain("<h1>This box cannot reach the spare box</h1>");
         expect(wrongPage).toContain('action="/carry-on"');
         expect(wrongPage).toContain('<details class="others" open>');
         expect(
@@ -2046,13 +2052,13 @@ describe("the waiting start", () => {
         });
         expect(manager.status).toBe(403);
         const managerPage = await manager.text();
-        expect(managerPage).toContain("<h1>This box is waiting for Spare</h1>");
+        expect(managerPage).toContain("<h1>This box cannot reach the spare box</h1>");
         expect(managerPage).toContain(escapeHtml(words.notPermitted));
 
         const elsewhere = await download(ADMIN, "https://elsewhere.test");
         expect(elsewhere.status).toBe(403);
         const elsewherePage = await elsewhere.text();
-        expect(elsewherePage).toContain("<h1>This box is waiting for Spare</h1>");
+        expect(elsewherePage).toContain("<h1>This box cannot reach the spare box</h1>");
         expect(elsewherePage).toContain(escapeHtml(words.otherPage));
         expect(elsewherePage).toContain('const destination = "/";');
         await stillWaiting();
@@ -2157,7 +2163,7 @@ describe("the waiting start", () => {
         const refused = await download({ ...ADMIN, password: "notThePassword" });
         expect(refused.status).toBe(401);
         const html = await refused.text();
-        expect(html).toContain("<h1>This box is waiting for Spare</h1>");
+        expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
         expect(html).toContain(unavailable);
         expect(html).toContain(escapeHtml(words.signInRefused));
         expect(html).toContain('action="/old-box-data"');
@@ -2244,7 +2250,7 @@ describe("the waiting start", () => {
       const shown = await h.app().request("/", { headers: { "accept-language": "en-GB" } });
       expect(shown.status).toBe(200);
       const html = await shown.text();
-      expect(html).toContain("<h1>This box is waiting for Spare</h1>");
+      expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
       expect(html).not.toContain('action="/carry-on"');
       expect(html).toContain("<p>The form to carry on as the main box could not be shown.</p>");
       expect(log).toHaveBeenCalledWith("warn", "waiting_page.section_failed", {

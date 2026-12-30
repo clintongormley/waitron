@@ -105,6 +105,13 @@ ${form}${leaveWhenDone(pageReturnPath(destination))}`,
   );
 }
 
+export function withBoxAddress(message: string, address: string): string {
+  return escapeHtml(message).replace(
+    "({a})",
+    () => `<span class="box-name">(<strong>${escapeHtml(address)}</strong>)</span>`,
+  );
+}
+
 export function openBoxButton(url: string, label: string): string {
   return `<p><a class="box-button" href="${escapeHtml(url)}">${escapeHtml(label)}</a></p>`;
 }
@@ -120,12 +127,19 @@ export function renderWaitingPage(
   locale: WaitingUiLocale,
   section = "",
   destination = "/",
-  live?: { urls: readonly string[]; lastSale: string; refused: boolean; secure: boolean },
+  peer?: "spare" | { urls: readonly string[]; lastSale: string; refused: boolean; secure: boolean },
 ): string {
   const text = WAITING_PAGE_WORDS[locale];
   const words = LIVE_BOX_WORDS[locale];
-  const title = live ? words.onTitle : `${text.title[0]}${other}${text.title[1]}`;
+  const live = peer === "spare" ? undefined : peer;
+  const title =
+    peer === "spare"
+      ? text.carryOn.spareTitle
+      : live
+        ? words.onTitle
+        : `${text.title[0]}${other}${text.title[1]}`;
   let body = `<p>${escapeHtml(text.body[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(text.body[1])}</p>`;
+  if (peer === "spare") body = `<p>${withBoxAddress(text.carryOn.spareBody, other)}</p>`;
   if (live) {
     const names = new Intl.ListFormat(locale).format(live.urls.map((url) => new URL(url).host));
     const message = escapeHtml(words.onBody)

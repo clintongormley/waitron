@@ -85,7 +85,9 @@ export interface CarryOnWords {
   heading: string;
   bucketMain: string;
   openMain: string;
-  intro: readonly [string, string];
+  spareTitle: string;
+  spareBody: string;
+  spareOff: string;
   email: string;
   password: string;
   totp: string;
@@ -126,24 +128,23 @@ const catalanCarryOn: CarryOnWords = {
   bucketMain:
     "Un altre servidor ha publicat una còpia de seguretat signada més recent d’aquest local. Aquest servidor no pot continuar com a servidor principal.",
   openMain: "Obre l’altre servidor",
-  intro: [
-    "Només si ",
-    " està apagat. Aquest servidor torna a fer vendes, però s’atura si la còpia de seguretat confirma que un altre servidor ha pres el relleu. Ho torna a preguntar quan es reinicia.",
-  ],
+  spareTitle: "Aquest servidor no pot connectar amb el servidor de reserva",
+  spareBody:
+    "És possible que el servidor de reserva ({a}) hagi pres el relleu, així que aquest servidor no està fent vendes. Si el servidor de reserva està apagat, aquest pot prendre el relleu.",
+  spareOff: "El servidor de reserva ({a}) està apagat o desconnectat de la xarxa",
+  noOtherRecovery: "Ningú més no està restaurant aquest local ni canviant de servidor ara mateix",
+  insecure: "Aquest servidor no pot prendre el relleu com a servidor principal per HTTP.",
   email: "Correu electrònic",
   password: "Contrasenya",
   totp: "Codi de l’autenticador",
   recoveryCode: "O un dels teus codis de recuperació",
   switchedOff: ["", " està apagat"],
-  noOtherRecovery:
-    "Ara mateix ningú no està restaurant el local des d’una còpia de seguretat ni passant-lo a un altre servidor",
   action: "Pren el relleu com a servidor principal",
   signInRefused:
     "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. No s’ha canviat res.",
   notPermitted: "El teu rol no permet triar quin servidor porta el local. No s’ha canviat res.",
   throttled: (minutes) =>
     `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
-  insecure: "No es pot continuar com a servidor principal amb una connexió HTTP.",
   unavailable: "No s’ha pogut mostrar el formulari per continuar com a servidor principal.",
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   knownHandover: [
@@ -190,17 +191,17 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       bucketMain:
         "Another box has published a newer signed backup for this venue. This box cannot carry on as the main box.",
       openMain: "Open the other box",
-      intro: [
-        "Only if ",
-        " is switched off. This box starts taking sales again, but stops if its backup confirms that another box has taken over. It asks the other box again at its next restart.",
-      ],
+      spareTitle: "This box cannot reach the spare box",
+      spareBody:
+        "The spare box ({a}) may have taken over, so this box is not taking sales. If the spare box is off, this box can take over.",
+      spareOff: "The spare box ({a}) is switched off or unplugged from the network",
+      noOtherRecovery: "Nobody else is restoring this venue or switching boxes right now",
+      insecure: "This box cannot take over as the main box over HTTP.",
       email: "Email",
       password: "Password",
       totp: "Authenticator code",
       recoveryCode: "Or one of your recovery codes",
       switchedOff: ["", " is switched off"],
-      noOtherRecovery:
-        "Nobody is restoring this venue from a backup or switching it to another box right now",
       action: "Take over as the main box",
       signInRefused:
         "That email and password do not match an account on this box. Nothing was changed.",
@@ -208,7 +209,6 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         "Your role does not let you choose which box runs the venue. Nothing was changed.",
       throttled: (minutes) =>
         `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
-      insecure: "This box cannot carry on as the main box over HTTP.",
       unavailable: "The form to carry on as the main box could not be shown.",
       failed: "Request unsuccessful, please try again.",
       knownHandover: [
@@ -242,17 +242,18 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       bucketMain:
         "Beste Waitron zerbitzari batek lokal honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa jarraitu.",
       openMain: "Ireki beste Waitron zerbitzaria",
-      intro: [
-        "Beste Waitron zerbitzaria itzalita badago soilik: ",
-        ". Zerbitzari honek berriro erregistratuko ditu salmentak, baina gelditu egingo da segurtasun-kopiak beste zerbitzari batek lekukoa hartu duela berresten badu. Berrabiarazten den hurrengoan berriro galdetuko dio beste zerbitzariari.",
-      ],
+      spareTitle: "Waitron zerbitzari hau ezin da ordezko Waitron zerbitzarira konektatu",
+      spareBody:
+        "Baliteke ordezko Waitron zerbitzariak ({a}) lekukoa hartu izana; beraz, zerbitzari hau ez da salmentarik egiten ari. Ordezko zerbitzaria itzalita badago, honek lekukoa har dezake.",
+      spareOff: "Ordezko Waitron zerbitzaria ({a}) itzalita edo saretik deskonektatuta dago",
+      noOtherRecovery:
+        "Une honetan beste inor ez da ari lokal hau leheneratzen edo zerbitzariz aldatzen",
+      insecure: "Waitron zerbitzari honek ezin du HTTP bidez zerbitzari nagusi gisa lekukoa hartu.",
       email: "Helbide elektronikoa",
       password: "Pasahitza",
       totp: "Autentifikazio-aplikazioaren kodea",
       recoveryCode: "Edo berreskuratze-kodeetako bat",
       switchedOff: ["", " itzalita dago"],
-      noOtherRecovery:
-        "Une honetan inor ez da lokal hau segurtasun-kopia batetik leheneratzen edo beste Waitron zerbitzari batera aldatzen ari",
       action: "Hartu lekukoa Waitron zerbitzari nagusi gisa",
       signInRefused:
         "Helbide elektroniko eta pasahitz horiek ez datoz bat Waitron zerbitzari honetako ezein konturekin. Ez da ezer aldatu.",
@@ -260,7 +261,6 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         "Zure rolak ez dizu uzten lokala zein Waitron zerbitzarik kudeatuko duen aukeratzen. Ez da ezer aldatu.",
       throttled: (minutes) =>
         `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
-      insecure: "Waitron zerbitzari honek ezin du HTTP bidez zerbitzari nagusi gisa jarraitu.",
       unavailable: "Ezin izan da Waitron zerbitzari nagusi gisa jarraitzeko inprimakia erakutsi.",
       failed: "Eragiketak huts egin du, saiatu berriro.",
       knownHandover: [
@@ -295,17 +295,18 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       bucketMain:
         "Outro servidor publicou unha copia de seguridade asinada máis recente para este local. Este servidor non pode continuar como servidor principal.",
       openMain: "Abre o outro servidor",
-      intro: [
-        "Só se ",
-        " está apagado. Este servidor volve aceptar vendas, pero detense se a copia de seguridade confirma que outro servidor tomou o relevo. A próxima vez que se reinicie volverá preguntarlle ao outro servidor.",
-      ],
+      spareTitle: "Este servidor non pode conectar co servidor de reserva",
+      spareBody:
+        "É posible que o servidor de reserva ({a}) tomase o relevo, así que este servidor non está a aceptar vendas. Se o servidor de reserva está apagado, este pode tomar o relevo.",
+      spareOff: "O servidor de reserva ({a}) está apagado ou desconectado da rede",
+      noOtherRecovery:
+        "Ninguén máis está a restaurar este local nin a cambiar de servidor agora mesmo",
+      insecure: "Este servidor non pode tomar o relevo como servidor principal por HTTP.",
       email: "Correo electrónico",
       password: "Contrasinal",
       totp: "Código do autenticador",
       recoveryCode: "Ou un dos teus códigos de recuperación",
       switchedOff: ["", " está apagado"],
-      noOtherRecovery:
-        "Neste momento ninguén está a restaurar este local desde unha copia de seguridade nin a trasladalo a outro servidor",
       action: "Toma o relevo como servidor principal",
       signInRefused:
         "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. Non se cambiou nada.",
@@ -315,7 +316,6 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         "Demasiados intentos incorrectos. O bloqueo remata dentro " +
         (minutes === 1 ? "dun minuto" : "de " + minutes + " minutos") +
         ". Non se cambiou nada.",
-      insecure: "Este servidor non pode continuar como servidor principal por HTTP.",
       unavailable: "Non se puido amosar o formulario para continuar como servidor principal.",
       failed: "Non se puido completar a solicitude. Téntao de novo.",
       knownHandover: [
@@ -349,17 +349,17 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       bucketMain:
         "Otro servidor ha publicado una copia de seguridad firmada más reciente para este local. Este servidor no puede seguir como principal.",
       openMain: "Abrir el otro servidor",
-      intro: [
-        "Solo si ",
-        " está apagado. Este servidor vuelve a aceptar ventas, pero se detiene si la copia de seguridad confirma que otro servidor ha pasado a llevar el local. Vuelve a preguntar al reiniciarse.",
-      ],
+      spareTitle: "Este servidor no puede conectar con el servidor de reserva",
+      spareBody:
+        "Es posible que el servidor de reserva ({a}) haya tomado el relevo, así que este servidor no está haciendo ventas. Si el servidor de reserva está apagado, este puede tomar el relevo.",
+      spareOff: "El servidor de reserva ({a}) está apagado o desconectado de la red",
+      noOtherRecovery: "Nadie más está restaurando este local ni cambiando de servidor ahora mismo",
+      insecure: "Este servidor no puede tomar el relevo como servidor principal por HTTP.",
       email: "Correo electrónico",
       password: "Contraseña",
       totp: "Código del autenticador",
       recoveryCode: "O uno de tus códigos de recuperación",
       switchedOff: ["", " está apagado"],
-      noOtherRecovery:
-        "Nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento",
       action: "Tomar el relevo como servidor principal",
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. No se ha cambiado nada.",
@@ -367,7 +367,6 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         "Tu función no te permite elegir qué servidor lleva el local. No se ha cambiado nada.",
       throttled: (minutes) =>
         `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
-      insecure: "Este servidor no puede seguir como servidor principal por HTTP.",
       unavailable: "No se ha podido mostrar el formulario para seguir como servidor principal.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       knownHandover: [
@@ -401,10 +400,12 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
       bucketMain:
         "Un altre servidor ha publicat una còpia de seguretat signada més recent d’este local. Este servidor no pot continuar com a servidor principal.",
-      intro: [
-        "Només si ",
-        " està apagat. Este servidor torna a fer vendes, però es para si la còpia de seguretat confirma que un altre servidor ha pres el relleu. Ho torna a preguntar quan es reinicia.",
-      ],
+      spareTitle: "Este servidor no pot connectar amb el servidor de reserva",
+      spareBody:
+        "És possible que el servidor de reserva ({a}) haja pres el relleu, així que este servidor no està fent vendes. Si el servidor de reserva està apagat, este pot prendre el relleu.",
+      spareOff: "El servidor de reserva ({a}) està apagat o desconnectat de la xarxa",
+      noOtherRecovery: "Ningú més no està restaurant este local ni canviant de servidor ara mateix",
+      insecure: "Este servidor no pot prendre el relleu com a servidor principal per HTTP.",
       signInRefused:
         "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. No s’ha canviat res.",
       unavailable: "No s’ha pogut mostrar el formulari per a continuar com a servidor principal.",

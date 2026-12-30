@@ -83,6 +83,9 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
     cors: deps.cors,
     pageCheck: deps.pageCheck,
     refusingUrls: wait.kind === "peer" ? wait.refusingUrls : undefined,
+    spareIds: held?.body.nodes
+      .filter((row) => row.standing === "serving-secondary")
+      .map((row) => row.nodeId),
     waitingOn: wait.kind === "peer" ? wait.waitingOn : [],
     addressesOf: (ids) => readBoxAddresses(db, ids),
     ...(wait.kind === "bucket"

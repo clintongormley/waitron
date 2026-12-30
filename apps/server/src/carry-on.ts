@@ -46,6 +46,7 @@ import { knownHandoverSuccessor, type StartPeerCheckOutcome } from "./start-peer
 import {
   failureFields,
   otherBoxPhrase,
+  withBoxAddress,
   openBoxButton,
   renderShutdownWaitingPage,
   renderWaitingPage,
@@ -100,6 +101,7 @@ export interface CarryOnDeps {
     refused?: boolean,
   ) => string | undefined;
   /** The boxes the latest check waited on. */
+  waitingForSpare: (other: string, locale: WaitingUiLocale) => boolean;
   peerNodeIds: () => readonly string[];
   addressesOf: (ids: readonly string[]) => Promise<readonly (string | null)[]>;
   chartTerm: () => Promise<number>;
@@ -169,6 +171,7 @@ function formSection(
   other: string,
   words: CarryOnWords,
   destination: string,
+  spare: boolean,
   shutdown?: (typeof SHUTDOWN_WAIT_WORDS)[WaitingUiLocale],
 ): string {
   const invalid = (field: Field) =>
@@ -185,13 +188,13 @@ function formSection(
     : "";
   const bottom =
     view.message === undefined ? "" : `${formLine(view.message, "carry-on-message")}\n`;
-  const intro = shutdown
-    ? ""
-    : `<h2>${escapeHtml(words.heading)}</h2>
-<p>${escapeHtml(words.intro[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(words.intro[1])}</p>`;
+  const intro = shutdown ? "" : `<h2>${escapeHtml(words.heading)}</h2>`;
+  const off = spare
+    ? withBoxAddress(words.spareOff, other)
+    : `${escapeHtml(words.switchedOff[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(words.switchedOff[1])}`;
   const choices = shutdown
     ? ""
-    : `<p><label><input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" aria-required="true"${checked(view.switchedOff)}${invalid("switchedOff")}> ${escapeHtml(words.switchedOff[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(words.switchedOff[1])} <span class="required">*</span></label></p>
+    : `<p><label><input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" aria-required="true"${checked(view.switchedOff)}${invalid("switchedOff")}> ${off} <span class="required">*</span></label></p>
 <p><label><input type="checkbox" id="carry-on-no-other-recovery" name="noOtherRecovery" value="yes" aria-required="true"${checked(view.noOtherRecovery)}${invalid("noOtherRecovery")}> ${escapeHtml(words.noOtherRecovery)} <span class="required">*</span></label></p>
 `;
   const actions = shutdown
@@ -281,7 +284,13 @@ export function mountCarryOn(
     destination: string,
   ) =>
     deps.shutdown === undefined
-      ? renderWaitingPage(other, locale, section, destination)
+      ? renderWaitingPage(
+          other,
+          locale,
+          section,
+          destination,
+          deps.waitingForSpare(other, locale) ? "spare" : undefined,
+        )
       : renderShutdownWaitingPage(locale, section, destination);
   const successorName = async (id: string | null, locale: WaitingUiLocale) =>
     id === null
@@ -306,6 +315,8 @@ export function mountCarryOn(
       locale,
     );
     let destination = "/";
+    const drawForm = (view: FormView) =>
+      formSection(view, other, words, destination, deps.waitingForSpare(other, locale), shutdown);
     const page = async (section: string, status: 200 | 400 | 401 | 403 | 409 | 429 | 500) =>
       c.html(renderPage(other, locale, (await lastSale(locale)) + section, destination), status);
     const known = async (successor: string | null) =>
@@ -337,10 +348,7 @@ export function mountCarryOn(
 
     const failed = (error: unknown, shown: FormView = BLANK) => {
       deps.log("warn", "waiting_start.carry_on_failed", failureFields(error));
-      return page(
-        formSection({ ...shown, message: words.failed }, other, words, destination, shutdown),
-        500,
-      );
+      return page(drawForm({ ...shown, message: words.failed }), 500);
     };
 
     let form: Awaited<ReturnType<typeof c.req.parseBody>>;
@@ -382,11 +390,10 @@ export function mountCarryOn(
     else if (password === "") view.missing.push("password");
     if (!shutdown && !view.switchedOff) view.missing.push("switchedOff");
     if (!shutdown && !view.noOtherRecovery) view.missing.push("noOtherRecovery");
-    if (view.missing.length > 0)
-      return page(formSection(view, other, words, destination, shutdown), 400);
+    if (view.missing.length > 0) return page(drawForm(view), 400);
 
     const refused = (message: string, status: 401 | 403 | 429, askCode = view.askCode) =>
-      page(formSection({ ...view, askCode, message }, other, words, destination, shutdown), status);
+      page(drawForm({ ...view, askCode, message }), status);
 
     let personId: string;
     try {
@@ -421,7 +428,7 @@ export function mountCarryOn(
       if (!isAppError(error)) return failed(error, view);
       if (hasCode(error, "totp.required")) {
         view.askCode = true;
-        return page(formSection(view, other, words, destination, shutdown), 401);
+        return page(drawForm(view), 401);
       }
       if (hasCode(error, "password.invalid")) return refused(words.signInRefused, 401);
       if (hasCode(error, "authorization.not_permitted")) return refused(words.notPermitted, 403);
@@ -431,19 +438,12 @@ export function mountCarryOn(
     }
 
     if (shutdown && text("decision") !== "carry")
-      return page(
-        `<p role="status">${escapeHtml(shutdown.kept)}</p>` +
-          formSection(BLANK, other, words, destination, shutdown),
-        200,
-      );
+      return page(`<p role="status">${escapeHtml(shutdown.kept)}</p>` + drawForm(BLANK), 200);
 
     const turn = await deps.beginCarryOn();
     switch (turn.kind) {
       case "failed":
-        return page(
-          formSection({ ...view, message: words.failed }, other, words, destination, shutdown),
-          500,
-        );
+        return page(drawForm({ ...view, message: words.failed }), 500);
       case "live": {
         const live = deps.livePage(c, locale, destination, await lastSale(locale), undefined, true);
         return live === undefined
@@ -530,7 +530,7 @@ export function mountCarryOn(
     const live = deps.livePage(c, locale, destination, sale, download);
     if (live !== undefined) return { page: live };
     const section = (deps.secure ?? isSecure)(c)
-      ? formSection(BLANK, other, words, destination, shutdown)
+      ? formSection(BLANK, other, words, destination, deps.waitingForSpare(other, locale), shutdown)
       : `<p>${escapeHtml(words.insecure)}</p>\n`;
     return shutdown ? { page: renderPage(other, locale, section, destination) } : sale + section;
   };

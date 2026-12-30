@@ -60,6 +60,7 @@ export interface WaitingStartDeps {
   pageCheck: MiddlewareHandler;
   /** The boxes this one waits for, as the check that began the wait named them. */
   waitingOn: readonly string[];
+  spareIds?: readonly string[];
   refusingUrls?: readonly string[];
   /** The page's name for each box (`readBoxAddresses`: its address, never its venue name). */
   addressesOf: (ids: readonly string[]) => Promise<readonly (string | null)[]>;
@@ -183,6 +184,10 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
         refused,
       });
     };
+    const waitingForSpare = (other: string, locale: WaitingUiLocale) =>
+      waitingOn.length === 1 &&
+      deps.spareIds?.includes(waitingOn[0]!) === true &&
+      other !== WAITING_PAGE_WORDS[locale].otherBox;
     const carryOnSection =
       carryOn.successorUrl !== undefined
         ? undefined
@@ -191,6 +196,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
             node: deps.node,
             nodeId: deps.nodeId,
             livePage,
+            waitingForSpare,
             peerNodeIds: () => waitingOn,
             addressesOf: deps.addressesOf,
             chartTerm: async () => (await deps.readMembership())?.body.term ?? 0,
@@ -225,7 +231,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       }
       if (typeof drawn !== "string") return drawn;
       const intro = RESTRICTED_DOWNLOAD_WORDS[locale].waiting;
-      return (
+      const sectionHtml =
         drawn +
         downloadForm(
           intro,
@@ -235,8 +241,10 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
           destination,
           carryOn.passkey !== undefined,
           downloadAction,
-        )
-      );
+        );
+      return waitingForSpare(other, locale)
+        ? { page: renderWaitingPage(other, locale, sectionHtml, destination, "spare") }
+        : sectionHtml;
     };
     section = carryOn.shutdown === undefined ? below : carryOnSection;
     if (carryOn.shutdown === undefined)
