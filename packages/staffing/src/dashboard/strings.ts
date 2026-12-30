@@ -436,7 +436,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.show_everyone": "Mostrar a todo el equipo",
   "staffing.rota.week_link": "Turnos de esta semana",
   "staffing.rota.empty": "No hay áreas activas.",
-  "staffing.rota.no_needs": "Ninguna zona necesita personal esta semana.",
+  "staffing.rota.no_needs": "Ningún área necesita personal esta semana.",
   "staffing.rota.unpainted_title": "No hay personal pintado para {area} esta semana",
   "staffing.rota.unpainted_season":
     "Los puestos salen del personal que pintas: a quién necesita {area} y cuándo. Pinta una vez la semana estándar de {season} y cada semana de la temporada tendrá sus puestos. Puedes seguir añadiendo turnos en Todo el equipo.",
@@ -1319,7 +1319,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.show_everyone": "Tothom",
   "staffing.rota.week_link": "Quadrant d’aquesta setmana",
   "staffing.rota.empty": "No hi ha àrees actives.",
-  "staffing.rota.no_needs": "Cap zona necessita personal aquesta setmana.",
+  "staffing.rota.no_needs": "Cap àrea necessita personal aquesta setmana.",
   "staffing.rota.unpainted_title":
     "No s’han definit les necessitats de personal de {area} per a aquesta setmana",
   "staffing.rota.unpainted_season":
@@ -1513,7 +1513,7 @@ const valencia: Partial<typeof ca> = {
   "staffing.rota.open_other": "Altres places lliures este dia",
   "staffing.rota.no_open": "No hi ha places lliures este dia.",
   "staffing.rota.week_link": "Quadrant d’esta setmana",
-  "staffing.rota.no_needs": "Cap zona necessita personal esta setmana.",
+  "staffing.rota.no_needs": "Cap àrea necessita personal esta setmana.",
   "staffing.rota.unpainted_title":
     "No s’han definit les necessitats de personal de {area} per a esta setmana",
   "staffing.rota.no_shifts_hint":

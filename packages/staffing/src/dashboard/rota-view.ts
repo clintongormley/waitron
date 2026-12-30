@@ -1113,7 +1113,7 @@ export class RotaView extends LitElement {
                     </p>`
                   : nothing
               }
-              ${(this.layout ?? layoutFor(show!)) === "role" && !hasStaffing(read, show!) ? unpainted(read, show!, this.narrow ? this.day : undefined, this, () => this.#go(this.week, EVERYONE)) : nothing}
+              ${(this.layout ?? layoutFor(show!)) === "role" && read.areas.length > 0 && !hasStaffing(read, show!) ? unpainted(read, show!, this.narrow ? this.day : undefined, this, () => this.#go(this.week, EVERYONE)) : nothing}
               ${this.#grid(read, show!)}
               <rota-popup
                 .heading=${this.picked ? slotHeading(read, this.picked) : this.openDay ? openHeading(read, this.openDay.personId, this.openDay.businessDay) : ""}

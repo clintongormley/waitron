@@ -1,6 +1,6 @@
 import { conflict, keepTimesTogether } from "./rota-conflicts.js";
 import { itemEditLink } from "@waitron/ui";
-import { EVERYONE, rotaModel, type Show } from "./rota-model.js";
+import { EVERYONE, compareRoleCards, rotaModel, type Show } from "./rota-model.js";
 import { rotaPath } from "./rota-path.js";
 import { formatTimeRange } from "@waitron/shared";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
@@ -159,15 +159,7 @@ export function roleCards(
         });
     }
   }
-  return cards
-    .sort(
-      (a, b) =>
-        a.start - b.start ||
-        a.end - b.end ||
-        Number(!a.name) - Number(!b.name) ||
-        a.name.localeCompare(b.name),
-    )
-    .map((c) => c.card);
+  return cards.sort(compareRoleCards).map((c) => c.card);
 }
 
 /** A slot in an area: dashed with "Fill" while unfilled, else its time and person. */

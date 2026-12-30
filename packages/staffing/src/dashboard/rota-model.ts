@@ -31,20 +31,26 @@ export function matchesFor(read: RotaWeek, show: Show, businessDay?: string): Ar
 
 function roleAreas(read: RotaWeek, show: Show) {
   const areas = new Map<string, Map<string, AreaRef>>();
-  function add(id: string, area: AreaRef) {
+  function add(id: string, area: AreaRef, closed = false) {
     if (show.kind === "area" && areaKey(area) !== show.key) return;
     let used = areas.get(id);
     if (!used) areas.set(id, (used = new Map()));
-    used.set(areaKey(area), area);
+    if (!closed) used.set(areaKey(area), area);
   }
   for (const day of read.days)
     for (const { area, match } of day.areas) {
-      for (const id of match.closedRoleIds ?? []) add(id, area);
+      for (const id of match.closedRoleIds ?? []) add(id, area, true);
       for (const { slot } of match.slots) add(slot.staffRoleId, area);
     }
   const days = new Set(read.days.map((d) => d.businessDay));
+  const active = new Set(read.areas.map((a) => areaKey(a.area)));
   for (const shift of read.shifts)
-    if (shift.area && shift.staffRoleId && days.has(shift.businessDay))
+    if (
+      shift.area &&
+      shift.staffRoleId &&
+      days.has(shift.businessDay) &&
+      active.has(areaKey(shift.area))
+    )
       add(shift.staffRoleId, shift.area);
   return areas;
 }
@@ -94,6 +100,17 @@ export function peopleInOrder(read: RotaWeek): RotaWeek["people"] {
   );
 }
 
+type CardOrder = { start: number; end: number; name: string };
+
+export function compareRoleCards(a: CardOrder, b: CardOrder) {
+  return (
+    a.start - b.start ||
+    a.end - b.end ||
+    Number(!a.name) - Number(!b.name) ||
+    a.name.localeCompare(b.name)
+  );
+}
+
 export type Target = {
   businessDay: string;
   area?: AreaRef;
@@ -125,7 +142,7 @@ export function attentionTargets(
     return people.findIndex((p) => p.personId === personId);
   };
   return read.days.flatMap((day) => {
-    const found: { target: Target; row: number; start: number }[] = [];
+    const found: (CardOrder & { target: Target; row: number })[] = [];
     for (const { area, match } of day.areas) {
       if (show.kind === "area" && areaKey(area) !== show.key) continue;
       const at = { businessDay: day.businessDay, area };
@@ -133,7 +150,13 @@ export function attentionTargets(
         for (const shiftId of match.over) {
           const shift = read.shifts.find((s) => s.shiftId === shiftId)!;
           const row = layout === "role" ? rolePosition(shift.staffRoleId) : personRow(shiftId);
-          found.push({ target: { ...at, shiftId }, row, start: shift.start });
+          found.push({
+            target: { ...at, shiftId },
+            row,
+            start: shift.start,
+            end: shift.end,
+            name: people[personRow(shiftId)]?.name ?? "",
+          });
         }
       else
         for (const { slot, status } of match.slots) {
@@ -142,16 +165,24 @@ export function attentionTargets(
               target: { ...at, slotKey: slot.key },
               row: rolePosition(slot.staffRoleId),
               start: slot.start,
+              end: slot.end,
+              name: "",
             });
           if (kind === "partly" && status.kind === "partly_uncovered")
             found.push({
               target: { ...at, slotKey: slot.key, shiftId: status.shiftId },
               row: layout === "role" ? rolePosition(slot.staffRoleId) : personRow(status.shiftId),
               start: slot.start,
+              end: slot.end,
+              name: people[personRow(status.shiftId)]?.name ?? "",
             });
         }
     }
-    return found.sort((a, b) => a.row - b.row || a.start - b.start).map((f) => f.target);
+    return found
+      .sort(
+        (a, b) => a.row - b.row || (layout === "role" ? compareRoleCards(a, b) : a.start - b.start),
+      )
+      .map((f) => f.target);
   });
 }
 

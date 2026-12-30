@@ -581,3 +581,33 @@ describe("layout and area are independent", () => {
     });
   }
 });
+
+it.each(["partly", "over"] as const)(
+  "steps through %s by role even when the people stand in the opposite order",
+  (kind) => {
+    const week = rotaWeek();
+    const day = week.days[1]!;
+    const match = day.areas[0]!.match;
+    const [head, sous] = match.slots;
+    week.shifts.find((s) => s.shiftId === "filled")!.personId = "joan";
+    week.shifts.find((s) => s.shiftId === "part")!.personId = "ana";
+    if (kind === "over") {
+      match.slots = [];
+      match.over = ["part", "filled"];
+    } else {
+      head!.status = {
+        kind: "partly_uncovered",
+        shiftId: "filled",
+        outsideRole: false,
+        uncovered: [{ start: 180, end: 240 }],
+      };
+      match.slots = [sous!, head!];
+    }
+    const ids = (layout: "person" | "role") =>
+      attentionTargets(week, { kind: "everyone" }, kind, layout)
+        .filter((t) => t.businessDay === day.businessDay)
+        .map((t) => t.shiftId);
+    expect(ids("person")).toEqual(["part", "filled"]);
+    expect(ids("role")).toEqual(["filled", "part"]);
+  },
+);
