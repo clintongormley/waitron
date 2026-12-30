@@ -421,6 +421,25 @@ it("retries the same payment after a lost reply even if the bill has changed", a
   expect(api.assignBookingPayments.mock.calls[1]).toEqual(api.assignBookingPayments.mock.calls[0]);
 });
 
+it("sends the newly chosen bill after losing the reply for another bill at the same table", async () => {
+  const { api, dining, booking, opened } = await paymentTable();
+  api.getPartyBills.mockResolvedValue([
+    partyBillOf("v1", "first", 1),
+    partyBillOf("v1", "wo-4", 2, { revision: 6 }),
+  ]);
+  api.assignBookingPayments.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await dining.click();
+  await page.getByText("Bill 1").click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("The box did not answer.");
+  await page.getByText("Bill 2").click();
+  await expect.poll(() => opened).toEqual([{ tableId: "t4", seated: true, billId: "wo-4" }]);
+  expect(api.assignBookingPayments).toHaveBeenLastCalledWith(
+    booking,
+    { partyId: "v1", expectedPartyRevision: 3, workingOrderId: "wo-4", revision: 6 },
+    expect.any(String),
+  );
+});
+
 it("keeps the payment sheet open on Escape while the box is answering", async () => {
   const { api, dining } = await paymentTable();
   const reply = deferred<{ workingOrderId: string }>();

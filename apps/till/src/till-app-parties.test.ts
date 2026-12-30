@@ -2753,8 +2753,12 @@ it.each(["Bills", "Seat"])("shows and opens a ready Counter order from %s", asyn
   await checkCounterBalance(source, "ready");
 });
 
-async function checkCounterBalance(source: string, search: "counter" | "ready") {
-  const el = await chooseBookingBill(source, false, search);
+it("opens the chosen Counter order from Bills when another saved order is open", async () => {
+  await checkCounterBalance("Bills", "counter", true);
+});
+
+async function checkCounterBalance(source: string, search: "counter" | "ready", otherOpen = false) {
+  const el = await chooseBookingBill(source, false, search, otherOpen);
   await expect.poll(() => counter(el)?.store.id, { timeout: 2000 }).toBe("bill-1");
   await expect.element(page.getByText("Still to pay"), { timeout: 2000 }).toBeVisible();
   const pay = page.getByRole("button", { name: /Pay.*€20.00/ });
@@ -2766,6 +2770,7 @@ async function chooseBookingBill(
   source: string,
   changed: boolean,
   search?: "group" | "counter" | "ready",
+  otherOpen = false,
 ) {
   let used = false;
   const { foundBooking, waitingDeposit, billOptions, listPage, resolvedDates, openPage, billRow } =
@@ -2812,9 +2817,9 @@ async function chooseBookingBill(
         kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 3 },
         id,
         zoneId: result.zoneId,
-        label: result.label,
+        label: id === "other" ? "Other order" : result.label,
         total: result.total,
-        orderNumber: result.orderNumber,
+        orderNumber: id === "other" ? 99 : result.orderNumber,
         revision: 3,
         discounts: [],
         lines: [
@@ -2897,6 +2902,11 @@ async function chooseBookingBill(
     },
   });
   const screen = await toFloor(el);
+  if (otherOpen) {
+    emit(screen, "open-parked", { id: "other", zoneId: result.zoneId });
+    await expect.poll(() => counter(el)?.store.id).toBe("other");
+    await expect.poll(() => counter(el)?.store.lineCount).toBeGreaterThan(0);
+  }
   if (source === "Seat")
     screen.shadowRoot!.querySelector<HTMLElement>('[data-table="t9"]')!.click();
   else {

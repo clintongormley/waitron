@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { seedBusinessDay } from "@waitron/db/testing/seed.js";
+import { seedBusinessDay, seedZone } from "@waitron/db/testing/seed.js";
 import { billPayments, parties, sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -35,6 +35,8 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { sentCounterOrder } from "./testing/exactly-paid-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { SESSION_COOKIE } from "./till-session.js";
@@ -627,8 +629,22 @@ it("checks both the booking and destination zones before assignment", async () =
     });
   const a = await deposit(far);
   const b = await deposit(near);
+  const bar = await inTx(venue, async (tx) =>
+    offerProducts(tx, {
+      zone: { zoneId: (await seedZone(tx, { name: "Terrace bar" })).id },
+      orderStart: "counter",
+      paidWhen: "ticket_then_pay",
+    }),
+  );
+  const sent = await sentCounterOrder(venue, bar.zoneId, [TORTE]);
   await onlyCounter(venue);
   const outside = refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId });
+  expect(
+    await assign(near, b, {
+      workingOrderId: sent,
+      revision: await billRevisionOf(venue, sent),
+    }),
+  ).toEqual(refused(403, "service_zone.not_allowed", { zoneId: bar.zoneId }));
   expect(await assign(far, a, { workingOrderId: counter })).toEqual(outside);
   expect(
     await assign(near, b, {
