@@ -52,7 +52,7 @@ No es perd res de Preparació, i la pàgina diu per què ha fallat si el servido
 
 Si l’Agència Tributària ha rebutjat el teu certificat i creus que ara l’acceptaria, tria **Valida el certificat**, al costat del certificat a la pàgina **Passa a En servei**, per tornar-li-ho a preguntar.
 
-Si el servidor es reinicia però el restaurant En servei no s’obre, el servidor mostra una pàgina pròpia. Tria-hi **Torna a Preparació** i introdueix la contrasenya d’un administrador. Un cop obert el restaurant En servei, no hi ha marxa enrere.
+Si el servidor es reinicia però el restaurant En servei no s’obre, el servidor mostra una pàgina pròpia. Si ofereix **Torna a Preparació**, tria-ho i introdueix la contrasenya d’un administrador. Si diu que el canvi entre Preparació i En servei no ha acabat, tria **Torna-ho a provar**. Un cop obert el restaurant En servei, no hi ha marxa enrere.
 
 ## Passa a En servei en un altre servidor {#another-box}
 

@@ -52,7 +52,7 @@ Non se perde nada de Preparación, e a páxina di por que fallou se o servidor o
 
 Se a Axencia Tributaria rexeitou o teu certificado e cres que agora o aceptaría, escolle **Valida o certificado**, a carón do certificado na páxina **Pasa a En servizo**, para preguntarlle de novo.
 
-Se o servidor se reinicia pero o restaurante En servizo non se abre, o servidor amosa unha páxina propia. Escolle nela **Volve a Preparación** e introduce o contrasinal dun administrador. Unha vez aberto o restaurante En servizo, non hai volta atrás.
+Se o servidor se reinicia pero o restaurante En servizo non se abre, o servidor amosa unha páxina propia. Se ofrece **Volve a Preparación**, escólleo e introduce o contrasinal dun administrador. Se di que o cambio entre Preparación e En servizo non rematou, escolle **Téntao de novo**. Unha vez aberto o restaurante En servizo, non hai volta atrás.
 
 ## Pasa a En servizo noutro servidor {#another-box}
 

@@ -9,7 +9,7 @@ Abre **Vender** para comprobar as vendas, os envíos á Axencia Tributaria, as i
 
 ## Abre a páxina {#open}
 
-Na pantalla do servidor, o panel mostra **Abrir no teléfono** cando gardas ou escolles un ficheiro ou imprimes desde o navegador. Conecta o teléfono á mesma rede, escanea o código, inicia sesión e repite a acción no teléfono. Para abrir unha ligazón externa, abonda con escanear o código. As impresoras de Waitron seguen imprimindo coma sempre.
+Na pantalla do servidor, o panel mostra **Abrir no teléfono** cando gardas ou escolles un ficheiro, imprimes desde o navegador ou escolles **Pasa a En servizo**. Conecta o teléfono á mesma rede, escanea o código, inicia sesión e repite a acción no teléfono. Para abrir unha ligazón externa, abonda con escanear o código. As impresoras de Waitron seguen imprimindo coma sempre.
 
 Na pantalla do servidor só podes ver e gardar un informe de problema novo se iniciaches sesión, tes conexión e podes gardar informes. Non podes descargalo alí.
 

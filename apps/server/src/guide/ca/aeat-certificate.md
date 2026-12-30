@@ -51,7 +51,7 @@ Tria el fitxer, introdueix la contrasenya i prem **Continua**. Revisa el nom o r
 En un servidor de preparació pots instal·lar-lo quan vulguis. Les vendes de pràctica no s’envien
 mai a l’Agència Tributària.
 
-En un servidor de preparació, **Canvia** i **Substitueix el certificat**, a la [pàgina Passa a En servei](going-live.md#before-you-start), obren la mateixa finestra, on tries el fitxer.
+En un servidor de preparació, **Canvia** i **Substitueix el certificat**, a la [pàgina Passa a En servei](going-live.md#before-you-start), obren la mateixa finestra.
 
 Si després d’instal·lar-lo no es carreguen les dades del certificat, tria **Torna-ho a provar** per
 llegir el certificat desat sense haver de tornar a instal·lar-lo.
@@ -59,7 +59,7 @@ llegir el certificat desat sense haver de tornar a instal·lar-lo.
 Si en substituir el certificat l’AEAT respon amb un error o la comprovació falla de manera
 inesperada, el certificat actual continua instal·lat. Prem **Torna a validar** per repetir la comprovació o **Enrere** per triar un altre fitxer o sortir amb **Cancel·la**.
 
-Si la fitxa indica que l’AEAT no ha acceptat el certificat, els registres fiscals queden
+Un cop En servei, si la fitxa indica que l’AEAT no ha acceptat el certificat, els registres fiscals queden
 pendents. Instal·la un certificat nou.
 
 ## Valida el certificat instal·lat {#validate}

@@ -52,7 +52,7 @@ No se pierde nada de Preparación, y la página dice por qué ha fallado si el s
 
 Si Hacienda ha rechazado tu certificado y crees que ahora lo aceptaría, elige **Validar certificado**, junto al certificado en la página **Pasar a En vivo**, para volver a preguntarle.
 
-Si el servidor se reinicia pero el restaurante En vivo no se abre, el servidor muestra una página propia. Elige en ella **Volver a Preparación** e introduce la contraseña de un administrador. Una vez abierto el restaurante En vivo, no hay vuelta atrás.
+Si el servidor se reinicia pero el restaurante En vivo no se abre, el servidor muestra una página propia. Si ofrece **Volver a Preparación**, elígelo e introduce la contraseña de un administrador. Si dice que el cambio entre Preparación y En vivo no terminó, elige **Reintentar**. Una vez abierto el restaurante En vivo, no hay vuelta atrás.
 
 ## Pasar a En vivo en otro servidor {#another-box}
 

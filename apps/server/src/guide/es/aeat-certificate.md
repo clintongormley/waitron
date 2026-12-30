@@ -46,14 +46,14 @@ Elige el archivo, introduce la contraseña y pulsa **Continuar**. Revisa la raz�
 
 En un servidor de preparación puedes instalarlo cuando quieras; las ventas de práctica nunca se envían a la AEAT.
 
-En un servidor de preparación, **Cambiar** y **Sustituir certificado**, en la [página Pasar a En vivo](going-live.md#before-you-start), abren la misma ventana, donde eliges el archivo.
+En un servidor de preparación, **Cambiar** y **Sustituir certificado**, en la [página Pasar a En vivo](going-live.md#before-you-start), abren la misma ventana.
 
 Si no se cargan los datos del certificado tras instalarlo, pulsa **Reintentar** para consultar el certificado guardado sin volver a instalarlo.
 
 Si al sustituir un certificado la AEAT responde con un error o la comprobación falla de forma
 inesperada, el certificado actual sigue instalado. Pulsa **Validar de nuevo** para repetir la comprobación o **Volver** para elegir otro archivo o salir con **Cancelar**.
 
-Si la ficha del certificado dice que la AEAT no aceptó el certificado, los registros fiscales
+Una vez En vivo, si la ficha del certificado dice que la AEAT no aceptó el certificado, los registros fiscales
 esperan. Instala un certificado nuevo.
 
 ## Valida el certificado instalado {#validate}

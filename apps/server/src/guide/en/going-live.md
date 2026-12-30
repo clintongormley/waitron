@@ -52,7 +52,7 @@ Nothing from Preparation is lost, and the page says why if the box knows. Choose
 
 If the tax agency refused your certificate and you think it would accept it now, choose **Validate certificate**, beside it on the **Go live** page, to ask again.
 
-If the box restarts but the live restaurant does not open, the box shows a page of its own. Choose **Go back to Preparation** there and enter an administrator’s password. Once the live restaurant has opened, there is no way back.
+If the box restarts but the live restaurant does not open, the box shows a page of its own. If it offers **Go back to Preparation**, choose it and enter an administrator’s password. If it says that the change between Preparation and Live did not finish, choose **Try again**. Once the live restaurant has opened, there is no way back.
 
 ## Go live on another box {#another-box}
 
@@ -61,7 +61,7 @@ Use this way if the real restaurant will run on a different machine. You export 
 Have these ready:
 
 - An empty box. If you have only one box, you can [reset it](servers.md#reset-this-box) after you download the export. Its practice data is then gone, and its tills stop until you pair them again.
-- The tax agency certificate file and its passphrase. See [Choose a certificate that setup can use](aeat-certificate.md).
+- The tax agency certificate file and its password. See [Choose a certificate that setup can use](aeat-certificate.md).
 - If you use your own mail server, have its name, username and password ready. The export does not carry them. See [Set up a mail server](email.md#set-up).
 
 Before you go on, keep a full backup of the Preparation box and its [recovery pack](backups.md#recovery-pack) somewhere else. With both, you can [restore the backup](backup-recovery.md#source) on an empty box and start again.

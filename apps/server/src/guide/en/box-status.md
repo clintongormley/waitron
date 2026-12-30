@@ -9,7 +9,7 @@ Open **Selling** to check sales, filing, printers and card readers. Choose **Box
 
 ## Open the page {#open}
 
-On the box’s own screen, the dashboard shows **Open on your phone** when you save or choose a file or print from the browser. Connect your phone to the same network, scan the code, sign in and repeat the action on your phone. For an outside link, just scan the code. Waitron printers still print as usual.
+On the box’s own screen, the dashboard shows **Open on your phone** when you save or choose a file, print from the browser or choose **Go live**. Connect your phone to the same network, scan the code, sign in and repeat the action on your phone. For an outside link, just scan the code. Waitron printers still print as usual.
 
 On the box’s own screen you can preview and save a new problem report only when signed in, online and able to save reports. You cannot download it there.
 
