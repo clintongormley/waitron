@@ -64,6 +64,13 @@ export const venueEn = {
 
   "venue.label.country": "Country",
   "venue.label.tax_id": "Tax ID",
+  "venue.label.shared_tax_id": "Another venue uses this same tax ID",
+  "venue.hint.shared_tax_id":
+    "Each venue's invoices must start differently. Cannot be changed once live.",
+  "venue.label.invoice_prefix": "Invoice numbers start with",
+  "venue.hint.invoice_prefix": "Up to 6 letters or digits, e.g. B2",
+  "venue.error.invoice_prefix_character": "“{character}” is not a letter from A to Z or a digit.",
+  "venue.error.invoice_prefix_long": "This is longer than 6 characters.",
   "venue.label.legal_name": "Legal name",
   "venue.label.taxpayer_domicile": "Registered business address",
   "venue.label.registered_same": "Same as the venue's address",
@@ -317,6 +324,14 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
 
   "venue.label.country": "País",
   "venue.label.tax_id": "Número de identificación fiscal",
+  "venue.label.shared_tax_id": "Otro local usa este mismo NIF",
+  "venue.hint.shared_tax_id":
+    "Las facturas de cada local deben empezar distinto. En\u00a0vivo ya no se puede cambiar.",
+  "venue.label.invoice_prefix": "Tus facturas empiezan por",
+  "venue.hint.invoice_prefix": "Hasta 6 letras o cifras, p. ej., B2",
+  "venue.error.invoice_prefix_character":
+    "«{character}» no es una letra de la A a la Z ni una cifra.",
+  "venue.error.invoice_prefix_long": "Tiene más de 6 caracteres.",
   "venue.label.legal_name": "Razón social",
   "venue.label.taxpayer_domicile": "Domicilio fiscal del negocio",
   "venue.label.registered_same": "Igual que la dirección del local",
@@ -573,6 +588,14 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
 
   "venue.label.country": "País",
   "venue.label.tax_id": "Número d’identificació fiscal",
+  "venue.label.shared_tax_id": "Un altre local fa servir aquest mateix NIF",
+  "venue.hint.shared_tax_id":
+    "Les factures de cada local han de començar diferent. En\u00a0servei ja no es pot canviar.",
+  "venue.label.invoice_prefix": "Les teves factures comencen per",
+  "venue.hint.invoice_prefix": "Fins a 6 lletres o xifres, p. ex., B2",
+  "venue.error.invoice_prefix_character":
+    "«{character}» no és una lletra de la A a la Z ni una xifra.",
+  "venue.error.invoice_prefix_long": "Té més de 6 caràcters.",
   "venue.label.legal_name": "Nom legal",
   "venue.label.taxpayer_domicile": "Domicili fiscal del negoci",
   "venue.label.registered_same": "Fes servir l’adreça del local",
@@ -777,6 +800,8 @@ export const venueValencia = {
     "El certificat d’este servidor de correu no és de confiança i Waitron no li enviarà la teua contrasenya.",
   "email.test_refused":
     "Waitron no ha pogut confirmar que el servidor de correu haja acceptat el missatge de prova.",
+  "venue.label.shared_tax_id": "Un altre local fa servir este mateix NIF",
+  "venue.label.invoice_prefix": "Les teues factures comencen per",
   "venue.staff_language.en": "Anglés",
   "venue.hint.postal_code": "Servix per a suggerir la província",
   "venue.help.day_cutover":
