@@ -401,7 +401,7 @@ export class TillCounterFloor extends LitElement {
         ${this.#pauseMenu()}</wt-top-bar
       >
       <div class="list" ?data-offline=${this.ordersUnreachable}>
-        ${transferJobs(this.incomingTransfers, this.#clock.now, this.zoneId, this.ordersUnreachable)}
+        ${transferJobs(this.incomingTransfers, Date.now(), this.zoneId, this.ordersUnreachable)}
         ${showWaiting ? firstReadNotice("waiting", undefined, true) : nothing}
         ${showShapes ? html`<div class="first-content-read">${listReadShapes()}</div>` : nothing}
         <till-counter-sections

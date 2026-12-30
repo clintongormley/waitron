@@ -6622,7 +6622,7 @@ export class TillApp extends TillStartup {
                           .waiterFloat=${signingIn ? undefined : { api: this.api, session: this.#operatorSession, canMove: this.#mayOpenDrawer }}
                           .transferAvailable=${transfers !== undefined}
                           @open-transfers=${this.#transfers.open}
-                          .transferCount=${this.#transfers.incoming?.length}
+                          .transferCount=${this.#transfers.jobs?.length}
                           .loadLocales=${this.#languages.loadLocales}
                           @screen-select=${this.#selectScreen}
                         >

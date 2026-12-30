@@ -119,18 +119,18 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   });
   Object.assign(el, { incomingTransfers: [pendingTransfer] });
   const root = el.shadowRoot!;
-  const job = page.getByRole("button", { name: "Incoming tab transfer 2 min ago", exact: true });
+  const job = page.getByRole("button", { name: "Incoming tab transfer · 2 min", exact: true });
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   const map = root.querySelector<HTMLElement>("[data-floor-map]")!;
   const row = job.element().closest("li")!;
-  map.style.color = "var(--wt-color-table-seated)";
+  expect(row.getBoundingClientRect().width).toBeCloseTo(el.getBoundingClientRect().width);
+  map.style.color = "var(--wt-color-warning)";
   expect(getComputedStyle(row).borderInlineStartColor).toBe(getComputedStyle(map).color);
-  map.style.color = "var(--wt-color-text-muted)";
   expect(getComputedStyle(row.querySelector(".floor-job-time")!).color).toBe(
     getComputedStyle(map).color,
   );
   expect(map.getBoundingClientRect().top - row.getBoundingClientRect().bottom).toBeCloseTo(12);
-  expect(getComputedStyle(row).borderRadius).toBe(getComputedStyle(map).borderRadius);
+  expect(getComputedStyle(row).borderRadius).toBe("0px");
   el.allZones = true;
   await el.updateComplete;
   await expect.element(job, { timeout: 2000 }).toBeVisible();
@@ -144,8 +144,8 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   const mapped = el.tables;
   el.tables = mapped.map((table) => ({ ...table, today: null }));
   await el.updateComplete;
-  expect(job.element().closest("ul")?.previousElementSibling?.textContent?.trim()).toBe("Jobs");
-  expect(root.querySelector('[data-job="ready"]')!.compareDocumentPosition(job.element())).toBe(
+  expect(job.element().closest("ul")?.classList.contains("floor-job-rows")).toBe(true);
+  expect(job.element().compareDocumentPosition(root.querySelector('[data-job="ready"]')!)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
   await page.viewport(844, 390);
@@ -155,7 +155,7 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   expect(job.element().closest("[data-floor-job-list]")).not.toBeNull();
 });
 
-it("keeps the elapsed time beside the first line of a long transfer invitation", async () => {
+it("wraps a long department name with the age after it", async () => {
   await pageAt(390, 844);
   try {
     const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
@@ -177,18 +177,19 @@ it("keeps the elapsed time beside the first line of a long transfer invitation",
       },
     ];
     await el.updateComplete;
-    const title = el.shadowRoot!.querySelector("[data-transfer-job] .floor-job-title")!;
+    const title = el.shadowRoot!.querySelector("[data-transfer-job] .floor-job-words")!;
     const age = title.querySelector(".floor-job-time")!;
-    expect(age.textContent).toBe("2 min ago");
+    expect(age.textContent).toBe("2 min");
+    expect(title.textContent).toContain("Move request from Terrace");
     const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
     const range = document.createRange();
     range.selectNodeContents(heading);
     const lines = range.getClientRects();
     expect(lines.length).toBeGreaterThan(1);
-    const firstLine = lines[0]!;
+    const lastLine = lines[lines.length - 1]!;
     const ageBounds = age.getBoundingClientRect();
-    expect(Math.abs(ageBounds.bottom - firstLine.bottom)).toBeLessThan(5);
-    expect(ageBounds.left).toBeGreaterThan(firstLine.right);
+    expect(ageBounds.bottom).toBeGreaterThanOrEqual(lastLine.bottom - 5);
+    expect(ageBounds.right).toBeLessThanOrEqual(390);
   } finally {
     cleanupWidgets();
     await resetPage();
@@ -307,7 +308,7 @@ it("ticks a transfer's wait even when there are no table jobs", async () => {
       incomingTransfers: [pendingTransfer],
     });
     const title = () =>
-      el.shadowRoot!.querySelector(".transfer-jobs .floor-job-title")!.textContent;
+      el.shadowRoot!.querySelector("[data-transfer-job] .floor-job-words")!.textContent;
     expect(title()).toContain("1 min");
     await vi.advanceTimersByTimeAsync(1_000);
     await el.updateComplete;

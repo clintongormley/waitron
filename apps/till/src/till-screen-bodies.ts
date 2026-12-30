@@ -102,7 +102,7 @@ export class TillScreenBodies {
   };
 
   #tabBody(tab: BuiltInScreen): TemplateResult | typeof nothing {
-    const transfers = this.options.transfers().incoming;
+    const transfers = this.options.transfers().jobs;
     if (tab === "counter") {
       const bill = this.options.placement.menuOffers.currentCounterSetMenuBill;
       const copies = this.options.placement.menuOffers.counterOffers.ordering(bill);

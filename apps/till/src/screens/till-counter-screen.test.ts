@@ -129,6 +129,34 @@ const waitingOrder = {
   movableDishes: [],
 };
 
+it("shows three minutes on Counter when the reminder arrives between ticks", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const { el } = await mount({ counterFloor: true, selectedServiceZoneId: "zone-counter" });
+    const createdAt = new Date(Date.now() - 175_000).toISOString();
+    vi.setSystemTime(Date.now() + 5000);
+    const reminder = {
+      ...pendingTransfer,
+      createdAt,
+      reminder: true,
+      summary: {
+        orderNumber: 11,
+        tabLabel: "Marta",
+        sourceDepartmentName: "Bar",
+        destinationDepartmentName: "Restaurant",
+      },
+    };
+    el.incomingTransfers = [reminder];
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("till-counter-floor")!.updateComplete;
+    expect(floor(el).querySelector("[data-transfer-job]")?.textContent).toContain(
+      "Restaurant has not answered · 3 min",
+    );
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("dims an incoming transfer and ignores its taps until the box answers", async () => {
   const { el } = await mount({
     counterFloor: true,
@@ -154,9 +182,9 @@ it("dims an incoming transfer and ignores its taps until the box answers", async
 });
 
 it.each([
-  ["Lunch", undefined, "Lunch"],
-  [null, undefined, "Tab 12"],
-  ["Alex", "Patio today", "Patio today · Alex"],
+  ["Lunch", undefined, "No. 12 · Lunch"],
+  [null, undefined, "No. 12"],
+  ["Alex", "Patio today", "No. 12 · Patio today · Alex"],
 ])(
   "shows the incoming bill (%s) above the list and the New order foot",
   async (tabLabel, tableLabel, bill) => {
@@ -179,19 +207,16 @@ it.each([
       ],
     });
     host.style.inlineSize = "390px";
-    const job = page.getByRole("button", { name: /from Terrace bar.* 2 min/ });
+    const job = page.getByRole("button", { name: /Move request from Terrace bar.* 2 min/ });
     await expect.element(job, { timeout: 2000 }).toBeVisible();
-    const title = job.element().querySelector(".floor-job-title")!;
-    const heading = document.createTreeWalker(title, NodeFilter.SHOW_TEXT).nextNode()!;
-    const text = document.createRange();
-    text.selectNodeContents(heading);
-    const firstLine = text.getClientRects()[0]!;
-    expect(title.getBoundingClientRect().height).toBeGreaterThan(firstLine.height * 1.5);
-    const chevron = job.element().querySelector("wt-icon")!.getBoundingClientRect();
-    expect
-      .soft(Math.abs(chevron.top + chevron.height / 2 - (firstLine.top + firstLine.height / 2)))
-      .toBeLessThan(1.5);
-    expect(job.element().querySelector("strong")?.textContent).toBe(bill);
+    const words = job.element().querySelector(".floor-job-words")!;
+    expect(words.getBoundingClientRect().height).toBeGreaterThan(
+      words.querySelector(".floor-job-time")!.getBoundingClientRect().height * 1.5,
+    );
+    expect(job.element().querySelector("wt-icon")).toBeNull();
+    expect(
+      job.element().querySelector(".floor-job-name")?.textContent?.replaceAll("\u00a0", " "),
+    ).toBe(bill);
     expect(job.element().compareDocumentPosition(waitingList(el))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );

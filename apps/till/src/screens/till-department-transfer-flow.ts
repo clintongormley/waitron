@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { ServiceZoneSummary } from "../api/menu-api.js";
@@ -19,6 +20,8 @@ function sourceRequests(snapshot?: TransferSnapshot) {
     [...(snapshot?.sent ?? []), ...(snapshot?.selected ?? [])].map((row) => [row.id, row]),
   );
 }
+
+const REMINDER_MS = 3 * 60_000;
 
 type PaidSource = { paidId: string; label: string };
 
@@ -64,6 +67,8 @@ export class TillDepartmentTransferFlow {
     this.#monitor = undefined;
     this.#api = undefined;
     if (this.snapshot !== undefined || this.#queue !== false) this.#options.host.requestUpdate();
+    clearTimeout(this.#reminder);
+    this.jobs = undefined;
     this.snapshot = undefined;
     this.#queue = false;
   }
@@ -82,7 +87,7 @@ export class TillDepartmentTransferFlow {
         const previous = this.snapshot;
         const next = monitor.snapshot;
         this.snapshot = next;
-        this.#options.host.requestUpdate();
+        this.#updateJobs();
         if (!this.#signedIn || !monitor.running) return;
         const prior = sourceRequests(previous);
         const accepted = [...sourceRequests(next).values()].filter(
@@ -152,9 +157,27 @@ export class TillDepartmentTransferFlow {
     await this.#options.counterListRefresh.refreshAfterTransfer(replaced);
   }
 
-  get incoming() {
-    return this.snapshot?.receivingAllowed === true ? this.snapshot.incoming : undefined;
+  #reminder?: ReturnType<typeof setTimeout>;
+  jobs?: (DepartmentTransfer & { reminder?: boolean })[];
+
+  #updateJobs() {
+    clearTimeout(this.#reminder);
+    const now = Date.now();
+    const jobs: NonNullable<typeof this.jobs> = this.snapshot?.receivingAllowed
+      ? [...this.snapshot.incoming]
+      : [];
+    let next = Infinity;
+    for (const row of this.snapshot?.sent ?? []) {
+      if (row.status !== "pending") continue;
+      const due = Date.parse(row.createdAt) + REMINDER_MS;
+      if (due <= now) jobs.push({ ...row, reminder: true });
+      else if (due < next) next = due;
+    }
+    this.jobs = jobs.length || this.snapshot?.receivingAllowed ? jobs : undefined;
+    if (Number.isFinite(next)) this.#reminder = setTimeout(() => this.#updateJobs(), next - now);
+    this.#options.host.requestUpdate();
   }
+
   readonly open = (event: CustomEvent<TransferEntry | PaidSource | null>) => {
     this.#queue = event.detail ?? true;
     this.#options.host.requestUpdate();

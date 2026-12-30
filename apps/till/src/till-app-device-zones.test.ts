@@ -1,3 +1,4 @@
+import { pendingTransfer } from "../test/department-transfer.js";
 import { doneness } from "../test/dish-options.js";
 import { bill as lunchBill, daily } from "../test/set-menu-widgets.js";
 import { asPage } from "../test/page-layout.js";
@@ -6823,6 +6824,57 @@ describe("a handheld's zones", () => {
   const acceptZones = (el: TillApp) =>
     el.shadowRoot!.querySelector("till-department-transfers")!.serviceZones.map((zone) => zone.id);
 
+  it("counts a sent request after three minutes without another read and removes it on withdrawal", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+    try {
+      const stream = liveReadFixture();
+      const request = {
+        ...pendingTransfer,
+        id: "sent-1",
+        createdAt: new Date(Date.now() - 175_000).toISOString(),
+        summary: {
+          orderNumber: 11,
+          tabLabel: "Marta",
+          sourceDepartmentName: "Bar",
+          destinationDepartmentName: "Restaurant",
+        },
+      };
+      const sent = vi.fn(async () => ({ requests: [request] }));
+      const { el } = await mountHandheld(
+        selection(["garden"], "garden"),
+        "phone-portrait",
+        {
+          ...transferApi,
+          listIncomingDepartmentTransfers: vi.fn(async () => ({
+            receiving: true,
+            count: 1,
+            requests: [pendingTransfer],
+          })),
+          listDepartmentSentTransfers: sent,
+          readLiveEvents: stream.read,
+        },
+        ["payment.take"],
+      );
+      await vi.waitFor(() => expect(shell(el).transferCount).toBe(1));
+      const reminder = () => floor(el)!.shadowRoot!.querySelector("[data-transfer-job=sent-1]");
+      const reads = sent.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(Date.parse(request.createdAt) + 179_999 - Date.now());
+      expect(shell(el).transferCount).toBe(1);
+      expect(reminder()).toBeNull();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sent).toHaveBeenCalledTimes(reads);
+      expect(shell(el).transferCount).toBe(2);
+      expect(reminder()?.textContent).toContain("Restaurant has not answered");
+      expect(reminder()?.textContent).toContain("Marta");
+      sent.mockResolvedValue({ requests: [{ ...request, status: "withdrawn" }] });
+      stream.event("change", JSON.stringify([{ type: "department_transfer_requests" }]));
+      await vi.waitFor(() => expect(shell(el).transferCount).toBe(1));
+      expect(reminder()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   const transferStates = [
     "empty",
     "outgoing",
@@ -6930,7 +6982,10 @@ describe("a handheld's zones", () => {
         await vi.waitFor(() => expect(sent).toHaveBeenCalled());
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
         await slidIn(actionSheetPart(menu.shadowRoot!));
-        const entry = page.getByRole("button", { name: "Department transfers", exact: true });
+        const entry = page.getByRole("button", {
+          name: state === "outgoing" ? "Department transfers 1" : "Department transfers",
+          exact: true,
+        });
         await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
         await entry.click();
         const transfers = el.shadowRoot!.querySelector("till-department-transfers")!;
