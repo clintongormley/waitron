@@ -1,3 +1,4 @@
+import { rotaChoice } from "./rota-choice.js";
 import { staffingLink } from "./staffing-link.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -74,11 +75,24 @@ export class RotaScreen extends LitElement {
     return this.renderRoot.querySelector<RotaView>("staffing-rota")?.blocksNavigation() ?? false;
   }
 
+  private get linkParams() {
+    const area = this.url.read("area");
+    const by = this.url.read("by");
+    const params: Record<string, string> = {};
+    if (area) params.area = area;
+    if (by) params.by = by;
+    return params;
+  }
+
+  private get choice() {
+    return rotaChoice(this.url.read("area"), this.url.read("by"));
+  }
+
   private readonly openShift = async (id: string, week: string, area: string) => {
     this.refusal = "";
     await this.editHistory.writeStep(
       id,
-      { view: "week", week, area, month: null },
+      { view: "week", week, area, by: this.choice.by, month: null },
       { start: true },
     );
     this.requestUpdate();
@@ -176,13 +190,20 @@ export class RotaScreen extends LitElement {
     const current = new URL(navigationGuardFor(window)?.href ?? location.href);
     const replace = options?.replace ?? false;
     const painterOpen = this.url.read("painter") !== null;
-    const area = this.url.read("area");
+    const by = this.url.read("by");
     const origin =
       painterOpen && !current.searchParams.has("back")
-        ? new URL(rotaPath("month", { month: this.shownMonth, ...(area ? { area } : {}) }), current)
+        ? new URL(rotaPath("month", { month: this.shownMonth, ...this.linkParams }), current)
         : current;
     if (view === "rota" && this.canWeek) {
-      this.write(rotaPath("week", params), replace);
+      this.write(
+        rotaPath("week", {
+          ...params,
+          area: params.area ?? "everyone",
+          by: params.by ?? this.choice.by,
+        }),
+        replace,
+      );
     } else if (view === "staffing" && this.canMonth) {
       if (
         painterOpen &&
@@ -191,7 +212,7 @@ export class RotaScreen extends LitElement {
         closeLinkedPainter(current, (destination) => this.write(destination, true))
       )
         return;
-      const destination = new URL(rotaPath("month", params), current);
+      const destination = new URL(rotaPath("month", { ...params, ...(by ? { by } : {}) }), current);
       this.write(params.painter ? keepPainterOrigin(destination, origin) : destination, replace);
     } else if (this.canMonth && (view === "season" || view === "special-day")) {
       const path =
@@ -245,7 +266,7 @@ export class RotaScreen extends LitElement {
         : view === "week" && area === "all"
           ? "everyone"
           : area;
-    const params: Record<string, string> = chosen === null ? {} : { area: chosen };
+    const params: Record<string, string> = { area: chosen ?? "everyone", by: this.choice.by };
     if (view === "month") {
       const week = this.shownWeek;
       this.write(rotaPath("month", { month: week.slice(0, 7), week, ...params }));
@@ -268,7 +289,7 @@ export class RotaScreen extends LitElement {
     const month = this.shownMonth;
     const week = this.shownWeek;
     const area = this.url.read("area");
-    const params: Record<string, string> = area === null ? {} : { area };
+    const params = this.linkParams;
     const painter = this.url.read("painter");
     const season = this.url.read("season");
     const special = this.url.read("special-day");
@@ -298,7 +319,7 @@ export class RotaScreen extends LitElement {
                 @wt-change=${(event: CustomEvent<{ value: RotaViewName }>) => {
                   (event.currentTarget as HTMLElementTagNameMap["wt-segmented-control"]).value =
                     view;
-                  this.switchView(event.detail.value, area);
+                  this.switchView(event.detail.value, view === "week" ? this.choice.area : area);
                 }}
               ></wt-segmented-control>`
             : nothing
@@ -325,6 +346,7 @@ export class RotaScreen extends LitElement {
           ? html`<staffing-rota
               .api=${this.api}
               .week=${week}
+              .layout=${this.choice.by}
               .linkedShift=${validWeek(this.url.read("week")) ? this.url.read("shift") : null}
               .refuseShift=${this.refuseShift}
               .moveShiftLink=${(area: string) => {
@@ -338,7 +360,7 @@ export class RotaScreen extends LitElement {
               .today=${this.todayDate}
               .canOpenUsers=${this.canMonth}
               .openSetupPage=${(page: string) => this.write(page)}
-              .params=${params}
+              .params=${{ area: this.choice.area }}
               .canWrite=${this.canWeek}
               .canWriteStaffing=${this.canMonth && this.canWeek}
               .canOpenStaffing=${this.canMonth}

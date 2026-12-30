@@ -36,6 +36,7 @@ import {
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { rotaTitleCandidates, rotaWeekTitle } from "./rota-date-title.js";
+import { layoutSwitch, rememberChoice } from "./rota-choice.js";
 import { areaOptions } from "./area-options.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { OmittedShift, RotaWeek } from "../staffing-types.js";
@@ -44,6 +45,7 @@ import {
   EVERYONE,
   attentionTargets,
   layoutFor,
+  peopleShown,
   type Layout,
   chosenShow,
   hasStaffing,
@@ -191,8 +193,13 @@ export class RotaView extends LitElement {
         flex: 1 1 0;
         min-width: 0;
       }
+      .head wt-segmented-control {
+        flex: none;
+      }
+      .phone wt-combobox {
+        flex: 1 1 calc(var(--wt-tap-min) * 4);
+      }
       .phone .strip,
-      .phone wt-combobox,
       .phone .end {
         flex-basis: 100%;
       }
@@ -416,7 +423,12 @@ export class RotaView extends LitElement {
     const loose = read.days.find((day) => day.notInSlot.some((n) => n.shiftId === id));
     this.day = loose?.businessDay ?? shift.businessDay;
     const show = this.#showOf(read);
-    if (!loose && show.kind === "area" && show.key === this.params.area) {
+    if (
+      !loose &&
+      this.layout !== "person" &&
+      show.kind === "area" &&
+      show.key === this.params.area
+    ) {
       const area = shift.area ? areaKey(shift.area) : EVERYONE;
       if (area !== show.key) this.moveShiftLink(area);
     }
@@ -433,7 +445,7 @@ export class RotaView extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>) {
     if (changed.has("narrow")) this.#swipe.stop();
-    if ((this.params.area ?? "") !== this.#area) {
+    if (changed.has("layout") || (this.params.area ?? "") !== this.#area) {
       this.#area = this.params.area ?? "";
       this.picked = undefined;
       this.openDay = undefined;
@@ -660,8 +672,16 @@ export class RotaView extends LitElement {
     )
       shown.shadowRoot!.querySelector<HTMLElement>(selector)?.focus();
   }
+  #choose(area: string, by: Layout) {
+    rememberChoice({ area, by });
+    this.open("rota", { week: this.week, area, by });
+  }
   #go(week: string, area = this.params.area) {
-    this.open("rota", { week, ...(area ? { area } : {}) });
+    this.open("rota", {
+      week,
+      ...(area ? { area } : {}),
+      ...(this.layout ? { by: this.layout } : {}),
+    });
   }
   /** A week arrow: the phone keeps its weekday in the week it moves to. */
   #stepWeek(days: number) {
@@ -813,7 +833,9 @@ export class RotaView extends LitElement {
   }
   /** The Show of `read`, the same object until the read or the area asked for changes. */
   #showOf(read: RotaWeek): Show {
-    const asked = this.params.area;
+    const area = this.params.area;
+    const asked =
+      area && read.areas.some((a) => areaKey(a.area) === area) ? area : area ? EVERYONE : undefined;
     if (this.#shown?.read !== read || this.#shown.asked !== asked)
       this.#shown = { read, asked, show: chosenShow(read, asked) };
     return this.#shown.show;
@@ -850,9 +872,10 @@ export class RotaView extends LitElement {
     }
     if (grid.focusTarget(next)) this.#stepped[kind] = next;
   }
-  #labour() {
+  #labour(read: RotaWeek, show: Show) {
     if (!this.warnings?.ruleset) return nothing;
-    const count = this.warnings.breaches.length;
+    const ids = new Set(peopleShown(read, show).map((p) => p.personId));
+    const count = this.warnings.breaches.filter((b) => ids.has(b.personId)).length;
     return html`<span class="labour" role="status" data-test="labour-count"
       ><span aria-hidden="true">⚠</span>
       ${count === 1 ? t("staffing.rota.labour_one") : tf("staffing.rota.labour_count", { count: String(count) })}</span
@@ -1046,8 +1069,9 @@ export class RotaView extends LitElement {
                   search="never"
                   .value=${show!.kind === "area" ? show!.key : EVERYONE}
                   .options=${[{ value: EVERYONE, fixed: true, label: t("staffing.rota.everyone") }, ...areaOptions(read.areas)]}
-                  @wt-change=${(e: CustomEvent<{ value: string }>) => this.#go(this.week, e.detail.value)}
+                  @wt-change=${(e: CustomEvent<{ value: string }>) => this.#choose(e.detail.value, this.layout ?? layoutFor(show!))}
                 ></wt-combobox>
+                ${setup ? nothing : layoutSwitch(this.layout ?? layoutFor(show!), (by) => this.#choose(show!.kind === "area" ? show!.key : EVERYONE, by))}
                 ${
                   setup
                     ? nothing
@@ -1063,7 +1087,7 @@ export class RotaView extends LitElement {
                             : nothing
                         }
                         <span class="attention" data-test="attention">${attention!.body}</span>
-                        ${this.#labour()} ${this.narrow ? nothing : action}
+                        ${this.#labour(read, show!)} ${this.narrow ? nothing : action}
                       </div>`
                 }`
             : nothing
@@ -1088,7 +1112,7 @@ export class RotaView extends LitElement {
                 ? (target, variant) =>
                     staffingLink(
                       {
-                        ...this.params,
+                        ...(this.params.area === EVERYONE ? {} : this.params),
                         month: this.week.slice(0, 7),
                         painter: target.painter,
                         [target.painter]: target.id,

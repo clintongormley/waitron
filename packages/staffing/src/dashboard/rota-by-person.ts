@@ -37,7 +37,7 @@ export class RotaByPerson extends LitElement {
       data-test="grid-scroll"
       tabindex="0"
       role="region"
-      aria-label=${t("staffing.rota.everyone")}
+      aria-label=${this.show.kind === "area" ? this.show.name : t("staffing.rota.everyone")}
     >
       <table>
         <thead>
@@ -47,16 +47,14 @@ export class RotaByPerson extends LitElement {
           </tr>
         </thead>
         <tbody>
-          ${peopleInOrder(this.week).map(
+          ${peopleInOrder(this.week, this.show).map(
             (p) =>
               html`<tr data-person=${p.personId}>
                 <th
                   scope="row"
                   ?data-over-contract=${p.contractedMinutes !== null && p.plannedMinutes > p.contractedMinutes}
                 >
-                  ${p.name}<small
-                    >${p.staffRoleIds.map((id) => this.week.staffRoles.find((r) => r.id === id)?.name).join(", ")}</small
-                  ><small class="hours">${hours(p)}</small
+                  ${p.name}<small class="hours">${hours(p)}</small
                   >${warnings(weekBreaches(this.breaches, p.personId))}
                 </th>
                 ${this.week.days.map((day) => {

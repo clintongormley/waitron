@@ -103,13 +103,14 @@ function shiftLink(
   content: TemplateResult,
   kind?: string,
   slot?: string,
+  by = "role",
 ) {
   const area = host.show?.kind === "area" ? host.show.key : EVERYONE;
   return itemEditLink({
     test: "edit-shift",
     className: "card",
     data: { shift, kind, slot },
-    href: rotaPath("week", { week: host.week.week, area, shift }),
+    href: rotaPath("week", { week: host.week.week, area, by, shift }),
     disabled: false,
     content,
     open: () => emit(host, "edit-shift", { shiftId: shift }),
@@ -239,7 +240,14 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
     ${shiftNotes(week, shift.shiftId)} ${warnings(shiftBreaches(host.breaches, shift.shiftId))}`;
   const kind = over ? "over" : uncovered.length > 0 ? "partly_uncovered" : nothing;
   return host.editable
-    ? shiftLink(host, shift.shiftId, content, kind === nothing ? undefined : kind)
+    ? shiftLink(
+        host,
+        shift.shiftId,
+        content,
+        kind === nothing ? undefined : kind,
+        undefined,
+        "person",
+      )
     : html`<div class="card" data-shift=${shift.shiftId} data-kind=${kind}>${content}</div>`;
 }
 

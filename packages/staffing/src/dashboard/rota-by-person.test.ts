@@ -83,7 +83,7 @@ describe("the Rota by person", () => {
   it("lists each person with staff roles, contract hours, shifts and business-day overflow", async () => {
     const { root } = await mount();
     expect([...root.querySelectorAll("th[scope=row]")].map((e) => e.textContent)).toHaveLength(5);
-    expect(root.querySelector("[data-person=ana]")!.textContent).toContain("Head chef");
+    expect(root.querySelector("[data-person=ana] th")!.textContent).not.toContain("Head chef");
     expect(root.querySelector("[data-person=joan]")!.textContent).toContain("41 h / 40 h");
     expect(root.querySelector("[data-shift=filled]")!.textContent).toContain("09:00–17:00");
     expect(root.querySelector("[data-shift=filled]")!.textContent).toContain("Kitchen · Head chef");
@@ -337,10 +337,10 @@ it("a card lists every uncovered time of its shift across the week in reading or
   expect(card.dataset.kind).toBe("over");
   expect(root.querySelector<HTMLElement>("[data-shift=filled]")!.dataset.kind).toBeUndefined();
 });
-it("under each name its staff roles and the week's hours, marked when over contract", async () => {
+it("under each name only the week's hours, marked when over contract", async () => {
   const { root } = await mount();
   const joan = root.querySelector("[data-person=joan] th")!;
-  expect(joan.textContent).toContain("Sous chef");
+  expect(joan.textContent).not.toContain("Sous chef");
   expect(joan.textContent).toContain("41 h / 40 h");
   expect(joan.hasAttribute("data-over-contract")).toBe(true);
   const probe = document.createElement("span");
@@ -684,7 +684,7 @@ it("links a saved shift in everyone and opens it once", async () => {
   grid.addEventListener("edit-shift", edits);
   const card = grid.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-shift=filled]")!;
   expect(card?.getAttribute("href")).toBe(
-    "/rota/view/week/week/2026-11-30/area/everyone/shift/filled",
+    "/rota/view/week/week/2026-11-30/area/everyone/by/person/shift/filled",
   );
   card.click();
   expect(edits).toHaveBeenCalledTimes(1);

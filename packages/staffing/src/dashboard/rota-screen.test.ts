@@ -394,7 +394,7 @@ it.each([
 );
 
 it("a refresh cannot reopen a closing shift while Back is pending", async () => {
-  const { screen, request } = await mount(shiftWeek + "everyone");
+  const { screen, request } = await mount(shiftWeek + "everyone/by/person");
   screen.style.width = "1280px";
   const card = () =>
     week(screen)
@@ -417,7 +417,7 @@ it("a refresh cannot reopen a closing shift while Back is pending", async () => 
 });
 
 it.each([
-  [1280, "everyone", "rota-by-person"],
+  [1280, "everyone/by/person", "rota-by-person"],
   [1280, "station%3Akitchen", "rota-by-role"],
   [390, "everyone", "rota-day"],
 ] as const)(
@@ -483,4 +483,43 @@ it.each([
   expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     headings()!.getBoundingClientRect().bottom,
   );
+});
+
+it("starts by Role for Everyone, remembers explicit choices and keeps links separate", async () => {
+  localStorage.clear();
+  onTestFinished(() => localStorage.clear());
+  let { screen } = await mount("/rota");
+  const root = () => week(screen)?.shadowRoot;
+  const by = () =>
+    root()?.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "wt-segmented-control[name=by]",
+    );
+  const area = () =>
+    root()?.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=area]");
+  await expect.poll(() => area()?.value).toBe("everyone");
+  expect(by()?.value).toBe("role");
+  await page.elementLocator(by()!).getByRole("radio", { name: "Person" }).click();
+  await expect.poll(() => location.pathname).toContain("/by/person");
+  area()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:kitchen" } }));
+  await expect.poll(() => location.pathname).toContain("/area/station%3Akitchen/by/person");
+  await choose(screen, "Month");
+  expect(location.pathname).toContain("/by/person");
+  await choose(screen, "Week");
+  await expect.poll(() => by()?.value).toBe("person");
+  cleanup();
+  ({ screen } = await mount("/rota/view/week/area/department%3Arestaurant/by/role"));
+  await expect.poll(() => area()?.value).toBe("department:restaurant");
+  expect(by()?.value).toBe("role");
+  cleanup();
+  ({ screen } = await mount("/rota"));
+  await expect.poll(() => area()?.value).toBe("station:kitchen");
+  expect(by()?.value).toBe("person");
+  cleanup();
+  ({ screen } = await mount("/rota", managers, (date) => {
+    const read = rotaWeek(date);
+    read.areas.shift();
+    return read;
+  }));
+  await expect.poll(() => area()?.value).toBe("everyone");
+  expect(by()?.value).toBe("person");
 });

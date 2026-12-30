@@ -611,3 +611,24 @@ it.each(["partly", "over"] as const)(
     expect(ids("role")).toEqual(["filled", "part"]);
   },
 );
+
+it("keeps the whole week for someone working in the area and includes holders of a needed role", () => {
+  const read = rotaWeek();
+  const area = read.areas[1]!.area;
+  const ana = read.people.find((p) => p.personId === "ana")!;
+  const shift = read.shifts[0]!;
+  read.shifts.push({ ...shift, shiftId: "bar", area });
+  const match = read.days[4]!.areas[0]!.match;
+  read.days[4]!.areas.push({
+    area,
+    match: {
+      over: [],
+      slots: [{ ...match.slots[0]!, slot: { ...match.slots[0]!.slot, area, staffRoleId: "sous" } }],
+    },
+  });
+  read.shifts = read.shifts.filter((s) => s.personId !== "joan");
+  const people = peopleInOrder(read, chosenShow(read, "department:restaurant"));
+  expect(people.map((p) => p.personId)).toEqual(["ana", "marc", "joan", "laia"]);
+  expect(people[0]!.plannedMinutes).toBe(2280);
+  expect(ana.staffRoleIds).toEqual(["head"]);
+});
