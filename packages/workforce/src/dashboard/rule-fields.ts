@@ -1,3 +1,4 @@
+import { formatDayLength } from "@waitron/shared";
 import { html, nothing } from "lit";
 import type { RuleFigures } from "@waitron/country";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -50,15 +51,10 @@ export function ruleFigures(draft: RuleDraft) {
   };
   const figures: Partial<RuleFigures> & { split: RuleFigures["split"] } = { split };
   for (const key of Object.keys(labels) as HourKey[]) {
+    if (isSplitLimit(key) && !draft.allowed) continue;
     const value = minutes(draft[key]);
     if (value === undefined) return undefined;
-    if (
-      key === "minPartMinutes" ||
-      key === "maxPartMinutes" ||
-      key === "minGapMinutes" ||
-      key === "maxGapMinutes"
-    )
-      split[key] = value;
+    if (isSplitLimit(key)) split[key] = value;
     else if (SHOWN_RULES.includes(key)) figures[key] = value;
   }
   return figures;
@@ -99,4 +95,46 @@ export function hourRule(key: HourKey, draft: RuleDraft, edit: (next: RuleDraft)
         : nothing
     }
   </div>`;
+}
+
+const splitKeys = ["minPartMinutes", "maxPartMinutes", "minGapMinutes", "maxGapMinutes"] as const;
+
+function isSplitLimit(key: HourKey): key is (typeof splitKeys)[number] {
+  return splitKeys.some((limit) => limit === key);
+}
+
+function range(low: Hour, high: Hour) {
+  const min = minutes(low);
+  const max = minutes(high);
+  if (min === undefined || max === undefined) return undefined;
+  if (min === null && max === null) return "";
+  return t(min === null ? "upperBound" : max === null ? "lowerBound" : "bothBounds")
+    .replace("{min}", formatDayLength(min ?? 0))
+    .replace("{max}", formatDayLength(max ?? 0));
+}
+
+export function splitSummary(draft: RuleDraft) {
+  if (!draft.allowed) return t("forbidden");
+  const parts = range(draft.minPartMinutes, draft.maxPartMinutes);
+  const gap = range(draft.minGapMinutes, draft.maxGapMinutes);
+  if (parts === undefined || gap === undefined) return "";
+  const limits = [parts, gap && t("gapRange").replace("{range}", gap)].filter(Boolean).join(", ");
+  return limits ? t("limited").replace("{limits}", limits) : t("unlimited");
+}
+
+export function splitCard(draft: RuleDraft, edit: (next: RuleDraft) => void) {
+  return html`<wt-disclosure card heading=${t("splitTitle")} summary=${splitSummary(draft)}>
+    <div class="rule">
+      <wt-switch
+        name="allowed"
+        label=${t("splitSwitch")}
+        .checked=${draft.allowed}
+        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+          event.stopPropagation();
+          edit({ ...draft, allowed: event.detail.checked });
+        }}
+      ></wt-switch>
+    </div>
+    ${draft.allowed ? splitKeys.map((key) => hourRule(key, draft, edit)) : nothing}
+  </wt-disclosure>`;
 }

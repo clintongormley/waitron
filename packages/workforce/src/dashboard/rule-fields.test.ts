@@ -4,7 +4,7 @@ import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import { frames } from "@waitron/ui/src/test-helpers.js";
-import { ruleDraft, ruleFigures, hourRule } from "./rule-fields.js";
+import { ruleDraft, ruleFigures, hourRule, splitCard, splitSummary } from "./rule-fields.js";
 
 const original = currentLocale();
 afterEach(() => {
@@ -75,4 +75,60 @@ it("requires a figure when a split limit has no default, but ignores an off limi
   expect(gap("")).toBeUndefined();
   expect(gap("-1")).toBeUndefined();
   expect(gap("1.5")?.split).toEqual({ ...start.split, minGapMinutes: 90 });
+});
+
+it("summarises both ranges and keeps the limits when split shifts are allowed again", async () => {
+  setLocale("en");
+  const host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  const split = {
+    allowed: true,
+    minPartMinutes: 180,
+    maxPartMinutes: 300,
+    minGapMinutes: 60,
+    maxGapMinutes: 240,
+  };
+  let draft = ruleDraft({ ...start, split }, start);
+  const draw = () => {
+    render(
+      splitCard(draft, (next) => {
+        draft = next;
+        draw();
+      }),
+      host,
+    );
+  };
+  draw();
+  await frames(2);
+  const card = host.querySelector("wt-disclosure")!;
+  expect(card.open).toBe(false);
+  expect(card.summary).toBe("Allowed, 3 h to 5 h, gap 1 h to 4 h");
+  card.open = true;
+  await card.updateComplete;
+  const toggle = card.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!;
+  toggle.click();
+  await frames(2);
+  expect(card.summary).toBe("Not allowed");
+  expect(card.querySelectorAll("wt-switch")).toHaveLength(1);
+  expect(ruleFigures(draft)?.split).toEqual({ ...start.split, allowed: false });
+  toggle.click();
+  await frames(2);
+  expect(ruleFigures(draft)?.split).toEqual(split);
+});
+
+it("ignores an unfinished limit when split shifts are forbidden", () => {
+  const draft = ruleDraft(start, start);
+  draft.minGapMinutes.on = true;
+  draft.allowed = false;
+  expect(ruleFigures(draft)?.split).toEqual({ ...start.split, allowed: false });
+});
+
+it("distinguishes no limits from a single minimum or maximum", () => {
+  setLocale("en");
+  const draft = ruleDraft(start, start);
+  expect(splitSummary(draft)).toBe("Allowed, no limits");
+  draft.maxPartMinutes = { on: true, value: "4" };
+  draft.minGapMinutes = { on: true, value: "0.5" };
+  expect(splitSummary(draft)).toBe("Allowed, up to 4 h, gap at least 30 min");
 });
