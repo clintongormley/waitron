@@ -31,6 +31,7 @@ import {
   parseAttendanceDayQuery,
 } from "./attendance-request.js";
 import type { Logger } from "./logger.js";
+import type { ModuleTimeRecordExport } from "@waitron/module";
 import { readAttendanceLookups } from "./attendance-lookups.js";
 import { mountAttendanceExportApi } from "./attendance-export-api.js";
 import { parseHoursQuery, parseOwnAttendanceCommand } from "./hours-request.js";
@@ -39,6 +40,7 @@ export interface ManagementAttendanceApiDeps {
   db: Database;
   cfg: { nodeId: string };
   now: () => Date;
+  exporter?: ModuleTimeRecordExport;
 }
 const run = createErrorBoundary(
   {

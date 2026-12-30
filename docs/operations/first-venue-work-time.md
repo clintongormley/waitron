@@ -7,8 +7,8 @@ identifies the first venue's figures.
 
 The exported file is encrypted, so you cannot edit it as JSON. From this repository's root, after
 installing its dependencies, run the following with the paths to your export and a **new** output
-file. Enter the same passphrase you used when exporting. This keeps the original file and changes
-only the agreement row in the new encrypted copy; it does not open a venue database.
+file. Enter the same passphrase you used when exporting. This keeps the original file and sets
+the agreement and the venue’s break in the new encrypted copy. It leaves the closing days unchanged.
 
 ```bash
 WAITRON_RULES_INPUT=/absolute/path/prepared.wbk \
@@ -21,6 +21,7 @@ printf '%s' "$rules_passphrase" | node --import tsx --input-type=module -e '
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { decodeConfigurationBundle, encodeConfigurationBundle } from "@waitron/provisioning";
+import { WORKFORCE_SETTINGS } from "@waitron/workforce";
 
 const passphrase = readFileSync(0, "utf8");
 const bundle = decodeConfigurationBundle(readFileSync(process.env.WAITRON_RULES_INPUT), passphrase);
@@ -43,11 +44,16 @@ Object.assign(rows[0], {
   split_min_gap_minutes: 90,
   continuous_paid_break_minutes: 20,
 });
+const workforce = bundle.settings.workforce ??= {
+  version: WORKFORCE_SETTINGS.version,
+  doc: WORKFORCE_SETTINGS.defaults(),
+};
+workforce.doc.break = { minutes: 20, overMinutes: 300, counts: true };
 writeFileSync(process.env.WAITRON_RULES_OUTPUT, encodeConfigurationBundle(bundle, passphrase), {
   flag: "wx",
   mode: 0o600,
 });
-console.log("Prepared configuration: weekly rest 2880; break threshold 300; minimum break 20; split stretches 180–300; split gap 90; paid continuous break up to 20 minutes.");
+console.log("Prepared weekly rest of 2880 minutes, split stretches of 180–300 minutes with a 90-minute gap and a 20-minute paid break for shifts over five hours.");
 '
 SHELL
 ```
@@ -64,11 +70,9 @@ Weekly-rest warnings compare against 48 hours only for a person with shifts in b
 and a later week; a one-week rota alone does not get this check. You can still publish a rota
 with warnings.
 
-**30 December 2026.** The agreement row above still sets the rota warnings. For an open
-month, the [venue’s break setting](../superpowers/plans/2026-12-30-a2691-work-rules.md#1-country-rules-and-the-venues-break--routine)
-determines how much of a recorded pause counts as work. Spain’s default is 15 minutes after
-more than six hours, with no paid credit. If you count the break as work, a longer pause
-still earns up to the allowance. The recorded pause stays visible beside the worked total.
+For each completed shift longer than five hours, up to 20 minutes of recorded pauses count
+as work. A shift of exactly five hours gets no credit. The recorded pause stays visible
+beside the worked total.
 
 For a person with split stretches on the same local start day, the rota warns about stretches
 shorter than 180 or longer than 300 minutes, or gaps shorter than 90 minutes. Touching assignments

@@ -2826,6 +2826,7 @@ async function bootServer(
         db,
         cfg: { nodeId: tradingContext.nodeId },
         now,
+        exporter: timeRecordExporter,
       },
       log,
     );
