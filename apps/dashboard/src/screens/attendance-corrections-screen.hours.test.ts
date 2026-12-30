@@ -1045,25 +1045,15 @@ it.each(["en-GB", "es-ES"])(
 it("keeps the manager’s waiting finish when changing the start and reports an earlier answer", async () => {
   const m = await mountManagerHours();
   const hours = m.data.hours.people[0]!.hours;
-  const waiting = hours.pending.items[0]!;
+  const proposal = {
+    ...hours.pending.items[0]!,
+    direction: "manager_proposal" as const,
+    requestedByPersonId: "manager",
+    date: "2026-01-05",
+  };
   hours.pending.items = [
-    {
-      ...waiting,
-      id: "old",
-      status: "overtaken",
-      direction: "manager_proposal",
-      replaced: true,
-      reason: "First estimate",
-    },
-    {
-      ...waiting,
-      id: "mine",
-      date: "2026-01-05",
-      direction: "manager_proposal",
-      status: "waiting-worker",
-      requestedByPersonId: "manager",
-      reason: "Late finish",
-    },
+    { ...proposal, id: "old", status: "overtaken", replaced: true, reason: "First estimate" },
+    { ...proposal, id: "mine", status: "waiting-worker", reason: "Late finish" },
   ];
   hours.record.entries.unshift({
     ...hours.record.entries[0]!,

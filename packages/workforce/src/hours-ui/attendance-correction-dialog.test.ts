@@ -1414,3 +1414,56 @@ it("includes the pending extension when splitting departments in that extra time
     { target: { entryId: "time-1" }, at: "2026-01-05T11:30:00.000Z", offsetMinutes: 60 },
   ]);
 });
+
+it.each([false, true])(
+  "reopens Why and removes only the manager’s additions (worker requested %s)",
+  async (worker) => {
+    const changes = (["break_start", "break_end", "in", "out"] as const).map((missingKind, i) => ({
+      target: { missingKind },
+      at: "2026-01-05T" + ["09", "10", "18", "19"][i] + ":00:00.000Z",
+      offsetMinutes: 60,
+    }));
+    const item = dayRequest({
+      direction: "manager_proposal",
+      status: "waiting-worker",
+      reason: "Late finish",
+      changes,
+      workerVersion: worker ? { itemId: "request", changes } : undefined,
+    });
+    const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts(), item } });
+    const sent = watch(el);
+    expect.soft(el.shadowRoot!.querySelector("wt-textarea")!.value).toBe("Late finish");
+    const remove = page.getByRole("button", { name: /Remove added/ });
+    expect(remove.elements()).toHaveLength(worker ? 0 : 2);
+    if (worker) return;
+    await remove.first().click();
+    await remove.first().click();
+    await fill(el, "attendanceTime0", "08:50");
+    await userEvent.click(save(el));
+    expect(sent[0]?.detail.changes).toEqual([
+      { target: { entryId: "time-0" }, at: "2026-01-05T07:50:00.000Z", offsetMinutes: 60 },
+    ]);
+  },
+);
+
+it("keeps the later department visible after removing lunch", async () => {
+  const view = dayWithShifts();
+  view.record.entries = [];
+  view.record.sessions = [];
+  view.tipShifts = [];
+  view.tipDepartments = tipDepartments;
+  const changes = ["12", "13", "18", "19"].map((hour, i): AttendanceChange => ({
+    target: { missingKind: i % 2 ? "out" : "in" },
+    at: "2026-01-05T" + hour + ":00:00.000Z",
+    offsetMinutes: 60,
+  }));
+  const item = dayRequest({
+    direction: "manager_proposal",
+    status: "waiting-worker",
+    changes,
+    proposedTips: [[{ at: 0, departments: ["bar"] }], [{ at: 0, departments: ["deli"] }]],
+  });
+  const { el } = await mount({ managerDay: { name: "Javier", view, item } });
+  await page.getByRole("button", { name: "Remove added shift" }).first().click();
+  expect(el.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["deli"]);
+});

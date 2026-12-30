@@ -7,7 +7,7 @@ import { departments, type Transaction } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import { AppError, type Origin } from "@waitron/shared";
 import type { AttendanceDayApprovalTarget, AttendanceManagerQueue } from "./attendance-contract.js";
-import { projectCorrectionItems, proposedArrivalIds } from "./attendance-responses.js";
+import { projectCorrectionItems, proposedArrivals } from "./attendance-responses.js";
 import { maySelfApproveAttendance } from "./corrections.js";
 import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.js";
 import { groupByPerson, projectWorkSessions } from "./projection.js";
@@ -79,7 +79,7 @@ export async function addRequestDepartments(
     );
     for (const item of requests) {
       if (item.status === "disputed" || item.status === "waiting-worker") {
-        item.proposedTips = proposedArrivalIds(item).map((id) =>
+        item.proposedTips = proposedArrivals(item).map(({ id }) =>
           (saved.get(id) ?? []).map(({ at, departments }) => ({
             at,
             departments: departments ?? [],

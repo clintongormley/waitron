@@ -153,10 +153,10 @@ export function departmentFields(
   if (!saved) {
     const defaults = view.tipDefaults?.find((d) => d.start <= shift.start && shift.start < d.end);
     const choice = row.original.at && item?.tipDepartment;
-    const arrivals = draft.rows.filter(
+    const arrivals = (baseline?.rows ?? draft.rows).filter(
       (r) => "missingKind" in r.target && r.kind === "in" && r.original.at,
     );
-    const proposed = item?.proposedTips?.[arrivals.indexOf(row)];
+    const proposed = item?.proposedTips?.[arrivals.findIndex((r) => r.shift === row.shift)];
     shift.changes =
       choice && departments.some((d) => d.id === choice)
         ? [{ at: 0, departments: [choice] }]

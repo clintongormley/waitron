@@ -20,8 +20,7 @@ import {
 } from "./corrections.js";
 import {
   projectCorrectionItems,
-  originalRequestId,
-  proposedArrivalIds,
+  proposedArrivals,
   readAttendanceRevision,
   commandDate,
 } from "./attendance-responses.js";
@@ -167,11 +166,7 @@ async function findItem(
   tx: Transaction,
   id: string,
   replay: boolean,
-): Promise<{
-  item: CorrectionItem;
-  original?: CorrectionItem;
-  command: typeof attendanceAnswers.$inferSelect | undefined;
-}> {
+): Promise<{ item: CorrectionItem; command: typeof attendanceAnswers.$inferSelect | undefined }> {
   const [command] = await tx.select().from(attendanceAnswers).where(eq(attendanceAnswers.id, id));
   const [entry] = command ? [] : await readRecordedEntries(tx, { entryId: id });
   const personId = command?.personId ?? entry?.personId;
@@ -181,15 +176,11 @@ async function findItem(
     .select()
     .from(attendanceAnswers)
     .where(eq(attendanceAnswers.personId, personId));
-  const items = projectCorrectionItems(entries, receipts);
-  const item = items.find((i) => i.id === id || (replay && i.requestEntryIds.includes(id)));
+  const item = projectCorrectionItems(entries, receipts).find(
+    (i) => i.id === id || (replay && i.requestEntryIds.includes(id)),
+  );
   if (!item) throw new AppError("correction.not_pending", { correctionId: id });
-  const root = originalRequestId(item.id, new Map(receipts.map((r) => [r.id, r.input])));
-  return {
-    item,
-    original: items.find((i) => i.id === root && i.direction === "worker_request"),
-    command: receipts.find((receipt) => receipt.id === item.id),
-  };
+  return { item, command: receipts.find((receipt) => receipt.id === item.id) };
 }
 async function authority(
   tx: Transaction,
@@ -383,7 +374,7 @@ export async function executeAttendanceCommand(
         .filter((entryId) => effective.has(entryId)),
     ].sort();
     if (payload.action === "propose" && payload.replaces !== undefined) {
-      const { item: replaced, original } = await findItem(tx, payload.replaces, false);
+      const { item: replaced } = await findItem(tx, payload.replaces, false);
       const first = replaced.changes[0]!;
       const replacedDate =
         replaced.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
@@ -396,6 +387,12 @@ export async function executeAttendanceCommand(
       )
         throw new AppError("correction.not_pending", { correctionId: payload.replaces });
       replacementSource = replaced;
+      const original =
+        replaced.direction === "worker_request"
+          ? replaced
+          : replaced.workerVersion?.itemId
+            ? replaced.workerVersion
+            : undefined;
       if (original) {
         const targets = new Set(payload.changes.map(targetOf));
         if (original.changes.some((change) => !targets.has(targetOf(change))))
@@ -518,16 +515,20 @@ export async function executeAttendanceCommand(
           ? replacementSource.changes
           : replacementSource?.workerVersion?.changes;
       const arrivals = replacementSource
-        ? proposedArrivalIds(replacementSource).slice(
+        ? proposedArrivals(replacementSource).slice(
             0,
             requested?.filter((change) => targetOf(change) === "in").length ?? 0,
           )
         : [];
-      const savedAssignments = await savedTipAssignments(tx, arrivals);
+      const savedAssignments = await savedTipAssignments(
+        tx,
+        arrivals.map(({ id }) => id),
+      );
       for (const [index, change] of payload.changes.entries()) {
         if (!("missingKind" in change.target) || change.target.missingKind !== "in") continue;
-        const source = arrivals.shift();
-        const prior = source ? savedAssignments.get(source) : undefined;
+        const same = arrivals.findIndex(({ at }) => at === Date.parse(change.at));
+        const [source] = arrivals.splice(Math.max(0, same), 1);
+        const prior = source ? savedAssignments.get(source.id) : undefined;
         let changes = addedTips.get(Date.parse(change.at));
         if (prior && changes) {
           changes = changes.map(

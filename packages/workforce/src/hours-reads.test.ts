@@ -1624,6 +1624,9 @@ it.each(["approval", "adjustment", "split", "earlier", "dispute", "replacement"]
         expect(day.items.find((i) => i.id === proposal.commandId)?.proposedTips).toEqual([
           [{ at: 0, departments: ["bar"] }],
         ]);
+        expect(day.items.find((i) => i.id === proposal.commandId)?.workerVersion?.itemId).toBe(
+          sent.commandId,
+        );
         const next = await send(
           {
             action: "propose",
@@ -1979,7 +1982,7 @@ it("matches an open clock-in at month end to tomorrow's published shift", async 
   expect((await managerMonth("2026-02-01")).days[0]?.comparison).toBeUndefined();
 });
 
-it("keeps lunch in Bar and dinner in Deli when dinner was entered first", async () => {
+it.each([false, true])("keeps departments in clock order (remove lunch %s)", async (remove) => {
   await shift("2026-01-04");
   await listWorker();
   await listWorker("2026-01-05", "bar", "Bar");
@@ -2007,10 +2010,10 @@ it("keeps lunch in Bar and dinner in Deli when dinner was entered first", async 
     .soft(day.items[0]?.proposedTips)
     .toEqual([tip(12, "bar").changes, tip(18, "deli").changes]);
   const next = await send(
-    { ...base, replaces: first.commandId, changes: [...pair(12), ...pair(18)] },
+    { ...base, replaces: first.commandId, changes: remove ? pair(18) : [...pair(12), ...pair(18)] },
     f.manager,
   );
   const result = await send({ action: "accept", itemId: next.commandId });
   const saved = await f.run((tx) => savedTipAssignments(tx, result.entryIds));
-  expect(saved.get(result.entryIds[0]!)?.[0]?.departments).toEqual(["bar"]);
+  expect(saved.get(result.entryIds[0]!)?.[0]?.departments).toEqual([remove ? "deli" : "bar"]);
 });

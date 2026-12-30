@@ -67,27 +67,14 @@ function isWorkerTime(time: TimeEntryRecord): boolean {
 }
 
 /** The day editor reopens added shifts in clock order, even when dinner was entered first. */
-export function proposedArrivalIds(item: CorrectionItem) {
+export function proposedArrivals(item: CorrectionItem) {
   return item.changes
     .flatMap(({ target, at }, i) =>
       "missingKind" in target && target.missingKind === "in"
         ? [{ at: Date.parse(at), id: item.requestEntryIds[i]! }]
         : [],
     )
-    .sort((a, b) => a.at - b.at)
-    .map(({ id }) => id);
-}
-
-export function originalRequestId(
-  id: string,
-  receipts: ReadonlyMap<string, AttendanceCommandPayload>,
-) {
-  let input = receipts.get(id);
-  while (input?.action === "propose" && input.replaces) {
-    id = input.replaces;
-    input = receipts.get(id);
-  }
-  return id;
+    .sort((a, b) => a.at - b.at);
 }
 
 export function projectCorrectionItems(
@@ -225,14 +212,19 @@ export function projectCorrectionItems(
   const byItemId = new Map(items.map((item) => [item.id, item]));
   const wholeDayItems = new Set(groups.filter((group) => group.fullDay).map((group) => group.id));
   for (const item of items) {
-    if (item.status !== "disputed") continue;
-    const request = byItemId.get(originalRequestId(item.id, receipts));
-    if (request?.direction === "worker_request") {
-      const requests = request.requestEntryIds.map((id) => requestById.get(id)!);
-      if (correctionGroupCanApply(entries, requests, wholeDayItems.has(request.id)))
-        item.workerVersion = { itemId: request.id, changes: request.changes };
+    if (item.status !== "disputed" && item.status !== "waiting-worker") continue;
+    let previous = receipts.get(item.id);
+    while (previous?.action === "propose" && previous.replaces) {
+      const request = byItemId.get(previous.replaces);
+      if (request?.direction === "worker_request") {
+        const requests = request.requestEntryIds.map((id) => requestById.get(id)!);
+        if (correctionGroupCanApply(entries, requests, wholeDayItems.has(request.id)))
+          item.workerVersion = { itemId: request.id, changes: request.changes };
+        break;
+      }
+      previous = receipts.get(previous.replaces);
     }
-    if (item.workerVersion) continue;
+    if (item.workerVersion || item.status === "waiting-worker") continue;
     const retimes = item.changes.filter(({ target }) => "entryId" in target);
     const changes = retimes.flatMap(({ target }) => {
       const time = "entryId" in target ? effective.get(target.entryId) : undefined;
