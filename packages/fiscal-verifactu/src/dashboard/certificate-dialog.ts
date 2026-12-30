@@ -310,7 +310,7 @@ export class AeatCertificateDialog extends LitElement {
     this.requestUpdate();
     if (answer.reason === "tax_id_unknown") {
       this.step = "details";
-      // In the same drawing: the tax ID cannot take the focus while it is disabled.
+      // In the same drawing: the name cannot take the focus while it is disabled.
       this.busy = false;
     } else if (!certificateAnswer(answer, window.mode === "preparation"))
       this.refusal = { message: t("aeat_certificate.refused.check_failed") };

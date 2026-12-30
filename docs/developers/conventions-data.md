@@ -8065,7 +8065,7 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   exactly one slot to be added, and for none to be removed".
 - The wait for a new installation name counts from the last opening of the Go live page
   (`GET /api/box/go-live/page`): not from `HEAD`, not from a request during a run or on live, and not
-  from one with `reread`, which the page sends after "details changed". With no opening known, as
+  from one with `reread`, which the page sends after "details changed" and once the certificate window has closed. With no opening known, as
   after a restart of the server, the whole wait applies. With a time a person confirmed it counts from
   the press. Tests: "the wait for an invoice code counts from the page's last opening", "nothing but
   an opening starts the wait for an invoice code again" and "with a time a person confirmed, the wait

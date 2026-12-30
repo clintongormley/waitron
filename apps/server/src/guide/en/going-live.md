@@ -8,9 +8,9 @@ A box connected to Waitron Cloud cannot go live this way yet. Follow [Go live on
 
 Only an administrator whose account has an email address can go live. Choose **Go live** in the bar at the top of the Dashboard.
 
-The page shows the legal name and tax ID that your invoices will carry, and the certificate that sends your sales to the tax agency. If the name or tax ID is wrong, choose **Change**. To use another certificate, choose **Replace certificate**, or **Install certificate** if the box has none. They all open [the window you know from Venue settings](aeat-certificate.md#dashboard-check). If the box cannot use its certificate, the page says why, and **Go live** appears once you have installed one that works.
+The page shows the legal name and tax ID that your invoices will carry, and the certificate that sends your sales to the tax agency. If the name is wrong, choose **Change**. If the tax ID is wrong, choose **Change** and type the correct one or, if the box already has a certificate, choose **Replace certificate**, open the certificate for the correct tax ID and choose **Use this name and tax ID**. To use another certificate, choose **Replace certificate**, or **Install certificate** if the box has none. They all open [the window you know from Venue settings](aeat-certificate.md#dashboard-check). If the box cannot use its certificate, the page says why, and **Go live** appears once you have installed one that works.
 
-**One restaurant at a time.** If several restaurants share a tax ID, do not choose **Go live** on one box while another of their boxes is going live, is being set up or restored, is taking over from its main box or is [recovering from an invoice identity conflict](box-status.md#invoice-conflict). Start the second restaurant only when the first has finished. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one restaurant’s invoices.
+**One restaurant at a time.** If several restaurants share a tax ID, do not choose **Go live** on one box while another of their boxes is going live, is being set up or restored, is taking over from its main box or is [recovering from an invoice identity conflict](box-status.md#invoice-conflict). Open the **Go live** page only when that box has finished. If the page was already open by then, reload it. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one restaurant’s invoices.
 
 ## What is deleted and what stays {#what-stays}
 
@@ -31,7 +31,7 @@ These stay:
 Tick **I understand this cannot be undone**, choose **Go live** and confirm it is you if asked. From then on, the page shows three steps:
 
 - **Checking your certificate with the tax agency**.
-- **Setting up the live restaurant**. This can take up to about two and a half minutes, because the box waits before it takes its invoice numbers, so that they do not repeat those of a restaurant that went live just before. Anything the tills sell meanwhile is still practice, and is deleted too.
+- **Setting up the live restaurant**. The box prepares its invoice numbers from the moment you open the **Go live** page. If you choose **Go live** sooner than about two and a half minutes after that, this step waits for the rest. Anything the tills sell meanwhile is still practice, and is deleted too.
 - **Restarting the box**. The tills work again when the box is back.
 
 Keep the box on and the page open. If you do close it, the box carries on: choose **Going live** in the bar at the top of the Dashboard to see how far it is.

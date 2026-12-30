@@ -8,9 +8,9 @@ Un servidor conectado a Waitron Cloud todavía no puede pasar a En vivo así. En
 
 Solo puede hacerlo un administrador cuya cuenta tenga correo electrónico. Elige **Pasar a En vivo** en la barra superior del Panel.
 
-La página muestra la razón social y el NIF que llevarán tus facturas y el certificado con el que se envían tus ventas a la AEAT. Si la razón social o el NIF no son correctos, elige **Cambiar**. Para usar otro certificado, elige **Sustituir certificado**, o **Instalar certificado** si el servidor no tiene ninguno. Todos abren [la misma ventana que Ajustes del local](aeat-certificate.md#dashboard-check). Si el servidor no puede usar su certificado, la página dice por qué, y **Pasar a En vivo** aparece cuando instalas uno que funciona.
+La página muestra la razón social y el NIF que llevarán tus facturas y el certificado con el que se envían tus ventas a la AEAT. Si la razón social no es correcta, elige **Cambiar**. Si el NIF no es correcto, elige **Cambiar** y escribe el correcto o, si el servidor ya tiene un certificado, elige **Sustituir certificado**, abre el certificado del NIF correcto y elige **Usar este nombre y este NIF**. Para usar otro certificado, elige **Sustituir certificado**, o **Instalar certificado** si el servidor no tiene ninguno. Todos abren [la misma ventana que Ajustes del local](aeat-certificate.md#dashboard-check). Si el servidor no puede usar su certificado, la página dice por qué, y **Pasar a En vivo** aparece cuando instalas uno que funciona.
 
-**Un restaurante cada vez.** Si varios restaurantes comparten NIF, no elijas **Pasar a En vivo** en un servidor mientras otro de los suyos esté pasando a En vivo, se esté configurando o restaurando, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Empieza con el segundo restaurante solo cuando el primero haya terminado. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes.
+**Un restaurante cada vez.** Si varios restaurantes comparten NIF, no elijas **Pasar a En vivo** en un servidor mientras otro de los suyos esté pasando a En vivo, se esté configurando o restaurando, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página **Pasar a En vivo** solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes.
 
 ## Qué se borra y qué se queda {#what-stays}
 
@@ -31,7 +31,7 @@ Se quedan:
 Marca **Entiendo que no se puede deshacer**, elige **Pasar a En vivo** y confirma que eres tú si te lo pide. La página muestra entonces tres pasos:
 
 - **Comprobando tu certificado con Hacienda**.
-- **Configurando el restaurante En vivo**. Puede tardar hasta unos dos minutos y medio, porque el servidor espera antes de tomar sus números de factura, para no repetir los de un restaurante que acabe de pasar a En vivo. Lo que vendan las cajas mientras tanto sigue siendo de práctica y también se borra.
+- **Configurando el restaurante En vivo**. El servidor prepara sus números de factura desde que abres la página **Pasar a En vivo**. Si eliges **Pasar a En vivo** antes de que pasen unos dos minutos y medio, este paso espera el tiempo que falte. Lo que vendan las cajas mientras tanto sigue siendo de práctica y también se borra.
 - **Reiniciando el servidor**. Las cajas vuelven a funcionar cuando vuelve el servidor.
 
 Deja el servidor encendido y la página abierta. Si la cierras, el servidor sigue igualmente: elige **Pasando a En vivo** en la barra superior del Panel para ver por dónde va.

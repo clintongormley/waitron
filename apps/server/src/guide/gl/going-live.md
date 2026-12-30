@@ -8,9 +8,9 @@ Un servidor conectado a Waitron Cloud aínda non pode pasar a En servizo así. N
 
 Só o pode facer un administrador que teña un enderezo electrónico na súa conta. Escolle **Pasa a En servizo** na barra superior do Panel.
 
-A páxina amosa o nome ou razón social e o NIF que levarán as túas facturas e o certificado co que se envían as túas vendas á AEAT. Se o nome ou o NIF non son correctos, escolle **Cambia**. Para usar outro certificado, escolle **Substitúe o certificado**, ou **Instala o certificado** se o servidor non ten ningún. Todos abren [a mesma xanela que Axustes do local](aeat-certificate.md#dashboard-check). Se o servidor non pode usar o seu certificado, a páxina di por que, e **Pasa a En servizo** aparece cando instalas un que funciona.
+A páxina amosa o nome ou razón social e o NIF que levarán as túas facturas e o certificado co que se envían as túas vendas á AEAT. Se o nome non é correcto, escolle **Cambia**. Se o NIF non é correcto, escolle **Cambia** e escribe o correcto ou, se o servidor xa ten un certificado, escolle **Substitúe o certificado**, abre o certificado do NIF correcto e escolle **Usa este nome e este NIF**. Para usar outro certificado, escolle **Substitúe o certificado**, ou **Instala o certificado** se o servidor non ten ningún. Todos abren [a mesma xanela que Axustes do local](aeat-certificate.md#dashboard-check). Se o servidor non pode usar o seu certificado, a páxina di por que, e **Pasa a En servizo** aparece cando instalas un que funciona.
 
-**Un restaurante de cada vez.** Se varios restaurantes comparten NIF, non escollas **Pasa a En servizo** nun servidor mentres outro dos seus estea pasando a En servizo, se estea configurando ou restaurando, estea substituíndo o principal ou estea [recuperando unha identidade de facturación en conflito](box-status.md#invoice-conflict). Comeza co segundo restaurante só cando o primeiro remate. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes.
+**Un restaurante de cada vez.** Se varios restaurantes comparten NIF, non escollas **Pasa a En servizo** nun servidor mentres outro dos seus estea pasando a En servizo, se estea configurando ou restaurando, estea substituíndo o principal ou estea [recuperando unha identidade de facturación en conflito](box-status.md#invoice-conflict). Abre a páxina **Pasa a En servizo** só cando ese servidor remate. Se daquela xa a tiñas aberta, volve cargala. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes.
 
 ## Que se borra e que queda {#what-stays}
 
@@ -31,7 +31,7 @@ Quedan:
 Marca **Entendo que non se pode desfacer**, escolle **Pasa a En servizo** e confirma que es ti se cho pide. Entón a páxina amosa tres pasos:
 
 - **Comprobando o teu certificado coa Axencia Tributaria**.
-- **Configurando o restaurante En servizo**. Pode tardar ata uns dous minutos e medio, porque o servidor agarda antes de tomar os seus números de factura, para non repetir os dun restaurante que acabe de pasar a En servizo. O que vendan os puntos de venda mentres tanto segue sendo de práctica e tamén se borra.
+- **Configurando o restaurante En servizo**. O servidor prepara os seus números de factura desde que abres a páxina **Pasa a En servizo**. Se escolles **Pasa a En servizo** antes de que pasen uns dous minutos e medio, este paso agarda o tempo que falte. O que vendan os puntos de venda mentres tanto segue sendo de práctica e tamén se borra.
 - **Reiniciando o servidor**. Os puntos de venda volven funcionar cando volve o servidor.
 
 Deixa o servidor aceso e a páxina aberta. Se a pechas, o servidor segue igualmente: escolle **Pasando a En servizo** na barra superior do Panel para ver por onde vai.
