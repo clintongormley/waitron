@@ -3476,6 +3476,30 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES":
       "O provedor de pagamentos con tarxeta non puido aclarar que pasou con este pagamento. O pedido segue bloqueado.",
   },
+  "copied_bill.unanswered": {
+    "eu-ES":
+      "Kontu hau Waitron zerbitzari hau abiarazteko erabilitako kopiatik dator. Oraindik inork ez du baieztatu ordaindu den ala ez.",
+    en: "This bill came from the copy this box started from, and nobody has confirmed whether it was paid.",
+    es: "Esta cuenta viene de la copia con la que arrancó este servidor y nadie ha confirmado si se pagó.",
+    "ca-ES":
+      "El compte prové de la còpia amb què es va posar en marxa aquest servidor. Ningú no ha confirmat si s’ha pagat.",
+    "ca-ES-valencia":
+      "El compte prové de la còpia amb què es va posar en marxa este servidor. Ningú ha confirmat si s’ha pagat.",
+    "gl-ES":
+      "Esta conta vén da copia coa que arrancou este servidor e ninguén confirmou se se pagou.",
+  },
+  "bill.dish_holds_goodwill": {
+    "eu-ES":
+      "Kontu honetako plater bati egindako itzulketa baten zati bat dagokio eta prezioa ezin da zati hori baino txikiagoa izan.",
+    en: "A dish on this bill holds part of a refund already made, so its price cannot go below that part.",
+    es: "Un plato de esta cuenta incluye parte de una devolución ya hecha, así que su precio no puede bajar de esa parte.",
+    "ca-ES":
+      "Un plat d’aquest compte inclou part d’una devolució ja feta. El seu preu no pot baixar d’aquesta part.",
+    "ca-ES-valencia":
+      "Un plat d’este compte inclou part d’una devolució ja feta. El seu preu no pot baixar d’esta part.",
+    "gl-ES":
+      "Un prato desta conta inclúe parte dunha devolución xa feita. O seu prezo non pode baixar desa parte.",
+  },
   "bill.allocation_changed": {
     "eu-ES": "Zenbatekoak aldatu dira.",
     "ca-ES": "Els imports han canviat.",

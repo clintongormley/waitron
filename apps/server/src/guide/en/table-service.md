@@ -1557,6 +1557,8 @@ print, reopen or close one of those bills, or move dishes onto or off it, the ti
 table paid?** For a Counter order it asks **Has this order been paid?** Ask the guests, then choose an answer. **Back to the bill**, a swipe down from the handle, or a tap outside the sheet leaves the question
 unanswered. The till asks again the next time you work on the bill.
 
+On a reopened bill, **Refund** asks **Already refunded?** instead, because the money may have been refunded on the old box. Choose **Go to Refund** to continue. If the overpaid amount was already refunded there, choose **Outside Waitron** in the refund window to record it.
+
 - **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as
   usual. If the bill is from an earlier day and its receipt was not issued before the switch or restore, do it
   straight away: Waitron can close it by itself at any time. If it was never printed, has no money on it and none

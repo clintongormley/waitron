@@ -26,6 +26,7 @@ export interface CopiedBill {
   invoiceNumber?: string;
   /** The box refuses ending a reopened bill as paid on the old box, so that choice is not shown. */
   reopened?: true;
+  refund?: true;
   /** What the box said to the last answer sent, shown just above the buttons. */
   refusal?: string;
   /** Where the last answer sent left the sheet: its step, the number typed, and what the box said
@@ -97,7 +98,6 @@ export function askIfPaid(
   });
 }
 
-/** The "Has this table paid?" sheet, rising from the bottom over the bill it is about. */
 @customElement("till-copied-bill-dialog")
 export class TillCopiedBillDialog extends LitElement {
   static override styles = [
@@ -215,14 +215,14 @@ export class TillCopiedBillDialog extends LitElement {
     const copy = this.bill.collection;
     const until = copy?.payBy ? Date.parse(copy.payBy) : 0;
     const normal = !copy
-      ? t("copied_bill.normal")
+      ? t(this.bill.refund ? "copied_bill.go_to_refund" : "copied_bill.normal")
       : copy.payBy === null
         ? t("copied_bill.unpaid")
         : until > Date.now()
           ? fill(t("copied_bill.until"), { time: clockTime(until, copy.timeZone) })
           : t("copied_bill.ends");
     return html`<p data-copied-body>
-        ${t(this.bill.collection ? "copied_bill.sumup" : "copied_bill.body")}
+        ${t(this.bill.refund ? "copied_bill.refund_body" : copy ? "copied_bill.sumup" : "copied_bill.body")}
       </p>
       ${formMessage(this.bill.refusal ?? "")}
       <wt-button
@@ -294,7 +294,8 @@ export class TillCopiedBillDialog extends LitElement {
   }
 
   override render() {
-    const question = this.bill.counter ? "copied_bill.counter" : "copied_bill.heading";
+    const table = this.bill.refund ? "copied_bill.refund_heading" : "copied_bill.heading";
+    const question = this.bill.counter ? "copied_bill.counter" : table;
     const heading = this.bill.collection
       ? t(this.step === "question" ? "copied_bill.guest" : "copied_bill.collection_paid")
       : t(this.step === "number" ? "copied_bill.paid" : question);

@@ -173,7 +173,7 @@ function refusedOn(bill: CopiedBill, error: unknown): CopiedBill {
 }
 
 /**
- * Asks "Has this table paid?" over `host` and sends the answer. A refusal other than an out-of-date
+ * Asks about the copied bill over `host` and sends the answer. A refusal other than an out-of-date
  * bill asks again, on the step and with the number the refused answer was sent from, saying why.
  * Aborting `signal` takes the sheet away.
  */
@@ -218,7 +218,7 @@ export class CopiedBillQuestion {
 
   /**
    * Asks first when this till shows `billId` came from the copy. True when there was nothing to ask,
-   * or staff answered Not paid and, once the bill is read again, it still owes something, the same
+   * or staff chose to continue and, once the bill is read again, it still owes something, the same
    * person is signed in, nothing closed the question, and `current` still holds. Answers at once
    * when there is nothing to ask, so a caller's double press guard still holds.
    */
@@ -226,9 +226,10 @@ export class CopiedBillQuestion {
     billId: string,
     surface: "table" | "counter",
     current: () => boolean,
+    action?: "refund",
   ): true | Promise<boolean> {
     const shown = this.host.shown(billId, surface);
-    return !shown.fromCopy || this.#ask(billId, surface, shown, current);
+    return !shown.fromCopy || this.#ask(billId, surface, shown, current, action);
   }
 
   /** A refusal for a copied bill nobody has answered asks the question of the bill it names, or
@@ -239,7 +240,7 @@ export class CopiedBillQuestion {
     if (code !== "copied_bill.unanswered") return false;
     const named = typeof workingOrderId === "string" ? workingOrderId : billId;
     if (named === undefined) return false;
-    void this.#ask(named, surface, this.host.shown(named, surface), () => true, true);
+    void this.#ask(named, surface, this.host.shown(named, surface), () => true, "refused");
     return true;
   }
 
@@ -272,7 +273,7 @@ export class CopiedBillQuestion {
     surface: CopiedBillSurface,
     { label, invoiceNumber, reopened, sent, collection, counter, order, place }: ShownBill,
     current: () => boolean,
-    refused = false,
+    reason?: "refund" | "refused",
   ): Promise<boolean> {
     this.#asking?.abort();
     const asking = (this.#asking = new AbortController());
@@ -291,7 +292,7 @@ export class CopiedBillQuestion {
         return false;
       }
       if (!still()) return false;
-      if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
+      if (target === null && reason === "refused") this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
     if (surface === "counter" || counter) target.counter = true;
@@ -303,6 +304,7 @@ export class CopiedBillQuestion {
     }
     if (collection) target.collection = collection;
     if (reopened === true) target = { ...target, reopened };
+    if (reason === "refund") target.refund = true;
     const readInsets =
       surface === "found" ? undefined : () => this.host.orderSheetInsets?.(billId, surface);
     const outcome = await askCopiedBill(this.element, api, target, asking.signal, readInsets);

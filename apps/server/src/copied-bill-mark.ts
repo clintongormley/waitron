@@ -13,7 +13,7 @@ export function isUnansweredCopy(bill: { beforeRestore: boolean; status: BillSta
 
 /** Refuses a new payment or invoice on a bill copied from the old box until it is answered, as the
  * old box may already have charged it; and refuses moving dishes off or onto such a bill, whose
- * answer covers the dishes on it, or closing it. Names the first such bill given. */
+ * answer covers the dishes on it, or closing it. New refunds on reopened bills also wait. Names the first such bill given. */
 export async function refuseUnansweredCopiedBill(
   tx: Transaction,
   workingOrderIds: string[],

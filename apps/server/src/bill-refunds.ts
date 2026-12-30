@@ -13,11 +13,12 @@ import { fileCorrectionIn } from "./invoice-corrections.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import {
   checkBillActor,
-  requireSettledBill,
+  requireDashboardRefundBill,
   requireDashboardPermission,
   type ActingConfig,
   type ActingPerson,
 } from "./acting-person.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
 import { billAdvances, refunds, billPayments, sales, withTransaction } from "@waitron/db";
@@ -508,7 +509,9 @@ export async function refundPayment(
             ),
           };
         }
-        if (dashboard) await requireSettledBill(tx, workingOrderId);
+        const reopened = await isReopenedIn(tx, null, workingOrderId);
+        if (reopened) await refuseUnansweredCopiedBill(tx, [workingOrderId]);
+        if (dashboard) await requireDashboardRefundBill(tx, workingOrderId, !!req.overpaid);
         else if (req.drawer !== undefined && !req.requireDrawer)
           throw new AppError("drawer.assignment_changed", {});
         if (
@@ -536,8 +539,7 @@ export async function refundPayment(
         } else {
           await refusePaymentInFlight(tx, [workingOrderId]);
           // Its close could not file the money once it has gone.
-          if (await isReopenedIn(tx, null, workingOrderId))
-            await refuseGoodwillGivenAway(tx, deps, cfg, workingOrderId);
+          if (reopened) await refuseGoodwillGivenAway(tx, deps, cfg, workingOrderId);
         }
 
         if (backedOutExcess) await refuseWhileCorrectionOpen(tx, finalSale);
@@ -545,7 +547,7 @@ export async function refundPayment(
         const checkBalance = req.balanceSeen !== undefined && !req.skipOpening;
         const balance =
           advanceBalance ??
-          (checkBalance || (req.overpaid && (status === "settled" || payment.held > 0))
+          (dashboard || checkBalance || (req.overpaid && (status === "settled" || payment.held > 0))
             ? await readBillBalance(tx, workingOrderId, { now: reading.instant })
             : undefined);
         if (checkBalance) {
@@ -566,7 +568,7 @@ export async function refundPayment(
         if (req.overpaid) {
           const excess = balance
             ? overpaidOf(balance, closedExcess)
-            : status === "open" && (await isReopenedIn(tx, null, workingOrderId))
+            : status === "open" && reopened
               ? await reopenedOverpaid(tx, workingOrderId)
               : ((await excessOnIssuedSale(
                   tx,

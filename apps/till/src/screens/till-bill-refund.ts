@@ -2,6 +2,7 @@ import { payoutParts, rememberRefundDrawer } from "@waitron/ui";
 import { refundSubmissions } from "../widgets/refund-payout.js";
 import { refundedCard } from "../widgets/bill-refund-ways.js";
 import { refusalForDisplay } from "../i18n/codes.js";
+import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { PrintBillHost } from "./print-bill.js";
 import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
 import type { TableBillConflictsHost } from "./table-bill-conflicts.js";
@@ -311,8 +312,10 @@ export type RefundActions = Pick<
   | "payInvoiceFacts"
   | "partyBills"
   | "resend"
-> &
-  Pick<TableBillConflictsHost, "tableMenus" | "tables"> & { errorKey: CounterError | undefined };
+> & { readonly copiedBills: Pick<CopiedBillQuestion, "goOn"> } & Pick<
+    TableBillConflictsHost,
+    "tableMenus" | "tables"
+  > & { errorKey: CounterError | undefined };
 
 export interface RefundHost {
   readonly element: LitElement;
@@ -498,6 +501,12 @@ export class BillRefunds {
           ? !this.app.hasLeftCounterOrder(order.billId, session) &&
             generation === this.app.loadGeneration
           : order?.billId === this.actions.activeTabId && order?.visit === this.actions.orderVisit);
+    if (
+      excess !== null &&
+      order?.surface === "table" &&
+      !(await this.#asked(order.billId, current))
+    )
+      return;
     const open = await this.app.openPay(order, current);
     const now = open === null ? null : this.app.billPayingNow(open.id);
     if (now === null) {
@@ -599,8 +608,16 @@ export class BillRefunds {
     await focusAfterRefundView(this.app.element, "refund-ack", refundId);
   }
 
-  onBillRefund(event: Event): void {
+  #asked(billId: string, current: () => boolean): boolean | Promise<boolean> {
+    const { partyBills, copiedBills } = this.actions;
+    const reopened = partyBills.some((bill) => bill.workingOrderId === billId && bill.reopened);
+    return !reopened || copiedBills.goOn(billId, "table", current, "refund");
+  }
+
+  async onBillRefund(event: Event): Promise<void> {
     const { paymentId } = (event as CustomEvent<{ paymentId: string }>).detail;
+    const { id, billId } = this.app.billPaying!;
+    if (!(await this.#asked(billId, () => this.app.billPaying?.id === id))) return;
     const open = this.app.billPaying!;
     if (open.balance?.cancelled) this.app.billPaying = { ...open, refunded: null };
     this.#refundPayment(

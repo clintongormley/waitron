@@ -1556,8 +1556,8 @@ it("says who closed a party when the closer was not recorded", async () => {
   expect(el.shadowRoot!.textContent).toContain(`14:00 by ${t("orders.staff_unknown")}`);
 });
 
-it.each(["ready", "pending refund", "failed read"])(
-  "shows a reopened bill's payments once without settlement controls: %s",
+it.each(["ready", "copied", "pending refund", "failed read"])(
+  "shows a reopened bill's payments once and only the applicable refund control: %s",
   async (mode) => {
     setLocale("en-GB");
     const { balance } = paidOrder();
@@ -1607,24 +1607,35 @@ it.each(["ready", "pending refund", "failed read"])(
     };
     resolve({
       ...balance,
+      unansweredCopy: mode === "copied",
       total: "2.50",
+      refundDestinations: {
+        overpaid: [{ method: "cash", paymentId: cash.id, maximum: "1.80", available: true }],
+      },
       received: "4.30",
       overpaid: "1.80",
       payments:
-        mode === "ready"
+        mode !== "pending refund"
           ? payments
           : [{ ...balance.payments[0], applied: "4.30", refunds: [pending] }],
     });
     await expect
       .poll(() => root.querySelector("[data-pay-overpaid]")?.textContent)
       .toContain("1.80");
-    if (mode === "ready") {
+    expect(root.querySelector("wt-dialog")!.description).toContain(" · Reopened · ");
+    if (mode !== "pending refund") {
       const rows = root.querySelectorAll("wt-menu-row[data-history]");
       expect(rows).toHaveLength(1);
       expect(rows[0]!.shadowRoot!.textContent).toContain("4.30");
     } else expect(root.querySelector("[data-refund-state=pending]")).not.toBeNull();
-    expect(root.querySelector("[data-keep-tip], [data-refund-card]")).toBeNull();
-    expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
+    expect(root.querySelector("[data-keep-tip]")).toBeNull();
+    if (mode === "ready")
+      expect(root.querySelector("[data-refund-card]")?.textContent).toContain("Refund €1.80");
+    else {
+      expect(root.querySelector("[data-refund-card]")).toBeNull();
+      if (mode === "pending refund")
+        expect(root.querySelector("wt-form-actions")?.textContent).toContain("Check again");
+    }
   },
 );
 
@@ -1741,7 +1752,7 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   expect(failure()).toBeNull();
 });
 
-it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "changed"])(
+it.each(["allowed", "advance", "own part", "sign in", "remount", "reopened", "stop", "changed"])(
   "keeps the displayed excess once with payment.take: %s",
   async (mode) => {
     setLocale("en");
@@ -1772,7 +1783,10 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
     });
     const api = {
       liveData: new LiveData(),
-      getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+      getOrder: async () => ({
+        ...detail,
+        row: { ...detail.row, status: mode === "reopened" && allowed ? "open" : "paid" },
+      }),
       getOrderMoney: async () => (keepOrderOverpayment.mock.calls.length ? settled : balance),
       keepOrderOverpayment,
     } as unknown as DashboardApi;
@@ -1782,7 +1796,7 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
       if (mode === "stop") return "stopped";
       saved = handOver.value;
       allowed = true;
-      if (mode === "remount") el.remove();
+      if (mode === "remount" || mode === "reopened") el.remove();
       return "signed-in";
     });
     const permissionContinuation = {
@@ -1833,6 +1847,13 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
       expect(actions()[0]?.slot).toBe("cancel");
       return;
     }
+    if (mode === "reopened") {
+      ({ el } = await open());
+      await expect.poll(() => el.shadowRoot!.querySelector(".payments")).not.toBeNull();
+      expect(saved).toBeUndefined();
+      expect(keepOrderOverpayment).not.toHaveBeenCalled();
+      return;
+    }
     if (mode === "remount") ({ el } = await open());
     await expect.poll(() => el.shadowRoot!.querySelector("[data-pay-tip-total]")).not.toBeNull();
     expect(button()).toBeNull();
@@ -1848,7 +1869,7 @@ it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "change
   },
 );
 
-const refundSources = ["dashboard", "till", "failed", "sign-in"];
+const refundSources = ["dashboard", "till", "failed", "sign-in", "reopened"];
 it.each(refundSources)("checks a pending %s refund", async (source) => {
   const dashboard = source !== "till";
   const outcome = source === "failed" ? "failed" : "completed";
@@ -1858,7 +1879,10 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
   const resolveOrderRefund = vi.fn(async () => ({ outcome }));
   const api = {
     liveData: new LiveData(),
-    getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+    getOrder: async () => ({
+      ...detail,
+      row: { ...detail.row, status: source === "reopened" ? "open" : "paid" },
+    }),
     getOrderMoney: async () => {
       const done = tillCompleted || resolveOrderRefund.mock.calls.length > 0;
       const { balance } = paidOrder();
@@ -1914,6 +1938,9 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
     return;
   }
   await expect.poll(() => root.textContent).not.toContain("Waiting for the card provider");
+  expect(root.querySelector("wt-dialog")!.description.includes(" · Reopened · ")).toBe(
+    source === "reopened",
+  );
   if (dashboard) expect(resolveOrderRefund).toHaveBeenCalledExactlyOnceWith("bill-1", "refund-2");
   else expect(resolveOrderRefund).not.toHaveBeenCalled();
   expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");

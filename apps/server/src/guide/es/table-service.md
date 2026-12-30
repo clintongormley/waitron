@@ -1621,6 +1621,8 @@ servidor anterior, así que antes de cobrar, imprimir, reabrir o cerrar una de e
 pasarle platos o sacarlos de ella, la caja pregunta **¿Ha pagado esta mesa?** Para un pedido de Mostrador pregunta **¿Se ha pagado este pedido?** Pregunta a los clientes y elige una respuesta. Para volver sin responder, elige **Volver a la cuenta**, desliza el tirador hacia abajo o toca
 fuera del panel. La caja vuelve a preguntar la próxima vez que trabajes con esa cuenta.
 
+En una cuenta reabierta, **Devolver** pregunta **¿Ya se ha devuelto?**, porque puede que el dinero se haya devuelto en el servidor anterior. Elige **Ir a la devolución** para continuar. Si lo pagado de más ya se devolvió allí, elige **Fuera de Waitron** en la ventana de devolución para registrarlo.
+
 - **No ha pagado: cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
   con **Cobrar** como siempre. Si la cuenta es de un día anterior y su ticket no se emitió antes del
   traspaso o de la restauración, cóbrala enseguida: Waitron puede cerrarla por su cuenta en cualquier momento.
