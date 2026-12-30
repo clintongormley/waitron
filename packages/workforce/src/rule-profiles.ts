@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { foldForUniqueness, readSettings, readVenueClock, type Transaction } from "@waitron/db";
-import { addDay, AppError, businessDayAt } from "@waitron/shared";
+import { AppError, businessDayAt } from "@waitron/shared";
 import { readWorkDefaults, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { employments } from "./schema/employments.js";
@@ -95,7 +95,8 @@ export async function createRuleProfile(
   const [profile] = await tx.insert(ruleProfiles).values(name).returning();
   await tx.insert(versions).values({
     profileId: profile!.id,
-    startsOn: await today(tx),
+    // Even a change from the creation day must keep the original figures for earlier days.
+    startsOn: "0001-01-01",
     figures,
     createdByPersonId: personId,
   });
@@ -134,23 +135,15 @@ export async function saveRuleProfile(
     await tx.delete(versions).where(eq(versions.id, row.id));
   }
   let previous = "";
-  let firstChange = "";
   for (const change of drafts) {
     if (!isRecordDate(change?.startsOn) || change.startsOn <= previous) invalid("startsOn");
     const { startsOn } = change;
-    firstChange ||= startsOn;
     previous = startsOn;
     const existing = saved.find((row) => row.id === change.id);
     if (existing) {
       if (existing.startsOn !== startsOn) invalid("startsOn");
       const figures = profileFigures(existing.figures, change.figures);
-      // The first row supplies every earlier day. Its creation date must not undo a backdated change.
-      const from =
-        existing === saved[0] && firstChange < startsOn ? addDay(firstChange, -1) : startsOn;
-      await tx
-        .update(versions)
-        .set({ figures, startsOn: from })
-        .where(eq(versions.id, existing.id));
+      await tx.update(versions).set({ figures }).where(eq(versions.id, existing.id));
     } else {
       if (change.id !== null || saved.some((row) => kept.has(row.id) && row.startsOn === startsOn))
         invalid("versions");

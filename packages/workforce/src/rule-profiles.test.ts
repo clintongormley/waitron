@@ -7,7 +7,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { routed } from "../test/contracts.js";
 import { seedEmployment } from "../test/fixtures.js";
-import { inForce } from "./dated-changes.js";
+import { applyFrom, inForce, nextAfter } from "./dated-changes.js";
+import { WORKFORCE_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
 import { profileFigures } from "./rule-profiles.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 
@@ -102,11 +103,16 @@ it("starts from the venue pack and saves the manager's displayed figures", async
   const start = packs.getCountryPack("ES")!.work!.profileStart;
   const list = await read();
   expect(list.start).toEqual(start);
+  const first = profile.versions[0]!;
+  expect(inForce(profile.versions, list.today)).toBe(first);
+  WORKFORCE_CONFIGURATION_TRANSFER.validate({
+    rule_profile_versions: [{ starts_on: first.startsOn, figures: JSON.stringify(first.figures) }],
+  });
   expect(profile).toMatchObject({
     name: "Floor",
     revision: 1,
     uses: [],
-    versions: [{ startsOn: list.today, figures: { ...start, ...figures } }],
+    versions: [{ startsOn: "0001-01-01", figures: { ...start, ...figures } }],
   });
 });
 
@@ -228,30 +234,34 @@ it("refuses a new id on an existing date without losing the saved figures", asyn
   expect((await read()).profiles).toEqual([profile]);
 });
 
-it("keeps the original rest before a change backdated past creation", async () => {
-  vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2026-12-30T14:00:00Z"));
-  try {
-    const { profile, save, read } = await manager(720);
-    const earlier = {
-      id: null,
-      startsOn: "2026-12-15",
-      figures: { ...figures, minRestMinutes: 600 },
-    };
-    expect((await save([earlier, ...profile.versions])).status).toBe(200);
-    const { versions } = (await read()).profiles[0]!;
-    expect(
-      ["2026-12-01", "2026-12-20", "2027-01-05"].map(
-        (day) => (inForce(versions, day) ?? versions[0]!).figures.minRestMinutes,
-      ),
-    ).toEqual([720, 600, 600]);
-    expect(versions[0]!.id).toBe(profile.versions[0]!.id);
-    expect((await save([versions[0]], "Kitchen", 2)).status).toBe(400);
-    expect((await read()).profiles[0]!.versions).toEqual(versions);
-  } finally {
-    vi.useRealTimers();
-  }
-});
+it.each(["2026-12-15", "2026-12-30"])(
+  "keeps the original rest before a change from %s",
+  async (from) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-30T14:00:00Z"));
+    try {
+      const { profile, save, read } = await manager(720);
+      const changes = applyFrom<{ id: string | null; startsOn: string; figures: RuleFigures }>(
+        profile.versions,
+        from,
+        { figures: { ...profile.versions[0]!.figures, minRestMinutes: 600 } },
+      );
+      expect((await save(changes)).status).toBe(200);
+      const { versions } = (await read()).profiles[0]!;
+      expect(
+        ["2026-12-01", "2026-12-20", "2027-01-05"].map(
+          (day) => (inForce(versions, day) ?? versions[0]!).figures.minRestMinutes,
+        ),
+      ).toEqual([720, from === "2026-12-15" ? 600 : 720, 600]);
+      expect(nextAfter(changes, from)).toBeUndefined();
+      expect(versions[0]!.id).toBe(profile.versions[0]!.id);
+      expect((await save([versions[0]], "Kitchen", 2)).status).toBe(400);
+      expect((await read()).profiles[0]!.versions).toEqual(versions);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 it("replaces a removed future change on the same day and can remove it entirely", async () => {
   const { profile, save, read } = await manager();
@@ -278,6 +288,7 @@ it("refuses a version from another profile, a moved date and unordered dates", a
     [first, { ...future, id: other.id }],
     [{ ...first, startsOn: future.startsOn }],
     [future, first],
+    [{ ...first, id: null }, first],
   ]) {
     const refusal = await save(changes);
     expect(refusal.status).toBe(400);
