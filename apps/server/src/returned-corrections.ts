@@ -8,18 +8,19 @@ export const UNCHANGED = { lines: [], split: [], identities: [], changed: false 
 
 /**
  * What another box's corrections of the invoice's money changed is not read from their lines: a
- * give-back's has none. `some`: it has such corrections; no answer is held for a copy
- * of the reopened `billId`, so, as a close refuses a bill still waiting for one, no emergency switch
- * or restore left it open for staff (a planned handover asks nothing); and since it was reopened
- * nobody added, took off or moved a dish, even back to the same total, and it holds no discount
- * given here. A receipt's own discount, or one replacing it, names its record, and a change to what
- * it takes off shows in the price. A dish no receipt row links counts as added unless it was sent,
- * and last moved, before the switch: one its set menu covers changes no price, so the old box filed
- * nothing for it. What is done here is timed by this box's own clock, so this is weaker if that is
- * set back; a dish sent on the old box carries that box's time.
+ * give-back's has none. `any`: the bill's own sale `ownId`, or a later document of it, has such
+ * corrections. `beforeInvoice`: one is of a document before `invoiceId`. `untouched`: no answer is
+ * held for a copy of the reopened `billId`, so, as a close refuses a bill still waiting for one, no
+ * emergency switch or restore left it open for staff (a planned handover asks nothing); and since
+ * it was reopened nobody added, took off or moved a dish, even back to the same total, and it holds
+ * no discount given here. A receipt's own discount, or one replacing it, names its record, and a
+ * change to what it takes off shows in the price. A dish no receipt row links counts as added unless
+ * it was sent, and last moved, before the switch: one its set menu covers changes no price, so the
+ * old box filed nothing for it. What is done here is timed by this box's own clock, so this is
+ * weaker if that is set back; a dish sent on the old box carries that box's time.
  * `closedThere`: the box taken over last closed it after the last copy, and nobody has changed it
  * or its advances since, so what that box filed stands. A bill an emergency switch found open never
- * goes by `some`: matching its first receipt again does not undo what that box filed. No
+ * goes by `untouched`: matching its first receipt again does not undo what that box filed. No
  * box corrects a reopened bill's money before closing it, so such a correction proves the close;
  * one by an earlier box proves nothing here, as it may predate the reopening. Read before pricing
  * writes the bill's discounts, which it reads. `dishesClosedThere`: the same, whatever has been
@@ -29,15 +30,19 @@ export async function readReturnedCorrections(
   tx: Transaction,
   billId: string,
   invoiceId: SaleId,
+  ownId: SaleId,
 ): Promise<{
   deltaCents: number;
-  some: boolean;
+  any: boolean;
+  beforeInvoice: boolean;
+  untouched: boolean;
   closedThere: boolean;
   dishesClosedThere: boolean;
 }> {
-  const { deltaCents, some, closes, proofs, copied, answered, changed } = tx.get<{
+  const { deltaCents, some, before, closes, proofs, copied, answered, changed } = tx.get<{
     deltaCents: number;
     some: number;
+    before: number;
     closes: number;
     proofs: number;
     copied: string | null;
@@ -45,6 +50,7 @@ export async function readReturnedCorrections(
     changed: number;
   }>(
     sql`select coalesce(sum(c.total), 0) as deltaCents, count(c.id) as some, count(a.operation_id) as closes,
+        count(c.id) filter (where ${correctivesOf(sql`c`, sql`${invoiceId}`)} is not true) as before,
         count(a.operation_id) filter (where not exists (select 1 from bill_payments p
           join bill_advances d on d.bill_payment_id = p.id
           join sales o on ${correctivesOf(sql`o`, sql`d.advance_sale_id`)}
@@ -66,13 +72,15 @@ export async function readReturnedCorrections(
               select id from working_order_lines where working_order_id = ${billId}))) as changed
       from sales c left join handover_activations a on a.source_node_id = c.node_id
         and a.rowid = (select max(rowid) from handover_activations)
-      where ${correctivesOf(sql`c`, sql`${invoiceId}`)} and c.vat_breakdown <> '[]'
+      where ${correctivesOf(sql`c`, sql`${ownId}`)} and c.vat_breakdown <> '[]'
         and ${cameBackSql(sql`c`)}`,
   )!;
   const same = closes > 0 && copied === (await billFingerprints(tx, [billId])).get(billId);
   return {
     deltaCents,
-    some: some > 0 && !answered && !changed,
+    any: some > 0,
+    beforeInvoice: before > 0,
+    untouched: !answered && !changed,
     closedThere: proofs > 0 && same,
     dishesClosedThere: same,
   };

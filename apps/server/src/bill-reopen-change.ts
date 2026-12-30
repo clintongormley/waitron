@@ -3,6 +3,7 @@ import {
   correctionTargetFor,
   receiptGrosses,
   restate,
+  standsAtCents,
   storedFigures,
   storedLineFacts,
   type RecordSaleLine,
@@ -137,7 +138,9 @@ export interface Draft {
  *
  * Throws a plain `Error` for a bill not reopened. Refuses `sale.correction_unsupported` for one
  * whose invoice is not the one corrections of its own sale are filed against
- * (`correctionTargetFor`): an `AppError`, so a settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
+ * (`correctionTargetFor`), and, where an earlier document's correction came back or the invoice
+ * leaves one out, for a change here it cannot tell from those: an `AppError`, so a settle close it
+ * stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
  * a correction took money off naming no row, named a row that is none of the bill's, or took off an
  * added row what `lowerAdded` refuses, and `bill.dish_holds_goodwill` when a row would be charged
  * less than give-backs took off it.
@@ -154,7 +157,7 @@ export async function changeSinceLastClose(
   options: { dishesOnly?: true; asked?: boolean; closing?: { reopenedAt: string } } = {},
 ): Promise<ReopenedBillChange> {
   const { invoiceId: correctsSaleId, ownId } = await invoiceReopened(tx, billId);
-  const returned = await readReturnedCorrections(tx, billId, correctsSaleId);
+  const returned = await readReturnedCorrections(tx, billId, correctsSaleId, ownId);
   const advances = options.dishesOnly
     ? noAdvances()
     : await advancesAtClose(tx, cfg, billId, returned.closedThere);
@@ -208,12 +211,19 @@ export async function changeSinceLastClose(
       const cents = decimalToCents(base);
       return Math.abs(cents) <= 1 && cents + decimalToCents(tax) === 0;
     });
-  if (
-    returned.closedThere ||
-    onlyAdvances ||
-    (returned.some && drafts.length + deductions.length === 0)
-  )
-    return { invoice, correctsSaleId, total: ZERO, ...UNCHANGED, onlyMovedOff: false };
+  const nothing = { invoice, correctsSaleId, total: ZERO, ...UNCHANGED, onlyMovedOff: false };
+  const sameRows = drafts.length + deductions.length === 0;
+  if (returned.closedThere || onlyAdvances || (returned.any && returned.untouched && sameRows))
+    return nothing;
+  if (ownId !== correctsSaleId) {
+    // What was corrected on an earlier document and is missing from an invoice another box made.
+    const leftOut = (await standsAtCents(tx, ownId)) - (await standsAtCents(tx, correctsSaleId));
+    if (leftOut !== 0 || (returned.beforeInvoice && !sameRows)) {
+      if (returned.untouched && decimalToCents(total) - leftOut === -returned.deltaCents)
+        return nothing;
+      throw new AppError("sale.correction_unsupported", { saleId: correctsSaleId });
+    }
+  }
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
   const bare = new Set([...rates].filter((rate) => !represented.has(rate)));

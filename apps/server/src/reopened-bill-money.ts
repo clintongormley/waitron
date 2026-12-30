@@ -153,10 +153,10 @@ export async function reopenedOwed(
 async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sale: SaleMoney) {
   if (!sale.invoice) return;
   const invoice = saleId(sale.invoice);
-  const returned = await readReturnedCorrections(tx, billId, invoice);
+  const returned = await readReturnedCorrections(tx, billId, invoice, saleId(sale.own));
   // Day close can deduct only part of a deposit, so compare prices for advances.
   const useClose = returned.closedThere && !sale.hasAdvance;
-  if (!useClose && !returned.some) return;
+  if (!useClose && !(returned.any && returned.untouched)) return;
   if (
     (await correctionTargetFor(tx, saleId(sale.own))) !== invoice ||
     (await correctionTargetFor(tx, invoice)) !== invoice
