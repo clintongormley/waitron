@@ -1,9 +1,16 @@
+import type { PaintPot } from "./paint-row.js";
+import { specialRows } from "./special-day-hours.js";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { formatWeekday } from "@waitron/shared";
+import { copyDay, type Paint } from "../paint-model.js";
+import type { PaintColumn } from "./paint-grid.js";
+import { columnMenu, CopyChooser, type PaintGridHost } from "./paint-grid-parts.js";
 import { fieldFeedbackStyles } from "@waitron/ui";
 import { paintGridFill } from "./painter-parts.js";
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import type { LocalDate } from "../hours-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
-import { format, formatLongDate, formatShortDate } from "./hours-view.js";
+import { format, formatLongDate, formatShortDate, formatMonthDay } from "./hours-view.js";
 import type { ZoneDay } from "./painter-zone-picker.js";
 import { phoneDay } from "./season-painter-phone.js";
 import { t } from "./strings.js";
@@ -186,3 +193,113 @@ export const specialPhoneStyles = [
     }
   `,
 ];
+
+export const columnLabel = (date: LocalDate) =>
+  `${formatWeekday(date, currentLocale(), "short")} ${formatMonthDay(date.slice(5))}`;
+
+export function venueClosures(
+  dates: readonly DateFacts[],
+  locked: boolean,
+  close: (date: LocalDate, checked: boolean) => void,
+) {
+  if (!dates.length) return nothing;
+  return html`<div
+    class="venue-closures"
+    role="group"
+    aria-labelledby="venue-label"
+    tabindex=${locked ? "0" : nothing}
+  >
+    <strong id="venue-label">${t("hours.close_whole_venue")}</strong>
+    ${dates.map(
+      ({ date, closedAllDay }) => html`
+        <label class="tick calendar-tick">
+          <input
+            type="checkbox"
+            name=${`venueClosed.${date}`}
+            aria-label=${`${t("hours.close_whole_venue")}, ${formatLongDate(date)}`}
+            .checked=${closedAllDay}
+            ?disabled=${locked}
+            @change=${(event: Event) => close(date, (event.target as HTMLInputElement).checked)}
+          />${columnLabel(date)}</label
+        >
+      `,
+    )}
+  </div>`;
+}
+
+export function dateChooser(
+  host: PaintGridHost,
+  options: {
+    columns: () => readonly PaintColumn[];
+    days: () => ReadonlyMap<string, readonly Paint[]>;
+    refusal: (paint: readonly Paint[], destination: PaintColumn) => string | undefined;
+    apply: (date: string, day: Paint[]) => void;
+  },
+) {
+  return new CopyChooser(host, {
+    modal: true,
+    columns: options.columns,
+    trigger: () => host.renderRoot.querySelector<HTMLElement>(".day-heading wt-row-actions"),
+    refusal: (from, to) => {
+      const day = options.days().get(from) ?? [];
+      for (const column of options.columns()) {
+        if (!to.includes(column.key)) continue;
+        const message = options.refusal(day, column);
+        if (message) return message;
+      }
+    },
+    copy: (from, to) => {
+      const copied = copyDay(options.days(), from, to);
+      for (const date of to) options.apply(date, copied.get(date)!);
+    },
+  });
+}
+
+export function phoneHours(options: {
+  date: LocalDate;
+  department: OpeningHoursModel["departments"][number];
+  zone: boolean;
+  day: ZoneDay;
+  periods: readonly PaintPot[];
+  changes: readonly Paint[];
+  season: readonly Paint[];
+  chosen: string | null;
+  edit?: (hour: Paint, adding?: boolean) => void;
+  clear: () => void;
+  copy?: () => void;
+  chooser: CopyChooser;
+  help: TemplateResult;
+  tick: TemplateResult | typeof nothing;
+}) {
+  const { day, department, zone, edit, help, tick, clear, copy, chooser } = options;
+  const title = columnLabel(options.date);
+  const add =
+    edit &&
+    ((startsAt: string, endsAt: string) =>
+      edit({ startsAt, endsAt, periodId: options.chosen }, true));
+  const rows = specialRows(
+    options.season,
+    options.changes,
+    day.dayCutover,
+    options.periods,
+    zone,
+    edit,
+    add,
+  );
+  const open = phoneDay(
+    day,
+    department,
+    title,
+    zone,
+    undefined,
+    undefined,
+    add && ((start, end) => add(start, end!)),
+  ).add;
+  return html`<div class="day-heading">
+      <strong>${title} ${help}</strong>
+      ${open ? html`<wt-button variant="secondary" data-test="add-hours" @click=${open}>${t("paint.add_hours")}</wt-button>` : nothing}
+      ${edit ? columnMenu(title, { followSeason: true, clear, copy }) : nothing}
+    </div>
+    ${chooser.render()}${tick}
+    <painter-day-list .rows=${rows}></painter-day-list>`;
+}

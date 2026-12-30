@@ -1,3 +1,4 @@
+import { page } from "vitest/browser";
 import { afterEach, beforeAll, expect, it } from "vitest";
 import { applyTokens } from "@waitron/ui";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
@@ -446,4 +447,33 @@ it("an update during a refused save is merged before retry, keeping personal pai
   expect((writes[1]!.body as Body).paint).toEqual([
     { departmentId: "d1", date: DEC_15, ranges: [dinner("19:00", "22:00")] },
   ]);
+});
+
+it("drops the selected date and its Copy window when another manager removes that date", async () => {
+  const { painter, server } = await racingPainter(true);
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(360, 740);
+    const root = painter.shadowRoot!;
+    const strip = () => root.querySelector("painter-day-strip");
+    await expect.poll(() => strip()?.selected).toBe(DEC_14);
+    strip()!.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+    await settle(painter);
+    expect(strip()!.selected).toBe(DEC_15);
+    root.querySelector<HTMLElement>(".day-heading wt-button[icon=menu-copy]")!.click();
+    await settle(painter);
+    expect(root.querySelector(".copy-days")).toBeTruthy();
+    const original = server.day;
+    server.day = { ...original, dates: original.dates.filter((d) => d.date !== DEC_15) };
+    painter.api.rereadWatches();
+    await expect.poll(() => strip()?.selected).toBe(DEC_14);
+    expect(root.querySelector(".copy-days")).toBeNull();
+    server.day = original;
+    painter.api.rereadWatches();
+    await expect.poll(() => strip()?.days.length).toBe(3);
+    expect(strip()!.selected).toBe(DEC_14);
+    expect(root.querySelector(".copy-days")).toBeNull();
+  } finally {
+    await page.viewport(...previous);
+  }
 });

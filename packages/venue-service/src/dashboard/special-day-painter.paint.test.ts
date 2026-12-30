@@ -1762,3 +1762,79 @@ it("opens a zone's inherited closure on the phone without offering to delete the
     await page.viewport(...previous);
   }
 });
+
+it.each([true, false])(
+  "adds phone hours with a prefilled gap or an empty date (gap %s)",
+  async (gap) => {
+    const { painter, writes } = await mount({
+      season: () => ({
+        ranges: gap ? [lunch("12:00", "15:00"), dinner("20:00", "23:00")] : [],
+        zones: {},
+      }),
+    });
+    const previous = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(360, 740);
+      const root = painter.shadowRoot!;
+      await expect.poll(() => root.querySelector("painter-day-list")).toBeTruthy();
+      const button = gap
+        ? root
+            .querySelector("painter-day-list")!
+            .shadowRoot!.querySelector<HTMLButtonElement>("button:nth-child(2)")
+        : part(painter, "add-hours");
+      expect(button).toBeTruthy();
+      button!.click();
+      await settle(painter);
+      expect(part(painter, "delete-hours")).toBeNull();
+      const [from, to] = gap ? (["15:00", "20:00"] as const) : (["06:00", "06:15"] as const);
+      expect(root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=from]")!.value).toBe(
+        from,
+      );
+      expect(root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=to]")!.value).toBe(to);
+      part(painter, "apply-hours")!.click();
+      await settle(painter);
+      expect(writes).toHaveLength(0);
+      saveButton(painter).click();
+      await expect.poll(() => writes.length).toBe(1);
+      expect(writes[0]!.body).toMatchObject({
+        paint: [{ departmentId: "d1", date: DEC_14, ranges: [lunch(from, to)] }],
+      });
+    } finally {
+      await page.viewport(...previous);
+    }
+  },
+);
+
+it("copies only special hours on a phone then follows the season on the original date", async () => {
+  const { painter, writes } = await mount();
+  chip(painter, "paint-p1").click();
+  await drag(painter, DEC_14, at("13:00"), at("15:00"));
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(360, 740);
+    const root = painter.shadowRoot!;
+    await expect.poll(() => root.querySelector("painter-day-list")).toBeTruthy();
+    const menu = root.querySelector(".day-heading wt-row-actions");
+    expect(menu).toBeTruthy();
+    const actions = menu!.querySelectorAll("wt-button");
+    expect([...actions].map((b) => b.textContent!.trim())).toEqual([
+      "Copy to…",
+      "Follow the season",
+    ]);
+    await userEvent.click(menu!);
+    await userEvent.click(actions[0]!);
+    await userEvent.click(root.querySelector<HTMLInputElement>('input[name="copyTo-2026-12-15"]')!);
+    await userEvent.click(root.querySelector("wt-modal wt-button[variant=primary]")!);
+    await settle(painter);
+    await userEvent.click(menu!);
+    await userEvent.click(actions[1]!);
+    await settle(painter);
+    saveButton(painter).click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]!.body).toMatchObject({
+      paint: [{ departmentId: "d1", date: DEC_15, ranges: [lunch("13:00", "15:00")] }],
+    });
+  } finally {
+    await page.viewport(...previous);
+  }
+});

@@ -15,6 +15,7 @@ export function specialRows(
   periods: readonly PaintPot[],
   zone: boolean,
   edit?: (hour: Paint) => void,
+  add?: (start: string, end: string) => void,
 ): PainterDayRow[] {
   // Keep the boundary even when a change names the same period as the season.
   const inherited = changes.reduce<readonly Paint[]>(
@@ -26,7 +27,13 @@ export function specialRows(
   for (const [index, hour] of hours.entries()) {
     const previous = hours[index - 1];
     if (previous && previous.endsAt !== hour.startsAt)
-      rows.push(closedGap(previous.endsAt, hour.startsAt));
+      rows.push(
+        closedGap(
+          previous.endsAt,
+          hour.startsAt,
+          add && !zone ? () => add(previous.endsAt, hour.startsAt) : undefined,
+        ),
+      );
     const period = periods.find(({ id }) => id === hour.periodId);
     rows.push({
       name: period?.name ?? t("hours.closed"),
