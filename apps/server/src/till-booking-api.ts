@@ -18,7 +18,13 @@ import { requestCfg } from "./request-config.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { Transaction } from "@waitron/db";
 import { workingOrders, withTransaction } from "@waitron/db";
-import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
+import {
+  authorize,
+  authorizeApproval,
+  authorizeByPin,
+  listActivePersonsWithPermission,
+  type PinThrottle,
+} from "@waitron/identity";
 import type { CustomerBookings } from "@waitron/module";
 import {
   requireBodyUuid,
@@ -107,20 +113,22 @@ export function mountTillBookingApi(
     return { seat, booking };
   }
 
-  /** Runs `write` once the person, or an approver by PIN, may manage the booking. */
-  async function manage(
-    c: Context,
-    parse: (body: Body) => Change,
-    write: (tx: Transaction, seat: CustomerBookings, id: string, change: Change) => Promise<void>,
-  ) {
+  async function manage(c: Context, action: "change" | "cancel") {
     const session = await requireSession(deps, c, { action: "take-orders" });
     const id = bookingId(c);
     const body = await readJsonBody<Body>(c);
-    const change = parse(body);
-    await authorized(session, id, body, async (tx, { seat }, current) => {
-      if (change.tableId) await checkZones(tx, current, [{ tableId: change.tableId }]);
-      return write(tx, seat, id, change);
-    });
+    const change = action === "change" ? parseChange(body) : undefined;
+    await authorized(
+      session,
+      id,
+      body,
+      async (tx, { seat }, current) => {
+        if (!change) return seat.cancel(tx, id, core);
+        if (change.tableId) await checkZones(tx, current, [{ tableId: change.tableId }]);
+        return seat.change(tx, id, change, bookingTableOffLayout);
+      },
+      action === "cancel" && body.deposit === "give_back",
+    );
     return c.body(null, 204);
   }
   async function authorized<T>(
@@ -132,16 +140,29 @@ export function mountTillBookingApi(
       target: Awaited<ReturnType<typeof found>>,
       current: Session,
     ) => Promise<T>,
+    refund = false,
   ) {
     const override = parseOverrideField(body.override);
     const authz = { sessionId: session.sessionId, permission: "booking.manage" };
     const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-    const toCheck = await overrideToCheck(deps.db, authz, override);
+    const toCheck = await overrideToCheck(deps.db, authz, override, refund);
     return withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
       withTransaction(deps.db, async (tx) => {
         const current = await recheckFireSession(tx, session);
         const target = await found(tx, current, id);
-        await authorize(tx, { ...authz, override: withCheck(override, checked) }, attempts);
+        const credential = withCheck(override, checked);
+        const { authorizedBy: personId } =
+          refund && credential
+            ? await authorizeByPin(
+                tx,
+                { permission: authz.permission, override: credential },
+                attempts,
+              )
+            : await authorize(tx, { ...authz, override: credential }, attempts);
+        if (refund) {
+          await authorizeApproval(tx, { personId, permission: "sale.rectify" });
+          await authorizeApproval(tx, { personId, permission: "sale.refund" });
+        }
         return write(tx, target, current);
       }),
     );
@@ -348,19 +369,7 @@ export function mountTillBookingApi(
     });
   });
   app.patch("/api/bookings/:id", (c) =>
-    runBodyIds("table.not_found")(c, log, () =>
-      manage(c, parseChange, (tx, seat, id, change) =>
-        seat.change(tx, id, change, bookingTableOffLayout),
-      ),
-    ),
+    runBodyIds("table.not_found")(c, log, () => manage(c, "change")),
   );
-  app.post("/api/bookings/:id/cancel", (c) =>
-    run(c, log, () =>
-      manage(
-        c,
-        () => ({}),
-        (tx, seat, id) => seat.cancel(tx, id, core),
-      ),
-    ),
-  );
+  app.post("/api/bookings/:id/cancel", (c) => run(c, log, () => manage(c, "cancel")));
 }
