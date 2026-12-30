@@ -109,6 +109,9 @@ export class PaintGrid extends LitElement {
       button.block[aria-expanded="true"] {
         outline: var(--wt-state-outline);
       }
+      button.block[data-resizable]:hover {
+        padding-block-start: calc(var(--wt-space-2) - var(--wt-field-line-width-active));
+      }
       [data-edge] {
         position: absolute;
         inset-inline: 0;

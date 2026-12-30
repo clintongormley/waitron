@@ -78,7 +78,12 @@ export class PainterDayList extends LitElement {
       i {
         border-radius: var(--wt-radius-sm);
       }
+      div:has(~ button),
+      button ~ div {
+        padding-inline-end: calc(var(--wt-space-3) + var(--wt-space-2) + var(--wt-font-size-lg));
+      }
       .striped {
+        --closed-hatch-stripe: var(--wt-color-text-muted);
         background: ${closedHatch};
       }
     `,

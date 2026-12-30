@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -61,6 +61,11 @@ export class PainterDayStrip extends LitElement {
         border-radius: var(--wt-radius-sm);
         overflow: hidden;
       }
+      @media (height >= 480px) {
+        .bar {
+          margin-block-start: var(--wt-space-1);
+        }
+      }
       @media (height < 480px) {
         .bar {
           block-size: var(--wt-space-5);
@@ -78,7 +83,8 @@ export class PainterDayStrip extends LitElement {
     `,
   ];
 
-  protected override updated() {
+  protected override updated(changes: PropertyValues) {
+    if (!changes.has("selected")) return;
     const tile = this.shadowRoot!.querySelector<HTMLElement>("wt-choice-tile[selected]");
     if (!tile) return;
     const edge = tile.getBoundingClientRect();

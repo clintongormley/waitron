@@ -93,7 +93,7 @@ En una pantalla grande, haz clic en un bloque para cambiar su horario o en un hu
 
 Para dejar el Calendario como está en esta pestaña, abre **Poner horario** o **Editar nombre, color y fechas** en otra pestaña. Si solo puedes consultar el horario, abre el nombre de la temporada en otra pestaña.
 
-Usa **Añadir periodo** encima de la cuadrícula si necesitas un periodo nuevo.
+Para añadir un periodo, pulsa **Añadir periodo** encima de la cuadrícula. En el móvil, elige **Añadir periodo** en la lista **Periodo** de la ventana de horarios.
 
 Elige **+ Añadir temporada** para empezar una temporada con una copia del horario que ya se aplica en su fecha de inicio. Para quitar una temporada, elige **Eliminar** en su menú. Comprueba qué horarios se perderán y confirma con **Eliminar**.
 

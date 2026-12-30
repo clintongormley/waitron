@@ -340,13 +340,15 @@ test("a close notification from the previous Add box leaves the reopened box foc
   expect(el.shadowRoot!.activeElement).toBe(field(el, "period"));
 });
 
-test.each(["es", "gl-ES", "eu-ES"] as const)(
+test.each(["es", "gl-ES", "eu-ES", "ca-ES", "ca-ES-valencia"] as const)(
   "the %s Add heading names the weekday in lowercase",
   async (locale) => {
     setLocale(locale);
     const weekday =
       locale !== "es"
-        ? VENUE_SERVICE_STRINGS[locale]["hours.day.2"].toLowerCase()
+        ? VENUE_SERVICE_STRINGS[locale === "ca-ES-valencia" ? "ca-ES" : locale][
+            "hours.day.2"
+          ].toLowerCase()
         : new Intl.DateTimeFormat("es", { weekday: "long", timeZone: "UTC" }).format(
             new Date("2026-12-15T12:00:00Z"),
           );

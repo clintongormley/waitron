@@ -707,6 +707,7 @@ export class SeasonPainter extends LitElement {
     });
   }
   private readonly chooser = new CopyChooser(this, {
+    modal: true,
     columns: () => this.columns(),
     trigger: () => this.renderRoot.querySelector<HTMLElement>(".day-heading wt-row-actions"),
     copy: (from, to) => {

@@ -205,7 +205,7 @@ export class AddHours {
 export function hoursDay(label: string) {
   const locale = currentLocale();
   const day =
-    locale.startsWith("es") || locale === "gl-ES" || locale === "eu-ES"
+    locale.startsWith("es") || locale.startsWith("ca") || locale === "gl-ES" || locale === "eu-ES"
       ? label.toLocaleLowerCase(locale)
       : label;
   return day;

@@ -2970,6 +2970,10 @@ Give each row a `name` and, for part of a day, `times`. Use `colour` for a perio
 when the person can change that row. It turns the whole row into a button with a chevron.
 If Save identifies a day or row, set `invalid` on that day or row to mark it in red.
 
+Pass the stored block’s `startsAt` on an editable row so the season editor can return focus to it.
+For **Copy to…**, import `CopyChooser` from `@waitron/venue-service/painter`. Set `modal: true`
+for the phone list. Leave it unset to open the choices beside the day menu in the grid.
+
 On wide screens, pass `changeHours` to `paint-grid` to open your hours window. For an existing block you get the day key and start time. For new hours you also get a proposed block with the selected period. Clicking empty space picks the quarter you clicked. Enter starts at the business day boundary. With this callback, a touch drag paints only after a hold.
 
 In `painter-frame`, set `phoneList` while showing the day list to keep the actions in the footer. In read-only mode the footer offers Close. Set `dirty` when the draft changes. Set `invalid` after a failed check to keep Save disabled until the fields are valid. Pass a failed Save in `refusal` and information such as dropped edits in `notice`.

@@ -649,6 +649,9 @@ it("each period chip offers a pencil named and titled for its period", async () 
     probe.getBoundingClientRect().height,
   );
   expect(getComputedStyle(edit).color).toBe(getComputedStyle(probe).color);
+  expect(getComputedStyle(edit.querySelector("wt-icon")!).color).toBe(
+    getComputedStyle(probe).color,
+  );
   probe.remove();
   painter.remove();
   setLocale("es");
@@ -998,7 +1001,6 @@ function busyRestaurant() {
     ],
   };
 }
-/** How many lines an element's text runs to. */
 const overlap = (a: DOMRect, b: DOMRect) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
@@ -1721,8 +1723,9 @@ it("copies Monday to a ticked phone day and clears Monday alone", async () => {
     expect([...menu].map((b) => b.textContent?.trim())).toEqual(["Copy to…", "Clear"]);
     (menu[0] as HTMLElement).click();
     await painter.updateComplete;
-    const popup = root.querySelector(".chooser")!;
-    expect(popup.matches(":popover-open")).toBe(true);
+    const popup = root.querySelector("wt-modal")!;
+    expect(popup?.heading).toBe("Copy Monday to");
+    expect(popup.querySelector('wt-form-actions [slot="cancel"]')).toBeTruthy();
     const copy = popup.querySelectorAll("wt-button")[1]!;
     expect(copy.disabled).toBe(true);
     popup.querySelector<HTMLInputElement>("[name=copyTo-2]")!.click();
@@ -1808,6 +1811,7 @@ it("resizes both ends of Lunch without painting the selected Dinner", async () =
     await userEvent.hover(block);
     const handle = block.querySelector<HTMLElement>(`[data-edge="${edge}"]`);
     expect(handle?.checkVisibility({ checkOpacity: true })).toBe(true);
+    expect(parseFloat(getComputedStyle(block).paddingTop)).toBeGreaterThanOrEqual(6);
     const y = handle!.getBoundingClientRect().top;
     const height = day.getBoundingClientRect().height;
     const point = (type: string, clientY: number) =>
@@ -1861,12 +1865,19 @@ it("paints from an existing block when a held finger moves onto the day", async 
 });
 
 it.each([
-  { otherDay: [slot("p2", "20:00", "23:00")], from: "20:00", to: "23:00" },
-  { otherDay: [], from: "16:00", to: "16:15" },
-])("suggests $from to $to when adding Dinner on a phone", async ({ otherDay, from, to }) => {
+  [[slot("p1", "13:00", "16:00")], [slot("p2", "20:00", "23:00")], "20:00", "23:00"],
+  [[slot("p1", "13:00", "16:00")], [], "16:00", "16:15"],
+  [[slot("p2", "13:00", "16:00")], [slot("p2", "13:00", "16:00")], "16:00", "16:15"],
+  [
+    [slot("p2", "06:00", "09:00"), slot("p1", "12:00", "06:00")],
+    [slot("p2", "06:00", "09:00")],
+    "09:00",
+    "09:15",
+  ],
+])("suggests hours for Dinner on a phone (%#)", async (monday, tuesday, from, to) => {
   const { painter } = await mount({
     initialPeriodId: "p2",
-    model: withDays(painterModel(), "d1", { 1: [slot("p1", "13:00", "16:00")], 2: otherDay }),
+    model: withDays(painterModel(), "d1", { 1: monday, 2: tuesday }),
   });
   try {
     await page.viewport(390, 844);
@@ -1902,20 +1913,23 @@ it("does not open Add when a drag returns to its start", async () => {
   expect(painter.edited().departments).toEqual([]);
 });
 
-it("opens and removes a zone closure outside Tuesday's opening hours on a phone", async () => {
+async function tuesdayZone(from: string, to: string) {
   const { painter } = await mount({
     zoneId: "z2",
-    model: withDays(painterModel(), "d1", { 2: [slot("p1", "09:00", "12:00")] }),
+    model: withDays(painterModel(), "d1", { 2: [slot("p1", from, to)] }),
   });
+  await page.viewport(390, 844);
+  const strip = () => painter.shadowRoot!.querySelector("painter-day-strip");
+  await expect.poll(() => strip()?.selected).toBe("1");
+  strip()!.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+  await painter.updateComplete;
+  return painter;
+}
+
+it("opens and removes a zone closure outside Tuesday's opening hours on a phone", async () => {
   try {
-    await page.viewport(390, 844);
+    const painter = await tuesdayZone("09:00", "12:00");
     const root = painter.shadowRoot!;
-    await expect.poll(() => root.querySelector("painter-day-strip")?.selected).toBe("1");
-    root
-      .querySelector("painter-day-strip")!
-      .shadowRoot!.querySelectorAll("wt-choice-tile")[1]!
-      .click();
-    await painter.updateComplete;
     const list = root.querySelector("painter-day-list")!;
     expect(list.rows.at(-1)).toMatchObject({ striped: true, times: "15:00–17:00" });
     list.shadowRoot!.querySelector("button")!.click();
@@ -1924,6 +1938,19 @@ it("opens and removes a zone closure outside Tuesday's opening hours on a phone"
     chip(painter, "delete-hours")!.click();
     await painter.updateComplete;
     expect(list.rows.map((row) => row.times)).toEqual(["09:00–12:00"]);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+it("offers Add closed hours when the zone is closed throughout service", async () => {
+  try {
+    const painter = await tuesdayZone("15:00", "17:00");
+    const root = painter.shadowRoot!;
+    expect(chip(painter, "add-hours")).toBeTruthy();
+    chip(painter, "add-hours")!.click();
+    await painter.updateComplete;
+    expect(root.querySelector("wt-modal")!.heading).toBe("Add closed hours on Tuesday");
   } finally {
     await page.viewport(1280, 900);
   }

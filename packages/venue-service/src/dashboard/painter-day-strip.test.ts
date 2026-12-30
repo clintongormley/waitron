@@ -48,4 +48,8 @@ test("seven days fit in 332px, announce hours and pick a day by keyboard", async
   expect(buttons[6]!.getBoundingClientRect().right).toBeLessThanOrEqual(
     strip.getBoundingClientRect().right,
   );
+  strip.scrollLeft = 0;
+  strip.days = [...strip.days];
+  await strip.updateComplete;
+  expect(strip.scrollLeft).toBe(0);
 });

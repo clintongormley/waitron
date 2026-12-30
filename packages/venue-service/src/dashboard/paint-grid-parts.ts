@@ -2,6 +2,8 @@ import { css, html, nothing, type ReactiveController, type ReactiveControllerHos
 import { styleMap } from "lit/directives/style-map.js";
 import { capturePointer, releasePointer } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   formMessage,
@@ -376,6 +378,7 @@ export class ColumnStroke implements ReactiveController {
 }
 
 export interface CopyChooserOptions {
+  modal?: boolean;
   columns: () => readonly { key: string; label: string }[];
   /** The control the chooser opens beside and gives the focus back to. */
   trigger: (key: string) => HTMLElement | null;
@@ -419,6 +422,7 @@ export class CopyChooser {
   async open(key: string): Promise<void> {
     this.#set({ key, ticked: new Set() });
     await this.#host.updateComplete;
+    if (this.#options.modal) return;
     const popup = this.#popup!;
     this.#stopWatching?.();
     this.#stopWatching = showAnchoredPopup(popup, this.#options.trigger(key)!, "above", () => ({
@@ -474,6 +478,52 @@ export class CopyChooser {
     const from = columns.find(({ key }) => key === copying?.key);
     const heading = t("paint.copy_day_to").replace("{day}", from?.label ?? "");
     const ready = (copying?.ticked.size ?? 0) > 0 && copying?.refusal === undefined;
+    const choices =
+      !copying || !from
+        ? nothing
+        : html`
+            ${columns
+              .filter(({ key }) => key !== copying.key)
+              .map(
+                ({ key, label }) =>
+                  html`<label
+                    ><input
+                      type="checkbox"
+                      name=${`copyTo-${key}`}
+                      .checked=${copying.ticked.has(key)}
+                      @change=${(event: Event) =>
+                        this.#tick(key, (event.target as HTMLInputElement).checked)}
+                    />${label}</label
+                  >`,
+              )}
+            ${formMessage(copying.refusal ?? "")}
+          `;
+    const actions = html`
+      <wt-button slot="cancel" variant="secondary" @click=${() => this.close(true)}
+        >${t("hours.cancel")}</wt-button
+      >
+      <wt-button
+        variant=${ready ? "primary" : "secondary"}
+        ?disabled=${!ready}
+        @click=${() => void this.#copy()}
+        >${t("paint.copy")}</wt-button
+      >
+    `;
+    if (this.#options.modal)
+      return !copying || !from
+        ? nothing
+        : html`<wt-modal
+            open
+            size="compact"
+            heading=${heading}
+            @wt-close=${(event: Event) => {
+              event.stopPropagation();
+              this.close(true);
+            }}
+          >
+            <div class="copy-days">${choices}</div>
+            <wt-form-actions slot="footer">${actions}</wt-form-actions>
+          </wt-modal>`;
     return html`<div
       class="chooser"
       id="copy-chooser"
@@ -486,35 +536,11 @@ export class CopyChooser {
       }}
     >
       ${
-        copying === null || from === undefined
+        !copying || !from
           ? nothing
           : html`<h2>${heading}</h2>
-              ${columns
-                .filter(({ key }) => key !== copying.key)
-                .map(
-                  ({ key, label }) =>
-                    html`<label
-                      ><input
-                        type="checkbox"
-                        name=${`copyTo-${key}`}
-                        .checked=${copying.ticked.has(key)}
-                        @change=${(event: Event) =>
-                          this.#tick(key, (event.target as HTMLInputElement).checked)}
-                      />${label}</label
-                    >`,
-                )}
-              ${formMessage(copying.refusal ?? "")}
-              <div class="actions">
-                <wt-button variant="secondary" @click=${() => this.close(true)}
-                  >${t("hours.cancel")}</wt-button
-                >
-                <wt-button
-                  variant=${ready ? "primary" : "secondary"}
-                  ?disabled=${!ready}
-                  @click=${() => void this.#copy()}
-                  >${t("paint.copy")}</wt-button
-                >
-              </div>`
+              ${choices}
+              <div class="actions">${actions}</div>`
       }
     </div>`;
   }
@@ -552,6 +578,7 @@ export const paintPopupStyles = css`
     font-size: var(--wt-font-size-md);
     font-weight: var(--wt-font-weight-bold);
   }
+  .copy-days label,
   .chooser label {
     display: flex;
     align-items: center;
@@ -559,6 +586,15 @@ export const paintPopupStyles = css`
     min-height: var(--wt-tap-min);
     cursor: pointer;
   }
+  .copy-days label + label {
+    border-block-start: 1px solid var(--wt-color-border);
+  }
+  .copy-days input {
+    inline-size: var(--wt-space-5);
+    block-size: var(--wt-space-5);
+    margin: 0;
+  }
+  .copy-days input,
   .chooser input[type="checkbox"] {
     accent-color: var(--wt-color-primary);
   }

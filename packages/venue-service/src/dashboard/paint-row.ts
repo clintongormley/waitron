@@ -122,6 +122,7 @@ export const paintRowStyles = css`
     gap: var(--wt-space-2);
   }
   .edit {
+    --wt-action-native-icon-color: var(--wt-color-primary-text);
     text-decoration: none;
     padding-inline: var(--wt-space-2);
     color: var(--wt-color-primary-text);
@@ -138,7 +139,7 @@ export const paintRowStyles = css`
   .swatch.closed {
     background: repeating-linear-gradient(
       135deg,
-      var(--wt-color-border) 0 var(--wt-space-1),
+      var(--wt-color-text-muted) 0 var(--wt-space-1),
       transparent 0 calc(var(--wt-space-1) * 2)
     );
   }

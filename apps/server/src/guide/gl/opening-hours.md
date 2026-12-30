@@ -93,7 +93,7 @@ Nunha pantalla grande, fai clic nun bloque para cambiar o horario ou nun espazo 
 
 Para deixar o calendario como está nesta lapela, abre **Define o horario** ou **Edita nome, cor e datas** noutra lapela. Se só podes consultar o horario, abre o nome da temporada noutra lapela.
 
-Se necesitas un período novo, preme **Engade un período** sobre a cuadrícula.
+Para engadir un período, preme **Engade un período** sobre a cuadrícula. No móbil, escolle **Engade un período** na lista **Período** da xanela de horarios.
 
 Escolle **+ Engade temporada** para crear unha temporada cunha copia do horario vixente na data en que comeza. Para eliminar unha temporada, escolle **Elimina** no seu menú. Comproba que horarios se perderán e confirma con **Elimina**.
 

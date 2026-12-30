@@ -5,6 +5,7 @@ import { formatTimeRange, formatWeekday } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { WEEK_DISPLAY_ORDER } from "../hours-types.js";
+import { paintStretch, samePaint } from "../paint-model.js";
 import { clockAt } from "../day-paint.js";
 import { columnMenu, type CopyChooser } from "./paint-grid-parts.js";
 import { quarterSteps } from "./paint-grid-add-hours.js";
@@ -65,7 +66,7 @@ export const phoneStyles = css`
   @media (orientation: landscape) and (width >= 640px) {
     .phone-week {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      margin-block-end: calc(-1 * var(--wt-space-3));
+      margin-block-end: calc(-1 * var(--wt-space-5));
     }
   }
 `;
@@ -76,7 +77,7 @@ function phoneDay(
   department: Department,
   weekday: number,
   zone: boolean,
-  other: { startsAt: string; endsAt: string } | undefined,
+  other: ZoneDay["ranges"][number] | undefined,
   refusedRow?: number,
   edit?: Edit,
 ) {
@@ -136,14 +137,26 @@ function phoneDay(
   if (!rows.length) rows.push({ name: shut, muted: true });
   const title = weekdayLabel(weekday);
   const name = [title, ...rows.map((row) => [row.name, row.times].join(" ").trim())].join(", ");
-  const last = ranges.at(-1);
+  const last = ranges.at(-1) ?? day.ranges.map(place).at(-1);
   const add =
     edit && (!zone || last)
       ? () => {
           if (zone && last)
             return edit(clockAt(Math.max(last.start, last.end - 60), day.dayCutover), last.endsAt);
-          if (other) return edit(other.startsAt, other.endsAt);
-          const start = last && last.end < 1440 ? last.end : 0;
+          if (
+            other &&
+            !samePaint(day.ranges, paintStretch(day.ranges, other, day.dayCutover, true))
+          )
+            return edit(other.startsAt, other.endsAt);
+          let start = last?.end ?? 0;
+          if (start === 1440) {
+            start = 0;
+            for (const range of ranges) {
+              if (range.start > start) break;
+              start = range.end;
+            }
+            if (start === 1440) start = 0;
+          }
           const end = quarterSteps(day.dayCutover).find((step) => step > start)!;
           edit(clockAt(start, day.dayCutover), clockAt(end, day.dayCutover));
         }

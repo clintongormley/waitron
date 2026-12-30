@@ -93,7 +93,7 @@ En una pantalla gran, fes clic en un bloc per a canviar-ne l’horari o en un es
 
 Per deixar el Calendari tal com és en esta pestanya, obri **Definix l’horari** o **Edita el nom, el color i les dates** en una pestanya nova. Si només pots consultar l’horari, obri el nom de la temporada en una pestanya nova.
 
-Fes servir **Afig un període** a sobre de la graella si necessites un període nou.
+Per a afegir un període, prem **Afig un període** a sobre de la graella. En el mòbil, tria **Afig un període** en la llista **Període** de la finestra d’horaris.
 
 Tria **+ Afig una temporada** per començar una temporada amb una còpia de l’horari que s’aplica en la seua data d’inici. Per eliminar una temporada, tria **Elimina** al seu menú. Comprova quins horaris es perdran i confirma **Elimina**.
 

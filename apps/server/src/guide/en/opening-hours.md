@@ -93,7 +93,7 @@ On a wide screen, click a block to change its times or an empty space to add hou
 
 To leave Calendar as it is in this tab, open **Set hours** or **Edit name, colour and dates** in a new tab. If you can only view the schedule, open the season name in a new tab.
 
-Use **Add period** above the grid if you need a new period.
+To add a period, choose **Add period** above the grid. On a phone, choose **Add period** in the **Period** list in the hours window.
 
 Choose **+ Add season** to start a season with a copy of the hours already in use on its start date. To remove a season, choose **Delete** from its menu. Check which hours will be lost, then confirm **Delete**.
 
