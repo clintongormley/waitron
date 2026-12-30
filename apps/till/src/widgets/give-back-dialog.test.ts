@@ -6203,6 +6203,30 @@ describe("a give-back still under way", () => {
     expect(backdrop(refundDialog)).toBe("rgba(0, 0, 0, 0.4)");
   });
 
+  it.each(["bill.refund_confirmed", "give_back.changed"])(
+    "updates the remaining refund under way after %s",
+    async (code) => {
+      const api = withView({ underWay: UNDER_WAY });
+      api.giveInvoiceCorrectionCash.mockRejectedValueOnce({
+        code,
+        status: 409,
+        provider: "sumup",
+        money: "3.00",
+      });
+      api.getInvoiceCorrection.mockResolvedValue({ ...UNDER_WAY, moneyBack: "5.00", left: "1.00" });
+      const { el } = await mount(api);
+      const button = () => foot(el, "[data-choice=refund]");
+      await vi.waitFor(() => expect(text(button())).toBe("Refund €4.00"));
+      pastEarlyPress();
+      await userEvent.click(page.elementLocator(button()!));
+      await vi.waitFor(() => expect(bottom(el)).not.toBe(""));
+      await vi.waitFor(() => expect(text(button())).toBe("Refund €1.00"));
+      if (code === "bill.refund_confirmed")
+        expect(bottom(el)).toBe("SumUp confirmed the refund of €3.00.");
+      expect(text(inUnderWay(el, "[data-back]"))).toContain("€5.00");
+    },
+  );
+
   it("opens straight onto what is left to do, titled Money back under way", async () => {
     const api = withView({ underWay: UNDER_WAY });
     const { el } = await mount(api);

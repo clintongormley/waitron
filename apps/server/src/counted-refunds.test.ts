@@ -551,6 +551,19 @@ it("stores an unrelated refund in the daily check", async () => {
   expect(await s.daily("4.00")).toHaveLength(1);
 });
 
+it.each(["REFUNDED", "PENDING"])(
+  "stops another send when a failed entry precedes an equal %s refund",
+  async (status) => {
+    const s = await counted();
+    s.show("failed", "FAILED");
+    s.show("later", status);
+    const result = await s.refund();
+    expect(s.posts).toHaveLength(1);
+    expect(result.status).toBe(409);
+    expect(s.rows()[0]?.providerRefundRef).toBe("later");
+  },
+);
+
 it("records one equal event and leaves the other to the daily check", async () => {
   const s = await counted();
   s.show("ours");

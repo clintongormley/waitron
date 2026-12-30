@@ -335,7 +335,8 @@ export class OrderDetailDialog extends LitElement {
       ]);
     } catch (error) {
       if (this.orderId !== request.id) return;
-      const code = codeOf(error);
+      const reason = codeOf(error);
+      const code = reason === "bill.changed" ? "bill.overpaid_changed" : reason;
       if (code === "bill.refund_confirmed" || code === "bill.refund_not_sent") {
         if ("refund" in request) this.#unanswered.delete(request.id);
         if (code === "bill.refund_confirmed" || orderMoney.stale(request, this.balance)) {
