@@ -2154,7 +2154,7 @@ export class TillApp extends TillStartup {
       closeBillPaying: () => app.#closeBillPaying(),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
       releasePaidBill: (open) => app.#opening.releasePaidBill(open),
-      refreshCollection: (id) => app.#refreshFoundPayment(id),
+      refreshCollection: (id) => app.#bodies.reopenedBill.payment(id),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       rendered: () => app.updateComplete,
       requestUpdate: () => app.requestUpdate(),
@@ -4213,7 +4213,7 @@ export class TillApp extends TillStartup {
       flushNote: () => app.#partyKitchenNote.flush(),
       splitOpen: () => app.#tableSplit.panel !== undefined,
       scheduleRefresh: () => app.#tableDraftFlow.scheduleRefresh(),
-      refreshCollection: (id, invoice) => app.#refreshFoundPayment(id, invoice),
+      refreshCollection: (id, invoice) => app.#bodies.reopenedBill.payment(id, invoice),
       sayBillPayments: (amount) => app.#sayBillPayments(amount),
       counterExpectedEdit: app.#counterExpectedEdit.bind(app),
       billRevisions: app.#tableChecks.billRevisions.bind(app.#tableChecks),
@@ -4948,11 +4948,6 @@ export class TillApp extends TillStartup {
   /** The bill on a reopened bill's own screen, which discounts then act on in the table's place. */
   get #ownBill() {
     return this.#bodies.reopenedBill.session;
-  }
-
-  #refreshFoundPayment(id: string, invoice?: number): Promise<void> {
-    if (invoice === undefined && this.#ownBill?.billId === id) return this.#ownBill.read();
-    return this.#opening.refreshCollection(id, invoice);
   }
 
   #createTillAdjustments(app: TillApp): TillAdjustments {

@@ -20,6 +20,7 @@ import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { addDish } from "./testing/added-dish.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
+import { readTakeOffs } from "./reopening-take-offs.js";
 import { madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
 import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
@@ -483,6 +484,74 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
       await print(now, billId);
       expect(own()).toEqual([filed]);
       expect(await holds()).toBe(agencyHolds);
+      expect(await alerts(now)).toEqual(correctedTwice(billId));
+    },
+  );
+
+  const serveAll: Edit = async (box, billId) =>
+    void (await serve(box.venue, { partyId: on(box).partyOf(billId) }, billId));
+  /** × beside the last thing taken off. */
+  const putBack: Edit = async (box, billId) => {
+    const { venue } = box;
+    const { recordId } = (await inTx(venue, (tx) => readTakeOffs(tx, billId))).at(-1)!.shown;
+    const url = `/api/working-orders/${billId}/take-offs/${recordId}/put-back`;
+    on(box).ok(
+      await send(venue.app, venue.cookie, "POST", url, {
+        submissionId: randomUUID(),
+        expectedRevision: await billRevisionOf(venue, billId),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      }),
+    );
+  };
+  const offAndBack =
+    (dish: string): Edit =>
+    async (box, billId) => {
+      await takeOff(dish)(box, billId);
+      await putBack(box, billId);
+    };
+
+  it.each<[string, Edit, string, string, string]>([
+    ["the wine, a side sold there", sellSide, "Wine", "6.00", "36.00"],
+    [
+      "the salad, the wine taken off there",
+      printed(takeOff("Wine")),
+      "Salad bowl",
+      "-10.00",
+      "20.00",
+    ],
+  ])(
+    "files nothing for a dish taken off and put back here: %s",
+    async (_what, there, dish, owed, agencyHolds) => {
+      const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
+        unpaid: serveAll,
+        there: invoiced(there),
+      });
+      await reopened(now, billId, offAndBack(dish));
+      expect(await outstanding(now, billId)).toBe(owed);
+      await print(now, billId);
+      expect(own()).toEqual([]);
+      expect(await holds()).toBe(agencyHolds);
+      expect(await alerts(now)).toEqual([]);
+    },
+  );
+
+  it.each<[string, Edit, number, string]>([
+    ["is taken off again", takeOff("Wine"), -1600, "20.00"],
+    ["stays, but another dish is taken off", takeOff("Salad bowl"), -2600, "10.00"],
+  ])(
+    "counts the bill as changed when a dish put back here %s",
+    async (_what, then, filed, left) => {
+      const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
+        unpaid: serveAll,
+        there: invoiced(sellSide),
+      });
+      await reopened(now, billId, async (box) => {
+        await offAndBack("Wine")(box, billId);
+        await then(box, billId);
+      });
+      await print(now, billId);
+      expect(own()).toEqual([filed]);
+      expect(await holds()).toBe(left);
       expect(await alerts(now)).toEqual(correctedTwice(billId));
     },
   );

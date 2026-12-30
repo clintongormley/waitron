@@ -149,6 +149,12 @@ export class ReopenedBillNavigation {
       queueMicrotask(() => this.#showFound());
   }
 
+  /** Reads `id` again after a payment on it: here while it is on screen, else as a found bill. */
+  payment(id: string, invoice?: number): Promise<void> {
+    if (invoice === undefined && this.session?.billId === id) return this.session.read();
+    return this.app.opening().refreshCollection(id, invoice);
+  }
+
   /** This till has taken a payment on `billId`. */
   paid(billId: string | null | undefined): void {
     const { session } = this;

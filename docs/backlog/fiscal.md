@@ -1277,7 +1277,7 @@ stays open:
   stays taken and the till does not say why. Where the old box's correction is of an earlier receipt or of a payment
   on account, most such bills can be closed (A2635 and A2638, below, with the ones that cannot).
 - A dish of the receipt taken off and ordered again leaves it refused too, as does a receipt's discount taken off
-  and given again. A beer ordered by mistake since the reopening and taken off again does not, unless the bill was
+  and given again. One put back with × does not. A beer ordered by mistake since the reopening and taken off again does not, unless the bill was
   open at an emergency switch, nor does a new discount given and removed: the bill is as it was.
   On a bill closed at the switch, nor does a receipt's discount replaced and then set back.
 - Dishes sent, cancelled and moved are told by this box's clock. If it is set back past the switch while the bill
