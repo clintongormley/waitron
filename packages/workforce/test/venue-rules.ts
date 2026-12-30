@@ -4,7 +4,7 @@ import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { cleanup, slidIn } from "@waitron/ui/src/test-helpers.js";
 
-export async function showVenue(theme: "light" | "dark" = "light") {
+export async function showVenue(theme: "light" | "dark" = "light", wrapper?: HTMLElement) {
   const original = currentLocale();
   onTestFinished(() => {
     cleanup();
@@ -18,7 +18,8 @@ export async function showVenue(theme: "light" | "dark" = "light") {
     request,
     venue: { revision: 4, break: { minutes: 15, overMinutes: 360, counts: false } },
   });
-  parent.append(el);
+  if (wrapper) parent.append(wrapper);
+  (wrapper ?? parent).append(el);
   await el.updateComplete;
   const root = el.shadowRoot;
   expect(root?.querySelector("wt-modal")?.heading).toBe("For the whole venue");

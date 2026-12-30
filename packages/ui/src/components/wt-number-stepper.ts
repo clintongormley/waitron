@@ -104,6 +104,10 @@ export class WtNumberStepper extends LitElement {
         text-align: end;
       }
 
+      .number-with-unit .field-control[inputmode="decimal"] {
+        inline-size: max(5ch, var(--wt-space-6));
+      }
+
       .unit {
         color: var(--wt-color-text-muted);
         text-wrap: nowrap;

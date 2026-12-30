@@ -11,7 +11,8 @@ const words = {
   counts: {
     en: "The break counts as work",
     es: "El descanso cuenta como trabajo",
-    "ca-ES": "El descans compta com a treball",
+    "ca-ES": "El descans compta com a feina",
+    "ca-ES-valencia": "El descans compta com a treball",
     "gl-ES": "O descanso conta como traballo",
     "eu-ES": "Atsedenaldia lan gisa zenbatzen da",
   },
@@ -24,33 +25,37 @@ const words = {
       "Atsedenaldi berri batek itxi ez dituzun hilabeteetan dagoeneko lan egindako orduak ere aldatzen ditu.",
   },
   changed: {
-    en: "Someone else changed these settings.",
-    es: "Otra persona ha cambiado estos ajustes.",
-    "ca-ES": "Una altra persona ha canviat aquests ajustos.",
-    "ca-ES-valencia": "Una altra persona ha canviat estos ajustos.",
-    "gl-ES": "Outra persoa cambiou estes axustes.",
-    "eu-ES": "Beste norbaitek ezarpen hauek aldatu ditu.",
+    en: "Not saved. Someone changed these settings while you were editing. Your changes are kept until you reload.",
+    es: "No se ha guardado. Alguien ha cambiado estos ajustes mientras los editabas. Tus cambios se conservan hasta que recargues.",
+    "ca-ES":
+      "No s’ha desat. Algú ha canviat aquests ajustos mentre els editaves. Els teus canvis es mantenen fins que tornis a carregar.",
+    "ca-ES-valencia":
+      "No s’ha guardat. Algú ha canviat estos ajustos mentre els editaves. Els teus canvis es mantenen fins que tornes a carregar.",
+    "gl-ES":
+      "Non se gardou. Alguén cambiou estes axustes mentres os editabas. Os teus cambios consérvanse ata que volvas cargar.",
+    "eu-ES":
+      "Ez da gorde. Norbaitek ezarpen hauek aldatu ditu editatzen ari zinela. Zure aldaketak berriro kargatu arte mantenduko dira.",
   },
   reload: {
     en: "Reload",
-    es: "Volver a cargar",
+    es: "Recargar",
     "ca-ES": "Torna a carregar",
-    "gl-ES": "Volver cargar",
+    "gl-ES": "Volve cargar",
     "eu-ES": "Kargatu berriro",
   },
   increase: {
     en: "Increase {label}",
     es: "Aumentar {label}",
     "ca-ES": "Augmenta {label}",
-    "gl-ES": "Aumentar {label}",
+    "gl-ES": "Aumenta {label}",
     "eu-ES": "Handitu {label}",
   },
   decrease: {
     en: "Decrease {label}",
-    es: "Disminuir {label}",
+    es: "Reducir {label}",
     "ca-ES": "Redueix {label}",
     "ca-ES-valencia": "Reduïx {label}",
-    "gl-ES": "Diminuír {label}",
+    "gl-ES": "Reduce {label}",
     "eu-ES": "Txikitu {label}",
   },
   minutesRange: {
@@ -78,7 +83,7 @@ const words = {
     en: "Add profile",
     es: "Añadir perfil",
     "ca-ES": "Afegeix un perfil",
-    "gl-ES": "Engadir perfil",
+    "gl-ES": "Engade un perfil",
     "eu-ES": "Gehitu profila",
   },
   venue: {
@@ -88,7 +93,7 @@ const words = {
     "gl-ES": "Para todo o local",
     "eu-ES": "Lokal osorako",
   },
-  edit: { en: "Edit", es: "Editar", "ca-ES": "Edita", "gl-ES": "Editar", "eu-ES": "Editatu" },
+  edit: { en: "Edit", es: "Editar", "ca-ES": "Edita", "gl-ES": "Edita", "eu-ES": "Editatu" },
   break: {
     en: "Break",
     es: "Descanso",
@@ -140,7 +145,7 @@ const words = {
     es: "1 persona",
     "ca-ES": "1 persona",
     "gl-ES": "1 persoa",
-    "eu-ES": "Pertsona 1",
+    "eu-ES": "Pertsona bat",
   },
   many: {
     en: "{count} people",
@@ -170,12 +175,12 @@ const words = {
     "gl-ES": "Non se comproba",
     "eu-ES": "Ez da egiaztatzen",
   },
-  open: { en: "Open", es: "Abrir", "ca-ES": "Obre", "gl-ES": "Abrir", "eu-ES": "Ireki" },
+  open: { en: "Open", es: "Abrir", "ca-ES": "Obre", "gl-ES": "Abre", "eu-ES": "Ireki" },
   search: {
     en: "Search rule profiles",
     es: "Buscar perfiles de reglas",
     "ca-ES": "Cerca perfils de regles",
-    "gl-ES": "Buscar perfís de regras",
+    "gl-ES": "Busca perfís de regras",
     "eu-ES": "Bilatu arau-profilak",
   },
   empty: {

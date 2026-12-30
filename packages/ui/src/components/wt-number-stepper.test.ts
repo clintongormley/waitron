@@ -918,3 +918,19 @@ test.each(["16px", "32px"])("four digits fit beside the hours unit at %s", async
     plus.getBoundingClientRect().left,
   );
 });
+
+test("the decimal mark fits alongside four digits and a unit", async () => {
+  const el = await mount(
+    '<wt-number-stepper step="0.5" decimal-locale="es-ES" value="23.75" unit="h"></wt-number-stepper>',
+  );
+  const { input, plus } = parts(el);
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  ctx.font = getComputedStyle(input).font;
+  expect(input.value).toBe("23,75");
+  expect(ctx.measureText(input.value).width).toBeLessThanOrEqual(
+    input.getBoundingClientRect().width,
+  );
+  expect(el.shadowRoot!.querySelector(".unit")!.getBoundingClientRect().right).toBeLessThanOrEqual(
+    plus.getBoundingClientRect().left,
+  );
+});

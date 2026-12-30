@@ -5,7 +5,7 @@ import {
   codeMessage,
   codeOf,
   currentLocale,
-  invalidFieldsMessage,
+  readFailure,
   type DashboardRequest,
 } from "@waitron/dashboard-kit";
 import {
@@ -20,6 +20,8 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { hoursText } from "../hours-ui/strings.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
@@ -40,22 +42,14 @@ function invalid(field: Field, value: string) {
 export class VenueRulesWindow extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       .fields {
         display: grid;
         gap: var(--wt-space-4);
-        container-type: inline-size;
       }
-      .two {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--wt-space-4);
-        align-items: start;
-      }
-      @container (max-width:26rem) {
-        .two {
-          grid-template-columns: minmax(0, 1fr);
-        }
+      .fields + .first-read-notice {
+        margin-block-start: var(--wt-space-3);
       }
       p {
         margin: 0;
@@ -66,7 +60,9 @@ export class VenueRulesWindow extends LitElement {
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) venue!: Venue;
   @state() private draft!: Draft;
-  @state() private busy = false;
+  @state() private busy: "save" | "reload" | undefined;
+  @state() private conflict = false;
+  @state() private failure?: ReturnType<typeof readFailure>;
   @state() private refusal = "";
   private baseline!: Draft;
   private revision!: number;
@@ -85,6 +81,7 @@ export class VenueRulesWindow extends LitElement {
   }
   protected override willUpdate() {
     if (!this.isConnected || this.scope) return;
+    if (!this.baseline) this.load(this.venue);
     const { scope, coordinator } = draftScopeFor<Draft>(this, {
       id: this,
       current: () => this.draft,
@@ -102,18 +99,20 @@ export class VenueRulesWindow extends LitElement {
     });
     this.scope = scope;
     this.leave = coordinator;
-    if (!this.baseline) this.load(this.venue);
-    else scope.commit(this.baseline);
+    scope.commit(this.baseline);
   }
   private load({ revision, break: rule }: Venue) {
     this.revision = revision;
     this.draft = {
       minutes: String(rule.minutes),
-      hours: String(rule.overMinutes / 60),
+      hours: String(Number((rule.overMinutes / 60).toFixed(2))),
       counts: rule.counts,
     };
     this.baseline = this.draft;
-    this.scope!.commit(this.baseline);
+    this.scope?.commit(this.baseline);
+    this.conflict = false;
+    this.failure = undefined;
+    this.refusal = "";
     this.feedback.reset();
   }
   private readonly beforeClose = async (reason: LeaveReason) => {
@@ -124,6 +123,7 @@ export class VenueRulesWindow extends LitElement {
     );
   };
   private edit(change: Partial<Draft>) {
+    this.refusal = "";
     this.draft = { ...this.draft, ...change };
     this.scope!.changed();
   }
@@ -136,12 +136,15 @@ export class VenueRulesWindow extends LitElement {
         return;
       }
     }
-    this.busy = true;
+    this.busy = reload ? "reload" : "save";
     this.refusal = "";
     try {
       if (reload) {
         const result = await this.request<{ venue: Venue }>(profiles, "GET");
-        if (this.isConnected) this.load(result.venue);
+        if (!this.isConnected) return;
+        this.load(result.venue);
+        await this.updateComplete;
+        this.shadowRoot!.querySelector("wt-modal")!.focusHeading();
       } else {
         const { minutes, hours, counts } = this.draft;
         const rule = {
@@ -157,16 +160,25 @@ export class VenueRulesWindow extends LitElement {
         if (!this.isConnected) return;
         const venue = { revision, break: rule };
         this.load(venue);
+        this.busy = undefined;
+        await this.updateComplete;
         this.dispatchEvent(
           new CustomEvent("venue-rules-saved", { detail: venue, bubbles: true, composed: true }),
         );
       }
     } catch (error) {
       const code = codeOf(error);
-      this.refusal = code === "rule_profile.changed" ? t("changed") : codeMessage(code);
+      if (reload) this.failure = readFailure(error);
+      else if (code === "rule_profile.changed") this.conflict = true;
+      else this.refusal = codeMessage(code);
     } finally {
-      this.busy = false;
+      this.busy = undefined;
     }
+  }
+  private error(field: Field) {
+    const value = this.draft[field];
+    const check = value ? this.feedback.checksNumber(field) : this.feedback.attempted;
+    return check ? invalid(field, value) : "";
   }
   private number(field: Field, error: string) {
     const hours = field === "hours";
@@ -181,7 +193,7 @@ export class VenueRulesWindow extends LitElement {
       .decreaseLabel=${(label: string) => t("decrease").replace("{label}", label)}
       .increaseLabel=${(label: string) => t("increase").replace("{label}", label)}
       .value=${this.draft[field]}
-      .error=${this.feedback.attempted || this.feedback.checksNumber(field) ? error : ""}
+      .error=${error}
       ?disabled=${this.busy}
       @focusout=${() => this.feedback.leaveNumber(field)}
       @wt-change=${(e: CustomEvent<{ value: string }>) => {
@@ -194,9 +206,8 @@ export class VenueRulesWindow extends LitElement {
   override render() {
     if (!this.draft) return nothing;
     const s = saveActionState(this.scope);
-    const minutes = invalid("minutes", this.draft.minutes),
-      hours = invalid("hours", this.draft.hours);
-    const count = [minutes, hours].filter(Boolean).length;
+    const minutes = this.error("minutes"),
+      hours = this.error("hours");
     return html`<wt-modal
       open
       size="compact"
@@ -206,7 +217,7 @@ export class VenueRulesWindow extends LitElement {
       @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-save]"))}
     >
       <div class="fields">
-        <div class="two">${this.number("minutes", minutes)}${this.number("hours", hours)}</div>
+        ${this.number("minutes", minutes)}${this.number("hours", hours)}
         <wt-switch
           name="counts"
           label=${t("counts")}
@@ -219,10 +230,8 @@ export class VenueRulesWindow extends LitElement {
         ></wt-switch>
         <p>${t("effect")}</p>
       </div>
-      <wt-form-actions
-        slot="footer"
-        .error=${this.feedback.attempted && count ? invalidFieldsMessage(count) : this.refusal}
-      >
+      ${this.failure ? firstReadNotice(this.failure.unreachable ? "unreachable" : { failed: this.failure.message }, readStateCopy(currentLocale()), () => this.submit(true), true, this.busy === "reload") : nothing}
+      <wt-form-actions slot="footer" .error=${this.conflict ? t("changed") : this.refusal}>
         <wt-button
           slot="cancel"
           variant="secondary"
@@ -230,12 +239,12 @@ export class VenueRulesWindow extends LitElement {
           @click=${() => this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
           >${hoursText(currentLocale(), "action.cancel")}</wt-button
         >
-        ${this.refusal ? html`<wt-button slot="cancel" data-reload variant="secondary" @click=${() => this.submit(true)}>${t("reload")}</wt-button>` : nothing}
+        ${this.conflict ? html`<wt-button slot="cancel" data-reload ?disabled=${!!this.busy} ?loading=${this.busy === "reload"} variant="secondary" @click=${() => this.submit(true)}>${t("reload")}</wt-button>` : nothing}
         <wt-button
           data-save
           variant=${s.variant}
-          ?loading=${this.busy}
-          ?disabled=${s.unchanged || this.busy || (this.feedback.attempted && count > 0)}
+          ?loading=${this.busy === "save"}
+          ?disabled=${s.unchanged || this.busy || !!minutes || !!hours}
           @click=${() => this.submit()}
           >${hoursText(currentLocale(), "attendance.save")}</wt-button
         >

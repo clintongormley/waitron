@@ -1,6 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 
-/** A media query cannot read a custom property, so this repeats DRAWER_BREAKPOINT's literal. */
 export const settingsCardStyles = css`
   .settings-card {
     background: var(--wt-color-surface);

@@ -37,7 +37,7 @@ it("keeps the typed break when another manager has changed it", async () => {
   await type("minutes", "30");
   await save();
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-    "Someone else changed these settings.",
+    "Not saved. Someone changed these settings while you were editing. Your changes are kept until you reload.",
   );
   expect(number("minutes").value).toBe("30");
   await save();
@@ -46,21 +46,76 @@ it("keeps the typed break when another manager has changed it", async () => {
 
 it("reloads the venue revision and its figures after a refusal", async () => {
   const { el, type, number, save, request, button } = await showVenue();
-  request.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({
-    venue: { revision: 7, break: { minutes: 25, overMinutes: 330, counts: true } },
-  });
+  request
+    .mockRejectedValueOnce({ code: "rule_profile.changed" })
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce({
+      venue: { revision: 7, break: { minutes: 25, overMinutes: 330, counts: true } },
+    });
   await type("minutes", "30");
   await save();
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-    "Request unsuccessful, please try again.",
-  );
-  el.shadowRoot!.querySelector<HTMLElement>("[data-reload]")!.click();
+  const root = el.shadowRoot!;
+  const reload = root.querySelector<HTMLElement>("[data-reload]")!;
+  reload.click();
+  await el.updateComplete;
+  expect(button.loading).toBe(false);
+  await expect.poll(() => root.querySelector(".first-read-notice")).toBeTruthy();
+  expect(root.querySelector("wt-form-actions")!.error).toContain("until you reload");
+  expect(number("minutes").value).toBe("30");
+  reload.click();
   await expect.poll(() => number("minutes").value).toBe("25");
+  expect(root.querySelector(".first-read-notice")).toBeNull();
+  expect(root.querySelector("wt-modal")!.shadowRoot!.activeElement?.localName).toBe("h2");
   expect(button.disabled).toBe(true);
   await type("hours", "7");
   await save();
   expect(request).toHaveBeenLastCalledWith("/management-api/rule-profiles/venue-rules", "PUT", {
     revision: 7,
     break: { minutes: 25, overMinutes: 420, counts: true },
+  });
+});
+
+it("offers no reload on a network failure and clears that refusal on editing", async () => {
+  const { el, type, save, request } = await showVenue();
+  request.mockRejectedValueOnce(new Error());
+  await type("minutes", "30");
+  await save();
+  const root = el.shadowRoot!;
+  expect(root.querySelector("wt-form-actions")!.error).toBe(
+    "Request unsuccessful, please try again.",
+  );
+  expect(root.querySelector("[data-reload]")).toBeNull();
+  await type("minutes", "25");
+  expect(root.querySelector("wt-form-actions")!.error).toBe("");
+});
+
+it("checks a wrong value on leaving but waits for Save before marking a blank", async () => {
+  const { el, type, number, button, save } = await showVenue();
+  const leave = async (value: string) => {
+    await type("minutes", value);
+    number("minutes").dispatchEvent(new FocusEvent("focusout"));
+    await el.updateComplete;
+  };
+  await leave("121");
+  expect(number("minutes").error).toContain("120");
+  expect(button.disabled).toBe(true);
+  await leave("");
+  expect(number("minutes").error).toBe("");
+  expect(button.disabled).toBe(false);
+  await save();
+  expect(number("minutes").error).toBe(EMPTY_REQUIRED);
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+});
+
+it("shows a minute threshold to two decimal places and keeps it through a later edit", async () => {
+  const { type, number, save, request } = await showVenue();
+  await type("hours", "6.33");
+  await save();
+  expect(number("hours").value).toBe("6.33");
+  await type("minutes", "10");
+  await save();
+  expect(request).toHaveBeenLastCalledWith("/management-api/rule-profiles/venue-rules", "PUT", {
+    revision: 5,
+    break: { minutes: 10, overMinutes: 380, counts: false },
   });
 });
