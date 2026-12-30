@@ -259,8 +259,15 @@ const keepAsTip = ({ venue: { app, cookie } }: AdvanceVenue, billId: string, ove
   const path = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
   return send(app, cookie, "POST", path, { submissionId: randomUUID(), overpaid });
 };
+/** Staff press the button that closes the bill. */
+const close = async (box: AdvanceVenue, billId: string) =>
+  on(box).ok(await pressClose(box.venue, box.venue.cookie, billId));
+async function emptiedAndClosed(at: Booked, billId: string, back: string, tip: string) {
+  await emptied(at, billId, back, tip);
+  await close(at.old, billId);
+}
 const usedElsewhere = (back: string, tip: string) => (at: Booked) =>
-  takeOff(at.old, at.other, at.mia).then(() => emptied(at, at.other, back, tip));
+  takeOff(at.old, at.other, at.mia).then(() => emptiedAndClosed(at, at.other, back, tip));
 const stillUsed = (at: Booked) =>
   takeOff(at.old, at.other, at.mia).then(() => payRest(at, at.other));
 /** The old box takes 4.00 off the other table, which used the payment, and gives it back. */
@@ -269,6 +276,7 @@ async function discounted(at: Booked) {
   await on(at.old).reopen(at.other);
   await on(at.old).onAdvance.discount(at.other, "Small plate", "4.00");
   on(at.old).ok(await on(at.old).onAdvance.refundAdvance(at.other, at.mia, "4.00"));
+  await close(at.old, at.other);
 }
 
 /** Mia's bill still open on the spare with her 10.00 on it, once the old box, which had done `act`
@@ -296,7 +304,12 @@ const OLD_BOX: [string, (at: Booked) => Promise<unknown>, asks: string, before?:
   ["gave it back in Bookings", givenBack, "15.00"],
   ["gave it back before the switch", (at) => justBefore(() => givenBack(at)), "15.00"],
   ["used it, then gave it back", usedElsewhere("10.00", "0.00"), "15.00"],
-  ["gave it back off this bill", (at) => emptied(at, at.billId, "10.00", "0.00"), "15.00", true],
+  [
+    "gave it back off this bill",
+    (at) => emptiedAndClosed(at, at.billId, "10.00", "0.00"),
+    "15.00",
+    true,
+  ],
   ["did nothing", async () => {}, "5.00"],
   ["kept it in Bookings", inBookings("kept"), "5.00"],
   ["used it, then kept it as a tip", usedElsewhere("0.00", "10.00"), "5.00"],
@@ -542,18 +555,11 @@ it("counts a payment the old box kept on a bill printed and not paid, until it i
 
 it("says the same in Bills as in Pay after Reopen bill when the bill took less than was booked", async () => {
   const box = await provisionOldBox(main.db);
-  const { app, cookie, adminId } = box.venue;
   const party = { dishes: ["Small plate"], amount: "10.00", invoice: "ticket" } as const;
   const { billId, advanceSaleId } = await bookedParty(box, "Set dinner", party);
-  const path = `/api/working-orders/${billId}/booking-payments`;
-  const body = {
-    submissionId: randomUUID(),
-    advanceSaleId,
-    keepDifference: true,
-    expectedKept: "5.00",
-    override: { personId: adminId, pin: "1234" },
-  };
-  on(box).ok(await send(app, cookie, "POST", path, body));
+  await takeOff(box, billId, advanceSaleId);
+  on(box).ok(await keepAsTip(box, billId, "5.00"));
+  await close(box, billId);
   await on(box).reopen(billId);
   expect((await on(box).onAdvance.balance(billId)).outstanding).toBe("0.00");
   const bill = await inTx(box.venue, (tx) => readFindBill(tx, billId));
@@ -562,21 +568,13 @@ it("says the same in Bills as in Pay after Reopen bill when the bill took less t
 
 it("asks in Bills, as in Pay, for a saved dish sent after staff kept a booking payment's difference", async () => {
   const box = await provisionOldBox(main.db);
-  const { app, cookie, adminId } = box.venue;
   const party = { dishes: Array<string>(3).fill("Small plate"), amount: "25.00" };
   const { billId, advanceSaleId } = await bookedParty(box, "Set dinner", party);
   const { draft, submit } = on(box).receipts;
   const partyId = on(box).partyOf(billId);
   const saved = await draft(partyId, billId, box.offerFor("Small plate"));
-  const path = `/api/working-orders/${billId}/booking-payments`;
-  const body = {
-    submissionId: randomUUID(),
-    advanceSaleId,
-    keepDifference: true,
-    expectedKept: "10.00",
-    override: { personId: adminId, pin: "1234" },
-  };
-  on(box).ok(await send(app, cookie, "POST", path, body));
+  await takeOff(box, billId, advanceSaleId);
+  on(box).ok(await keepAsTip(box, billId, "10.00"));
   on(box).ok(await submit(partyId, billId, saved));
   expect((await on(box).onAdvance.balance(billId)).outstanding).toBe("5.00");
   const bill = await inTx(box.venue, (tx) => readFindBill(tx, billId));
