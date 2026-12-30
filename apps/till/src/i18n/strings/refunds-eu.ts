@@ -104,6 +104,7 @@ export const basqueRefunds = {
   "give_back.waiting_amount": "{amount} oraindik zain",
   "give_back.nothing_refunded": "Ez da ezer itzuli",
   "give_back.payment_only": "Itzulketa erregistratu da. Tiketa ez da aldatu.",
+  "give_back.payment_only_invoice": "Itzulketa erregistratu da. Faktura ez da aldatu.",
   "give_back.not_recorded": "Ezin izan da itzulketa erregistratu.",
   "give_back.print_later_invoice": "Fakturaren zuzenketa «Kontuak» atalean dago.",
   "give_back.print_later_cancellation_invoice": "Baliogabetze-faktura «Kontuak» atalean dago.",

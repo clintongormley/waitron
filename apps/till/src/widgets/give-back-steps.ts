@@ -604,7 +604,9 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
       ...given
         .filter((part) => part.way === "cash")
         .map((part) => cashToHandOver(part.amount, outcome.replayed)),
-      ...(outcome.paymentOnly ? [t("give_back.payment_only")] : []),
+      ...(outcome.paymentOnly
+        ? [t(fullInvoice ? "give_back.payment_only_invoice" : "give_back.payment_only")]
+        : []),
       ...(unrecorded(outcome) ? [t("give_back.not_recorded")] : []),
     ],
     details: [

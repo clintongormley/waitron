@@ -137,6 +137,7 @@ export const catalanCorrections = {
   "give_back.waiting_amount": "Pendent de retornar: {amount}",
   "give_back.nothing_refunded": "No s’ha retornat res",
   "give_back.payment_only": "Devolució registrada. El tiquet no ha canviat.",
+  "give_back.payment_only_invoice": "Devolució registrada. La factura no ha canviat.",
   "give_back.not_recorded": "No s’ha pogut registrar la devolució.",
   "give_back.print_later_invoice": "Correcció de factura: disponible a «Comptes».",
   "give_back.print_later_cancellation_invoice": "Factura d’anul·lació: disponible a «Comptes».",

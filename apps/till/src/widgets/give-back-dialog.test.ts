@@ -3876,6 +3876,9 @@ describe("sending", () => {
     await vi.waitFor(() =>
       expect(outcomeText(el)).toContain("Refund recorded. The receipt hasn’t changed."),
     );
+    el.fullInvoice = true;
+    await el.updateComplete;
+    expect(outcomeText(el)).toContain("Refund recorded. The invoice hasn’t changed.");
     expect(sent(api)).toMatchObject({ manualConfirmed: true, leftUnderWay: "15.00" });
     expect(outcomeText(el)).toContain("€30.00");
   });
