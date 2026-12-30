@@ -192,8 +192,8 @@ If the dashboard recorded the refund against this drawer, the count already incl
 
 If you moved other cash by hand, [record it on the till](table-service.md#drawer-cash-entry).
 
-Choose **Reprint** to send a receipt to another active receipt printer. If the original
-printed, or may have, you get a marked copy. For an A4 copy of an invoice sent to a receipt printer,
+Choose **Reprint** to send a receipt to another active receipt printer. If the original already
+printed, you get a marked copy. For an A4 copy of an invoice sent to a receipt printer,
 use **Orders**.
 
 You can choose narrower paper for payment slips, refund receipts, category sales reports,
