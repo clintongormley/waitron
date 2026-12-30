@@ -505,6 +505,15 @@ describe("what a reopened bill's block says is paid", () => {
       "22.70",
     ],
     [
+      "a booking payment another box used, which no longer counts here",
+      reopened("12.00", "2.00", [
+        payment("10.00", "0.00", { notCounted: "10.00" }),
+        payment("12.00", "2.00"),
+      ]),
+      "10.00",
+      "12.00",
+    ],
+    [
       "nothing given back",
       { ...balance("19.70", "19.70"), payments: [payment("25.00", "0.00")] },
       "19.70",
