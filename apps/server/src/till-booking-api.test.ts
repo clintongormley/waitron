@@ -9,6 +9,7 @@ import { bookingReleaseDetail } from "./booking-release.js";
 import { BOOKINGS_CUSTOMERS, bookings } from "@waitron/bookings";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import {
+  refunds,
   invoiceSeries,
   printJobs,
   invoiceCorrections,
@@ -40,6 +41,7 @@ import {
   cashPayment,
   inTx,
   partyRevisionOf,
+  refundAsManager,
   seatedWith,
   send,
   strandedPending,
@@ -47,7 +49,7 @@ import {
 } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
-import { billRevisionOf, printed } from "./testing/split-after-print-fixture.js";
+import { billRevisionOf, printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import {
   onlyCounter,
@@ -464,7 +466,7 @@ it.each(["bill.other_party", "order.payment_in_flight"])(
   },
 );
 
-it("keeps the original Dashboard choices together and refuses a different or mixed booking", async () => {
+it("keeps the original Dashboard choices separate from another booking on the bill", async () => {
   const { tabId } = await seatedWith(venue, TORTE);
   const bookingId = await book();
   const other = await book();
@@ -503,7 +505,7 @@ it("keeps the original Dashboard choices together and refuses a different or mix
   expect(saved.payments).toEqual(expect.arrayContaining(choices));
   await expect(detail(other)).rejects.toMatchObject(changed);
   await put([await deposit(other)]);
-  await expect(detail(bookingId)).rejects.toMatchObject(changed);
+  expect(await detail(bookingId)).toEqual(saved);
 });
 
 it.each([false, true])(
@@ -557,7 +559,7 @@ it.each([false, true])(
     const first = saved.payments[0]!,
       second = saved.payments[1]!;
     for (const invalid of [
-      [first],
+      [{ ...first, billPaymentId: randomUUID() }],
       [first, first],
       [first, { ...second, applied: 3999 }],
       [first, { ...second, requestedBy: venue.operatorId }],
@@ -800,43 +802,131 @@ it("checks both the booking and destination zones before assignment", async () =
   ).toEqual(outside);
 });
 
-it.each(["unused", "cash", "printed", "changed", "unanswered source", "unanswered target"])(
-  "moves a booking group once from the %s bill",
+const moveCases = [
+  "unused",
+  "shared",
+  "tip",
+  "refund",
+  "pending refund",
+  "reopened",
+  "restricted",
+  "cash",
+  "printed",
+  "changed",
+  "unanswered source",
+  "unanswered target",
+];
+it.each(moveCases)(
+  "moves only the chosen booking’s unused payments once from the %s bill",
   async (state) => {
+    const restricted = state === "restricted";
     const source = await seatedWith(venue, TORTE);
     const target = await seatedWith(venue, TORTE);
-    const id = await book({
-      bookingDate: venueToday(),
-      status: "seated",
-      tableId: source.tableId,
-      tabId: source.tabId,
-    });
+    const id = await book(
+      restricted
+        ? { bookingDate: venueToday(), tableId: null }
+        : {
+            bookingDate: venueToday(),
+            status: "seated",
+            tableId: source.tableId,
+            tabId: source.tabId,
+          },
+    );
+    const sourceId = restricted ? await parked(venue, TORTE) : source.tabId;
+    if (state === "reopened") {
+      await printed(venue, source);
+      expect((await reopenInPlace(venue, sourceId)).status).toBe(200);
+    }
     const pay = (amount: string) =>
       issueBookingPayment(
         { venue },
         { bookingId: id, tableId: source.tableId, day: venueToday() },
         { invoice: "ticket", amount },
       );
-    const ids = [await pay("10.00"), await pay("5.00")];
+    const excess = state === "tip" || state === "refund";
+    const ids = [await pay(excess ? "40.00" : "10.00")];
+    if (state !== "shared" && !excess) ids.push(await pay("5.00"));
     const correct = async () =>
       fileCorrectiveOf(venue, brandSaleId(ids[0]!), "4.00", await adminSessionOf(venue));
     if (state === "unused") await correct();
-    if (state === "cash") await takeCashContribution(venue, source.tabId, "1.00");
+    if (state === "cash") await takeCashContribution(venue, sourceId, "1.00");
     const services = bookingAdvanceServices(venue.cfg, {
       ...venue,
       admission: testTradingAdmission(),
     });
-    await inTx(venue, (tx) => services.applySeatedAdvances(tx, source.tabId, venue.adminId, ids));
+    await inTx(venue, (tx) => services.applySeatedAdvances(tx, sourceId, venue.adminId, ids));
+    if (restricted) await onlyCounter({ ...venue, counterZone: venue.zoneId });
+    if (state === "pending refund") {
+      const tender = suite.db.get<{ id: string }>(
+        sql`select id from tenders where sale_id = ${ids[0]!}`,
+      );
+      await suite.db.insert(refunds).values({
+        saleId: ids[0]!,
+        tenderId: tender!.id,
+        nodeId: venue.cfg.nodeId,
+        submissionId: randomUUID(),
+        fingerprint: "card refund",
+        appliedAmount: 1000,
+        reason: "Dishes sent back",
+        authorizedBy: venue.adminId,
+        requestedBy: venue.adminId,
+        source: "operator_script",
+        method: "card",
+        provider: "stub",
+        providerPaymentRef: "pending",
+        state: "pending",
+      });
+    }
+    if (excess) {
+      const payment = await suite.db
+        .select()
+        .from(billPayments)
+        .where(eq(billPayments.workingOrderId, sourceId))
+        .get();
+      const answer =
+        state === "tip"
+          ? await send(
+              venue.app,
+              venue.cookie,
+              "POST",
+              `/api/working-orders/${sourceId}/overpaid/keep-as-tip`,
+              { submissionId: randomUUID(), overpaid: "22.00" },
+            )
+          : await refundAsManager(venue, sourceId, payment!.id, "22.00", {
+              overpaid: true,
+              outside: true,
+            });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    }
+    if (state === "shared") {
+      const other = await issueBookingPayment(
+        { venue },
+        {
+          bookingId: await book({ bookingDate: venueToday() }),
+          tableId: terrace,
+          day: venueToday(),
+        },
+        { invoice: "ticket", amount: "5.00" },
+      );
+      await inTx(venue, (tx) => services.applySeatedAdvances(tx, sourceId, venue.adminId, [other]));
+      expect((await read(id)).json.booking).toMatchObject({ move: { fromOrderId: sourceId } });
+    }
     if (state === "changed") await correct();
     if (state === "printed") await printed(venue, source);
     const payments = ids.map((saleId, i) => ({
       saleId,
-      left: i ? "5.00" : state === "unused" || state === "changed" ? "6.00" : "10.00",
+      left: excess
+        ? "18.00"
+        : i
+          ? "5.00"
+          : state === "unused" || state === "changed"
+            ? "6.00"
+            : "10.00",
     }));
     const body = {
       submissionId: randomUUID(),
-      fromOrderId: source.tabId,
-      fromRevision: await billRevisionOf(venue, source.tabId),
+      fromOrderId: sourceId,
+      fromRevision: await billRevisionOf(venue, sourceId),
       partyId: target.partyId,
       expectedPartyRevision: await partyRevisionOf(venue, target.tabId),
       workingOrderId: target.tabId,
@@ -849,10 +939,35 @@ it.each(["unused", "cash", "printed", "changed", "unanswered source", "unanswere
       suite.db.all(
         sql`select advance_sale_id, bill_payment_id, working_order_id from bill_advances order by advance_sale_id`,
       );
+    const guest = (billId: string) =>
+      suite.db.withReadTransaction((tx) =>
+        guestBillBalance(tx, { billId, number: 1, name: null }, new Date(), venue.zoneId),
+      );
     const original = links();
-    expect(original).toHaveLength(2);
+    expect(original).toHaveLength(excess ? 1 : 2);
+    if (state === "shared") {
+      const kept = suite.db.all(
+        sql`select * from bill_advances where advance_sale_id <> ${ids[0]!}`,
+      );
+      expect(kept).toHaveLength(1);
+      expect(await move()).toEqual({ status: 200, json: { workingOrderId: target.tabId } });
+      expect(
+        suite.db.all(sql`select * from bill_advances where advance_sale_id <> ${ids[0]!}`),
+      ).toEqual(kept);
+      expect(await guest(sourceId)).toMatchObject({ paid: "5.00", owed: "13.00" });
+      expect(await guest(target.tabId)).toMatchObject({ paid: "10.00", owed: "8.00" });
+      expect(
+        triggerRaised(
+          await captureError(() =>
+            suite.db.run(sql`delete from bill_advances where working_order_id = ${sourceId}`),
+          ),
+          "bill_advances is append-only",
+        ),
+      ).toBe(true);
+      return;
+    }
     if (state === "unanswered source" || state === "unanswered target") {
-      const workingOrderId = state === "unanswered source" ? source.tabId : target.tabId;
+      const workingOrderId = state === "unanswered source" ? sourceId : target.tabId;
       await suite.db
         .update(workingOrders)
         .set({ beforeRestore: true })
@@ -866,7 +981,7 @@ it.each(["unused", "cash", "printed", "changed", "unanswered source", "unanswere
     expect((json.booking as { move?: unknown }).move).toEqual(
       state === "unused"
         ? {
-            fromOrderId: source.tabId,
+            fromOrderId: sourceId,
             fromRevision: body.fromRevision,
             payments: expect.arrayContaining(payments),
           }
@@ -874,9 +989,11 @@ it.each(["unused", "cash", "printed", "changed", "unanswered source", "unanswere
     );
     if (state !== "unused") {
       expect(await move()).toEqual(
-        state === "printed"
-          ? refused(409, "working_order.not_open", { workingOrderId: source.tabId })
-          : refused(409, "booking.payments_changed"),
+        restricted
+          ? refused(403, "service_zone.not_allowed", { zoneId: venue.counterZone })
+          : state === "printed"
+            ? refused(409, "working_order.not_open", { workingOrderId: sourceId })
+            : refused(409, "booking.payments_changed"),
       );
       expect(links()).toEqual(original);
       return;
@@ -905,16 +1022,12 @@ it.each(["unused", "cash", "printed", "changed", "unanswered source", "unanswere
     const invoices = await suite.db.select().from(sales);
     const numbers = await suite.db.select().from(invoiceSeries);
     const jobs = await suite.db.select().from(printJobs);
-    const guest = (billId: string) =>
-      suite.db.withReadTransaction((tx) =>
-        guestBillBalance(tx, { billId, number: 1, name: null }, new Date(), venue.zoneId),
-      );
-    expect(await guest(source.tabId)).toMatchObject({ paid: "11.00", owed: "7.00" });
+    expect(await guest(sourceId)).toMatchObject({ paid: "11.00", owed: "7.00" });
     expect(await guest(target.tabId)).toMatchObject({ paid: "0.00", owed: "18.00" });
     const result = { status: 200, json: { workingOrderId: target.tabId } };
     expect(await move()).toEqual(result);
     expect(await move()).toEqual(result);
-    expect(await guest(source.tabId)).toMatchObject({ paid: "0.00", owed: "18.00" });
+    expect(await guest(sourceId)).toMatchObject({ paid: "0.00", owed: "18.00" });
     expect(await guest(target.tabId)).toMatchObject({ paid: "11.00", owed: "7.00" });
     expect(await suite.db.select().from(invoiceSeries)).toEqual(numbers);
     expect(await suite.db.select().from(printJobs)).toEqual(jobs);
@@ -937,11 +1050,11 @@ it.each(["unused", "cash", "printed", "changed", "unanswered source", "unanswere
         fromOrderId: target.tabId,
         fromRevision: await billRevisionOf(venue, target.tabId),
         partyId: source.partyId,
-        expectedPartyRevision: await partyRevisionOf(venue, source.tabId),
-        workingOrderId: source.tabId,
-        revision: await billRevisionOf(venue, source.tabId),
+        expectedPartyRevision: await partyRevisionOf(venue, sourceId),
+        workingOrderId: sourceId,
+        revision: await billRevisionOf(venue, sourceId),
       }),
-    ).toEqual({ status: 200, json: { workingOrderId: source.tabId } });
+    ).toEqual({ status: 200, json: { workingOrderId: sourceId } });
     const undone = links();
     expect(await move()).toEqual(result);
     expect(links()).toEqual(undone);
@@ -951,7 +1064,7 @@ it.each(["unused", "cash", "printed", "changed", "unanswered source", "unanswere
         expectedPartyRevision: await partyRevisionOf(venue, target.tabId),
       }),
     ).toEqual(result);
-    expect((await cashPayment(venue, venue.cookie, source.tabId, "18.00")).status).toBe(200);
+    expect((await cashPayment(venue, venue.cookie, sourceId, "18.00")).status).toBe(200);
     expect((await stored(id)).status).toBe("seated");
     expect((await cashPayment(venue, venue.cookie, target.tabId, "7.00")).status).toBe(200);
     expect((await stored(id)).status).toBe("completed");

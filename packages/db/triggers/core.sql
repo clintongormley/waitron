@@ -319,11 +319,14 @@ BEGIN
     OR json_array_length(new.detail, '$.payments') = 0
     OR json_array_length(new.detail, '$.payments') <> (
       SELECT count(*) FROM bill_payments WHERE working_order_id = new.from_order_id
-        AND state IN ('pending', 'received'))
+        AND id IN (SELECT value ->> '$.billPaymentId' FROM json_each(new.detail, '$.payments')))
+    OR EXISTS (SELECT 1 FROM bill_payments WHERE working_order_id = new.from_order_id
+      AND state IN ('pending', 'received') AND method <> 'booking_advance')
     OR EXISTS (
       SELECT 1 FROM bill_payments p LEFT JOIN bill_advances a ON a.bill_payment_id = p.id
       LEFT JOIN sale_reissues r ON r.original_sale_id = a.advance_sale_id
-      WHERE p.working_order_id = new.from_order_id AND p.state IN ('pending', 'received')
+      WHERE p.working_order_id = new.from_order_id
+        AND p.id IN (SELECT value ->> '$.billPaymentId' FROM json_each(new.detail, '$.payments'))
         AND (p.method <> 'booking_advance' OR p.state <> 'received' OR p.tip <> 0 OR p.held <> 0
           OR a.working_order_id IS NOT new.from_order_id
           OR NOT EXISTS (SELECT 1 FROM json_each(new.detail, '$.payments') j

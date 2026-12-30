@@ -13,7 +13,7 @@ export async function bookingReleaseDetail(
   workingOrderId: string,
   bookingId: string,
 ) {
-  const payments = await tx
+  const onBill = await tx
     .select({
       advanceSaleId: billAdvances.advanceSaleId,
       billPaymentId: billPayments.id,
@@ -31,13 +31,13 @@ export async function bookingReleaseDetail(
         eq(billPayments.method, "booking_advance"),
       ),
     );
+  const { bookingOf } = await seat.find(
+    tx,
+    onBill.map((payment) => payment.advanceSaleId),
+  );
+  const payments = onBill.filter((p) => bookingOf.get(p.advanceSaleId) === bookingId);
   const ids = payments.map((payment) => payment.advanceSaleId);
-  const { bookingOf } = await seat.find(tx, ids);
-  if (
-    !ids.length ||
-    ids.some((id) => bookingOf.get(id) !== bookingId) ||
-    (await advancesUsedElsewhere(tx, ids)).size > 0
-  )
+  if (!ids.length || (await advancesUsedElsewhere(tx, ids)).size > 0)
     throw new AppError("booking.payments_changed", {});
   return { bookingId, payments };
 }
@@ -68,8 +68,8 @@ export async function bookingMove(
       and not exists (select 1 from bill_reopenings where working_order_id = o.id)
       and not exists (select 1 from sales where working_order_id = o.id)
       and p.tip = 0 and p.held = 0 and p.state = 'received'
-      and (select count(*) from bill_payments where working_order_id = o.id
-        and state in ('pending','received')) = ${ids.length}
+      and not exists (select 1 from bill_payments where working_order_id = o.id
+        and state in ('pending','received') and method <> 'booking_advance')
       and not exists (select 1 from refunds where bill_payment_id = p.id
         or (sale_id in (a.advance_sale_id, r.invoice_sale_id) and state = 'pending'))
       and not exists (select 1 from invoice_corrections where state = 'open'
