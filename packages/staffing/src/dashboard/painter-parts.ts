@@ -100,6 +100,10 @@ export const painterStyles = css`
     color: var(--wt-color-text);
     font-size: var(--wt-font-size-lg);
   }
+  .day-choices .staffing-hours h3 {
+    font-size: var(--wt-font-size-md);
+    margin-block-start: var(--wt-space-1);
+  }
   staffing-grid {
     container-type: size;
     --paint-grid-fill: ${paintGridFill(1)};
@@ -168,6 +172,7 @@ export function areaPicker(
 }
 
 export interface PaintRowOptions {
+  help: ReturnType<typeof html>;
   staffRoles: readonly StaffRole[];
   chosen: string | undefined;
   noRolesHere: boolean;
@@ -214,6 +219,7 @@ export function paintRow(options: PaintRowOptions) {
   const { staffRoles, chosen } = options;
   return sharedPaintRow({
     slot: "row",
+    help: options.help,
     pots: staffRoles.map((role) => ({ ...role, testId: `staff-role-${role.id}` })),
     chosen: chosen ?? null,
     choose: (id) => options.choose(id!),

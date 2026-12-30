@@ -259,6 +259,9 @@ const en = {
   "staffing.painter.week": "{season}: standard week",
   "staffing.painter.special_day": "{name}: special day, {dates}",
   "staffing.painter.special_day_undated": "{name}: special day",
+  "staffing.painter.guide_orders":
+    "Say how many of each staff role you need, and when. The times it gets orders are shown under the day.",
+  "staffing.painter.guide_hold": "Press and hold before dragging.",
   "staffing.painter.guide_phone":
     "Say how many of each staff role you need, and when. The open times are shown under the day.",
   "staffing.painter.guide_department":
@@ -550,6 +553,9 @@ const es: Record<keyof typeof en, string> = {
   "staffing.painter.week": "{season}: semana estándar",
   "staffing.painter.special_day": "{name}: día especial, {dates}",
   "staffing.painter.special_day_undated": "{name}: día especial",
+  "staffing.painter.guide_orders":
+    "Indica cuántas personas necesitas de cada rol y cuándo. Las horas en que recibe pedidos aparecen debajo del día.",
+  "staffing.painter.guide_hold": "Mantén pulsado antes de arrastrar.",
   "staffing.painter.guide_phone":
     "Indica cuántas personas necesitas de cada rol y cuándo. El horario de apertura aparece debajo del día.",
   "staffing.painter.guide_department":
@@ -842,6 +848,9 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.painter.week": "{season}: aste eredua",
   "staffing.painter.special_day": "{name}: egun berezia, {dates}",
   "staffing.painter.special_day_undated": "{name}: egun berezia",
+  "staffing.painter.guide_orders":
+    "Adierazi rol bakoitzeko zenbat pertsona behar dituzun eta noiz. Eskaerak jasotzeko orduak egunaren azpian ageri dira.",
+  "staffing.painter.guide_hold": "Luze sakatu arrastatu aurretik.",
   "staffing.painter.guide_phone":
     "Adierazi rol bakoitzeko zenbat pertsona behar dituzun eta noiz. Ordutegia egunaren azpian ageri da.",
   "staffing.painter.guide_department":
@@ -1131,6 +1140,9 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.painter.week": "{season}: semana habitual",
   "staffing.painter.special_day": "{name}: día especial, {dates}",
   "staffing.painter.special_day_undated": "{name}: día especial",
+  "staffing.painter.guide_orders":
+    "Indica cantas persoas precisas de cada rol e cando. As horas en que recibe pedidos aparecen debaixo do día.",
+  "staffing.painter.guide_hold": "Mantén premido antes de arrastrar.",
   "staffing.painter.guide_phone":
     "Indica cantas persoas precisas de cada rol e cando. O horario de apertura aparece debaixo do día.",
   "staffing.painter.guide_department":
@@ -1421,6 +1433,9 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.painter.week": "{season}: setmana estàndard",
   "staffing.painter.special_day": "{name}: dia especial, {dates}",
   "staffing.painter.special_day_undated": "{name}: dia especial",
+  "staffing.painter.guide_orders":
+    "Indica quantes persones necessites de cada rol i quan. Les hores en què rep comandes apareixen sota el dia.",
+  "staffing.painter.guide_hold": "Mantén premut abans d’arrossegar.",
   "staffing.painter.guide_phone":
     "Indica quantes persones necessites de cada rol i quan. L’horari d’obertura apareix sota el dia.",
   "staffing.painter.guide_department":
@@ -1524,6 +1539,9 @@ const valencia: Partial<typeof ca> = {
   "staffing.day.replaces": "Dia especial — substituïx el personal habitual de {season}",
   "staffing.grid.follows_season": "Seguix la temporada",
   "staffing.painter.crosses_start": "Este bloc travessa l’inici del dia comercial a les {time}.",
+  "staffing.painter.guide_orders":
+    "Indica quantes persones necessites de cada rol i quan. Les hores en què rep comandes apareixen davall del dia.",
+  "staffing.painter.guide_hold": "Mantín premut abans d’arrossegar.",
   "staffing.painter.guide_phone":
     "Indica quantes persones necessites de cada rol i quan. L’horari d’obertura apareix davall del dia.",
   "staffing.painter.guide_department":

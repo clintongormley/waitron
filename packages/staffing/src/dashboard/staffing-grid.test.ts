@@ -439,6 +439,12 @@ test("hover and keyboard focus reveal handles before opening the window, and the
   await userEvent.hover(block(el, "mon"));
   const top = edge(el, "mon", 0, "start");
   expect(top).not.toBeNull();
+  const bar = block(el, "mon");
+  const handle = parseFloat(getComputedStyle(top, "::after").height);
+  expect(bar.querySelector(".text")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    top.getBoundingClientRect().top + handle,
+  );
+  expect(parseFloat(getComputedStyle(bar).paddingBottom)).toBeGreaterThanOrEqual(handle);
   expect(getComputedStyle(top).opacity).toBe("1");
   expect(getComputedStyle(top, "::after").content).toBe('""');
   expect(getComputedStyle(edge(el, "tue", 0, "end")).opacity).toBe("0");

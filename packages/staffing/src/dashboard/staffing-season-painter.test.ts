@@ -1080,6 +1080,15 @@ it.each([
       locale === "es" ? "Winter: semana estándar" : "Winter: standard week",
     );
     const help = () => root(painter).querySelector("wt-help-tooltip");
+    if (readOnly) {
+      expect(help()).toBeNull();
+      expect(byTest(painter, "paint-row")).toBeNull();
+      await pick(painter, "station:st-kitchen");
+      expect(grid(painter).guideKind).toBe("station");
+      expect(help()).toBeNull();
+      return;
+    }
+    expect(help()?.closest(".paint")).toBeTruthy();
     expect(help()?.getAttribute("mode")).toBe("help-mode");
     expect(help()?.guideHref).toBe(`/help/${locale}/opening-hours#staffing`);
     expect(help()?.textContent?.trim()).toBe(
@@ -1381,9 +1390,7 @@ it("shows only the chosen day's staffing on a phone and shares the strip between
     read.cutoverChanges = [{ effectiveBusinessDay: "2027-01-05", dayCutover: "02:00" }];
     read.areas[0]!.weekdays[2]!.push({ ...sous, startsAt: "12:00", endsAt: "15:00" }, sous);
     const { painter } = await mount({ read: async () => read, readOnly: true });
-    expect(root(painter).querySelector("wt-help-tooltip")?.textContent?.trim()).toBe(
-      "Say how many of each staff role you need, and when. The open times are shown under the day.",
-    );
+    expect(root(painter).querySelector("wt-help-tooltip")).toBeNull();
     const strip = root(painter).querySelector("painter-day-strip")!;
     expect(strip?.days.map((day) => day.label).join("")).toBe("MTWTFSS");
     expect(picker(painter).getBoundingClientRect().width).toBeCloseTo(
@@ -1421,12 +1428,24 @@ it("opens the selected day's staffing block on a sideways phone", async () => {
     await page.viewport(844, 390);
     const { painter } = await mount();
     const strip = root(painter).querySelector("painter-day-strip");
+    expect
+      .soft(root(painter).querySelector(".day-choices > wt-segmented-control:first-child"))
+      .toBeTruthy();
+    expect
+      .soft(root(painter).querySelector(".day-help wt-help-tooltip")?.textContent?.trim())
+      .toBe(
+        "Say how many of each staff role you need, and when. The open times are shown under the day.",
+      );
     expect(strip).toBeTruthy();
     strip!.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
     await settle(painter);
     root(painter).querySelector("painter-day-list")!.shadowRoot!.querySelector("button")!.click();
     await settle(painter);
     expect(root(painter).querySelector("wt-modal")?.heading).toBe("Change staffing on Tuesday");
+    const count = root(painter).querySelector("wt-number-stepper")!.getBoundingClientRect();
+    const times = root(painter).querySelector(".times-pair")!.getBoundingClientRect();
+    expect(count.right).toBeLessThanOrEqual(times.left);
+    expect(count.bottom).toBeCloseTo(times.bottom, 0);
   } finally {
     await page.viewport(...size);
   }
@@ -1443,6 +1462,7 @@ it("joins overlapping orders but starts Add on the first period", async () => {
       .click();
     await settle(painter);
     expect(root(painter).textContent).toContain("Orders 12:00–17:30");
+    expect(root(painter).querySelector("wt-help-tooltip")?.textContent).toContain("gets orders");
     const list = root(painter).querySelector("painter-day-list")!;
     expect(list.rows[0]?.name).toBe("No staffing");
     byTest(painter, "add-staffing")!.click();

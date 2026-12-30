@@ -202,7 +202,12 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     )!.seasonBlocks;
   }
 
-  private content(read: SpecialDayStaffing | undefined, shown: string, chosen: string | undefined) {
+  private content(
+    read: SpecialDayStaffing | undefined,
+    shown: string,
+    chosen: string | undefined,
+    view: ReturnType<typeof html>,
+  ) {
     if (!read) return this.loadingFeedback();
     if (!read.areas.length)
       return html`<div data-test="no-areas">
@@ -222,10 +227,11 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
         columns,
         this.guides(read.guides[shown], columns),
         (_, i) => formatShortDate(read.dates[i]!.date, false),
-        html`<div class="staffing-hours">
-          <h3>${read.name}</h3>
-          ${formatDateRuns(read.dates.map(({ date }) => date))}
-        </div>`,
+        html`${view}
+          <div class="staffing-hours">
+            <h3>${read.name}</h3>
+            ${formatDateRuns(read.dates.map(({ date }) => date))}
+          </div>`,
       );
     return html`<staffing-grid
       followable
@@ -262,6 +268,9 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     const chosen = this.chosenRole(roles);
     const paintable = !!read?.areas.length && !!read.dates.length;
     const phone = this.phone.matches;
+    const view = this.viewSwitch(() =>
+      this.open("special-day", { "special-day": this.specialDayId }, { replace: true }),
+    );
     return html`<painter-frame
         phoneFooter
         .phoneList=${phone}
@@ -278,18 +287,17 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
         @painter-save=${() => void this.save()}
         @painter-close=${() => this.closePainter()}
       >
-        ${this.viewSwitch(() =>
-          this.open("special-day", { "special-day": this.specialDayId }, { replace: true }),
-        )}
+        ${phone && paintable ? nothing : view}
         ${
           !phone && paintable
             ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value))
             : nothing
         }
-        ${shownArea ? this.staffingHelp(shownArea.area) : nothing} ${this.failurePanel()}
+        ${this.failurePanel()}
         ${
           !phone && paintable && !this.readOnly
             ? paintRow({
+                help: this.staffingHelp(shownArea!.area),
                 staffRoles: roles,
                 noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
@@ -306,7 +314,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
               })
             : nothing
         }
-        ${this.content(read, shown, chosen)}
+        ${this.content(read, shown, chosen, view)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;
   }

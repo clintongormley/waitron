@@ -259,7 +259,12 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
       : nothing;
   }
 
-  private content(read: SeasonStaffing | undefined, shown: string, chosen: string | undefined) {
+  private content(
+    read: SeasonStaffing | undefined,
+    shown: string,
+    chosen: string | undefined,
+    view: ReturnType<typeof html>,
+  ) {
     if (!read) return this.loadingFeedback();
     if (!read.areas.length)
       return html`<div data-test="no-areas">
@@ -276,7 +281,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         columns,
         this.guides(read.guides[shown], columns),
         (column) => formatWeekday(weekdayDate(Number(column.key)), currentLocale(), "narrow"),
-        this.seasonChip(read),
+        html`${view}${this.seasonChip(read)}`,
         this.startChanges(read),
         (key, block) => {
           const starts = read.weekdayCutovers[Number(key)];
@@ -318,6 +323,16 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     const chosen = this.chosenRole(roles);
     const season = read?.seasons.find(({ id }) => id === this.seasonId);
     const phone = this.phone.matches;
+    const view = this.viewSwitch(() =>
+      this.open(
+        "season",
+        {
+          season: this.seasonId,
+          ...(shownArea?.area.kind === "department" ? { department: shownArea.area.id } : {}),
+        },
+        { replace: true },
+      ),
+    );
     return html`<painter-frame
         phoneFooter
         .phoneList=${phone}
@@ -341,22 +356,14 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         }}
         @painter-close=${() => this.closePainter()}
       >
-        ${this.viewSwitch(() =>
-          this.open(
-            "season",
-            {
-              season: this.seasonId,
-              ...(shownArea?.area.kind === "department" ? { department: shownArea.area.id } : {}),
-            },
-            { replace: true },
-          ),
-        )}
+        ${phone && read?.areas.length ? nothing : view}
         ${read && (!phone || !read.areas.length) ? this.seasonChip(read) : nothing}
         ${!phone && read?.areas.length ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value)) : nothing}
-        ${shownArea ? this.staffingHelp(shownArea.area) : nothing} ${this.failurePanel()}
+        ${this.failurePanel()}
         ${
           !phone && read?.areas.length && !this.readOnly
             ? paintRow({
+                help: this.staffingHelp(shownArea!.area),
                 staffRoles: roles,
                 noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
@@ -373,7 +380,8 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
               })
             : nothing
         }
-        ${read && !phone ? this.startChanges(read) : nothing} ${this.content(read, shown, chosen)}
+        ${read && !phone ? this.startChanges(read) : nothing}
+        ${this.content(read, shown, chosen, view)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;
   }

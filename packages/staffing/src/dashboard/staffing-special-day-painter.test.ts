@@ -880,6 +880,15 @@ it.each([
         : "Christmas: special day, 24–⁠25 Dec",
     );
     const help = () => root(painter).querySelector("wt-help-tooltip");
+    if (readOnly) {
+      expect(help()).toBeNull();
+      expect(byTest(painter, "paint-row")).toBeNull();
+      await pick(painter, "station:st-kitchen");
+      expect(grid(painter).guideKind).toBe("station");
+      expect(help()).toBeNull();
+      return;
+    }
+    expect(help()?.closest(".paint")).toBeTruthy();
     expect(help()?.getAttribute("mode")).toBe("help-mode");
     expect(help()?.guideHref).toBe(`/help/${locale}/opening-hours#staffing`);
     expect(help()?.textContent?.trim()).toBe(
@@ -1204,6 +1213,9 @@ it("a day of scattered dates at 390 px wraps its heading and keeps ✕, Cancel a
     const title = root(painter).querySelector(".staffing-hours")!;
     expect(title.textContent?.trim().replace(/\s+/g, " ")).toBe(
       "Christmas 11 Dec, 13 Dec, 15 Dec, 17 Dec, 19 Dec, 21 Dec, 23 Dec, 25 Dec, 27 Dec, 29 Dec",
+    );
+    expect(getComputedStyle(title.querySelector("h3")!).fontSize).toBe(
+      getComputedStyle(title.parentElement!).fontSize,
     );
     expect(lines(title).length).toBeGreaterThan(1);
     expect(brokenWords(title)).toEqual([]);

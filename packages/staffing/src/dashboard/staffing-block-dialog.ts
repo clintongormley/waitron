@@ -73,8 +73,8 @@ export function blockFields(
           update();
         },
       })}
+      ${hoursFields(draft, cutover, endError, changeTime, { quartersOnly: true, startError })}
     </div>
-    ${hoursFields(draft, cutover, endError, changeTime, { quartersOnly: true, startError })}
     ${hoursActions(adding, disabled, (remove) => {
       if (remove || !disabled) submit(remove);
     })}

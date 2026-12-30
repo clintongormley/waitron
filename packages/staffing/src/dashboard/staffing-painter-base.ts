@@ -78,6 +78,18 @@ export abstract class StaffingPainterBase<
         display: grid;
         gap: var(--wt-space-2);
       }
+      @media (height < 480px) and (width >= 640px) {
+        .block-fields {
+          grid-template-columns: auto minmax(0, 1fr);
+          align-items: end;
+        }
+        .block-fields > :not(wt-number-stepper, .times-pair) {
+          grid-column: 1 / -1;
+        }
+        .block-fields .times-pair {
+          margin: 0;
+        }
+      }
     `,
   ];
 
@@ -103,18 +115,20 @@ export abstract class StaffingPainterBase<
 
   protected staffingHelp(area: AreaRef) {
     const key = this.phone.matches
-      ? "staffing.painter.guide_phone"
+      ? area.kind === "station"
+        ? "staffing.painter.guide_orders"
+        : "staffing.painter.guide_phone"
       : area.kind === "department"
         ? "staffing.painter.guide_department"
         : "staffing.painter.guide_station";
     return html`<wt-help-tooltip
-      slot="picker"
       mode="help-mode"
       aria-label=${t("staffing.view.tab")}
       guide-href=${guideHref("staffing")}
       guide-label=${format("painter.guide")}
     >
       ${t(key)}
+      ${!this.phone.matches && matchMedia("(pointer: coarse)").matches ? t("staffing.painter.guide_hold") : nothing}
     </wt-help-tooltip>`;
   }
 
@@ -478,7 +492,8 @@ export abstract class StaffingPainterBase<
     this.rowIndices = day.indices;
     const guides = hours.get(day.key)!;
     const cutover = day.column.cutover ?? read.cutover;
-    const station = read.areas.find(({ area }) => areaKey(area) === shown)!.area.kind === "station";
+    const area = read.areas.find(({ area }) => areaKey(area) === shown)!.area;
+    const help = this.readOnly ? nothing : this.staffingHelp(area);
     const add = () =>
       this.editBlock(day.column, {
         staffRoleId: chosen ?? "",
@@ -491,13 +506,16 @@ export abstract class StaffingPainterBase<
         ${heading} ${this.inherited ? nothing : picker}
         ${
           days.length > 1
-            ? html`<painter-day-strip
-                .days=${days}
-                .selected=${day.key}
-                @day-pick=${(event: CustomEvent<string>) => {
-                  this.selectedDay = event.detail;
-                }}
-              ></painter-day-strip>`
+            ? html`<div class="day-help">
+                <painter-day-strip
+                  .days=${days}
+                  .selected=${day.key}
+                  @day-pick=${(event: CustomEvent<string>) => {
+                    this.selectedDay = event.detail;
+                  }}
+                ></painter-day-strip
+                >${help}
+              </div>`
             : nothing
         }
         ${this.inherited ? picker : nothing}
@@ -505,8 +523,8 @@ export abstract class StaffingPainterBase<
       <div>
         <div class="day-heading">
           <div class="staffing-hours">
-            <h3>${day.title}</h3>
-            ${serviceTimes(guides, cutover, station)} ${startChanges}
+            <h3 class="day-help">${day.title}${days.length === 1 ? help : nothing}</h3>
+            ${serviceTimes(guides, cutover, area.kind === "station")} ${startChanges}
           </div>
           ${editable ? html`<wt-button variant="secondary" data-test="add-staffing" @click=${add}>${t("staffing.grid.add")}</wt-button>` : nothing}
           ${editable ? this.actions.menu(day.column, !!this.inherited) : nothing}
