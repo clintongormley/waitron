@@ -7078,8 +7078,9 @@ See “takes this device’s time”
 and the “Go live clock” cases in
 `apps/server/src/go-live-api.boot.test.ts` and the refusal without confirmation in
 `apps/server/src/go-live-refusals.test.ts`. The
-wait counts from the start of the run (`apps/server/src/go-live-build.test.ts`, "two boxes for one
-tax number: the second begins just after the first has its name; the names differ"). The names it
+wait counts from the last opening of the Go live page, or from the press when a person confirmed the
+time (`apps/server/src/go-live-build.test.ts`, "two boxes for one tax number: the second's page is
+opened just after the first has its name; the names differ"). The names it
 compares with are those in the new live folder, never practice's (read in `prepareLive`; no test
 checks it): after a clock set back, live could take practice's name, which only pre-production records
 carry.
