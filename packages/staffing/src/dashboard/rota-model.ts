@@ -54,6 +54,8 @@ function roleAreas(read: RotaWeek, show: Show) {
     )
       add(shift.staffRoleId, shift.area);
   for (const [id, fallback] of closed) if (!areas.has(id)) areas.set(id, fallback);
+  if (show.kind === "everyone" && !areas.size && read.areas.length)
+    for (const role of read.staffRoles) areas.set(role.id, new Map());
   return areas;
 }
 

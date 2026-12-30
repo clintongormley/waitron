@@ -247,3 +247,25 @@ it("names the chosen area below the title when filling a place across areas", as
     ).toBe("Restaurant"),
   );
 });
+
+it("can start an empty week from every role when showing Everyone on a wide screen", async () => {
+  const week = rotaWeek();
+  week.shifts = [];
+  for (const day of week.days) {
+    day.areas = [];
+    day.notInSlot = [];
+  }
+  const root = await mount(week);
+  const rows = root.querySelectorAll("tbody tr");
+  expect(Array.from(rows, (row) => row.querySelector("th")!.textContent.trim())).toEqual([
+    "Head chef",
+    "Sous chef",
+  ]);
+  for (const row of rows) expect(row.querySelectorAll("[data-test=cell-add]")).toHaveLength(7);
+  rows[1]!.querySelector<HTMLElement>("[data-test=cell-add]")!.click();
+  await view.updateComplete;
+  expect(view.shadowRoot!.querySelector("rota-shift-dialog")).toMatchObject({
+    area: "",
+    staffRoleId: "sous",
+  });
+});
