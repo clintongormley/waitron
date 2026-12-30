@@ -671,7 +671,11 @@ export async function executeAttendanceCommand(
     entryIds,
     createdAt: input.now.toISOString(),
   });
-  await reconcileAttendanceResponses(tx, personId, decision ? item : undefined);
+  await reconcileAttendanceResponses(
+    tx,
+    personId,
+    decision ? { item: item!, noHours: decision.noHours } : undefined,
+  );
   if (
     payload.action === "not-working" ||
     (payload.action === "request" &&

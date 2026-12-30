@@ -199,7 +199,13 @@ export async function readNotWorkingAnswers(
   const answeredByRequest = await readWholeDayRequestAnswers(tx, rows);
   const closed = rows.filter((row) => {
     const root = rootIn(byId, row);
-    return closedNotWorking(root) || answeredByRequest(root);
+    return (
+      closedNotWorking(root) ||
+      (!root.active &&
+        root.inactiveReason === "manager_decided" &&
+        root.kind === "missing-times") ||
+      answeredByRequest(root)
+    );
   });
   const rotaShifts = await readRotaSubjects(tx, closed);
   const people = new Map<

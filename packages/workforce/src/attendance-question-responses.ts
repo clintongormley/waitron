@@ -9,7 +9,9 @@ import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { commandDate, projectCorrectionItems } from "./attendance-responses.js";
 import { cancelUnclaimedAttendanceMail } from "./attendance-mail.js";
-import { isTillUseQuestion } from "./attendance-keys.js";
+import { readRotaSubjects } from "./attendance-subjects.js";
+import { entryDate } from "./record-period.js";
+import { isTillUseQuestion, rotaShiftIdOf } from "./attendance-keys.js";
 
 export function answerForQuestion(
   question: typeof attendanceQuestions.$inferSelect,
@@ -106,10 +108,43 @@ export function answerForQuestion(
     pendingTime,
   };
 }
+async function missingShiftQuestion(
+  tx: Transaction,
+  questions: (typeof attendanceQuestions.$inferSelect)[],
+  item: CorrectionItem,
+) {
+  const first = item.changes[0]!;
+  const date = item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
+  const shifts = await readRotaSubjects(tx, questions);
+  const sameDay = questions.flatMap((question) => {
+    const shift = shifts.get(rotaShiftIdOf(question.shiftKey) ?? "");
+    return shift &&
+      entryDate({ eventAt: shift.startsAt, offsetMinutes: shift.startsOffsetMinutes }) === date
+      ? [{ id: question.id, shift }]
+      : [];
+  });
+  if (sameDay.length <= 1) return sameDay[0]?.id;
+  const overlaps = sameDay.filter(({ shift }) =>
+    item.changes.some(({ target, at }, index) => {
+      const finish = item.changes[index + 1];
+      return (
+        "missingKind" in target &&
+        target.missingKind === "in" &&
+        finish &&
+        "missingKind" in finish.target &&
+        finish.target.missingKind === "out" &&
+        Date.parse(at) < Date.parse(shift.endsAt) &&
+        Date.parse(finish.at) > Date.parse(shift.startsAt)
+      );
+    }),
+  );
+  return overlaps.length === 1 ? overlaps[0]!.id : undefined;
+}
+
 export async function reconcileAttendanceResponses(
   tx: Transaction,
   personId: string,
-  kept?: CorrectionItem,
+  kept?: { item: CorrectionItem; noHours: boolean },
 ): Promise<void> {
   const entries = await readRecordedEntries(tx, { personId });
   const commands = await tx
@@ -126,15 +161,23 @@ export async function reconcileAttendanceResponses(
         isNull(attendanceQuestions.canonicalQuestionId),
       ),
     );
+  const missingId = kept?.noHours
+    ? await missingShiftQuestion(
+        tx,
+        questions.filter((q) => q.active && q.resolvedByEntryId === null),
+        kept.item,
+      )
+    : undefined;
   for (const question of questions) {
     const answer = answerForQuestion(question, entries, commands, items);
     if (
       question.active &&
       answer.resolvedByEntryId === null &&
-      question.kind === "automatic-out" &&
-      kept?.changes.some(
-        ({ target }) => "entryId" in target && target.entryId === question.automaticEntryId,
-      )
+      (question.id === missingId ||
+        (question.kind === "automatic-out" &&
+          kept?.item.changes.some(
+            ({ target }) => "entryId" in target && target.entryId === question.automaticEntryId,
+          )))
     ) {
       await tx
         .update(attendanceQuestions)

@@ -1,4 +1,5 @@
-import { insertDraftShift, seedAttendanceDay } from "../test/fixtures.js";
+import { recheckAttendanceDay } from "./end-of-day.js";
+import { insertDraftShift, seedAttendanceDay, seedRosterWeek } from "../test/fixtures.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { attendanceMailRows, setAttendanceMail } from "../test/fixtures.js";
@@ -2081,3 +2082,58 @@ it("keeping an automatic finish closes only the question about that finish", asy
   const inbox = await run((tx) => api.readAttendanceInbox(tx, personId));
   expect(inbox.prompts.map((prompt) => prompt.questionId)).toEqual([unrelated]);
 });
+
+it.each([
+  ["the only shift", false, "09", 0],
+  ["only the second shift overlaps", true, "17", 1],
+  ["both shifts overlap", true, "10", -1],
+] as const)(
+  "Count no hours closes only an identifiable question: %s",
+  async (_, split, start, closed) => {
+    const ask = async (from: string, to: string) => {
+      const shift = await insertDraftShift(suite.db, {
+        personId,
+        startsAt: `2026-01-05T${from}:00:00Z`,
+        endsAt: `2026-01-05T${to}:00:00Z`,
+        startsOffsetMinutes: 0,
+        endsOffsetMinutes: 0,
+      });
+      return question(personId, `rota:${shift}`);
+    };
+    const ids = [await ask("09", "13")];
+    if (split) ids.push(await ask("16", "22"));
+    const versionId = await seedRosterWeek(suite.db, "2026-01-05");
+    await run((tx) => backend.publishRoster(tx, { versionId }));
+    const edit = await dayEdit(
+      [
+        { target: { missingKind: "in" }, at: `2026-01-05T${start}:00:00Z`, offsetMinutes: 0 },
+        { target: { missingKind: "out" }, at: "2026-01-05T20:00:00Z", offsetMinutes: 0 },
+      ],
+      "Covered the shift",
+    );
+    await send(edit, manager);
+    const itemId = edit.commandId;
+    await send(await command({ action: "disagree", itemId, reason: "I was off" }));
+    await send(await command({ action: "approve", itemId, keepAsClocked: true }), manager);
+    const mail = await attendanceMailRows(suite.db);
+    const prompts = async () =>
+      (await run((tx) => api.readAttendanceInbox(tx, personId))).prompts.map((p) => p.questionId);
+    const open = ids.filter((_, index) => index !== closed);
+    expect((await prompts()).sort()).toEqual(open.sort());
+    for (const [index, id] of ids.entries())
+      expect(mail.find((row) => row.questionId === id)?.status).toBe(
+        index === closed ? "cancelled" : "pending",
+      );
+    for (const questionId of open) await send(await command({ action: "not-working", questionId }));
+    expect(await prompts()).toEqual([]);
+    await run(async (tx) => {
+      const copy = await backend.copyPublishedToDraft(tx, { versionId });
+      await backend.publishRoster(tx, { versionId: copy.versionId });
+      await recheckAttendanceDay(tx, { nodeId, personId, attendanceDayId, now });
+    });
+    expect((await attendanceMailRows(suite.db)).filter((row) => row.status === "pending")).toEqual(
+      [],
+    );
+    expect(await prompts()).toEqual([]);
+  },
+);
