@@ -1,5 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { setLocale, t } from "../i18n/t.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets } from "./test-helpers.js";
 import {
@@ -242,3 +243,74 @@ it("closes the variants dialog on Cancel without saving", async () => {
   await expect.element(variantsDialog()).not.toBeInTheDocument();
   expect(api.saveSetMenuVariantChoices).not.toHaveBeenCalled();
 });
+
+async function atWidth(width: number) {
+  const before = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...before));
+  await page.viewport(width, 844);
+  expect(window.innerWidth).toBe(width);
+}
+
+it.each([768, 1280])("keeps the medium Add products window at %i px", async (width) => {
+  await atWidth(width);
+  await mountDishes();
+  await openAdd();
+  expect(choicesModal().height).toBe("medium");
+});
+
+it.each([360, 390])(
+  "unticks refused Anchovies and retries with only Coffee at %i px",
+  async (width) => {
+    await atWidth(width);
+    setLocale("es-ES");
+    const { api } = await mountDishes();
+    const names = ["Anchovies", "Coffee", ...Array.from({ length: 30 }, (_, i) => `Tea ${i}`)];
+    api.listLibraryProducts.mockResolvedValue(
+      names.map((name) => ({
+        id: name.toLowerCase(),
+        name,
+        active: true,
+        categoryId: null,
+        variants: [],
+      })),
+    );
+    api.addSetMenuDishes
+      .mockRejectedValueOnce({
+        code: "set_menu.dish_sold_by_measure",
+        params: { productId: "anchovies" },
+      })
+      .mockResolvedValueOnce({ details, addedLines: [] });
+    const title = t("sections.add_products");
+    await page.getByRole("button", { name: title, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect.element(dialog).toBeVisible();
+    const fish = choices().getByRole("checkbox", { name: "Anchovies" });
+    const coffee = choices().getByRole("checkbox", { name: "Coffee" });
+    const add = choices().getByRole("button", { name: t("menus.set_menu_add_selected") });
+    await fish.click();
+    await coffee.click();
+    await add.click();
+    await expect.element(choices().getByRole("alert")).toMatchTextContent("Anchovies");
+    await expect.element(fish).toBeChecked();
+    await expect.element(coffee).toBeChecked();
+    await new Promise(requestAnimationFrame);
+    const body = choicesModal().shadowRoot!.querySelector(".body")!;
+    expect(body.scrollTop).toBe(0);
+    const input = fish.element();
+    const root = input.getRootNode() as ShadowRoot;
+    const row = input.closest("li")!.getBoundingClientRect();
+    expect(row.top).toBeGreaterThanOrEqual(body.getBoundingClientRect().top);
+    expect(row.bottom).toBeLessThanOrEqual(
+      root.querySelector(".bottom")!.getBoundingClientRect().top,
+    );
+    const box = input.getBoundingClientRect();
+    expect(root.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(input);
+
+    await fish.click();
+    await add.click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(api.addSetMenuDishes).toHaveBeenNthCalledWith(2, "daily", [
+      { productId: "coffee", excludedVariantIds: [] },
+    ]);
+  },
+);
