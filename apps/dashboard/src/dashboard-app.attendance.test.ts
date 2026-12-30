@@ -325,12 +325,20 @@ it("holds schedule decisions until a pending hours command finishes", async () =
   const approve = schedule.querySelector<HTMLElementTagNameMap["wt-button"]>(
     "[data-test=approve-absence-ab1]",
   )!;
+  const api = el.shadowRoot!.querySelector("dashboard-approvals-screen")!.api;
+  api.decideAbsence = vi.fn().mockRejectedValue({ code: "absence.not_found" });
   try {
-    expect(approve.disabled).toBe(true);
+    expect(approve.disabled).toBe(false);
+    approve.click();
+    expect(api.decideAbsence).not.toHaveBeenCalled();
   } finally {
     wait.resolve();
   }
-  await expect.poll(() => approve.disabled).toBe(false);
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("dashboard-approvals-screen")!.busy)
+    .toBe(false);
+  approve.click();
+  expect(api.decideAbsence).toHaveBeenCalledOnce();
 });
 
 it("shows one outage across hours and absences and one empty card after both recover", async () => {
@@ -442,11 +450,18 @@ it("locks all decisions while approving leave and protects the finished day that
     );
   await expect.poll(approve).not.toBeNull();
   await expect.poll(() => queue.querySelector("[data-approve-all]")).not.toBeNull();
+  approve()!.focus();
   approve()!.click();
   await schedule.updateComplete;
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(approve()!.loading).toBe(true);
-  expect(queue.querySelector("wt-button")!.disabled).toBe(true);
+  expect(schedule.shadowRoot!.activeElement).toBe(approve());
+  const all = queue.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-approve-all]")!;
+  expect(all.disabled).toBe(false);
+  const approveDays = vi.fn();
+  queue.host.addEventListener("hours-approval-approve-days", approveDays);
+  all.click();
+  expect(approveDays).not.toHaveBeenCalled();
   pending.resolve();
   await expect.poll(approve).toBeNull();
   expect(approvalScreen(el).querySelector("wt-toast")?.message).toContain("Absence approved: Ana");
@@ -1062,9 +1077,9 @@ it.each([
   const heading = root
     .querySelector("workforce-hours-approval-queue")!
     .shadowRoot!.querySelector("header")!;
-  expect(alert.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    heading.getBoundingClientRect().bottom,
-  );
+  const top = alert.element().getBoundingClientRect().top;
+  expect(top).toBeGreaterThanOrEqual(root.querySelector("h1")!.getBoundingClientRect().bottom);
+  expect(top).toBeLessThanOrEqual(heading.getBoundingClientRect().top);
   expect(approvalEditor(root).open).toBe(false);
   expect(requests.some((path) => path.includes("/attendance/day?"))).toBe(false);
 

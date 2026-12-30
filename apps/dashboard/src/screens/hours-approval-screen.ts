@@ -1,5 +1,5 @@
 import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
-import { ApprovalDecline } from "./approval-decline.js";
+import { ApprovalDecline, declineTime } from "./approval-decline.js";
 import { ApprovalCards } from "./approval-cards.js";
 import {
   dashboardReadError,
@@ -56,6 +56,7 @@ import {
   onApprovalEvents,
   personName,
   settleCommand,
+  requestedTimes,
   workerDate,
   type ApprovalDecision,
 } from "@waitron/dashboard-modules/hours-ui";
@@ -80,7 +81,7 @@ export class HoursApprovalScreen extends LitElement {
         const name = personName(item.personId, this.lookups.people);
         this.#decline.ask(
           fill("approvals.decline_request", { name }),
-          formatBusinessDate(workerDate(item), currentLocale()),
+          declineTime(formatBusinessDate(workerDate(item), currentLocale()), requestedTimes(item)),
           send,
         );
       },
@@ -113,15 +114,15 @@ export class HoursApprovalScreen extends LitElement {
       }
       .screen {
         display: grid;
-        gap: var(--wt-space-3);
+        gap: var(--wt-space-5);
         grid-template-columns: minmax(0, 1fr);
         max-inline-size: 760px;
       }
       .screen > .first-read-notice {
-        margin-block: var(--wt-space-1);
+        margin-block: calc(-1 * var(--wt-space-2));
       }
       [data-read-error] {
-        margin-block-start: var(--wt-space-1);
+        margin-block-start: calc(-1 * var(--wt-space-2));
       }
       .screen[hidden] {
         display: none;
@@ -162,9 +163,11 @@ export class HoursApprovalScreen extends LitElement {
   @state() private date = "";
   @state() private view: AttendanceDayView | null = null;
   @state() private failedEdit?: { error: unknown; retry: () => Promise<void> };
+  #finishedRefusal = false;
   @state() private addressRefusal = "";
   readonly #listRefusals = new ListRefusalActions(this, "workforce-hours-approval-queue", () => {
     this.addressRefusal = "";
+    this.#finishedRefusal = false;
     this.failedEdit = undefined;
     this.#commands.actionError = "";
   });
@@ -430,7 +433,11 @@ export class HoursApprovalScreen extends LitElement {
         return;
       }
       if (source === "address") this.#refuseAddress(day, dayReadRefusal(refusal)!);
-      else this.#commands.actionError = codeMessage(refusal);
+      else if (source === "retry-address") this.addressRefusal = codeMessage(refusal);
+      else {
+        this.#finishedRefusal = finished;
+        this.#commands.actionError = codeMessage(refusal);
+      }
       if (finished) await this.#refresh();
       return;
     }
@@ -524,6 +531,7 @@ export class HoursApprovalScreen extends LitElement {
     } catch (error) {
       if (generation !== this.#generation) return;
       const code = codeOf(error);
+      this.#finishedRefusal = true;
       this.#commands.actionError =
         code === "attendance.state_changed"
           ? t("attendance.finished_days_changed")
@@ -565,10 +573,11 @@ export class HoursApprovalScreen extends LitElement {
         .personId=${this.lookups?.viewer.personId ?? ""}
         .lookups=${this.lookups}
         .queue=${this.lookups ? this.queue : null}
+        .refusalTarget=${this.addressRefusal ? "page" : this.#finishedRefusal ? "finished" : "hours"}
         .dashboardHours=${t("hours.tab")}
         .dashboardEmpty=${!failed && !this.failedEdit && (!schedule || schedule.empty) ? t("approvals.empty") : ""}
         .reading=${(!this.lookups || !this.queue) && !hoursFailure}
-        .busy=${commands.busy || editor.open || !!schedule?.deciding}
+        .busy=${(commands.busy && !this.deciding) || editor.open}
         .decision=${this.deciding}
         .recovery=${commands.recovery}
         .retryRead=${() => this.#retryFailed()}

@@ -231,7 +231,10 @@ it("shows the shared queue under Approvals, passively read as soon as lookups ar
   expect(m.root.querySelector("h1")!.textContent).toBe("Approvals");
   expect(m.queue.dashboard).toBe(true);
   for (const label of ["Approve", "Edit", "Decline…"])
-    expect(button(m.view, label)?.ariaLabel).toContain(label + ": Ana Worker, Wed 14 Oct");
+    expect
+      .soft(button(m.view, label)?.ariaLabel)
+      .toContain(label.replace("…", "") + ": Ana Worker, Wed 14 Oct");
+  expect(m.view.querySelector("article h3")?.textContent).toBe("Ana Worker");
   expect(
     m.queue.compareDocumentPosition(m.root.querySelector("[name=attendancePerson]")!) &
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -254,6 +257,9 @@ it.each(["approve", "decline"] as const)(
     if (action === "decline") {
       expect(m.root.querySelector("wt-modal[open]")?.getAttribute("heading")).toContain(
         "Ana Worker",
+      );
+      expect(m.root.querySelector("wt-modal[open]")?.getAttribute("description")).toBe(
+        "Wed 14 Oct · 18:30",
       );
       expect(m.commands).toHaveLength(0);
       await press(m.root, "Decline request");
@@ -278,6 +284,24 @@ it.each(["approve", "decline"] as const)(
     expect(m.reads.filter((read) => read.path.endsWith("/queue")).length).toBeGreaterThan(1);
   },
 );
+
+it("names an overnight shift in the Decline question", async () => {
+  const m = await mount({
+    items: [
+      {
+        ...item,
+        changes: [
+          { target: { missingKind: "in" }, at: "2026-10-14T16:30:00Z", offsetMinutes: 120 },
+          { target: { missingKind: "out" }, at: "2026-10-14T23:15:00Z", offsetMinutes: 120 },
+        ],
+      },
+    ],
+  });
+  await press(m.view, "Decline…");
+  expect(m.root.querySelector("wt-modal[open]")?.getAttribute("description")).toBe(
+    "Wed 14 Oct · 18:30–01:15 (+1)",
+  );
+});
 
 it("an admin can self-approve, a non-admin cannot, and nobody can self-decline or self-edit", async () => {
   const m = await mount({ own: true });
@@ -364,6 +388,9 @@ it.each(["current", "changed"] as const)(
     expect(m.approvals).toEqual([{ days: [other] }]);
     if (state === "changed") {
       await expect.poll(() => rowMessage(m)).toContain("The hours changed before approval.");
+      expect(
+        section().querySelector<HTMLSlotElement>('slot[name="row-refusal"]')?.assignedElements(),
+      ).toHaveLength(1);
       m.refuse(null);
       await expect.poll(() => section().textContent).toContain("20:00");
       await expect
@@ -463,9 +490,23 @@ it.each([
     const size = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(width, 900);
     try {
-      const m = await mount();
+      const m = await mount({ finishedDays: [finishedDay] });
       const box = (selector: string) => m.root.querySelector(selector)!.getBoundingClientRect();
       const heading = box("h1");
+      const rect = (selector: string) => m.view.querySelector(selector)!.getBoundingClientRect();
+      expect
+        .soft([
+          rect("section").top - heading.bottom,
+          rect("article").top - rect("section > header").bottom,
+          rect("[data-finished-days] header").top - rect("article").bottom,
+          rect(".finished").top - rect("[data-finished-days] header").bottom,
+          box(".chooser").top - rect(".finished").bottom,
+        ])
+        .toEqual([24, 12, 24, 12, 24]);
+      if (!oneLine)
+        expect(rect(".day-facts time").top).toBeGreaterThanOrEqual(
+          rect(".day-facts strong").bottom,
+        );
       const parts = [
         box("[name=attendancePerson]"),
         box("[name=attendanceDay]"),
@@ -589,6 +630,17 @@ it("retries just the day when Edit cannot load a request", async () => {
     .toBe(true);
   expect(m.reads.slice(before).map((r) => r.path)).toEqual([expect.stringContaining("/day?")]);
   expect(retry()).toBeNull();
+});
+
+it("shows a refused saved link above the groups even when Hours has requests", async () => {
+  atApprovalList();
+  const m = await mount();
+  history.pushState(null, "", "/approvals/person/worker/day/2026-10-14/request/gone");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.poll(() => rowMessage(m)).toBeTruthy();
+  expect(
+    m.view.querySelector<HTMLSlotElement>('.list > slot[name="row-refusal"]')?.assignedElements(),
+  ).toHaveLength(1);
 });
 
 it("retries a failed request link with the same request selected", async () => {
@@ -1210,8 +1262,10 @@ it("with live data, an approval holds the queue's actions until the queue read a
   await expect.poll(() => m.commands.length).toBe(1);
   await expect.poll(() => queueReads(m)).toBe(before + 1);
   await settled();
-  expect(button(m.view, "Approve")?.disabled).toBe(true);
-  expect(approveAll(m).disabled).toBe(true);
+  expect(m.view.activeElement).toBe(button(m.view, "Approve"));
+  expect(approveAll(m).disabled).toBe(false);
+  approveAll(m).click();
+  expect(m.approvals).toEqual([]);
   queueRead.resolve({ finishedDays: [finishedDay], items: [] });
   await expect.poll(() => m.view.textContent).not.toContain(item.reason);
   await expect.poll(() => approveAll(m).disabled).toBe(false);
@@ -1228,7 +1282,7 @@ it("with live data, approved days hold Approve all until the queue read again ar
   await expect.poll(() => m.approvals.length).toBe(1);
   await settled();
   expect(approveAll(m).hasAttribute("loading")).toBe(true);
-  expect(approveAll(m).disabled).toBe(true);
+  expect(m.view.activeElement).toBe(approveAll(m));
   expect(m.root.querySelector("wt-toast")?.message).toContain("Day approved: Ana Worker");
   queueRead.resolve({ finishedDays: [], items: [] });
   await expect.poll(() => m.view.querySelector("[data-approve-all]")).toBeNull();
@@ -1241,7 +1295,7 @@ it("with live data, a queue read again that fails ends the wait and says the rea
   await userEvent.click(button(m.view, "Approve")!);
   await expect.poll(() => m.commands.length).toBe(1);
   await settled();
-  expect(button(m.view, "Approve")?.disabled).toBe(true);
+  expect(m.view.activeElement).toBe(button(m.view, "Approve"));
   queueRead.reject(new Error("offline"));
   await expect.poll(() => m.queue.readError).not.toBe("");
   await expect.poll(() => button(m.view, "Approve")?.disabled).toBe(false);

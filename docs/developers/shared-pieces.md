@@ -474,7 +474,8 @@ requests and disputes by date. The till keeps separate headings. Use `approvalHe
 Use `approvalStyles` for the heading, request cards and their action buttons.
 The dashboard supplies `finishedDayHref` so eligible Finished days rows
 open the worker’s day over **Approvals**, with the shared `rowLinkChevron`. The dashboard’s
-`row-refusal` slot floats a saved-link refusal below the first list heading. Close returns focus
+`row-refusal` slot floats a refusal below **Hours** or **Finished days**. For a saved link, set
+`refusalTarget` to `"page"` to show the message above the groups. Close returns focus
 to **Approvals**. Use the dashboard’s `schedule` slot for shift swaps and absences before **Finished days**.
 Use the dashboard’s [ApprovalCards](../../apps/dashboard/src/screens/approval-cards.ts) across both lists and the schedule slot to hold presses on moving cards and focus the next name.
 Pass the translated **Nothing to approve.** in `dashboardEmpty` once the schedule lists have

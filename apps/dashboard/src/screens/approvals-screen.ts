@@ -1,5 +1,5 @@
 import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
-import { ApprovalDecline } from "./approval-decline.js";
+import { ApprovalDecline, declineTime } from "./approval-decline.js";
 import { ApprovalCards } from "./approval-cards.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { formatScheduledShift } from "@waitron/dashboard-modules";
@@ -58,9 +58,13 @@ export class ApprovalsScreen extends LitElement {
     css`
       :host {
         display: block;
+        max-inline-size: 760px;
+      }
+      wt-modal::part(description) {
+        white-space: pre-line;
       }
       h1 {
-        margin: 0 0 var(--wt-space-4);
+        margin: 0 0 var(--wt-space-5);
         color: var(--wt-color-text);
       }
       .load-error {
@@ -80,7 +84,10 @@ export class ApprovalsScreen extends LitElement {
       .queue > ul {
         display: grid;
         min-inline-size: 0;
-        gap: var(--wt-space-3);
+      }
+      .queue > :not(.list-refusal) + *,
+      .queue > ul > li + li {
+        margin-block-start: var(--wt-space-3);
       }
       .queues {
         container: approvals / inline-size;
@@ -121,8 +128,10 @@ export class ApprovalsScreen extends LitElement {
       time {
         color: var(--wt-color-text-muted);
       }
-      .affected,
       .when {
+        font-size: var(--wt-font-size-md);
+      }
+      .affected {
         font-size: var(--wt-font-size-sm);
       }
     `,
@@ -323,6 +332,7 @@ export class ApprovalsScreen extends LitElement {
     id: string,
     label: string,
     heading: string,
+    description: string,
     decide: (decision: "approved" | "rejected") => Promise<void>,
   ) {
     return html`<div class="actions">
@@ -330,7 +340,6 @@ export class ApprovalsScreen extends LitElement {
         variant="primary"
         data-test=${"approve-" + id}
         aria-label=${t("approvals.approve") + ": " + label}
-        ?disabled=${this.busy}
         .loading=${this.deciding?.id === id && this.deciding.decision === "approved"}
         @click=${() => void decide("approved")}
         >${t("approvals.approve")}</wt-button
@@ -338,11 +347,10 @@ export class ApprovalsScreen extends LitElement {
       <wt-button
         variant="secondary"
         data-test=${"reject-" + id}
-        aria-label=${t("approvals.decline") + ": " + label}
-        ?disabled=${this.busy}
+        aria-label=${t("approvals.decline").replace(/…$/, "") + ": " + label}
         .loading=${this.deciding?.id === id && this.deciding.decision === "rejected"}
         @click=${() => {
-          if (!this.busy) this.#decline.ask(heading, label, () => void decide("rejected"));
+          if (!this.busy) this.#decline.ask(heading, description, () => void decide("rejected"));
         }}
         >${t("approvals.decline")}</wt-button
       >
@@ -374,6 +382,10 @@ export class ApprovalsScreen extends LitElement {
                 "swap-" + s.id,
                 name + ", " + first.date + (back ? " · " + returning + ", " + back.date : ""),
                 t("approvals.decline_swap"),
+                name +
+                  " · " +
+                  declineTime(first.date, first.timeRange) +
+                  (back ? "\n" + returning + " · " + declineTime(back.date, back.timeRange) : ""),
                 (decision) => this.#decideSwap(s, decision),
               )
         }
@@ -393,7 +405,7 @@ export class ApprovalsScreen extends LitElement {
         <p>${kind}</p>
         ${a.note ? html`<p class="quote">${hoursText(currentLocale(), "hours.quoted_reason", { reason: a.note })}</p>` : nothing}
         ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
-        ${this.#actions("absence-" + a.id, [a.displayName, kind, range].join(", "), fill("approvals.decline_request", { name: a.displayName }), (decision) => this.#decideAbsence(a, decision))}
+        ${this.#actions("absence-" + a.id, [a.displayName, kind, range].join(", "), fill("approvals.decline_request", { name: a.displayName }), kind + " · " + range, (decision) => this.#decideAbsence(a, decision))}
       </article>
     </li>`;
   }

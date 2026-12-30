@@ -631,8 +631,9 @@ own Retry read button uses it too, and dispatches `retry-attendance` only withou
 an editable Finished days row as a link. Pass `requestEditHref(item, date)` to draw **Edit** on
 an eligible request or dispute as a link. A plain click on either still emits `hours-approval-edit`. The app
 that supplies the address opens the editor and handles its history. On the dashboard, give the
-queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
-above the first group’s rows. The dashboard queue’s `schedule` slot places shift swaps and absences between hour requests and finished days.
+queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float the message.
+Set `refusalTarget` to `"finished"` for a finished day or `"page"` for a saved link. The default is
+`"hours"`. If the group disappears, the message goes above the groups. The dashboard queue’s `schedule` slot places shift swaps and absences between hour requests and finished days.
 Pass `dashboardHours` the translated **Hours** heading. Disputes appear in that list with an
 amber label. Use `approvalHeading(id, title, count)` with `approvalStyles` for the same
 count badge on each schedule list. Wrap each request in an `article` with a `header` for the

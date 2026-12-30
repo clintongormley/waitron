@@ -170,6 +170,9 @@ describe("approvals-screen", () => {
     expect(pausedDate!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       pausedHours!.getBoundingClientRect().top,
     );
+    await page.viewport(1280, 844);
+    expect.soft(row.getBoundingClientRect().width).toBe(760);
+    expect.soft(parts.map((part) => getComputedStyle(part).fontSize)).toEqual(["14px", "14px"]);
     const namesSize = parseFloat(getComputedStyle(row.querySelector("h3")!).fontSize);
     const gutter = parseFloat(getComputedStyle(host).paddingInlineEnd);
     for (const width of [390, 320]) {
@@ -202,7 +205,7 @@ describe("approvals-screen", () => {
       expect(buttons).toHaveLength(2);
       for (const button of buttons) {
         expect(button.shadowRoot!.querySelector("button")!.ariaLabel).toBe(
-          `${button.textContent!.trim()}: ${request}`,
+          `${button.textContent!.trim().replace("…", "")}: ${request}`,
         );
       }
     }
@@ -230,7 +233,15 @@ describe("approvals-screen", () => {
     expect(decline.ariaLabel).toContain("mié 9 dic");
     decline.click();
     await flush(el);
-    expect(find(el, "wt-modal")?.getAttribute("description")).toContain("mié 9 dic");
+    const modal = find(el, "wt-modal")!;
+    expect(modal.getAttribute("description")?.split("\n")).toEqual([
+      fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }) +
+        " · lun 7 dic · 22:00–02:00 (+1)",
+      fill("approvals.instead", { a: "Ana Ruiz", b: "Ben Carter" }) + " · mié 9 dic · 00:00–13:15",
+    ]);
+    expect(
+      getComputedStyle(modal.shadowRoot!.querySelector('[part="description"]')!).whiteSpace,
+    ).toBe("pre-line");
   });
 
   it("holds the request pushed down into another request's place", async () => {
@@ -333,6 +344,9 @@ describe("approvals-screen", () => {
     await flush(el);
     expect(api.decideAbsence).not.toHaveBeenCalled();
     expect(find(el, "wt-modal")?.getAttribute("heading")).toContain("Ana Ruiz");
+    expect(find(el, "wt-modal")?.getAttribute("description")).toBe(
+      absenceKindName("holiday") + " · 2–4 mar 2026",
+    );
     find(el, "[data-confirm-decline]")!.click();
     await flush(el);
     expect(api.decideAbsence).toHaveBeenCalledWith("ab1", "rejected");
@@ -866,11 +880,16 @@ describe("approvals-screen — loading and failed loads", () => {
         (find(el, `[data-test=${other}]`) as HTMLElement & { disabled: boolean }).disabled;
       find(el, `[data-test=${decided}]`)!.click();
       await el.updateComplete;
-      expect(disabled()).toBe(true);
+      expect(disabled()).toBe(false);
+      find(el, `[data-test=${other}]`)!.click();
+      const send = other === "approve-absence-ab1" ? api.decideAbsence : api.decideSwap;
+      expect(send).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(find(el, `[data-test=${panel}]`)).not.toBeNull());
       await flush(el);
       expect(api[held]).toHaveBeenCalledTimes(2);
       expect(disabled()).toBe(false);
+      find(el, `[data-test=${other}]`)!.click();
+      expect(send).toHaveBeenCalledOnce();
 
       stillOut.reject({ code: "server.internal" });
       await vi.waitFor(() => expect(panelCount(el)).toBe(2));
@@ -884,8 +903,11 @@ describe("approvals-screen — loading and failed loads", () => {
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
+    const cardTop = () => find(el, "[data-test=absence-ab1]")!.getBoundingClientRect().top;
+    const before = cardTop();
     find(el, "[data-test=approve-absence-ab1]")!.click();
     await flush(el);
+    expect(cardTop()).toBe(before);
     expect(
       find<HTMLElementTagNameMap["wt-banner"]>(el, "#absences-h + .list-refusal > wt-banner")
         ?.message,

@@ -3,6 +3,10 @@ import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { t } from "../i18n/t.js";
 
+export function declineTime(date: string, times: string) {
+  return date.replaceAll(" ", "\u00a0") + " · " + times.replaceAll(" (", "\u00a0(");
+}
+
 export class ApprovalDecline {
   #request?: { heading: string; description: string; send: () => void };
 

@@ -18,14 +18,14 @@ export class ApprovalCards {
       this.#moved.holdPresses(
         card,
         () => card.dataset.approval,
-        () => false,
+        () => this.#deciding !== undefined,
       );
     const all = hours?.querySelector<HTMLElement>("[data-approve-all]");
     if (all)
       this.#moved.holdPresses(
         all,
         () => hours?.querySelector<HTMLElement>("li[data-approval]")?.dataset.approval,
-        () => false,
+        () => this.#deciding !== undefined,
       );
     const previous = this.#deciding;
     if (previous && this.#ids.includes(previous) && !ids.includes(previous)) {

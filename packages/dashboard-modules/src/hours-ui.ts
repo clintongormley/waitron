@@ -11,6 +11,7 @@ export {
   onApprovalEvents,
   personName,
   proposalCommand,
+  requestedTimes,
   settleCommand,
   workerDate,
   type ApprovalDecision,
