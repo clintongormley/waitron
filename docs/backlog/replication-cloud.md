@@ -384,10 +384,9 @@ who kept a tip or when. The tip total can be wrong if the bill history is missin
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
 even if it failed. There are four exceptions.
 The first three (A2668, A2683) do not cover a cancelled collection order, and count whichever box recorded the answer,
-before or after the last copy. First, the old box had sent the refund before the switch and the card company's own record
-says it failed. Second, a manager recorded that the refund was not made, whether or not the copy shows it as sent. Third,
-the refund failed with no send recorded, unless the old box had recorded that the card company listed the whole payment
-as returned. The new box does not check for that when it asks about the refund.
+before or after the last copy. First, the refund was sent and the card company's own record says it failed. Second,
+a manager recorded that the refund was not made, whether or not the copy shows it as sent. Third, the refund failed with
+no send recorded, unless the old box had recorded that the card company listed the whole payment as returned. The new box does not check for that when it asks about the refund.
 The new box never sends a refund the copy shows as unsent. Its background check, **Check with provider** and the same
 refund pressed again ask the card company: a refund it does not list fails; one it lists takes the outcome shown there.
 With no answer, or a list that cannot be read, the refund waits, and a manager can record that it was made or not made. With SumUp, a refund
@@ -397,8 +396,10 @@ made more than two minutes before that time is not found, so the money can go ba
 did not yet list it when the new box asked, or the new box did not ask, the new box cannot know, and can pay it again.
 For an unsent refund on an open bill, **Check card payments** in the Dashboard still says **Not sent**, which only the
 copy says: a manager who trusts that and records "not made" can let the money go back twice.
-Whether the old box sent the refund before the switch goes by the two boxes' clocks: if the old box's clock ran ahead,
-a declined refund can keep blocking.
+€5.00 given back once can also be filed twice. A closed €30.00 bill has €5.00 given back: if the old box hears that it was
+made after its last copy, and the new box hears it too before the old box's records return, both file −€5.00. €20.00 is then
+filed where €25.00 is right, with the alert that the invoice was corrected twice. The same already happens for a refund the
+copy shows as sent.
 Recording a manager's word does not ask the card company, with or without a switch: a mistaken "not made" lets the
 money go back twice, and a mistaken "made" stops it going back.
 The fourth exception is a declined SumUp refund at collection cancellation. Staff can try the card again on a recorded sale once every emergency source box with
