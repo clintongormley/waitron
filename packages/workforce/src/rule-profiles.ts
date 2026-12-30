@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { foldForUniqueness, readSettings, readVenueClock, type Transaction } from "@waitron/db";
 import { AppError, businessDayAt } from "@waitron/shared";
-import { readWorkDefaults, WORKFORCE_SETTINGS } from "./pay-periods.js";
+import { readCountryWork, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { employments } from "./schema/employments.js";
 import {
@@ -45,7 +45,7 @@ async function profileUses(tx: Transaction) {
 }
 
 export async function readRuleProfiles(tx: Transaction) {
-  const defaults = await readWorkDefaults(tx);
+  const defaults = await readCountryWork(tx);
   const { revision, doc } = await readSettings(tx, WORKFORCE_SETTINGS);
   const profiles = await tx
     .select({ id: ruleProfiles.id, name: ruleProfiles.name, revision: ruleProfiles.revision })
@@ -91,7 +91,7 @@ export async function createRuleProfile(
   body: Record<string, unknown>,
 ) {
   const name = await profileName(tx, body.name);
-  const figures = profileFigures((await readWorkDefaults(tx)).profileStart, body.figures);
+  const figures = profileFigures((await readCountryWork(tx)).profileStart, body.figures);
   const [profile] = await tx.insert(ruleProfiles).values(name).returning();
   await tx.insert(versions).values({
     profileId: profile!.id,
