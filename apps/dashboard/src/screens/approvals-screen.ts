@@ -16,7 +16,6 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { absenceKindName } from "../i18n/domain.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
-import { personNameMap, resolvePersonName } from "../person-utils.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -24,11 +23,7 @@ import {
 import { FirstListRead } from "../widgets/first-list-read.js";
 
 type QueueRead = "listPendingSwaps" | "listPendingAbsences";
-type ApprovalsRead = "listStaff" | QueueRead;
-
 const QUEUE_READS: readonly QueueRead[] = ["listPendingSwaps", "listPendingAbsences"];
-const ALL_READS: readonly ApprovalsRead[] = ["listStaff", ...QUEUE_READS];
-
 function shiftLabel(shift: PendingSwap["fromShift"]): TemplateResult {
   const { date, timeRange } = formatScheduledShift(shift, currentLocale());
   return html`<span class="shift-part">${date}</span> <span class="shift-part">${timeRange}</span>`;
@@ -143,16 +138,7 @@ export class ApprovalsScreen extends LitElement {
     this.errorKey = null;
   });
   @state() private busy = false;
-  #names = new Map<string, string>();
-  @state() private staffLoaded = false;
-
-  readonly #reads: Record<ApprovalsRead, () => Promise<void>> = {
-    listStaff: () =>
-      this.#queries.watch("listStaff", [], (value) => {
-        this.#names = personNameMap(value);
-        this.staffLoaded = true;
-        this.requestUpdate();
-      }),
+  readonly #reads: Record<QueueRead, () => Promise<void>> = {
     listPendingSwaps: () =>
       this.#queries.watch("listPendingSwaps", [], (value) => {
         this.swaps = value;
@@ -167,7 +153,6 @@ export class ApprovalsScreen extends LitElement {
 
   get #waiting(): boolean {
     return (
-      (!this.staffLoaded && !this.#queries.failing("listStaff")) ||
       (this.swaps === null && !this.#queries.failing("listPendingSwaps")) ||
       (this.absences === null && !this.#queries.failing("listPendingAbsences"))
     );
@@ -176,11 +161,11 @@ export class ApprovalsScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.errorKey = null;
-    void this.#read(ALL_READS);
+    void this.#read(QUEUE_READS);
   }
 
   /** Never rejects: the queries hold each failure. */
-  #read(names: readonly ApprovalsRead[]): Promise<unknown> {
+  #read(names: readonly QueueRead[]): Promise<unknown> {
     return Promise.allSettled(names.map((name) => this.#reads[name]()));
   }
 
@@ -188,10 +173,6 @@ export class ApprovalsScreen extends LitElement {
    * holds the buttons. Never rejects: the queries hold each failure. */
   async #readQueuesAgain(): Promise<void> {
     await Promise.all(QUEUE_READS.map((name) => this.#reads[name]())).catch(() => undefined);
-  }
-
-  #name(personId: string): string {
-    return resolvePersonName(this.#names, personId);
   }
 
   async #decideSwap(swapId: string, decision: "approved" | "rejected"): Promise<void> {
@@ -226,19 +207,17 @@ export class ApprovalsScreen extends LitElement {
     }
   }
 
-  /** One panel for the names' failed read and for every queue that could not reach the box. */
   #renderPagePanel(): TemplateResult | typeof nothing {
-    const failed = ALL_READS.flatMap((name) => {
+    const failed = QUEUE_READS.flatMap((name) => {
       const failure = this.#queries.failure(name);
-      return failure && (name === "listStaff" || isUnreachableReadError(failure.error))
+      return failure && isUnreachableReadError(failure.error)
         ? [{ name, error: failure.error }]
         : [];
     });
     if (failed.length === 0) return nothing;
-    const shown = failed.find(({ error }) => isUnreachableReadError(error)) ?? failed[0]!;
     return html`<div class="load-error" data-test="read-error">
       ${dashboardReadNotice(
-        shown.error,
+        failed[0]!.error,
         () => this.#read(failed.map(({ name }) => name)),
         t("approvals.load_failed"),
       )}
@@ -263,7 +242,7 @@ export class ApprovalsScreen extends LitElement {
     message: StringKey,
     testId: string,
   ): TemplateResult | typeof nothing {
-    if (this.#queries.failing(name) || this.#queries.failing("listStaff")) return nothing;
+    if (this.#queries.failing(name)) return nothing;
     return html`<wt-card data-test=${testId}>${emptyReadMessage(t(message))}</wt-card>`;
   }
 
@@ -279,8 +258,8 @@ export class ApprovalsScreen extends LitElement {
   }
 
   #renderQueues(): TemplateResult {
-    const swaps = (this.staffLoaded && this.swaps) || [];
-    const absences = (this.staffLoaded && this.absences) || [];
+    const swaps = this.swaps ?? [];
+    const absences = this.absences ?? [];
     return html`
       <div class="queues">
         <section class="queue" aria-labelledby="swaps-h">
@@ -295,7 +274,7 @@ export class ApprovalsScreen extends LitElement {
                     (s) =>
                       html`<li class="swap" data-test=${`swap-${s.id}`}>
                         <span>
-                          ${this.#name(s.requestedByPersonId)} → ${this.#name(s.toPersonId)}
+                          ${s.requester} → ${s.offeredTo}
                           <br />
                           <span class="muted">${shiftLabel(s.fromShift)}</span>
                           ${
@@ -347,7 +326,7 @@ export class ApprovalsScreen extends LitElement {
                         <div>
                           ${phoneRowJoined(
                             [
-                              this.#name(a.personId),
+                              a.displayName,
                               absenceKindName(a.kind),
                               html`<span class="shift-part"
                                 >${formatDateRange(a.startsOn, a.endsOn, currentLocale())}</span

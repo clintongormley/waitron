@@ -7,32 +7,14 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PendingAbsence, PendingSwap, PersonSummary } from "../api/staff-api.js";
+import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
 import { ApprovalsScreen } from "./approvals-screen.js";
 
 useLocale("es-ES");
 
-const staff: PersonSummary[] = [
-  {
-    personId: "p1",
-    displayName: "Ana Ruiz",
-    roleIds: ["staff"],
-    status: "active",
-    hasPassword: false,
-    hasTotp: false,
-    email: null,
-  },
-  {
-    personId: "p2",
-    displayName: "Ben Carter",
-    roleIds: ["staff"],
-    status: "active",
-    hasPassword: false,
-    hasTotp: false,
-    email: null,
-  },
-];
 const swap: PendingSwap = {
+  requester: "Ana Ruiz",
+  offeredTo: "Ben Carter",
   fromShift: {
     startsAt: "2026-12-07T21:00:00Z",
     startsOffsetMinutes: 60,
@@ -50,6 +32,7 @@ const swap: PendingSwap = {
   paused: false,
 };
 const absence: PendingAbsence = {
+  displayName: "Ana Ruiz",
   preview: { remove: [], keep: [] },
   id: "ab1",
   personId: "p1",
@@ -63,7 +46,7 @@ const absence: PendingAbsence = {
 
 function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   return {
-    listStaff: vi.fn().mockResolvedValue(staff),
+    listStaff: vi.fn(),
     listPendingSwaps: vi.fn().mockResolvedValue([swap]),
     listPendingAbsences: vi.fn().mockResolvedValue([absence]),
     decideSwap: vi.fn().mockResolvedValue(undefined),
@@ -104,6 +87,23 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 afterEach(cleanupWidgets);
+
+it("names both swap partners and a suspended absence requester without reading the staff directory", async () => {
+  const api = stubApi({
+    listStaff: vi.fn().mockRejectedValue({ code: "permission.denied" }),
+    listPendingAbsences: vi
+      .fn()
+      .mockResolvedValue([{ ...absence, personId: "suspended", displayName: "Sam Lee" }]),
+  });
+  const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+  await flush(el);
+  expect(api.listStaff).not.toHaveBeenCalled();
+  expect(find(el, "[data-test=absence-ab1]")?.textContent).toContain("Sam Lee");
+  const text = find(el, "[data-test=swap-sw1]")?.textContent;
+  expect(text).toContain("Ben Carter");
+  expect(text).toContain("Ana Ruiz");
+  expect(panelCount(el)).toBe(0);
+});
 
 describe("approvals-screen", () => {
   it("keeps shift details readable beside actions and the pause explanation on a phone", async ({
@@ -213,8 +213,7 @@ describe("approvals-screen", () => {
     expect(api.decideSwap).toHaveBeenCalledWith("sw1", "approved");
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2); // both queues reloaded via #loadQueues
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
-    // A decide reloads only the queues: staff is fetched once on connect and NOT refetched.
-    expect(api.listStaff).toHaveBeenCalledTimes(1);
+    expect(api.listStaff).not.toHaveBeenCalled();
   });
 
   it("rejects an absence → calls decideAbsence with 'rejected'", async () => {
@@ -410,37 +409,30 @@ describe("approvals-screen — recovery after the server answers again", () => {
     expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).not.toBeNull();
   });
 
-  it("shows both queues once the staff read that failed on opening succeeds", async () => {
+  it("refreshes both names when a schedule manager receives a name change", async () => {
     const liveData = new LiveData();
-    const api = Object.assign(
-      stubApi({
-        listStaff: vi
-          .fn()
-          .mockRejectedValueOnce({ code: "connection.failed" })
-          .mockResolvedValue(staff),
-      }),
-      { liveData },
-    );
+    const api = Object.assign(stubApi(), { liveData });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
-    await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
-    expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).toBeNull();
+    await vi.waitFor(() =>
+      expect(find(el, "[data-test=swap-sw1]")?.textContent).toContain("Ana Ruiz"),
+    );
+    vi.mocked(api.listPendingSwaps).mockResolvedValue([{ ...swap, requester: "Ann Ruiz" }]);
+    vi.mocked(api.listPendingAbsences).mockResolvedValue([{ ...absence, displayName: "Ann Ruiz" }]);
     liveData.refresh();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).not.toBeNull(),
+      expect(find(el, "[data-test=swap-sw1]")?.textContent).toContain("Ann Ruiz"),
     );
-    const text = el.shadowRoot!.textContent ?? "";
-    expect(text).toContain("Ana");
-    expect(text).toContain("Vacaciones");
-    expect(panelCount(el)).toBe(0);
+    expect(find(el, "[data-test=absence-ab1]")?.textContent).toContain("Ann Ruiz");
+    expect(api.listStaff).not.toHaveBeenCalled();
   });
 
-  it("refreshes reattached queues while the staff read recovers", async () => {
+  it("refreshes reattached queues while the absence read recovers", async () => {
     const liveData = new LiveData();
     const api = Object.assign(stubApi(), { liveData });
     const { el, host } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await vi.waitFor(() => expect(api.listPendingSwaps).toHaveBeenCalledOnce());
     el.remove();
-    vi.mocked(api.listStaff).mockRejectedValueOnce({ code: "connection.failed" });
+    vi.mocked(api.listPendingAbsences).mockRejectedValueOnce({ code: "connection.failed" });
     host.appendChild(el);
     await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
     liveData.refresh();
@@ -486,19 +478,10 @@ describe("approvals-screen — recovery after the server answers again", () => {
   );
 });
 
-it("starts one stream with both queues while names are pending, then shows named decisions", async () => {
-  let finish!: (value: PersonSummary[]) => void;
+it("starts one stream for both queues and their names", async () => {
   const liveData = new LiveData();
   const { streams, liveUpdates } = streamsOver(liveData);
-  const api = stubApi({
-    liveData,
-    listStaff: vi.fn(
-      () =>
-        new Promise<PersonSummary[]>((r) => {
-          finish = r;
-        }),
-    ),
-  });
+  const api = stubApi({ liveData });
   const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
   try {
     liveUpdates.start();
@@ -507,8 +490,7 @@ it("starts one stream with both queues while names are pending, then shows named
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"absences"');
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"shift_swaps"');
     expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"shifts"');
-    expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).toBeNull();
-    finish(staff);
+    expect(decodeURIComponent(streams[0]!.url)).toContain('"type":"persons"');
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Ana"));
     expect(el.shadowRoot!.querySelector("[data-test=approve-swap-sw1]")).not.toBeNull();
     expect(streams).toHaveLength(1);
@@ -520,7 +502,7 @@ it("starts one stream with both queues while names are pending, then shows named
 });
 
 describe("approvals-screen — loading and failed loads", () => {
-  it.each(["listStaff", "listPendingSwaps", "listPendingAbsences"] as const)(
+  it.each(["listPendingSwaps", "listPendingAbsences"] as const)(
     "draws grey shapes, and no queue, while %s is the one read still out",
     async (last) => {
       const waiting = deferred<never[]>();
@@ -559,38 +541,6 @@ describe("approvals-screen — loading and failed loads", () => {
     await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
     expect(find(el, "[data-test=approvals-loading]")).toBeNull();
     expect(find(el, "[data-test=absence-ab1]")).not.toBeNull();
-  });
-
-  it("shows the page's panel and no empty sentence when the names fail to load on opening", async () => {
-    const api = stubApi({
-      listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }),
-      listPendingSwaps: vi.fn().mockResolvedValue([]),
-    });
-    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
-    await flush(el);
-    expect(pagePanelText(el)).toBe(t("approvals.load_failed"));
-    expect(panelCount(el)).toBe(1);
-    expect(queueHeadings(el)).toEqual(bothHeadings());
-    expect(find(el, "[data-test=no-swaps]")).toBeNull();
-    expect(find(el, "[data-test=no-absences]")).toBeNull();
-    expect(find(el, "[data-test=absence-ab1]")).toBeNull();
-  });
-
-  it("reads only the names again from the page's panel when only the names failed", async () => {
-    const api = stubApi({
-      listStaff: vi
-        .fn()
-        .mockRejectedValueOnce({ code: "server.internal" })
-        .mockResolvedValue(staff),
-    });
-    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
-    await flush(el);
-    await pressTryAgain(el, "read-error");
-    await vi.waitFor(() => expect(find(el, "[data-test=approve-swap-sw1]")).not.toBeNull());
-    expect(panelCount(el)).toBe(0);
-    expect(api.listStaff).toHaveBeenCalledTimes(2);
-    expect(api.listPendingSwaps).toHaveBeenCalledTimes(1);
-    expect(api.listPendingAbsences).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -640,7 +590,7 @@ describe("approvals-screen — loading and failed loads", () => {
       await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.localName).toBe("h1"));
       expect(api[read]).toHaveBeenCalledTimes(2);
       expect(api[other]).toHaveBeenCalledTimes(1);
-      expect(api.listStaff).toHaveBeenCalledTimes(1);
+      expect(api.listStaff).not.toHaveBeenCalled();
     },
   );
 
@@ -671,12 +621,11 @@ describe("approvals-screen — loading and failed loads", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement?.localName).toBe("h1"));
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2);
     expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
-    expect(api.listStaff).toHaveBeenCalledTimes(1);
+    expect(api.listStaff).not.toHaveBeenCalled();
   });
 
-  it("says the box cannot be reached when one queue cannot reach it and the names fail otherwise", async () => {
+  it("says the box cannot be reached and retries only the unreachable queue", async () => {
     const api = stubApi({
-      listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }),
       listPendingAbsences: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
@@ -684,8 +633,8 @@ describe("approvals-screen — loading and failed loads", () => {
     expect(pagePanelText(el)).toBe(cannotReach());
     expect(panelCount(el)).toBe(1);
     await pressTryAgain(el, "read-error");
-    await vi.waitFor(() => expect(api.listStaff).toHaveBeenCalledTimes(2));
-    expect(api.listPendingAbsences).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(api.listPendingAbsences).toHaveBeenCalledTimes(2));
+    expect(api.listStaff).not.toHaveBeenCalled();
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(1);
   });
 
@@ -714,16 +663,16 @@ describe("approvals-screen — loading and failed loads", () => {
     },
   );
 
-  it("says no queue is empty while the names' later read is failing", async () => {
+  it("says no queue is empty while its later read is failing", async () => {
     const liveData = new LiveData();
     const api = Object.assign(stubApi({ listPendingSwaps: vi.fn().mockResolvedValue([]) }), {
       liveData,
     });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await vi.waitFor(() => expect(find(el, "[data-test=no-swaps]")).not.toBeNull());
-    vi.mocked(api.listStaff).mockRejectedValue({ code: "server.internal" });
+    vi.mocked(api.listPendingSwaps).mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(() => expect(pagePanelText(el)).toBe(t("approvals.load_failed")));
+    await vi.waitFor(() => expect(pagePanelText(el)).toBe(cannotReach()));
     expect(find(el, "[data-test=no-swaps]")).toBeNull();
     expect(find(el, "[data-test=absence-ab1]")).not.toBeNull();
   });

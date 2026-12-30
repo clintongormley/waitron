@@ -133,6 +133,8 @@ type ShiftTiming = Pick<
 >;
 
 export interface PendingSwap {
+  requester: string;
+  offeredTo: string;
   id: string;
   requestedByPersonId: string;
   fromShiftId: string;
@@ -146,6 +148,7 @@ export interface PendingSwap {
 }
 
 export interface PendingAbsence {
+  displayName: string;
   preview: { remove: ShiftTiming[]; keep: ShiftTiming[] };
   id: string;
   personId: string;
