@@ -593,6 +593,41 @@ describe("a discount and a set menu", () => {
     expect(await b.takeOff()).toMatchObject({ canPutBack: false });
   });
 
+  it("given on a dish in a set menu, is not offered once the dish has joined another", async () => {
+    const b = await paidAndReopened(
+      0,
+      0,
+      "45.60",
+      { twoSpecials: { served: [0, 1, 2, 3], sirloin: false } },
+      async ({ rows, discount, venue }) => {
+        // The Soup has no price of its own, so its discount holds its set menu together, and the
+        // Sea bass's discount stays inside too. Each costs 2.00 extra there.
+        for (const name of ["Soup", "Sea bass"]) {
+          const { id } = rows.find((row) => row.name === name)!;
+          venue.db.run(sql`update working_order_lines set unit_price_gross = 200, line_total = 200,
+              a_la_carte_unit_price = iif(${name} = 'Soup', null, a_la_carte_unit_price)
+              where id = ${id}`);
+          await discount(id, 1000);
+        }
+      },
+    );
+    const [bass, otherBass] = b.rows.filter(({ name }) => name === "Sea bass");
+    const menuOf = async (id: string) =>
+      (await b.everything()).lines.find((line) => line.id === id)!.setMenuLineId;
+    const takeOffHeldOn = async (id: string) =>
+      b.takeOff((await b.held()).findIndex(({ lineId }) => lineId === id));
+    const off = await takeOffHeldOn(bass!.id);
+    expect(off).toMatchObject({ canPutBack: true });
+    expect(await menuOf(bass!.id)).toBe(bass!.setMenuLineId);
+
+    await b.takeOff();
+    await b.cancelDish(otherBass!.id);
+
+    expect(await menuOf(bass!.id)).toBe(otherBass!.setMenuLineId);
+    expect((await b.takenOff())[0]).toMatchObject({ recordId: off!.recordId, canPutBack: false });
+    expect(await b.tryPutBack(off)).toMatchObject({ json: { code: "working_order.out_of_date" } });
+  });
+
   it("given on the set menu, is not offered once that has another, or is gone", async () => {
     const b = await paidAndReopened(1000, 0, "19.10");
     await b.takeOff();

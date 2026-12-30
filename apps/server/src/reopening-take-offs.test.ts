@@ -10,11 +10,13 @@ import {
   products,
   readVenueClock,
   reopeningTakeOffs,
+  taxpayer,
   ticketItems,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { addSetMenuDishes, createExtraList, menuItems, writeProductModifiers } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
@@ -33,14 +35,17 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
+import { chooseFullInvoice, madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
+import { CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
   dishesOf,
   finishTable,
+  lastSaleRowid,
   reopenInPlace,
   revisionOf,
   serve,
@@ -410,7 +415,7 @@ describe("a dish taken off a reopened bill and put back", () => {
       lineIds: lineIds.slice(1),
       quantity: "2.000",
       amount: "23.00",
-      extras: [{ name: "Small beer", quantity: "2.000", perDish: 1, netAmount: "3.00" }],
+      extras: [{ name: "Small beer", quantity: "2.000", perDish: 1 }],
     });
     await putBackAll(tabId);
     expect(await everything(tabId)).toEqual(before);
@@ -469,17 +474,7 @@ describe("the list of what was taken off", () => {
         name: "Croquettes",
         quantity: "1.000",
         unitPrecision: 0,
-        extras: [
-          {
-            lineId: expect.any(String),
-            name: "Small beer",
-            quantity: "1.000",
-            perDish: 1,
-            netAmount: "1.50",
-            unitPriceGross: "1.50",
-            priceQuantity: "1.000",
-          },
-        ],
+        extras: [{ lineId: expect.any(String), name: "Small beer", quantity: "1.000", perDish: 1 }],
       },
     ];
     expect(await takenOff(tabId)).toEqual(expected);
@@ -734,5 +729,86 @@ describe("a put-back is refused", () => {
     });
     expect(await everything(bill.tabId)).toEqual(before);
     ok(await press("63.00"));
+  });
+
+  describe("past the simplified invoice limit", () => {
+    /** The wine off a paid bill of 40.00 and 23.00 of new dishes on it, so 63.00 with the wine. */
+    async function atLimit(
+      how: How,
+      work: (bill: Awaited<ReturnType<typeof wineOff>>) => Promise<void>,
+    ) {
+      await inVenue((tx) => tx.update(taxpayer).set({ taxpayerDomicile: "2 Main Street, Madrid" }));
+      const bill = await wineOff({ finished: false, ...how });
+      await addCroquettesWithBeer(bill, "2");
+      const { app } = venue;
+      await withSimplifiedInvoiceLimit(venue, "62.99", async (limited) => {
+        venue.app = limited;
+        try {
+          await work(bill);
+        } finally {
+          venue.app = app;
+        }
+      });
+    }
+
+    async function filedByPaying({ tabId }: Bill, amount: string) {
+      const earlier = lastSaleRowid(venue);
+      await steps.pay(tabId, "card", amount);
+      expect(await statusOf(venue, tabId)).toBe("settled");
+      return venue.db
+        .all<{ id: string; total: number; leaves: number | null; customer: string | null }>(
+          sql`select id, total, restated_total as leaves, counterparty_tax_id as customer
+            from sales where rowid > ${earlier} order by rowid`,
+        )
+        .map(({ id, ...sale }) => {
+          const { kind, breakdown } = filedInvoiceOf(venue.db, id);
+          return { kind, ...sale, vat: breakdown.map(({ rate, base }) => [rate, base]) };
+        });
+    }
+
+    it.each([false, true])(
+      "lets it back once another dish is off, a full invoice asked for: %s",
+      async (asked) => {
+        const vat = (base: string) => [["10.00", base]];
+        await atLimit({}, async (bill) => {
+          await expectRefused(bill, {}, "sale.total_exceeds_simplified_limit");
+          if (asked) {
+            await madeFullInvoiceOf(venue, bill.tabId);
+            // Closing corrects the receipt first, so the limit still holds.
+            await expectRefused(bill, {}, "sale.total_exceeds_simplified_limit");
+          }
+          await takeOff(bill.tabId, "Croquettes");
+          ok(await putBack(bill.tabId, bill.recordId));
+          expect(await totalOfPayable(bill)).toBe("53.00");
+          const receipt = { customer: null, vat: vat("48.18") };
+          expect(await filedByPaying(bill, "13.00")).toEqual([
+            { ...receipt, kind: "R5", total: 1300, leaves: 5300 },
+            ...(asked
+              ? [
+                  { kind: "F2", total: -5300, leaves: null, customer: null, vat: vat("-48.18") },
+                  { ...receipt, kind: "F1", total: 5300, leaves: null, customer: CUSTOMER_TAX_ID },
+                ]
+              : []),
+          ]);
+        });
+      },
+    );
+
+    it("does not hold a bill that was a full invoice already", async () => {
+      const before = ({ tabId }: Bill) => chooseFullInvoice(venue, tabId);
+      await atLimit({ before }, async (bill) => {
+        ok(await putBack(bill.tabId, bill.recordId));
+        expect(await totalOfPayable(bill)).toBe("63.00");
+        expect(await filedByPaying(bill, "23.00")).toEqual([
+          {
+            kind: "R1",
+            total: 2300,
+            leaves: 6300,
+            customer: CUSTOMER_TAX_ID,
+            vat: [["10.00", "57.27"]],
+          },
+        ]);
+      });
+    });
   });
 });

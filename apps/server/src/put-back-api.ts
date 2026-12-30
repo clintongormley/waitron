@@ -1,8 +1,7 @@
 import type { Hono } from "hono";
-import { and, eq, sql } from "drizzle-orm";
 import { recordDiscountTakenOff } from "@waitron/adjustments";
 import { withIssuanceTransaction } from "@waitron/core";
-import { adjustments, workingOrders, type Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -15,20 +14,10 @@ import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import type { Logger } from "./logger.js";
 import { sendingCfg } from "./made-here.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import {
-  bumpPartyRevision,
-  partyOfOrder,
-  partyRevisionOfOrder,
-  runServiceCommand,
-} from "./parties.js";
+import { partyRevisionOfOrder, runServiceCommand } from "./parties.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { putDiscountBack } from "./reopening-discount-take-off.js";
-import {
-  markPutBack,
-  readTakeOffs,
-  restoreTakenOff,
-  type BillChange,
-} from "./reopening-take-offs.js";
+import { markPutBack, readTakeOffs, restoreTakenOff } from "./reopening-take-offs.js";
 import { requestCfg } from "./request-config.js";
 import { refuseOrderOverSimplifiedLimit, totalBeforeEdit } from "./stored-order-lines.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -42,6 +31,7 @@ import {
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { TradingContext } from "./trading-context.js";
+import { raiseRevisions } from "./waiting-customer-change.js";
 import { captureOrderEdit, readOrderRevision, saleDepsOf } from "./working-order-context.js";
 import { refusePendingPartPayment, refuseRefundInProgress } from "./working-order-edit-state.js";
 import { checkZones } from "./zone-access.js";
@@ -151,15 +141,13 @@ async function putBack(
   const at = deps.attendance === undefined ? undefined : deps.clock.now().instant;
   if (found.before.kind === "discount")
     await putDiscountBack(tx, orderId, found.before, { personId, approver: ask.approver, at });
-  else await putDishBack(tx, orderId, recordId, found.before.change, personId);
+  else {
+    await restoreTakenOff(tx, orderId, found.before.change);
+    await recordDiscountTakenOff(tx, orderId, found.record, personId, null);
+  }
   await markPutBack(tx, recordId);
   await refuseOrderOverSimplifiedLimit(tx, cfg, orderId, before);
-  await tx
-    .update(workingOrders)
-    .set({ revision: sql`${workingOrders.revision} + 1` })
-    .where(and(eq(workingOrders.id, orderId), eq(workingOrders.status, "open")));
-  const partyId = await partyOfOrder(tx, orderId);
-  if (partyId !== null) await bumpPartyRevision(tx, partyId);
+  await raiseRevisions(tx, orderId);
   if (deps.attendance !== undefined)
     await captureOrderEdit(
       tx,
@@ -170,35 +158,4 @@ async function putBack(
       "adjustment",
       at!.toISOString(),
     );
-}
-
-async function putDishBack(
-  tx: Transaction,
-  orderId: string,
-  recordId: string,
-  change: BillChange,
-  personId: string,
-): Promise<void> {
-  await restoreTakenOff(tx, orderId, change);
-  const [cancel] = await tx
-    .select({
-      reasonId: adjustments.reasonId,
-      reasonName: adjustments.reasonName,
-      policySnapshot: adjustments.policySnapshot,
-    })
-    .from(adjustments)
-    .where(eq(adjustments.id, recordId));
-  const { reasonId, reasonName, policySnapshot } = cancel!;
-  await recordDiscountTakenOff(
-    tx,
-    orderId,
-    {
-      reasonId: reasonId!,
-      reasonName: reasonName!,
-      policySnapshot: policySnapshot!,
-      reappliesAdjustmentId: recordId,
-    },
-    personId,
-    null,
-  );
 }

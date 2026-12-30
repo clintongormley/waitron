@@ -1,18 +1,11 @@
-import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
   readPendingDiscounts,
   restorePendingDiscounts,
   type PendingDiscount,
   type WorkedBill,
 } from "@waitron/adjustments";
-import {
-  billDiscounts,
-  billReopenings,
-  recordActivity,
-  workingOrderLines,
-  workingOrders,
-  type Transaction,
-} from "@waitron/db";
+import { billDiscounts, billReopenings, recordActivity, type Transaction } from "@waitron/db";
 import type { PendingDiscountView } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { approvedBy, type AdjustmentArgs } from "./adjustments-apply.js";
@@ -23,7 +16,7 @@ import { readHeldBillDiscounts, type HeldBill } from "./bill-discounts-read.js";
 import { removalPastLimits } from "./bill-discounts-remove-limits.js";
 import { withoutRows } from "./bill-discounts-standing.js";
 import { keptCancelledAmong } from "./kept-cancelled-dishes.js";
-import { canonicalJson } from "./parties.js";
+import { readBillRows, sameBill, type BillRows } from "./reopening-take-offs.js";
 import { atReleasedPrices, releaseDishes } from "./set-menu-dish-release.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
@@ -44,21 +37,7 @@ export interface DiscountBefore {
 interface TakingOff {
   reopeningId: string;
   before: DiscountBefore;
-  bill: string;
-}
-
-/** Everything of the bill that taking a discount off and putting it back writes. */
-async function readBill(tx: Transaction, billId: string): Promise<string> {
-  const [bill] = await tx
-    .select({ exact: workingOrders.setMenusExact })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
-  const lines = await tx
-    .select()
-    .from(workingOrderLines)
-    .where(eq(workingOrderLines.workingOrderId, billId))
-    .orderBy(asc(workingOrderLines.id));
-  return canonicalJson([bill, lines, await readPendingDiscounts(tx, [billId])]);
+  bill: BillRows;
 }
 
 /** What taking the rows `gone` off `billId` is about to take; null unless the bill is reopened and
@@ -88,7 +67,7 @@ export async function readDiscountTakingOff(
         .map(({ id, setMenuLineId }) => ({ lineId: id, setMenuLineId })),
       takenOffAt: (at ?? new Date()).toISOString(),
     },
-    bill: await readBill(tx, billId),
+    bill: await readBillRows(tx, billId),
   };
 }
 
@@ -103,7 +82,7 @@ export async function discountTakeOff(
     const release = await dishesToRelease(tx, billId, before);
     if (release === null) return false;
     await holdAgain(tx, billId, before, release);
-    return (await readBill(tx, billId)) === bill;
+    return sameBill(await readBillRows(tx, billId), bill);
   });
   return { reopeningId, before, canPutBack };
 }

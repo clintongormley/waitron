@@ -1,8 +1,11 @@
-import { and, asc, eq, inArray, isNull, max, or, sql } from "drizzle-orm";
-import { lineGross, restorePendingDiscounts } from "@waitron/adjustments";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  readPendingDiscounts,
+  restorePendingDiscounts,
+  type PendingDiscount,
+} from "@waitron/adjustments";
 import {
   adjustments,
-  billDiscounts,
   billReopenings,
   lineServiceCancellations,
   nowIso,
@@ -16,7 +19,6 @@ import {
 import { staffPresentationName } from "@waitron/menu";
 import {
   centsToDecimal,
-  decimalToCents,
   divideDecimal,
   perDishOptionQuantity,
   QUANTITY_SCALE,
@@ -41,6 +43,10 @@ interface TakenOffBase {
   canPutBack: boolean;
 }
 
+/** An extra as {@link CurrentOrderExtra} names it, without its prices. */
+type TakenOffExtra = Pick<CurrentOrderExtra, "lineId" | "name" | "quantity"> &
+  ({ perDish: number } | ({ amount: string } & StaffUnit));
+
 export interface TakenOffDish extends TakenOffBase, Partial<StaffUnit> {
   kind: "dish";
   /** One line, or each portion taken off together. */
@@ -50,8 +56,8 @@ export interface TakenOffDish extends TakenOffBase, Partial<StaffUnit> {
   name: string;
   quantity: string;
   unitPrecision: number | null;
-  /** What came off with it; amounts are what they were. */
-  extras: CurrentOrderExtra[];
+  /** What came off with it. */
+  extras: TakenOffExtra[];
 }
 
 export interface TakenOffDiscount extends TakenOffBase {
@@ -64,7 +70,6 @@ export type TakenOff = TakenOffDish | TakenOffDiscount;
 type Line = typeof workingOrderLines.$inferSelect;
 type Cancellation = typeof lineServiceCancellations.$inferSelect;
 type Ticket = typeof ticketItems.$inferSelect;
-type Discount = typeof billDiscounts.$inferSelect;
 
 /** A row the take-off changed: only the columns it changed, or the whole row where it added one
  * (`was` null) or deleted one (`now` null). */
@@ -78,7 +83,7 @@ export interface BillChange {
   lines: RowChange<Line>[];
   cancellations: RowChange<Cancellation>[];
   tickets: RowChange<Ticket>[];
-  discounts: RowChange<Discount>[];
+  discounts: RowChange<PendingDiscount>[];
   setMenusExact: { was: boolean; now: boolean };
 }
 
@@ -90,18 +95,19 @@ interface DishBefore {
   change: BillChange;
 }
 
-interface BillRows {
+export interface BillRows {
   lines: Map<string, Line>;
   cancellations: Map<string, Cancellation>;
   tickets: Map<string, Ticket>;
-  discounts: Map<string, Discount>;
+  discounts: Map<string, PendingDiscount>;
   setMenusExact: boolean;
 }
 
 const byId = <T>(rows: readonly T[], id: (row: T) => string) =>
   new Map(rows.map((row) => [id(row), row]));
 
-async function readBillRows(tx: Transaction, billId: string): Promise<BillRows> {
+/** Everything of the bill that taking something off and putting it back writes. */
+export async function readBillRows(tx: Transaction, billId: string): Promise<BillRows> {
   const onBill = tx
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
@@ -131,13 +137,7 @@ async function readBillRows(tx: Transaction, billId: string): Promise<BillRows> 
       await tx.select().from(ticketItems).where(inArray(ticketItems.workingOrderLineId, onBill)),
       ({ id }) => id,
     ),
-    discounts: byId(
-      await tx
-        .select()
-        .from(billDiscounts)
-        .where(or(eq(billDiscounts.workingOrderId, billId), inArray(billDiscounts.lineId, onBill))),
-      ({ id }) => id,
-    ),
+    discounts: byId(await readPendingDiscounts(tx, [billId]), ({ id }) => id),
   };
 }
 
@@ -158,6 +158,12 @@ function changesBetween<T extends object>(
     return [{ id, was: only(was), now: only(now) }];
   });
 }
+
+export const sameBill = (a: BillRows, b: BillRows): boolean =>
+  a.setMenusExact === b.setMenusExact &&
+  (["lines", "cancellations", "tickets", "discounts"] as const).every(
+    (rows) => changesBetween<object>(a[rows], b[rows]).length === 0,
+  );
 
 /** Whether the rows still read as the take-off left them. */
 function untouched<T extends object>(
@@ -236,16 +242,14 @@ async function shownDish(
   const units = await readStaffDishUnits(tx, [...lines.values()]);
   const total = dishes.reduce((sum, dish) => sum + (removed ?? dish.quantity), 0);
   const quantity = thousandthsToDecimal(total);
-  const extras = new Map<string, { row: Row; quantity: number; net: number }>();
+  const extras = new Map<string, { row: Row; quantity: number }>();
   for (const dish of dishes) {
     const children = rows.filter(({ parentLineId }) => parentLineId === dish.id);
     const left = familyAt([dish, ...children], removed === null ? 0 : dish.quantity - removed);
     for (const row of children) {
-      const stays = left.get(row.id) ?? 0;
       const key = canonicalJson([row.productId, row.extraListId, row.unit, row.priceQuantity]);
-      const sum = extras.get(key) ?? { row, quantity: 0, net: 0 };
-      sum.quantity += row.quantity - stays;
-      sum.net += row.lineTotal - decimalToCents(lineGross(row, stays));
+      const sum = extras.get(key) ?? { row, quantity: 0 };
+      sum.quantity += row.quantity - (left.get(row.id) ?? 0);
       extras.set(key, sum);
     }
   }
@@ -256,7 +260,7 @@ async function shownDish(
     quantity,
     unitPrecision: first!.unitPrecision,
     ...units.get(first!.id),
-    extras: [...extras.values()].map(({ row, quantity: taken, net }): CurrentOrderExtra => {
+    extras: [...extras.values()].map(({ row, quantity: taken }): TakenOffExtra => {
       const extraQuantity = thousandthsToDecimal(taken);
       const unit = units.get(row.id);
       return {
@@ -266,9 +270,6 @@ async function shownDish(
         ...(unit === undefined
           ? { perDish: perDishOptionQuantity(extraQuantity, quantity) }
           : { amount: divideDecimal(extraQuantity, quantity, QUANTITY_SCALE), ...unit }),
-        netAmount: centsToDecimal(net),
-        unitPriceGross: centsToDecimal(row.unit),
-        priceQuantity: thousandthsToDecimal(row.priceQuantity),
       };
     }),
   };
@@ -319,18 +320,17 @@ export function refundedSinceReopening(billId: string) {
 }
 
 /** What came off `billId` since it was last reopened and is still off, oldest first, each with what
- * putting it back restores. */
-export async function readTakeOffs(
-  tx: Transaction,
-  billId: string,
-): Promise<{ shown: TakenOff; before: DishBefore | DiscountBefore }[]> {
+ * putting it back restores and the record saying that `recordId` no longer counts. */
+export async function readTakeOffs(tx: Transaction, billId: string) {
   const rows = await tx
     .select({
       recordId: reopeningTakeOffs.recordId,
       before: reopeningTakeOffs.before,
       canPutBack: reopeningTakeOffs.canPutBack,
       reduction: adjustments.reduction,
+      reasonId: adjustments.reasonId,
       reasonName: adjustments.reasonName,
+      policySnapshot: adjustments.policySnapshot,
       barred: sql<number>`${parties.state} is 'closed' and ${refundedSinceReopening(billId)}`,
     })
     .from(reopeningTakeOffs)
@@ -348,25 +348,21 @@ export async function readTakeOffs(
     .orderBy(sql`${reopeningTakeOffs}.rowid`);
   if (rows.length === 0) return [];
   const current = await readBillRows(tx, billId);
-  const takenOff: Awaited<ReturnType<typeof readTakeOffs>> = [];
-  for (const row of rows) {
-    const { recordId, reasonName } = row;
+  const takenOff = [];
+  for (const { recordId, reasonId, reasonName, policySnapshot, reduction, ...row } of rows) {
     const before = row.before as DishBefore | DiscountBefore;
-    const may = row.canPutBack && row.barred === 0;
-    if (before.kind === "discount") {
-      const { kind, discount } = before;
-      const canPutBack = may && (await dishesToRelease(tx, billId, before)) !== null;
-      const amount = discount.takes;
-      takenOff.push({
-        shown: { recordId, kind, amount, reasonName, canPutBack, discount },
-        before,
-      });
-      continue;
-    }
-    const { kind, shown, change } = before;
-    const canPutBack = may && restorable(current, change);
-    const amount = money(centsToDecimal(row.reduction));
-    takenOff.push({ shown: { recordId, kind, amount, reasonName, canPutBack, ...shown }, before });
+    const exact =
+      before.kind === "dish"
+        ? restorable(current, before.change)
+        : (await dishesToRelease(tx, billId, before)) !== null;
+    const base = { recordId, reasonName, canPutBack: row.canPutBack && row.barred === 0 && exact };
+    const shown: TakenOff =
+      before.kind === "dish"
+        ? { ...base, kind: "dish", amount: money(centsToDecimal(reduction)), ...before.shown }
+        : { ...base, kind: "discount", amount: before.discount.takes, discount: before.discount };
+    // What has no reason is never offered.
+    const why = { reasonId: reasonId!, reasonName: reasonName!, policySnapshot: policySnapshot! };
+    takenOff.push({ shown, before, record: { ...why, reappliesAdjustmentId: recordId } });
   }
   return takenOff;
 }
@@ -415,22 +411,15 @@ export async function restoreTakenOff(
   billId: string,
   { lines, cancellations, tickets, discounts, setMenusExact }: BillChange,
 ): Promise<void> {
-  const onBill = eq(workingOrderLines.workingOrderId, billId);
-  const [last] = await tx
-    .select({ no: max(workingOrderLines.lineNo) })
-    .from(workingOrderLines)
-    .where(onBill);
-  let free = last!.no ?? 0;
-  const numbers = new Map<string, number>();
-  const parked = <T extends Partial<Line>>(id: string, row: T): T => {
-    if (row.lineNo === undefined) return row;
-    numbers.set(id, row.lineNo);
-    free += 1;
-    return { ...row, lineNo: free };
-  };
-  for (const row of gone(lines)) await tx.insert(workingOrderLines).values(parked(row.id, row));
+  for (const row of gone(lines))
+    await tx.insert(workingOrderLines).values({
+      ...row,
+      // Its number, unless a dish added since has it.
+      lineNo: sql`(select case when max(line_no = ${row.lineNo}) then max(line_no) + 1
+        else ${row.lineNo} end from working_order_lines where working_order_id = ${billId})`,
+    });
   for (const { id, was } of altered(lines))
-    await tx.update(workingOrderLines).set(parked(id, was)).where(eq(workingOrderLines.id, id));
+    await tx.update(workingOrderLines).set(was).where(eq(workingOrderLines.id, id));
   await restorePendingDiscounts(tx, {
     deleted: gone(discounts),
     changed: altered(discounts),
@@ -438,30 +427,14 @@ export async function restoreTakenOff(
   });
   if (added(lines).length > 0)
     await tx.delete(workingOrderLines).where(inArray(workingOrderLines.id, added(lines)));
-  for (const [id, lineNo] of numbers)
-    await tx
-      .update(workingOrderLines)
-      .set({ lineNo })
-      .where(
-        and(
-          eq(workingOrderLines.id, id),
-          sql`not exists (select 1 from working_order_lines as holder
-            where holder.working_order_id = ${billId} and holder.line_no = ${lineNo})`,
-        ),
-      );
-
-  if (added(cancellations).length > 0)
-    await tx
-      .delete(lineServiceCancellations)
-      .where(inArray(lineServiceCancellations.lineId, added(cancellations)));
+  await tx
+    .delete(lineServiceCancellations)
+    .where(inArray(lineServiceCancellations.lineId, added(cancellations)));
   for (const { id, was } of altered(cancellations))
     await tx
       .update(lineServiceCancellations)
       .set(was)
       .where(eq(lineServiceCancellations.lineId, id));
-  for (const row of gone(cancellations)) await tx.insert(lineServiceCancellations).values(row);
-  if (added(tickets).length > 0)
-    await tx.delete(ticketItems).where(inArray(ticketItems.id, added(tickets)));
   for (const { id, was } of altered(tickets))
     await tx.update(ticketItems).set(was).where(eq(ticketItems.id, id));
   for (const row of gone(tickets)) await tx.insert(ticketItems).values(row);
