@@ -1,3 +1,4 @@
+import { namedConflict } from "./rota-conflicts.js";
 import { compareNamedLabels } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -182,6 +183,26 @@ export class ShiftEditDialog extends LitElement {
     if (this.refusal?.field === field) this.refusal = undefined;
     this.scope?.changed();
   }
+  private changesSwap() {
+    return (
+      this.hasSwap() &&
+      ["personId", "startsAt", "endsAt"].some(
+        (k) => this.draft[k as Field] !== this.baseline[k as Field],
+      )
+    );
+  }
+  private conflictWords() {
+    const businessDay =
+      this.week.shifts.find((s) => s.shiftId === this.shiftId)?.businessDay ?? this.businessDay;
+    const cutover =
+      this.week.days.find((d) => d.businessDay === businessDay)?.cutover ??
+      this.week.days[0]!.cutover;
+    return namedConflict(this.week, this.draft.personId, {
+      businessDay,
+      shiftId: this.shiftId,
+      ...blockSpan(this.draft, cutover),
+    });
+  }
   private hasSwap(): boolean {
     return this.week.openSwaps.some(
       (s) => s.fromShiftId === this.shiftId || s.toShiftId === this.shiftId,
@@ -214,13 +235,7 @@ export class ShiftEditDialog extends LitElement {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
-    if (
-      !confirmed &&
-      this.hasSwap() &&
-      ["personId", "startsAt", "endsAt"].some(
-        (k) => this.draft[k as Field] !== this.baseline[k as Field],
-      )
-    ) {
+    if (!confirmed && (this.changesSwap() || this.conflictWords())) {
       this.confirmation = "save";
       return;
     }
@@ -422,13 +437,14 @@ export class ShiftEditDialog extends LitElement {
         </wt-modal>
         <wt-dialog
           .open=${this.confirmation === "save"}
-          heading=${t("staffing.shift.swap_heading")}
+          heading=${t(this.changesSwap() ? "staffing.shift.swap_heading" : this.shiftId ? "staffing.shift.edit" : "staffing.shift.add")}
           .dismissible=${!this.busy}
           @wt-close=${() => {
             if (!this.busy) this.confirmation = undefined;
           }}
         >
-          <p>${t("staffing.shift.swap_changed")}</p>
+          ${this.changesSwap() ? html`<p>${t("staffing.shift.swap_changed")}</p>` : nothing}
+          ${this.confirmation === "save" ? this.conflictWords() : nothing}
           <wt-form-actions slot="footer">
             <wt-button
               slot="cancel"

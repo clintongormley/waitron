@@ -101,6 +101,10 @@ it("a new shift opened from a cell starts with its area and staff role", async (
   await change("startsAt", "09:00");
   await change("endsAt", "17:00");
   button("save").click();
+  await el.updateComplete;
+  expect(api.addRotaShift).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.querySelector("wt-dialog")!.textContent).toContain("Laia · on leave");
+  button("confirm").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.addRotaShift).toHaveBeenCalledWith({
     week: "2026-11-30",
@@ -443,4 +447,20 @@ it.each([true, false])("groups the shift areas by kind (existing %s)", async (ex
     ["Restaurant", "Departments"],
     ["Kitchen", "Prep stations"],
   ]);
+});
+
+it("warns once when an edit overlaps another shift, but allows touching times", async () => {
+  const api = await mount();
+  await change("personId", "joan");
+  button("save").click();
+  await el.updateComplete;
+  expect(api.updateRotaShift).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.querySelector("wt-dialog")!.textContent).toContain(
+    "Joan · working 09:00–14:00",
+  );
+  button("keep").click();
+  await change("startsAt", "14:00");
+  button("save").click();
+  await vi.waitFor(() => expect(el.open).toBe(false));
+  expect(api.updateRotaShift).toHaveBeenCalledTimes(1);
 });

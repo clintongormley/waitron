@@ -3,7 +3,8 @@ import { staffingLink } from "./staffing-link.js";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
-import "./publish-dialog.js";
+import { publishIssues } from "./publish-dialog.js";
+import { namedConflict } from "./rota-conflicts.js";
 import "./shift-edit-dialog.js";
 import type { ShiftEditDialog } from "./shift-edit-dialog.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
@@ -488,6 +489,7 @@ export class RotaView extends LitElement {
     return this.api
       .watchRota(this.#queries, week, (read) => {
         this.read = read;
+        this.pendingFill = undefined;
         this.loadError = undefined;
         if (week === this.week && !read.days.some((d) => d.businessDay === this.day)) {
           const today = businessDayNow(read);
@@ -609,6 +611,7 @@ export class RotaView extends LitElement {
     // A close that arrives while the popup is open again belongs to an earlier showing: leave the
     // pick alone.
     if (this.renderRoot.querySelector("rota-popup")?.shown) return;
+    this.pendingFill = undefined;
     this.picked = undefined;
     this.openDay = undefined;
   };
@@ -647,7 +650,8 @@ export class RotaView extends LitElement {
     }
   });
 
-  async #fill(slot: Slot, personId: string) {
+  @state() private pendingFill?: { slot: Slot; personId: string; words: string };
+  async #fill(slot: Slot, personId: string, confirmed = false) {
     const pick = this.#pick(),
       read = this.read,
       generation = this.#generation;
@@ -660,6 +664,11 @@ export class RotaView extends LitElement {
       !this.canWrite
     )
       return;
+    const words = namedConflict(read, personId, slot);
+    if (!confirmed && words) {
+      this.pendingFill = { slot, personId, words };
+      return;
+    }
     this.busy = true;
     this.actionError = "";
     try {
@@ -707,13 +716,13 @@ export class RotaView extends LitElement {
   get #checksReady() {
     return !this.loadError && !!this.warnings;
   }
-  async #publish() {
+  async #publish(direct = false) {
     const version = this.read?.version,
       generation = this.#generation;
     if (
       this.busy ||
       !this.canWrite ||
-      !this.publishing ||
+      (!direct && !this.publishing) ||
       !this.#checksReady ||
       version?.status !== "draft"
     )
@@ -726,8 +735,11 @@ export class RotaView extends LitElement {
       this.publishing = false;
       this.#watch();
     } catch (e) {
-      if (generation === this.#generation)
-        this.publishError = tf("staffing.rota.publish_error", { reason: codeMessage(codeOf(e)) });
+      if (generation === this.#generation) {
+        const error = tf("staffing.rota.publish_error", { reason: codeMessage(codeOf(e)) });
+        if (direct) this.actionError = error;
+        else this.publishError = error;
+      }
     } finally {
       if (generation === this.#generation) this.busy = false;
     }
@@ -822,6 +834,9 @@ export class RotaView extends LitElement {
       variant=${ready ? "primary" : "secondary"}
       ?disabled=${this.busy || !ready}
       @click=${() => {
+        this.actionError = "";
+        if (!this.warnings?.breaches.length && !publishIssues(read).length)
+          return void this.#publish(true);
         this.publishing = true;
         this.publishError = "";
       }}
@@ -1112,6 +1127,38 @@ export class RotaView extends LitElement {
                           }}
                         ></rota-open-slots>`
                       : nothing
+                }
+                ${
+                  this.pendingFill && this.#pick()
+                    ? html`<wt-dialog
+                        open
+                        heading=${t("staffing.rota.fill")}
+                        @wt-close=${() => {
+                          this.pendingFill = undefined;
+                        }}
+                      >
+                        <p>${this.pendingFill.words}</p>
+                        <wt-form-actions slot="footer">
+                          <wt-button
+                            slot="cancel"
+                            variant="secondary"
+                            @click=${() => {
+                              this.pendingFill = undefined;
+                            }}
+                            >${t("staffing.role.cancel")}</wt-button
+                          >
+                          <wt-button
+                            data-test="confirm-fill"
+                            @click=${() => {
+                              const fill = this.pendingFill!;
+                              this.pendingFill = undefined;
+                              void this.#fill(fill.slot, fill.personId, true);
+                            }}
+                            >${t("staffing.rota.fill")}</wt-button
+                          >
+                        </wt-form-actions>
+                      </wt-dialog>`
+                    : nothing
                 }
               </rota-popup>`
           : read || this.loadError

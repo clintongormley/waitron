@@ -361,6 +361,10 @@ To open a saved shift in a draft week in another tab, Ctrl-click it (Cmd-click o
 
 Select an open slot to see who can fill it. To close the list, tap outside it or choose **Cancel** on a phone.
 
+If you assign someone who’s on leave or already working at that time, Waitron asks you to confirm. You can save the shift. The warning stays on the shift card.
+
+When you publish, you can review any warnings and the counts of unfilled, partly uncovered and unneeded places. If there’s nothing to review, one press publishes the week.
+
 If you are setting up staffing, follow the steps in **Week**.
 
 - Add the roles you need under **Staff roles**.

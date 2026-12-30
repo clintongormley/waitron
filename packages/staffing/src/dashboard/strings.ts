@@ -40,7 +40,6 @@ const en = {
   "staffing.rota.publish": "Publish week",
   "staffing.rota.publish_anyway": "Publish anyway",
   "staffing.rota.back": "Back to the rota",
-  "staffing.rota.no_warnings": "No labour warnings.",
   "staffing.rota.publish_error": "Could not publish the week: {reason}",
   "staffing.breach.rest_too_short": "{restMinutes} h rest; minimum {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
@@ -314,7 +313,6 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.publish": "Publicar semana",
   "staffing.rota.publish_anyway": "Publicar de todos modos",
   "staffing.rota.back": "Volver al cuadrante",
-  "staffing.rota.no_warnings": "Sin avisos laborales.",
   "staffing.rota.publish_error": "No se pudo publicar la semana: {reason}",
   "staffing.breach.rest_too_short": "{restMinutes} h de descanso; mínimo {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
@@ -593,7 +591,6 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.rota.publish": "Argitaratu astea",
   "staffing.rota.publish_anyway": "Argitaratu hala ere",
   "staffing.rota.back": "Itzuli txanden egutegira",
-  "staffing.rota.no_warnings": "Ez dago lan-arauei buruzko abisurik.",
   "staffing.rota.publish_error": "Ezin izan da astea argitaratu: {reason}",
   "staffing.breach.rest_too_short": "Atsedena: {restMinutes} h. Gutxienez {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
@@ -870,7 +867,6 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.rota.publish": "Publica a semana",
   "staffing.rota.publish_anyway": "Publica de todos os xeitos",
   "staffing.rota.back": "Volve ao cadro de quendas",
-  "staffing.rota.no_warnings": "Non hai avisos laborais.",
   "staffing.rota.publish_error": "Non se puido publicar a semana: {reason}",
   "staffing.breach.rest_too_short": "{restMinutes} h de descanso. Mínimo: {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
@@ -1146,7 +1142,6 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.publish": "Publica la setmana",
   "staffing.rota.publish_anyway": "Publica igualment",
   "staffing.rota.back": "Torna al quadrant",
-  "staffing.rota.no_warnings": "No hi ha avisos laborals.",
   "staffing.rota.publish_error": "No s’ha pogut publicar la setmana: {reason}",
   "staffing.breach.rest_too_short": "{restMinutes} h de descans, mínim de {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
