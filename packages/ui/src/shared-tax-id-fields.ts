@@ -84,6 +84,8 @@ export function sharedTaxIdFields({
           }}
           @focusout=${onLeave}
         ></wt-input>`
-      : switchError ? html`<p class="error" aria-hidden="true">${switchError}</p>` : nothing
+      : switchError
+        ? html`<p class="error" aria-hidden="true">${switchError}</p>`
+        : nothing
   }`;
 }

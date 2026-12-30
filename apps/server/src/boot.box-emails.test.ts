@@ -260,6 +260,8 @@ vi.mock("./box-alert-email.js", async (importOriginal) => {
 });
 
 const migrations = migrationOptionsFor(manifestSets(), null);
+const liveReport = (taxId: string) =>
+  JSON.stringify({ servicesVersion: 2, sameTaxId: { taxId, letters: "" } });
 const suite = useVenueDb({ migrations });
 
 async function tick(): Promise<void> {
@@ -771,6 +773,7 @@ describe("the running server's notice and email checks", () => {
       const venue = await setupVenue(suite.db);
       const booted: Booted = {};
       const f = await installationFixture(undefined, {
+        sameTaxIdBodies: [liveReport(venue.taxId)],
         emailConfiguration: true,
         environment: mode === "live" ? "production" : "test",
       });
@@ -844,8 +847,10 @@ describe("the running server's notice and email checks", () => {
       const booted: Booted = {};
       const submitted: Record<string, unknown>[] = [];
       const managementOrigin = "https://waitron.local";
+      const report = liveReport(venue.taxId);
       const f = await installationFixture(undefined, {
         environment: "production",
+        sameTaxIdBodies: [report],
         emailConfiguration: true,
         managementOrigin,
         email: async (v, _saved, _req, res) => {
@@ -914,6 +919,7 @@ describe("the running server's notice and email checks", () => {
         holder.certificateJobHold = new Promise((resolve) => (releaseCertificateJob = resolve));
         await bootServer(booted, venue, { intent: "live", development: false }, undefined, {}, box);
         await holder.cloudPass;
+        if (cloud === "on") expect(f.requests.map((v) => v[7])).toContain(report);
         expect(f.refreshes.slice(refreshesBeforeStart)).toEqual([
           '{"servicesVersion":2,"managementOrigin":"https://waitron.local"}',
         ]);
@@ -961,6 +967,7 @@ describe("the running server's notice and email checks", () => {
     const managementOrigin = "https://waitron.local";
     let submitted: Record<string, unknown> | undefined;
     const f = await installationFixture(undefined, {
+      sameTaxIdBodies: [liveReport(venue.taxId)],
       emailConfiguration: true,
       environment,
       managementOrigin,

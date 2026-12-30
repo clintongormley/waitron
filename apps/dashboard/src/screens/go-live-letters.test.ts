@@ -34,7 +34,7 @@ async function open(
     run: goLiveIdle,
   };
   const api = goLiveApi({
-    getGoLiveMatches: async () => matches,
+    getGoLiveMatches: async () => [...(await matches)],
     getGoLivePage: async () => box.page,
     goLive: (body: object) => box.press(body),
     getGoLive: async () => box.run,
@@ -266,4 +266,17 @@ it("keeps the submitted switch when the lookup answers during sign-in", async ()
   await userEvent.tab();
   expect(m.held()).toEqual([false, undefined]);
   press.resolve(goLiveChecking);
+});
+
+it("a changed tax ID drops the refusal and checks the new account matches", async () => {
+  const matches = [{ name: "Bar A", letters: "B2" }];
+  const m = await open(B2, matches);
+  await m.send();
+  await vi.waitFor(() => expect(m.letters().error).toBe("Bar A already uses B2."));
+  matches.splice(0, 1, { name: "Bar B", letters: "B2" });
+  m.box.page = { ...B2, taxId: "89890001K" };
+  await m.row().view.readAgain(false);
+  expect(m.letters().error).toBe("");
+  await m.send();
+  await vi.waitFor(() => expect(m.letters().error).toBe("Bar B already uses B2."));
 });

@@ -53,16 +53,6 @@ export function cloudConnectionJob(options: {
                 );
             }
           }
-          if (
-            options.onStaffCertificate &&
-            status.installation?.state === "active" &&
-            !signal.aborted &&
-            options.isPrimary()
-          ) {
-            const ready = await options.connection.staffCertificate(signal);
-            if (ready && !signal.aborted && options.isPrimary())
-              await options.onStaffCertificate?.(signal);
-          }
           const id = status.registration?.installationId;
           if (!id) reported = undefined;
           if (
@@ -86,6 +76,16 @@ export function cloudConnectionJob(options: {
               (await options.connection.sameTaxId(venue.taxId, venue.letters, signal))
             )
               reported = id;
+          }
+          if (
+            options.onStaffCertificate &&
+            status.installation?.state === "active" &&
+            !signal.aborted &&
+            options.isPrimary()
+          ) {
+            const ready = await options.connection.staffCertificate(signal);
+            if (ready && !signal.aborted && options.isPrimary())
+              await options.onStaffCertificate?.(signal);
           }
         } else await options.connection.syncTunnel();
       } catch (error) {

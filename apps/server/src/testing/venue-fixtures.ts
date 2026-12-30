@@ -67,12 +67,13 @@ export async function setupVenue(
     staffLanguage?: VenueRequest["staffLanguage"];
     apply?: typeof applyVenue;
   } = {},
-): Promise<Venue> {
+): Promise<Venue & { taxId: string }> {
+  const taxId = nextNif();
   const venue = await apply(
     planVenue(
       {
         country: "ES",
-        taxId: nextNif(),
+        taxId,
         legalName: "Deli Test SL",
         name: "Main room",
         fiscalTerritory: "ES-common",
@@ -154,6 +155,7 @@ export async function setupVenue(
     select id from kitchen_stations where is_default and active`);
 
   return {
+    taxId,
     cfg,
     seriesId: brandSeriesId(venue.seriesIds[0]!),
     defaultStationId: rows[0]!.id,

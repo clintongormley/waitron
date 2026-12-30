@@ -75,7 +75,14 @@ it("a secondary does not refresh and an outage is retried on the next scheduled 
 });
 
 it("reports a failed staff certificate check through the Cloud worker error handler", async () => {
-  const f = await installationFixture();
+  const body = JSON.stringify({
+    servicesVersion: 2,
+    sameTaxId: { taxId: "B12345674", letters: "B2" },
+  });
+  const f = await installationFixture(undefined, {
+    emailConfiguration: true,
+    sameTaxIdBodies: [body],
+  });
   onTestFinished(() => f.close());
   const controller = new AbortController();
   const failure = new Error("service unavailable");
@@ -89,10 +96,13 @@ it("reports a failed staff certificate check through the Cloud worker error hand
     },
     signal: controller.signal,
     isPrimary: () => true,
+    live: true,
+    liveVenue: async () => ({ taxId: "B12345674", letters: "B2" }),
     onStaffCertificate: () => expect.unreachable("the certificate is unavailable"),
     onError: (error) => errors.push(error),
     sleep: async () => controller.abort(),
   });
+  expect(f.requests.map((v) => v[7])).toContain(body);
   expect(errors).toEqual([failure]);
   expect((await f.client.status()).installation?.state).toBe("active");
 });
