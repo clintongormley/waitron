@@ -2,7 +2,8 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { bookings } from "@waitron/bookings";
+import { bookingReleaseDetail } from "./booking-release.js";
+import { BOOKINGS_CUSTOMERS, bookings } from "@waitron/bookings";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { billPayments, parties, sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -431,6 +432,48 @@ it.each(["bill.other_party", "order.payment_in_flight"])(
     expect(answer).toEqual(refused(409, code, { workingOrderId }));
   },
 );
+
+it("keeps the original Dashboard choices together and refuses a different or mixed booking", async () => {
+  const { tabId } = await seatedWith(venue, TORTE);
+  const bookingId = await book();
+  const other = await book();
+  const first = await deposit(bookingId);
+  const second = await deposit(bookingId);
+  const services = bookingAdvanceServices(venue.cfg, {
+    ...venue,
+    admission: testTradingAdmission(),
+  });
+  const put = (saleIds: string[]) =>
+    inTx(venue, (tx) => services.applySeatedAdvances(tx, tabId, venue.adminId, saleIds));
+  const detail = (id: string) =>
+    inTx(venue, (tx) => bookingReleaseDetail(tx, BOOKINGS_CUSTOMERS, tabId, id));
+  const changed = { code: "booking.payments_changed" };
+  await expect(detail(bookingId)).rejects.toMatchObject(changed);
+  await put([first, second]);
+  const rows = await suite.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, tabId));
+  const choices = [first, second].map((advanceSaleId) => {
+    const row = rows.find((p) => p.fingerprint === `booking_advance:${advanceSaleId}:take`)!;
+    return {
+      advanceSaleId,
+      billPaymentId: row.id,
+      applied: 4000,
+      requestedBy: venue.adminId,
+      source: "dashboard",
+      deviceId: null,
+      receivedAt: row.receivedAt,
+    };
+  });
+  const saved = await detail(bookingId);
+  expect(saved.bookingId).toBe(bookingId);
+  expect(saved.payments).toHaveLength(2);
+  expect(saved.payments).toEqual(expect.arrayContaining(choices));
+  await expect(detail(other)).rejects.toMatchObject(changed);
+  await put([await deposit(other)]);
+  await expect(detail(bookingId)).rejects.toMatchObject(changed);
+});
 
 it("puts all waiting payments on a seated table’s bill once, only as seen", async () => {
   const {

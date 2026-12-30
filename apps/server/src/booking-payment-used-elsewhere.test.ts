@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
+import { bookingReleaseDetail } from "./booking-release.js";
+import { BOOKINGS_CUSTOMERS, BOOKINGS_PERMISSIONS } from "@waitron/bookings";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -53,11 +54,11 @@ async function adminSession(box: AdvanceVenue): Promise<string> {
 }
 
 async function paidThere() {
-  const { old, billId, other, mia } = await tables();
+  const { old, billId, other, mia, bookingId } = await tables();
   const now = await takeOverOnCopy(old);
   on(old).ok(await take(old, other, mia));
   await cash(old, other, "5.00");
-  return { now, old, billId, other, mia };
+  return { now, old, billId, other, mia, bookingId };
 }
 
 async function offered({ venue }: AdvanceVenue, id: string) {
@@ -72,6 +73,25 @@ async function filed(box: AdvanceVenue) {
   await agency.file(box);
   return agency.holds(box);
 }
+
+it("refuses to move a payment once the old box returns a receipt using it", async () => {
+  const { now, old, billId, mia, bookingId } = await paidThere();
+  await answerNotPaid(now, billId);
+  on(now).ok(await take(now, billId, mia));
+  const detail = () =>
+    inTx(now.venue, (tx) => bookingReleaseDetail(tx, BOOKINGS_CUSTOMERS, billId, bookingId));
+  expect((await detail()).payments).toMatchObject([
+    {
+      advanceSaleId: mia,
+      applied: 1000,
+      requestedBy: now.venue.operatorId,
+      source: "device",
+      deviceId: now.venue.deviceId,
+    },
+  ]);
+  await returnedTo(now, old);
+  await expect(detail()).rejects.toMatchObject({ code: "booking.payments_changed" });
+});
 
 it("drops a payment spent on another bill from Pay and refuses a stale selection", async () => {
   const { now, old, billId, mia } = await paidThere();
