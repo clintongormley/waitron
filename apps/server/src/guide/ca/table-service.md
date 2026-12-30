@@ -465,7 +465,7 @@ També pots enviar per correu des d’allà una factura rectificativa, una factu
 **Envia per correu electrònic** o **Torna a enviar el correu** si l’enviament ha fallat, tret que el servidor de correu hagi rebutjat
 l’adreça. Si un d’aquests documents encara no ha arribat al client, també el pots enviar a la impressora de tiquets. Mentre encara sigui a la cua de la impressora d’oficina o del
 correu, prem **Imprimeix a {printer}** amb el nom de la impressora de tiquets. Si la impressió
-falla, comprova la destinació que indica **Torna a provar d’imprimir l’original** o tria la impressora de tiquets que hi apareix.
+falla, tria **Torna a imprimir** o, si no hi surt cap impressora de tiquets, **Torna a provar d’imprimir l’original**, que indica la seva impressora.
 
 Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
 completa que no hagi arribat al client, inclosos els propis d’un comensal, si s’hi ofereix l’enviament

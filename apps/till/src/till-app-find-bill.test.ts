@@ -1558,7 +1558,9 @@ describe("A737 Find a bill page", () => {
       const reprintTransaction = vi.fn().mockResolvedValue(undefined);
       const { el, view } = await open({
         getDeviceEquipment: vi.fn().mockResolvedValue({
-          roles: [roleOf("receipt", own, [BAR_PRINTER, ...others])],
+          roles: [
+            roleOf("receipt", own, [own?.available === false ? own : BAR_PRINTER, ...others]),
+          ],
         }),
         getTransactionReceipt: vi.fn().mockResolvedValue({
           ...saleResult,
@@ -1620,6 +1622,7 @@ describe("A737 Find a bill page", () => {
     });
     const terrace = { ...BAR_PRINTER, id: "terrace", name: "Terrace" };
     const patio = { ...BAR_PRINTER, id: "patio", name: "Patio" };
+    const OFF = { ...BAR_PRINTER, available: false };
     it.each([
       ["one whose email and first try failed", "bill-7", BAR_PRINTER, refusedEmail, failedOnce],
       ["one whose email failed", "bill-7", BAR_PRINTER, refusedEmail, queued],
@@ -1694,6 +1697,26 @@ describe("A737 Find a bill page", () => {
       const box = root.querySelector<WtCombobox>("wt-combobox[name=printerId]");
       expect(box?.options.map(({ label }) => label)).toEqual([BAR_PRINTER.name]);
     });
+    it.each([
+      ["a bill's receipt", "bill-7", waitingPrint, [], BAR_PRINTER, false],
+      ["a payer's own receipt", payersOwn, waitingPrint, [], BAR_PRINTER, false],
+      ["a listed receipt", "bill-7", wentNoWay, [], BAR_PRINTER, false],
+      ["a receipt on a device with only another printer", "bill-7", waitingPrint, [], null, false],
+      ["a receipt on a device with every printer off", "bill-7", waitingPrint, [], OFF, true],
+    ] as const)(
+      "once the print of %s gave up, Retry original stands only where Print again lists no printer",
+      async (...sent) => {
+        const [, bill, current, others, own, retry] = sent;
+        const gone = current === waitingPrint ? { ...current, status: "failed" } : current;
+        const opened = await openUndelivered(bill, gone, gaveUp, false, false, [...others], own);
+        const root = opened.root;
+        await flush(opened.el);
+        expect(root.querySelector("[data-test=retry-receipt]") !== null).toBe(retry);
+        await userEvent.click(root.querySelector("[data-test=reprint]")!);
+        await flush(opened.el);
+        expect(root.querySelector("wt-combobox[name=printerId]") === null).toBe(retry);
+      },
+    );
     it("offers another printer once a listed receipt left open becomes stuck", async () => {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       onTestFinished(() => void vi.useRealTimers());

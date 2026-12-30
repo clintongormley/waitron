@@ -149,8 +149,8 @@ d’enviar un tiquet, aquests dispositius mostren **La impressora «Cuina» no h
 tiquet** en ambre fins que se n’imprimeix una reimpressió (un tiquet d’estació des de la taula,
 un rebut des de la seva venda) o un reenviament des d’**Impressores**. Un rebut original que no
 s’ha imprès també es torna a provar automàticament cada 10 minuts aproximadament durant un dia
-després de la venda; per imprimir-lo ara, obre’n la venda i prem **Torna a provar d’imprimir
-l’original**.
+després de la venda; per imprimir-lo ara, obre’n la venda a **Comptes** i prem
+**Torna a imprimir** o, si no hi surt cap impressora de tiquets, **Torna a provar d’imprimir l’original**.
 
 Si Waitron no es pot connectar a una impressora de cuina, ho continua intentant. Si el compte
 continua obert al tancament del dia, el tiquet pendent es queda a la cua.

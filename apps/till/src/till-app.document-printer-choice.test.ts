@@ -785,6 +785,42 @@ it("an orderless R1's Retry original retries the sale's receipt print", async ()
   expect(api.printReceipt).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["only an A4 printer", true, "a4"],
+  ["a receipt printer", false, "receipt"],
+] as const)(
+  "once a full invoice's receipt print gave up and Print again lists %s, Retry original is drawn: %s",
+  async (_, retry, kind) => {
+    const offer = { printers: [{ id: "office", name: "Office", kind }], designation: "original" };
+    const { el } = await orderless({
+      getTransactionReceiptPrint: vi
+        .fn()
+        .mockResolvedValue({ status: "failed", jobId: "job", canRetry: true, printerName: "Bar" }),
+      getTransactionDeliveries: vi.fn().mockResolvedValue({
+        ...delivered,
+        originalCompleted: false,
+        actions: { ...delivered.actions, print: offer },
+      }),
+    });
+    expect(part(el, "retry-receipt") !== null).toBe(retry);
+  },
+);
+
+it("a bill's full invoice keeps Retry original on a till that could not read which device it is, where Print again is not drawn", async () => {
+  const { el } = await orderless(
+    {
+      getDeviceIdentity: vi.fn().mockRejectedValue(new Error("offline")),
+      getReceiptPrintStatus: vi
+        .fn()
+        .mockResolvedValue({ status: "failed", jobId: "job", canRetry: true, printerName: "Bar" }),
+      getInvoiceDeliveries: vi.fn().mockResolvedValue({ ...delivered, originalCompleted: false }),
+    },
+    "wo-history",
+  );
+  expect(part(el, "reprint")).toBeNull();
+  expect(part(el, "retry-receipt")).not.toBeNull();
+});
+
 it("a delivered orderless R1's Reprint prints a copy of the sale and reads both statuses again", async () => {
   const { el, api } = await correctiveOrderless({
     getTransactionReceiptPrint: vi

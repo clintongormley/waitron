@@ -338,6 +338,11 @@ export class PrintAgainSheet {
     }
   }
 
+  /** Whether the sheet as last drawn lists a receipt printer. */
+  get printsReceipt(): boolean {
+    return this.#view?.printers.some((printer) => !printer.a4) === true;
+  }
+
   #languageLabel(language: string): string {
     return languageDisplayName(
       language,

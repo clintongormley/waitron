@@ -521,8 +521,8 @@ unha factura completa feita a partir dun tícket ou emitida por un cambio de cli
 se fallou o envío, **Volve enviar o correo**, agás se o servidor de correo rexeitou o enderezo.
 Se un destes documentos aínda non chegou ao cliente, tamén podes envialo á impresora de tíckets. Mentres agarda na cola da impresora de oficina ou do correo,
 preme **Imprime en {printer}**, onde verás o nome da impresora de tíckets. Se falla a impresión,
-comproba o destino que indica **Volve tentar imprimir o orixinal** ou escolle a impresora de
-tíckets que se indica.
+escolle **Imprime de novo** ou, se non aparece ningunha impresora de tíckets,
+**Volve tentar imprimir o orixinal**, que indica a súa impresora.
 
 Se o correo está configurado, desde **Contas** tamén podes enviar por correo un tícket ou unha factura
 completa que non chegou ao cliente, incluídos os propios dun comensal, se alí se ofrece o envío por

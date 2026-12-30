@@ -490,8 +490,8 @@ un ticket o emitida por un cambio de cliente también puede salir por correo des
 **Volver a enviar el correo** si falló, salvo que el servidor de correo haya rechazado la dirección.
 Si uno de estos documentos no ha llegado a su cliente, también puede salir por la impresora de tickets. Mientras siga en cola para la impresora de oficina
 o el correo, pulsa **Imprimir en {printer} en su lugar**, que nombra la impresora de tickets. Si
-falla la impresión, comprueba el destino de **Reintentar original** o elige la impresora de tickets
-indicada en su lugar.
+falla la impresión, elige **Imprimir otra vez** o, si no aparece ninguna impresora de tickets,
+**Reintentar original**, que nombra su impresora.
 
 Si el correo está configurado, desde **Cuentas** también puedes enviar por correo un ticket o una
 factura completa que no ha llegado a su cliente, incluidos los propios de un comensal, si ahí se

@@ -1195,11 +1195,13 @@ Limits of which paper is the original (A2011):
   pays, they give the original. **Reprint** and **Orders** also give a DUPLICADO on a paid bill that is reopened and
   still open, when its receipt is listed as not delivered and was never printed.
 - Once a DUPLICADO has printed, or while one waits at a printer that is switched on, all three buttons give a DUPLICADO, even if the original's own print then gives up;
-  **Retry original** still prints the original. While that print still waits and is stuck, **Print again** moves it to
+  **Retry original** still prints the original where it is still shown: in **Bills** it is left out while **Print again**
+  lists a receipt printer. While that print still waits and is stuck, **Print again** moves it to
   another printer as the original, though a DUPLICADO has printed.
 - An email that may have arrived makes a receipt's next paper a DUPLICADO; a full invoice still prints its original.
-- The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up;
-  **Retry original**, **Invoice printer** and **Print queue** print its original.
+- The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up.
+  **Print again** prints its original on the device's invoice printer; **Retry original**, where it is still shown,
+  **Invoice printer** and **Print queue** print it too.
 - After an emergency switch, for a receipt the old box made after the new box's last copy: **Print again** prints it, and
   so does **Orders** from the receipt's own row; **Reprint** on the copied bill prints nothing, and **Orders** refuses that
   bill. If its first print was still waiting or being printed there when a DUPLICADO of it had printed there, it gives

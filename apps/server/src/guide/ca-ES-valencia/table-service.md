@@ -466,7 +466,7 @@ Una correcció de factura, una factura d’anul·lació o una factura completa f
 **Envia per correu electrònic**, o **Torna a enviar el correu** després d’un enviament fallit, tret que el servidor de correu haja rebutjat
 l’adreça. Si un d’estos documents no ha arribat al client, també pot eixir per la impressora de tiquets. Mentre encara estiga en cua per a la impressora
 d’oficina o el correu, prem **Imprimix en {printer}**, que nomena la impressora de tiquets. Si la impressió
-falla, comprova la destinació que indica **Torna a provar d’imprimir l’original** o tria en el seu lloc la impressora de tiquets indicada.
+falla, tria **Torna a imprimir** o, si no hi ix cap impressora de tiquets, **Torna a provar d’imprimir l’original**, que nomena la seua impressora.
 
 Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
 completa que no haja arribat al client, inclosos els propis d’un comensal, si s’hi oferix l’enviament
