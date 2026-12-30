@@ -5,6 +5,7 @@ import type {
   AttendanceInbox,
   CorrectionItem,
 } from "@waitron/dashboard-modules";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { hoursTime } from "../hours-format.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -46,6 +47,13 @@ export function attendanceStatus(status: CorrectionItem["status"]): string {
     overtaken: "attendance.overtaken",
   };
   return t(keys[status]);
+}
+
+export function managerDecision(item: CorrectionItem): string {
+  const label = attendanceStatus(item.status);
+  return item.status === "kept" && !item.workerAgreed
+    ? `${label} · ${hoursText(currentLocale(), "hours.disputed")}`
+    : label;
 }
 
 export function managerAttendanceHistory(

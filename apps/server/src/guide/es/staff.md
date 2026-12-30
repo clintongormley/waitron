@@ -488,14 +488,15 @@ Si ves cero minutos trabajados, consulta **Avisos** antes de preguntar por una a
 ## Aprobar los días terminados {#approve-hours}
 
 En tu caja, abre **Más** y elige **Horas por aprobar** o **Por aprobar**. El número indica las solicitudes, los
-desacuerdos y los días terminados que puedes atender desde la caja. En la sección **En desacuerdo**,
-compara el cambio del responsable con la respuesta de la persona. Para cambiar las horas, pulsa
-**Editar** en una solicitud o un desacuerdo, o abre una fila en **Días terminados**. Pulsa
+desacuerdos y los días terminados que puedes atender desde la caja. Para cambiar las horas, pulsa
+**Editar** en una solicitud o abre una fila en **Días terminados**. Pulsa
 **Añadir un descanso** dentro de su turno o **Añadir un turno** debajo de la lista. Si un
 descanso no tiene fin antes de la salida de su turno, rellena su **Fin del descanso** vacío. Una
 hora con
 **(+1)** es del día siguiente. Puedes cambiar su fecha en la misma fila. Comprueba el nuevo total,
 indica el **Motivo** y pulsa **Guardar y enviar a** la persona.
+
+En **En desacuerdo**, compara lo fichado con la propuesta y la respuesta de la persona. Elige **Dejar lo fichado** o, si no hay fichajes, **No contar horas**. Para aceptar las horas de Ana, pulsa **Aceptar las horas de Ana** si aparece. Para enviarle otra propuesta, pulsa **Proponer otras horas a Ana…**.
 
 Antes de aprobar una solicitud, compara **Pide**, **Fichado** y **Cuadrante**. Revisa los descansos debajo de cada turno. Si la entrada y la salida coinciden, un descanso distinto puede explicar la diferencia de horas.
 
@@ -507,9 +508,8 @@ Vuelve a descargar el archivo para la asesoría si la corrección afecta a un me
 
 En el panel, abre **Equipo** y elige **Aprobaciones**. El número junto al nombre de la sección indica cuántas decisiones tienes pendientes, incluidos los días terminados. Al abrir la sección, verás el número junto a **Aprobaciones**.
 Si también gestionas el cuadrante, verás los cambios de turno y las ausencias. Pulsa
-**Aprobar** o **Rechazar…** en una solicitud de **Horas**. Si aparece la marca **En desacuerdo**, compara
-las horas propuestas con la respuesta de la persona y pulsa **Aceptar la hora de** la persona si está
-disponible. Para cambiar las horas, pulsa **Editar** en una solicitud o un desacuerdo, o abre una
+**Aprobar** o **Rechazar…** en una solicitud de **Horas**. En caso de desacuerdo tienes las mismas opciones que en la caja.
+Para cambiar las horas, pulsa **Editar** en una solicitud o abre una
 fila en **Días terminados**. Se abre toda la jornada: cambia las horas, indica el motivo, comprueba
 el nuevo total y pulsa **Guardar y enviar a** la persona. Podrá aceptar el cambio o indicar su
 desacuerdo la próxima vez que inicie sesión.
@@ -520,7 +520,7 @@ si el servidor recibió tu propuesta sin volver a enviarla.
 
 En el panel, mantén pulsada la tecla Ctrl (Cmd en Mac) al hacer clic en una fila de **Días terminados**
 para abrir la jornada en otra pestaña y conservar tu posición en la lista. Puedes hacer lo mismo en
-**Editar** en una solicitud o un desacuerdo, y en **Abrir jornada para proponer un cambio** tras
+**Editar** en una solicitud, en **Proponer otras horas** en un desacuerdo y en **Abrir jornada para proponer un cambio** tras
 elegir un trabajador y una fecha. En la nueva pestaña, la jornada se abre sobre **Aprobaciones**.
 
 Para cambiar un día sin solicitud, elige el **Trabajador** y la **Fecha** debajo de las listas y

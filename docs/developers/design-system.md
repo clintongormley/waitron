@@ -629,8 +629,8 @@ localized message and `unreachable` flag. The approval queue takes `readError` a
 Dashboard and the till both do; the Dashboard and the till's own time (`TillOwnTime`) also pass one
 to the correction dialog. The queue's
 own Retry read button uses it too, and dispatches `retry-attendance` only without it. Pass `finishedDayHref(day)` to draw
-an editable Finished days row as a link. Pass `requestEditHref(item, date)` to draw **Edit** on
-an eligible request or dispute as a link. A plain click on either still emits `hours-approval-edit`. The app
+an editable Finished days row as a link. Pass `requestEditHref(item, date)` to link **Edit** on
+a request or **Propose other hours** on a dispute. A plain click on either still emits `hours-approval-edit`. The app
 that supplies the address opens the editor and handles its history. On the dashboard, give the
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float the message.
 Set `refusalTarget` to `"finished"` for a finished day or `"page"` for a saved link. The default is
@@ -652,6 +652,10 @@ failed. Otherwise pass the translated empty message. The till supplies its own m
 Pass the hours approval queue each request’s `comparison` from the box. Its `minutes` values
 follow the completed shifts in time order and include the venue’s paid break allowance.
 The dashboard marks a dispute with a warning lozenge. The till uses its section heading.
+**Keep as clocked** and **Count no hours** both send `hours-approval-settle` with
+`action: "keep"`. Use `settleCommand` to send the marked approval to the box.
+In My hours, pass the day’s `keptByName` and `noHours` on the correction item so the
+day dialog names the manager and shows the decision.
 
 On My hours, draw the inline panel with `firstReadNotice` in the `read-error` slot of
 `workforce-hours-view`. For a refused retry after Questions closes, pass `"refusal"` as the

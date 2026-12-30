@@ -124,9 +124,15 @@ async function missingShiftQuestion(
       : [];
   });
   if (sameDay.length <= 1) return sameDay[0]?.id;
+  const boundaries = item.changes
+    .filter(
+      ({ target }) =>
+        "missingKind" in target && (target.missingKind === "in" || target.missingKind === "out"),
+    )
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const overlaps = sameDay.filter(({ shift }) =>
-    item.changes.some(({ target, at }, index) => {
-      const finish = item.changes[index + 1];
+    boundaries.some(({ target, at }, index) => {
+      const finish = boundaries[index + 1];
       return (
         "missingKind" in target &&
         target.missingKind === "in" &&

@@ -66,6 +66,26 @@ it("opens the configured pay period, counted automatic hours and retained worker
   await expect.poll(() => view.shadowRoot!.activeElement).toBe(row);
 });
 
+it.each([true, false])(
+  "a kept day stays editable without a second decision (worker agreed: %s)",
+  async (workerAgreed) => {
+    const m = await mountManagerHours();
+    await record(m.root);
+    const items = m.data.hours.people[0]!.hours.pending.items;
+    items[0] = { ...items[0]!, direction: "manager_proposal", status: "kept", workerAgreed };
+    await openDay(m.root);
+    const day = m.root.querySelector("[data-day]")!;
+    expect(day.textContent).toContain("Approved");
+    expect(day.textContent!.includes("Disputed")).toBe(!workerAgreed);
+    expect(day.querySelector("[data-approve], [data-decline]")).toBeNull();
+    await click(m.root, "[data-edit-day]");
+    expect(m.root.querySelector("workforce-attendance-correction-dialog")).toHaveProperty(
+      "open",
+      true,
+    );
+  },
+);
+
 it("links the monthly close date to Venue settings for an editor", async () => {
   const m = await mountManagerHours({
     monthClose: {

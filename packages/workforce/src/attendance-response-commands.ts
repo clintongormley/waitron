@@ -1,3 +1,4 @@
+import { matchesClocked, canKeepHours } from "./attendance-contract.js";
 import { and, eq } from "drizzle-orm";
 import { type Transaction } from "@waitron/db";
 import { persons, holds, readPersonAuthority } from "@waitron/identity";
@@ -617,16 +618,11 @@ export async function executeAttendanceCommand(
       const days = approvalsForPerson(entries);
       if (keep) {
         const { clocked, worker } = comparisonsForPerson(entries, null)(item!, []);
-        if (clocked.times.length && clocked.times.at(-1)?.kind !== "out")
+        if (!canKeepHours(clocked))
           throw new AppError("correction.not_pending", { correctionId: item!.id });
         decision = {
           noHours: !clocked.times.length,
-          workerAgreed:
-            worker?.times.length === clocked.times.length &&
-            worker.times.every(
-              ({ kind, at }, index) =>
-                kind === clocked.times[index]!.kind && at === clocked.times[index]!.at,
-            ),
+          workerAgreed: matchesClocked(clocked, worker),
         };
       }
       const firstChange = item!.changes[0]!;

@@ -2085,12 +2085,13 @@ it("keeping an automatic finish closes only the question about that finish", asy
 });
 
 it.each([
-  ["the only shift", false, "09", 0],
-  ["only the second shift overlaps", true, "17", 1],
-  ["both shifts overlap", true, "10", -1],
+  ["the only shift", false, "09", 0, false],
+  ["only the second shift overlaps", true, "17", 1, false],
+  ["only the second shift overlaps a proposal with a break", true, "17", 1, true],
+  ["both shifts overlap", true, "10", -1, false],
 ] as const)(
   "Count no hours closes only an identifiable question: %s",
-  async (_, split, start, closed) => {
+  async (_, split, start, closed, withBreak) => {
     const ask = async (from: string, to: string) => {
       const shift = await insertDraftShift(suite.db, {
         personId,
@@ -2108,6 +2109,20 @@ it.each([
     const edit = await dayEdit(
       [
         { target: { missingKind: "in" }, at: `2026-01-05T${start}:00:00Z`, offsetMinutes: 0 },
+        ...(withBreak
+          ? [
+              {
+                target: { missingKind: "break_start" as const },
+                at: "2026-01-05T18:00:00Z",
+                offsetMinutes: 0,
+              },
+              {
+                target: { missingKind: "break_end" as const },
+                at: "2026-01-05T18:30:00Z",
+                offsetMinutes: 0,
+              },
+            ]
+          : []),
         { target: { missingKind: "out" }, at: "2026-01-05T20:00:00Z", offsetMinutes: 0 },
       ],
       "Covered the shift",

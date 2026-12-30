@@ -67,6 +67,20 @@ export interface ApprovalHours {
   times: FinishedAttendanceDay["times"];
   minutes: number[];
 }
+export function matchesClocked(clocked: ApprovalHours, worker?: ApprovalHours): boolean {
+  return (
+    worker?.times.length === clocked.times.length &&
+    worker.times.every(
+      ({ kind, at }, index) =>
+        kind === clocked.times[index]!.kind && at === clocked.times[index]!.at,
+    )
+  );
+}
+
+export function canKeepHours({ times }: ApprovalHours): boolean {
+  return !times.length || times.at(-1)?.kind === "out";
+}
+
 export interface CorrectionItem {
   comparison?: {
     clocked: ApprovalHours;

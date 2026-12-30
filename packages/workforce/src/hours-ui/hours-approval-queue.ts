@@ -1,3 +1,4 @@
+import type { ApprovalHours } from "../attendance-contract.js";
 import { detailListStyles, detailRow } from "@waitron/ui/src/detail-list.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -204,7 +205,9 @@ export function settleCommand(
   action: ApprovalDecision,
 ): AttendanceCommand {
   return {
-    action,
+    ...(action === "keep"
+      ? { action: "approve" as const, keepAsClocked: true as const }
+      : { action }),
     itemId: item.id,
     commandId: crypto.randomUUID(),
     expectedRevision: view.revision,
@@ -368,6 +371,12 @@ export class HoursApprovalQueue extends LitElement {
       }
       dl.details p {
         margin: 0;
+      }
+      [data-disputed] .actions {
+        display: grid;
+        inline-size: fit-content;
+        max-inline-size: 100%;
+        grid-template-columns: minmax(0, 1fr);
       }
       .muted,
       article time {
@@ -594,11 +603,10 @@ export class HoursApprovalQueue extends LitElement {
           : this.#t("hours.manager_proposed");
     const settle = (action: ApprovalDecision) =>
       canSettle(this.personId, this.lookups, item, action);
+    const keep = settle("keep") ? facts?.clocked : undefined;
+    const take = disputed && settle("approve") ? facts?.worker : undefined;
     const buttonName = (action: string) =>
       this.dashboard ? action + ": " + name + ", " + this.#shortDate(date) : nothing;
-    const approve = disputed
-      ? this.#t("hours.take_worker_time", { name: worker })
-      : this.#t("hours.approve");
     const decline = this.#t("hours.decline") + (this.dashboard ? "…" : "");
     const editHref = this.requestEditHref?.(item, date);
     return html`<article data-approval=${"hours-" + item.id} ?data-disputed=${disputed}>
@@ -617,7 +625,8 @@ export class HoursApprovalQueue extends LitElement {
       ${disputed ? nothing : quoted(item.reason)}
       ${!disputed && !item.readyToApply && this.incompatibleTimes ? html`<p>${this.incompatibleTimes}</p>` : nothing}
       <div class="actions">
-        ${settle("approve") ? html`<wt-button .loading=${this.decision?.action === "approve" && this.decision.id === "hours-" + item.id} aria-label=${buttonName(approve)} data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${approve}</wt-button>` : nothing}
+        ${keep ? html`<wt-button variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "keep" })}>${keep.times.length ? this.#t("hours.keep_clocked", { hours: this.#choiceHours(keep, date, take) }) : this.#t("hours.count_none")}</wt-button>` : nothing}
+        ${take || (!disputed && settle("approve")) ? html`<wt-button data-approve-request variant=${blocked || disputed ? "secondary" : "primary"} .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "approve" })}>${take ? this.#t("hours.take_worker_time", { name: worker, hours: this.#choiceHours(take, date, keep) }) : this.#t("hours.approve")}</wt-button>` : nothing}
         ${
           canEdit(this.personId, item)
             ? html`<wt-button
@@ -635,13 +644,24 @@ export class HoursApprovalQueue extends LitElement {
                     item,
                   } satisfies ApprovalEdit);
                 }}
-                >${this.#t("hours.edit")}</wt-button
+                >${disputed ? this.#t("hours.propose_other", { name: worker }) : this.#t("hours.edit")}</wt-button
               >`
             : nothing
         }
         ${settle("decline") ? html`<wt-button aria-label=${buttonName(this.#t("hours.decline"))} .loading=${this.decision?.action === "decline" && this.decision.id === "hours-" + item.id} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${decline}</wt-button>` : nothing}
       </div>
     </article>`;
+  }
+
+  #choiceHours(hours: ApprovalHours, date: string, other?: ApprovalHours) {
+    const range = ({ times }: ApprovalHours) => {
+      const label = (time: ApprovalHours["times"][number]) =>
+        shortAttendanceLabel(storedAttendanceTime(time.at, time.offsetMinutes), date);
+      return formatTimeRange(label(times[0]!), label(times.at(-1)!));
+    };
+    if (hours.minutes.length > 1 || (other?.minutes.length === 1 && range(other) === range(hours)))
+      return formatDayLength(hours.minutes.reduce((sum, minutes) => sum + minutes, 0));
+    return range(hours);
   }
 
   #finishedDay(day: FinishedAttendanceDay, blocked: boolean) {
