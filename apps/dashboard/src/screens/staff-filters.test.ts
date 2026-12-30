@@ -94,13 +94,13 @@ it("sends the search text as the administrator types", async () => {
 it("sends combined role and status filters", async () => {
   const el = await screen();
   const status = filters(el).querySelector<HTMLElement>('[data-filter="status"]')!;
-  await chooseOption(status, "");
+  await chooseOption(status, "current");
   const role = filters(el).querySelector<HTMLElement>('[data-filter="role"]')!;
   await chooseOptions(role, ["staff"]);
   await el.updateComplete;
   await vi.waitFor(() =>
     expect(el.api.listStaffPage).toHaveBeenLastCalledWith(
-      expect.objectContaining({ roleIds: ["staff"], status: "all", page: 0 }),
+      expect.objectContaining({ roleIds: ["staff"], status: "current", page: 0 }),
     ),
   );
 });

@@ -42,7 +42,7 @@ Els responsables poden afegir una persona i enviar-li la invitació, tornar a en
 restablir-ne el PIN o l’accés, i desactivar o tornar a activar-ne el compte. Restablir un PIN
 l’esborra; la persona en tria un de nou. Restablir l’accés n’esborra les credencials i envia una
 invitació nova si el correu electrònic està configurat; per saber quan Waitron no ho permet,
-consulta [Pèrdues habituals](data-protection.md#breach-losses). Desactivar un compte també
+consulta [Pèrdues habituals](data-protection.md#breach-losses). Per desactivar un compte, tria **Desactiva** al menú de la fila de la persona i confirma l’acció. Desactivar un compte també
 n’esborra el PIN, la contrasenya, les claus d’accés, la configuració de la verificació en dos
 passos, els codis de recuperació i la vinculació amb Google. Tornar-lo a activar envia una invitació nova. Waitron no permet restablir l’accés ni tornar a activar una persona sense adreça electrònica fins que n’hi afegeixis una amb **Edita…**. Només pots canviar l’accés d’una altra persona si
 tens tots els permisos que té.

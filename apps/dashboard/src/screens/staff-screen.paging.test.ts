@@ -311,7 +311,7 @@ it("uses the remembered access role on the first Users request", async () => {
   onTestFinished(() => sessionStorage.removeItem(key));
   const { api } = await mount();
   expect(api.listStaffPage).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ page: 0, roleIds: ["manager"], status: "current" }),
+    expect.objectContaining({ page: 0, roleIds: ["manager"], status: "all" }),
   );
 });
 
@@ -332,7 +332,7 @@ it("retries a failed first access-role read and applies the remembered role", as
   expect(retries).toHaveLength(1);
   await vi.waitFor(() =>
     expect(listStaffPage).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ page: 0, roleIds: [], status: "current" }),
+      expect.objectContaining({ page: 0, roleIds: [], status: "all" }),
     ),
   );
   expect(await drawn(el)).toEqual(["Zed", "Ada"]);
@@ -340,7 +340,7 @@ it("retries a failed first access-role read and applies the remembered role", as
   await userEvent.click(retries[0]!);
   await vi.waitFor(() =>
     expect(listStaffPage).toHaveBeenLastCalledWith(
-      expect.objectContaining({ page: 0, roleIds: ["manager"], status: "current" }),
+      expect.objectContaining({ page: 0, roleIds: ["manager"], status: "all" }),
     ),
   );
 });
@@ -349,7 +349,7 @@ it("uses supplied row order and sends page/filter changes exactly once", async (
   const { el, api } = await mount();
   expect(api.listStaff).not.toHaveBeenCalled();
   expect(api.listStaffPage).toHaveBeenLastCalledWith(
-    expect.objectContaining({ page: 0, status: "current", search: "", locale: "en-GB" }),
+    expect.objectContaining({ page: 0, status: "all", search: "", locale: "en-GB" }),
   );
   vi.mocked(api.listStaffPage).mockResolvedValueOnce(result(["Next"], 1));
   await userEvent.click(
@@ -359,10 +359,10 @@ it("uses supplied row order and sends page/filter changes exactly once", async (
   );
   await vi.waitFor(() => expect(api.listStaffPage).toHaveBeenCalledTimes(2));
   expect(api.listStaffPage).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1 }));
-  await chooseOption(tableOf(el).shadowRoot!.querySelector('[data-filter="status"]')!, "");
+  await chooseOption(tableOf(el).shadowRoot!.querySelector('[data-filter="status"]')!, "current");
   await vi.waitFor(() => expect(api.listStaffPage).toHaveBeenCalledTimes(3));
   expect(api.listStaffPage).toHaveBeenLastCalledWith(
-    expect.objectContaining({ page: 0, status: "all" }),
+    expect.objectContaining({ page: 0, status: "current" }),
   );
 });
 it("ignores a replaced search reply and recovers a read failure after typing", async () => {
@@ -458,14 +458,14 @@ it("retries a changed filter from page zero after its read fails", async () => {
   await userEvent.click(next);
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Later"]));
   vi.mocked(api.listStaffPage).mockRejectedValueOnce({ code: "server.internal" });
-  await chooseOption(tableOf(el).shadowRoot!.querySelector('[data-filter="status"]')!, "");
+  await chooseOption(tableOf(el).shadowRoot!.querySelector('[data-filter="status"]')!, "current");
   const retry = () => tableOf(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(retry).not.toBeNull();
   vi.mocked(api.listStaffPage).mockResolvedValueOnce(result(["Filtered"], 0));
   await userEvent.click(retry()!);
   await vi.waitFor(async () => expect(await drawn(el)).toEqual(["Filtered"]));
   expect(api.listStaffPage).toHaveBeenLastCalledWith(
-    expect.objectContaining({ status: "all", page: 0 }),
+    expect.objectContaining({ status: "current", page: 0 }),
   );
 });
 

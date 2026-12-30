@@ -309,8 +309,8 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   (locale) => {
     const emailPage = t("nav.email", locale);
     expect(t("permission.node.manage.help", locale)).toContain(emailPage);
-    expect(t("staff.invitation_unconfigured", locale)).toContain(emailPage);
-    expect(t("staff.invitation_reset_throttled", locale)).toContain(emailPage);
+    expect(t("staff.email_settings", locale)).toContain("correu");
+    expect(t("staff.invitation_reset_throttled", locale)).not.toContain(emailPage);
   },
 );
 

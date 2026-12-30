@@ -8,11 +8,13 @@ import {
   formMessageStyles,
   saveFile,
   baseStyles,
+  pressLinkOnSpace,
   pageTitleStyles,
   TableRequestController,
   navigationGuardFor,
   UrlStateController,
 } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -39,6 +41,14 @@ import { dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
 import { dashboardPath } from "../navigation.js";
 import { StaffAddress } from "./staff-address.js";
 
+const rowLabels = {
+  "reset-login": "person.reset_login",
+  "reset-pin": "person.reset_pin",
+  disable: "person.disable",
+  reactivate: "person.enable_and_invite",
+  "resend-invitation": "person.resend_invitation",
+} as const;
+
 @customElement("dashboard-staff-screen")
 export class StaffScreen extends LitElement {
   static override styles = [
@@ -60,6 +70,14 @@ export class StaffScreen extends LitElement {
         display: flex;
         align-items: center;
         gap: var(--wt-space-3);
+      }
+      wt-banner {
+        margin-bottom: var(--wt-space-4);
+        border-radius: var(--wt-radius-md);
+        overflow-wrap: anywhere;
+      }
+      wt-banner [slot="message"] {
+        font-weight: var(--wt-font-weight-normal);
       }
       .status {
         color: var(--wt-color-text);
@@ -150,7 +168,7 @@ export class StaffScreen extends LitElement {
 
   @state() private rowAction: {
     person: PersonSummary;
-    action: "reset-login" | "reset-pin" | "disable" | "reactivate" | "resend-invitation";
+    action: keyof typeof rowLabels;
   } | null = null;
   @state() private rowBusy = false;
 
@@ -218,11 +236,7 @@ export class StaffScreen extends LitElement {
     if (this.rowBusy || !this.canAdminister) return;
     const person = this.people.find((person) => person.personId === event.detail.personId);
     const action = event.detail.action;
-    if (
-      !person ||
-      !["reset-login", "reset-pin", "disable", "reactivate", "resend-invitation"].includes(action)
-    )
-      return;
+    if (!person || !Object.hasOwn(rowLabels, action)) return;
     if (action === "disable" && person.personId === this.currentPersonId) return;
     this.#closeEdit();
     this.formOpen = false;
@@ -637,6 +651,10 @@ export class StaffScreen extends LitElement {
         ? undefined
         : () => Promise.all([sameReadFailure && retryList(), this.#readAddress(retryAddressId)]);
     const readCopy = readStateCopy(currentLocale());
+    const invitation = this.invitationStatus;
+    const captured = invitation === "captured";
+    const emailAction =
+      captured || invitation === "unconfigured" || invitation === "reset_throttled";
     const showPageError = !this.editOpen && !this.formOpen && this.rowAction === null;
     const denied = this.downloadFailure?.code === "authorization.not_permitted";
     const tableReadError = listFailed && (this.#shownQuery === undefined || showPageError);
@@ -647,6 +665,21 @@ export class StaffScreen extends LitElement {
         <h1 tabindex="-1">${t("staff.title")}</h1>
         <div class="actions">${this.#renderAdd()}</div>
       </div>
+      ${
+        invitation
+          ? html`<wt-banner
+              data-test="invitation-status"
+              tone=${captured || invitation === "sent" ? "info" : "warning"}
+              action-variant="secondary"
+              .actionLabel=${emailAction ? t(captured && this.demo ? "nav.email_inbox" : "staff.email_settings") : ""}
+              .actionHref=${emailAction ? "/email" : undefined}
+              @keydown=${pressLinkOnSpace}
+              ><span slot="message"
+                >${fill(`staff.invitation_${invitation}`, { page: t(this.demo ? "nav.email_inbox" : "nav.email") })}</span
+              ></wt-banner
+            >`
+          : nothing
+      }
       <dashboard-staff-list
         .loading=${this.#shownQuery === undefined && !this.#readErrorShown}
         .readError=${
@@ -782,15 +815,8 @@ export class StaffScreen extends LitElement {
             </p>`
           : nothing
       }
-      ${
-        this.invitationStatus
-          ? html`<p class="status" role="status" data-test="invitation-status">
-              ${fill(`staff.invitation_${this.invitationStatus}`, { page: t(this.demo ? "nav.email_inbox" : "nav.email") })}
-            </p>`
-          : nothing
-      }
       <wt-dialog
-        heading=${this.rowAction?.person.displayName ?? ""}
+        heading=${this.rowAction ? fill(`person.question_${this.rowAction.action}`, { name: this.rowAction.person.displayName }) : ""}
         .open=${this.rowAction !== null}
         @wt-close=${() => {
           this.rowAction = null;
@@ -851,7 +877,7 @@ export class StaffScreen extends LitElement {
             variant="primary"
             .loading=${this.rowBusy}
             @click=${() => void this.#confirmRowAction()}
-            >${t("action.continue")}</wt-button
+            >${this.rowAction ? t(rowLabels[this.rowAction.action]) : ""}</wt-button
           >
         </wt-form-actions>
       </wt-dialog>

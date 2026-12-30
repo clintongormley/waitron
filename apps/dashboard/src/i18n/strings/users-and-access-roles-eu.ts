@@ -135,7 +135,7 @@ export const basqueUsersAndAccessRoles = {
   "permission.system.manage": "Kudeatu sistema",
   "permission.node.manage": "Kudeatu Waitron zerbitzariak",
   "staff.invitation_captured":
-    "Gonbidapena Waitron zerbitzariko sarrerako ontzira bidean da. Ireki «{page}» irakurtzeko.",
+    "Gonbidapena Waitron zerbitzariko sarrerako ontzira bidean da ({page}).",
   "staff.invitation_unconfigured":
     "Ez da gonbidapenik bidali, posta elektronikoa konfiguratu gabe dagoelako.",
   "staff.invitation_reset_throttled":
@@ -195,7 +195,12 @@ export const basqueUsersAndAccessRoles = {
   "person.email_help_label": "Helbide elektronikoari buruz",
   "person.edit": "Editatu erabiltzailea",
   "person.save_role": "Gorde rola",
-  "person.status_label": "Egoera",
+  "staff.email_settings": "Postaren ezarpenak",
+  "person.question_disable": "{name} desgaitu?",
+  "person.question_reset-pin": "{name} erabiltzailearen PINa berrezarri?",
+  "person.question_reset-login": "{name} erabiltzailearen sarbidea berrezarri?",
+  "person.question_reactivate": "{name} gaitu eta gonbidapena bidali?",
+  "person.question_resend-invitation": "Gonbidapen berria bidali {name} erabiltzaileari?",
   "person.reset_pin": "Berrezarri PINa",
   "person.reset_login": "Berrezarri sarbidea",
   "person.disable": "Desgaitu",

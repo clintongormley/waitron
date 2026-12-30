@@ -124,8 +124,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.booking.manage": "Xestiona reservas",
   "permission.system.manage": "Xestiona o sistema",
   "permission.node.manage": "Xestiona servidores",
-  "staff.invitation_captured":
-    "A invitación vai camiño da caixa de entrada do servidor. Ábrea en «{page}».",
+  "staff.invitation_captured": "A invitación vai camiño da caixa de entrada do servidor ({page}).",
   "staff.invitation_unconfigured":
     "Non se enviou a invitación porque o correo non está configurado.",
   "staff.invitation_reset_throttled":
@@ -188,7 +187,12 @@ export const galicianUsersAndAccessRoles = {
   "person.email_help_label": "Sobre o enderezo de correo",
   "person.edit": "Edita o usuario",
   "person.save_role": "Garda o rol",
-  "person.status_label": "Estado",
+  "staff.email_settings": "Configuración do correo",
+  "person.question_disable": "Desactivar a {name}?",
+  "person.question_reset-pin": "Restablecer o PIN de {name}?",
+  "person.question_reset-login": "Restablecer o acceso de {name}?",
+  "person.question_reactivate": "Activar a {name} e enviarlle unha invitación?",
+  "person.question_resend-invitation": "Enviar unha invitación nova a {name}?",
   "person.reset_pin": "Restablece o PIN",
   "person.reset_login": "Restablece o acceso",
   "person.disable": "Desactiva",
