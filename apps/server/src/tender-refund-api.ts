@@ -1,7 +1,7 @@
 import { checkBeforeRefund } from "./counted-refunds.js";
 import { profileAllows } from "@waitron/layouts";
 import type { Hono } from "hono";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { refunds, receiptReprints, withTransaction, type Transaction } from "@waitron/db";
 import type { PinThrottle, Override } from "@waitron/identity";
 import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
@@ -161,12 +161,17 @@ export function mountTenderRefundApi(
       const req = parseRequest(asObject(await readRawJsonBody<unknown>(c)));
       // A receipt's full invoice never changes (`sale_reissues` is append-only), so it is read in
       // a transaction of its own.
-      const id = await withTransaction(deps.db, async (tx) => {
+      const { id, stored } = await withTransaction(deps.db, async (tx) => {
         const sale = await correctionSaleOf(tx, opened);
         await checkAccess(tx, session, sale);
-        return sale;
+        const stored = tx
+          .select({ id: refunds.id })
+          .from(refunds)
+          .where(and(eq(refunds.saleId, sale), eq(refunds.submissionId, req.submissionId)))
+          .get();
+        return { id: sale, stored };
       });
-      await checkBeforeRefund(commandDeps, { saleId: id }, true);
+      if (!stored) await checkBeforeRefund(commandDeps, { saleId: id }, true);
       return c.json(
         await refundSettledTender(commandDeps, cfg, id, req, {
           personId: session.personId,
