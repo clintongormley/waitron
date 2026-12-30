@@ -68,13 +68,22 @@ function isWorkerTime(time: TimeEntryRecord): boolean {
 
 /** The day editor reopens added shifts in clock order, even when dinner was entered first. */
 export function proposedArrivals(item: CorrectionItem) {
-  return item.changes
+  const arrivals = item.changes
     .flatMap(({ target, at }, i) =>
       "missingKind" in target && target.missingKind === "in"
         ? [{ at: Date.parse(at), id: item.requestEntryIds[i]! }]
         : [],
     )
     .sort((a, b) => a.at - b.at);
+  if (item.status !== "disputed") return arrivals;
+  const asked =
+    item.workerVersion?.changes.filter(
+      ({ target }) => "missingKind" in target && target.missingKind === "in",
+    ) ?? [];
+  return asked.flatMap(({ at }) => {
+    const same = arrivals.findIndex((row) => row.at === Date.parse(at));
+    return arrivals.splice(Math.max(0, same), 1);
+  });
 }
 
 export function projectCorrectionItems(

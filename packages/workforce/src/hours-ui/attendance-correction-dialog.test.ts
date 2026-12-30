@@ -1466,4 +1466,8 @@ it("keeps the later department visible after removing lunch", async () => {
   const { el } = await mount({ managerDay: { name: "Javier", view, item } });
   await page.getByRole("button", { name: "Remove added shift" }).first().click();
   expect(el.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["deli"]);
+  const sent = watch(el);
+  await fill(el, "attendanceTime0", "19:10");
+  await userEvent.click(save(el));
+  expect(sent[0]?.detail.tipEdits?.[0]?.changes[0]?.departments).toEqual(["deli"]);
 });

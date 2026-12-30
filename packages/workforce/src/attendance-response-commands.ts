@@ -509,17 +509,7 @@ export async function executeAttendanceCommand(
       pendingTime,
     );
     if (date) {
-      const requested =
-        replacementSource?.direction === "worker_request" ||
-        replacementSource?.status === "waiting-worker"
-          ? replacementSource.changes
-          : replacementSource?.workerVersion?.changes;
-      const arrivals = replacementSource
-        ? proposedArrivals(replacementSource).slice(
-            0,
-            requested?.filter((change) => targetOf(change) === "in").length ?? 0,
-          )
-        : [];
+      const arrivals = replacementSource ? proposedArrivals(replacementSource) : [];
       const savedAssignments = await savedTipAssignments(
         tx,
         arrivals.map(({ id }) => id),
@@ -571,7 +561,7 @@ export async function executeAttendanceCommand(
   } else {
     const takingWorkerTime = payload.action === "approve" && item!.direction === "manager_proposal";
     const workerVersion = takingWorkerTime ? item!.workerVersion : undefined;
-    if (takingWorkerTime && !workerVersion)
+    if (takingWorkerTime && (item!.status !== "disputed" || !workerVersion))
       throw new AppError("correction.not_pending", { correctionId: item!.id });
     const previousFound = workerVersion?.itemId
       ? await findItem(tx, workerVersion.itemId, false)

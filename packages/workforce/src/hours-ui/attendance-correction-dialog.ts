@@ -543,6 +543,24 @@ export class AttendanceCorrectionDialog extends LitElement {
         ? changedTimes(this.draft.rows, all)
         : all;
     const { edits, onlyTips } = this.#errors();
+    const item = this.managerDay?.item;
+    if (!onlyTips && item?.status === "waiting-worker" && item.proposedTips) {
+      const starts = this.#baseline!.rows.filter(
+        (r) => r.kind === "in" && "missingKind" in r.target,
+      );
+      starts.forEach((start, i) => {
+        const row = this.draft.rows.find((r) => r.shift === start.shift && r.kind === "in");
+        const at = row && draftChanges([row], this.#zone)?.[0]?.at;
+        const prior = item.proposedTips?.[i];
+        if (
+          at &&
+          at !== start.original.at &&
+          prior?.length &&
+          !edits.some((e) => e.entryId === Date.parse(at))
+        )
+          edits.push({ entryId: Date.parse(at), changes: prior });
+      });
+    }
     if ((this.managerDay || fixDay) && !changes.length && !onlyTips) return;
     const reason = this.draft.reason.trim();
     this.dispatchEvent(

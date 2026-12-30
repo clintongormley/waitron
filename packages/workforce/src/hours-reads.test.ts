@@ -1587,6 +1587,12 @@ it.each(["approval", "adjustment", "split", "earlier", "dispute", "replacement"]
           changes: [
             forgotten.changes[0]!,
             { ...forgotten.changes[1]!, at: "2026-01-05T16:55:00Z" },
+            ...(decision === "dispute"
+              ? forgotten.changes.map((c, i) => ({
+                  ...c,
+                  at: "2026-01-05T0" + (6 + i) + ":00:00Z",
+                }))
+              : []),
           ],
           reason: "Left five minutes earlier",
           ...(decision === "split" && {
@@ -1621,12 +1627,9 @@ it.each(["approval", "adjustment", "split", "earlier", "dispute", "replacement"]
         const day = await f.run((tx) =>
           api.readAttendanceDay(tx, { personId: f.personId, date: forgotten.date, manager: true }),
         );
-        expect(day.items.find((i) => i.id === proposal.commandId)?.proposedTips).toEqual([
-          [{ at: 0, departments: ["bar"] }],
-        ]);
-        expect(day.items.find((i) => i.id === proposal.commandId)?.workerVersion?.itemId).toBe(
-          sent.commandId,
-        );
+        const waiting = day.items.find((i) => i.id === proposal.commandId);
+        expect(waiting?.proposedTips).toEqual([[{ at: 0, departments: ["bar"] }]]);
+        expect(waiting?.workerVersion?.itemId).toBe(sent.commandId);
         const next = await send(
           {
             action: "propose",

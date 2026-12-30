@@ -1205,13 +1205,10 @@ it.each(["accept", "disagree"] as const)("keeps the worker’s earlier %s answer
   const second = await dayEdit([retime(automaticEntryId, "2026-01-05T18:00:00Z")], "Checked", {
     replaces: first.commandId,
   });
-  await send(
-    await command(
-      action === "accept"
-        ? { action, itemId: first.commandId }
-        : { action, itemId: first.commandId, reason: "Left earlier" },
-    ),
-  );
+  const itemId = first.commandId;
+  const response =
+    action === "accept" ? { action, itemId } : { action, itemId, reason: "Left earlier" };
+  await send(await command(response));
   await refused(() => send(second, manager), "attendance.state_changed");
 });
 
@@ -1236,6 +1233,8 @@ it("replacing a request and then a dispute keeps both histories and can settle o
     await send(edit, manager);
     const inbox = await run((tx) => api.readAttendanceInbox(tx, personId));
     expect(inbox.prompts.map((prompt) => prompt.itemId)).toEqual([edit.commandId]);
+    const approve = await command({ action: "approve", itemId: edit.commandId });
+    await refused(() => send(approve, manager), "correction.not_pending");
     await refused(
       async () => send(await command({ action: "approve", itemId: replaces }), manager),
       "correction.not_pending",
