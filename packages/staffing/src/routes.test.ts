@@ -181,31 +181,6 @@ describe("the staff-role routes", () => {
     await answers(await r.send("GET", `/${randomUUID()}/empty-devices`, r.manager), 404);
   });
 
-  it("sets per-person job roles only with schedule.manage and returns a stale-save refusal", async () => {
-    const r = await routed();
-    const role = await r.create("Waiter");
-    const path = `/management-api/staffing/people/${r.ana}/staff-roles`;
-    const body = { staffRoleIds: [role.id], expectedStaffRoleIds: [] };
-    await answers(
-      await r.call("PUT", path, r.supervisor, body),
-      403,
-      refusal("authorization.not_permitted", { permission: "schedule.manage" }),
-    );
-    await answers(await r.call("PUT", path, "", body), 401);
-    await answers(await r.call("PUT", path, r.manager, body), 200, { staffRoleIds: [role.id] });
-    await answers(
-      await r.call("PUT", path, r.manager, body),
-      409,
-      refusal("person.job_roles_changed", {}),
-    );
-    for (const bad of [
-      { staffRoleIds: null, expectedStaffRoleIds: [] },
-      { staffRoleIds: [], expectedStaffRoleIds: "no" },
-    ]) {
-      await answers(await r.call("PUT", path, r.manager, bad), 400);
-    }
-  });
-
   it("creates a role and lists it to a viewer", async () => {
     const r = await routed();
     const response = await r.send("POST", "", r.manager, { name: " Waiter ", colour: "green" });

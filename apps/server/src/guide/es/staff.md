@@ -54,10 +54,10 @@ panel con **¿Has olvidado tu contraseña?**. Waitron le avisa por correo del ca
 la persona conserva el mismo PIN.
 
 Abre **Roles de acceso — lo que puede hacer**, marca los roles necesarios y desmarca los que
-quieras quitar. Pulsa **Guardar roles de acceso**. Los roles bloqueados siguen marcados. Solo
+quieras quitar. Pulsa **Guardar**. Los roles bloqueados siguen marcados. Solo
 puedes dar o quitar un rol si tienes todos sus permisos. Una persona **Sin rol de acceso** puede
 entrar y usar sus páginas personales. Las invitaciones y las contraseñas temporales siguen vigentes
-cuando cambias los roles. Guarda los nombres y datos de contacto por separado.
+cuando cambias los roles.
 
 Para configurar el correo de cuentas, abre [Configuración del correo](email.md#set-up). Si una invitación no llega en unos minutos, revisa el correo no deseado del destinatario y Correo antes de reenviarla. Solo funciona la contraseña temporal más reciente. Waitron limita los reenvíos de invitaciones a uno por minuto.
 
@@ -298,10 +298,9 @@ Los turnos existentes conservan el nombre del rol. Para asignar nuevos turnos, e
 
 ## Roles de personal por persona {#job-roles}
 
-Para incluir a alguien en el cuadrante y en la lista de acceso de los dispositivos que aceptan su rol, abre su editor en **Usuarios**, elige sus **Roles de personal** y pulsa
-**Guardar roles de personal**. Necesitas permiso para gestionar el horario. Estas etiquetas se guardan por
-separado de los datos de la persona. Si alguien las cambia mientras editas, pulsa **Recargar** para
-ver sus roles actuales antes de elegir de nuevo.
+En **Usuarios**, elige los **Roles de personal** al añadir o editar a alguien para incluirlo en el cuadrante y en la lista de acceso de los dispositivos que aceptan su rol. Necesitas permiso para gestionar el horario.
+
+Pulsa **Guardar** una vez para guardar los datos y ambos tipos de roles. Si alguien ha cambiado una lista de roles, **Recargar** sustituye solo esa lista. Revisa los roles y vuelve a guardar.
 
 ## Buscar un perfil de dispositivo {#device-profiles}
 

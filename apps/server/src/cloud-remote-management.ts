@@ -147,7 +147,7 @@ payments/other-card-machines payments/providers/:id/state payments/readers/:id/p
 payments/settings payments/tip-sharing products/:id/course products/:id/editor
 products/availability products/takeaway-vat sections/:id/members/:memberId/folder
 sections/:id/members/:memberId/position session/me/locale session/me/password session/me/pin
-session/me/profile staff/:id staff/:id/access-roles staffing/people/:personId/staff-roles
+session/me/profile staff/:id
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles/:staffRoleId
 staffing/staff-roles/:staffRoleId/holders still-to-do theme-in-use
 themes/:id venue-default-menu venue-defaults venue-details/bank-account

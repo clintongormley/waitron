@@ -237,7 +237,7 @@ it("a Manager with person.admin can invite someone new without person.email", as
   expect(await suite.db.all(sql`select * from tip_members`)).toEqual([]);
 });
 
-it("the membership route cannot demote the last usable Admin", async () => {
+it("a person edit cannot demote the last usable Admin", async () => {
   const f = await fixture("email", "admin");
   await setBuiltInRoleForTest(suite.db, f.manager.id, "admin");
   await suite.db.update(persons).set(withFoldedPersonChanges({ passwordHash: null }));
@@ -246,9 +246,11 @@ it("the membership route cannot demote the last usable Admin", async () => {
     .set(withFoldedPersonChanges({ passwordHash: "target-password" }))
     .where(eq(persons.id, f.target.id));
   const builtIns = await suite.db.select().from(roles);
-  const response = await f.send(`/management-api/staff/${f.target.id}/access-roles`, "PUT", {
-    roleIds: [builtIns.find((role) => role.builtInKey === "manager")!.id],
-    expectedRoleIds: [builtIns.find((role) => role.builtInKey === "admin")!.id],
+  const response = await f.send(`/management-api/staff/${f.target.id}`, "PUT", {
+    accessRoles: {
+      roleIds: [builtIns.find((role) => role.builtInKey === "manager")!.id],
+      expectedRoleIds: [builtIns.find((role) => role.builtInKey === "admin")!.id],
+    },
   });
   expect(await response.json()).toMatchObject({ error: { code: "person.last_admin" } });
   expect(response.status).toBe(409);
@@ -277,12 +279,13 @@ it("lists access roles and saves several memberships independently of details", 
   ]);
   expect(choices[0]!.holderCount).toBe(1);
   const roleIds = choices.slice(0, 2).map((role) => role.id);
-  const response = await f.send(`/management-api/staff/${f.target.id}/access-roles`, "PUT", {
-    roleIds,
-    expectedRoleIds: roleIds.slice(0, 1),
+  const response = await f.send(`/management-api/staff/${f.target.id}`, "PUT", {
+    accessRoles: {
+      roleIds,
+      expectedRoleIds: roleIds.slice(0, 1),
+    },
   });
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ roleIds });
+  expect(response.status).toBe(204);
   const roster = await f.send("/management-api/staff", "GET");
   const target = ((await roster.json()) as { personId: string; roleIds: string[] }[]).find(
     (p) => p.personId === f.target.id,
@@ -294,9 +297,11 @@ it("lists access roles and saves several memberships independently of details", 
 it("membership saves require a fresh sign-in while name-only saves do not", async () => {
   const f = await fixture("email", "waiter", false);
   await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, f.cookie, false));
-  const membership = await f.send(`/management-api/staff/${f.target.id}/access-roles`, "PUT", {
-    roleIds: [],
-    expectedRoleIds: [],
+  const membership = await f.send(`/management-api/staff/${f.target.id}`, "PUT", {
+    accessRoles: {
+      roleIds: [],
+      expectedRoleIds: [],
+    },
   });
   expect(membership.status).toBe(400);
   expect(await membership.json()).toMatchObject({
@@ -320,14 +325,16 @@ it.each([
   ["role.not_found", 404],
   ["person.roles_changed", 409],
   ["role.not_permitted", 403],
-] as const)("membership routes map %s", async (code, status) => {
+] as const)("access role edits map %s", async (code, status) => {
   const f = await fixture("email", "waiter", false);
   const builtIns = await suite.db.select().from(roles);
   const staff = builtIns.find((r) => r.builtInKey === "staff")!.id;
   const admin = builtIns.find((r) => r.builtInKey === "admin")!.id;
-  const response = await f.send(`/management-api/staff/${f.target.id}/access-roles`, "PUT", {
-    roleIds: code === "role.not_found" ? [crypto.randomUUID()] : [admin],
-    expectedRoleIds: code === "person.roles_changed" ? [] : [staff],
+  const response = await f.send(`/management-api/staff/${f.target.id}`, "PUT", {
+    accessRoles: {
+      roleIds: code === "role.not_found" ? [crypto.randomUUID()] : [admin],
+      expectedRoleIds: code === "person.roles_changed" ? [] : [staff],
+    },
   });
   expect(response.status).toBe(status);
   expect(await response.json()).toMatchObject({ error: { code } });
@@ -400,10 +407,12 @@ it.each([
     .select()
     .from(personRoles)
     .where(eq(personRoles.personId, f.target.id));
-  const response = await f.send(`/management-api/staff/${f.target.id}/access-roles`, "PUT", {
-    roleIds: [],
-    expectedRoleIds: [],
-    [field]: value,
+  const response = await f.send(`/management-api/staff/${f.target.id}`, "PUT", {
+    accessRoles: {
+      roleIds: [],
+      expectedRoleIds: [],
+      [field]: value,
+    },
   });
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({

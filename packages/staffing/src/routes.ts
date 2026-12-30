@@ -40,7 +40,6 @@ import {
   listStaffRoles,
   listStaffRolesWithHolderNames,
   profilesLeftEmptyBy,
-  setPersonStaffRoles,
   setStaffRoleHolders,
   updateStaffRole,
   type StaffRoleInput,
@@ -62,7 +61,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "staff_role.name_taken": 409,
   "staff_role.places_required": 400,
   "staff_role.areas_in_use": 409,
-  "person.job_roles_changed": 409,
   "person.not_found": 404,
   "season.not_found": 404,
   "shift.not_found": 404,
@@ -374,27 +372,6 @@ export const STAFFING_ROUTES: ModuleRoutes = {
             setStaffRoleHolders(tx, id, uuidList(body, "personIds"), actor),
           ),
         );
-      }),
-    );
-
-    app.put(`${ROOT}/people/:personId/staff-roles`, (c) =>
-      run(c, log, async () => {
-        const sessionId = requireManagementSession(c);
-        const personId = normaliseUuid(c.req.param("personId"), "PersonId");
-        const body = await readRawJsonBody<unknown>(c);
-        const staffRoleIds = await gated(sessionId, (tx, actor) => {
-          onlyKeys(body, ["staffRoleIds", "expectedStaffRoleIds"]);
-          return setPersonStaffRoles(tx, {
-            personId,
-            actorId: actor.personId,
-            staffRoleIds: uuidList({ staffRoleIds: body.staffRoleIds }, "staffRoleIds"),
-            expectedStaffRoleIds: uuidList(
-              { expectedStaffRoleIds: body.expectedStaffRoleIds },
-              "expectedStaffRoleIds",
-            ),
-          });
-        });
-        return c.json({ staffRoleIds });
       }),
     );
 

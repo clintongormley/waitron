@@ -2512,6 +2512,7 @@ async function bootServer(
       credentialKeyRing: ring,
       tableRemovals,
       paymentsEnabled,
+      staffingEnabled: running.some((module) => module.name === "staffing"),
       invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
       tableCodeCloud: ordersOff
         ? undefined

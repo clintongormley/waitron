@@ -4291,8 +4291,6 @@ describe("dashboard-app", () => {
       history.replaceState(null, "", "/staff");
       const save = deferred<void>();
       const resend = deferred<{ invitationSent: boolean }>();
-      const job = deferred<{ staffRoleIds: string[] }>();
-      const access = deferred<{ roleIds: string[] }>();
       const getMe = vi
         .fn()
         .mockResolvedValue(
@@ -4323,8 +4321,6 @@ describe("dashboard-app", () => {
             holderNames: [],
           },
         ]),
-        setPersonJobRoles: vi.fn(() => job.promise),
-        setPersonAccessRoles: vi.fn(() => access.promise),
       });
       const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
       await flush(el);
@@ -4338,7 +4334,7 @@ describe("dashboard-app", () => {
       await userEvent.click(row()!);
       await expect.poll(() => editor().open).toBe(true);
       expect(location.pathname).toBe("/staff/person/pending");
-      return { el, api, editor, save, resend, job, access, getMe };
+      return { el, api, editor, save, resend, getMe };
     }
 
     it("posts a Users history entry and reopens the editor on Forward", async () => {
@@ -4379,8 +4375,7 @@ describe("dashboard-app", () => {
     it.each(["job", "access"] as const)(
       "keeps the person address during the %s role write",
       async (kind) => {
-        const { el, api, editor, job, access } = await mountUsers();
-        const write = kind === "job" ? api.setPersonJobRoles : api.setPersonAccessRoles;
+        const { el, api, editor, save } = await mountUsers();
         const values = kind === "job" ? ["waiter"] : ["manager", "staff"];
         const field = () =>
           editor().shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
@@ -4389,26 +4384,25 @@ describe("dashboard-app", () => {
         await expect.poll(() => field()?.disabled).toBe(false);
         field()!.dispatchEvent(new CustomEvent("wt-change", { detail: { values } }));
         await editor().updateComplete;
-        await userEvent.click(
-          editor().shadowRoot!.querySelector<HTMLElement>(`[data-test="save-${kind}-roles"]`)!,
+        await userEvent.click(editor().shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!);
+        await expect.poll(() => api.savePerson).toHaveBeenCalledOnce();
+        expect(api.savePerson).toHaveBeenCalledWith(
+          "pending",
+          kind === "job"
+            ? { staffRoles: { staffRoleIds: values, expectedStaffRoleIds: [] } }
+            : { accessRoles: { roleIds: values, expectedRoleIds: people[0]!.roleIds } },
         );
-        await expect.poll(() => write).toHaveBeenCalledOnce();
-        const guard = navigationGuardFor(window)!;
         const restore = vi.spyOn(history, "go");
         try {
           history.back();
           await expect.poll(() => restore).toHaveBeenCalledWith(1);
-          await expect.poll(() => guard.hasPendingNavigation).toBe(false);
           expect(location.pathname).toBe("/staff/person/pending");
           expect(editor().open).toBe(true);
           expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
         } finally {
           restore.mockRestore();
-          job.resolve({ staffRoleIds: values });
-          access.resolve({ roleIds: values });
+          save.resolve();
         }
-        await expect.poll(() => field()?.disabled).toBe(false);
-        history.back();
         await expect.poll(() => location.pathname).toBe("/staff");
         await expect.poll(() => editor().open).toBe(false);
       },

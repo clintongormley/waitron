@@ -50,10 +50,9 @@ till their role allows. They can set their first dashboard password later via **
 Waitron emails them that their password changed, and they keep the same PIN.
 
 Open **Access roles — what they may do**, tick the roles the person needs and untick any you want
-to remove. Press **Save access roles**. Locked roles stay ticked. You can change a role only when
+to remove. Press **Save**. Locked roles stay ticked. You can change a role only when
 you hold all its permissions. A person with **No access role** can still sign in and use their own
-pages. Role changes leave invitations and temporary passwords usable. Save names and contact
-details separately.
+pages. Role changes leave invitations and temporary passwords usable.
 
 To configure account email, open [Email settings](email.md#set-up). If an invitation does not arrive within a few minutes, check the recipient’s junk mail and Email settings before resending. Only the newest temporary password works. Waitron limits invitation resends to one per minute.
 
@@ -284,10 +283,9 @@ Existing shifts keep the role's name. To assign new shifts, choose another role.
 
 ## Staff roles per person {#job-roles}
 
-To put someone on the rota and the sign-in list of devices that take their role, open their editor in **Users**, choose their **Staff roles** and press
-**Save staff roles**. You need permission to manage the schedule. These tags save separately from
-the person's details. If someone changes them while you edit, press **Reload** to see their latest
-roles before choosing again.
+In **Users**, choose **Staff roles** when you add or edit someone to put them on the rota and the sign-in list of devices that accept their role. You need permission to manage the schedule.
+
+Press **Save** once for the person's details and both sets of roles. If someone else changed a role list, **Reload** replaces only that list. Check the roles and save again.
 
 ## Find a device profile {#device-profiles}
 

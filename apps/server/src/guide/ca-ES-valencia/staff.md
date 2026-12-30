@@ -53,10 +53,10 @@ pot iniciar la sessió a qualsevol caixa que el seu rol permeta. Més endavant p
 Waitron li envia un correu per a avisar-la que la contrasenya ha canviat, i conserva el mateix PIN.
 
 Obri **Rols d’accés — què pot fer**, marca els rols que la persona necessita i desmarca els que
-vulgues traure. Prem **Guarda els rols d’accés**. Els rols bloquejats continuen marcats. Només pots
+vulgues traure. Prem **Guarda**. Els rols bloquejats continuen marcats. Només pots
 canviar un rol si tens tots els seus permisos. Una persona **Sense rol d’accés** pot iniciar la
 sessió i usar les seues pàgines personals. Els canvis de rol no invaliden les invitacions ni
-les contrasenyes temporals. Guarda els noms i les dades de contacte per separat.
+les contrasenyes temporals.
 
 Per a configurar el correu dels comptes, obri [Correu electrònic](email.md#set-up). Si una invitació no arriba en uns minuts, revisa el correu brossa del destinatari i Correu electrònic abans de tornar-la a enviar. Només funciona la contrasenya temporal més recent. Waitron permet tornar a enviar una invitació com a màxim un cop per minut.
 
@@ -291,10 +291,9 @@ Els torns existents conserven el nom del rol. Per a assignar torns nous, tria un
 
 ## Rols de personal per persona {#job-roles}
 
-Per a posar algú al quadrant i a la llista d’inici de sessió dels dispositius que admeten el seu rol, obri’n l’editor a **Usuaris**, tria els seus **Rols de personal** i prem
-**Guarda els rols de personal**. Necessites permís per a gestionar l’horari. Estes etiquetes es guarden per separat de
-les dades de la persona. Si algú les canvia mentre edites, prem **Torna a carregar** per a vore’n els
-rols més recents abans de tornar a triar.
+A **Usuaris**, tria els **Rols de personal** quan afiges o edites algú per a incloure’l al quadrant i a la llista d’inici de sessió dels dispositius que admeten el seu rol. Necessites permís per a gestionar l’horari.
+
+Prem **Guarda** una sola vegada per a guardar les dades i els dos tipus de rols. Si algú ha canviat una llista de rols, **Torna a carregar** substituïx només eixa llista. Revisa els rols i torna a guardar.
 
 ## Busca un perfil de dispositiu {#device-profiles}
 

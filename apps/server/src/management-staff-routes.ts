@@ -1,3 +1,4 @@
+import { setPersonStaffRoles } from "@waitron/staffing";
 import { joinTipLists, leaveTipLists } from "@waitron/workforce";
 import { type Transaction, withTransaction } from "@waitron/db";
 import {
@@ -22,8 +23,9 @@ import {
   requireManagementSession,
   readJsonBody,
   requireEnum,
+  requireBodyUuid,
 } from "@waitron/server-kit";
-import { isUuid, AppError, SUPPORTED_LOCALE_CODES } from "@waitron/shared";
+import { normaliseUuid, isUuid, AppError, SUPPORTED_LOCALE_CODES } from "@waitron/shared";
 import type { Hono, Context } from "hono";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { run } from "./management-api-errors.js";
@@ -42,6 +44,33 @@ async function queueInvitationAnswer(
   return { invitationSent: true, delivery: mode === "local_capture" ? "captured" : "queued" };
 }
 
+function roleIds(value: unknown, field: string): string[] {
+  if (!Array.isArray(value)) throw new AppError("management.request_invalid", { field });
+  return value.map((id) => normaliseUuid(requireBodyUuid(id, field), field));
+}
+
+async function saveStaffRoles(
+  tx: Transaction,
+  deps: ManagementApiDeps,
+  managementSessionId: string,
+  personId: string,
+  staffRoleIds: string[],
+  expectedStaffRoleIds: string[],
+): Promise<void> {
+  if (!deps.staffingEnabled)
+    throw new AppError("management.request_invalid", { field: "staffRoles" });
+  const { authorizedBy } = await authorizeManager(tx, {
+    managementSessionId,
+    permission: "schedule.manage",
+  });
+  await setPersonStaffRoles(tx, {
+    personId,
+    actorId: authorizedBy,
+    staffRoleIds,
+    expectedStaffRoleIds,
+  });
+}
+
 function requirePersonId(id: string): string {
   if (!isUuid(id)) throw new AppError("person.not_found", { personId: id });
   return id;
@@ -58,28 +87,6 @@ export function mountManagementStaffRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       return c.json(await listAccessRoles(deps.db, sessionId));
-    }),
-  );
-
-  app.put("/management-api/staff/:id/access-roles", (c) =>
-    run(c, log, async () => {
-      const managementSessionId = requireManagementSession(c);
-      const personId = requirePersonId(c.req.param("id"));
-      const body = await readJsonBody<{ roleIds?: unknown; expectedRoleIds?: unknown }>(c);
-      for (const field of ["roleIds", "expectedRoleIds"] as const) {
-        if (!Array.isArray(body[field]) || body[field].some((id) => typeof id !== "string"))
-          throw new AppError("management.request_invalid", { field });
-      }
-      return c.json(
-        await withTransaction(deps.db, (tx) =>
-          setPersonAccessRoles(tx, {
-            managementSessionId,
-            personId,
-            roleIds: body.roleIds as string[],
-            expectedRoleIds: body.expectedRoleIds as string[],
-          }),
-        ),
-      );
     }),
   );
 
@@ -154,6 +161,7 @@ export function mountManagementStaffRoutes(
         telephone?: string | null;
         roleIds?: unknown;
         tipDepartmentIds?: unknown;
+        staffRoleIds?: unknown;
         email?: string;
       }>(c);
       if (
@@ -184,6 +192,10 @@ export function mountManagementStaffRoutes(
       if (!Array.isArray(tipDepartmentIds) || tipDepartmentIds.some((id) => typeof id !== "string"))
         throw new AppError("management.request_invalid", { field: "tipDepartmentIds" });
 
+      const staffRoleIds = roleIds(
+        body.staffRoleIds === undefined ? [] : body.staffRoleIds,
+        "staffRoleIds",
+      );
       const { created, delivery } = await withTransaction(deps.db, async (tx) => {
         await authorizeManager(tx, { managementSessionId: sessionId, permission: "person.admin" });
         await deps.assertAccountMailPrimary?.();
@@ -197,6 +209,8 @@ export function mountManagementStaffRoutes(
           roleIds: body.roleIds as string[],
           email,
         });
+        if (staffRoleIds.length)
+          await saveStaffRoles(tx, deps, sessionId, created.id, staffRoleIds, []);
         if (tipDepartmentIds.length) {
           await authorizeManager(tx, {
             managementSessionId: sessionId,
@@ -243,7 +257,7 @@ export function mountManagementStaffRoutes(
   app.put("/management-api/staff/:id", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const personId = requirePersonId(c.req.param("id"));
+      const personId = requirePersonId(c.req.param("id")).toLowerCase();
       const body = await readJsonBody<{
         displayName?: unknown;
         firstNames?: unknown;
@@ -252,33 +266,66 @@ export function mountManagementStaffRoutes(
         email?: unknown;
         status?: unknown;
         locale?: unknown;
+        accessRoles?: { roleIds?: unknown; expectedRoleIds?: unknown };
+        staffRoles?: { staffRoleIds?: unknown; expectedStaffRoleIds?: unknown };
       }>(c);
-      for (const field of ["displayName", "firstNames", "lastNames", "email"] as const) {
-        if (typeof body[field] !== "string") {
-          throw new AppError("management.request_invalid", { field });
+      const { accessRoles, staffRoles, ...details } = body;
+      const editDetails =
+        Object.keys(details).length > 0 || (accessRoles === undefined && staffRoles === undefined);
+      if (editDetails) {
+        for (const field of ["displayName", "firstNames", "lastNames", "email"] as const) {
+          if (typeof body[field] !== "string") {
+            throw new AppError("management.request_invalid", { field });
+          }
         }
+        if (body.telephone !== null && typeof body.telephone !== "string") {
+          throw new AppError("management.request_invalid", { field: "telephone" });
+        }
+        if (body.locale !== undefined && body.locale !== null && typeof body.locale !== "string")
+          throw new AppError("management.request_invalid", { field: "locale" });
       }
-      if (body.telephone !== null && typeof body.telephone !== "string") {
-        throw new AppError("management.request_invalid", { field: "telephone" });
-      }
-      if (body.locale !== undefined && body.locale !== null && typeof body.locale !== "string")
-        throw new AppError("management.request_invalid", { field: "locale" });
       const status =
         body.status === undefined
           ? undefined
           : requireEnum(body.status, "status", ["pending", "active", "suspended"]);
       await withTransaction(deps.db, async (tx) => {
-        await updatePersonDetails(tx, {
-          managementSessionId: sessionId,
-          personId,
-          displayName: body.displayName as string,
-          firstNames: body.firstNames as string,
-          lastNames: body.lastNames as string,
-          telephone: body.telephone as string | null,
-          email: body.email as string,
-          status,
-          locale: body.locale as string | null | undefined,
-        });
+        const saveRoles = async () => {
+          // A person may give up schedule.manage in this same edit.
+          if (staffRoles !== undefined)
+            await saveStaffRoles(
+              tx,
+              deps,
+              sessionId,
+              personId,
+              roleIds(staffRoles?.staffRoleIds, "staffRoleIds"),
+              roleIds(staffRoles?.expectedStaffRoleIds, "expectedStaffRoleIds"),
+            );
+          if (accessRoles !== undefined) {
+            await setPersonAccessRoles(tx, {
+              managementSessionId: sessionId,
+              personId,
+              roleIds: roleIds(accessRoles?.roleIds, "roleIds"),
+              expectedRoleIds: roleIds(accessRoles?.expectedRoleIds, "expectedRoleIds"),
+            });
+          }
+        };
+        if (editDetails)
+          await updatePersonDetails(
+            tx,
+            {
+              managementSessionId: sessionId,
+              personId,
+              displayName: body.displayName as string,
+              firstNames: body.firstNames as string,
+              lastNames: body.lastNames as string,
+              telephone: body.telephone as string | null,
+              email: body.email as string,
+              status,
+              locale: body.locale as string | null | undefined,
+            },
+            saveRoles,
+          );
+        else await saveRoles();
         if (status === "suspended") await leaveTipLists(tx, personId);
       });
       return c.body(null, 204);

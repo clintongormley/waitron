@@ -108,7 +108,13 @@ describe("person-form", () => {
     expect(box.values).toEqual(["staff"]);
     expect(await shownRole(el)).toBe(roleName("staff", "es-ES"));
     await fillRequired(el);
+    el.error = "role.not_permitted";
+    await el.updateComplete;
+    const line = () => el.shadowRoot!.querySelector("wt-form-actions")!.error;
+    expect(line()).toBeTruthy();
     await chooseOptions(box, ["staff", "supervisor"]);
+    await el.updateComplete;
+    expect(line()).toBeFalsy();
     const created = new Promise<CustomEvent>((resolve) =>
       el.addEventListener("create-person", (event) => resolve(event as CustomEvent), {
         once: true,

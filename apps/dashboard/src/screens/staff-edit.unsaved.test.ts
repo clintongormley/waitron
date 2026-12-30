@@ -81,6 +81,36 @@ function change(form: HTMLElement, name: string, value: string) {
 function save(form: HTMLElement) {
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
 }
+it("discard restores both role lists and Reload clears the last unsaved choice", async () => {
+  const { app, form } = await mount({
+    listJobRoles: async () => [{ id: "host", name: "Host", holderIds: [] }],
+  });
+  form.canManageSchedule = true;
+  form.viewerAdmin = true;
+  const field = (name: string) =>
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(`[name=${name}]`)!;
+  await expect.poll(() => field("jobRoles")?.disabled).toBe(false);
+  const pick = (name: string, values: string[]) =>
+    field(name).dispatchEvent(new CustomEvent("wt-change", { detail: { values } }));
+  pick("jobRoles", ["host"]);
+  pick("accessRoles", ["staff"]);
+  await form.updateComplete;
+  expect(field("jobRoles").values).toEqual(["host"]);
+  expect(field("accessRoles").values).toEqual(["staff"]);
+  await app.leave.coordinator.request({ reason: "cancel", scopes: [form], proceed() {} });
+  await form.updateComplete;
+  expect(field("jobRoles").values).toEqual([]);
+  expect(field("accessRoles").values).toEqual(["manager"]);
+  const canLeave = () => window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  pick("accessRoles", ["staff"]);
+  expect(canLeave()).toBe(false);
+  form.error = "person.roles_changed";
+  await form.updateComplete;
+  form.shadowRoot!.querySelector<HTMLElement>("[data-test=reload-access-roles]")!.click();
+  await expect.poll(() => field("accessRoles").values).toEqual(["manager"]);
+  expect(canLeave()).toBe(true);
+});
+
 it("staff edit commits the submitted details before a failed list refresh", async () => {
   let reads = 0;
   let dirtyAtRefresh: boolean | undefined;

@@ -171,14 +171,11 @@ export const catalanUsersAndAccessRoles = {
   "person.reload_job_roles": "Torna a carregar",
   "person.job_roles": "Rols de personal",
   "person.job_roles_hint": "Assignen la persona als torns i als dispositius que admeten el rol",
-  "person.save_job_roles": "Desa els rols de personal",
   "person.tips": "Participa en les propines",
   "person.tip_departments": "Participa en les propines de",
   "person.no_department": "Cap departament",
   "person.access_roles": "Rols d’accés — què pot fer",
   "person.no_access_role": NO_ACCESS_ROLE_NAMES["ca-ES"],
-  "person.save_access_roles": "Desa els rols d’accés",
-  "person.reload_access_roles": "Torna a carregar",
   "person.pin": "PIN",
   "person.email_help":
     "A aquesta adreça arriben la invitació al compte i els correus per restablir la contrasenya.",
@@ -300,8 +297,6 @@ export const valencianUsersAndAccessRoles = {
   "staff.email_missing_needs_admin":
     "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per a afegir-ne una et cal permís per a canviar el correu d’altres persones. Iniciar la sessió com a administrador tanca la sessió actual.",
   "person.new": "Afig un usuari",
-  "person.save_job_roles": "Guarda els rols de personal",
-  "person.save_access_roles": "Guarda els rols d’accés",
   "person.email_help":
     "A esta adreça arriben la invitació al compte i els correus per a restablir la contrasenya.",
   "person.email_help_label": "Per a què s’usa el correu electrònic?",

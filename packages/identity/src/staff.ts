@@ -337,6 +337,7 @@ export async function updatePersonDetails(
     status?: "pending" | "active" | "suspended";
     locale?: string | null;
   },
+  saveRoles?: () => Promise<void>,
 ): Promise<void> {
   const { authorizedBy, authority } = await authorizeManager(tx, {
     managementSessionId: input.managementSessionId,
@@ -402,6 +403,8 @@ export async function updatePersonDetails(
   } catch (error) {
     asPersonUniqueViolation(error, { displayName, email });
   }
+  // Role notices need the new address, but the editor's session must still be valid.
+  await saveRoles?.();
   if (becomesSuspended) await deleteSignInRows(tx, person.id);
   if (email !== person.email || status !== person.status)
     await revokePersonAccess(tx, person.id, authorizedBy);

@@ -338,18 +338,19 @@ describe("DashboardApi routes", () => {
     const person = "a0000000-0000-4000-8000-000000000001";
     const supervisor = "a0000000-0000-4000-8000-000000000002";
     const staff = "a0000000-0000-4000-8000-000000000003";
-    const saved = { roleIds: [supervisor] };
-    const fetchImpl = vi.fn().mockResolvedValue(Response.json(saved));
+    const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
     const api = new DashboardApi("", fetchImpl);
-
-    await expect(api.setPersonAccessRoles(person, [supervisor], [staff])).resolves.toEqual(saved);
+    await api.savePerson(person, {
+      accessRoles: { roleIds: [supervisor], expectedRoleIds: [staff] },
+      staffRoles: { staffRoleIds: ["chef"], expectedStaffRoleIds: ["waiter"] },
+    });
     expect(callsOf(fetchImpl)).toEqual([
       [
-        `/management-api/staff/${person}/access-roles`,
+        `/management-api/staff/${person}`,
         "PUT",
         {
-          roleIds: [supervisor],
-          expectedRoleIds: [staff],
+          accessRoles: { roleIds: [supervisor], expectedRoleIds: [staff] },
+          staffRoles: { staffRoleIds: ["chef"], expectedStaffRoleIds: ["waiter"] },
         },
       ],
     ]);

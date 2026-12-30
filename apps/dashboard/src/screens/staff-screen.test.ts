@@ -386,7 +386,7 @@ describe("staff-screen", () => {
     );
   });
 
-  it("keeps saved details when the person leaves the page with access-role edits still open", async () => {
+  it("saves details and access roles together even when the edited name leaves the filtered page", async () => {
     const person = { ...people[0]!, displayName: "Alias", telephone: null };
     const readPage = vi
       .fn()
@@ -412,14 +412,15 @@ describe("staff-screen", () => {
     await vi.waitFor(() =>
       expect(api.savePerson).toHaveBeenCalledWith(
         "p1",
-        expect.objectContaining({ displayName: "Zed" }),
+        expect.objectContaining({
+          displayName: "Zed",
+          accessRoles: { roleIds: ["staff"], expectedRoleIds: ["manager"] },
+        }),
       ),
     );
     await vi.waitFor(async () => expect(await drawn(el)).toEqual([]));
-    expect(edit.open).toBe(true);
-    expect(edit.person?.displayName).toBe("Zed");
-    expect(await nativeDisabled(edit, "save")).toBe(true);
-    expect((roles as HTMLElement & { values: string[] }).values).toEqual(["staff"]);
+    expect(edit.open).toBe(false);
+    expect(api.savePerson).toHaveBeenCalledOnce();
   });
 
   it("keeps a failed row action open for retry and ignores invalid or self-disable requests", async () => {
@@ -763,6 +764,52 @@ describe("staff-screen", () => {
     expect(el.shadowRoot!.querySelector("[data-test=invitation-status]")?.textContent).toContain(
       t("staff.invitation_unconfigured"),
     );
+  });
+
+  it("sends selected staff roles with the invitation only when scheduling is allowed", async () => {
+    const listJobRoles = vi.fn().mockResolvedValue([{ id: "cook", name: "Cook", holderIds: [] }]);
+    const api = stubApi({ listJobRoles });
+    const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+      canAdminister: true,
+      api,
+    });
+    await flush(el);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=add]")!.click();
+    await flush(el);
+    const picker = () => form(el).shadowRoot!.querySelector('wt-combobox[name="jobRoles"]');
+    expect(picker()).toBeNull();
+    expect(listJobRoles).not.toHaveBeenCalled();
+    listJobRoles.mockRejectedValueOnce({ code: "server.internal" });
+    el.canManageSchedule = true;
+    await flush(el);
+    const retry = form(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(retry?.parentElement?.textContent).toContain(t("device_profiles.roles_load_failed"));
+    expect(picker()?.hasAttribute("disabled")).toBe(true);
+    const panel = retry!.closest(".first-read-notice")!;
+    expect(panel.getBoundingClientRect().top - picker()!.getBoundingClientRect().bottom).toBe(16);
+    let resolve!: (roles: unknown[]) => void;
+    listJobRoles.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    retry!.click();
+    await flush(el);
+    await expect.poll(() => form(el).shadowRoot!.querySelector("wt-placeholder")).not.toBeNull();
+    expect(
+      form(el).shadowRoot!.querySelector("wt-placeholder")!.getBoundingClientRect().height,
+    ).toBeGreaterThan(0);
+    resolve([{ id: "cook", name: "Cook", holderIds: [] }]);
+    await flush(el);
+    expect(picker()).not.toBeNull();
+    picker()!.dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["cook"] } }));
+    await createThroughForm(el);
+    await flush(el);
+    expect(api.createPerson).toHaveBeenCalledWith({
+      ...createdThroughForm,
+      staffRoleIds: ["cook"],
+    });
   });
 
   it("forwards the email into createPerson", async () => {
@@ -1224,8 +1271,10 @@ describe("staff-screen — row edit", () => {
       await chooseOptions(roles, ["staff"]);
       savedLocale = "es-ES";
       await saveThroughEdit(el);
-      await vi.waitFor(() => expect(editForm(el).person?.locale).toBe("es-ES"));
-      expect(editForm(el).open).toBe(true);
+      await vi.waitFor(() => expect(editForm(el).open).toBe(false));
+      await vi.waitFor(() => expect(list(el).people[0]?.locale).toBe("es-ES"));
+      await openEdit(el, "p1");
+      expect(editForm(el).person?.locale).toBe("es-ES");
       expect(writes).toHaveLength(1);
       expect(writes[0]).not.toHaveProperty("locale");
       await saveThroughEdit(el, "edit-telephone", "+44 20 7946 0001");

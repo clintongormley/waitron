@@ -787,7 +787,6 @@ describe("job roles on the person editor", () => {
     expect(t("person.job_roles")).toBe(pageName);
     expect(t("device_profiles.roles")).toBe(pageName);
     const inSentence = pageName.toLowerCase();
-    expect(t("person.save_job_roles")).toContain(inSentence);
     expect(codeMessage("person.job_roles_changed")).toContain(inSentence);
     expect(t("device_profiles.err_roles")).toContain(
       locale === "en" ? "staff role" : "rol de personal",
@@ -809,8 +808,6 @@ describe("job roles on the person editor", () => {
     const down = { code: "connection.failed" };
     vi.spyOn(api, "listJobRoles").mockResolvedValueOnce(roles).mockRejectedValue(down);
     vi.spyOn(api, "listAccessRoles").mockResolvedValueOnce([]).mockRejectedValue(down);
-    const jobs = vi.spyOn(api, "setPersonJobRoles").mockRejectedValue(down);
-    const access = vi.spyOn(api, "setPersonAccessRoles").mockRejectedValue(down);
     const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
       open: true,
       person,
@@ -832,28 +829,27 @@ describe("job roles on the person editor", () => {
     await el.updateComplete;
     await expect.poll(() => root.querySelector("[data-first-read-retry]")).not.toBeNull();
     for (const name of ["access", "job"]) {
-      const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "[data-test=save-" + name + "-roles]",
-      )!;
-      expect(button.disabled).toBe(true);
-      button.click();
-      expect.soft(field(name + "Roles").values).toEqual([]);
+      expect(field(name + "Roles").disabled).toBe(true);
+      expect(field(name + "Roles").values).toEqual([]);
     }
-    expect(access).not.toHaveBeenCalled();
-    expect(jobs).not.toHaveBeenCalled();
+    const saved = vi.fn();
+    el.addEventListener("save-person", saved);
+    root
+      .querySelector("[data-test=edit-first-names]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Grace" } }));
+    await el.updateComplete;
+    root.querySelector<HTMLElement>("[data-test=save]")!.click();
+    expect(saved).toHaveBeenCalledOnce();
+    const detail = (saved.mock.calls[0]![0] as CustomEvent).detail;
+    expect(detail).not.toHaveProperty("staffRoles");
+    expect(detail).not.toHaveProperty("accessRoles");
     expect(field("locale").options).toEqual([]);
   });
-  it("saves job roles with the set it read, independently of the person's details", async () => {
-    const calls: { path: string; init: RequestInit }[] = [];
-    const api = new DashboardApi("", async (path, init) => {
-      calls.push({ path: String(path), init: init! });
-      return new Response(
-        JSON.stringify(init?.method === "PUT" ? { staffRoleIds: ["chef"] } : { staffRoles: roles }),
-        { headers: { "content-type": "application/json" } },
-      );
-    });
+  it("saves only changed staff roles even when the stored email is missing", async () => {
+    const api = new DashboardApi();
+    vi.spyOn(api, "listJobRoles").mockResolvedValue(roles);
     const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
-      person,
+      person: { ...person, email: null },
       open: true,
       api,
       canManageSchedule: true,
@@ -868,23 +864,34 @@ describe("job roles on the person editor", () => {
     await el.updateComplete;
     const saveDetails = vi.fn();
     el.addEventListener("save-person", saveDetails);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-job-roles"]')!.click();
-    await vi.waitFor(() => expect(calls.filter((c) => c.init.method === "PUT")).toHaveLength(1));
-    const put = calls.find((c) => c.init.method === "PUT")!;
-    expect(put.path).toBe("/management-api/staffing/people/p1/staff-roles");
-    expect(JSON.parse(String(put.init.body))).toEqual({
-      staffRoleIds: ["chef"],
-      expectedStaffRoleIds: ["waiter"],
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
+    expect(saveDetails).toHaveBeenCalledOnce();
+    const submitted = (saveDetails.mock.calls[0]![0] as CustomEvent).detail;
+    expect(submitted).toEqual({
+      staffRoles: { staffRoleIds: ["chef"], expectedStaffRoleIds: ["waiter"] },
     });
-    expect(saveDetails).not.toHaveBeenCalled();
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-          '[data-test="save-job-roles"]',
-        )!.disabled,
-      ).toBe(true),
-    );
-    expect(el.open).toBe(true);
+    expect(el.closeSaved(submitted)).toBe(true);
+    expect(el.open).toBe(false);
+  });
+
+  it("puts Reload after Cancel for a deleted staff role and returns focus to the heading", async () => {
+    const api = new DashboardApi();
+    vi.spyOn(api, "listJobRoles").mockResolvedValue(roles);
+    const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
+      person,
+      open: true,
+      api,
+      canManageSchedule: true,
+    });
+    const root = el.shadowRoot!;
+    const heading = vi.spyOn(root.querySelector("wt-modal")!, "focusHeading");
+    el.error = "staff_role.not_found";
+    await el.updateComplete;
+    expect(
+      [...root.querySelectorAll("[slot=cancel]")].map((button) => button.getAttribute("data-test")),
+    ).toEqual(["cancel", "reload-job-roles"]);
+    await userEvent.click(page.elementLocator(root.querySelector("[data-test=reload-job-roles]")!));
+    await expect.poll(() => heading.mock.calls.length).toBe(1);
   });
 
   it("keeps the draft after a stale save until Reload is pressed", async () => {
@@ -893,12 +900,7 @@ describe("job roles on the person editor", () => {
     await page.viewport(390, 700);
     setLocale("en-GB");
     let reads = 0;
-    const api = new DashboardApi("", async (_path, init) => {
-      if (init?.method === "PUT")
-        return new Response(
-          JSON.stringify({ error: { code: "person.job_roles_changed", params: {} } }),
-          { status: 409, headers: { "content-type": "application/json" } },
-        );
+    const api = new DashboardApi("", async () => {
       reads++;
       return new Response(
         JSON.stringify({
@@ -920,10 +922,20 @@ describe("job roles on the person editor", () => {
     await vi.waitFor(() => expect(field()?.values).toEqual(["waiter"]));
     await chooseOptions(field(), ["chef"]);
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-job-roles"]')!.click();
+    const first = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      "[data-test=edit-first-names]",
+    )!;
+    first.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Alex" } }));
+    const saved = vi.fn();
+    el.addEventListener("save-person", saved);
+    await el.updateComplete;
+    const save = el.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!;
+    save.click();
+    expect(saved).toHaveBeenCalledOnce();
+    el.error = "person.job_roles_changed";
     const actions = () =>
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
-        '[data-test="job-role-actions"]',
+        "wt-form-actions[slot=footer]",
       )!;
     await vi.waitFor(() =>
       expect(actions().error).toContain("Someone changed this person's staff roles"),
@@ -940,6 +952,7 @@ describe("job roles on the person editor", () => {
       "[data-stage=unreachable] [data-first-read-retry]",
     )!;
     await expect.poll(() => offline.getBoundingClientRect().top).toBeGreaterThan(0);
+    expect(el.shadowRoot!.activeElement).toBe(offline);
     offline.click();
     const retry = () =>
       el.shadowRoot!.querySelector<HTMLElement>('[data-test="job-roles"] [data-first-read-retry]');
@@ -949,6 +962,10 @@ describe("job roles on the person editor", () => {
     retry()!.click();
     await vi.waitFor(() => expect(field().values).toEqual([]));
     expect(actions().error).toBe("");
+    expect(first.value).toBe("Alex");
+    save.click();
+    expect(saved).toHaveBeenCalledTimes(2);
+    expect((saved.mock.calls[1]![0] as CustomEvent).detail).not.toHaveProperty("staffRoles");
   });
 });
 

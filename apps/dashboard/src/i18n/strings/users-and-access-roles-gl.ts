@@ -174,13 +174,10 @@ export const galicianUsersAndAccessRoles = {
   "person.job_roles": "Roles do persoal",
   "person.job_roles_hint":
     "Permiten asignar a persoa ao cadro de quendas e aos dispositivos que admiten eses roles.",
-  "person.save_job_roles": "Garda os roles do persoal",
   "person.tips": "Participa nas propinas",
   "person.tip_departments": "Participa nas propinas de",
   "person.no_department": "Ningún departamento",
   "person.access_roles": "Roles de acceso — que pode facer",
-  "person.save_access_roles": "Garda os roles de acceso",
-  "person.reload_access_roles": "Volve cargar",
   "person.email_help":
     "Neste enderezo recibirá a invitación e os correos para restablecer o contrasinal.",
   "person.email_help_label": "Sobre o enderezo de correo",
