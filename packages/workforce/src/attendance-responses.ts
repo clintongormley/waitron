@@ -1,3 +1,4 @@
+import { requestDay } from "./attendance-comparison.js";
 import type {
   AttendanceCommandPayload,
   AttendanceResponseReceipt,
@@ -227,6 +228,13 @@ export function projectCorrectionItems(
         .sort(compareRecording),
     };
   });
+  const agreed = new Set<string>();
+  for (const item of [...items].reverse()) {
+    const day = `${item.personId}/${requestDay(item)}`;
+    if ((item.status === "approved" && !item.selfApproved) || item.status === "settled")
+      agreed.add(day);
+    if (item.status === "kept" && agreed.has(day)) item.status = "overtaken";
+  }
   const byItemId = new Map(items.map((item) => [item.id, item]));
   const wholeDayItems = new Set(groups.filter((group) => group.fullDay).map((group) => group.id));
   for (const item of items) {

@@ -167,6 +167,19 @@ describe("chosen-day attendance detail", () => {
     expect(el.shadowRoot!.querySelector("[data-item]")?.textContent?.trim()).toBe(expected);
   });
 
+  it("shows a replaced decision as history beside the later agreement", async () => {
+    const view = hoursDay();
+    view.items = [
+      dayRequest({ status: "overtaken", keptByName: "Marta Ruiz", noHours: true }),
+      dayRequest({ id: "next", status: "approved" }),
+    ];
+    const { el } = await mount({ view });
+    expect(
+      el.shadowRoot!.querySelector("[data-item]")?.textContent?.replace(/\s+/g, " "),
+    ).toContain("Marta Ruiz counted no hours. · A newer change replaced this request.");
+    expect(el.shadowRoot!.querySelector('[data-item="next"]')?.textContent).toContain("Approved");
+  });
+
   it("terminal/disputed/proposed history stays visible without manager settlement buttons", async () => {
     const data = hoursDay();
     data.items = [

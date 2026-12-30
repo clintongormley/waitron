@@ -2153,3 +2153,90 @@ it.each([
     expect(await prompts()).toEqual([]);
   },
 );
+
+async function keepMissingShift() {
+  const proposal = await dayEdit(
+    [
+      { target: { missingKind: "in" }, at: "2026-01-05T16:00:00Z", offsetMinutes: 0 },
+      { target: { missingKind: "out" }, at: "2026-01-05T20:00:00Z", offsetMinutes: 0 },
+    ],
+    "Evening shift",
+  );
+  await send(proposal, manager);
+  const itemId = proposal.commandId;
+  await send(await command({ action: "disagree", itemId, reason: "I was off" }));
+  await send(await command({ action: "approve", itemId, keepAsClocked: true }), manager);
+  return itemId;
+}
+
+it.each(["request", "proposal"])(
+  "only a later agreed %s clears a kept disagreement",
+  async (route) => {
+    const kept = await keepMissingShift();
+    const period = { start: "2026-01-05", end: "2026-01-06" };
+    const statuses = async () =>
+      (
+        await run((tx) => api.readTimeRecordWithDayStatuses(tx, { personId, period }, null))
+      ).dayStatuses.map((row) => row.status);
+    const declined = await command(pair());
+    await send(declined);
+    await send(await command({ action: "decline", itemId: declined.commandId }), manager);
+    expect(await statuses()).toEqual(["disputed"]);
+    const request = pair();
+    if (request.action !== "request") throw new Error("expected request");
+    const change =
+      route === "request"
+        ? await command(request)
+        : await dayEdit(request.changes, "Worked earlier");
+    await send(change, route === "request" ? personId : manager);
+    expect(await statuses()).toEqual(["disputed"]);
+    if (route === "request")
+      await send(await command({ action: "approve", itemId: change.commandId }), manager);
+    else await send(await command({ action: "accept", itemId: change.commandId }));
+    expect(await statuses()).toEqual(["approved"]);
+    const day = await workDay();
+    expect(day.items.find((item) => item.id === kept)).toMatchObject({
+      status: "overtaken",
+      keptByName: "Manager",
+    });
+    const out = day.record.entries.find(
+      (e) => e.effective && e.entry.extension?.missingEntryKind === "out",
+    )!;
+    const next = await dayEdit([retime(out.entry.entryId, "2026-01-05T18:00:00Z")], "Stayed later");
+    await send(next, manager);
+    await send(await command({ action: "disagree", itemId: next.commandId, reason: "No" }));
+    expect(await statuses()).toEqual(["disputed"]);
+  },
+);
+
+it.each([false, true])(
+  "keeps a missing evening decided through day end (morning clocked: %s)",
+  async (morning) => {
+    if (morning) {
+      await clock("2026-01-05T09:00:00Z");
+      await clockEnd("2026-01-05T13:00:00Z");
+      await insertDraftShift(suite.db, {
+        personId,
+        startsAt: "2026-01-05T16:00:00Z",
+        endsAt: "2026-01-05T20:00:00Z",
+        startsOffsetMinutes: 0,
+        endsOffsetMinutes: 0,
+      });
+      const versionId = await seedRosterWeek(suite.db, "2026-01-05");
+      await run((tx) => backend.publishRoster(tx, { versionId }));
+    }
+    await run((tx) => api.recordStaffActivity(tx, personId, new Date(tillUseAt)));
+    const recheck = () =>
+      run((tx) => recheckAttendanceDay(tx, { nodeId, personId, attendanceDayId, now }));
+    await recheck();
+    const open = () => run((tx) => listPendingAttendanceQuestions(tx, personId));
+    expect(await open()).toHaveLength(1);
+    await keepMissingShift();
+    expect(await open()).toEqual([]);
+    await recheck();
+    expect(await open()).toEqual([]);
+    expect((await attendanceMailRows(suite.db)).filter((row) => row.status === "pending")).toEqual(
+      [],
+    );
+  },
+);

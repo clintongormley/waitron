@@ -1,3 +1,4 @@
+import { requestDay } from "./attendance-comparison.js";
 import { eq, isNull, and } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import type { AttendanceResponseReceipt, CorrectionItem } from "./attendance-contract.js";
@@ -113,15 +114,16 @@ async function missingShiftQuestion(
   questions: (typeof attendanceQuestions.$inferSelect)[],
   item: CorrectionItem,
 ) {
-  const first = item.changes[0]!;
-  const date = item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
+  const date = requestDay(item);
   const shifts = await readRotaSubjects(tx, questions);
-  const sameDay = questions.flatMap((question) => {
+  const sameDay = questions.filter((question) => {
+    if (isTillUseQuestion(question)) return question.shiftKey.startsWith(`activity:${date}:`);
+
     const shift = shifts.get(rotaShiftIdOf(question.shiftKey) ?? "");
-    return shift &&
+    return (
+      shift &&
       entryDate({ eventAt: shift.startsAt, offsetMinutes: shift.startsOffsetMinutes }) === date
-      ? [{ id: question.id, shift }]
-      : [];
+    );
   });
   if (sameDay.length <= 1) return sameDay[0]?.id;
   const boundaries = item.changes
@@ -130,20 +132,24 @@ async function missingShiftQuestion(
         "missingKind" in target && (target.missingKind === "in" || target.missingKind === "out"),
     )
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  const overlaps = sameDay.filter(({ shift }) =>
-    boundaries.some(({ target, at }, index) => {
-      const finish = boundaries[index + 1];
-      return (
-        "missingKind" in target &&
-        target.missingKind === "in" &&
-        finish &&
-        "missingKind" in finish.target &&
-        finish.target.missingKind === "out" &&
-        Date.parse(at) < Date.parse(shift.endsAt) &&
-        Date.parse(finish.at) > Date.parse(shift.startsAt)
-      );
-    }),
-  );
+  const overlaps = sameDay.filter((question) => {
+    const shift = shifts.get(rotaShiftIdOf(question.shiftKey) ?? "");
+    return (
+      shift &&
+      boundaries.some(({ target, at }, index) => {
+        const finish = boundaries[index + 1];
+        return (
+          "missingKind" in target &&
+          target.missingKind === "in" &&
+          finish &&
+          "missingKind" in finish.target &&
+          finish.target.missingKind === "out" &&
+          Date.parse(at) < Date.parse(shift.endsAt) &&
+          Date.parse(finish.at) > Date.parse(shift.startsAt)
+        );
+      })
+    );
+  });
   return overlaps.length === 1 ? overlaps[0]!.id : undefined;
 }
 
@@ -167,13 +173,18 @@ export async function reconcileAttendanceResponses(
         isNull(attendanceQuestions.canonicalQuestionId),
       ),
     );
-  const missingId = kept?.noHours
-    ? await missingShiftQuestion(
-        tx,
-        questions.filter((q) => q.active && q.resolvedByEntryId === null),
-        kept.item,
-      )
-    : undefined;
+  const missingId =
+    kept &&
+    (kept.noHours ||
+      kept.item.changes.some(
+        ({ target }) => "missingKind" in target && target.missingKind === "in",
+      ))
+      ? await missingShiftQuestion(
+          tx,
+          questions.filter((q) => q.active && q.resolvedByEntryId === null),
+          kept.item,
+        )
+      : undefined;
   for (const question of questions) {
     const answer = answerForQuestion(question, entries, commands, items);
     if (
