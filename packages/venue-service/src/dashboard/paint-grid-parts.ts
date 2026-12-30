@@ -487,12 +487,64 @@ export class CopyChooser {
   }
 }
 
+export const paintPopupStyles = css`
+  ${formMessageStyles}
+  ${popoverVisibilityStyles}
+  .menu,
+  .chooser {
+    position: fixed;
+    box-sizing: border-box;
+    overflow: auto;
+    margin: 0;
+    padding: var(--wt-space-2);
+    ${popupSurfaceStyles}
+    --wt-form-actions-surface: var(--wt-color-surface);
+  }
+  .menu:is(:popover-open, .\\:popover-open),
+  .chooser:is(:popover-open, .\\:popover-open) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-1);
+  }
+  .menu p {
+    margin: 0;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+  .menu wt-button {
+    width: 100%;
+  }
+  .chooser h2 {
+    margin: 0;
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .chooser label {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    min-height: var(--wt-tap-min);
+    cursor: pointer;
+  }
+  .chooser input[type="checkbox"] {
+    accent-color: var(--wt-color-primary);
+  }
+  .chooser .form-message {
+    max-inline-size: calc(var(--wt-space-6) * 10);
+    --wt-form-message-margin: var(--wt-space-3) 0 var(--wt-space-2);
+  }
+  .chooser .actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--wt-space-2);
+  }
+`;
+
 /** The grid's frame: the scroll box with its overflow fade, the column layout, the sticky
  *  headings, the time ruler, the day columns and their hour lines, and the popover menu and
  *  copy chooser. A host may stretch the days to a taller `--paint-grid-fill`. */
 export const paintGridStyles = css`
-  ${formMessageStyles}
-  ${popoverVisibilityStyles}
+  ${paintPopupStyles}
 
   :host {
     display: block;
@@ -627,53 +679,5 @@ export const paintGridStyles = css`
     position: absolute;
     inset-inline: 0;
     border-block-start: 1px solid var(--wt-color-border);
-  }
-  .menu,
-  .chooser {
-    position: fixed;
-    box-sizing: border-box;
-    overflow: auto;
-    margin: 0;
-    padding: var(--wt-space-2);
-    ${popupSurfaceStyles}
-    --wt-form-actions-surface: var(--wt-color-surface);
-  }
-  .menu:is(:popover-open, .\\:popover-open),
-  .chooser:is(:popover-open, .\\:popover-open) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
-  }
-  .menu p {
-    margin: 0;
-    font-size: var(--wt-font-size-sm);
-    color: var(--wt-color-text-muted);
-  }
-  .menu wt-button {
-    width: 100%;
-  }
-  .chooser h2 {
-    margin: 0;
-    font-size: var(--wt-font-size-md);
-    font-weight: var(--wt-font-weight-bold);
-  }
-  .chooser label {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-    min-height: var(--wt-tap-min);
-    cursor: pointer;
-  }
-  .chooser input[type="checkbox"] {
-    accent-color: var(--wt-color-primary);
-  }
-  .chooser .form-message {
-    max-inline-size: calc(var(--wt-space-6) * 10);
-    --wt-form-message-margin: var(--wt-space-3) 0 var(--wt-space-2);
-  }
-  .chooser .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--wt-space-2);
   }
 `;

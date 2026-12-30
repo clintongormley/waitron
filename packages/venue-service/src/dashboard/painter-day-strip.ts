@@ -1,4 +1,4 @@
-import { LitElement, css, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -7,6 +7,7 @@ import { periodColourStyles } from "./period-colour-styles.js";
 
 export interface PainterDay {
   key: string;
+  invalid?: boolean;
   label: string;
   name: string;
   /** Minutes from the business day's start. */
@@ -42,6 +43,10 @@ export class PainterDayStrip extends LitElement {
       wt-choice-tile[selected]::part(button) {
         background: var(--wt-color-row-selected);
       }
+      wt-choice-tile[aria-invalid="true"]::part(button) {
+        border-color: var(--wt-color-danger);
+        box-shadow: inset 0 0 0 1px var(--wt-color-danger);
+      }
       wt-choice-tile::part(label) {
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
@@ -64,8 +69,9 @@ export class PainterDayStrip extends LitElement {
 
   override render() {
     return this.days.map(
-      ({ key, label, name, blocks }) => html`
+      ({ key, label, name, blocks, invalid }) => html`
         <wt-choice-tile
+          aria-invalid=${invalid ? "true" : nothing}
           centered
           check-position="hidden"
           .label=${label}

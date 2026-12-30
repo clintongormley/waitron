@@ -4,6 +4,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { WEEK_DISPLAY_ORDER } from "../hours-types.js";
 import { clockAt } from "../day-paint.js";
+import { columnMenu, type CopyChooser } from "./paint-grid-parts.js";
 import { quarterSteps } from "./paint-grid-add-hours.js";
 import { placeOnDay, zoneOwnHours } from "../zone-own-hours.js";
 import { zoneCaption, type ZoneDay } from "./painter-zone-picker.js";
@@ -29,11 +30,12 @@ export const phoneStyles = css`
   .day-heading {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    margin-block-end: var(--wt-space-2);
     gap: var(--wt-space-1);
   }
   .phone-week h3 {
-    margin: 0 0 var(--wt-space-2);
+    margin: 0;
+    margin-inline-end: auto;
   }
   @media (orientation: landscape) and (width >= 640px) {
     .phone-week {
@@ -48,6 +50,7 @@ function phoneDay(
   department: Department,
   weekday: number,
   zone: boolean,
+  refusedRow?: number,
   edit?: Edit,
 ) {
   const bounds = {
@@ -77,6 +80,7 @@ function phoneDay(
         name: period.name,
         times,
         colour: period.colour,
+        invalid: !zone && day.ranges[refusedRow ?? -1]?.startsAt === hour.startsAt,
         muted: zone,
         open: !zone && edit ? () => edit(hour.startsAt) : undefined,
       });
@@ -88,6 +92,7 @@ function phoneDay(
       rows.push({
         name: shut,
         times,
+        invalid: !!original && day.closures[refusedRow ?? -1] === original,
         striped: true,
         open: edit && original ? () => edit(original.startsAt) : undefined,
       });
@@ -115,6 +120,9 @@ export function phoneWeek(options: {
   days: (department: Department, zone?: string) => ZoneDay[];
   pick: (value: string) => void;
   selected: string;
+  refused?: { column?: string; row?: number };
+  chooser: CopyChooser;
+  clear: () => void;
   edit?: Edit;
   select: (key: string) => void;
 }) {
@@ -129,9 +137,21 @@ export function phoneWeek(options: {
         description: zoneCaption(days(d, zone.id), d.name).text,
       })),
     ]);
-  const week = days(department, zoneId).map((day, i) =>
-    phoneDay(day, department, WEEK_DISPLAY_ORDER[i]!, zoneId !== undefined, options.edit),
-  );
+  const week = days(department, zoneId).map((day, i) => {
+    const weekday = WEEK_DISPLAY_ORDER[i]!;
+    const invalid = options.refused?.column === String(weekday);
+    return {
+      invalid,
+      ...phoneDay(
+        day,
+        department,
+        weekday,
+        zoneId !== undefined,
+        invalid ? options.refused?.row : undefined,
+        options.edit,
+      ),
+    };
+  });
   const day = week.find((d) => d.key === selected)!;
   return html`<div class="phone-week">
     <div class="day-choices">
@@ -157,7 +177,9 @@ export function phoneWeek(options: {
       <div class="day-heading">
         <h3>${day.title}</h3>
         ${day.add ? html`<wt-button variant="secondary" data-test="add-hours" @click=${day.add}>${t(zoneId ? "paint.add_closed" : "paint.add_hours")}</wt-button>` : nothing}
+        ${options.edit ? columnMenu(day.title, { copy: () => void options.chooser.open(selected), clear: options.clear }) : nothing}
       </div>
+      ${options.chooser.render()}
       <painter-day-list .rows=${day.rows}></painter-day-list>
     </div>
   </div>`;

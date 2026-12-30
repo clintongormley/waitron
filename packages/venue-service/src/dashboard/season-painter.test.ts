@@ -1639,3 +1639,105 @@ it("opens the whole zone closure from a clipped phone row and offers Add only on
     await page.viewport(1280, 900);
   }
 });
+
+async function openLunchHours() {
+  const view = await mount();
+  const root = view.painter.shadowRoot!;
+  grid(view.painter)
+    .shadowRoot!.querySelector<HTMLButtonElement>('button[data-starts="13:00"]')!
+    .click();
+  await view.painter.updateComplete;
+  const modal = root.querySelector("wt-modal")!;
+  return { ...view, root, modal, period: modal.querySelector("wt-combobox")! };
+}
+
+it("edits the selected period from hours and hides the pencil for Closed", async () => {
+  const { painter, root, modal, period } = await openLunchHours();
+  period.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "" } }));
+  await painter.updateComplete;
+  expect(modal.querySelector("a")).toBeNull();
+  period.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "p2" } }));
+  await painter.updateComplete;
+  const pencil = modal.querySelector("a");
+  expect(pencil?.getAttribute("aria-label")).toBe("Edit Dinner");
+  pencil!.click();
+  await painter.updateComplete;
+  expect(root.querySelector("period-dialog")?.period?.id).toBe("p2");
+});
+
+it("returns from Add period with the new period and the hours still staged", async () => {
+  const { painter, writes, root, modal, period } = await openLunchHours();
+  modal
+    .querySelector("[name=to]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "18:00" } }));
+  await painter.updateComplete;
+  const action = period.options.find((o) => o.action);
+  expect(action?.label).toBe("Add period…");
+  period.dispatchEvent(new CustomEvent("wt-combobox-action", { detail: { value: action!.value } }));
+  await painter.updateComplete;
+  const editor = root.querySelector("period-dialog")!;
+  await editor.updateComplete;
+  const submit = editor.shadowRoot!.querySelector<HTMLElement>("[data-test=save-period]")!;
+  expect(submit.textContent!.trim()).toBe("Save");
+  for (const [name, value] of [
+    ["name", "Brunch"],
+    ["menuId", "m1"],
+  ])
+    editor
+      .shadowRoot!.querySelector(`[name=${name}]`)!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
+  await editor.updateComplete;
+  submit.click();
+  await expect.poll(() => root.querySelector("period-dialog")).toBeNull();
+  const next = painterModel();
+  const dep = next.departments[0]!;
+  dep.periods = [
+    ...dep.periods,
+    { ...dep.periods[0]!, id: "p-new", name: "Brunch", colour: "blue" },
+  ];
+  painter.model = next;
+  await settle(painter);
+  expect(period.value).toBe("p-new");
+  expect(frame(painter).dirty).toBe(false);
+  chip(painter, "apply-hours")!.click();
+  await settle(painter);
+  expect(grid(painter).days.get("1")).toEqual([slot("p-new", "13:00", "18:00")]);
+  expect(writes.map((w) => w.url)).toEqual([
+    "/management-api/venue-service/departments/d1/menu-periods",
+  ]);
+});
+
+it("copies Monday to a ticked phone day and clears Monday alone", async () => {
+  const { painter, writes } = await mount();
+  try {
+    await page.viewport(390, 844);
+    const root = painter.shadowRoot!;
+    const strip = () => root.querySelector("painter-day-strip");
+    await expect.poll(() => strip()?.days.length).toBe(7);
+    const menu = root.querySelectorAll(".day-heading wt-row-actions wt-button");
+    expect([...menu].map((b) => b.textContent?.trim())).toEqual(["Copy to…", "Clear"]);
+    (menu[0] as HTMLElement).click();
+    await painter.updateComplete;
+    const popup = root.querySelector(".chooser")!;
+    expect(popup.matches(":popover-open")).toBe(true);
+    const copy = popup.querySelectorAll("wt-button")[1]!;
+    expect(copy.disabled).toBe(true);
+    popup.querySelector<HTMLInputElement>("[name=copyTo-2]")!.click();
+    await painter.updateComplete;
+    expect(copy.disabled).toBe(false);
+    copy.click();
+    await painter.updateComplete;
+    expect(strip()!.days[1]!.name).toContain("Lunch 13:00–16:00");
+    (menu[1] as HTMLElement).click();
+    await painter.updateComplete;
+    expect(strip()!.days[0]!.name).toContain("Closed");
+    expect(strip()!.days[1]!.name).toContain("Lunch 13:00–16:00");
+    expect(strip()!.days[2]!.name).toContain("Closed");
+    expect(frame(painter).dirty).toBe(true);
+    expect(writes).toEqual([]);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});

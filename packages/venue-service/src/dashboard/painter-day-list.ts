@@ -6,6 +6,7 @@ import { closedHatch, periodColourStyles } from "./period-colour-styles.js";
 
 export interface PainterDayRow {
   name: string;
+  invalid?: boolean;
   times?: string;
   colour?: CalendarColour;
   muted?: boolean;
@@ -47,6 +48,9 @@ export class PainterDayList extends LitElement {
       button {
         cursor: pointer;
       }
+      [aria-invalid="true"] {
+        box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-danger);
+      }
       button:focus-visible {
         outline: var(--wt-focus-ring);
       }
@@ -71,7 +75,7 @@ export class PainterDayList extends LitElement {
   ];
 
   override render() {
-    return this.rows.map(({ name, times, colour, muted, striped, open }) => {
+    return this.rows.map(({ name, times, colour, muted, striped, open, invalid }) => {
       const content = html`<i
           aria-hidden="true"
           data-colour=${colour ?? nothing}
@@ -80,10 +84,15 @@ export class PainterDayList extends LitElement {
         ><b>${name}</b>${times}`;
       const tone = muted ? "muted" : nothing;
       return open
-        ? html`<button type="button" class=${tone} @click=${open}>
+        ? html`<button
+            type="button"
+            aria-invalid=${invalid ? "true" : nothing}
+            class=${tone}
+            @click=${open}
+          >
             ${content}${rowLinkChevron()}
           </button>`
-        : html`<div class=${tone}>${content}</div>`;
+        : html`<div aria-invalid=${invalid ? "true" : nothing} class=${tone}>${content}</div>`;
     });
   }
 }

@@ -7,8 +7,7 @@ import { paintStretch, deleteBlock, samePaint, type Paint } from "../paint-model
 import { hoursDay, hoursFields } from "./paint-grid-add-hours.js";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
-
-type Period = { id: string; name: string };
+import { periodPencil, type PaintPot } from "./paint-row.js";
 
 export class HoursEdit {
   private draft: Paint;
@@ -50,13 +49,21 @@ export class HoursEdit {
     this.leave.scope.dispose();
   }
 
+  get scopeId() {
+    return this.leave.scope.id;
+  }
+
+  choosePeriod(periodId: string | null) {
+    this.change({ periodId });
+  }
+
   private change(patch: Partial<Paint>) {
     this.draft = { ...this.draft, ...patch };
     this.leave.scope.changed();
     this.host.requestUpdate();
   }
 
-  private preview(day: readonly Paint[], periods: readonly Period[]) {
+  private preview(day: readonly Paint[], periods: readonly PaintPot[]) {
     const span = (p: Paint) => stepSpan(p, this.cutover);
     const [start, end] = span(this.draft);
     const [from, to] = span(this.original);
@@ -88,18 +95,18 @@ export class HoursEdit {
   render(
     label: string,
     day: readonly Paint[],
-    periods: readonly Period[],
+    periods: readonly PaintPot[],
     zone: boolean,
+    addPeriod: () => void,
     apply: (next: Paint[]) => void,
   ) {
+    const selected = periods.find((p) => p.id === this.draft.periodId);
     const index = day.findIndex((p) => samePaint([p], [this.original]));
     const [start, end] = stepSpan(this.draft, this.cutover);
     const error = start >= end ? t("paint.add_range_error") : "";
     const { scope } = this.leave;
     const disabled =
-      !!error ||
-      (!this.adding && !scope.isDirty()) ||
-      (this.draft.periodId !== null && !periods.some((p) => p.id === this.draft.periodId));
+      !!error || (!this.adding && !scope.isDirty()) || (this.draft.periodId !== null && !selected);
     const submit = (remove: boolean) => {
       if ((!this.adding && index < 0) || (!remove && disabled)) return;
       const rest = this.adding ? [...day] : deleteBlock(day, index);
@@ -119,17 +126,21 @@ export class HoursEdit {
       ${
         zone
           ? nothing
-          : html`<wt-combobox
-              name="period"
-              label=${t("paint.add_period")}
-              .options=${[...periods.map((p) => ({ value: p.id, label: p.name })), { value: "", label: t("hours.closed") }]}
-              .value=${this.draft.periodId ?? ""}
-              search="never"
-              show-empty-option
-              preserve-order
-              required
-              @wt-change=${(e: CustomEvent<{ value: string }>) => this.change({ periodId: e.detail.value || null })}
-            ></wt-combobox>`
+          : html`<div class="hours-period">
+              <wt-combobox
+                name="period"
+                label=${t("paint.add_period")}
+                .options=${[...periods.map((p) => ({ value: p.id, label: p.name })), { value: "", label: t("hours.closed") }, { value: "add", label: t("painter.new_period") + "…", action: true }]}
+                .value=${this.draft.periodId ?? ""}
+                search="never"
+                show-empty-option
+                preserve-order
+                required
+                @wt-combobox-action=${addPeriod}
+                @wt-change=${(e: CustomEvent<{ value: string }>) => this.choosePeriod(e.detail.value || null)}
+              ></wt-combobox
+              >${selected?.edit ? periodPencil(selected, selected.edit, false) : nothing}
+            </div>`
       }
       ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
       ${error ? nothing : html`<strong>${this.preview(day, periods)}</strong>`}

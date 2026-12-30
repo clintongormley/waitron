@@ -114,6 +114,12 @@ export const paintRowStyles = css`
     outline: var(--wt-focus-ring);
     outline-offset: var(--wt-focus-offset);
   }
+  .hours-period {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--wt-space-2);
+  }
   .edit {
     text-decoration: none;
     padding-inline: var(--wt-space-2);
@@ -200,7 +206,11 @@ export function paintRow(options: {
   </div>`;
 }
 
-function periodPencil(pot: PaintPot, edit: NonNullable<PaintPot["edit"]>, disabled: boolean) {
+export function periodPencil(
+  pot: PaintPot,
+  edit: NonNullable<PaintPot["edit"]>,
+  disabled: boolean,
+) {
   const label = format("painter.edit_period", { name: pot.name });
   const test = `edit-${pot.id}`;
   const content = html`<span aria-hidden="true">✎</span>`;

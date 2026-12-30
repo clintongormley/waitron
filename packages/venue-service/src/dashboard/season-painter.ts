@@ -12,6 +12,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { WEEK_DISPLAY_ORDER } from "../hours-types.js";
 import {
+  copyDay,
   rebaseDays,
   refill,
   samePaint,
@@ -21,6 +22,7 @@ import {
 } from "../paint-model.js";
 import { seasonLastDay } from "../season-rules.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
+import { CopyChooser, paintPopupStyles } from "./paint-grid-parts.js";
 import { HoursEdit } from "./paint-hours-dialog.js";
 import { addHoursStyles } from "./paint-grid-add-hours.js";
 import type { PaintChange, PaintColumn } from "./paint-grid.js";
@@ -72,6 +74,7 @@ interface Refused {
   message: string;
   owner?: string;
   column?: string;
+  row?: number;
   reason?: string;
 }
 export interface PainterNavigation {
@@ -156,6 +159,7 @@ export class SeasonPainter extends LitElement {
     painterZonePickerStyles,
     seasonStepperStyles,
     phoneStyles,
+    paintPopupStyles,
     addHoursStyles,
     css`
       :host {
@@ -209,8 +213,10 @@ export class SeasonPainter extends LitElement {
     api: () => this.api,
     model: () => this.model,
     readOnly: () => this.readOnly,
+    draftParent: () => this.editing?.scopeId,
     chose: (id) => {
-      this.chosen = id;
+      if (this.editing) this.editing.choosePeriod(id);
+      else this.chosen = id;
     },
   });
   private baseline: Draft = new Map();
@@ -265,6 +271,7 @@ export class SeasonPainter extends LitElement {
     this.editing = undefined;
   }
   override disconnectedCallback() {
+    this.chooser.close(false);
     this.closeHours();
     this.scope?.dispose();
     this.scope = undefined;
@@ -309,6 +316,18 @@ export class SeasonPainter extends LitElement {
         this.navigate();
       }
     }
+    if (
+      this.chooser.from &&
+      (!this.open ||
+        this.readOnly ||
+        this.saving ||
+        !this.phone.matches ||
+        changes.has("departmentId") ||
+        changes.has("zoneId") ||
+        changes.has("seasonId") ||
+        this.selectedDay !== this.chooser.from)
+    )
+      this.chooser.close(false);
     const edit = this.editing;
     if (edit) {
       const owner = this.currentOwner();
@@ -637,9 +656,10 @@ export class SeasonPainter extends LitElement {
       this.refused = { message: conflict };
       return;
     }
-    const match = /^(departments|zones)\.(\d+)(?=\.|$)(?:\.days\.(\d+)(?=\.|$))?/.exec(
-      typeof params?.field === "string" ? params.field : "",
-    );
+    const match =
+      /^(departments|zones)\.(\d+)(?=\.|$)(?:\.days\.(\d+)(?=\.|$)(?:\.(?:slots|ranges)\.(\d+)(?=\.|$))?)?/.exec(
+        typeof params?.field === "string" ? params.field : "",
+      );
     const zoned = match?.[1] === "zones";
     const id = match ? (zoned ? zones : departments)[Number(match[2])] : undefined;
     if (!match || id === undefined) {
@@ -656,9 +676,11 @@ export class SeasonPainter extends LitElement {
           ? format("painter.refused_in", { name, message: reason })
           : format("painter.refused_on", { name, day: weekdayLabel(weekday), message: reason }),
       owner,
+      row: match[4] === undefined ? undefined : Number(match[4]),
       column: weekday === undefined ? undefined : String(weekday),
       reason,
     };
+    if (weekday !== undefined) this.selectedDay = String(weekday);
     this.pick(zoned ? `zone:${id}` : id);
   }
 
@@ -680,6 +702,19 @@ export class SeasonPainter extends LitElement {
       step: (by) => void this.step(by),
     });
   }
+  private readonly chooser = new CopyChooser(this, {
+    columns: () => this.columns(),
+    trigger: () => this.renderRoot.querySelector<HTMLElement>(".day-heading wt-row-actions"),
+    copy: (from, to) => {
+      const owner = this.currentOwner()!;
+      const week = this.draft.get(owner) ?? NOTHING_BY_KEY;
+      const copied = copyDay(week, from, to);
+      for (const key of to) {
+        const day = copied.get(key)!;
+        if (!samePaint(day, week.get(key) ?? [])) this.paint(owner, { key, day });
+      }
+    },
+  });
   private readonly phone = watchPainterPhone(this, true);
   @state() private selectedDay = "1";
   private weekDays(department: Department, id?: string) {
@@ -844,6 +879,9 @@ export class SeasonPainter extends LitElement {
                 days: (owner, id) => this.weekDays(owner, id),
                 pick: (value) => this.pick(value),
                 selected: this.selectedDay,
+                refused: this.refused?.owner === key ? this.refused : undefined,
+                chooser: this.chooser,
+                clear: () => this.paint(key, { key: this.selectedDay, day: [] }),
                 edit:
                   this.readOnly || this.saving
                     ? undefined
@@ -884,8 +922,15 @@ export class SeasonPainter extends LitElement {
                 ></paint-grid>`
         }
       </painter-frame>
-      ${this.editing?.render(weekdayLabel(Number(this.editing.key)), this.draft.get(key)?.get(this.editing.key) ?? [], department.periods, !!zone, (day) => this.paint(key, { key: this.editing!.key, day }))}
-      ${this.periods.render()}`;
+      ${this.editing?.render(
+        weekdayLabel(Number(this.editing.key)),
+        this.draft.get(key)?.get(this.editing.key) ?? [],
+        this.periods.pots(department),
+        !!zone,
+        () => this.periods.open(department),
+        (day) => this.paint(key, { key: this.editing!.key, day }),
+      )}
+      ${this.periods.render(false, this.editing ? t("hours.save") : undefined)}`;
   }
 }
 
