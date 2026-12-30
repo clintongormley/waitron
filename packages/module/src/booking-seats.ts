@@ -291,13 +291,13 @@ export interface CustomerBookings {
     checkLayout: BookingTableOffLayout,
   ): Promise<void>;
   /**
-   * Cancels a booking that is still booked, crediting nothing. Refuses `booking.invalid_transition`
-   * for any other, and `booking.payments_changed` while a payment of it waits. It checks no
-   * permission.
+   * Only a booked party can cancel here. Without a settlement, refuse any waiting payment.
+   * The caller checks permission.
    */
   cancel(
     tx: Transaction,
     id: string,
     core: Pick<BookingAdvanceServices, "refuseWaitingAdvances">,
+    settle?: (saleIds: string[]) => Promise<void>,
   ): Promise<void>;
 }

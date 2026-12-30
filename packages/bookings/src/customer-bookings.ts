@@ -47,16 +47,15 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
   pendingReaderPayment,
   withPayments,
   change: updateBooking,
-  async cancel(tx, id, core) {
+  async cancel(tx, id, core, settle) {
     await advanceStatus(tx, id, ["booked"], "cancelled");
     const links = await tx
       .select({ saleId: bookingAdvances.advanceSaleId })
       .from(bookingAdvances)
       .where(eq(bookingAdvances.bookingId, id))
       .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
-    await core.refuseWaitingAdvances(
-      tx,
-      links.map(({ saleId }) => saleId),
-    );
+    const ids = links.map(({ saleId }) => saleId);
+    if (settle) return settle(ids);
+    await core.refuseWaitingAdvances(tx, ids);
   },
 };

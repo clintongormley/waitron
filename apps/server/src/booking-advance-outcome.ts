@@ -1,4 +1,5 @@
 import "./errors.js";
+import type { AuthzInput } from "@waitron/identity";
 import { correctionTargetFor } from "@waitron/core";
 import { and, eq, inArray, isNull, gt } from "drizzle-orm";
 import {
@@ -40,7 +41,7 @@ import {
   type InvoiceCorrectionEndDeps,
 } from "./invoice-corrections.js";
 import { fingerprint } from "./parties.js";
-import { enqueueRefundDrawer } from "./receipt-print.js";
+import { deviceDrawer, enqueueRefundDrawer } from "./receipt-print.js";
 import { insertRefundReservation, refundPrint } from "./tender-refund-reservation.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { readVenuePrinters } from "./venue-printers.js";
@@ -134,8 +135,15 @@ export async function creditBookingAdvances(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
   cfg: ActingConfig,
-  req: CreditBookingAdvancesRequest,
+  req:
+    | CreditBookingAdvancesRequest
+    | (Omit<CreditBookingAdvancesRequest, "authz"> & {
+        authz: AuthzInput;
+        authorizedBy: string;
+      }),
 ): Promise<CreditedAdvance[]> {
+  const authorizedBy = "authorizedBy" in req ? req.authorizedBy : req.personId;
+  const viaOverride = "override" in req.authz && req.authz.override !== undefined;
   const { left, found } = await bookingBalance(tx, req.saleIds);
   const documents = await refuseUnlessConfirmed(tx, left, req.payments);
   if (left.size === 0 && !found.length) return [];
@@ -162,7 +170,7 @@ export async function creditBookingAdvances(
     );
     const actor = {
       personId: req.personId,
-      authorization: { authorizedBy: req.personId, permission: "sale.rectify", viaOverride: false },
+      authorization: { authorizedBy, permission: "sale.rectify", viaOverride },
     };
     const createdAt = reading.instant.toISOString();
     const ask = { submissionId: row.submissionId };
@@ -228,13 +236,18 @@ export async function creditBookingAdvances(
           manualConfirmed: false,
           ...(outside ? { outside: true } : { drawer: req.place! }),
         }),
-        authorizedBy: req.personId,
+        authorizedBy,
         requestedBy: req.personId,
         createdAt: reading.instant.toISOString(),
       });
       refundId = refund.id;
+      const assigned =
+        !outside && cfg.origin.source === "device"
+          ? (await deviceDrawer(tx, cfg.origin.deviceId)).drawerPrinterId
+          : null;
+      if (assigned && assigned !== req.place) throw new AppError("drawer.assignment_changed", {});
       await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, refund, {
-        ...(!outside ? { drawer: req.place! } : {}),
+        ...(!outside && !assigned ? { drawer: req.place! } : {}),
         ...(!drawerOpened
           ? {
               openDrawer: (done, printers) =>
@@ -244,8 +257,8 @@ export async function creditBookingAdvances(
                   done.id,
                   req.personId,
                   {
-                    authorizedBy: req.personId,
-                    viaOverride: false,
+                    authorizedBy,
+                    viaOverride,
                   },
                   printers,
                 ),

@@ -1,5 +1,6 @@
 import { requireTaxpayerDomicile } from "@waitron/core";
-import { readReaderRequest, bookingAdvances } from "@waitron/bookings";
+import { creditBookingAdvances } from "./booking-advance-outcome.js";
+import { readBookingSettlement, readReaderRequest, bookingAdvances } from "@waitron/bookings";
 import { findPaymentByBillPayment } from "@waitron/payments";
 import { eq } from "drizzle-orm";
 import { prepareIssueClock } from "@waitron/fiscal";
@@ -118,16 +119,37 @@ export function mountTillBookingApi(
     const id = bookingId(c);
     const body = await readJsonBody<Body>(c);
     const change = action === "change" ? parseChange(body) : undefined;
+    const settlement =
+      action === "cancel" && (body.payments !== undefined || body.deposit !== undefined)
+        ? readBookingSettlement(body)
+        : undefined;
+    if (settlement?.deposit) await assertRequestDevice(deps, c, session);
     await authorized(
       session,
       id,
       body,
-      async (tx, { seat }, current) => {
-        if (!change) return seat.cancel(tx, id, core);
+      async (tx, { seat }, current, authorizedBy, override) => {
+        if (!change) {
+          if (!settlement?.deposit) return seat.cancel(tx, id, core);
+          if (settlement.place && settlement.place !== "outside_waitron") {
+            assertTakesTender(current.device, "cash");
+            assertProfileAction(current.device, "open-cash-drawer");
+          }
+          return seat.cancel(tx, id, core, async (saleIds) => {
+            await creditBookingAdvances(tx, { ...deps, log }, requestCfg(deps.cfg, current), {
+              ...settlement,
+              saleIds,
+              outcome: settlement.deposit === "keep" ? "kept" : "given_back",
+              personId: current.personId,
+              authorizedBy,
+              authz: { sessionId: current.sessionId, override },
+            });
+          });
+        }
         if (change.tableId) await checkZones(tx, current, [{ tableId: change.tableId }]);
         return seat.change(tx, id, change, bookingTableOffLayout);
       },
-      action === "cancel" && body.deposit === "give_back",
+      settlement?.deposit,
     );
     return c.body(null, 204);
   }
@@ -139,31 +161,34 @@ export function mountTillBookingApi(
       tx: Transaction,
       target: Awaited<ReturnType<typeof found>>,
       current: Session,
+      authorizedBy: string,
+      override: ReturnType<typeof withCheck>,
     ) => Promise<T>,
-    refund = false,
+    settlement?: "keep" | "give_back",
   ) {
     const override = parseOverrideField(body.override);
     const authz = { sessionId: session.sessionId, permission: "booking.manage" };
     const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-    const toCheck = await overrideToCheck(deps.db, authz, override, refund);
+    const toCheck = await overrideToCheck(deps.db, authz, override, !!settlement);
     return withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
-      withTransaction(deps.db, async (tx) => {
+      (settlement ? core.withIssuance : withTransaction)(deps.db, async (tx) => {
         const current = await recheckFireSession(tx, session);
         const target = await found(tx, current, id);
         const credential = withCheck(override, checked);
         const { authorizedBy: personId } =
-          refund && credential
+          settlement && credential
             ? await authorizeByPin(
                 tx,
                 { permission: authz.permission, override: credential },
                 attempts,
               )
             : await authorize(tx, { ...authz, override: credential }, attempts);
-        if (refund) {
+        if (settlement) {
           await authorizeApproval(tx, { personId, permission: "sale.rectify" });
-          await authorizeApproval(tx, { personId, permission: "sale.refund" });
+          if (settlement === "give_back")
+            await authorizeApproval(tx, { personId, permission: "sale.refund" });
         }
-        return write(tx, target, current);
+        return write(tx, target, current, personId, credential);
       }),
     );
   }
