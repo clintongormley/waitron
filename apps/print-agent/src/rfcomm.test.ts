@@ -1,9 +1,10 @@
+import { ChildProcess } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type PrinterTarget, PrintSendError, printSendFailureCode } from "@waitron/print-agent";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { RfcommTransport } from "./rfcomm.js";
 
 const ADDRESS = "5A:4A:45:D4:FB:BB";
@@ -242,13 +243,16 @@ describe("RfcommTransport", () => {
     expect(await readFile(join(out, "sdp-args"), "utf8")).toBe(`search --bdaddr ${ADDRESS} SP\n`);
   });
 
-  it("uses channel 1 when sdptool is missing", async () => {
-    await new RfcommTransport({ python: stub, sdptool: join(bin, "absent") }).send(
-      target(),
-      new Uint8Array([65]),
-    );
-    expect((await argv())[2]).toBe("1");
-  });
+  it.each(["absent", "python3/below-a-file"])(
+    "uses channel 1 when sdptool at %s cannot be started",
+    async (name) => {
+      await new RfcommTransport({ python: stub, sdptool: join(bin, name) }).send(
+        target(),
+        new Uint8Array([65]),
+      );
+      expect((await argv())[2]).toBe("1");
+    },
+  );
 
   it("hands the script, address, channel and timeout in seconds to the interpreter, and the job's bytes on its standard input", async () => {
     const bytes = new Uint8Array([0x1b, 0x40, 0x00, 0x0a, 0xff, 0x41]);
@@ -312,11 +316,41 @@ describe("RfcommTransport", () => {
     ).rejects.toThrow(new Error(`bluetooth printer p1: ${ERRNO_97}`));
   });
 
-  it("rejects, naming the interpreter, when it cannot be started", async () => {
-    const missing = join(bin, "no-such-python");
+  it.each([
+    ["no-such-python", /ENOENT/],
+    ["python3/below-a-file", /ENOTDIR/],
+  ])("rejects, naming the interpreter, when %s cannot be started", async (name, reason) => {
+    const missing = join(bin, name);
     const sent = new RfcommTransport({ python: missing }).send(target(), new Uint8Array([0x41]));
     await expect(sent).rejects.toThrow(`bluetooth printer p1: could not run ${missing}`);
-    await expect(sent).rejects.toThrow(/ENOENT/);
+    await expect(sent).rejects.toThrow(reason);
+    expect(await sent.catch(printSendFailureCode)).toBe("print_job.could_not_connect");
+  });
+
+  it("stays uncertain when a helper that has the bytes cannot be killed", async () => {
+    process.env.WT_RFCOMM_HANG = "1";
+    const kill = vi.spyOn(ChildProcess.prototype, "kill").mockImplementation(function (
+      this: ChildProcess,
+    ) {
+      this.emit(
+        "error",
+        Object.assign(new Error("kill EPERM"), { code: "EPERM", syscall: "kill" }),
+      );
+      return false;
+    });
+    try {
+      const transport = new RfcommTransport({ python: stub, timeoutMs: 200, graceMs: 200 });
+      const sent = transport.send(target(), new Uint8Array([65]));
+      await expect(sent).rejects.toThrow(
+        new Error("bluetooth printer p1: the Bluetooth helper could not be stopped: kill EPERM"),
+      );
+      expect(await sent.catch(printSendFailureCode)).toBe("print_job.delivery_failed");
+      expect(await readFile(join(out, "stdin"), "utf8")).toBe("A");
+    } finally {
+      const [helper] = kill.mock.contexts as ChildProcess[];
+      kill.mockRestore();
+      helper?.kill("SIGKILL");
+    }
   });
 
   it("kills a helper past twice the timeout plus the grace period and forgets its channel", async () => {
