@@ -17,6 +17,7 @@ import { t, tf } from "./strings.js";
 @customElement("rota-by-person")
 export class RotaByPerson extends LitElement {
   static override styles = RotaByArea.styles;
+  @property() today = "";
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
   @property({ type: Boolean }) editable = false;
@@ -41,7 +42,7 @@ export class RotaByPerson extends LitElement {
         <thead>
           <tr>
             <th scope="col">${t("staffing.shift.personId")}</th>
-            ${this.week.days.map((d) => dayHead(this.week, { kind: "everyone" }, d.businessDay))}
+            ${this.week.days.map((d) => dayHead(this.week, { kind: "everyone" }, d.businessDay, this.today))}
           </tr>
         </thead>
         <tbody>

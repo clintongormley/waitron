@@ -61,6 +61,29 @@ async function everyone(el: View) {
 }
 
 describe("the Rota by area", () => {
+  it("marks today and names a closed special day even with a painted slot", async () => {
+    const read = rotaWeek();
+    read.days[4]!.specialDay = { id: "fest", name: "Festival" };
+    read.days[4]!.hasHours = false;
+    const el = await mount(rotaApi(async () => read).api);
+    Object.assign(el, { today: "2026-12-04" });
+    await el.updateComplete;
+    await area(el).updateComplete;
+    const head = area(el).shadowRoot!.querySelector('[data-day-head="2026-12-04"]')!;
+    expect(normal(head.textContent!)).toContain("Festival");
+    expect(head.textContent).toContain("Closed");
+    expect(head.textContent).not.toContain("unfilled");
+    expect(head.querySelector("[aria-current=date]")?.textContent).toContain("Today");
+  });
+  it("keeps card text legible and gives shifts a full tap target", async () => {
+    const root = area(await mount()).shadowRoot!;
+    expect(
+      Math.min(...[...root.querySelectorAll(".card")].map((c) => c.getBoundingClientRect().height)),
+    ).toBeGreaterThanOrEqual(44);
+    expect(
+      parseFloat(getComputedStyle(root.querySelector(".card small")!).fontSize),
+    ).toBeGreaterThanOrEqual(12);
+  });
   it("draws staff roles by name and every slot state, overflow, closed days and week hours", async () => {
     const el = await mount();
     const r = area(el).shadowRoot!;
@@ -141,7 +164,7 @@ describe("the Rota by area", () => {
     expect(getComputedStyle(slot).borderTopStyle).toBe("dashed");
     expect(getComputedStyle(slot).borderInlineStartStyle).toBe("dashed");
   });
-  it("the empty part of a cell shows + Add shift on hover or focus and opens the editor with the day, area and staff role", async () => {
+  it("the empty part of a cell always shows + Add shift and opens the editor with the day, area and staff role", async () => {
     const el = await mount();
     const r = area(el).shadowRoot!;
     const row = [...r.querySelectorAll("tbody tr")].find(
@@ -151,7 +174,7 @@ describe("the Rota by area", () => {
     const add = cell.querySelector<HTMLElement>("[data-test=cell-add]")!;
     expect(normal(add.textContent!)).toBe("+ Add shift");
     expect(add.getAttribute("aria-label")).toBe("Add shift: Sous chef, Fri 4 Dec");
-    expect(getComputedStyle(add).opacity).toBe("0");
+    expect(getComputedStyle(add).opacity).toBe("1");
     const box = add.getBoundingClientRect(),
       td = cell.getBoundingClientRect(),
       slot = cell.querySelector("[data-slot=empty]")!.getBoundingClientRect();
@@ -162,7 +185,7 @@ describe("the Rota by area", () => {
     await userEvent.hover(add);
     expect(getComputedStyle(add).opacity).toBe("1");
     await userEvent.unhover(add);
-    expect(getComputedStyle(add).opacity).toBe("0");
+    expect(getComputedStyle(add).opacity).toBe("1");
     cell.querySelector<HTMLElement>("[data-slot=empty]")!.focus();
     await userEvent.tab();
     expect(r.activeElement).toBe(add);
@@ -268,6 +291,9 @@ describe("the Rota by area", () => {
       }).api,
     );
     expect(area(el).shadowRoot!.querySelector("button[data-slot], a[data-slot]")).toBeNull();
+    expect(area(el).shadowRoot!.querySelector("[data-slot=empty]")!.textContent).toContain(
+      "Unfilled",
+    );
     expect(el.shadowRoot!.textContent).toContain("Published");
   });
   it("keeps the new week's snapshot when an older read answers late", async () => {
@@ -629,15 +655,15 @@ describe("the Rota's bar", () => {
     expect(normal(labour.textContent!)).toBe("⚠ 1 labour warning");
     expect(getComputedStyle(labour).color).toBe(tokenColour("--wt-color-danger"));
   });
-  it("with no labour rules the note takes the labour count's place, after the counts", async () => {
+  it("shows only staffing counts without labour rules", async () => {
     await useViewport(1280, 900);
     const el = await mount(withWarnings(undefined, null).api);
-    await vi.waitFor(() => expect(q(el, "[data-test=no-rules]")).toBeTruthy());
+    await vi.waitFor(() => expect(counts(el)).toHaveLength(3));
     expect(q(el, "[data-test=labour-count]")).toBeNull();
     expect(normal(q(el, "[data-test=bar]")!.textContent!)).toContain(
-      "1 unfilled · 1 partly uncovered · 1 not needed · No labour rules to check against",
+      "1 unfilled · 1 partly uncovered · 1 not needed",
     );
-    expect(box(q(el, "[data-test=no-rules]")!).left).toBeGreaterThan(box(counts(el).at(-1)!).left);
+    expect(q(el, "[data-test=bar]")!.textContent).not.toContain("No labour rules");
   });
   it("keeps Publish disabled until there is a shift in an unpublished week", async () => {
     for (const version of [null, { id: "draft", status: "draft", changedSincePublished: false }]) {
@@ -794,7 +820,7 @@ describe("the Rota's bar", () => {
   it("a ' · ' in the bar sits on the line of the words after it, at every width, in English and Spanish", async () => {
     await useViewport(1280, 900);
     const el = await mount(withWarnings(undefined, null).api);
-    await vi.waitFor(() => expect(q(el, "[data-test=no-rules]")).toBeTruthy());
+    await vi.waitFor(() => expect(counts(el)).toHaveLength(3));
     const frame = frames[0]!;
     const charBox = (node: Text, at: number) => {
       const range = document.createRange();
@@ -1541,6 +1567,20 @@ describe("the Rota on a phone", () => {
     await useViewport(390, 844);
     return mount(client, "390px", params);
   }
+  it("offers Add shift on the selected area day even without slots", async () => {
+    const el = await phone();
+    await userEvent.click(strip(el)[0]!);
+    const add = day(el).shadowRoot!.querySelector<HTMLButtonElement>(".add");
+    expect(add).toBeTruthy();
+    expect(add!.textContent).toContain("+ Add shift");
+    await userEvent.click(add!);
+    const dialog = q<LitElement & { open: boolean; businessDay: string; area: string }>(
+      el,
+      "rota-shift-dialog",
+    )!;
+    await vi.waitFor(() => expect(dialog.open).toBe(true));
+    expect([dialog.businessDay, dialog.area]).toEqual(["2026-11-30", "station:kitchen"]);
+  });
   it("below 560 px it draws one day: the strip, Show, the bar's words, the day, and the action at the foot", async () => {
     const el = (await phone()) as View & { canOpenStaffing: boolean };
     el.canOpenStaffing = true;

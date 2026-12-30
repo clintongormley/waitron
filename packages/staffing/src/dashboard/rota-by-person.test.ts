@@ -364,12 +364,12 @@ it("names its scrolling grid Everyone", async () => {
 
 describe("filling the rota from Everyone", () => {
   const normal = (s: string) => s.replace(/\s+/g, " ").trim();
-  it("the empty part of a day shows + Add shift on hover or focus, named with the person and day", async () => {
+  it("the empty part of a day always shows + Add shift, named with the person and day", async () => {
     const { root } = await mount();
     const add = dayAdd(root, "marc", "2026-12-04");
     expect(normal(add.textContent!)).toBe("+ Add shift");
     expect(add.getAttribute("aria-label")).toBe("Add shift: Marc, Fri 4 Dec");
-    expect(getComputedStyle(add).opacity).toBe("0");
+    expect(getComputedStyle(add).opacity).toBe("1");
     await userEvent.hover(add);
     expect(getComputedStyle(add).opacity).toBe("1");
     const cell = root.querySelector('[data-person=ana] [data-day="2026-12-01"]')!;

@@ -1,3 +1,4 @@
+import { todayStyles } from "./rota-today.js";
 import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import {
@@ -56,6 +57,7 @@ function sameSpecialDay(day: Day, neighbour: Day | undefined): boolean {
 export class StaffingMonthView extends LitElement {
   static override styles = [
     baseStyles,
+    todayStyles,
     seasonTintStyles,
     firstReadNoticeStyles,
     periodStepperStyles,
@@ -179,13 +181,6 @@ export class StaffingMonthView extends LitElement {
       }
       .date {
         font-weight: var(--wt-font-weight-bold);
-      }
-      .today {
-        padding: 0 var(--wt-space-1);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-        white-space: nowrap;
       }
       .special {
         font-weight: var(--wt-font-weight-bold);
@@ -629,7 +624,7 @@ export class StaffingMonthView extends LitElement {
     }: { stop: boolean; joinsPrevious: boolean; joinsNext: boolean },
   ) {
     const isToday = day.date === today;
-    const shown = this.#shown(day, chosen, names);
+    const shown = day.closedAllDay ? [] : this.#shown(day, chosen, names);
     const around = formatCalendarCellParts(day.date, currentLocale(), false);
     const body = this.#dayBody(day, isToday, shown, largest, around);
     return html`<td

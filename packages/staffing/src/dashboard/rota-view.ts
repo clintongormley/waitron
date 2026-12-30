@@ -135,9 +135,6 @@ export class RotaView extends LitElement {
       .joined {
         white-space: nowrap;
       }
-      .joined.note {
-        white-space: normal;
-      }
       .count {
         min-block-size: var(--wt-tap-min);
         padding: 0;
@@ -793,13 +790,7 @@ export class RotaView extends LitElement {
     if (grid.focusTarget(next)) this.#stepped[kind] = next;
   }
   #labour() {
-    if (!this.warnings) return nothing;
-    if (this.warnings.ruleset === null)
-      return html`<span class="joined note"
-        ><span aria-hidden="true">·</span>&nbsp;<span role="status" data-test="no-rules"
-          >${t("staffing.rota.no_rules")}</span
-        ></span
-      >`;
+    if (!this.warnings?.ruleset) return nothing;
     const count = this.warnings.breaches.length;
     return html`<span class="labour" role="status" data-test="labour-count"
       ><span aria-hidden="true">⚠</span>
@@ -932,9 +923,13 @@ export class RotaView extends LitElement {
     const breaches = this.warnings?.breaches ?? NO_BREACHES;
     if (this.narrow)
       return html`<rota-day
+        .today=${this.today}
         .week=${read}
         .show=${show}
         .businessDay=${this.day}
+        @add-shift=${() => {
+          if (show.kind === "area") this.editor = { businessDay: this.day, area: show.area };
+        }}
         .breaches=${breaches}
         .editable=${editable}
         .canAdd=${read.areas.length > 0}
@@ -945,6 +940,7 @@ export class RotaView extends LitElement {
       ></rota-day>`;
     if (show.kind === "everyone")
       return html`<rota-by-person
+        .today=${this.today}
         .week=${read}
         .canAdd=${read.areas.length > 0}
         .breaches=${breaches}
@@ -955,6 +951,7 @@ export class RotaView extends LitElement {
     if (rotaModel(read, show).roles.length === 0 && !read.days.some((d) => d.notInSlot.length > 0))
       return nothing;
     return html`<rota-by-area
+      .today=${this.today}
       .week=${read}
       .breaches=${breaches}
       .show=${show}

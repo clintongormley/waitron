@@ -177,6 +177,12 @@ describe("the Staffing view's month", () => {
     expect(cell(el, "2026-12-03").querySelector("[aria-current]")).toBeNull();
   });
 
+  it("omits painted staffing counts when closed all day", async () => {
+    const model = staffingMonth("2026-12");
+    model.days.find((d) => d.date === "2026-12-01")!.closedAllDay = true;
+    const { el } = await mount({ api: fakeApi(async () => model).api });
+    expect(lines(el, "2026-12-01")).toEqual([]);
+  });
   it("says a day closed all day is closed, and draws no lines on a day with no paint", async () => {
     const { el } = await mount();
     expect(cell(el, "2026-12-07").querySelector("[data-test=closed]")!.textContent).toBe("Closed");

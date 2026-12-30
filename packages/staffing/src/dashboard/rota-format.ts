@@ -1,4 +1,4 @@
-import { formatTimeRange } from "@waitron/shared";
+import { formatDayLength, formatTimeRange } from "@waitron/shared";
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import type { RotaWeek } from "../staffing-types.js";
 import { tf } from "./strings.js";
@@ -17,11 +17,13 @@ export function minuteTime(minute: number, cutover: string): string {
   return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 }
 export function hours(person: RotaWeek["people"][number]): string {
-  return tf(
-    person.contractedMinutes === null ? "staffing.rota.hours_no_contract" : "staffing.rota.hours",
-    {
-      planned: String(person.plannedMinutes / 60),
-      contract: String((person.contractedMinutes ?? 0) / 60),
-    },
-  );
+  const { plannedMinutes, contractedMinutes } = person;
+  if (contractedMinutes === null) return formatDayLength(plannedMinutes);
+  return tf("staffing.rota.hours", {
+    planned:
+      plannedMinutes % 60 || contractedMinutes % 60
+        ? formatDayLength(plannedMinutes)
+        : String(plannedMinutes / 60),
+    contract: formatDayLength(contractedMinutes),
+  });
 }

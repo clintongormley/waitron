@@ -1,5 +1,5 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { formatTimeRange } from "@waitron/shared";
+import { formatDayLength, formatTimeRange } from "@waitron/shared";
 import type { WorkTimeRuleset } from "@waitron/workforce/roster-validation";
 import { candidateWarnings, breachText, rosterBaseline } from "./rota-warnings.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -145,9 +145,7 @@ export class SlotPicker extends LitElement {
       <p class="title" data-test="picker-title" aria-hidden="true">
         ${slotHeading(this.week, this.pickedSlot)}
       </p>
-      <p class="sub" data-test="picker-sub">
-        ${tf("staffing.rota.picker_sub", { area: area.name })}
-      </p>
+      <p class="sub" data-test="picker-sub">${area.name}</p>
       ${!holders.length ? emptyReadMessage(t("staffing.rota.no_holders")) : nothing}
       ${people.map((p) => {
         const status = this.#status(p.personId, start, end);
@@ -172,7 +170,7 @@ export class SlotPicker extends LitElement {
           >${
             p.contractedMinutes !== null && p.plannedMinutes + length > p.contractedMinutes
               ? html`<small class="over" data-test="would-go-over"
-                  >${tf("staffing.rota.would_go_over", { contract: String(p.contractedMinutes / 60) })}</small
+                  >${tf("staffing.rota.would_go_over", { contract: formatDayLength(p.contractedMinutes) })}</small
                 >`
               : nothing
           }

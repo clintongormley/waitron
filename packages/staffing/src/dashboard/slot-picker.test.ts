@@ -158,7 +158,7 @@ describe("the slot picker", () => {
     await el.updateComplete;
     expect(
       r.querySelector("[data-person=laia] [data-test=would-go-over]")!.textContent!.trim(),
-    ).toBe(tf("staffing.rota.would_go_over", { contract: "40" }, "es"));
+    ).toBe(tf("staffing.rota.would_go_over", { contract: "40 h" }, "es"));
   });
   it("counts a night slot across the autumn clock change as the nine hours it lasts", async () => {
     const el = await mount();
@@ -183,17 +183,43 @@ describe("the slot picker", () => {
     expect(el.shadowRoot!.querySelector("[data-person=laia]")!.textContent).toContain("33 / 40 h");
     expect(el.shadowRoot!.querySelector("[data-person=laia] [data-test=would-go-over]")).toBeNull();
   });
-  it("names the area and says holders come first under its heading", async () => {
+  it("names just the area and shows hours and minutes", async () => {
     const el = await mount();
     expect(el.shadowRoot!.querySelector("[data-test=picker-sub]")!.textContent!.trim()).toBe(
-      "Kitchen · holders of the staff role first",
+      "Kitchen",
     );
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=picker-sub]")!.textContent!.trim()).toBe(
-      tf("staffing.rota.picker_sub", { area: "Kitchen" }, "es"),
+      "Kitchen",
     );
+  });
+  it("shows a part hour in minutes", async () => {
+    const el = await mount();
+    el.week.people.find((p) => p.personId === "marc")!.plannedMinutes = 990;
+    setLocale("es");
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-person=marc]")!.textContent).toContain(
+      "16 h 30 min / 40 h",
+    );
+    const marc = el.week.people.find((p) => p.personId === "marc")!;
+    marc.contractedMinutes = null;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-person=marc] small")!.textContent!.trim()).toMatch(
+      /16 h 30 min$/,
+    );
+    marc.contractedMinutes = 1200 + 15;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-person=marc]")!.textContent).toContain(
+      "16 h 30 min / 20 h 15 min",
+    );
+    expect(
+      el.shadowRoot!.querySelector("[data-person=marc] [data-test=would-go-over]")!.textContent,
+    ).toContain("20 h 15 min");
   });
   it("shows the Cancel button only when requested", async () => {
     const el = (await mount()) as Picker & { showCancel: boolean };

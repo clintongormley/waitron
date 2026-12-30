@@ -54,12 +54,11 @@ export function dayCounts(read: RotaWeek, show: Show, businessDay: string): Coun
   return countsOf(matchesFor(read, show, businessDay));
 }
 
-/** No active department opens that day and the scope has no slot on it. */
 export function isClosed(read: RotaWeek, show: Show, businessDay: string): boolean {
   const day = read.days.find((d) => d.businessDay === businessDay);
   return (
     day?.hasHours === false &&
-    matchesFor(read, show, businessDay).every((m) => m.slots.length === 0)
+    (!!day.specialDay || matchesFor(read, show, businessDay).every((m) => m.slots.length === 0))
   );
 }
 
