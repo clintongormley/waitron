@@ -95,6 +95,7 @@ export interface PaymentMoney {
   row: PaymentRow;
   netApplied: Decimal;
   netTip: Decimal;
+  ofAdvance: boolean;
 }
 /** Each payment with what its completed refunds leave of it; `refunds` may hold refunds of other
  * payments, and in other states. A payment that paid an advance (`advances`) holds what is left of
@@ -123,6 +124,7 @@ export function moneyOf(
       row,
       netApplied: advance?.left ?? centsToDecimal(net.applied),
       netTip: centsToDecimal(net.tip - tipBackFromTender),
+      ofAdvance: advance !== undefined,
     };
   });
 }
@@ -253,9 +255,11 @@ export function fundsOf(
     total,
     received: sumDecimals(
       money
-        // A refund of money the day close set aside leaves its payment below nothing.
+        // A refund of money the day close set aside leaves its payment below nothing. An advance two
+        // boxes gave back stands below nothing itself, and its bill owes that too.
         .filter(
-          ({ row, netApplied }) => row.state === "received" && compareDecimal(netApplied, ZERO) > 0,
+          ({ row, netApplied, ofAdvance }) =>
+            row.state === "received" && (ofAdvance || compareDecimal(netApplied, ZERO) > 0),
         )
         .map((payment) => payment.netApplied),
     ),
