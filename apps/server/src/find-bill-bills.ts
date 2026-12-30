@@ -32,6 +32,8 @@ import { onOldReceipt } from "./bill-payment-rows.js";
 import { readBillsOffTable } from "./reopened-bill-read.js";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
+import { anotherBoxFiled } from "./bill-put-right.js";
+import { reopenedBillMoney, type ReopenedBillMoney } from "./reopened-bill-money.js";
 import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
 import "./errors.js";
 
@@ -242,6 +244,19 @@ export function recipientOf(row: BillCustomerRow): BillRow["recipient"] {
   };
 }
 
+/** What Pay says of a reopened bill another box corrected, whose corrections the figures read here
+ * leave out. */
+function moneyAsPay(row: RawBill, { owed, returnedAdjustment = 0 }: ReopenedBillMoney) {
+  const [total, paid, owing] = [row.total_cents, row.paid_cents, row.owing_cents].map(Number);
+  const waiting = Math.max(0, total! - paid! - owing!);
+  const now = total! + returnedAdjustment;
+  return {
+    total_cents: String(now),
+    paid_cents: String(now - owed),
+    owing_cents: String(Math.max(0, owed - waiting)),
+  };
+}
+
 async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise<BillRow[]> {
   if (raw.length === 0) return [];
   const places = await readPlacedOrders(
@@ -273,9 +288,18 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
   const ids = raw.map((row) => row.id);
   const reopened = await readReopenedInvoices(tx, ids);
   const offTables = await readBillsOffTable(tx, ids);
+  const there = raw.filter(
+    ({ id, order_status }) =>
+      order_status === "open" && reopened.has(id) && anotherBoxFiled(tx, id),
+  );
+  const asPay = await reopenedBillMoney(
+    tx,
+    there.map(({ id }) => id),
+  );
   return raw.map((stored) => {
     const invoice = reopened.get(stored.id);
     const offTable = offTables.get(stored.id);
+    const pay = asPay.get(stored.id);
     const row = {
       ...stored,
       ...(invoice && {
@@ -285,6 +309,7 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
         recipient_identifier_type: invoice.recipientIdentifierType,
         recipient_identifier_country_code: invoice.recipientIdentifierCountryCode,
       }),
+      ...(pay && moneyAsPay(stored, pay)),
     };
     const { names, sittingWith } =
       row.place == null

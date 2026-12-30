@@ -227,8 +227,9 @@ export async function changeSinceLastClose(
       return Math.abs(cents) <= 1 && cents + decimalToCents(tax) === 0;
     });
   const sameRows = drafts.length + deductions.length === 0;
-  if (returned.closedThere || onlyAdvances || (returned.any && returned.untouched && sameRows))
-    return nothing;
+  // Pay compares prices too on a bill holding an advance (`returnedDue`).
+  const stands = returned.closedThere && !advances.credits.has(billId);
+  if (stands || onlyAdvances || (returned.any && returned.untouched && sameRows)) return nothing;
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
   const bare = new Set([...rates].filter((rate) => !represented.has(rate)));
