@@ -9,6 +9,7 @@ import {
 } from "@waitron/db";
 import { projectCorrectionItems } from "./attendance-responses.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
+import { effectiveClockEntries } from "./effective-entries.js";
 import { entryDate } from "./record-period.js";
 import { saveTipAssignments } from "./tip-assignments.js";
 import { AppError, type BusinessDayClock } from "@waitron/shared";
@@ -250,6 +251,22 @@ export class WorkforceBackend {
     );
     const rows = comparePlannedVsActual(plannedShifts, sessions);
     const missed = groupByPerson(rows.filter((row) => row.noShow));
+    if (!missed.size) return rows;
+    for (const entry of effectiveClockEntries(entries)) {
+      if (entry.entryKind !== "in") continue;
+      const date = entryDate(entry);
+      const row = missed.get(entry.personId)?.find((candidate) => candidate.workDate === date);
+      if (row) row.noShow = false;
+    }
+    const leave = await tx.execute<{ person_id: string; starts_on: string; ends_on: string }>(sql`
+      select person_id, starts_on, ends_on from absences
+      where status = 'approved' and starts_on < ${query.period.end} and ends_on >= ${query.period.start}`);
+    for (const absence of leave.rows) {
+      for (const row of missed.get(absence.person_id) ?? []) {
+        if (row.workDate >= absence.starts_on && row.workDate <= absence.ends_on)
+          row.noShow = false;
+      }
+    }
     const requested = new Set(
       entries.filter((e) => e.correctionStatus === "requested").map((e) => e.personId),
     );
