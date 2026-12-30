@@ -24,17 +24,25 @@ const words = {
     "eu-ES":
       "Atsedenaldi berri batek itxi ez dituzun hilabeteetan dagoeneko lan egindako orduak ere aldatzen ditu.",
   },
+  loadError: {
+    en: "These settings could not be loaded.",
+    es: "No se ha podido cargar esta configuración.",
+    "ca-ES": "No s’han pogut carregar aquests paràmetres.",
+    "ca-ES-valencia": "No s’han pogut carregar estos paràmetres.",
+    "gl-ES": "Non se puido cargar esta configuración.",
+    "eu-ES": "Ezin izan dira ezarpen hauek kargatu.",
+  },
   changed: {
     en: "Not saved. Someone changed these settings while you were editing. Your changes are kept until you reload.",
-    es: "No se ha guardado. Alguien ha cambiado estos ajustes mientras los editabas. Tus cambios se conservan hasta que recargues.",
+    es: "No se ha guardado. Alguien cambió estos ajustes mientras editabas. Tus cambios se conservan hasta que recargues.",
     "ca-ES":
-      "No s’ha desat. Algú ha canviat aquests ajustos mentre els editaves. Els teus canvis es mantenen fins que tornis a carregar.",
+      "No s’ha desat. Algú ha canviat aquests ajustos mentre els editaves. Els teus canvis es conservaran fins que tornis a carregar.",
     "ca-ES-valencia":
-      "No s’ha guardat. Algú ha canviat estos ajustos mentre els editaves. Els teus canvis es mantenen fins que tornes a carregar.",
+      "No s’ha guardat. Algú ha canviat estos ajustos mentre els editaves. Els teus canvis es conservaran fins que tornes a carregar.",
     "gl-ES":
-      "Non se gardou. Alguén cambiou estes axustes mentres os editabas. Os teus cambios consérvanse ata que volvas cargar.",
+      "Non se gardou. Alguén cambiou estes axustes mentres editabas. Os teus cambios consérvanse ata que volvas cargar.",
     "eu-ES":
-      "Ez da gorde. Norbaitek ezarpen hauek aldatu ditu editatzen ari zinela. Zure aldaketak berriro kargatu arte mantenduko dira.",
+      "Ez da gorde. Norbaitek ezarpen hauek aldatu ditu editatzen ari zinela. Zure aldaketak mantenduko dira berriro kargatu arte.",
   },
   reload: {
     en: "Reload",

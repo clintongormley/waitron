@@ -1,3 +1,4 @@
+import { userEvent } from "vitest/browser";
 import { frames } from "@waitron/ui/src/test-helpers.js";
 import { expect, it, vi } from "vitest";
 import { EMPTY_REQUIRED } from "@waitron/ui";
@@ -61,6 +62,9 @@ it("reloads the venue revision and its figures after a refusal", async () => {
   await el.updateComplete;
   expect(button.loading).toBe(false);
   await expect.poll(() => root.querySelector(".first-read-notice")).toBeTruthy();
+  expect(root.querySelector(".first-read-notice")!.textContent).toContain(
+    "These settings could not be loaded.",
+  );
   expect(root.querySelector("wt-form-actions")!.error).toContain("until you reload");
   expect(number("minutes").value).toBe("30");
   reload.click();
@@ -140,7 +144,7 @@ it.each(["save", "reload"])("retains keyboard focus after a failed %s", async (a
       fail = () => reject(new Error());
     }),
   );
-  button.click();
+  await userEvent.keyboard("{Enter}");
   await expect.poll(() => button.getAttribute("aria-busy")).toBe("true");
   await frames(2);
   expect(button.matches(":focus")).toBe(true);

@@ -168,7 +168,7 @@ export class VenueRulesWindow extends LitElement {
       }
     } catch (error) {
       const code = codeOf(error);
-      if (reload) this.failure = readFailure(error);
+      if (reload) this.failure = readFailure(error, t("loadError"));
       else if (code === "rule_profile.changed") this.conflict = true;
       else this.refusal = codeMessage(code);
     } finally {
