@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { compareLabels, conjunctionList, formatDateRange } from "@waitron/shared";
 import type { OmittedShift, RotaWeek } from "../staffing-types.js";
@@ -65,3 +65,32 @@ export function rotaAttention(
     }),
   };
 }
+
+export const weekActionStyles = css`
+  .swap {
+    margin: 0 0 var(--wt-space-3);
+    padding: var(--wt-space-2) var(--wt-space-3);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-surface-raised);
+  }
+  .foot {
+    display: grid;
+    gap: var(--wt-space-2);
+    position: sticky;
+    bottom: 0;
+    margin-block-start: var(--wt-space-3);
+    padding-block: var(--wt-space-2);
+    background: var(--wt-color-bg);
+  }
+  .foot wt-button {
+    display: block;
+    width: 100%;
+  }
+
+  .swap[tabindex] {
+    display: grid;
+    gap: var(--wt-space-1);
+    outline: none;
+  }
+`;

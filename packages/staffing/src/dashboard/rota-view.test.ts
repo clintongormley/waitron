@@ -2409,6 +2409,35 @@ describe("Copy previous week", () => {
       );
     },
   );
+  it("keeps the loading button focused and clears the notice after a live edit", async () => {
+    let read = emptyWeek();
+    const live = new LiveData();
+    const { api } = rotaApi(async () => read, live);
+    const el = await mount(api);
+    const button = q<Button>(el, "[data-test=copy-week]")!;
+    type CopyResult = Awaited<ReturnType<StaffingApi["copyPreviousWeek"]>>;
+    let finish!: (value: CopyResult) => void;
+    const pending = new Promise<CopyResult>((resolve) => {
+      finish = resolve;
+    });
+    vi.spyOn(api, "copyPreviousWeek").mockReturnValueOnce(pending);
+    button.focus();
+    button.click();
+    await el.updateComplete;
+    expect(button.loading).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(button);
+    read = rotaWeek();
+    finish({
+      leftOut: [
+        { personId: "alex", name: "Alex", reason: "disabled", startsOn: el.week, endsOn: el.week },
+      ],
+    });
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-notice]")).toBeTruthy());
+    read = emptyWeek();
+    live.invalidate([{ type: "roster_versions" }]);
+    await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeTruthy());
+    expect(q(el, "[data-test=copy-notice]")).toBeNull();
+  });
   it("returns focus to the week when everyone was copied", async () => {
     let read = emptyWeek();
     const { api, request } = rotaApi(async () => read);
@@ -2454,5 +2483,6 @@ describe("Copy previous week", () => {
     q(el, "[data-test=copy-week]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=copy-week]")).toBeNull());
     expect(el.shadowRoot!.querySelector("wt-banner")?.message).toContain("Could not copy the week");
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=week]"));
   });
 });

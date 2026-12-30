@@ -882,6 +882,9 @@ describe("copy previous week", () => {
     await tx((t) => api.changeRotaWeek(t, "2026-11-30"));
     for (const shift of (await read()).shifts)
       await tx((t) => api.removeRotaShift(t, shift.shiftId));
+    await expect(
+      tx((t) => staffing.copyPreviousWeek(t, "2026-11-30", v.ana)),
+    ).rejects.toMatchObject({ code: "roster.not_draft" });
     expect((await read(week)).previousWeekHasShifts).toBe(true);
     expect(await copy(v.ana)).toEqual({ leftOut: [] });
     const result = await read(week);
@@ -926,11 +929,15 @@ describe("copy previous week", () => {
     ]);
     expect((await read(week)).shifts).toEqual([]);
   });
-  it("names a removed role and leaves its place empty", async () => {
+  it.each(["role", "area"])("names a removed %s and leaves its place empty", async (removed) => {
     const v = await venue();
     await add(v);
     await seasonHours(v, await servicePeriod(v.departmentId), 0);
-    await tx((t) => deleteStaffRole(t, v.staffRoleId, { personId: null }));
+    if (removed === "area")
+      await tx((t) =>
+        t.update(departments).set({ active: false }).where(eq(departments.id, v.departmentId)),
+      );
+    else await tx((t) => deleteStaffRole(t, v.staffRoleId, { personId: null }));
     expect((await copy(v.ana)).leftOut).toMatchObject([
       { personId: v.ana, reason: "removed", startsOn: "2026-12-13", endsOn: "2026-12-13" },
     ]);
@@ -947,6 +954,27 @@ describe("copy previous week", () => {
     expect((await read("2026-03-23")).shifts).toMatchObject([
       { personId: v.ana, startsAt: "2026-03-29T10:00:00Z", endsAt: "2026-03-29T14:00:00Z" },
     ]);
+  });
+  it("clips leave that began before Monday and skips an ordinary closed day", async () => {
+    const v = await venue();
+    await add(v, { businessDay: "2026-12-01", startsAt: "12:00", endsAt: "16:00" });
+    await add(v, { businessDay: "2026-12-02", personId: v.marc });
+    await seasonHours(v, await servicePeriod(v.departmentId), 2);
+    await tx((t) =>
+      t
+        .insert(absences)
+        .values({
+          personId: v.ana,
+          kind: "holiday",
+          startsOn: "2026-12-05",
+          endsOn: "2026-12-08",
+          status: "approved",
+        }),
+    );
+    expect((await copy(v.ana)).leftOut).toMatchObject([
+      { personId: v.ana, reason: "leave", startsOn: week, endsOn: "2026-12-08" },
+    ]);
+    expect((await read(week)).shifts).toEqual([]);
   });
   it("skips approved leave clipped to this week, closed days, but keeps pending leave", async () => {
     const v = await venue();

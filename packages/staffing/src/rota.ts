@@ -404,12 +404,7 @@ export async function copyPreviousWeek(tx: Transaction, week: string, actorId: s
       );
       continue;
     }
-    if (
-      !area ||
-      !match ||
-      !staffRoleId ||
-      !target.staffRoles.some((r) => r.id === staffRoleId && !r.hidden)
-    ) {
+    if (!area || !match || !staffRoleId || !target.staffRoles.some((r) => r.id === staffRoleId)) {
       omit("removed");
       continue;
     }
