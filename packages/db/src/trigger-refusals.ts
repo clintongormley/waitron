@@ -184,6 +184,14 @@ export const REOPENING_CHANGE_REFUSAL = "a bill reopening cannot make that chang
 export const REOPENING_DELETE_REFUSAL = "a bill reopening is never deleted";
 
 /**
+ * `reopening_take_offs_guard_update`: anything but marking it put back, once.
+ */
+export const TAKE_OFF_CHANGE_REFUSAL = "a take-off is only marked put back, once";
+
+/** `reopening_take_offs_no_delete`. */
+export const TAKE_OFF_DELETE_REFUSAL = "a take-off is never deleted";
+
+/**
  * `working_orders_reopened_bill_held`: a bill with an open reopening left `open` before that
  * reopening was closed.
  */

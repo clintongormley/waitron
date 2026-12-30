@@ -99,10 +99,10 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
     "ledger",
     "each reopening of a closed bill; only its close is set, once, under a trigger, and it is never deleted",
   ),
-  appendOnly(
+  classify(
     "reopening_take_offs",
     "ledger",
-    "what came off a reopened bill that its receipt had, and how to put it back; never corrected",
+    "what came off a reopened bill that its receipt had, and how to put it back; only its put-back is set, once, under a trigger, and it is never deleted",
   ),
   classify(
     "refunds",

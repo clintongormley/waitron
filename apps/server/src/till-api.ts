@@ -13,6 +13,7 @@ import { mountBillPaymentsApi } from "./bill-payments-api.js";
 import { mountGuestSplitApi } from "./guest-split-api.js";
 import { mountAdjustmentsApi } from "./adjustments-api.js";
 import { mountBillDiscountsApi } from "./bill-discounts-api.js";
+import { mountPutBackApi } from "./put-back-api.js";
 import { mountLineCancelApi } from "./line-cancel-api.js";
 import { mountCancelItemsApi } from "./cancel-items-api.js";
 import { mountDepartmentTransferApi } from "./department-transfer-api.js";
@@ -138,6 +139,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
   mountGuestSplitApi(app, deps, log, run);
   mountAdjustmentsApi(app, deps, log, run, pinThrottle);
   mountBillDiscountsApi(app, deps, log, run, pinThrottle);
+  mountPutBackApi(app, deps, log, run);
   mountLineCancelApi(app, deps, log, run, pinThrottle);
   mountCancelItemsApi(app, deps, log, pinThrottle);
   mountUnpaidDepartureApi(app, deps, log, run, pinThrottle);

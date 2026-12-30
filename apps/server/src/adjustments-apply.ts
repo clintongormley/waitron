@@ -92,6 +92,7 @@ import {
 } from "./bill-discounts-standing.js";
 import { askedChanges, judgeComp } from "./adjustment-limits.js";
 import { replacementPastLimits, type RemovalPastLimits } from "./bill-discounts-remove-limits.js";
+import { readTakingOff, recordTakeOff } from "./reopening-take-offs.js";
 import { setMenuDishes, type Replaced } from "./set-menu-adjustment.js";
 import { atReleasedPrices } from "./set-menu-dish-release.js";
 import { regroupBills } from "./set-menu-regroup.js";
@@ -888,6 +889,7 @@ export async function applyAdjustment(
         );
       }
       // A cancel records the bill's whole drop, its set menus worked out again included (D24).
+      const takingOff = await readTakingOff(tx, args.orderId, plan);
       const regrouped = await cancelPlanned(tx, cfg, args, plan, activity);
       const afterAmount = subtractDecimal(plan.before, plan.reduction);
       const share = args.menuRegroup?.share;
@@ -929,6 +931,7 @@ export async function applyAdjustment(
         note: args.note,
         preparationStarted: args.recordedPreparationStarted ?? null,
       });
+      await recordTakeOff(tx, id, takingOff);
       const revision = await readOrderRevision(tx, args.orderId);
       if (attendance !== undefined) {
         await captureOrderEdit(

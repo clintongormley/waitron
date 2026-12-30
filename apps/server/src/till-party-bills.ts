@@ -12,6 +12,7 @@ import {
   withReopenedMoney,
   type PartyBillReopen,
 } from "./party-bill-reopen.js";
+import { readTakeOffs, type TakenOff } from "./reopening-take-offs.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -56,9 +57,15 @@ export async function readTillPartyBills(
     if (share.remaining) remaining.set(share.id, (remaining.get(share.id) ?? 0) + share.remaining);
   }
   for (const [id, amount] of remaining) kept.set(id, money(centsToDecimal(amount)));
+  const takenOff = new Map<string, TakenOff[]>();
+  for (const id of reopened) {
+    const off = (await readTakeOffs(tx, id)).map(({ shown }) => shown);
+    if (off.length > 0) takenOff.set(id, off);
+  }
   return priced.map((bill) => ({
     ...(kept.has(bill.workingOrderId) ? { keptTip: kept.get(bill.workingOrderId)! } : {}),
     ...(waits && offered(bill) ? { ...bill, bookingPaymentWaiting: true as const } : bill),
     ...reopen.get(bill.workingOrderId)!,
+    ...(takenOff.has(bill.workingOrderId) ? { takenOff: takenOff.get(bill.workingOrderId)! } : {}),
   }));
 }

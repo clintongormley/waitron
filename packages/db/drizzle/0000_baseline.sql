@@ -1707,6 +1707,7 @@ CREATE TABLE `reopening_take_offs` (
 	`reopening_id` text NOT NULL,
 	`before` text NOT NULL,
 	`can_put_back` integer NOT NULL,
+	`put_back_at` text,
 	FOREIGN KEY (`record_id`) REFERENCES `adjustments`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`reopening_id`) REFERENCES `bill_reopenings`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "reopening_take_offs_before_ck" CHECK(json_valid("reopening_take_offs"."before") and json_type("reopening_take_offs"."before") = 'object')
@@ -5337,4 +5338,24 @@ BEFORE DELETE ON bill_reopenings
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'a bill reopening is never deleted');
+END;
+--> statement-breakpoint
+CREATE TRIGGER reopening_take_offs_guard_update
+BEFORE UPDATE ON reopening_take_offs
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a take-off is only marked put back, once')
+  WHERE old.put_back_at IS NOT NULL
+    OR new.put_back_at IS NULL
+    OR new.record_id IS NOT old.record_id
+    OR new.reopening_id IS NOT old.reopening_id
+    OR new."before" IS NOT old."before"
+    OR new.can_put_back IS NOT old.can_put_back;
+END;
+--> statement-breakpoint
+CREATE TRIGGER reopening_take_offs_no_delete
+BEFORE DELETE ON reopening_take_offs
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'a take-off is never deleted');
 END;

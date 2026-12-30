@@ -97,13 +97,17 @@ export async function recordAdjustment(tx: Transaction, row: NewAdjustment): Pro
   return written!.id;
 }
 
-/** Records that `held` no longer counts, because staff took it off, a move dropped it or its set menu
- * was gone at the close: an amount of nothing giving its record again. Writes nothing for a discount
+/** Records that the record `held` gives again no longer counts, because staff took the discount off or
+ * put back the dish it cancelled, a move dropped it or its set menu was gone at the close: an amount
+ * of nothing giving that record again. Writes nothing for a discount
  * no receipt had. */
 export async function recordDiscountTakenOff(
   tx: Transaction,
   workingOrderId: string,
-  held: PendingDiscount,
+  held: Pick<
+    PendingDiscount,
+    "reasonId" | "reasonName" | "policySnapshot" | "reappliesAdjustmentId"
+  >,
   requestedBy: string,
   approvedBy: string | null,
 ): Promise<void> {

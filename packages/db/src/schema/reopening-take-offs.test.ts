@@ -6,6 +6,7 @@ import { CORE_MIGRATIONS } from "../migrations.js";
 import { FOREIGN_KEY_VIOLATION } from "../sql-state.js";
 import { captureError } from "../testing/errors.js";
 import { seedCashSale, seedPerson, seedWorkingOrder } from "../testing/seed.js";
+import { TAKE_OFF_CHANGE_REFUSAL, TAKE_OFF_DELETE_REFUSAL } from "../trigger-refusals.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { isRefusal } from "../unique-violation.js";
 import { adjustments } from "./adjustments/index.js";
@@ -23,7 +24,7 @@ describe("reopening_take_offs", () => {
 
   beforeEach(async () => {
     db = suite.db;
-    await seedPerson(db, { id: PERSON, displayName: "Lucía" });
+    await seedPerson(db, { id: PERSON, displayName: "Lucy" });
     const { saleId, workingOrderId } = await reopenable();
     const [reopening] = await db
       .insert(billReopenings)
@@ -75,21 +76,40 @@ describe("reopening_take_offs", () => {
   const write = (other: Partial<typeof row> = {}) =>
     db.insert(reopeningTakeOffs).values({ ...row, ...other });
 
-  it("keeps what a take-off changed, once per record, and is never changed or deleted", async () => {
+  const refused = async (statement: ReturnType<typeof sql>, message: string) =>
+    expect(triggerRaised(await captureError(() => db.run(statement)), message)).toBe(true);
+
+  it("keeps what a take-off changed, once per record, never changed or deleted", async () => {
     await write();
-    expect(await db.select().from(reopeningTakeOffs)).toEqual([row]);
+    const kept = [{ ...row, putBackAt: null }];
+    expect(await db.select().from(reopeningTakeOffs)).toEqual(kept);
     await expect(write()).rejects.toThrow();
-    for (const change of [
-      sql`update reopening_take_offs set can_put_back = 0`,
-      sql`delete from reopening_take_offs`,
-    ])
-      expect(
-        triggerRaised(
-          await captureError(() => db.run(change)),
-          "reopening_take_offs is append-only",
-        ),
-      ).toBe(true);
-    expect(await db.select().from(reopeningTakeOffs)).toEqual([row]);
+    for (const changed of [
+      sql`can_put_back = 0`,
+      sql`before = '{}'`,
+      sql`record_id = 'other'`,
+      sql`reopening_id = 'other'`,
+    ]) {
+      await refused(sql`update reopening_take_offs set ${changed}`, TAKE_OFF_CHANGE_REFUSAL);
+      await refused(
+        sql`update reopening_take_offs set put_back_at = ${AT}, ${changed}`,
+        TAKE_OFF_CHANGE_REFUSAL,
+      );
+    }
+    await refused(sql`delete from reopening_take_offs`, TAKE_OFF_DELETE_REFUSAL);
+    expect(await db.select().from(reopeningTakeOffs)).toEqual(kept);
+  });
+
+  it("is marked put back once, and not deleted after", async () => {
+    await write();
+    await db.update(reopeningTakeOffs).set({ putBackAt: AT });
+    for (const at of [AT, "2026-12-08T13:00:00.000Z", null])
+      await refused(
+        sql`update reopening_take_offs set put_back_at = ${at}`,
+        TAKE_OFF_CHANGE_REFUSAL,
+      );
+    await refused(sql`delete from reopening_take_offs`, TAKE_OFF_DELETE_REFUSAL);
+    expect(await db.select().from(reopeningTakeOffs)).toEqual([{ ...row, putBackAt: AT }]);
   });
 
   it("refuses a record or a reopening that is not held", async () => {
