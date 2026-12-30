@@ -1583,7 +1583,7 @@ describe("staff-screen — row actions, filters and edit races", () => {
     confirmRow(el);
     rowAction(el, "p2", "reset-login");
     await flush(el);
-    expect(rowDialog(el).heading).toBe("¿Restablecer el PIN de Ada?");
+    expect(rowDialog(el).heading).toBe(fill("person.question_reset-pin", { name: "Ada" }));
     finish();
     await flush(el);
     expect(api.resetLogin).not.toHaveBeenCalled();
