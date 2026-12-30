@@ -1313,9 +1313,9 @@ left unpaid. The cases are in
 [conventions-data.md](../developers/conventions-data.md#an-open-bill-does-not-count-a-booking-payment-the-old-box-gave-back).
 
 **Bills and Pay can still ask different amounts (A2614).** Found by comparing them across the server's tests; the
-causes were not looked into. A bill whose dish the old box took off: Pay 0.00, Bills 5.00 (`return-old-box-corrected`,
-`return-paid-twice`). An open 825.00 bill with a 1,000.00 booking payment: Pay 25.00, Bills 0.00. A card payment still
-in progress: Bills still asks for its amount, Pay does not.
+causes were not looked into. A 5.00 dish that only the old box took off a paid bill, once the bill is reopened here
+and the 5.00 has been given back here: Pay 0.00, Bills 5.00 (`return-old-box-corrected`, `return-paid-twice`). A card
+payment still in progress: Bills still asks for its amount, Pay does not.
 
 **A booking payment the old box used can be used a second time here (A2632).** With the old box's records back, staff
 can still take the same 10.00 off a second bill on this box, as before A2601, so the agency holds 10.00 too little.

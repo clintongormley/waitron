@@ -496,6 +496,29 @@ it("says the same in Bills as in Pay after Reopen bill when the bill took less t
   expect(bill).toMatchObject({ total: "5.00", paid: "5.00", stillOwed: "0.00" });
 });
 
+it("asks in Bills, as in Pay, for a saved dish sent after staff kept a booking payment's difference", async () => {
+  const box = await provisionOldBox(main.db);
+  const { app, cookie, adminId } = box.venue;
+  const party = { dishes: Array<string>(3).fill("Small plate"), amount: "25.00" };
+  const { billId, advanceSaleId } = await bookedParty(box, "Set dinner", party);
+  const { draft, submit } = on(box).receipts;
+  const partyId = on(box).partyOf(billId);
+  const saved = await draft(partyId, billId, box.offerFor("Small plate"));
+  const path = `/api/working-orders/${billId}/booking-payments`;
+  const body = {
+    submissionId: randomUUID(),
+    advanceSaleId,
+    keepDifference: true,
+    expectedKept: "10.00",
+    override: { personId: adminId, pin: "1234" },
+  };
+  on(box).ok(await send(app, cookie, "POST", path, body));
+  on(box).ok(await submit(partyId, billId, saved));
+  expect((await on(box).onAdvance.balance(billId)).outstanding).toBe("5.00");
+  const bill = await inTx(box.venue, (tx) => readFindBill(tx, billId));
+  expect(bill).toMatchObject({ total: "20.00", paid: "15.00", stillOwed: "5.00" });
+});
+
 it.each(EARLY)("frees the table by Finish table first when the old box %s", async (...[, act]) => {
   const { now, party, serve, reopenAndPrint, filed } = await closedTooSoon(act);
   await serve(1, 2, 3);
