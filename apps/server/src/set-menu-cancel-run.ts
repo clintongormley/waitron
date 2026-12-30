@@ -73,7 +73,8 @@ async function standing(tx: Transaction, billId: string, menus: BillMenus): Prom
   const rows = [
     ...menus.lines.filter(({ setMenuRole }) => setMenuRole === "set_menu"),
     ...menuDishes(menus),
-  ].map((line) => JSON.stringify([line, menus.held.has(line.id)]));
+    // An extra added to a dish gives it a new line number, and changes nothing a menu is made of.
+  ].map((line) => JSON.stringify([{ ...line, lineNo: 0 }, menus.held.has(line.id)]));
   const facts = [
     Object.keys(getTableColumns(l)),
     await readInvoiceLocales(tx),

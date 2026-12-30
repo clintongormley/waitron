@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
@@ -7,6 +7,7 @@ import {
   readPendingDiscounts,
   type NewPendingDiscount,
 } from "@waitron/adjustments";
+import { bookings } from "@waitron/bookings";
 import {
   billSetMenuCopies,
   orderEvents,
@@ -16,19 +17,33 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimalToCents } from "@waitron/shared";
+import { readRows } from "./adjustment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
+import { unservedDishes } from "./meal-end.js";
+import { ALL_MODULES, enabledBookingPayments } from "./modules.js";
+import { placeGuestGroups } from "./order-group-submission.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
+import { mountTillApi } from "./till-api.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { advanceBills } from "./testing/advance-bills.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
+import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import {
   CANCEL_REASON,
   cancelItemHttp,
   cancelItemsRequest,
   reasonIdOf,
 } from "./testing/cancel-line.js";
-import { inTx, seatWithNoAllergies } from "./testing/party-venue.js";
+import {
+  activeTablesOf,
+  commandFor,
+  inTx,
+  revisionOf as partyRevisionOf,
+  seatWithNoAllergies,
+} from "./testing/party-venue.js";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
 import {
   addSpecDish,
@@ -38,17 +53,21 @@ import {
   sendSpecDraft,
   setupSetMenuSpecVenue,
   specDeps,
+  specPayRequest,
   specRows,
   type SpecDish,
   type SpecVenue,
 } from "./testing/set-menu-spec-fixture.js";
 import { specTillApp } from "./testing/spec-till-app.js";
+import { takeUnservedDishesOff } from "./unserved-dishes-off.js";
 import { placeOrder } from "./working-order-counter.js";
 import { parkOrder } from "./working-order-open.js";
+import { markServed } from "./working-order-serving.js";
 
 let spec: SpecVenue;
 let app: Hono;
 let cookie: string;
+let ownerId: string;
 let onFullMenu: Record<SpecDish, string>;
 let tonic: string;
 let earlierVersion: string;
@@ -61,7 +80,11 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     spec = await setupSetMenuSpecVenue(db);
-    ({ app, cookie } = await specTillApp(spec));
+    ({ cookie, personId: ownerId } = await specTillApp(spec));
+    app = new Hono();
+    const till = { cfg: spec.venue.cfg, venueLocale: "es-ES", secureCookies: false };
+    const bookingPayments = enabledBookingPayments(ALL_MODULES);
+    mountTillApi(app, { ...specDeps(spec), ...till, bookingPayments }, () => {});
     earlierVersion = spec.daily.versionId;
     onFullMenu = await addSpecDishesToFullMenu(spec);
     tonic = await addSpecDish(spec, "Tonic", "2.00");
@@ -215,18 +238,22 @@ const revisionOf = async (billId: string) =>
       .where(eq(workingOrders.id, billId))
   )[0]!.revision;
 
-/** Presses × on one dish, or on `quantity` of its line; the bill's total then. */
-async function cancel(bill: Bill, lineId: string, quantity?: string) {
+async function askCancel(bill: Pick<Bill, "id">, lineId: string, quantity?: string) {
   const { lineNo } = await rowOf(bill.id, lineId);
-  const answer = await cancelItemHttp(spec.venue.db, app, cookie, bill.id, lineNo, quantity, {
+  return cancelItemHttp(spec.venue.db, app, cookie, bill.id, lineNo, quantity, {
     preparationStarted: true,
     reasonId,
   });
+}
+
+/** Presses × on one dish, or on `quantity` of its line; the bill's total then. */
+async function cancel(bill: Pick<Bill, "id">, lineId: string, quantity?: string) {
+  const answer = await askCancel(bill, lineId, quantity);
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   return total(bill.id);
 }
 
-async function cancelTogether(bill: Bill, lineIds: string[]) {
+async function cancelTogether(bill: Pick<Bill, "id">, lineIds: string[]) {
   const { path, body } = await cancelItemsRequest(spec.venue.db, bill.id, lineIds, {
     preparationStarted: true,
     reasonId,
@@ -282,6 +309,39 @@ async function payAndReopen(bill: Bill) {
   });
   expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
 }
+
+async function payFor(bill: Bill, lineId: string, applied: string) {
+  const asked = { partyId: bill.seated!.partyId, tabId: bill.id };
+  const pay = { method: "cash", applied, tendered: applied } as const;
+  const request = await specPayRequest(spec, asked, [{ lineId, quantity: "1" }], pay);
+  await press("POST", `/api/working-orders/${bill.id}/item-payments`, request);
+}
+
+async function recall(bill: Bill, lineId: string, menuItemId: string) {
+  const { partyId } = bill.seated!;
+  const { expectedRevision: expectedBillRevision, expectedEdit } = await seen(bill.id);
+  await press("POST", `/api/parties/${partyId}/bills/${bill.id}/recall`, {
+    submissionId: crypto.randomUUID(),
+    lineIds: [lineId],
+    expectedBillRevision,
+    expectedPartyRevision: await partyRevisionOf(spec.venue, partyId),
+    expectedEdit,
+    line: { menuItemId, variantId: null, options: [], extras: [], note: null },
+  });
+}
+
+const changeGuestNumber = async ({ seated }: Bill) =>
+  press("PUT", `/api/parties/${seated!.partyId}/guests`, {
+    expectedPartyRevision: await partyRevisionOf(spec.venue, seated!.partyId),
+    guestCount: 3,
+  });
+
+const guestOrdersDrink = ({ seated }: Bill) =>
+  inTx(spec.venue, (tx) =>
+    placeGuestGroups(tx, spec.venue.cfg, seated!.partyId, seated!.tabId, crypto.randomUUID(), [
+      { release: "fire", lines: [{ menuItemId: tonic, quantity: "1" }] },
+    ]),
+  );
 
 /** What every change of a bill sends of the bill it was made from. */
 const seen = async (billId: string) => ({
@@ -462,6 +522,11 @@ describe("what comes between two ×", () => {
   it.each([
     ["a menu dish is ordered", (bill: Bill) => orderHake(bill)],
     [
+      "a second portion of a menu dish is ordered",
+      (bill: Bill) => edit(bill, bill.bass, { quantity: "2" }),
+    ],
+    ["a menu dish is paid for", (bill: Bill) => payFor(bill, bill.sirloin, "19.00")],
+    [
       "a menu dish is given money off",
       (bill: Bill) => give(bill.id, { workingOrderId: null, lineId: bill.bass }),
     ],
@@ -529,8 +594,13 @@ describe("a change to no dish of a set menu between two ×", () => {
   const addNote = (bill: Bill) => edit(bill, bill.bass, { note: "No salt" });
   it.each([
     ["a note", addNote, 0],
+    ["another number of guests", changeGuestNumber, 0],
     ["a drink", orderDrink, 200],
     ["10% off a drink", tenPercentOffDrink, -20],
+    ["a second portion of a drink", (bill: Bill) => edit(bill, bill.tonic, { quantity: "2" }), 200],
+    ["a drink ordered by the guest", guestOrdersDrink, 200],
+    ["a drink recalled", (bill: Bill) => recall(bill, bill.tonic, tonic), -200],
+    ["a drink paid for", (bill: Bill) => payFor(bill, bill.tonic, "2.00"), -200],
     [
       "a drink and a note",
       async (bill: Bill) => {
@@ -561,6 +631,19 @@ describe("a change to no dish of a set menu between two ×", () => {
       }
     },
   );
+
+  it("moves the total by an extra's own price, added to a dish in a set menu", async () => {
+    for (const { dishes, after } of ORDERS) {
+      const bill = await sentBill("table");
+      await cancel(bill, bill[dishes[0]]);
+      const soup = (["dailySoup", "specialSoup"] as const).find(
+        (dish) => dish !== dishes[0] && dish !== dishes[1],
+      )!;
+      await edit(bill, bill[soup], { extras: [spec.bread] });
+      expect(await total(bill.id), dishes.join()).toBe((Number(after) + 1.5).toFixed(2));
+      expect(await cancel(bill, bill[dishes[1]]), dishes.join()).toBe("8.50");
+    }
+  });
 
   it("ends the same with cash taken between", async () => {
     const bill = await sentBill("table");
@@ -697,4 +780,193 @@ describe("× on a paid bill reopened", () => {
     }
     expect(await total(bill.id)).toBe("7.00");
   });
+});
+
+describe("dishes not served", () => {
+  it.each(ORDERS)("go as a × takes them, for $dishes", async ({ dishes: [first, last] }) => {
+    const bill = await sentBill("table");
+    await cancel(bill, bill[first]);
+    const { venue } = spec;
+    const { partyId } = bill.seated!;
+    const served = DISHES.filter((dish) => dish !== first && dish !== last).map((d) => bill[d]);
+    const command = await commandFor(venue, partyId);
+    const start = await linesTotal(bill.id);
+    const taken = await inTx(venue, async (tx) => {
+      await markServed(
+        tx,
+        venue.cfg,
+        partyId,
+        [...served, bill.tonic].map((lineId) => ({ lineId, quantity: "1" })),
+        { ...command, submissionId: crypto.randomUUID() },
+      );
+      return takeUnservedDishesOff(
+        tx,
+        venue.cfg,
+        bill.id,
+        await unservedDishes(tx, bill.id),
+        venue.operator.personId,
+        { rows: await readRows(tx, bill.id), work: new Map() },
+      );
+    });
+    expect(taken.map(({ lineId }) => lineId)).toEqual([bill[last]]);
+    expect(await total(bill.id)).toBe("7.00");
+    expect(decimalToCents(taken[0]!.amount)).toBe(start - (await linesTotal(bill.id)));
+  });
+});
+
+describe("× below the money already paid", () => {
+  const moneyOn = (bill: Bill) => press("GET", `/api/working-orders/${bill.id}/payments`);
+
+  it("leaves cash taken at the bill as overpaid, whichever × goes first", async () => {
+    for (const { dishes } of ORDERS) {
+      const bill = await sentBill("table", { daily: 0, special: 0 });
+      await payCash(bill, "20.00");
+      await give(bill.id, off(spec.daily.menuId, bill.daily, 1200));
+      await give(bill.id, off(spec.special.menuId, bill.special, 1500));
+      for (const dish of dishes) await cancel(bill, bill[dish]);
+      expect(await moneyOn(bill), dishes.join()).toMatchObject({
+        total: "7.00",
+        overpaid: "13.00",
+        refundDestinations: {
+          overpaid: expect.arrayContaining([
+            expect.objectContaining({ method: "cash", available: true, maximum: "13.00" }),
+          ]),
+        },
+      });
+    }
+  });
+
+  it.each(ORDERS)(
+    "is refused below a booking's payment, changing nothing, for $dishes",
+    async (o) => {
+      const { venue } = spec;
+      const bill = await sentBill("table");
+      const [tableId] = await activeTablesOf(venue, bill.seated!.partyId);
+      const day = venueToday();
+      const [booking] = await venue.db
+        .insert(bookings)
+        .values({
+          bookingDate: day,
+          bookingTime: "21:00",
+          partySize: 4,
+          contactName: "Guest",
+          tableId,
+          createdBy: ownerId,
+        })
+        .returning({ id: bookings.id });
+      const at = { ...venue, app, cookie, adminId: ownerId };
+      const advanceSaleId = await issueBookingPayment(
+        { venue: at },
+        { bookingId: booking!.id, tableId: tableId!, day },
+        { invoice: "ticket", amount: "10.00" },
+      );
+      await press("POST", `/api/working-orders/${bill.id}/booking-payments`, {
+        submissionId: crypto.randomUUID(),
+        advanceSaleId,
+      });
+      expect(await cancel(bill, bill[o.dishes[0]])).toBe(o.after);
+
+      const standing = async () => ({
+        rows: await specRows(spec, bill.id),
+        discounts: await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.id])),
+        events: await cancelEvents(bill.id),
+        recorded: await recorded(bill.id),
+        revision: await revisionOf(bill.id),
+      });
+      const before = await standing();
+      expect(await askCancel(bill, bill[o.dishes[1]])).toMatchObject({
+        status: 409,
+        json: { code: "bill.below_advances", params: { advances: "10.00", excess: "3.00" } },
+      });
+      expect(await standing()).toEqual(before);
+
+      await advanceBills(() => ({ venue: at }) as never).giveBack(
+        advanceSaleId,
+        "3.00",
+        "outside_waitron",
+      );
+      expect(await cancel(bill, bill[o.dishes[1]])).toBe("7.00");
+    },
+  );
+});
+
+it("takes only their own price off a reopened bill for two drinks cancelled one after the other", async () => {
+  const bill = await sentBill("table");
+  const second = await orderDrink(bill);
+  await payAndReopen(bill);
+  expect(await total(bill.id)).toBe("16.00");
+  expect(await cancel(bill, bill.tonic)).toBe("14.00");
+  expect(await cancel(bill, second)).toBe("12.00");
+  expect((await recorded(bill.id)).slice(-2)).toEqual([200, 200]);
+});
+
+/** Numbers from 0 up to, not including, `below`: the same ones for the same seed. */
+function randomFrom(seed: number) {
+  let state = Math.imul(seed + 1, 0x9e3779b1) >>> 0;
+  return (below: number) => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return Math.floor((state / 2 ** 32) * below);
+  };
+}
+function ordersOf<T>(items: readonly T[]): T[][] {
+  if (items.length < 2) return [[...items]];
+  return items.flatMap((item) =>
+    ordersOf(items.filter((other) => other !== item)).map((rest) => [item, ...rest]),
+  );
+}
+
+describe("a random bill", () => {
+  it.each(Array.from({ length: 20 }, (_, seed) => seed))(
+    "ends at one total for every order of its ×, and for one press: seed %i",
+    async (seed) => {
+      const random = randomFrom(seed);
+      const names = Object.keys(onFullMenu) as SpecDish[];
+      const mains = names.filter((name) => name !== "Soup");
+      const ordered: SpecDish[] = ["Soup", "Soup", mains[random(3)]!, mains[random(3)]!];
+      for (let more = random(3); more > 0; more--) ordered.push(names[random(4)]!);
+      const amounts = ordered.map(() => (random(3) === 0 ? 0 : 100 * (1 + random(20))));
+      const left = ordered.map((_, index) => index);
+      const picked = Array.from(
+        { length: 2 + random(2) },
+        () => left.splice(random(left.length), 1)[0]!,
+      );
+
+      const totals: string[] = [];
+      for (const order of [...ordersOf(picked), null]) {
+        const seated = await seatWithNoAllergies(
+          spec.venue,
+          await spec.venue.table(crypto.randomUUID()),
+        );
+        const bill = { id: seated.tabId };
+        const lines = ordered.map((name) => ({
+          menuItemId: onFullMenu[name],
+          menuVersionId: spec.daily.versionId,
+          quantity: "1",
+        }));
+        const draft = await saveSetMenuDraft(spec.venue, seated, ...lines);
+        await sendSpecDraft(spec, seated.partyId, draft.id, "fire");
+        const rows = await specRows(spec, bill.id);
+        const menus = rows.filter(({ setMenuRole }) => setMenuRole === "set_menu");
+        for (const [index, { id, setMenuId, lineTotal }] of menus.entries())
+          if (amounts[index]! > 0)
+            await give(bill.id, off(setMenuId!, id, Math.min(amounts[index]!, lineTotal)));
+        const dishes = rows.filter(({ setMenuRole }) => setMenuRole !== "set_menu");
+        const start = await linesTotal(bill.id);
+        if (order === null)
+          await cancelTogether(
+            bill,
+            picked.map((index) => dishes[index]!.id),
+          );
+        else for (const index of order) await cancel(bill, dishes[index]!.id);
+        totals.push(await total(bill.id));
+
+        const reductions = await recorded(bill.id);
+        expect(Math.min(...reductions)).toBeGreaterThanOrEqual(0);
+        expect(reductions.reduce((sum, cents) => sum + cents, 0)).toBe(
+          start - (await linesTotal(bill.id)),
+        );
+      }
+      expect(totals).toEqual(totals.map(() => totals[0]));
+    },
+  );
 });
