@@ -1,3 +1,4 @@
+import { html } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, mount as mountElement } from "@waitron/ui/src/test-helpers.js";
@@ -837,4 +838,309 @@ it("keeps the employee's note above Declined when the manager says nothing", asy
   const { el } = await mount({ view });
   const note = el.shadowRoot!.querySelector<HTMLElement>("[data-item]")!;
   expect(note.innerText.trim()).toBe("“Worked later”\nDeclined");
+});
+
+describe("manager's day", () => {
+  const rota = {
+    startsAt: "2026-10-13T22:00:00.000Z",
+    endsAt: "2026-10-13T23:50:00.000Z",
+    startsOffsetMinutes: 120,
+    endsOffsetMinutes: 120,
+  };
+  const shift = {
+    rota,
+    startedAt: "2026-10-13T22:15:00.000Z",
+    endedAt: "2026-10-13T23:30:00.000Z",
+    plannedMinutes: 110,
+    clockedMinutes: 75,
+    differences: [
+      { kind: "late" as const, minutes: 15 },
+      { kind: "early" as const, minutes: 20 },
+    ],
+  };
+  function managerDay() {
+    const view = hoursDay();
+    const out = view.record.entries[0]!;
+    view.record.entries.unshift({
+      ...out,
+      entry: {
+        ...out.entry,
+        entryId: "arrival",
+        entryKind: "in",
+        sequenceNo: 1,
+        eventAt: shift.startedAt,
+      },
+    });
+    view.rotaShifts = [rota];
+    return view;
+  }
+  it("names the person and puts each difference at its own time", async () => {
+    const { el } = await mount({
+      dashboard: true,
+      view: managerDay(),
+      manager: { name: "Marta Ruiz", shifts: [shift] },
+    });
+    const root = el.shadowRoot!;
+    expect(root.querySelector("wt-dialog")!.heading).toContain("Marta Ruiz");
+    expect(root.querySelector("wt-amount-block")!.textContent).toContain("00:00–01:50");
+    expect(root.querySelector("[data-effective=arrival] wt-lozenge")?.textContent).toBe(
+      "15 min late",
+    );
+    expect(root.querySelector("[data-effective=automatic-out] wt-lozenge")?.textContent).toBe(
+      "Left 20 min early",
+    );
+    expect(root.querySelector("[data-fix-entry]")).toBeNull();
+  });
+  it("shows a manager who confirmed the automatic time and mutes approved differences", async () => {
+    const view = managerDay();
+    view.record.entries[1]!.confirmedByWorker = true;
+    view.approval = { status: "approved", digest: "saved" };
+    const { el } = await mount({
+      dashboard: true,
+      view,
+      manager: { name: "Marta Ruiz", shifts: [shift] },
+    });
+    const row = el.shadowRoot!.querySelector("[data-effective=automatic-out]")!;
+    expect(row.textContent).toContain("Added by Waitron: the last time Marta used a till");
+    expect(row.textContent).toContain("Confirmed by the worker");
+    expect(row.querySelector("wt-lozenge")?.tone).toBe("neutral");
+  });
+  it("keeps a zero-minute shift's shortfall under the total", async () => {
+    const view = managerDay();
+    view.record.entries[0]!.entry.eventAt = shift.endedAt;
+    const { el } = await mount({
+      dashboard: true,
+      view,
+      manager: {
+        name: "Marta",
+        shifts: [
+          {
+            ...shift,
+            startedAt: shift.endedAt,
+            clockedMinutes: 0,
+            differences: [{ kind: "shorter", minutes: 110 }],
+          },
+        ],
+      },
+    });
+    expect(el.shadowRoot!.querySelector("wt-amount-block wt-lozenge")?.textContent).toBe(
+      "1 h 50 min shorter than the rota",
+    );
+    expect(el.shadowRoot!.querySelector(".times wt-lozenge")).toBeNull();
+  });
+  it.each([
+    ["2026-10-13T21:15:00.000Z", "2026-10-13T23:30:00.000Z", "arrival"],
+    ["2026-10-13T22:15:00.000Z", "2026-10-14T00:30:00.000Z", "automatic-out"],
+  ])(
+    "shows extra time on the end responsible for it from %s to %s",
+    async (startedAt, endedAt, id) => {
+      const view = managerDay();
+      view.record.entries[0]!.entry.eventAt = startedAt;
+      view.record.entries[1]!.entry.eventAt = endedAt;
+      const { el } = await mount({
+        dashboard: true,
+        view,
+        manager: {
+          name: "Marta",
+          shifts: [
+            {
+              ...shift,
+              startedAt,
+              endedAt,
+              clockedMinutes: 135,
+              differences: [{ kind: "longer", minutes: 25 }],
+            },
+          ],
+        },
+      });
+      const marks = el.shadowRoot!.querySelectorAll(".times wt-lozenge");
+      expect(marks).toHaveLength(1);
+      expect(marks[0]!.closest("[data-effective]")?.getAttribute("data-effective")).toBe(id);
+      expect(marks[0]!.textContent).toBe("25 min longer than the rota");
+    },
+  );
+  it("distinguishes a missing clocking from a shift still running", async () => {
+    const view = managerDay();
+    view.record.entries = [];
+    const { el } = await mount({
+      dashboard: true,
+      view,
+      manager: {
+        name: "Marta",
+        shifts: [
+          {
+            ...shift,
+            startedAt: null,
+            endedAt: null,
+            clockedMinutes: 0,
+            differences: [{ kind: "no-show" }],
+          },
+        ],
+      },
+    });
+    expect(el.shadowRoot!.querySelector(".times wt-lozenge")?.textContent).toBe("No-show");
+    expect(el.shadowRoot!.querySelector(".times")?.textContent).toMatch(/Clocked.*Nothing/s);
+    const running = managerDay();
+    running.record.entries.pop();
+    el.view = running;
+    el.manager = { name: "Marta", shifts: [{ ...shift, endedAt: null, differences: [] }] };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("wt-amount-block")!.textContent).toContain("Working now");
+    expect(el.shadowRoot!.textContent).not.toContain("No-show");
+  });
+  it("keeps a second missed shift visible alongside recorded times", async () => {
+    const view = managerDay();
+    const later = { ...rota, startsAt: "2026-10-14T10:00:00Z", endsAt: "2026-10-14T11:50:00Z" };
+    view.rotaShifts!.push(later);
+    const { el } = await mount({
+      dashboard: true,
+      view,
+      manager: {
+        name: "Marta",
+        shifts: [
+          shift,
+          {
+            ...shift,
+            rota: later,
+            startedAt: null,
+            endedAt: null,
+            clockedMinutes: 0,
+            differences: [{ kind: "no-show" }],
+          },
+        ],
+      },
+    });
+    const marks = [...el.shadowRoot!.querySelectorAll(".times wt-lozenge")].map(
+      (mark) => mark.textContent,
+    );
+    expect(marks).toEqual(["15 min late", "Left 20 min early", "No-show"]);
+  });
+  it("keeps both disputed breaks with their reasons and drops settled versions", async () => {
+    const view = managerDay();
+    const pause = (minute: string) => [
+      {
+        target: { missingKind: "break_start" as const },
+        at: "2026-10-14T17:" + minute + ":00Z",
+        offsetMinutes: 120,
+      },
+      {
+        target: { missingKind: "break_end" as const },
+        at: "2026-10-14T18:15:00Z",
+        offsetMinutes: 120,
+      },
+    ];
+    const item = dayRequest({
+      direction: "manager_proposal",
+      status: "disputed",
+      requestedByPersonId: "boss",
+      changes: pause("45"),
+      reason: "Kitchen closed",
+      responseEntryIds: ["reply"],
+      workerVersion: { changes: pause("55") },
+    });
+    item.history.push({
+      ...item.history[1]!,
+      entryId: "reply",
+      correctionStatus: "disputed",
+      correctionReason: "Last table",
+    });
+    view.items = [item, dayRequest({ status: "settled", reason: "Old time" })];
+    const { el } = await mount({
+      dashboard: true,
+      view,
+      staff: [{ personId: "boss", displayName: "Tom Reed" }],
+      manager: { name: "Marta Ruiz", shifts: [shift] },
+    });
+    const waiting = el.shadowRoot!.querySelectorAll("[data-waiting]");
+    expect(waiting).toHaveLength(1);
+    expect(waiting[0]!.textContent).toMatch(
+      /Tom proposed.*Break 19:45–20:15.*Kitchen closed.*Marta says.*Break 19:55–20:15.*Last table/s,
+    );
+    expect(waiting[0]!.textContent).not.toContain("Old time");
+  });
+  it("uses both complete versions of a dispute and names the signed-in proposer", async () => {
+    const view = managerDay();
+    const version = (end: string, minutes: number) => ({
+      minutes: [minutes],
+      times: [
+        { kind: "in" as const, at: "2026-10-14T08:00:00Z", offsetMinutes: 120, automatic: false },
+        {
+          kind: "out" as const,
+          at: "2026-10-14T" + end + ":00Z",
+          offsetMinutes: 120,
+          automatic: false,
+        },
+      ],
+    });
+    view.items = [
+      dayRequest({
+        status: "disputed",
+        requestedByPersonId: "boss",
+        comparison: {
+          rota: [],
+          clocked: version("10:00", 120),
+          requested: version("11:00", 180),
+          worker: version("11:30", 210),
+        },
+      }),
+    ];
+    const { el } = await mount({
+      dashboard: true,
+      view,
+      manager: { name: "Marta Ruiz", viewerId: "boss", shifts: [shift] },
+    });
+    expect(el.shadowRoot!.querySelector("[data-waiting]")!.textContent).toMatch(
+      /Disputed.*You proposed.*10:00–13:00 · 3 h.*Marta says.*10:00–13:30 · 3 h 30 min/s,
+    );
+  });
+  it("names the worker on a request and keeps a proposal waiting for their reply distinct", async () => {
+    const view = managerDay();
+    view.items = [
+      dayRequest({ direction: "worker_request", status: "waiting-manager", reason: "Stayed late" }),
+      dayRequest({
+        direction: "manager_proposal",
+        status: "waiting-worker",
+        reason: "Forgot to leave",
+      }),
+    ];
+    const { el } = await mount({
+      dashboard: true,
+      view,
+      manager: { name: "Marta Ruiz", shifts: [shift] },
+    });
+    const cards = [...el.shadowRoot!.querySelectorAll("[data-waiting]")];
+    expect(cards[0]?.textContent).toMatch(
+      /Waiting for approval.*Marta asks for.*18:00.*Stayed late/s,
+    );
+    expect(cards[1]?.textContent).toMatch(/Waiting for Marta.*18:00.*Forgot to leave/s);
+  });
+  it("keeps Worked above the manager request and History after the times, hiding actions during a new read", async () => {
+    const view = managerDay();
+    view.items = [dayRequest({ status: "waiting-manager" })];
+    const { el } = await mount({
+      dashboard: true,
+      view,
+      manager: {
+        name: "Marta",
+        shifts: [shift],
+        waiting: html`<article>Requested times</article>`,
+        history: html`<wt-disclosure heading="History"></wt-disclosure>`,
+        actions: html`<wt-button href="/time-corrections">Go to Approvals</wt-button>`,
+      },
+    });
+    const root = el.shadowRoot!;
+    expect(
+      [...root.querySelectorAll("wt-amount-block,article,.times,wt-disclosure")].map(
+        (e) => e.localName,
+      ),
+    ).toEqual(["wt-amount-block", "article", "dl", "wt-disclosure"]);
+    expect(root.querySelector("article")?.textContent).toBe("Requested times");
+    expect(root.querySelector("wt-form-actions wt-button[href]")?.textContent).toBe(
+      "Go to Approvals",
+    );
+    el.reading = true;
+    await el.updateComplete;
+    expect(root.querySelector("article,wt-disclosure,wt-button[href]")).toBeNull();
+    expect(root.querySelector("wt-button[slot=cancel]")?.textContent?.trim()).toBe("Close");
+  });
 });

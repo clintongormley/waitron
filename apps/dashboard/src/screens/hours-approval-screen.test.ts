@@ -82,7 +82,11 @@ async function mount(
       if (init.method === "POST") {
         const command = JSON.parse(init.body as string) as AttendanceCommand;
         commands.push(command);
+        if (held?.path === "POST") return Response.json(await held.promise);
         if (failWrite === "lost") throw new Error("response lost");
+        if (failWrite === "invalid-json") return new Response("{broken", { status: 200 });
+        if (failWrite === "after-commit-error")
+          return Response.json({ error: { code: "server.internal" } }, { status: 500 });
         if (failWrite)
           return Response.json(
             {
@@ -938,27 +942,36 @@ it.each([
   ["attendance.state_changed", "The attendance record changed."],
   ["correction.not_pending", "This request has changed."],
   ["correction.not_permitted", "You cannot authorise this change."],
+  ["correction.invalid", "These times cannot be applied to the current attendance record."],
 ])("explains the refused %s action", async (code, message) => {
   const m = await mount();
   m.refuse(code);
   await press(m.view, "Approve");
   await expect.poll(() => rowMessage(m)).toBe(message);
+  expect(m.view.textContent).toContain(item.reason);
 });
 
-it("a lost POST checks its command receipt before any retry and never sends automatically", async () => {
-  const m = await mount();
-  m.refuse("lost");
-  m.receipt(null, true);
-  await press(m.view, "Approve");
-  await expect.poll(() => m.view.querySelector("[data-retry-read]")).not.toBeNull();
-  expect(m.commands).toHaveLength(1);
-  expect(button(m.view, "Decline…")!.disabled).toBe(true);
-  m.receipt({ commandId: m.commands[0]!.commandId, entryIds: ["approval"], replayed: true });
-  await userEvent.click(m.view.querySelector<HTMLElement>("[data-retry-read]")!);
-  await expect.poll(() => m.view.querySelector("[data-retry-read]")).toBeNull();
-  expect(m.commands).toHaveLength(1);
-  expect(m.reads.some((r) => r.path.endsWith(`/commands/${m.commands[0]!.commandId}`))).toBe(true);
-});
+it.each(["lost", "invalid-json", "after-commit-error"])(
+  "an uncertain POST (%s) checks its command receipt before any retry and never sends automatically",
+  async (failure) => {
+    const m = await mount();
+    m.refuse(failure);
+    m.receipt(null, true);
+    await press(m.view, "Approve");
+    await expect.poll(() => m.view.querySelector("[data-retry-read]")).not.toBeNull();
+    expect(m.commands).toHaveLength(1);
+    expect(button(m.view, "Decline…")!.disabled).toBe(true);
+    m.receipt({ commandId: m.commands[0]!.commandId, entryIds: ["approval"], replayed: true });
+    await userEvent.click(m.view.querySelector<HTMLElement>("[data-retry-read]")!);
+    await expect.poll(() => m.view.querySelector("[data-retry-read]")).toBeNull();
+    expect(m.commands).toHaveLength(1);
+    await expect.poll(() => button(m.view, "Edit")?.disabled).toBe(false);
+    expect(rowMessage(m)).toBe("");
+    expect(m.reads.some((r) => r.path.endsWith(`/commands/${m.commands[0]!.commandId}`))).toBe(
+      true,
+    );
+  },
+);
 
 it("the queue's own Retry read clears the list refusal and hands keyboard focus to the screen's heading", async () => {
   const m = await mount();
@@ -1012,6 +1025,8 @@ it("a known absent receipt offers an explicit retry of only the original command
     (m.root.querySelector("[name=attendancePerson]") as HTMLElement & { disabled: boolean })
       .disabled,
   ).toBe(true);
+  button(m.view, "Decline…")!.click();
+  expect(m.commands).toHaveLength(1);
   m.refuse(null);
   await press(m.view, "Retry response");
   await expect.poll(() => m.commands.length).toBe(2);
@@ -1052,6 +1067,69 @@ it("a refused proposal naming reason marks the field and retains the draft for a
   await expect.poll(() => dialog.open).toBe(false);
   expect(m.commands).toHaveLength(2);
 });
+
+it("a POST that never answers reaches receipt recovery at the deadline and late success cannot create a new command", async () => {
+  const m = await mount();
+  const late = deferred<unknown>();
+  m.hold("POST", late.promise);
+  vi.useFakeTimers();
+  try {
+    button(m.view, "Approve")!.click();
+    await vi.waitFor(() => expect(m.commands).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(25_000);
+  } finally {
+    vi.useRealTimers();
+  }
+  await expect.poll(() => m.view.querySelector("[data-retry-command]")).not.toBeNull();
+  expect(m.commands).toHaveLength(1);
+  expect(m.reads.some((read) => read.path.endsWith(`/commands/${m.commands[0]!.commandId}`))).toBe(
+    true,
+  );
+  late.resolve({ commandId: m.commands[0]!.commandId, entryIds: ["late"], replayed: false });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  await m.el.updateComplete;
+  expect(m.commands).toHaveLength(1);
+  expect(m.view.querySelector("[data-retry-command]")).not.toBeNull();
+});
+
+it.each(["write", "receipt"])(
+  "a late %s cannot replace a new draft after reopening",
+  async (stage) => {
+    const m = await mount();
+    const late = deferred<unknown>();
+    if (stage === "receipt") m.refuse("lost");
+    const approve = button(m.view, "Approve")!;
+    const decline = button(m.view, "Decline…")!;
+    m.hold(stage === "receipt" ? "/commands/" : "POST", late.promise);
+    await press(m.view, "Approve");
+    await expect.poll(() => m.commands.length).toBe(1);
+    if (stage === "receipt")
+      await expect.poll(() => m.reads.some((read) => read.path.includes("/commands/"))).toBe(true);
+    approve.click();
+    decline.click();
+    m.el.remove();
+    approve.click();
+    decline.click();
+    await m.el.updateComplete;
+    expect(m.commands).toHaveLength(1);
+    m.host.append(m.el);
+    await m.el.updateComplete;
+    await expect.poll(() => button(m.view, "Edit")?.disabled).toBe(false);
+    const form = await openEditor(m);
+    await change(form.shadowRoot!, "attendanceReason", "New proposal");
+    const count = m.reads.length;
+    late.resolve({
+      commandId: m.commands[0]!.commandId,
+      entryIds: ["saved"],
+      replayed: stage === "receipt",
+    });
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await m.el.updateComplete;
+    expect(form.open).toBe(true);
+    expect(form.shadowRoot!.querySelector("wt-textarea")!.value).toBe("New proposal");
+    expect(m.reads).toHaveLength(count);
+  },
+);
 
 it("a decision whose day read answers after the screen was reopened sends nothing", async () => {
   const m = await mount();
@@ -1284,6 +1362,9 @@ it("with live data, an approval holds the queue's actions until the queue read a
   expect(approveAll(m).disabled).toBe(false);
   approveAll(m).click();
   expect(m.approvals).toEqual([]);
+  button(m.view, "Decline…")!.click();
+  expect(m.commands).toHaveLength(1);
+  expect(m.root.querySelector("wt-dialog[open]")).toBeNull();
   queueRead.resolve({ finishedDays: [finishedDay], items: [] });
   await expect.poll(() => m.view.textContent).not.toContain(item.reason);
   await expect.poll(() => approveAll(m).disabled).toBe(false);

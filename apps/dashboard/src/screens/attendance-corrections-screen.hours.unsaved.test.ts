@@ -25,8 +25,9 @@ async function mount({ editWithShift = false } = {}) {
   const m = await mountManagerHours();
   const { el: app } = await mountWidget<ManagerHoursLeaveApp>("manager-hours-leave-app", {});
   app.append(m.host);
-  await openDay(m.root);
-  const edit = page.elementLocator(m.root.querySelector("[data-edit-day]")!).getByRole("button");
+  m.data.hours.people[0]!.hours.pending.items = [];
+  const day = await openDay(m.root);
+  const edit = page.elementLocator(day.querySelector("[data-edit-day]")!).getByRole("button");
   await edit.click(editWithShift ? { modifiers: ["Shift"] } : undefined);
   const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
   await expect.poll(() => editor.open).toBe(true);
@@ -93,7 +94,10 @@ it("commits a saved manager proposal before a failed Hours refresh, with no rema
   m.fail();
   await click(m.editor.shadowRoot!, "[data-save]");
   await expect.poll(() => m.editor.open).toBe(false);
-  await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeTruthy();
+  await expect
+    .poll(() => m.root.querySelector("[data-read-error] [data-first-read-retry]"))
+    .toBeTruthy();
+  expect(m.root.querySelector("workforce-hours-day-dialog")).toBeNull();
   expect(m.root.querySelector(".list-refusal wt-banner")).toBeNull();
   expect(m.app.leave.coordinator.isDirty()).toBe(false);
 });

@@ -102,8 +102,9 @@ describe.each(["light", "dark"] as const)("manager Hours accessibility in %s", (
               ];
             }
             if (state === "proposal") {
-              await openDay(m.root);
-              await click(m.root, "[data-edit-day]");
+              m.data.hours.people[0]!.hours.pending.items = [];
+              const day = await openDay(m.root);
+              await click(day, "[data-edit-day]");
               const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
               await editor.updateComplete;
               expect(editor.shadowRoot!.querySelector("wt-top-bar")?.heading).toBeTruthy();

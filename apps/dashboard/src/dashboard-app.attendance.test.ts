@@ -9,7 +9,12 @@ import { currentLocale, setLocale } from "./i18n/t.js";
 import type { DashboardApi } from "./api/client.js";
 import type { DashboardApp } from "./dashboard-app.js";
 import "./dashboard-app.js";
-import { change, deferred, managerHours } from "../test/manager-hours-fixtures.js";
+import {
+  change,
+  deferred,
+  expectDecisionFooter,
+  managerHours,
+} from "../test/manager-hours-fixtures.js";
 import { hoursView } from "../test/hours-fixtures.js";
 import { attendanceEntry, attendanceItem, attendancePrompt } from "../test/attendance-fixtures.js";
 import.meta.glob("./screens/attendance-corrections-screen.ts", { eager: true });
@@ -108,12 +113,14 @@ async function mount(
   {
     listPendingAbsences = vi.fn().mockResolvedValue([]),
     viewerId = "boss",
-    commandReply,
+    earlier = true,
+    dayApprovalReply,
     own,
   }: {
     listPendingAbsences?: DashboardApi["listPendingAbsences"];
     viewerId?: string;
-    commandReply?: Promise<void>;
+    earlier?: boolean;
+    dayApprovalReply?: Promise<void>;
     own?: (path: string, method: string) => Promise<unknown> | undefined;
   } = {},
 ) {
@@ -156,8 +163,11 @@ async function mount(
         const value = await ownReply;
         return value instanceof Response ? value : Response.json(value);
       }
+      if (path.endsWith("/attendance/approve-days") && init.method === "POST") {
+        await dayApprovalReply;
+        return new Response(null, { status: 204 });
+      }
       if (path.endsWith("/attendance/commands") && init.method === "POST") {
-        await commandReply;
         const { commandId } = JSON.parse(String(init.body)) as { commandId: string };
         return Response.json({ commandId, entryIds: ["saved"], replayed: false });
       }
@@ -200,11 +210,18 @@ async function mount(
             personId === "worker"
               ? hoursView({ personId }).record
               : { entries: [], sessions: [], closures: [], closedPeriodImpacts: [] },
-          items: queueItem
-            ? [{ ...queueItem, id: "earlier-request", status: "waiting-manager" }, queueItem]
-            : initialPath.startsWith("/hours") && personId === "worker"
-              ? managerHours().people[0]!.hours.pending.items
-              : [],
+          approval: dayApprovalReply && { status: "pending", digest: finishedDay.digest },
+          items: dayApprovalReply
+            ? []
+            : queueItem
+              ? !earlier
+                ? [queueItem]
+                : [{ ...queueItem, id: "earlier-request", status: "waiting-manager" }, queueItem]
+              : initialPath.startsWith("/hours") &&
+                  initialPath !== "/hours" &&
+                  personId === "worker"
+                ? managerHours().people[0]!.hours.pending.items
+                : [],
         });
       }
       if (path.endsWith("/queue"))
@@ -523,6 +540,10 @@ function approvalScreen(app: DashboardApp) {
   return app.shadowRoot!.querySelector("dashboard-hours-approval-screen")!.shadowRoot!;
 }
 
+function managerWindow(root: ShadowRoot) {
+  return root.querySelector("workforce-hours-day-dialog")?.shadowRoot;
+}
+
 function hoursScreen(app: DashboardApp) {
   return app.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")!.shadowRoot!;
 }
@@ -546,13 +567,13 @@ it.each(["picker", "worked day"])(
     onTestFinished(() => push.mockRestore());
     await link.click();
     await expect
-      .poll(() => root.querySelector("[data-day] h2")?.textContent ?? "")
+      .poll(() => managerWindow(root)?.querySelector("wt-dialog")?.heading ?? "")
       .toContain("5 Jan");
     expect(push.mock.calls.map(([, , address]) => address)).toEqual([
       new URL(hoursDayAddress, location.origin).href,
     ]);
     history.back();
-    await expect.poll(() => root.querySelector("[data-day]")).toBeNull();
+    await expect.poll(() => root.querySelector("workforce-hours-day-dialog")).toBeNull();
     expect(location.pathname).toBe("/hours");
     expect(root.querySelector('[name="attendanceDay"]')).toHaveProperty("value", "2026-01-05");
   },
@@ -567,7 +588,7 @@ it("uses the saved Hours day to choose the pay period on first load", async () =
   );
   const root = hoursScreen(el);
   await expect
-    .poll(() => root.querySelector("[data-day] h2")?.textContent ?? "")
+    .poll(() => managerWindow(root)?.querySelector("wt-dialog")?.heading ?? "")
     .toContain("17 Nov 2025");
   expect(requests).toContain("/management-api/attendance/hours?kind=pay-period&date=2025-11-17");
 });
@@ -653,8 +674,8 @@ it("keeps the Venue settings link when opening an Hours day and protects an Edit
   await userEvent.click(root.querySelector("[data-open-day]")!);
   await expect.poll(() => location.pathname).toBe(hoursDayAddress);
   expect(link()).toBe("/venue-settings/view/venue");
-  await expect.poll(() => root.querySelector("[data-edit-day]")).not.toBeNull();
-  const editButton = root.querySelector("[data-edit-day]")!;
+  await expect.poll(() => managerWindow(root)!.querySelector("[data-edit-day]")).not.toBeNull();
+  const editButton = managerWindow(root)!.querySelector("[data-edit-day]")!;
   const edit = page.elementLocator(editButton).getByRole("link");
   await expect.element(edit, { timeout: 2000 }).toHaveAttribute("href", hoursEditAddress);
   const ctrlClick = new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true });
@@ -681,8 +702,10 @@ it("keeps the Venue settings link when opening an Hours day and protects an Edit
   );
   await expect.poll(() => location.pathname).toBe(hoursDayAddress);
   await expect.poll(() => editor.open).toBe(false);
-  expect(root.querySelector("[data-day]")).not.toBeNull();
-  await expect.poll(() => root.activeElement).toBe(root.querySelector("[data-edit-day]"));
+  expect(root.querySelector("workforce-hours-day-dialog")).not.toBeNull();
+  await expect
+    .poll(() => managerWindow(root)?.activeElement)
+    .toBe(managerWindow(root)!.querySelector("[data-edit-day]"));
   expect(link()).toBe("/venue-settings/view/venue");
 });
 
@@ -707,10 +730,10 @@ it("leaves a replaced Hours day closed when its held read returns after Back", a
   await new Promise<void>((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
   );
-  expect(root.querySelector("[data-day]")).toBeNull();
+  expect(root.querySelector("workforce-hours-day-dialog")).toBeNull();
 });
 
-it("scrolls to the same Hours day when leaving request details", async () => {
+it("shows the decision in view when returning to the same Hours day from request details", async () => {
   const { el } = await mount(
     ["workforce"],
     ["workforce.correct"],
@@ -718,16 +741,22 @@ it("scrolls to the same Hours day when leaving request details", async () => {
     hoursRequestAddress,
   );
   const root = hoursScreen(el);
-  await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
+  await expect.poll(() => managerWindow(root)?.querySelector("[data-waiting]")).toBeTruthy();
   const record = root.querySelector("dashboard-hours-record")!;
   record.style.minHeight = "3000px";
-  const link = page
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => location.pathname).toBe("/hours");
+  await page
     .elementLocator(record.shadowRoot!.querySelector('[data-fix="2026-01-05"]')!)
-    .getByRole("link");
-  await link.click();
+    .getByRole("link")
+    .click();
   await expect.poll(() => location.pathname).toBe(hoursDayAddress);
   await expect
-    .poll(() => root.querySelector("[data-day] h2")!.getBoundingClientRect().bottom)
+    .poll(
+      () =>
+        managerWindow(root)!.querySelector('[href="/time-corrections"]')!.getBoundingClientRect()
+          .bottom,
+    )
     .toBeLessThanOrEqual(innerHeight);
 });
 
@@ -749,7 +778,9 @@ it("retries a saved Hours day and opens correction Details in place", async () =
   expect(location.pathname).toBe(hoursDayAddress);
   offline = false;
   await userEvent.click(retry()!);
-  await expect.poll(() => root.querySelector("[data-edit-day]")).not.toBeNull();
+  await expect.poll(() => managerWindow(root)?.querySelector("[data-waiting]")).toBeTruthy();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => location.pathname).toBe("/hours");
   const details = page.elementLocator(root.querySelector("[data-detail]")!).getByRole("link");
   await expect.element(details, { timeout: 2000 }).toHaveAttribute("href", hoursRequestAddress);
   const leaveClickToBrowser = (event: Event) => event.preventDefault();
@@ -770,18 +801,18 @@ it("retries a saved Hours day and opens correction Details in place", async () =
   );
   details.element().dispatchEvent(modified);
   expect(availableToBrowser).toBe(true);
-  expect(location.pathname).toBe(hoursDayAddress);
+  expect(location.pathname).toBe("/hours");
   await details.click();
-  await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
+  await expect.poll(() => managerWindow(root)?.querySelector("[data-waiting]")).toBeTruthy();
   expect(location.pathname).toBe(hoursRequestAddress);
   history.back();
-  await expect.poll(() => root.querySelector("[data-approve]")).toBeNull();
-  expect(root.querySelector("[data-day]")).not.toBeNull();
-  expect(location.pathname).toBe(hoursDayAddress);
+  await expect.poll(() => managerWindow(root)).toBeUndefined();
+  expect(location.pathname).toBe("/hours");
   await details.click();
   await expect.poll(() => location.pathname).toBe(hoursRequestAddress);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => managerWindow(root)).toBeUndefined();
   await userEvent.click(root.querySelector('[data-step="next"]')!);
-  await expect.poll(() => root.querySelector("[data-day]")).toBeNull();
   expect(location.pathname).toBe("/hours");
 });
 
@@ -804,11 +835,17 @@ it.each([
   );
   if (screen === "Hours") {
     const root = hoursScreen(el);
-    await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
-    const edit = page.elementLocator(root.querySelector("[data-edit-day]")!).getByRole("link");
-    await expect.element(edit, { timeout: 2000 }).toHaveAttribute("href", hoursRequestEditAddress);
-    await edit.click();
-    await expect.poll(() => approvalEditor(root).managerDay?.item?.id).toBe("request");
+    await expect
+      .poll(() => managerWindow(root)?.querySelector("[data-waiting]")?.textContent ?? "")
+      .toContain(requestItem.reason);
+    const day = managerWindow(root)!;
+    const approvals = expectDecisionFooter(day, "/time-corrections");
+    const close = day.querySelector('wt-form-actions [slot="cancel"]')!;
+    await expect
+      .poll(() => approvals.getBoundingClientRect().left)
+      .toBeGreaterThan(close.getBoundingClientRect().left);
+    expect(root.querySelector("[data-approve], [data-decline], [data-edit-day]")).toBeNull();
+    expect(approvalEditor(root).open).toBe(false);
   } else {
     const editor = approvalEditor(approvalScreen(el));
     await expect.poll(() => editor.managerDay?.item?.id).toBe("request");
@@ -842,17 +879,25 @@ it.each([
   const hours = screen === "Hours";
   const root = hours ? hoursScreen(el) : approvalScreen(el);
   await expect.poll(() => location.pathname).toBe(remaining);
+  const dialog = root.querySelector("workforce-hours-day-dialog");
+  if (hours) {
+    expect(dialog?.open).toBe(true);
+    const day = dialog!.shadowRoot!;
+    expect(day.querySelector("[data-waiting]")?.textContent).toContain("Old pending hours");
+    expectDecisionFooter(day, "/time-corrections");
+  } else expect(approvalEditor(root).open).toBe(false);
   await expect
     .element(
-      page.elementLocator(el).getByRole("alert").filter({ hasText: "This request has changed." }),
+      page
+        .elementLocator(dialog ?? el)
+        .getByRole("alert")
+        .filter({ hasText: "This request has changed." }),
     )
     .toBeVisible();
-  if (hours) expect(root.querySelector("[data-day]")).not.toBeNull();
-  else expect(approvalEditor(root).open).toBe(false);
 });
 
 it.each([
-  { address: hoursEditAddress, itemId: undefined, remaining: hoursDayAddress },
+  { address: hoursEditAddress, itemId: undefined, remaining: "/hours" },
   { address: hoursRequestEditAddress, itemId: "request", remaining: hoursRequestAddress },
 ])("opens saved Hours Edit at $address", async ({ address, itemId, remaining }) => {
   const { el, requests } = await mount(
@@ -877,15 +922,18 @@ it.each([
     await userEvent.click(editor.shadowRoot!.querySelector("[data-save]")!);
     await expect.poll(() => requests).toContain("/management-api/attendance/commands");
     await expect
-      .poll(() => requests.filter((path) => path.includes("/attendance/day?")))
+      .poll(() => requests.filter((path) => path.includes("/attendance/hours?")))
       .toHaveLength(2);
+    expect(root.querySelector("wt-toast")?.message).toContain("Change sent to Ana");
+    expect(managerWindow(root)).toBeFalsy();
   }
   await expect.poll(() => location.pathname).toBe(remaining);
   expect(editor.open).toBe(false);
-  expect(root.querySelector("[data-day]")).not.toBeNull();
   if (itemId) {
-    expect(root.querySelector("[data-approve]")).not.toBeNull();
-    await expect.poll(() => root.activeElement).toBe(root.querySelector("[data-edit-day]"));
+    expect(managerWindow(root)!.querySelector('[href="/time-corrections"]')).toBeTruthy();
+    await expect
+      .poll(() => root.activeElement)
+      .toBe(root.querySelector("workforce-hours-day-dialog"));
   }
 });
 
@@ -919,12 +967,20 @@ it.each([
     );
     const root = hoursScreen(el);
     await expect.poll(() => location.pathname).toBe(remaining);
+    const dialog = root.querySelector("workforce-hours-day-dialog");
+    expect(dialog?.open).toBe(true);
+    expect(dialog!.shadowRoot!.querySelector("[data-check-day-response]")).toBeNull();
     await expect
-      .element(page.elementLocator(el).getByRole("alert").filter({ hasText: message }), {
-        timeout: 2000,
-      })
+      .element(
+        page
+          .elementLocator(dialog ?? el)
+          .getByRole("alert")
+          .filter({ hasText: message }),
+        {
+          timeout: 2000,
+        },
+      )
       .toBeVisible();
-    expect(root.querySelector("[data-day]")).not.toBeNull();
     expect(approvalEditor(root).open).toBe(false);
   },
 );
@@ -936,48 +992,64 @@ it("keeps Edit available after Forward while an approval is sending", async () =
     ["workforce"],
     ["workforce.correct"],
     "supervisor",
-    hoursRequestAddress,
+    hoursDayAddress,
     [],
     undefined,
-    requestItem,
-    { commandReply: approval.promise },
+    undefined,
+    { dayApprovalReply: approval.promise },
   );
   const root = hoursScreen(el);
-  await expect.poll(() => root.querySelector("[data-approve]")).not.toBeNull();
-  await userEvent.click(root.querySelector("[data-edit-day]")!);
+  await expect.poll(() => managerWindow(root)?.querySelector("[data-approve-day]")).toBeTruthy();
+  await userEvent.click(managerWindow(root)!.querySelector("[data-edit-day]")!);
   const editor = approvalEditor(root);
   await expect.poll(() => editor.open).toBe(true);
   await page.elementLocator(editor).getByRole("button", { name: "Hours", exact: true }).click();
-  await expect.poll(() => location.pathname).toBe(hoursRequestAddress);
-  await userEvent.click(root.querySelector("[data-approve]")!);
-  await expect.poll(() => requests).toContain("/management-api/attendance/commands");
+  await expect.poll(() => location.pathname).toBe(hoursDayAddress);
+  await userEvent.click(managerWindow(root)!.querySelector("[data-approve-day]")!);
+  await expect.poll(() => requests).toContain("/management-api/attendance/approve-days");
   const popped = new Promise((resolve) =>
     window.addEventListener("popstate", resolve, { once: true }),
   );
   history.forward();
   await popped;
-  expect(location.pathname).toBe(hoursRequestAddress);
+  expect(location.pathname).toBe(hoursDayAddress);
   approval.resolve();
+  await expect.poll(() => location.pathname).toBe("/hours");
+  await userEvent.click(
+    root
+      .querySelector("dashboard-hours-record")!
+      .shadowRoot!.querySelector('[data-fix="2026-01-05"]')!,
+  );
+  await expect.poll(() => managerWindow(root)?.querySelector("[data-edit-day]")).toBeTruthy();
   await page
-    .elementLocator(root.querySelector("[data-edit-day]")!)
+    .elementLocator(managerWindow(root)!.querySelector("[data-edit-day]")!)
     .getByRole("link")
     .click({ timeout: 2000 });
   await expect.poll(() => editor.open).toBe(true);
 });
 
-it("reopens the general Hours editor after reloading an Edit opened from non-editable Details", async () => {
+it("keeps Edit while waiting for the worker and restores a saved general Edit", async () => {
   const item: CorrectionItem = { ...requestItem, status: "waiting-worker" };
-  const open = (address: string) =>
-    mount(["workforce"], ["workforce.correct"], "supervisor", address, [], undefined, item);
+  const open = (address: string, earlier = false) =>
+    mount(["workforce"], ["workforce.correct"], "supervisor", address, [], undefined, item, {
+      earlier,
+    });
   const { el } = await open(hoursRequestAddress);
   const root = hoursScreen(el);
-  await expect.poll(() => root.querySelector("[data-edit-day]")).not.toBeNull();
-  const edit = page.elementLocator(root.querySelector("[data-edit-day]")!).getByRole("link");
-  await expect.element(edit, { timeout: 2000 }).toHaveAttribute("href", hoursEditAddress);
-  await edit.click();
-  await expect.poll(() => approvalEditor(root).open).toBe(true);
-  expect(location.pathname).toBe(hoursEditAddress);
-  const address = location.pathname;
+  const dialog = () => root.querySelector("workforce-hours-day-dialog");
+  await expect.poll(() => dialog()?.open).toBe(true);
+  const actions = dialog()!.shadowRoot!.querySelectorAll("wt-form-actions wt-button");
+  expect([...actions].map((button) => button.textContent?.trim()).sort()).toEqual([
+    "Close",
+    "Edit",
+  ]);
+  expect(approvalEditor(root).open).toBe(false);
+  cleanupWidgets();
+  const mixed = await open(hoursRequestAddress, true);
+  const mixedDay = () => managerWindow(hoursScreen(mixed.el));
+  await expect.poll(() => mixedDay()?.querySelector("wt-form-actions")).toBeTruthy();
+  expectDecisionFooter(mixedDay()!, "/time-corrections");
+  const address = hoursEditAddress;
   cleanupWidgets();
   const fresh = await open(address);
   const editor = approvalEditor(hoursScreen(fresh.el));
@@ -990,9 +1062,10 @@ it.each([
   { source: "request", address: hoursRequestAddress },
   { source: "edit", address: hoursEditAddress },
 ])(
-  "opens the Approvals list when leaving an Hours $source through Team",
+  "opens the Approvals list from an Hours $source and restores it on Back",
   async ({ address, source }) => {
-    const open = source === "request" ? "[data-approve]" : "[data-day]";
+    const approvalsLink = () =>
+      managerWindow(hoursScreen(el))?.querySelector('[href="/time-corrections"]');
     const { el } = await mount(
       ["workforce"],
       ["workforce.correct"],
@@ -1002,18 +1075,18 @@ it.each([
       undefined,
       requestItem,
     );
-    await expect.poll(() => hoursScreen(el).querySelector(open)).not.toBeNull();
-    if (source === "edit") await expect.poll(() => approvalEditor(hoursScreen(el)).open).toBe(true);
-    const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
-    if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
-    const toApprove = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-approvals]")!;
-    if (source === "edit") toApprove.click();
-    else await userEvent.click(toApprove);
+    if (source === "edit") {
+      await expect.poll(() => approvalEditor(hoursScreen(el)).open).toBe(true);
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-approvals]")!.click();
+    } else {
+      await expect.poll(approvalsLink).toBeTruthy();
+      await userEvent.click(approvalsLink()!);
+    }
     await expect.poll(() => location.pathname).toBe("/approvals");
     expect(approvalEditor(approvalScreen(el)).open).toBe(false);
     history.back();
-    await expect.poll(() => hoursScreen(el).querySelector(open)).not.toBeNull();
     if (source === "edit") await expect.poll(() => approvalEditor(hoursScreen(el)).open).toBe(true);
+    else await expect.poll(approvalsLink).toBeTruthy();
     expect(location.pathname).toBe(address);
   },
 );
@@ -1935,8 +2008,10 @@ it("starts again at a My hours day for another person, with their own day", asyn
 
 it("opening My hours from an Hours day opens no day", async () => {
   const { el } = await mount(["workforce"], ["workforce.correct"], "supervisor", hoursDayAddress);
-  await expect.poll(() => hoursScreen(el).querySelector("[data-day]")).not.toBeNull();
-  await openMyHours(el);
+  await expect
+    .poll(() => hoursScreen(el).querySelector("workforce-hours-day-dialog"))
+    .not.toBeNull();
+  await navigationGuardFor(window)!.write(new URL("/my-hours", location.origin));
   await expect.poll(() => el.shadowRoot!.querySelector("dashboard-my-hours-panel")).toBeTruthy();
   const own = ownPanel(el);
   await expect.poll(() => own.row()).toBeTruthy();

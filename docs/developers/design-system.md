@@ -670,6 +670,19 @@ day link as the picker. A plain click still emits `hours-day`. Opening in place 
 history within Hours keeps the displayed period. A fresh visit reads the linked day’s period.
 For a declined request in `workforce-hours-day-dialog`, supply the manager’s text in `declineReason` and the employee’s in `reason`.
 
+For a manager’s day, set `dashboard` and pass `manager` with `name` and the selected
+day’s `comparison.shifts` (or an empty list). Pass `manager.dateLabel` to include the year
+when the day falls outside the period’s starting year. The dialog reads the rota from
+`view.rotaShifts`. It shows pending changes and disputes from `view.items` above the
+recorded times. Pass `staff` to name the manager who proposed a disputed change.
+You can replace these cards with a Lit template in `manager.waiting`. Supply
+`manager.history` below the times and `manager.actions` beside **Close**. The dialog hides
+these while reading the day and omits **Fix my hours** in this mode.
+Pass the signed-in person’s id in `manager.viewerId` for “You proposed”. Set `manager.closed`
+for a closed month and pass the name of approved leave in `manager.leave`.
+Use `manager.refusal` above the buttons for a refused Edit link, an approval refusal or a
+request that cannot yet be applied.
+
 On Dashboard **My hours**, pass `dayHref(date)` to `workforce-hours-view`, `fixHref` to
 `workforce-hours-day-dialog` and `editHref(questionId)` to `workforce-attendance-questions` to draw
 each day row and **Fix my hours** as links. A plain click still emits `hours-day`, `fix-entry` or
