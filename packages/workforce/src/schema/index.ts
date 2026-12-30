@@ -1,6 +1,12 @@
 // Re-exporting a core table would create it again in this migration set.
 // Guard: `schema-ownership.test.ts`.
 export { employments } from "./employments.js";
+export {
+  contractRevisions,
+  employmentTerms,
+  ruleProfiles,
+  ruleProfileVersions,
+} from "./work-rules.js";
 export { timeEntries, workforceCorrectionStatus, workforceEntryKind } from "./time-entries.js";
 export { rosterVersions, rosterVersionStatus } from "./roster-versions.js";
 export { shifts } from "./shifts.js";

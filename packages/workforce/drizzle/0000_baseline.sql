@@ -99,6 +99,31 @@ CREATE TABLE `availability` (
 );
 --> statement-breakpoint
 CREATE INDEX `availability_person_idx` ON `availability` (`person_id`);--> statement-breakpoint
+CREATE TABLE `contract_revisions` (
+	`person_id` text PRIMARY KEY NOT NULL,
+	`revision` integer NOT NULL,
+	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "contract_revisions_revision_ck" CHECK("contract_revisions"."revision" >= 1)
+);
+--> statement-breakpoint
+CREATE TABLE `employment_terms` (
+	`id` text PRIMARY KEY NOT NULL,
+	`employment_id` text NOT NULL,
+	`starts_on` text NOT NULL,
+	`full_time` integer NOT NULL,
+	`minutes_per_week` integer NOT NULL,
+	`profile_id` text,
+	`differences` text DEFAULT '{}' NOT NULL,
+	`created_by_person_id` text,
+	`created_at` text NOT NULL,
+	FOREIGN KEY (`employment_id`) REFERENCES `employments`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`profile_id`) REFERENCES `rule_profiles`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`created_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "employment_terms_minutes_ck" CHECK("employment_terms"."minutes_per_week" between 0 and 10080)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `employment_terms_day_uq` ON `employment_terms` (`employment_id`,`starts_on`);--> statement-breakpoint
+CREATE INDEX `employment_terms_profile_idx` ON `employment_terms` (`profile_id`);--> statement-breakpoint
 CREATE TABLE `employments` (
 	`id` text PRIMARY KEY NOT NULL,
 	`person_id` text NOT NULL,
@@ -163,6 +188,28 @@ CREATE TABLE `roster_versions` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `roster_versions_published_period_uq` ON `roster_versions` (`period_start`,`period_end`) WHERE "roster_versions"."status" = 'published';--> statement-breakpoint
+CREATE TABLE `rule_profile_versions` (
+	`id` text PRIMARY KEY NOT NULL,
+	`profile_id` text NOT NULL,
+	`starts_on` text NOT NULL,
+	`figures` text NOT NULL,
+	`created_by_person_id` text,
+	`created_at` text NOT NULL,
+	FOREIGN KEY (`profile_id`) REFERENCES `rule_profiles`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`created_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `rule_profile_versions_day_uq` ON `rule_profile_versions` (`profile_id`,`starts_on`);--> statement-breakpoint
+CREATE TABLE `rule_profiles` (
+	`id` text PRIMARY KEY NOT NULL,
+	`name` text NOT NULL,
+	`name_folded` text NOT NULL,
+	`revision` integer DEFAULT 1 NOT NULL,
+	`created_at` text NOT NULL,
+	CONSTRAINT "rule_profiles_revision_ck" CHECK("rule_profiles"."revision" >= 1)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `rule_profiles_name_folded_uq` ON `rule_profiles` (`name_folded`);--> statement-breakpoint
 CREATE TABLE `shift_swaps` (
 	`id` text PRIMARY KEY NOT NULL,
 	`requested_by_person_id` text NOT NULL,

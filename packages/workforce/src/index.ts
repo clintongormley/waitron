@@ -39,6 +39,12 @@ export type {
 } from "./attendance-types.js";
 export { employments } from "./schema/employments.js";
 export {
+  contractRevisions,
+  employmentTerms,
+  ruleProfiles,
+  ruleProfileVersions,
+} from "./schema/work-rules.js";
+export {
   timeEntries,
   workforceCorrectionStatus,
   workforceEntryKind,

@@ -834,6 +834,10 @@ for (const locale of ["en", "es"] as const) {
     delete historicalSeeded.tables.customer_menu_styles;
     delete historicalSeeded.tables.media_fonts;
     delete historicalSeeded.tables.tip_assignments;
+    delete historicalSeeded.tables.rule_profiles;
+    delete historicalSeeded.tables.rule_profile_versions;
+    delete historicalSeeded.tables.employment_terms;
+    delete historicalSeeded.tables.contract_revisions;
     delete historicalSeeded.tables.tip_openings;
     delete historicalSeeded.tables.tip_members;
     delete historicalSeeded.tables.tip_rules;
@@ -3949,6 +3953,66 @@ for (const locale of ["en", "es"] as const) {
         foreignKeys: [departmentKey(0)],
         rows: {},
       };
+      const createdBy = tipColumn("created_by_person_id", 0, 0);
+      const countColumn = (name: string, dflt_value: string | null = null) => ({
+        ...tipColumn(name, 0),
+        type: "INTEGER",
+        dflt_value,
+      });
+      const workTables: Record<string, CanonicalMadridSemantics["tables"][string]> = {
+        rule_profiles: {
+          columns: [
+            tipColumn("id", 1),
+            tipColumn("name", 0),
+            tipColumn("name_folded", 0),
+            countColumn("revision", "1"),
+            tipColumn("created_at", 0),
+          ],
+          foreignKeys: [],
+          rows: {},
+        },
+        rule_profile_versions: {
+          columns: [
+            tipColumn("id", 1),
+            tipColumn("profile_id", 0),
+            tipColumn("starts_on", 0),
+            tipColumn("figures", 0),
+            createdBy,
+            tipColumn("created_at", 0),
+          ],
+          foreignKeys: [
+            personKey("created_by_person_id", 0),
+            { ...personKey("profile_id", 1), table: "rule_profiles" },
+          ],
+          rows: {},
+        },
+        employment_terms: {
+          columns: [
+            tipColumn("id", 1),
+            tipColumn("employment_id", 0),
+            tipColumn("starts_on", 0),
+            countColumn("full_time"),
+            countColumn("minutes_per_week"),
+            tipColumn("profile_id", 0, 0),
+            { ...tipColumn("differences", 0), dflt_value: "'{}'" },
+            createdBy,
+            tipColumn("created_at", 0),
+          ],
+          foreignKeys: [
+            personKey("created_by_person_id", 0),
+            { ...personKey("profile_id", 1), table: "rule_profiles" },
+            { ...personKey("employment_id", 2), table: "employments" },
+          ],
+          rows: {},
+        },
+        contract_revisions: {
+          columns: [tipColumn("person_id", 1), countColumn("revision")],
+          foreignKeys: [personKey("person_id", 0)],
+          rows: {},
+        },
+      };
+      Object.assign(expected[phase].tables, workTables);
+      for (const name of Object.keys(workTables)) phases[phase]![name] = 0;
       phases[phase]!.tip_assignments = 0;
       phases[phase]!.tip_openings = 0;
       phases[phase]!.tip_rules = 0;

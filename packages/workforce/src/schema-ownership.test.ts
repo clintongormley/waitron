@@ -9,6 +9,10 @@ import * as schema from "./schema/index.js";
 /** Exactly the tables this package owns. Adding a table means editing this line, deliberately. */
 const OWNED = [
   "employments",
+  "rule_profiles",
+  "rule_profile_versions",
+  "employment_terms",
+  "contract_revisions",
   "pay_period_settings",
   "pay_period_closures",
   "time_entries",

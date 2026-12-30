@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1f7609e9-2f27-4bdf-9d18-3a1db9c008dc",
+  "id": "9dba646a-3820-47f7-9cf6-4dbc33cf934b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -722,6 +722,184 @@
         }
       }
     },
+    "contract_revisions": {
+      "name": "contract_revisions",
+      "columns": {
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "contract_revisions_person_id_persons_id_fk": {
+          "name": "contract_revisions_person_id_persons_id_fk",
+          "tableFrom": "contract_revisions",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "contract_revisions_revision_ck": {
+          "name": "contract_revisions_revision_ck",
+          "value": "\"contract_revisions\".\"revision\" >= 1"
+        }
+      }
+    },
+    "employment_terms": {
+      "name": "employment_terms",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "employment_id": {
+          "name": "employment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "full_time": {
+          "name": "full_time",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "minutes_per_week": {
+          "name": "minutes_per_week",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "differences": {
+          "name": "differences",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        },
+        "created_by_person_id": {
+          "name": "created_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "employment_terms_day_uq": {
+          "name": "employment_terms_day_uq",
+          "columns": [
+            "employment_id",
+            "starts_on"
+          ],
+          "isUnique": true
+        },
+        "employment_terms_profile_idx": {
+          "name": "employment_terms_profile_idx",
+          "columns": [
+            "profile_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "employment_terms_employment_id_employments_id_fk": {
+          "name": "employment_terms_employment_id_employments_id_fk",
+          "tableFrom": "employment_terms",
+          "tableTo": "employments",
+          "columnsFrom": [
+            "employment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "employment_terms_profile_id_rule_profiles_id_fk": {
+          "name": "employment_terms_profile_id_rule_profiles_id_fk",
+          "tableFrom": "employment_terms",
+          "tableTo": "rule_profiles",
+          "columnsFrom": [
+            "profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "employment_terms_created_by_person_id_persons_id_fk": {
+          "name": "employment_terms_created_by_person_id_persons_id_fk",
+          "tableFrom": "employment_terms",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "created_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "employment_terms_minutes_ck": {
+          "name": "employment_terms_minutes_ck",
+          "value": "\"employment_terms\".\"minutes_per_week\" between 0 and 10080"
+        }
+      }
+    },
     "employments": {
       "name": "employments",
       "columns": {
@@ -1094,6 +1272,153 @@
         "roster_versions_status_ck": {
           "name": "roster_versions_status_ck",
           "value": "\"roster_versions\".\"status\" in ('draft', 'published', 'superseded')"
+        }
+      }
+    },
+    "rule_profile_versions": {
+      "name": "rule_profile_versions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "starts_on": {
+          "name": "starts_on",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "figures": {
+          "name": "figures",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_by_person_id": {
+          "name": "created_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "rule_profile_versions_day_uq": {
+          "name": "rule_profile_versions_day_uq",
+          "columns": [
+            "profile_id",
+            "starts_on"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "rule_profile_versions_profile_id_rule_profiles_id_fk": {
+          "name": "rule_profile_versions_profile_id_rule_profiles_id_fk",
+          "tableFrom": "rule_profile_versions",
+          "tableTo": "rule_profiles",
+          "columnsFrom": [
+            "profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "rule_profile_versions_created_by_person_id_persons_id_fk": {
+          "name": "rule_profile_versions_created_by_person_id_persons_id_fk",
+          "tableFrom": "rule_profile_versions",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "created_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "rule_profiles": {
+      "name": "rule_profiles",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name_folded": {
+          "name": "name_folded",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "rule_profiles_name_folded_uq": {
+          "name": "rule_profiles_name_folded_uq",
+          "columns": [
+            "name_folded"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "rule_profiles_revision_ck": {
+          "name": "rule_profiles_revision_ck",
+          "value": "\"rule_profiles\".\"revision\" >= 1"
         }
       }
     },
