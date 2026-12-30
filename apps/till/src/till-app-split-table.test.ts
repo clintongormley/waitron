@@ -1,6 +1,7 @@
 import { discardUnsavedLeave } from "../test/bill-pay-app.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
+import { pageEntry } from "../test/window-back.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { PartyBill } from "./api/floor-api.js";
@@ -3858,6 +3859,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         const answers = api[read]!.getMockImplementation()!;
         api[read]!.mockImplementation(() => new Promise(() => {}));
         await act();
+        if (address !== undefined) await pageEntry(/\/bill\/wo-4$/);
         expect(refusal(el)).toBeNull();
         const parent = el.parentNode!;
         el.remove();
