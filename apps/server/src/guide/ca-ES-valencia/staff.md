@@ -356,7 +356,7 @@ També torna a l’inici de sessió al cap de 30 segons sense cap toc ni cap tec
 
 ## Planifica el quadrant {#rota}
 
-Obri **Equip** → **Quadrant**, o busca **Personal**. A **Setmana** és on assignes les persones i publiques el quadrant. Usa **Mostra** per a triar **Tothom** o una àrea. **Mes** mostra quantes persones necessita cada àrea. Selecciona una data per a vore’n els rols i les hores, i tria **Quadrant d’esta setmana** per a obrir aquella setmana. **Hui** et torna a la setmana o al mes actual.
+Obri **Equip** → **Quadrant**, o busca **Personal**. A **Setmana** és on assignes les persones i publiques el quadrant. Usa **Mostra** per a triar **Tothom** o una àrea. **Mes** mostra quantes persones necessita cada àrea. Damunt de cada setmana amb quadrant, comprova si hi diu **Publicat** o **Esborrany**. Selecciona una data per a vore’n els rols i les hores, i tria **Quadrant d’esta setmana** per a obrir aquella setmana. **Hui** et torna a la setmana o al mes actual.
 
 Per a consultar el personal sense eixir de la setmana, fes Ctrl-clic a **Necessitats de personal** (Cmd-clic en un Mac). A **Mes**, pots fer el mateix amb una temporada o un dia especial després de seleccionar una data.
 

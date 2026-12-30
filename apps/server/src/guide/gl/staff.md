@@ -204,7 +204,7 @@ Para usar a túa conta, escolle **Outra persoa…** na pantalla de inicio de ses
 
 ## Planifica o cadro de quendas {#rota}
 
-Abre **Equipo** → **Cadro de quendas** ou busca **Plan de persoal**. En **Semana** asignas as persoas e publicas o cadro de quendas. Usa **Amosa** para escoller **Todo o persoal** ou unha área. En **Mes** verás cantas persoas precisa cada área. Selecciona unha data para ver os roles e as horas e escolle **Cadro de quendas desta semana** para abrir esa semana. **Hoxe** lévate á semana ou ao mes actual.
+Abre **Equipo** → **Cadro de quendas** ou busca **Plan de persoal**. En **Semana** asignas as persoas e publicas o cadro de quendas. Usa **Amosa** para escoller **Todo o persoal** ou unha área. En **Mes** verás cantas persoas precisa cada área. Enriba de cada semana con quendas, comproba se o cadro figura como **Publicado** ou **Borrador**. Selecciona unha data para ver os roles e as horas e escolle **Cadro de quendas desta semana** para abrir esa semana. **Hoxe** lévate á semana ou ao mes actual.
 
 Para consultar o persoal necesario sen saír da semana, preme Ctrl e fai clic en **Persoal necesario** (Cmd e un clic nun Mac). En **Mes** podes facer o mesmo cunha tempada ou un día especial tras seleccionar unha data.
 
