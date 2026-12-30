@@ -2778,7 +2778,9 @@ describe("till-app", () => {
       { code: "fiscal.chain_handed_over", status: 409, nodeId: "this-box" },
       () => codeMessage("fiscal.chain_handed_over"),
     ],
-    [{ code: "server.internal", status: 500 }, () => t("held.stale")],
+    [{ code: "working_order.not_open", status: 409 }, () => t("held.stale")],
+    [{ code: "working_order.not_found", status: 404 }, () => t("held.stale")],
+    [{ code: "server.internal", status: 500 }, () => t("held.park_error")],
   ])("discard-order refused %o shows that refusal's sentence", async (refused, shown) => {
     const { el } = await mountApp({
       abandonWorkingOrder: vi.fn().mockRejectedValue(refused),
@@ -2790,6 +2792,7 @@ describe("till-app", () => {
     await flush(el);
 
     expect(alertShown(el)!.textContent!.trim()).toBe(shown());
+    expect(c.heldOrders).toEqual([heldSummary]);
   });
 
   it.each([
