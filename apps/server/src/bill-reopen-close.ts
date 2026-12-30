@@ -1,15 +1,10 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
-  correctionTargetFor,
   correctionTargetNamesACustomer,
-  customerOfVersion,
-  latestVersionOf,
   namesWaitingCustomer,
   readWaitingCustomers,
-  storedCounterparty,
   type WaitingCustomer,
 } from "@waitron/core";
-import { sameCustomer } from "@waitron/country-packs";
 import {
   billAdvances,
   billPayments,
@@ -21,7 +16,6 @@ import {
   withRecoverableWrite,
   workingOrderLines,
   workingOrders,
-  type InvoiceCorrectionDelivery,
   type Transaction,
 } from "@waitron/db";
 import { payments } from "@waitron/payments";
@@ -49,9 +43,15 @@ import {
   readLastClosed,
   type ReopenedBillChange,
 } from "./bill-reopen-change.js";
+import {
+  pressedForOnlyPayer,
+  readEmailTo,
+  readEmailToOrWarn,
+  warnOfClose,
+} from "./bill-reopen-pressed.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
-import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
+import { readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import { heldOf } from "./customer-reissue.js";
 import { recordClosedByBox } from "./day-close-alert.js";
 import { leaveOwing } from "./day-close-finish.js";
@@ -74,9 +74,7 @@ import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-cor
 import { bumpPartyRevision } from "./parties.js";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
-import { chosenDelivery } from "./reopened-advance-correction.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
-import { readCloseDelivery } from "./party-bill-reopen.js";
 import { enqueueReceiptReprint } from "./receipt-again.js";
 import { enqueueOriginalReceipt } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
@@ -430,71 +428,6 @@ export async function closeReopenedBillFirst(
   await closeSettledReopenedBill(tx, deps, cfg, billId, personId, true);
 }
 
-/** The address `chosen` names, or with no choice {@link readCloseDelivery}'s, when this box can
- * email it now. */
-async function readEmailTo(
-  tx: Transaction,
-  deps: Pick<TillSaleDeps, "invoiceEmailAvailable">,
-  billId: string,
-  chosen?: { email: string | null },
-): Promise<string | null> {
-  const { newest, emailedTo } = (await readCloseDelivery(tx, billId))!;
-  const address = chosen === undefined ? emailedTo : chosen.email;
-  if (address === null) return null;
-  return (await readEmailNow(tx, deps, newest)).emailAvailable ? address : null;
-}
-
-/** {@link readEmailTo}, or none, logged, when it cannot be read. */
-async function readEmailToOrWarn(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  billId: string,
-  chosen?: { email: string | null },
-): Promise<string | null> {
-  return withRecoverableWrite(
-    tx,
-    () => readEmailTo(tx, deps, billId, chosen),
-    () => {
-      warnOfClose(deps, "bill.reopened_close_email_unread", { billId });
-      return null;
-    },
-  );
-}
-
-/** The way staff pressed, for the correction of a payment's own receipt: only on a bill with that one
- * payment and no other customer waiting, whose own invoice names no other customer than the receipt,
- * since an address typed may otherwise be somebody else's, and an email only when this box can email
- * it now. */
-async function pressedForOnlyPayer(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: SaleOriginConfig,
-  billId: string,
-  correcting: { billPaymentId: string; receiptId: string },
-): Promise<InvoiceCorrectionDelivery | undefined> {
-  const choice = cfg.receiptWay;
-  if (choice?.billId !== billId) return undefined;
-  const received = await tx
-    .select({ id: billPayments.id })
-    .from(billPayments)
-    .where(and(eq(billPayments.workingOrderId, billId), eq(billPayments.state, "received")));
-  if (received.length !== 1 || received[0]!.id !== correcting.billPaymentId) return undefined;
-  const waiting = (await readWaitingCustomers(tx, [billId])).get(billId);
-  if (waiting !== undefined && (await waitsForAnother(tx, waiting))) return undefined;
-  const own = await customerNamedOn(tx, (await readOrderInvoice(tx, billId))!.id);
-  const payer = await customerNamedOn(tx, brandSaleId(correcting.receiptId));
-  if (own !== null && payer !== null && !sameCustomer(own, payer)) return undefined;
-  if (choice.email !== null && (await readEmailToOrWarn(tx, deps, billId, choice)) === null)
-    return undefined;
-  return chosenDelivery(tx, cfg, choice);
-}
-
-/** The customer the latest version of `saleId`, or of the full invoice made from it, names. */
-async function customerNamedOn(tx: Transaction, saleId: SaleId) {
-  const latest = await latestVersionOf(tx, await correctionTargetFor(tx, saleId));
-  return storedCounterparty(await customerOfVersion(tx, latest));
-}
-
 /** The correction closing a reopened bill now would file, whether or not it was paid before. */
 export interface CorrectionDue {
   /** The document there is now is a full invoice. */
@@ -561,19 +494,6 @@ export async function readCorrectionDue(
   } catch (error) {
     if (isAppError(error)) return {};
     throw error;
-  }
-}
-
-/** Logs `event` about a close. */
-export function warnOfClose(
-  deps: Pick<TillSaleDeps, "log">,
-  event: string,
-  fields: Record<string, unknown>,
-): void {
-  try {
-    deps.log?.("warn", event, fields);
-  } catch {
-    // Reporting must not undo the close.
   }
 }
 
