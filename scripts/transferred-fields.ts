@@ -168,6 +168,7 @@ export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
   card_readers: columns(`
     id provider provider_ref name held_by_device_id prints_own_slip_automatically created_at
     disabled_at unpaired_at deleted_at`),
+  contract_revisions: columns(`person_id revision`),
   dashboard_sessions: columns(`
     id token_hash person_id created_at last_seen_at ended_at reset_passkey_offer
     proved_at proof_method outside_address`),
@@ -196,11 +197,13 @@ export const BOX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   device_profiles: columns(`card_readers`),
   dining_tables: columns(`order_code_generation order_code_hash`),
   departments: columns(`order_device_ids`),
+  employment_terms: columns(`created_by_person_id`),
   floor_zones: columns(`order_device_ids`),
   persons: columns(`
     pin_hash password_hash totp_secret email_verified_at google_subject passkey_offered_at
     outside_passkey_offers outside_failures last_login_step`),
   printers: columns(`poll_token_hash agent_id held_by_device_id held_at`),
+  rule_profile_versions: columns(`created_by_person_id`),
 };
 
 /** `emptied` moves too, but a choice naming a row that stays behind arrives empty. `box` stays out of

@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { generateSync } from "otplib";
 import { expect, it } from "vitest";
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { tryGetCredential } from "@waitron/credentials";
 import {
   devices,
@@ -27,6 +28,7 @@ import {
   resolveManagementSession,
   verifyPersonCredential,
 } from "@waitron/identity";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import {
   createMenu,
   createProduct,
@@ -40,6 +42,13 @@ import { PAYMENTS_SETTINGS } from "@waitron/payments";
 import { boxBundle } from "@waitron/provisioning";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { nodeId as brandNodeId } from "@waitron/shared";
+import {
+  contractRevisions,
+  employmentTerms,
+  employments,
+  ruleProfiles,
+  ruleProfileVersions,
+} from "@waitron/workforce";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import { mountConfigurationExportApi } from "./configuration-export-api.js";
@@ -460,6 +469,38 @@ it("keeps the venue's table types and the type each table was given", async () =
     ["Loose 1", 7, undefined],
   ]);
   expect(plan).toEqual(await planIn(source.db));
+});
+
+it("contracts and rules still name who recorded them, and a person's save count goes on", async () => {
+  const { administrator } = await practiceVenue(source);
+  const [luke] = await seedPersons(source.db, { displayName: "Luke", status: "suspended" });
+  const recorded = { startsOn: "2026-01-01", createdByPersonId: luke!.id };
+  const { profileStart: figures } = NEUTRAL_WORK_RULES;
+  await withTransaction(source.db, async (tx) => {
+    const kitchen = { name: "Kitchen", nameFolded: "kitchen" };
+    const [profile] = await tx.insert(ruleProfiles).values(kitchen).returning();
+    const profileId = profile!.id;
+    await tx.insert(ruleProfileVersions).values({ ...recorded, profileId, figures });
+    const [contract] = await tx
+      .insert(employments)
+      .values({
+        ...{ personId: administrator, startDate: recorded.startsOn, payRate: 1500 },
+        ...{ contractedMinutesPerWeek: 2400, contractType: "full_time" },
+      })
+      .returning();
+    const hours = { fullTime: true, minutesPerWeek: 2400 };
+    const terms = { ...recorded, ...hours, employmentId: contract!.id, profileId };
+    await tx.insert(employmentTerms).values(terms);
+    await tx.insert(contractRevisions).values({ personId: administrator, revision: 3 });
+  });
+
+  await goLive(administrator);
+
+  for (const table of ["rule_profile_versions", "employment_terms"])
+    expect(column(target.db, table, "created_by_person_id"), table).toEqual([luke!.id]);
+  expect(rowsIn(target.db, "contract_revisions")).toEqual([
+    { person_id: administrator, revision: 3 },
+  ]);
 });
 
 it("leaves no venue after a copy cut off half way, and then copies again", async () => {
