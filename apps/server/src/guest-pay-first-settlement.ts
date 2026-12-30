@@ -205,13 +205,15 @@ export async function holdGuestCharge(
   log: Logger | undefined,
 ) {
   const bill = payment.workingOrderId;
-  const applied = Math.min(payment.applied, Math.max(0, change.meal - alreadyPaid));
+  const used = Math.min(payment.applied, Math.max(0, change.meal - alreadyPaid));
+  // The bill stays open with other money on it: what the phone paid counts for later food.
+  const applied = used === 0 && alreadyPaid > 0 ? payment.applied : used;
   const [held] = await tx
     .update(billPayments)
     .set({
       applied,
       held: payment.applied - applied,
-      receiptEmail: applied === 0 ? null : undefined,
+      receiptEmail: used === 0 ? null : undefined,
     })
     .where(eq(billPayments.id, payment.id))
     .returning();
@@ -230,12 +232,12 @@ export async function holdGuestCharge(
       } satisfies Changes,
     },
   });
-  if (applied === 0 && change.empty) {
+  if (used === 0 && change.empty) {
     await tx
       .update(guestTableOrders)
       .set({ pending: null, reason: "order.changed" })
       .where(and(eq(guestTableOrders.acceptedBillId, bill), isNotNull(guestTableOrders.pending)));
     if (!alreadyPaid) await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
   }
-  return held!;
+  return { payment: held!, stop: used === 0 };
 }

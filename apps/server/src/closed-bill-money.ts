@@ -86,7 +86,7 @@ export async function undecidedPayments(
     .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
     .where(
       and(
-        inArray(workingOrders.status, liveExcess === undefined ? ["settled"] : ["open", "placed"]),
+        eq(workingOrders.status, liveExcess === undefined ? "settled" : "open"),
         eq(billPayments.workingOrderId, billId),
         gt(billPayments.held, 0),
         eq(billPayments.state, "received"),

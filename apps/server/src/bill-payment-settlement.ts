@@ -799,9 +799,11 @@ export async function completeBillPayment(
     .returning();
   if (await reconcileOldReceipt(tx, cfg, payment!, deps.log))
     return { payment: payment!, invoice: null };
-  if (change) payment = await holdGuestCharge(tx, payment!, change, alreadyPaid, deps.log);
-  if (change && payment!.applied === 0) {
-    if (!change.empty) {
+  let stop = false;
+  if (change)
+    ({ payment, stop } = await holdGuestCharge(tx, payment!, change, alreadyPaid, deps.log));
+  if (stop) {
+    if (!change!.empty) {
       const bill = payment!.workingOrderId;
       const notSent = await releasePaidTableRound(tx, cfg, bill);
       await completePaidGuestOrder(tx, bill, notSent ? null : payment!.receivedAt);

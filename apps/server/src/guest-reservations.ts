@@ -239,8 +239,8 @@ function roundSeatCriteria(
                     or(
                       and(
                         isNotNull(billPayments.phoneId),
-                        eq(billPayments.applied, 0),
-                        gt(billPayments.held, 0),
+                        gt(billPayments.applied, 0),
+                        eq(billPayments.held, 0),
                       ),
                       and(isNull(billPayments.phoneId), fullyReturned),
                     ),
