@@ -400,7 +400,7 @@ Para un día especial, elige su fecha en **Mes** y abre el editor de personal. P
 
 Si no se cargan el personal o los roles de personal, pulsa **Reintentar** en el editor.
 
-En un día especial, las fechas que siguen su temporada muestran los bloques de personal de esa temporada en tonos suaves. Al dibujar un bloque, empiezas a editar la fecha con el personal que ves en esa fecha ya colocado. Usa el menú **⋯** de la fecha para volver a **Seguir la temporada** o **Vaciar** el personal de esa fecha. Si copias una fecha que sigue su temporada, cada fecha de destino pasa a seguir la suya.
+En un día especial, las fechas que siguen su temporada muestran los bloques de personal de esa temporada en tonos suaves. Al añadir o cambiar un bloque, la fecha entera pasa a tener su propio personal a partir de los bloques que ves. Usa el menú **⋯** de la fecha para volver a **Seguir la temporada** o **Vaciar** el personal de esa fecha. Si copias una fecha que sigue su temporada, cada fecha de destino pasa a seguir la suya.
 
 Si las fechas especiales tienen distintos inicios de jornada, usa la escala horaria junto a cada fecha. **Copiar a…** conserva las horas de los bloques. Si un bloque cruza el inicio de la jornada en una fecha seleccionada, quita esa fecha de la selección y píntala por separado.
 

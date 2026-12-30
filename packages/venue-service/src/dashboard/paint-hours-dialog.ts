@@ -202,36 +202,40 @@ export class HoursEdit {
       }
       ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
       ${error ? nothing : html`<strong>${this.preview(visible, previewPeriods, zone, season)}</strong>`}
-      ${this.draftActions(disabled, submit, this.adding || (zone && index < 0))}
+      ${hoursActions(this.adding, disabled, submit, zone && index < 0)}
     </wt-modal>`;
   }
-
-  private draftActions(disabled: boolean, submit: (remove: boolean) => void, hideDelete: boolean) {
-    return html`<wt-form-actions slot="footer">
-      <wt-button
-        slot="cancel"
-        variant="secondary"
-        @click=${(e: Event) => void (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
-        >${t("hours.cancel")}</wt-button
-      >
-      ${
-        hideDelete
-          ? nothing
-          : html`<wt-button
-              slot="cancel"
-              variant="danger"
-              data-test="delete-hours"
-              @click=${() => submit(true)}
-              >${t("paint.delete")}</wt-button
-            >`
-      }
-      <wt-button
-        variant=${disabled ? "secondary" : "primary"}
-        ?disabled=${disabled}
-        data-test="apply-hours"
-        @click=${() => submit(false)}
-        >${t(this.adding ? "paint.add" : "hours.save")}</wt-button
-      >
-    </wt-form-actions>`;
-  }
+}
+export function hoursActions(
+  adding: boolean,
+  disabled: boolean,
+  submit: (remove: boolean) => void,
+  hideDelete = false,
+) {
+  return html`<wt-form-actions slot="footer">
+    <wt-button
+      slot="cancel"
+      variant="secondary"
+      @click=${(e: Event) => void (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
+      >${t("hours.cancel")}</wt-button
+    >
+    ${
+      adding || hideDelete
+        ? nothing
+        : html`<wt-button
+            slot="cancel"
+            variant="danger"
+            data-test="delete-hours"
+            @click=${() => submit(true)}
+            >${t("paint.delete")}</wt-button
+          >`
+    }
+    <wt-button
+      variant=${disabled ? "secondary" : "primary"}
+      ?disabled=${disabled}
+      data-test="apply-hours"
+      @click=${() => submit(false)}
+      >${t(adding ? "paint.add" : "hours.save")}</wt-button
+    >
+  </wt-form-actions>`;
 }

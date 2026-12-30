@@ -17,8 +17,9 @@ import {
   type SpecialDayApiOptions,
 } from "../testing/special-day-staffing-fixture.js";
 
-import { LUNCH_GUIDE, BAR_GUIDE } from "../testing/season-staffing-fixture.js";
+import { LUNCH_GUIDE, BAR_GUIDE, useStaffingGrid } from "../testing/season-staffing-fixture.js";
 
+useStaffingGrid();
 registerIcons({
   ...DROPDOWN_ICONS,
   close:
@@ -156,23 +157,23 @@ it("draws each date's scale and inherited blocks from its own business-day start
   }
 });
 
-it("shows inherited blocks only while the date follows, with no edit controls", async () => {
+it("shows inherited blocks only while the date follows, and lets staff edit them", async () => {
   const read = specialDayStaffing();
   const dates = read.areas[0]!.dates;
   dates[0]!.seasonBlocks = [sous];
   dates[1]!.seasonBlocks = [{ ...headChef, startsAt: "06:00" }];
   const { painter } = await mount({ read: async () => read });
   const inherited = (key: string) =>
-    grid(painter).shadowRoot!.querySelector(`.day[data-column="${key}"] [role=img]`);
+    grid(painter).shadowRoot!.querySelector(`.day[data-column="${key}"] button.inherited`);
   expect(inherited("eve")).toBeNull();
   expect(inherited("day")?.getAttribute("aria-label") ?? "").toContain("Head chef");
   const note = grid(painter).shadowRoot!.querySelector(".follows")!;
   expect(note.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     inherited("day")!.getBoundingClientRect().top,
   );
-  expect(
-    grid(painter).shadowRoot!.querySelector('.day[data-column="day"] button.block'),
-  ).toBeNull();
+  expect(grid(painter).shadowRoot!.querySelector('.day[data-column="day"] button.block')).toBe(
+    inherited("day"),
+  );
   await paint(painter, "eve", null);
   expect(inherited("eve")?.getAttribute("aria-label") ?? "").toContain("Sous chef");
   await paint(painter, "day", []);
@@ -878,27 +879,24 @@ it.each([
         ? "Christmas: día especial, 24–⁠25 dic"
         : "Christmas: special day, 24–⁠25 Dec",
     );
-    expect(root(painter).querySelector('[data-test="guide-hint"]')?.textContent?.trim()).toBe(
-      locale === "es"
-        ? STAFFING_STRINGS.es["staffing.painter.guide_department"].replace(
-            "{department}",
-            "Restaurant",
-          )
-        : "Shaded: Restaurant's opening hours, by period",
-    );
+    const help = () => root(painter).querySelector("wt-help-tooltip");
+    const words = STAFFING_STRINGS[locale === "es" ? "es" : "en"];
+    if (!readOnly) {
+      expect(help()?.closest(".paint")).toBeTruthy();
+      expect(help()?.getAttribute("mode")).toBe("help-mode");
+      expect(help()?.guideHref).toBe(`/help/${locale}/opening-hours#staffing`);
+      expect(help()?.textContent?.trim()).toBe(words["staffing.painter.guide_department"]);
+    } else expect(help()).toBeNull();
     await pick(painter, "station:st-kitchen");
     expect(grid(painter).guideKind).toBe("station");
     expect(grid(painter).guideDepartmentIds).toEqual(["dep-restaurant", "dep-bar"]);
-    expect(root(painter).querySelector('[data-test="guide-hint"]')?.textContent?.trim()).toBe(
-      locale === "es"
-        ? STAFFING_STRINGS.es["staffing.painter.guide_station"].replace("{station}", "Kitchen")
-        : "Shaded: when Kitchen gets orders, one lane per department that sends it dishes",
-    );
+    if (readOnly) expect(help()).toBeNull();
+    else expect(help()?.textContent?.trim()).toBe(words["staffing.painter.guide_station"]);
     expect(root(painter).querySelector('[data-test="paint-row"]') === null).toBe(readOnly);
   },
 );
 
-const a724LookCases = ([390, 1280] as const).flatMap((width) =>
+const a724LookCases = ([720, 1200, 1280] as const).flatMap((width) =>
   (["light", "dark"] as const).flatMap((theme) =>
     (["en", "es"] as const).flatMap((locale) =>
       (["department", "station"] as const).map((kind) => ({ width, theme, locale, kind })),
@@ -963,11 +961,9 @@ it.each(a724LookCases)(
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
       expect(innerWidth).toBe(width);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
-      const hint = root(painter).querySelector<HTMLElement>('[data-test="guide-hint"]')!;
-      const hintBox = hint.getBoundingClientRect();
-      expect(hintBox.width).toBeGreaterThan(0);
-      expect(hintBox.left).toBeGreaterThanOrEqual(0);
-      expect(hintBox.right).toBeLessThanOrEqual(width);
+      const label = picker(painter).shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+      expect(byTest(painter, "guide-hint")).toBeNull();
       const gridEl = grid(painter);
       await gridEl.updateComplete;
       expect(
@@ -982,7 +978,7 @@ it.each(a724LookCases)(
       await page.screenshot({
         path: `__screenshots__/look/a724-special-${kind}-${locale}-${theme}-${width}.png`,
       });
-      if (width === 390) {
+      if (width === 720) {
         const scroll = gridEl.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
         const ruler = gridEl.shadowRoot!.querySelector<HTMLElement>(".times")!;
         const left = ruler.getBoundingClientRect().left;
@@ -1004,7 +1000,7 @@ it.each(["en", "es"])("keeps the guide without a painting instruction in %s", as
   setLocale(locale);
   const { painter } = await mount();
   expect(byTest(painter, "hint")).toBeNull();
-  expect(byTest(painter, "guide-hint")?.textContent?.trim()).toBeTruthy();
+  expect(byTest(painter, "guide-hint")).toBeNull();
 });
 for (const [locale, action] of [
   ["en", "Add and paint with it"],
@@ -1067,21 +1063,23 @@ it("reads the staff roles again when a role changes, not when a person does", as
 
 it("the block editor's Save reaches the special day's draft", async () => {
   const { painter } = await mount();
-  const editor = grid(painter).shadowRoot!.querySelector<HTMLElement>(".menu")!;
+
   await userEvent.click(
     grid(painter).shadowRoot!.querySelector<HTMLElement>(
       '.day[data-column="eve"] button.block[data-index="0"]',
     )!,
   );
   await grid(painter).updateComplete;
-  expect(editor.matches(":popover-open")).toBe(true);
+  await settle(painter);
+  const editor = root(painter).querySelector("wt-modal")!;
+  expect(editor.open).toBe(true);
   expect(saveButton(painter).disabled).toBe(true);
   editor
     .querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("wt-number-stepper")!
     .shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!
     .click();
   await settle(painter);
-  editor.querySelector<HTMLElement>('[data-test="save-block"]')!.click();
+  editor.querySelector<HTMLElement>('[data-test="apply-hours"]')!.click();
   await settle(painter);
   expect(grid(painter).days.get("eve")).toEqual([{ ...headChef, headcount: 2 }]);
   expect(saveButton(painter).disabled).toBe(false);
@@ -1148,6 +1146,11 @@ it("with no areas the heading names the dates; with no dates it is '<name>: spec
     })
   ).painter;
   expect(frame(noDates).heading).toBe("Christmas: special day");
+  await page.viewport(390, 844);
+  await expect.poll(() => frame(noDates).phoneList).toBe(true);
+  expect(frame(noDates).shadowRoot!.querySelector("[data-edge]")).toBeTruthy();
+  expect(frame(noDates).heading).toContain("Christmas");
+  await page.viewport(1280, 900);
   noDates.remove();
   setLocale("es");
   const spanish = (
@@ -1178,11 +1181,11 @@ it("carries the special-day band from the moment it opens, while loading, and to
   ).toBeGreaterThan(0);
 });
 
-it("a day of five scattered dates at 390 px wraps its heading and keeps ✕, Cancel and Save on screen", async () => {
+it("a day of scattered dates at 390 px wraps its heading and keeps ✕, Cancel and Save on screen", async () => {
   const old = [window.innerWidth, window.innerHeight];
   try {
     await page.viewport(390, 844);
-    const scattered = ["2026-12-01", "2026-12-03", "2026-12-05", "2026-12-07", "2026-12-09"];
+    const scattered = [11, 13, 15, 17, 19, 21, 23, 25, 27, 29].map((d) => `2026-12-${d}`);
     const { painter } = await mount({
       read: async () => {
         const read = specialDayStaffing();
@@ -1192,14 +1195,20 @@ it("a day of five scattered dates at 390 px wraps its heading and keeps ✕, Can
             dateId: date,
             date,
             blocks: null,
-            seasonBlocks: [],
+            seasonBlocks: date === scattered[1] ? [sous] : [],
           }));
         read.guides = {};
         return read;
       },
     });
-    const title = titleOf(painter);
-    expect(title.textContent).toBe("Christmas: special day, 1 Dec, 3 Dec, 5 Dec, 7 Dec, 9 Dec");
+    expect(titleOf(painter).textContent).toBe("Edit special day");
+    const title = root(painter).querySelector(".staffing-hours")!;
+    expect(title.textContent?.trim().replace(/\s+/g, " ")).toBe(
+      "Christmas 11 Dec, 13 Dec, 15 Dec, 17 Dec, 19 Dec, 21 Dec, 23 Dec, 25 Dec, 27 Dec, 29 Dec",
+    );
+    expect(getComputedStyle(title.querySelector("h3")!).fontSize).toBe(
+      getComputedStyle(title.parentElement!).fontSize,
+    );
     expect(lines(title).length).toBeGreaterThan(1);
     expect(brokenWords(title)).toEqual([]);
     for (const each of [
@@ -1213,6 +1222,15 @@ it("a day of five scattered dates at 390 px wraps its heading and keeps ✕, Can
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(391);
     }
+    await page.viewport(360, 800);
+    setLocale("es");
+    const strip = root(painter).querySelector("painter-day-strip")!;
+    strip.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+    await settle(painter);
+    expect(strip.days[1]!.label).toBe("13 dic");
+    const list = root(painter).querySelector("painter-day-list")!;
+    expect(list.rows).toMatchObject([{ name: "Sous chef\u00a0×\u00a02", inherited: true }]);
+    expect(list.shadowRoot!.querySelector("button")).not.toBeNull();
   } finally {
     await page.viewport(old[0]!, old[1]!);
   }
@@ -1257,4 +1275,99 @@ it("keeps keyboard focus on Try again if staffing alone fails again", async () =
   await userEvent.keyboard("{Enter}");
   await settle(painter);
   expect(root(painter).activeElement === retry()).toBe(true);
+});
+
+it("the block window retains inherited neighbours at both ends of a move", async () => {
+  const data = specialDayStaffing();
+  const neighbour = { ...sous, startsAt: "09:00" };
+  for (const [i, blocks] of [
+    [0, [neighbour, headChef]],
+    [2, [sous]],
+  ] as const) {
+    Object.assign(data.areas[i]!.dates[0]!, { blocks: null, seasonBlocks: blocks });
+  }
+  const save = vi.fn(async () => {});
+  const { painter } = await mount({ read: async () => data, save });
+  const button = grid(painter).shadowRoot!.querySelector<HTMLElement>(
+    "button.block[data-index='1']",
+  );
+  expect(button).toBeTruthy();
+  button!.click();
+  await settle(painter);
+  root(painter)
+    .querySelector("wt-modal [name=area]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:st-kitchen" } }));
+  await settle(painter);
+  byTest(painter, "apply-hours")!.click();
+  await settle(painter);
+  expect(picker(painter).value).toBe("station:st-kitchen");
+  saveButton(painter).click();
+  await settle(painter);
+  expect(save).toHaveBeenCalledWith("xmas", [
+    { area: { kind: "department", id: "dep-restaurant" }, dateId: "eve", blocks: [neighbour] },
+    { area: { kind: "station", id: "st-kitchen" }, dateId: "eve", blocks: [sous, headChef] },
+  ]);
+});
+
+it("Delete on an inherited block keeps the rest of the date", async () => {
+  const data = specialDayStaffing();
+  data.areas[0]!.dates[1]!.seasonBlocks = [headChef, sous];
+  const { painter } = await mount({ read: async () => data });
+  grid(painter)
+    .shadowRoot!.querySelector("button.inherited")!
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+  await settle(painter);
+  expect(grid(painter).days.get("day")).toEqual([sous]);
+});
+
+it("Delete targets the named role when an earlier inherited row has no full quarter left", async () => {
+  const data = specialDayStaffing();
+  data.dates[1]!.cutover = "06:10";
+  data.areas[0]!.dates[1]!.seasonBlocks = [
+    { ...sous, startsAt: "06:00", endsAt: "07:00" },
+    headChef,
+    sous,
+  ];
+  const { painter } = await mount({ read: async () => data });
+  grid(painter)
+    .shadowRoot!.querySelector('button.inherited[aria-label*="Head chef"]')!
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Delete" }));
+  await settle(painter);
+  expect(grid(painter).days.get("day")).toEqual([sous]);
+});
+
+it("copies staffing to another phone date, clears it and restores the season", async () => {
+  await page.viewport(360, 800);
+  const read = specialDayStaffing();
+  read.areas[0]!.dates[1]!.seasonBlocks = [sous];
+  const { painter } = await mount({ read: async () => read });
+  const view = root(painter);
+  const action = async (label: string) => {
+    const button = [...view.querySelectorAll("wt-row-actions wt-button")].find(
+      (b) => b.textContent?.trim() === label,
+    );
+    expect(button, label).toBeDefined();
+    (button as HTMLElement).click();
+    await settle(painter);
+  };
+  await action("Copy to…");
+  const copy = view.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "wt-modal wt-form-actions wt-button:not([slot])",
+  )!;
+  expect(copy.disabled).toBe(true);
+  await userEvent.click(view.querySelector<HTMLInputElement>("[name=copyTo-day]")!);
+  await userEvent.click(copy);
+  await settle(painter);
+  view
+    .querySelector("painter-day-strip")!
+    .shadowRoot!.querySelectorAll("wt-choice-tile")[1]!
+    .click();
+  await settle(painter);
+  const rows = () => view.querySelector("painter-day-list")!.rows;
+  expect(rows()[0]!.times).toContain(headChef.startsAt);
+  await action("Clear");
+  expect(rows()).toMatchObject([{ name: "No staffing" }]);
+  await action("Follow the season");
+  expect(rows()).toMatchObject([{ name: "Sous chef\u00a0×\u00a02", inherited: true }]);
+  expect(saveButton(painter).disabled).toBe(true);
 });

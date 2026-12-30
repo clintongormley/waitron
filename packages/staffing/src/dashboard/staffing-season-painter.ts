@@ -7,10 +7,15 @@ import { currentLocale } from "@waitron/dashboard-kit";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { seasonTints, seasonTintStyles } from "@waitron/venue-service/dashboard/season-tint";
-import { paintRowStyles, periodColourStyles, seasonLastDay } from "@waitron/venue-service/painter";
+import {
+  phoneStyles,
+  paintRowStyles,
+  periodColourStyles,
+  seasonLastDay,
+} from "@waitron/venue-service/painter";
 import { seasonStepper, seasonStepperStyles } from "@waitron/venue-service/dashboard/painter-parts";
 import { copyBlocks, sameBlocks } from "../block-model.js";
-import { areaKey, blockSpan, type StaffingBlock } from "../slots.js";
+import { areaKey, blockFitsDay, type StaffingBlock } from "../slots.js";
 import type { SeasonStaffing, SeasonStaffingEdit } from "../staffing-types.js";
 import { StaffingPainterBase } from "./staffing-painter-base.js";
 import { weekdayDate } from "./format.js";
@@ -18,7 +23,6 @@ import {
   NOTHING_BY_KEY,
   areaPicker,
   droppedNotice,
-  guideText,
   paintRow,
   painterStyles,
   refusedEdit,
@@ -72,6 +76,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     paintRowStyles,
     seasonStepperStyles,
     painterStyles,
+    phoneStyles,
     css`
       staffing-grid::part(column-error) {
         contain: inline-size;
@@ -175,7 +180,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
 
   /** `staffing.invalid` naming `edits.<i>` shows the i-th sent edit's area and marks its day. */
   protected refuse(error: unknown, edits: SeasonStaffingEdit[], read: SeasonStaffing): void {
-    const { message, edit } = refusedEdit(error, edits);
+    const { message, edit, index } = refusedEdit(error, edits);
     if (!edit) {
       this.refused = { message };
       return;
@@ -191,10 +196,11 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
       area: key,
       column: String(edit.weekday),
       reason: message,
+      index,
     };
   }
 
-  private columns(): readonly StaffingColumn[] {
+  protected columns(): readonly StaffingColumn[] {
     const locale = currentLocale();
     if (this.weekColumns?.locale !== locale) {
       this.weekColumns = {
@@ -234,17 +240,27 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     for (const [weekday, blocks] of this.draft.get(area) ?? []) {
       const starts = read.weekdayCutovers[Number(weekday)];
       const crossing = (starts?.length ? starts : [read.cutover]).find((start) =>
-        blocks.some((block) => {
-          const span = blockSpan(block, start);
-          return span.end <= span.start;
-        }),
+        blocks.some((block) => !blockFitsDay(block, start)),
       );
       if (crossing) errors.set(weekday, tf("staffing.painter.crosses_start", { time: crossing }));
     }
     return errors;
   }
 
-  private content(read: SeasonStaffing | undefined, shown: string, chosen: string | undefined) {
+  private startChanges(read: SeasonStaffing) {
+    return read.cutoverChanges.length
+      ? html`<p
+          slot=${this.phone.matches ? nothing : "row"}
+          class="covers"
+          data-test="cutover-changes"
+        >
+          ${read.cutoverChanges.map((change) => tf("staffing.painter.start_changes", { date: formatAbsoluteDate(change.effectiveBusinessDay, currentLocale()), time: change.dayCutover })).join(" ")}
+        </p>`
+      : nothing;
+  }
+
+  private content(shown: string, chosen: string | undefined, view: ReturnType<typeof html>) {
+    const read = this.read;
     if (!read) return this.loadingFeedback();
     if (!read.areas.length)
       return html`<div data-test="no-areas">
@@ -253,13 +269,29 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     const columns = this.columns();
     const area = read.areas.find(({ area }) => areaKey(area) === shown)!.area;
     const invalid = this.invalidColumns(read, shown);
+    if (this.phone.matches)
+      return this.phoneDays(
+        read,
+        shown,
+        chosen,
+        columns,
+        this.guides(read.guides[shown], columns),
+        (column) => formatWeekday(weekdayDate(Number(column.key)), currentLocale(), "narrow"),
+        html`${view}${this.seasonChip(read)}`,
+        this.startChanges(read),
+        (key, block) => {
+          const starts = read.weekdayCutovers[Number(key)];
+          if (!invalid.has(key)) return false;
+          return (starts?.length ? starts : [read.cutover]).some((s) => !blockFitsDay(block, s));
+        },
+      );
     return html`<staffing-grid
       .target=${`${this.seasonId}/${shown}`}
+      .editBlock=${this.editBlock}
       .columns=${columns}
       .days=${this.draft.get(shown) ?? NOTHING_BY_KEY}
       .guides=${this.guides(read.guides[shown], columns)}
       .guideKind=${area.kind}
-      .area=${area}
       .guideDepartmentIds=${read.areas.filter(({ area }) => area.kind === "department").map(({ area }) => area.id)}
       .staffRoles=${this.staffRoles}
       .chosen=${chosen}
@@ -286,7 +318,20 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     const roles = this.rolesIn(shownArea?.area);
     const chosen = this.chosenRole(roles);
     const season = read?.seasons.find(({ id }) => id === this.seasonId);
+    const phone = this.phone.matches;
+    const view = this.viewSwitch(() =>
+      this.open(
+        "season",
+        {
+          season: this.seasonId,
+          ...(shownArea?.area.kind === "department" ? { department: shownArea.area.id } : {}),
+        },
+        { replace: true },
+      ),
+    );
     return html`<painter-frame
+        phoneFooter
+        .phoneList=${phone}
         .open=${true}
         .band=${read ? (seasonTints(read.seasons).get(this.seasonId) ?? "grey") : ""}
         .heading=${
@@ -307,33 +352,14 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         }}
         @painter-close=${() => this.closePainter()}
       >
-        ${this.viewSwitch(() =>
-          this.open(
-            "season",
-            {
-              season: this.seasonId,
-              ...(shownArea?.area.kind === "department" ? { department: shownArea.area.id } : {}),
-            },
-            { replace: true },
-          ),
-        )}
-        ${read ? this.seasonChip(read) : nothing}
-        ${
-          read
-            ? html`<p slot="row" class="covers" data-test="covers">
-                ${tf("staffing.painter.week_covers", {
-                  from: formatMonthDay(season!.startsOn),
-                  to: formatMonthDay(seasonLastDay(read.seasons, season!.startsOn)),
-                })}
-              </p>`
-            : nothing
-        }
-        ${read?.areas.length ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value)) : nothing}
+        ${phone && read?.areas.length ? nothing : view}
+        ${read && (!phone || !read.areas.length) ? this.seasonChip(read) : nothing}
+        ${!phone && read?.areas.length ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value)) : nothing}
         ${this.failurePanel()}
         ${
-          read?.areas.length && !this.readOnly
+          !phone && read?.areas.length && !this.readOnly
             ? paintRow({
-                guideText: guideText(shownArea!),
+                help: this.staffingHelp(shownArea!.area),
                 staffRoles: roles,
                 noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
@@ -350,9 +376,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
               })
             : nothing
         }
-        ${this.readOnly && shownArea ? html`<div slot="row" class="guide-read-only" data-test="guide-hint">${guideText(shownArea)}</div>` : nothing}
-        ${read?.cutoverChanges.length ? html`<p slot="row" class="covers" data-test="cutover-changes">${read.cutoverChanges.map((change) => tf("staffing.painter.start_changes", { date: formatAbsoluteDate(change.effectiveBusinessDay, currentLocale()), time: change.dayCutover })).join(" ")}</p>` : nothing}
-        ${this.content(read, shown, chosen)}
+        ${read && !phone ? this.startChanges(read) : nothing} ${this.content(shown, chosen, view)}
       </painter-frame>
       ${this.roleDialog(shownArea?.area)}`;
   }

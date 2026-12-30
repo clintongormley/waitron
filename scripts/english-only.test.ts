@@ -810,7 +810,6 @@ describe("kept files", () => {
       "packages/staffing/src/dashboard/rota-view.test.ts",
       "packages/staffing/src/dashboard/staff-role-dialog.test.ts",
       "packages/staffing/src/dashboard/staff-roles-screen.test.ts",
-      "packages/staffing/src/dashboard/staffing-grid.test.ts",
       "packages/staffing/src/dashboard/staffing-month.test.ts",
       "packages/staffing/src/dashboard/staffing-season-painter.test.ts",
       "packages/staffing/src/dashboard/staffing-special-day-painter.test.ts",

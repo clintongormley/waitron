@@ -8,7 +8,10 @@ import type { StaffingGrid } from "./staffing-grid.js";
 import type { StaffingSeasonPainter } from "./staffing-season-painter.js";
 import { headChef, seasonApi } from "../testing/season-staffing-fixture.js";
 import "./staffing-season-painter.js";
+import { STAFFING_STRINGS } from "./strings.js";
+import { useStaffingGrid } from "../testing/season-staffing-fixture.js";
 
+useStaffingGrid();
 registerIcons({ close: "M3 3l10 10M13 3L3 13" });
 
 class PainterApp extends LitElement {
@@ -175,16 +178,15 @@ it("an edit kept while the painter is put back in a later task still asks before
   expect(unload()).toBe(true);
 });
 
-const editor = (painter: StaffingSeasonPainter) =>
-  grid(painter).shadowRoot!.querySelector<HTMLElement>(".menu")!;
+const editor = (painter: StaffingSeasonPainter) => painter.shadowRoot!.querySelector("wt-modal")!;
 /** Clicks the head chef's block on Tuesday, which opens the grid's block editor on it. */
 async function openEditor(painter: StaffingSeasonPainter) {
   const block = grid(painter).shadowRoot!.querySelector<HTMLElement>(
     '.day[data-column="2"] button.block[data-index="0"]',
   )!;
   await userEvent.click(block);
-  await grid(painter).updateComplete;
-  expect(editor(painter).matches(":popover-open")).toBe(true);
+  await settle(painter);
+  expect(editor(painter).open).toBe(true);
 }
 async function addOne(painter: StaffingSeasonPainter) {
   editor(painter)
@@ -194,28 +196,179 @@ async function addOne(painter: StaffingSeasonPainter) {
   await settle(painter);
 }
 
-it("a block editor's unsaved change asks nothing: Save stays quiet, the page has no leave warning, and Cancel closes the painter at once", async () => {
+it("the block editor protects its own changes while the week stays clean", async () => {
   const painter = await mount();
   await openEditor(painter);
   await addOne(painter);
   expect(frameButton(painter, "save").disabled).toBe(true);
-  expect(unload()).toBe(false);
-  expect(editor(painter).matches(":popover-open")).toBe(true);
-  const close = closed(painter);
-  frameButton(painter, "cancel").click();
-  await close;
-  await expect.poll(() => app.open.mock.calls.length).toBe(1);
-  expect(question().open).toBe(false);
+  expect(unload()).toBe(true);
+  const leaving = editor(painter).requestClose("escape");
+  await choose("keep");
+  expect(await leaving).toBe(false);
+  expect(editor(painter).open).toBe(true);
+  expect(app.open).not.toHaveBeenCalled();
 });
 
 it("the block editor's Save becomes a painter edit that asks before leaving", async () => {
   const painter = await mount();
   await openEditor(painter);
   await addOne(painter);
-  editor(painter).querySelector<HTMLElement>('[data-test="save-block"]')!.click();
+  editor(painter).querySelector<HTMLElement>('[data-test="apply-hours"]')!.click();
   await settle(painter);
   expect(grid(painter).days.get("2")).toEqual([{ ...headChef, headcount: 2 }]);
   expect(frameButton(painter, "save").variant).toBe("primary");
   expect(frameButton(painter, "save").disabled).toBe(false);
   expect(unload()).toBe(true);
+});
+
+it.each(["escape", "cancel"] as const)(
+  "discarding a move in the block window with %s leaves the week clean",
+  async (reason) => {
+    const painter = await mount();
+    grid(painter).shadowRoot!.querySelector<HTMLElement>("button.block")!.click();
+    await settle(painter);
+    const modal = painter.shadowRoot!.querySelector("wt-modal");
+    expect(modal?.open).toBe(true);
+    modal!
+      .querySelector("[name=area]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:st-kitchen" } }));
+    await settle(painter);
+    expect(unload()).toBe(true);
+    const done = new Promise<void>((resolve) =>
+      modal!.addEventListener("wt-close", () => resolve(), { once: true }),
+    );
+    const leaving = modal!.requestClose(reason);
+    if (reason === "escape") await choose("discard");
+    expect(await leaving).toBe(true);
+    await done;
+    expect(unload()).toBe(false);
+    expect(grid(painter).days.get("2")).toEqual([headChef]);
+  },
+);
+
+it("Enter opens a block and saves a changed count back to the focused block", async () => {
+  const painter = await mount();
+  const root = grid(painter).shadowRoot!;
+  const block = root.querySelector<HTMLElement>('.day[data-column="2"] button.block')!;
+  block.focus();
+  await userEvent.keyboard("{Enter}");
+  await settle(painter);
+  const input = editor(painter)
+    .querySelector("wt-number-stepper")!
+    .shadowRoot!.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(editor(painter).open).toBe(true);
+  await addOne(painter);
+  input.focus();
+  await userEvent.keyboard("{Enter}");
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([{ ...headChef, headcount: 2 }]);
+  expect(editor(painter)).toBeNull();
+  expect(root.activeElement).toBe(block);
+});
+
+it("Delete on an editor button removes the block, while editing fields leaves it alone", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  const modal = editor(painter);
+  const role = modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=staff-role]")!;
+  role.focus();
+  await userEvent.keyboard("{Backspace}");
+  modal.querySelector("wt-number-stepper")!.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("{Delete}");
+  await userEvent.click(role);
+  await userEvent.keyboard("{Backspace}{Escape}");
+  await settle(painter);
+  expect(role.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  expect(editor(painter)).toBe(modal);
+  expect(grid(painter).days.get("2")).toEqual([headChef]);
+  modal.querySelector<HTMLElement>("[data-test=delete-hours]")!.focus();
+  await userEvent.keyboard("{Delete}");
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([]);
+  expect(editor(painter)).toBeNull();
+});
+
+it("filters roles, stages both changes and restores focus on Escape", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  const modal = editor(painter);
+  const role = modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=staff-role]")!;
+  const save = modal.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=apply-hours]")!;
+  const state = () => [save.disabled, save.variant];
+  expect(state()).toEqual([true, "secondary"]);
+  save.click();
+  await settle(painter);
+  expect(editor(painter)).toBe(modal);
+  await userEvent.click(role);
+  await userEvent.keyboard("sous");
+  await role.updateComplete;
+  const rows = [...role.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')];
+  expect(rows.map((row) => row.textContent!.trim())).toContain("Sous chef");
+  expect(rows.map((row) => row.textContent!.trim())).not.toContain("Head chef");
+  await userEvent.click(rows.find((row) => row.textContent!.trim() === "Sous chef")!);
+  await settle(painter);
+  expect(state()).toEqual([false, "primary"]);
+  await addOne(painter);
+  expect(grid(painter).days.get("2")).toEqual([headChef]);
+  save.click();
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([{ ...headChef, staffRoleId: "sc", headcount: 2 }]);
+  await openEditor(painter);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => editor(painter)).toBeNull();
+  const root = grid(painter).shadowRoot!;
+  expect(root.activeElement).toBe(root.querySelector("button.block"));
+});
+
+it("keeps How many within 1 to 50 and restores the last count for other text", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  const modal = editor(painter);
+  const count = modal.querySelector("wt-number-stepper")!;
+  const save = modal.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=apply-hours]")!;
+  for (const [value, expected] of [
+    ["0", 1],
+    ["51", 50],
+    ["2.5", 50],
+    ["", 50],
+    ["1", 1],
+  ] as const) {
+    const input = count.shadowRoot!.querySelector("input")!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await settle(painter);
+    if (value === "") {
+      input.dispatchEvent(
+        new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget: modal }),
+      );
+      await count.updateComplete;
+    }
+    expect(input.value, value).toBe(String(expected));
+    expect(save.disabled).toBe(expected === 1);
+  }
+  expect(grid(painter).days.get("2")).toEqual([headChef]);
+});
+
+it("shows Spanish role search, count and actions with space between Delete and Save", async () => {
+  setLocale("es");
+  const painter = await mount();
+  await openEditor(painter);
+  const modal = editor(painter);
+  const role = modal.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=staff-role]")!;
+  const es = STAFFING_STRINGS.es;
+  expect(role.label).toBe(es["staffing.grid.staff_role"]);
+  expect(modal.querySelector("wt-number-stepper")!.label).toBe(es["staffing.grid.how_many"]);
+  const buttons = [...modal.querySelectorAll("wt-form-actions wt-button")];
+  expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Cancelar", "Eliminar", "Guardar"]);
+  expect(
+    buttons[2]!.getBoundingClientRect().left - buttons[1]!.getBoundingClientRect().right,
+  ).toBeGreaterThanOrEqual(12);
+  await userEvent.click(role);
+  const search = role.shadowRoot!.querySelector<HTMLInputElement>("input.search")!;
+  expect(search.placeholder).toBe(es["staffing.role.search"]);
+  await userEvent.keyboard("zzz");
+  await role.updateComplete;
+  expect(role.shadowRoot!.textContent).toContain(es["staffing.role.no_results"]);
 });

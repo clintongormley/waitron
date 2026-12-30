@@ -5,7 +5,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import { MAX_HEADCOUNT } from "../block-model.js";
 import { areaOptions } from "./area-options.js";
-import type { AreaRef } from "../slots.js";
+import { roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
 import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import { showHeadcount } from "./headcount-control.js";
@@ -74,11 +74,6 @@ export const painterStyles = css`
     margin-inline-start: auto;
     text-align: end;
   }
-  .guide-read-only {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    padding-block: var(--wt-space-2);
-  }
   @media (width < 720px) {
     .paint .hint {
       flex-basis: 100%;
@@ -86,11 +81,28 @@ export const painterStyles = css`
       text-align: start;
     }
   }
-  .covers ~ .read-error {
-    margin-top: var(--wt-space-3);
-  }
   .read-error {
     margin-bottom: var(--wt-space-3);
+  }
+  painter-frame > wt-combobox[slot="picker"] {
+    flex: 1 1 calc(var(--wt-space-6) * 7);
+    max-inline-size: calc(var(--wt-space-6) * 10);
+  }
+  .day-choices wt-combobox[name="area"] {
+    inline-size: 100%;
+  }
+  .staffing-hours {
+    margin-inline-end: auto;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+  .staffing-hours h3 {
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-lg);
+  }
+  .day-choices .staffing-hours h3 {
+    font-size: var(--wt-font-size-md);
+    margin-block-start: var(--wt-space-1);
   }
   staffing-grid {
     container-type: size;
@@ -121,13 +133,19 @@ export function droppedNotice(areas: readonly string[], dates: readonly string[]
 }
 
 /** The edit a refusal names: `staffing.invalid` whose field is `edits.<i>…` names the i-th sent. */
-export function refusedEdit<E>(error: unknown, edits: readonly E[]): { message: string; edit?: E } {
+export function refusedEdit<E>(
+  error: unknown,
+  edits: readonly E[],
+): { message: string; edit?: E; index?: number } {
   const code = codeOf(error);
   const message = codeMessage(code);
   const field = (error as { params?: { field?: unknown } } | null)?.params?.field;
-  const match = /^edits\.(\d+)(?=\.|$)/.exec(typeof field === "string" ? field : "");
+  const match = /^edits\.(\d+)(?:\.blocks\.(\d+))?(?=\.|$)/.exec(
+    typeof field === "string" ? field : "",
+  );
   return {
     message,
+    index: match?.[2] === undefined ? undefined : Number(match[2]),
     edit: code === "staffing.invalid" && match ? edits[Number(match[1])] : undefined,
   };
 }
@@ -140,9 +158,9 @@ export function areaPicker(
 ) {
   return html`<wt-combobox
     slot="picker"
+    wrap-label
     name="area"
     label=${t("staffing.painter.area")}
-    hide-label
     search="never"
     ?disabled=${disabled}
     .value=${shown}
@@ -154,14 +172,8 @@ export function areaPicker(
   ></wt-combobox>`;
 }
 
-export function guideText(area: { area: AreaRef; name: string }): string {
-  return area.area.kind === "department"
-    ? tf("staffing.painter.guide_department", { department: area.name })
-    : tf("staffing.painter.guide_station", { station: area.name });
-}
-
 export interface PaintRowOptions {
-  guideText: string;
+  help: ReturnType<typeof html>;
   staffRoles: readonly StaffRole[];
   chosen: string | undefined;
   noRolesHere: boolean;
@@ -172,11 +184,43 @@ export interface PaintRowOptions {
   newStaffRole: () => void;
 }
 
+export function headcountField(options: Pick<PaintRowOptions, "headcount" | "setHeadcount">) {
+  const { headcount } = options;
+  return html`
+    <wt-number-stepper
+      class="how-many"
+      name="headcount"
+      label=${t("staffing.grid.how_many")}
+      min="1"
+      max=${MAX_HEADCOUNT}
+      .value=${String(headcount())}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        // A blank waits for the field to be left, so it can be cleared and typed again.
+        if (event.detail.value === "") return;
+        const value = Number(event.detail.value);
+        const next = Number.isInteger(value)
+          ? Math.min(Math.max(value, 1), MAX_HEADCOUNT)
+          : headcount();
+        options.setHeadcount(next);
+        showHeadcount(event.currentTarget as HTMLElementTagNameMap["wt-number-stepper"], next);
+      }}
+      @focusout=${(event: FocusEvent) => {
+        showHeadcount(
+          event.currentTarget as HTMLElementTagNameMap["wt-number-stepper"],
+          headcount(),
+        );
+      }}
+    ></wt-number-stepper>
+  `;
+}
+
 /** The staff role chips, Add staff role and How many, in the frame's `row` slot. */
 export function paintRow(options: PaintRowOptions) {
-  const { staffRoles, chosen, headcount } = options;
+  const { staffRoles, chosen } = options;
   return sharedPaintRow({
     slot: "row",
+    help: options.help,
     pots: staffRoles.map((role) => ({ ...role, testId: `staff-role-${role.id}` })),
     chosen: chosen ?? null,
     choose: (id) => options.choose(id!),
@@ -184,33 +228,8 @@ export function paintRow(options: PaintRowOptions) {
     newLabel: t("staffing.painter.new_staff_role"),
     newTestId: "new-staff-role",
     after: html`
-      <wt-number-stepper
-        class="how-many"
-        name="headcount"
-        label=${t("staffing.grid.how_many")}
-        min="1"
-        max=${MAX_HEADCOUNT}
-        .value=${String(headcount())}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          // A blank waits for the field to be left, so it can be cleared and typed again.
-          if (event.detail.value === "") return;
-          const value = Number(event.detail.value);
-          const next = Number.isInteger(value)
-            ? Math.min(Math.max(value, 1), MAX_HEADCOUNT)
-            : headcount();
-          options.setHeadcount(next);
-          showHeadcount(event.currentTarget as HTMLElementTagNameMap["wt-number-stepper"], next);
-        }}
-        @focusout=${(event: FocusEvent) => {
-          showHeadcount(
-            event.currentTarget as HTMLElementTagNameMap["wt-number-stepper"],
-            headcount(),
-          );
-        }}
-      ></wt-number-stepper>
+      ${headcountField(options)}
       ${options.noRolesHere ? html`<span class="hint" data-test="hint">${t("staffing.painter.no_eligible_roles")}</span>` : nothing}
-      <span class="hint" data-test="guide-hint">${options.guideText}</span>
     `,
   });
 }
@@ -224,6 +243,7 @@ export function staffRoleDialog(
   paintArea: AreaRef | undefined,
   saved: (staffRole: StaffRole) => void,
   close: () => void,
+  block?: StaffingBlock,
 ) {
   return html`<staff-role-dialog
     .api=${api}
@@ -231,9 +251,11 @@ export function staffRoleDialog(
     .parentError=${parentError}
     .staffRoles=${staffRoles}
     .paintArea=${paintArea}
-    .createLabel=${catalogueText("painter.add_and_paint")}
+    .createLabel=${block ? "" : catalogueText("painter.add_and_paint")}
     @staff-role-saved=${(event: CustomEvent<StaffRole>) => {
       event.stopPropagation();
+      if (block && paintArea && roleWorksIn(event.detail.worksIn, paintArea))
+        block.staffRoleId = event.detail.id;
       saved(event.detail);
     }}
     @staff-role-close=${(event: Event) => {

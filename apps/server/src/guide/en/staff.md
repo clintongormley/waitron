@@ -380,7 +380,7 @@ For a special day, choose its date in **Month** and open its staffing editor. Yo
 
 If staffing or staff roles fail to load, select **Try again** in the editor.
 
-On a special day, a date that follows its season shows the season’s staffing in faint blocks. Drawing a block starts an override with the staffing you see on that date already in place. Use the date’s **⋯** menu to **Follow the season** again or **Clear** staffing for that date. If you copy a date that follows the season, the selected dates follow their own seasons.
+On a special day, a date that follows its season shows the season’s staffing in faint blocks. Adding or changing a block gives the whole date its own staffing, starting with the blocks you see. Use the date’s **⋯** menu to **Follow the season** again or **Clear** staffing for that date. If you copy a date that follows the season, the selected dates follow their own seasons.
 
 When special dates have different business-day starts, use the clock scale beside each date. **Copy to…** keeps the clock times of your blocks. If a block crosses the start on a selected date, remove that date from the selection and paint it separately.
 

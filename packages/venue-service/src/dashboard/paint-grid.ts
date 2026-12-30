@@ -113,40 +113,6 @@ export class PaintGrid extends LitElement {
       button.block[data-resizable]:hover {
         padding-block-start: calc(var(--wt-space-2) - var(--wt-field-line-width-active));
       }
-      [data-edge] {
-        position: absolute;
-        inset-inline: 0;
-        block-size: min(var(--wt-space-2), 25%);
-        cursor: ns-resize;
-        opacity: 0;
-      }
-      button:is(:hover, :focus-visible) [data-edge] {
-        opacity: 1;
-      }
-      [data-edge="start"] {
-        inset-block-start: 0;
-      }
-      [data-edge="end"] {
-        inset-block-end: 0;
-      }
-      [data-edge="start"]::after {
-        inset-block-start: 0;
-      }
-      button.block:not([data-resizable]):focus-visible::after,
-      [data-edge]::after {
-        content: "";
-        position: absolute;
-        box-sizing: border-box;
-        inset-inline-start: 50%;
-        inset-block-end: 0;
-        translate: -50% 0;
-        inline-size: calc(var(--wt-space-5) - var(--wt-field-line-width-active));
-        block-size: calc(var(--wt-space-2) - var(--wt-field-line-width-active));
-        border: var(--wt-field-line-width) solid var(--wt-color-focus);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-bg);
-        pointer-events: none;
-      }
       .block span {
         font-weight: var(--wt-font-weight-bold);
       }
@@ -782,9 +748,7 @@ export class PaintGrid extends LitElement {
               @contextmenu=${this.changeHours && !this.readOnly ? preventTouchContextMenu : nothing}
               ?data-adding=${this.#addHours.key === column.key}
               @click=${(event: MouseEvent) => this.#clickDay(event, column)}
-              @lostpointercapture=${(event: PointerEvent) => {
-                if (event.target === event.currentTarget) this.#stroke.abort(event);
-              }}
+              @lostpointercapture=${this.#stroke.abort}
               @pointerdown=${(event: PointerEvent) => this.#startStroke(event, column.key)}
               @keydown=${(event: KeyboardEvent) => this.#onGridKeydown(event, column)}
             >

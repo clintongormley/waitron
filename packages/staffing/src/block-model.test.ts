@@ -6,7 +6,9 @@ import {
   copyDay,
   deleteBlock,
   laneLayout,
+  initialHours,
   MAX_BLOCK_MINUTES,
+  moveBlock,
   resizeBlock,
   sameBlock,
   sameBlocks,
@@ -260,6 +262,24 @@ describe("addBlock, changeBlock and deleteBlock", () => {
   });
 });
 
+it("moves just the chosen block to another area with both new times together", () => {
+  const source = [block("cook", "09:00", "15:00"), block("cook", "09:00", "12:00", 2)];
+  const destination = [block("cook", "14:00", "16:00")];
+  const changed = { ...source[1]!, startsAt: "14:00", endsAt: "17:00" };
+  expect(moveBlock(source, 1, destination, changed)).toEqual({
+    source: [block("cook", "09:00", "15:00")],
+    destination: [block("cook", "14:00", "16:00"), block("cook", "14:00", "17:00", 2)],
+  });
+  expect(source[1]).toEqual(block("cook", "09:00", "12:00", 2));
+  expect(destination).toHaveLength(1);
+});
+
+it("copies inherited staffing up to the last full quarter before the date changes", () => {
+  const inherited = [block("cook", "06:00", "07:00"), block("sous", "04:30", "07:00", 2)];
+  expect(copyBlocks(inherited, "06:10")).toEqual([block("sous", "04:30", "06:00", 2)]);
+  expect(inherited[1]!.endsAt).toBe("07:00");
+});
+
 describe("copyDay", () => {
   it("copies one day onto others by value, leaving the source and the rest unchanged", () => {
     const days = new Map<number, StaffingBlock[] | null>([
@@ -340,4 +360,11 @@ describe("sameBlocks and copyBlocks", () => {
     expect(day[0]!.headcount).toBe(1);
     expect(copyBlocks(null)).toBeNull();
   });
+});
+
+it("starts Add on whole quarters inside the business day and first usable opening", () => {
+  const opening = [block("a", "18:00", "23:00"), block("a", "12:04", "15:50")];
+  expect(initialHours("06:10", opening)).toEqual({ startsAt: "12:15", endsAt: "15:45" });
+  expect(initialHours("06:10", [])).toEqual({ startsAt: "06:15", endsAt: "06:30" });
+  expect(initialHours("06:10", opening, 1439)).toEqual({ startsAt: "05:45", endsAt: "06:00" });
 });

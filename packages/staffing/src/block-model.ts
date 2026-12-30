@@ -2,6 +2,7 @@
 import { compareNamedLabels } from "@waitron/shared";
 import { blockSpan, minuteOfServiceDay, type StaffingBlock } from "./slots.js";
 
+export const STEP_TIME = /^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/;
 const STEP_MINUTES = 15;
 const DAY_MINUTES = 1440;
 /** The server refuses a block whose start and end are the same clock time, so one never spans
@@ -11,11 +12,19 @@ export const MAX_BLOCK_MINUTES = DAY_MINUTES - STEP_MINUTES;
  *  same bound. */
 export const MAX_HEADCOUNT = 50;
 
-/** A copy of each block; a null day, which follows the season, stays null. */
-export function copyBlocks(day: readonly StaffingBlock[]): StaffingBlock[];
+/** Only a first edit of inherited hours trims the season to the date’s changeover. */
+export function copyBlocks(day: readonly StaffingBlock[], cutover?: string): StaffingBlock[];
 export function copyBlocks(day: readonly StaffingBlock[] | null): StaffingBlock[] | null;
-export function copyBlocks(day: readonly StaffingBlock[] | null): StaffingBlock[] | null {
-  return day === null ? null : day.map((b) => ({ ...b }));
+export function copyBlocks(
+  day: readonly StaffingBlock[] | null,
+  cutover?: string,
+): StaffingBlock[] | null {
+  if (day === null) return null;
+  if (cutover === undefined) return day.map((b) => ({ ...b }));
+  return day.flatMap((block) => {
+    const { start, end } = resizeSpan(block, cutover);
+    return start < end ? [{ ...block, endsAt: clockAt(end, cutover) }] : [];
+  });
 }
 
 export function sameBlock(a: StaffingBlock | undefined, b: StaffingBlock | undefined): boolean {
@@ -56,6 +65,32 @@ function lastStep(cutover: string): number {
 export function resizeSpan(block: StaffingBlock, cutover: string): { start: number; end: number } {
   const s = blockSpan(block, cutover);
   return s.end > s.start ? s : { start: s.start, end: lastStep(cutover) };
+}
+
+export function initialHours(
+  cutover: string,
+  guides: readonly Pick<StaffingBlock, "startsAt" | "endsAt">[],
+  minute?: number,
+) {
+  const last = lastStep(cutover);
+  const first = last % STEP_MINUTES;
+  const floor = (value: number) =>
+    first + Math.floor((value - first) / STEP_MINUTES) * STEP_MINUTES;
+  const hours = (start: number, end: number) => ({
+    startsAt: clockAt(start, cutover),
+    endsAt: clockAt(end, cutover),
+  });
+  if (minute !== undefined) {
+    const start = Math.max(first, Math.min(floor(minute), last - STEP_MINUTES));
+    return hours(start, start + STEP_MINUTES);
+  }
+  const spans = guides.map((guide) => blockSpan(guide, cutover)).sort((a, b) => a.start - b.start);
+  for (const { start, end } of spans) {
+    const from = first + Math.ceil((start - first) / STEP_MINUTES) * STEP_MINUTES;
+    const to = floor(end);
+    if (from < to) return hours(from, Math.min(to, from + MAX_BLOCK_MINUTES));
+  }
+  return hours(first, first + STEP_MINUTES);
 }
 
 export function addBlock(day: readonly StaffingBlock[], block: StaffingBlock): StaffingBlock[] {
@@ -107,6 +142,15 @@ export function deleteBlock(day: readonly StaffingBlock[], index: number): Staff
   return copyBlocks(day.filter((_, at) => at !== index));
 }
 
+export function moveBlock(
+  source: readonly StaffingBlock[],
+  index: number,
+  destination: readonly StaffingBlock[],
+  block: StaffingBlock,
+) {
+  return { source: deleteBlock(source, index), destination: addBlock(destination, block) };
+}
+
 /** A null day follows the season, and is copied as null; a day `days` lacks is copied as []. */
 export function copyDay<K>(
   days: ReadonlyMap<K, readonly StaffingBlock[] | null>,
@@ -121,7 +165,7 @@ export function copyDay<K>(
 
 /** Side-by-side layout: each block's lane and the lane count of its overlap group. Lanes fill by
  *  start, the longer of two that start together first; blocks that only touch do not overlap. */
-function lanesWithinRole(
+export function lanesWithinRole(
   day: readonly StaffingBlock[],
   cutover: string,
 ): { lane: number; lanes: number }[] {
@@ -179,4 +223,14 @@ export function laneLayout(
     lanes += width;
   }
   return positions.map((lane) => ({ lane, lanes }));
+}
+
+/** Not `resizeSpan`: a range crossing the changeover is drawn to it, as `slotsForDay` counts it, so a
+ *  block kept on the day's last quarter hour still shows. */
+export function drawnSpan(
+  range: Pick<StaffingBlock, "startsAt" | "endsAt">,
+  cutover: string,
+): { start: number; end: number } {
+  const { start, end } = blockSpan(range, cutover);
+  return end > start ? { start, end } : { start, end: DAY_MINUTES };
 }

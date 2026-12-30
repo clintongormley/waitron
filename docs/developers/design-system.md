@@ -414,7 +414,8 @@ for `wt-slider`; the `.trigger` button for `wt-combobox`; the `.trigger` button 
 overflow their container" below). A field's control (`.field-control` in `fieldStyles`) takes
 `min-width: var(--wt-tap-min)` and `min-height: var(--wt-field-height)`, or `--wt-tap-min` in a
 compact field; `wt-textarea` never lets the textarea itself fall below `--wt-tap-min`, growing the
-box instead.
+box instead. With `wrap-label`, the label and the control share the field’s height, and a press on
+either reaches the control.
 
 The exceptions:
 
@@ -2327,6 +2328,9 @@ handheld use for a till station and unavailable actions for a pass monitor. The 
 
 ### Accessible, clickable labels (`wt-input`, `wt-textarea`, `wt-price-input`, `wt-number-stepper`, `wt-switch`, `wt-slider`, `wt-combobox`)
 
+On a non-compact `wt-combobox` with its label inside the field, use `wrap-label` to let a long
+label take another line. A single line keeps the usual field height, as in Change staffing.
+
 Use `label-above` on `wt-input` for a separate label above a compact field. The required star stays with the label.
 
 All of them associate their visible `<label>` with the control through a real `for`/`id` pair —
@@ -2886,8 +2890,8 @@ it across screens.
 
 How the primary action of a form that saves looks and works until something changes is in
 [Buttons](../../DESIGN.md#buttons), "Waiting for a change" (A331). "Changed" is the draft scope's `isDirty()`, never a second comparison
-written per screen (three stated exceptions: the till's profile dialog, the staffing grid's block
-editor and Fix my hours, below):
+written per screen (two stated exceptions: the till's profile dialog
+and Fix my hours, below):
 
 - take the scope with `draftScopeFor(this, owner)` from `@waitron/ui`. It hands back the
   application's `coordinator` (`undefined` where no `LeaveController` is above the form, as in a
@@ -2949,9 +2953,6 @@ The forms that follow the rule are listed in the A331
 entry and [plan](../superpowers/plans/2026-10-07-a331-save-follows-changes.md), and nothing guards it
 across screens. Its stated exceptions:
 
-- the staffing grid's block editor (`packages/staffing/src/dashboard/staffing-grid.ts`, A761) writes
-  its own comparison (`sameBlock`) and takes no draft scope: a click outside throws the change away
-  (owner, 2026-10-16), and so do closing the tab, reloading or going Back with it open;
 - the till's profile dialog writes its own comparison (`chosen !== activeProfileId`,
   `apps/till/src/widgets/profile-dialog.ts`): a scope
   registered with the till's coordinator would make the switch itself ask every time;
@@ -3002,10 +3003,32 @@ follows it too (A762 plan, Decision 10). Nothing guards it across screens. A sec
 directly before that line, or let the row take the full width while it has a message. The sign-in screens put their own way in outside `wt-form-actions`; see
 "Dashboard authentication".
 
+Import `watchPainterPhone` and `phoneStyles` from `@waitron/venue-service/painter`.
+Use `watchPainterPhone(this, true).matches` to choose the day list below 720 px wide or 480 px high.
+Create the watcher once per editor. Put `.day-choices` and the selected day's list inside
+`.phone-week` for two columns in landscape from 640 px wide.
+Use `joinPlacedRanges` from the same package entry to show touching or overlapping service times
+as one interval. Pass clock times and their minute offsets from the start of the business day.
+
 For a row of day buttons, import `PainterDayStrip` from `@waitron/venue-service/painter`.
 Pass `days` with a key, a short label, a spoken name including the hours and a list of coloured
 blocks. Count each block’s start and end in minutes from the business day’s start.
+For overlapping blocks, pass each block’s zero-based `lane` and the number of `lanes` in its group.
+Omit both for a full-width block.
 Set `selected` to the current key. When you receive `day-pick`, use `event.detail` as the new key.
+
+Import `hoursFields` from the same package for From and To. Include `addHoursStyles` in your editor’s styles to put both fields on one line. Pass the draft times, the business day’s
+start, the error for To and a callback that receives `startsAt` or `endsAt` and the chosen time.
+By default you can choose the business day’s boundary even at 06:10. Pass `{ quartersOnly: true }`
+as the fifth argument to offer only quarter hours. For a day starting at 06:10, the earliest start
+is 06:15 and the latest end is 06:00 the following morning. Check the chosen pair before saving. Pass `startError` in the same options to mark From.
+
+For Staffing Help, import `guideHref` from `@waitron/venue-service/painter` and pass `guideHref("staffing")` to the tooltip’s `guide-href`.
+
+Use `hoursActions(adding, disabled, submit)` inside a `wt-modal` for the Calendar footer.
+Add shows Cancel and Add. Change shows Cancel, Delete and Save. Pass `true` as the fourth
+argument to hide Delete when there is no block to remove. Your callback receives `true`
+for Delete and `false` for Add or Save. Cancel asks the modal to close.
 
 Import `PainterDayList` from the same package and pass `rows` in business-day order.
 Give each row a `name` and, for part of a day, `times`. Use `colour` for a period,
@@ -3016,11 +3039,14 @@ If Save identifies a day or row, set `invalid` on that day or row to mark it in 
 
 Pass the stored block’s `startsAt` on an editable row so the season editor can return focus to it.
 For **Copy to…**, import `CopyChooser` from `@waitron/venue-service/painter`. Set `modal: true`
-for the phone list. Leave it unset to open the choices beside the day menu in the grid.
+for the phone list and include `paintPopupStyles` from the same package in the editor’s styles
+to space the checkboxes. Leave `modal` unset to open the choices beside the day menu in the grid.
 
 When clearing the changes on a date brings back the season’s hours, set `followSeason` on
 `paint-grid`. The day menu then says **Follow the season**. The grid offers **Copy to…**
 only when it has another column. If you call `columnMenu` directly, omit `copy` for a single date.
+
+For the shared resize handles, put `data-resizable` on the block button and give its two edge spans `data-edge="start"` and `data-edge="end"`. Each edge takes at most a quarter of the block so you can still press the middle of a short block.
 
 On wide screens, pass `changeHours` to `paint-grid` to open your hours window. You get the day key and start time. The third argument holds proposed new hours and the fourth holds an existing block. Only one is set. With `followSeason`, the existing block can be the part of a season period still visible after changes. Clicking empty space picks the quarter you clicked. Enter starts at the business day boundary. With this callback, a touch drag paints only after a hold.
 
@@ -3108,8 +3134,8 @@ itself carries `data-own-click` to keep it, and a link with `aria-disabled="true
 there and goes nowhere.
 
 Each form owns its comparison and successful-write boundary. Compare membership for selected
-ID sets and preserve order for submitted positions. Read-only views, immediately saved controls,
-safety acknowledgements and the staffing grid's block editor (A761) remain exempt.
+ID sets and preserve order for submitted positions. Read-only views, immediately saved controls
+and safety acknowledgements remain exempt.
 
 The dirty-only unload listener requests the browser's own warning. The
 [design](../superpowers/specs/2026-10-05-unsaved-changes-warning-design.md) records activation and

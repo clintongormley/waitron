@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
-import { chooseOption, cleanup, host, mount } from "@waitron/ui/src/test-helpers.js";
+import { cleanup, host, mount } from "@waitron/ui/src/test-helpers.js";
 import { parseBlocks } from "../paint-rules.js";
 import type { StaffingBlock } from "../slots.js";
 import type { StaffRole } from "../staffing-types.js";
@@ -48,6 +48,7 @@ async function grid(
   const el = (await mount("<staffing-grid></staffing-grid>")) as StaffingGrid;
   el.columns = Object.keys(days).map((key) => ({ key, label: labels[key] ?? key }));
   el.days = new Map(Object.entries(days));
+  el.editBlock = vi.fn();
   el.staffRoles = staffRoles;
   el.cutover = "06:00";
   el.chosen = "chosen" in options ? options.chosen : "sc";
@@ -116,46 +117,8 @@ function block(el: StaffingGrid, key: string, index = 0) {
 function edge(el: StaffingGrid, key: string, index: number, side: "start" | "end") {
   return block(el, key, index).querySelector<HTMLElement>(`.edge[data-edge="${side}"]`)!;
 }
-function twoFrames() {
-  return new Promise<void>((resolve) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-  );
-}
-/** Clicks a block, which picks it and opens its menu, then closes the menu with Escape. */
 async function pickBlock(el: StaffingGrid, key: string, index = 0) {
-  await userEvent.click(block(el, key, index));
-  await userEvent.keyboard("{Escape}");
-  await el.updateComplete;
-  await twoFrames();
-}
-function picked(el: StaffingGrid) {
-  return el.shadowRoot!.querySelector("[data-picked]");
-}
-function menu(el: StaffingGrid) {
-  return el.shadowRoot!.querySelector<HTMLElement>(".menu")!;
-}
-function menuButton(el: StaffingGrid, label: string) {
-  return [...menu(el).querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button")].find(
-    (button) => button.textContent!.trim() === label,
-  )!;
-}
-function stepper(el: StaffingGrid) {
-  return menu(el).querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("wt-number-stepper")!;
-}
-async function step(el: StaffingGrid, by: 1 | -1) {
-  stepper(el).shadowRoot!.querySelector<HTMLButtonElement>(`button[data-step="${by}"]`)!.click();
-  await el.updateComplete;
-}
-function roleField(el: StaffingGrid) {
-  return menu(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-    "wt-combobox[name=staff-role]",
-  )!;
-}
-function save(el: StaffingGrid) {
-  return menu(el).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save-block"]')!;
-}
-function cancel(el: StaffingGrid) {
-  return menu(el).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="cancel-block"]')!;
+  block(el, key, index).focus();
 }
 function columnMenu(el: StaffingGrid, key: string) {
   return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
@@ -187,6 +150,8 @@ test("a block is a button drawn at its times, named by its day, staff role, head
   const at = block(el, "tue").getBoundingClientRect();
   expect((at.top - box.top) / box.height).toBeCloseTo(3 / 24, 2);
   expect(at.height / box.height).toBeCloseTo(7.5 / 24, 2);
+  expect(block(el, "tue").getAttribute("aria-haspopup")).toBe("dialog");
+  expect(block(el, "tue").hasAttribute("aria-controls")).toBe(false);
   expect(block(el, "tue").getAttribute("aria-label")).toBe(
     "Tuesday, Head chef, 3 people, 09:00–16:30: HC ×3 09:00 16:30",
   );
@@ -441,8 +406,8 @@ test("overlapping blocks sit side by side; blocks that only touch share a lane",
 test("two blocks with the same start are told apart by their place, not their start", async () => {
   const el = await grid({ mon: [headChef, { ...headChef, staffRoleId: "sc" }] });
   const seen = changes(el);
-  await userEvent.click(block(el, "mon", 1));
-  await userEvent.click(menuButton(el, "Delete"));
+  block(el, "mon", 1).focus();
+  await userEvent.keyboard("{Backspace}");
   expect(seen).toEqual([{ key: "mon", blocks: [headChef] }]);
 });
 
@@ -466,13 +431,29 @@ test("dragging a block's bottom edge resizes its end; its top edge resizes its s
   ]);
 });
 
-test("an unpicked block has no edges, and a drag from its top quarter paints a new block", async () => {
-  const el = await grid({ mon: [headChef] }, { chosen: "sc" });
+test("hover and keyboard focus reveal handles before opening the window, and the body still paints", async () => {
+  const el = await grid({ mon: [headChef], tue: [sous] }, { chosen: "sc" });
+  el.editBlock = () => expect.fail("opened the editor");
+  await el.updateComplete;
   const seen = changes(el);
-  expect(block(el, "mon").querySelector(".edge")).toBeNull();
+  await userEvent.hover(block(el, "mon"));
+  const top = edge(el, "mon", 0, "start");
+  expect(top).not.toBeNull();
+  const bar = block(el, "mon");
+  const handle = parseFloat(getComputedStyle(top, "::after").height);
+  expect(bar.querySelector(".text")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    top.getBoundingClientRect().top + handle,
+  );
+  expect(parseFloat(getComputedStyle(bar).paddingBottom)).toBeGreaterThanOrEqual(handle);
+  expect(getComputedStyle(top).opacity).toBe("1");
+  expect(getComputedStyle(top, "::after").content).toBe('""');
+  expect(getComputedStyle(edge(el, "tue", 0, "end")).opacity).toBe("0");
+  column(el, "tue").focus();
+  await userEvent.tab();
+  expect(getComputedStyle(edge(el, "tue", 0, "end")).opacity).toBe("1");
   const at = block(el, "mon").getBoundingClientRect();
-  const under = el.shadowRoot!.elementFromPoint(at.left + at.width / 2, at.top + 2)!;
-  expect(under).toBe(block(el, "mon"));
+  const under = el.shadowRoot!.elementFromPoint(at.left + at.width / 2, at.top + at.height / 4)!;
+  expect(under.closest("button")).toBe(block(el, "mon"));
   await drag(el, "mon", 180, 300, under);
   expect(seen).toEqual([
     {
@@ -482,73 +463,17 @@ test("an unpicked block has no edges, and a drag from its top quarter paints a n
   ]);
 });
 
-test("clicking a block picks it: focused, marked, and only its edges resize it", async () => {
-  const el = await grid({ mon: [headChef, sous] });
+test("resizing an inherited block keeps the other role on the date", async () => {
+  const el = await grid({ mon: null }, { followable: true });
+  el.editBlock = () => expect.fail("opened the editor");
+  el.seasonBlocks = new Map([["mon", [headChef, sous]]]);
+  await el.updateComplete;
   const seen = changes(el);
-  await pickBlock(el, "mon", 0);
-  expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 0));
-  expect(block(el, "mon", 0).hasAttribute("data-picked")).toBe(true);
-  expect(block(el, "mon", 1).querySelector(".edge")).toBeNull();
   await drag(el, "mon", 630, 720, edge(el, "mon", 0, "end"));
   expect(seen).toEqual([{ key: "mon", blocks: [{ ...headChef, endsAt: "18:00" }, sous] }]);
 });
 
-test("a picked block stays picked while focus is in its menu, and is unpicked when focus goes anywhere else", async () => {
-  const el = await grid({ mon: [headChef, sous], tue: [] });
-  await userEvent.click(block(el, "mon", 0));
-  await el.updateComplete;
-  await twoFrames();
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(block(el, "mon", 0).hasAttribute("data-picked")).toBe(true);
-  await userEvent.click(column(el, "tue"), { position: { x: 5, y: 5 } });
-  await el.updateComplete;
-  await twoFrames();
-  expect(picked(el)).toBeNull();
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  await pickBlock(el, "mon", 0);
-  expect(picked(el)).toBe(block(el, "mon", 0));
-  await userEvent.tab();
-  await el.updateComplete;
-  expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 1));
-  expect(picked(el)).toBeNull();
-});
-
-test("a click on a button outside the grid unpicks the block", async () => {
-  const el = await grid({ mon: [headChef] }, { chosen: "sc" });
-  const seen = changes(el);
-  const outside = document.createElement("button");
-  outside.textContent = "Elsewhere";
-  host.append(outside);
-  await pickBlock(el, "mon", 0);
-  const strip = edge(el, "mon", 0, "end").getBoundingClientRect();
-  await userEvent.click(outside);
-  await el.updateComplete;
-  expect(picked(el)).toBeNull();
-  const under = el.shadowRoot!.elementFromPoint(
-    strip.left + strip.width / 2,
-    strip.top + strip.height / 2,
-  )!;
-  expect(under).toBe(block(el, "mon"));
-  await drag(el, "mon", 630, 720, under);
-  expect(seen).toEqual([
-    {
-      key: "mon",
-      blocks: [headChef, { staffRoleId: "sc", headcount: 1, startsAt: "16:30", endsAt: "18:00" }],
-    },
-  ]);
-});
-
-test("picking a second block unpicks the first", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  await pickBlock(el, "mon", 0);
-  await pickBlock(el, "mon", 1);
-  expect(picked(el)).toBe(block(el, "mon", 1));
-  expect(el.shadowRoot!.querySelectorAll("[data-picked]")).toHaveLength(1);
-  expect(block(el, "mon", 0).querySelector(".edge")).toBeNull();
-  expect(edge(el, "mon", 1, "end")).not.toBeNull();
-});
-
-test("a resized picked block stays picked once the host echoes it, so a second edge drag resizes again", async () => {
+test("a second edge drag resizes again once the host echoes the block", async () => {
   const el = await grid({ mon: [headChef] }, { chosen: undefined });
   const seen = changes(el);
   el.addEventListener("staffing-change", (event) => {
@@ -556,83 +481,11 @@ test("a resized picked block stays picked once the host echoes it, so a second e
   });
   await pickBlock(el, "mon", 0);
   await drag(el, "mon", 630, 720, edge(el, "mon", 0, "end"));
-  expect(picked(el)).toBe(block(el, "mon", 0));
   await drag(el, "mon", 180, 120, edge(el, "mon", 0, "start"));
   expect(seen).toEqual([
     { key: "mon", blocks: [{ ...headChef, endsAt: "18:00" }] },
     { key: "mon", blocks: [{ ...headChef, startsAt: "08:00", endsAt: "18:00" }] },
   ]);
-});
-
-test("the host replacing the picked block, a new target, or turning read-only unpicks it; the same block sent again keeps it", async () => {
-  const el = await grid({ mon: [headChef] });
-  await pickBlock(el, "mon", 0);
-  el.days = new Map([["mon", [{ ...headChef }]]]);
-  await el.updateComplete;
-  expect(picked(el)).toBe(block(el, "mon", 0));
-  el.days = new Map([["mon", [{ ...headChef, headcount: 2 }]]]);
-  await el.updateComplete;
-  expect(picked(el)).toBeNull();
-  await pickBlock(el, "mon", 0);
-  el.target = "other";
-  await el.updateComplete;
-  expect(picked(el)).toBeNull();
-  await pickBlock(el, "mon", 0);
-  el.readOnly = true;
-  await el.updateComplete;
-  el.readOnly = false;
-  await el.updateComplete;
-  expect(picked(el)).toBeNull();
-  expect(block(el, "mon", 0).querySelector(".edge")).toBeNull();
-});
-
-test("a focusout while the document has no focus keeps the pick", async () => {
-  const el = await grid({ mon: [headChef] });
-  await pickBlock(el, "mon", 0);
-  vi.spyOn(document, "hasFocus").mockReturnValue(false);
-  block(el, "mon", 0).dispatchEvent(
-    new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget: null }),
-  );
-  await el.updateComplete;
-  expect(picked(el)).toBe(block(el, "mon", 0));
-});
-
-test("Escape, Cancel and Save each leave the block focused and picked", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  el.addEventListener("staffing-change", (event) => {
-    el.days = new Map([[event.detail.key, event.detail.blocks]]);
-  });
-  await pickBlock(el, "mon", 1);
-  expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 1));
-  expect(picked(el)).toBe(block(el, "mon", 1));
-  for (const close of ["Escape", "Cancel", "Save"] as const) {
-    await userEvent.click(block(el, "mon", 1));
-    await el.updateComplete;
-    if (close === "Escape") await userEvent.keyboard("{Escape}");
-    if (close === "Cancel") await userEvent.click(cancel(el));
-    if (close === "Save") {
-      await chooseOption(roleField(el), "dw");
-      await el.updateComplete;
-      await userEvent.click(save(el));
-    }
-    await el.updateComplete;
-    await twoFrames();
-    expect(menu(el).matches(":popover-open"), close).toBe(false);
-    expect(el.shadowRoot!.activeElement, close).toBe(block(el, "mon", 1));
-    expect(picked(el), close).toBe(block(el, "mon", 1));
-  }
-  expect(block(el, "mon", 1).getAttribute("aria-label")).toContain("Dishwasher");
-});
-
-test("a click on the menu's blank text keeps the menu open and the block picked", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  await userEvent.click(block(el, "mon", 1));
-  await el.updateComplete;
-  await userEvent.click(menu(el), { position: { x: 2, y: 2 } });
-  await el.updateComplete;
-  await twoFrames();
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(picked(el)).toBe(block(el, "mon", 1));
 });
 
 test("an edge dragged past the other edge leaves the block a quarter hour long", async () => {
@@ -643,7 +496,7 @@ test("an edge dragged past the other edge leaves the block a quarter hour long",
   expect(seen).toEqual([{ key: "mon", blocks: [{ ...headChef, startsAt: "16:15" }] }]);
 });
 
-test("the click that ends a resize does not open the block's menu", async () => {
+test("the click that ends a resize does not open the block window", async () => {
   const el = await grid({ mon: [headChef] });
   changes(el);
   await pickBlock(el, "mon", 0);
@@ -653,7 +506,7 @@ test("the click that ends a resize does not open the block's menu", async () => 
   point(el, "mon", 720, "pointerup");
   block(el, "mon").click();
   await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
+  expect(el.editBlock).not.toHaveBeenCalled();
 });
 
 for (const [what, refresh] of [
@@ -670,7 +523,7 @@ for (const [what, refresh] of [
     },
   ],
 ] as const) {
-  test(`a resize dropped because ${what} does not open the block's menu when released over it`, async () => {
+  test(`a resize dropped because ${what} does not open the block window when released over it`, async () => {
     const el = await grid({ mon: [headChef] }, { chosen: undefined });
     const seen = changes(el);
     let refreshed = false;
@@ -697,13 +550,13 @@ for (const [what, refresh] of [
     await el.updateComplete;
     expect(refreshed).toBe(true);
     expect(seen).toEqual([]);
-    expect(menu(el).matches(":popover-open")).toBe(false);
+    expect(el.editBlock).not.toHaveBeenCalled();
     await userEvent.click(block(el, "mon"));
-    expect(menu(el).matches(":popover-open")).toBe(true);
+    expect(el.editBlock).toHaveBeenCalledWith(el.columns[0], 0);
   });
 }
 
-test("a dropped resize whose pointer is cancelled leaves the next click on a block opening its menu", async () => {
+test("a dropped resize whose pointer is cancelled leaves the next click on a block opening its window", async () => {
   const el = await grid({ mon: [headChef] }, { chosen: undefined });
   await pickBlock(el, "mon", 0);
   point(el, "mon", 630, "pointerdown", edge(el, "mon", 0, "end"));
@@ -715,572 +568,17 @@ test("a dropped resize whose pointer is cancelled leaves the next click on a blo
   point(el, "mon", 720, "pointerup");
   block(el, "mon").click();
   await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(true);
+  expect(el.editBlock).toHaveBeenCalledWith(el.columns[0], 0);
 });
 
-test("clicking a block opens its staff role, How many and Delete; a staff role changes it on Save", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon", 1));
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(menu(el).getAttribute("role")).toBe("dialog");
-  expect(block(el, "mon", 1).getAttribute("aria-expanded")).toBe("true");
-  expect(roleField(el).value).toBe("sc");
-  expect(roleField(el).options.map(({ value, label }) => [value, label])).toEqual([
-    ["dw", "Dishwasher"],
-    ["hc", "Head chef"],
-    ["sc", "Sous chef"],
-  ]);
-  expect(stepper(el).label).toBe("How many");
-  expect(stepper(el).name).toBe("headcount");
-  expect(stepper(el).value).toBe("2");
-  expect(stepper(el).min).toBe(1);
-  expect(stepper(el).max).toBe(50);
-  expect(menu(el).getAttribute("aria-label")).toBe("Sous chef, 2 people, 09:00–15:00");
-  await chooseOption(roleField(el), "dw");
-  await el.updateComplete;
-  expect(seen).toEqual([]);
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  await userEvent.click(save(el));
-  await el.updateComplete;
-  expect(seen).toEqual([{ key: "mon", blocks: [headChef, { ...sous, staffRoleId: "dw" }] }]);
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 1));
-});
-
-test("How many changes the editor's headcount and keeps the editor open; only Save sends it", async () => {
-  const el = await grid({ mon: [sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  await step(el, 1);
-  expect(stepper(el).value).toBe("3");
-  expect(seen).toEqual([]);
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  await step(el, 1);
-  expect(seen).toEqual([]);
-  await userEvent.click(save(el));
-  await el.updateComplete;
-  expect(seen).toEqual([{ key: "mon", blocks: [{ ...sous, headcount: 4 }] }]);
-});
-
-test("clicking a block opens a wide editor: Staff role and How many on one row, then Cancel and Delete, and Save alone on the right", async () => {
-  const old = [window.innerWidth, window.innerHeight];
-  try {
-    await page.viewport(1280, 900);
-    const el = await grid({ mon: [headChef, sous] });
-    await userEvent.click(block(el, "mon", 1));
-    await el.updateComplete;
-    const trigger = block(el, "mon", 1);
-    expect(menu(el).getBoundingClientRect().right).toBeLessThanOrEqual(
-      trigger.getBoundingClientRect().left + 1,
-    );
-    expect(trigger.title).toBe("");
-    const field = roleField(el);
-    expect(field.label).toBe("Staff role");
-    expect(field.value).toBe("sc");
-    expect(field.required).toBe(true);
-    expect(field.options.map(({ value }) => value)).toEqual(["dw", "hc", "sc"]);
-    expect(stepper(el).value).toBe("2");
-    expect(stepper(el).min).toBe(1);
-    expect(stepper(el).max).toBe(50);
-    const remove = menuButton(el, "Delete");
-    expect(
-      Math.abs(field.getBoundingClientRect().top - stepper(el).getBoundingClientRect().top),
-    ).toBeLessThanOrEqual(1);
-    expect(save(el).getBoundingClientRect().left).toBeGreaterThan(
-      remove.getBoundingClientRect().right,
-    );
-    expect(cancel(el).getBoundingClientRect().right).toBeLessThanOrEqual(
-      remove.getBoundingClientRect().left,
-    );
-    expect(save(el).disabled).toBe(true);
-    expect(save(el).variant).toBe("secondary");
-    expect(el.shadowRoot!.activeElement).toBe(field);
-    expect(cancel(el).variant).toBe("secondary");
-    expect(remove.variant).toBe("danger");
-    const group = cancel(el).parentElement!;
-    expect(cancel(el).slot).toBe("cancel");
-    expect(remove.slot).toBe("cancel");
-    expect([...group.querySelectorAll('[slot="cancel"]')]).toEqual([cancel(el), remove]);
-    expect(save(el).slot).toBe("");
-    expect(save(el).parentElement!.localName).toBe("wt-form-actions");
-  } finally {
-    await page.viewport(old[0]!, old[1]!);
-  }
-});
-
-test("typing in the role field filters the list", async () => {
-  const el = await grid({ mon: [sous] });
-  await userEvent.click(block(el, "mon"));
-  await userEvent.click(roleField(el));
-  await userEvent.keyboard("dis");
-  await roleField(el).updateComplete;
-  const rows = [...roleField(el).shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')];
-  expect(rows.map((row) => row.textContent!.trim())).toEqual(["Dishwasher"]);
-});
-
-test("a changed role or How many makes Save loud; changing it back makes it quiet; nothing is sent before Save", async () => {
-  const el = await grid({ mon: [sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  const quiet = () => [save(el).disabled, save(el).variant];
-  expect(quiet()).toEqual([true, "secondary"]);
-  await chooseOption(roleField(el), "dw");
-  await el.updateComplete;
-  expect(quiet()).toEqual([false, "primary"]);
-  await step(el, 1);
-  expect(quiet()).toEqual([false, "primary"]);
-  await step(el, -1);
-  expect(quiet()).toEqual([false, "primary"]);
-  await chooseOption(roleField(el), "sc");
-  await el.updateComplete;
-  expect(quiet()).toEqual([true, "secondary"]);
-  await step(el, 1);
-  expect(quiet()).toEqual([false, "primary"]);
-  await step(el, -1);
-  expect(quiet()).toEqual([true, "secondary"]);
-  expect(seen).toEqual([]);
-});
-
-test("Save sends the role and How many together, closes the editor, and leaves the block focused and picked", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon", 1));
-  await chooseOption(roleField(el), "dw");
-  await step(el, 1);
-  await userEvent.click(save(el));
-  await el.updateComplete;
-  await twoFrames();
-  expect(seen).toEqual([
-    { key: "mon", blocks: [headChef, { ...sous, staffRoleId: "dw", headcount: 3 }] },
-  ]);
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 1));
-  expect(picked(el)).toBe(block(el, "mon", 1));
-});
-
-for (const how of ["Cancel", "Escape", "a click outside"] as const)
-  test(`${how} throws the editor's change away`, async () => {
-    const el = await grid({ mon: [headChef, sous], tue: [] });
-    const seen = changes(el);
-    await userEvent.click(block(el, "mon", 1));
-    await step(el, 1);
-    expect(stepper(el).value).toBe("3");
-    if (how === "Cancel") await userEvent.click(cancel(el));
-    if (how === "Escape") await userEvent.keyboard("{Escape}");
-    if (how === "a click outside")
-      await userEvent.click(column(el, "tue"), { position: { x: 5, y: 5 } });
-    await el.updateComplete;
-    await twoFrames();
-    expect(menu(el).matches(":popover-open")).toBe(false);
-    expect(seen).toEqual([]);
-    if (how !== "a click outside") {
-      expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 1));
-      expect(picked(el)).toBe(block(el, "mon", 1));
-    } else expect(picked(el)).toBeNull();
-    await userEvent.click(block(el, "mon", 1));
-    await el.updateComplete;
-    expect(stepper(el).value).toBe("2");
-    expect(roleField(el).value).toBe("sc");
-    expect(save(el).disabled).toBe(true);
-  });
-
-test("the block picker excludes ineligible roles without losing their labels on existing blocks", async () => {
-  const el = await grid({ mon: [sous] });
-  el.area = { kind: "department", id: "dining" };
-  el.staffRoles = staffRoles.map((role) => ({
-    ...role,
-    worksIn: role.id === "sc" ? [{ kind: "station", id: "grill" }] : null,
-  }));
-  await el.updateComplete;
-  expect(block(el, "mon").getAttribute("aria-label")).toContain("Sous chef");
-  await userEvent.click(block(el, "mon"));
-  await el.updateComplete;
-  expect(roleField(el).options.map(({ value }) => value)).toEqual(["dw", "hc"]);
-});
-
-test("opening the role list and choosing from it with clicks keeps the editor open", async () => {
-  const el = await grid({ mon: [sous] });
-  await userEvent.click(block(el, "mon"));
-  await userEvent.click(roleField(el));
-  await roleField(el).updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  const row = [...roleField(el).shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (option) => option.textContent!.trim() === "Dishwasher",
-  )!;
-  await userEvent.click(row);
-  await el.updateComplete;
-  await twoFrames();
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(roleField(el).value).toBe("dw");
-  expect(save(el).variant).toBe("primary");
-  expect(save(el).disabled).toBe(false);
-});
-
-test("the editor keeps its draft when the host sends the same block back, and closes when another block takes its place", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  await userEvent.click(block(el, "mon", 1));
-  await step(el, 1);
-  el.days = new Map([["mon", [headChef, { ...sous }]]]);
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(stepper(el).value).toBe("3");
-  el.days = new Map([["mon", [headChef, { ...sous, headcount: 5 }]]]);
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  await userEvent.click(block(el, "mon", 1));
-  await el.updateComplete;
-  expect(stepper(el).value).toBe("5");
-  expect(save(el).disabled).toBe(true);
-});
-
-test("clicking the block whose editor is open keeps the draft", async () => {
-  const el = await grid({ mon: [sous] });
-  await userEvent.click(block(el, "mon"));
-  await chooseOption(roleField(el), "dw");
-  await step(el, 1);
-  await userEvent.click(block(el, "mon"));
-  await el.updateComplete;
-  await twoFrames();
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(roleField(el).value).toBe("dw");
-  expect(stepper(el).value).toBe("3");
-  expect(save(el).variant).toBe("primary");
-});
-
-test("a block whose staff role is gone opens with an empty role; Save stays quiet, even after a How many change, until a known role is chosen", async () => {
-  const el = await grid({ mon: [{ ...headChef, staffRoleId: "gone" }] });
-  await userEvent.click(block(el, "mon"));
-  expect(roleField(el).value).toBe("");
-  expect(roleField(el).required).toBe(true);
-  await step(el, 1);
-  expect(save(el).disabled).toBe(true);
-  expect(save(el).variant).toBe("secondary");
-  await chooseOption(roleField(el), "dw");
-  await el.updateComplete;
-  expect(save(el).disabled).toBe(false);
-  expect(save(el).variant).toBe("primary");
-});
-
-test("an unchanged editor's Save sends nothing, even clicked directly, and the editor stays open", async () => {
-  const el = await grid({ mon: [sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  save(el).click();
-  await el.updateComplete;
-  expect(seen).toEqual([]);
-  expect(menu(el).matches(":popover-open")).toBe(true);
-});
-
-test("a gone staff role's Save sends nothing after a How many change, even clicked directly, and the editor stays open", async () => {
-  const el = await grid({ mon: [{ ...headChef, staffRoleId: "gone" }] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  await step(el, 1);
-  save(el).click();
-  await el.updateComplete;
-  expect(seen).toEqual([]);
-  expect(menu(el).matches(":popover-open")).toBe(true);
-});
-
-test("How many in the editor stays within 1 to 50 and puts back the last count for other text", async () => {
-  const el = await grid({ mon: [sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  for (const [value, expected] of [
-    ["0", 1],
-    ["51", 50],
-    ["2.5", 50],
-    ["", 50],
-    ["2", 2],
-  ] as const) {
-    const input = stepper(el).shadowRoot!.querySelector("input")!;
-    input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    await el.updateComplete;
-    await stepper(el).updateComplete;
-    if (value === "") {
-      input.dispatchEvent(
-        new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget: menu(el) }),
-      );
-      await stepper(el).updateComplete;
-    }
-    expect(input.value, value).toBe(String(expected));
-    expect(menu(el).matches(":popover-open")).toBe(true);
-  }
-  expect(seen).toEqual([]);
-  await step(el, 1);
-  await userEvent.click(save(el));
-  await el.updateComplete;
-  expect(seen).toEqual([{ key: "mon", blocks: [{ ...sous, headcount: 3 }] }]);
-});
-
-test("the editor's text is Spanish under the Spanish locale", async () => {
-  setLocale("es");
-  const el = await grid({ mon: [sous] });
-  await userEvent.click(block(el, "mon"));
-  expect(roleField(el).label).toBe("Rol de personal");
-  expect(roleField(el).searchPlaceholder).toBe("Buscar");
-  expect(roleField(el).noResultsLabel).toBe("Sin resultados");
-  expect(stepper(el).label).toBe("Cuántas personas");
-  expect(cancel(el).textContent!.trim()).toBe("Cancelar");
-  expect(menuButton(el, "Eliminar")).toBeDefined();
-  expect(save(el).textContent!.trim()).toBe("Guardar");
-});
-
-for (const [locale, deleteLabel] of [
-  ["es", "Eliminar"],
-  ["en", "Delete"],
-] as const) {
-  test(`in ${locale}, the editor's Save stands well apart from Delete, and its buttons sit clear of its fields`, async () => {
-    setLocale(locale);
-    const el = await grid({ mon: [sous] });
-    await userEvent.click(block(el, "mon"));
-    await el.updateComplete;
-    const space = (n: number) =>
-      parseFloat(getComputedStyle(el).getPropertyValue(`--wt-space-${n}`));
-    expect(space(3)).toBeGreaterThan(0);
-    expect(space(5)).toBeGreaterThan(space(3));
-    const cancelBox = cancel(el).getBoundingClientRect();
-    const deleteBox = menuButton(el, deleteLabel).getBoundingClientRect();
-    const saveBox = save(el).getBoundingClientRect();
-    const saveGap = saveBox.left - deleteBox.right;
-    expect(saveGap).toBeGreaterThanOrEqual(space(5));
-    expect(saveGap).toBeGreaterThan(deleteBox.left - cancelBox.right);
-    const fields = menu(el).querySelector(".fields")!.getBoundingClientRect();
-    const actions = menu(el).querySelector("wt-form-actions")!.getBoundingClientRect();
-    expect(actions.top - fields.bottom).toBeGreaterThanOrEqual(space(3));
-  });
-}
-
-test("Delete in the menu removes the block; Backspace on a focused block removes it too", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon", 0));
-  await userEvent.click(menuButton(el, "Delete"));
-  expect(seen).toEqual([{ key: "mon", blocks: [sous] }]);
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  el.days = new Map([["mon", [headChef, sous]]]);
-  await el.updateComplete;
-  block(el, "mon", 1).focus();
-  await userEvent.keyboard("{Backspace}");
-  expect(seen[1]).toEqual({ key: "mon", blocks: [headChef] });
-});
-
-test("Delete or Backspace in the editor deletes the block from its buttons but not from the role field or How many", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon", 0));
-  await el.updateComplete;
-  roleField(el).focus();
-  expect(el.shadowRoot!.activeElement).toBe(roleField(el));
-  await userEvent.keyboard("{Backspace}");
-  stepper(el).shadowRoot!.querySelector("input")!.focus();
-  await userEvent.keyboard("{Backspace}");
-  await userEvent.click(roleField(el));
-  await roleField(el).updateComplete;
-  const search = roleField(el).shadowRoot!.querySelector<HTMLInputElement>("input.search")!;
-  expect(roleField(el).shadowRoot!.activeElement).toBe(search);
-  await userEvent.keyboard("{Backspace}");
-  expect(seen).toEqual([]);
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  cancel(el).focus();
-  await userEvent.keyboard("{Delete}");
-  expect(seen).toEqual([{ key: "mon", blocks: [sous] }]);
-});
-
-test("Escape with the role list open closes only the list; a second Escape closes the editor", async () => {
-  const el = await grid({ mon: [sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  await step(el, 1);
-  await userEvent.click(roleField(el));
-  await roleField(el).updateComplete;
-  const list = roleField(el).shadowRoot!.querySelector("[popover]")!;
-  expect(list.matches(":popover-open")).toBe(true);
-  await userEvent.keyboard("{Escape}");
-  await el.updateComplete;
-  await twoFrames();
-  expect(list.matches(":popover-open")).toBe(false);
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(stepper(el).value).toBe("3");
-  await userEvent.keyboard("{Escape}");
-  await el.updateComplete;
-  await twoFrames();
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  expect(seen).toEqual([]);
-  expect(picked(el)).toBe(block(el, "mon"));
-});
-
-test("Enter in How many saves", async () => {
-  const el = await grid({ mon: [sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  const input = () => stepper(el).shadowRoot!.querySelector("input")!;
-  input().focus();
-  await userEvent.keyboard("{Enter}");
-  await el.updateComplete;
-  expect(seen).toEqual([]);
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  await step(el, 1);
-  input().focus();
-  await userEvent.keyboard("{Enter}");
-  await el.updateComplete;
-  await twoFrames();
-  expect(seen).toEqual([{ key: "mon", blocks: [{ ...sous, headcount: 3 }] }]);
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  expect(el.shadowRoot!.activeElement).toBe(block(el, "mon"));
-  expect(picked(el)).toBe(block(el, "mon"));
-});
-
-test("Tab out of the editor's last button closes it without sending and unpicks the block", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon", 0));
-  await step(el, 1);
-  save(el).focus();
-  expect(el.shadowRoot!.activeElement).toBe(save(el));
-  await userEvent.tab();
-  await el.updateComplete;
-  await twoFrames();
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  expect(menu(el).contains(el.shadowRoot!.activeElement)).toBe(false);
-  expect(seen).toEqual([]);
-  expect(picked(el)).toBeNull();
-  await userEvent.click(block(el, "mon", 0));
-  await el.updateComplete;
-  expect(stepper(el).value).toBe("1");
-});
-
-test("an edge drag of the picked block with its editor open closes the editor when it first stretches, drops the draft, and resizes", async () => {
-  const el = await grid({ mon: [headChef] }, { chosen: undefined });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  await step(el, 1);
-  // Dispatched, so the browser's light dismiss plays no part: only the grid can close the editor.
-  point(el, "mon", 630, "pointerdown", edge(el, "mon", 0, "end"));
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  point(el, "mon", 720, "pointermove");
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  point(el, "mon", 720, "pointerup");
-  await el.updateComplete;
-  expect(seen).toEqual([{ key: "mon", blocks: [{ ...headChef, endsAt: "18:00" }] }]);
-  await userEvent.click(block(el, "mon"));
-  await el.updateComplete;
-  expect(stepper(el).value).toBe("1");
-  expect(save(el).disabled).toBe(true);
-});
-
-test("a press and release on the picked block's edge with no movement keeps the editor and its draft", async () => {
-  const el = await grid({ mon: [sous] }, { chosen: undefined });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  await step(el, 1);
-  const end = edge(el, "mon", 0, "end");
-  const strip = end.getBoundingClientRect();
-  const y = strip.top + strip.height / 2;
-  // Dispatched: the browser does not light-dismiss, so this checks the grid keeps the editor.
-  pointAt(el, "mon", y, "pointerdown", end);
-  await el.updateComplete;
-  pointAt(el, "mon", y, "pointerup");
-  await el.updateComplete;
-  await twoFrames();
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(stepper(el).value).toBe("3");
-  // A real press: the browser light-dismisses the editor, and the click on its block shows it again.
-  await userEvent.click(end);
-  await el.updateComplete;
-  await twoFrames();
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(stepper(el).value).toBe("3");
-  expect(save(el).variant).toBe("primary");
-  expect(picked(el)).toBe(block(el, "mon"));
-  expect(seen).toEqual([]);
-});
-
-test("a paint drag from the picked block's body with its editor open closes the editor, drops the draft, and adds a block", async () => {
-  const el = await grid({ mon: [headChef] }, { chosen: "sc" });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon"));
-  await step(el, 1);
-  point(el, "mon", 300, "pointerdown", block(el, "mon"));
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  point(el, "mon", 420, "pointermove");
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  point(el, "mon", 420, "pointerup");
-  await el.updateComplete;
-  expect(seen).toEqual([
-    {
-      key: "mon",
-      blocks: [headChef, { staffRoleId: "sc", headcount: 1, startsAt: "11:00", endsAt: "13:00" }],
-    },
-  ]);
-  await userEvent.click(block(el, "mon"));
-  await el.updateComplete;
-  expect(stepper(el).value).toBe("1");
-  expect(save(el).disabled).toBe(true);
-});
-
-test("the block editor follows its block when the grid scrolls", async () => {
-  const el = await grid({ mon: [{ ...headChef, startsAt: "09:00", endsAt: "09:30" }] });
-  el.style.height = "300px";
-  await el.updateComplete;
-  const scroll = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
-  const trigger = block(el, "mon");
-  await userEvent.click(trigger);
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  const offset = menu(el).getBoundingClientRect().top - trigger.getBoundingClientRect().top;
-  scroll.scrollTop += 30;
-  await expect
-    .poll(() => menu(el).getBoundingClientRect().top - trigger.getBoundingClientRect().top)
-    .toBeCloseTo(offset, 0);
-  scroll.scrollTop = scroll.scrollHeight;
-  await expect.poll(() => menu(el).matches(":popover-open")).toBe(false);
-});
-
-test("at 390×844 the editor fits inside the window, and sits above a block low in the view when there is room", async () => {
-  const old = [window.innerWidth, window.innerHeight];
-  try {
-    await page.viewport(390, 844);
-    const late: StaffingBlock = {
-      staffRoleId: "sc",
-      headcount: 1,
-      startsAt: "22:00",
-      endsAt: "00:00",
-    };
-    const el = await grid({ mon: [late] });
-    // Pushes the block down until its foot is a little above the window's.
-    const spacer = document.createElement("div");
-    spacer.style.height = `${innerHeight - 40 - block(el, "mon").getBoundingClientRect().bottom}px`;
-    el.before(spacer);
-    await userEvent.click(block(el, "mon"));
-    await el.updateComplete;
-    const box = menu(el).getBoundingClientRect();
-    const at = block(el, "mon").getBoundingClientRect();
-    expect(box.left).toBeGreaterThanOrEqual(0);
-    expect(box.right).toBeLessThanOrEqual(innerWidth);
-    expect(at.top - box.height).toBeGreaterThanOrEqual(8);
-    expect(box.bottom).toBeLessThanOrEqual(at.top + 0.5);
-  } finally {
-    await page.viewport(old[0]!, old[1]!);
-  }
-});
-
-test("keyboard: blocks are buttons in tab order, Enter opens one, Escape closes and refocuses it", async () => {
+test("keyboard: blocks are buttons in tab order, Enter opens one", async () => {
   const el = await grid({ mon: [headChef, sous] });
   block(el, "mon", 0).focus();
   await userEvent.keyboard("{ArrowDown}");
   expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 0));
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  await userEvent.keyboard("{Escape}");
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
+  expect(el.editBlock).toHaveBeenCalledWith(el.columns[0], 0);
   expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 0));
   await userEvent.tab();
   expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", 1));
@@ -1299,18 +597,6 @@ test("after a Delete the focus goes to the block now in its place, else the one 
   await userEvent.keyboard("{Delete}");
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement).toBe(column(el, "mon"));
-});
-
-test("the menu closes when the host removes its block, and a new target closes it", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  await userEvent.click(block(el, "mon", 1));
-  el.days = new Map([["mon", [headChef]]]);
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
-  await userEvent.click(block(el, "mon", 0));
-  el.target = "same";
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
 });
 
 test("each column's ⋮ offers Copy to… and Clear; Clear empties the day", async () => {
@@ -1603,18 +889,10 @@ test("read-only: a drag adds nothing, blocks are not buttons, nothing deletes, a
   shown.click();
   shown.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
   await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
+  expect(el.editBlock).not.toHaveBeenCalled();
   expect(el.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
   expect(el.shadowRoot!.querySelector(".scroll")!.getAttribute("tabindex")).toBe("0");
   expect(seen).toEqual([]);
-});
-
-test("turning read-only closes an open block menu", async () => {
-  const el = await grid({ mon: [headChef] });
-  await userEvent.click(block(el, "mon"));
-  el.readOnly = true;
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
 });
 
 test("a column named in columnErrors marks its heading and describes its day", async () => {
@@ -1703,14 +981,6 @@ test("a preview and a read-only block of an unknown staff role draw uncoloured",
   expect(el.shadowRoot!.querySelector(".block")!.hasAttribute("data-colour")).toBe(false);
 });
 
-test("a key pressed on the closed menu does nothing", async () => {
-  const el = await grid({ mon: [headChef] });
-  const seen = changes(el);
-  menu(el).dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
-  menu(el).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  expect(seen).toEqual([]);
-});
-
 test("scrolling sideways fades the side that has columns hidden beyond it", async () => {
   const el = await grid({ mon: [], tue: [], wed: [] });
   el.style.width = "300px";
@@ -1739,6 +1009,44 @@ test("sideways scrolling puts a whole day's start beside the pinned time ruler",
       ),
     )
     .toBeLessThan(1);
+});
+
+test("holding to paint suppresses the touch menu but leaves right-click alone", async () => {
+  const el = await grid();
+  el.editBlock = vi.fn();
+  await el.updateComplete;
+  const menu = (pointerType: string) =>
+    column(el, "mon").dispatchEvent(
+      new PointerEvent("contextmenu", { pointerType, cancelable: true }),
+    );
+  expect(menu("mouse")).toBe(true);
+  expect(menu("touch")).toBe(false);
+});
+
+test.each([false, true])("a vertical touch paints only after a hold (held %s)", async (held) => {
+  const el = await grid({ mon: [] }, { headcount: 2 });
+  el.editBlock = vi.fn();
+  el.style.height = "340px";
+  await el.updateComplete;
+  const seen = changes(el);
+  const day = column(el, "mon");
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+  day.scrollIntoView({ block: "center" });
+  const before = scroll.scrollTop;
+  await commands.touchGesture({
+    at: 'staffing-grid .day[data-column="mon"]',
+    moveBy: { x: 0, y: -day.getBoundingClientRect().height / 12 },
+    holdMs: held ? 550 : 0,
+  });
+  expect(el.editBlock).not.toHaveBeenCalled();
+  if (held) {
+    expect(seen).toEqual([
+      { key: "mon", blocks: [{ ...sous, startsAt: "16:00", endsAt: "18:00" }] },
+    ]);
+  } else {
+    expect(seen).toEqual([]);
+    await expect.poll(() => scroll.scrollTop).toBeGreaterThan(before);
+  }
 });
 
 test("a sideways swipe on a day reveals more of the week without painting", async () => {
@@ -1866,29 +1174,6 @@ test("a stroke under way when the grid turns read-only, even before it redraws, 
   expect(seen).toEqual([]);
 });
 
-test("the open menu closes when the host moves another block into its block's place", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  await userEvent.click(block(el, "mon", 1));
-  const early: StaffingBlock = { ...sous, startsAt: "07:00", endsAt: "08:00" };
-  el.days = new Map([["mon", [early, headChef, sous]]]);
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(false);
-});
-
-test("the open menu stays open when the host sends its block back unchanged", async () => {
-  const el = await grid({ mon: [headChef, sous] });
-  const seen = changes(el);
-  await userEvent.click(block(el, "mon", 1));
-  await step(el, 1);
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  el.days = new Map([["mon", [{ ...headChef }, { ...sous }]]]);
-  await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  expect(stepper(el).value).toBe("3");
-  expect(save(el).variant).toBe("primary");
-  expect(seen).toEqual([]);
-});
-
 test("a 30-minute block keeps both edges and a body to click", async () => {
   const el = await grid({ mon: [{ ...headChef, endsAt: "09:30" }] }, { chosen: undefined });
   await pickBlock(el, "mon", 0);
@@ -1904,6 +1189,14 @@ test("a 30-minute block keeps both edges and a body to click", async () => {
 
 test("a 15-minute block's edges leave a gap between them; a long block's are a fixed strip", async () => {
   const el = await grid({ mon: [{ ...headChef, endsAt: "09:15" }], tue: [headChef] });
+  const bar = block(el, "mon");
+  const height = bar.offsetHeight;
+  await userEvent.hover(bar);
+  expect(bar.offsetHeight).toBe(height);
+  const line = getComputedStyle(edge(el, "mon", 0, "start"), "::after");
+  expect(line.borderTopWidth).toBe("0px");
+  expect(line.backgroundColor).toBe(getComputedStyle(bar).color);
+
   await pickBlock(el, "mon", 0);
   const start = edge(el, "mon", 0, "start").getBoundingClientRect();
   const end = edge(el, "mon", 0, "end").getBoundingClientRect();
@@ -2148,9 +1441,7 @@ test("A724 bands leave pointer painting and keyboard block editing available", a
   block(el, "mon").focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
-  expect(menu(el).matches(":popover-open")).toBe(true);
-  await userEvent.keyboard("{Escape}");
-  await el.updateComplete;
+  expect(el.editBlock).toHaveBeenCalledWith(el.columns[0], 0);
   expect(el.shadowRoot!.activeElement).toBe(block(el, "mon"));
   expect(guide.querySelectorAll("[tabindex],button")).toHaveLength(0);
   await userEvent.keyboard("{Delete}");

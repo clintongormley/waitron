@@ -99,9 +99,11 @@ Escolle **+ Engade temporada** para crear unha temporada cunha copia do horario 
 
 ## Planifica o persoal e abre o cadro de quendas {#staffing}
 
-Escolle **Plan de persoal** no editor dunha temporada ou dun día especial para indicar cantas persoas necesitas. Escolle o rol que queres pintar ou preme **Engade un rol do persoal** para crear un. Cada rol ten as súas propias franxas no día. Se os días precisan máis espazo, desprázate de lado dentro da cuadrícula.
+Nunha temporada ou nun día especial, escolle **Plan de persoal** e logo un departamento ou unha estación de preparación. No móbil, escolle un día e preme **Engade persoal**. Escolle o rol, cantas persoas precisas e o horario. Para crear un rol, escolle **Engade un rol do persoal** na lista de roles.
 
-Selecciona un bloque para cambiar o rol ou o número de persoas. Arrastra o bordo superior ou inferior para cambiar as horas. Cando saibas canto persoal necesitas, [planifica as quendas](staff.md#rota) en **Equipo**.
+Na cuadrícula, escolle o rol e o número de persoas e arrastra cara abaixo nun día. Nunha pantalla táctil, mantén premido antes de arrastrar. Arrastra o bordo superior ou inferior dun bloque para axustar as horas.
+
+Preme un bloque para cambialo. Para movelo, escolle outro lugar onde poida traballar ese rol en **Departamento ou estación de preparación**. As quendas que xa están no cadro quedan onde están. Cando saibas canto persoal precisas, [planifica as quendas](staff.md#rota) en **Equipo**.
 
 ## Edita os períodos e consulta os seus horarios {#periods}
 

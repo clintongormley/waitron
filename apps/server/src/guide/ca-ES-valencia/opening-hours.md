@@ -99,9 +99,11 @@ Tria **+ Afig una temporada** per començar una temporada amb una còpia de l’
 
 ## Planifica el personal i obri els torns {#staffing}
 
-Selecciona **Personal** a l’editor d’una temporada o d’un dia especial per definir quantes persones necessites. Tria el rol de personal que vols pintar, o selecciona **Afig un rol de personal** per crear-ne un. Cada rol té els seus carrils al llarg del dia. Desplaça’t de costat dins de la graella quan els dies necessiten més espai.
+En una temporada o un dia especial, tria **Personal** i després un departament o una estació de preparació. Al mòbil, tria un dia i toca **Afig personal**. Tria el rol, quantes persones necessites i l’horari. Per a crear un rol, tria **Afig un rol de personal** a la llista de rols.
 
-Selecciona un bloc per canviar-ne el rol o el nombre de persones. Arrossega’n la vora superior o inferior per canviar-ne l’hora. Quan tingues a punt les necessitats de personal, [planifica els torns](staff.md#rota) a **Equip**.
+A la graella, tria el rol i el nombre de persones i arrossega cap avall en un dia. En una pantalla tàctil, mantén premut abans d’arrossegar. Arrossega la vora superior o inferior d’un bloc per a ajustar-ne l’horari.
+
+Toca un bloc per a canviar-lo. Per a moure’l, tria un altre lloc on puga treballar el rol a **Departament o estació de preparació**. Els torns que ja tens planificats es queden on són. Quan tingues a punt les necessitats de personal, [planifica els torns](staff.md#rota) a **Equip**.
 
 ## Edita els períodes i consulta’n l’horari {#periods}
 
