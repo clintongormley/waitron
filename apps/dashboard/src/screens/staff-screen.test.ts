@@ -785,6 +785,8 @@ describe("staff-screen", () => {
     const retry = form(el).shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
     expect(retry?.parentElement?.textContent).toContain(t("device_profiles.roles_load_failed"));
     expect(picker()?.hasAttribute("disabled")).toBe(true);
+    const panel = retry!.closest(".first-read-notice")!;
+    expect(panel.getBoundingClientRect().top - picker()!.getBoundingClientRect().bottom).toBe(16);
     let resolve!: (roles: unknown[]) => void;
     listJobRoles.mockImplementationOnce(
       () =>

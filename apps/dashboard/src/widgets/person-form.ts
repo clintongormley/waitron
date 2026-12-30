@@ -95,6 +95,10 @@ export class PersonForm extends LitElement {
         display: block;
         margin-bottom: var(--wt-space-4);
       }
+      div.field {
+        display: grid;
+        gap: var(--wt-space-4);
+      }
     `,
   ];
 
