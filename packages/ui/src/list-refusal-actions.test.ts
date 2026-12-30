@@ -10,6 +10,7 @@ class RefusalList extends LitElement {
   static override styles = [ListRefusalActions.styles];
 
   message = refusal;
+  tone?: "warning";
   readonly #refusals = new ListRefusalActions(this, ".list", () => {
     this.message = "";
     this.requestUpdate();
@@ -19,7 +20,7 @@ class RefusalList extends LitElement {
     return html`<section class="list" style="min-height: 250vh">
         <h2 style="margin-bottom: 125vh">List</h2>
         <button>List action</button>
-        ${this.#refusals.render(this.message, "Close")}
+        ${this.#refusals.render(this.message, "Close", undefined, true, this.tone)}
       </section>
       <button class="other">Other action</button>`;
   }
@@ -37,6 +38,15 @@ async function fixture() {
       .dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail }));
   return { list, panel, act };
 }
+
+test("list messages default to error and can show a warning", async () => {
+  const { list, panel } = await fixture();
+  expect(panel()!.tone).toBe("error");
+  list.tone = "warning";
+  list.requestUpdate();
+  await list.updateComplete;
+  expect(panel()!.tone).toBe("warning");
+});
 
 test("Close returns focus to the list heading without scrolling", async () => {
   const { list, panel } = await fixture();

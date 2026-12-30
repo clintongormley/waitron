@@ -36,9 +36,32 @@ export class WtBanner extends LitElement {
         border-block-end-color: var(--wt-color-danger);
       }
 
+      :host([tone="info"]) [data-floating-refusal] {
+        background: var(--wt-color-surface-raised);
+        border-color: var(--wt-color-border);
+        border-inline-start-color: var(--wt-color-primary);
+      }
+
+      :host([tone="neutral"]) [data-floating-refusal] {
+        background: var(--wt-color-badge-neutral-tint);
+        border-color: var(--wt-color-border);
+      }
+
+      :host([tone="warning"]) [data-floating-refusal] {
+        border-color: var(--wt-color-warning-pulse-dim);
+      }
+
+      :host(:not([tone="error"])) [data-floating-refusal] > [data-danger-icon] {
+        color: inherit;
+      }
+
+      :host([tone="warning"]) [data-floating-refusal],
       :host([tone="warning"][variant="strip"]) {
         background: var(--wt-color-notice-warning-tint);
         color: var(--wt-color-warning);
+      }
+
+      :host([tone="warning"][variant="strip"]) {
         border: none;
         font-size: calc(var(--wt-font-size-md) * 15 / 14);
         font-weight: var(--wt-font-weight-bold);

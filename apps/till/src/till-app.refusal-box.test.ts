@@ -328,6 +328,7 @@ describe("A2037 moving between an order and the floor", () => {
     await refuse(el, "held.stale");
     expect(lines(el)).toEqual([]);
     expect(words(box(el))).toBe(t("held.stale"));
+    expect(box(el)!.getAttribute("tone")).toBe("error");
   });
 
   it("with the line between two messages separated in the floating box", async () => {

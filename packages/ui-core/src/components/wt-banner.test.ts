@@ -257,6 +257,26 @@ test("the floating refusal announces the failure and its Close button emits wt-c
   expect(closed.mock.calls[0]![0]).toMatchObject({ composed: true, detail: {} });
 });
 
+describe.each(["light", "dark"])("floating colours in %s", (theme) => {
+  test.each(["info", "neutral", "warning"])("matches the %s strip", async (tone) => {
+    const strip = (await mount(`<wt-banner tone="${tone}"></wt-banner>`)) as WtBanner;
+    host.setAttribute("data-theme", theme);
+    const el = (await mount(
+      `<wt-banner variant="floating-dismissible" tone="${tone}" message="Notice"></wt-banner>`,
+    )) as WtBanner;
+    host.setAttribute("data-theme", theme);
+    const plain = getComputedStyle(strip);
+    const panel = getComputedStyle(bar(el));
+    expect(panel.backgroundColor).toBe(plain.backgroundColor);
+    expect(panel.color).toBe(plain.color);
+    expect(getComputedStyle(icon(el)!).color).toBe(plain.color);
+    const outline = panel.borderTopColor;
+    el.tone = "error";
+    await el.updateComplete;
+    expect(panel.borderTopColor).not.toBe(outline);
+  });
+});
+
 const wrappedRefusal = async () => {
   const el = (await mount(refusalMarkup)) as WtBanner;
   el.message = "This category and its subcategories cannot be chosen as its parent category.";
