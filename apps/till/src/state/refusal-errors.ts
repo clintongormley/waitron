@@ -2,7 +2,7 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import type { BillUnsent } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { recoveryRefusalOf } from "../widgets/recovery-refusal.js";
-import { isPaymentsReceived } from "./bill-payment.js";
+import { isPaymentsReceived, refusalOf } from "./bill-payment.js";
 import { billUnsentOf } from "./bill-unsent.js";
 import type { CounterError, ExcessCause } from "./counter-error.js";
 import { DRAFT_REFUSALS, type DraftRefused, type DraftSaveOutcome } from "./draft-sync.js";
@@ -59,6 +59,7 @@ function withDishes(
   code: string,
   error: unknown,
 ): { code: string; dishes?: string; dining?: string } {
+  if (code === "bill.refund_confirmed") return refusalOf(error);
   const { dishes, dining } = (error ?? {}) as { dishes?: unknown; dining?: unknown };
   if (code === "order.dining_fixed" && typeof dining === "string") return { code, dining };
   return code === "station.no_default" && typeof dishes === "string" && dishes !== ""
@@ -180,6 +181,7 @@ const ACTIONABLE_REFUSALS = new Set([
   "bill.reopened_away",
   "bill.not_overpaid",
   "bill.overpaid_changed",
+  "bill.refund_confirmed",
 ]);
 
 /** A refusal for passing the simplified-invoice limit that names the limit, as the server sends it. */

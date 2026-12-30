@@ -317,6 +317,8 @@ export class TenderRefundSession {
           code === "tender.refund_exceeds_payment" ||
           code === "tender.refund_in_progress" ||
           code === "bill.refund_in_progress" ||
+          code === "bill.refund_confirmed" ||
+          code === "bill.refund_not_sent" ||
           code === "give_back.changed"
         )
           this.attempts.refused(this.scope, sent);

@@ -101,6 +101,8 @@ export const provesNothing = (code: string, field: unknown) =>
 /** These prove it only on a first send, where the server raises them before it writes. */
 const FIRST_SEND_PROVES_NOTHING = new Set([
   "bill.refund_in_progress",
+  "bill.refund_confirmed",
+  "bill.refund_not_sent",
   "invoice_delivery.printer_invalid",
   "invoice_delivery.email_unavailable",
   "management.request_invalid",

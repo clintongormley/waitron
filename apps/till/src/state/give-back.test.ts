@@ -281,21 +281,23 @@ it.each([
   },
 );
 
-it("allows cash after the box refused to send the card refund", async () => {
-  const api = fakeApi();
-  const code = "bill.refund_in_progress";
-  api.giveBack.mockRejectedValueOnce({ code, status: 409 });
-  const session = new GiveBackSession(scope, api);
-  await expect(session.submit("sale-1", ask)).rejects.toMatchObject({ code });
-  const cash = {
-    ...ask,
-    request: { ...request, way: "cash", cashInstead: true as const },
-    expected: ask.expected.map((part) => ({ ...part, way: "cash" })),
-  };
-  expect(await session.submit("sale-1", cash)).toEqual(outcome());
-  expect(sent(api, 1).request.way).toBe("cash");
-  expect(sent(api, 1).submissionIds.refund).not.toBe(sent(api, 0).submissionIds.refund);
-});
+it.each(["bill.refund_in_progress", "bill.refund_not_sent"])(
+  "allows cash after the box refused to send the card refund with %s",
+  async (code) => {
+    const api = fakeApi();
+    api.giveBack.mockRejectedValueOnce({ code, status: 409 });
+    const session = new GiveBackSession(scope, api);
+    await expect(session.submit("sale-1", ask)).rejects.toMatchObject({ code });
+    const cash = {
+      ...ask,
+      request: { ...request, way: "cash", cashInstead: true as const },
+      expected: ask.expected.map((part) => ({ ...part, way: "cash" })),
+    };
+    expect(await session.submit("sale-1", cash)).toEqual(outcome());
+    expect(sent(api, 1).request.way).toBe("cash");
+    expect(sent(api, 1).submissionIds.refund).not.toBe(sent(api, 0).submissionIds.refund);
+  },
+);
 
 it("keeps the original ids when the card answer was lost before a refusal", async () => {
   const api = fakeApi();
