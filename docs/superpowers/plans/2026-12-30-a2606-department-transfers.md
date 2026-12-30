@@ -152,6 +152,12 @@ files:
 
 ## PR 3 · See answers on any page (2½ hours)
 
+30 Dec 2026 · Revised estimate requested by the watcher at 08:09. Allow 760 added product lines
+and 710 added test lines in total. At `01bfe0024d`, `git diff --numstat 4a408b8828 01bfe0024d`
+shows 604 product and 563 test lines added for retries, live answers, grouped notices and placement
+on Tables. The estimate includes the remaining checks on a covered Counter, kitchen Undo, scrolling
+the last card clear, live updates and fixes from review.
+
 Put the till’s notice in a new `department-transfer-notice.ts` to keep it out of `department-transfers.ts`.
 
 - [ ] `department-transfer-monitor.test.ts` and `till-app-boot-and-counter.test.ts` — one white notice, newest first. Show incoming with Open only off the lists. Dismiss one or open the rest in More. Sent, withdrawn and destination confirmations fade after eight seconds. Keep answers until dismissal or business-day change. Use state/local-storage.ts for waiting and displayed IDs per venue and department across sign-out and reload. Test that first read suppresses prior answers except those IDs. Remove the old notices section. Each PR drops unused strings per “What goes” after checking consumers. Name both order and department on unsent edits. Check rule 7 spacing above refusals and Undo, last-card access and 400 ms tap protection.
