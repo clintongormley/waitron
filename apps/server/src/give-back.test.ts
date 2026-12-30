@@ -5075,15 +5075,20 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
         json: { params: { field: "leftUnderWay" } },
       });
       const seen = (await read(saleId)).refundIds;
-      expect((await give(saleId, { ...two, refundsSeen: seen })).status).toBeGreaterThanOrEqual(
-        400,
-      );
+      const rejected = await give(saleId, { ...two, refundsSeen: seen });
+      expect(rejected, JSON.stringify(rejected)).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid" },
+      });
       for (const invalid of ["34.01", "0.01"]) {
         expect(
           await give(saleId, {
             ...two,
             amount: invalid,
-            expected: two.expected.map((part) => ({ ...part, amount: "34.01" })),
+            expected: two.expected.map((part) => ({
+              ...part,
+              amount: invalid === "0.01" ? "1.00" : invalid,
+            })),
           }),
         ).toMatchObject({ status: 400, json: { params: { field: "expected" } } });
       }

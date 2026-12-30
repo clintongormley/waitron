@@ -114,7 +114,6 @@ import {
   readApprovers,
   recoveryLinkOf,
   refundedSince,
-  rereadTerminal,
   refusalText,
   resendEnds,
   resendRefused,
@@ -434,6 +433,7 @@ export class TillGiveBackDialog extends LitElement {
       leftUnderWay: moneyPlus(answer.leftUnderWay, answer.returned ?? "0.00"),
     };
     if (answer.manual) {
+      // Once staff use the separate terminal, the box cannot stop the payout.
       this.confirming = true;
       const changed = await refundedSince(this.api, this.saleId, refundsSeen);
       this.confirming = false;
@@ -491,6 +491,7 @@ export class TillGiveBackDialog extends LitElement {
       this.step = { ...step, attempted: true };
       return;
     }
+    this.sendRefusal = null;
     await this.#authorized(this.#submitting({ ...step.ask, manualConfirmed: true }, step.needs));
   }
   async #authorized(sending: Sending): Promise<void> {
@@ -563,15 +564,6 @@ export class TillGiveBackDialog extends LitElement {
     this.approval = undefined;
     const step = this.step;
     refusal = { ...refusal, ...pressOf(step, this.view) };
-    if (step?.kind === "terminal" && step.confirmed) {
-      this.step = { ...step, refused: refusal };
-      if (refusal.code === "give_back.changed")
-        void rereadTerminal(this.api, this.saleId, refusal, (refused) => {
-          if (this.step?.kind === "terminal" && this.step.refused === refusal)
-            this.step = { ...this.step, refused };
-        });
-      return;
-    }
     const read = refusal.code === "give_back.changed" ? this.#load() : undefined;
     if (read) void this.#listReread(refusal, read);
     if (step?.kind === "done") {
@@ -588,7 +580,7 @@ export class TillGiveBackDialog extends LitElement {
       this.step = resendRefused(step, refusal, this.#saved(), notice);
       return;
     }
-    this.step = null;
+    if (step?.kind !== "terminal" || !step.confirmed) this.step = null;
     if (refusal.code === "drawer.assignment_changed") return void this.#drawer.load(this.api, true);
     this.sendRefusal = read ? { ...refusal, reading: true } : refusal;
     if (read) void this.#showChanged(refusal, read);
@@ -824,7 +816,13 @@ export class TillGiveBackDialog extends LitElement {
     if (step.kind === "terminal")
       return terminalStep(
         step.ask,
-        { ...step, sending: this.sending, fullInvoice: this.fullInvoice, view: this.view },
+        {
+          ...step,
+          sending: this.sending,
+          refused: this.sendRefusal,
+          fullInvoice: this.fullInvoice,
+          view: this.view,
+        },
         {
           confirm: (confirmed) => {
             this.step = { ...step, confirmed };

@@ -186,23 +186,15 @@ export const methodRefusal = (
   );
 /** The receipt read again, or undefined when it cannot be. */
 export type Reread = Promise<GiveBackView | undefined>;
-export async function rereadTerminal(
-  api: Pick<TillApi, "readGiveBack">,
-  saleId: string,
-  refusal: SendRefusal,
-  show: (refusal: SendRefusal) => void,
-) {
-  const view = await api.readGiveBack(saleId, {}).catch(() => undefined);
-  show(changedRefusal(refusal, view));
-}
 /** What a refused press had seen, and whether staff had already refunded it on the separate
  * terminal. */
 export type PressSent = Pick<GiveBackAsk, "refundsSeen" | "manualConfirmed">;
 /** The press refused while the window was at `step`, on the receipt as `view` read it. */
 export function pressOf(step: Step | null, view: GiveBackView | null): PressSent | undefined {
   if (step?.kind === "lost") return step.press;
-  const manualConfirmed = step?.kind === "terminal" ? true : undefined;
-  return view === null ? undefined : { refundsSeen: view.refundIds, manualConfirmed };
+  if (step?.kind === "terminal")
+    return { refundsSeen: step.ask.refundsSeen, manualConfirmed: true };
+  return view === null ? undefined : { refundsSeen: view.refundIds };
 }
 /** A press's refusal, with that press's `PressSent`. A `give_back.changed` says nothing while the
  * receipt is `reading` again; then `another` is whether that read lists a refund not yet seen. */
@@ -275,7 +267,6 @@ export const NEEDS_APPROVER = new Set(["authorization.not_permitted"]);
 export type Step =
   | {
       kind: "terminal";
-      refused?: SendRefusal;
       ask: GiveBackAsk;
       needs: GiveBackRight[];
       confirmed: boolean;
@@ -346,7 +337,7 @@ export function terminalStep(
   state: {
     confirmed: boolean;
     attempted: boolean;
-    refused?: SendRefusal;
+    refused?: SendRefusal | null;
     fullInvoice?: boolean;
     view?: GiveBackView | null;
     sending: boolean;

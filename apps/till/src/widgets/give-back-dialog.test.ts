@@ -3859,6 +3859,7 @@ describe("sending", () => {
         .shadowRoot!.querySelector("input")!
         .click();
       await el.updateComplete;
+      const held = holding();
       const reads = api.readGiveBack.mock.calls.length;
       record()!.click();
       await vi.waitFor(() =>
@@ -3866,6 +3867,7 @@ describe("sending", () => {
           approvers ? t("give_back.not_recorded") : codeMessage("clock.unconfirmed", "en"),
         ),
       );
+      expect(held()).toBe(true);
       expect(record()).not.toBeNull();
       record()!.click();
       if (approvers) await approve(el);
@@ -5063,10 +5065,15 @@ describe("sending", () => {
           const api = terminalApi();
           api.giveBack.mockImplementationOnce(async () => {
             api.readGiveBack.mockResolvedValue(view);
+            api.previewGiveBack.mockClear();
             throw { code: "give_back.changed", status: 409 };
           });
           const el = await record(api);
           await vi.waitFor(() => expect(bottom(el)).toBe(`${first} ${NOT_RECORDED}`));
+          if (_case === "no other refund") {
+            root(el).querySelector<HTMLElement>("[data-terminal-back]")!.click();
+            await vi.waitFor(() => expect(api.previewGiveBack).toHaveBeenCalled());
+          }
         },
       );
 
