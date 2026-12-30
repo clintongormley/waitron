@@ -1269,6 +1269,14 @@ const approveAll = (m: Mounted) =>
 const queueReads = (m: Mounted) => m.reads.filter((read) => read.path.endsWith("/queue")).length;
 const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 100));
 
+it("ends the approval with one full stop after a short month", async () => {
+  setLocale("gl-ES");
+  const m = await mount({ items: [], finishedDays: [{ ...finishedDay, date: "2026-01-05" }] });
+  await expect.poll(() => approveAll(m).disabled).toBe(false);
+  await userEvent.click(approveAll(m));
+  await expect.poll(() => m.root.querySelector("wt-toast")?.message).toMatch(/[^.]\.$/);
+});
+
 it("offers retry when the finished day loads but checking the queue fails", async () => {
   const m = await mount({ items: [], finishedDays: [finishedDay] });
   const check = deferred<unknown>();

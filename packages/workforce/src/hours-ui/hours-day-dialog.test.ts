@@ -1120,6 +1120,11 @@ describe("manager's day", () => {
       /Waiting for approval.*Marta asks for.*18:00.*Stayed late/s,
     );
     expect(cards[1]?.textContent).toMatch(/Waiting for Marta.*18:00.*Forgot to leave/s);
+    expect(
+      parseFloat(
+        getComputedStyle(cards[0]!.querySelector("section p:last-child")!).marginBlockStart,
+      ),
+    ).toBeGreaterThan(0);
   });
   it("keeps Worked above the manager request and History after the times, hiding actions during a new read", async () => {
     const view = managerDay();

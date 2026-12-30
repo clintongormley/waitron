@@ -333,6 +333,15 @@ describe("dashboard attendance corrections", () => {
     expect(text).not.toMatch(/\+02:00|T\d\d:/);
     expect(history.textContent?.match(/Closed the shop late/g)).toHaveLength(1);
     expect(history.textContent).toContain("already counts");
+    expect
+      .soft(history.querySelector("li:has(time) small")?.textContent)
+      .toContain("already counts");
+    expect
+      .soft(getComputedStyle(history.shadowRoot!.querySelector(".body")!).paddingInline)
+      .toBe("0px");
+    expect
+      .soft(getComputedStyle(history.shadowRoot!.querySelector(".header")!).paddingInlineEnd)
+      .toBe("0px");
     expect(m.reads.every((read) => read.passive === "1")).toBe(true);
   });
   it.each([false, true])(

@@ -53,6 +53,7 @@ export function managerAttendanceHistory(
   timeZone: string,
   periodStart: string | undefined,
   kind: string,
+  row?: AttendanceDayView["record"]["entries"][number],
 ) {
   const author = entry.extension?.authorKind ?? "worker";
   const label =
@@ -73,7 +74,9 @@ export function managerAttendanceHistory(
       · ${t("attendance.recorded")}: <time datetime=${entry.recordedAt}>${recordedAt}</time>
     </p>
     ${entry.correctionReason ? html`<p>${entry.correctionReason}</p>` : nothing}
-    ${entry.extension?.selfApproved ? html`<p>${t("attendance.self_approved")}</p>` : nothing}
+    ${row?.effective && row.author.kind === "automatic" ? html`<small>${t("attendance.automatic_counted")}</small>` : nothing}
+    ${row?.confirmedByWorker ? html`<small>${t("attendance.confirmed_by_worker")}</small>` : nothing}
+    ${row?.selfApproved || entry.extension?.selfApproved ? html`<small>${t("attendance.self_approved")}</small>` : nothing}
   </li>`;
 }
 
@@ -109,20 +112,13 @@ export function managerDayHistory(
       view.timeZone,
       periodStart,
       corrected.extension?.missingEntryKind ?? corrected.entryKind,
+      rows.get(entry.entryId),
     );
   }
 
   const rows = new Map(view.record.entries.map((r) => [r.entry.entryId, r]));
   return html`<ul class="day-history">
-    ${[...byId.values()]
-      .sort((a, b) => a.sequenceNo - b.sequenceNo)
-      .map((entry) => {
-        const row = rows.get(entry.entryId);
-        return html`${historyRow(entry)}
-        ${row?.effective && row.author.kind === "automatic" ? html`<li>${t("attendance.automatic_counted")}</li>` : nothing}
-        ${row?.confirmedByWorker ? html`<li>${t("attendance.confirmed_by_worker")}</li>` : nothing}
-        ${row?.selfApproved && !entry.extension?.selfApproved ? html`<li>${t("attendance.self_approved")}</li>` : nothing}`;
-      })}
+    ${[...byId.values()].sort((a, b) => a.sequenceNo - b.sequenceNo).map(historyRow)}
     ${view.items.map(
       (item) =>
         html`<li>

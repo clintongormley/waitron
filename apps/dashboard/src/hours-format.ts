@@ -12,6 +12,11 @@ const utc = (date: string) => new Date(date);
 const dateOf = (date: Date) => date.toISOString().slice(0, 10);
 const previousDay = (date: string) => new Date(utc(date).getTime() - MS_PER_DAY);
 
+// The approval sentence supplies the final full stop even when the month is abbreviated.
+export function approvalMessageDate(date: string): string {
+  return formatBusinessDate(date, currentLocale()).replace(/\.$/, "");
+}
+
 export function wholeMonth(period: Period): boolean {
   return (
     period.start.endsWith("-01") &&

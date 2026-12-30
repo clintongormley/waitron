@@ -207,7 +207,14 @@ export class HoursDayDialog extends LitElement {
         margin-block-start: var(--wt-space-1);
       }
       wt-disclosure:has(.day-history)::part(header) {
-        padding-inline-start: 0;
+        padding-inline: var(--wt-space-2) 0;
+        margin-inline-start: calc(-1 * var(--wt-space-2));
+      }
+      wt-disclosure:has(.day-history)::part(body) {
+        padding-inline: 0;
+      }
+      .waiting.manager section .reason {
+        margin-block-start: var(--wt-space-1);
       }
       .day-history li {
         padding-block: var(--wt-space-2);
@@ -215,6 +222,7 @@ export class HoursDayDialog extends LitElement {
       .day-history li + li {
         border-block-start: 1px solid var(--wt-color-border);
       }
+      .day-history small,
       .day-history p {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
@@ -471,7 +479,7 @@ export class HoursDayDialog extends LitElement {
                 : this.#t("attendance.time");
             return html`<p>${label} ${time}</p>`;
           },
-        )}${reason ? html`<p>${this.#t("hours.quoted_reason", { reason })}</p>` : nothing}`;
+        )}${reason ? html`<p class="reason">${this.#t("hours.quoted_reason", { reason })}</p>` : nothing}`;
       };
       return html`<article class="waiting manager" data-waiting>
         <h3>${heading}</h3>

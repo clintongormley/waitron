@@ -13,7 +13,6 @@ import {
 import {
   calendarDateKey,
   formatDayAndMonth,
-  formatBusinessDate,
   formatClockTime,
   formatAbsoluteDate,
   isCalendarDate,
@@ -76,6 +75,7 @@ import {
 } from "../navigation.js";
 import { wallClock } from "../date-utils.js";
 import {
+  approvalMessageDate,
   hoursDate,
   periodLabel,
   periodLabelCandidates,
@@ -755,7 +755,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (!day) return;
     this.message = fill(key, {
       name: this.#person(day.personId),
-      day: formatBusinessDate(day.date, currentLocale()),
+      day: approvalMessageDate(day.date),
     });
     if (day !== this.#openedDay) return;
     if (day.editing && this.#editEntry.owns(hoursTimesEditor)) day.saved = true;

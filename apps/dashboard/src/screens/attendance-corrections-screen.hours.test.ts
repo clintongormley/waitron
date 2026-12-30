@@ -818,9 +818,10 @@ it("includes the year when the closing day was last year", async () => {
   expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("4 Dec 2025 05:00");
 });
 
-it.each(["saved", "changed", "export failed", "refresh failed"])(
+it.each(["saved", "changed", "export failed", "refresh failed", "gl-ES"])(
   "approves one finished day from Hours (%s)",
   async (result) => {
+    if (result === "gl-ES") setLocale(result);
     const m = await mountManagerHours({ failExport: result === "export failed" });
     const hours = m.data.hours.people[0]!.hours;
     hours.pending.items = [];
@@ -867,7 +868,8 @@ it.each(["saved", "changed", "export failed", "refresh failed"])(
       expect(dialog()?.querySelector("[data-approve-day]")).toBeTruthy();
     } else {
       await expect.poll(() => dialog()).toBeUndefined();
-      expect(m.root.querySelector("wt-toast")?.message).toContain("Day approved: Ana Worker");
+      if (result === "gl-ES") expect(m.root.querySelector("wt-toast")?.message).toMatch(/[^.]\.$/);
+      else expect(m.root.querySelector("wt-toast")?.message).toContain("Day approved: Ana Worker");
       await expect
         .poll(() => view.shadowRoot!.activeElement)
         .toBe(view.shadowRoot!.querySelector('[data-fix="2026-01-05"]'));
