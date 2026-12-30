@@ -286,6 +286,8 @@ it("forwards only listed management paths with their Dashboard methods", async (
     ["GET", "session", 404],
     ["PATCH", "session/me", 404],
     ["GET", "attendance/month-close", 200],
+    ["GET", "attendance/hours", 200],
+    ["GET", "planned-vs-actual", 404],
     ["POST", "me/attendance/inbox", 404],
     ["GET", "reports/unlisted", 404],
     ["POST", "orders/one/unlisted", 404],
@@ -806,6 +808,8 @@ it("serves dashboard pages and assets directly, never arbitrary main-app root ha
       "/courses",
       "/orders/view/open",
       "/rota",
+      "/planned-actual",
+      "/hours",
       "/fiscal-filing/case/123",
     ]) {
       const response = await staff.request(`https://staff.example.test${path}`, {

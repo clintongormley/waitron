@@ -170,7 +170,6 @@ export const catalanSignInAndShell = {
   "nav.orders": "Comandes",
   "nav.overview": "Visió general",
   "nav.payments": "Lectors de targetes",
-  "nav.planned_actual": "Planificat i real",
   "nav.printers": "Impressores",
   "nav.products": "Productes",
   "nav.purchases": "Compres",

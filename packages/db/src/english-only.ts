@@ -164,10 +164,6 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     findings: 11,
   },
   "apps/dashboard/src/screens/payments-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 7 },
-  "apps/dashboard/src/screens/planned-actual-screen.test.ts": {
-    reason: "checks the registered agreement refusal code and Spanish absence wording",
-    findings: 5,
-  },
   "apps/dashboard/src/screens/products-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 15 },
   "apps/dashboard/src/screens/profile-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 6 },
   "apps/dashboard/src/screens/recovery-pack-card.test.ts": {

@@ -459,13 +459,7 @@ Explica el motiu i després tria **Envia per a aprovació**. Obri el mateix dia 
 indica que les teues hores han canviat, tanca l’editor i torna a triar **Corregix les meues hores** abans d’enviar. Si un responsable t’envia un canvi, respon-lo a **Comprova les teues
 hores** o a **Les meues hores** a la caixa, o a **Les meues hores** del tauler.
 
-## Compara el temps previst i el treballat {#planned-actual}
-
-Obri **Planificat i real** a **Equip**. Usa les fletxes per a avançar o retrocedir una setmana
-i **Hui** per a tornar a esta setmana. Selecciona l’encapçalament d’una columna per a
-ordenar les files. Usa **Personalitza les columnes** per a canviar l’ordre de les columnes o amagar **Avisos**.
-
-Si veus zero minuts treballats, consulta **Avisos** abans de preguntar per una absència. Un torn en curs o unes hores pendents d’aprovació també poden mostrar zero minuts.
+Per a comparar un torn amb el quadrant, obri **Hores** i tria la persona i el dia.
 
 ## Aprova les jornades acabades {#approve-hours}
 
@@ -524,9 +518,11 @@ que acaba l’endemà, mira el mes en què va començar.
 
 **Tot el personal** s’obre amb **Només diferències** activat. Desactiva’l per a vore també els torns que coincideixen amb el quadrant.
 Tria una persona per a comparar les hores treballades amb les previstes i vore cada dia fins hui, fins i tot els dies sense torn.
+Revisa cada torn per separat. Hores assenyala les entrades amb almenys 10 minuts de retard i les eixides amb almenys 10 minuts d’antelació. Les pauses no compten com a diferències.
 
 A **Hores**, obri una jornada per a revisar els fitxatges.
 Si la jornada ha acabat i els fitxatges són correctes, tria **Aprova**. Tria **Edita** per a proposar un canvi. Fes Ctrl-clic (Cmd-clic en un Mac) a la jornada o a **Edita** per a obrir-ho en una altra pestanya.
+Resol les sol·licituds i els desacords a **Aprovacions**.
 
 Si el teu compte té una adreça electrònica i [el correu està configurat](email.md#set-up), reps un recordatori
 el dia abans del tancament quan el mes té hores que falten per a comprovar o sol·licituds pendents de revisió.

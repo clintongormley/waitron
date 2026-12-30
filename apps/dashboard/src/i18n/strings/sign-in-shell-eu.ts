@@ -170,7 +170,6 @@ export const basqueSignInAndShell = {
   "nav.orders": "Eskaerak",
   "nav.overview": "Laburpena",
   "nav.payments": "Txartel-irakurgailuak",
-  "nav.planned_actual": "Aurreikusitakoa eta benetakoa",
   "nav.printers": "Inprimagailuak",
   "nav.products": "Produktuak",
   "nav.purchases": "Erosketak",

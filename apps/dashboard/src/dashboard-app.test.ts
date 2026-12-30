@@ -286,7 +286,6 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     getRoster: vi.fn().mockResolvedValue({ version: null, shifts: [] }),
     listPendingSwaps: vi.fn().mockResolvedValue([]),
     listPendingAbsences: vi.fn().mockResolvedValue([]),
-    getPlannedVsActual: vi.fn().mockResolvedValue([]),
     listPurchaseInvoices: vi.fn().mockResolvedValue([]),
     listTables: vi.fn().mockResolvedValue([]),
     listDevices: vi.fn().mockResolvedValue([]),
@@ -423,8 +422,6 @@ const venueSettings = (el: DashboardApp) =>
   el.shadowRoot!.querySelector("dashboard-venue-settings-screen");
 const roster = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-roster-screen");
 const approvals = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-approvals-screen");
-const plannedActual = (el: DashboardApp) =>
-  el.shadowRoot!.querySelector("dashboard-planned-actual-screen");
 const purchases = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-purchases-screen");
 const devices = (el: DashboardApp) => el.shadowRoot!.querySelector("dashboard-devices-screen");
 const screenPrinters = (el: DashboardApp) =>
@@ -455,8 +452,6 @@ const navRoster = (el: DashboardApp) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-roster]");
 const navApprovals = (el: DashboardApp) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-approvals]");
-const navPlannedActual = (el: DashboardApp) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-planned-actual]");
 const navPurchases = (el: DashboardApp) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-purchases]");
 const navDevices = (el: DashboardApp) =>
@@ -478,7 +473,6 @@ const NAV_SCREENS = [
   "bookings",
   "staff",
   "approvals",
-  "planned-actual",
   "purchases",
   "venue-settings",
   "devices",
@@ -512,7 +506,6 @@ const SCREEN_TAGS = [
   "dashboard-products-screen",
   "dashboard-venue-settings-screen",
   "dashboard-approvals-screen",
-  "dashboard-planned-actual-screen",
   "dashboard-purchases-screen",
   "dashboard-devices-screen",
   "dashboard-printers-screen",
@@ -1208,7 +1201,6 @@ describe("dashboard-app", () => {
         "units",
         "venue-settings",
         "staff",
-        "planned-actual",
         "appearance",
         "devices",
         "printers",
@@ -2764,18 +2756,6 @@ describe("dashboard-app", () => {
     await flush(el);
     expect(approvals(el)).toBeTruthy();
     expect(mountedScreens(el)).toEqual(["dashboard-approvals-screen"]);
-    expect(countH1(el)).toBe(1);
-  });
-
-  it("navigates to the planned-vs-actual screen", async () => {
-    const api = stubApi({ listStaff: vi.fn().mockResolvedValue([]) });
-    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
-    await flush(el);
-    expect(navPlannedActual(el)).toBeTruthy();
-    navPlannedActual(el)!.click();
-    await flush(el);
-    expect(plannedActual(el)).toBeTruthy();
-    expect(mountedScreens(el)).toEqual(["dashboard-planned-actual-screen"]);
     expect(countH1(el)).toBe(1);
   });
 
@@ -11962,7 +11942,7 @@ describe("the nav search", () => {
     const el = await mountSession(sessionIn("en-GB"));
     await search(el, "team");
     expect(shownHeaders(el)).toEqual(["nav-group-team"]);
-    expect(shownItems(el)).toEqual(["nav-approvals", "nav-planned-actual", "nav-staff"]);
+    expect(shownItems(el)).toEqual(["nav-approvals", "nav-staff"]);
   });
 
   it("finds a page by every word typed, in any order, and by words split between it and its group", async () => {

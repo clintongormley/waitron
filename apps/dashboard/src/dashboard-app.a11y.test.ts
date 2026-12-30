@@ -95,7 +95,6 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     listProducts: vi.fn().mockResolvedValue([]),
     listPendingSwaps: vi.fn().mockResolvedValue([]),
     listPendingAbsences: vi.fn().mockResolvedValue([]),
-    getPlannedVsActual: vi.fn().mockResolvedValue([]),
     listPurchaseInvoices: vi.fn().mockResolvedValue([]),
     listZones: vi.fn().mockResolvedValue([]),
     listTables: vi.fn().mockResolvedValue([]),
@@ -543,22 +542,6 @@ describe.each(["light", "dark"] as const)("dashboard-app a11y (%s theme)", (them
     const h1s = [
       ...el.shadowRoot!.querySelectorAll("h1"),
       ...(approvals!.shadowRoot?.querySelectorAll("h1") ?? []),
-    ];
-    expect(h1s).toHaveLength(1);
-    await expectNoA11yViolations(host);
-  });
-
-  it("the planned-vs-actual screen renders accessibly with a single, well-ordered heading", async () => {
-    const api = stubApi({ listStaff: vi.fn().mockResolvedValue(people) });
-    const { el, host } = await mountWidget<DashboardApp>("dashboard-app", { api }, theme);
-    await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-planned-actual]")!.click();
-    await flush(el);
-    const plannedActual = el.shadowRoot!.querySelector("dashboard-planned-actual-screen");
-    expect(plannedActual).toBeTruthy();
-    const h1s = [
-      ...el.shadowRoot!.querySelectorAll("h1"),
-      ...(plannedActual!.shadowRoot?.querySelectorAll("h1") ?? []),
     ];
     expect(h1s).toHaveLength(1);
     await expectNoA11yViolations(host);

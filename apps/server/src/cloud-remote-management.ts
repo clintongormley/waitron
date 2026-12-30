@@ -38,7 +38,7 @@ payments/bill-refunds payments/device-profiles/:id/readers payments/devices/:id/
 payments/held payments/other-card-machines payments/providers
 payments/providers/:id/available-readers payments/reader-holders payments/reader-profile-choices
 payments/readers payments/readers/:id/delete-impact payments/readers/:id/status payments/settings
-payments/tender-refunds payments/tip-sharing planned-vs-actual print-agents print-jobs
+payments/tender-refunds payments/tip-sharing print-agents print-jobs
 print-jobs/:id/preview printer-profiles printer-stations printers printers/:id/delete-impact
 printers/:pid/stations problem-reports/descriptions problem-reports/preview problem-reports/saved
 problem-reports/saved/:id products products/:id/editor products/:id/extra-usage purchase-invoices

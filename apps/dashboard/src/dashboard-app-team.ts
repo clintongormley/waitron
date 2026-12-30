@@ -15,7 +15,6 @@ export const teamNav: NavGroup = {
       order: 10,
       requiresPermission: "schedule.manage",
     },
-    { screen: "planned-actual", labelKey: "nav.planned_actual", order: 50 },
     { screen: "staff", labelKey: "nav.staff", order: 60 },
     {
       screen: "access-roles",
