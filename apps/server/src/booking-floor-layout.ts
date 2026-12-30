@@ -1,6 +1,6 @@
-import { diningTables, readVenueClock } from "@waitron/db";
+import { diningTables } from "@waitron/db";
 import type { CoreServices } from "@waitron/module";
-import { isLocalDate, localTimeOccurrences } from "@waitron/venue-service";
+import { bookingRoom } from "./booking-room.js";
 import { eq } from "drizzle-orm";
 import { placeOf } from "./floor-booking-warnings.js";
 import { zoneLayoutsOn } from "./floor-layout-due.js";
@@ -14,14 +14,12 @@ export const bookingTableOffLayout: CoreServices["bookingTableOffLayout"] = asyn
     .select({ zoneId: diningTables.zoneId, planTableId: diningTables.planTableId })
     .from(diningTables)
     .where(eq(diningTables.id, tableId));
-  if (table?.planTableId == null || !isLocalDate(date)) return undefined;
-
-  const { timeZone } = await readVenueClock(tx);
-  const [instant] = localTimeOccurrences(date, time, timeZone);
-  if (instant === undefined) return undefined;
+  if (table?.planTableId == null) return undefined;
+  const arrival = await bookingRoom.arrival(tx, { date, time });
+  if (!arrival) return undefined;
 
   const { zoneId, planTableId } = table;
-  const { rows, states } = await zoneLayoutsOn(tx, [zoneId], instant, null);
+  const { rows, states } = await zoneLayoutsOn(tx, [zoneId], arrival.instant, null);
   const plan = rows.get(zoneId);
   if (plan === undefined) return undefined;
 
@@ -30,3 +28,5 @@ export const bookingTableOffLayout: CoreServices["bookingTableOffLayout"] = asyn
   if (placeOf(placements.get(planTableId), placements) !== undefined) return undefined;
   return states.get(zoneId)?.due?.setName;
 };
+
+export const bookingFloorServices = { bookingRoom, bookingTableOffLayout };
