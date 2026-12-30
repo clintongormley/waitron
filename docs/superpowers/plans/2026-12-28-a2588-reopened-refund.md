@@ -50,9 +50,11 @@ END
 - [ ] **Reprint and reports.** Exclude correction refunds from direct deductions in `readReceivedPayments` and `keptCentsSql`. After €3.85 goodwill from either payment, Reopen bill, close and Print → no further filing, €34.65 kept and printed total, both €34.65 and €3.85 listed as payments. Include the later refund on a full invoice made from the receipt and in the accountant’s list if filing failed.
 - [ ] **One correction per refund, even when split.** Keep core allocation, VAT limits and original plus prior corrections check (`record-correction.ts:370–382`). Reject €38.51. Return €38.50 → −€38.50, zero kept and owed. Check R5 for receipts (whole by differences, part by substitution). Refunding a full invoice in full gives one R1 by differences, against the R4 replacement if issued after refusal. After a customer change only the new customer gets the R1. Sum original, reopening and refund with `filedInvoiceOf` for zero base and tax per rate (€35 at 10%, €3.50 at 21%). Run schema guards and unchanged fiscal write-path and immutability tests. Leave fiscal writer, chain, `verifactu_records` and append-only triggers untouched.
 
+The watcher cleared four fixes at 16:44 on 30 December. Check a stale cash refund after a replacement payment, a terminal return already made and repeated, the invoice number on the slip and a completed card refund repeated after reopening. Lane N reads those changes.
+
 Land-check:
-product: 280-490
-tests: 210-620
+product: 280-540
+tests: 210-720
 files:
 - docs/superpowers/plans/2026-12-28-a2588-reopened-refund.md
 - apps/server/src/reopened-discount-item-card.test.ts
@@ -68,7 +70,8 @@ files:
 - apps/server/src/give-back.ts
 - apps/server/src/invoice-correction-cash.ts
 - apps/server/src/invoice-correction-legs.ts
-- apps/server/src/invoice-corrections.ts
+- apps/server/src/bill-payment-money.ts
+- apps/server/src/tender-refund-receipt.ts
 - apps/server/src/tender-refund-api.ts
 - apps/server/src/tender-refund-authorization.ts
 - apps/server/src/tender-refund-reservation.ts

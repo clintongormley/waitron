@@ -121,11 +121,14 @@ export async function refundIdsOn(tx: Transaction, paying: readonly PaymentSale[
     .select({ id: billPayments.id })
     .from(billPayments)
     .innerJoin(sales, eq(sales.workingOrderId, billPayments.workingOrderId))
+    .leftJoin(receiptTenders, eq(receiptTenders.billPaymentId, billPayments.id))
+    .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .where(
       and(
         eq(sales.id, paying[0]!.saleId),
         or(
           gt(billPayments.held, 0),
+          and(isNull(receiptTenders.id), isNull(billAdvances.id)),
           inArray(
             billPayments.workingOrderId,
             tx.select({ id: billReopenings.workingOrderId }).from(billReopenings),

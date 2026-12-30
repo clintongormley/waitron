@@ -2,7 +2,7 @@ import { listAccountantExport } from "./accountant-export.js";
 import { giveBackRefundOf } from "./give-back-plan.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { ask, giveBackBody } from "./testing/full-invoice-give-back.js";
-import { takeReaderBillPayment } from "./testing/bill-payment-fixture.js";
+import { takeBillPayment, takeReaderBillPayment } from "./testing/bill-payment-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -221,6 +221,66 @@ it("does not offer an extra back on the later card after cancelling its dish", a
   });
 });
 
+it("rejects a stale cash refund after replacing a returned payment without reopening", async () => {
+  const bill = await meal();
+  await reader(bill, "38.50");
+  const till = { app: corrected.app, cookie: corrected.cookie, adminId: corrected.ownerId };
+  const { saleId, payments: paid } = await balanceOf(bill.tabId);
+  const outside = { outside: true, outsideNote: "TX1" } as const;
+  const returned = await refundAsManager(till, bill.tabId, paid[0]!.id, "10.00", outside);
+  expect(returned.status).toBe(200);
+  expect(await steps.payRest(bill)).toBe("10.00");
+  const cash = (await balanceOf(bill.tabId)).payments.at(-1)!;
+  const body = await refundBody(saleId!, ask("goodwill", "3.00"));
+  expect(
+    (await refundAsManager(till, bill.tabId, cash.id, "3.00", { drawer: "none" })).status,
+  ).toBe(200);
+  const answer = await pressTill(`/api/transactions/${saleId}/give-back`, {
+    ...body,
+    drawer: "none",
+  });
+  expect(answer.json).toMatchObject({ code: "give_back.changed" });
+  expect(ledger().kept).toBe("35.50");
+});
+
+it("records a confirmed terminal return once when another till refunded part first", async () => {
+  const bill = await reopenedWithTenOff();
+  await steps.removeDiscounts(bill);
+  await takeBillPayment(
+    specDeps(corrected.spec),
+    venue().cfg,
+    bill.tabId,
+    {
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "card",
+      entry: "manual",
+      applied: "3.85",
+      tip: "0.00",
+    },
+    venue().operator,
+  );
+  const { saleId, payments: paid } = await balanceOf(bill.tabId);
+  const way = paid[1]!.id;
+  const body = await refundBody(saleId!, ask("goodwill", "3.85", { way }));
+  const till = { app: corrected.app, cookie: corrected.cookie, adminId: corrected.ownerId };
+  const other = await refundAsManager(till, bill.tabId, way, "1.00", { manualConfirmed: true });
+  expect(other.status, JSON.stringify(other.json)).toBe(200);
+  for (const replayed of [false, true]) {
+    const answer = await pressTill(`/api/transactions/${saleId}/give-back`, {
+      ...body,
+      manualConfirmed: true,
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      replayed,
+      parts: [{ state: "completed", amount: "3.85" }],
+    });
+    expect(ledger().kept).toBe("33.65");
+  }
+});
+
 it("refuses a stale press after another till refunds the later payment", async () => {
   const { bill, saleId, payments: paid } = await paidAtFullPrice("cash");
   const body = await refundBody(saleId!, ask("goodwill", "3.00"));
@@ -335,6 +395,17 @@ it.each(["cash", "card"])("offers the later %s payment for dishes and goodwill",
     sql`select id, method, applied_amount as amount from refunds where bill_payment_id=${paid[1]!.id} and state='completed'`,
   );
   expect(later).toMatchObject([{ method, amount: 385 }]);
+  const url = `/api/tender-refunds/${later[0]!.id}/receipt`;
+  const slip = await send(corrected.app, corrected.cookie, "GET", url);
+  const [original] = venue().db.all<{ n: number }>(
+    sql`select invoice_number as n from sales where id=${saleId}`,
+  );
+  expect(slip.json).toMatchObject({
+    parent: "sale",
+    invoiceNumber: `A/${original!.n}`,
+    method,
+    refund: { saleId, tenderId: paid[1]!.id },
+  });
   expect((await refundView(saleId!)).refundIds).toContain(later[0]!.id);
   if (card) {
     expect(ledger().kept).toBe("34.65");
@@ -485,6 +556,31 @@ describe("the Paella of a reopened 38.50 bill with 10% off, 34.65 paid, paid for
       bills: [same({ 10: "35.00", 21: "3.50" }), EMPTIED],
     });
   });
+});
+
+it("replays only the completed card refund after reopening again", async () => {
+  const { bill, saleId, payments: paid } = await paidAtFullPrice("card");
+  const route = `/api/transactions/${saleId}`;
+  const body = await refundBody(saleId!, ask("goodwill", "35.65"));
+  const first = await pressTill(route + "/give-back", { ...body, drawer: "none" });
+  expect(first.json).toMatchObject({ underWay: { left: "1.00" } });
+  const leg = {
+    submissionId: randomUUID(),
+    tenderId: paid[1]!.id,
+    invoiceCorrectionId: (first.json.parts as { correctionId: string }[])[0]!.correctionId,
+    appliedAmount: "1.00",
+    tipAmount: "0.00",
+    reason: "Goodwill",
+  };
+  const url = route + "/refunds";
+  const done = await pressTill(url, leg);
+  expect(done.json).toMatchObject({ state: "completed" });
+  await steps.reopen(bill);
+  const repeat = await pressTill(url, leg);
+  expect(repeat.status, JSON.stringify(repeat.json)).toBe(200);
+  expect(repeat.json).toMatchObject({ id: done.json.id, state: "completed" });
+  expect((await pressTill(url, { ...leg, submissionId: randomUUID() })).status).toBe(409);
+  expect(ledger().kept).toBe("2.85");
 });
 
 it.each(["retry", "unfiled", "resend", "declined", "returned", "partial"])(

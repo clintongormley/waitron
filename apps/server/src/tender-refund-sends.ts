@@ -201,7 +201,7 @@ async function read(tx: Transaction, id: string): Promise<RefundRow> {
   return row;
 }
 
-export async function readSaleRefund(tx: Transaction, id: string) {
+export async function readRefundWithSale(tx: Transaction, id: string) {
   const row = await read(tx, id);
   if (row.billPaymentId) {
     const link = await correctionOfLeg(tx, id);
@@ -215,6 +215,11 @@ export async function readSaleRefund(tx: Transaction, id: string) {
       };
     }
   }
+  return row;
+}
+
+export async function readSaleRefund(tx: Transaction, id: string) {
+  const row = await readRefundWithSale(tx, id);
   if (row.saleId === null || row.tenderId === null)
     throw new AppError("tender.refund_not_found", { refundId: id });
   return { ...row, saleId: row.saleId, tenderId: row.tenderId };

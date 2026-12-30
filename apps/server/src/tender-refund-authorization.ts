@@ -1,6 +1,9 @@
 import { capturesFor } from "./tender-refunds.js";
 import { and, eq, isNull, or } from "drizzle-orm";
 import {
+  refunds,
+  invoiceCorrectionRefunds,
+  invoiceCorrections,
   devices,
   deviceProfiles,
   tenders,
@@ -59,7 +62,31 @@ async function tenderToRefund(
   if (tender === undefined) {
     if (!request.invoiceCorrection) return undefined;
     const capture = (await capturesFor(tx, saleId, [id])).get(id);
-    if (!capture) return undefined;
+    if (!capture) {
+      const [prior] = await tx
+        .select({ manual: refunds.manual })
+        .from(refunds)
+        .innerJoin(
+          invoiceCorrectionRefunds,
+          eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id),
+        )
+        .innerJoin(
+          invoiceCorrections,
+          eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
+        )
+        .where(
+          and(
+            eq(invoiceCorrections.originalSaleId, saleId),
+            eq(invoiceCorrections.id, request.invoiceCorrection.id),
+            eq(refunds.billPaymentId, id),
+            eq(refunds.submissionId, request.submissionId),
+            eq(refunds.state, "completed"),
+            eq(refunds.method, "card"),
+          ),
+        );
+      if (!prior) return undefined;
+      return { kind: prior.manual ? "hand-keyed-card" : "reader-card", id };
+    }
     return { kind: capture.provider === MANUAL_PROVIDER ? "hand-keyed-card" : "reader-card", id };
   }
   const kind = await refundTenderKind(tx, saleId, tender, originals);

@@ -501,8 +501,7 @@ async function recordTerminalPayout(
   const of = await giveBackRefundOf(tx, ask.request, true, tipAmount > 0, [], reading.instant);
   const granted = await authorizeRefund(tx, who, who.override, of);
   const row = await insertRefundReservation(tx, cfg, {
-    saleId,
-    tenderId,
+    ...(capture.billPaymentId === tenderId ? { billPaymentId: tenderId } : { saleId, tenderId }),
     submissionId: ask.ids.refund,
     fingerprint: terminalPrint(ask),
     appliedAmount,

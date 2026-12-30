@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or, like } from "drizzle-orm";
 import {
+  billPayments,
+  sales,
   invoiceCorrections,
   refunds as refundRows,
   tenders as tenderRows,
@@ -258,14 +260,30 @@ export async function readStoredGiveBack(
     .where(eq(tenderRows.saleId, saleId));
   // Each payment can take two refunds of a part: an extra's tip and its overpayment.
   const idsOfPart = (submissionId: string) =>
-    [...payments, ...payments].map((_, index) => partSubmissionId(submissionId, index));
+    Array.from({ length: Math.max(1, payments.length * 2) }, (_, index) =>
+      partSubmissionId(submissionId, index),
+    );
   const rows = await tx
     .select()
     .from(refundRows)
     .where(
-      and(
-        eq(refundRows.saleId, saleId),
-        inArray(refundRows.submissionId, [...idsOfPart(ids.refund), ...idsOfPart(ids.extra)]),
+      or(
+        and(
+          eq(refundRows.saleId, saleId),
+          inArray(refundRows.submissionId, [...idsOfPart(ids.refund), ...idsOfPart(ids.extra)]),
+        ),
+        and(
+          eq(refundRows.submissionId, ids.refund),
+          like(refundRows.fingerprint, "terminal:%"),
+          inArray(
+            refundRows.billPaymentId,
+            tx
+              .select({ id: billPayments.id })
+              .from(billPayments)
+              .innerJoin(sales, eq(sales.workingOrderId, billPayments.workingOrderId))
+              .where(eq(sales.id, saleId)),
+          ),
+        ),
       ),
     );
   const [correction] = await tx
