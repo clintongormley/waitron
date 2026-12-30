@@ -120,7 +120,7 @@ it("resumes yesterday’s reopened Counter order from Bills without closing it o
   expect(inOwn(el, "[data-title-name]")!.textContent).toBe("Order 41 · Yesterday");
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
-  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+  expect(api.closeReopenedBill!).not.toHaveBeenCalled();
 });
 
 it("resumes the reopened bill even when the Counter list still offers the basket", async () => {
@@ -210,7 +210,11 @@ it("Close, no changes closes the bill and shows its receipt, with Bills behind i
   press(el, '[data-foot="close-close"]');
 
   await expect.poll(() => receipt(el)).not.toBeNull();
-  expect(api.closeReopenedUnchanged!).toHaveBeenCalledExactlyOnceWith(ID, 6, expect.anything());
+  expect(api.closeReopenedBill!).toHaveBeenCalledExactlyOnceWith(
+    ID,
+    { how: "unchanged", expectedRevision: 6 },
+    expect.anything(),
+  );
   expect(api.closeZeroBill!).not.toHaveBeenCalled();
   expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith(
     "sale-1203",
@@ -240,7 +244,11 @@ describe("a bill that owed money when it was reopened", () => {
     press(el, '[data-foot="close-close"]');
 
     await expect.poll(() => receipt(el)).not.toBeNull();
-    expect(api.closeReopenedUnchanged!).toHaveBeenCalledExactlyOnceWith(ID, 6, expect.anything());
+    expect(api.closeReopenedBill!).toHaveBeenCalledExactlyOnceWith(
+      ID,
+      { how: "unchanged", expectedRevision: 6 },
+      expect.anything(),
+    );
     expect(banner(el)).toBeNull();
   });
 
@@ -250,14 +258,17 @@ describe("a bill that owed money when it was reopened", () => {
     back(el);
 
     await expect.poll(() => box.reopened).toBe(false);
-    expect(api.closeReopenedUnchanged!).toHaveBeenCalledExactlyOnceWith(ID, 6);
+    expect(api.closeReopenedBill!).toHaveBeenCalledExactlyOnceWith(ID, {
+      how: "unchanged",
+      expectedRevision: 6,
+    });
     expect(billsShown(el)).toBe(true);
   });
 });
 
 it("a close whose answer was lost shows the receipt, and says nothing", async () => {
   const { el, api } = await openFromBills({
-    closeReopenedUnchanged: vi.fn(async () => {
+    closeReopenedBill: vi.fn(async () => {
       box.reopened = false;
       throw new TypeError("Failed to fetch");
     }),
@@ -266,7 +277,7 @@ it("a close whose answer was lost shows the receipt, and says nothing", async ()
 
   await expect.poll(() => receipt(el)).not.toBeNull();
   await flush(el);
-  expect(api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
+  expect(api.closeReopenedBill!).toHaveBeenCalledOnce();
   expect(banner(el)).toBeNull();
 });
 
@@ -402,7 +413,7 @@ it("Email corrected receipt asks for the address and closes with it", async () =
 
 it("says why the box refused to close, and reads the bill again", async () => {
   const { el, api } = await openFromBills({
-    closeReopenedUnchanged: vi
+    closeReopenedBill: vi
       .fn()
       .mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
   });
@@ -430,7 +441,7 @@ it("Back closes a bill this till reopened and did not change, and goes to Bills"
   back(el);
 
   await expect.poll(() => billsShown(el)).toBe(true);
-  await expect.poll(() => api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
+  await expect.poll(() => api.closeReopenedBill!).toHaveBeenCalledOnce();
   await flush(el);
   expect(billsShown(el)).toBe(true);
   expect(receipt(el)).toBeNull();
@@ -441,14 +452,14 @@ it("the browser's Back finds Bills behind a bill reopened at its table, and clos
   const { el, api } = await reopenAfterFinish();
   history.back();
   await expect.poll(() => billsShown(el)).toBe(true);
-  await expect.poll(() => api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
+  await expect.poll(() => api.closeReopenedBill!).toHaveBeenCalledOnce();
 });
 
 it("Back leaves a bill opened from Bills as it was", async () => {
   const { el, api } = await openFromBills();
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
-  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+  expect(api.closeReopenedBill!).not.toHaveBeenCalled();
   expect(location.pathname).not.toContain(ID);
 });
 
@@ -463,15 +474,15 @@ it("Back leaves the bill open on a later visit, though this till reopened it on 
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
   await flush(el);
-  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+  expect(api.closeReopenedBill!).not.toHaveBeenCalled();
 });
 
 it("Back says nothing when that close fails", async () => {
   const { el, api } = await reopenAfterFinish({
-    closeReopenedUnchanged: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    closeReopenedBill: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
   });
   back(el);
-  await expect.poll(() => api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
+  await expect.poll(() => api.closeReopenedBill!).toHaveBeenCalledOnce();
   await flush(el);
   expect(billsShown(el)).toBe(true);
   expect(banner(el)).toBeNull();
@@ -502,7 +513,7 @@ it.each<[string, () => void, [string, string][]]>([
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
   await flush(el);
-  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+  expect(api.closeReopenedBill!).not.toHaveBeenCalled();
 });
 
 it("shows the receipt once the bill is found closed, and the table once it is found at one", async () => {
@@ -518,7 +529,7 @@ it("shows the receipt once the bill is found closed, and the table once it is fo
     "sale-1203",
     expect.anything(),
   );
-  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+  expect(api.closeReopenedBill!).not.toHaveBeenCalled();
 });
 
 it("opens the table when the bill is at one after all", async () => {
@@ -723,7 +734,7 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     await expect.poll(() => foot(el)).toHaveLength(1);
     history.back();
     await expect.poll(() => billsShown(el)).toBe(true);
-    await expect.poll(() => api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
+    await expect.poll(() => api.closeReopenedBill!).toHaveBeenCalledOnce();
     expect(receipt(el)).toBeNull();
   });
 
@@ -875,7 +886,7 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     expect(banner(el)).toBeNull();
     back(el);
     await expect.poll(() => billsShown(el)).toBe(true);
-    expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+    expect(api.closeReopenedBill!).not.toHaveBeenCalled();
   });
 
   it("claims the bill was not reopened only once the box has said so", async () => {
@@ -1001,7 +1012,7 @@ describe("the line above the receipt after this till closed the bill", () => {
     };
     const { el } = await openFromBills({
       readLiveEvents: stream.read,
-      closeReopenedUnchanged: vi.fn(news),
+      closeReopenedBill: vi.fn(news),
       closeZeroBill: vi.fn(async () => {
         await news();
         return { ...saleResult, correction: { ...correction, ...went } };

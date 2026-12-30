@@ -217,10 +217,10 @@ describe.each(PLACES)("a reopened $place copied from the old box", ({ place, at,
   it("asks when Close, no changes is refused, and closes once it is answered", async () => {
     listedAt(place);
     box.bill = { fromCopy: true };
-    const close = boxApi().closeReopenedUnchanged!;
+    const close = boxApi().closeReopenedBill!;
     const { el, api } = await openFromBills({
       answerCopiedBill: answered(),
-      closeReopenedUnchanged: vi.fn(async (...args: unknown[]) => {
+      closeReopenedBill: vi.fn(async (...args: unknown[]) => {
         if (box.bill.fromCopy) throw { code: "copied_bill.unanswered", status: 409 };
         return close(...args);
       }),
@@ -243,7 +243,10 @@ describe.each(PLACES)("a reopened $place copied from the old box", ({ place, at,
     press(el, '[data-foot="close-close"]');
 
     await expect.poll(() => receipt(el)).not.toBeNull();
-    expect(api.closeReopenedUnchanged!.mock.calls.map((call) => call[1])).toEqual([6, 7]);
+    expect(api.closeReopenedBill!.mock.calls.map((call) => call[1])).toEqual([
+      { how: "unchanged", expectedRevision: 6 },
+      { how: "unchanged", expectedRevision: 7 },
+    ]);
   });
 
   it("asks when Print corrected receipt is refused, offering no Paid on the old box", async () => {
@@ -281,10 +284,10 @@ it("asks nothing over Bills when Close, no changes is refused after staff left",
   const answer = new Promise<never>((_, reject) => {
     refuse = () => reject({ code: "copied_bill.unanswered", status: 409 });
   });
-  const { el, api } = await openFromBills({ closeReopenedUnchanged: vi.fn(() => answer) });
+  const { el, api } = await openFromBills({ closeReopenedBill: vi.fn(() => answer) });
   await expect.poll(() => inOwn(el, '[data-foot="close-close"]')).not.toBeNull();
   press(el, '[data-foot="close-close"]');
-  expect(api.closeReopenedUnchanged).toHaveBeenCalledOnce();
+  expect(api.closeReopenedBill).toHaveBeenCalledOnce();
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
 

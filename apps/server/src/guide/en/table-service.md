@@ -1564,24 +1564,6 @@ taken off by its number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
 
-## When Reopen bill cancels the receipt {#reopen-cancels}
-
-**Reopen bill** opens a window first when the guests left without paying and you recorded the bill as
-unpaid. The same window opens when you choose **Split equally** or **An amount** in **Pay** on a
-printed bill, unless it is still open after **Reopen bill**. Confirming it cancels the receipt or invoice and puts the dishes on
-a new bill. If this device can print receipts, a cancellation receipt prints: give it to the
-customer. Money already paid counts towards the new bill. Its discounts come back on it, and you can
-remove them before you print it. If the bill had a full invoice, the new bill starts as a full
-invoice to the same customer.
-If the window lists dishes not yet served, choose **Mark sent dishes served**, offered only on a
-device whose profile **Hands orders over**, for any that came. Once
-something on the bill has been served, **Stop these dishes and reopen**,
-offered only on a device whose profile **Takes orders**, stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
-started or finished, which stays on it, charged. To take that charge off, tap the dish
-among the sent dishes at the top of the order and choose **Discount…**.
-If the money already paid is exactly the reopened bill's total, the new receipt is issued at once and
-the bill is paid.
-
 For a finished table or a paid Counter order, find the bill in [**Bills**](table-service.md#find-a-bill).
 Open its receipt and choose **Reopen bill**. You need the same permissions. For a collection order,
 **Reopen bill** is available after handover.
@@ -1614,6 +1596,24 @@ closing.
 When you close the bill with the buttons on its screen, its receipt opens. A line above it says where the
 corrected receipt or invoice is going, or that nothing changed. If the document could not be sent, the till says
 so.
+
+## When Reopen bill cancels the receipt {#reopen-cancels}
+
+**Reopen bill** opens a window first when the guests left without paying and you recorded the bill as
+unpaid. The same window opens when you choose **Split equally** or **An amount** in **Pay** on a
+printed bill, unless it is still open after **Reopen bill**. Confirming it cancels the receipt or invoice and puts the dishes on
+a new bill. If this device can print receipts, a cancellation receipt prints: give it to the
+customer. Money already paid counts towards the new bill. Its discounts come back on it, and you can
+remove them before you print it. If the bill had a full invoice, the new bill starts as a full
+invoice to the same customer.
+If the window lists dishes not yet served, choose **Mark sent dishes served**, offered only on a
+device whose profile **Hands orders over**, for any that came. Once
+something on the bill has been served, **Stop these dishes and reopen**,
+offered only on a device whose profile **Takes orders**, stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
+started or finished, which stays on it, charged. To take that charge off, tap the dish
+among the sent dishes at the top of the order and choose **Discount…**.
+If the money already paid is exactly the reopened bill's total, the new receipt is issued at once and
+the bill is paid.
 
 ## Answer "Has this table paid?" {#copied-bill}
 

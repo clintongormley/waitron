@@ -177,7 +177,7 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
           correction: { saleId: "sale-r", way: "printed", fullInvoice: false },
         } as unknown as ZeroCloseResult);
   }),
-  closeReopenedUnchanged: vi.fn(async () => {
+  closeReopenedBill: vi.fn(async () => {
     box.reopened = false;
     box.balance = { status: "settled" };
     return { ...row, status: "settled", reopened: false };

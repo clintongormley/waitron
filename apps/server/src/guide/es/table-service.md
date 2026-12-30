@@ -1628,23 +1628,6 @@ ese pago con su número, su fecha y su importe.
 
 Cobra con **Cobrar** como siempre, de una vez o por partes.
 
-## Cuándo Reabrir cuenta anula el ticket {#reopen-cancels}
-
-**Reabrir cuenta** abre antes una ventana si los clientes se fueron sin pagar y registraste la cuenta
-como no pagada. La misma ventana se abre al elegir **Dividir a partes iguales** o **Una cantidad** en
-**Cobrar** en una cuenta impresa, salvo que siga abierta después de **Reabrir cuenta**. Al confirmarla, se anula el ticket o la factura y los
-platos pasan a una cuenta nueva. Si este dispositivo puede imprimir tickets, se imprime un ticket de
-anulación: entrégalo al cliente. Lo ya pagado cuenta para la cuenta nueva. Sus descuentos vuelven a
-ella, y puedes quitarlos antes de imprimirla. Si la cuenta tenía factura completa, la nueva empieza como
-factura completa al mismo cliente.
-Si la ventana muestra platos sin servir, elige **Marcar enviados como servidos**, que solo
-aparece en un dispositivo cuyo perfil **Entrega pedidos**, para los que llegaron. Cuando algo de la cuenta ya se ha servido, **Parar estos platos y
-reabrir**, que solo aparece en un dispositivo cuyo perfil **Toma pedidos**, para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
-la cocina había empezado o terminado, que se queda en ella y se cobra. Para quitar ese cobro, toca
-el plato entre los platos enviados, arriba del pedido, y elige
-**Descuento…**. Si lo ya pagado es exactamente el total de la cuenta reabierta, se emite al
-momento el ticket nuevo y la cuenta queda pagada.
-
 Para una mesa que ya ha terminado o un pedido de mostrador ya cobrado, busca la cuenta en
 [**Cuentas**](table-service.md#find-a-bill). Abre su ticket y elige **Reabrir cuenta**. Necesitas los mismos
 permisos. En los pedidos para recoger, **Reabrir cuenta** aparece después de la entrega.
@@ -1678,6 +1661,23 @@ solo falta cerrarla.
 Cuando cierras la cuenta con los botones de su pantalla, se abre su ticket. Una línea encima dice adónde va el
 ticket o la factura corregidos, o que no ha cambiado nada. Si el documento no se ha podido enviar, el punto de
 venta lo indica.
+
+## Cuándo Reabrir cuenta anula el ticket {#reopen-cancels}
+
+**Reabrir cuenta** abre antes una ventana si los clientes se fueron sin pagar y registraste la cuenta
+como no pagada. La misma ventana se abre al elegir **Dividir a partes iguales** o **Una cantidad** en
+**Cobrar** en una cuenta impresa, salvo que siga abierta después de **Reabrir cuenta**. Al confirmarla, se anula el ticket o la factura y los
+platos pasan a una cuenta nueva. Si este dispositivo puede imprimir tickets, se imprime un ticket de
+anulación: entrégalo al cliente. Lo ya pagado cuenta para la cuenta nueva. Sus descuentos vuelven a
+ella, y puedes quitarlos antes de imprimirla. Si la cuenta tenía factura completa, la nueva empieza como
+factura completa al mismo cliente.
+Si la ventana muestra platos sin servir, elige **Marcar enviados como servidos**, que solo
+aparece en un dispositivo cuyo perfil **Entrega pedidos**, para los que llegaron. Cuando algo de la cuenta ya se ha servido, **Parar estos platos y
+reabrir**, que solo aparece en un dispositivo cuyo perfil **Toma pedidos**, para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
+la cocina había empezado o terminado, que se queda en ella y se cobra. Para quitar ese cobro, toca
+el plato entre los platos enviados, arriba del pedido, y elige
+**Descuento…**. Si lo ya pagado es exactamente el total de la cuenta reabierta, se emite al
+momento el ticket nuevo y la cuenta queda pagada.
 
 ## Responder «¿Ha pagado esta mesa?» {#copied-bill}
 

@@ -709,6 +709,9 @@ export class OrdersApi extends FloorApi {
   ): Promise<{ invoice?: TillSaleResult; correction?: ClosingCorrection }> {
     return this.#request(`/api/working-orders/${id}/close-reopened`, "POST", body, options.signal);
   }
+  getBillReopening(id: string, options: ReadOptions = {}): Promise<BillReopening> {
+    return this.#request(`/api/working-orders/${id}/reopening`, "GET", undefined, options.signal);
+  }
   /** Puts back on a reopened bill what one of its `takenOff` entries names. */
   putBack(
     billId: string,

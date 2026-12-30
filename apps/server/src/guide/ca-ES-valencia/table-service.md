@@ -1632,25 +1632,6 @@ eixe pagament descomptat amb el seu número, data i import.
 
 Cobra amb **Cobra** com sempre, d’una vegada o per parts.
 
-## Quan Reobri el compte anul·la el tiquet {#reopen-cancels}
-
-**Reobri el compte** obri abans una finestra si els clients se’n van anar sense pagar i vas registrar el
-compte com a no pagat. La mateixa finestra s’obri quan tries **Dividix a parts iguals** o **Un import** en
-**Cobra** en un compte imprés, llevat que continue obert després de **Reobri el compte**. Quan la confirmes, s’anul·la el tiquet o la factura i els
-plats passen a un compte nou. Si este dispositiu pot imprimir tiquets, s’imprimix un tiquet
-d’anul·lació: dona’l al client. Els diners ja pagats compten per al compte nou. Els seus descomptes hi
-tornen, i els pots llevar abans d’imprimir-lo. Si el compte tenia una factura completa, el nou comença
-com a factura completa al mateix client.
-Si la finestra mostra plats encara sense servir, tria **Marca com a servits els plats
-enviats**, que només apareix en un dispositiu el perfil del qual té **Entrega comandes**, per als que
-van arribar. Quan ja s’ha servit alguna cosa del compte, **Para estos plats i reobri el compte**, que
-només apareix en un dispositiu el perfil del qual té **Pren comandes**, para tots els plats que
-encara són en la llista i els deixa fora del compte reobert, excepte un que la cuina ja havia
-començat o acabat, que s’hi queda i es cobra. Per a llevar eixe càrrec, toca el plat entre els plats
-enviats de dalt de la comanda i tria **Aplica un descompte…**.
-Si els diners ja pagats són exactament el total del compte reobert, el tiquet nou s’emet de seguida
-i el compte queda pagat.
-
 Per a una taula que ja ha acabat o una comanda de taulell ja cobrada, busca el compte en
 [**Comptes**](table-service.md#find-a-bill). Obri el seu tiquet i tria **Reobri el compte**. Necessites els
 mateixos permisos. En les comandes per recollir, l’opció apareix després del lliurament.
@@ -1684,6 +1665,25 @@ només falta tancar-lo.
 Quan tanques el compte amb els botons de la seua pantalla, s’obri el seu tiquet. Una línia damunt diu on va el
 tiquet o la factura corregits, o que no ha canviat res. Si el document no s’ha pogut enviar, el punt de venda ho
 indica.
+
+## Quan Reobri el compte anul·la el tiquet {#reopen-cancels}
+
+**Reobri el compte** obri abans una finestra si els clients se’n van anar sense pagar i vas registrar el
+compte com a no pagat. La mateixa finestra s’obri quan tries **Dividix a parts iguals** o **Un import** en
+**Cobra** en un compte imprés, llevat que continue obert després de **Reobri el compte**. Quan la confirmes, s’anul·la el tiquet o la factura i els
+plats passen a un compte nou. Si este dispositiu pot imprimir tiquets, s’imprimix un tiquet
+d’anul·lació: dona’l al client. Els diners ja pagats compten per al compte nou. Els seus descomptes hi
+tornen, i els pots llevar abans d’imprimir-lo. Si el compte tenia una factura completa, el nou comença
+com a factura completa al mateix client.
+Si la finestra mostra plats encara sense servir, tria **Marca com a servits els plats
+enviats**, que només apareix en un dispositiu el perfil del qual té **Entrega comandes**, per als que
+van arribar. Quan ja s’ha servit alguna cosa del compte, **Para estos plats i reobri el compte**, que
+només apareix en un dispositiu el perfil del qual té **Pren comandes**, para tots els plats que
+encara són en la llista i els deixa fora del compte reobert, excepte un que la cuina ja havia
+començat o acabat, que s’hi queda i es cobra. Per a llevar eixe càrrec, toca el plat entre els plats
+enviats de dalt de la comanda i tria **Aplica un descompte…**.
+Si els diners ja pagats són exactament el total del compte reobert, el tiquet nou s’emet de seguida
+i el compte queda pagat.
 
 ## Respon «La taula ja ha pagat?» {#copied-bill}
 

@@ -125,7 +125,8 @@ export class ReopenedBillNavigation {
     if (this.#reopenedHere !== billId || this.#foot(session)?.correction !== "unchanged") return;
     const readBills = () =>
       this.app.app.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
-    void api.closeReopenedUnchanged(billId, bill!.bill.revision).then(readBills, readBills);
+    const close = { how: "unchanged", expectedRevision: bill!.bill.revision } as const;
+    void api.closeReopenedBill(billId, close).then(readBills, readBills);
   }
 
   #toBills(): void {
@@ -138,7 +139,11 @@ export class ReopenedBillNavigation {
     const { billId, api, bill } = session;
     const close = (signal: AbortSignal) =>
       api
-        .closeReopenedUnchanged(billId, bill!.bill.revision, { signal })
+        .closeReopenedBill(
+          billId,
+          { how: "unchanged", expectedRevision: bill!.bill.revision },
+          { signal },
+        )
         .then(() => {
           if (this.session === session) this.#closed = closedWords();
         })
@@ -381,7 +386,7 @@ export class ReopenedBillNavigation {
                   {
                     backLabel: reopenedBillPlace(session.bill!),
                     billName: reopenedBillName(session.bill!, session.timeZone),
-                    panel: () => ({ panelInset: 0, overPay: false }),
+                    panelInset: () => 0,
                   },
                   () => app.app.renderRoot.querySelector("till-reopened-bill-screen"),
                 )

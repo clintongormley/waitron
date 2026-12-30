@@ -25,13 +25,8 @@ import {
   type CancelCreditRefusal,
   type TillCancelCreditDialog,
 } from "../widgets/cancel-credit-dialog.js";
-import { readApprovers } from "../widgets/give-back-steps.js";
-import {
-  approverRefusal,
-  pinRefusalKey,
-  type OverrideConfirmDetail,
-} from "../widgets/supervisor-override-dialog.js";
-import { finishRightLacking } from "./finish-right-lacking.js";
+import type { OverrideConfirmDetail } from "../widgets/supervisor-override-dialog.js";
+import { reopenApproval, reopenApprovalWindow } from "./reopen-approval.js";
 import { reopensInPlace } from "./table-bill-controls.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 
@@ -140,10 +135,11 @@ export class CancelCredit {
     }
     if (refused !== undefined && this.#cancelCreditingNow(open.id) !== null && !left()) {
       if (this.host.copiedBills.refused(refused, open.workingOrderId)) return this.close();
-      const wantsRight = finishRightLacking(refused) === "sale.rectify";
-      if (approver !== undefined && (wantsRight || pinRefusalKey(refusalOf(refused).code))) {
-        const error = approverRefusal(refused, approver.personId);
-        this.host.cancelCrediting = { ...open, paid: { revision, approvers, error } };
+      const asked = await reopenApproval(this.host.api, refused, approver, approvers);
+      if (!("refused" in asked)) {
+        if (this.#cancelCreditingNow(open.id) !== null)
+          this.host.cancelCrediting =
+            left() || otherBill() ? null : { ...open, paid: { revision, ...asked } };
         return;
       }
       refused = asked.refused;

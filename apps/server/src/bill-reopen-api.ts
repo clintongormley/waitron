@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import { readWaitingCustomers, withIssuanceTransaction } from "@waitron/core";
 import { withTransaction, type Transaction } from "@waitron/db";
-import type { PinThrottle } from "@waitron/identity";
+import { authorize, type PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
@@ -12,10 +12,10 @@ import {
   closeReopenedBill,
   emailClosedBill,
   ownSaleOf,
+  refuseClosing,
   type ReopenCloseHow,
 } from "./bill-reopen-close.js";
 import { requireRevisionOf } from "./bill-reopen-state.js";
-import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { readEmailNow } from "./corrective-delivery.js";
 import { assertMayReopenPrinted } from "./device-session.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
@@ -28,7 +28,6 @@ import { readClosingCorrection } from "./refund-receipt-way.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
-import { readClosingCorrection } from "./refund-receipt-way.js";
 import { readBillReopening, readBillsOffTable } from "./reopened-bill-read.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import {
@@ -49,9 +48,9 @@ import { readClosedCounterOrder, readHeldOrder } from "./working-order-held-read
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
-/** Reopen a closed bill, and close a reopened one. Each answers the bill as {@link readBill} reads it,
- * except that a Counter order, once closed, is read sent or paid. A close with Print also answers
- * `invoice` and, when it filed one, `correction`, as a payment that closes the bill does; its `way`
+/** Reopen a closed bill, and close a reopened one. Both POSTs answer the bill as {@link readBill} reads
+ * it, except that a Counter order, once closed, is read sent or paid, and that `/reopen` adds
+ * `atTable: false` for Counter orders and finished tables. A close with Print also answers `invoice` and, when it filed one, `correction`, as a payment that closes the bill does; its `way`
  * is `listed` when it was not printed. */
 export function mountBillReopenApi(
   app: Hono,
@@ -149,9 +148,7 @@ export function mountBillReopenApi(
         async (tx) => {
           await checkZones(tx, session, [{ orderId: id }]);
           const bill = await requireRevisionOf(tx, id, expectedRevision);
-          // As Print the bill does: closing would strand dishes still being entered.
-          await refuseOtherEditor(tx, id, session.personId);
-          await assertBillHasNoUnsent(tx, id);
+          await refuseClosing(tx, id, session.personId);
           const { deviceId } = requested.origin;
           const cfg = {
             ...requested,

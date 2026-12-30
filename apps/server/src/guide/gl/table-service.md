@@ -1679,25 +1679,6 @@ a continuación, o pagamento descontado co seu número, data e importe.
 
 Cobra con **Cobra** como de costume, dunha vez ou por partes.
 
-## Cando Reabre a conta anula o tícket {#reopen-cancels}
-
-**Reabre a conta** abre antes unha xanela se os clientes marcharon sen pagar e rexistraches a conta como
-non pagada. A mesma xanela ábrese cando escolles **Divide en partes iguais** ou **Un importe** en
-**Cobra** nunha conta impresa, agás se segue aberta despois de **Reabre a conta**. Ao confirmala, anúlase o tícket ou a factura e os pratos
-pasan a unha conta nova. Se este dispositivo pode imprimir tíckets, imprime un tícket de anulación.
-Entrégallo ao cliente. O que xa pagaron conta para a conta nova. Recupéranse os descontos e podes
-quitalos antes de imprimila. Se a conta tiña factura completa, a nova comeza cunha factura completa a
-nome do mesmo cliente.
-
-Se a xanela amosa pratos sen servir, escolle **Marca como servidos os pratos enviados**
-para os que chegaron. Só aparece se o perfil do dispositivo ten activado **Entrega pedidos**. Cando xa
-serviches algo da conta, **Para estes pratos e reabre a conta** para todos os pratos que seguen
-na lista e déixaos fóra da conta reaberta, agás os que a cociña xa comezou ou acabou. Eses
-quedan na conta e cóbranse. Esta opción só aparece se o perfil ten activado **Toma pedidos**. Para
-quitar o cargo, toca o prato entre os enviados na parte superior do pedido e escolle **Aplica
-un desconto…**. Se o que xa pagaron coincide co total da conta reaberta, emítese decontado o
-novo tícket e a conta queda pagada.
-
 Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, busca a conta en
 [**Contas**](table-service.md#find-a-bill). Abre o seu tícket e escolle **Reabre a conta**. Precisas os mesmos
 permisos. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
@@ -1729,6 +1710,25 @@ só falta pechala.
 
 Cando pechas a conta cos botóns da súa pantalla, ábrese o seu tícket. Unha liña enriba di onde vai o tícket ou a
 factura corrixidos, ou que non cambiou nada. Se o documento non se puido enviar, o punto de venda indícao.
+
+## Cando Reabre a conta anula o tícket {#reopen-cancels}
+
+**Reabre a conta** abre antes unha xanela se os clientes marcharon sen pagar e rexistraches a conta como
+non pagada. A mesma xanela ábrese cando escolles **Divide en partes iguais** ou **Un importe** en
+**Cobra** nunha conta impresa, agás se segue aberta despois de **Reabre a conta**. Ao confirmala, anúlase o tícket ou a factura e os pratos
+pasan a unha conta nova. Se este dispositivo pode imprimir tíckets, imprime un tícket de anulación.
+Entrégallo ao cliente. O que xa pagaron conta para a conta nova. Recupéranse os descontos e podes
+quitalos antes de imprimila. Se a conta tiña factura completa, a nova comeza cunha factura completa a
+nome do mesmo cliente.
+
+Se a xanela amosa pratos sen servir, escolle **Marca como servidos os pratos enviados**
+para os que chegaron. Só aparece se o perfil do dispositivo ten activado **Entrega pedidos**. Cando xa
+serviches algo da conta, **Para estes pratos e reabre a conta** para todos os pratos que seguen
+na lista e déixaos fóra da conta reaberta, agás os que a cociña xa comezou ou acabou. Eses
+quedan na conta e cóbranse. Esta opción só aparece se o perfil ten activado **Toma pedidos**. Para
+quitar o cargo, toca o prato entre os enviados na parte superior do pedido e escolle **Aplica
+un desconto…**. Se o que xa pagaron coincide co total da conta reaberta, emítese decontado o
+novo tícket e a conta queda pagada.
 
 ## Responder a «Pagou esta mesa?» {#copied-bill}
 

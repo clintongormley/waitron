@@ -50,6 +50,7 @@ import {
   finishTable,
   lastSaleRowid,
   payInCash,
+  printed,
   reopenInPlace,
   revisionOf,
   serve,
@@ -520,6 +521,43 @@ describe("a dish taken off a reopened bill and put back", () => {
     expect(await takenOff(tabId)).toHaveLength(1);
     await putBackAll(tabId);
     expect(await everything(tabId)).toEqual(before);
+  });
+});
+
+describe("a printed bill reopened at its table before it was paid", () => {
+  const close = async (billId: string, how: "print" | "unchanged") =>
+    till("POST", `/api/working-orders/${billId}/close-reopened`, {
+      how,
+      expectedRevision: await billRevisionOf(venue, billId),
+    });
+  const printedAndReopened = async () => {
+    const bill = await printed(venue, await seatedWith(venue, WINE, "Croquettes"));
+    ok(await reopenInPlace(venue, bill.tabId));
+    return bill;
+  };
+
+  it("lists the dish taken off, and Close files one correction for it", async () => {
+    const { tabId } = await printedAndReopened();
+    const before = fiscalRecordCount(venue);
+    await takeOff(tabId, "Croquettes");
+    expect(await takenOff(tabId)).toMatchObject([{ name: "Croquettes" }]);
+
+    ok(await close(tabId, "print"));
+
+    expect(fiscalRecordCount(venue)).toBe(before + 1);
+    expect(await statusOf(venue, tabId)).toBe("placed");
+  });
+
+  it("is unchanged once the dish is put back, and Close files nothing", async () => {
+    const { tabId } = await printedAndReopened();
+    const before = fiscalRecordCount(venue);
+    await takeOff(tabId, "Croquettes");
+    await putBackAll(tabId);
+
+    ok(await close(tabId, "unchanged"));
+
+    expect(fiscalRecordCount(venue)).toBe(before);
+    expect(await statusOf(venue, tabId)).toBe("placed");
   });
 });
 
