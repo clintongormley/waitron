@@ -63,7 +63,7 @@ export class RecoveryReset extends LitElement {
           heading.tabIndex = -1;
           heading.focus();
         }
-        const obsolete = ".report, .controls > a, .box-languages";
+        const obsolete = ".controls > a, .box-languages";
         this.closest("main")
           ?.querySelectorAll(obsolete)
           .forEach((item) => item.remove());

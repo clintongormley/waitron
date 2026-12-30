@@ -93,7 +93,7 @@ it("takes failed Preparation through reset to Setup with the certificate and set
       const first = await (await app.request("/", {}, incoming)).text();
       const rows = [...first.matchAll(/&amp;(\w+)="><span><strong>([^<]*)/g)];
       expect(rows.map(([, page, name]) => [page, name])).toEqual([
-        ["bookings", "Start without bookings"],
+        ["safe", "Start in safe mode"],
         ["reset", "Reset this box"],
       ]);
       expect(first).not.toContain("<setup-recovery-reset");

@@ -4702,7 +4702,7 @@ function recoveryWords(locale: keyof typeof recoveryPage.RECOVERY_PAGE_WORDS) {
     },
     environment: recoveryActions.ENVIRONMENT_RECOVERY_WORDS[locale],
     restore: recoveryActions.RESTORE_DISCARD_WORDS[locale],
-    bookings: recoveryActions.BOOKINGS_RECOVERY_WORDS[locale],
+    safeMode: recoveryActions.SAFE_MODE_RECOVERY_WORDS[locale],
     goBack: recoveryActions.GO_BACK_WORDS[locale],
   };
 }

@@ -223,6 +223,7 @@ export class BackupScreen extends LitElement {
   ];
 
   @property({ attribute: false }) behind?: AlertView;
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canDownload = false;
@@ -502,7 +503,7 @@ export class BackupScreen extends LitElement {
   }
 
   get #cloudAvailable(): boolean {
-    return this.status?.cloudBackups === "available";
+    return !this.safeMode && this.status?.cloudBackups === "available";
   }
 
   /** The form shows a Cloud choice: the box offers it, or it is saved and can be removed. */
@@ -863,6 +864,7 @@ export class BackupScreen extends LitElement {
     const page = this.#page;
     if (page === null)
       return html`<dashboard-backup-front
+        .safeMode=${this.safeMode}
         .api=${this.api}
         .canManage=${this.canManage}
         .canDownload=${this.canDownload}
@@ -983,7 +985,7 @@ export class BackupScreen extends LitElement {
   }
 
   #renderPlaces(s: BackupStatusView): TemplateResult | typeof nothing {
-    const places = placeRows(s);
+    const places = placeRows(s, undefined, this.safeMode);
     if (places.length === 0) return nothing;
     const stopped = notMade(s);
     return html`<section class="box places">
@@ -1090,7 +1092,7 @@ export class BackupScreen extends LitElement {
               ></wt-switch>
               ${cloudMessage ? html`<div class="error">${cloudMessage}</div>` : nothing}
             </div>`
-          : this.status?.cloud && this.cloudOn
+          : !this.safeMode && this.status?.cloud && this.cloudOn
             ? html`<wt-button
                 data-test="remove-cloud"
                 variant="secondary"

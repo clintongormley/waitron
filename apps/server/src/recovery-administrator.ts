@@ -1,6 +1,6 @@
 import { isSecure } from "./encrypted-connection.js";
 import { escapeHtml } from "./html-page.js";
-import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
+import { ENVIRONMENT_RECOVERY_WORDS, RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import type { Context, Hono } from "hono";
 import { verifyPassword } from "@waitron/identity";
@@ -18,21 +18,32 @@ import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { boxMessageLocale, formLine } from "./guide-pages.js";
 import { sentFromThisOrigin } from "./own-page.js";
 
-export type AuthorizeAdministrator = (hashes: readonly string[]) => Promise<void>;
-export interface AdministratorChoiceDeps {
+export type RecoverySignIn = { email: string; password: string } | { masterKey: string };
+type VerifySignIn = (input: RecoverySignIn) => Promise<void>;
+export type AuthorizeAdministrator = (check: readonly string[] | VerifySignIn) => Promise<void>;
+export type AdministratorChoiceDeps = {
   path: string;
-  stateDir: string;
-  throttleId: string;
-  choose: (authorize: AuthorizeAdministrator) => Promise<string>;
-  onFinished: () => Promise<void>;
   openSetup?: (c: Context, stop: boolean, passwordChecked: boolean) => Response;
   eventPrefix?: string;
   unexpectedFailure?: "failed" | "notFinished";
-}
+} & (
+  | {
+      stateDir: string;
+      throttleId: string;
+      namedOrMasterKey?: boolean;
+      stagedKey?: (key: string) => Promise<boolean>;
+      choose: (authorize: AuthorizeAdministrator) => Promise<string>;
+      onFinished: () => Promise<void>;
+    }
+  | { saveBackup: (masterKey: string, c: Context) => Promise<Response> }
+);
 export type AdministratorView = {
   locale: SupportedLocale;
   secure: boolean;
   message?: StartAgainMessage;
+  email?: string;
+  useKey?: boolean;
+  setupEntry?: string | undefined;
   stopped?: boolean;
   recover?: boolean;
   unfinished?: boolean;
@@ -73,6 +84,7 @@ export function mountAdministratorChoice(
     const secure = isSecure(c);
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
+    let signIn: Pick<AdministratorView, "email" | "useKey"> = {};
     const answer = async (
       status: 200 | 400 | 403 | 409 | 429,
       message?: StartAgainMessage,
@@ -82,6 +94,7 @@ export function mountAdministratorChoice(
         await render({
           locale,
           secure,
+          ...signIn,
           ...(message === undefined ? {} : { message }),
           ...(c.req.query("recover") !== undefined ? { recover: true } : {}),
           ...(stopped ? { stopped } : {}),
@@ -96,8 +109,16 @@ export function mountAdministratorChoice(
     let missing = false;
     try {
       const form = new URLSearchParams(await formBody(c));
+      const fields =
+        "saveBackup" in deps
+          ? ["masterKey", "choice"]
+          : deps.namedOrMasterKey
+            ? ["password", "choice", "email", "masterKey"]
+            : deps.stagedKey
+              ? ["password", "choice", "masterKey"]
+              : ["password", "choice"];
       if (
-        [...form.keys()].some((key) => !["password", "choice"].includes(key)) ||
+        [...form.keys()].some((key) => !fields.includes(key)) ||
         [...form.keys()].length !== new Set(form.keys()).size
       )
         return answer(400, { kind: "choiceMissing" });
@@ -105,22 +126,46 @@ export function mountAdministratorChoice(
       if (choice === "keep")
         return deps.openSetup?.(c, true, false) ?? answer(200, undefined, true);
       if (choice !== "move") return answer(400, { kind: "choiceMissing" });
+      if ("saveBackup" in deps) {
+        const key = form.get("masterKey");
+        if (!key) return answer(400, { kind: "passwordMissing" });
+        return await deps.saveBackup(key, c);
+      }
       const password = form.get("password") ?? "";
-      if (!deps.openSetup && !password) return answer(400, { kind: "passwordMissing" });
+      const email = form.get("email")?.trim() ?? "";
+      const masterKey = form.get("masterKey") ?? "";
+      if (deps.stagedKey && form.has("masterKey") && form.has("password"))
+        return answer(400, { kind: "choiceMissing" });
+      if (deps.namedOrMasterKey || deps.stagedKey) {
+        signIn = form.has("masterKey") ? { useKey: true } : { email };
+        if (form.has("masterKey") && !masterKey) return answer(400, { kind: "passwordMissing" });
+      }
+      if (
+        deps.namedOrMasterKey &&
+        (masterKey ? !!(email || password) : !email && (!deps.openSetup || !!password))
+      )
+        return answer(400, { kind: "choiceMissing" });
+      if (!deps.openSetup && !password && !masterKey)
+        return answer(400, { kind: "passwordMissing" });
       let passwordChecked = false;
-      const folder = await deps.choose(async (hashes) => {
-        if (!password) {
+      const folder = await deps.choose(async (check) => {
+        if (!password && !masterKey) {
           missing = true;
           throw new AppError("setup.owner_required", {});
         }
         const finish = await beginStartAgainGuess(deps.stateDir, deps.throttleId, new Date());
         let verified = false;
         try {
-          for (const hash of hashes)
-            if (await verifyPassword(password, hash)) {
-              verified = true;
-              break;
-            }
+          if (masterKey && deps.stagedKey) verified = await deps.stagedKey(masterKey);
+          else if (typeof check === "function") {
+            await check(masterKey ? { masterKey } : { email, password });
+            verified = true;
+          } else
+            for (const hash of check)
+              if (await verifyPassword(password, hash)) {
+                verified = true;
+                break;
+              }
         } catch {
           verified = false;
         }
@@ -170,15 +215,28 @@ export function administratorPasswordField(
   locale: SupportedLocale,
   message: StartAgainMessage | undefined,
   id?: string,
+  masterKey?: { keyLabel: string; keyRefused: string },
+  focus = false,
+  label?: string,
 ): string {
   const shared = START_AGAIN_PAGE_WORDS[locale];
   const passwordId = id ?? "start-again-password";
   const errorId = id ? `${passwordId}-error` : "environment-password-error";
   const passwordError =
-    message?.kind === "wrongPassword" ? ENVIRONMENT_RECOVERY_WORDS[locale].wrong : "";
-  const passwordMark = message?.kind === "passwordMissing" ? ' autofocus aria-invalid="true"' : "";
-  return `<div class="field"><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label>
-${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}
+    message?.kind === "wrongPassword"
+      ? (masterKey?.keyRefused ??
+        (label
+          ? RESTORE_DISCARD_WORDS[locale].wrongPassword
+          : ENVIRONMENT_RECOVERY_WORDS[locale].wrong))
+      : "";
+  const passwordMark =
+    message?.kind === "passwordMissing"
+      ? ' autofocus aria-invalid="true"'
+      : focus
+        ? " autofocus"
+        : "";
+  return `<div class="field"><label for="${escapeHtml(passwordId)}">${escapeHtml(masterKey?.keyLabel ?? label ?? shared.password)} <span class="required">*</span></label>
+${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId, masterKey ? "masterKey" : "password")}
 ${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}</div>`;
 }
 
@@ -194,10 +252,10 @@ export function renderEnvironmentSection(input: {
     notFinished?: string;
   };
   path?: string;
-  withoutPassword?: boolean;
+  fields?: (refusal?: string) => string;
   passwordId?: string;
   listed?: string;
-  secureDetail?: string;
+  secureDetail?: string | string[];
   variant?: "secondary" | "danger";
   /** Gives Stop the focus when the form opens. */
   focusStop?: boolean;
@@ -211,10 +269,13 @@ export function renderEnvironmentSection(input: {
   else if (message) error = bottomText(message, locale);
   const explanation = `<p>${escapeHtml(text.detail)}</p>`;
   if (!secure) return `${explanation}${error === "" ? "" : formLine(error)}`;
-  return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
+  const details = [input.secureDetail ?? []]
+    .flat()
+    .map((line) => `<p>${escapeHtml(line)}</p>`)
+    .join("");
+  return `${explanation}${details}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
 ${input.listed === undefined ? "" : `<input type="hidden" name="listed" value="${escapeHtml(input.listed)}">`}
-${input.withoutPassword ? "" : administratorPasswordField(locale, message, input.passwordId)}
-${error === "" ? "" : formLine(error)}
+${input.fields ? input.fields(error || undefined) : administratorPasswordField(locale, message, input.passwordId) + (error ? formLine(error) : "")}
 <p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="${input.listed === undefined ? "keep" : "stop"}" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>
 <button class="${input.variant ?? "danger"}" type="submit" name="choice" value="move">${escapeHtml(text.move)}</button></p>
 </form>`;

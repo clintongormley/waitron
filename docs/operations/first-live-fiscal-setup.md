@@ -9,8 +9,8 @@ other box finishes before you choose **Provision this box**. Otherwise two boxes
 ## Review the business and clock
 
 The box must run a Waitron release. None has been published yet. On any other build, the start
-after a Live setup is refused as `server.unreleased_build` and the recovery page says "This
-version of Waitron does not work on this box". The code is in the file its **Report a problem** saves.
+after a Live setup is refused as `server.unreleased_build` and the recovery page says "Waitron
+is not installed correctly on this box". Choose **Technical details** at the bottom to see the code.
 
 Choose **Start a new restaurant** in the local setup wizard and enter the administrator details.
 If you start empty for a Spanish venue that files with AEAT, choose the certificate before you

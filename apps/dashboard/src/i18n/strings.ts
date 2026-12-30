@@ -4,6 +4,7 @@ import {
   PACK_KEY_LABEL,
   SETUP_PACK_LEAD,
 } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import { BACKUP_FAILURES } from "@waitron/shared/src/i18n/backup-failures.js";
 import { basqueLanguageSettings } from "./strings/language-settings-eu.js";
 import { basqueVenueSettings } from "./strings/venue-settings-eu.js";
 import { basqueAppearance } from "./strings/appearance-eu.js";
@@ -407,6 +408,7 @@ export const en = {
   "permission_sign_in.print": "print the paper codes",
   "permission_sign_in.replace": "replace the paper codes",
   "permission_sign_in.save": "save this change",
+  "permission_sign_in.end_safe_mode": "choose what to turn on",
   "permission_sign_in.open_page": "open this page",
   "permission_sign_in.keep_tip": "keep this as a tip",
   "permission_sign_in.refund": "refund this payment",
@@ -1600,6 +1602,34 @@ export const en = {
   "demo_bar.navigation": "Demo navigation",
   "demo_bar.dashboard": DASHBOARD_NAMES.en,
   "demo_bar.device": "Device",
+  "mode.safe.off": "Off in safe mode.",
+  "mode.safe.message": "Waitron is in safe mode, without {off}.",
+  "mode.safe.end": "Choose what to turn on",
+  "mode.safe.failed": "Waitron did not start",
+  "mode.safe.read_only": "This box can’t sell, so you can’t turn anything on.",
+  "mode.safe.again": "If Waitron does not start this way, it goes back to how it is now.",
+  "mode.safe.restart": "Waitron restarts. No till can sell for about a minute.",
+  "mode.safe.all": "Waitron restarts and safe mode ends. No till can sell for about a minute.",
+  "mode.safe.turn_on": "Turn on and restart",
+  "mode.safe.needs_cloud": "Need Waitron Cloud",
+  "mode.safe.start_failed": "Waitron did not start with {on}.",
+  "mode.safe.stopped": "Waitron stopped soon after it started with {on}.",
+  "mode.safe.uncertain": "The box cannot tell which one caused it.",
+  "mode.safe.return": "It is in safe mode again, without {off}.",
+  "mode.safe.join": "or",
+  "mode.safe.and": "and",
+  "mode.safe.label.payments": "Card readers",
+  "mode.safe.label.bookings": "Bookings",
+  "mode.safe.label.orders": "Online orders",
+  "mode.safe.label.cloud": "Waitron Cloud",
+  "mode.safe.with.payments": "card readers",
+  "mode.safe.with.bookings": "bookings",
+  "mode.safe.with.orders": "online orders",
+  "mode.safe.with.cloud": "Waitron Cloud",
+  "mode.safe.without.payments": "card readers",
+  "mode.safe.without.bookings": "bookings",
+  "mode.safe.without.orders": "online orders",
+  "mode.safe.without.cloud": "Waitron Cloud",
   "update.message": "Waitron was updated.",
   "update.reload": "Reload",
   "mode.prepare": "Preparation",
@@ -3098,19 +3128,12 @@ export const en = {
   "backup.download.leave":
     "The file downloads by itself when ready, if the Dashboard is still open.",
   "backup.download.notice_ready": "The backup file has not been downloaded yet.",
-  "backup.download.notice_failed": "The backup file could not be prepared.",
+  ...BACKUP_FAILURES["en-GB"],
   "backup.download.ready": "The box keeps the file until {time}.",
   "backup.download.delete": "Delete the file",
   "backup.download.delete_question": "Delete the file?",
-  "backup.download.refused.over_limit": "The backup is over 4\u00a0GB, the most you can download.",
-  "backup.download.refused.no_room":
-    "The box does not have enough free space to prepare the backup file.",
   "backup.download.refused.no_room_figures":
     "The box does not have enough free space to prepare the backup file: {needed} needed, {free} free.",
-  "backup.download.refused.no_key":
-    "The file was not prepared because this box holds no backup key.",
-  "backup.download.refused.older_key":
-    "The file was not prepared because the box's backups still use the previous backup key.",
   "backup.download.refused.settings_changed":
     "The file was not prepared because the backup settings changed.",
   "backup.download.refused.box_restarted": "The box restarted before the backup file was ready.",
@@ -6025,6 +6048,7 @@ export const es: Record<StringKey, string> = {
   "permission_sign_in.print": "imprimir los códigos en papel",
   "permission_sign_in.replace": "sustituir los códigos en papel",
   "permission_sign_in.save": "guardar este cambio",
+  "permission_sign_in.end_safe_mode": "elegir qué activar",
   "permission_sign_in.open_page": "abrir esta página",
   "permission_sign_in.keep_tip": "dejarlo de propina",
   "permission_sign_in.refund": "devolver este pago",
@@ -7247,6 +7271,36 @@ export const es: Record<StringKey, string> = {
   "demo_bar.navigation": "Navegación de demostración",
   "demo_bar.dashboard": DASHBOARD_NAMES.es,
   "demo_bar.device": "Dispositivo",
+  "mode.safe.off": "Desactivado en modo seguro.",
+  "mode.safe.message": "Waitron está en modo seguro, sin {off}.",
+  "mode.safe.end": "Elegir qué activar",
+  "mode.safe.failed": "Waitron no ha arrancado",
+  "mode.safe.read_only": "Este servidor no puede vender, por lo que no puedes activar nada.",
+  "mode.safe.again": "Si Waitron no arranca así, vuelve a como está ahora.",
+  "mode.safe.restart":
+    "Waitron se reinicia. Ninguna caja puede vender durante un minuto aproximadamente.",
+  "mode.safe.all":
+    "Waitron se reinicia y el modo seguro termina. Ninguna caja puede vender durante un minuto aproximadamente.",
+  "mode.safe.turn_on": "Activar y reiniciar",
+  "mode.safe.needs_cloud": "Necesitan Waitron Cloud",
+  "mode.safe.start_failed": "Waitron no ha arrancado con {on}.",
+  "mode.safe.stopped": "Waitron se ha detenido poco después de arrancar con {on}.",
+  "mode.safe.uncertain": "El servidor no puede saber cuál lo ha causado.",
+  "mode.safe.return": "Vuelve a estar en modo seguro, sin {off}.",
+  "mode.safe.join": "ni",
+  "mode.safe.and": "y",
+  "mode.safe.label.payments": "Lectores de tarjetas",
+  "mode.safe.label.bookings": "Reservas",
+  "mode.safe.label.orders": "Pedidos en línea",
+  "mode.safe.label.cloud": "Waitron Cloud",
+  "mode.safe.with.payments": "los lectores de tarjetas",
+  "mode.safe.with.bookings": "las reservas",
+  "mode.safe.with.orders": "los pedidos en línea",
+  "mode.safe.with.cloud": "Waitron Cloud",
+  "mode.safe.without.payments": "lectores de tarjetas",
+  "mode.safe.without.bookings": "reservas",
+  "mode.safe.without.orders": "pedidos en línea",
+  "mode.safe.without.cloud": "Waitron Cloud",
   "update.message": "Waitron se ha actualizado.",
   "update.reload": "Recargar",
   "mode.prepare": "Preparación",
@@ -8770,20 +8824,12 @@ export const es: Record<StringKey, string> = {
   "backup.download.leave":
     "El archivo se descargará automáticamente cuando esté listo si el panel sigue abierto.",
   "backup.download.notice_ready": "El archivo de la copia de seguridad aún no se ha descargado.",
-  "backup.download.notice_failed": "No se pudo preparar el archivo de la copia de seguridad.",
+  ...BACKUP_FAILURES["es-ES"],
   "backup.download.ready": "El servidor conserva el archivo hasta las {time}.",
   "backup.download.delete": "Eliminar el archivo",
   "backup.download.delete_question": "¿Eliminar el archivo?",
-  "backup.download.refused.over_limit":
-    "La copia supera los 4\u00a0GB, el máximo que se puede descargar.",
-  "backup.download.refused.no_room":
-    "El servidor no tiene espacio libre suficiente para preparar el archivo de la copia.",
   "backup.download.refused.no_room_figures":
     "El servidor no tiene espacio libre suficiente para preparar el archivo de la copia: necesita {needed} y tiene {free} libres.",
-  "backup.download.refused.no_key":
-    "El archivo no se ha preparado porque este servidor no tiene clave de las copias.",
-  "backup.download.refused.older_key":
-    "El archivo no se ha preparado porque las copias del servidor siguen usando la clave anterior.",
   "backup.download.refused.settings_changed":
     "El archivo no se ha preparado porque han cambiado los ajustes de las copias.",
   "backup.download.refused.box_restarted":

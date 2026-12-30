@@ -3416,9 +3416,11 @@ it("asks the box to restart its server", async () => {
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}, true, 202));
   const api = new DashboardApi("", fetchImpl);
   await api.restartBox();
+  await api.endSafeMode(["bookings"]);
   const calls = fetchImpl.mock.calls as [string, RequestInit][];
   expect(calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
     ["/api/box/restart", "POST", "{}"],
+    ["/api/box/end-safe-mode", "POST", '{"turnOn":["bookings"]}'],
   ]);
 });
 

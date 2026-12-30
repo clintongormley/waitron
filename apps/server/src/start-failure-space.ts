@@ -41,9 +41,10 @@ export async function spaceUsed(
     [words.backups, "note" in read || mounted ? usage.backupsBytes : null],
   ];
   const rows = sizes
-    .filter((row): row is [string, number] => row[1] != null)
+    .filter((row): row is [string, number] => row[1] != null && row[1] > 0)
     .sort((a, b) => b[1] - a[1])
     .map(([label, bytes]) => `<dt>${escapeHtml(label)}</dt><dd>${formatBytes(bytes, locale)}</dd>`)
     .join("");
+  if (!rows) return "";
   return `<h2>${escapeHtml(words.uses)}</h2><dl class="sizes">${rows}</dl>`;
 }

@@ -74,6 +74,7 @@ export class EmailSettingsPanel extends LitElement {
       }
     `,
   ];
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canConfigureDailyReport = false;
   @property() intent?: "demo" | "prepare" | "live";
@@ -193,15 +194,17 @@ export class EmailSettingsPanel extends LitElement {
           ? "email.settings.captured"
           : view?.settings
             ? "email.settings.invalid_sender"
-            : view?.paidCloudEmail
-              ? undefined
-              : "email.settings.unavailable";
+            : this.safeMode
+              ? "mode.safe.off"
+              : view?.paidCloudEmail
+                ? undefined
+                : "email.settings.unavailable";
     return html`<section class="card" aria-labelledby="email-settings-heading">
       <h2 id="email-settings-heading">${t("email.settings.heading")}</h2>
       ${
         view
           ? html`<div class="summary" data-test="summary">
-              ${this.modeKnown && emailSummary ? html`<p>${t(emailSummary)}</p>` : nothing}
+              ${this.modeKnown && emailSummary ? html`<p>${emailSummary === "mode.safe.off" ? "Waitron Cloud · " : nothing}<span>${t(emailSummary)}</span></p>` : nothing}
               ${this.intent === "prepare" && view.editable && !view.settings ? html`<p>${t("email.settings.prepare_save")}</p>` : nothing}
               ${
                 view.settings

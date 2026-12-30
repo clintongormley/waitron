@@ -226,4 +226,8 @@ export { assertUsableAdminRemains, hasDashboardEnrollment } from "./admin-anchor
 
 export { resealTwoStepSecrets } from "./reseal.js";
 
-export { checkLockedCopyLogin, checkPasswordInCopy } from "./locked-copy-login.js";
+export {
+  checkAdministratorInCopy,
+  checkLockedCopyLogin,
+  checkPasswordInCopy,
+} from "./locked-copy-login.js";

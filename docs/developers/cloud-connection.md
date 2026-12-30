@@ -98,7 +98,10 @@ reported separately from an unreadable saved Cloud connection.
 
 ## Refresh or stop Cloud access
 
-After you connect, the primary server checks Cloud once a minute. The server obtains a signed
+While safe mode holds Cloud off, the primary box sends a separate renewal once a minute to check for a takeover.
+It does not save that lease or change the pending request.
+
+In normal operation, the connected primary server checks Cloud once a minute. The server obtains a signed
 one-hour access lease and renews it with ten minutes left. Every request also uses
 the installation private key; copying a lease does not grant access. Background work
 never extends your management login. Choose **Refresh status** to check immediately.

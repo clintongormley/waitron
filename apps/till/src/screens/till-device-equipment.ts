@@ -212,6 +212,7 @@ export class TillDeviceEquipment {
           (notice) =>
             (notice.owner === "box" &&
               (notice.code === "storage.disk_full" || notice.code === "storage.space_low")) ||
+            (notice.owner === "box-mode" && notice.code === "box.safe_mode") ||
             (notice.owner === "box-cloud" && notice.code === "venue.sells_elsewhere") ||
             (notice.owner === "office-invoices" && notice.code === "invoice_delivery.office_print"),
         ),

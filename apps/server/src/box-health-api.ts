@@ -52,6 +52,7 @@ export interface BoxHealthApiDeps {
   freeSpace: (personId: string) => Promise<FreedSpace>;
   /** Stops this server process; Docker starts it again. */
   restart: () => void;
+  endSafeMode?: (turnOn: unknown) => Promise<void>;
   /** With a correction and a seat that records a step, mounts `POST /api/box/clock-challenge`,
    * `POST /api/box/clock-set` and `POST /api/box/clock-confirm`. */
   clockSet: {
@@ -202,16 +203,26 @@ export function mountBoxHealthApi(app: Hono, deps: BoxHealthApiDeps, log: Logger
     }),
   );
   const restartRun = createErrorBoundary(STATUS, "box-restart.failed");
-  app.post("/api/box/restart", (c) =>
+  const requestRestart = (c: Context, endSafeMode?: BoxHealthApiDeps["endSafeMode"]) =>
     restartRun(c, log, async () => {
       const outgoing = outgoingOf(c);
       if (outgoing === undefined) throw new Error("Missing response lifecycle");
-      const personId = await authorizeOnAnyDisk(deps.db, c, "system.manage");
+      const personId = await authorizeOnAnyDisk(
+        deps.db,
+        c,
+        endSafeMode ? "node.manage" : "system.manage",
+      );
+      if (endSafeMode) {
+        const body = await readRawJsonBody<{ turnOn?: unknown }>(c);
+        await endSafeMode(body?.turnOn);
+      }
       log("info", "box.restart_requested", { personId });
       restartAfterResponse(outgoing, deps.restart, log);
       return c.json({}, 202);
-    }),
-  );
+    });
+  app.post("/api/box/restart", (c) => requestRestart(c));
+  const { endSafeMode } = deps;
+  if (endSafeMode) app.post("/api/box/end-safe-mode", (c) => requestRestart(c, endSafeMode));
   const settingsRun = createErrorBoundary(STATUS, "upgrade-settings.failed");
   app.get("/api/box/upgrade-settings", (c) =>
     settingsRun(c, log, async () => {

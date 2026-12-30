@@ -825,7 +825,7 @@ sudo bash waitron.sh install <branch-or-ref>
 ```
 
 The image it builds is not a release, so a box set to production refuses to start
-(`server.unreleased_build`, "This version of Waitron does not work on this box"); try branches on a preproduction box.
+(`server.unreleased_build`, "Waitron is not installed correctly on this box"); try branches on a preproduction box.
 
 It tags the image after the ref (`waitron:<ref>`, with unsafe characters dashed and the name capped
 to a valid length). The app, print agent and tunnel image tags go into `.env`, so the box stays on
@@ -892,9 +892,11 @@ and choose **Restart the box** separately when service can pause. **Waiting for 
 has not taken effect yet. Tills reconnect; check and resend any kitchen send interrupted by the restart.
 Bookings stay saved while the module is off. The other optional module switches remain unavailable.
 
-After repeated failed starts with no known cause, the main box’s recovery page offers **Start without bookings**
-when Bookings is on. Use the secure address and an active administrator's password, then choose
-**Switch Bookings off and start again**, or **Stop** to leave it unchanged. An administrator without a password cannot use this recovery action.
+After repeated failed starts with no known cause, open the main box’s secure address.
+If it offers **Start in safe mode**, choose it, enter an administrator’s email and password or the master key and confirm.
+You can take cash, but connected card readers, bookings, online orders and Waitron Cloud services
+are off. In the Dashboard, select **Choose what to turn on** as an administrator. Select the parts
+to try, then **Turn on and restart**. If the start fails, Waitron tries the previous settings once.
 
 ## Resetting a box
 

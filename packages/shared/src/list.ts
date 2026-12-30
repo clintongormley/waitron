@@ -5,6 +5,15 @@ const formats = {
   disjunction: new Map<string, Intl.ListFormat>(),
 };
 
+export const safeModeParts = ["payments", "bookings", "orders", "cloud"] as const;
+export type SafeModePart = (typeof safeModeParts)[number];
+
+export function partList(items: readonly string[], joiner: string): string {
+  return items.length < 2
+    ? items.join("")
+    : items.slice(0, -1).join(", ") + " " + joiner + " " + items.at(-1);
+}
+
 export function conjunctionList(items: readonly string[], locale: string): string {
   return formatList(items, locale, "conjunction");
 }

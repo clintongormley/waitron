@@ -1,3 +1,4 @@
+import { liveCopy } from "./live-copy.js";
 import { saveBackupConfirmation } from "./backup-confirmation.js";
 import type { LiveEvents } from "./live-api.js";
 import { publishState } from "./live-publish.js";
@@ -468,23 +469,6 @@ export class StreamHost {
     await this.#start();
   }
 
-  #cloudTimeFile(): string {
-    return join(this.#deps.stateDir, STREAM_DIR, "cloud-upload.json");
-  }
-
-  async #savedCloudTime(place: string): Promise<string | undefined> {
-    try {
-      const saved = JSON.parse(await readFile(this.#cloudTimeFile(), "utf8")) as {
-        place: string;
-        at: string;
-      };
-      if (saved.place === place && new Date(saved.at).toISOString() === saved.at) return saved.at;
-    } catch {
-      // A missing or unreadable display time must never prevent copying.
-    }
-    return undefined;
-  }
-
   async #start(freshCloud = false, retry = false, grant?: StreamSettings): Promise<void> {
     const reloadCount = this.#reloadCount;
     if (this.#stopped || this.#supervisor !== undefined) return;
@@ -510,7 +494,7 @@ export class StreamHost {
         cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc);
       const venue = cloud && (await readCloudVenueId(db));
       const place = venue ? JSON.stringify([this.#deps.nodeId, venue]) : undefined;
-      const saved = place && (await this.#savedCloudTime(place));
+      const saved = venue && (await liveCopy(this.#deps.stateDir, this.#deps.nodeId, venue).read());
       if (this.#stopped || this.#reloadCount !== reloadCount) return;
       if (saved && this.#lastCopy?.place !== place) this.#lastCopy = { place, at: saved };
       this.#cloudSince = cloud ? this.#deps.now().toISOString() : undefined;
@@ -578,7 +562,24 @@ export class StreamHost {
       if (superseded()) return;
       const launch = async (bucket: BucketConfig, streamId: string, cloud: boolean) => {
         const venueDbPath = join(this.#deps.venueDir, VENUE_FILE);
+        const copy = liveCopy(
+          this.#deps.stateDir,
+          this.#deps.nodeId,
+          streamId,
+          cloud ? undefined : bucket,
+        );
+        const onLiveCopy = this.#pipe
+          ? undefined
+          : (at: string) => {
+              this.#retiring = this.#retiring
+                .then(() => copy.save(at))
+                .catch((error: unknown) =>
+                  log("warn", "stream.copy_time_unsaved", { errorCode: codeOf(error) }),
+                );
+              return this.#retiring;
+            };
         const supervisor = new StreamSupervisor({
+          onLiveCopy,
           toSpare: this.#pipe !== undefined,
           prepareShutdownSync: true,
           litestreamBin: this.#deps.litestreamBin,
@@ -611,7 +612,12 @@ export class StreamHost {
           onCommit: (listener) => db.onCommit(listener),
           sentPointers: this.#sentPointers,
           onStateChange: () => this.#publish(),
-          onConfirmedUpload: (at) => saveBackupConfirmation(this.#deps.stateDir, at, log),
+          onConfirmedUpload: async (at) => {
+            await Promise.all([
+              onLiveCopy?.(at),
+              saveBackupConfirmation(this.#deps.stateDir, at, log),
+            ]);
+          },
         });
         this.#notStarted = undefined;
         this.#supervisor = supervisor;
@@ -811,14 +817,6 @@ export class StreamHost {
     const pipe = this.#pipe;
     const at = supervisor?.status().lastConfirmedUploadAt;
     if (at) this.#lastCopy = { place: this.#place, at };
-    if (at && this.copyingToCloud() && this.#place) {
-      const save = writeFileDurable(
-        this.#cloudTimeFile(),
-        JSON.stringify(this.#lastCopy),
-        0o600,
-      ).catch(() => this.#deps.log("warn", "stream.cloud_time_unsaved", {}));
-      this.#retiring = Promise.all([this.#retiring, save]).then(() => undefined);
-    }
     this.#cloudRetry?.cancel();
     if (this.#reloading && !this.#stopped && this.copyingToCloud()) {
       this.#cloudSince = this.#deps.now().toISOString();

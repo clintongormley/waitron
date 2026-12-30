@@ -30,7 +30,7 @@ export const initialOwnerStrings = {
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
     unsentMany: "{count} invoice records on this box have not been sent to the tax agency.",
     salesWarning: "Sales made after the last backup may be lost.",
-    withoutBackup: "Only if there is no backup. All data will be lost.",
+    withoutBackup: "Only if there is no backup. The restaurant starts without its data.",
     setupAgain: "Set up again",
     anotherBox: "Is this the main box or a spare?",
     tookOver: "Box {id} was set up to replace this one",
@@ -141,7 +141,7 @@ export const initialOwnerStrings = {
     unsentMany:
       "En este servidor hay {count} registros de facturación que no se han enviado a la Agencia Tributaria.",
     salesWarning: "Las ventas posteriores a la última copia de seguridad se pueden perder.",
-    withoutBackup: "Solo si no hay copia de seguridad. Se perderán todos los datos.",
+    withoutBackup: "Solo si no hay copia de seguridad. El restaurante empieza sin sus datos.",
     setupAgain: "Configurar de nuevo",
     anotherBox: "¿Es este el servidor principal o uno de reserva?",
     tookOver: "El servidor {id} se configuró para sustituir a este",
@@ -255,7 +255,8 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   unsentMany:
     "En aquest servidor hi ha {count} registres de facturació que no s’han enviat a l’Agència Tributària.",
   salesWarning: "Es poden perdre les vendes posteriors a l’última còpia de seguretat.",
-  withoutBackup: "Només si no hi ha cap còpia de seguretat. Es perdran totes les dades.",
+  withoutBackup:
+    "Només si no hi ha cap còpia de seguretat. El restaurant comença sense les seves dades.",
   setupAgain: "Torna a configurar",
   anotherBox: "Aquest servidor és el principal o un de reserva?",
   tookOver: "El servidor {id} es va configurar per substituir aquest",
@@ -338,6 +339,8 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
 };
 
 export const initialOwnerValencia = {
+  withoutBackup:
+    "Només si no hi ha cap còpia de seguretat. El restaurant comença sense les seues dades.",
   settingsNeedKey:
     "Necessites la clau mestra. Està en la primera pàgina del paquet de recuperació.",
   settingsUnusable:
@@ -439,7 +442,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   unsentMany:
     "Neste servidor hai {count} rexistros de facturación que non se enviaron á Axencia Tributaria.",
   salesWarning: "Pódense perder as vendas posteriores á última copia de seguridade.",
-  withoutBackup: "Só se non hai copia de seguridade. Perderanse todos os datos.",
+  withoutBackup: "Só se non hai copia de seguridade. O restaurante empeza sen os seus datos.",
   setupAgain: "Configurar de novo",
   anotherBox: "É este o servidor principal ou un de reserva?",
   tookOver: "O servidor {id} configurouse para substituír este",
@@ -561,7 +564,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   unsentMany:
     "Waitron zerbitzari honetan, {count} fakturazio-erregistro ez zaizkio bidali Zerga Agentziari.",
   salesWarning: "Baliteke azken segurtasun-kopiaren ondorengo salmentak galtzea.",
-  withoutBackup: "Segurtasun-kopiarik ez badago soilik. Datu guztiak galduko dira.",
+  withoutBackup: "Segurtasun-kopiarik ez badago bakarrik. Jatetxea bere daturik gabe hasten da.",
   setupAgain: "Konfiguratu berriro",
   anotherBox: "Hau zerbitzari nagusia da ala ordezkoa?",
   tookOver: "{id} zerbitzaria hau ordezkatzeko konfiguratu zen",

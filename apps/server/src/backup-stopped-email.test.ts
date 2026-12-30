@@ -69,7 +69,7 @@ let quiet: boolean;
 let nodeId: string;
 let installedAt: Date | null;
 
-async function start(): Promise<void> {
+async function start(safeMode = false): Promise<void> {
   elapsed = 0;
   openFailed = false;
   outcomes = { failed: new Map() };
@@ -132,6 +132,7 @@ async function start(): Promise<void> {
       if (event === "box_email.check_failed") throw new Error(JSON.stringify(fields) + level);
     },
     backupReads: {
+      safeMode,
       monotonicMs: () => elapsed,
       nodeId,
       readInstallationStart: async () => installedAt,
@@ -334,6 +335,31 @@ describe("when a backup has stopped", () => {
     expect(subjects()).toEqual([STOPPED, BACK]);
     expect(sent[1]!.text).toBe(
       `Working again: Off-box storage, last good backup 26 Dec 2026.${LINK}`,
+    );
+  });
+
+  it("keeps a Cloud failure and its waiting email while safe mode pauses backups", async () => {
+    ids = ["cloud", "bucket"];
+    mailUp = false;
+    await run({ cloud: "fails" });
+    await on(3 * DAY);
+    const saved = async () => (await readSettings(suite.db, BACKUP_WATCH)).doc.places.cloud;
+    const before = await saved();
+    expect(before?.told).toHaveLength(1);
+    await start(true);
+    await run({ bucket: "ok" });
+    expect.soft(await saved()).toEqual(before);
+    expect((await rows()).some((row) => row.finishedAt === null)).toBe(true);
+  });
+
+  it("in safe mode emails only about the restaurant's own storage", async () => {
+    ids = ["bucket", "cloud"];
+    await start(true);
+    await run({ bucket: "fails", cloud: "fails" });
+    await on(3 * DAY);
+    expect(subjects()).toEqual([STOPPED]);
+    expect(sent[0]!.text).toBe(
+      `Not working:\n\nOff-box storage: failing since at least 21 Dec 2026.${LINK}`,
     );
   });
 

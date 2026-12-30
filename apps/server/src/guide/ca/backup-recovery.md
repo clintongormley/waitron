@@ -57,11 +57,11 @@ dades antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell p
 
 Si la pàgina ofereix **Restaura la configuració**, conserves la carta, les factures i totes les vendes, fins i tot les posteriors a l’última còpia de seguretat. Introdueix la clau mestra del paquet de recuperació amb què es va protegir la configuració. Comprova que cap altre servidor registra vendes d’aquest restaurant, marca la casella i tria **Restaura la configuració**.
 
-Si Waitron no s’ha iniciat i veus **Obre la configuració**, tria aquesta opció per veure les dues opcions de recuperació. Si et demana la contrasenya d’administrador, introdueix-la. **Enrere** torna a la pàgina anterior sense moure cap fitxer.
+Si Waitron no s’ha iniciat i veus **Obre la configuració**, tria aquesta opció per veure les dues opcions de recuperació. Si t’ho demana, introdueix el correu i la contrasenya d’un administrador o la clau mestra. **Enrere** torna a la pàgina anterior sense moure cap fitxer.
 
 Si la pàgina ofereix **Recupera una còpia de seguretat** i **Torna a configurar**, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
-Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor està configurat per practicar però conté vendes reals, o a l’inrevés, introdueix la contrasenya d’un administrador. Si la pàgina indica que s’ha interromput la configuració inicial o que Waitron no pot obrir les dades del restaurant, no necessites contrasenya. Si tries **Recupera una còpia de seguretat**, veuràs les opcions de recuperació quan es reiniciï el servidor. Si hi ha un altre servidor amb Waitron en marxa, tria **Afegeix aquest servidor com a reserva** per obrir la pàgina d’incorporació després del reinici. Tria **Configura aquest com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
+Totes dues opcions aparten els fitxers anteriors al servidor. Si el servidor està configurat per practicar però conté vendes reals, o a l’inrevés, introdueix el correu i la contrasenya d’un administrador o la clau mestra. Si la pàgina indica que s’ha interromput la configuració inicial o que Waitron no pot obrir les dades del restaurant, no necessites contrasenya. Si tries **Recupera una còpia de seguretat**, veuràs les opcions de recuperació quan es reiniciï el servidor. Si hi ha un altre servidor amb Waitron en marxa, tria **Afegeix aquest servidor com a reserva** per obrir la pàgina d’incorporació després del reinici. Tria **Configura aquest com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 
 Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Atura la configuració**, tria **Cancel·la** perquè l’altra persona pugui continuar. Si l’atures, s’acaba la seva configuració i el servidor es reinicia. Tria **Torna a connectar** quan arrenqui.
 
@@ -69,7 +69,7 @@ Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. 
 
 Si la pàgina diu **La nova configuració d’aquest servidor no ha acabat**,
 tria **Recupera una còpia de seguretat**. Tria **Torna a configurar** només si no tens cap còpia.
-Introdueix la contrasenya d’administrador de la configuració que no va acabar. **Atura** et torna
+Introdueix el correu i la contrasenya de l’administrador que va iniciar la configuració. **Atura** et torna
 a les dues opcions sense canviar els fitxers.
 
 Quan confirmes qualsevol de les dues opcions, el servidor mou els fitxers sense canvis a una carpeta

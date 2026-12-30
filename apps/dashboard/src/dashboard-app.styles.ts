@@ -1,7 +1,11 @@
 import { css } from "lit";
-import { popupSurfaceStyles } from "@waitron/ui";
+import { pageTitleStyles, popupSurfaceStyles } from "@waitron/ui";
 
 export const dashboardAppStyles = css`
+  ${pageTitleStyles}
+  h1 {
+    margin-top: 0;
+  }
   :host {
     display: block;
     height: 100%;

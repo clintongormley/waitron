@@ -94,7 +94,7 @@ export async function chooseStartAgainLeftovers(input: {
   /** The vault key variables the real environment sets non-empty; the Move's ring copy holds them. */
   environmentKeys: Readonly<Record<string, string>>;
   io?: SetAsideIo;
-  verify?: (password: string, stored: string) => Promise<boolean>;
+  verify?: (password: string, stored: string, email: string) => Promise<boolean>;
 }): Promise<{ choice: "keep" } | { choice: "move"; setAside: { state: string; venue: string } }> {
   const roots = await canonicalFirstSetupRoots(input.roots);
   const verify = input.verify ?? verifyPassword;
@@ -107,7 +107,7 @@ export async function chooseStartAgainLeftovers(input: {
     const hold = await lockVenueDatabase(roots.venueDir);
     try {
       const finish = await beginStartAgainGuess(roots.stateDir, survey.attemptId, input.now());
-      if (!(await verify(input.password, state.ownerVerifier))) {
+      if (!(await verify(input.password, state.ownerVerifier, state.frozen.request.admin.email))) {
         await finish("invalid");
         throw new AppError("setup.owner_required", {});
       }

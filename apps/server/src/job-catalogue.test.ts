@@ -14,6 +14,7 @@ describe("job catalogue", () => {
       "cloud.error_reports",
       "cloud.problem_reports",
       "cloud.suggestions",
+      "cloud.takeover",
       "collection.release",
       "customer.search",
       "demo.printer",

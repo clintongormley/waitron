@@ -1166,6 +1166,45 @@ describe("the staff notice strip on a signed-in till or handheld", () => {
     expect(el.shadowRoot!.querySelector("till-shell")).not.toBeNull();
   });
 
+  it.each([true, false])("names what is off in safe mode (at PIN %s)", async (pin) => {
+    const notice: StaffNotice = {
+      owner: "box-mode",
+      key: "box.safe_mode",
+      code: "box.safe_mode",
+      severity: "warning",
+      params: { parts: "payments,bookings,orders,cloud" },
+    };
+    const getDeviceEquipment = vi.fn().mockResolvedValue(withNotices([notice]));
+    const { el } = pin
+      ? await mountAtPin(getDeviceEquipment)
+      : await mountEquipmentApp({ getDeviceEquipment });
+    if (pin) await poll(el);
+    else await signIn(el);
+    const line = () =>
+      pin
+        ? el
+            .shadowRoot!.querySelector("till-lock-screen")
+            ?.shadowRoot?.querySelector("[data-notice-tone]")
+        : strip(el).drawn;
+    await vi.waitFor(() =>
+      expect(line()?.textContent?.replace(/\s+/g, " ").trim()).toContain(
+        "Safe mode · No card readers, bookings or online orders",
+      ),
+    );
+    expect(line()!.querySelector("wt-button")).toBeNull();
+    for (const [parts, message] of [
+      ["bookings,orders,cloud", "No bookings or online orders"],
+      ["cloud", "No Waitron Cloud"],
+    ] as const) {
+      getDeviceEquipment.mockResolvedValue(withNotices([{ ...notice, params: { parts } }]));
+      await poll(el);
+      await vi.waitFor(() => expect(line()?.textContent).toContain(message));
+    }
+    getDeviceEquipment.mockResolvedValue(withNotices([]));
+    await poll(el);
+    expect(line()).toBeNull();
+  });
+
   it("shows a till's red notice under its top bar", async () => {
     const { el } = await mountEquipmentApp({
       getDeviceIdentity: vi.fn().mockResolvedValue(TILL_IDENTITY),

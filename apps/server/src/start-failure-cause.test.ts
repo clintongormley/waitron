@@ -18,8 +18,14 @@ const UNUSABLE = "This box cannot be used.";
 const UNKNOWN: Shown = [["Waitron did not start"], true];
 const DISK: Shown = [["The box's disk is full", UNUSABLE], false];
 const SETTINGS: Shown = [[...UNKNOWN[0], "This box's settings are damaged or missing."], true];
-const VERSION: Shown = [["This version of Waitron does not work on this box", UNUSABLE], false];
-const UPDATE: Shown = [[VERSION[0][0]!, "The restaurant's data is still on this box."], false];
+const VERSION: Shown = [
+  [
+    "This version of Waitron does not work on this box",
+    "The restaurant's data is still on this box.",
+  ],
+  false,
+];
+const INSTALL: Shown = [["Waitron is not installed correctly on this box", UNUSABLE], false];
 const INVOICES: Shown = [
   ["Waitron stopped to protect this restaurant's invoices", UNUSABLE],
   false,
@@ -52,13 +58,13 @@ const EXPECTED: Record<string, Shown> = {
   "provisioning.database_ahead": VERSION,
   "provisioning.schema_mismatch": VERSION,
   "migrations.set_missing": VERSION,
-  "sif.producer_unset": VERSION,
-  "sif.producer_invalid": VERSION,
-  "sif.producer_changed": VERSION,
-  "software_producer.invalid": VERSION,
-  "server.unreleased_build": VERSION,
-  "migrations.apply_failed": UPDATE,
-  "migrations.incomplete": UPDATE,
+  "sif.producer_unset": INSTALL,
+  "sif.producer_invalid": INSTALL,
+  "sif.producer_changed": INSTALL,
+  "software_producer.invalid": INSTALL,
+  "server.unreleased_build": INSTALL,
+  "migrations.apply_failed": VERSION,
+  "migrations.incomplete": VERSION,
   "append_only.triggers_changed": INVOICES,
   "deployment.environment_mismatch": [["This box cannot use this restaurant's data"], false],
   "setup.start_again_files_found": [
@@ -183,7 +189,8 @@ const SENT = "A report has been sent to Waitron.";
 it.each([
   [null, [...UNKNOWN[0], SENT]],
   ["storage.disk_full", [DISK[0][0], `${UNUSABLE} ${SENT}`]],
-  ["migrations.incomplete", [UPDATE[0][0], SENT, UPDATE[0][1]]],
+  ["migrations.incomplete", [VERSION[0][0], SENT, VERSION[0][1]]],
+  ["sif.producer_changed", [INSTALL[0][0], `${UNUSABLE} ${SENT}`]],
   [
     "provisioning.database_holder_stalled",
     [...EXPECTED["provisioning.database_holder_stalled"]![0], SENT],
@@ -204,8 +211,16 @@ it("waits for another version only for a cause that a start of the running one c
     Object.keys(START_FAILURE_CAUSES).filter((lastErrorCode) =>
       waitsForAnotherVersion({ ...FRESH, lastErrorCode, ...(version && { version }) }),
     );
-  const versionPage = Object.keys(EXPECTED).filter((code) => EXPECTED[code] === VERSION);
-  expect(versionPage).toHaveLength(8);
-  expect(waiting("1.2.2").sort()).toEqual([...versionPage, "migrations.incomplete"].sort());
+  expect(waiting("1.2.2").sort()).toEqual([
+    "migrations.incomplete",
+    "migrations.set_missing",
+    "provisioning.database_ahead",
+    "provisioning.schema_mismatch",
+    "server.unreleased_build",
+    "sif.producer_changed",
+    "sif.producer_invalid",
+    "sif.producer_unset",
+    "software_producer.invalid",
+  ]);
   expect([waiting("1.2.1"), waiting()]).toEqual([[], []]);
 });

@@ -13,7 +13,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { nodes, openVenueDatabase } from "@waitron/db";
 import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { openGoLiveSwap, readGoLiveSwap } from "@waitron/provisioning";
-import { PASSWORD } from "../test/first-fiscal.js";
+import { PASSWORD, request } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
 import type { BuiltLive } from "./go-live-build.js";
@@ -22,6 +22,7 @@ import type { EntryDeps } from "./node-entry-deps.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
 import * as box from "./testing/go-live-box.js";
 import { diskHost, sell } from "./testing/go-live.js";
+import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
@@ -138,7 +139,7 @@ async function failedLive() {
   return { ask, restarted };
 }
 const BACK = "https://box.test/recovery-api/go-live/back";
-const right = { body: { choice: "move", password: PASSWORD } };
+const right = { body: { choice: "move", email: request.admin.email, password: PASSWORD } };
 const CAUSE = 'action="/recovery-api/retry';
 const OWN_ADDRESS = 'history.replaceState(null, "", "/")';
 /** The value of the control that takes the focus. */
@@ -345,6 +346,16 @@ it("starts and sells with no swap, though its folder cannot be written", LONG, a
   }
 });
 
+it("checks the master key of Preparation before going back", LONG, async () => {
+  await boxAs("saved");
+  const { ask } = await failedLive();
+  const practice = await openVenueDatabase(at(join(ASIDE, "venue")));
+  const { secret } = await mintMasterKey(practice.venue).finally(() => practice.close());
+  const back = (masterKey: string) => ask(BACK, { body: { choice: "move", masterKey } });
+  expect((await back(WRONG_MASTER_KEY)).status).toBe(403);
+  expect((await back(secret)).status).toBe(200);
+});
+
 it("offers the way back only for a live restaurant that never sold", LONG, async () => {
   await boxAs("saved");
   const { ask, restarted } = await failedLive();
@@ -374,10 +385,16 @@ it("offers the way back only for a live restaurant that never sold", LONG, async
   expect(/<button[^>]* value="([^"]*)"/.exec(opened)?.[1]).toBe("keep");
   expect(focused((await ask(home)).html)).toBeUndefined();
 
-  const wrong = { body: { choice: "move", password: "not hers" } };
+  expect(opened).toContain('name="email"');
+  expect((await ask(form + "&key")).html).toContain('name="masterKey"');
+  expect((await ask(BACK, { body: { choice: "move", password: PASSWORD } })).status).toBe(400);
+  expect((await ask(BACK, { body: { ...right.body, email: "other@example.test" } })).status).toBe(
+    403,
+  );
+  const wrong = { body: { ...right.body, password: "not hers" } };
   const { status, html } = await ask(BACK, wrong);
   expect(status).toBe(403);
-  expect(html).toContain("This is not an administrator&#39;s password.");
+  expect(html).toContain("That email and password are not an administrator&#39;s.");
   expect(html).toContain("<h1>Go back to Preparation</h1>");
   expect(html.match(/ autofocus/g)).toHaveLength(1);
   expect(html).toMatch(/<input[^>]* autofocus/);

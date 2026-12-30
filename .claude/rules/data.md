@@ -79,24 +79,26 @@ are relative to this file.
   [Limits](../../docs/developers/conventions-ui.md#a-devices-profile-and-the-signed-in-person-must-both-allow-what-the-device-does).
 - **The unauthenticated recovery page's title, lines and buttons are fixed, chosen by the error code
   from one table (`apps/server/src/start-failure-cause.ts`), with the way to a spare or another box
-  where the box's own closed files allow it (`apps/server/src/start-failure-box.ts`); after a Start again
+  where the box's own closed files allow it (`apps/server/src/start-failure-box.ts`); a broken version's lines also depend on which box it is and, on a main box, on the host's upgrade settings and status (`apps/server/src/start-failure-install.ts`); after a Start again
   Move, the restart page takes their place. The report names the set-aside folder until the process
-  stops. Each way out opens a page of its own. The page shows no error code, failure time, free space,
-  trigger name or log line. Those are in the English text file its **Report a problem** saves without
-  sign-in (`apps/server/src/start-failure-report.ts`), whose log
+  stops. Each way out opens a page of its own. **Technical details** opens the code, failure time, free space,
+  trigger names and masked log without sign-in, including on the box's own screen. Other devices
+  also offer **Download details** (owner, 2026-12-29, A2594). The shared report's
+  (`apps/server/src/start-failure-report.ts`) log
   tail is written through `redactSecrets` and the personal-data mask (except the frozen-process
   watchdog's own line, which goes through neither)** (owner decision 2026-09-26;
   the partial personal-data mask, 2026-10-26). `redactSecrets` masks only a
   password in a URL; the report also masks most text shaped like `name@domain.ending` (not percent-encoded) and the set values of the variables the environment inventory
   marks secret, from the environment and the box files that own them, including a value a file
   held when the page was built or for an earlier report (`apps/server/src/recovery-secrets.ts`). In place of
-  the log it says that the log is hidden when a box file exists but cannot be read, or
+  the log it says that the log is hidden when a box file exists but cannot be read,
+  when a configured box has missing or invalid credential keys, or
   when a set secret is shorter than eight characters.
   A secret outside that inventory, one the box never loaded as a variable or wrote in a file that
   does not own it, a value replaced before the page was built, or a spelling other than raw,
   JSON-escaped once or twice, or URL-encoded still relies on the convention that no code's params and no logged
   message carry a secret. The page's
-  password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch`, the failed-start Bookings-Off action, an unfinished restore's
+  password forms, for `setup.start_again_files_found`, `deployment.environment_mismatch`, **Start in safe mode**, **Save a backup**, an unfinished restore's
   **Discard this recovery** and **Go back to Preparation**, take
   the administrator password over HTTPS only. For damaged data or settings, **Open setup** uses the
   same form, omitting the password only when the administrators cannot be read. The first two's Move choices, the last two and **Reset this
@@ -115,7 +117,7 @@ are relative to this file.
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
   the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
   for each cause's page, "shows its own page for" in `apps/server/src/start-failure-cause.test.ts`; for the
-  way to another box, "the lines and the ways out" in `apps/server/src/start-failure-box.test.ts`; for the five
+  way to another box, "the lines and the ways out" in `apps/server/src/start-failure-box.test.ts`; for when the repaired version installs, "says when the repaired one installs" there; for the five
   minutes, "ignores probes" in `apps/server/src/recovery-surface.test.ts`;
   for the wait for another version, "tries again %i times on 1.2.2" there, and "on a box that shows
   the page" and "a box that stopped itself over altered invoice protections" in

@@ -21,6 +21,7 @@ export const GUIDE_PAGES = [
   "box-status",
   "fiscal-filing",
   "backup-recovery",
+  "another-box",
   "backups",
   "time-zone",
   "opening-hours",

@@ -1,3 +1,4 @@
+import { liveCopy } from "./live-copy.js";
 import { savedBackupConfirmation } from "./backup-confirmation.js";
 import { StreamAccessRefused } from "./cloud-stream.js";
 import { randomUUID } from "node:crypto";
@@ -172,6 +173,25 @@ describe("the live copy's wiring", () => {
 
   afterAll(async () => {
     if (stateDir !== undefined) await rm(stateDir, { recursive: true, force: true });
+  });
+
+  it("keeps the upgrade confirmation when a regular check reports an earlier copy", async () => {
+    const dir = await mkdtemp(join(stateDir!, "upgrade-"));
+    await mkdir(join(dir, STREAM_DIR));
+    const copy = liveCopy(dir, NODE_ID, "venue");
+    const upgrade = "2026-01-02T10:00:00.000Z";
+    const earlier = "2026-01-02T09:59:00.000Z";
+    await copy.save(upgrade);
+    await copy.save(earlier);
+    expect(await copy.read()).toBe(upgrade);
+
+    await copy.save("2099-01-02T10:00:00.000Z");
+    await copy.save(earlier);
+    expect(await copy.read()).toBe(earlier);
+
+    const other = liveCopy(dir, NODE_ID, "other");
+    await other.save("2026-01-02T09:58:00.000Z");
+    expect(await other.read()).toBe("2026-01-02T09:58:00.000Z");
   });
 
   describe("evidence from the backup pointer", () => {
@@ -921,6 +941,11 @@ describe("the live copy's wiring", () => {
             { timeout: 10000 },
           );
           copiedAt = (rt.status() as StreamStatus).lastConfirmedUploadAt;
+          await vi.waitFor(async () =>
+            expect(
+              JSON.parse(await readFile(join(stateDir!, STREAM_DIR, "cloud-upload.json"), "utf8")),
+            ).toEqual({ place: [NODE_ID, streamId, "cloud"], at: copiedAt }),
+          );
           expect(await savedBackupConfirmation(stateDir!)).toBeNull();
         } finally {
           await rt.stop();
@@ -1001,6 +1026,12 @@ describe("the live copy's wiring", () => {
           await vi.waitFor(() => expect(rt.status().state).toBe("streaming"), { timeout: 10000 });
           const start = Date.now();
           expect(await rt.checkCloudUpload(signal)).toBe(true);
+          expect(
+            JSON.parse(await readFile(join(stateDir!, STREAM_DIR, "cloud-upload.json"), "utf8")),
+          ).toEqual({
+            place: [NODE_ID, "cloud-venue", "cloud"],
+            at: await savedBackupConfirmation(stateDir!),
+          });
           expect(Date.parse((await savedBackupConfirmation(stateDir!))!)).toBeGreaterThanOrEqual(
             start,
           );
@@ -1610,6 +1641,22 @@ describe("the live copy's wiring", () => {
               { timeout: 10_000 },
             );
             const { lastConfirmedUploadAt: copiedAt } = rt.status() as StreamStatus;
+            await vi.waitFor(async () =>
+              expect(
+                JSON.parse(await readFile(join(stateDir!, STREAM_DIR, "live-copy.json"), "utf8")),
+              ).toEqual({
+                place: [
+                  NODE_ID,
+                  "c0000000-0000-4000-8000-000000000002",
+                  "storage",
+                  null,
+                  SETTINGS.region,
+                  SETTINGS.bucket,
+                  SETTINGS.prefix,
+                ],
+                at: copiedAt,
+              }),
+            );
             sealed = "failed";
             await rt.reload(() =>
               withTransaction(db, (tx) => writeStreamSettings(tx, RING, bucket, null)),

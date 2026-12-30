@@ -276,6 +276,7 @@ function staleDestinationAlert(d: DestinationStatus): OngoingAlert {
  * and failed are both reported.
  */
 export function backupAlertSource(deps: {
+  safeMode?: boolean;
   listStatus: () => Promise<BackupStatus>;
   outcomes: BackupOutcomeHolder;
   now: () => Date;
@@ -338,6 +339,7 @@ export function backupAlertSource(deps: {
         });
       }
       for (const d of status.destinations) {
+        if (deps.safeMode && d.id === "cloud") continue;
         if (d.stale) alerts.push(staleDestinationAlert(d));
         const failed = deps.outcomes.failed.get(d.id);
         if (failed) {

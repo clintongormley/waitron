@@ -21,7 +21,7 @@ const SECTION_ID = /^[a-z][a-z0-9-]*$/;
 const WORD_CHARACTER = /[\p{L}\p{N}_]/u;
 const WHITESPACE = /\s/;
 const NOT_EMPHASIS = "an _ that is neither inside a word nor emphasis";
-const NUMBERED_ITEM = /^\d+[.)] /;
+const NUMBERED_ITEM = /^\d+\. /;
 const RULE_OR_UNDERLINE = /^(?:-+|=+|\*+|_+)$/;
 const HTML_ENTITY = /&(?:#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);/y;
 
@@ -218,7 +218,7 @@ function refuseBlockSyntax(text: string, line: number): void {
     text.startsWith(" ") ||
     text.startsWith("\t") ||
     RULE_OR_UNDERLINE.test(text) ||
-    NUMBERED_ITEM.test(text);
+    /^\d+[.)] /.test(text);
   if (refused) fail(line, `a line outside the guide subset: ${shown(text)}`);
 }
 
@@ -275,18 +275,20 @@ export function renderGuide(markdown: string, pages: readonly string[]): Rendere
         `<section id="${id}" aria-labelledby="${id}-heading"><h2 id="${id}-heading">${escapeHtml(heading)}</h2>`,
       );
       index += 1;
-    } else if (text.startsWith("- ")) {
+    } else if (text.startsWith("- ") || NUMBERED_ITEM.test(text)) {
+      const marker = text.startsWith("- ") ? /^- / : NUMBERED_ITEM;
+      const tag = text.startsWith("- ") ? "ul" : "ol";
       const items: string[] = [];
-      while (index < lines.length && lines[index]!.startsWith("- ")) {
+      while (index < lines.length && marker.test(lines[index]!)) {
         const item: SourceLine[] = [];
         const addItemLine = (itemText: string, itemLine: number) => {
           if (itemText.startsWith("- ")) fail(itemLine, "a nested list");
           refuseBlockSyntax(itemText, itemLine);
           item.push({ text: itemText, line: itemLine });
         };
-        addItemLine(lines[index]!.slice(2), index + 1);
+        addItemLine(lines[index]!.replace(marker, ""), index + 1);
         index += 1;
-        while (!isBlank(index) && !lines[index]!.startsWith("- ")) {
+        while (!isBlank(index) && !marker.test(lines[index]!)) {
           const continued = lines[index]!;
           const continuedLine = index + 1;
           if (!continued.startsWith("  ") || continued[2] === " ") {
@@ -300,7 +302,7 @@ export function renderGuide(markdown: string, pages: readonly string[]): Rendere
         }
         items.push(`<li>${renderLines(item, pageSet, links)}</li>`);
       }
-      blocks.push(`<ul>${items.join("")}</ul>`);
+      blocks.push(`<${tag}>${items.join("")}</${tag}>`);
     } else {
       const paragraph: SourceLine[] = [];
       while (!isBlank(index) && (paragraph.length === 0 || !/^(#|- )/.test(lines[index]!))) {
