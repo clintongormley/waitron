@@ -854,7 +854,7 @@ export async function enqueueOriginalReceipt(
   if (ticket.invoiceType !== "F1") {
     const { medium, status, designation } = invoiceDeliveries;
     const media: ("email" | "receipt")[] = ["email"];
-    if (ticket.corrects?.replacement) media.push("receipt");
+    if (ticket.invoiceType === "R5" && ticket.corrects?.replacement) media.push("receipt");
     const deliveries = await tx
       .select({ medium, status, designation })
       .from(invoiceDeliveries)
