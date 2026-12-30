@@ -206,6 +206,7 @@ export class TillDeviceEquipment {
     return this.#pinDeviceId;
   }
 
+  /** The box still needs this device’s clock while nobody is signed in. */
   readonly #pinScreenPoll = new EquipmentPoll({
     live: () => this.callbacks.live(),
     read: (signal) => this.callbacks.api().getDeviceEquipment({ signal }),

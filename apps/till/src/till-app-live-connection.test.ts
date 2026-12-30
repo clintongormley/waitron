@@ -268,10 +268,14 @@ async function kitchenDisplay(
   return { el, stream };
 }
 
-it.each(["signed out", "session ended", "setup retry", "identity retry", "manual retry"])(
-  "Grill opens Station on a devices change and switches subscriptions back (%s)",
-  switchGrill,
-);
+it.each([
+  "signed out",
+  "session ended",
+  "setup retry",
+  "identity retry",
+  "manual retry",
+  "setup button retry",
+])("Grill opens Station on a devices change and switches subscriptions back (%s)", switchGrill);
 
 async function switchGrill(scenario: string) {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -333,7 +337,7 @@ async function switchGrill(scenario: string) {
   if (scenario === "identity retry") identity.mockRejectedValueOnce(new Error("offline"));
   if (scenario === "manual retry")
     api.getDeviceStationScreen!.mockRejectedValueOnce(new Error("offline"));
-  if (scenario === "setup retry") setup.mockRejectedValueOnce(new Error("offline"));
+  if (scenario.startsWith("setup")) setup.mockRejectedValueOnce(new Error("offline"));
   changed();
   await flush(el);
   if (scenario === "session ended") {
@@ -344,7 +348,7 @@ async function switchGrill(scenario: string) {
     });
     await vi.advanceTimersByTimeAsync(15_000);
   }
-  if (scenario === "manual retry") {
+  if (scenario === "manual retry" || scenario === "setup button retry") {
     setup.mockRejectedValueOnce(new Error("offline"));
     lock(el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);

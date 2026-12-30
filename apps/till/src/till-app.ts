@@ -580,6 +580,7 @@ export class TillApp extends TillStartup {
   }
 
   readonly #retryBoot = () => {
+    if (this.#equipmentFlow.pinDeviceId !== undefined) return this.#openKitchenFromLock();
     this.errorKey = undefined;
     return this.boot();
   };

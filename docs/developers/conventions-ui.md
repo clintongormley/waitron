@@ -2640,7 +2640,7 @@ staff notices an open till keeps", and `apps/till/src/state/staff-notices.test.t
 At the PIN screen a second `EquipmentPoll` (`#pinScreenPoll`) reads every 15 seconds with nobody
 signed in, not through `#readDeviceEquipment`. When this device reports `kds` at sign-in and no
 login is in progress, the till reads its setup and identity again to open Station, Pass or View
-only. A failed setup or identity read can retry at the next poll. The live connection being up
+only. A failed setup, identity or board read can retry at the next poll. The live connection being up
 does not by itself trigger another immediate attempt. `waitingStartNotice`
 (`apps/till/src/state/staff-notices.ts`) keeps only a well-formed `clock.unconfirmed` from
 `box-clock`, and keeps it while `box-clock` is unavailable; it is drawn as one line without its
