@@ -46,7 +46,11 @@ export function transferMenuLabel(
   );
 }
 
-export function transferOrderName(summary: DepartmentTransfer["summary"]) {
+export function transferOrderName(
+  summary:
+    | Pick<NonNullable<DepartmentTransfer["summary"]>, "orderNumber" | "tabLabel" | "tableLabel">
+    | undefined,
+) {
   return (
     summary &&
     [

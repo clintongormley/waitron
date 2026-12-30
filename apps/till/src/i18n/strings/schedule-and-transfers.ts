@@ -40,6 +40,8 @@ export const catalanScheduleAndTransfers = {
   "schedule.status.rejected": "Rebutjada",
 
   "department_transfer.title": "Traspassos entre departaments",
+  "department_transfer.not_accepted_changed":
+    "No acceptada: una altra persona ha canviat aquesta comanda.",
   "department_transfer.cannot_receive": "{department} no pot acceptar aquesta comanda.",
   "department_transfer.ask": "Sol·licita a {department}",
   "department_transfer.no_departments": "Cap altre departament la pot rebre.",
@@ -75,7 +77,7 @@ export const catalanScheduleAndTransfers = {
   "department_transfer.none_waiting": "No hi ha traspassos pendents.",
   "department_transfer.from_short": "Origen: {department}",
   "department_transfer.to_short": "Destinació: {department}",
-  "department_transfer.lines": "Productes demanats",
+  "department_transfer.unpaid_order": "{order} · sense pagar",
   "department_transfer.work": "Feina pendent a l’estació",
   "department_transfer.no_work": "No hi ha feina pendent a l’estació.",
   "department_transfer.unrecorded_item": "Producte no registrat",
@@ -86,6 +88,8 @@ export const catalanScheduleAndTransfers = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianScheduleAndTransfers = {
+  "department_transfer.not_accepted_changed":
+    "No acceptada: una altra persona ha canviat esta comanda.",
   "department_transfer.cannot_receive": "{department} no pot acceptar esta comanda.",
   "schedule.absences_failed": "No s’han pogut carregar les teues absències",
   "schedule.swaps_title": "Canvis de torn que m’oferixen",
@@ -137,6 +141,7 @@ export const galicianScheduleAndTransfers = {
   "schedule.status.rejected": "Rexeitada",
 
   "department_transfer.title": "Traspasos entre departamentos",
+  "department_transfer.not_accepted_changed": "Non aceptado: outra persoa cambiou este pedido.",
   "department_transfer.cannot_receive": "{department} non pode aceptar este pedido.",
   "department_transfer.ask": "Solicita a {department}",
   "department_transfer.no_departments": "Ningún outro departamento pode recibilo.",
@@ -172,7 +177,7 @@ export const galicianScheduleAndTransfers = {
   "department_transfer.none_waiting": "Non hai traspasos pendentes.",
   "department_transfer.from_short": "Orixe: {department}",
   "department_transfer.to_short": "Destino: {department}",
-  "department_transfer.lines": "Produtos do pedido",
+  "department_transfer.unpaid_order": "{order} · sen pagar",
   "department_transfer.work": "Traballo pendente na estación",
   "department_transfer.no_work": "Non hai traballo pendente na estación.",
   "department_transfer.unrecorded_item": "Produto sen rexistrar",

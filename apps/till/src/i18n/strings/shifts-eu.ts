@@ -43,6 +43,8 @@ export const basqueShifts = {
   "clock.recorded_out": "Irteera erregistratuta",
   "clock.logout_failed": "Irteera erregistratu da. Gailu hau blokeatuta dago.",
   "department_transfer.title": "Sailen arteko eskualdaketak",
+  "department_transfer.not_accepted_changed":
+    "Ez da onartu: beste norbaitek aldatu du eskaera hau.",
   "department_transfer.cannot_receive": "{department}: ezin du eskaera hau onartu.",
   "department_transfer.ask": "Eskatu sail honi: {department}",
   "department_transfer.no_departments": "Ez dago jaso dezakeen beste sailik.",
@@ -77,7 +79,7 @@ export const basqueShifts = {
   "department_transfer.none_waiting": "Ez dago eskualdaketarik zain.",
   "department_transfer.from_short": "Jatorria: {department}",
   "department_transfer.to_short": "Helmuga: {department}",
-  "department_transfer.lines": "Eskatutako elementuak",
+  "department_transfer.unpaid_order": "{order} · ordaindu gabe",
   "department_transfer.work": "Sukaldeko partidetan egiteke dagoen lana",
   "department_transfer.no_work": "Ez dago lanik egiteke sukaldeko partidetan.",
   "department_transfer.unrecorded_item": "Erregistratu gabeko elementua",

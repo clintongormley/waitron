@@ -1489,6 +1489,15 @@ it("shows the receiving zone after accepting a long transfer", async () => {
   }));
   const { el } = await mount(undefined, [], undefined, lines);
   const root = el.shadowRoot!;
+  const dishes = root.querySelector("wt-disclosure")!;
+  expect(dishes?.heading).toBe("25 items");
+  expect(dishes.open).toBe(false);
+  await userEvent.click(dishes.shadowRoot!.querySelector("button")!);
+  await dishes.whenSettled();
+  expect(dishes.querySelector("[data-current-lines]")?.textContent).toContain("Soup");
+  expect(dishes.querySelector(".empty-read-message")?.textContent).toContain(
+    t("department_transfer.no_work"),
+  );
   await userEvent.click(root.querySelector("[data-accept]")!);
   await vi.waitFor(() => {
     const field = root.querySelector("[name=destination]")!.getBoundingClientRect();
@@ -1496,3 +1505,43 @@ it("shows the receiving zone after accepting a long transfer", async () => {
     expect(field.bottom).toBeLessThanOrEqual(innerHeight);
   });
 });
+
+it.each(["placed", "settled"] as const)(
+  "rereads a changed order and keeps only a valid destination when now %s",
+  async (status) => {
+    const { el, writes } = await mount();
+    const root = el.shadowRoot!;
+    click(el, "[data-accept]");
+    const save = () =>
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save-transfer]");
+    await vi.waitFor(() => expect(save()?.disabled).toBe(false));
+    await change(el, "destination", "zone:terrace");
+    vi.spyOn(el.api, "acceptDepartmentTransfer").mockRejectedValueOnce({
+      code: "working_order.out_of_date",
+    });
+    vi.spyOn(el.api, "getDepartmentTransfer").mockResolvedValueOnce({
+      ...detail,
+      tab: { ...detail.tab, revision: 10, label: "Dinner", status },
+    });
+    click(el, "[data-save-transfer]");
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-current-tab]")?.textContent).toContain(
+        status === "placed" ? "Dinner · unpaid" : "Dinner · paid",
+      ),
+    );
+    await vi.waitFor(() => expect(save()?.disabled).toBe(false));
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("[data-transfer-actions]")
+        ?.error,
+    ).toBe("Not accepted: someone else changed this order.");
+    expect(
+      root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=destination]")?.value,
+    ).toBe(status === "placed" ? "zone:terrace" : "");
+    click(el, "[data-save-transfer]");
+    if (status === "placed")
+      await vi.waitFor(() =>
+        expect(writes[0]?.body).toMatchObject({ revision: 10, zoneId: "terrace" }),
+      );
+    else expect(writes).toEqual([]);
+  },
+);

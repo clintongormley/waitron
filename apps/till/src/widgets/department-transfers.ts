@@ -19,7 +19,7 @@ import type { OrderLine } from "../state/working-order.js";
 import { dishQuantityText, draftDishText, orderExtraLabel } from "./dish-format.js";
 import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
-import { orderLabel } from "./order-label.js";
+import { transferOrderName } from "../screens/counter-transfer-menu.js";
 import { staffPresentationName } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -46,7 +46,7 @@ import { limited, TABLE_REQUEST_LIMIT_MS, asRefusal } from "../state/draft-sync.
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
 import { transferDestinations } from "./department-transfer-destination.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
@@ -442,6 +442,13 @@ export class TillDepartmentTransfers extends LitElement {
       });
     } catch (error) {
       if (this.#write !== identity) return;
+      if (this.action === "accept" && asRefusal(error)?.refused === "working_order.out_of_date") {
+        this.actionError = t("department_transfer.not_accepted_changed");
+        this.attempted = false;
+        this.detail = undefined;
+        await this.#readDetail(detail.request.id);
+        return;
+      }
       const message = transferMessage(error, this.destinations);
       const field =
         error !== null && typeof error === "object" && "field" in error ? error.field : undefined;
@@ -595,12 +602,18 @@ export class TillDepartmentTransfers extends LitElement {
   }
 
   async #view(requestId: string): Promise<void> {
+    if (this.action === "accept" && !this.detail && this.selected === requestId)
+      return this.#readDetail(requestId);
     if (this.action && !(await this.#beforeClose("navigation"))) return;
     if (!this.isConnected || !this.open) return;
     const failure = requestId === this.selected ? this.failure : undefined;
     this.#clearDetail();
     this.selected = requestId;
     this.failure = failure;
+    await this.#readDetail(requestId);
+  }
+
+  async #readDetail(requestId: string): Promise<void> {
     this.loading = true;
     const read = new AbortController();
     this.#read = read;
@@ -617,6 +630,7 @@ export class TillDepartmentTransfers extends LitElement {
       ]);
       if (this.#read === read) {
         this.detail = detail;
+        if (this.action === "accept" && this.#invalid()) this.destination = "";
         this.failure = undefined;
       }
     } catch (error) {
@@ -664,14 +678,7 @@ export class TillDepartmentTransfers extends LitElement {
     if (this.selected === undefined) return nothing;
     const detail = this.detail;
     const summary = detail?.request.summary;
-    const label =
-      detail === undefined
-        ? null
-        : orderLabel({
-            label: summary === undefined ? detail.tab.label : summary.tabLabel,
-            tableLabel: summary?.tableLabel,
-            counter: summary?.counter,
-          });
+    const count = this.snapshot.incoming.find((row) => row.id === this.selected)?.counts?.ordered;
     return html`<section>
       ${this.loading && !this.failure ? html`<div role="status" aria-label=${t("login.loading")}>${this.#detailRead.render()}</div>` : nothing}
       ${
@@ -684,31 +691,48 @@ export class TillDepartmentTransfers extends LitElement {
           ? nothing
           : html`
               <h3 data-current-tab>
-                ${t("department_transfer.tab").replace("{number}", String(detail.tab.orderNumber))}${label === null ? "" : ` — ${label}`}
-              </h3>
-              <h3>${t("department_transfer.lines")}</h3>
-              <ul data-current-lines>
-                ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity, line)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
-              </ul>
-              <h3>${t("department_transfer.work")}</h3>
-              <ul data-current-work>
-                ${detail.outstandingWork.map(
-                  (work) =>
-                    html`<li>
-                      <div class="description">
-                        ${(() => {
-                          const line = detail.lines.find((line) => line.id === work.lineId);
-                          return line === undefined
-                            ? t("department_transfer.unrecorded_item")
-                            : staffPresentationName(line);
-                        })()}
-                        · ${work.stationName ?? t("department_transfer.unrecorded_station")} ·
-                        ${work.firedAt === null ? t(work.requestedAt !== null ? "pass.waiting_for_pass" : "pass.column.held") : t(`station.state.${work.state}`)}${work.note === null ? nothing : html`<p>${work.note}</p>`}
-                      </div>
-                    </li>`,
+                ${fill(
+                  t(
+                    detail.tab.status === "settled"
+                      ? "paid.counter_paid_order"
+                      : "department_transfer.unpaid_order",
+                  ),
+                  {
+                    order: transferOrderName(
+                      summary ?? {
+                        orderNumber: detail.tab.orderNumber,
+                        tabLabel: detail.tab.label,
+                      },
+                    )!,
+                  },
                 )}
-              </ul>
-              ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
+              </h3>
+              <wt-disclosure
+                .heading=${countText(count ?? detail.lines.length, "order_counts.items", "order_counts.items_one")}
+              >
+                <ul data-current-lines>
+                  ${detail.lines.map((line) => html`<li><div class="description">${dishQuantityText(staffPresentationName(line), line.quantity, line)}${line.note === null ? nothing : html`<p>${line.note}</p>`}</div></li>`)}
+                </ul>
+                <h3>${t("department_transfer.work")}</h3>
+                <ul data-current-work>
+                  ${detail.outstandingWork.map(
+                    (work) =>
+                      html`<li>
+                        <div class="description">
+                          ${(() => {
+                            const line = detail.lines.find((line) => line.id === work.lineId);
+                            return line === undefined
+                              ? t("department_transfer.unrecorded_item")
+                              : staffPresentationName(line);
+                          })()}
+                          · ${work.stationName ?? t("department_transfer.unrecorded_station")} ·
+                          ${work.firedAt === null ? t(work.requestedAt !== null ? "pass.waiting_for_pass" : "pass.column.held") : t(`station.state.${work.state}`)}${work.note === null ? nothing : html`<p>${work.note}</p>`}
+                        </div>
+                      </li>`,
+                  )}
+                </ul>
+                ${detail.outstandingWork.length === 0 ? emptyReadMessage(t("department_transfer.no_work")) : nothing}
+              </wt-disclosure>
             `
       }
       ${detail === undefined ? nothing : this.action ? this.#actionForm() : transferChoices((action) => this.#begin(action))}
