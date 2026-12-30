@@ -42,7 +42,11 @@ beforeEach(async () => {
   cookie = `${MANAGEMENT_COOKIE}=${session.token}`;
   await suite.db.insert(convenioConfig).values({});
   app = new Hono();
-  mountWorkforceApi(app, { db: suite.db, cfg: { nodeId: crypto.randomUUID() } }, () => {});
+  mountWorkforceApi(
+    app,
+    { db: suite.db, attendanceEnabled: false, cfg: { nodeId: crypto.randomUUID() } },
+    () => {},
+  );
 });
 
 async function send(method: string, path: string, body?: unknown) {

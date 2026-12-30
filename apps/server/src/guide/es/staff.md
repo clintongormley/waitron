@@ -505,7 +505,8 @@ Si solo cambias los departamentos, **Guardar** conserva los fichajes y no envía
 los departamentos se actualizan al momento y la persona recibe las horas propuestas.
 Vuelve a descargar el archivo para la asesoría si la corrección afecta a un mes que ya enviaste.
 
-En el panel, abre **Equipo** y elige **Aprobaciones**. Si también gestionas el cuadrante, verás los cambios de turno y las ausencias. Pulsa
+En el panel, abre **Equipo** y elige **Aprobaciones**. El número junto al nombre de la sección indica cuántas decisiones tienes pendientes, incluidos los días terminados. Al abrir la sección, verás el número junto a **Aprobaciones**.
+Si también gestionas el cuadrante, verás los cambios de turno y las ausencias. Pulsa
 **Aprobar** o **Rechazar…** en una solicitud de **Horas**. Si aparece la marca **En desacuerdo**, compara
 las horas propuestas con la respuesta de la persona y pulsa **Aceptar la hora de** la persona si está
 disponible. Para cambiar las horas, pulsa **Editar** en una solicitud o un desacuerdo, o abre una

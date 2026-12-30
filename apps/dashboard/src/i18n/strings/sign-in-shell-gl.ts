@@ -120,6 +120,7 @@ export const galicianSignInAndShell = {
   "nav.account_menu_person": "Menú da conta: {name}",
   "nav.appearance": "Aspecto",
   "nav.approvals": "Aprobacións",
+  "nav.approval_count": "{label}, {n} por aprobar",
   "nav.backup": "Copias de seguridade",
   "nav.box_status": "Estado do servidor",
   "nav.check_card_payments": "Comproba os pagamentos con tarxeta",

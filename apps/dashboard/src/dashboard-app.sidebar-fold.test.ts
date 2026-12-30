@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LiveData } from "@waitron/dashboard-kit";
 import { commands, page, userEvent } from "vitest/browser";
 import { registerIcons, type WtIcon } from "@waitron/ui";
 import {
@@ -70,6 +71,7 @@ function stubApi(me: Record<string, unknown> = {}): DashboardApi {
     getLegalAbout: async () => ({ release: null, build: "test" }),
     getContentLanguages: async () => ({ defaultLanguage: "es", languages: ["es"] }),
     listAlerts: async () => ({ visible: false, alerts: [] }),
+    getApprovalCount: async () => ({ count: 0 }),
     getDiskStop: async () => ({ stopped: false, deleted: null }),
     getSalesOverview: async () => ({
       businessDay: "2026-08-30",
@@ -817,7 +819,9 @@ describe("a section with several pages opens a panel beside its icon", () => {
 
   it("picking a page opens it and closes the panel, the strip staying folded and nothing stored", async () => {
     await atSize(1280, 800, async () => {
-      const { el } = await mountFoldedReading("team");
+      const { el } = await mountFoldedReading("team", {
+        permissions: ["venue.view", "schedule.manage"],
+      });
       localStorage.removeItem(FOLDED_KEY);
       await userEvent.click(stripButton(el, "team"));
       await el.updateComplete;
@@ -838,7 +842,9 @@ describe("a section with several pages opens a panel beside its icon", () => {
 
   it("picking the page already showing closes it too, putting focus on its icon", async () => {
     await atSize(1280, 800, async () => {
-      const { el } = await mountFoldedReading("team");
+      const { el } = await mountFoldedReading("team", {
+        permissions: ["venue.view", "schedule.manage"],
+      });
       await userEvent.click(stripButton(el, "team"));
       await el.updateComplete;
       await userEvent.click(
@@ -1159,4 +1165,132 @@ describe.each(["light", "dark"] as const)("the folded strip (%s theme)", (theme)
       await expectNoA11yViolations(host);
     });
   });
+});
+
+async function mountApprover(count: number) {
+  const api = stubApi({ permissions: ["venue.view", "schedule.manage"], locale: "en-GB" });
+  Object.defineProperty(api, "background", {
+    value: { ...api, getApprovalCount: async () => ({ count }) },
+  });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  await expect.poll(() => sidebar(el)?.querySelector("wt-count-badge")?.count).toBe(count);
+  return el;
+}
+
+it("moves the passive approval count between Team, Approvals, search and the folded panel", async () => {
+  await atSize(1280, 800, async () => {
+    const el = await mountApprover(11);
+    const button = (key: string) =>
+      sidebar(el).querySelector<HTMLButtonElement>(`[data-test=${key}]`)!;
+    const team = button("nav-group-team");
+    if (team.getAttribute("aria-expanded") === "true") team.click();
+    await el.updateComplete;
+    expect(team.getAttribute("aria-label")).toBe("Team, 11 to approve");
+    expect(team.querySelector("wt-count-badge")?.tone).toBe("warning");
+    const countRight = (row: HTMLElement) =>
+      row.querySelector("wt-count-badge")!.getBoundingClientRect().right;
+    const closedRight = countRight(team);
+    team.click();
+    await el.updateComplete;
+    expect(team.querySelector("wt-count-badge")).toBeNull();
+    expect(countRight(button("nav-approvals"))).toBeCloseTo(closedRight, 0);
+    expect(button("nav-approvals").getAttribute("aria-label")).toBe("Approvals, 11 to approve");
+    button("nav-search").dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "Approvals" } }),
+    );
+    await el.updateComplete;
+    expect(button("nav-approvals").querySelector("wt-count-badge")?.count).toBe(11);
+    toggle(el).click();
+    await el.updateComplete;
+    expect(stripButton(el, "team").getAttribute("aria-label")).toBe("Team, 11 to approve");
+    stripButton(el, "team").click();
+    await el.updateComplete;
+    expect(button("strip-panel-approvals").querySelector("wt-count-badge")?.count).toBe(11);
+    expect(stripButton(el, "team").getAttribute("aria-label")).toBe("Team");
+    expect(stripButton(el, "team").querySelector("wt-count-badge")).toBeNull();
+  });
+});
+
+it("caps the visible count inside the phone drawer and leaves the menu button alone", async () => {
+  await atSize(390, 844, async () => {
+    const el = await mountApprover(103);
+    expect(toggle(el).querySelector("wt-count-badge")).toBeNull();
+    toggle(el).click();
+    await el.updateComplete;
+    const badge = sidebar(el).querySelector("wt-count-badge")!;
+    expect(badge.shadowRoot!.textContent).toContain("99+");
+    expect(badge.closest("button")?.getAttribute("aria-label")).toContain("103 to approve");
+  });
+});
+
+it("hides stale approvals offline, recovers on a fresh read and releases the count on loss of rights", async () => {
+  const me = { permissions: ["venue.view", "schedule.manage"] };
+  const api = stubApi(me);
+  const liveData = new LiveData();
+  const read = vi.fn().mockResolvedValue({ count: 11 });
+  Object.assign(api, { liveData, background: { ...api, getApprovalCount: read } });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  const count = () => sidebar(el)?.querySelector("wt-count-badge")?.count;
+  await expect.poll(count).toBe(11);
+  window.dispatchEvent(new Event("offline"));
+  await el.updateComplete;
+  expect(count()).toBeUndefined();
+  read.mockResolvedValue({ count: 9 });
+  window.dispatchEvent(new Event("online"));
+  await expect.poll(count).toBe(9);
+  read.mockRejectedValueOnce({ code: "connection.failed" });
+  liveData.invalidate([{ type: "shifts" }]);
+  await expect.poll(count).toBeUndefined();
+  liveData.invalidate([{ type: "time_entries" }]);
+  await expect.poll(count).toBe(9);
+  read.mockResolvedValue({ count: 0 });
+  liveData.invalidate([{ type: "absences" }]);
+  await expect.poll(count).toBeUndefined();
+  read.mockResolvedValue({ count: 3 });
+  liveData.invalidate([{ type: "shift_swaps" }]);
+  await expect.poll(count).toBe(3);
+  const profile = vi.spyOn(api, "getMe");
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => profile.mock.calls.length).toBe(1);
+  await el.updateComplete;
+  expect(read).toHaveBeenCalledTimes(6);
+  me.permissions = ["venue.view"];
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(count).toBeUndefined();
+  expect(liveData.interests).not.toContainEqual({ type: "shift_swaps" });
+  expect(read).toHaveBeenCalledTimes(6);
+});
+
+it("retries a failed approval count when returning to the tab", async () => {
+  const api = stubApi({ permissions: ["venue.view", "schedule.manage"] });
+  const read = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue({ count: 7 });
+  Object.assign(api, { liveData: new LiveData(), background: { ...api, getApprovalCount: read } });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  await expect.poll(() => read.mock.calls.length).toBe(1);
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => sidebar(el)?.querySelector("wt-count-badge")?.count).toBe(7);
+});
+
+it("starts counting after another tab repairs the venue time zone", async () => {
+  const me = {
+    permissions: ["venue.view", "schedule.manage"],
+    tradingAdmission: { state: "ready" },
+  };
+  const api = stubApi(me);
+  const read = vi.fn().mockResolvedValue({ count: 4 });
+  Object.assign(api, { liveData: new LiveData(), background: { ...api, getApprovalCount: read } });
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+  await expect.poll(() => sidebar(el)?.querySelector("wt-count-badge")?.count).toBe(4);
+  me.tradingAdmission = { state: "invalid" };
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("dashboard-venue-zone-repair"))
+    .not.toBeNull();
+  read.mockResolvedValue({ count: 8 });
+  me.tradingAdmission = { state: "ready" };
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => sidebar(el)?.querySelector("wt-count-badge")?.count).toBe(8);
 });

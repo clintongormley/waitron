@@ -339,6 +339,10 @@ export class StaffApi extends AccountApi {
   }
   // ── Approvals (shift swaps + absences) ──────────────────────────────────────────────────────────
 
+  getApprovalCount(): Promise<{ count: number }> {
+    return this.#request<{ count: number }>("/management-api/approvals/count", "GET");
+  }
+
   listPendingSwaps(): Promise<PendingSwap[]> {
     return this.#request<PendingSwap[]>("/management-api/swaps", "GET");
   }

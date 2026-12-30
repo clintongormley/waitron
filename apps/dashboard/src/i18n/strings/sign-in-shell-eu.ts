@@ -120,6 +120,7 @@ export const basqueSignInAndShell = {
   "nav.account_menu_person": "Kontuaren menua: {name}",
   "nav.appearance": "Itxura",
   "nav.approvals": "Onarpenak",
+  "nav.approval_count": "{label}, {n} onartzeko",
   "nav.backup": "Segurtasun-kopiak",
   "nav.box_status": "Waitron zerbitzariaren egoera",
   "nav.check_card_payments": "Egiaztatu txartel bidezko ordainketak",

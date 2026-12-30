@@ -70,7 +70,11 @@ function mountApp(): Hono {
   // plumbed into cfg but never reaches the chain.
   mountWorkforceApi(
     app,
-    { db: suite.db, cfg: { nodeId: "00000000-0000-4000-8000-000000000000" } },
+    {
+      db: suite.db,
+      attendanceEnabled: false,
+      cfg: { nodeId: "00000000-0000-4000-8000-000000000000" },
+    },
     noopLog,
   );
   return app;

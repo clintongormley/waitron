@@ -18,7 +18,7 @@ export class WtCountBadge extends LitElement {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        min-width: var(--wt-space-5);
+        min-width: var(--wt-count-min-width, var(--wt-space-5));
         padding: 0 var(--wt-space-1);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-full);
@@ -26,7 +26,7 @@ export class WtCountBadge extends LitElement {
         color: var(--wt-color-text);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
-        line-height: var(--wt-space-5);
+        line-height: var(--wt-count-line-height, var(--wt-space-5));
       }
       :host([tone="warning"]) span {
         border-color: transparent;

@@ -4,12 +4,20 @@ import type { ModuleTimeRecordExport } from "@waitron/module";
 import "./errors.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { AppError } from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
-import { authorizeManager, type Permission } from "@waitron/identity";
+import {
+  authorizeManager,
+  holds,
+  resolveManagementSession,
+  type Permission,
+} from "@waitron/identity";
 import {
   WorkforceBackend,
+  approvalCount,
+  maySelfApproveAttendance,
+  readAttendanceManagerQueue,
   decideSwap,
   listPendingSwaps,
   setAbsenceStatus,
@@ -27,6 +35,7 @@ import type { Logger } from "./logger.js";
 import { markAttendanceSourceChanged } from "./attendance-source-changes.js";
 
 export interface WorkforceApiDeps {
+  attendanceEnabled: boolean;
   exporter?: ModuleTimeRecordExport;
   resolveRules?: typeof resolveWorkTimeRuleset;
   db: Database;
@@ -307,6 +316,48 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         return breaches;
       });
       return c.json({ breaches });
+    }),
+  );
+
+  // Compare versions only on the same snapshot reader. A clock-out closes a day,
+  // so only commits change this list. Swap expiry still depends on the clock.
+  let waiting:
+    | {
+        reader: Transaction;
+        version: number;
+        queue: Awaited<ReturnType<typeof readAttendanceManagerQueue>>;
+      }
+    | undefined;
+  async function waitingHours(reader: Transaction) {
+    const version = reader.all<{ data_version: number }>(sql`pragma data_version`)[0]!.data_version;
+    if (waiting?.reader === reader && waiting.version === version) return waiting.queue;
+    const queue = await readAttendanceManagerQueue(reader);
+    waiting = { reader, version, queue };
+    return queue;
+  }
+
+  app.get("/management-api/approvals/count", (c) =>
+    run(c, log, async () => {
+      const token = requireManagementSession(c);
+      const count = await deps.db.withReadTransaction(async (tx) => {
+        const { personId, authority } = await resolveManagementSession(tx, token, { touch: false });
+        const schedule = holds(authority, SCHEDULE_PERMISSION);
+        const hours = deps.attendanceEnabled && holds(authority, "workforce.correct");
+        if (!schedule && !hours)
+          throw new AppError("authorization.not_permitted", { permission: SCHEDULE_PERMISSION });
+        let total = 0;
+        if (schedule) {
+          total += (await listPendingSwaps(tx)).filter((swap) => !swap.paused).length;
+          total += (await listPendingAbsences(tx)).length;
+        }
+        if (hours) {
+          const viewer = { personId, canSelfApprove: await maySelfApproveAttendance(tx, personId) };
+          const queue = await waitingHours(tx);
+          total += approvalCount(personId, { viewer }, queue);
+        }
+        return total;
+      });
+      return c.json({ count });
     }),
   );
 
