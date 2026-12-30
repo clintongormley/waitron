@@ -7,7 +7,8 @@
 
 ## Current design
 
-- [Current drawings](../../../DESIGN.md#current-drawings) · Till `k` 4 and `ba` 4, [till redesign §§7.10–11](../specs/2026-11-26-till-handheld-redesign-design.md#711-how-the-pay-screens-of-7178-look), approved 26 November 2026. Keep the between-guest screen. For rows use [A bill’s payments](../../../DESIGN.md#a-bills-payments-till), A2257 `returned-*` and `kept-*`, approved 22 December 2026, superseding 20 December’s 3 and 5.
+- [Paid](../../../DESIGN.md#current-drawings) lines 3464–73, #5508 and `2026-12-08-paid-foot` C, approved 8 December, supersede the slip in November’s k 4. Keep [till redesign §§7.11 and 14.5](../specs/2026-11-26-till-handheld-redesign-design.md) and the between-guest screen otherwise. Use [A bill’s payments](../../../DESIGN.md#a-bills-payments-till), A2257 `returned-*` and `kept-*`, approved 22 December 2026.
+- Design rule change: After a split, Paid shows the bill’s paid total and one row per payment. These replace the last payment’s sentence and method, reader name and tip summary. Ask the watcher to take this change to the owner with lane P’s pictures before landing.
 
 ## Pieces used
 
@@ -16,13 +17,19 @@
 ## One PR · Tests first
 
 - [ ] In `till-app-handheld-pay-document-choice.test.ts`, extend “the third share’s answer” and “a final cash share” using `threeShares`. Assert €120 and three separate €40 rows in order, including two cards then Cash with €10 change. Keep receipt assertions. Run `pnpm --filter @waitron/till exec vitest run --maxWorkers=2 till-app-handheld-pay-document-choice.test.ts`. Expect €40 and missing rows.
-- [ ] Carry the matching bill’s balance through `settlementForPaidBill` on `PaidPayment` in `state/paid-payment.ts`. For two or more received payments on final Paid, show the formatted `paidOnBill` amount under Paid and replace the single method and tip with history. Move the facts into `widgets/paid-facts.ts` to keep the dialog within 1,000 lines. Preserve change, next bill, single payments, separate receipts and unanswered cards. No server, filing or payment changes.
+- [ ] Give the shares distinct times out of order. First prove the same failure on the €80.52 Counter bill (€60.52 last) and cash followed by a counted card once confirmed. Use the Counter and reader suites below. Check printed table and Find paths through `whole-bill-pay.ts` and `found-bill-pay.ts` for a final split before editing. Bring any missing server data back to the watcher.
+- [ ] Pass the matching balance on `PaidPayment` through `settlementForPaidBill` and Counter’s `#showResult` (client.ts:569,711). Pass the fresh balance at bill-payment-results.ts:233 for a late card. Prefer the live `earlierCards.balance` after confirmation. With two or more received payments on final Paid, show formatted `paidOnBill` and group the history in one inset `section.payments` for sideways phones. Extract `paid-facts.ts` to keep the dialog under its cap. Preserve change, slip, next bill, single payments, separate receipts and unanswered cards. No server, filing or payment changes.
+- [ ] Run each changed suite, plus `till-app-settlement-documents.test.ts`, one at a time. Include sideways phone pictures.
 - [ ] Rerun both cases and `settlement-document-dialog.test.ts` to green. Update “Continue with the next guest” in all five `table-service.md` guides. Repeat the split from `~/waitron-campaign-f/receipts/a2650/walk.md` in headless Chromium. Check €12.98 above Cash €6.49 and Card €6.49, receipt and slip reachable. Lane P reads phone and wide, light and dark, including Galician, before push. Include `Design rule change:` in the PR and file the landing request with P’s pass. The watcher lands it.
 
 Land-check:
-product: 35-75
-tests: 12-35
+product: 45-95
+tests: 35-85
 files:
+- apps/till/src/state/bill-payment-results.ts
+- apps/till/src/screens/till-counter-tender.ts
+- apps/till/src/till-app-counter-owed.test.ts
+- apps/till/src/till-app-bill-reader.test.ts
 - apps/till/src/state/paid-payment.ts
 - apps/till/src/state/paid-settlement.ts
 - apps/till/src/widgets/paid-facts.ts
