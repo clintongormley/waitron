@@ -1066,6 +1066,14 @@ for (const locale of ["en", "es"] as const) {
     };
     for (const phase of ["before", "provisioned", "seeded"] as const) {
       expected[phase] = madridWithRenamedTables(expected[phase], tableRenames);
+      for (const table of ["absences", "shift_swaps"]) {
+        const { columns } = expected[phase].tables[table]!;
+        columns.splice(
+          columns.findIndex((column) => column.name === "decided_at"),
+          0,
+          { name: "decline_reason", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        );
+      }
       const refundRows = expected[phase].tables.refunds!;
       const billRefundRows = expected[phase].tables.bill_payment_refunds!;
       expect(refundRows.rows).toEqual({});
