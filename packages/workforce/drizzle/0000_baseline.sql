@@ -103,7 +103,7 @@ CREATE TABLE `contract_revisions` (
 	`person_id` text PRIMARY KEY NOT NULL,
 	`revision` integer NOT NULL,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "contract_revisions_revision_ck" CHECK("contract_revisions"."revision" >= 1)
+	CONSTRAINT "contract_revisions_revision_ck" CHECK(typeof("contract_revisions"."revision") = 'integer' and "contract_revisions"."revision" >= 1)
 );
 --> statement-breakpoint
 CREATE TABLE `employment_terms` (
@@ -119,7 +119,7 @@ CREATE TABLE `employment_terms` (
 	FOREIGN KEY (`employment_id`) REFERENCES `employments`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`profile_id`) REFERENCES `rule_profiles`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`created_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "employment_terms_minutes_ck" CHECK("employment_terms"."minutes_per_week" between 0 and 10080)
+	CONSTRAINT "employment_terms_minutes_ck" CHECK(typeof("employment_terms"."minutes_per_week") = 'integer' and "employment_terms"."minutes_per_week" between 0 and 10080)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `employment_terms_day_uq` ON `employment_terms` (`employment_id`,`starts_on`);--> statement-breakpoint
@@ -206,7 +206,7 @@ CREATE TABLE `rule_profiles` (
 	`name_folded` text NOT NULL,
 	`revision` integer DEFAULT 1 NOT NULL,
 	`created_at` text NOT NULL,
-	CONSTRAINT "rule_profiles_revision_ck" CHECK("rule_profiles"."revision" >= 1)
+	CONSTRAINT "rule_profiles_revision_ck" CHECK(typeof("rule_profiles"."revision") = 'integer' and "rule_profiles"."revision" >= 1)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `rule_profiles_name_folded_uq` ON `rule_profiles` (`name_folded`);--> statement-breakpoint

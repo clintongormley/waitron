@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "9dba646a-3820-47f7-9cf6-4dbc33cf934b",
+  "id": "f1868c0b-4ca4-4912-adb3-49c6b42baa4d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -761,7 +761,7 @@
       "checkConstraints": {
         "contract_revisions_revision_ck": {
           "name": "contract_revisions_revision_ck",
-          "value": "\"contract_revisions\".\"revision\" >= 1"
+          "value": "typeof(\"contract_revisions\".\"revision\") = 'integer' and \"contract_revisions\".\"revision\" >= 1"
         }
       }
     },
@@ -896,7 +896,7 @@
       "checkConstraints": {
         "employment_terms_minutes_ck": {
           "name": "employment_terms_minutes_ck",
-          "value": "\"employment_terms\".\"minutes_per_week\" between 0 and 10080"
+          "value": "typeof(\"employment_terms\".\"minutes_per_week\") = 'integer' and \"employment_terms\".\"minutes_per_week\" between 0 and 10080"
         }
       }
     },
@@ -1418,7 +1418,7 @@
       "checkConstraints": {
         "rule_profiles_revision_ck": {
           "name": "rule_profiles_revision_ck",
-          "value": "\"rule_profiles\".\"revision\" >= 1"
+          "value": "typeof(\"rule_profiles\".\"revision\") = 'integer' and \"rule_profiles\".\"revision\" >= 1"
         }
       }
     },

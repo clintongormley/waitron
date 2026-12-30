@@ -23,7 +23,10 @@ export const ruleProfiles = table(
   },
   (t) => [
     uniqueIndex("rule_profiles_name_folded_uq").on(t.nameFolded),
-    check("rule_profiles_revision_ck", sql`${t.revision} >= 1`),
+    check(
+      "rule_profiles_revision_ck",
+      sql`typeof(${t.revision}) = 'integer' and ${t.revision} >= 1`,
+    ),
   ],
 );
 
@@ -61,7 +64,10 @@ export const employmentTerms = table(
   (t) => [
     uniqueIndex("employment_terms_day_uq").on(t.employmentId, t.startsOn),
     index("employment_terms_profile_idx").on(t.profileId),
-    check("employment_terms_minutes_ck", sql`${t.minutesPerWeek} between 0 and 10080`),
+    check(
+      "employment_terms_minutes_ck",
+      sql`typeof(${t.minutesPerWeek}) = 'integer' and ${t.minutesPerWeek} between 0 and 10080`,
+    ),
   ],
 );
 
@@ -74,5 +80,10 @@ export const contractRevisions = table(
       .references(() => persons.id, { onDelete: "restrict" }),
     revision: count("revision").notNull(),
   },
-  (t) => [check("contract_revisions_revision_ck", sql`${t.revision} >= 1`)],
+  (t) => [
+    check(
+      "contract_revisions_revision_ck",
+      sql`typeof(${t.revision}) = 'integer' and ${t.revision} >= 1`,
+    ),
+  ],
 );
