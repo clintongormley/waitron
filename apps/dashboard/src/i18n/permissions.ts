@@ -8,6 +8,7 @@ export interface PermissionText {
 }
 export const PERMISSION_NEEDS: Readonly<Partial<Record<string, readonly string[]>>> = {
   "person.email": ["person.manage", "person.admin"],
+  "staff_pay.manage": ["schedule.manage"],
   "workforce.self_approve": ["workforce.correct"],
   "payments.providers.manage": ["hardware.manage"],
 };
@@ -103,6 +104,11 @@ export const PERMISSION_TEXT: Readonly<Record<string, PermissionText>> = {
     area: "people",
     label: "permission.schedule.manage",
     help: "permission.schedule.manage.help",
+  },
+  "staff_pay.manage": {
+    area: "people",
+    label: "permission.staff_pay.manage",
+    help: "permission.staff_pay.manage.help",
   },
   "workforce.correct": {
     area: "people",

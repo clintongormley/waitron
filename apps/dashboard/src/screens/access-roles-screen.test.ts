@@ -1128,9 +1128,11 @@ it("names only the missing permissions and saves the inset switch alone", async 
   for (const [key, preceding, description] of [
     ["person.email", "person.admin", "Needs Manage staff details and Manage staff permissions"],
     ["workforce.self_approve", "workforce.correct", "Needs Correct working time"],
+    ["staff_pay.manage", "schedule.manage", "Needs Manage the rota"],
     ["payments.providers.manage", "hardware.manage", "Needs Manage devices and printers"],
   ]) {
     const sw = control(key);
+    expect(sw, key).not.toBeNull();
     expect(sw.description).toBe(description);
     expect(sw.closest(".permission")!.querySelector(".switch-hint")?.textContent).toBe(description);
     expect(switches[switches.indexOf(sw) - 1]).toBe(control(preceding));
@@ -1172,7 +1174,7 @@ it("folds four independent groups on phones and counts the draft when closed", a
   ]);
   expect(control("invoice.inspect").closest("wt-disclosure")).toBe(parts[1]);
   const people = parts[2];
-  expect(people.summary).toBe("0 of 6 on");
+  expect(people.summary).toBe("0 of 7 on");
   const press = async (part: typeof people) => {
     part.shadowRoot!.querySelector("button")!.click();
     await part.updateComplete;
@@ -1189,7 +1191,7 @@ it("folds four independent groups on phones and counts the draft when closed", a
   email.shadowRoot!.querySelector("input")!.click();
   await el.updateComplete;
   await press(people);
-  expect(people.shadowRoot!.textContent).toContain("1 of 6 on");
+  expect(people.shadowRoot!.textContent).toContain("1 of 7 on");
   expect(parts[0].open).toBe(true);
   await press(people);
   email.focus();
