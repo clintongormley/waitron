@@ -105,7 +105,7 @@ Si falta el correo de contacto y puedes cambiar los ajustes del local, elige **I
 
 Si la comprobación diaria detecta una devolución a la tarjeta, la reserva la muestra por separado. Solo puedes quedarte con el saldo o devolverlo. Si ya se devolvió todo, puedes cancelar la reserva o marcarla como no presentada sin elegir qué hacer con el pago.
 
-En una reserva **Completada**, elige **Emitir ticket corregido…** o **Emitir factura corregida…** para un pago devuelto íntegramente a la tarjeta. Así corriges el documento sin devolver más dinero. En el móvil, abre el menú de la fila de la reserva. Necesitas **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
+En una reserva **Completada**, **Cancelada** o **No presentada**, elige **Emitir ticket corregido…** o **Emitir factura corregida…** para un pago devuelto íntegramente a la tarjeta. Así corriges el documento sin devolver más dinero. En el móvil, abre el menú de la fila de la reserva. Necesitas **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
 
 Cuando aún queda dinero por conservar o devolver en una reserva, **No presentada** y
 **Cancelar** abren cada uno un diálogo que dice cuánto pagó el cliente. Elige **Quedarse con** el

@@ -64,6 +64,8 @@ async function opened(
     if (path === "/api/refund-drawers") return box.drawerRead ?? json({ drawers: box.drawers });
     if (path === "/api/invoice-corrections/c")
       return json({ state: "filed", receiptPrint: { status: "failed" } });
+    if (path === "/api/invoice-corrections/full")
+      return json({ state: "filed", corrective: failedInvoice });
     if (path === "/api/address-lookup") return json({ available: false });
     if (path === "/api/tables/state" && !box.down) {
       await box.tables;
@@ -1478,11 +1480,14 @@ async function chooseRefund(el: TillFoundBookingDialog) {
   await vi.waitFor(() => expect(button(el, "confirm")).not.toBeNull());
 }
 
-const pendingCard = (id: string) => () =>
-  json({
-    parts: [{ state: "pending" }],
-    underWay: { id: "c", legs: [{ state: "pending", id }] },
-  });
+const failedInvoice = { delivery: { medium: "a4", status: "failed" } };
+const pendingCard =
+  (id: string, correction = "c") =>
+  () =>
+    json({
+      parts: [{ state: "pending" }],
+      underWay: { id: correction, legs: [{ state: "pending", id }] },
+    });
 
 it("repeats a lost booking card reply with the same request and checks only the pending refund", async () => {
   const { el, box } = await opened({ payments: [advanceOnCard] }, [
@@ -1517,6 +1522,26 @@ it("repeats a lost booking card reply with the same request and checks only the 
   expect(box.writes[3]?.path).toBe("/api/tender-refunds/return/retry");
   expect(button(el, "check")).toBeNull();
 });
+
+it.each([false, true])(
+  "reports a failed invoice print after a card refund (Check again %s)",
+  async (check) => {
+    const { el } = await opened(
+      { payments: [advanceOnCard] },
+      check
+        ? [pendingCard("return", "full"), () => json({ state: "completed" })]
+        : [() => json({ parts: [{ state: "completed", corrective: failedInvoice }] })],
+    );
+    await chooseRefund(el);
+    await press(el, "confirm");
+    if (check) {
+      await vi.waitFor(() => expect(heading(el)).toBe("Refund waiting"));
+      await press(el, "check");
+    }
+    await vi.waitFor(() => expect(heading(el)).toBe("Refunded"));
+    expect(refusal(el)).toBe(t("invoice.print_failed"));
+  },
+);
 
 it("keeps the booking open on card refusal and starts a fresh attempt", async () => {
   const { el, box, closed } = await opened({ payments: [advanceOnCard] }, [

@@ -2382,3 +2382,89 @@ it.each(["cancel", "no-show"])(
     expect(venue.card.refundCalls).toHaveLength(1);
   },
 );
+
+it.each(["full", "outside", "keep", "card"])(
+  "settles a discarded late return once: %s",
+  async (way) => {
+    const full = way === "full";
+    const { id, saleId, tenderId, refundId } = await countedBookingRefund(full ? "40.00" : "15.00");
+    const card = { ...approve(), deposit: "give_back", place: "card", tenderId };
+    const payments = await shownFor([saleId]);
+    const lookup = vi.spyOn(venue.card, "lookupRefund").mockResolvedValue({ kind: "none" });
+    venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+    expect(
+      (await cancel(id, { ...card, submissionId: randomUUID(), payments })).json,
+    ).toMatchObject({
+      refusal: { code: "give_back.refund_failed" },
+    });
+    lookup.mockResolvedValue({
+      kind: "match",
+      providerRefundRef: "late",
+      outcome: "completed",
+      providerStatus: "succeeded",
+    });
+    const outside = { ...approve(), deposit: "give_back", place: "outside_waitron" };
+    expect((await cancel(id, { ...outside, payments })).status).toBe(409);
+    expect((await stored(id)).status).toBe("booked");
+    const left = await shownFor([saleId]);
+    expect(left.map((p) => p.amount)).toEqual(full ? [] : ["25.00"]);
+    const choice =
+      way === "card"
+        ? { ...card, submissionId: randomUUID() }
+        : way === "keep"
+          ? { ...approve(), deposit: "keep" }
+          : outside;
+    const result = await cancel(id, { ...(full ? approve() : choice), payments: left });
+    expect(result.status, JSON.stringify(result.json)).toBe(way === "card" ? 200 : 204);
+    expect((await stored(id)).status).toBe("cancelled");
+    const outcomes = await suite.db.select().from(advanceOutcomes);
+    expect(outcomes).toMatchObject([
+      { refundId, amount: full ? 4000 : 1500, outcome: "given_back" },
+      ...(full ? [] : [{ amount: 2500, outcome: way === "keep" ? "kept" : "given_back" }]),
+    ]);
+    const docs = await suite.db.select().from(sales).where(eq(sales.correctsSaleId, saleId));
+    expect(docs.map((d) => d.total).sort()).toEqual(full ? [-4000] : [-1500, -2500]);
+    expect(venue.card.refundCalls.map((r) => r.amount)).toEqual([
+      full ? "40.00" : "15.00",
+      "40.00",
+      ...(way === "card" ? ["25.00"] : []),
+    ]);
+  },
+);
+
+it("requires correction rights before checking an earlier card refund", async () => {
+  const { id, saleId, tenderId } = await countedBookingRefund();
+  const lookup = vi.spyOn(venue.card, "lookupRefund");
+  await confineTo(venue.db, venue.adminId, ["booking.manage", "sale.refund"]);
+  expect(
+    await cancel(id, {
+      ...approve(),
+      deposit: "give_back",
+      place: "card",
+      tenderId,
+      submissionId: randomUUID(),
+      payments: await shownFor([saleId]),
+    }),
+  ).toEqual(refused(403, "authorization.not_permitted", { permission: "sale.rectify" }));
+  expect(lookup).not.toHaveBeenCalled();
+  expect(venue.card.refundCalls).toHaveLength(1);
+});
+
+it("rechecks till refund rights after the card lookup before sending", async () => {
+  const { id, saleId, tenderId } = await countedBookingRefund();
+  vi.spyOn(venue.card, "lookupRefund").mockImplementationOnce(async () => {
+    await confineTo(venue.db, venue.adminId, ["booking.manage", "sale.rectify"]);
+    return { kind: "none" };
+  });
+  expect(
+    await cancel(id, {
+      ...approve(),
+      deposit: "give_back",
+      place: "card",
+      tenderId,
+      submissionId: randomUUID(),
+      payments: await shownFor([saleId]),
+    }),
+  ).toEqual(refused(403, "authorization.not_permitted", { permission: "sale.refund" }));
+  expect(venue.card.refundCalls).toHaveLength(1);
+});

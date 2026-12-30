@@ -2,9 +2,10 @@ import "./errors.js";
 import { returnedElsewhere } from "./closed-bill-money.js";
 import type { AuthzInput } from "@waitron/identity";
 import { correctionTargetFor } from "@waitron/core";
-import { and, eq, inArray, isNull, gt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, gt, or, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
+  invoiceCorrections,
   refunds,
   advanceOutcomes,
   billAdvances,
@@ -29,6 +30,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
+import { deliverCorrection, filePartialCorrective } from "./partial-corrective.js";
 import { creditToZero } from "./cancel-credit.js";
 import { readInvoiceDeliveriesFor } from "./invoice-delivery-status.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
@@ -133,19 +135,36 @@ export async function bookingBalance(tx: Transaction, saleIds: readonly string[]
             id: refunds.id,
             submissionId: refunds.submissionId,
             reason: refunds.reason,
+            discarded: {
+              id: invoiceCorrections.id,
+              originalSaleId: invoiceCorrections.originalSaleId,
+              source: invoiceCorrections.source,
+              delivery: invoiceCorrections.delivery,
+            },
           })
           .from(refunds)
           .leftJoin(
             invoiceCorrectionRefunds,
             eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id),
           )
+          .leftJoin(
+            invoiceCorrections,
+            eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
+          )
+          .leftJoin(advanceOutcomes, eq(advanceOutcomes.refundId, refunds.id))
           .where(
             and(
               inArray(refunds.saleId, [...left.keys()]),
-              eq(refunds.source, "payment_check"),
+              isNull(advanceOutcomes.id),
               eq(refunds.state, "completed"),
               gt(refunds.appliedAmount, 0),
-              isNull(invoiceCorrectionRefunds.tenderRefundId),
+              or(
+                and(
+                  eq(refunds.source, "payment_check"),
+                  isNull(invoiceCorrectionRefunds.tenderRefundId),
+                ),
+                and(eq(refunds.method, "card"), eq(invoiceCorrections.state, "discarded")),
+              ),
             ),
           )
           .orderBy(refunds.createdAt, refunds.id);
@@ -230,6 +249,30 @@ export async function creditBookingAdvances(
       { gross: centsToDecimal(row.amount) },
       row.amount,
     );
+    if (row.discarded) {
+      // A discarded correction cannot reopen and the refund can only link to it once.
+      const { saleId: correctiveSaleId } = await filePartialCorrective(
+        tx,
+        deps,
+        cfg,
+        advance,
+        preview,
+        req.authz,
+      );
+      await recordGivenBackOnBill(tx, saleId, row.id, {
+        correctiveSaleId,
+        amount: row.amount,
+        recordedBy: req.personId,
+      });
+      await deliverCorrection(tx, deps, cfg, row.discarded, {
+        saleId: correctiveSaleId,
+        fullInvoice: preview.fullInvoice === true,
+        requestedBy: req.personId,
+        personAsked: false,
+      });
+      credited.push({ saleId, correctiveSaleId });
+      continue;
+    }
     const actor = {
       personId: req.personId,
       authorization: { authorizedBy, permission: "sale.rectify", viaOverride },

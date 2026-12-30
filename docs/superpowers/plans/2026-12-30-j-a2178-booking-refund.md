@@ -97,7 +97,7 @@ files:
 
 ### 2a-2 · Original card and Check again
 
-On 30 December the watcher cleared 570 product and 490 test lines for 2a-2 at 07:56 and 635 and 590 for 2b at 08:26. Lane J’s questions record another 60 and 120 across both at 09:39, 60 and 100 for the till findings at 09:45 and 40 and 100 across both at 10:04. The two estimates below divide that allowance of 1,365 product and 1,400 test lines, including test support.
+On 30 December the watcher cleared 570 product and 490 test lines for 2a-2 at 07:56 and 635 and 590 for 2b at 08:26. Lane J’s questions record another 60 and 120 across both at 09:39, 60 and 100 for the till findings at 09:45 and 40 and 100 across both at 10:04. At 13:27 the watcher cleared 1,450 product and 1,560 test additions including support across both parts. In 2b, count a late card return even after a retry discarded its correction. File it once and leave only the balance to refund or keep. Test both till permission checks and show failed invoice printing on the first answer and on Check again.
 
 Check earlier refunds in parallel on both screens. Correct a known partial return before sending the rest, even if the second refund fails. Check the device can take cash and show a print failure for a corrected full invoice as well as a receipt.
 
@@ -148,11 +148,12 @@ On 30 December at 08:06 the watcher cleared 620 product and 575 test lines for 2
 
 ```
 Land-check:
-product: 140-735
-tests: 100-730
+product: 140-820
+tests: 100-890
 files:
 - packages/bookings/src/bookings.ts
 - apps/till/src/api/find-bill-api.ts
+- apps/till/src/api/find-bill-types.ts
 - apps/till/src/widgets/found-booking-dialog.ts
 - apps/server/src/errors.ts
 - apps/server/src/payments-refunds-routes.ts

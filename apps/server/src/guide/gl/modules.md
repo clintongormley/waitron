@@ -109,7 +109,7 @@ Se falta o correo de contacto e podes cambiar os axustes do local, escolle **Vai
 
 Se a comprobación diaria detecta unha devolución á tarxeta, a reserva amósaa por separado. Só podes quedar co saldo ou devolvelo. Se xa se devolveu todo, podes cancelar a reserva ou indicar que o cliente non se presentou sen escoller que facer co pagamento.
 
-Nunha reserva **Completada**, escolle **Emitir tícket corrixido…** ou **Emitir factura corrixida…** para un pagamento devolto integramente á tarxeta. Así corrixes o documento sen devolver máis cartos. No móbil, abre o menú da fila da reserva. Precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
+Nunha reserva **Completada**, **Cancelada** ou **Non se presentou**, escolle **Emitir tícket corrixido…** ou **Emitir factura corrixida…** para un pagamento devolto integramente á tarxeta. Así corrixes o documento sen devolver máis cartos. No móbil, abre o menú da fila da reserva. Precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
 
 Se aínda quedan cartos por conservar ou devolver na reserva, tanto **Non se presentou**
 como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**

@@ -102,7 +102,7 @@ If the contact email is missing, use **Go to Receipts** to add it if you can cha
 
 If the daily check found a card refund, the booking shows it separately. You can only keep or refund the balance. If the full amount went back, you can cancel or mark a no-show without choosing what to do with the payment.
 
-On a **Completed** booking, choose **Issue corrected receipt…** or **Issue corrected invoice…** for a payment refunded to the card in full. This corrects the document without returning any more money. On a phone, open the booking’s row menu. You need **Manage bookings** and **Issue corrective receipts and invoices**.
+On a **Completed**, **Cancelled** or **No-show** booking, choose **Issue corrected receipt…** or **Issue corrected invoice…** for a payment refunded to the card in full. This corrects the document without returning any more money. On a phone, open the booking’s row menu. You need **Manage bookings** and **Issue corrective receipts and invoices**.
 
 When a booking still has money to keep or refund, **No-show** and **Cancel** each open a
 dialog that says what the guest paid. Choose **Keep** to keep the money, or **Refund…** to

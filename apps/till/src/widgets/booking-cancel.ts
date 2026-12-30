@@ -18,6 +18,7 @@ import {
 } from "@waitron/ui/src/booking-refund.js";
 import { rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
 
+import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { filingReceiptNote } from "../screens/receipt-printer-note.js";
 import { receiptPrinterOf } from "./give-back-steps.js";
@@ -194,6 +195,12 @@ export class BookingCancel {
       !!devices?.capabilities.includes("print-receipt"),
       devices?.equipment ?? null,
     );
+    const printNote = (filed?: Pick<InvoiceCorrectionView, "corrective" | "receiptPrint">) => {
+      const delivery = filed?.corrective?.delivery;
+      return delivery?.status === "failed" && delivery.medium !== "email"
+        ? t("invoice.print_failed")
+        : filingReceiptNote(filed?.receiptPrint, printer);
+    };
     const reason = (why?: "provider_balance_unavailable") =>
       why ? " " + t("refund.provider_balance_unavailable") : "";
     if (this.checks.length || this.pending) {
@@ -222,7 +229,7 @@ export class BookingCancel {
           ? await api.getInvoiceCorrection(check.correction).catch(() => undefined)
           : undefined;
         this.recorded &&= !!answer.filedCorrection || filed?.state === "filed";
-        const note = filingReceiptNote(filed?.receiptPrint, printer);
+        const note = printNote(filed);
         if (note && !this.refusal.includes(note))
           this.refusal = [this.refusal, note].filter(Boolean).join(" ");
       }
@@ -257,7 +264,7 @@ export class BookingCancel {
         return result;
       }
       const part = result.parts[0]!;
-      this.refusal = filingReceiptNote(part.receiptPrint, printer);
+      this.refusal = printNote(part);
       const leg = result.underWay?.legs.find((l) => l.state === "pending");
       this.recorded = part.state === "completed" || !!leg;
       if (leg)
