@@ -186,7 +186,10 @@ controls remain open; no provider work is authorised.
 - **(i) and (v) A former spare can't always learn it was removed.** Check trust when the
   receiver's list is stale and the other box gives no usable answer. A2644 pauses sales on an
   unresolved `handover.peer_unknown` even from a box whose silence would allow sales
-  (`apps/server/src/boot.reconcile.test.ts`). Two limits remain (watcher, 30 December 2026).
+  (`apps/server/src/boot.reconcile.test.ts`). Lane A’s two-server trials on 30 December 2026
+  showed both boxes can sell and file for as long as the two boxes cannot reach each other.
+  A link working only from the new main box to the old one can leave both selling.
+  If the new main box returns briefly and fails, the old box can stay stopped without Take over.
   If each box removed the other, both may sell. After restoring an old backup, the wrong box
   can keep selling while the right one waits until someone switches the wrong one off.
 

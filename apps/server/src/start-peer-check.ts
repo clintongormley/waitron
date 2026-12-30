@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { KeyRing } from "@waitron/credentials";
 import {
   nodes,
@@ -9,14 +9,12 @@ import {
   type NodeDatabase,
   type NodeTransaction,
 } from "@waitron/db";
-import { ACTIVATED_OR_LATER } from "@waitron/handover";
 import {
   standingOf,
   servingPrimaryNodeId,
   type SignedMembershipDocument,
 } from "@waitron/membership";
 import {
-  nodeHandoverOperations,
   readHandoverRestriction,
   readMirrorLink,
   readOpenHandoverOperation,
@@ -45,7 +43,11 @@ import { CheckedAddresses, type BoxLookup } from "./mirror-bundle-fetch.js";
 import { postMembershipChart } from "./membership-post.js";
 import { firstStartPending } from "./restore-flow.js";
 import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
-import { saveVerifiedMembership } from "./node-membership-api.js";
+import {
+  readActivatedFrom,
+  saveVerifiedMembership,
+  undoesTakeover,
+} from "./node-membership-api.js";
 import "./errors.js";
 
 const START_CHECK_TIMEOUT_MS = 5000;
@@ -108,23 +110,7 @@ export async function knownHandoverSuccessor(
   return isOpenSourceOperation(open) ? open.destinationNodeId : null;
 }
 
-/** The source of every operation this box activated as destination, open or closed. */
-export async function readActivatedFrom(
-  node: NodeDatabase,
-  nodeId: string,
-): Promise<ReadonlySet<string>> {
-  const rows = await node
-    .select({ sourceNodeId: nodeHandoverOperations.sourceNodeId })
-    .from(nodeHandoverOperations)
-    .where(
-      and(
-        eq(nodeHandoverOperations.nodeId, nodeId),
-        eq(nodeHandoverOperations.role, "destination"),
-        inArray(nodeHandoverOperations.state, [...ACTIVATED_OR_LATER]),
-      ),
-    );
-  return new Set(rows.map((r) => r.sourceNodeId));
-}
+export { readActivatedFrom };
 
 async function joined(db: Database, nodeId: string): Promise<boolean> {
   const rows = await db.select({ id: nodes.id }).from(nodes).where(eq(nodes.id, nodeId));
@@ -287,6 +273,7 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   const unknownTo = new Set<string>();
   const signedReplies = new Set<string>();
   const result = await checkPeersAtStart({
+    watching: deps.watching === true,
     unknownTo,
     held,
     nodeId,
@@ -340,7 +327,11 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
       held,
       trustSet,
       persist: async (doc) => {
-        if (standingOf(doc, nodeId) !== "evicted") await saveVerifiedMembership(db, doc);
+        if (
+          standingOf(doc, nodeId) !== "evicted" &&
+          !(await undoesTakeover(node, nodeId, doc, activatedFrom))
+        )
+          await saveVerifiedMembership(db, doc);
       },
     }),
     openOperation: isOpenSourceOperation(open),

@@ -68,6 +68,7 @@ export interface CheckPeersDeps {
   accept: (doc: SignedMembershipDocument) => Promise<AcceptResult>;
   /** An open operation in which this box is the source. */
   openOperation: boolean;
+  watching?: boolean;
   timeoutMs?: number;
   /** Handed every asked peer's answer, in the held chart's order, before the result is decided. */
   onAnswers?: (answers: readonly PeerAnswer[]) => void;
@@ -234,7 +235,12 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
     });
     const silent = (reason: SilentWhy): PeerAnswer => ({ ...of("S"), why: reason });
     // Read from the signed status itself, whatever its chart: stopping is the safe side.
-    if (status !== null && operationFences(status.openOperation, nodeId)) return of("F", true);
+    if (
+      status !== null &&
+      operationFences(status.openOperation, nodeId) &&
+      !(deps.watching && status.openOperation?.state === "emergency_declared")
+    )
+      return of("F", true);
     const verdict = verdicts.get(index);
     const chart = status?.heldMembership ?? reply?.refusalChart;
     if (verdict !== undefined && chart != null && decides(verdict, chart) && fences(chart)) {

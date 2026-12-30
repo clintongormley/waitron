@@ -1,3 +1,6 @@
+import { readResetOrderFor } from "./reset-order.js";
+import { and, eq, inArray } from "drizzle-orm";
+import { ACTIVATED_OR_LATER } from "@waitron/handover";
 import { peerBodyLimit } from "./peer-route-limits.js";
 import type { Context, Hono } from "hono";
 import { EMERGENCY_CHART_MAX_BYTES } from "@waitron/contract";
@@ -20,10 +23,42 @@ import {
   type CanonicalValue,
   type SignedMembershipDocument,
 } from "@waitron/membership";
-import { readHandoverRestriction } from "@waitron/node-db";
+import { nodeHandoverOperations, readHandoverRestriction } from "@waitron/node-db";
 import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import type { StepDownRequest, StepDownResult } from "./handover-stepdown.js";
 import type { Logger } from "./logger.js";
+
+/** The source of every operation this box activated as destination, open or closed. */
+export async function readActivatedFrom(
+  node: NodeDatabase,
+  nodeId: string,
+): Promise<ReadonlySet<string>> {
+  const rows = await node
+    .select({ sourceNodeId: nodeHandoverOperations.sourceNodeId })
+    .from(nodeHandoverOperations)
+    .where(
+      and(
+        eq(nodeHandoverOperations.nodeId, nodeId),
+        eq(nodeHandoverOperations.role, "destination"),
+        inArray(nodeHandoverOperations.state, [...ACTIVATED_OR_LATER]),
+      ),
+    );
+  return new Set(rows.map((r) => r.sourceNodeId));
+}
+
+// Saving the old main box's list would stop sales here while our takeover stops sales there.
+export async function undoesTakeover(
+  node: NodeDatabase,
+  nodeId: string,
+  doc: SignedMembershipDocument,
+  sources?: ReadonlySet<string>,
+) {
+  return (
+    standingOf(doc, nodeId) === "serving-secondary" &&
+    (sources ?? (await readActivatedFrom(node, nodeId))).has(doc.signerNodeId) &&
+    (await readResetOrderFor(node, nodeId, doc.signerNodeId))?.acceptLoss !== true
+  );
+}
 
 export interface NodeMembershipApiDeps {
   db: Database;
@@ -151,6 +186,11 @@ export function mountNodeMembershipApi(app: Hono, deps: NodeMembershipApiDeps, l
         isMembershipDocument(incoming) &&
         standingOf(incoming, deps.nodeId) === "evicted" &&
         (await readHandoverRestriction(deps.node, deps.nodeId)) === null
+      )
+        return c.json({ accepted: false }, 200);
+      if (
+        isMembershipDocument(incoming) &&
+        (await undoesTakeover(deps.node, deps.nodeId, incoming))
       )
         return c.json({ accepted: false }, 200);
       const { verdict, held: now } = await saveVerifiedMembership(deps.db, incoming);
