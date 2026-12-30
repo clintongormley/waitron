@@ -843,6 +843,48 @@ it("opening Print again draws Retry original once the device's invoice printer h
 });
 
 it.each([
+  [
+    "keeps Retry original hidden when the failed print was on the printer taken away",
+    equipment(),
+    { printerWithdrawn: true },
+    false,
+  ],
+  [
+    "draws Retry original once the device's invoice printer is switched off",
+    {
+      roles: [
+        ...equipment().roles,
+        roleOf("invoice", { ...office, available: false }, [{ ...office, available: false }]),
+      ],
+    },
+    {},
+    true,
+  ],
+] as const)("opening Print again %s", async (_, reread, print, retry) => {
+  const { el, api } = await orderless({
+    ...gaveUpWithOffer({ id: "office", name: "Office" }),
+    getDeviceEquipment: vi.fn().mockResolvedValue(officeAssigned),
+  });
+  expect(part(el, "retry-receipt")).toBeNull();
+  vi.mocked(api.getDeviceEquipment).mockResolvedValue(reread as DeviceEquipment);
+  vi.mocked(api.getTransactionReceiptPrint).mockResolvedValue({
+    status: "failed",
+    jobId: "job",
+    canRetry: true,
+    printerName: "Bar",
+    ...print,
+  });
+  vi.mocked(api.getTransactionDeliveries).mockResolvedValue({
+    ...delivered,
+    originalCompleted: false,
+  });
+  const reads = vi.mocked(api.getTransactionDeliveries).mock.calls.length;
+  await press(el, "reprint");
+  expect(api.getTransactionDeliveries).toHaveBeenCalledTimes(reads + 1);
+  expect(part(el, "retry-receipt") !== null).toBe(retry);
+});
+
+it.each([
   ["does not read the deliveries again while the invoice printer is the same", office, 0],
   ["reads the deliveries once when the receipt printer is offered instead", bar, 1],
 ] as const)("opening Print again %s, and prints on it", async (_, printer, extra) => {
