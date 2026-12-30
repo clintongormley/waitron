@@ -5,7 +5,12 @@ import type {
   RotaShift,
 } from "./attendance-contract.js";
 import { previewSource, previewEntries } from "./attendance-day-edit.js";
-import { compareEvents, originalEntry, isClockEntry } from "./effective-entries.js";
+import {
+  compareEvents,
+  compareRecording,
+  originalEntry,
+  isClockEntry,
+} from "./effective-entries.js";
 import { projectWorkSessions, type TimeEntryRecord } from "./projection.js";
 import { entryDate } from "./record-period.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
@@ -33,14 +38,18 @@ export function comparisonsForPerson(entries: TimeEntryRecord[], policy: PaidBre
   }
   return (item: CorrectionItem, rota: RotaShift[]) => {
     const day = days.get(requestDay(item)) ?? [];
-    function version(changes: AttendanceChange[]): ApprovalHours {
+    function version(changes: AttendanceChange[], proposal?: TimeEntryRecord): ApprovalHours {
       // A later approval can replace the entry a disputed proposal still points to.
       const retimed = new Map(
         changes.flatMap((change) =>
           "entryId" in change.target ? [[root(change.target.entryId), change] as const] : [],
         ),
       );
-      const rows = day.map((entry) => {
+      // Times first recorded after the dispute's proposal were never part of that proposal.
+      const base = proposal
+        ? day.filter((entry) => compareRecording(originalEntry(entry, source.byId), proposal) < 0)
+        : day;
+      const rows = base.map((entry) => {
         const time = retimed.get(root(entry.entryId));
         return {
           target: { entryId: entry.entryId },
@@ -66,7 +75,10 @@ export function comparisonsForPerson(entries: TimeEntryRecord[], policy: PaidBre
     }
     return {
       clocked: version([]),
-      requested: version(item.changes),
+      requested: version(
+        item.changes,
+        item.status === "disputed" ? source.byId.get(item.requestEntryIds[0]!) : undefined,
+      ),
       ...(item.workerVersion && { worker: version(item.workerVersion.changes) }),
       rota,
     };

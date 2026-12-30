@@ -260,6 +260,9 @@ it("labels each side of a dispute with the person who gave that time", async () 
   expect(proposal!.querySelector("p")!.innerText).toBe("10:00–18:00 · 8 h");
   expect(ownCard!.querySelector("dd strong")).toBeNull();
   expect(proposal!.textContent).toContain(`“${disputed.reason}”`);
+  expect(getComputedStyle(proposal!.querySelector("p:last-child")!).color).toBe(
+    getComputedStyle(proposal!).color,
+  );
   expect(worker!.textContent).toContain("10:00–01:15 (+1) · 15 h 15 min");
   expect(worker!.textContent).toContain("“I closed the bar.”");
   expect(rota!.textContent).toBe("No shift");
@@ -697,6 +700,7 @@ it("names added times, unknown entries and unknown people plainly", async () => 
     ],
   });
   const [request, dispute, silent] = root.querySelectorAll("article");
+  expect(dispute!.textContent).not.toContain("Nothing");
   expect(request!.querySelector("header strong")?.textContent).toBe("stranger");
   expect(request!.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-13");
   expect([...request!.querySelectorAll("p")].slice(0, 2).map((p) => p.innerText)).toEqual([

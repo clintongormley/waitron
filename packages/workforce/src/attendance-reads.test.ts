@@ -1109,3 +1109,31 @@ it("marks only the automatic time, not the approved replacement", async () => {
   await request(openEntryId, "2026-01-05T08:30:00Z");
   expect((await queue()).items[0]?.comparison?.clocked.times[1]?.automatic).toBe(false);
 });
+
+it("shows the proposed missing finish even after a different finish is approved", async () => {
+  await run((tx) =>
+    backend.clockIn(tx, { personId, nodeId, origin, offsetMinutes: 0, at: "2026-01-05T09:00:00Z" }),
+  );
+  const finish = (hour: number) => ({
+    target: { missingKind: "out" as const },
+    at: `2026-01-05T${hour}:00:00Z`,
+    offsetMinutes: 0,
+  });
+  const proposal = await send(
+    { action: "propose", personId, changes: [finish(19)], reason: "Dinner service" },
+    manager,
+    manager,
+  );
+  await send({ action: "disagree", itemId: proposal.entryIds[0]!, reason: "I left early" });
+  const later = await send({
+    action: "request",
+    questionId: null,
+    changes: [finish(18)],
+    reason: "Left at six",
+  });
+  await send({ action: "approve", itemId: later.entryIds[0]! }, manager, manager);
+  const comparison = (await queue()).items[0]?.comparison;
+  expect(comparison?.clocked.minutes).toEqual([540]);
+  expect(comparison?.requested.minutes).toEqual([600]);
+  expect(comparison?.requested.times.map((t) => t.at.slice(11, 16))).toEqual(["09:00", "19:00"]);
+});
