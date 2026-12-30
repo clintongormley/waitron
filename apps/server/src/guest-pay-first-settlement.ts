@@ -216,13 +216,12 @@ export async function holdGuestCharge(
       } satisfies Changes,
     },
   });
-  if (applied === 0) {
+  if (applied === 0 && change.empty) {
     await tx
       .update(guestTableOrders)
       .set({ pending: null, reason: "order.changed" })
       .where(eq(guestTableOrders.acceptedBillId, bill));
-    if (change.empty && !alreadyPaid)
-      await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
+    if (!alreadyPaid) await settleEmptyBill(tx, bill, payment.receivedAt!, false, log);
   }
   return held!;
 }

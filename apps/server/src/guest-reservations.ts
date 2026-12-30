@@ -1,7 +1,7 @@
 import { deleteDishes } from "./working-order-removal.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import { readBillBalance } from "./bill-balance.js";
-import { decimal, decimalToCents } from "@waitron/shared";
+import { centsToDecimal, decimal, decimalToCents } from "@waitron/shared";
 import { bodyId, object } from "./menu-request-fields.js";
 import { bumpPartyRevision, survivingParty } from "./party-revision.js";
 import {
@@ -13,6 +13,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
+  desc,
   exists,
   not,
   ne,
@@ -34,7 +35,7 @@ export function awaitingReview() {
   return and(isNotNull(pending), sql`${pending} ->> '$.approved' is null`);
 }
 
-export function bookingPaid(tx: Transaction) {
+function bookingPaid(tx: Transaction) {
   return exists(
     tx
       .select({ id: billPayments.id })
@@ -171,14 +172,14 @@ function unusedSeat(
   pending: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
 ) {
   return and(
-    firstRoundSeat(tx, partyId, pending),
+    roundSeatCriteria(tx, partyId, pending),
     notExists(
       tx.select().from(billPayments).where(eq(billPayments.workingOrderId, workingOrders.id)),
     ),
   );
 }
 
-export function firstRoundSeat(
+function roundSeatCriteria(
   tx: Transaction,
   partyId: string,
   pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
@@ -209,7 +210,15 @@ export function firstRoundSeat(
     ),
     eq(bill.status, "open"),
     notExists(
-      tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, bill.id)),
+      tx
+        .select()
+        .from(workingOrderLines)
+        .where(
+          and(
+            eq(workingOrderLines.workingOrderId, bill.id),
+            or(isNull(workingOrderLines.sentAt), not(bookingPaid(tx))),
+          ),
+        ),
     ),
     notExists(
       tx
@@ -236,6 +245,24 @@ export function firstRoundSeat(
   );
 }
 
+export async function roundSeat(
+  tx: Transaction,
+  partyId: string,
+  pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+) {
+  const seat = await tx
+    .select({ id: workingOrders.id, prepaid: bookingPaid(tx) })
+    .from(workingOrders)
+    .where(roundSeatCriteria(tx, partyId, pending))
+    .orderBy(desc(bookingPaid(tx)), workingOrders.billNumber)
+    .get();
+  if (!seat) return;
+  if (!seat.prepaid) return { id: seat.id, credit: 0 };
+  const balance = await readBillBalance(tx, seat.id, { now: null });
+  const credit = -decimalToCents(balance.outstanding);
+  if (credit > 0) return { id: seat.id, credit };
+}
+
 export async function prepaidRound(
   tx: Transaction,
   partyId: string | null | undefined,
@@ -243,20 +270,11 @@ export async function prepaidRound(
   pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
 ) {
   if (!partyId) return;
-  const seat = await tx
-    .select({ id: workingOrders.id })
-    .from(workingOrders)
-    .where(and(firstRoundSeat(tx, partyId, pending), bookingPaid(tx)))
-    .orderBy(workingOrders.billNumber)
-    .get();
-  if (!seat) return;
-  const { outstanding, received } = await readBillBalance(tx, seat.id, {
-    total: decimal(total),
-    now: null,
-  });
+  const seat = await roundSeat(tx, partyId, pending);
+  if (!seat?.credit) return;
   return {
     billId: seat.id,
-    paid: received,
-    owed: decimalToCents(outstanding) > 0 ? outstanding : "0.00",
+    paid: centsToDecimal(seat.credit),
+    owed: centsToDecimal(Math.max(0, decimalToCents(decimal(total)) - seat.credit)),
   };
 }

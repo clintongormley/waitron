@@ -58,7 +58,7 @@ import {
 } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
-import { decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
+import { centsToDecimal, decimal, NUT_KINDS, CEREAL_KINDS } from "@waitron/shared";
 import {
   reserveApprovedOrder,
   payGuestOrder,
@@ -2101,13 +2101,13 @@ async function approvedCheckout(
       }),
     });
   const submissionId = randomUUID();
-  const pay = (pass: string, tip = "1.00", retry?: string) =>
+  const pay = (pass: string, tip = "1.00", retry?: string, orderId = id) =>
     write(
       pass,
       {
         submissionId: retry ? randomUUID() : submissionId,
         table: {
-          orderId: id,
+          orderId,
           what: { kind: "everything" },
           toBill: retry ?? basket.expectedTotal,
           tip,
@@ -2757,7 +2757,7 @@ it.each(["sold_out", "time_closed"])("withdraws before charging (%s)", async (wh
   expect(initiate).not.toHaveBeenCalled();
 });
 
-async function prepaidCheckout() {
+async function prepaidCheckout(cents = 1000) {
   const checkout = await approvedCheckout(false, true);
   const { table, deps, paymentDeps } = checkout;
   const partyId = (await db.select().from(guestTableOrders).get())!.pending!.partyId!;
@@ -2781,7 +2781,7 @@ async function prepaidCheckout() {
   const advanceSaleId = await issueBookingPayment(
     { venue: { ...paymentDeps, adminId: ALEX } },
     { bookingId: booking.id, tableId: table.id, day },
-    { invoice: "ticket", amount: "10.00" },
+    { invoice: "ticket", amount: centsToDecimal(cents) },
   );
   const payment = await db
     .insert(billPayments)
@@ -2791,7 +2791,7 @@ async function prepaidCheckout() {
       fingerprint: "booking",
       kind: "contribution",
       method: "booking_advance",
-      applied: 1000,
+      applied: cents,
       state: "received",
       receivedAt: at.toISOString(),
       requestedBy: ALEX,
@@ -2854,6 +2854,74 @@ it("quotes and reserves the prepaid bill after a join renumbers it", async () =>
     state: "pay",
   });
   expect(await inTx((tx) => reserveApprovedOrder(tx, deps, pass, order.submissionId))).toBe(billId);
+});
+
+it("charges only the balance after using the remaining booking credit on a second round", async () => {
+  const { visit, deps, id, basket, billId, pay, recover, partyId } = await prepaidCheckout();
+  await withdrawTableOrder(deps, visit.pass, id, true);
+  const order = { ...basket, table: { bill: { billId }, party: null }, submissionId: randomUUID() };
+  const send = { ...deps, serving: () => true };
+  await placeTableOrder(send, visit.pass, {
+    ...order,
+    submissionId: randomUUID(),
+    dishes: basket.dishes.slice(1),
+    expectedTotal: "8.00",
+  });
+  expect(await firedTicketLineIds(partyId)).toHaveLength(1);
+  expect(await checkTableOrder(deps, visit.pass, order)).toMatchObject({
+    total: "30.00",
+    paid: "2.00",
+    owed: "28.00",
+  });
+  expect(await placeTableOrder(send, visit.pass, order)).toMatchObject({
+    state: "pay",
+    owed: "28.00",
+  });
+  expect(await pay(visit.pass, "0.00", "30.00", order.submissionId)).toMatchObject({
+    status: 409,
+    error: { code: "payment.amount_changed" },
+  });
+  expect(await pay(visit.pass, "0.00", "28.00", order.submissionId)).toMatchObject({
+    payment: { amount: "28.00" },
+  });
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await firedTicketLineIds(partyId)).toHaveLength(3);
+  expect(await db.select().from(sales)).toMatchObject([{ total: 1000 }, { total: 2800 }]);
+});
+
+it("reserves a separate bill once the first round uses all the booking credit", async () => {
+  const { visit, deps, id, basket, billId } = await prepaidCheckout(800);
+  await withdrawTableOrder(deps, visit.pass, id, true);
+  const order = { ...basket, table: { bill: { billId }, party: null }, submissionId: randomUUID() };
+  const send = { ...deps, serving: () => true };
+  expect(
+    await placeTableOrder(send, visit.pass, {
+      ...order,
+      submissionId: randomUUID(),
+      dishes: basket.dishes.slice(1),
+      expectedTotal: "8.00",
+    }),
+  ).toMatchObject({ table: { bill: { billId } } });
+  expect(await placeTableOrder(send, visit.pass, order)).toMatchObject({ state: "pay" });
+  expect(
+    await inTx((tx) => reserveApprovedOrder(tx, deps, visit.pass, order.submissionId)),
+  ).not.toBe(billId);
+});
+
+it("raises the kitchen alert when the covered dish cannot be sent after a sell-out", async () => {
+  const { visit, v, pay, recover, billId } = await prepaidCheckout();
+  await pay(visit.pass, "0.00", "20.00");
+  await inTx((tx) => updateProduct(tx, v.productId.steak, { available: false }));
+  await db.update(kitchenStations).set({ active: false });
+  expect(await recover()).toMatchObject({ received: 1, errors: [] });
+  expect(await db.select().from(incidents)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        code: "route.dish_not_sent",
+        params: expect.objectContaining({ workingOrderId: billId }),
+      }),
+    ]),
+  );
 });
 
 it.each([false, true])(
@@ -2961,9 +3029,9 @@ it.each([
       await db.select().from(billPayments).where(eq(billPayments.method, "card")),
     ).toMatchObject([{ applied, held, state: "received" }]);
     expect(await seatFor(partyId)).toMatchObject({ status: sent ? "settled" : "open" });
-    expect(await firedTicketLineIds(partyId)).toHaveLength(sent);
+    expect(await firedTicketLineIds(partyId)).toHaveLength(missing === "steak" ? 1 : sent);
     expect(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
-      state: sent ? "sent" : "paid",
+      state: sent || missing === "steak" ? "sent" : "paid",
       ...(held && { changes: { held: held === 800 ? "8.00" : "20.00" } }),
     });
     const balance = () => inTx((tx) => readBillBalance(tx, billId, { now: at }));
