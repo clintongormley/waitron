@@ -20,8 +20,10 @@ In `apps/server/src/`, `rg 'emailInput|passwordMissing|choiceMissing'` found two
 
 Run each named check to see it fail first, then rerun the changed suites with `pnpm --filter @waitron/server exec vitest run --maxWorkers=2` and their paths, one run at a time.
 
-- [ ] **Blank email marks Email alone.** In `recovery-safe-mode.test.ts` post spaces with a password. In `start-failure-page.browser.test.ts` submit unfinished setup with a password and scripts off. Expect Email focused and red (`aria-invalid="true"`), no generic line. Distinguish submitted blanks from omitted fields in `recovery-administrator.ts` and `recovery-start-again.ts`. Render through `recovery-sign-in.ts`. Keep omitted-field, wrong-password, key and password-free setup responses.
-- [ ] **Cancel after Save it again keeps Check Downloads.** In `backup-supervisor.download.test.ts` follow Cancel from the key form, during preparation and while sending. Both exits point home (`recovery-backup-page.ts:37`, `recovery-backup.ts:204–212`). Through those files and `recovery-surface.ts`, preserve the return choice across refusals. Show the prior filename and size in the chosen language only to the same browser, using its current job. First-save Cancel still goes home. Leave active transfers running and retries blocked after saving.
+- [ ] **Empty email with scripts off.** In `recovery-safe-mode.test.ts` post spaces with a password. In `start-failure-page.browser.test.ts` submit unfinished setup without scripts. Mark every blank field red with `aria-invalid`, focus the first and omit the generic line. Cover both blank. In `recovery-start-again.test.ts:301` also expect the entered email back when just the password is missing. Distinguish blank from omitted in `recovery-administrator.ts` and `recovery-start-again.ts`. Render through `recovery-sign-in.ts`. Preserve wrong-credential, key and password-free setup behaviour.
+- [ ] **Cancel after Save it again keeps Check Downloads.** In one `backup-supervisor.download.test.ts` variant follow Cancel from the key form, after a wrong key or failed repeat, during preparation and during sending. In `recovery-surface.ts` let the existing return to `/` show the saved page in its language only for a matching browser cookie. In `recovery-backup.ts` keep the previous name and size on the replacement job only for that browser. Restore those details before awaiting cancellation, isolating the aborted job’s callbacks by job identity. Leave active transfers running. Check first-save Cancel goes home, another browser sees no filename and retries stay blocked after save.
+
+Also run the server tests for recovery-administrator, recovery-environment.boot, recovery-start-again, recovery-surface and start-failure-box. For P include two Design rule change lines correcting DESIGN.md:2354 and :2364. The owner said “Yes, land it (Recommended)” about #7889 as built (:2388), without naming these differences.
 
 Show Lane P both fixes at phone and desktop widths in both themes before pushing. Record the Cloud distinction in the PR and ask P to confirm it. The watcher’s gate lands it. Estimated additions follow.
 
@@ -34,7 +36,7 @@ files:
 - apps/server/src/recovery-administrator.ts
 - apps/server/src/recovery-start-again.ts
 - apps/server/src/recovery-sign-in.ts
-- apps/server/src/recovery-backup-page.ts
+- apps/server/src/recovery-start-again.test.ts
 - apps/server/src/recovery-backup.ts
 - apps/server/src/recovery-surface.ts
 - apps/server/src/recovery-safe-mode.test.ts
