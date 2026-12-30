@@ -135,7 +135,7 @@ export class RotaDay extends LitElement {
                     }),
                   )}
               >
-                ${label}<small>${t("staffing.rota.add_here")}</small>
+                ${label}<small class="add">${t("staffing.rota.add_here")}</small>
               </button>`
             : html`<div class="person" data-test="person-name">${label}</div>`
         }

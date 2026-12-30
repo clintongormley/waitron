@@ -1,4 +1,4 @@
-import { todayStyles } from "./rota-today.js";
+import { todayNumber, todayStyles } from "./rota-today.js";
 import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import {
@@ -249,10 +249,7 @@ export class StaffingMonthView extends LitElement {
           width: calc(var(--share) * 100%);
         }
         .day[aria-current="date"] .date {
-          padding: 0 calc(var(--wt-space-1) / 2);
-          border-radius: var(--wt-radius-sm);
-          background: var(--wt-color-primary);
-          color: var(--wt-color-on-primary);
+          ${todayNumber}
         }
         .today {
           ${visuallyHiddenStyles}
@@ -478,8 +475,9 @@ export class StaffingMonthView extends LitElement {
       month.days.slice(row * 7, row * 7 + 7),
     );
     const stop =
-      [this.focusDate, month.today].find((date) => month.days.some((day) => day.date === date)) ??
-      month.days.find((day) => day.inMonth)?.date;
+      [this.focusDate, this.today || month.today].find((date) =>
+        month.days.some((day) => day.date === date),
+      ) ?? month.days.find((day) => day.inMonth)?.date;
     return html`<table @keydown=${this.#keydown}>
         <thead>
           <tr>
@@ -496,7 +494,7 @@ export class StaffingMonthView extends LitElement {
             (week) =>
               html`<tr>
                 ${week.map((day, index) =>
-                  this.#cell(day, month.today, chosen, names, largest, tints, {
+                  this.#cell(day, this.today || month.today, chosen, names, largest, tints, {
                     stop: day.date === stop,
                     joinsPrevious: sameSpecialDay(day, week[index - 1]),
                     joinsNext: sameSpecialDay(day, week[index + 1]),

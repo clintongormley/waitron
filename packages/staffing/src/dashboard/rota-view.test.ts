@@ -65,6 +65,7 @@ describe("the Rota by area", () => {
     const read = rotaWeek();
     read.days[4]!.specialDay = { id: "fest", name: "Festival" };
     read.days[4]!.hasHours = false;
+    read.days[4]!.closedAllDay = true;
     const el = await mount(rotaApi(async () => read).api);
     Object.assign(el, { today: "2026-12-04" });
     await el.updateComplete;
@@ -74,6 +75,37 @@ describe("the Rota by area", () => {
     expect(head.textContent).toContain("Closed");
     expect(head.textContent).not.toContain("unfilled");
     expect(head.querySelector("[aria-current=date]")?.textContent).toContain("Today");
+  });
+  it("does not label an open special day with no opening hours Closed", async () => {
+    const read = rotaWeek();
+    read.days[0]!.specialDay = { id: "fest", name: "Festival" };
+    const el = await mount(rotaApi(async () => read).api);
+    expect(
+      area(el).shadowRoot!.querySelector('[data-day-head="2026-11-30"]')!.textContent,
+    ).not.toContain("Closed");
+  });
+  it("marks the business day in Everyone and on the phone even when viewing another day", async () => {
+    const wide = await mount(undefined, "1280px", { area: "everyone" }, "rota-by-person");
+    Object.assign(wide, { today: "2026-12-04" });
+    await wide.updateComplete;
+    expect((await everyone(wide)).querySelector("[aria-current=date]")?.textContent).toContain(
+      "Today",
+    );
+    const phone = await mount(undefined, "358px", { area: "everyone" });
+    Object.assign(phone, { today: "2026-12-04" });
+    await phone.updateComplete;
+    const mark = phone.shadowRoot!.querySelector<HTMLButtonElement>(
+      "[data-test=strip] [aria-current=date]",
+    )!;
+    expect(mark?.dataset.day).toBe("2026-12-04");
+    mark.click();
+    await phone.updateComplete;
+    const day = phone.shadowRoot!.querySelector<LitElement>("rota-day")!;
+    await day.updateComplete;
+    expect(day.shadowRoot!.querySelector("[aria-current=date]")?.textContent).toContain("Today");
+    expect(
+      day.shadowRoot!.querySelector(".person .add")!.getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
   });
   it("keeps card text legible and gives shifts a full tap target", async () => {
     const root = area(await mount()).shadowRoot!;
@@ -120,7 +152,7 @@ describe("the Rota by area", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-person")).toBeTruthy());
     const people = await everyone(el);
     const joan = people.querySelector("[data-person=joan] th")!;
-    expect(joan.textContent).toContain("41 / 40 h");
+    expect(joan.textContent).toContain("41 h / 40 h");
     expect(joan.hasAttribute("data-over-contract")).toBe(true);
     const probe = document.createElement("span");
     probe.style.color = "var(--wt-color-warning)";
@@ -1130,7 +1162,10 @@ describe("the Rota's slot picker beside its slot", () => {
     const picker = await opened(el);
     picker.shadowRoot!.querySelector<HTMLElement>("[data-person=marc]")!.click();
     await vi.waitFor(() => expect(refuse).toBeTypeOf("function"));
-    await vi.waitFor(() => expect(slotIn(el, "empty")).not.toBe(first));
+    await vi.waitFor(() => expect(area(el).inert).toBe(true));
+    expect(slotIn(el, "empty")).toBe(first);
+    expect(first.textContent).toContain("Fill");
+    expect(area(el).shadowRoot!.querySelector(".add")).toBeTruthy();
     const during = box(slotIn(el, "empty")).left;
     scroller.scrollLeft = 40;
     await vi.waitFor(() => {
@@ -1143,7 +1178,8 @@ describe("the Rota's slot picker beside its slot", () => {
         "Could not fill the slot",
       ),
     );
-    await vi.waitFor(() => expect(slotIn(el, "empty").localName).toBe("button"));
+    await vi.waitFor(() => expect(area(el).inert).toBe(false));
+    expect(slotIn(el, "empty").localName).toBe("button");
     const after = box(slotIn(el, "empty")).left;
     scroller.scrollLeft = 80;
     await vi.waitFor(() => {

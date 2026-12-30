@@ -20,10 +20,7 @@ export function hours(person: RotaWeek["people"][number]): string {
   const { plannedMinutes, contractedMinutes } = person;
   if (contractedMinutes === null) return formatDayLength(plannedMinutes);
   return tf("staffing.rota.hours", {
-    planned:
-      plannedMinutes % 60 || contractedMinutes % 60
-        ? formatDayLength(plannedMinutes)
-        : String(plannedMinutes / 60),
+    planned: formatDayLength(plannedMinutes),
     contract: formatDayLength(contractedMinutes),
   });
 }

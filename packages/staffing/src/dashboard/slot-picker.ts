@@ -81,6 +81,7 @@ export class SlotPicker extends LitElement {
         cursor: wait;
       }
       small {
+        font-size: var(--wt-font-size-sm);
         display: block;
         color: var(--wt-color-text-muted);
       }

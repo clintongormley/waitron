@@ -115,9 +115,11 @@ describe("a day's open slots", () => {
     },
   );
   it("says what a slot would make of the person's hours when it would take them over their contract, in the danger colour", async () => {
-    const { root, el } = await mount("marc", "2026-12-04", withOther());
+    const week = withOther();
+    week.people.find((p) => p.personId === "marc")!.plannedMinutes += 30;
+    const { root, el } = await mount("marc", "2026-12-04", week);
     const over = root.querySelector<HTMLElement>("[data-slot=empty] [data-test=would-make]")!;
-    expect(normal(over.textContent!)).toBe("would make 47 / 40 h");
+    expect(normal(over.textContent!)).toBe("would make 47 h 30 min / 40 h");
     const probe = document.createElement("span");
     probe.style.color = "var(--wt-color-danger)";
     frames[0]!.append(probe);
@@ -137,7 +139,7 @@ describe("a day's open slots", () => {
     const { root } = await mount("marc", slot.businessDay, week);
     expect(
       normal(root.querySelector("[data-slot=night] [data-test=would-make]")!.textContent!),
-    ).toBe("would make 41 / 40 h");
+    ).toBe("would make 41 h / 40 h");
   });
   it("counts a night slot across the spring clock change as the seven hours it lasts", async () => {
     const { week, slot } = clockChangeWeek("spring");
@@ -153,7 +155,7 @@ describe("a day's open slots", () => {
     await el.updateComplete;
     expect(
       normal(root.querySelector("[data-slot=night] [data-test=would-make]")!.textContent!),
-    ).toBe("would make 41 / 40 h");
+    ).toBe("would make 41 h / 40 h");
   });
   it("with nothing open that day it says so and still offers another shift", async () => {
     const { root } = await mount("marc", "2026-12-02");
@@ -247,7 +249,7 @@ describe("a day's open slots", () => {
       "Otros puestos libres este día",
     ]);
     expect(normal(root.querySelector("[data-test=would-make]")!.textContent!)).toBe(
-      "pasaría a 47 / 40 h",
+      "pasaría a 47 h / 40 h",
     );
     expect(normal(root.querySelector("[data-test=another-shift]")!.textContent!)).toBe(
       STAFFING_STRINGS.es["staffing.rota.another_shift"],

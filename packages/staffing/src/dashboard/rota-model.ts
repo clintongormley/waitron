@@ -56,10 +56,10 @@ export function dayCounts(read: RotaWeek, show: Show, businessDay: string): Coun
 
 export function isClosed(read: RotaWeek, show: Show, businessDay: string): boolean {
   const day = read.days.find((d) => d.businessDay === businessDay);
-  return (
-    day?.hasHours === false &&
-    (!!day.specialDay || matchesFor(read, show, businessDay).every((m) => m.slots.length === 0))
-  );
+  return day?.specialDay
+    ? day.closedAllDay
+    : day?.hasHours === false &&
+        matchesFor(read, show, businessDay).every((m) => m.slots.length === 0);
 }
 
 /** Everyone groups people by their first role by name, with people without roles last. */

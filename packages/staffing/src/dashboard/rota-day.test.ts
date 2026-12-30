@@ -164,7 +164,7 @@ describe("rota-day for Everyone", () => {
     const blocks = [...root.querySelectorAll<HTMLElement>("[data-person]")];
     expect(blocks.map((b) => b.dataset.person)).toEqual(["ana", "marc", "joan", "laia", "ibra"]);
     const ana = blocks[0]!.querySelector<HTMLButtonElement>("button[data-test=person]")!;
-    expect(text(ana)).toBe("Ana Head chef 38 / 40 h + Add shift");
+    expect(text(ana)).toBe("Ana Head chef 38 h / 40 h + Add shift");
     expect(text(blocks[1]!.querySelector("[data-test=person]"))).toContain("Sous chef, Head chef");
     const opens = heard(el, "open-day");
     ana.click();
@@ -240,7 +240,7 @@ describe("rota-day for Everyone", () => {
       await el.updateComplete;
       expect(root.querySelector("[data-test=person]")).toBeNull();
       expect(text(root.querySelector("[data-person=ana] [data-test=person-name]"))).toBe(
-        "Ana Head chef 38 / 40 h",
+        "Ana Head chef 38 h / 40 h",
       );
       frames.splice(0).forEach((f) => f.remove());
     }

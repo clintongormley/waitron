@@ -84,7 +84,7 @@ describe("the Rota by person", () => {
     const { root } = await mount();
     expect([...root.querySelectorAll("th[scope=row]")].map((e) => e.textContent)).toHaveLength(5);
     expect(root.querySelector("[data-person=ana]")!.textContent).toContain("Head chef");
-    expect(root.querySelector("[data-person=joan]")!.textContent).toContain("41 / 40 h");
+    expect(root.querySelector("[data-person=joan]")!.textContent).toContain("41 h / 40 h");
     expect(root.querySelector("[data-shift=filled]")!.textContent).toContain("09:00–17:00");
     expect(root.querySelector("[data-shift=filled]")!.textContent).toContain("Kitchen · Head chef");
     expect(root.querySelector("[data-shift=unlinked]")!.textContent).toContain(
@@ -341,7 +341,7 @@ it("under each name its staff roles and the week's hours, marked when over contr
   const { root } = await mount();
   const joan = root.querySelector("[data-person=joan] th")!;
   expect(joan.textContent).toContain("Sous chef");
-  expect(joan.textContent).toContain("41 / 40 h");
+  expect(joan.textContent).toContain("41 h / 40 h");
   expect(joan.hasAttribute("data-over-contract")).toBe(true);
   const probe = document.createElement("span");
   probe.style.color = "var(--wt-color-warning)";
@@ -431,13 +431,12 @@ describe("filling the rota from Everyone", () => {
     let found = await menu(el);
     found.shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();
     await vi.waitFor(() => expect(refuse).toBeTypeOf("function"));
-    // While the fill is in flight no day button is drawn; the menu follows the day's cell.
-    await vi.waitFor(() => expect(dayAdd(root, "marc", "2026-12-04")).toBeNull());
+    await vi.waitFor(() => expect((root.host as HTMLElement).inert).toBe(true));
     onTestFinished(() => scrollTo(0, 0));
     const spacer = document.createElement("div");
     spacer.style.height = "3000px";
     frames[0]!.append(spacer);
-    const cell = root.querySelector<HTMLElement>('[data-person=marc] td[data-day="2026-12-04"]')!;
+    const cell = dayAdd(root, "marc", "2026-12-04");
     const before = cell.getBoundingClientRect().top;
     scrollTo(0, 30);
     await vi.waitFor(() => {
@@ -458,7 +457,8 @@ describe("filling the rota from Everyone", () => {
         "Could not fill the slot",
       ),
     );
-    await vi.waitFor(() => expect(dayAdd(root, "marc", "2026-12-04")).toBeTruthy());
+    await vi.waitFor(() => expect((root.host as HTMLElement).inert).toBe(false));
+    expect(dayAdd(root, "marc", "2026-12-04")).toBe(cell);
     const popupBox = () =>
       el
         .shadowRoot!.querySelector("rota-popup")!
@@ -626,7 +626,8 @@ describe("filling the rota from Everyone", () => {
     elsewhere.focus();
     accept({ shiftId: "new" });
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-open-slots")).toBeNull());
-    await vi.waitFor(() => expect(dayAdd(root, "marc", "2026-12-04")).toBeTruthy());
+    await vi.waitFor(() => expect((root.host as HTMLElement).inert).toBe(false));
+    expect(dayAdd(root, "marc", "2026-12-04")).toBeTruthy();
     await el.updateComplete;
     await new Promise(requestAnimationFrame);
     expect(document.activeElement).toBe(elsewhere);
