@@ -2,6 +2,7 @@ import { staffOpenOrder } from "./working-order-edit-state.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
 import {
+  billReopenings,
   persons,
   workingOrders,
   workingOrderLines,
@@ -241,7 +242,15 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
       .leftJoin(persons, eq(persons.id, workingOrders.parkedBy))
       .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
       // Venue-wide: `node_id` records the writer and is never filtered on here.
-      .where(staffOpenOrder(tx))
+      .leftJoin(
+        billReopenings,
+        and(
+          eq(billReopenings.workingOrderId, workingOrders.id),
+          isNull(billReopenings.closedAt),
+          isNull(workingOrders.partyId),
+        ),
+      )
+      .where(and(staffOpenOrder(tx), isNull(billReopenings.id)))
       .groupBy(
         workingOrders.id,
         workingOrders.orderNumber,

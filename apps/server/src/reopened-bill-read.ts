@@ -1,13 +1,22 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
-import { billReopenings, parties, workingOrders, type Transaction } from "@waitron/db";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+  billReopenings,
+  collectionSchedule,
+  parties,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, isAppError } from "@waitron/shared";
+import { holdsPayment } from "./bill-payment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
 import { refuseUnreopenable } from "./bill-reopen.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { paidUncorrected } from "./day-close-reopened.js";
 import type { BillRow } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
-import { readCurrentOrdersWithState, type CurrentOrderRow } from "./order-group-reads.js";
+import { readPartyBillReopen, withReopenedMoney } from "./party-bill-reopen.js";
+import { readHeldOrder } from "./working-order-held-read.js";
+import { readBillDishes, type CurrentOrderRow } from "./order-group-reads.js";
 import { newestDocumentsOf } from "./receipt-version.js";
 import { refundedSinceReopening } from "./reopening-take-offs.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -26,13 +35,14 @@ export type BillReopening =
   | {
       reopened: false;
       revision: number;
-      /** Reopen bill would admit it, whoever presses; false for a Counter order. */
       mayReopen: boolean;
       receipt?: NewestReceipt;
     }
   | {
       reopened: true;
-      bill: Awaited<ReturnType<typeof readTillPartyBills>>[number];
+      bill:
+        | Awaited<ReturnType<typeof readTillPartyBills>>[number]
+        | Awaited<ReturnType<typeof counterBill>>;
       /** The names the table finished with; none while it is open. */
       place: string[];
       /** Null for a bill closed but never settled. */
@@ -56,6 +66,10 @@ export async function readBillReopening(
   const [found] = await tx
     .select({
       revision: workingOrders.revision,
+      status: workingOrders.status,
+      collectedAt: workingOrders.collectedAt,
+      kitchenTicketed: workingOrders.kitchenTicketed,
+      scheduled: collectionSchedule.orderId,
       partyId: workingOrders.partyId,
       partyState: parties.state,
       tableNames: parties.tableNames,
@@ -63,6 +77,7 @@ export async function readBillReopening(
       paidAt: billReopenings.settledAtBefore,
     })
     .from(workingOrders)
+    .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
     .leftJoin(parties, eq(parties.id, workingOrders.partyId))
     .leftJoin(
       billReopenings,
@@ -74,21 +89,69 @@ export async function readBillReopening(
   const { revision, partyId, reopenedAt, paidAt } = found;
   const receipt = await newestReceipt(tx, billId);
   if (reopenedAt === null) {
-    const mayReopen = partyId !== null && (await reopenable(tx, billId));
+    const clearOfHandover =
+      partyId !== null ||
+      (found.status === "settled" &&
+        (found.collectedAt !== null || (!found.kitchenTicketed && found.scheduled === null)));
+    const mayReopen = clearOfHandover && (await reopenable(tx, billId));
     return { reopened: false, revision, mayReopen, ...receipt };
   }
-  if (partyId === null) throw new AppError("bill.not_at_table", { workingOrderId: billId });
-  const bills = await readTillPartyBills(tx, deps, cfg, log, partyId);
+  const bill =
+    partyId === null
+      ? await counterBill(tx, deps, billId)
+      : (await readTillPartyBills(tx, deps, cfg, log, partyId)).find(
+          ({ workingOrderId }) => workingOrderId === billId,
+        )!;
   return {
     reopened: true,
-    bill: bills.find(({ workingOrderId }) => workingOrderId === billId)!,
+    bill,
     place: found.tableNames ?? [],
     paidAt,
     atTable: found.partyState === "open",
     ...receipt,
-    dishes: (await readCurrentOrdersWithState(tx, partyId, billId)).orders.ungrouped,
+    dishes: await readBillDishes(tx, billId),
     edit: await readBillEditState(tx, billId),
     removable: await removableDiscounts(tx, billId),
+  };
+}
+
+async function counterBill(tx: Transaction, deps: Pick<TillApiDeps, "clock">, billId: string) {
+  const order = await readHeldOrder(tx, billId);
+  const reopening = (await readPartyBillReopen(tx, deps.clock, [billId])).get(billId)!;
+  const [priced] = await withReopenedMoney(
+    tx,
+    [
+      {
+        workingOrderId: billId,
+        total: order.total,
+        outstanding: order.total,
+        stillOwed: order.total,
+      },
+    ],
+    new Set([billId]),
+  );
+  return {
+    ...priced!,
+    ...reopening,
+    partyId: null,
+    billNumber: null,
+    status: "open" as const,
+    orderNumber: order.orderNumber,
+    revision: order.revision,
+    label: order.label,
+    billName: order.billName ?? null,
+    dining: order.dining,
+    diningChoice: order.diningChoice,
+    invoiceType: order.invoiceType,
+    recipient: order.recipient ?? null,
+    invoiceDelivery: order.invoiceDelivery,
+    invoiceNumber: reopening.closedReceipt!.number,
+    receiptAvailable: true,
+    receiptLanguage: order.receiptLanguage,
+    hasPayments: await holdsPayment(tx, billId),
+    discounts: order.discounts,
+    setMenus: order.setMenus,
+    setMenuCopies: order.setMenuCopies,
   };
 }
 
@@ -122,22 +185,26 @@ export async function removableDiscounts(tx: Transaction, billId: string) {
   return rows.map(({ id }) => id);
 }
 
-/** Of `billIds`, each one reopened whose table has finished, with when it was paid. */
+/** Of `billIds`, each one reopened away from a table, with when it was paid. */
 export async function readBillsOffTable(
   tx: Transaction,
   billIds: readonly string[],
+  scope: "finishedTables" | "all" = "finishedTables",
 ): Promise<Map<string, { paidAt: string | null }>> {
   if (billIds.length === 0) return new Map();
   const rows = await tx
     .select({ id: workingOrders.id, paidAt: billReopenings.settledAtBefore })
     .from(billReopenings)
     .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
-    .innerJoin(parties, eq(parties.id, workingOrders.partyId))
+    .leftJoin(parties, eq(parties.id, workingOrders.partyId))
     .where(
       and(
         inArray(workingOrders.id, [...billIds]),
         isNull(billReopenings.closedAt),
-        eq(parties.state, "closed"),
+        or(
+          eq(parties.state, "closed"),
+          scope === "all" ? isNull(workingOrders.partyId) : undefined,
+        ),
       ),
     );
   return new Map(rows.map(({ id, paidAt }) => [id, { paidAt }]));

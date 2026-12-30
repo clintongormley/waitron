@@ -6,7 +6,9 @@ import { devices, floorZones } from "@waitron/db";
 import { menuItems } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { setProfileServiceAccess } from "@waitron/venue-service";
+import { handOverOrder } from "./working-order-counter.js";
+import { guestOf } from "./testing/customer-search.js";
+import { setRoutingCell, setProfileServiceAccess } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import {
   fiscalRecordCount,
@@ -19,6 +21,7 @@ import {
 import {
   credit,
   onlyCounter,
+  parked,
   placedIssuedBill,
   provisionOrderVenue,
   type OrderVenue,
@@ -185,11 +188,35 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
     expect(ok(await reopening(bill.tabId))).toMatchObject({ mayReopen: true });
   });
 
-  it("does not offer a Counter order, one still open or a bill corrected to 0.00", async () => {
+  it("offers a kitchen order only after payment and handover", async () => {
     const counter = await placedIssuedBill(venue, TORTE);
+    expect(ok(await reopening(counter))).toMatchObject({ mayReopen: false });
     await payInCash(venue, counter, "18.00");
     expect(ok(await reopening(counter))).toMatchObject({ mayReopen: false });
+    await inTx(venue, (tx) => handOverOrder(tx, venue.cfg, counter));
+    expect(ok(await reopening(counter))).toMatchObject({ mayReopen: true });
+  });
 
+  it("offers a paid order without a kitchen ticket unless a collection is scheduled", async () => {
+    await inTx(venue, async (tx) => {
+      const [item] = await tx
+        .select()
+        .from(menuItems)
+        .where(eq(menuItems.id, venue.offerFor("Small beer")));
+      await setRoutingCell(
+        tx,
+        { row: { kind: "product", productId: item!.productId! }, zoneId: null },
+        { kind: "no_preparation" },
+      );
+    });
+    const counter = await placedIssuedBill(venue, "Small beer");
+    await payInCash(venue, counter, "3.00");
+    expect(ok(await reopening(counter))).toMatchObject({ mayReopen: true });
+    await inTx(venue, (tx) => guestOf(tx, counter, "Alex"));
+    expect(ok(await reopening(counter))).toMatchObject({ mayReopen: false });
+  });
+
+  it("does not offer a bill still open or corrected to 0.00", async () => {
     const open = await seatedWith(venue, TORTE);
     expect(ok(await reopening(open.tabId))).toMatchObject({ mayReopen: false });
 
@@ -291,10 +318,46 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
     expect(ok(await reopening(bill.tabId))).toMatchObject({ reopened: true, atTable: true });
   });
 
-  it("refuses a reopened Counter order, which has no screen here", async () => {
+  it("does not invent a payment for an issued Counter order reopened before collection", async () => {
+    const order = await placedIssuedBill(venue, TORTE);
+    await reopen(order);
+    expect(ok(await reopening(order))).toMatchObject({
+      paidAt: null,
+      bill: { hasPayments: false, outstanding: "18.00" },
+    });
+  });
+
+  it("reads a reopened Counter order with its own dishes, receipt and live balance", async () => {
     const counter = await placedIssuedBill(venue, TORTE);
-    await reopen(counter);
-    expect(await reopening(counter)).toMatchObject({ json: { code: "bill.not_at_table" } });
+    await payInCash(venue, counter, "18.00");
+    await inTx(venue, (tx) => handOverOrder(tx, venue.cfg, counter));
+    const paidAt = settledAt(counter);
+    const { orderNumber } = await reopen(counter);
+    ok(await billDiscount(counter, "3.00"));
+
+    expect(ok(await reopening(counter))).toMatchObject({
+      reopened: true,
+      atTable: false,
+      place: [],
+      paidAt,
+      receipt: { saleId: saleOf(counter), workingOrderId: counter },
+      bill: {
+        workingOrderId: counter,
+        partyId: null,
+        orderNumber,
+        status: "open",
+        reopened: true,
+        revision: await billRevisionOf(venue, counter),
+        invoiceType: "F2",
+        total: "15.00",
+        outstanding: "0.00",
+        overpaid: "3.00",
+        stillOwed: "-3.00",
+        discounts: [expect.any(Object)],
+      },
+      dishes: [{ name: TORTE, netAmount: "18.00" }],
+      edit: await inTx(venue, (tx) => readBillEditState(tx, counter)),
+    });
   });
 
   it("lists every discount as one that may go, the receipt's own and one given since", async () => {
@@ -642,6 +705,27 @@ describe("a finished table's reopened bill", () => {
         { staff: closedBy },
       ]);
   });
+});
+
+it("keeps a reopened Counter order in Bills and out of both parked lists", async () => {
+  const ordinary = await parked(venue, TORTE);
+  const counter = await parked(venue, TORTE);
+  await payInCash(venue, counter, "18.00");
+  const paidAt = settledAt(counter);
+  await reopen(counter);
+  const parkedOrders = ok(await get("/api/working-orders")) as unknown as { id: string }[];
+  const parkedBills = ok(await get("/api/transactions?type=open&status=parked")).rows as {
+    bill: { workingOrderId: string };
+  }[];
+  for (const ids of [
+    parkedOrders.map((o) => o.id),
+    parkedBills.map((r) => r.bill.workingOrderId),
+  ]) {
+    expect(ids).toContain(ordinary);
+    expect.soft(ids).not.toContain(counter);
+  }
+  expect.soft((await openRowOf(counter))?.bill).toMatchObject({ offTable: { paidAt } });
+  expect(ok(await get(`/api/bills/${counter}`))).toMatchObject({ offTable: { paidAt } });
 });
 
 describe("a finished table's reopened bill in the lists", () => {

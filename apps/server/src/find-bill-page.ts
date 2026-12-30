@@ -158,6 +158,7 @@ export async function readOpenPage(
     const { restored, reopened, billRequested, awaitingHandover, ...newest } = group[0]!;
     if (query.status === "parked") {
       if (
+        newest.offTable ||
         newest.partyId !== null ||
         newest.orderStatus !== "open" ||
         progress?.get(newest.workingOrderId)?.sentAt
