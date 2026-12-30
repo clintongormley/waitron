@@ -2754,6 +2754,14 @@ delivered, whose original's email failed or whose print gave up, even after stop
 same through `reprintsAsOriginal`, but not for a full invoice, nor for an unpaid bill unless its print
 gave up and no staff recorded it as left unpaid. When an email of the original ended unknown, it
 prints a marked copy instead, except for a full invoice, and so does the till's own first print.
+When an emergency switch brings back a replacement receipt with its original paper marked
+`sent`, **Print again** marks the next print as a copy. A failed or uncertain print alone
+leaves the original due (`return-both-corrected.test.ts`, “a receipt replacement printed on the old box”
+and “prints an original replacement when the paper delivery is unknown”).
+If the new box already held the replacement when staff printed it on the old box, the return
+skips its delivery history (`handover-return.ts`, `held`). Staff can get a second original.
+If the new box copied the replacement while it was waiting to print, it can also print
+that second original automatically.
 The printer-job action makes a marked copy of a completed original on an active receipt printer.
 An original that printed or has an active retry blocks another original retry. Exhausted attempts
 without one of those reservations may retry on their retained printer or another active printer,
