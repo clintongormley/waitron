@@ -119,7 +119,7 @@ export function departmentTransferList(
 
 function answer(row: DepartmentTransfer) {
   const { summary, status, resolvedAt, createdAt } = row;
-  if (!summary || status === "pending") return transferSummary(row, false);
+  if (!summary || status === "pending") return transferSummary(row);
   const more = status === "accepted" ? summary.tableLabel : row.reason;
   const outcome =
     status === "withdrawn"
@@ -266,7 +266,7 @@ const statusKeys = {
   withdrawn: "department_transfer.withdrawn",
 } as const;
 
-export function transferSummary(row: DepartmentTransfer, incoming: boolean) {
+function transferSummary(row: DepartmentTransfer) {
   const time = row.resolvedAt ?? row.createdAt;
   const label =
     row.summary === undefined
@@ -277,7 +277,7 @@ export function transferSummary(row: DepartmentTransfer, incoming: boolean) {
           counter: row.summary.counter,
         });
   return html`<div class="description">
-    <p>${incoming ? t("department_transfer.title") : t(statusKeys[row.status])}</p>
+    <p>${t(statusKeys[row.status])}</p>
     ${
       row.summary === undefined
         ? nothing

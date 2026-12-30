@@ -1778,3 +1778,31 @@ it.each([false, true])(
     });
   },
 );
+
+it("reads the outcome once when a direct request ends during the allergy question", async () => {
+  const { el } = await mount(
+    undefined,
+    [{ ...tableRow(), id: "table-one" }],
+    undefined,
+    [],
+    false,
+    false,
+  );
+  el.entry = { requestId: request.id };
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-save-transfer]")).not.toBeNull(),
+  );
+  await change(el, "destination", "table-one");
+  click(el, "[data-save-transfer]");
+  await vi.waitUntil(() => el.shadowRoot!.querySelector("till-party-allergy-dialog"));
+  const read = vi.spyOn(el.api, "getDepartmentTransfer").mockRejectedValue({
+    code: "department_transfer.not_pending",
+    requestId: request.id,
+    outcome: "withdrawn",
+  });
+  const close = vi.fn();
+  el.addEventListener("close-transfers", close);
+  el.snapshot = { ...el.snapshot, incoming: [] };
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+  expect(read).toHaveBeenCalledOnce();
+});

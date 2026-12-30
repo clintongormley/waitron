@@ -585,6 +585,7 @@ export class TillDepartmentTransfers extends LitElement {
       const source = this.#source();
       const table = this.#unanswered === "accept" ? this.#chosenTable() : undefined;
       if (this.entry?.requestId === id) {
+        this.#write = undefined;
         this.#read?.abort();
         this.allergy?.answer(null);
         this.allergy = undefined;

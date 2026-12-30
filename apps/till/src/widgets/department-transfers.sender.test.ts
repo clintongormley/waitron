@@ -153,6 +153,11 @@ it.each([
   await expect
     .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
     .toBe(message);
+  const changed = vi.fn();
+  el.addEventListener("transfer-changed", changed);
+  el.snapshot = { ...el.snapshot, sent: [sent] };
+  await el.updateComplete;
+  expect(changed).not.toHaveBeenCalled();
 });
 
 it("explains when a transfer request disappears before withdrawal", async () => {

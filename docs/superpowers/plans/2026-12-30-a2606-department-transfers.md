@@ -152,6 +152,9 @@ files:
 
 ## PR 3 · See answers on any page (2½ hours)
 
+30 Dec 2026 · The watcher cleared up to 790 test lines at 08:41 for the review fixes. The
+product limit remains 760. The owner still needs to see all three parts together.
+
 30 Dec 2026 · Revised estimate requested by the watcher at 08:09. Allow 760 added product lines
 and 710 added test lines in total. At `01bfe0024d`, `git diff --numstat 4a408b8828 01bfe0024d`
 shows 604 product and 563 test lines added for retries, live answers, grouped notices and placement
