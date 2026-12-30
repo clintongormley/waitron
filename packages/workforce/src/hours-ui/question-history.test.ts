@@ -217,7 +217,7 @@ it("shows a missing lunch finish and both dinner edits beside the recorded times
   expect(
     [...host.querySelectorAll("li")].map((li) => li.textContent!.replace(/\s+/g, " ")),
   ).toEqual([
-    expect.stringContaining("14:00"),
+    expect.stringContaining("clocking out at 14:00"),
     expect.stringContaining("18:30 instead of 18:00"),
     expect.stringContaining("22:30 instead of 22:00"),
   ]);
