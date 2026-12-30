@@ -140,6 +140,15 @@ function parseAsk(body: Record<string, unknown>): BillPaymentAsk {
   if (method === "cash" && body.addedTip !== undefined) throw invalid("addedTip");
   const addedTip = optionalMoney(body.addedTip, "addedTip");
   if (addedTip !== undefined) ask.addedTip = addedTip;
+  if (body.ownReceipt !== undefined) {
+    if (typeof body.ownReceipt !== "boolean") throw invalid("ownReceipt");
+    ask.ownReceipt = body.ownReceipt;
+  }
+  const invoice = parseItemsInvoice(body.invoice);
+  if (invoice !== undefined) {
+    if (ask.ownReceipt !== true) throw invalid("invoice");
+    ask.invoice = invoice;
+  }
   return ask;
 }
 
@@ -162,15 +171,6 @@ function parseRequest(body: Record<string, unknown>): BillPaymentRequest {
   if (counter && (request.kind !== "share" || request.shareOf !== 1)) throw invalid("kind");
   if (body.receiptLanguage !== undefined)
     request.receiptLanguage = requireString(body.receiptLanguage, "receiptLanguage");
-  if (body.ownReceipt !== undefined) {
-    if (typeof body.ownReceipt !== "boolean") throw invalid("ownReceipt");
-    request.ownReceipt = body.ownReceipt;
-  }
-  const invoice = parseItemsInvoice(body.invoice);
-  if (invoice !== undefined) {
-    if (request.ownReceipt !== true) throw invalid("invoice");
-    request.invoice = invoice;
-  }
   const guestCount = readGuestCountChoice(body.guestCount);
   if (guestCount !== undefined) request.guestCount = guestCount;
   const shownInvoice = parseShownInvoice(body.shownInvoice);
@@ -403,6 +403,7 @@ export function mountBillPaymentsApi(
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
       const ask = parseAsk(asObject(await readRawJsonBody<unknown>(c)));
+      if (ask.invoice !== undefined) assertProfileAction(session.device, "take-orders");
       return c.json(
         await previewBillPayment(
           { ...fiscal, disk: deps.disk },

@@ -1,3 +1,4 @@
+import { requireTaxpayerDomicile } from "@waitron/core";
 import type { billPayments, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import type { Decimal } from "@waitron/shared";
@@ -31,7 +32,7 @@ export async function paymentInvoiceColumns(
           personId,
           emailAvailable: req.invoiceEmailAvailable === true,
         });
-  await selectOrderInvoice(tx, backend, cfg, billId, applied, {
+  const selected = await selectOrderInvoice(tx, backend, cfg, billId, applied, {
     invoiceType: columns.invoiceType!,
     recipientTaxId: columns.recipientTaxId ?? null,
     recipientIdentifierType: columns.recipientIdentifierType ?? null,
@@ -41,6 +42,7 @@ export async function paymentInvoiceColumns(
     recipientCountryCode: columns.recipientCountryCode ?? null,
     receiptLocale: null,
   });
+  if (selected.invoiceType === "F1") await requireTaxpayerDomicile(tx);
   return columns;
 }
 

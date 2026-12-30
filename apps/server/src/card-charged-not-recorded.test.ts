@@ -289,6 +289,21 @@ describe("reader bill payments when the sale fails for a full disk after the car
     expect(charged()).toEqual([]);
   });
 
+  it("warns of a completed charge when the registered address is missing after capture", async () => {
+    const { log } = capturingLog();
+    vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
+      new AppError("fiscal.taxpayer_domicile_missing", {}),
+    );
+    const id = randomUUID();
+    const before = collects();
+    const answer = await walkUpPay(id, log);
+    expect(collects()).toBe(before + 1);
+    expect(answer.json).toEqual({
+      code: "sale.charged_not_recorded",
+      params: { workingOrderId: id, reason: "issuance_refused" },
+    });
+  });
+
   it("passes another coded refusal after the charge through with its own code and status", async () => {
     const { log, charged } = capturingLog();
     const params = { reason: "same_machine" } as const;

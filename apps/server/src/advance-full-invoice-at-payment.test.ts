@@ -11,6 +11,7 @@ import {
   printers,
   printJobs,
   sales,
+  taxpayer,
   workingOrders,
   type StagedInvoiceDelivery,
 } from "@waitron/db";
@@ -521,6 +522,45 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
 });
 
 describe("an own-receipt payment naming its own invoice", () => {
+  it("checks a payer's full invoice on a ticket bill before quoting or taking their payment", async () => {
+    const billId = await seated("Tasting menu");
+    const { db, cookie, app } = venue();
+    const [saved] = await db.select({ taxpayerDomicile: taxpayer.taxpayerDomicile }).from(taxpayer);
+    onTestFinished(async () => {
+      await db.update(taxpayer).set(saved!);
+    });
+    await db.update(taxpayer).set({ taxpayerDomicile: null });
+    const choice = { ownReceipt: true, invoice: { invoiceType: "F1" as const, recipient: ACME } };
+    const refused = { status: 409, json: { code: "fiscal.taxpayer_domicile_missing", params: {} } };
+    const quote = await send(
+      app,
+      cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments/preview`,
+      {
+        kind: "contribution",
+        amount: "30.00",
+        method: "card",
+        ...choice,
+      },
+    );
+    expect.soft(quote).toEqual(refused);
+    const before = venue().card.collectCalls.length;
+    const reader = await send(app, cookie, "POST", `/api/working-orders/${billId}/payments`, {
+      kind: "contribution",
+      amount: "30.00",
+      method: "card",
+      entry: "reader",
+      submissionId: randomUUID(),
+      applied: "30.00",
+      tip: "0.00",
+      ...choice,
+    });
+    expect.soft(reader).toEqual(refused);
+    expect(venue().card.collectCalls).toHaveLength(before);
+    expect(await cash(billId, "30.00", choice)).toEqual(refused);
+  });
+
   it("a full invoice to Acme for €300 on a €360 ticket bill is an F1 to Acme, and the rest's ticket takes it off", async () => {
     const billId = await seated("Tasting menu", "Tasting menu", "Tasting menu");
 

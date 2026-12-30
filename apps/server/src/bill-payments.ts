@@ -4,7 +4,7 @@ import { refuseClosedCharge } from "./missing-reader-charge.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
-import { withIssuanceTransaction } from "@waitron/core";
+import { requireTaxpayerDomicile, withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
@@ -200,9 +200,6 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
   return { ...order, status: "placed", held, invoiced: true };
 }
 
-/** Design §3.6: what a payment of the bill would be, writing nothing, through the payment's checks
- * from its trading check to its covering checks, but for the own-receipt check its ask does not
- * carry, in the payment's order. */
 export async function previewBillPayment(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
@@ -242,6 +239,16 @@ export async function previewBillPayment(
     else if (await mayCoverBill(tx, payable, funds, preview.applied))
       await checkLateCardCompleting(tx, deps, cfg, workingOrderId, advances);
     await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, preview.applied);
+    if (ask.invoice !== undefined && operatorId !== undefined)
+      await paymentInvoiceColumns(
+        tx,
+        deps.backend,
+        cfg,
+        workingOrderId,
+        ask,
+        operatorId,
+        preview.applied,
+      );
     return preview;
   });
 }
@@ -563,7 +570,8 @@ export async function checkIssuable(
   deps.backend.assertRecordableAt(bill.reading);
   if (refusals.diskFull()) refuseForDiskStop(refusals.log, workingOrderId);
   if (!bill.payable.invoiced) {
-    await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, bill.total);
+    const selected = await selectOrderInvoice(tx, deps.backend, cfg, workingOrderId, bill.total);
+    if (selected.invoiceType === "F1") await requireTaxpayerDomicile(tx);
     await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId });
   }
 }

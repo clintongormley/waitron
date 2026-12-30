@@ -1,3 +1,4 @@
+import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { sumupClient } from "@waitron/payments-sumup";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { scanTable } from "./testing/guest-scan.js";
@@ -40,6 +41,7 @@ import {
   ticketItems,
   copiedBillAnswers,
   collectionSchedule,
+  taxpayer,
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -482,6 +484,33 @@ it.each(["clock", "stepdown"])("defers issuance when %s stops a lookup in flight
   holds = false;
   expect(await settlePendingBillPayments(loop)).toMatchObject({ received: 1, errors: [] });
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+});
+
+it("refuses a guest checkout before reserving money for a full invoice without a registered address", async () => {
+  const { partyId, tableId } = await seatedWith(venue, "Steak");
+  const { request, deps, workingOrderId } = await customerOrder(partyId);
+  const visit = { ...(await scanTable(venue.db, tableId)), language: "en" };
+  await setPhonePaymentForTest(venue.db, true, visit.ring);
+  await chooseFullInvoice(venue, workingOrderId);
+  await venue.db.update(taxpayer).set({ taxpayerDomicile: null });
+  const input = { ...request, visit };
+  const initiate = vi.fn().mockResolvedValue({ state: "pending" });
+  await expect(
+    startOnlinePayment(
+      { ...deps, invoiceEmailAvailable: async () => true },
+      venue.cfg,
+      input,
+      { provider: "sumup", initiate, lookup: vi.fn(), cancel: vi.fn() },
+      "https://example.org",
+    ),
+  ).rejects.toMatchObject({
+    status: 409,
+    code: "fiscal.taxpayer_domicile_missing",
+  });
+  expect(initiate).not.toHaveBeenCalled();
+  expect(
+    await venue.db.select().from(payments).where(eq(payments.workingOrderId, workingOrderId)),
+  ).toEqual([]);
 });
 
 it.each(["table", "collection"])(

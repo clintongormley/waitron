@@ -35,6 +35,8 @@ export function clockUnconfirmedRefusal(error: unknown): boolean {
 }
 function notRecordedReason(error: unknown): NotRecordedReason | null {
   if (error instanceof IssuanceRefusedError || isUniqueViolation(error)) return "issuance_refused";
+  if (error instanceof AppError && error.code === "fiscal.taxpayer_domicile_missing")
+    return "issuance_refused";
   if (diskFullIn(error) || firstCodeInCauseChain(error, (code) => code === "ENOSPC") !== null)
     return "disk_full";
   if (error instanceof AppError && error.code === "clock.unusable") return "clock_unusable";

@@ -618,6 +618,24 @@ describe("placing and collecting a ticket-then-pay counter order", () => {
     expect(placed).toEqual({ status: 200, json: { id, status: "placed" } });
     expect(written()).toEqual(before);
     expect(orderRow(id)!.status).toBe("placed");
+    const card = { kind: "share", shareOf: 1, method: "card" };
+    const payments = `/api/working-orders/${id}/payments`;
+    const refused = {
+      status: 409,
+      json: { code: "fiscal.taxpayer_domicile_missing", params: {} },
+    };
+    expect
+      .soft(await send(limited, venue.cookie, "POST", `${payments}/preview`, card))
+      .toEqual(refused);
+    const reader = await send(limited, venue.cookie, "POST", payments, {
+      ...card,
+      submissionId: randomUUID(),
+      entry: "reader",
+      applied: "1600.00",
+      tip: "0.00",
+    });
+    expect.soft(reader).toEqual(refused);
+    expect(written()).toEqual(before);
     const answer = await send(limited, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
       submissionId: randomUUID(),
       kind: "share",

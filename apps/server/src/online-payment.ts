@@ -410,6 +410,7 @@ const tablePaymentRefusals = new Set<ErrorCode>([
   "adjustment.no_longer_applies",
   "advance.correction_open",
   "sale.total_exceeds_simplified_limit",
+  "fiscal.taxpayer_domicile_missing",
 ]);
 
 // Only a refusal before checkout can free the phone to submit a new payment.

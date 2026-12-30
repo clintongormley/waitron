@@ -24,6 +24,11 @@ export type BillPaymentDeps = TillSaleDeps & {
 };
 /** What a payment request asks for, before the operator has seen an allocation. */
 export interface BillPaymentAsk {
+  /** The payer wants their own receipt for this amount: a part payment that leaves something owed
+   * then issues its own advance ticket ({@link issueAdvanceIfOwed}). */
+  ownReceipt?: boolean;
+  /** The payer's own receipt or invoice; only with `ownReceipt`. Absent, the bill's choice. */
+  invoice?: ItemsInvoiceChoice;
   expectedEdit: BillEditExpected | null;
   dining?: Dining;
   kind: "contribution" | "share";
@@ -75,11 +80,6 @@ export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   receiptLanguage?: string;
   /** What the receipt prints if this payment completes the bill; absent stores the default then. */
   guestCount?: number | null;
-  /** The payer wants their own receipt for this amount: a part payment that leaves something owed
-   * then issues its own advance ticket ({@link issueAdvanceIfOwed}). */
-  ownReceipt?: boolean;
-  /** The payer's own receipt or invoice; only with `ownReceipt`. Absent, the bill's choice. */
-  invoice?: ItemsInvoiceChoice;
   /** Whether invoice email could be sent when the route took the request: a fact the route reads,
    * not part of the request. */
   invoiceEmailAvailable?: boolean;
