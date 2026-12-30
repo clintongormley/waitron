@@ -86,7 +86,8 @@ async function standing(tx: Transaction, billId: string, menus: BillMenus): Prom
 }
 const isShare = ({ origin }: { origin: string }) => origin === "bill_share";
 
-/** The run of the bill's last cancel, when its set menus still stand as that cancel left them. */
+/** The run of the bill's last cancel, when its set menus still stand as that cancel left them and one
+ * holds a discount, or did in the run. */
 export async function readKeptRun(
   tx: Transaction,
   billId: string,
@@ -104,14 +105,18 @@ export async function readKeptRun(
     .orderBy(desc(sql`${orderEvents}.rowid`))
     .limit(1);
   if (last === undefined) return null;
-  const { after, before, from = last.id } = last.detail.run as KeptRun;
+  const { after, from = last.id } = last.detail.run as KeptRun;
   if (after !== (await standing(tx, billId, await menus()))) return null;
-  if (before !== undefined) return { from, before };
   const [first] = await tx
     .select({ detail: orderEvents.detail })
     .from(orderEvents)
     .where(eq(orderEvents.id, from));
-  return { from, before: (first!.detail.run as CancelRun).before };
+  const { before } = first!.detail.run as CancelRun;
+  const was = new Set(before.discounts.map(({ id }) => id));
+  const held = await readPendingDiscounts(tx, [billId]);
+  return held.some(({ id, setMenuLineId }) => setMenuLineId !== null || was.has(id))
+    ? { from, before }
+    : null;
 }
 
 /** The run a cancel on the bill now belongs to: its last one, or one starting here. Null when no

@@ -9,7 +9,12 @@ import { expandPortionRows } from "./order-portions.js";
 import { readDraftRound, readGivenDraftRound } from "./order-drafts.js";
 import { requireBillOfParty, requireOpenParty } from "./parties.js";
 import { newSetMenuVersionsFor } from "./set-menu-links.js";
-import { planGrouping, readGroupingCopies, readGroupingLines } from "./set-menu-regroup.js";
+import {
+  keepsCancelledMenus,
+  planGrouping,
+  readGroupingCopies,
+  readGroupingLines,
+} from "./set-menu-regroup.js";
 import type { TradingContext } from "./trading-context.js";
 import type { PricingRouting } from "./working-order-kitchen-fire.js";
 import { priceTabRound } from "./working-order-open.js";
@@ -79,7 +84,9 @@ export async function readDraftPreview(
   }
 
   const plan =
-    round !== null && (copies.length > 0 || lines.some(({ setMenuRole }) => setMenuRole !== null))
+    round !== null &&
+    (copies.length > 0 || lines.some(({ setMenuRole }) => setMenuRole !== null)) &&
+    !(await keepsCancelledMenus(tx, billId, copies, lines))
       ? await planGrouping(tx, lines, copies)
       : null;
   const deleted = new Set(plan?.deletes);

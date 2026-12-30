@@ -20,6 +20,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
+import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
 import {
   CANCEL_REASON,
@@ -191,6 +192,18 @@ const startsAfresh = (run: Kept | undefined) => run?.from === undefined;
 const orderHake = (bill: Bill) =>
   sendSpecDishes(spec, bill.seated!, [{ dish: "Hake", from: spec.daily }], "fire");
 
+const orderDrink = async (bill: Bill) => {
+  const draft = await saveDrink(bill);
+  await sendSpecDraft(spec, bill.seated!.partyId, draft.id, "fire");
+  return (await specRows(spec, bill.id)).at(-1)!.id;
+};
+const saveDrink = ({ seated }: Bill) =>
+  saveSetMenuDraft(spec.venue, seated!, {
+    menuItemId: tonic,
+    menuVersionId: spec.daily.versionId,
+    quantity: "1",
+  });
+
 const rowOf = async (billId: string, lineId: string) =>
   (await specRows(spec, billId)).find(({ id }) => id === lineId)!;
 
@@ -243,6 +256,23 @@ async function shownBefore(bill: Bill, lineId: string) {
   return answer.json as { reduction: string; billTotal: { after: string } };
 }
 
+async function payCash(bill: Bill, amount: string) {
+  const path = `/api/working-orders/${bill.id}/payments`;
+  await press(
+    "POST",
+    path,
+    await observedPaymentBody(spec.venue.db, path, {
+      submissionId: crypto.randomUUID(),
+      kind: "contribution",
+      amount,
+      method: "cash",
+      tendered: amount,
+      applied: amount,
+      tip: "0.00",
+    }),
+  );
+}
+
 async function payAndReopen(bill: Bill) {
   const { venue } = spec;
   const paid = await cashPayment({ ...venue, app }, cookie, bill.id, await total(bill.id));
@@ -251,6 +281,35 @@ async function payAndReopen(bill: Bill) {
     expectedRevision: await revisionOf(bill.id),
   });
   expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+}
+
+/** What every change of a bill sends of the bill it was made from. */
+const seen = async (billId: string) => ({
+  expectedRevision: await revisionOf(billId),
+  expectedEdit: await inTx(spec.venue, (tx) => readBillEditState(tx, billId)),
+});
+
+async function press(method: string, path: string, body?: unknown) {
+  const answer = await send(app, cookie, method, path, body);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  return answer.json;
+}
+
+/** Changes a sent line as the till's own edit of it does. */
+async function edit(bill: Bill, lineId: string, patch: object) {
+  const { lineNo } = await rowOf(bill.id, lineId);
+  const { expectedRevision: revision, expectedEdit } = await seen(bill.id);
+  const body = { revision, expectedEdit, portionLineNos: [], ...patch };
+  await press("PUT", `/api/working-orders/${bill.id}/lines/${lineNo}`, body);
+}
+
+async function removeDiscount(bill: Bill, menu: { menuId: string }) {
+  const held = await inTx(spec.venue, (tx) => readPendingDiscounts(tx, [bill.id]));
+  const { id } = held.find(({ setMenuId }) => setMenuId === menu.menuId)!;
+  await press("DELETE", `/api/working-orders/${bill.id}/discounts/${id}`, {
+    submissionId: crypto.randomUUID(),
+    ...(await seen(bill.id)),
+  });
 }
 
 const WHERE = ["table", "counter"] as const;
@@ -453,6 +512,112 @@ describe("what comes between two ×", () => {
       await inTx(spec.venue, (tx) => saveVenueFields(tx, { invoiceLocales }, null));
     }
     expect((await runsOf(bill.id)).map(startsAfresh)).toEqual([true, true]);
+  });
+});
+
+describe("a change to no dish of a set menu between two ×", () => {
+  const tenPercentOffDrink = async (bill: Bill) =>
+    press("POST", `/api/working-orders/${bill.id}/adjustments`, {
+      submissionId: crypto.randomUUID(),
+      ...(await seen(bill.id)),
+      lineId: bill.tonic,
+      reasonId: house,
+      action: "discount_percent",
+      percentBp: 1000,
+      note: null,
+    });
+  const addNote = (bill: Bill) => edit(bill, bill.bass, { note: "No salt" });
+  it.each([
+    ["a note", addNote, 0],
+    ["a drink", orderDrink, 200],
+    ["10% off a drink", tenPercentOffDrink, -20],
+    [
+      "a drink and a note",
+      async (bill: Bill) => {
+        await orderDrink(bill);
+        await addNote(bill);
+      },
+      200,
+    ],
+    [
+      "two drinks, one of them cancelled",
+      async (bill: Bill) => {
+        await orderDrink(bill);
+        await cancel(bill, await orderDrink(bill));
+      },
+      200,
+    ],
+  ] as [string, (bill: Bill) => Promise<unknown>, number][])(
+    "moves the total by its own price, and the order still changes nothing: %s",
+    async (_, change, price) => {
+      for (const { dishes, after } of ORDERS) {
+        const bill = await sentBill("table");
+        await cancel(bill, bill[dishes[0]]);
+        await change(bill);
+        expect(await total(bill.id), dishes.join()).toBe((Number(after) + price / 100).toFixed(2));
+        expect(await cancel(bill, bill[dishes[1]]), dishes.join()).toBe(
+          (7 + price / 100).toFixed(2),
+        );
+      }
+    },
+  );
+
+  it("ends the same with cash taken between", async () => {
+    const bill = await sentBill("table");
+    await cancel(bill, bill.dailySoup);
+    await payCash(bill, "2.00");
+    expect(await total(bill.id)).toBe("14.00");
+    expect(await cancel(bill, bill.sirloin)).toBe("7.00");
+  });
+
+  it("shows for a drafted drink what sending it then charges", async () => {
+    const bill = await sentBill("table");
+    await cancel(bill, bill.dailySoup);
+    const { id } = await saveDrink(bill);
+    const { partyId } = bill.seated!;
+    const shown = await press("GET", `/api/parties/${partyId}/bills/${bill.id}/draft-preview`);
+    expect(shown.total).toBe("16.00");
+    await sendSpecDraft(spec, partyId, id, "fire");
+    expect(await total(bill.id)).toBe("16.00");
+  });
+
+  it("carries on once one of two set menus' discounts is taken off", async () => {
+    for (const { dishes } of ORDERS) {
+      const bill = await sentBill("table");
+      await cancel(bill, bill[dishes[0]]);
+      await removeDiscount(bill, spec.daily);
+      expect(await cancel(bill, bill[dishes[1]]), dishes.join()).toBe("7.00");
+    }
+  });
+});
+
+describe("a change after which the bill is sorted as before", () => {
+  it("sorts a dish of a set menu ordered between two ×", async () => {
+    const totals = [];
+    for (const { dishes } of ORDERS) {
+      const bill = await sentBill("table");
+      await cancel(bill, bill[dishes[0]]);
+      await orderHake(bill);
+      totals.push(await cancel(bill, bill[dishes[1]]));
+    }
+    expect(totals).toEqual(["23.00", "21.00", "23.00", "35.00"]);
+  });
+
+  it("asks what the dishes cost with no discount once the last on a set menu is taken off", async () => {
+    const bill = await sentBill("table", { daily: 0 });
+    await cancel(bill, bill.dailySoup);
+    await removeDiscount(bill, spec.special);
+    expect(await total(bill.id)).toBe("40.00");
+    expect(await cancel(bill, bill.sirloin)).toBe("22.00");
+    expect((await runsOf(bill.id)).map((run) => run === undefined)).toEqual([false, true]);
+  });
+
+  it("ends the run with the last discount on a set menu, though sorting changed nothing", async () => {
+    const bill = await sentBill("table", { daily: 0 });
+    await cancel(bill, bill.tonic);
+    await removeDiscount(bill, spec.special);
+    await cancel(bill, bill.dailySoup);
+    expect((await runsOf(bill.id)).map((run) => run === undefined)).toEqual([false, true]);
   });
 });
 

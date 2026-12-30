@@ -42,6 +42,7 @@ import { keptOf, noteDiscountOrigin } from "./bill-discounts-moves.js";
 import {
   keptRunOf,
   openCancelRun,
+  readKeptRun,
   restoreRun,
   type BillMenus,
   type CancelRun,
@@ -409,9 +410,21 @@ async function menusOf(
   tx: Transaction,
   billId: string,
   copies: readonly GroupingCopy[],
+  lines?: readonly GroupingLine[],
 ): Promise<BillMenus> {
-  const lines = await readGroupingLines(tx, billId);
+  lines ??= await readGroupingLines(tx, billId);
   return { lines, copies, held: await linesLeftAlone(tx, lines) };
+}
+
+/** Whether no dish a set menu can hold has changed since the bill's last cancel: its set menus then
+ * stay as that left them, for the next to carry on from. `lines` stand in for the bill's saved ones. */
+export async function keepsCancelledMenus(
+  tx: Transaction,
+  billId: string,
+  copies: readonly GroupingCopy[],
+  lines?: readonly GroupingLine[],
+): Promise<boolean> {
+  return (await readKeptRun(tx, billId, () => menusOf(tx, billId, copies, lines))) !== null;
 }
 
 /** The run of cancels one about to be written on the bill belongs to; null when it belongs to none
@@ -442,7 +455,7 @@ export async function regroupAfterCancels(tx: Transaction, billId: string): Prom
 
 /**
  * Regroups each open bill among `billIds`, in turn, and answers the bills whose lines or `exact`
- * changed.
+ * changed. A bill for which {@link keepsCancelledMenus} holds is left as it is.
  */
 export async function regroupBills(
   tx: Transaction,
@@ -453,6 +466,7 @@ export async function regroupBills(
     const bill = await readOpenBill(tx, billId);
     if (bill === null) continue;
     if (bill.copies.length === 0 && !(await hasBillSetMenuLines(tx, billId))) continue;
+    if (await keepsCancelledMenus(tx, billId, bill.copies)) continue;
     if ((await writeBillGrouping(tx, billId, bill.setMenusExact, bill.copies)).changed) {
       changed.add(billId);
     }
