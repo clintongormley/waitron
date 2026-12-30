@@ -54,7 +54,8 @@ export function bookingWarning(warning: SeatBookings["warnings"][number]) {
   });
 }
 
-export type SeatConfirmDetail = { guestCount: number; name?: string } | { bookingId: string };
+export type SeatConfirmDetail =
+  { guestCount: number; name?: string } | { bookingId: string; fromTableId?: string | null };
 
 type SeatingDraft = { count: number | null; name: string; pad: string | null };
 const emptyDraft: SeatingDraft = { count: null, name: "", pad: null };

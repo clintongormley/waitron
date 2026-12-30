@@ -133,9 +133,7 @@ describe("till-app: seating a party", () => {
     }
   });
 
-  it("seats the booking after closed-zone confirmation and keeps its note off the order", async ({
-    onTestFinished,
-  }) => {
+  it.each([undefined, "t4", null])("keeps booking source %s on zone retry", async (fromTableId) => {
     const previous = { width: innerWidth, height: innerHeight };
     onTestFinished(() => page.viewport(previous.width, previous.height));
     await page.viewport(390, 844);
@@ -190,17 +188,31 @@ describe("till-app: seating a party", () => {
         .shadowRoot!.querySelector("till-seat-dialog")!
         .renderRoot.querySelector("wt-card .caption")?.textContent,
     ).toContain("Booked for 21:30 · 4");
-    await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
+    if (fromTableId === undefined) {
+      await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
+    } else {
+      screen
+        .shadowRoot!.querySelector("till-seat-dialog")!
+        .dispatchEvent(
+          new CustomEvent("seat-confirm", { detail: { bookingId: "chosen", fromTableId } }),
+        );
+    }
     const modal = () => el.shadowRoot!.querySelector("till-late-send-dialog");
     await expect
       .poll(() => modal()?.shadowRoot?.querySelector("wt-dialog")?.heading)
       .toBe("Terrace closed at 22:00");
     await userEvent.click(modal()!.shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!);
     await flush(el, 5);
-    expect(seatBooking.mock.calls).toEqual([
-      ["t9", "booked-9"],
-      ["t9", "booked-9", { closedZoneId: "z1" }],
-    ]);
+    if (fromTableId !== undefined) {
+      expect(seatBooking.mock.calls).toEqual([
+        ["t9", "chosen", { fromTableId }],
+        ["t9", "chosen", { fromTableId, closedZoneId: "z1" }],
+      ]);
+    } else
+      expect(seatBooking.mock.calls).toEqual([
+        ["t9", "booked-9"],
+        ["t9", "booked-9", { closedZoneId: "z1" }],
+      ]);
     const order = tableOrder(el)!;
     expect(order.party).toMatchObject({
       name: "Garcia",

@@ -21,6 +21,7 @@ export interface OpenTableDetail {
   guestCount?: number | null;
   name?: string;
   bookingId?: string;
+  fromTableId?: string | null;
   withTableIds?: string[];
   billId?: string;
   draft?: true;

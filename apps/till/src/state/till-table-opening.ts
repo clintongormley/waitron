@@ -398,6 +398,7 @@ export class TillTableOpening {
         partyName,
         address,
         bookingId,
+        detail.fromTableId,
       );
       if (floorAction !== undefined) {
         const current = () =>
@@ -437,6 +438,7 @@ export class TillTableOpening {
     partyName?: string,
     address?: TableAddress | null,
     bookingId?: string,
+    fromTableId?: string | null,
   ): Promise<void> {
     try {
       const session = this.host.operatorSession();
@@ -592,8 +594,12 @@ export class TillTableOpening {
                 })
               : (closedZoneId?: string) => {
                   const kitchenNote = carried?.note;
-                  return kitchenNote || closedZoneId !== undefined
-                    ? api.seatBooking(tableId, bookingId, { kitchenNote, closedZoneId })
+                  return kitchenNote || closedZoneId !== undefined || fromTableId !== undefined
+                    ? api.seatBooking(tableId, bookingId, {
+                        kitchenNote,
+                        closedZoneId,
+                        fromTableId,
+                      })
                     : api.seatBooking(tableId, bookingId);
                 };
           const seated = await writeWithClosedZone(
