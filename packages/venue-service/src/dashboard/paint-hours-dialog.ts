@@ -77,7 +77,12 @@ export class HoursEdit {
     this.host.requestUpdate();
   }
 
-  private preview(day: readonly Paint[], periods: readonly PaintPot[], zone: boolean) {
+  private preview(
+    day: readonly Paint[],
+    periods: readonly PaintPot[],
+    zone: boolean,
+    season: readonly Paint[],
+  ) {
     const span = (p: Paint) => stepSpan(p, this.cutover);
     const [start, end] = span(this.draft);
     const [from, to] = span(this.original);
@@ -101,8 +106,16 @@ export class HoursEdit {
       changes.push(text.charAt(0).toUpperCase() + text.slice(1));
     }
     if (!this.adding && this.original.periodId !== null) {
-      if (start > from) changes.push(`${t("hours.closed")} ${time(from, Math.min(start, to))}`);
-      if (end < to) changes.push(`${t("hours.closed")} ${time(Math.max(end, from), to)}`);
+      const warnClosed = (left: number, right: number) => {
+        for (const block of zone ? season : [this.original]) {
+          if (zone && block.periodId !== null) continue;
+          const [a, b] = span(block);
+          if (a < right && b > left)
+            changes.push(`${t("hours.closed")} ${time(Math.max(a, left), Math.min(b, right))}`);
+        }
+      };
+      if (start > from) warnClosed(from, Math.min(start, to));
+      if (end < to) warnClosed(Math.max(end, from), to);
     }
     return changes.join(", ");
   }
@@ -133,14 +146,11 @@ export class HoursEdit {
       this.close();
       return nothing;
     }
-    const base =
-      this.special &&
-      zone &&
-      !this.adding &&
-      this.original.periodId === null &&
-      this.draft.periodId === null
-        ? reopenClosure(rest, this.original, season, this.cutover)
-        : rest;
+    let base: readonly Paint[] = rest;
+    if (this.special && !this.adding && this.original.periodId === null) {
+      if (this.draft.periodId !== null) base = day;
+      else if (zone) base = reopenClosure(rest, this.original, season, this.cutover);
+    }
     const changed = paintStretch(base, this.draft, this.cutover, !zone && !this.special);
     const disabled =
       !!error ||
@@ -191,7 +201,7 @@ export class HoursEdit {
             </div>`
       }
       ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
-      ${error ? nothing : html`<strong>${this.preview(visible, previewPeriods, zone)}</strong>`}
+      ${error ? nothing : html`<strong>${this.preview(visible, previewPeriods, zone, season)}</strong>`}
       ${this.draftActions(disabled, submit, this.adding || (zone && index < 0))}
     </wt-modal>`;
   }

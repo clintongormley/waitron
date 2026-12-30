@@ -1951,8 +1951,9 @@ for (const zone of [true, false]) {
   const [early, late, shut] = [closed(a, b), closed(b, c), closed(a, c)];
   for (const split of [false, true]) {
     it.each([
-      [shut, first, [first]],
-      [shut, last, [last]],
+      [shut, first, [first, late]],
+      [shut, last, [early, last]],
+      ...(zone ? ([[shut, first, [first, late], true]] as const) : []),
       [shut, full, [full]],
       [shut, early, zone ? [early, last] : [early]],
       [shut, late, zone ? [first, late] : [late]],
@@ -1964,8 +1965,8 @@ for (const zone of [true, false]) {
       [full, last, zone ? [last] : [early, last]],
       [full, full, [full]],
     ] as const)(
-      `edits ${zone ? "zone" : "department"} hours in ${split ? "two parts" : "one part"} %j to %j`,
-      async (original, next, expected) => {
+      `edits ${zone ? "zone" : "department"} hours in ${split ? "two parts" : "one part"} #%# %j to %j`,
+      async (original, next, expected, usualOpen?: true) => {
         const ranges = split ? (original.periodId ? [first, last] : [early, late]) : [original];
         const zoneRanges = ranges.map(({ startsAt, endsAt, periodId }) => ({
           startsAt,
@@ -1977,7 +1978,10 @@ for (const zone of [true, false]) {
             ? { zonePaint: [{ zoneId: "z2", date: DEC_14, ranges: zoneRanges }] }
             : { paint: [{ departmentId: "d1", date: DEC_14, ranges }] },
         );
-        const { painter } = await mount({ days: { sd1: day } });
+        const { painter } = await mount({
+          days: { sd1: day },
+          season: usualOpen ? () => ({ ranges: [dinner(a, c)] }) : winterDinner,
+        });
         if (zone) await pick(painter, "zone:z2");
         const g = grid(painter);
         g.shadowRoot!.querySelector<HTMLButtonElement>('button[data-starts="21:00"]')!.click();
@@ -2020,4 +2024,26 @@ it("names Dinner when extending a zone closure and skips Open over service", asy
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "open" } }));
   await settle(painter);
   expect(modal.querySelector("strong")!.textContent).toBe("");
+});
+
+it("warns only for the part of a shortened zone opening that returns to Closed", async () => {
+  const ranges = [{ kind: "open" as const, startsAt: "21:00", endsAt: "23:00" }];
+  const day = storedDay({ zonePaint: [{ zoneId: "z2", date: DEC_14, ranges }] });
+  const { painter } = await mount({ days: { sd1: day } });
+  await pick(painter, "zone:z2");
+  grid(painter)
+    .shadowRoot!.querySelector<HTMLButtonElement>('button[data-starts="21:00"]')!
+    .click();
+  await settle(painter);
+  const modal = painter.shadowRoot!.querySelector("wt-modal")!;
+  for (const [value, warning] of [
+    ["22:30", ""],
+    ["21:30", "Closed 21:30–22:00"],
+  ]) {
+    modal
+      .querySelector("[name=to]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    await settle(painter);
+    expect.soft(modal.querySelector("strong")!.textContent).toBe(warning);
+  }
 });
