@@ -259,7 +259,8 @@ export interface CustomerBookings {
   ): Promise<{ found: CustomerBooking[]; bookingOf: Map<string, string> }>;
   /**
    * Those `ids` name, as {@link find} reads them, that are still booked for the venue day `from`
-   * (`YYYY-MM-DD`) or later, the earliest first. It checks no permission.
+   * (`YYYY-MM-DD`) or later, plus booked, seated or completed bookings with payment links
+   * on that day or the previous day, earliest first. The caller checks payment state and access.
    */
   upcoming(tx: Transaction, ids: readonly string[], from: string): Promise<CustomerBooking[]>;
   /** `bookings` in their order, each with its payments, as the Bookings page lists them. */

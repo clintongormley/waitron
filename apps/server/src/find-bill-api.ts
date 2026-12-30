@@ -19,6 +19,7 @@ import { salesFound } from "./find-bill-word-search.js";
 import { readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import type { FindBillOptions } from "./find-bill-types.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
 import { readUpcoming } from "./find-bill-upcoming.js";
 import type { Logger } from "./logger.js";
 import { leftUnservedByDayClose } from "./left-by-day-close.js";
@@ -205,16 +206,18 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
             departmentName,
           }));
         const page = { ...results, zones };
-        if (
-          !seat ||
-          !hits ||
-          (page.dates !== null && Date.parse(page.dates.endAt) <= now.getTime())
-        )
-          return page;
-        return {
-          ...page,
-          upcoming: await readUpcoming(tx, seat, hits, deviceProfileId, now, query),
-        };
+        if (!seat || !hits) return page;
+        const upcoming = await readUpcoming(
+          tx,
+          seat,
+          hits,
+          deviceProfileId,
+          now,
+          query,
+          page.dates,
+          bookingAdvanceServices(deps.cfg, { ...deps, log }),
+        );
+        return upcoming === undefined ? page : { ...page, upcoming };
       });
       return c.json(result);
     }),
