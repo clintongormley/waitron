@@ -1,6 +1,10 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Hono } from "hono";
+import { mountNodeMembershipApi } from "./node-membership-api.js";
+import { checkPeersAtStart } from "./boot-peer-check.js";
+import { orderReset } from "./reset-order.js";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -184,6 +188,7 @@ function check(
   fetch: typeof globalThis.fetch | undefined,
   log = vi.fn(),
   stateDir = NO_STATE_DIR,
+  watching = false,
 ) {
   return runStartPeerCheck({
     db: suite.db,
@@ -191,6 +196,7 @@ function check(
     ring: RING,
     nodeId: b.nodeId,
     stateDir,
+    watching,
     advertisedOrigin: OWN_URL,
     log,
     timeoutMs: 1000,
@@ -574,6 +580,158 @@ describe("activatedFrom: the sources of operations this box activated as destina
 describe("the real start check's inputs", () => {
   const suite = useVenueDb({ migrations });
 
+  it.each([
+    [401, "handover.peer_unknown", "wait"],
+    [401, "other", "proceed"],
+    [503, "handover.peer_unknown", "proceed"],
+  ] as const)(
+    "a demoted peer answering %i %s without a usable list gives %s",
+    async (status, code, result) => {
+      const b = await box(suite, { peerStanding: "sell-only" });
+      const outcome = await check(suite, b, async () =>
+        Response.json({ error: { code } }, { status }),
+      );
+      expect(outcome.result).toBe(result);
+      if (result === "wait") {
+        expect(outcome.waitingOn).toEqual([PEER.nodeId]);
+        expect(outcome.peerAnswered).toBe(true);
+        expect(outcome.reply).toEqual({ urls: [PEER_URL] });
+      } else {
+        expect(outcome.reply).toBeUndefined();
+      }
+    },
+  );
+
+  async function promotedBox(state: HandoverState = "return_pending") {
+    const b = await box(suite, { peerStanding: "sell-only" });
+    await insertOperation(suite, b.nodeId, {
+      role: "destination",
+      scenario: "emergency",
+      state,
+    });
+    const body = b.chart(3, [
+      [b.nodeId, "serving-secondary", OWN_URL],
+      [PEER.nodeId, "serving-primary", PEER_URL],
+    ]).body;
+    const document = {
+      body,
+      signerNodeId: PEER.nodeId,
+      signature: signDocumentBody(body, PEER.privateKey),
+      endorsements: [],
+    };
+    const deps = { ring: RING, db: suite.db, node: suite.node, nodeId: b.nodeId };
+    const renewed = b.chart(4, [
+      [b.nodeId, "serving-primary", OWN_URL],
+      [PEER.nodeId, "sell-only", PEER_URL],
+    ]);
+    return { b, document, deps, renewed };
+  }
+
+  it.each(["return_pending", "return_abandoned"] as const)(
+    "answers the old main box's newer list once after Take over (%s)",
+    async (state) => {
+      const { b, document, renewed } = await promotedBox(state);
+      expect(
+        (
+          await check(
+            suite,
+            b,
+            peerFetch(() => ({ heldMembership: document })),
+          )
+        ).result,
+      ).toBe("proceed");
+      const heldMembership = await readNodeMembership(suite.db);
+      const trust = await readMembershipTrustSet(suite.db);
+      const oldMain = await checkPeersAtStart({
+        held: document,
+        nodeId: PEER.nodeId,
+        ownOrigin: PEER_URL,
+        joined: async () => true,
+        activatedFrom: new Set([b.nodeId]),
+        openOperation: false,
+        watching: true,
+        ask: async () => ({
+          nonce: "reply",
+          heldMembership,
+          restriction: null,
+          openOperation: null,
+          requestedOperation: null,
+        }),
+        accept: async (incoming) =>
+          acceptMembershipDocument(incoming, document.body.term, trust, document),
+      });
+      expect(oldMain).toBe("superseded");
+      expect(heldMembership).toEqual(renewed);
+      await check(
+        suite,
+        b,
+        peerFetch(() => ({ heldMembership: document })),
+      );
+      expect(await readNodeMembership(suite.db)).toEqual(renewed);
+    },
+  );
+
+  it("refuses the old main box's newer list through a till too", async () => {
+    const { document, deps, renewed } = await promotedBox();
+    const app = new Hono();
+    mountNodeMembershipApi(app, { ...deps, selling: () => true }, () => {});
+    const response = await app.request("/api/node/membership", {
+      method: "POST",
+      body: JSON.stringify({ document }),
+    });
+    expect(await response.json()).toEqual({ accepted: false });
+    expect(await readNodeMembership(suite.db)).toEqual(renewed);
+  });
+
+  it("keeps the takeover after a wipe order accepting loss", async () => {
+    const { b, document, deps, renewed } = await promotedBox();
+    const personId = await seedPerson(suite.db, { id: "operator", displayName: "Operator" });
+    await orderReset(deps, { targetNodeId: PEER.nodeId, personId, acceptLoss: true });
+    await check(
+      suite,
+      b,
+      peerFetch(() => ({ heldMembership: document })),
+    );
+    expect(await readNodeMembership(suite.db)).toEqual(renewed);
+  });
+
+  it("offers manual takeover after a counted spare that removed this box falls silent", async () => {
+    const b = await box(suite);
+    const body = b.chart(2, [
+      [b.nodeId, "evicted", OWN_URL],
+      [PEER.nodeId, "serving-primary", PEER_URL],
+    ]).body;
+    const heldMembership = {
+      body,
+      signerNodeId: PEER.nodeId,
+      signature: signDocumentBody(body, PEER.privateKey),
+      endorsements: [],
+    };
+    const outcome = await check(
+      suite,
+      b,
+      peerFetch(() => ({ heldMembership })),
+    );
+    expect(outcome).toMatchObject({ result: "wait", reply: { urls: [PEER_URL], main: "manual" } });
+    expect((await check(suite, b, peerFetch("silent"))).result).toBe("wait");
+  });
+
+  it("a signed reply without a list blocks takeover but silence does not", async () => {
+    const b = await box(suite);
+    expect(
+      await check(
+        suite,
+        b,
+        peerFetch(() => ({})),
+      ),
+    ).toMatchObject({
+      result: "wait",
+      peerAnswered: true,
+      reply: { urls: [PEER_URL] },
+    });
+    expect((await check(suite, b, peerFetch("silent"))).peerAnswered).toBeUndefined();
+  });
+
   it("a box that activated as destination does not count the operation's source, and proceeds with that source silent", async () => {
     const b = await box(suite, { peerStanding: "sell-only", heldSignedByPeer: true });
     await insertOperation(suite, b.nodeId, { role: "destination", state: "return_complete" });
@@ -720,6 +878,16 @@ describe("whom a superseded box names as its successor", () => {
     state: "copy_accepted",
     sourceNodeId: nodeId,
     destinationNodeId: PEER.nodeId,
+  });
+
+  it("a declaration alone stops a start but leaves a running main box selling", async () => {
+    const b = await box(suite);
+    const fetch = peerFetch(() => ({
+      heldMembership: b.held,
+      openOperation: { ...takeover(b.nodeId), scenario: "emergency", state: "emergency_declared" },
+    }));
+    expect((await check(suite, b, fetch)).result).toBe("superseded");
+    expect((await check(suite, b, fetch, vi.fn(), NO_STATE_DIR, true)).result).toBe("proceed");
   });
 
   it("a newer chart that fences this box names its serving primary, and is held", async () => {

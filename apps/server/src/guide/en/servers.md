@@ -19,7 +19,7 @@ main box, it could not take over if the main box failed.
 ## Add a spare box {#adding-a-spare}
 
 While a joined spare is switched off, the main box waits at each start until an administrator
-[lets it carry on without the spare](servers.md#carry-on) or
+[lets it take over without the spare](servers.md#carry-on) or
 [removes it](servers.md#remove-a-spare).
 
 Before you start, check two things on the main box:
@@ -260,7 +260,7 @@ itself replaced before the old one has wiped itself, the old one never receives 
 If you have not requested a wipe, you can remove the old main box without wiping it. Choose **Remove from venue** in its row menu.
 
 Whether or not you requested a wipe, if the old box has not returned its invoice records and working hours, tick that it has been wiped or will never be switched on again. If
-it does come back, wipe it from a terminal, and never choose **Carry on as the main box** on it.
+it does come back, wipe it from a terminal, and never choose **Take over as the main box** on it.
 
 ## Hand over to a spare box {#hand-over}
 
@@ -409,34 +409,35 @@ you select. Follow the notice’s **Check handover intervals** link; **Returned 
 the intervals. Check the invoices’ original issue dates. Use the figures displayed in each report;
 do not add the list’s amounts to report totals.
 
-## When a box is waiting for another box {#waiting}
+## This box cannot reach the spare box {#waiting}
 
-When a box starts and cannot reach the other box the venue runs on, it waits instead of selling,
-because the other box may have taken over. Its page, titled **This box is waiting for** and the
-other box's address, says so. While it waits it takes no sales and sends nothing to the tax agency.
-It asks again every 15 seconds; once the other box answers, this box starts normally or, if the
-other box has taken over, says so.
+If the main box cannot reach the spare box at startup, it waits because the spare may have taken over. While it waits, it takes no sales and sends nothing to the tax agency.
+
+If **The other box answered** shows an address and a download without a takeover form, this box cannot confirm which box is in charge. You can save its data, but it cannot take over while the other box answers.
+
+If you see **Another main box is still live**, compare the time of the last sale on this box with the sales on your tills. To use this box, switch the other one off or unplug it from the network. If this box previously replaced the other one, it starts taking sales automatically once the other box stops answering. Otherwise, the takeover form appears.
 
 ## Checking the main box {#waiting-for-bucket}
 
 After a power cut or crash, the main box can show **Checking the main box** for up to a minute. It asks your backup location whether another box has replaced it. In a real restaurant, the box also asks Waitron Cloud if it is connected. If either shows that it has been replaced, the box stays stopped and says so. If one of them gives no usable answer, the box starts after that minute and emails managers. If you have moved service, use the new box and leave the old one switched off.
 
-## Carry on as the main box {#carry-on}
+## Take over as the main box {#carry-on}
 
-If you know the other box is switched off, you can let this box carry on without it. Open the box
-at its `https://` address, sign in as an administrator under **Carry on as the main box**, and
-tick both statements. This box then runs the venue until it next restarts, when it asks the other
-box again. If the other box is a spare you no longer need, [remove it](servers.md#remove-a-spare)
+If you know the other box is switched off, you can let this box take over. Open the box
+at its `https://` address, sign in as an administrator under **Take over as the main box**, and
+tick both statements. This box keeps checking the other box. If it learns that the other box has taken over, it stops taking sales. If the other box is a spare you no longer need, [remove it](servers.md#remove-a-spare)
 once this box is running, so it stops waiting for that spare at each start.
 
-If the other box answers first, its answer wins. A box that has already handed over cannot carry
-on; its page says so instead of showing the form.
+Before you wipe the box you won’t use, download its data to keep a copy of its sales. Leave it switched off until you wipe it.
+
+If the other box answers first, its answer wins. A box that has already handed over cannot take
+over. Its page says so instead of showing the form.
 
 Below the form, the page also offers **Download this box's data**, the same download as on
 [a box that no longer runs the venue](servers.md#handed-over).
 
-If the backup confirms that another box has taken over, this box refuses to carry on. Open the
-other box using the link. If that evidence appears after you carry on, this box stops taking sales.
+If the backup confirms that another box has taken over, this box cannot take over.
+If you see **Open the other box**, choose it. If the backup confirms the switch after this box takes over, this box stops taking sales.
 Use the new main box. Older boxes may share an address: check which box you opened.
 
 Keep this box running with its data while it returns records. A reset from a terminal remains

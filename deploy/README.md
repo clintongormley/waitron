@@ -1307,7 +1307,7 @@ address, restore the spare’s previous origin in `.env`, along with its previou
 you changed it. Run `docker compose up -d` from the directory with the spare’s `compose.yml`.
 The main box checks the saved address again while it waits. If you cannot
 restore the old address, switch the spare off. An administrator can then
-[carry on as the main box](../apps/server/src/guide/en/servers.md#carry-on-as-the-main-box-carry-on).
+[take over as the main box](../apps/server/src/guide/en/servers.md#take-over-as-the-main-box-carry-on).
 
 To stop the main box waiting for the old address at future starts, follow
 [Remove a spare box](../apps/server/src/guide/en/servers.md#remove-a-spare-box-remove-a-spare).

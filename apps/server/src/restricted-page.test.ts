@@ -631,7 +631,6 @@ describe("the restricted box's own page", () => {
   );
 });
 
-/** How the waiting page's "Carry on" (`carry-on.ts`) names the box this one handed over to. */
 describe("the successor's name", () => {
   async function named(successor: string, locale: "en-GB" | "es-ES" = "en-GB"): Promise<string> {
     return successorText(
@@ -1042,7 +1041,7 @@ describe("the restricted page's download section", () => {
       planned:
         "Descarga los registros de facturación que tiene este servidor y que el nuevo servidor principal no tiene.",
       waiting:
-        "Si otro servidor pasó a llevar el local mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
+        "Si otro servidor tomó el relevo mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
       email: "Correo electrónico",
       password: "Contraseña",
       totp: "Código del autenticador",

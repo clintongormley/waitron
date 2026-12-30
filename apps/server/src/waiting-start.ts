@@ -21,18 +21,19 @@ import type { Logger } from "./logger.js";
 import { mountNodeApi } from "./node-api.js";
 import { oldBoxDataRoute, type OldBoxDataDeps } from "./old-box-data-page.js";
 import { createPasswordThrottle } from "./password-throttle.js";
-import { downloadForm, type OldBoxDownloadState } from "./restricted-page.js";
+import { downloadForm, renderRestrictedPage, type OldBoxDownloadState } from "./restricted-page.js";
 import type { StartPeerCheckOutcome } from "./start-peer-check.js";
 import { escapeHtml } from "./html-page.js";
 import {
   failureFields,
   renderBucketWaitingPage,
+  renderWaitingPage,
+  WAITING_HEADER,
   waitingPageAnswer,
   waitingPageRoute,
   type WaitingPageSection,
 } from "./waiting-page.js";
 
-/** The page's words say "every 15 seconds"; change both together. */
 export const WAIT_RECHECK_MS = 15_000;
 
 /** What the routes of the waiting start may ask of it. */
@@ -58,6 +59,8 @@ export interface WaitingStartDeps {
   pageCheck: MiddlewareHandler;
   /** The boxes this one waits for, as the check that began the wait named them. */
   waitingOn: readonly string[];
+  spareIds?: readonly string[];
+  reply?: StartPeerCheckOutcome["reply"];
   /** The page's name for each box (`readBoxAddresses`: its address, never its venue name). */
   addressesOf: (ids: readonly string[]) => Promise<readonly (string | null)[]>;
   /**
@@ -65,6 +68,7 @@ export interface WaitingStartDeps {
    * page offers neither form.
    */
   carryOn?: {
+    successorUrl?: string;
     db: Database;
     credentialKeyRing: KeyRing;
     /** What this box's data download asks for its invoice records. */
@@ -121,10 +125,6 @@ export interface WaitingStart {
   beginCarryOn: () => Promise<CarryOnTurn>;
 }
 
-/**
- * A box whose check found no joined peer answering serves only its status and the peer routes, from
- * its own app and listeners, and asks again until a peer answers. Nothing here sells or files.
- */
 export function startWaiting(deps: WaitingStartDeps): WaitingStart {
   const { log } = deps;
   const app = healthApp(deps.health, deps.now, {
@@ -147,22 +147,58 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     log,
   );
   let waitingOn = deps.waitingOn;
+  let reply = deps.reply;
   let section: WaitingPageSection | undefined;
   if (deps.carryOn !== undefined) {
     const { carryOn } = deps;
     const throttle = createPasswordThrottle();
-    const carryOnSection = mountCarryOn(app, {
-      ...carryOn,
-      node: deps.node,
-      nodeId: deps.nodeId,
-      peerNodeIds: () => waitingOn,
-      addressesOf: deps.addressesOf,
-      chartTerm: async () => (await deps.readMembership())?.body.term ?? 0,
-      beginCarryOn: () => beginCarryOn(),
-      throttle,
-      log,
-    });
-    // A box that already knows its successor shows that page whole, with no download.
+    const livePage = (
+      c: Context,
+      locale: WaitingUiLocale,
+      destination: string,
+      lastSale: string,
+      download?: OldBoxDownloadState,
+      refused = false,
+    ) => {
+      if (!reply) return undefined;
+      const secure = (carryOn.secure ?? isSecure)(c);
+      c.header(WAITING_HEADER, reply.main ?? "answered");
+      const form = downloadForm(
+        RESTRICTED_DOWNLOAD_WORDS[locale].waiting,
+        locale,
+        secure,
+        download,
+        destination,
+        carryOn.passkey !== undefined,
+        "secondary",
+      );
+      return renderWaitingPage("", locale, form, destination, {
+        ...reply,
+        lastSale,
+        secure,
+        refused,
+      });
+    };
+    const waitingForSpare = (other: string, locale: WaitingUiLocale) =>
+      waitingOn.length === 1 &&
+      deps.spareIds?.includes(waitingOn[0]!) === true &&
+      other !== WAITING_PAGE_WORDS[locale].otherBox;
+    const carryOnSection =
+      carryOn.successorUrl !== undefined
+        ? undefined
+        : mountCarryOn(app, {
+            ...carryOn,
+            node: deps.node,
+            nodeId: deps.nodeId,
+            livePage,
+            waitingForSpare,
+            peerNodeIds: () => waitingOn,
+            addressesOf: deps.addressesOf,
+            chartTerm: async () => (await deps.readMembership())?.body.term ?? 0,
+            beginCarryOn: () => beginCarryOn(),
+            throttle,
+            log,
+          });
     const below = async (
       c: Context,
       other: string,
@@ -170,20 +206,32 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       destination: string,
       download?: OldBoxDownloadState,
     ): Promise<string | { page: string }> => {
-      let drawn: string | { page: string };
+      const secure = (carryOn.secure ?? isSecure)(c);
+      if (carryOnSection === undefined)
+        return {
+          page: renderRestrictedPage(
+            { planned: false, returnState: null, successorUrl: carryOn.successorUrl, download },
+            locale,
+            secure,
+          ),
+        };
+      let drawn: { section: string; sale: string } | { page: string };
       let downloadAction: "primary" | "secondary" = "secondary";
       try {
-        drawn = await carryOnSection(c, other, locale, destination);
+        drawn = await carryOnSection(c, other, locale, destination, download);
       } catch (error) {
+        if (carryOn.shutdown !== undefined) throw error;
         log("warn", "waiting_page.section_failed", failureFields(error));
         downloadAction = "primary";
-        drawn = `<p>${escapeHtml(WAITING_PAGE_WORDS[locale].carryOn.unavailable)}</p>\n`;
+        drawn = {
+          sale: "",
+          section: `<p>${escapeHtml(WAITING_PAGE_WORDS[locale].carryOn.unavailable)}</p>\n`,
+        };
       }
-      if (typeof drawn !== "string") return drawn;
+      if ("page" in drawn) return drawn;
       const intro = RESTRICTED_DOWNLOAD_WORDS[locale].waiting;
-      const secure = (carryOn.secure ?? isSecure)(c);
-      return (
-        drawn +
+      const sectionHtml =
+        drawn.section +
         downloadForm(
           intro,
           locale,
@@ -192,10 +240,19 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
           destination,
           carryOn.passkey !== undefined,
           downloadAction,
-        )
-      );
+        );
+      return {
+        page: renderWaitingPage(
+          other,
+          locale,
+          sectionHtml,
+          destination,
+          waitingForSpare(other, locale) ? "spare" : undefined,
+          drawn.sale,
+        ),
+      };
     };
-    section = carryOn.shutdown === undefined ? below : carryOnSection;
+    if (carryOn.shutdown === undefined || carryOnSection !== undefined) section = below;
     if (carryOn.shutdown === undefined)
       oldBoxDataRoute({
         venue: carryOn.db,
@@ -350,6 +407,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     if (timer === undefined && !inAsk && !carrying && !leaving) schedule();
   };
 
+  let lastCheck: StartPeerCheckOutcome | null = null;
   const ask = async (): Promise<void> => {
     inAsk = true;
     let outcome: StartPeerCheckOutcome | null = null;
@@ -358,6 +416,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     } catch (error) {
       log("warn", "waiting_start.recheck_failed", { errorCode: codeOf(error) });
     }
+    lastCheck = outcome;
     inAsk = false;
     if (leaving || steppingDown) return;
     if (outcome !== null && outcome.result !== "wait") {
@@ -366,6 +425,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       void leave({ kind: "checked", outcome });
       return;
     }
+    if (outcome) reply = outcome.reply;
     if (outcome?.waitingOn !== undefined) waitingOn = outcome.waitingOn;
     if (!carrying) schedule();
   };
@@ -381,6 +441,10 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
     // Not awaited: an await here would itself give a re-ask answered by the seam time to finish.
     void Promise.resolve(deps.onCarryOn?.("turn")).catch(() => {});
     await asking;
+    if (!leaving && !steppingDown && deps.recheck !== undefined) {
+      asking = ask();
+      await asking;
+    }
     const done = (): void => {
       carrying = false;
       if (!leaving && !steppingDown) schedule();
@@ -391,6 +455,10 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       done();
       if (end?.kind === "checked") return { kind: "answered", outcome: end.outcome };
       return end?.kind === "carried-on" ? { kind: "carried-on" } : { kind: "stopped" };
+    }
+    if (deps.recheck !== undefined && (lastCheck === null || lastCheck.peerAnswered)) {
+      done();
+      return { kind: lastCheck === null ? "failed" : "live" };
     }
     return {
       kind: "go",

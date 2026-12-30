@@ -14,14 +14,15 @@ describe("waiting page wording", () => {
     for (const line of imports) expect(line).toMatch(/^import type\b/);
   });
 
-  it("matches the Galician Servers guide heading before the address", () => {
-    expect(WAITING_PAGE_WORDS["gl-ES"].title).toEqual(["Este servidor está a agardar por ", ""]);
+  it("names the unreachable box in Galician", () => {
+    expect(WAITING_PAGE_WORDS["gl-ES"].title).toBe("Este servidor non pode conectar co outro");
   });
 
   it("gives every language the same parts", () => {
     for (const words of Object.values(WAITING_PAGE_WORDS)) {
-      expect(words.title).toHaveLength(2);
-      expect(words.body).toHaveLength(2);
+      expect(words.title).not.toBe("");
+      expect(words.body).toContain("({a})");
+      expect(words.carryOn.switchedOff).toContain("({a})");
       expect(words.otherBox).not.toBe("");
     }
   });
@@ -94,23 +95,31 @@ describe("waiting page wording", () => {
   });
 
   it.each([
-    ["ca-ES", "Aquest servidor està esperant ", "Aquest servidor ja ha traspassat el local a "],
+    [
+      "ca-ES",
+      "Aquest servidor no pot connectar amb l’altre",
+      "Aquest servidor ja ha traspassat el local a ",
+    ],
     [
       "ca-ES-valencia",
-      "Este servidor està esperant ",
+      "Este servidor no pot connectar amb l’altre",
       "Este servidor ja ha traspassat el local a ",
     ],
   ] as const)(
     "uses the %s heading, form labels and handover sentence",
     (locale, title, handover) => {
       const words = WAITING_PAGE_WORDS[locale];
-      expect(words.title[0]).toBe(title);
-      expect(words.body[1]).toBe(" ha pres el relleu. Ho torna a comprovar cada 15 segons.");
+      expect(words.title).toBe(title);
+      expect(words.body).toBe(
+        locale === "ca-ES"
+          ? "Aquest servidor no està fent vendes. Si l’altre servidor ({a}) està apagat, aquest pot prendre el relleu."
+          : "Este servidor no està fent vendes. Si l’altre servidor ({a}) està apagat, este pot prendre el relleu.",
+      );
       expect(words.carryOn.email).toBe("Correu electrònic");
       expect(RESTRICTED_DOWNLOAD_WORDS[locale].email).toBe("Correu electrònic");
       expect(words.carryOn.knownHandover).toEqual([
         handover,
-        ". No pot continuar com a servidor principal.",
+        ". No pot prendre el relleu com a servidor principal.",
       ]);
       expect(RESTRICTED_MAIN_BOX_WORDS[locale]).toBe("servidor principal");
     },

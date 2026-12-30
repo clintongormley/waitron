@@ -609,7 +609,7 @@ describe("the box pages' form style", () => {
     }
   });
 
-  it("lines the waiting page's download block up with the download page's, in the waiting page's one section", async () => {
+  it("aligns the folded download with the takeover form and insets its fields when opened", async () => {
     const carryOn = `<h2>Carry on</h2>
 <p>Only if the other box is switched off.</p>
 <form class="box-form" method="post" action="/carry-on">
@@ -639,14 +639,18 @@ describe("the box pages' form style", () => {
           renderWaitingPage(
             "the other box",
             "en-GB",
-            carryOn + downloadForm(intro, "en-GB", true, undefined, "/"),
+            carryOn + downloadForm(intro, "en-GB", true, undefined, "/", false, "secondary"),
           ),
         );
         expect(await page.locator("section section").count(), `${width}`).toBe(0);
-        expect(
-          await lefts("h2 >> nth=1", 'form[action="/old-box-data"]'),
-          `${width} download heading and form`,
-        ).toEqual(expected);
+        const field = page.locator("#old-box-data-email");
+        expect(await field.isVisible()).toBe(false);
+        expect(await lefts("details", 'form[action="/carry-on"]')).toEqual(expected);
+        await page.locator("summary").click();
+        await field.waitFor({ state: "visible" });
+        expect(await lefts("details > p", 'form[action="/old-box-data"]')).toEqual(
+          expected.map((left) => left + 17),
+        );
         expect(await lefts("h2 >> nth=0", 'form[action="/carry-on"]'), `${width}`).toEqual(
           expected,
         );
@@ -654,7 +658,7 @@ describe("the box pages' form style", () => {
           .locator('form[action="/carry-on"]')
           .evaluate((el) => el.getBoundingClientRect().bottom);
         const downloadTop = await page
-          .locator("h2 >> nth=1")
+          .locator("details")
           .evaluate((el) => el.getBoundingClientRect().top);
         expect(downloadTop - carryOnBottom, `${width} gap between the blocks`).toBe(32);
         await page.close();

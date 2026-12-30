@@ -12,7 +12,7 @@ Na páxina do servidor de reserva tamén podes ver se este pode contactar co pri
 
 ## Engade un servidor de reserva {#adding-a-spare}
 
-Mentres un servidor de reserva que xa se incorporou estea apagado, o servidor principal agarda en cada arranque ata que unha persoa co rol de Administrador [lle permita continuar sen a reserva](servers.md#carry-on) ou [a retire](servers.md#remove-a-spare).
+Mentres un servidor de reserva que xa se incorporou estea apagado, o servidor principal agarda en cada arranque ata que unha persoa co rol de Administrador [lle permita tomar o relevo](servers.md#carry-on) ou [a retire](servers.md#remove-a-spare).
 
 Antes de comezar, comproba dúas cousas no servidor principal.
 
@@ -131,7 +131,7 @@ Cando os rexistros de facturación e as horas traballadas xa volveron, **Borra e
 
 Se non solicitaches o borrado, podes retirar o servidor principal anterior sen borrar os datos. Escolle **Retira do local** no menú da súa fila.
 
-Solicitases ou non o borrado, se o servidor anterior aínda non devolveu os rexistros de facturación e as horas traballadas, marca que xa o borraches ou que non volverás acendelo. Se chega a volver, bórralle os datos desde un terminal e nunca escollas **Continúa como servidor principal** nel.
+Solicitases ou non o borrado, se o servidor anterior aínda non devolveu os rexistros de facturación e as horas traballadas, marca que xa o borraches ou que non volverás acendelo. Se chega a volver, bórralle os datos desde un terminal e nunca escollas **Toma o relevo como servidor principal** nel.
 
 ## Traspasa o local a un servidor de reserva {#hand-over}
 
@@ -199,23 +199,29 @@ Responde polos [pedidos en liña para recoller](table-service.md#copied-collecti
 
 O aviso dos informes tamén indica se hai facturas devoltas rexistradas, independentemente das datas que selecciones. Segue o enlace **Comproba os intervalos do traspaso** do aviso. **Facturas devoltas** está debaixo dos intervalos. Comproba as datas de emisión orixinais das facturas. Usa as cifras que amosa cada informe sen engadir os importes da lista aos totais.
 
-## Cando un servidor agarda por outro {#waiting}
+## Este servidor non pode conectar co servidor de reserva {#waiting}
 
-Se un servidor arranca e non pode contactar co outro servidor do local, agarda sen vender, porque o outro pode terse feito cargo do local. O título da páxina indica **Este servidor está a agardar por**, seguido do enderezo do outro servidor. Mentres agarda, non fai vendas nin envía nada á Axencia Tributaria. Volve preguntar cada 15 segundos. Cando o outro responde, este arranca con normalidade ou indica que o outro se fixo cargo do local.
+Se ao arrancar o servidor principal non pode conectar co servidor de reserva, agarda porque o outro pode ter tomado o relevo. Mentres agarda, non acepta vendas nin envía rexistros á Axencia Tributaria.
+
+Se **O outro servidor respondeu** mostra un enderezo e unha descarga sen o formulario para tomar o relevo, este servidor non pode confirmar cal é o principal. Podes gardar os seus datos, pero non pode tomar o relevo mentres o outro responda.
+
+Se ves **Outro servidor principal segue activo**, compara a hora da última venda deste servidor coas vendas das túas caixas. Para usar este servidor, apaga o outro ou desconéctao da rede. Cando o outro deixe de responder, se este servidor xa o substituíra, comezará a aceptar vendas automaticamente. En caso contrario, aparecerá o formulario para tomar o relevo.
 
 ## Comprobando o servidor principal {#waiting-for-bucket}
 
 Tras un corte de luz ou un fallo, o servidor principal pode mostrar **Comprobando o servidor principal** ata un minuto. Consulta a localización das copias de seguridade e, se é un restaurante real conectado, tamén Waitron Cloud para saber se outro servidor o substituíu. Se algunha resposta o confirma, o servidor segue parado e indícao. Se falta algunha resposta válida, arranca pasado o minuto e avisa os responsables por correo. Se xa trasladaches o servizo, usa o servidor novo e deixa apagado o anterior.
 
-## Continúa como servidor principal {#carry-on}
+## Toma o relevo como servidor principal {#carry-on}
 
-Se sabes que o outro servidor está apagado, podes deixar que este continúe sen agardar por el. Abre o servidor no seu enderezo `https://`, inicia sesión cunha conta de Administrador en **Continúa como servidor principal** e marca as dúas afirmacións. Este servidor leva o local ata o seguinte reinicio, cando volve consultar o outro servidor. Se o outro é unha reserva que xa non precisas, [retíraa](servers.md#remove-a-spare) cando este servidor xa estea en marcha para que non volva agardar por ela en cada arranque.
+Se sabes que o outro servidor está apagado, este servidor pode tomar o relevo. Abre o servidor no seu enderezo `https://`, inicia sesión cunha conta de Administrador en **Toma o relevo como servidor principal** e marca as dúas afirmacións. Este servidor segue consultando o outro. Se comproba que o outro tomou o relevo, deixa de aceptar vendas. Se o outro é unha reserva que xa non precisas, [retíraa](servers.md#remove-a-spare) cando este servidor xa estea en marcha para que non volva agardar por ela en cada arranque.
 
-Se o outro servidor responde antes, prevalece a súa resposta. Un servidor que xa traspasou o local non pode continuar. A páxina indícao no sitio do formulario.
+Antes de borrar o servidor que non vaias usar, descarga os seus datos para conservar unha copia das vendas. Déixao apagado ata que o borres.
+
+Se o outro servidor responde antes, prevalece a súa resposta. Un servidor que xa traspasou o local non pode tomar o relevo. A páxina indícao no sitio do formulario.
 
 Debaixo do formulario, a páxina tamén ofrece **Descarga os datos deste servidor**, a mesma descarga que ofrece [un servidor que xa non leva o local](servers.md#handed-over).
 
-Se a copia confirma que outro servidor se fixo cargo do local, este servidor rexeita continuar. Usa o enlace para abrir o outro servidor. Se esa confirmación aparece despois de que escollas continuar, este servidor deixa de vender. Usa o novo principal. Os servidores anteriores poden compartir enderezo. Comproba cal abriste.
+Se a copia confirma que outro servidor tomou o relevo, este servidor non pode tomalo. Se ves **Abre o outro servidor**, preme o botón. Se a confirmación chega despois de que este servidor tome o relevo, este servidor deixa de vender. Usa o novo principal. Os servidores anteriores poden compartir enderezo. Comproba cal abriste.
 
 Mantén este servidor acendido e conserva os seus datos mentres devolve os rexistros. Podes restablecelo desde un terminal, pero iso borra os datos do local que garda, mesmo se a devolución se detivo ou quedou a medias.
 
@@ -257,7 +263,7 @@ Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Clo
 
 Se **Servizos na nube** indica **Caducou a demostración de Cloud**, podes seguir usando a demostración no servidor.
 
-Se Cloud indica que outro servidor se fixo cargo do local e este non puido confirmalo, comproba cal está a prestar servizo antes de volver conectar.
+Se Cloud indica que outro servidor tomou o relevo e este non puido confirmalo, comproba cal está a prestar servizo antes de volver conectar.
 
 Mantén **Acceso remoto** activado se a clientela usa a carta en liña. Se o desactivas,
 xa non se poderán facer pedidos a través da carta e os códigos QR impresos deixarán de abrila.

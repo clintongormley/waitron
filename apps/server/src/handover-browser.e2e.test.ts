@@ -620,7 +620,9 @@ it("hands over from built Servers through a real copy, placement restart and clo
     await page.goto(`${bootUrl}/handover/${operationId}`);
     await page.getByText("This box has taken over the venue.", { exact: true }).waitFor();
     await page.getByRole("link", { name: "Continue to this box" }).click();
-    await page.getByRole("heading", { name: /This box is waiting/ }).waitFor();
+    await page
+      .getByRole("heading", { name: "This box cannot reach the other box", exact: true })
+      .waitFor();
     const waitingActivation = await page.request.post(
       `${bootUrl}/api/node/handover/${operationId}/activate`,
       { data: activationRequest, headers: { origin: bootUrl } },

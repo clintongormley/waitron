@@ -1,9 +1,13 @@
+import { mintNextMembershipDocument, type MintDeps } from "./membership-mint.js";
+import { and, eq, inArray } from "drizzle-orm";
+import { ACTIVATED_OR_LATER } from "@waitron/handover";
 import { peerBodyLimit } from "./peer-route-limits.js";
 import type { Context, Hono } from "hono";
 import { EMERGENCY_CHART_MAX_BYTES } from "@waitron/contract";
 import {
   persistNodeMembershipIfNewerTx,
   readMembershipTrustSetTx,
+  readMembershipTrustSet,
   readNodeMembership,
   withTransaction,
   type Database,
@@ -20,15 +24,80 @@ import {
   type CanonicalValue,
   type SignedMembershipDocument,
 } from "@waitron/membership";
-import { readHandoverRestriction } from "@waitron/node-db";
+import { nodeHandoverOperations, readHandoverRestriction } from "@waitron/node-db";
 import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import type { StepDownRequest, StepDownResult } from "./handover-stepdown.js";
 import type { Logger } from "./logger.js";
+
+/** The source of every operation this box activated as destination, open or closed. */
+export async function readActivatedFrom(
+  node: NodeDatabase,
+  nodeId: string,
+): Promise<ReadonlySet<string>> {
+  const rows = await node
+    .select({ sourceNodeId: nodeHandoverOperations.sourceNodeId })
+    .from(nodeHandoverOperations)
+    .where(
+      and(
+        eq(nodeHandoverOperations.nodeId, nodeId),
+        eq(nodeHandoverOperations.role, "destination"),
+        inArray(nodeHandoverOperations.state, [...ACTIVATED_OR_LATER]),
+      ),
+    );
+  return new Set(rows.map((r) => r.sourceNodeId));
+}
+
+// Only the takeover list calls the other box sell-only. The old main box must
+// accept that list, never answer it with another increase.
+export async function renewTakeover(
+  deps: NodeMembershipApiDeps,
+  doc: SignedMembershipDocument,
+  sources?: ReadonlySet<string>,
+) {
+  const { db, node, nodeId, ring } = deps;
+  if (
+    standingOf(doc, nodeId) !== "serving-secondary" ||
+    !(sources ?? (await readActivatedFrom(node, nodeId))).has(doc.signerNodeId)
+  )
+    return false;
+  const held = await readNodeMembership(db);
+  if (
+    !held ||
+    servingPrimaryNodeId(held) !== nodeId ||
+    standingOf(held, doc.signerNodeId) !== "sell-only"
+  )
+    return false;
+  if (
+    !ring ||
+    !acceptMembershipDocument(doc, held.body.term, await readMembershipTrustSet(db), held).accepted
+  )
+    return true;
+
+  const renewed = await mintNextMembershipDocument(
+    { db, node, ring },
+    {
+      heldDocument: held,
+      nodes: held.body.nodes,
+      signerNodeId: nodeId,
+      minTerm: doc.body.term + 1,
+      verifyHeld: "stored-keys",
+    },
+  );
+  await withTransaction(db, async (tx) => {
+    const current = await readNodeMembership(tx);
+    if (!matchesHeld(held, current)) return;
+    const trust = await readMembershipTrustSetTx(tx);
+    if (acceptMembershipDocument(doc, held.body.term, trust, held).accepted)
+      await persistNodeMembershipIfNewerTx(tx, renewed);
+  });
+  return true;
+}
 
 export interface NodeMembershipApiDeps {
   db: Database;
   node: NodeDatabase;
   nodeId: string;
+  ring?: MintDeps["ring"];
   /** The full start's stepdown; a start without one only holds the chart. */
   stepDown?: (request: StepDownRequest) => Promise<StepDownResult>;
   /** Whether this box is selling now: not a mirror, and not fenced when it started. */
@@ -145,6 +214,16 @@ export function mountNodeMembershipApi(app: Hono, deps: NodeMembershipApiDeps, l
     run(c, log, async () => {
       const incoming = documentOf(await readRawJsonBody<unknown>(c));
       if (incoming === null) return c.json({ accepted: false }, 200);
+      // A till can repeat a removal after the other box went offline. Only the peer check knows it answered.
+      if (
+        deps.selling?.() === true &&
+        isMembershipDocument(incoming) &&
+        standingOf(incoming, deps.nodeId) === "evicted" &&
+        (await readHandoverRestriction(deps.node, deps.nodeId)) === null
+      )
+        return c.json({ accepted: false }, 200);
+      if (isMembershipDocument(incoming) && (await renewTakeover(deps, incoming)))
+        return c.json({ accepted: false }, 200);
       const { verdict, held: now } = await saveVerifiedMembership(deps.db, incoming);
       if (!verdict.accepted && verdict.reason !== "not_newer")
         return c.json({ accepted: false }, 200);

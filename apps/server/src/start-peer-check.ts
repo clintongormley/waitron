@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { KeyRing } from "@waitron/credentials";
 import {
   nodes,
@@ -9,10 +9,12 @@ import {
   type NodeDatabase,
   type NodeTransaction,
 } from "@waitron/db";
-import { ACTIVATED_OR_LATER } from "@waitron/handover";
-import { servingPrimaryNodeId, type SignedMembershipDocument } from "@waitron/membership";
 import {
-  nodeHandoverOperations,
+  standingOf,
+  servingPrimaryNodeId,
+  type SignedMembershipDocument,
+} from "@waitron/membership";
+import {
   readHandoverRestriction,
   readMirrorLink,
   readOpenHandoverOperation,
@@ -43,7 +45,7 @@ import { readableTurn, type PairTurn } from "./pair-turn.js";
 import { postMembershipChart } from "./membership-post.js";
 import { firstStartPending } from "./restore-flow.js";
 import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
-import { saveVerifiedMembership } from "./node-membership-api.js";
+import { readActivatedFrom, saveVerifiedMembership, renewTakeover } from "./node-membership-api.js";
 import "./errors.js";
 
 const START_CHECK_TIMEOUT_MS = 5000;
@@ -106,23 +108,7 @@ export async function knownHandoverSuccessor(
   return isOpenSourceOperation(open) ? open.destinationNodeId : null;
 }
 
-/** The source of every operation this box activated as destination, open or closed. */
-export async function readActivatedFrom(
-  node: NodeDatabase,
-  nodeId: string,
-): Promise<ReadonlySet<string>> {
-  const rows = await node
-    .select({ sourceNodeId: nodeHandoverOperations.sourceNodeId })
-    .from(nodeHandoverOperations)
-    .where(
-      and(
-        eq(nodeHandoverOperations.nodeId, nodeId),
-        eq(nodeHandoverOperations.role, "destination"),
-        inArray(nodeHandoverOperations.state, [...ACTIVATED_OR_LATER]),
-      ),
-    );
-  return new Set(rows.map((r) => r.sourceNodeId));
-}
+export { readActivatedFrom };
 
 async function joined(db: Database, nodeId: string): Promise<boolean> {
   const rows = await db.select({ id: nodes.id }).from(nodes).where(eq(nodes.id, nodeId));
@@ -165,6 +151,7 @@ export interface StartPeerCheckDeps {
   /** Used for this box's own address only when the held chart has no entry for it. */
   advertisedOrigin: string;
   publishAddress?: boolean;
+  watching?: boolean;
   log: Logger;
   timeoutMs?: number;
   fetch?: typeof fetch;
@@ -209,6 +196,9 @@ export function createMainBoxAsk(
 
 export interface StartPeerCheckOutcome {
   result: StartCheckResult;
+  pauseSales?: true;
+  reply?: { urls: readonly string[]; main?: "manual" | "automatic" };
+  peerAnswered?: true;
   hasCountedPeer?: true;
   /** For `superseded`, the box the restriction names, or `null` (see `successorAfterCheck`). */
   successorNodeId: string | null;
@@ -231,7 +221,9 @@ export async function runStartPeerCheck(deps: StartPeerCheckDeps): Promise<Start
   const waiting: StartPeerCheckOutcome = {
     result: "wait",
     hasCountedPeer: true,
+    peerAnswered: true,
     waitingOn: [peer.nodeId],
+    reply: { urls: [peer.contactUrl] },
     successorNodeId: null,
   };
   const ca = await first.authority;
@@ -283,7 +275,11 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   let authority: Promise<string | undefined> | undefined;
   const askWhy = new Map<string, SilentReason>();
   const charts = new Map<string, SignedMembershipDocument>();
+  const unknownTo = new Set<string>();
+  const signedReplies = new Set<string>();
   const result = await checkPeersAtStart({
+    watching: deps.watching === true,
+    unknownTo,
     held,
     nodeId,
     ownOrigin: ownEntry?.contactUrl ?? deps.advertisedOrigin,
@@ -298,30 +294,56 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
         sign: (body) => signAsThisBox({ node, ring, nodeId }, "query", body),
         publicKeyOf: await keyOf,
         authorityOf: () => venueAuthority,
+        onUnknown: () => unknownTo.add(peer.nodeId),
         onSilent: (id, reason) => askWhy.set(id, reason),
         ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
         lookup: deps.lookup,
         timeoutMs,
       })(peer);
+      if (status !== null) signedReplies.add(peer.nodeId);
       if (status?.heldMembership != null) charts.set(peer.nodeId, status.heldMembership);
       return status;
     },
     readRefusalChart: async (peer, signal) => {
       if (askWhy.get(peer.nodeId) !== "refused") return null;
-      const chart = await readTillMembership(peer.url, await authority, signal, deps.lookup);
+      const ca = await authority;
+      if (
+        unknownTo.has(peer.nodeId) &&
+        peer.standing === "sell-only" &&
+        held?.signerNodeId === nodeId &&
+        standingOf(held, nodeId) === "serving-primary" &&
+        (ca !== undefined || peer.url.startsWith("http://"))
+      ) {
+        const offer = await postMembershipChart(trimTrailingSlashes(peer.url), held, {
+          ca: ca ?? "",
+          signal,
+          lookup: deps.lookup,
+        }).catch(() => null);
+        if (offer?.accepted) {
+          unknownTo.delete(peer.nodeId);
+          return null;
+        }
+      }
+      const chart = await readTillMembership(peer.url, ca, signal, deps.lookup);
       if (chart !== null) charts.set(peer.nodeId, chart);
       return chart;
     },
     accept: persistingAccept({
       held,
       trustSet,
-      persist: (doc) => saveVerifiedMembership(db, doc),
+      persist: async (doc) => {
+        if (
+          standingOf(doc, nodeId) !== "evicted" &&
+          !(await renewTakeover(deps, doc, activatedFrom))
+        )
+          await saveVerifiedMembership(db, doc);
+      },
     }),
     openOperation: isOpenSourceOperation(open),
     timeoutMs,
     onAnswers: (a) => (answers = a),
   });
-  deps.log("info", "handover.start_check", {
+  deps.log(deps.watching ? "debug" : "info", "handover.start_check", {
     result,
     peers: answers.map(({ nodeId: id, answer, counted, why }) => ({
       nodeId: id,
@@ -330,11 +352,28 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
       ...(why === undefined ? {} : { why: why === "no_answer" ? (askWhy.get(id) ?? why) : why }),
     })),
   });
+  const replying = answers.filter((a) => a.answer === "pause" || signedReplies.has(a.nodeId));
+  const urls =
+    held?.body.nodes
+      .filter((n) => replying.some((a) => a.nodeId === n.nodeId))
+      .map((n) => n.contactUrl) ?? [];
+  const automatic = !isOpenSourceOperation(open) && !answers.some((a) => a.counted);
+  const reply: StartPeerCheckOutcome["reply"] = { urls };
+  if (replying.length === 1 && replying[0]?.verifiedMain)
+    reply.main = automatic ? "automatic" : "manual";
   const outcome: StartPeerCheckOutcome = {
     result,
+    ...(result === "wait" && replying.length ? { peerAnswered: true as const, reply } : {}),
+    ...(result === "wait" && answers.some((a) => a.answer === "pause")
+      ? { pauseSales: true as const }
+      : {}),
     ...(answers.some((answer) => answer.counted) ? { hasCountedPeer: true as const } : {}),
     ...(result === "wait"
-      ? { waitingOn: answers.filter((a) => a.counted && a.answer === "S").map((a) => a.nodeId) }
+      ? {
+          waitingOn: answers
+            .filter((a) => a.answer === "pause" || (a.counted && a.answer === "S"))
+            .map((a) => a.nodeId),
+        }
       : {}),
     successorNodeId:
       result === "superseded"

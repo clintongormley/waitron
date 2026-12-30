@@ -55,7 +55,7 @@ export interface CheckPeersDeps {
   activatedFrom: ReadonlySet<string>;
   /** A verified status, or `null` for any refusal, error or answer that does not verify. */
   ask: (peer: RoutableServer) => Promise<PeerStatusBody | null>;
-  /** A chart from the till route after a refusal. It can only supply a durable stop. */
+  unknownTo?: ReadonlySet<string>;
   readRefusalChart?: (
     peer: RoutableServer,
     signal: AbortSignal,
@@ -68,13 +68,14 @@ export interface CheckPeersDeps {
   accept: (doc: SignedMembershipDocument) => Promise<AcceptResult>;
   /** An open operation in which this box is the source. */
   openOperation: boolean;
+  watching?: boolean;
   timeoutMs?: number;
   /** Handed every asked peer's answer, in the held chart's order, before the result is decided. */
   onAnswers?: (answers: readonly PeerAnswer[]) => void;
 }
 
 /** `J`: a spare still joining, set aside — neither agreement nor silence. */
-export type Answer = "F" | "N" | "=" | "S" | "J";
+export type Answer = "pause" | "F" | "N" | "=" | "S" | "J";
 
 export interface PeerAnswer {
   nodeId: string;
@@ -82,6 +83,7 @@ export interface PeerAnswer {
   counted: boolean;
   /** An F read from the peer's operation naming this box as its source, not from a chart. */
   byOperation: boolean;
+  verifiedMain?: true;
   /** For an S only: why the answer counts as silent. */
   why?: SilentWhy;
 }
@@ -131,11 +133,6 @@ function operationFences(op: PeerOperationStatus | null, nodeId: string): boolea
   return FENCING_STATES[op.scenario].includes(op.state);
 }
 
-/**
- * The decision a returning box makes before it sells or files: ask the boxes its held chart lists,
- * then `proceed`, `superseded` (a newer chart or a peer's operation says another box took over) or
- * `wait` (no counted box answered; a box whose signed answer says it is still joining is set aside).
- */
 export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartCheckResult> {
   const { held, nodeId } = deps;
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -238,11 +235,22 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
     });
     const silent = (reason: SilentWhy): PeerAnswer => ({ ...of("S"), why: reason });
     // Read from the signed status itself, whatever its chart: stopping is the safe side.
-    if (status !== null && operationFences(status.openOperation, nodeId)) return of("F", true);
+    if (
+      status !== null &&
+      operationFences(status.openOperation, nodeId) &&
+      !(deps.watching && status.openOperation?.state === "emergency_declared")
+    )
+      return of("F", true);
     const verdict = verdicts.get(index);
     const chart = status?.heldMembership ?? reply?.refusalChart;
-    if (verdict !== undefined && chart != null && decides(verdict, chart) && fences(chart))
-      return of("F");
+    if (verdict !== undefined && chart != null && decides(verdict, chart) && fences(chart)) {
+      if (standingOf(chart, nodeId) !== "evicted") return of("F");
+      return {
+        ...of("pause"),
+        ...(servingPrimaryNodeId(chart) === server.nodeId ? { verifiedMain: true as const } : {}),
+      };
+    }
+    if (deps.unknownTo?.has(server.nodeId)) return of("pause");
     // Only a status tied to this check can vouch that the venue still agrees.
     if (status === null) return silent(why.get(index) ?? "no_answer");
     // A part this box cannot read may report a takeover, so it cannot clear a wait. Nor can no
@@ -256,6 +264,7 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
   deps.onAnswers?.(answers);
 
   if (answers.some((a) => a.answer === "F")) return "superseded";
+  if (answers.some((a) => a.answer === "pause")) return "wait";
   if (deps.openOperation) return "wait";
   const counted = answers.filter((a) => a.counted);
   if (counted.length === 0) return "proceed";
@@ -314,6 +323,7 @@ export interface AskPeerStatusDeps {
   /** Resolves a peer's name for the box transport; unset, `lookupBoxName`. */
   lookup?: BoxLookup;
   checked?: CheckedAddresses;
+  onUnknown?: () => void;
   onSilent?: (nodeId: string, reason: SilentReason) => void;
   nonce?: () => string;
   now?: () => number;
@@ -541,6 +551,8 @@ export function askPeerStatus(
       const unreachable = ["ECONNREFUSED", "ENETUNREACH", "EHOSTUNREACH"].includes(code ?? "");
       return silent(unreachable ? "unreachable" : "not_established");
     }
+    if (answer.status === 401 && boxRefusal(answer.text)?.code === "handover.peer_unknown")
+      deps.onUnknown?.();
     if (answer.status < 200 || answer.status > 299) return silent("refused");
     let raw: unknown;
     try {

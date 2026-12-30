@@ -67,7 +67,7 @@ export const basqueServers = {
     "Oraintxe inor ez da ari lokala segurtasun-kopia batetik leheneratzen edo beste Waitron zerbitzari batera aldatzen",
   "servers.remove_former_title": "Waitron zerbitzari hau lokaletik kendu nahi duzu?",
   "servers.reset_warning":
-    "Aurreko Waitron zerbitzari nagusiak oraindik ez ditu fakturazio-erregistroak eta lanorduak itzuli. Bere datuekin berriz piztuz gero, honekin batera sal lezake. Berriro funtzionatzen badu, ezabatu datuak eta ez hautatu inoiz «Jarraitu zerbitzari nagusi gisa» bertan.",
+    "Aurreko Waitron zerbitzari nagusiak oraindik ez ditu fakturazio-erregistroak eta lanorduak itzuli. Bere datuekin berriz piztuz gero, honekin batera sal lezake. Berriro funtzionatzen badu, ezabatu datuak eta ez hautatu inoiz «Hartu lekukoa Waitron zerbitzari nagusi gisa» bertan.",
   "servers.reset_statement":
     "Aurreko Waitron zerbitzari nagusiaren datuak ezabatu dira edo zerbitzaria ez da inoiz berriro piztuko",
   "servers.return_waiting":

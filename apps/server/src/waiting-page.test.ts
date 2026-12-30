@@ -13,7 +13,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setupVenue } from "./testing/venue-fixtures.js";
 import { renderWaitingPage, waitingPageRoute } from "./waiting-page.js";
-import { readBoxAddresses } from "./restricted-page.js";
+import { chromium } from "playwright";
+import { downloadForm, readBoxAddresses } from "./restricted-page.js";
 
 async function page(names: readonly (string | null)[], language: string): Promise<string> {
   const app = new Hono();
@@ -30,6 +31,7 @@ async function page(names: readonly (string | null)[], language: string): Promis
 function openPage(
   answer: (url: string, init: RequestInit) => Promise<Response>,
   destination = "/",
+  editing = () => false,
 ) {
   const script = [
     ...renderWaitingPage("Spare", "en-GB", "", destination).matchAll(
@@ -50,6 +52,10 @@ function openPage(
   vm.runInNewContext(script, {
     fetch,
     location: { replace },
+    document: {
+      addEventListener: vi.fn(),
+      querySelectorAll: () => [{ type: "email", value: editing() ? "a" : "" }],
+    },
     setTimeout: add,
     AbortSignal: {
       timeout: (ms: number) => {
@@ -81,15 +87,15 @@ function openPage(
 describe("the waiting page", () => {
   it("speaks Spanish to a Spanish browser", async () => {
     const html = await page(["Spare"], "es-ES");
-    expect(html).toContain("<h1>Este servidor está esperando a Spare</h1>");
+    expect(html).toContain("<h1>Este servidor no puede conectar con el otro</h1>");
     expect(html).toContain(
-      "No hará ventas ni enviará nada a Hacienda hasta saber si <strong>Spare</strong> ha pasado a llevar el local. Vuelve a comprobarlo cada 15 segundos.",
+      'Este servidor no está haciendo ventas. Si el otro servidor <span class="box-name">(<strong>Spare</strong>)</span> está apagado, este puede tomar el relevo.',
     );
   });
 
   it("names every box it waits for, escaped", async () => {
     const html = await page(["Bar <b>", "Terrace"], "en-GB");
-    expect(html).toContain("<h1>This box is waiting for Bar &lt;b&gt; and Terrace</h1>");
+    expect(html).toContain("<strong>Bar &lt;b&gt; and Terrace</strong>");
   });
 
   it("puts a section it is given in a section element before the page's script, and draws none without one", () => {
@@ -105,14 +111,17 @@ describe("the waiting page", () => {
     waitingPageRoute(() => Promise.reject(new Error("database is closed")), log)(app);
     const res = await app.request("/", { headers: { "accept-language": "en-GB" } });
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain("<h1>This box is waiting for the other box</h1>");
+    expect(await res.text()).toContain("<h1>This box cannot reach the other box</h1>");
     expect(log).toHaveBeenCalledWith("warn", "waiting_page.names_failed", expect.any(Object));
   });
 
   it("a carry-on form that fails to draw is logged, and the page names what it could not show", async () => {
     for (const [language, line] of [
-      ["en-GB", "The form to carry on as the main box could not be shown."],
-      ["es-ES", "No se ha podido mostrar el formulario para seguir como servidor principal."],
+      ["en-GB", "The form to take over as the main box could not be shown."],
+      [
+        "es-ES",
+        "No se ha podido mostrar el formulario para tomar el relevo como servidor principal.",
+      ],
     ] as const) {
       const log = vi.fn();
       const app = new Hono();
@@ -127,8 +136,8 @@ describe("the waiting page", () => {
       const html = await res.text();
       expect(html).toContain(
         language === "en-GB"
-          ? "<h1>This box is waiting for Spare</h1>"
-          : "<h1>Este servidor está esperando a Spare</h1>",
+          ? "<h1>This box cannot reach the other box</h1>"
+          : "<h1>Este servidor no puede conectar con el otro</h1>",
       );
       expect(html).toContain(`<p>${line}</p>`);
       expect(log).toHaveBeenCalledWith("warn", "waiting_page.section_failed", {
@@ -218,6 +227,71 @@ describe("the waiting page", () => {
     expect(response.headers.get("content-type")).not.toContain("text/html");
   });
 
+  it("refreshes after downloading even if the browser fills the closed form again", async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const tab = await browser.newPage();
+      const now = Date.now();
+      await tab.clock.install({ time: now });
+      await tab.clock.pauseAt(now + 60000);
+      const form = downloadForm("", "en-GB", true, undefined, "/", true, "secondary");
+      const html = renderWaitingPage("Spare", "en-GB", form, "/", {
+        urls: ["https://main.example/"],
+        main: "manual",
+        lastSale: "",
+        refused: false,
+        secure: true,
+      });
+      await tab.route("https://box.example/", (route) =>
+        route.fulfill({
+          contentType: "text/html",
+          body: html,
+          headers: { "X-Waitron-Waiting": "1" },
+        }),
+      );
+      await tab.route("https://box.example/old-box-data", (route) =>
+        route.fulfill({
+          headers: { "Content-Disposition": "attachment; filename=data.xlsx" },
+          body: "data",
+        }),
+      );
+      await tab.goto("https://box.example/");
+      await tab.locator("summary").click();
+      const email = tab.locator("#old-box-data-email");
+      const password = tab.locator("#old-box-data-password");
+      await email.fill("owner@example.com");
+      await password.fill("secret");
+      const posted = tab.waitForRequest("**/old-box-data");
+      const saved = tab.waitForEvent("download");
+      await tab.locator('details button[type="submit"]').click();
+      await saved;
+      expect((await posted).postData()).toContain("password=secret");
+      expect.soft(await password.inputValue()).toBe("");
+      expect.soft(await email.inputValue()).toBe("");
+      await email.fill("saved@example.com");
+      await tab.locator("summary").click();
+      const refreshed = tab.waitForRequest((r) => r.isNavigationRequest(), { timeout: 3000 });
+      await tab.clock.fastForward(5000);
+      expect((await refreshed).url()).toBe("https://box.example/");
+    } finally {
+      await browser.close();
+    }
+  });
+
+  it("opens the live box page once the form is empty, without posting it", async () => {
+    let typing = true;
+    const page = openPage(
+      async () => new Response(null, { headers: { "X-Waitron-Waiting": "manual" } }),
+      "/app/",
+      () => typing,
+    );
+    await page.advance(5000);
+    expect(page.replace).not.toHaveBeenCalled();
+    typing = false;
+    await page.advance(5000);
+    expect(page.replace).toHaveBeenCalledExactlyOnceWith("/app/");
+  });
+
   it("stays on the waiting page's own answer, a refusal or a failed fetch, and leaves at the next turn that answers otherwise", async () => {
     const answers: (() => Promise<Response>)[] = [
       () =>
@@ -258,16 +332,14 @@ describe("the waiting page", () => {
   });
 
   it("with no box to name, waits for the other box", async () => {
-    expect(await page([], "en-GB")).toContain("<h1>This box is waiting for the other box</h1>");
+    expect(await page([], "en-GB")).toContain("<h1>This box cannot reach the other box</h1>");
   });
 
   it("a box with no name is the other box, never its id", async () => {
     expect(await page([null, null], "es-ES")).toContain(
-      "<h1>Este servidor está esperando a otro servidor</h1>",
+      "<h1>Este servidor no puede conectar con el otro</h1>",
     );
-    expect(await page(["Bar", null], "en-GB")).toContain(
-      "<h1>This box is waiting for Bar and the other box</h1>",
-    );
+    expect(await page(["Bar", null], "en-GB")).toContain("<strong>Bar and the other box</strong>");
   });
 });
 

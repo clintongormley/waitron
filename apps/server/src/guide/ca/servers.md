@@ -22,7 +22,7 @@ Sense aquesta connexió, el de reserva no podria prendre el relleu si fallés el
 ## Afegeix un servidor de reserva {#adding-a-spare}
 
 Si apagues un servidor de reserva ja incorporat, cada vegada que arrenqui el principal haurà
-d’esperar que un administrador [el deixi continuar sense el de reserva](servers.md#carry-on)
+d’esperar que un administrador [li permeti prendre el relleu](servers.md#carry-on)
 o [retiri el de reserva](servers.md#remove-a-spare).
 
 Abans de començar, comprova dues coses al servidor principal.
@@ -288,7 +288,7 @@ Si no has demanat l’esborrament, pots retirar l’antic sense esborrar-lo. Tri
 
 Tant si has demanat l’esborrament com si no, si el servidor antic encara no ha retornat els registres i les hores, marca que ja l’has esborrat o que no
 el tornaràs a encendre. Si torna, esborra’l des d’un terminal. No hi triïs mai
-**Continua com a servidor principal**.
+**Pren el relleu com a servidor principal**.
 
 ## Traspassa el local a un servidor de reserva {#hand-over}
 
@@ -443,33 +443,35 @@ de les dates triades. Segueix **Comprova els intervals del traspàs** i, a sota,
 d’emissió originals a **Factures retornades**. Fes servir les xifres de cada informe sense
 sumar-hi els imports de la llista.
 
-## Quan un servidor n’espera un altre {#waiting}
+## Aquest servidor no pot connectar amb el servidor de reserva {#waiting}
 
-Si en arrencar un servidor no pot contactar amb l’altre servidor del local, espera perquè
-l’altre podria haver pres el relleu. El títol de la pàgina indica quin servidor espera i en
-mostra l’adreça. Mentrestant no accepta vendes ni envia registres a Hisenda. Ho torna a intentar
-cada 15 segons. Quan l’altre respon, arrenca normalment o t’avisa que l’altre ha pres el relleu.
+Si en arrencar el servidor principal no pot contactar amb el servidor de reserva, espera perquè l’altre podria haver pres el relleu. Mentre espera, no accepta vendes ni envia registres a Hisenda.
+
+Si **L’altre servidor ha respost** mostra una adreça i una descàrrega sense el formulari per prendre el relleu, aquest servidor no pot confirmar quin és el principal. Pots desar les seves dades, però no pot prendre el relleu mentre l’altre respongui.
+
+Si veus **Un altre servidor principal continua actiu**, compara l’hora de l’última venda amb les vendes dels terminals. Si vols fer servir aquest servidor, apaga l’altre o desconnecta’l de la xarxa. Quan l’altre deixi de respondre, si aquest servidor ja l’havia substituït, començarà a acceptar vendes automàticament. Si no, apareixerà el formulari per prendre el relleu.
 
 ## Comprovació del servidor principal {#waiting-for-bucket}
 
 Després d’un tall de llum o una fallada, el servidor principal pot mostrar **Comprovació del servidor principal** durant un minut com a màxim. Consulta la ubicació de la còpia de seguretat i, si és un restaurant real connectat, també Waitron Cloud per saber si un altre servidor l’ha substituït. Si alguna resposta ho confirma, el servidor es manté aturat i ho indica. Si falta alguna resposta vàlida, s’engega passat el minut i avisa els responsables per correu. Si ja has traslladat el servei, fes servir el servidor nou i deixa apagat l’anterior.
 
-## Continua com a servidor principal {#carry-on}
+## Pren el relleu com a servidor principal {#carry-on}
 
-Si saps que l’altre servidor està apagat, pots continuar sense ell. Obre l’adreça `https://`
-d’aquest servidor. A **Continua com a servidor principal**, inicia sessió com a administrador
-i marca les dues declaracions. El servidor gestionarà el local fins al pròxim reinici, quan
-tornarà a consultar l’altre. Si l’altre és una reserva que ja no et cal, quan el principal
+Si saps que l’altre servidor està apagat, aquest servidor pot prendre el relleu. Obre l’adreça `https://`
+d’aquest servidor. A **Pren el relleu com a servidor principal**, inicia sessió com a administrador
+i marca les dues declaracions. El servidor continua consultant l’altre. Si comprova que l’altre ha pres el relleu, deixa de vendre. Si l’altre és una reserva que ja no et cal, quan el principal
 estigui en marxa [retira-la](servers.md#remove-a-spare) perquè no l’esperi cada vegada.
 
+Abans d’esborrar el servidor que no faràs servir, descarrega’n les dades per conservar les vendes. Mantén-lo apagat fins que l’esborris.
+
 Si l’altre respon abans, preval la resposta. Si aquest servidor ja ha traspassat el local,
-no pot continuar. La pàgina t’ho indica en lloc de mostrar el formulari.
+no pot prendre el relleu. La pàgina t’ho indica en lloc de mostrar el formulari.
 
 Sota el formulari també pots descarregar les dades igual que en
 [un servidor que ja no gestiona el local](servers.md#handed-over).
 
-Si la còpia confirma que un altre servidor ha pres el relleu, aquest no et deixa continuar.
-Obre l’altre amb l’enllaç. Si la confirmació arriba després de continuar, aquest deixa
+Si la còpia confirma que un altre servidor ha pres el relleu, aquest no pot fer-ho.
+Si veus **Obre l’altre servidor**, prem el botó. Si la confirmació arriba després que aquest servidor prengui el relleu, aquest deixa
 d’acceptar vendes. Fes servir el principal nou. Els servidors antics poden compartir adreça.
 Comprova quin has obert.
 

@@ -21,7 +21,7 @@ no llegue, no podría sustituir al principal si fallara.
 ## Añadir un servidor de reserva {#adding-a-spare}
 
 Mientras un servidor de reserva que ha terminado de unirse está apagado, el servidor principal espera
-en cada inicio hasta que un administrador [deje que siga sin él](servers.md#carry-on) o
+en cada inicio hasta que un administrador [le permita tomar el relevo](servers.md#carry-on) o
 [lo retire](servers.md#remove-a-spare).
 
 Antes de empezar, comprueba dos cosas en el servidor principal:
@@ -285,8 +285,7 @@ Si no has solicitado el borrado, puedes retirar el servidor principal anterior s
 su fila.
 
 Hayas solicitado el borrado o no, si el servidor anterior no ha devuelto sus registros de facturación y horas trabajadas, marca que se ha borrado o que no se volverá
-a encender nunca. Si vuelve, bórralo desde un terminal y no elijas nunca **Seguir como servidor
-principal** en él.
+a encender nunca. Si vuelve, bórralo desde un terminal y no elijas nunca **Tomar el relevo como servidor principal** en él.
 
 ## Traspasar el local a un servidor de reserva {#hand-over}
 
@@ -452,36 +451,37 @@ de las fechas que selecciones. Sigue el enlace **Comprobar los intervalos del tr
 de las facturas. Usa las cifras que muestra cada informe; no añadas los importes de la lista a los
 totales del informe.
 
-## Cuando un servidor espera a otro servidor {#waiting}
+## Este servidor no puede conectar con el servidor de reserva {#waiting}
 
-Cuando un servidor se inicia y no consigue contactar con el otro servidor del local, espera en lugar de
-vender, porque el otro quizá ha pasado a llevar el local. Su página, titulada **Este servidor está
-esperando a** y la dirección del otro servidor, lo indica. Mientras espera no hace ventas ni envía nada
-a Hacienda. Vuelve a preguntar cada 15 segundos; cuando el otro servidor responde, este se inicia con
-normalidad o, si el otro ha pasado a llevar el local, lo indica.
+Si al arrancar el servidor principal no puede conectar con el servidor de reserva, espera porque el otro podría haber tomado el relevo. Mientras espera, no acepta ventas ni envía registros a Hacienda.
+
+Si **El otro servidor ha respondido** muestra una dirección y una descarga sin el formulario para tomar el relevo, este servidor no puede confirmar cuál es el principal. Puedes guardar sus datos, pero no puede tomar el relevo mientras el otro responda.
+
+Si ves **Otro servidor principal sigue activo**, compara la hora de la última venta de este servidor con las ventas de tus cajas. Para usar este servidor, apaga el otro o desconéctalo de la red. Cuando el otro deje de responder, si este servidor ya lo había sustituido, empezará a aceptar ventas automáticamente. En caso contrario, aparecerá el formulario para tomar el relevo.
 
 ## Comprobando el servidor principal {#waiting-for-bucket}
 
 Tras un corte de luz o un fallo, el servidor principal puede mostrar **Comprobando el servidor principal** hasta un minuto. Consulta la ubicación de la copia de seguridad y, si es un restaurante real conectado, también Waitron Cloud, para saber si otro servidor lo ha sustituido. Si alguno de los dos lo demuestra, el servidor sigue detenido y lo indica. Si alguno no da una respuesta válida, el servidor arranca pasado ese minuto y avisa por correo a los responsables. Si ya has trasladado el servicio, usa el servidor nuevo y deja apagado el anterior.
 
-## Seguir como servidor principal {#carry-on}
+## Tomar el relevo como servidor principal {#carry-on}
 
-Si sabes que el otro servidor está apagado, puedes dejar que este servidor siga sin él. Abre el servidor
-en su dirección `https://`, inicia sesión como administrador en **Seguir como servidor principal** y
-marca las dos casillas. Este servidor lleva entonces el local hasta que se reinicie, y entonces vuelve
-a preguntar al otro servidor. Si el otro es un servidor de reserva que ya no necesitas,
+Si sabes que el otro servidor está apagado, este servidor puede tomar el relevo. Abre el servidor
+en su dirección `https://`, inicia sesión como administrador en **Tomar el relevo como servidor principal** y
+marca las dos casillas. Este servidor sigue consultando al otro. Si comprueba que el otro ha tomado el relevo, deja de aceptar ventas. Si el otro es un servidor de reserva que ya no necesitas,
 [retíralo](servers.md#remove-a-spare) cuando este servidor esté funcionando, para que deje de
 esperarlo en cada inicio.
 
+Antes de borrar el servidor que no vayas a usar, descarga sus datos para conservar una copia de las ventas. Déjalo apagado hasta que lo borres.
+
 Si el otro servidor responde antes, manda su respuesta. Un servidor que ya ha pasado el local no puede
-seguir; su página lo indica en lugar de mostrar el formulario.
+tomar el relevo. Su página lo indica en lugar de mostrar el formulario.
 
 Debajo del formulario, la página también ofrece **Descargar los datos de este servidor**, la misma
 descarga que en [un servidor que ya no lleva el local](servers.md#handed-over).
 
-Si la copia de seguridad confirma que otro servidor ha pasado a llevar el local, este servidor se
-niega a seguir como principal. Abre el otro servidor con el enlace. Si esa información aparece después
-de continuar, este servidor deja de aceptar ventas. Usa el nuevo servidor principal. Los servidores antiguos
+Si la copia de seguridad confirma que otro servidor ha tomado el relevo, este servidor no puede
+tomarlo. Si ves **Abrir el otro servidor**, pulsa el botón. Si la confirmación llega después
+de que este servidor tome el relevo, este servidor deja de aceptar ventas. Usa el nuevo servidor principal. Los servidores antiguos
 pueden compartir dirección: comprueba qué servidor has abierto.
 
 Mantén este servidor encendido y conserva sus datos mientras devuelve los registros. Puedes

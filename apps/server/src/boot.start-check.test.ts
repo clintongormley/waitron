@@ -712,7 +712,9 @@ describe("the start check on a real start", () => {
     const page = await fetch(`http://127.0.0.1:${httpPort()}/`, {
       headers: { "accept-language": "en-GB" },
     });
-    expect(await page.text()).toContain(`<h1>This box is waiting for ${new URL(url).host}</h1>`);
+    const html = await page.text();
+    expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
+    expect(html).toContain(`<strong>${new URL(url).host}</strong>`);
   }, 60_000);
 
   describe("while it waits", () => {
@@ -741,6 +743,34 @@ describe("the start check on a real start", () => {
         }
       ).acceptingSales;
 
+    it("a saved takeover list shows the replaced page even before the restriction is written", async () => {
+      const url = "https://successor.example";
+      const booted = await boot(suite, {
+        spareUrl: url,
+        joined: true,
+        seams: { waitingStart: { intervalMs: 60_000, secure: () => true } },
+        beforeStart: async (id) => {
+          await writeNodeMembership(
+            suite.db,
+            spareChart(2, [
+              [id, "sell-only", OWN_URL],
+              [SPARE.nodeId, "serving-primary", url],
+            ]),
+          );
+        },
+      });
+      const base = `http://127.0.0.1:${httpPort()}`;
+      const html = await (await fetch(base)).text();
+      expect(html).toContain("This box no longer runs the venue");
+      expect(html).toContain(`href="${url}"`);
+      expect(html).toContain('action="/old-box-data"');
+      expect(html).not.toContain("still sending");
+      expect(html).not.toContain('action="/carry-on"');
+      expect((await fetch(`${base}/carry-on`, { method: "POST" })).status).toBe(404);
+      expect(await acceptingSales()).toBe(false);
+      expect(await readHandoverRestriction(suite.node, booted.nodeId)).toBeNull();
+    }, 60_000);
+
     it("serves the public emergency guide while waiting for a peer", async () => {
       await boot(suite, {
         spareUrl: OWN_URL,
@@ -765,7 +795,8 @@ describe("the start check on a real start", () => {
       expect(booted.acceptingSales).toBe(false);
       await vi.waitFor(async () => expect(await acceptingSales()).toBe(true), { timeout: 30_000 });
       const page = await fetch(`http://127.0.0.1:${httpPort()}/`);
-      expect(await page.text()).not.toContain("This box is waiting for");
+      expect(page.headers.has("x-waitron-waiting")).toBe(false);
+      expect(await page.text()).not.toContain("This box cannot reach the spare box");
       const health = (await (
         await fetch(`http://127.0.0.1:${httpPort()}/health`)
       ).json()) as Record<string, unknown>;
@@ -799,7 +830,7 @@ describe("the start check on a real start", () => {
       });
       expect(carried.status).toBe(200);
       await vi.waitFor(async () => expect(await acceptingSales()).toBe(true), { timeout: 30_000 });
-      expect(first).toHaveBeenCalledTimes(1);
+      expect(first).toHaveBeenCalledTimes(2);
       expect(await suite.node.select().from(nodeHandoverEvents)).toMatchObject([
         { kind: "carried_on_without_peer", detail: { peerNodeIds: [SPARE.nodeId], chartTerm: 1 } },
       ]);
@@ -816,7 +847,9 @@ describe("the start check on a real start", () => {
       expect(second).toHaveBeenCalledTimes(1);
       expect(await acceptingSales()).toBe(false);
       const page = await fetch(`http://127.0.0.1:${httpPort()}/`);
-      expect(await page.text()).toContain("This box is waiting for box.example");
+      const waitingHtml = await page.text();
+      expect(waitingHtml).toContain("<h1>This box cannot reach the spare box</h1>");
+      expect(waitingHtml).toContain("<strong>box.example</strong>");
     }, 60_000);
 
     it("closed while it waits, lets go of the state folder it kept checked addresses in before the waiting server closes", async () => {
@@ -954,7 +987,9 @@ describe("the start check on a real start", () => {
           await adoption.bound;
           expect(waiting.acceptingSales).toBe(false);
           const page = await fetch(`http://127.0.0.1:${port}/`);
-          expect(await page.text()).toContain("This box is waiting for box.example");
+          const waitingHtml = await page.text();
+          expect(waitingHtml).toContain("<h1>This box cannot reach the spare box</h1>");
+          expect(waitingHtml).toContain("<strong>box.example</strong>");
 
           answer({ result: "proceed", successorNodeId: null });
           await vi.waitFor(

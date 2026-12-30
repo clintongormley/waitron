@@ -1302,31 +1302,31 @@ async function bootServer(
   let carriedOnWithoutPeer = false;
   // One read keeps a concurrent promotion from producing a torn `(mirror, primary)` pair.
   const initialAxes = await readNodeMode(store.node, config.node.nodeId);
-  // A mirror files nothing, so it has nothing to ask its peers before it starts.
+  const checkPeers = (watching: boolean) =>
+    runStartPeerCheck({
+      db,
+      node: store.node,
+      ring,
+      nodeId: node.nodeId,
+      stateDir: config.stateDir,
+      advertisedOrigin: config.managementOrigin,
+      publishAddress: !watching && initialAxes.singletonRole === "primary",
+      watching,
+      log,
+      lookup: seams.boxLookup,
+    });
   if (initialAxes.mode !== "mirror") {
     await repairAtStart({ db, node: store.node, nodeId: config.node.nodeId });
-    const checkPeers = () =>
-      seams.peerCheck === undefined
-        ? runStartPeerCheck({
-            db,
-            node: store.node,
-            ring,
-            nodeId: node.nodeId,
-            stateDir: config.stateDir,
-            advertisedOrigin: config.managementOrigin,
-            publishAddress: initialAxes.singletonRole === "primary",
-            log,
-            lookup: seams.boxLookup,
-          })
-        : seams.peerCheck();
-    let outcome = await checkPeers();
+    const checkAtStart = seams.peerCheck ?? (() => checkPeers(false));
+    let outcome = await checkAtStart();
     canCheckBucket = outcome.result === "proceed" && outcome.hasCountedPeer !== true;
     if (outcome.result === "wait") {
       const waitingStart = openStartupWait(startupWait, {
         kind: "peer",
         waitingOn: outcome.waitingOn ?? [],
-        fenced: isFenced(await readNodeMembership(db), node.nodeId),
-        check: checkPeers,
+        reply: outcome.reply,
+        held: await readNodeMembership(db),
+        check: checkAtStart,
       });
       announceWaiting(waitingStart.server);
       const end = await waitingStart.ended;
@@ -1593,6 +1593,7 @@ async function bootServer(
     clockUnconfirmed: startClockHolds,
   };
   const membershipDeps = {
+    ring,
     db,
     node: store.node,
     nodeId: tradingContext.nodeId,
@@ -4389,6 +4390,28 @@ async function bootServer(
   };
   stepDownHere = (request) => stepDown(stepDownDeps, request);
   stopReplaced = replacementStop(stepDownDeps, config.stateDir, health, mdns, printStop.signal);
+  if (acceptingSales) {
+    const intervalMs = 15_000;
+    jobRunner.add({
+      name: "peer.watch",
+      applies: cloudPrimary,
+      firstPassAfterMs: intervalMs,
+      minSleepMs: intervalMs,
+      maxSleepMs: intervalMs,
+      backoff: { firstMs: intervalMs, maxMs: intervalMs },
+      async pass({ signal }) {
+        const outcome = await checkPeers(true);
+        if (!signal.aborted && (outcome.result === "superseded" || outcome.pauseSales)) {
+          await stepDownHere({
+            kind: "superseded",
+            successorNodeId: outcome.successorNodeId,
+            membershipTerm: (await readNodeMembership(db))?.body.term ?? 0,
+          });
+        }
+        return { nextDueAt: null };
+      },
+    });
+  }
   if (carriedOnWithoutPeer)
     streamHost.observeNewerMain((evidence) =>
       stepDownHere({

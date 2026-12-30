@@ -183,11 +183,19 @@ controls remain open; no provider work is authorised.
 
 **Still open after A63 (#712):**
 
-- **(i) and (v) A former spare can't always learn it was removed.** Decide what a returning box
-  should do when an optional peer refuses its question and supplies no verified proof of removal.
-  That includes a bare refusal, a peer that is stopped or waiting and does not serve the till
-  route, and a peer that drops out before the second request completes. Also qualify trust when
-  the receiver's own chart is stale. Left open by A1729.
+- **(i) and (v) A former spare can't always learn it was removed.** Check trust when the
+  receiver's list is stale and the other box gives no usable answer. A2644 pauses sales on an
+  unresolved `handover.peer_unknown` even from a box whose silence would allow sales
+  (`apps/server/src/boot.reconcile.test.ts`). Lane A’s two-server trials on 30 December 2026
+  showed both boxes can sell and file for as long as the two boxes cannot reach each other.
+  Once the link worked both ways, both still sold for up to 28.9 seconds in those trials.
+  Slow or failed replies can extend that time. A one-way link can leave both selling,
+  including when only the old main box can reach the new one after “Will not return”.
+  A box the old main box removed after taking over can reappear as a spare on the new
+  main box without a message.
+  If the new main box returns briefly and fails, the old box can stay stopped without Take over.
+  If each box removed the other, both may sell. After restoring an old backup, the wrong box
+  can keep selling while the right one waits until someone switches the wrong one off.
 
 ## Fiscal-certificate distribution
 
@@ -280,8 +288,6 @@ which box sent the first live filing.
 - **Main box address updates outside an active backup pair.** A main without an active backup
   stream still leaves its former address in the list. When an active pair exists, other boxes still
   need to receive the new address.
-- **Restart after a wipe.** Check how the box recognises an interrupted wipe on restart
-  and whether it needs a permanent record of the wipe.
 - **Fiscal-certificate distribution.** The old distribution design was reverted. The spare gets
   the shared ring at join, but later ring changes, restore onto Cloud and the dormant certificate's
   protection still need the [distribution work](#fiscal-certificate-distribution).
@@ -703,10 +709,10 @@ Slice 3.
   The spare’s original copy can still accept a suspended administrator. Startup clears the
   newer copy in scratch storage before the spare checks for removal.
 - **Setup replay, incomplete adoption and membership trust.** Check which replies a box can
-  trust when its list is out of date. If an optional peer refuses the request without proof of removal, the returning box can log the refusal and continue without showing a waiting page.
+  trust when its list is out of date, especially after a restore or when each box removed the other.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
 - **Replication, membership & failover residuals.** Check simultaneous setup and joining,
-  retirement and rejoining, restart after a wipe, address changes, certificates and payments.
+  retirement and rejoining, address changes, certificates and payments.
   [Detail](replication-cloud.md#replication-membership--failover--residuals-afterwards)
 - **SQLite slice 2 Task 9a.** Restore fencing, membership trust and term handling.
   [Detail](replication-cloud.md#loose-ends-left-by-sqlite-slice-2-task-9a)

@@ -80,17 +80,19 @@ export const SHUTDOWN_WAIT_WORDS = {
   { title: string; body: string; carry: string; keep: string; kept: string }
 >;
 
-/** The words of the page's "Carry on as the main box" form and its answers. */
+/** The words of the page's "Take over as the main box" form and its answers. */
 export interface CarryOnWords {
   heading: string;
   bucketMain: string;
   openMain: string;
-  intro: readonly [string, string];
+  spareTitle: string;
+  spareBody: string;
+  spareOff: string;
   email: string;
   password: string;
   totp: string;
   recoveryCode: string;
-  switchedOff: readonly [string, string];
+  switchedOff: string;
   noOtherRecovery: string;
   action: string;
   signInRefused: string;
@@ -114,61 +116,59 @@ export interface CarryOnWords {
 }
 
 interface WaitingPageWords {
-  title: readonly [string, string];
-  body: readonly [string, string];
+  title: string;
+  body: string;
+  lastSale: string;
   otherBox: string;
   carryOn: CarryOnWords;
 }
 
 const catalanCarryOn: CarryOnWords = {
-  heading: "Continua com a servidor principal",
+  heading: "Pren el relleu com a servidor principal",
   bucketMain:
-    "Un altre servidor ha publicat una còpia de seguretat signada més recent d’aquest local. Aquest servidor no pot continuar com a servidor principal.",
+    "Un altre servidor ha publicat una còpia de seguretat signada més recent d’aquest local. Aquest servidor no pot prendre el relleu com a servidor principal.",
   openMain: "Obre l’altre servidor",
-  intro: [
-    "Només si ",
-    " està apagat. Aquest servidor torna a fer vendes, però s’atura si la còpia de seguretat confirma que un altre servidor ha pres el relleu. Ho torna a preguntar quan es reinicia.",
-  ],
+  spareTitle: "Aquest servidor no pot connectar amb el servidor de reserva",
+  spareBody:
+    "És possible que el servidor de reserva ({a}) hagi pres el relleu, així que aquest servidor no està fent vendes. Si el servidor de reserva està apagat, aquest pot prendre el relleu.",
+  spareOff: "El servidor de reserva ({a}) està apagat o desconnectat de la xarxa",
+  noOtherRecovery: "Ningú més no està restaurant aquest local ni canviant de servidor ara mateix",
+  insecure: "Aquest servidor no pot prendre el relleu com a servidor principal per HTTP.",
   email: "Correu electrònic",
   password: "Contrasenya",
   totp: "Codi de l’autenticador",
   recoveryCode: "O un dels teus codis de recuperació",
-  switchedOff: ["", " està apagat"],
-  noOtherRecovery:
-    "Ara mateix ningú no està restaurant el local des d’una còpia de seguretat ni passant-lo a un altre servidor",
-  action: "Continua com a servidor principal",
+  switchedOff: "L’altre servidor ({a}) està apagat o desconnectat de la xarxa",
+  action: "Pren el relleu com a servidor principal",
   signInRefused:
     "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. No s’ha canviat res.",
   notPermitted: "El teu rol no permet triar quin servidor porta el local. No s’ha canviat res.",
   throttled: (minutes) =>
     `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
-  insecure: "No es pot continuar com a servidor principal amb una connexió HTTP.",
-  unavailable: "No s’ha pogut mostrar el formulari per continuar com a servidor principal.",
+  unavailable: "No s’ha pogut mostrar el formulari per prendre el relleu com a servidor principal.",
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   knownHandover: [
     "Aquest servidor ja ha traspassat el local a ",
-    ". No pot continuar com a servidor principal.",
+    ". No pot prendre el relleu com a servidor principal.",
   ],
   back: "Torna a l’estat d’aquest servidor",
   knownTitle: "Aquest servidor ja ha traspassat el local",
   restartingTitle: "Aquest servidor s’està reiniciant",
   restarting:
-    "Aquest servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant. No s’ha registrat res.",
+    "Aquest servidor no ha pres el relleu perquè un altre servidor ha pres el relleu o perquè s’està apagant. No s’ha registrat res.",
   restartingAfterRecord:
-    "S’ha registrat la teva decisió, però aquest servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant.",
+    "S’ha registrat la teva decisió, però aquest servidor no ha pres el relleu perquè un altre servidor ha pres el relleu o perquè s’està apagant.",
   peerAnsweredTitle: "L’altre servidor ha respost",
   peerAnswered:
-    "Ha respost abans que continuessis. Aquest servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’aquí a uns segons.",
-  carriedOnTitle: "Aquest servidor continua com a servidor principal",
+    "Ha respost abans que aquest servidor prengués el relleu. Aquest servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’aquí a uns segons.",
+  carriedOnTitle: "Aquest servidor està prenent el relleu com a servidor principal",
   carriedOnBody: "Torna a fer vendes. La pàgina es torna a carregar d’aquí a uns segons.",
 };
 
 const catalanWaiting: WaitingPageWords = {
-  title: ["Aquest servidor està esperant ", ""],
-  body: [
-    "No farà vendes ni enviarà registres a Hisenda fins que sàpiga si ",
-    " ha pres el relleu. Ho torna a comprovar cada 15 segons.",
-  ],
+  title: "Aquest servidor no pot connectar amb l’altre",
+  body: "Aquest servidor no està fent vendes. Si l’altre servidor ({a}) està apagat, aquest pot prendre el relleu.",
+  lastSale: "Última venda en aquest servidor:",
   otherBox: "l’altre servidor",
   carryOn: catalanCarryOn,
 };
@@ -176,132 +176,127 @@ const catalanWaiting: WaitingPageWords = {
 /** The words of the page a box serves while it waits for its peers (`../waiting-page.ts`). */
 export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWords>> = {
   "en-GB": {
-    title: ["This box is waiting for ", ""],
-    body: [
-      "It will not take sales or send anything to the tax agency until it knows whether ",
-      " has taken over. It checks again every 15 seconds.",
-    ],
+    title: "This box cannot reach the other box",
+    body: "This box is not taking sales. If the other box ({a}) is off, this box can take over.",
+    lastSale: "Last sale on this box:",
     otherBox: "the other box",
     carryOn: {
-      heading: "Carry on as the main box",
+      heading: "Take over as the main box",
       bucketMain:
-        "Another box has published a newer signed backup for this venue. This box cannot carry on as the main box.",
+        "Another box has published a newer signed backup for this venue. This box cannot take over as the main box.",
       openMain: "Open the other box",
-      intro: [
-        "Only if ",
-        " is switched off. This box starts taking sales again, but stops if its backup confirms that another box has taken over. It asks the other box again at its next restart.",
-      ],
+      spareTitle: "This box cannot reach the spare box",
+      spareBody:
+        "The spare box ({a}) may have taken over, so this box is not taking sales. If the spare box is off, this box can take over.",
+      spareOff: "The spare box ({a}) is switched off or unplugged from the network",
+      noOtherRecovery: "Nobody else is restoring this venue or switching boxes right now",
+      insecure: "This box cannot take over as the main box over HTTP.",
       email: "Email",
       password: "Password",
       totp: "Authenticator code",
       recoveryCode: "Or one of your recovery codes",
-      switchedOff: ["", " is switched off"],
-      noOtherRecovery:
-        "Nobody is restoring this venue from a backup or switching it to another box right now",
-      action: "Carry on as the main box",
+      switchedOff: "The other box ({a}) is switched off or unplugged from the network",
+      action: "Take over as the main box",
       signInRefused:
         "That email and password do not match an account on this box. Nothing was changed.",
       notPermitted:
         "Your role does not let you choose which box runs the venue. Nothing was changed.",
       throttled: (minutes) =>
         `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
-      insecure: "This box cannot carry on as the main box over HTTP.",
-      unavailable: "The form to carry on as the main box could not be shown.",
+      unavailable: "The form to take over as the main box could not be shown.",
       failed: "Request unsuccessful, please try again.",
       knownHandover: [
         "This box has already handed over to ",
-        ". It cannot carry on as the main box.",
+        ". It cannot take over as the main box.",
       ],
       back: "Back to this box's status",
       knownTitle: "This box has already handed over",
       restartingTitle: "This box is restarting",
       restarting:
-        "Another box has taken over, or this box is shutting down, so it did not carry on. Nothing was recorded.",
+        "Another box has taken over, or this box is shutting down, so this one did not take over. Nothing was recorded.",
       restartingAfterRecord:
-        "Your decision was recorded, but another box has taken over, or this box is shutting down, so it did not carry on.",
+        "Your decision was recorded, but another box has taken over, or this box is shutting down, so this one did not take over.",
       peerAnsweredTitle: "The other box answered",
       peerAnswered:
-        "It answered before you carried on, so this box is starting normally. Nothing was recorded. This page reloads in a few seconds.",
-      carriedOnTitle: "This box is carrying on as the main box",
+        "It answered before this box took over, so this box is starting normally. Nothing was recorded. This page reloads in a few seconds.",
+      carriedOnTitle: "This box is taking over as the main box",
       carriedOnBody: "It is starting to take sales again. This page reloads in a few seconds.",
     },
   },
   "eu-ES": {
-    title: ["Waitron zerbitzari hau beste honen zain dago: ", ""],
-    body: [
-      "Ez du salmentarik erregistratuko eta ez dio ezer bidaliko Zerga Agentziari, honako honek lekukoa hartu duen jakin arte: ",
-      ". 15 segundoan behin egiaztatzen du.",
-    ],
+    title: "Waitron zerbitzari hau ezin da bestera konektatu",
+    body: "Waitron zerbitzari hau ez da salmentarik egiten ari. Beste hau itzalita badago, honek lekukoa har dezake: beste Waitron zerbitzaria ({a}).",
+    lastSale: "Zerbitzari honetako azken salmenta:",
     otherBox: "beste Waitron zerbitzaria",
     carryOn: {
-      heading: "Jarraitu Waitron zerbitzari nagusi gisa",
+      heading: "Hartu lekukoa Waitron zerbitzari nagusi gisa",
       bucketMain:
-        "Beste Waitron zerbitzari batek lokal honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa jarraitu.",
+        "Beste Waitron zerbitzari batek lokal honen segurtasun-kopia sinatu berriago bat argitaratu du. Zerbitzari honek ezin du zerbitzari nagusi gisa lekukoa hartu.",
       openMain: "Ireki beste Waitron zerbitzaria",
-      intro: [
-        "Beste Waitron zerbitzaria itzalita badago soilik: ",
-        ". Zerbitzari honek berriro erregistratuko ditu salmentak, baina gelditu egingo da segurtasun-kopiak beste zerbitzari batek lekukoa hartu duela berresten badu. Berrabiarazten den hurrengoan berriro galdetuko dio beste zerbitzariari.",
-      ],
+      spareTitle: "Waitron zerbitzari hau ezin da ordezko Waitron zerbitzarira konektatu",
+      spareBody:
+        "Baliteke ordezko Waitron zerbitzariak ({a}) lekukoa hartu izana; beraz, zerbitzari hau ez da salmentarik egiten ari. Ordezko zerbitzaria itzalita badago, honek lekukoa har dezake.",
+      spareOff: "Ordezko Waitron zerbitzaria ({a}) itzalita edo saretik deskonektatuta dago",
+      noOtherRecovery:
+        "Une honetan beste inor ez da ari lokal hau leheneratzen edo zerbitzariz aldatzen",
+      insecure: "Waitron zerbitzari honek ezin du HTTP bidez zerbitzari nagusi gisa lekukoa hartu.",
       email: "Helbide elektronikoa",
       password: "Pasahitza",
       totp: "Autentifikazio-aplikazioaren kodea",
       recoveryCode: "Edo berreskuratze-kodeetako bat",
-      switchedOff: ["", " itzalita dago"],
-      noOtherRecovery:
-        "Une honetan inor ez da lokal hau segurtasun-kopia batetik leheneratzen edo beste Waitron zerbitzari batera aldatzen ari",
-      action: "Jarraitu Waitron zerbitzari nagusi gisa",
+      switchedOff: "Beste Waitron zerbitzaria ({a}) itzalita edo saretik deskonektatuta dago",
+      action: "Hartu lekukoa Waitron zerbitzari nagusi gisa",
       signInRefused:
         "Helbide elektroniko eta pasahitz horiek ez datoz bat Waitron zerbitzari honetako ezein konturekin. Ez da ezer aldatu.",
       notPermitted:
         "Zure rolak ez dizu uzten lokala zein Waitron zerbitzarik kudeatuko duen aukeratzen. Ez da ezer aldatu.",
       throttled: (minutes) =>
         `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
-      insecure: "Waitron zerbitzari honek ezin du HTTP bidez zerbitzari nagusi gisa jarraitu.",
-      unavailable: "Ezin izan da Waitron zerbitzari nagusi gisa jarraitzeko inprimakia erakutsi.",
+      unavailable:
+        "Ezin izan da Waitron zerbitzari nagusi gisa lekukoa hartzeko inprimakia erakutsi.",
       failed: "Eragiketak huts egin du, saiatu berriro.",
       knownHandover: [
         "Waitron zerbitzari honek dagoeneko eskualdatu dio lokala beste honi: ",
-        ". Ezin du zerbitzari nagusi gisa jarraitu.",
+        ". Ezin du zerbitzari nagusi gisa lekukoa hartu.",
       ],
       back: "Itzuli Waitron zerbitzari honen egoerara",
       knownTitle: "Waitron zerbitzari honek dagoeneko eskualdatu du lokala",
       restartingTitle: "Waitron zerbitzaria berrabiarazten ari da",
       restarting:
-        "Beste Waitron zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu. Ez da ezer erregistratu.",
+        "Beste Waitron zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, honek ez du lekukoa hartu. Ez da ezer erregistratu.",
       restartingAfterRecord:
-        "Zure erabakia erregistratu da, baina beste Waitron zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, ez du jarraitu.",
+        "Zure erabakia erregistratu da, baina beste Waitron zerbitzari batek lekukoa hartu du edo hau itzaltzen ari da. Horregatik, honek ez du lekukoa hartu.",
       peerAnsweredTitle: "Beste Waitron zerbitzariak erantzun du",
       peerAnswered:
-        "Jarraitu aurretik erantzun du. Beraz, Waitron zerbitzari hau normaltasunez abiarazten ari da. Ez da ezer erregistratu. Orria segundo gutxi barru kargatuko da berriro.",
-      carriedOnTitle: "Waitron zerbitzari honek zerbitzari nagusi gisa jarraituko du",
+        "Waitron zerbitzari honek lekukoa hartu aurretik erantzun du. Beraz, Waitron zerbitzari hau normaltasunez abiarazten ari da. Ez da ezer erregistratu. Orria segundo gutxi barru kargatuko da berriro.",
+      carriedOnTitle: "Waitron zerbitzari hau lekukoa hartzen ari da zerbitzari nagusi gisa",
       carriedOnBody:
         "Salmentak berriro erregistratzen hasi da. Orria segundo gutxi barru kargatuko da berriro.",
     },
   },
   "gl-ES": {
-    title: ["Este servidor está a agardar por ", ""],
-    body: [
-      "Non aceptará vendas nin enviará nada á Axencia Tributaria ata saber se ",
-      " tomou o relevo. Vólveo comprobar cada 15 segundos.",
-    ],
+    title: "Este servidor non pode conectar co outro",
+    body: "Este servidor non está a aceptar vendas. Se o outro servidor ({a}) está apagado, este pode tomar o relevo.",
+    lastSale: "Última venda neste servidor:",
     otherBox: "o outro servidor",
     carryOn: {
-      heading: "Continúa como servidor principal",
+      heading: "Toma o relevo como servidor principal",
       bucketMain:
-        "Outro servidor publicou unha copia de seguridade asinada máis recente para este local. Este servidor non pode continuar como servidor principal.",
+        "Outro servidor publicou unha copia de seguridade asinada máis recente para este local. Este servidor non pode tomar o relevo como servidor principal.",
       openMain: "Abre o outro servidor",
-      intro: [
-        "Só se ",
-        " está apagado. Este servidor volve aceptar vendas, pero detense se a copia de seguridade confirma que outro servidor tomou o relevo. A próxima vez que se reinicie volverá preguntarlle ao outro servidor.",
-      ],
+      spareTitle: "Este servidor non pode conectar co servidor de reserva",
+      spareBody:
+        "É posible que o servidor de reserva ({a}) tomase o relevo, así que este servidor non está a aceptar vendas. Se o servidor de reserva está apagado, este pode tomar o relevo.",
+      spareOff: "O servidor de reserva ({a}) está apagado ou desconectado da rede",
+      noOtherRecovery:
+        "Ninguén máis está a restaurar este local nin a cambiar de servidor agora mesmo",
+      insecure: "Este servidor non pode tomar o relevo como servidor principal por HTTP.",
       email: "Correo electrónico",
       password: "Contrasinal",
       totp: "Código do autenticador",
       recoveryCode: "Ou un dos teus códigos de recuperación",
-      switchedOff: ["", " está apagado"],
-      noOtherRecovery:
-        "Neste momento ninguén está a restaurar este local desde unha copia de seguridade nin a trasladalo a outro servidor",
-      action: "Continúa como servidor principal",
+      switchedOff: "O outro servidor ({a}) está apagado ou desconectado da rede",
+      action: "Toma o relevo como servidor principal",
       signInRefused:
         "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. Non se cambiou nada.",
       notPermitted:
@@ -310,75 +305,72 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         "Demasiados intentos incorrectos. O bloqueo remata dentro " +
         (minutes === 1 ? "dun minuto" : "de " + minutes + " minutos") +
         ". Non se cambiou nada.",
-      insecure: "Este servidor non pode continuar como servidor principal por HTTP.",
-      unavailable: "Non se puido amosar o formulario para continuar como servidor principal.",
+      unavailable: "Non se puido amosar o formulario para tomar o relevo como servidor principal.",
       failed: "Non se puido completar a solicitude. Téntao de novo.",
       knownHandover: [
         "Este servidor xa lle traspasou o local a ",
-        ". Non pode continuar como servidor principal.",
+        ". Non pode tomar o relevo como servidor principal.",
       ],
       back: "Volve ao estado deste servidor",
       knownTitle: "Este servidor xa traspasou o local",
       restartingTitle: "Este servidor estase a reiniciar",
       restarting:
-        "Outro servidor tomou o relevo ou este servidor estase a apagar, polo que non continuou. Non se rexistrou nada.",
+        "Outro servidor tomou o relevo ou este servidor estase a apagar, polo que este non tomou o relevo. Non se rexistrou nada.",
       restartingAfterRecord:
-        "Rexistrouse a túa decisión, pero outro servidor tomou o relevo ou este servidor estase a apagar, polo que non continuou.",
+        "Rexistrouse a túa decisión, pero outro servidor tomou o relevo ou este servidor estase a apagar, polo que este non tomou o relevo.",
       peerAnsweredTitle: "O outro servidor respondeu",
       peerAnswered:
-        "Respondeu antes de que continuases, polo que este servidor se está a iniciar con normalidade. Non se rexistrou nada. A páxina volverá cargarse nuns segundos.",
-      carriedOnTitle: "Este servidor continúa como servidor principal",
+        "Respondeu antes de que este servidor tomase o relevo, polo que este servidor se está a iniciar con normalidade. Non se rexistrou nada. A páxina volverá cargarse nuns segundos.",
+      carriedOnTitle: "Este servidor está a tomar o relevo como servidor principal",
       carriedOnBody: "Está a aceptar vendas de novo. A páxina volverá cargarse nuns segundos.",
     },
   },
   "es-ES": {
-    title: ["Este servidor está esperando a ", ""],
-    body: [
-      "No hará ventas ni enviará nada a Hacienda hasta saber si ",
-      " ha pasado a llevar el local. Vuelve a comprobarlo cada 15 segundos.",
-    ],
+    title: "Este servidor no puede conectar con el otro",
+    body: "Este servidor no está haciendo ventas. Si el otro servidor ({a}) está apagado, este puede tomar el relevo.",
+    lastSale: "Última venta en este servidor:",
     otherBox: "otro servidor",
     carryOn: {
-      heading: "Seguir como servidor principal",
+      heading: "Tomar el relevo como servidor principal",
       bucketMain:
-        "Otro servidor ha publicado una copia de seguridad firmada más reciente para este local. Este servidor no puede seguir como principal.",
+        "Otro servidor ha publicado una copia de seguridad firmada más reciente para este local. Este servidor no puede tomar el relevo como servidor principal.",
       openMain: "Abrir el otro servidor",
-      intro: [
-        "Solo si ",
-        " está apagado. Este servidor vuelve a aceptar ventas, pero se detiene si la copia de seguridad confirma que otro servidor ha pasado a llevar el local. Vuelve a preguntar al reiniciarse.",
-      ],
+      spareTitle: "Este servidor no puede conectar con el servidor de reserva",
+      spareBody:
+        "Es posible que el servidor de reserva ({a}) haya tomado el relevo, así que este servidor no está haciendo ventas. Si el servidor de reserva está apagado, este puede tomar el relevo.",
+      spareOff: "El servidor de reserva ({a}) está apagado o desconectado de la red",
+      noOtherRecovery: "Nadie más está restaurando este local ni cambiando de servidor ahora mismo",
+      insecure: "Este servidor no puede tomar el relevo como servidor principal por HTTP.",
       email: "Correo electrónico",
       password: "Contraseña",
       totp: "Código del autenticador",
       recoveryCode: "O uno de tus códigos de recuperación",
-      switchedOff: ["", " está apagado"],
-      noOtherRecovery:
-        "Nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento",
-      action: "Seguir como servidor principal",
+      switchedOff: "El otro servidor ({a}) está apagado o desconectado de la red",
+      action: "Tomar el relevo como servidor principal",
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. No se ha cambiado nada.",
       notPermitted:
         "Tu función no te permite elegir qué servidor lleva el local. No se ha cambiado nada.",
       throttled: (minutes) =>
         `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
-      insecure: "Este servidor no puede seguir como servidor principal por HTTP.",
-      unavailable: "No se ha podido mostrar el formulario para seguir como servidor principal.",
+      unavailable:
+        "No se ha podido mostrar el formulario para tomar el relevo como servidor principal.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       knownHandover: [
         "Este servidor ya ha pasado el local a ",
-        ". No puede seguir como servidor principal.",
+        ". No puede tomar el relevo como servidor principal.",
       ],
       back: "Volver al estado de este servidor",
       knownTitle: "Este servidor ya ha pasado el local",
       restartingTitle: "Este servidor se está reiniciando",
       restarting:
-        "Otro servidor ha pasado a llevar el local, o este servidor se está apagando, así que no ha seguido. No se ha registrado nada.",
+        "Otro servidor ha tomado el relevo, o este servidor se está apagando, así que este no ha tomado el relevo. No se ha registrado nada.",
       restartingAfterRecord:
-        "Tu decisión se ha registrado, pero otro servidor ha pasado a llevar el local, o este servidor se está apagando, así que no ha seguido.",
+        "Tu decisión se ha registrado, pero otro servidor ha tomado el relevo, o este servidor se está apagando, así que este no ha tomado el relevo.",
       peerAnsweredTitle: "El otro servidor ha respondido",
       peerAnswered:
-        "Respondió antes de que siguieras, así que este servidor se inicia con normalidad. No se ha registrado nada. Esta página se vuelve a cargar en unos segundos.",
-      carriedOnTitle: "Este servidor sigue como servidor principal",
+        "Respondió antes de que este servidor tomara el relevo, así que este servidor se inicia con normalidad. No se ha registrado nada. Esta página se vuelve a cargar en unos segundos.",
+      carriedOnTitle: "Este servidor está tomando el relevo como servidor principal",
       carriedOnBody:
         "Está empezando a hacer ventas de nuevo. Esta página se vuelve a cargar en unos segundos.",
     },
@@ -386,38 +378,112 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
   "ca-ES": catalanWaiting,
   "ca-ES-valencia": {
     ...catalanWaiting,
-    title: ["Este servidor està esperant ", ""],
+    lastSale: "Última venda en este servidor:",
+    title: "Este servidor no pot connectar amb l’altre",
+    body: "Este servidor no està fent vendes. Si l’altre servidor ({a}) està apagat, este pot prendre el relleu.",
     carryOn: {
       ...catalanCarryOn,
       openMain: "Obri l’altre servidor",
       throttled: (minutes) =>
         `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
       bucketMain:
-        "Un altre servidor ha publicat una còpia de seguretat signada més recent d’este local. Este servidor no pot continuar com a servidor principal.",
-      intro: [
-        "Només si ",
-        " està apagat. Este servidor torna a fer vendes, però es para si la còpia de seguretat confirma que un altre servidor ha pres el relleu. Ho torna a preguntar quan es reinicia.",
-      ],
+        "Un altre servidor ha publicat una còpia de seguretat signada més recent d’este local. Este servidor no pot prendre el relleu com a servidor principal.",
+      spareTitle: "Este servidor no pot connectar amb el servidor de reserva",
+      spareBody:
+        "És possible que el servidor de reserva ({a}) haja pres el relleu, així que este servidor no està fent vendes. Si el servidor de reserva està apagat, este pot prendre el relleu.",
+      spareOff: "El servidor de reserva ({a}) està apagat o desconnectat de la xarxa",
+      noOtherRecovery: "Ningú més no està restaurant este local ni canviant de servidor ara mateix",
+      insecure: "Este servidor no pot prendre el relleu com a servidor principal per HTTP.",
       signInRefused:
         "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. No s’ha canviat res.",
-      unavailable: "No s’ha pogut mostrar el formulari per a continuar com a servidor principal.",
+      unavailable:
+        "No s’ha pogut mostrar el formulari per a prendre el relleu com a servidor principal.",
       knownHandover: [
         "Este servidor ja ha traspassat el local a ",
-        ". No pot continuar com a servidor principal.",
+        ". No pot prendre el relleu com a servidor principal.",
       ],
       back: "Torna a l’estat d’este servidor",
       knownTitle: "Este servidor ja ha traspassat el local",
       restartingTitle: "Este servidor s’està reiniciant",
       restarting:
-        "Este servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant. No s’ha registrat res.",
+        "Este servidor no ha pres el relleu perquè un altre servidor ha pres el relleu o perquè s’està apagant. No s’ha registrat res.",
       restartingAfterRecord:
-        "S’ha registrat la teua decisió, però este servidor no ha continuat perquè un altre servidor ha pres el relleu o perquè s’està apagant.",
+        "S’ha registrat la teua decisió, però este servidor no ha pres el relleu perquè un altre servidor ha pres el relleu o perquè s’està apagant.",
       peerAnswered:
-        "Ha respost abans que continuares. Este servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’ací a uns segons.",
-      carriedOnTitle: "Este servidor continua com a servidor principal",
+        "Ha respost abans que este servidor prenguera el relleu. Este servidor s’inicia amb normalitat i no s’ha registrat res. La pàgina es torna a carregar d’ací a uns segons.",
+      carriedOnTitle: "Este servidor està prenent el relleu com a servidor principal",
       carriedOnBody: "Torna a fer vendes. La pàgina es torna a carregar d’ací a uns segons.",
     },
   },
 };
 
 export { REPLACED_PAGE_WORDS } from "@waitron/shared/src/i18n/replacement.js";
+
+export const LIVE_BOX_WORDS = {
+  "en-GB": {
+    onTitle: "Another main box is still live",
+    onBody:
+      "This box cannot become the main box while another main box on the network ({a}) is still live. Keep the box you do not use switched off until it is [wiped].",
+    there: "Use the other box",
+    here: "Use this box instead",
+    automatic:
+      "Switch the other box off or unplug its network cable, and this box will start taking sales.",
+    how: "Switch the other box off or unplug its network cable, and this page will offer “Take over as the main box”.",
+    refused: "This box did not take over, because the other box is still live.",
+  },
+  "es-ES": {
+    onTitle: "Otro servidor principal sigue activo",
+    onBody:
+      "Este servidor no puede pasar a ser el principal mientras otro servidor principal de la red ({a}) siga activo. Deja apagado el servidor que no uses hasta [borrarlo].",
+    there: "Usar el otro servidor",
+    here: "Usar este servidor en su lugar",
+    automatic:
+      "Apaga el otro servidor o desconecta su cable de red, y este servidor empezará a aceptar ventas.",
+    how: "Apaga el otro servidor o desconecta su cable de red, y esta página ofrecerá «Tomar el relevo como servidor principal».",
+    refused: "Este servidor no ha tomado el relevo porque el otro sigue activo.",
+  },
+  "ca-ES": {
+    onTitle: "Un altre servidor principal continua actiu",
+    onBody:
+      "Aquest servidor no pot passar a ser el principal mentre un altre servidor principal de la xarxa ({a}) continuï actiu. Deixa apagat el servidor que no facis servir fins que [s’esborri].",
+    there: "Fes servir l’altre servidor",
+    here: "Fes servir aquest servidor",
+    automatic:
+      "Apaga l’altre servidor o desconnecta’n el cable de xarxa, i aquest servidor començarà a acceptar vendes.",
+    how: "Apaga l’altre servidor o desconnecta’n el cable de xarxa, i aquesta pàgina oferirà «Pren el relleu com a servidor principal».",
+    refused: "Aquest servidor no ha pres el relleu perquè l’altre continua actiu.",
+  },
+  "ca-ES-valencia": {
+    onTitle: "Un altre servidor principal continua actiu",
+    onBody:
+      "Este servidor no pot passar a ser el principal mentre un altre servidor principal de la xarxa ({a}) continue actiu. Deixa apagat el servidor que no uses fins que [s’esborre].",
+    there: "Usa l’altre servidor",
+    here: "Usa este servidor",
+    automatic:
+      "Apaga l’altre servidor o desconnecta’n el cable de xarxa, i este servidor començarà a acceptar vendes.",
+    how: "Apaga l’altre servidor o desconnecta’n el cable de xarxa, i esta pàgina oferirà «Pren el relleu com a servidor principal».",
+    refused: "Este servidor no ha pres el relleu perquè l’altre continua actiu.",
+  },
+  "gl-ES": {
+    onTitle: "Outro servidor principal segue activo",
+    onBody:
+      "Este servidor non pode pasar a ser o principal mentres outro servidor principal da rede ({a}) siga activo. Deixa apagado o servidor que non uses ata que [se borre].",
+    there: "Usa o outro servidor",
+    here: "Usa este servidor no seu lugar",
+    automatic:
+      "Apaga o outro servidor ou desconecta o seu cable de rede, e este servidor comezará a aceptar vendas.",
+    how: "Apaga o outro servidor ou desconecta o seu cable de rede, e esta páxina ofrecerá «Toma o relevo como servidor principal».",
+    refused: "Este servidor non tomou o relevo porque o outro segue activo.",
+  },
+  "eu-ES": {
+    onTitle: "Beste Waitron zerbitzari nagusi bat aktibo dago oraindik",
+    onBody:
+      "Waitron zerbitzari hau ezin da nagusi bihurtu sareko beste zerbitzari nagusi bat ({a}) aktibo dagoen bitartean. Utzi itzalita erabiltzen ez duzun zerbitzaria, [ezabatu] arte.",
+    there: "Erabili beste zerbitzaria",
+    here: "Erabili zerbitzari hau",
+    automatic:
+      "Itzali beste zerbitzaria edo deskonektatu haren sareko kablea, eta Waitron zerbitzari hau salmentak onartzen hasiko da.",
+    how: "Itzali beste zerbitzaria edo deskonektatu haren sareko kablea, eta orri honek «Hartu lekukoa Waitron zerbitzari nagusi gisa» eskainiko du.",
+    refused: "Waitron zerbitzari honek ez du lekukoa hartu, bestea aktibo dagoelako oraindik.",
+  },
+};

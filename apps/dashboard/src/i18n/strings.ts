@@ -3088,7 +3088,7 @@ export const en = {
     "Nobody is restoring this venue from a backup or switching it to another box right now",
   "servers.remove_former_title": "Remove this box from the venue?",
   "servers.reset_warning":
-    "The old main box has not returned its invoice records and working hours. Switched on again with its data, it could sell beside this main box. If it does come back, wipe it, and never choose “Carry on as the main box” on it.",
+    "The old main box has not returned its invoice records and working hours. Switched on again with its data, it could sell beside this main box. If it does come back, wipe it, and never choose “Take over as the main box” on it.",
   "servers.reset_statement": "The old main box has been wiped, or will never be switched on again",
   "servers.return_waiting":
     "Waiting for the old main box to return its invoice records and working hours",
@@ -8805,7 +8805,7 @@ export const es: Record<StringKey, string> = {
     "Nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento",
   "servers.remove_former_title": "¿Retirar este servidor del local?",
   "servers.reset_warning":
-    "El servidor principal anterior no ha devuelto sus registros de facturación y horas trabajadas. Si se vuelve a encender con sus datos, podría vender a la vez que este servidor principal. Si vuelve, bórralo y no elijas nunca «Seguir como servidor principal» en él.",
+    "El servidor principal anterior no ha devuelto sus registros de facturación y horas trabajadas. Si se vuelve a encender con sus datos, podría vender a la vez que este servidor principal. Si vuelve, bórralo y no elijas nunca «Tomar el relevo como servidor principal» en él.",
   "servers.reset_statement":
     "El servidor principal anterior se ha borrado o no se volverá a encender nunca",
   "servers.return_waiting":

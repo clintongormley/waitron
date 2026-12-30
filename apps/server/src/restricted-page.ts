@@ -35,6 +35,7 @@ import {
   RESTRICTED_MAIN_BOX_WORDS,
   type RestrictedDownloadWords,
 } from "./i18n/restricted-page.js";
+import { foldedDownload } from "./waiting-page.js";
 import type { WaitingUiLocale } from "./i18n/waiting-page.js";
 import { mainBoxToAsk } from "./main-box-answer.js";
 import type { ReplacedResetMarker } from "./replaced-reset.js";
@@ -83,7 +84,7 @@ export interface OldBoxDownloadState {
 }
 
 interface RestrictedView {
-  returnState: ReturnState;
+  returnState: ReturnState | null;
   /** Whether this box handed over in a planned handover, not an emergency switch. */
   planned: boolean;
   download?: OldBoxDownloadState;
@@ -444,7 +445,7 @@ ${passkeyLine === undefined ? "" : `${formLine(passkeyLine, "old-box-data-passke
 <script>${PASSKEY_SCRIPT}</script>
 `
     : "";
-  return `${heading}${intro}<form method="post" action="/old-box-data" class="box-form" novalidate>
+  const content = `${intro}<form method="post" action="/old-box-data" class="box-form" novalidate>
 ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("old-box-data-email", download?.email ?? "", invalid("email"))}</p>
 <p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
@@ -452,12 +453,15 @@ ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <spa
 ${code}${bottom}<p><button${action === "secondary" ? ' class="secondary"' : ""} type="submit">${escapeHtml(words.action)}</button></p>
 </form>
 ${passkeyForm}`;
+  return action === "secondary"
+    ? foldedDownload(words.heading, content, download !== undefined)
+    : heading + content;
 }
 
 /** The replaced box's page, its download section included. */
 export function renderRestrictedPage(
   view: RestrictedView,
-  requested: SupportedLocale,
+  requested: WaitingUiLocale,
   secure: boolean,
 ): string {
   const locale = pageLanguage(RESTRICTED_PAGE_WORDS, requested, "en-GB");
@@ -465,7 +469,7 @@ export function renderRestrictedPage(
   const line =
     view.reset !== undefined
       ? RESTRICTED_RESET_WORDS[locale][view.reset]
-      : view.returnState === "confirmed"
+      : view.returnState === null || view.returnState === "confirmed"
         ? undefined
         : RESTRICTED_RETURN_WORDS[locale][view.returnState];
   return renderLogoBoxPage(

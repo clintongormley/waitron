@@ -1,6 +1,10 @@
 import { chromium } from "playwright";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { seedSale, seedVenueWithSeries } from "@waitron/reporting/test/fixtures.js";
+import {
+  seedNodeAndSeries,
+  seedSale,
+  seedVenueWithSeries,
+} from "@waitron/reporting/test/fixtures.js";
 import { VERIFACTU_HANDOVER } from "@waitron/fiscal-verifactu";
 import type { WaitronModule } from "@waitron/module";
 import { strFromU8, unzipSync } from "fflate";
@@ -13,6 +17,9 @@ import type { Hono } from "hono";
 import { generateSync } from "otplib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  BUSINESS_DAY_SETTINGS,
+  readSettings,
+  saveSettings,
   nodes,
   withNodeTransaction,
   withTransaction,
@@ -117,6 +124,7 @@ function harness(recheck: WaitingStartDeps["recheck"], extra: Partial<WaitingSta
     now: () => new Date(),
     nodeId: NODE_ID,
     environment: "preproduction",
+    spareIds: [SPARE_ID],
     readMembership: () => Promise.resolve(CHART),
     cors: corsForVenue((origin) => Promise.resolve(origin === "https://m2.test")),
     waitingOn: [SPARE_ID],
@@ -249,9 +257,9 @@ describe("the waiting start", () => {
     });
     const page = await h.app().request("/", { headers: { "accept-language": "en-GB" } });
     const html = await page.text();
-    expect(html).toContain("<h1>This box is waiting for Spare</h1>");
+    expect(html).toContain("<h1>This box cannot reach the other box</h1>");
     expect(html).toContain(
-      "It will not take sales or send anything to the tax agency until it knows whether <strong>Spare</strong> has taken over. It checks again every 15 seconds.",
+      'This box is not taking sales. If the other box <span class="box-name">(<strong>Spare</strong>)</span> is off, this box can take over.',
     );
     await h.waiting.server.close();
     expect(await h.waiting.ended).toEqual({ kind: "stopped" });
@@ -318,7 +326,7 @@ describe("the waiting start", () => {
     const h = harness(() => Promise.resolve({ ...WAIT, waitingOn: [TERRACE_ID] }));
     await vi.waitFor(async () => {
       const page = await h.app().request("/", { headers: { "accept-language": "en-GB" } });
-      expect(await page.text()).toContain("<h1>This box is waiting for Terrace</h1>");
+      expect(await page.text()).toContain("<strong>Terrace</strong>");
     });
     await h.waiting.server.close();
   });
@@ -782,7 +790,7 @@ describe("the waiting start", () => {
         .from(persons)
         .where(eq(persons.email, "owner@example.test"));
       adminId = admin!.id;
-      h = harness(() => new Promise(() => {}), {
+      h = harness(() => Promise.resolve(WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         carryOn: {
@@ -829,6 +837,37 @@ describe("the waiting start", () => {
         secure ? tls() : {},
       );
     const BOTH = { switchedOff: "yes", noOtherRecovery: "yes" };
+    it("shows only this box’s last sale in venue time, even with a newer copied sale", async () => {
+      const local = await seedVenueWithSeries(suite.db);
+      const remote = { ...local, ...(await seedNodeAndSeries(suite.db)) };
+      await h.waiting.server.close();
+      h = harness(() => Promise.resolve(WAIT), {
+        node: suite.node,
+        nodeId: local.nodeId,
+        intervalMs: 60_000,
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+      });
+      const bill = {
+        invoiceNumber: 1,
+        total: "12.10",
+        lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
+      };
+      await seedSale(suite.db, remote, { ...bill, issuedAt: "2026-07-14T12:00:00.000Z" });
+      expect(await page()).not.toContain("Last sale on this box");
+      await seedSale(suite.db, local, { ...bill, issuedAt: "2026-07-14T11:42:00.000Z" });
+      expect((await page()).split("<section>")[0]).toContain("Last sale on this box");
+      expect(await page()).toMatch(/Last sale on this box: <strong>[^<]*13:42<[/]strong>/);
+      await withTransaction(suite.db, async (tx) => {
+        const { revision } = await readSettings(tx, BUSINESS_DAY_SETTINGS);
+        await saveSettings(tx, BUSINESS_DAY_SETTINGS, {
+          doc: { timeZone: "Atlantic/Canary" },
+          expectedRevision: revision,
+          personId: adminId,
+        });
+      });
+      expect(await page()).toMatch(/Last sale on this box: <strong>[^<]*12:42<[/]strong>/);
+    });
+
     /** A carry-on answer drawn as the waiting page is: the logo over `title`, any reload in the head. */
     const expectLogoPage = (html: string, title: string, reloadTo?: string) => {
       const [head = "", body = ""] = html.split("</head>");
@@ -867,10 +906,80 @@ describe("the waiting start", () => {
         ]),
       ).toBe("waiting");
 
+    it("checks again after sign-in and permits takeover only once the other box falls silent", async () => {
+      await h.waiting.server.close();
+      let live = true;
+      const reply = { urls: ["https://spare.example:9443"], main: "manual" as const };
+      h = harness(async () => (live ? { ...WAIT, peerAnswered: true, reply } : WAIT), {
+        node: suite.node,
+        intervalMs: 60_000,
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+      });
+      const refused = await post({ ...ADMIN, ...BOTH });
+      expect(refused.status).toBe(409);
+      const html = await refused.text();
+      expect(html).not.toContain('action="/carry-on"');
+      const message = "This box did not take over, because the other box is still live.";
+      expect(html).toContain(message);
+      const refreshed = await page();
+      expect(refreshed).not.toContain(message);
+      for (const shown of [html, refreshed]) {
+        expect(shown).toContain("<h1>Another main box is still live</h1>");
+        expect(shown).toContain('class="box-button" href="https://spare.example:9443"');
+        expect(shown).toContain("/help/en/servers#remove-a-spare");
+        expect(shown).toContain('action="/old-box-data"');
+        expect(shown).not.toContain('action="/carry-on"');
+      }
+      expect(await events()).toEqual([]);
+      await stillWaiting();
+      live = false;
+      expect((await post({ ...ADMIN, ...BOTH })).status).toBe(200);
+      expect(await events()).toHaveLength(1);
+    });
+
+    it("offers only Download when the answer does not establish a main box", async () => {
+      await h.waiting.server.close();
+      const reply = { urls: ["https://spare.example:9443"] };
+      h = harness(async () => ({ ...WAIT, peerAnswered: true, reply }), {
+        node: suite.node,
+        intervalMs: 60_000,
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+      });
+      const refused = await post({ ...ADMIN, ...BOTH });
+      expect(refused.status).toBe(409);
+      for (const html of [await refused.text(), await page()]) {
+        expect(html).toContain("<h1>The other box answered</h1>");
+        expect(html).toContain(
+          'This box is not taking sales. If the other box <span class="box-name">(<strong>spare.example:9443</strong>)</span> is off, this box can take over.',
+        );
+        expect(html).toContain('action="/old-box-data"');
+        expect(html).not.toContain('action="/carry-on"');
+        expect(html).not.toContain("Use this box instead");
+      }
+    });
+
+    it("keeps the sign-in form available if the final check fails", async () => {
+      await h.waiting.server.close();
+      const check = vi
+        .fn<() => Promise<StartPeerCheckOutcome>>()
+        .mockRejectedValueOnce(new Error("cannot read membership"))
+        .mockResolvedValue(WAIT);
+      h = harness(check, {
+        node: suite.node,
+        intervalMs: 60_000,
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+      });
+      const failed = await post({ ...ADMIN, ...BOTH });
+      expect(failed.status).toBe(500);
+      expect(await failed.text()).toContain('action="/carry-on"');
+      expect(await events()).toEqual([]);
+      expect((await post({ ...ADMIN, ...BOTH })).status).toBe(200);
+    });
+
     it("a newer backup main refuses carry-on without restricting the waiting box, and releases its turn", async () => {
       await h.waiting.server.close();
       let newer = true;
-      h = harness(() => new Promise(() => {}), {
+      h = harness(() => Promise.resolve(WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         carryOn: {
@@ -887,7 +996,9 @@ describe("the waiting start", () => {
       expect(response.status).toBe(409);
       const body = await response.text();
       expect(body).toContain("https://m2.test");
+      expect(body).toContain('class="box-button" href="https://m2.test"');
       expect(body).toContain("backup");
+      expect(body).not.toContain("this box can take over");
       expect(await events()).toEqual([]);
       expect(await readHandoverRestriction(suite.node, NODE_ID)).toBeNull();
       await stillWaiting();
@@ -982,7 +1093,7 @@ describe("the waiting start", () => {
       const answer = await post({ ...ADMIN, ...BOTH });
       expect(answer.status).toBe(200);
       expect(answer.headers.get("connection")).toBe("close");
-      expectLogoPage(await answer.text(), "This box is carrying on as the main box", "/");
+      expectLogoPage(await answer.text(), "This box is taking over as the main box", "/");
       expect(await h.waiting.ended).toEqual({ kind: "carried-on" });
       expect(h.closeListeners).toHaveBeenCalledTimes(1);
       expect(h.closeStore).not.toHaveBeenCalled();
@@ -1015,7 +1126,7 @@ describe("the waiting start", () => {
       expect(answer.status).toBe(200);
       expectLogoPage(
         await answer.text(),
-        "This box is carrying on as the main box",
+        "This box is taking over as the main box",
         "/app/tabs/counter?view=all",
       );
       expect(await h.waiting.ended).toEqual({ kind: "carried-on" });
@@ -1146,14 +1257,16 @@ describe("the waiting start", () => {
       expect(await page()).not.toContain(statement);
     });
 
-    it("names its Spanish heading and action «Seguir como servidor principal»", async () => {
+    it("names its Spanish heading and action «Tomar el relevo como servidor principal»", async () => {
       const spanish = await (
         await h
           .app()
           .request("https://box.test/", { headers: { "accept-language": "es-ES" } }, tls())
       ).text();
-      expect(spanish).toContain("<h2>Seguir como servidor principal</h2>");
-      expect(spanish).toContain('<button type="submit">Seguir como servidor principal</button>');
+      expect(spanish).toContain("<h2>Tomar el relevo como servidor principal</h2>");
+      expect(spanish).toContain(
+        '<button type="submit">Tomar el relevo como servidor principal</button>',
+      );
     });
 
     it("draws its administrator form with the box pages' form style", async () => {
@@ -1167,17 +1280,21 @@ describe("the waiting start", () => {
         '<label for="carry-on-email">Email <span class="required">*</span></label>',
       );
       expect(blank).toContain(
-        'Nobody is restoring this venue from a backup or switching it to another box right now <span class="required">*</span></label>',
+        'Nobody else is restoring this venue or switching boxes right now <span class="required">*</span></label>',
       );
     });
 
     it.each(regionalLocales)("renders both HTTPS forms in the %s preview", async (locale) => {
       const shown = await page(true, locale);
-      const { title, body, carryOn } = WAITING_PAGE_WORDS[locale];
+      const { carryOn } = WAITING_PAGE_WORDS[locale];
       const download = RESTRICTED_DOWNLOAD_WORDS[locale];
       expect.soft(shown).toContain(`<html lang="${locale}">`);
-      expect.soft(shown).toContain(`<h1>${escapeHtml(title[0])}Spare${escapeHtml(title[1])}</h1>`);
-      expect.soft(shown).toContain(`<strong>Spare</strong>${escapeHtml(body[1])}</p>`);
+      expect.soft(shown).toContain(`<h1>${escapeHtml(carryOn.spareTitle)}</h1>`);
+      expect
+        .soft(shown)
+        .toContain(
+          `<strong>Spare</strong>)</span>${escapeHtml(carryOn.spareBody.split("({a})")[1]!)}</p>`,
+        );
       expect.soft(shown).toContain('action="/carry-on"');
       expect.soft(shown).toContain(`<button type="submit">${escapeHtml(carryOn.action)}</button>`);
       expect.soft(shown).toContain(`<label for="carry-on-email">${escapeHtml(carryOn.email)}`);
@@ -1209,10 +1326,10 @@ describe("the waiting start", () => {
       expect(blank).toContain(
         '<input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" aria-required="true">',
       );
-      expect(blank).toContain("<strong>Spare</strong> is switched off");
       expect(blank).toContain(
-        "Nobody is restoring this venue from a backup or switching it to another box right now",
+        'The spare box <span class="box-name">(<strong>Spare</strong>)</span> is switched off or unplugged from the network',
       );
+      expect(blank).toContain("Nobody else is restoring this venue or switching boxes right now");
       const ticked = await (await post({ ...ADMIN, password: "wrong", ...BOTH })).text();
       expect(ticked).toContain(
         'name="password" autocomplete="current-password" aria-required="true">',
@@ -1238,7 +1355,7 @@ describe("the waiting start", () => {
       const browser = await chromium.launch({ headless: true });
       try {
         const tab = await browser.newPage({ javaScriptEnabled });
-        const action = tab.getByRole("button", { name: "Carry on as the main box" });
+        const action = tab.getByRole("button", { name: "Take over as the main box" });
         await tab.route("https://box.test/", async (route) =>
           route.fulfill({ contentType: "text/html", body: await page() }),
         );
@@ -1343,18 +1460,18 @@ describe("the waiting start", () => {
     it("a box with a restriction refuses `handover.known_handover`", async () => {
       await recordSuccessor();
       const sentence =
-        "This box has already handed over to <strong>spare.example</strong>. It cannot carry on as the main box.";
+        "This box has already handed over to <strong>spare.example</strong>. It cannot take over as the main box.";
       const shown = await page();
       expectLogoPage(shown, "This box has already handed over");
       expect(shown).toContain(sentence);
-      expect(shown).not.toContain("This box is waiting for");
+      expect(shown).not.toContain("This box cannot reach the spare box");
       expect(shown).not.toContain("<form");
       const answer = await post({ ...ADMIN, ...BOTH });
       expect(answer.status).toBe(409);
       const refused = await answer.text();
       expectLogoPage(refused, "This box has already handed over");
       expect(refused).toContain(sentence);
-      expect(refused).not.toContain("This box is waiting for");
+      expect(refused).not.toContain("This box cannot reach the spare box");
       expect(refused).not.toContain("<form");
       expect(refused).toContain('<a href="/">Back to this box&#39;s status</a>');
       await stillWaiting();
@@ -1396,7 +1513,7 @@ describe("the waiting start", () => {
       const answer = await post({ ...ADMIN, ...BOTH });
       expect(answer.status).toBe(409);
       expect(await answer.text()).toContain(
-        "This box has already handed over to <strong>terrace.example</strong>. It cannot carry on as the main box.",
+        "This box has already handed over to <strong>terrace.example</strong>. It cannot take over as the main box.",
       );
       await stillWaiting();
       expect(await events()).toEqual([]);
@@ -1462,7 +1579,7 @@ describe("the waiting start", () => {
       });
       await holdChart();
       const english = await page();
-      expect(english).toContain("<title>This box is waiting for spare.example · Waitron</title>");
+      expect(english).toContain("<title>This box cannot reach the spare box · Waitron</title>");
       expect(english).toContain("<strong>spare.example</strong>");
       expect(english).not.toContain("Bar Pepe");
       const spanish = await (
@@ -1475,6 +1592,7 @@ describe("the waiting start", () => {
       const refused = await post({ ...ADMIN });
       const refusedPage = await refused.text();
       expect(refusedPage).toContain("<strong>spare.example</strong>");
+      expect(refusedPage).toContain("may have taken over, so this box is not taking sales.");
       expect(refusedPage).not.toContain("Bar Pepe");
     });
 
@@ -1506,7 +1624,7 @@ describe("the waiting start", () => {
       const refused = await post({ ...ADMIN, ...BOTH });
       expect(refused.status).toBe(409);
       expect(await refused.text()).toContain(
-        "This box has already handed over to <strong>spare.example</strong>. It cannot carry on as the main box.",
+        "This box has already handed over to <strong>spare.example</strong>. It cannot take over as the main box.",
       );
       expect(await h.waiting.ended).toEqual({
         kind: "checked",
@@ -1521,7 +1639,7 @@ describe("the waiting start", () => {
       expect(answered.status).toBe(200);
       const html = await answered.text();
       expectLogoPage(html, "The other box answered", "/");
-      expect(html).not.toContain("This box is carrying on as the main box");
+      expect(html).not.toContain("This box is taking over as the main box");
       expect(await h.waiting.ended).toEqual({ kind: "checked", outcome: PROCEED });
       expect(await events()).toEqual([]);
     });
@@ -1531,7 +1649,7 @@ describe("the waiting start", () => {
       const second = await post({ ...ADMIN, ...BOTH });
       expect([first.status, second.status]).toEqual([200, 200]);
       for (const answered of [first, second])
-        expect(await answered.text()).toContain("<h1>This box is carrying on as the main box</h1>");
+        expect(await answered.text()).toContain("<h1>This box is taking over as the main box</h1>");
       expect(await h.waiting.ended).toEqual({ kind: "carried-on" });
       expect(await events()).toHaveLength(1);
     });
@@ -1566,7 +1684,7 @@ describe("the waiting start", () => {
       expect(stepped.status).toBe(200);
       expect(carried.status).toBe(409);
       const restarting = await carried.text();
-      expect(restarting).not.toContain("This box is carrying on as the main box");
+      expect(restarting).not.toContain("This box is taking over as the main box");
       expectLogoPage(restarting, "This box is restarting");
       expect(await h.waiting.ended).toEqual({ kind: "stopped" });
       expect(await events()).toEqual([]);
@@ -1579,7 +1697,7 @@ describe("the waiting start", () => {
       const reachedClaim = new Promise<void>((done) => (claimed = done));
       let carryOnGoes: () => void = () => {};
       const stepdownBegun = new Promise<void>((done) => (carryOnGoes = done));
-      h = harness(() => new Promise(() => {}), {
+      h = harness(() => Promise.resolve(WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
@@ -1614,7 +1732,7 @@ describe("the waiting start", () => {
       expect(carried.status).toBe(409);
       const recorded = await carried.text();
       expect(recorded).toContain(
-        "Your decision was recorded, but another box has taken over, or this box is shutting down, so it did not carry on.</p>",
+        "Your decision was recorded, but another box has taken over, or this box is shutting down, so this one did not take over.</p>",
       );
       expectLogoPage(recorded, "This box is restarting");
       expect((await stepped).status).toBe(200);
@@ -1627,7 +1745,7 @@ describe("the waiting start", () => {
       ["the decision cannot be recorded", 500, "Request unsuccessful, please try again."],
     ])("carries on nowhere when, after the sign-in, %s", async (_, status, shown) => {
       await h.waiting.server.close();
-      h = harness(() => new Promise(() => {}), {
+      h = harness(() => Promise.resolve(WAIT), {
         node: suite.node,
         intervalMs: 60_000,
         ...(status === 500 && { readMembership: () => Promise.reject(new Error("unreadable")) }),
@@ -1687,7 +1805,7 @@ describe("the waiting start", () => {
     it("over plain HTTP the page offers no form, and a sign-in is refused", async () => {
       const shown = await page(false);
       expect(shown).not.toContain("<form");
-      expect(shown).toContain("This box cannot carry on as the main box over HTTP.");
+      expect(shown).toContain("This box cannot take over as the main box over HTTP.");
       const answer = await post({ ...ADMIN, ...BOTH }, false);
       expect(answer.status).toBe(403);
       const refusal = await answer.text();
@@ -1738,7 +1856,12 @@ describe("the waiting start", () => {
 
       it("the page offers the download below the carry-on form over HTTPS, and the https:// line over HTTP", async () => {
         const shown = await page();
-        expect(shown).toContain(`<h2>${escapeHtml(words.heading)}</h2>`);
+        expect(shown).toContain(
+          `<details class="others"><summary>${escapeHtml(words.heading)}</summary>`,
+        );
+        expect(shown.indexOf("</details>")).toBeGreaterThan(
+          shown.indexOf('id="old-box-data-password"'),
+        );
         expect(shown).toContain(
           "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
         );
@@ -1870,7 +1993,7 @@ describe("the waiting start", () => {
           const response = await download({ ...fields, passkey: JSON.stringify(answer) });
           expect(response.status).toBe(401);
           const html = await response.text();
-          expect(html).toContain("<h1>This box is waiting for Spare</h1>");
+          expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
           expect(html).toContain('action="/carry-on"');
           expect(html).toContain(`const destination = ${JSON.stringify(till)};`);
           expect(passkeyFormFields(html).returnTo).toBe(till);
@@ -1890,7 +2013,7 @@ describe("the waiting start", () => {
           const shown = await page(secure);
           expect(shown.match(/<section[\s>]/g), `${secure}`).toHaveLength(1);
           expect(shown.indexOf("</section>"), `${secure}`).toBeGreaterThan(
-            shown.indexOf(`<h2>${escapeHtml(words.heading)}</h2>`),
+            shown.indexOf(secure ? "</details>" : `<h2>${escapeHtml(words.heading)}</h2>`),
           );
         }
       });
@@ -1932,9 +2055,12 @@ describe("the waiting start", () => {
         const wrong = await download({ ...ADMIN, password: "notThePassword" });
         expect(wrong.status).toBe(401);
         const wrongPage = await wrong.text();
-        expect(wrongPage).toContain("<h1>This box is waiting for Spare</h1>");
+        expect(wrongPage).toContain("<h1>This box cannot reach the spare box</h1>");
         expect(wrongPage).toContain('action="/carry-on"');
-        expect(wrongPage).toContain(escapeHtml(words.signInRefused));
+        expect(wrongPage).toContain('<details class="others" open>');
+        expect(
+          wrongPage.split('<details class="others" open>')[1]!.split("</details>")[0],
+        ).toContain(escapeHtml(words.signInRefused));
         expect(wrongPage).toContain('value="owner@example.test"');
 
         await seedPersons(suite.db, {
@@ -1949,13 +2075,13 @@ describe("the waiting start", () => {
         });
         expect(manager.status).toBe(403);
         const managerPage = await manager.text();
-        expect(managerPage).toContain("<h1>This box is waiting for Spare</h1>");
+        expect(managerPage).toContain("<h1>This box cannot reach the spare box</h1>");
         expect(managerPage).toContain(escapeHtml(words.notPermitted));
 
         const elsewhere = await download(ADMIN, "https://elsewhere.test");
         expect(elsewhere.status).toBe(403);
         const elsewherePage = await elsewhere.text();
-        expect(elsewherePage).toContain("<h1>This box is waiting for Spare</h1>");
+        expect(elsewherePage).toContain("<h1>This box cannot reach the spare box</h1>");
         expect(elsewherePage).toContain(escapeHtml(words.otherPage));
         expect(elsewherePage).toContain('const destination = "/";');
         await stillWaiting();
@@ -2048,6 +2174,7 @@ describe("the waiting start", () => {
         const unavailable = `<p>${escapeHtml(WAITING_PAGE_WORDS["en-GB"].carryOn.unavailable)}</p>`;
         const shown = await page();
         expect(shown).toContain(unavailable);
+        expect(shown).not.toContain("<details");
         expect(shown).toContain(`<button type="submit">${words.action}</button>`);
         expect(shown).not.toContain('action="/carry-on"');
         expect(shown).toContain('action="/old-box-data"');
@@ -2059,7 +2186,7 @@ describe("the waiting start", () => {
         const refused = await download({ ...ADMIN, password: "notThePassword" });
         expect(refused.status).toBe(401);
         const html = await refused.text();
-        expect(html).toContain("<h1>This box is waiting for Spare</h1>");
+        expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
         expect(html).toContain(unavailable);
         expect(html).toContain(escapeHtml(words.signInRefused));
         expect(html).toContain('action="/old-box-data"');
@@ -2082,7 +2209,9 @@ describe("the waiting start", () => {
         expect(refused.status).toBe(401);
         expect(refused.headers.get("x-waitron-waiting")).toBe("1");
         const html = await refused.text();
-        expect(html).toContain("<h1>This box is waiting for the other box</h1>");
+        expect(html).toContain("<h1>This box cannot reach the other box</h1>");
+        expect(html).toContain("If the other box is off, this box can take over.");
+        expect(html).toContain("The other box is switched off or unplugged from the network");
         expect(html).toContain(escapeHtml(words.signInRefused));
         expect(log).toHaveBeenCalledWith("warn", "waiting_page.names_failed", {
           errorCode: "unknown",
@@ -2146,9 +2275,9 @@ describe("the waiting start", () => {
       const shown = await h.app().request("/", { headers: { "accept-language": "en-GB" } });
       expect(shown.status).toBe(200);
       const html = await shown.text();
-      expect(html).toContain("<h1>This box is waiting for Spare</h1>");
+      expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
       expect(html).not.toContain('action="/carry-on"');
-      expect(html).toContain("<p>The form to carry on as the main box could not be shown.</p>");
+      expect(html).toContain("<p>The form to take over as the main box could not be shown.</p>");
       expect(log).toHaveBeenCalledWith("warn", "waiting_page.section_failed", {
         errorCode: "unknown",
         errno: "EIO",

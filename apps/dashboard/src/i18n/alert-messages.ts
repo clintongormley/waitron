@@ -2783,6 +2783,14 @@ export const ALERT_WORDS: Readonly<
         "eu-ES": "fakturazio-erregistroaren babesak egiaztatzea",
         "gl-ES": "a comprobación das proteccións dos rexistros de facturación",
       },
+      "peer.watch": {
+        en: "checking whether the other box is online",
+        es: "la comprobación de la conexión con el otro servidor",
+        "ca-ES": "comprovació de la connexió amb l’altre servidor",
+        "ca-ES-valencia": "comprovació de la connexió amb l’altre servidor",
+        "eu-ES": "beste Waitron zerbitzariarekiko konexioa egiaztatzea",
+        "gl-ES": "a comprobación da conexión co outro servidor",
+      },
       "clock.watch": {
         en: "checking the box's clock",
         es: "la comprobación del reloj del servidor",

@@ -34,7 +34,7 @@ Antes de engadir `--confirm-old-box-gone`, comproba que o servidor de substituci
 
 Se só tes unha copia anterior ao traspaso, perderás todo o traballo posterior. Antes de restaurar, a configuración pregunta se este é o servidor principal ou un de reserva. Se este servidor conserva un rexistro do traspaso, a páxina indica o número do servidor que o substituíu. Na liña de comandos, precisas unha operación de recuperación autorizada coa chave mestra e a opción `--confirm-successor-gone`. Un disco novo ou restablecido pode carecer do rexistro do traspaso.
 
-A copia do servidor de substitución deixa fóra as vendas que fixo este servidor desde que o outro se fixo cargo do local ata que este se detivo. Despois de restaurar aquí, esas vendas só quedan na copia da base de datos anterior que Waitron garda á parte. Consérvaa se este servidor puido facer vendas nese intervalo. Se descartas esa copia, perdes esas vendas.
+A copia do servidor de substitución deixa fóra as vendas que fixo este servidor desde que o outro tomou o relevo ata que este se detivo. Despois de restaurar aquí, esas vendas só quedan na copia da base de datos anterior que Waitron garda á parte. Consérvaa se este servidor puido facer vendas nese intervalo. Se descartas esa copia, perdes esas vendas.
 
 ## Se se interrompe a configuración ou Waitron non pode abrir os datos do teu restaurante {#interrupted-setup}
 
