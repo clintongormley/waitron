@@ -207,10 +207,17 @@ it.each([
 
 it("shows the full split bill and keeps the hand-over refusal out of the muted dish summary", async () => {
   const payments = [
-    cardPaymentOf({ applied: "9.00" }),
+    cardPaymentOf({ applied: "9.00", tip: "1.00" }),
     cardPaymentOf({ id: "last", submissionId: "last", applied: "3.00" }),
   ];
-  const balance = balanceOf({ total: "12.00", received: "12.00", outstanding: "0.00", payments });
+  const total = "12.00";
+  const balance = balanceOf({
+    total,
+    tips: "1.00",
+    received: total,
+    outstanding: "0.00",
+    payments,
+  });
   const { el } = await mountWidget<TillSettlementDocumentDialog>(
     "till-settlement-document-dialog",
     {
@@ -234,6 +241,7 @@ it("shows the full split bill and keeps the hand-over refusal out of the muted d
     },
   );
   expect(el.shadowRoot!.querySelector("[data-items-paid-bill]")?.textContent).toContain("12.00");
+  expect(el.shadowRoot!.querySelector("till-paid-screen")?.sentence).toBe("€13.00");
   const row = el.shadowRoot!.querySelector("[data-paid-hand-over]")!;
   const line = row.querySelector(".form-message")!;
   expect(getComputedStyle(line).fontSize).toBe("16px");

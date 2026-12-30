@@ -21,7 +21,7 @@ import {
 } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import { shownRecipientAddress } from "@waitron/country-packs";
 import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./pay-equipment.js";
 import { overpaidOf, billLabel, payOf } from "../state/bill-state.js";
@@ -206,6 +206,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         --wt-action-text: var(--wt-color-danger);
       }
 
+      .payments > .paid-facts,
       .paid-receipt p {
         margin: 0;
       }
@@ -734,7 +735,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             </section>`
           : nothing
       }
-      ${counter === undefined ? itemView?.content : counterItemsPaid(split ? { ...counter, items: { ...counter.items, amount: total!, tip: balance.tips } } : counter)}
+      ${counter === undefined ? itemView?.content : counterItemsPaid(split ? { ...counter, items: { ...counter.items, amount: subtractDecimal(total!, decimal(balance.tips)), tip: balance.tips } } : counter)}
       ${
         split ||
         (counted && !received && (counted.tip === "0.00" || failed) && tableBalance === nothing)
