@@ -142,7 +142,7 @@ export interface Draft {
  * (`correctionTargetFor`): an `AppError`, so a settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
  * a correction took money off naming no row, named a row that is none of the bill's, or took off an
  * added row what `lowerAdded` refuses, and `bill.dish_holds_goodwill` when a row would be charged
- * less than give-backs took off it.
+ * less than give-backs took off it, unless the difference is exactly what came back, as above.
  *
  * `dishesOnly` is for a caller that only compares dishes and undoes what this writes. It leaves the
  * bill's advances out of both sides, and refuses nothing for one waiting to be corrected or worth
@@ -195,6 +195,18 @@ export async function changeSinceLastClose(
   );
   const { total, vatBreakdown } = restate(priced, reversed(figures));
   const rates = new Set(vatBreakdown.map((group) => decimalToBasisPoints(group.rate)));
+  const nothing = { invoice, correctsSaleId, total: ZERO, ...UNCHANGED, onlyMovedOff: false };
+  // What was corrected on an earlier document and is missing from an invoice another box made.
+  const leftOut = restate(
+    await standingFigures(tx, ownId),
+    reversed(await standingFigures(tx, correctsSaleId)),
+  );
+  if (
+    returned.untouched &&
+    (leftOut.vatBreakdown.length > 0 || returned.elsewhere) &&
+    decimalToCents(total) - decimalToCents(leftOut.total) === -returned.deltaCents
+  )
+    return nothing;
   let drafts = draftsOf(slots, new Set(), billId, onBill);
   // VAT included: correcting an advance can move a cent between base and VAT at a rate, left unfiled.
   const onlyAdvances =
@@ -203,20 +215,8 @@ export async function changeSinceLastClose(
       const cents = decimalToCents(base);
       return Math.abs(cents) <= 1 && cents + decimalToCents(tax) === 0;
     });
-  const nothing = { invoice, correctsSaleId, total: ZERO, ...UNCHANGED, onlyMovedOff: false };
   const sameRows = drafts.length + deductions.length === 0;
   if (returned.closedThere || onlyAdvances || (returned.any && returned.untouched && sameRows))
-    return nothing;
-  // What was corrected on an earlier document and is missing from an invoice another box made.
-  const leftOut = restate(
-    await standingFigures(tx, ownId),
-    reversed(await standingFigures(tx, correctsSaleId)),
-  );
-  if (
-    returned.untouched &&
-    (leftOut.vatBreakdown.length > 0 || (returned.elsewhere && !sameRows)) &&
-    decimalToCents(total) - decimalToCents(leftOut.total) === -returned.deltaCents
-  )
     return nothing;
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));

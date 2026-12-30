@@ -387,6 +387,38 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
     expect(await alerts(now)).toEqual(correctedTwice(billId));
   });
 
+  /** 3.00 given back here, as goodwill, on a bill the old box had sold a side and invoiced. */
+  async function goodwillAfterSide(firstClose: Edit) {
+    const bill = await back(["Salad bowl", "Wine"], { there: invoiced(sellSide) });
+    const { now, billId, own, holds } = bill;
+    await reopened(now, billId, firstClose);
+    expect(on(now).reopeningOf(billId).how).not.toBeNull();
+    await on(now).advances.giveBack(await on(now).receipts.ownSale(billId), "3.00");
+    // Print refuses a bill whose earlier paper is still waiting.
+    now.venue.db.run(sql`update print_jobs set status = 'done'`);
+    now.venue.db.run(sql`update invoice_deliveries set status = 'sent'`);
+    expect(own()).toEqual([-300]);
+    expect(await holds()).toBe("33.00");
+    return bill;
+  }
+  const paySide: Edit = ({ venue }, billId) => payInCash(venue, billId, "6.00");
+  const closed: Edit = async (box, billId) => on(box).ok(await close(box, billId));
+
+  it.each<[string, Edit, Edit]>([
+    ["Print", paySide, print],
+    ["Close", paySide, closed],
+    ["Leave unpaid", print, leaveUnpaid],
+  ])(
+    "files nothing when %s closes an unchanged bill given money back here: 33.00 stays 33.00",
+    async (_how, firstClose, finish) => {
+      const { now, billId, own, holds } = await goodwillAfterSide(firstClose);
+      await reopened(now, billId, finish);
+      expect(on(now).reopeningOf(billId).how).not.toBeNull();
+      expect(own()).toEqual([-300]);
+      expect(await holds()).toBe("33.00");
+    },
+  );
+
   const plateAndBack: Edit = async (box, billId) => {
     await add(box, billId, "Small plate");
     await takeOff("Small plate")(box, billId);

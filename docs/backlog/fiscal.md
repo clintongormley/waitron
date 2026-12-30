@@ -1273,7 +1273,7 @@ stays open:
 
 - Changed here, by a beer sold for example, it stays refused: the 3.00 is taken, no receipt comes, the table
   stays taken and the till does not say why. Where the old box's correction is of an earlier receipt or of a payment
-  on account, the bill can be closed (A2635 and A2638, below).
+  on account, most such bills can be closed (A2635 and A2638, below, with the ones that cannot).
 - A dish of the receipt taken off and ordered again leaves it refused too, as does a receipt's discount taken off
   and given again. A beer ordered by mistake since the reopening and taken off again does not, unless the bill was
   open at an emergency switch, nor does a new discount given and removed: the bill is as it was.
@@ -1309,18 +1309,26 @@ stays open:
   the 6.00 side sold on the old box, a 4.00 snack sold here leaves 34.00 filed where 40.00 is right. Alerts then says
   the sale on the receipt was corrected on more than one box. A snack rung up since the reopening and taken off
   again is no change. The one rule for these bills (A2629) is still to come.
-- No alert comes when the old box made only a full invoice and corrected nothing: this box files its own earlier
+- When money was given back here after the first close, 3.00 of the 36.00 above, the bill reopened unchanged closes at
+  33.00. With a dish sold here as well it is refused by **Print**, **Leave unpaid**, **Email** and Pay
+  (`bill.dish_holds_goodwill`) until that dish is taken off again; `main` closes it, a 4.00 snack leaving 31.00 where
+  37.00 is right (run). The same happens after the swap between VAT rates below.
+- No alert comes when the old box made only a full invoice and corrected nothing: this box can file its own earlier
   correction a second time once the bill is changed here. A 4.00 snack sold before that invoice came back and another
   after it leave 42.00 where 38.00 is right; after the swap between VAT rates above, a snack leaves 44.00 at 10% and
-  -10.00 at 21%. The alert's sentence would be untrue there, because only one box corrected the sale, so it needs a
+  -10.00 at 21%. If that first snack is taken off instead, nothing is filed: 34.00 stays where 30.00 is right, with no
+  alert either (run, on `main` too). The alert's sentence would be untrue there, because only one box corrected the sale, so it needs a
   sentence of its own.
 - After the 10.00 payment on account was given back with no full invoice, a 4.00 snack sold here makes Pay ask 14.00,
   which counts the 10.00 again. **Print** and paying the 14.00 are refused (`sale.correction_history_unusable`); a
   part can be paid, and **Leave unpaid** closes it with 34.00 filed where 24.00 is right, and an alert. At the card reader
   the 14.00 is charged before the refusal; the next payment check takes it and closes the bill (run, on `main` too).
+- The same on a takeaway bill whose wine was charged at 21%, with no full invoice, stays stuck: Pay takes the 14.00
+  and the bill stays open, and **Print**, **Leave unpaid** and **Email** are refused
+  (`sale.correction_breakdown_invalid`). With one VAT rate, or after a full invoice, it closes (run, on `main` too).
 - Such a bill whose wine is taken off here as well owes nothing, and **Print**, **Close** and **Leave unpaid** are all
   refused. 20.00 stays filed, which is right. Ordering the wine again lets **Leave unpaid** close it, at 30.00 (run, on
-  `main` too).
+  `main` too), and **Email** at the right 20.00 (run; whether the email itself can be made was not checked).
 - A printed, unpaid 30.00 bill the old box made a full invoice, with a 4.00 snack filed here before that came back:
   when every dish is then moved to another bill, it closes and the agency keeps 4.00 for it where nothing is right,
   with no alert (run, on `main` too).
