@@ -755,6 +755,9 @@ describe("W69 held move basket protection", () => {
     expect(c.store.persisted).toBe(true);
     expect(c.store.lines[0]!.quantity).toBe("2");
     expect(currentApi.moveBill).not.toHaveBeenCalled();
+    expect(counterTicketMenu(c).querySelector('[data-action="discard"] wt-menu-row')?.label).toBe(
+      t("counter.cancel_order"),
+    );
   });
   it.each(["storage.disk_full", "working_order.not_open"])(
     "keeps edits and the picker closed when saving for Move fails with %s",
@@ -788,12 +791,10 @@ describe("W69 held move basket protection", () => {
   });
   it("cancels the open parked order from its bill menu", async () => {
     const { c } = await loaded({
-      getTabLines: vi
-        .fn()
-        .mockResolvedValue({
-          revision: 0,
-          lines: [line({ sentAt: null, firedAt: null, state: null })],
-        }),
+      getTabLines: vi.fn().mockResolvedValue({
+        revision: 0,
+        lines: [line({ sentAt: null, firedAt: null, state: null })],
+      }),
     });
     await expect.poll(() => c.storedLines?.orderId).toBe("wo-1");
     await billChoice(c, "discard");
