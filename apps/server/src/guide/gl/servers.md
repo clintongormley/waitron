@@ -203,6 +203,8 @@ O aviso dos informes tamén indica se hai facturas devoltas rexistradas, indepen
 
 Se ao arrancar o servidor principal non pode conectar co servidor de reserva, agarda porque o outro pode ter tomado o relevo. Mentres agarda, non acepta vendas nin envía rexistros á Axencia Tributaria.
 
+Se **O outro servidor respondeu** mostra un enderezo e unha descarga sen o formulario para tomar o relevo, este servidor non pode confirmar cal é o principal. Podes gardar os seus datos, pero non pode tomar o relevo mentres o outro responda.
+
 Se ves **Outro servidor principal segue activo**, compara a hora da última venda deste servidor coas vendas das túas caixas. Para usar este servidor, apaga o outro ou desconéctao da rede. Cando o outro deixe de responder, se este servidor xa o substituíra, comezará a aceptar vendas automaticamente. En caso contrario, aparecerá o formulario para tomar o relevo.
 
 ## Comprobando o servidor principal {#waiting-for-bucket}
@@ -261,7 +263,7 @@ Se alguén detén o acceso a Cloud no servidor ou elimina o local en Waitron Clo
 
 Se **Servizos na nube** indica **Caducou a demostración de Cloud**, podes seguir usando a demostración no servidor.
 
-Se Cloud indica que outro servidor se fixo cargo do local e este non puido confirmalo, comproba cal está a prestar servizo antes de volver conectar.
+Se Cloud indica que outro servidor tomou o relevo e este non puido confirmalo, comproba cal está a prestar servizo antes de volver conectar.
 
 Mantén **Acceso remoto** activado se a clientela usa a carta en liña. Se o desactivas,
 xa non se poderán facer pedidos a través da carta e os códigos QR impresos deixarán de abrila.

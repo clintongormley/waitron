@@ -34,7 +34,6 @@ import {
   type WaitingPageSection,
 } from "./waiting-page.js";
 
-/** The page's words say "every 15 seconds"; change both together. */
 export const WAIT_RECHECK_MS = 15_000;
 
 /** What the routes of the waiting start may ask of it. */

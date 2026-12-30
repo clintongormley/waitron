@@ -631,7 +631,6 @@ describe("the restricted box's own page", () => {
   );
 });
 
-/** How the waiting page's "Carry on" (`carry-on.ts`) names the box this one handed over to. */
 describe("the successor's name", () => {
   async function named(successor: string, locale: "en-GB" | "es-ES" = "en-GB"): Promise<string> {
     return successorText(

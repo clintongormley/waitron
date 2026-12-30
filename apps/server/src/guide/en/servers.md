@@ -413,6 +413,8 @@ do not add the list’s amounts to report totals.
 
 If the main box cannot reach the spare box at startup, it waits because the spare may have taken over. While it waits, it takes no sales and sends nothing to the tax agency.
 
+If **The other box answered** shows an address and a download without a takeover form, this box cannot confirm which box is in charge. You can save its data, but it cannot take over while the other box answers.
+
 If you see **Another main box is still live**, compare the time of the last sale on this box with the sales on your tills. To use this box, switch the other one off or unplug it from the network. If this box previously replaced the other one, it starts taking sales automatically once the other box stops answering. Otherwise, the takeover form appears.
 
 ## Checking the main box {#waiting-for-bucket}

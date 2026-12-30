@@ -594,6 +594,27 @@ describe("the real start check's inputs", () => {
     },
   );
 
+  it("offers manual takeover after a counted spare that removed this box falls silent", async () => {
+    const b = await box(suite);
+    const body = b.chart(2, [
+      [b.nodeId, "evicted", OWN_URL],
+      [PEER.nodeId, "serving-primary", PEER_URL],
+    ]).body;
+    const heldMembership = {
+      body,
+      signerNodeId: PEER.nodeId,
+      signature: signDocumentBody(body, PEER.privateKey),
+      endorsements: [],
+    };
+    const outcome = await check(
+      suite,
+      b,
+      peerFetch(() => ({ heldMembership })),
+    );
+    expect(outcome).toMatchObject({ result: "wait", reply: { urls: [PEER_URL], main: "manual" } });
+    expect((await check(suite, b, peerFetch("silent"))).result).toBe("wait");
+  });
+
   it("a signed reply without a list blocks takeover but silence does not", async () => {
     const b = await box(suite);
     expect(

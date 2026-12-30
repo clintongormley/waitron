@@ -949,7 +949,9 @@ describe("the waiting start", () => {
       expect(refused.status).toBe(409);
       for (const html of [await refused.text(), await page()]) {
         expect(html).toContain("<h1>The other box answered</h1>");
-        expect(html).toContain("spare.example:9443");
+        expect(html).toContain(
+          'This box is not taking sales. If the other box <span class="box-name">(<strong>spare.example:9443</strong>)</span> is off, this box can take over.',
+        );
         expect(html).toContain('action="/old-box-data"');
         expect(html).not.toContain('action="/carry-on"');
         expect(html).not.toContain("Use this box instead");

@@ -135,7 +135,6 @@ export const RESTRICTED_RESET_WORDS: Readonly<
   },
 };
 
-/** The successor's role, after its address, where this box knows it is the main box (the waiting page's Carry on, `../carry-on.ts`). */
 export const RESTRICTED_MAIN_BOX_WORDS: Readonly<Record<WaitingUiLocale, string>> = {
   "en-GB": "main box",
   "es-ES": "servidor principal",

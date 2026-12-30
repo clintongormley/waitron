@@ -163,7 +163,7 @@ export function renderWaitingPage(
   if (live) {
     const names = new Intl.ListFormat(locale).format(live.urls.map((url) => new URL(url).host));
     if (!live.main) {
-      body = `<p><strong>${escapeHtml(names)}</strong></p>`;
+      body = `<p>${withBoxAddress(text.body, names, locale)}</p>`;
     } else {
       const message = escapeHtml(words.onBody)
         .replace(
@@ -193,7 +193,7 @@ ${sale}${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDo
 ${BOX_PAGE_DISCLOSURE_STYLE}
 .box-name { display: inline-block; max-width: 100%; }
 section > p:has(> .box-button) { margin: var(--wt-space-3) 0 0; }
-details.others { margin-top: var(--wt-space-6); }
+details.others:not(:first-child) { margin-top: var(--wt-space-6); }
 details.others > form:last-of-type { margin-block-end: var(--wt-space-4); }
 summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 h1, h2 { overflow-wrap: anywhere; }\nsection > h2:not(:first-child) { margin-top: var(--wt-space-6); }`,

@@ -455,6 +455,8 @@ totales del informe.
 
 Si al arrancar el servidor principal no puede conectar con el servidor de reserva, espera porque el otro podría haber tomado el relevo. Mientras espera, no acepta ventas ni envía registros a Hacienda.
 
+Si **El otro servidor ha respondido** muestra una dirección y una descarga sin el formulario para tomar el relevo, este servidor no puede confirmar cuál es el principal. Puedes guardar sus datos, pero no puede tomar el relevo mientras el otro responda.
+
 Si ves **Otro servidor principal sigue activo**, compara la hora de la última venta de este servidor con las ventas de tus cajas. Para usar este servidor, apaga el otro o desconéctalo de la red. Cuando el otro deje de responder, si este servidor ya lo había sustituido, empezará a aceptar ventas automáticamente. En caso contrario, aparecerá el formulario para tomar el relevo.
 
 ## Comprobando el servidor principal {#waiting-for-bucket}
@@ -471,7 +473,7 @@ esperarlo en cada inicio.
 
 Antes de borrar el servidor que no vayas a usar, descarga sus datos para conservar una copia de las ventas. Déjalo apagado hasta que lo borres.
 
-Si el otro servidor responde antes, manda su respuesta. Un servidor que ya ha cedido el control del local no puede
+Si el otro servidor responde antes, manda su respuesta. Un servidor que ya ha pasado el local no puede
 tomar el relevo. Su página lo indica en lugar de mostrar el formulario.
 
 Debajo del formulario, la página también ofrece **Descargar los datos de este servidor**, la misma

@@ -100,7 +100,6 @@ export interface CarryOnDeps {
     download?: OldBoxDownloadState,
     refused?: boolean,
   ) => string | undefined;
-  /** The boxes the latest check waited on. */
   waitingForSpare: (other: string, locale: WaitingUiLocale) => boolean;
   peerNodeIds: () => readonly string[];
   addressesOf: (ids: readonly string[]) => Promise<readonly (string | null)[]>;

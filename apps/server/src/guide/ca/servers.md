@@ -447,6 +447,8 @@ sumar-hi els imports de la llista.
 
 Si en arrencar el servidor principal no pot contactar amb el servidor de reserva, espera perquè l’altre podria haver pres el relleu. Mentre espera, no accepta vendes ni envia registres a Hisenda.
 
+Si **L’altre servidor ha respost** mostra una adreça i una descàrrega sense el formulari per prendre el relleu, aquest servidor no pot confirmar quin és el principal. Pots desar les seves dades, però no pot prendre el relleu mentre l’altre respongui.
+
 Si veus **Un altre servidor principal continua actiu**, compara l’hora de l’última venda amb les vendes dels terminals. Si vols fer servir aquest servidor, apaga l’altre o desconnecta’l de la xarxa. Quan l’altre deixi de respondre, si aquest servidor ja l’havia substituït, començarà a acceptar vendes automàticament. Si no, apareixerà el formulari per prendre el relleu.
 
 ## Comprovació del servidor principal {#waiting-for-bucket}
