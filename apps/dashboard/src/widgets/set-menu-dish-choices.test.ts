@@ -90,15 +90,18 @@ it("asks about variants only for products that have them, and a re-ticked varian
 });
 
 it("goes Back from the variant step to the product list without adding anything", async () => {
+  await atWidth(360);
   const { api } = await mountDishes();
   await openAdd();
   await page.getByRole("checkbox", { name: "Wine" }).click();
   await page.getByRole("button", { name: "Add selected" }).click();
   await expect.element(page.getByRole("checkbox", { name: "Glass" })).toBeVisible();
 
+  expect(choicesModal().height).toBeUndefined();
   await choices().getByRole("button", { name: "Back" }).click();
   await expect.element(page.getByRole("checkbox", { name: "Glass" })).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Add selected" })).toBeVisible();
+  expect(choicesModal().height).toBeUndefined();
   expect(api.addSetMenuDishes).not.toHaveBeenCalled();
 });
 
@@ -237,8 +240,10 @@ it("saves the variant choices once when Save is pressed twice before it redraws"
 });
 
 it("closes the variants dialog on Cancel without saving", async () => {
+  await atWidth(360);
   const { api } = await mountDishes(wineDetails);
   await openVariants();
+  expect(choicesModal().height).toBe("medium");
   await choices().getByRole("button", { name: "Cancel" }).click();
   await expect.element(variantsDialog()).not.toBeInTheDocument();
   expect(api.saveSetMenuVariantChoices).not.toHaveBeenCalled();
@@ -265,14 +270,9 @@ it.each([360, 390])(
     setLocale("es-ES");
     const { api } = await mountDishes();
     const names = ["Anchovies", "Coffee", ...Array.from({ length: 30 }, (_, i) => `Tea ${i}`)];
+    const product = { active: true, categoryId: null, variants: [] };
     api.listLibraryProducts.mockResolvedValue(
-      names.map((name) => ({
-        id: name.toLowerCase(),
-        name,
-        active: true,
-        categoryId: null,
-        variants: [],
-      })),
+      names.map((name) => ({ ...product, id: name.toLowerCase(), name })),
     );
     api.addSetMenuDishes
       .mockRejectedValueOnce({

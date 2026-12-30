@@ -26,8 +26,8 @@ it at medium (`set-menu-dish-choices.ts:431`). The footer reaches Select all aft
 ## One small PR before A2684
 
 Lane H watcher, `questions.md`, 30 Dec 2026 17:57 point 5. Audit closed. Set menus → Add products only.
-Before building, get the watcher's ruling on reusing the Menus window height.
-If this counts as a new look, get an owner-approved drawing first (DESIGN.md:6734).
+The watcher cleared this repair without a drawing at 18:36 on 30 December 2026.
+The first rows are hidden until you scroll. A lower row may still need a swipe.
 
 - [ ] **Red** — In `set-menu-dish-choices.test.ts` add “unticks refused Anchovies and
   retries with only Coffee at %i px” (360 × 844 and 390 × 844, `es-ES`, restore viewport,
@@ -44,10 +44,10 @@ If this counts as a new look, get an owner-approved drawing first (DESIGN.md:673
   Run `pnpm --filter @waitron/dashboard exec vitest run src/widgets/set-menu-dish-choices.test.ts --maxWorkers=2`.
   Expect the covered row to fail at both widths. Check medium height at 1280 px too.
 - [ ] **Green** — In `set-menu-dish-choices.ts` reuse `MediaQueryController`
-  (`packages/ui/src/media-query-controller.ts`) with `DRAWER_BREAKPOINT` from
-  `../sidebar-fold.ts` as in `order-detail-dialog.ts`. Keep standard width. Unset height
-  throughout Add products at up to 48rem, including its variant step and Back.
-  Keep medium above that width and in the separate Variants window.
+  (`packages/ui/src/media-query-controller.ts`) with `(width < 48rem)`.
+  The drawer breakpoint includes 48rem, which the watcher left unchanged. Keep standard width. Unset height
+  throughout Add products below 48rem, including its variant step and Back.
+  Keep medium at 48rem and wider and in the separate Variants window.
   Rerun with `src/widgets/set-menu-dishes.test.ts` and
   `src/widgets/section-add-products.window.test.ts` added. Check all three pass.
 - [ ] **Look** — In headless Chromium at both Spanish phone sizes, light and dark,
