@@ -988,6 +988,9 @@ Se outra persoa fai unha devolución do mesmo tícket mentres usas o datáfono, 
 tícket como estaba, aínda que se puidese reducir o importe. Comproba canto queda por pagar na
 conta. Rexistra cada devolución unha soa vez.
 
+Se xa devolviches os cartos e a caixa non o pode rexistrar, volve abrir a devolución na mesma
+caixa sen pechar a sesión. Se a caixa de verificación está marcada, rexistra a devolución sen volver pagar.
+
 ## Tomar nota {#service-steps}
 
 En **Mesas**, busca **Toma nota** cando un grupo xa estea sentado e aínda agarde para facer o

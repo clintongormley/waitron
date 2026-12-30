@@ -5048,6 +5048,24 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
     expect(await givenOn(saleId)).toEqual([500]);
   });
 
+  it("refuses a second terminal payout after an emergency switch", async () => {
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
+    const way = await tenderOf(saleId, "card");
+    const prepare = async () => ({
+      ...(await giveBody(saleId, ask("goodwill", "20.00", { way }))),
+      manualConfirmed: true,
+    });
+    const first = await prepare();
+    const second = await prepare();
+    // The emergency source must not be the box shared with other tests.
+    await takeOver(venue);
+    expect((await give(saleId, first, adminCookie, venue.appWith({}))).status).toBe(200);
+    await takeOver(venue, { scenario: "emergency" });
+    const before = effects();
+    const answer = await give(saleId, second, adminCookie, venue.appWith({}));
+    expectRefusedUnwritten(answer, "tender.refunded_on_another_box", before);
+  });
+
   it.each([
     ["20.00", "20.00", false],
     ["34.00", "20.00", false],

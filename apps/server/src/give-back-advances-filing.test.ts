@@ -86,6 +86,23 @@ const drawerJobs = () =>
 const fullCorrectiveSeries = () =>
   inTx(venue(), (tx) => readLiveSeriesIdTx(tx, venue().cfg.nodeId, "full_corrective"));
 
+it("refuses a second terminal payout on a deposit while the bill is open", async () => {
+  const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");
+  const saleId = await cardDeposit(billId, "22.00");
+  const way = await tenderOf(saleId);
+  const prepare = async () => ({
+    ...(await pressBody(saleId, "15.00", way)),
+    manualConfirmed: true,
+  });
+  const first = await prepare();
+  const second = await prepare();
+  expect((await press(saleId, first)).status).toBe(200);
+  expect(await press(saleId, second)).toMatchObject({
+    status: 409,
+    json: { code: "tender.refund_of_advance" },
+  });
+});
+
 describe("a deposit or the table's ticket made a full invoice", () => {
   it("the deposit made a full invoice to Acme SL: €55.00 back credits that full invoice to zero by an R4 in the full correctives' series, sent by email as it went, and restates the ticket at €16.50", async () => {
     const billId = await seated("Burger", "Salad", "Bottle of wine", "Bottle of wine");

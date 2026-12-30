@@ -917,6 +917,9 @@ Si algú altre fa una devolució del mateix tiquet mentre fas servir el datàfon
 deixat el tiquet com estava, encara que se’n poguera reduir l’import. Comprova quant queda per
 pagar al compte. Registra cada devolució una sola vegada.
 
+Si ja has tornat els diners i la caixa no ho pot registrar, torna a obrir la devolució en la mateixa
+caixa sense tancar la sessió. Si la casella està marcada, registra la devolució sense tornar a pagar.
+
 ## Pren la comanda {#service-steps}
 
 Busca **Pren nota** en **Taules** quan una taula ocupada encara espera la primera comanda.

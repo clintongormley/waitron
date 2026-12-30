@@ -900,6 +900,9 @@ recorded. The receipt hasn’t changed.” Waitron has counted the money you gav
 receipt as it was, even if a further reduction would fit. Check what the bill now shows as owing.
 Record each payout only once.
 
+If you’ve already refunded the guest and the till can’t record it, reopen the refund on the same
+till while you’re still signed in. If the box is ticked, record the refund without paying again.
+
 ## Take the order {#service-steps}
 
 Look for **Take the order** on **Tables** when a seated table is still waiting for its first order.
