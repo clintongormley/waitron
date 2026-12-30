@@ -233,12 +233,15 @@ it("refuses a save made from an older reading and changes nothing", async () => 
 });
 
 it("accepts one of two saves made at the same moment", async () => {
-  const { save, read } = await manager();
+  const { save, read, refusal } = await manager();
   const answers = await Promise.all([
     save(0, [contract("2026-01-01")]),
     save(0, [contract("2026-02-01")]),
   ]);
-  expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+  const lost = answers.filter(({ ok }) => !ok);
+  expect(await Promise.all(lost.map(refusal))).toEqual([
+    { status: 409, code: "contract.changed", params: {} },
+  ]);
   const { revision, contracts } = await read();
   expect([revision, contracts.length]).toEqual([1, 1]);
 });
