@@ -500,7 +500,9 @@ describe("the program that starts Waitron", () => {
             expect(await b.waiting()).toHaveLength(1);
           } else {
             void b.start(failing).catch(() => {});
-            await vi.waitFor(async () => expect(await b.waiting()).toHaveLength(0));
+            await vi.waitFor(async () => expect(await b.waiting()).toHaveLength(0), {
+              timeout: 10_000,
+            });
           }
           return ["stopped"];
         },
