@@ -19,6 +19,7 @@ import type { FloorZone, TableParty, TableState, TodayPlacement } from "../api/f
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { awaitingClearing } from "./table-precedence.js";
 
 export type DropAction =
   | { kind: "none" }
@@ -334,8 +335,7 @@ export function dropSeatingRefusal(
   } else {
     return undefined;
   }
-  if (added.some((table) => table.condition === "needs_clearing"))
-    return codeMessage("table.needs_clearing");
+  if (added.some(awaitingClearing)) return codeMessage("table.needs_clearing");
   const moving = added.find(needsMovingToday);
   return moving === undefined ? undefined : tableSentence(moving, "floor.needs_moving_first");
 }
@@ -490,7 +490,7 @@ export function sheetActions(
   const today = table.today;
   if (today === null || today.placement === null || today.takenOff) return [];
   const merged = today.joinId !== null;
-  const clearing = table.condition === "needs_clearing";
+  const clearing = awaitingClearing(table);
   // A party-held table is `held`, never `free` (`tableCondition`, apps/server/src/working-order-table-state.ts).
   const applies: [SheetAction, boolean][] = [
     ["join-with", !merged && !clearing && !needsMovingToday(table)],

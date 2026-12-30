@@ -75,6 +75,13 @@ export function notSentAt(table: FloorTable): number {
   return at;
 }
 
+export function awaitingClearing(table: TableState): boolean {
+  return (
+    table.condition === "needs_clearing" ||
+    table.signals.some((signal) => signal.kind === "needs_clearing")
+  );
+}
+
 /** Every state the table is in, in `PRECEDENCE` order. */
 export function tableStates(table: FloorTable, now: number): TableStateKind[] {
   const has = (kind: TableState["signals"][number]["kind"]) =>
@@ -94,7 +101,7 @@ export function tableStates(table: FloorTable, now: number): TableStateKind[] {
   if (notSentAt(table) <= now) active.add("not-sent");
   if (shownToCorrect(table, now).length > 0) active.add("to-correct");
   if (band === "warm") active.add("waiting");
-  if (table.condition === "needs_clearing") active.add("clearing");
+  if (awaitingClearing(table)) active.add("clearing");
   if (has("held") && !fire) active.add("held");
   if (table.party !== null && active.size === 0) active.add("nothing-needed");
   if (table.nextReservation !== null) active.add("reserved");

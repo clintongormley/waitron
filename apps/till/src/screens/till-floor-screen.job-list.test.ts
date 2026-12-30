@@ -1190,6 +1190,30 @@ it("names every ready dish with the same emphasis in the Floor jobs list", async
   expect(el.shadowRoot!.querySelector('[data-job="ready"] .floor-job-detail strong')).toBeNull();
 });
 
+it("offers Cleared below a bill request on an occupied table", async () => {
+  const since = new Date(now - 60_000).toISOString();
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    tables: [
+      seated({
+        signals: [
+          { kind: "bill_requested", requestedAt: since },
+          { kind: "needs_clearing", since },
+        ],
+      }),
+    ],
+    zones: [zone],
+    useFloorFooter: true,
+    now,
+  });
+  const cleared = vi.fn();
+  el.addEventListener("mark-cleared", cleared);
+  expect(el.shadowRoot!.querySelector('[data-job="bill"]')?.textContent).toContain(
+    "Clear the table",
+  );
+  await page.getByRole("button", { name: "Cleared · 4", exact: true }).click({ timeout: 2000 });
+  expect(cleared.mock.calls[0]?.[0].detail).toEqual({ tableId: "t4" });
+});
+
 it("asks for a clearing table to be marked cleared from its row", async () => {
   const clearing = table({
     id: "t6",
@@ -1481,7 +1505,7 @@ describe("one row per table", () => {
     });
     await expect
       .element(el.shadowRoot!.querySelector<HTMLElement>(".floor-job-open"))
-      .toHaveAccessibleName("4 Mains · Late 12 min , Not sent , Clear the table , Held");
+      .toHaveAccessibleName("4 Mains · Late 12 min , Not sent , Held");
   });
 
   it("says only the state and its time when the late dish has no course", async () => {
@@ -1491,7 +1515,7 @@ describe("one row per table", () => {
     );
   });
 
-  it("keeps only the button of the row's own job", async () => {
+  it("keeps both Pay and Cleared on the same row", async () => {
     const rows = await mountRows(
       [
         {
@@ -1505,12 +1529,12 @@ describe("one row per table", () => {
     expect(rows[0]!.dataset.job).toBe("bill");
     expect(
       [...rows[0]!.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
-    ).toEqual([t("action.pay")]);
+    ).toEqual([t("action.pay"), t("floor.job_cleared")]);
     expect(
       [...rows[0]!.querySelectorAll(".floor-job-marks wt-icon")].map((icon) =>
         icon.getAttribute("name"),
       ),
-    ).toEqual(["floor-clear"]);
+    ).toEqual([]);
   });
 });
 

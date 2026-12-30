@@ -2,6 +2,7 @@ import { html, type TemplateResult } from "lit";
 import { partyTablesName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill, t } from "../i18n/t.js";
+import { awaitingClearing } from "../state/table-precedence.js";
 import { needsMovingToday, shownName, shownUnder, tablesTitle } from "../state/floor-today.js";
 import type { TableActionRevisions, TableParty, TableState } from "../api/floor-api.js";
 
@@ -91,12 +92,11 @@ export function tableTarget(
   zoneClosed = false,
   occupiedHint?: string,
 ): TemplateResult {
-  const blocked =
-    table.condition === "needs_clearing"
-      ? ("needs_clearing" as const)
-      : needsMovingToday(table)
-        ? ("needs_moving" as const)
-        : null;
+  const blocked = awaitingClearing(table)
+    ? ("needs_clearing" as const)
+    : needsMovingToday(table)
+      ? ("needs_moving" as const)
+      : null;
   const held = table.party;
   const condition =
     blocked !== null

@@ -284,6 +284,8 @@ export function floorStationList(
 }
 
 function guestAnswer({ kind, table, name, text }: FloorOtherJob, actions: ListActions) {
+  if (kind === "clearing")
+    return action(t("floor.job_cleared"), name, () => actions.clear(table), actions.offline);
   const answer = actions.answer;
   if (!answer || (kind !== "calling" && kind !== "sat_down" && kind !== "allergy")) return nothing;
   const reply: WarningReply = { answer: "acknowledge", warning: signalOf(table.signals, kind)! };
@@ -363,23 +365,19 @@ function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
                 ? actionFor(t(direct.kind === "fire" ? "table.group_fire" : "action.pay"), () =>
                     actions.open(table, { floorAction: direct }),
                   )
-                : kind === "clearing"
-                  ? actionFor(t("floor.job_cleared"), () => actions.clear(table))
-                  : kind === "moving" && actions.move
-                    ? actionFor(
-                        t("floor.mark_moved"),
-                        () => actions.move!(table),
-                        actions.moving(table),
+                : kind === "moving" && actions.move
+                  ? actionFor(
+                      t("floor.mark_moved"),
+                      () => actions.move!(table),
+                      actions.moving(table),
+                    )
+                  : warning && actions.answer
+                    ? warningAnswers(table, warning, actions.answer, (text, run) =>
+                        actionFor(text, run, answeringWarning(actions.answering, table, warning)),
                       )
-                    : warning && actions.answer
-                      ? warningAnswers(table, warning, actions.answer, (text, run) =>
-                          actionFor(text, run, answeringWarning(actions.answering, table, warning)),
-                        )
-                      : kind === "delivery" &&
-                          actions.moveDelivery &&
-                          table.movableDeliveries?.length
-                        ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
-                        : guestAnswer(job, actions);
+                    : kind === "delivery" && actions.moveDelivery && table.movableDeliveries?.length
+                      ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
+                      : guestAnswer(job, actions);
             return tableRow(job, actions, button, details);
           },
         )}
