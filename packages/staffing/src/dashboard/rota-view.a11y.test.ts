@@ -223,11 +223,11 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
           el.shadowRoot?.querySelector("[data-test=rota-setup-steps] [aria-current=step]"),
         ).toBeTruthy(),
       );
-    else await vi.waitFor(() => expect(el.shadowRoot?.querySelector("rota-by-area")).toBeTruthy());
+    else await vi.waitFor(() => expect(el.shadowRoot?.querySelector("rota-by-role")).toBeTruthy());
     if (state === "draft")
       expect(el.shadowRoot!.querySelectorAll("[data-test=week] button")).toHaveLength(0);
     if (state === "picker") {
-      const area = el.shadowRoot!.querySelector("rota-by-area")!;
+      const area = el.shadowRoot!.querySelector("rota-by-role")!;
       await (area as import("lit").LitElement).updateComplete;
       await userEvent.click(area.shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!);
       await el.updateComplete;
@@ -260,7 +260,7 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
       });
     }
     if (state === "cell-add focused") {
-      const area = el.shadowRoot!.querySelector("rota-by-area")!;
+      const area = el.shadowRoot!.querySelector("rota-by-role")!;
       await (area as import("lit").LitElement).updateComplete;
       area.shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.focus();
       await userEvent.tab();

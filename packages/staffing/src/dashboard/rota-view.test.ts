@@ -27,7 +27,7 @@ async function mount(
   client = rotaApi().api,
   width = "1280px",
   params: Record<string, string> = {},
-  grid = parseInt(width) < 560 ? "rota-day" : "rota-by-area",
+  grid = parseInt(width) < 560 ? "rota-day" : "rota-by-role",
 ) {
   const f = document.createElement("div");
   f.style.width = width;
@@ -52,7 +52,7 @@ const show = (el: View) => {
 };
 const normal = (s: string) => s.replace(/\s+/g, " ").trim();
 const title = (el: View) => normal(el.shadowRoot!.querySelector("[data-test=week]")!.textContent!);
-const area = (el: View) => el.shadowRoot!.querySelector<LitElement>("rota-by-area")!;
+const area = (el: View) => el.shadowRoot!.querySelector<LitElement>("rota-by-role")!;
 const text = (el: View) => area(el).shadowRoot!.textContent!;
 async function everyone(el: View) {
   const grid = el.shadowRoot!.querySelector<LitElement>("rota-by-person")!;
@@ -361,7 +361,7 @@ describe("the Rota by area", () => {
       return v;
     })();
     el.week = "2026-12-07";
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-area")).toBeTruthy());
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-role")).toBeTruthy());
     old(rotaWeek());
     await el.updateComplete;
     await Promise.resolve();
@@ -420,7 +420,7 @@ describe("the Rota's Show menu", () => {
     expect(el.shadowRoot!.querySelector("[data-test=by-person]")).toBeNull();
     el.params = { area: "everyone" };
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-person")).toBeTruthy());
-    expect(el.shadowRoot!.querySelector("rota-by-area")).toBeNull();
+    expect(el.shadowRoot!.querySelector("rota-by-role")).toBeNull();
     expect(show(el).value).toBe("everyone");
   });
   it("a week step keeps Everyone", async () => {
@@ -720,7 +720,7 @@ describe("the Rota's bar", () => {
         }).api,
         "1280px",
         {},
-        version ? "[data-test=unpainted]" : "rota-by-area",
+        version ? "[data-test=unpainted]" : "rota-by-role",
       );
       await vi.waitFor(() => expect(q(el, "[data-test=labour-count]")).toBeTruthy());
       const publish = q<Button>(el, "[data-test=bar] [data-test=publish-week]")!;
@@ -932,7 +932,7 @@ describe("the Rota's week title", () => {
     el.week = "2026-12-28";
     await vi.waitFor(() => {
       expect(title(el)).toBe("28 Dec 2026 – 3 Jan 2027");
-      expect(q(el, "rota-by-area")).toBeTruthy();
+      expect(q(el, "rota-by-role")).toBeTruthy();
     });
     await el.updateComplete;
     expect(first).toBeGreaterThan(0);
@@ -1396,7 +1396,7 @@ describe("the Rota's empty weeks", () => {
         rotaApi(async () => read).api,
         "1280px",
         {},
-        "rota-by-area, [data-test=unpainted], [data-test=rota-setup-steps]",
+        "rota-by-role, [data-test=unpainted], [data-test=rota-setup-steps]",
       );
       expect(q(el, "[data-test=rota-setup-steps]")).toBeNull();
       expect(q(el, "[data-test=unpainted]")).toBeNull();
@@ -1433,7 +1433,7 @@ describe("the Rota's empty weeks", () => {
     expect(normal(message(el).querySelector("p")!.textContent!)).toBe(
       "Slots come from the staffing you paint: who Kitchen needs, and when. Paint Winter's standard week once and every week of the season gets its slots. You can still add shifts in Everyone.",
     );
-    expect(q(el, "rota-by-area")).toBeNull();
+    expect(q(el, "rota-by-role")).toBeNull();
     const button = paint(el)!;
     expect(normal(button.textContent!)).toBe("Paint Winter's standard week");
     expect(button.variant).toBe("primary");
@@ -1473,7 +1473,7 @@ describe("the Rota's empty weeks", () => {
       r.shifts = rotaWeek(r.week).shifts.filter((s) => s.shiftId === "over");
       r.days[3]!.areas[0]!.match.over = ["over"];
     });
-    const el = await mountUnpainted(client, {}, "rota-by-area");
+    const el = await mountUnpainted(client, {}, "rota-by-role");
     expect(message(el)).toBeTruthy();
     const r = area(el).shadowRoot!;
     await area(el).updateComplete;
@@ -1490,7 +1490,7 @@ describe("the Rota's empty weeks", () => {
       r.shifts = rotaWeek(r.week).shifts.filter((s) => s.shiftId === "unlinked");
       r.days[0]!.notInSlot = [{ shiftId: "unlinked", outsideWeek: true }];
     });
-    const el = await mountUnpainted(client, {}, "rota-by-area");
+    const el = await mountUnpainted(client, {}, "rota-by-role");
     expect(message(el)).toBeTruthy();
     await area(el).updateComplete;
     expect(
@@ -1670,7 +1670,7 @@ describe("the Rota on a phone", () => {
     el.canOpenStaffing = true;
     await vi.waitFor(() => expect(q(el, "[data-test=publish-week]")).toBeTruthy());
     await el.updateComplete;
-    expect(q(el, "rota-by-area")).toBeNull();
+    expect(q(el, "rota-by-role")).toBeNull();
     const group = q(el, "[data-test=strip]")!;
     expect(group.getAttribute("role")).toBe("group");
     expect(group.getAttribute("aria-label")).toBe("Days");
@@ -1967,13 +1967,13 @@ describe("the Rota on a phone", () => {
     const el = (await phone()) as View & { canOpenStaffing: boolean };
     el.canOpenStaffing = true;
     frames[0]!.style.width = "1280px";
-    await vi.waitFor(() => expect(q(el, "rota-by-area")).toBeTruthy());
+    await vi.waitFor(() => expect(q(el, "rota-by-role")).toBeTruthy());
     expect(q(el, "rota-day")).toBeNull();
     expect(q(el, "[data-test=strip]")).toBeNull();
     expect(title(el)).toBe("30 Nov – 6 Dec 2026");
     frames[0]!.style.width = "390px";
     await vi.waitFor(() => expect(q(el, "rota-day")).toBeTruthy());
-    expect(q(el, "rota-by-area")).toBeNull();
+    expect(q(el, "rota-by-role")).toBeNull();
   });
   describe("a swipe across the day", () => {
     afterEach(async () => {
@@ -2120,7 +2120,7 @@ describe("the Rota on a phone", () => {
       finger = fingersOn(el);
       finger("pointerdown", 1, 300);
       frame.style.width = "1280px";
-      await vi.waitFor(() => expect(q(el, "rota-by-area")).toBeTruthy());
+      await vi.waitFor(() => expect(q(el, "rota-by-role")).toBeTruthy());
       frame.style.width = "390px";
       await vi.waitFor(() => expect(day(el)).toBeTruthy());
       finger("pointerup", 1, 50, document.body);
@@ -2149,7 +2149,7 @@ describe.each(["light", "dark"] as const)("the Rota's warning colours (%s)", (th
     const el = await themed();
     const warning = barCount(el);
     expect(warning).toBe(tokenColour("--wt-color-warning"));
-    const grid = await inner(el, "rota-by-area");
+    const grid = await inner(el, "rota-by-role");
     const slot = getComputedStyle(grid.querySelector("[data-slot=empty]")!);
     expect(slot.color).toBe(warning);
     expect(slot.borderTopStyle).toBe("dashed");
@@ -2280,7 +2280,7 @@ describe.each(["light", "dark"] as const)("the Rota's card warnings (%s)", (them
     );
   };
   it("in an area, uncovered times and labour warnings are drawn in the danger colour, outside staff role in the warning colour, not needed muted", async () => {
-    const root = await themed({}, "rota-by-area");
+    const root = await themed({}, "rota-by-role");
     kinds(root, (id) => `[data-slot=${id}]`);
   });
   it("in Everyone the same words take the same colours, and a partly uncovered or over shift's card takes the area grid's warning edge", async () => {
@@ -2350,7 +2350,7 @@ describe("the sheets' foot", () => {
 });
 
 it("the area grid draws nothing until it has a week and an area", async () => {
-  const grid = document.createElement("rota-by-area") as LitElement & {
+  const grid = document.createElement("rota-by-role") as LitElement & {
     week?: RotaWeek;
   };
   document.body.append(grid);
@@ -2564,3 +2564,27 @@ describe("Copy previous week", () => {
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=week]"));
   });
 });
+
+it.each(["1280px", "390px"])(
+  "interleaves shifts with unfilled places by time in one area at %s",
+  async (width) => {
+    const week = rotaWeek();
+    const day = week.days[3]!;
+    const match = day.areas[0]!.match;
+    const slot = week.days[4]!.areas[0]!.match.slots[0]!.slot;
+    match.slots.push({
+      slot: { ...slot, businessDay: day.businessDay, startsAt: "12:00", start: 360 },
+      status: { kind: "unfilled" },
+    });
+    const el = await mount(rotaApi(async () => week).api, width);
+    Object.assign(el, { day: day.businessDay });
+    await el.updateComplete;
+    const grid = el.shadowRoot!.querySelector<LitElement>("rota-day,rota-by-role")!;
+    await grid.updateComplete;
+    const cards = grid.shadowRoot!.querySelectorAll('[data-kind="over"], [data-slot="empty"]');
+    expect(Array.from(cards, (c) => c.getAttribute("data-kind")).slice(0, 2)).toEqual([
+      "over",
+      "unfilled",
+    ]);
+  },
+);

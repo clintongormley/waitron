@@ -7,6 +7,12 @@ export const EVERYONE = "everyone";
 export type Show =
   { kind: "everyone" } | { kind: "area"; area: AreaRef; key: string; name: string };
 
+export type Layout = "person" | "role";
+
+export function layoutFor(show: Show): Layout {
+  return show.kind === "area" ? "role" : "person";
+}
+
 export function chosenShow(read: RotaWeek, asked: string | undefined): Show {
   if (asked === EVERYONE || read.areas.length === 0) return { kind: "everyone" };
   const found = read.areas.find((a) => areaKey(a.area) === asked) ?? read.areas[0]!;
@@ -23,19 +29,28 @@ export function matchesFor(read: RotaWeek, show: Show, businessDay?: string): Ar
     );
 }
 
-/** The staff roles an area draws a row for: those with a slot, or a shift of the week's own days,
- *  in that area, by role name. */
-export function rolesShown(read: RotaWeek, show: Show & { kind: "area" }): StaffRole[] {
+function roleAreas(read: RotaWeek, show: Show) {
+  const areas = new Map<string, Map<string, AreaRef>>();
+  function add(id: string, area: AreaRef) {
+    if (show.kind === "area" && areaKey(area) !== show.key) return;
+    let used = areas.get(id);
+    if (!used) areas.set(id, (used = new Map()));
+    used.set(areaKey(area), area);
+  }
+  for (const day of read.days)
+    for (const { area, match } of day.areas) {
+      for (const id of match.closedRoleIds ?? []) add(id, area);
+      for (const { slot } of match.slots) add(slot.staffRoleId, area);
+    }
   const days = new Set(read.days.map((d) => d.businessDay));
-  const used = new Set([
-    ...matchesFor(read, show).flatMap(
-      (m) => m.closedRoleIds ?? m.slots.map((s) => s.slot.staffRoleId),
-    ),
-    ...read.shifts
-      .filter((s) => s.area && areaKey(s.area) === show.key && days.has(s.businessDay))
-      .map((s) => s.staffRoleId),
-  ]);
-  return read.staffRoles.filter((r) => used.has(r.id)).sort(compareNamedLabels);
+  for (const shift of read.shifts)
+    if (shift.area && shift.staffRoleId && days.has(shift.businessDay))
+      add(shift.staffRoleId, shift.area);
+  return areas;
+}
+
+export function rolesShown(read: RotaWeek, show: Show, areas = roleAreas(read, show)): StaffRole[] {
+  return read.staffRoles.filter((r) => areas.has(r.id)).sort(compareNamedLabels);
 }
 
 type Counts = { unfilled: number; partly: number; over: number };
@@ -88,17 +103,18 @@ export type Target = {
 };
 
 /** What a count button steps through, in reading order: by day, then the grid's row, then start
- *  time. In Everyone an unfilled slot has no card, so unfilled steps through day headers. */
+ *  time. In Person an unfilled slot has no card, so unfilled steps through day headers. */
 export function attentionTargets(
   read: RotaWeek,
   show: Show,
   kind: "unfilled" | "partly" | "over",
+  layout = layoutFor(show),
 ): Target[] {
-  if (show.kind === "everyone" && kind === "unfilled")
+  if (layout === "person" && kind === "unfilled")
     return read.days
       .filter((d) => dayCounts(read, show, d.businessDay).unfilled > 0)
       .map((d) => ({ businessDay: d.businessDay, header: true }));
-  const roles = show.kind === "area" ? rolesShown(read, show) : [];
+  const roles = layout === "role" ? rolesShown(read, show) : [];
   const rolePosition = (id: string | null) => {
     const index = roles.findIndex((role) => role.id === id);
     return index === -1 ? Number.MAX_SAFE_INTEGER : index;
@@ -116,7 +132,7 @@ export function attentionTargets(
       if (kind === "over")
         for (const shiftId of match.over) {
           const shift = read.shifts.find((s) => s.shiftId === shiftId)!;
-          const row = show.kind === "area" ? rolePosition(shift.staffRoleId) : personRow(shiftId);
+          const row = layout === "role" ? rolePosition(shift.staffRoleId) : personRow(shiftId);
           found.push({ target: { ...at, shiftId }, row, start: shift.start });
         }
       else
@@ -130,8 +146,7 @@ export function attentionTargets(
           if (kind === "partly" && status.kind === "partly_uncovered")
             found.push({
               target: { ...at, slotKey: slot.key, shiftId: status.shiftId },
-              row:
-                show.kind === "area" ? rolePosition(slot.staffRoleId) : personRow(status.shiftId),
+              row: layout === "role" ? rolePosition(slot.staffRoleId) : personRow(status.shiftId),
               start: slot.start,
             });
         }
@@ -191,6 +206,7 @@ export type RotaModel = {
   hasSlots: boolean;
   shiftCount: number;
   roles: StaffRole[];
+  roleAreas: Map<string, Map<string, AreaRef>>;
   days: ReadonlyMap<string, { counts: Counts; closed: boolean }>;
 };
 
@@ -198,8 +214,8 @@ const models = new WeakMap<RotaWeek, Map<string, RotaModel>>();
 
 /** The model of `read` in `show`, kept for as long as the read is: a read is never changed once
  *  drawn, each refresh is a new one. */
-export function rotaModel(read: RotaWeek, show: Show): RotaModel {
-  const key = show.kind === "area" ? show.key : EVERYONE;
+export function rotaModel(read: RotaWeek, show: Show, layout = layoutFor(show)): RotaModel {
+  const key = layout + ":" + (show.kind === "area" ? show.key : EVERYONE);
   let byShow = models.get(read);
   if (!byShow) models.set(read, (byShow = new Map()));
   let model = byShow.get(key);
@@ -207,12 +223,15 @@ export function rotaModel(read: RotaWeek, show: Show): RotaModel {
     const counts = weekCounts(read, show);
     const slots = hasSlots(read, show);
     const shiftCount = weekShiftCount(read);
+    const areas =
+      layout === "role" ? roleAreas(read, show) : new Map<string, Map<string, AreaRef>>();
     model = {
       counts,
       summary: summaryOf(show, counts, slots, shiftCount),
       hasSlots: slots,
       shiftCount,
-      roles: show.kind === "area" ? rolesShown(read, show) : [],
+      roles: rolesShown(read, show, areas),
+      roleAreas: areas,
       days: new Map(
         read.days.map(({ businessDay }) => [
           businessDay,

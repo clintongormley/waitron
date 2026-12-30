@@ -90,7 +90,7 @@ async function mount(missing = false) {
   el.canWrite = true;
   el.open = () => undefined;
   f.append(el);
-  await vi.waitFor(() => expect(el.shadowRoot?.querySelector("rota-by-area")).toBeTruthy());
+  await vi.waitFor(() => expect(el.shadowRoot?.querySelector("rota-by-role")).toBeTruthy());
   return {
     el,
     request,
@@ -113,7 +113,7 @@ describe("planning warnings and publication", () => {
   it("opens assigned and unlinked shifts from the area view with their swap marker", async () => {
     const { el } = await mount();
     const area = el.shadowRoot!.querySelector<LitElement & { week: ReturnType<typeof rotaWeek> }>(
-      "rota-by-area",
+      "rota-by-role",
     )!;
     area.week = {
       ...area.week,
@@ -160,7 +160,7 @@ describe("planning warnings and publication", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeTruthy(),
     );
-    click(el.shadowRoot!.querySelector("rota-by-area")!.shadowRoot!, "[data-slot=empty]");
+    click(el.shadowRoot!.querySelector("rota-by-role")!.shadowRoot!, "[data-slot=empty]");
     await el.updateComplete;
     const picker = el.shadowRoot!.querySelector<
       LitElement & { week: ReturnType<typeof rotaWeek>; ruleset: unknown }
@@ -198,7 +198,7 @@ describe("planning warnings and publication", () => {
         "1 labour warning",
       ),
     );
-    const grid = el.shadowRoot!.querySelector("rota-by-area")!;
+    const grid = el.shadowRoot!.querySelector("rota-by-role")!;
     expect(grid.shadowRoot!.querySelector("[data-slot=filled]")!.textContent).toContain("9 h rest");
     expect(request).toHaveBeenCalledWith(
       "/management-api/roster/breaches?period=2026-11-30",
@@ -246,7 +246,7 @@ describe("planning warnings and publication", () => {
         "No labour rules to check against",
       ),
     );
-    click(el.shadowRoot!.querySelector("rota-by-area")!.shadowRoot!, "[data-slot=empty]");
+    click(el.shadowRoot!.querySelector("rota-by-role")!.shadowRoot!, "[data-slot=empty]");
     await el.updateComplete;
     const picker = el.shadowRoot!.querySelector<LitElement>("slot-picker")!;
     await picker.updateComplete;
@@ -370,7 +370,7 @@ it("draws a daily warning on that person's cards on that date in the area, and t
     },
   ]);
   live.invalidate([{ type: "shifts" }]);
-  const grid = () => el.shadowRoot!.querySelector("rota-by-area")!.shadowRoot!;
+  const grid = () => el.shadowRoot!.querySelector("rota-by-role")!.shadowRoot!;
   await vi.waitFor(() =>
     expect(grid().querySelector("[data-slot=filled]")!.textContent).toContain(
       "2026-12-01: 10 h planned; daily maximum 9 h",
