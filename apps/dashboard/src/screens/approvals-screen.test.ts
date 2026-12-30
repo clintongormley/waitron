@@ -402,6 +402,55 @@ describe("approvals-screen", () => {
     );
   });
 
+  it("names the first manager on matching approval and moves to the next name", async () => {
+    const api = stubApi({
+      decideSwap: vi.fn().mockRejectedValue({
+        code: "swap.not_decidable",
+        params: { decidedBy: "Jo Lee", decision: "approved" },
+      }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=approve-swap-sw1]")!);
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe(
+      fill("approvals.swap_already_approved", {
+        manager: "Jo Lee",
+        swap: fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }),
+      }),
+    );
+    expect(find(el, "#swaps-h")).toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "[data-test=absence-ab1] h3")!);
+  });
+
+  it("keeps the opposite decision by the title after the last absence goes", async () => {
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValue([]),
+      decideAbsence: vi.fn().mockRejectedValue({
+        code: "absence.not_found",
+        params: { decidedBy: "Jo Lee", decision: "rejected" },
+      }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=approve-absence-ab1]")!);
+    await flush(el);
+    expect(find(el, "#absences-h")).toBeNull();
+    const banner = el.shadowRoot!.querySelector("wt-banner")!;
+    expect(banner.tone).toBe("warning");
+    expect(banner.message).toBe(
+      fill("approvals.absence_already_declined", {
+        manager: "Jo Lee",
+        name: "Ana Ruiz",
+        days: "2–4 mar 2026",
+      }),
+    );
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "h1"));
+    banner.dispatchEvent(new CustomEvent("wt-close"));
+    await flush(el);
+    expect(find(el, "wt-banner")).toBeNull();
+  });
+
   it("files at most one decide when a button is double-clicked (single-flight)", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });

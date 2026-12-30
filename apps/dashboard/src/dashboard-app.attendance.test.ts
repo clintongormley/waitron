@@ -377,6 +377,47 @@ it("holds schedule decisions until a pending hours command finishes", async () =
   expect(api.decideAbsence).toHaveBeenCalledOnce();
 });
 
+it("keeps the first decision visible on the combined page when Absences disappears", async () => {
+  const { el } = await mount(
+    ["workforce"],
+    ["schedule.manage", "workforce.correct"],
+    "staff",
+    "/approvals",
+    [],
+    undefined,
+    requestItem,
+    {
+      listPendingAbsences: vi.fn().mockResolvedValue([
+        {
+          id: "ab1",
+          displayName: "Ana",
+          kind: "holiday",
+          startsOn: "2026-03-02",
+          endsOn: "2026-03-04",
+          preview: { remove: [], keep: [] },
+        },
+      ]),
+    },
+  );
+  const schedule = el.shadowRoot!.querySelector("dashboard-approvals-screen")!;
+  schedule.api.decideAbsence = vi.fn().mockRejectedValue({
+    code: "absence.not_found",
+    params: { decidedBy: "Jo Lee", decision: "rejected" },
+  });
+  const root = approvalScreen(el);
+  const approve = () =>
+    schedule.shadowRoot!.querySelector<HTMLElement>("[data-test=approve-absence-ab1]");
+  await expect.poll(approve).not.toBeNull();
+  approve()!.click();
+  await expect.poll(() => schedule.hidden).toBe(true);
+  const banner = root.querySelector("wt-banner")!;
+  expect(banner?.tone).toBe("warning");
+  expect(banner.message).toContain("Jo Lee");
+  expect(root.activeElement).toBe(root.querySelector("h1"));
+  banner.dispatchEvent(new CustomEvent("wt-close"));
+  await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
+});
+
 it("shows one outage across hours and absences and one empty card after both recover", async () => {
   const listPendingAbsences = vi
     .fn()

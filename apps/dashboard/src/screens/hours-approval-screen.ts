@@ -168,6 +168,7 @@ export class HoursApprovalScreen extends LitElement {
   #finishedRefusal = false;
   @state() private addressRefusal = "";
   readonly #listRefusals = new ListRefusalActions(this, "workforce-hours-approval-queue", () => {
+    this.#schedule?.dismissWarning();
     this.addressRefusal = "";
     this.#finishedRefusal = false;
     this.failedEdit = undefined;
@@ -563,6 +564,7 @@ export class HoursApprovalScreen extends LitElement {
     const editor = this.#editor;
     const disabled = this.#blocked || editor.open || !this.lookups;
     const schedule = this.#schedule;
+    const pageWarning = !this.addressRefusal && !commands.actionError && schedule?.pageWarning;
     const outage = schedule?.unreachable[0];
     const hoursFailure = panelReadFailure(
       ...["lookups", "queue"].map((slot) => {
@@ -588,7 +590,7 @@ export class HoursApprovalScreen extends LitElement {
         .personId=${this.lookups?.viewer.personId ?? ""}
         .lookups=${this.lookups}
         .queue=${this.lookups ? this.queue : null}
-        .refusalTarget=${this.addressRefusal ? "page" : this.#finishedRefusal ? "finished" : "hours"}
+        .refusalTarget=${this.addressRefusal || pageWarning ? "page" : this.#finishedRefusal ? "finished" : "hours"}
         .incompatibleTimes=${t("attendance.sequence_blocked")}
         .dashboardHours=${t("hours.tab")}
         .dashboardEmpty=${!failed && !this.failedEdit && (!schedule || schedule.empty) ? t("approvals.empty") : ""}
@@ -608,7 +610,7 @@ export class HoursApprovalScreen extends LitElement {
           @schedule-read=${() => this.requestUpdate()}
           @slotchange=${() => this.requestUpdate()}
         ></slot>
-        ${this.#listRefusals.render(this.addressRefusal || commands.actionError, t("action.close"), "row-refusal")}
+        ${this.#listRefusals.render(pageWarning || this.addressRefusal || commands.actionError, t("action.close"), "row-refusal", true, pageWarning ? "warning" : "error")}
       </workforce-hours-approval-queue>
       <div class="chooser">
         ${editor.picker({
