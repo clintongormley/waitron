@@ -1468,7 +1468,7 @@ it.each(["create", "edit"])(
 it("requires a department for an unassigned booking when two have tables", async () => {
   const { ctx, managerCookie } = await setupVenue();
   const app = mountApp(ctx);
-  await seedTable();
+  const tableId = await seedTable();
   const [roof] = await suite.db
     .insert(departments)
     .values({ name: "Roof", tradingName: "Roof" })
@@ -1490,6 +1490,11 @@ it("requires a department for an unassigned booking when two have tables", async
     });
   }
   const id = await createBooking(app, managerCookie, { tableId: null, departmentId: roof!.id });
+  const seat = await send(app, "POST", `/management-api/bookings/${id}/seat`, managerCookie, {
+    tableId,
+  });
+  expect(seat.status).toBe(400);
+  expect(await seat.json()).toEqual({ error: { code: "table.not_found", params: { tableId } } });
   const dining = (await suite.db.select().from(departments)).find((d) => d.isDefault)!;
   const edit = await send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, {
     departmentId: dining.id,

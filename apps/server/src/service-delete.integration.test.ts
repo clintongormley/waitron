@@ -547,7 +547,10 @@ async function mounted() {
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({ payments: [] }),
     });
-  return { request, book, cancel };
+  const diary = (date: string) =>
+    app.request(`/management-api/bookings?date=${date}`, { headers: { cookie } });
+  const tables = () => app.request("/management-api/tables", { headers: { cookie } });
+  return { request, book, cancel, diary, tables };
 }
 async function completeSnapshot(tx: Transaction) {
   const tables = await tx.execute<{ name: string }>(
@@ -1091,6 +1094,12 @@ it.each(["zone", "department"] as const)(
     expect(await run(completeSnapshot)).toEqual(uncollected);
     await run((tx) => handOverOrder(tx, venue.cfg, delivery));
     const http = await mounted();
+    expect(await (await http.tables()).json()).toContainEqual(
+      expect.objectContaining({
+        id: second,
+        department: { id: f.departmentId, name: expect.any(String) },
+      }),
+    );
     const booked = await http.book(second);
     expect(booked.status).toBe(201);
     const bookingId = (await booked.json()).id as string;
@@ -1246,6 +1255,19 @@ it.each(["zone", "department"] as const)(
           : booking;
       }),
     );
+    if (kind === "zone") {
+      const diary = await http.diary("2026-01-01");
+      expect(diary.status).toBe(200);
+      expect(await diary.json()).toContainEqual(
+        expect.objectContaining({
+          id: bookingId,
+          departmentId: f.departmentId,
+          tableId: null,
+          tableName: kept.label,
+          status: "cancelled",
+        }),
+      );
+    }
     expect(after.parties).toEqual(before.parties);
     expect(after.party_tables).toEqual(before.party_tables);
     expect(

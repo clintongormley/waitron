@@ -234,22 +234,29 @@ export class BookingActions {
       void this.#seat(b.id);
       return;
     }
-    if (this.tables.length === 0) {
+    const tables = this.#seatTables(b.id);
+    if (tables.length === 0) {
       this.seatingId = null;
       this.noTablesOffered = true;
       this.errorKey = "booking.table_required";
       return;
     }
     this.seatingId = b.id;
-    this.seatTableId = this.tables[0]!.id;
+    this.seatTableId = tables[0]!.id;
+  }
+
+  #seatTables(id: string) {
+    const departmentId = this.page.bookings().find((b) => b.id === id)?.departmentId;
+    return this.tables.filter((table) => table.department?.id === departmentId);
   }
 
   /** For the page to call when it has read its tables: an open picker never confirms a table no
    * longer offered. */
   keepSeatTableOffered(): void {
     if (this.seatingId === null) return;
-    if (this.tables.some((table) => table.id === this.seatTableId)) return;
-    const [first] = this.tables;
+    const tables = this.#seatTables(this.seatingId);
+    if (tables.some((table) => table.id === this.seatTableId)) return;
+    const [first] = tables;
     if (first === undefined) {
       this.seatingId = null;
       this.noTablesOffered = true;
@@ -403,7 +410,7 @@ export class BookingActions {
                 icon="menu-clock-in"
                 data-test=${`seat-${b.id}`}
                 @click=${() => this.seat(b)}
-                >${t("booking.seat")}${b.tableId === null && this.tables.length > 0 ? "…" : ""}</wt-button
+                >${t("booking.seat")}${b.tableId === null && this.#seatTables(b.id).length > 0 ? "…" : ""}</wt-button
               >
               <wt-button icon="menu-cash" @click=${() => this.openPayment(b)}
                 >${t("payment.record")}…</wt-button
@@ -452,7 +459,7 @@ export class BookingActions {
       search="auto"
       searchPlaceholder=${t("booking.combobox_search")}
       noResultsLabel=${t("booking.combobox_no_results")}
-      .options=${this.tables.map((table) => ({ value: table.id, label: table.label }))}
+      .options=${this.#seatTables(id).map((table) => ({ value: table.id, label: table.label }))}
       .value=${this.seatTableId}
       @wt-change=${(e: CustomEvent<{ value: string }>) => {
         e.stopPropagation();

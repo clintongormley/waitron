@@ -655,11 +655,16 @@ describe("bookings-screen", () => {
     const tables: DashboardTable[] = ["t-10", "t-2", "t-1"].map((id) => ({
       id,
       label: `Table ${id.slice(2)}`,
+      department: { id: "room", name: "Room" },
       zoneId: "z1",
       planTableId: null,
       createdAt: "2026-01-01",
     }));
-    const api = stubApi({ listTables: vi.fn().mockResolvedValue(tables) });
+    tables.push({ ...tables[0]!, id: "bar", label: "Bar", department: { id: "bar", name: "Bar" } });
+    const api = stubApi({
+      listTables: vi.fn().mockResolvedValue(tables),
+      listBookings: vi.fn().mockResolvedValue([{ ...BOOKINGS[0]!, departmentId: "room" }]),
+    });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     await click(el, "seat-bk-late");

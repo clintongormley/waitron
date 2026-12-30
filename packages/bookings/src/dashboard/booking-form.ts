@@ -45,6 +45,7 @@ interface BookingDraft {
   contactName: string;
   contactPhone: string;
   notes: string;
+  departmentId: string;
   tableId: string;
 }
 
@@ -98,6 +99,7 @@ export class BookingForm extends LitElement {
   @state() private contactName = "";
   @state() private contactPhone = "";
   @state() private notes = "";
+  @state() private departmentId = "";
   @state() private tableId = "";
   readonly #feedback = new FormFeedback(this);
 
@@ -122,6 +124,7 @@ export class BookingForm extends LitElement {
       contactName: this.contactName,
       contactPhone: this.contactPhone,
       notes: this.notes,
+      departmentId: this.departmentId,
       tableId: this.tableId,
     };
   }
@@ -133,6 +136,7 @@ export class BookingForm extends LitElement {
     this.contactName = value.contactName;
     this.contactPhone = value.contactPhone;
     this.notes = value.notes;
+    this.departmentId = value.departmentId;
     this.tableId = value.tableId;
   }
 
@@ -191,6 +195,7 @@ export class BookingForm extends LitElement {
         contactName: b?.contactName ?? "",
         contactPhone: b?.contactPhone ?? "",
         notes: b?.notes ?? "",
+        departmentId: b?.departmentId ?? "",
         tableId: b?.tableId ?? "",
       });
       this.#feedback.reset();
@@ -220,14 +225,15 @@ export class BookingForm extends LitElement {
       this.tableRefusal !== null &&
       typeof this.tableRefusal === "object"
     ) {
-      const table = this.shadowRoot!.querySelector("wt-combobox")!;
+      const table = this.shadowRoot!.querySelector("wt-combobox[name=table]")!;
       void this.#feedback.focus(table.shadowRoot!);
     }
   }
 
   #onFieldChange(
     event: CustomEvent<{ value: string }>,
-    field: "date" | "time" | "partySize" | "contactName" | "contactPhone" | "notes",
+    field:
+      "date" | "time" | "partySize" | "contactName" | "contactPhone" | "notes" | "departmentId",
     opening: object,
   ): void {
     event.stopPropagation();
@@ -241,6 +247,10 @@ export class BookingForm extends LitElement {
       this.#feedback.dismiss("tableId");
     }
     if (field === "partySize") this.#feedback.editNumber(field);
+    if (field === "departmentId" && this.departmentId !== event.detail.value) {
+      this.tableId = "";
+      this.#feedback.dismiss("tableId");
+    }
     this[field] = event.detail.value;
     this.#scope?.changed();
   }
@@ -263,8 +273,17 @@ export class BookingForm extends LitElement {
     return message.replace(/\{(table|layout)\}/g, (_, key: keyof typeof names) => names[key]);
   }
 
+  get #departments() {
+    const choices = new Map<string, string>();
+    for (const { department } of this.tables)
+      if (department) choices.set(department.id, department.name);
+    return choices;
+  }
+
   #ownErrors(): Partial<Record<keyof BookingDraft, string>> {
     const errors: Partial<Record<keyof BookingDraft, string>> = {};
+    if (this.#departments.size > 1 && !this.#departments.has(this.departmentId))
+      errors.departmentId = EMPTY_REQUIRED;
     if (this.date.trim() === "") errors.date = EMPTY_REQUIRED;
     if (this.time.trim() === "") errors.time = EMPTY_REQUIRED;
     if (this.contactName.trim() === "") errors.contactName = EMPTY_REQUIRED;
@@ -296,6 +315,7 @@ export class BookingForm extends LitElement {
       contactName: this.contactName,
       contactPhone: this.contactPhone.trim() === "" ? null : this.contactPhone,
       notes: this.notes.trim() === "" ? null : this.notes,
+      ...(this.#departments.size > 1 ? { departmentId: this.departmentId } : {}),
       tableId: this.tableId === "" ? null : this.tableId,
     };
 
@@ -350,6 +370,7 @@ export class BookingForm extends LitElement {
 
   override render() {
     const opening = this.#opening;
+    const departments = this.#departments;
     const save = saveActionState(this.#scope);
     const errors = this.#feedback.validation(this.#ownErrors());
     const invalid = Object.keys(errors).length > 0;
@@ -436,6 +457,21 @@ export class BookingForm extends LitElement {
             name="notes"
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "notes", opening)}
           ></wt-input>
+          ${
+            departments.size > 1
+              ? html` <wt-combobox
+                  class="field"
+                  name="department"
+                  data-test="booking-department"
+                  label=${t("booking.department")}
+                  required
+                  .options=${Array.from(departments, ([value, label]) => ({ value, label }))}
+                  .value=${this.departmentId}
+                  .error=${errors.departmentId ?? ""}
+                  @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "departmentId", opening)}
+                ></wt-combobox>`
+              : null
+          }
           <wt-combobox
             class="field"
             name="table"
@@ -447,7 +483,11 @@ export class BookingForm extends LitElement {
             noResultsLabel=${t("booking.combobox_no_results")}
             .options=${[
               { value: "", label: t("booking.table_none") },
-              ...this.tables.map((table) => ({ value: table.id, label: table.label })),
+              ...this.tables
+                .filter(
+                  (table) => departments.size < 2 || table.department?.id === this.departmentId,
+                )
+                .map((table) => ({ value: table.id, label: table.label })),
             ]}
             .value=${this.tableId}
             .error=${tableError ?? ""}

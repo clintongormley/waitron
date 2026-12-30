@@ -734,6 +734,7 @@ export async function seatBooking(
   if (tableId === null || tableId === undefined) {
     throw new AppError("booking.table_required", {});
   }
+  await bookingDepartment(tx, booking.departmentId, tableId);
   // A throw from or after `seatTable` relies on the caller's transaction to roll back what it
   // opened.
   await core.bookingAdvances.refuseLiveBookingRefund(tx, id);

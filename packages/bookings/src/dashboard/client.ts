@@ -14,7 +14,7 @@ import type {
 
 export type BookingPayment = DashboardBookingPayment;
 
-export type Booking = DashboardCustomerBooking;
+export type Booking = DashboardCustomerBooking & { departmentId?: string };
 
 /** A waiting payment as a No-show, Cancel or Refund… confirmation named it. */
 export interface ConfirmedPayment {
@@ -78,6 +78,7 @@ export interface BookingInput {
   contactName: string;
   contactPhone?: string | null;
   notes?: string | null;
+  departmentId?: string;
   tableId?: string | null;
 }
 
@@ -88,6 +89,7 @@ export interface BookingPatch {
   contactName?: string;
   contactPhone?: string | null;
   notes?: string | null;
+  departmentId?: string;
   tableId?: string | null;
 }
 
@@ -95,6 +97,7 @@ export interface DashboardTable {
   id: string;
   label: string;
   zoneId: string;
+  department?: { id: string; name: string };
   planTableId: string | null;
   createdAt: string;
 }
