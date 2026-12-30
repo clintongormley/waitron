@@ -16,7 +16,7 @@ import type { Transaction } from "@waitron/db";
 import { signedInPerson } from "@waitron/identity";
 import { AppError, stringToCents, saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
-import { correctionTargetFor } from "./correction-target.js";
+import { correctionTargetFor, standsAtCents } from "./correction-target.js";
 
 /** Refuses `sale.correction_reopen_invalid` { saleId, reopenedBillId, reason } unless the
  * correction credits the invoice whole (`not_whole`), `reopenedBillId` is an open bill whose
@@ -86,7 +86,7 @@ async function dishKeys(
  * { invoiceCorrectionId, reason } unless the correction exists (`not_found`), is open (`not_open`),
  * and (`no_advance_refund`) every refund of it that has not failed is completed and of the
  * advance's payment `billPaymentId`, and they add up, to the cent, to −`total`, whatever the
- * correction first asked for.
+ * correction first asked for. A single confirmed late refund covers only what remains on the receipt.
  * The caller must check the bill state and mark the correction filed in this transaction.
  */
 export async function authorizeAdvanceRefund(
@@ -111,6 +111,11 @@ export async function authorizeAdvanceRefund(
     .select({
       authorizedBy: refunds.authorizedBy,
       amount: refunds.appliedAmount,
+      fingerprint: refunds.fingerprint,
+      sale: refunds.saleId,
+      method: refunds.method,
+      providerStatus: refunds.providerStatus,
+      ref: refunds.providerRefundRef,
       state: refunds.state,
       advanceId: billAdvances.advanceSaleId,
     })
@@ -141,7 +146,26 @@ export async function authorizeAdvanceRefund(
       ),
     )
     .orderBy(sql`${billKeptTips}.rowid`);
-  const back = [...standing, ...kept].reduce((sum, part) => sum + part.amount, 0);
+  let back = [...standing, ...kept].reduce((sum, part) => sum + part.amount, 0);
+  const late = standing.find((r) => r.fingerprint.startsWith("late:"));
+  if (late) {
+    const covered = Math.min(back, await standsAtCents(tx, target));
+    if (
+      standing.length !== 1 ||
+      kept.length ||
+      late.method !== "card" ||
+      late.providerStatus !== "completed" ||
+      !late.ref ||
+      late.sale !== request.originalSaleId ||
+      covered !== request.gross ||
+      request.authorizedBy !== late.authorizedBy
+    )
+      throw new AppError("sale.correction_approval_invalid", {
+        invoiceCorrectionId,
+        reason: "no_advance_refund",
+      });
+    back = covered;
+  }
   const last = kept.at(-1) ?? standing.at(-1);
   if (
     last === undefined ||

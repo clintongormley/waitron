@@ -122,7 +122,7 @@ export async function approvalOfRefunds(
           one.tenderId === parent.tenderId &&
           one.submissionId === correction.submissionId &&
           one.state === "completed" &&
-          one.appliedAmount === gross &&
+          (one.appliedAmount === gross || one.fingerprint.startsWith("late:")) &&
           one.tipAmount === 0,
       )
     )

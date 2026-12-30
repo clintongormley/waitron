@@ -1,3 +1,4 @@
+import { authorizeAdvanceRefund } from "./correction-reopen.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -588,6 +589,7 @@ async function refundToward(
   appliedAmount: number,
   state: "completed" | "pending" | "failed" = "completed",
   authorizedBy: string | null = requesterId,
+  late?: "confirmed" | "unconfirmed",
 ) {
   const [refund] = await suite.db
     .insert(refunds)
@@ -611,6 +613,14 @@ async function refundToward(
       state,
       completedAt: state === "completed" ? AT : null,
       failedAt: state === "failed" ? AT : null,
+      ...(late && {
+        method: "card" as const,
+        fingerprint: "late:original",
+        provider: "sumup",
+        providerPaymentRef: "payment",
+        providerRefundRef: "returned",
+        providerStatus: late === "confirmed" ? ("completed" as const) : null,
+      }),
     })
     .returning();
   if (correctionId === null) return;
@@ -760,3 +770,44 @@ describe("an advance's correction whose money came back in parts", () => {
       );
   });
 });
+
+it.each([
+  ["confirmed", false],
+  ["confirmed", true],
+  ["unconfirmed", false],
+] as const)(
+  "limits the %s late refund to the remaining receipt, other bill %s",
+  async (late, otherBill) => {
+    const sale = input.correctsSaleId;
+    const paid = await payAdvance(sale);
+    const order = { source: "device", deviceId, nodeId, orderNumber: 2, status: "open" } as const;
+    const another = otherBill ? await seedWorkingOrder(suite.db, order) : undefined;
+    const other = await payAdvance(otherSaleId, another?.id ?? paid.workingOrderId);
+    const filed = (id: string, correctiveSaleId: string) =>
+      suite.db
+        .update(invoiceCorrections)
+        .set({ state: "filed", correctiveSaleId, endedAt: AT })
+        .where(eq(invoiceCorrections.id, id));
+    const prior = await openCorrection();
+    await filed(prior, (await apply(prior)).saleId);
+    const id = await openCorrection({ approver: requesterId, gross: 5895 });
+    await refundToward(id, paid, 6000, "completed", requesterId, late);
+    const check = (total: string, billPaymentId = paid.billPaymentId, target = sale) =>
+      withTransaction(suite.db, (tx) =>
+        authorizeAdvanceRefund(tx, { advanceCorrectionId: id, billPaymentId }, target, total),
+      );
+    const refused = approvalInvalid(id, "no_advance_refund");
+    await expect(check("-60.00")).rejects.toMatchObject(refused);
+    await expect(check("-58.94")).rejects.toMatchObject(refused);
+    await expect(check("-58.96")).rejects.toMatchObject(refused);
+    await expect(check("-58.95", other.billPaymentId)).rejects.toMatchObject(refused);
+    await expect(check("-58.95", paid.billPaymentId, otherSaleId)).rejects.toMatchObject(refused);
+    if (late === "unconfirmed") {
+      await expect(check("-58.95")).rejects.toMatchObject(refused);
+      return;
+    }
+    await expect(check("-58.95")).resolves.toEqual({ authorizedBy: requesterId });
+    await filed(id, otherSaleId);
+    await expect(check("-58.95")).rejects.toMatchObject(approvalInvalid(id, "not_open"));
+  },
+);
