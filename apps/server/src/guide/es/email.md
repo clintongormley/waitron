@@ -26,6 +26,8 @@ Después añade el tuyo en **Sistema → Correo**, donde **Usar
 autenticación** puede quedar desactivado. Puedes omitir el servidor en **Empezar un restaurante nuevo**, en desarrollo o si
 has iniciado sesión en Waitron Cloud en **Prepara tu restaurante**. Un servidor conectado a
 Cloud envía sus correos a través de Cloud mientras no tenga un servidor de correo propio.
+El aviso de que el servidor principal espera al de reserva es la excepción: sin un servidor de correo
+propio, el servidor no envía nada por sí mismo.
 Si usas tu propio servidor, al guardarlo las invitaciones y los códigos para restablecer
 contraseñas llegan a buzones reales. Consulta **Sistema → Correo** para ver cómo se envían las
 facturas. Si guardas tu propio servidor de correo, tiene prioridad. Los

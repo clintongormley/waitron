@@ -375,8 +375,8 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
           node: deps.node,
           nodeId: deps.nodeId,
           gate,
-          // Nothing runs in the background while the box waits but the re-ask, which
-          // `steppingDown` stops.
+          // Nothing runs in the background while the box waits but the re-ask and the managers'
+          // email, both stopped by `steppingDown`.
           duties: { aborts: [], closers: [] },
           close: () => leave({ kind: "stopped" }),
           restart: deps.restart,
@@ -492,7 +492,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
   deps.health.takesNoSales = true;
   const listeners = deps.listen(app, gate.isClosed);
   const dropEmail = deps.emailManagers?.(
-    () => (reply || pauseSales || steppingDown ? [] : waitingOn),
+    () => (reply?.main || pauseSales || steppingDown ? [] : waitingOn),
     abortAsk.signal,
   );
   const timeOut = () => void leave({ kind: "timed-out" });

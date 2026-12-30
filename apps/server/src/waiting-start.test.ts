@@ -2364,7 +2364,8 @@ describe("the managers' email while the main box waits for its spare", () => {
     ["no mail server", "accepted", { server: false }, 0, ["box_email.not_configured"]],
     ["a replaced box", "accepted", { chart: replaced }, 0, []],
     ["a disowned box", "accepted", { first: { ...WAIT, pauseSales: true as const } }, 0, []],
-    ["the spare answers", "accepted", { first: { ...WAIT, reply: { urls: [] } } }, 0, []],
+    ["sick", "accepted", { first: { ...WAIT, reply: { urls: [] } } }, 1, ["box_email.sent"]],
+    ["a new main", "accepted", { first: { ...WAIT, reply: { urls: [], main: "manual" } } }, 0, []],
     ["no spare", "accepted", { first: { ...WAIT, waitingOn: [] } }, 0, []],
   ] as const)("writes no row and no secret: %s", async (_name, reply, options, tries, logged) => {
     const { rig, log } = await box(reply, options as object);
@@ -2375,8 +2376,7 @@ describe("the managers' email while the main box waits for its spare", () => {
     await minutes(9);
     expect(rig.connections).toBe(0);
     await minutes(4);
-    expect(rig.messages).toHaveLength(tries);
-    expect(rows()).toEqual(before);
+    expect([rig.messages.length, rows()]).toEqual([tries, before]);
     const lines = log.mock.calls.filter(([, event]) => event.startsWith("box_email"));
     expect(lines.map(([, event]) => event)).toEqual(logged);
     expect(JSON.stringify(lines)).not.toMatch(/hunter2|secret-smtp|m@/);
