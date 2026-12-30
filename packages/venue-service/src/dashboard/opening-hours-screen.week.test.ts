@@ -641,7 +641,7 @@ describe("from the Week to the Month, the Year and the day box", () => {
   });
 });
 
-describe("Open this week from the day box", () => {
+describe("Month and Year, including Open this week from the day box", () => {
   it("keeps the Year season key wrapped on phones", async () => {
     await toPhone();
     const el = await mountView("/opening-hours/view/year/year/2026");

@@ -398,13 +398,14 @@ it("keeps every season and Add on one scrolling phone row starting at the curren
     }
     expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
     row.scrollLeft = row.scrollWidth;
+    await expect.poll(() => row.dataset.overflow).toBe("start");
     expect(add.getBoundingClientRect().right).toBeLessThanOrEqual(
-      row.getBoundingClientRect().right + 1,
+      el.getBoundingClientRect().right + 1,
     );
     el.requestUpdate();
     await el.updateComplete;
     expect(add.getBoundingClientRect().right).toBeLessThanOrEqual(
-      row.getBoundingClientRect().right + 1,
+      el.getBoundingClientRect().right + 1,
     );
     row.scrollLeft = 0;
     setHelpMode(true);

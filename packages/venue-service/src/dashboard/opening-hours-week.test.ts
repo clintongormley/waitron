@@ -209,6 +209,7 @@ describe("Opening hours week", () => {
 
   it("keeps the complete breakfast time visible on a desktop bar", async () => {
     const el = await mount({ date: "2026-12-07", departmentId: "rest" });
+    el.style.width = "1600px";
     await document.fonts.ready;
     const trackElement = track(el, "2026-12-07", "rest");
     const range = "08:00–11:00";
@@ -223,6 +224,9 @@ describe("Opening hours week", () => {
     const clock = document.createRange();
     clock.setStart(node!, start);
     clock.setEnd(node!, start + range.length);
+    expect(clock.getBoundingClientRect().top).toBeLessThan(
+      bar.querySelector(".text")!.getBoundingClientRect().bottom,
+    );
     expect(clock.getBoundingClientRect().right).toBeLessThanOrEqual(
       bar.getBoundingClientRect().right,
     );
@@ -1200,7 +1204,7 @@ it.each([1280, 390])(
   },
 );
 
-it.each([870, 1030, 1200])("shows whole Lunch and Dinner labels at %i px", async (width) => {
+it.each([870, 1030, 1200, 1600])("shows whole Lunch and Dinner labels at %i px", async (width) => {
   const el = await mount({ date: "2026-12-07", departmentId: "rest" });
   el.style.width = width + "px";
   await document.fonts.ready;
@@ -1217,6 +1221,7 @@ it.each([870, 1030, 1200])("shows whole Lunch and Dinner labels at %i px", async
     const visible =
       time.checkVisibility() &&
       time.getBoundingClientRect().top < label.parentElement!.getBoundingClientRect().bottom;
+    if (width === 1600) expect(visible).toBe(true);
     if (width <= 1030) expect(visible).toBe(false);
     if (visible)
       expect(time.getBoundingClientRect().right).toBeLessThanOrEqual(

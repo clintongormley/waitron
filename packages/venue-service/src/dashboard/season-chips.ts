@@ -38,6 +38,7 @@ export class SeasonChips extends LitElement {
         display: contents;
       }
       .phone .items {
+        flex: none;
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
