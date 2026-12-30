@@ -1,16 +1,18 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import * as packs from "@waitron/country-packs";
-import { CORE_MIGRATIONS, newId } from "@waitron/db";
+import { CORE_MIGRATIONS, newId, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { persons } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { routed } from "../test/contracts.js";
-import { seedEmployment } from "../test/fixtures.js";
+import { seedEmployment, seedFixtureVenue, seedPerson } from "../test/fixtures.js";
 import { applyFrom, inForce, nextAfter } from "./dated-changes.js";
 import { WORKFORCE_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
-import { profileFigures } from "./rule-profiles.js";
+import { createRuleProfile, profileFigures, saveRuleProfile } from "./rule-profiles.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
+import { ruleProfileVersions } from "./schema/work-rules.js";
 
 it("takes the displayed rules and keeps the other figures by value", () => {
   const stored = structuredClone(NEUTRAL_WORK_RULES.profileStart);
@@ -300,4 +302,49 @@ it("refuses a version from another profile, a moved date and unordered dates", a
     expect(await refusal.json()).toMatchObject({ error: { code: "work_rules.invalid" } });
   }
   expect((await read()).profiles).toEqual(profiles);
+});
+
+it("names whoever changed a version's figures, and keeps who typed the versions sent back", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(new Date("2026-12-30T14:00:00Z"));
+  await seedFixtureVenue(suite.db);
+  const [ana, bob] = [await seedPerson(suite.db, "Ana"), await seedPerson(suite.db, "Bob")];
+  const { id } = await withTransaction(suite.db, (tx) =>
+    createRuleProfile(tx, ana, { name: "Floor", figures }),
+  );
+  const stored = () =>
+    suite.db
+      .select({
+        id: ruleProfileVersions.id,
+        startsOn: ruleProfileVersions.startsOn,
+        figures: ruleProfileVersions.figures,
+        by: persons.displayName,
+        at: ruleProfileVersions.createdAt,
+      })
+      .from(ruleProfileVersions)
+      .innerJoin(persons, eq(ruleProfileVersions.createdByPersonId, persons.id))
+      .orderBy(ruleProfileVersions.startsOn);
+  const save = (by: string, revision: number, versions: unknown[]) =>
+    withTransaction(suite.db, (tx) =>
+      saveRuleProfile(tx, by, id, { revision, name: "Floor", versions }),
+    );
+  await save(ana, 1, [...(await stored()), { id: null, startsOn: "2027-02-01", figures }]);
+  const [first, second] = await stored();
+  const reversed = (value: object) => Object.fromEntries(Object.entries(value).reverse());
+  const sameFirst = {
+    ...first,
+    figures: reversed({ ...first!.figures, split: reversed(first!.figures.split) }),
+  };
+
+  vi.setSystemTime(new Date("2026-12-30T14:01:00Z"));
+  await save(bob, 2, [sameFirst, second]);
+  expect(await stored()).toEqual([first, second]);
+
+  const split = { ...second!.figures.split, minPartMinutes: 1 };
+  await save(bob, 3, [sameFirst, { ...second, figures: { ...second!.figures, split } }]);
+  expect((await stored()).map(({ by, at }) => ({ by, at }))).toEqual([
+    { by: "Ana", at: "2026-12-30T14:00:00.000Z" },
+    { by: "Bob", at: "2026-12-30T14:01:00.000Z" },
+  ]);
 });

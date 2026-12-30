@@ -1,5 +1,12 @@
+import { isDeepStrictEqual } from "node:util";
 import { eq } from "drizzle-orm";
-import { foldForUniqueness, readSettings, readVenueClock, type Transaction } from "@waitron/db";
+import {
+  foldForUniqueness,
+  nowIso,
+  readSettings,
+  readVenueClock,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { readCountryWork, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
@@ -151,7 +158,11 @@ export async function saveRuleProfile(
     if (existing) {
       if (existing.startsOn !== startsOn) invalid("startsOn");
       const figures = profileFigures(existing.figures, change.figures);
-      await tx.update(versions).set({ figures }).where(eq(versions.id, existing.id));
+      if (!isDeepStrictEqual(figures, existing.figures))
+        await tx
+          .update(versions)
+          .set({ figures, createdByPersonId: personId, createdAt: nowIso() })
+          .where(eq(versions.id, existing.id));
     } else {
       if (change.id !== null || saved.some((row) => kept.has(row.id) && row.startsOn === startsOn))
         invalid("versions");

@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from "node:util";
 import { asc, eq, inArray, ne } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { nowIso, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import { type Dated, inForce, nextAfter } from "./dated-changes.js";
@@ -240,6 +241,7 @@ export async function savePersonContracts(
     if (!drafts.some(({ id }) => id === contract.id))
       await tx.delete(employments).where(eq(employments.id, contract.id));
   }
+  const storedTerms = byId(stored.flatMap(({ terms }) => terms));
   for (const { id, startDate, endDate, terms } of drafts) {
     const now = inForce(terms, today) ?? terms[0]!;
     const values = {
@@ -260,11 +262,10 @@ export async function savePersonContracts(
       employmentId = added!.id;
     }
     for (const { id: termsId, ...row } of terms) {
-      if (termsId) await tx.update(employmentTerms).set(row).where(eq(employmentTerms.id, termsId));
-      else
-        await tx
-          .insert(employmentTerms)
-          .values({ ...row, employmentId, createdByPersonId: managerId });
+      const recorded = { ...row, createdByPersonId: managerId, createdAt: nowIso() };
+      if (!termsId) await tx.insert(employmentTerms).values({ ...recorded, employmentId });
+      else if (!isDeepStrictEqual({ id: termsId, ...row }, storedTerms.get(termsId)))
+        await tx.update(employmentTerms).set(recorded).where(eq(employmentTerms.id, termsId));
     }
   }
   const revision = current + 1;

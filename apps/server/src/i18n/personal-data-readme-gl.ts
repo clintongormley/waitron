@@ -36,7 +36,7 @@ export const galicianReadme: ReadmeWords = {
       sentTo: [
         "Un responsable ou administrador pode descargar unha exportación da configuración cos teus contratos de traballo, mesmo despois de que deixes de traballar no local.",
       ],
-      kept: ["O servidor non elimina os contratos de traballo."],
+      kept: ["Só se pode eliminar un contrato de traballo antes de que comece."],
     },
     "rota.json": {
       holds:

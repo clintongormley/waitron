@@ -5,8 +5,8 @@ import { persons } from "@waitron/identity";
 
 /**
  * The labour relationship, separate from `persons` because a contract can end and another begin for
- * the same person. An employment ends by setting `end_date`, never by deleting the row; nothing in
- * the database refuses the delete, so that rule is the callers'.
+ * the same person. An employment that has started ends by setting `end_date`, never by deleting the
+ * row; nothing in the database refuses the delete, so that rule is the callers'.
  */
 export const employments = table(
   "employments",

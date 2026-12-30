@@ -69,7 +69,7 @@ const catalanReadme: ReadmeWords = {
         "les dates d’inici i de fi dels teus contractes, i les seves condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i qui va registrar les condicions.",
       use: "El local fa servir els teus minuts contractats per calcular les hores addicionals.",
       sentTo: [`${CONFIG_EXPORT} els teus contractes, també després que te’n vagis.`],
-      kept: [`${KEPT_BY_NOTHING} un contracte.`],
+      kept: ["Un contracte només es pot esborrar abans de la data d’inici."],
     },
     "rota.json": {
       holds:
@@ -260,7 +260,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         sentTo: [
           "A manager or admin can download a configuration export that holds your employment contracts, including after you leave.",
         ],
-        kept: ["Nothing in the box deletes an employment contract."],
+        kept: ["An employment contract can be removed only before it starts."],
       },
       "rota.json": {
         holds:
@@ -450,7 +450,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         sentTo: [
           "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos, también después de que te vayas.",
         ],
-        kept: ["Nada en el servidor Waitron del local borra un contrato."],
+        kept: ["Un contrato solo se puede borrar antes de que empiece."],
       },
       "rota.json": {
         holds:

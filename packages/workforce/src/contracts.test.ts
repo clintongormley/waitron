@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
-import { CORE_MIGRATIONS, newId } from "@waitron/db";
+import { CORE_MIGRATIONS, newId, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { routed } from "../test/contracts.js";
-import type { ContractDraft } from "./contracts.js";
+import { seedFixtureVenue } from "../test/fixtures.js";
+import { type ContractDraft, readPersonContracts, savePersonContracts } from "./contracts.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { employments } from "./schema/employments.js";
 import { employmentTerms, ruleProfiles, ruleProfileVersions } from "./schema/work-rules.js";
@@ -440,4 +441,69 @@ it("keeps today's weekly hours where the rota and the monthly closing still read
     { minutes: 2400, type: "full_time" },
     { minutes: 300, type: "part_time" },
   ]);
+});
+
+const split = NEUTRAL_WORK_RULES.profileStart.split;
+const reversed = <T extends object>(value: T) =>
+  Object.fromEntries(Object.entries(value).reverse()) as T;
+
+/** Terms from January and from March that Ana typed at `TODAY`, saved again by Bob a minute later. */
+async function savedAgainByBob(change: (saved: ContractDraft, profileId: string) => ContractDraft) {
+  await seedFixtureVenue(suite.db);
+  const [ana, bob, carol] = [await worker("Ana"), await worker("Bob"), await worker("Carol")];
+  const { id: profileId } = await floorProfile();
+  const differences = { minRestMinutes: 600, split };
+  const rows = [terms("2026-01-01", { differences }), terms("2026-03-01", { differences })];
+  const save = (by: string, revision: number, draft: ContractDraft) =>
+    withTransaction(suite.db, (tx) =>
+      savePersonContracts(tx, by, carol, { revision, contracts: [draft] }),
+    );
+  await save(ana, 0, contract("2026-01-01", null, rows));
+  const { contracts } = await withTransaction(suite.db, (tx) => readPersonContracts(tx, carol));
+  vi.setSystemTime(new Date(`${TODAY}T14:01:00Z`));
+  await save(bob, 1, change(contracts[0]!, profileId));
+  return suite.db
+    .select({ by: persons.displayName, at: employmentTerms.createdAt })
+    .from(employmentTerms)
+    .innerJoin(persons, eq(employmentTerms.createdByPersonId, persons.id))
+    .orderBy(employmentTerms.startsOn);
+}
+const byAna = { by: "Ana", at: `${TODAY}T14:00:00.000Z` };
+const byBob = { by: "Bob", at: `${TODAY}T14:01:00.000Z` };
+
+it.each<[string, (profileId: string) => Partial<Terms>]>([
+  ["weekly hours", () => ({ minutesPerWeek: 999 })],
+  ["full or part time", () => ({ fullTime: true })],
+  ["rule profile", (profileId) => ({ profileId })],
+  ["differing rules", () => ({ differences: { minRestMinutes: 600 } })],
+  [
+    "one figure inside a differing rule",
+    () => ({ differences: { minRestMinutes: 600, split: { ...split, minPartMinutes: 1 } } }),
+  ],
+])("names whoever changed the %s of some terms, and only of those", async (_, values) => {
+  const rows = await savedAgainByBob((saved, profileId) => {
+    const [first, second] = saved.terms;
+    return { ...saved, terms: [first!, { ...second!, ...values(profileId) }] };
+  });
+  expect(rows).toEqual([byAna, byBob]);
+});
+
+it("names whoever moved a contract's start on its first terms only", async () => {
+  const rows = await savedAgainByBob((saved) => {
+    const [first, second] = saved.terms;
+    const startDate = "2026-01-15";
+    return { ...saved, startDate, terms: [{ ...first!, startsOn: startDate }, second!] };
+  });
+  expect(rows).toEqual([byBob, byAna]);
+});
+
+it("keeps who typed terms sent back with the same values in another order", async () => {
+  const rows = await savedAgainByBob((saved) => ({
+    ...saved,
+    endDate: "2027-12-31",
+    terms: saved.terms.map((row) =>
+      reversed({ ...row, differences: reversed({ ...row.differences, split: reversed(split) }) }),
+    ),
+  }));
+  expect(rows).toEqual([byAna, byAna]);
 });
