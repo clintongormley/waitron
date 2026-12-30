@@ -72,12 +72,29 @@ async function refuseUnlessConfirmed(
   return documents;
 }
 
-/** Refuses `booking.payments_changed` while any of `saleIds` is waiting. */
+async function allBeingRefunded(tx: Transaction, left: ReadonlyMap<string, Decimal>) {
+  if (!left.size) return true;
+  const pending = await tx
+    .select({ saleId: refunds.saleId, amount: refunds.appliedAmount })
+    .from(refunds)
+    .where(
+      and(
+        inArray(refunds.saleId, [...left.keys()]),
+        eq(refunds.method, "card"),
+        eq(refunds.manual, false),
+        eq(refunds.state, "pending"),
+      ),
+    );
+  return [...left].every(([id, amount]) =>
+    pending.some((row) => row.saleId === id && row.amount === decimalToCents(amount)),
+  );
+}
+
 export async function refuseWaitingAdvances(
   tx: Transaction,
   saleIds: readonly string[],
 ): Promise<void> {
-  if ((await advancesLeftWaiting(tx, saleIds)).size > 0)
+  if (!(await allBeingRefunded(tx, await advancesLeftWaiting(tx, saleIds))))
     throw new AppError("booking.payments_changed", {});
 }
 
@@ -145,8 +162,8 @@ export async function creditBookingAdvances(
   const authorizedBy = "authorizedBy" in req ? req.authorizedBy : req.personId;
   const viaOverride = "override" in req.authz && req.authz.override !== undefined;
   const { left, found } = await bookingBalance(tx, req.saleIds);
+  if (!req.payments.length && !found.length && (await allBeingRefunded(tx, left))) return [];
   const documents = await refuseUnlessConfirmed(tx, left, req.payments);
-  if (left.size === 0 && !found.length) return [];
   await requireEconomicWrite(tx, cfg, deps.admission);
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);

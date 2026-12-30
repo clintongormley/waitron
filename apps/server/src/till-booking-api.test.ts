@@ -1,4 +1,9 @@
-import { attestTenderRefund, tenderRefundIsLive } from "./tender-refund-sends.js";
+import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
+import {
+  resumeTenderRefund,
+  attestTenderRefund,
+  tenderRefundIsLive,
+} from "./tender-refund-sends.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { Hono } from "hono";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -976,6 +981,63 @@ it.each(["till", "dashboard"])(
     expect(await suite.db.select().from(refunds)).toMatchObject([{ state: "pending" }]);
     expect((await seat()).status).toBe(200);
     expect((await stored(id)).status).toBe("seated");
+  },
+);
+
+it.each(["till", "cancel", "no-show"])(
+  "frees the table on %s while the card refund waits and files its late answer once",
+  async (source) => {
+    const { id, take } = await readerBooking();
+    expect((await take()).json.outcome).toBe("received");
+    const [sale] = await suite.db.select().from(sales);
+    const saleId = sale!.id;
+    const { pressBody, press, tenderOf } = advanceBills(() => ({
+      venue,
+      offerFor: venue.offerFor,
+    }));
+    venue.card.scriptNextRefund({ made: "pending", answer: "made" });
+    expect(
+      (await press(saleId, await pressBody(saleId, "40.00", await tenderOf(saleId)))).status,
+    ).toBe(200);
+    const [row] = await suite.db.select().from(refunds);
+    expect(row!.state).toBe("pending");
+    const app = bookingDashboard(
+      bookingPaymentCredit(
+        () => venue,
+        () => venue.adminDashboard.split("=")[1]!,
+      ).services(),
+    );
+    const reply =
+      source === "till"
+        ? await cancel(id)
+        : await send(
+            app,
+            venue.adminDashboard,
+            "POST",
+            `/management-api/bookings/${id}/${source}`,
+            { payments: [] },
+          );
+    expect(reply.status, JSON.stringify(reply.json)).toBe(source === "till" ? 204 : 200);
+    expect((await stored(id)).status).toBe(source === "no-show" ? "no_show" : "cancelled");
+    const corrections = () => suite.db.select().from(sales).where(eq(sales.correctsSaleId, saleId));
+    expect(await corrections()).toEqual([]);
+    vi.spyOn(venue.card, "lookupRefund").mockResolvedValue({
+      kind: "match",
+      providerRefundRef: row!.providerRefundRef!,
+      outcome: "completed",
+      providerStatus: "succeeded",
+    });
+    const deps = {
+      ...venue,
+      admission: testTradingAdmission(),
+      refundProviderFor: async () => venue.card,
+    };
+    for (let check = 0; check < 2; check++) {
+      expect((await resumeTenderRefund(deps, row!.id, "retry")).state).toBe("completed");
+      await sweepInvoiceCorrections(deps, venue.clock.now().instant);
+    }
+    expect(await corrections()).toMatchObject([{ total: -4000 }]);
+    expect(venue.card.refundCalls).toHaveLength(1);
   },
 );
 
