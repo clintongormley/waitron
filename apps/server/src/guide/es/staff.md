@@ -115,14 +115,14 @@ permisos se suman: una persona con los roles de acceso Camarero y Contable puede
 permita cualquiera de los dos. Los roles de personal son independientes: ponen a las personas en el
 cuadrante y en las pantallas de acceso de los dispositivos, sin conceder permisos.
 
-En el móvil, abre una sección para ver sus permisos. **Necesita** indica qué permisos
-faltan en este rol. Actívalos por separado si la persona no los tiene ya en otro rol.
-
 Abre **Roles de acceso** en **Equipo** para crear un rol, por ejemplo para contabilidad. Pulsa
 **Añadir rol de acceso**, escribe un nombre, marca sus permisos y pulsa **Guardar**. Abre un rol
 existente para cambiar sus permisos. Usa **Copiar rol** para partir de sus permisos con otro nombre.
 Para quitar un rol personalizado, pulsa **Eliminar rol** y comprueba cuántas personas lo perderán
 antes de confirmar. Solo puedes cambiar o copiar roles si tienes todos sus permisos.
+
+En el móvil, abre una sección para ver sus permisos. **Necesita** indica qué permisos
+faltan en este rol. Actívalos por separado si la persona no los tiene ya en otro rol.
 
 Para comparar dos roles, haz clic en un rol guardado o en su enlace **Editar** con Ctrl
 pulsado para abrirlo en otra pestaña. En Mac, usa Cmd. Pulsa **Volver** para regresar a la lista.

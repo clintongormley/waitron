@@ -1,5 +1,6 @@
 import {
   ListRefusalActions,
+  MediaQueryController,
   rowActionTail,
   baseStyles,
   pageTitleStyles,
@@ -52,7 +53,7 @@ import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
 import { switchHintStyles, switchWithHint } from "../widgets/switch-hint.js";
 import { conjunctionList } from "../i18n/list.js";
 import { PERMISSION_NEEDS, PERMISSION_TEXT, type PermissionArea } from "../i18n/permissions.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 type Draft = { name: string; permissions: string[] };
 const same = (a: Draft, b: Draft) =>
@@ -117,14 +118,20 @@ export class AccessRolesScreen extends LitElement {
         padding: var(--wt-space-4);
         margin-block: var(--wt-space-4);
       }
-      .permission {
+      .permission,
+      .switch-label {
         position: relative;
         width: fit-content;
         max-width: 100%;
+      }
+      .permission {
         margin-block: var(--wt-space-2);
       }
       .permission.inset {
         margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
+      }
+      .inset:has(.switch-hint):has([data-help-on]) {
+        margin-block-end: calc(var(--wt-help-badge-target) / 2);
       }
       .folds {
         padding: 0;
@@ -194,12 +201,24 @@ export class AccessRolesScreen extends LitElement {
     },
   );
 
-  readonly #phone = matchMedia(DRAWER_BREAKPOINT);
-  readonly #resize = () => this.requestUpdate();
+  readonly #phone = new MediaQueryController(this, DRAWER_BREAKPOINT, () => void this.#resize());
+  readonly #openSections = new Set<PermissionArea>();
+  async #resize() {
+    const focused = this.shadowRoot?.activeElement;
+    const permission = focused?.matches("wt-switch") ? focused.getAttribute("name") : null;
+    if (permission && this.#phone.matches)
+      this.#openSections.add(PERMISSION_TEXT[permission]?.area ?? "venue");
+    this.requestUpdate();
+    if (permission) {
+      await this.updateComplete;
+      this.renderRoot
+        .querySelector<HTMLElement>(`wt-switch[name="${CSS.escape(permission)}"]`)
+        ?.focus();
+    }
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#phone.addEventListener("change", this.#resize);
     void this.#load();
   }
   override disconnectedCallback(): void {
@@ -207,7 +226,6 @@ export class AccessRolesScreen extends LitElement {
     this.#clearEditor();
     this.#addressId = null;
     this.#addressPending = false;
-    this.#phone.removeEventListener("change", this.#resize);
     super.disconnectedCallback();
   }
   /** A delete question shows its role's saved name and holder count as they were when asked; a
@@ -361,6 +379,7 @@ export class AccessRolesScreen extends LitElement {
   }
 
   #open(role: AccessRole | "new"): void {
+    this.#openSections.clear();
     this.linkUnavailable = false;
     this.pageError = "";
     this.editing = role === "new" ? "new" : structuredClone(role);
@@ -638,7 +657,14 @@ export class AccessRolesScreen extends LitElement {
     const missing = needs?.filter((key) => !this.permissions.includes(key));
     const hint = missing?.length
       ? fill("access_roles.needs", {
-          permissions: conjunctionList(missing.map((key) => t(PERMISSION_TEXT[key].label))),
+          permissions: conjunctionList(
+            missing.map((key) => {
+              const label = t(PERMISSION_TEXT[key].label);
+              return ["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"].includes(currentLocale())
+                ? `«${label}»`
+                : label;
+            }),
+          ),
         })
       : null;
     const control = html`<wt-switch
@@ -662,7 +688,7 @@ export class AccessRolesScreen extends LitElement {
           : nothing
       }`;
     return html`<div class=${needs ? "permission inset" : "permission"}>
-      ${needs ? switchWithHint(control, hint) : control}
+      ${needs ? switchWithHint(html`<div class="switch-label">${control}</div>`, hint) : control}
     </div>`;
   }
 
@@ -709,7 +735,17 @@ export class AccessRolesScreen extends LitElement {
         count: String(keys.filter((p) => this.permissions.includes(p)).length),
         total: String(keys.length),
       });
-      return html`<wt-disclosure heading=${heading} summary=${summary}>${rows}</wt-disclosure>`;
+      return html`<wt-disclosure
+        heading=${heading}
+        summary=${summary}
+        .open=${this.#openSections.has(area)}
+        @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+          if (event.detail.open) this.#openSections.add(area);
+          else this.#openSections.delete(area);
+          this.requestUpdate();
+        }}
+        >${rows}</wt-disclosure
+      >`;
     });
     return html`<div class="editor" data-test="editor">
       <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>

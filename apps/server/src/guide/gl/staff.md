@@ -69,10 +69,10 @@ Usa o contrasinal ou a clave de acceso e, se a túa conta o require, un código 
 
 Escolle os roles de acceso segundo o que precise facer cada persoa, con independencia do nome do seu posto. Os permisos súmanse. Quen teña os roles de acceso de camareiro e contable pode facer todo o que permita calquera dos dous. Os roles do persoal serven para figurar no cadro de quendas e nas pantallas de acceso dos dispositivos. Non outorgan permisos.
 
+Abre **Roles de acceso** en **Equipo** para crear un rol, por exemplo o de contable. Escolle **Engade un rol de acceso**, escribe un nome, marca os permisos e preme **Garda**. Abre un rol existente para cambiar as marcas. Usa **Copia o rol** para partir dos seus permisos cun nome novo. Para retirar un rol personalizado, escolle **Elimina o rol** e comproba cantas persoas o perderán antes de confirmar. Só podes cambiar ou copiar roles se tes todos os seus permisos.
+
 No móbil, abre unha sección para ver os permisos. **Necesita** indica que permisos
 faltan neste rol. Actívaos por separado se a persoa non os ten xa noutro rol.
-
-Abre **Roles de acceso** en **Equipo** para crear un rol, por exemplo o de contable. Escolle **Engade un rol de acceso**, escribe un nome, marca os permisos e preme **Garda**. Abre un rol existente para cambiar as marcas. Usa **Copia o rol** para partir dos seus permisos cun nome novo. Para retirar un rol personalizado, escolle **Elimina o rol** e comproba cantas persoas o perderán antes de confirmar. Só podes cambiar ou copiar roles se tes todos os seus permisos.
 
 Para comparar dous roles en paralelo, preme Ctrl e fai clic nun rol gardado ou na súa ligazón **Edita** para abrilo noutra lapela. Nun Mac, usa Cmd. Escolle **Atrás** no rol para volver á lista.
 

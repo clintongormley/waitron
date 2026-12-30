@@ -2314,8 +2314,8 @@ primitive, follow this pattern.
   label. Validate the answer in the form, as for the separate terminal confirmation.
   On the Dashboard, use `switchWithHint` and `switchHintStyles` from
   `apps/dashboard/src/widgets/switch-hint.ts` for a hint under a switch. Set the same text
-  in `description`. Pass `null` for a hidden hint and clear the description so the switch
-  keeps focus when the hint changes.
+  in `description`. Pass `null` to hide the hint while keeping the same switch and its focus.
+  Clear the description too so screen readers no longer announce the hint.
 - `wt-combobox`: the visible `<label>`'s `for` points at the inner `.trigger` button's `id`. The
   trigger also carries `aria-labelledby` (see "Accessible names").
 - `wt-colour-chooser` gives its `.trigger` the same id (`wt-colour-chooser-trigger-N` when unnamed);
