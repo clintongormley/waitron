@@ -22,5 +22,8 @@ it("uses the venue day, skips the missing hour and takes the first repeated minu
     instant: new Date("2026-10-25T00:30:00Z"),
     businessDay: "2026-10-24",
   });
+  expect((await arrival("2026-10-25", "02:30:45"))?.instant).toEqual(
+    new Date("2026-10-25T00:30:45Z"),
+  );
   expect((await arrival("2026-10-25", "05:00"))?.businessDay).toBe("2026-10-25");
 });

@@ -16,7 +16,7 @@ import { floorZones, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedBusinessDay, seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedBusinessDay, seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES } from "@waitron/bookings";
 import { jobOrigin, nodeId as brandNodeId } from "@waitron/shared";
@@ -120,6 +120,7 @@ async function post(app: Hono, path: string, cookie: string, body?: unknown): Pr
 it("rejects a skipped minute on creation and a date-only edit without a table", async () => {
   const v = await setupVenue();
   await seedBusinessDay(db, { timeZone: "Europe/Madrid" });
+  await seedZone(db, { name: "Dining room" });
   const app = mountApp(v.ctx);
   const url = "/management-api/bookings";
   const draft = {

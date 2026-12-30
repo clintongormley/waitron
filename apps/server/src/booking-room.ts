@@ -8,6 +8,7 @@ export const bookingRoom: BookingRoom = {
     if (!isLocalDate(date)) return null;
     const clock = await readVenueClock(tx);
     const [instant] = localTimeOccurrences(date, time, clock.timeZone);
+    if (time.length === 8) instant?.setUTCSeconds(Number(time.slice(6)));
     return instant ? { instant, businessDay: businessDayAt(clock, instant) } : null;
   },
 };
