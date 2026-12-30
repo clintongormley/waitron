@@ -499,6 +499,7 @@ const ADDED_TABLES = [
   "returned_sale_bills",
   "returned_refund_matches",
   "bill_reopenings",
+  "reopening_take_offs",
   "booking_advances",
   "password_reset_attempts",
   "advance_outcomes",
@@ -1108,6 +1109,8 @@ for (const locale of ["en", "es"] as const) {
         dflt_value: null,
         pk: 0,
       });
+      for (const name of ["receipt_by", "receipt_to"])
+        refundRows.columns.push({ name, type: "TEXT", notnull: 0, dflt_value: null, pk: 0 });
       refundRows.foreignKeys = [
         ...["attested_by", "requested_by", "authorized_by"].map((from) => ({
           ...refundRows.foreignKeys[0]!,

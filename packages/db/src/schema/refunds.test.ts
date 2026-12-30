@@ -11,6 +11,7 @@ import { useVenueDb } from "../testing/venue-db.js";
 import { withTransaction } from "../tenancy.js";
 import { isRefusal } from "../unique-violation.js";
 import { billPayments } from "./bill-payments.js";
+import { refunds } from "./refunds.js";
 import { sales, tenders } from "./sales.js";
 import { invoiceSeries } from "./series.js";
 
@@ -180,6 +181,55 @@ describe("settled-tender refund ledger", () => {
       .returning({ id: billPayments.id });
     return payment!.id;
   }
+
+  const sentBy = (receiptBy: "print" | "email" | null, receiptTo: string | null) =>
+    withTransaction(suite.db, async (tx) => {
+      const [row] = await tx
+        .insert(refunds)
+        .values({
+          saleId,
+          tenderId,
+          submissionId: randomUUID(),
+          fingerprint: "normalized-request",
+          appliedAmount: 500,
+          reason: "Goodwill",
+          authorizedBy: PERSON,
+          requestedBy: PERSON,
+          source: "device",
+          deviceId,
+          nodeId,
+          method: "outside_waitron",
+          state: "pending",
+          receiptBy,
+          receiptTo,
+        })
+        .returning();
+      return row!;
+    });
+
+  it("keeps how the corrected receipt goes to the guest, for good", async () => {
+    const { id } = await sentBy("email", "ana@example.com");
+    for (const change of [
+      sql`receipt_by = 'print', receipt_to = null`,
+      sql`receipt_to = 'b@c.d'`,
+    ]) {
+      const error = await captureError(() => update(id, change));
+      expect(triggerRaised(error, REFUND_CHANGE_REFUSAL)).toBe(true);
+    }
+    await update(id, sql`state = 'failed', failed_at = ${AT}`);
+    expect(await sentBy("print", null)).toMatchObject({ receiptBy: "print", receiptTo: null });
+  });
+
+  it.each([
+    ["email", null, "refunds_receipt_to_ck"],
+    ["print", "ana@example.com", "refunds_receipt_to_ck"],
+    [null, "ana@example.com", "refunds_receipt_to_ck"],
+    ["email", " ", "refunds_receipt_to_ck"],
+    ["post", null, "refunds_receipt_by_ck"],
+  ])("refuses a receipt by %s to %s", async (by, to, constraint) => {
+    const error = await captureError(() => sentBy(by as "print", to));
+    expect(checkFailed(error, constraint)).toBe(true);
+  });
 
   it("requires a bill payment or a sale and tender as the sole parent", async () => {
     const bill = { bill_payment_id: await receivedBillPayment(), provider_payment_ref: "pi_bill" };

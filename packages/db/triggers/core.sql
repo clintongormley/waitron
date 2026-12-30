@@ -576,6 +576,8 @@ BEGIN
     AND new.applied_amount IS old.applied_amount
     AND new.tip_amount IS old.tip_amount
     AND new.kept_tip_amount IS old.kept_tip_amount
+    AND new.receipt_by IS old.receipt_by
+    AND new.receipt_to IS old.receipt_to
     AND new.reason IS old.reason
     AND new.note IS old.note
     AND new.authorized_by IS old.authorized_by
@@ -1828,8 +1830,13 @@ BEGIN
     OR new.recipient_country_code IS NOT old.recipient_country_code
     OR new.recipient_identifier_type IS NOT old.recipient_identifier_type
     OR new.recipient_identifier_country_code IS NOT old.recipient_identifier_country_code
-    OR new.party_id IS NOT old.party_id
-    OR new.bill_number IS NOT old.bill_number;
+    -- A bill reopened from a table that has finished may go to another table, leaving its own first.
+    OR ((new.party_id IS NOT old.party_id OR new.bill_number IS NOT old.bill_number)
+      AND NOT (exists (
+          SELECT 1 FROM bill_reopenings WHERE working_order_id = old.id
+            AND closed_at IS NULL AND party_at_reopening IS NOT NULL)
+        AND (old.party_id IS NULL
+          OR exists (SELECT 1 FROM parties WHERE id = old.party_id AND state = 'closed'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER tenders_reject_reopened_bill
@@ -1903,6 +1910,9 @@ BEGIN
     OR new.reopened_by IS NOT old.reopened_by
     OR new.reopened_by_close IS NOT old.reopened_by_close
     OR new.authorized_by IS NOT old.authorized_by
+    OR new.approved_on_device_id IS NOT old.approved_on_device_id
+    OR new.approved_in_session_id IS NOT old.approved_in_session_id
+    OR new.party_at_reopening IS NOT old.party_at_reopening
     OR new.status_before IS NOT old.status_before
     OR new.settled_at_before IS NOT old.settled_at_before
     OR new.reopened_version_id IS NOT old.reopened_version_id

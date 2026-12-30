@@ -1665,6 +1665,9 @@ CREATE TABLE `bill_reopenings` (
 	`reopened_by` text,
 	`reopened_by_close` integer DEFAULT false NOT NULL,
 	`authorized_by` text,
+	`approved_on_device_id` text,
+	`approved_in_session_id` text,
+	`party_at_reopening` text,
 	`status_before` text NOT NULL,
 	`settled_at_before` text,
 	`reopened_version_id` text NOT NULL,
@@ -1679,6 +1682,8 @@ CREATE TABLE `bill_reopenings` (
 	FOREIGN KEY (`closed_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`reopened_version_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`corrective_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`approved_on_device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`party_at_reopening`) REFERENCES `parties`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "bill_reopenings_status_before_ck" CHECK("bill_reopenings"."status_before" in ('placed', 'settled')),
 	CONSTRAINT "bill_reopenings_closed_how_ck" CHECK("bill_reopenings"."closed_how" in ('unchanged', 'printed', 'emailed', 'day_close', 'split')),
 	CONSTRAINT "bill_reopenings_closed_ck" CHECK(("bill_reopenings"."closed_at" is null and "bill_reopenings"."closed_by" is null and "bill_reopenings"."closed_how" is null
@@ -1687,6 +1692,8 @@ CREATE TABLE `bill_reopenings` (
 	CONSTRAINT "bill_reopenings_reopener_ck" CHECK(("bill_reopenings"."reopened_by" is null) = "bill_reopenings"."reopened_by_close"
         and ("bill_reopenings"."reopened_by" is not null or ("bill_reopenings"."authorized_by" is null and "bill_reopenings"."closed_by" is null
           and coalesce("bill_reopenings"."closed_how", 'day_close') = 'day_close'))),
+	CONSTRAINT "bill_reopenings_approved_where_ck" CHECK(("bill_reopenings"."approved_on_device_id" is null) = ("bill_reopenings"."approved_in_session_id" is null)
+        and ("bill_reopenings"."approved_on_device_id" is null or "bill_reopenings"."authorized_by" is not null)),
 	CONSTRAINT "bill_reopenings_printed_lines_ck" CHECK("bill_reopenings"."printed_lines" is null
         or ("bill_reopenings"."corrective_sale_id" is not null and json_valid("bill_reopenings"."printed_lines") and json_type("bill_reopenings"."printed_lines") = 'object')),
 	CONSTRAINT "bill_reopenings_unchanged_ck" CHECK("bill_reopenings"."closed_how" <> 'unchanged' or "bill_reopenings"."corrective_sale_id" is null)
@@ -1695,6 +1702,17 @@ CREATE TABLE `bill_reopenings` (
 CREATE INDEX `bill_reopenings_working_order_idx` ON `bill_reopenings` (`working_order_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `bill_reopenings_open_bill_key` ON `bill_reopenings` (`working_order_id`) WHERE "bill_reopenings"."closed_at" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX `bill_reopenings_corrective_sale_key` ON `bill_reopenings` (`corrective_sale_id`);--> statement-breakpoint
+CREATE TABLE `reopening_take_offs` (
+	`record_id` text PRIMARY KEY NOT NULL,
+	`reopening_id` text NOT NULL,
+	`before` text NOT NULL,
+	`can_put_back` integer NOT NULL,
+	FOREIGN KEY (`record_id`) REFERENCES `adjustments`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`reopening_id`) REFERENCES `bill_reopenings`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "reopening_take_offs_before_ck" CHECK(json_valid("reopening_take_offs"."before") and json_type("reopening_take_offs"."before") = 'object')
+);
+--> statement-breakpoint
+CREATE INDEX `reopening_take_offs_reopening_idx` ON `reopening_take_offs` (`reopening_id`);--> statement-breakpoint
 CREATE TABLE `copied_bill_answers` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,
@@ -2118,6 +2136,8 @@ CREATE TABLE `refunds` (
 	`last_lookup_at` text,
 	`next_retry_at` text,
 	`drawer_opened_at` text,
+	`receipt_by` text,
+	`receipt_to` text,
 	FOREIGN KEY (`bill_payment_id`) REFERENCES `bill_payments`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`tender_id`) REFERENCES `tenders`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -2143,6 +2163,9 @@ CREATE TABLE `refunds` (
 	CONSTRAINT "refunds_failed_at_ck" CHECK(("refunds"."state" = 'failed') = ("refunds"."failed_at" is not null)),
 	CONSTRAINT "refunds_sent_ck" CHECK(typeof("refunds"."send_count") = 'integer' and "refunds"."send_count" >= 0 and ("refunds"."send_count" = 0) = ("refunds"."sent_at" is null)),
 	CONSTRAINT "refunds_provider_ck" CHECK(("refunds"."manual" in (0, 1)) and ("refunds"."method" = 'card' or "refunds"."manual" = 0) and (("refunds"."method" = 'card' and "refunds"."manual" = 0 and coalesce(length(trim("refunds"."provider")), 0) > 0 and coalesce(length(trim("refunds"."provider_payment_ref")), 0) > 0) or (("refunds"."method" <> 'card' or "refunds"."manual" = 1) and "refunds"."provider" is null and "refunds"."provider_payment_ref" is null))),
+	CONSTRAINT "refunds_receipt_by_ck" CHECK("refunds"."receipt_by" in ('print', 'email')),
+	CONSTRAINT "refunds_receipt_to_ck" CHECK(("refunds"."receipt_by" is 'email') = ("refunds"."receipt_to" is not null)
+        and ("refunds"."receipt_to" is null or length(trim("refunds"."receipt_to")) > 0)),
 	CONSTRAINT "refunds_provider_status_ck" CHECK("refunds"."provider_status" in ('pending', 'completed', 'failed')),
 	CONSTRAINT "refunds_refs_ck" CHECK(case when "refunds"."refs_before_send" is null then 1 when json_valid("refunds"."refs_before_send") then json_type("refunds"."refs_before_send") = 'array' else 0 end),
 	CONSTRAINT "refunds_attestation_ck" CHECK(("refunds"."attested_by" is null) = ("refunds"."attestation_note" is null) and ("refunds"."attested_by" is null or ("refunds"."state" <> 'pending' and length(trim("refunds"."attestation_note")) > 0)))
@@ -3958,6 +3981,8 @@ BEGIN
     AND new.applied_amount IS old.applied_amount
     AND new.tip_amount IS old.tip_amount
     AND new.kept_tip_amount IS old.kept_tip_amount
+    AND new.receipt_by IS old.receipt_by
+    AND new.receipt_to IS old.receipt_to
     AND new.reason IS old.reason
     AND new.note IS old.note
     AND new.authorized_by IS old.authorized_by
@@ -5210,8 +5235,13 @@ BEGIN
     OR new.recipient_country_code IS NOT old.recipient_country_code
     OR new.recipient_identifier_type IS NOT old.recipient_identifier_type
     OR new.recipient_identifier_country_code IS NOT old.recipient_identifier_country_code
-    OR new.party_id IS NOT old.party_id
-    OR new.bill_number IS NOT old.bill_number;
+    -- A bill reopened from a table that has finished may go to another table, leaving its own first.
+    OR ((new.party_id IS NOT old.party_id OR new.bill_number IS NOT old.bill_number)
+      AND NOT (exists (
+          SELECT 1 FROM bill_reopenings WHERE working_order_id = old.id
+            AND closed_at IS NULL AND party_at_reopening IS NOT NULL)
+        AND (old.party_id IS NULL
+          OR exists (SELECT 1 FROM parties WHERE id = old.party_id AND state = 'closed'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER tenders_reject_reopened_bill
@@ -5285,6 +5315,9 @@ BEGIN
     OR new.reopened_by IS NOT old.reopened_by
     OR new.reopened_by_close IS NOT old.reopened_by_close
     OR new.authorized_by IS NOT old.authorized_by
+    OR new.approved_on_device_id IS NOT old.approved_on_device_id
+    OR new.approved_in_session_id IS NOT old.approved_in_session_id
+    OR new.party_at_reopening IS NOT old.party_at_reopening
     OR new.status_before IS NOT old.status_before
     OR new.settled_at_before IS NOT old.settled_at_before
     OR new.reopened_version_id IS NOT old.reopened_version_id

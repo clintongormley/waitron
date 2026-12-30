@@ -45,6 +45,7 @@ export * from "./bill-advances.js";
 export * from "./advance-outcomes.js";
 export * from "./advance-places.js";
 export * from "./bill-reopenings.js";
+export * from "./reopening-take-offs.js";
 export * from "./copied-bill-answers.js";
 export * from "./returned-sale-bills.js";
 export * from "./sales.js";

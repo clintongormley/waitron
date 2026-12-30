@@ -58,6 +58,7 @@ const EXPECTED = [
   "pay_period_closures",
   "payment_refunds",
   "receipt_reprints",
+  "reopening_take_offs",
   "returned_invoice_records",
   "returned_refund_matches",
   "returned_sale_bills",

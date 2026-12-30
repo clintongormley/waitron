@@ -6,7 +6,7 @@ import { CORE_MIGRATIONS } from "../migrations.js";
 import { UNIQUE_VIOLATION } from "../sql-state.js";
 import { withTransaction } from "../tenancy.js";
 import { captureError } from "../testing/errors.js";
-import { seedNode, seedPerson, seedVenue, seedWorkingOrder } from "../testing/seed.js";
+import { seedDevice, seedNode, seedPerson, seedVenue, seedWorkingOrder } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import {
   REOPENED_BILL_CLOSE_REFUSAL,
@@ -384,6 +384,59 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
       expect(triggerRaised(error, REOPENED_BILL_DOCUMENT_REFUSAL)).toBe(true);
     });
 
+    /** A bill reopened from `before`, whose table then finishes unless `finished` is false. */
+    async function reopenedFrom(before: string | null, finished = true) {
+      const closed = await closedBill("placed", {
+        ...(before === null ? {} : { partyId: before, billNumber: 1 }),
+      });
+      const reopeningId = await reopen(closed.billId, closed.saleId, "placed", {
+        partyAtReopening: before,
+      });
+      await update(closed.billId, "status = 'open'");
+      if (before !== null && finished) await finish(before);
+      return { ...closed, reopeningId };
+    }
+
+    const finish = (partyId: string) =>
+      db.update(parties).set({ state: "closed", closedAt: LATER }).where(eq(parties.id, partyId));
+
+    it("accepts a new table and number for a reopened bill whose table has finished, once", async () => {
+      const { billId } = await reopenedFrom(await party());
+      const next = await party();
+      await update(billId, "party_id = null, bill_number = null");
+      await update(billId, `party_id = '${next}', bill_number = 4`);
+      expect(await bill(billId)).toMatchObject({ partyId: next, billNumber: 4, status: "open" });
+      const error = await captureError(() => update(billId, "party_id = null, bill_number = null"));
+      expect(triggerRaised(error, REOPENED_BILL_DOCUMENT_REFUSAL)).toBe(true);
+    });
+
+    it("refuses a new table for a reopened bill whose table is open, or that had none", async () => {
+      const next = await party();
+      for (const { billId } of [await reopenedFrom(await party(), false), await reopenedFrom(null)])
+        for (const set of [`party_id = '${next}'`, "bill_number = 7"]) {
+          const error = await captureError(() => update(billId, set));
+          expect(triggerRaised(error, REOPENED_BILL_DOCUMENT_REFUSAL)).toBe(true);
+        }
+    });
+
+    it.each(changes.filter(([column]) => column !== "bill_number"))(
+      "refuses a change of %s though the table has finished",
+      async (_c, set) => {
+        const { billId } = await reopenedFrom(await party());
+        for (const also of ["", ", party_id = null"]) {
+          const error = await captureError(() => update(billId, set + also));
+          expect(triggerRaised(error, REOPENED_BILL_DOCUMENT_REFUSAL)).toBe(true);
+        }
+      },
+    );
+
+    it("refuses a new table once the reopening is closed and the bill is still open", async () => {
+      const { billId, reopeningId } = await reopenedFrom(await party());
+      await closeReopening(reopeningId);
+      const error = await captureError(() => update(billId, "party_id = null"));
+      expect(triggerRaised(error, REOPENED_BILL_DOCUMENT_REFUSAL)).toBe(true);
+    });
+
     it("accepts a change of party and bill number once the bill is back at placed", async () => {
       const { billId, reopeningId } = await reopenedBill("placed", {
         partyId: await party(),
@@ -597,6 +650,48 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
       expect((await reopening(reopeningId)).printedLines).toEqual(printedLines);
       const second = await captureError(() => write({ printedLines: { version: 2 } }));
       expect(triggerRaised(second, REOPENING_CHANGE_REFUSAL)).toBe(true);
+    });
+
+    it("keeps where its approver's PIN was typed and the party it was reopened from", async () => {
+      const { deviceId } = await seedDevice(db);
+      const partyId = (await db.insert(parties).values({ openedBy: PERSON }).returning())[0]!.id;
+      const { billId, saleId } = await closedBill("placed", { partyId });
+      const kept = {
+        authorizedBy: PERSON,
+        approvedOnDeviceId: deviceId,
+        approvedInSessionId: "session-1",
+        partyAtReopening: partyId,
+      };
+      const id = await reopen(billId, saleId, "placed", kept);
+      const [row] = await db.select().from(billReopenings).where(eq(billReopenings.id, id));
+      expect(row).toMatchObject(kept);
+      for (const column of [
+        "approved_on_device_id",
+        "approved_in_session_id",
+        "party_at_reopening",
+      ]) {
+        const error = await captureError(() =>
+          db.run(sql`update bill_reopenings set ${sql.raw(column)} = null where id = ${id}`),
+        );
+        expect(triggerRaised(error, REOPENING_CHANGE_REFUSAL), column).toBe(true);
+      }
+    });
+
+    it.each([
+      ["a device with no session", { authorizedBy: PERSON, approvedInSessionId: null }],
+      ["a session with no device", { authorizedBy: PERSON, approvedOnDeviceId: null }],
+      ["a place with no approver", { authorizedBy: null }],
+    ])("refuses %s for the approver's PIN", async (_c, other) => {
+      const { deviceId } = await seedDevice(db);
+      const { billId, saleId } = await closedBill("placed");
+      const error = await captureError(() =>
+        reopen(billId, saleId, "placed", {
+          approvedOnDeviceId: deviceId,
+          approvedInSessionId: "session-1",
+          ...other,
+        }),
+      );
+      expect(checkFailed(error, "bill_reopenings_approved_where_ck")).toBe(true);
     });
 
     it("refuses a close with no way of closing", async () => {

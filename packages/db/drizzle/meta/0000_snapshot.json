@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ced78549-cb54-4222-8fc5-b7d53c97fc2b",
+  "id": "432033ab-3b99-4930-b104-0bbab758f394",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -10731,6 +10731,27 @@
           "notNull": false,
           "autoincrement": false
         },
+        "approved_on_device_id": {
+          "name": "approved_on_device_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "approved_in_session_id": {
+          "name": "approved_in_session_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "party_at_reopening": {
+          "name": "party_at_reopening",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "status_before": {
           "name": "status_before",
           "type": "text",
@@ -10890,6 +10911,32 @@
           ],
           "onDelete": "restrict",
           "onUpdate": "no action"
+        },
+        "bill_reopenings_approved_on_device_fk": {
+          "name": "bill_reopenings_approved_on_device_fk",
+          "tableFrom": "bill_reopenings",
+          "tableTo": "devices",
+          "columnsFrom": [
+            "approved_on_device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bill_reopenings_party_at_reopening_fk": {
+          "name": "bill_reopenings_party_at_reopening_fk",
+          "tableFrom": "bill_reopenings",
+          "tableTo": "parties",
+          "columnsFrom": [
+            "party_at_reopening"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10911,6 +10958,10 @@
           "name": "bill_reopenings_reopener_ck",
           "value": "(\"bill_reopenings\".\"reopened_by\" is null) = \"bill_reopenings\".\"reopened_by_close\"\n        and (\"bill_reopenings\".\"reopened_by\" is not null or (\"bill_reopenings\".\"authorized_by\" is null and \"bill_reopenings\".\"closed_by\" is null\n          and coalesce(\"bill_reopenings\".\"closed_how\", 'day_close') = 'day_close'))"
         },
+        "bill_reopenings_approved_where_ck": {
+          "name": "bill_reopenings_approved_where_ck",
+          "value": "(\"bill_reopenings\".\"approved_on_device_id\" is null) = (\"bill_reopenings\".\"approved_in_session_id\" is null)\n        and (\"bill_reopenings\".\"approved_on_device_id\" is null or \"bill_reopenings\".\"authorized_by\" is not null)"
+        },
         "bill_reopenings_printed_lines_ck": {
           "name": "bill_reopenings_printed_lines_ck",
           "value": "\"bill_reopenings\".\"printed_lines\" is null\n        or (\"bill_reopenings\".\"corrective_sale_id\" is not null and json_valid(\"bill_reopenings\".\"printed_lines\") and json_type(\"bill_reopenings\".\"printed_lines\") = 'object')"
@@ -10918,6 +10969,84 @@
         "bill_reopenings_unchanged_ck": {
           "name": "bill_reopenings_unchanged_ck",
           "value": "\"bill_reopenings\".\"closed_how\" <> 'unchanged' or \"bill_reopenings\".\"corrective_sale_id\" is null"
+        }
+      }
+    },
+    "reopening_take_offs": {
+      "name": "reopening_take_offs",
+      "columns": {
+        "record_id": {
+          "name": "record_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "reopening_id": {
+          "name": "reopening_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "before": {
+          "name": "before",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "can_put_back": {
+          "name": "can_put_back",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "reopening_take_offs_reopening_idx": {
+          "name": "reopening_take_offs_reopening_idx",
+          "columns": [
+            "reopening_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "reopening_take_offs_record_fk": {
+          "name": "reopening_take_offs_record_fk",
+          "tableFrom": "reopening_take_offs",
+          "tableTo": "adjustments",
+          "columnsFrom": [
+            "record_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "reopening_take_offs_reopening_fk": {
+          "name": "reopening_take_offs_reopening_fk",
+          "tableFrom": "reopening_take_offs",
+          "tableTo": "bill_reopenings",
+          "columnsFrom": [
+            "reopening_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "reopening_take_offs_before_ck": {
+          "name": "reopening_take_offs_before_ck",
+          "value": "json_valid(\"reopening_take_offs\".\"before\") and json_type(\"reopening_take_offs\".\"before\") = 'object'"
         }
       }
     },
@@ -13791,6 +13920,20 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "receipt_by": {
+          "name": "receipt_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "receipt_to": {
+          "name": "receipt_to",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -14018,6 +14161,14 @@
         "refunds_provider_ck": {
           "name": "refunds_provider_ck",
           "value": "(\"refunds\".\"manual\" in (0, 1)) and (\"refunds\".\"method\" = 'card' or \"refunds\".\"manual\" = 0) and ((\"refunds\".\"method\" = 'card' and \"refunds\".\"manual\" = 0 and coalesce(length(trim(\"refunds\".\"provider\")), 0) > 0 and coalesce(length(trim(\"refunds\".\"provider_payment_ref\")), 0) > 0) or ((\"refunds\".\"method\" <> 'card' or \"refunds\".\"manual\" = 1) and \"refunds\".\"provider\" is null and \"refunds\".\"provider_payment_ref\" is null))"
+        },
+        "refunds_receipt_by_ck": {
+          "name": "refunds_receipt_by_ck",
+          "value": "\"refunds\".\"receipt_by\" in ('print', 'email')"
+        },
+        "refunds_receipt_to_ck": {
+          "name": "refunds_receipt_to_ck",
+          "value": "(\"refunds\".\"receipt_by\" is 'email') = (\"refunds\".\"receipt_to\" is not null)\n        and (\"refunds\".\"receipt_to\" is null or length(trim(\"refunds\".\"receipt_to\")) > 0)"
         },
         "refunds_provider_status_ck": {
           "name": "refunds_provider_status_ck",

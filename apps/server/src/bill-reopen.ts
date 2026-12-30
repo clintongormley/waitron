@@ -173,6 +173,7 @@ async function openCheckedBill(
     statusBefore: bill.status,
     settledAtBefore: bill.settledAt,
     reopenedVersionId: await latestVersionOf(tx, standing),
+    partyAtReopening: bill.partyId,
   });
   // Two updates: the trigger reopens a bill only with every other column unchanged.
   await tx

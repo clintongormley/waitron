@@ -22,6 +22,7 @@ import { originChecks, refundSourceColumn } from "./origin.js";
 import { sales, tenders } from "./sales.js";
 
 export const refundState = enumType(["pending", "completed", "failed"]);
+const refundReceiptBy = enumType(["print", "email"]);
 const refundMethod = enumType(["cash", "card", "outside_waitron"]);
 
 export const refunds = table(
@@ -61,6 +62,9 @@ export const refunds = table(
     lastLookupAt: tsString("last_lookup_at"),
     nextRetryAt: tsString("next_retry_at"),
     drawerOpenedAt: tsString("drawer_opened_at"),
+    /** How the corrected receipt goes to the guest; null when nobody chose. */
+    receiptBy: refundReceiptBy("receipt_by"),
+    receiptTo: label("receipt_to"),
   },
   (t) => [
     foreignKey({
@@ -151,6 +155,12 @@ export const refunds = table(
     check(
       "refunds_provider_ck",
       sql`(${t.manual} in (0, 1)) and (${t.method} = 'card' or ${t.manual} = 0) and ((${t.method} = 'card' and ${t.manual} = 0 and coalesce(length(trim(${t.provider})), 0) > 0 and coalesce(length(trim(${t.providerPaymentRef})), 0) > 0) or ((${t.method} <> 'card' or ${t.manual} = 1) and ${t.provider} is null and ${t.providerPaymentRef} is null))`,
+    ),
+    check("refunds_receipt_by_ck", enumCheck(t.receiptBy)),
+    check(
+      "refunds_receipt_to_ck",
+      sql`(${t.receiptBy} is 'email') = (${t.receiptTo} is not null)
+        and (${t.receiptTo} is null or length(trim(${t.receiptTo})) > 0)`,
     ),
     check("refunds_provider_status_ck", enumCheck(t.providerStatus)),
     check(
