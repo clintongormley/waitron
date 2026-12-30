@@ -4,10 +4,14 @@ import type {
   DashboardFurtherScreen,
   DashboardModuleContext,
 } from "@waitron/dashboard-kit";
+import { registerModulePermissions } from "@waitron/identity/src/permissions.js";
+import { BOOKINGS_PERMISSIONS } from "../permissions.js";
 import { BookingApi, type AddressLookup } from "./client.js";
 import { BOOKINGS_STRINGS } from "./strings.js";
 import { customerBookingsView } from "./customer-bookings-view.js";
 import "./bookings-screen.js";
+
+registerModulePermissions(BOOKINGS_PERMISSIONS);
 
 function connected(ctx: DashboardModuleContext) {
   const api = new BookingApi(ctx.request, ctx.liveData);
@@ -50,5 +54,3 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
     },
   },
 };
-
-export { BOOKINGS_PERMISSIONS } from "../permissions.js";

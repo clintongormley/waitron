@@ -140,8 +140,7 @@ import {
   type NavGroupId,
   type VenueConnectionFailure,
 } from "@waitron/dashboard-kit";
-import { BOOKINGS_PERMISSIONS, DASHBOARD_MODULES } from "@waitron/dashboard-modules";
-import { registerModulePermissions } from "@waitron/identity/src/permissions.js";
+import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { LocaleChangeController } from "./state/locale-controller.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-theme-chooser.js";
@@ -231,7 +230,6 @@ import {
   type LoginMethod,
   type PendingLoginPreference,
 } from "./login-preference.js";
-registerModulePermissions(BOOKINGS_PERMISSIONS);
 
 /** When this tab last reloaded because its box no longer runs the venue. Such a box serves its own
  * page at every dashboard address, so a reload that comes back to the dashboard within the window
