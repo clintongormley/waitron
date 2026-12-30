@@ -34,6 +34,7 @@ export async function readSeatBooking(
 
 export function floorSeatDialog(
   seating: FloorSeating | null,
+  api: TillApi | undefined,
   tables: readonly TableState[],
   zones: readonly FloorZone[],
   confirm: (detail: SeatConfirmDetail, seating: FloorSeating) => void,
@@ -42,6 +43,7 @@ export function floorSeatDialog(
 ) {
   if (seating === null) return nothing;
   return html`<till-seat-dialog
+    .api=${api}
     .floor=${{ tables, zones }}
     .tableLabel=${seating.heading}
     .booking=${seating.booking}
