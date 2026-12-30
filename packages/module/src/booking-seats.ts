@@ -170,14 +170,15 @@ export interface BookingAdvanceServices {
   describeAdvances(tx: Transaction, saleIds: readonly string[]): Promise<DescribedAdvance[]>;
   /**
    * Credits whole each of `saleIds` still waiting, recording `outcome`, once those are exactly
-   * `payments`; refuses `booking.payments_changed` otherwise.
+   * `payments`. An empty choice can close without credit when card refunds cover the balance.
+   * Other mismatches refuse `booking.payments_changed`.
    */
   creditBookingAdvances(
     tx: Transaction,
     req: CreditBookingAdvancesRequest,
   ): Promise<CreditedAdvance[]>;
   refuseLiveBookingRefund(tx: Transaction, bookingId: string): Promise<void>;
-  /** Refuses `booking.payments_changed` while any of `saleIds` is waiting. */
+  /** Pending card refunds covering every balance can finish after the booking closes. */
   refuseWaitingAdvances(tx: Transaction, saleIds: readonly string[]): Promise<void>;
   /**
    * Gives back whole the payment `req.saleId` while it is waiting, once what is left of it is
@@ -293,7 +294,7 @@ export interface CustomerBookings {
     checkLayout: BookingTableOffLayout,
   ): Promise<void>;
   /**
-   * Only a booked party can cancel here. Without a settlement, refuse any waiting payment.
+   * Only a booked party can cancel here. Pending card refunds can finish after cancellation.
    * The caller checks permission.
    */
   cancel(
