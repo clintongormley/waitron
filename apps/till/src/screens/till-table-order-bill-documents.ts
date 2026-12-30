@@ -22,7 +22,7 @@ import { servableDishes, serveListed } from "../widgets/dish-format.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
-import type { CloseWay } from "../state/close-paid-bill.js";
+import type { ReopenedFoot } from "../widgets/order-foot.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
@@ -93,7 +93,7 @@ export class TableOrderBillDocuments {
     // too (`bill.last_bill`, apps/server/src/bill-close.ts).
     const closable = empty && shownBills(host.bills).length > 1;
     const rows: (TemplateResult | typeof nothing)[] = [
-      this.printOffered(shown)
+      !shown.reopened && this.printOffered(shown)
         ? billActionRow(
             "bill.print",
             (event) =>
@@ -103,7 +103,7 @@ export class TableOrderBillDocuments {
             { action: "print-bill", direct: true, disabled: host.busy || host.billPrintPending },
           )
         : nothing,
-      ...this.#closeRows(shown),
+      this.#emailRow(shown),
       invoice,
       receipt,
       this.#showsCode(shown)
@@ -272,29 +272,52 @@ export class TableOrderBillDocuments {
     </div>`;
   }
 
-  /** Email closes a reopened bill as Print the bill does, also where receipts may not print; Close,
-   * no changes closes one as it was. */
-  #closeRows(shown: PartyBill): TemplateResult[] {
+  /** The ways to close a reopened bill still to be settled, where this person may close it now. */
+  #reopenedWays(bill: PartyBill) {
     const { host } = this.options;
-    const id = shown.workingOrderId;
-    if (!reopenedUnsettled(shown) || !host.takesPayment || this.#paymentUnanswered(id)) return [];
-    const ways = host.paidBill?.buttons(id);
-    if (ways === undefined) return [];
-    const row = (way: CloseWay, key: StringKey, action: string) =>
-      billActionRow(
-        key,
-        (event) => this.options.fromMenu(event, () => void host.paidBill!.press(id, way)),
-        {
-          action,
-          direct: way !== "email",
-          disabled: host.busy || host.billPrintPending || ways.waiting,
-        },
-      );
-    const rows = ways.email ? [row("email", "bill.email", "email-bill")] : [];
-    const unsent = (this.options.draftStore?.lines.length ?? 0) > 0;
-    if ("unchanged" in ways && !unsent)
-      rows.push(row("close", "close_paid.no_changes", "close-unchanged"));
-    return rows;
+    const id = bill.workingOrderId;
+    return reopenedUnsettled(bill) && host.takesPayment && !this.#paymentUnanswered(id)
+      ? host.paidBill?.buttons(id)
+      : undefined;
+  }
+
+  /** Email closes a reopened bill as Print the bill does, also where receipts may not print. */
+  #emailRow(shown: PartyBill): TemplateResult | typeof nothing {
+    const { host } = this.options;
+    const ways = this.#reopenedWays(shown);
+    if (!ways?.email) return nothing;
+    return billActionRow(
+      "bill.email",
+      (event) =>
+        this.options.fromMenu(
+          event,
+          () => void host.paidBill!.press(shown.workingOrderId, "email"),
+        ),
+      { action: "email-bill", disabled: host.busy || host.billPrintPending || ways.waiting },
+    );
+  }
+
+  /** What closes a reopened bill still to be settled from the order's foot: Close, no changes while it
+   * is as it was last closed, else Print the bill, or `null` where receipts may not print. */
+  reopenedFoot(bill: PartyBill): ReopenedFoot | null | undefined {
+    const { host } = this.options;
+    const ways = this.#reopenedWays(bill);
+    if (ways === undefined) return undefined;
+    const workingOrderId = bill.workingOrderId;
+    const waiting = host.busy || host.billPrintPending || ways.waiting;
+    if ("unchanged" in ways)
+      return {
+        way: "close",
+        waiting,
+        onPress: () => void host.paidBill!.press(workingOrderId, "close"),
+      };
+    return this.printOffered(bill)
+      ? {
+          way: "print",
+          waiting,
+          onPress: () => this.options.dispatch("end-meal", { workingOrderId }),
+        }
+      : null;
   }
 
   /** The till reads the payments awaiting an answer of the bill on screen only. */

@@ -41,6 +41,14 @@ export interface OrderFoot {
   readonly onFinish?: () => void;
   /** The ways to close a bill with nothing left to pay, in place of Pay and Send. */
   readonly closes?: ClosingFoot | undefined;
+  /** What closes a reopened bill still to be settled, in Send's place; `null` leaves the place empty. */
+  readonly reopened?: ReopenedFoot | null | undefined;
+}
+
+export interface ReopenedFoot {
+  readonly way: "print" | "close";
+  readonly waiting: boolean;
+  onPress(): void;
 }
 
 type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & {
@@ -135,6 +143,8 @@ export const orderFootStyles = css`
   .foot-bar [data-selected-station],
   .foot-bar .send,
   .foot-bar [data-foot^="close-"],
+  .foot-bar [data-foot^="reopened-"],
+  .foot-bar[data-reopened-pay-alone] [data-foot="pay"],
   .foot-bar [data-pay-and-send],
   [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {
     flex: 1 1 auto;
@@ -198,7 +208,7 @@ export const orderFootStyles = css`
   }
 
   :is([data-table-choice], [data-counter-choice])
-    :is([data-foot="pay"], [data-foot="send"], [data-foot^="close-"]) {
+    :is([data-foot="pay"], [data-foot="send"], [data-foot^="close-"], [data-foot^="reopened-"]) {
     flex: 1 1 0;
     --wt-action-padding: 0 var(--wt-space-2);
   }
@@ -206,8 +216,9 @@ export const orderFootStyles = css`
   [data-counter-choice] [data-foot]:last-of-type {
     flex-grow: 1.3;
   }
-  /* Two lines for "Email corrected receipt" at 390 px in a font as wide as DejaVu Sans. */
-  [data-table-choice] [data-foot="close-email"] {
+  /* At 390 px: two lines for "Email corrected receipt" in a font as wide as DejaVu Sans, and one for
+     "Close, no changes" in the till's own. */
+  [data-table-choice] :is([data-foot="close-email"], [data-foot^="reopened-"]) {
     --wt-action-padding: 0 var(--wt-space-1);
   }
 
@@ -280,6 +291,21 @@ function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
   )}`;
 }
 
+function reopenedButton(
+  { way, waiting, onPress }: ReopenedFoot,
+  busy: boolean,
+  alone: boolean,
+): TemplateResult {
+  const off = busy || waiting;
+  return html`<wt-button
+    data-foot=${`reopened-${way}`}
+    variant=${alone && !off ? "primary" : "secondary"}
+    .disabled=${off}
+    @click=${() => !off && onPress()}
+    >${t(way === "print" ? "bill.print" : "close_paid.no_changes")}</wt-button
+  >`;
+}
+
 /** The order's foot: Pay with the bill's amount, and Send with the dishes it will send. The
  * screen decides what each does and whether each is drawn. */
 export function renderOrderFoot(foot: OrderFoot): TemplateResult {
@@ -329,28 +355,31 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
           @click=${run(foot.onFinish)}
           >${t("table.finish")}</wt-button
         >`
-      : foot.sendCount === null
-        ? nothing
-        : html`<wt-button
-            class="send"
-            data-foot="send"
-            data-draft-action="send-all"
-            variant=${foot.preferPay || (sendOff && !foot.sendLoading) ? "secondary" : "primary"}
-            .loading=${foot.sendLoading === true}
-            .disabled=${busy || sendOff}
-            @click=${run(foot.onSend, sendOff)}
-            >${
-              foot.preferPay || foot.sendCount === 0
-                ? t("action.send")
-                : t("table.foot_send").replace("{n}", String(foot.sendCount))
-            }</wt-button
-          >`;
+      : foot.reopened
+        ? reopenedButton(foot.reopened, busy, foot.payAmount === null)
+        : foot.reopened === null || foot.sendCount === null
+          ? nothing
+          : html`<wt-button
+              class="send"
+              data-foot="send"
+              data-draft-action="send-all"
+              variant=${foot.preferPay || (sendOff && !foot.sendLoading) ? "secondary" : "primary"}
+              .loading=${foot.sendLoading === true}
+              .disabled=${busy || sendOff}
+              @click=${run(foot.onSend, sendOff)}
+              >${
+                foot.preferPay || foot.sendCount === 0
+                  ? t("action.send")
+                  : t("table.foot_send").replace("{n}", String(foot.sendCount))
+              }</wt-button
+            >`;
   return html`<wt-foot-button-bar
     class="foot-bar"
     part="order-foot"
     data-order-foot-bar
     ?data-counter-order-foot=${foot.counter}
-    ?data-table-choice=${foot.closes ? foot.closes.print && foot.closes.email : !foot.counter && foot.payAmount !== null && foot.sendCount !== null}
+    ?data-reopened-pay-alone=${foot.reopened === null}
+    ?data-table-choice=${foot.closes ? foot.closes.print && foot.closes.email : !foot.counter && foot.payAmount !== null && send !== nothing}
     ?data-counter-choice=${foot.counter && !foot.closes && (!foot.counterRound || foot.payUnavailable) && foot.payAmount !== null && foot.sendCount !== null}
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"

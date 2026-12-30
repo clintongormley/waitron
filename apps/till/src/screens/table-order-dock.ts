@@ -105,9 +105,14 @@ export class TableOrderDock {
     const paid = paidTableFoot(this.screen, draft);
     const { paidBill, orderId } = this.screen;
     const closes = this.options.pay().closesBill(draft);
+    const reopened = this.options.pay().reopenedFoot(draft);
     const balanceAtFoot = draft !== null || this.options.pay().footPays();
     const hasFoot =
-      balanceAtFoot || paid !== undefined || closes || !!waitingFoot(this.screen, false);
+      balanceAtFoot ||
+      paid !== undefined ||
+      closes ||
+      !!reopened ||
+      !!waitingFoot(this.screen, false);
     const docked = sent || hasFoot || finishRefusal !== nothing || this.screen.servedUndoPending;
     const sendHelp = draft !== null && !this.screen.tablePayFirst && draft.lineCount > 0;
     return {
@@ -126,7 +131,9 @@ export class TableOrderDock {
                 ? html`<till-drag-bin data-draft-bin></till-drag-bin>`
                 : draft !== null && this.options.selecting()
                   ? this.options.dishes().selectionFoot(draft, this.screen.footRefusals)
-                  : this.#foot(draft, sendHelp, paid, closes)
+                  : reopened === null && !this.options.pay().footPays()
+                    ? nothing
+                    : this.#foot(draft, sendHelp, paid, closes)
         }
       `,
     };

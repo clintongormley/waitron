@@ -505,8 +505,17 @@ describe("Email and Close, no changes on a reopened bill with money left to pay 
     outstanding: "9.50",
     revision: 7,
   };
-  const row = (el: TillApp, action = "email-bill") =>
+  const menuRow = (el: TillApp, action: string) =>
     tableOrder(el).shadowRoot!.querySelector<HTMLButtonElement>(`[data-action="${action}"]`);
+  const row = (el: TillApp) => menuRow(el, "email-bill");
+  const right = (el: TillApp, way: "close" | "print") =>
+    foot(el).find((button) => button.dataset.foot === `reopened-${way}`);
+  /** Presses the foot's button once a foot that has just changed takes a press. */
+  const pressRight = async (el: TillApp, way: "close" | "print") => {
+    await expect.poll(() => right(el, way)?.disabled).toBe(false);
+    pastEarlyPress();
+    right(el, way)!.click();
+  };
   const issued = (el: TillApp) =>
     text(tableOrder(el).shadowRoot!.querySelector("[data-bill-printed]"));
   const same = () => corrects({ emailAvailable: true, nothingToCorrect: true });
@@ -691,14 +700,15 @@ describe("Email and Close, no changes on a reopened bill with money left to pay 
 
   it("closes an unchanged bill once at two presses of Close, no changes, and issues nothing", async () => {
     const { el, closeReopenedBill } = await openOwing({ api: same() });
-    const close = row(el, "close-unchanged")!;
+    const close = right(el, "close")!;
+    pastEarlyPress();
     close.click();
     close.click();
     await expect.poll(() => tableOrder(el).bills[0]!.status).toBe("placed");
     expect(closeReopenedBill.mock.calls).toEqual([
       ["wo-4", { how: "unchanged", expectedRevision: 7 }, { signal: expect.any(AbortSignal) }],
     ]);
-    expect([row(el, "close-unchanged"), issued(el), redLine(el)]).toEqual([null, "", ""]);
+    expect([right(el, "close"), issued(el), redLine(el)]).toEqual([undefined, "", ""]);
   });
 
   it("says why Close, no changes was refused, and offers it no more once the bill reads changed", async () => {
@@ -708,10 +718,10 @@ describe("Email and Close, no changes on a reopened bill with money left to pay 
     vi.mocked(api.getInvoiceDeliveryOptions).mockResolvedValue(
       await due.getInvoiceDeliveryOptions(),
     );
-    row(el, "close-unchanged")!.click();
+    await pressRight(el, "close");
     await expect.poll(() => redLine(el)).toBe(codeMessage("bill.changed_since_last_close"));
     await expect.poll(() => row(el)?.disabled).toBe(false);
-    expect(row(el, "close-unchanged")).toBeNull();
+    expect(words(el)).toEqual(["Pay €9.50", "Print the bill"]);
   });
 
   it.each([
@@ -723,15 +733,115 @@ describe("Email and Close, no changes on a reopened bill with money left to pay 
       if (closes) Object.assign(box, { status: "placed", reopened: false, revision: 8 });
       throw new TypeError("Failed to fetch");
     });
-    row(el, "close-unchanged")!.click();
+    await pressRight(el, "close");
     await expect.poll(() => row(el)?.disabled).toBe(closes ? undefined : false);
     await expect.poll(() => redLine(el)).toBe(said);
     expect(closeReopenedBill).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ["phone", true],
+    ["wide till", false],
+  ])(
+    "on a %s goes from Close, no changes to Send, Print the bill and a closed bill",
+    async (_, smallScreen) => {
+      const { el, api, box, closeReopenedBill } = await openOwing({
+        smallScreen,
+        api: {
+          ...same(),
+          submitDraft: async (...[id, draft, body]: Parameters<TillApi["submitDraft"]>) => {
+            const answer = await drafts.submitDraft(id, draft, body);
+            box.revision = 9;
+            vi.mocked(api.getInvoiceDeliveryOptions).mockResolvedValue(
+              await due.getInvoiceDeliveryOptions(),
+            );
+            return answer;
+          },
+        },
+      });
+      Object.assign(api, answeredPartyAllergy(el), {
+        readCurrentOrders: vi.fn().mockResolvedValue({ ...NO_ORDERS, revision: 9 }),
+      });
+      const unlisted = () => [menuRow(el, "print-bill"), menuRow(el, "close-unchanged")];
+      expect(words(el)).toEqual(["Pay €9.50", "Close, no changes"]);
+      expect(unlisted()).toEqual([null, null]);
+
+      tableOrder(el).draftStore!.addProduct(tea, "1");
+      await expect.poll(() => words(el)[1]).toBe("Send 1");
+      expect(unlisted()).toEqual([null, null]);
+      pastEarlyPress();
+      foot(el)[1]!.click();
+      if (!smallScreen) {
+        // A wide till goes back to Tables once it has sent.
+        await expect.poll(() => tableOrder(el)).toBeNull();
+        emit(floor(el), "open-table", { tableId: "t4", seated: true });
+        await expect.poll(() => tableOrder(el)).not.toBeNull();
+      }
+      await expect.poll(() => words(el)[1]).toBe("Print the bill");
+      expect(unlisted()).toEqual([null, null]);
+      expect(row(el)).not.toBeNull();
+      expect(closeReopenedBill).not.toHaveBeenCalled();
+
+      await expect.poll(() => right(el, "print")!.disabled).toBe(false);
+      const print = right(el, "print")!;
+      pastEarlyPress();
+      print.click();
+      print.click();
+      await expect.poll(() => tableOrder(el).bills[0]!.status).toBe("placed");
+      expect(closeReopenedBill.mock.calls).toEqual([
+        ["wo-4", { how: "print", expectedRevision: 9 }, { signal: expect.any(AbortSignal) }],
+      ]);
+      await expect.poll(() => issued(el)).toBe("Bill issued");
+      expect(foot(el).map((button) => button.dataset.foot)).toEqual(["pay", "send"]);
+    },
+  );
+
+  it("ignores a second tap on Send that lands on Print the bill", async () => {
+    const { el, closeReopenedBill } = await openOwing();
+    tableOrder(el).draftStore!.addProduct(tea, "1");
+    await expect.poll(() => words(el)[1]).toBe("Send 1");
+    holdPressClock();
+    tableOrder(el).draftStore!.clear();
+    await expect.poll(() => right(el, "print")?.disabled).toBe(false);
+    right(el, "print")!.click();
+    await flush(el, 6);
+    expect(closeReopenedBill).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["changed", {}, ["Pay €9.50"]],
+    ["unchanged", { api: same() }, ["Pay €9.50", "Close, no changes"]],
+  ])(
+    "draws no dead button on a till that may not print, its bill %s",
+    async (_, setup, expected) => {
+      const { el } = await openOwing({ prints: false, ...setup });
+      expect(words(el)).toEqual(expected);
+      expect(foot(el).map((button) => button.disabled)).not.toContain(true);
+      const bar = tableOrder(el).shadowRoot!.querySelector("[data-order-foot-bar]")!;
+      const [first, last] = [foot(el)[0]!, foot(el).at(-1)!].map((b) => b.getBoundingClientRect());
+      const edges = bar.getBoundingClientRect();
+      expect(first!.left - edges.left).toBeCloseTo(edges.right - last!.right, 0);
+      expect(row(el)).not.toBeNull();
+    },
+  );
+
+  it.each([
+    ["prints", true, ["Print the bill"]],
+    ["may not print", false, []],
+  ])("leaves an overpaid bill no greyed Send on a till that %s", async (_, prints, expected) => {
+    const extra = { outstanding: "-9.50", overpaid: "9.50" };
+    const { el } = await openOwing({
+      prints,
+      bill: extra,
+      balance: { ...extra, received: "129.50", payments: [paymentOf({ applied: "129.50" })] },
+    });
+    expect(words(el)).toEqual(expected);
+    expect(row(el)).not.toBeNull();
+  });
+
   it("asks whether the table paid when Close, no changes is refused on a copied bill", async () => {
     const { el } = await openOwing({ bill: { fromCopy: true }, api: same() }, [copied]);
-    row(el, "close-unchanged")!.click();
+    await pressRight(el, "close");
     await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
     expect(redLine(el)).toBe("");
   });

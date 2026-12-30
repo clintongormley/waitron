@@ -1,4 +1,5 @@
 import { ham } from "../test/till-app-shared.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { userEvent } from "vitest/browser";
@@ -3244,6 +3245,7 @@ describe("till-app: Print the bill from Finish table's refusal", () => {
 });
 
 describe("till-app: Print the bill on a reopened bill", () => {
+  usePressClock();
   const still = { status: "open", reopened: true } as const;
   const reopened = { ...printedBill, ...still, revision: 7 };
   const CLOSED = { ...printedBill, revision: 8 };
@@ -3256,14 +3258,23 @@ describe("till-app: Print the bill on a reopened bill", () => {
       if (refusal !== undefined) throw refusal;
       return (row = CLOSED);
     });
-    const noPrinters = { printers: [], nothingToCorrect: true };
+    const changed = { printers: [], correctionDue: { fullInvoice: false } };
     const opened = await openBill({
       getPartyBills: vi.fn(async () => [row]),
       finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
       closeReopenedBill,
-      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue(noPrinters),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue(changed),
     });
     return { ...opened, closeReopenedBill, land: (now: PartyBill) => (row = now) };
+  }
+  const right = (el: TillApp) =>
+    shadow(el).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-foot="reopened-print"]');
+  /** Presses Print the bill at the order's foot. */
+  async function pressPrint(el: TillApp): Promise<void> {
+    await expect.poll(() => right(el)?.disabled).toBe(false);
+    pastEarlyPress();
+    right(el)!.click();
+    await flush(el, 6);
   }
   const sent = (revision: number) => [
     "wo-4",
@@ -3274,7 +3285,7 @@ describe("till-app: Print the bill on a reopened bill", () => {
   it("closes it with print at the revision shown, and says it is printed", async () => {
     const { el, endMeal, closeReopenedBill } = await openReopened();
 
-    await printBill(el);
+    await pressPrint(el);
 
     expect(closeReopenedBill.mock.calls).toEqual([sent(7)]);
     expect(endMeal).not.toHaveBeenCalled();
@@ -3288,7 +3299,7 @@ describe("till-app: Print the bill on a reopened bill", () => {
   ])("stops saying %s once Reopen bill is pressed", async (_, answer) => {
     const { el, land } = await openReopened(answer);
     land(CLOSED);
-    await printBill(el);
+    await pressPrint(el);
     expect(printedNotice(el) ?? banner(el)).not.toBeNull();
     api.reopenBill = vi.fn(async () => land({ ...reopened, revision: 9 })) as never;
 
@@ -3321,8 +3332,10 @@ describe("till-app: Print the bill on a reopened bill", () => {
     const read = heldAnswer<PartyBill[]>();
     vi.mocked(api.getPartyBills).mockImplementationOnce(() => read.promise);
 
-    await printBill(el);
+    await pressPrint(el);
     expect(closeReopenedBill).toHaveBeenCalledOnce();
+    expect(right(el)!.disabled).toBe(true);
+    right(el)!.click();
     await printBill(el);
     read.resolve([CLOSED]);
     await flush(el, 6);
@@ -3336,12 +3349,13 @@ describe("till-app: Print the bill on a reopened bill", () => {
     const { el, closeReopenedBill, land } = await openReopened(new TypeError("Failed to fetch"));
     land(CLOSED);
 
-    await printBill(el);
+    await pressPrint(el);
 
     expect(closeReopenedBill).toHaveBeenCalledOnce();
     expect(banner(el)!.textContent).toContain(t("meal_end.unconfirmed"));
     expect(printedNotice(el)).toBeNull();
     expect(tableOrder(el).bills).toEqual([CLOSED]);
+    expect(right(el)).toBeNull();
     await printBill(el);
     expect(closeReopenedBill).toHaveBeenCalledOnce();
   });
@@ -3351,11 +3365,11 @@ describe("till-app: Print the bill on a reopened bill", () => {
     const { el, closeReopenedBill, land } = await openReopened(stale);
     land({ ...reopened, revision: 9 });
 
-    await printBill(el);
+    await pressPrint(el);
 
     expect(banner(el)!.textContent).toContain(codeMessage("working_order.out_of_date"));
     expect(tableOrder(el).bills[0]!.revision).toBe(9);
-    await printBill(el);
+    await pressPrint(el);
     expect(closeReopenedBill.mock.calls).toEqual([sent(7), sent(9)]);
     expect(banner(el)).toBeNull();
     expect(text(printedNotice(el))).toBe(t("bill.issued"));
@@ -3365,19 +3379,25 @@ describe("till-app: Print the bill on a reopened bill", () => {
     const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" };
     const { el } = await openReopened(cause);
 
-    await printBill(el);
+    await pressPrint(el);
 
     await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
     expect(banner(el)).toBeNull();
   });
 
   it("says this device has no receipt printer, as on an ordinary bill, and leaves the bill open", async () => {
-    const { el } = await openReopened({ code: "receipt.no_printer", status: 409 });
+    const { el, land } = await openReopened({ code: "receipt.no_printer", status: 409 });
+    // Close, no changes is pressed on a bill that is as it was.
+    vi.mocked(api.getInvoiceDeliveryOptions).mockResolvedValue({
+      printers: [],
+      nothingToCorrect: true,
+    } as never);
+    land({ ...reopened, revision: 9 });
 
-    await printBill(el);
+    await pressPrint(el);
 
     expect(banner(el)!.textContent).toContain(codeMessage("meal_end.no_printer"));
-    expect(tableOrder(el).bills).toEqual([reopened]);
+    expect(tableOrder(el).bills).toEqual([{ ...reopened, revision: 9 }]);
     await tableOrder(el).paidBill!.press("wo-4", "close");
     await flush(el, 6);
     expect(banner(el)).toBeNull();
@@ -3386,7 +3406,7 @@ describe("till-app: Print the bill on a reopened bill", () => {
   it("says the invoice printer chosen is unavailable, and leaves the bill open", async () => {
     const { el } = await openReopened({ code: "invoice_delivery.printer_invalid", status: 409 });
 
-    await printBill(el);
+    await pressPrint(el);
 
     expect(banner(el)!.textContent).toContain(codeMessage("invoice_delivery.printer_invalid"));
     expect(tableOrder(el).bills).toEqual([reopened]);
@@ -3396,12 +3416,12 @@ describe("till-app: Print the bill on a reopened bill", () => {
     const { el, closeReopenedBill } = await openReopened();
     const answer = heldAnswer<PartyBill>();
     closeReopenedBill.mockImplementationOnce(() => answer.promise);
-    await printBill(el);
+    await pressPrint(el);
     emit(shell(el), "logout");
     await flush(el, 6);
     await openTable(el, ["payment.take"], "p-2");
     closeReopenedBill.mockImplementationOnce(() => new Promise(() => {}));
-    await printBill(el);
+    await pressPrint(el);
     answer.reject({ code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" });
     await flush(el, 6);
     expect(el.shadowRoot!.querySelector("till-copied-bill-dialog")).toBeNull();
@@ -3416,7 +3436,7 @@ describe("till-app: Print the bill on a reopened bill", () => {
     ]);
     const answer = heldAnswer<PartyBill>();
     closeReopenedBill.mockImplementationOnce(() => answer.promise);
-    await printBill(el);
+    await pressPrint(el);
     emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-9" });
     await flush(el, 6);
     answer.reject({ code: "receipt.no_printer", status: 409 });

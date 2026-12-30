@@ -1124,7 +1124,7 @@ export class TillTableOrderScreen extends LitElement {
       refusals: screen.#refusals,
       nameForLine: (line) => screen.#lookups.nameForLine(line),
       money: (amount) => screen.#money(amount),
-      mealEndOutcome: () => screen.#billDocuments.outcome(),
+      documents: () => screen.#billDocuments,
       discountFoot: () => {
         const discounts = screen.#discounts();
         const menuNames = new Map(
