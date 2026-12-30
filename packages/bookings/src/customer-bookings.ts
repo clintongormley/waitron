@@ -17,6 +17,12 @@ const oneOf = (ids: readonly string[]) =>
 
 export const BOOKINGS_CUSTOMERS: CustomerBookings = {
   linkSeatedBooking,
+  async unlinkSeatedBooking(tx, id, tabId) {
+    await tx
+      .update(bookings)
+      .set({ status: "booked", tableId: null, tabId: null })
+      .where(and(eq(bookings.id, id), eq(bookings.status, "seated"), eq(bookings.tabId, tabId)));
+  },
   async read(tx, orderIds) {
     return bookingsWhere(tx, inArray(bookings.tabId, [...orderIds]));
   },

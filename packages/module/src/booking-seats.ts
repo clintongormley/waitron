@@ -247,6 +247,7 @@ export interface CustomerBooking {
 export type CustomerBookingPayment = DescribedAdvance;
 
 export interface CustomerBookings {
+  unlinkSeatedBooking(tx: Transaction, id: string, tabId: string): Promise<void>;
   linkSeatedBooking(tx: Transaction, id: string, tableId: string, tabId: string): Promise<void>;
   /**
    * The bookings whose guests were seated on exactly these orders, the earliest first. It checks no

@@ -159,10 +159,12 @@ export async function assignBookingPayments(
       await refusePendingPartPayment(tx, [workingOrderId], "any");
       await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
       await assertPaymentAllergyAnswered(tx, workingOrderId, partyId);
-      if (booking.status === "booked") {
+      const movingSeat = booking.status === "seated" && booking.tabId === source?.orderId;
+      if (booking.status === "booked" || movingSeat) {
         const [tableId] = await memberTables(tx, partyId);
         const ids = family.map(({ id }) => id);
-        if (tableId && !(await seat.read(tx, ids)).length) {
+        if (tableId && !(await seat.read(tx, ids)).some((row) => row.id !== bookingId)) {
+          if (movingSeat) await seat.unlinkSeatedBooking(tx, bookingId, source.orderId);
           await seat.linkSeatedBooking(tx, bookingId, tableId, workingOrderId);
           const party = await tx
             .select({ name: parties.name, revision: parties.revision })

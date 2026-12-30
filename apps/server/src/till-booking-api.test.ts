@@ -966,6 +966,11 @@ it.each(moveCases)(
       ).toBe(true);
       return;
     }
+    const at = ({ tableId, tabId }: typeof source) => ({
+      status: "seated" as const,
+      tableId,
+      tabId,
+    });
     if (state === "unanswered source" || state === "unanswered target") {
       const workingOrderId = state === "unanswered source" ? sourceId : target.tabId;
       await suite.db
@@ -1010,6 +1015,7 @@ it.each(moveCases)(
     try {
       expect(await move()).toEqual(refused(409, "advance.not_waiting", { advanceSaleId: ids[1] }));
       expect(links()).toEqual(original);
+      expect(await stored(id)).toMatchObject(at(source));
       expect(
         await suite.db
           .select()
@@ -1027,6 +1033,10 @@ it.each(moveCases)(
     const result = { status: 200, json: { workingOrderId: target.tabId } };
     expect(await move()).toEqual(result);
     expect(await move()).toEqual(result);
+    expect(await stored(id)).toMatchObject(at(target));
+    expect((await read(id)).json.booking).toMatchObject({ tableId: target.tableId });
+    const party = await suite.db.select().from(parties).where(eq(parties.id, target.partyId)).get();
+    expect(party?.name).toBe("Marta Ruiz");
     expect(await guest(sourceId)).toMatchObject({ paid: "0.00", owed: "18.00" });
     expect(await guest(target.tabId)).toMatchObject({ paid: "11.00", owed: "7.00" });
     expect(await suite.db.select().from(invoiceSeries)).toEqual(numbers);
@@ -1058,12 +1068,16 @@ it.each(moveCases)(
     const undone = links();
     expect(await move()).toEqual(result);
     expect(links()).toEqual(undone);
+    const host = await book({ bookingDate: venueToday(), ...at(target) });
+    expect(await stored(id)).toMatchObject(at(source));
     expect(
       await move({
         submissionId: randomUUID(),
         expectedPartyRevision: await partyRevisionOf(venue, target.tabId),
       }),
     ).toEqual(result);
+    expect(await stored(host)).toMatchObject(at(target));
+    expect(await stored(id)).toMatchObject(at(source));
     expect((await cashPayment(venue, venue.cookie, sourceId, "18.00")).status).toBe(200);
     expect((await stored(id)).status).toBe("seated");
     expect((await cashPayment(venue, venue.cookie, target.tabId, "7.00")).status).toBe(200);
