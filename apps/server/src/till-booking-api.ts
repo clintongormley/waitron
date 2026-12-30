@@ -61,6 +61,7 @@ import { run, runBodyIds } from "./till-api-errors.js";
 import { recheckFireSession } from "./till-order-commands.js";
 import { overridePinAttempts, parseOverrideField } from "./till-request-fields.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { checkZones } from "./zone-access.js";
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
@@ -108,7 +109,6 @@ export function mountTillBookingApi(
 ): void {
   const core = bookingAdvanceServices(deps.cfg, { ...deps, log });
 
-  /** The booking `id`, refused at a table outside the device's zones, and what reads and writes it. */
   async function found(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1],
@@ -129,6 +129,13 @@ export function mountTillBookingApi(
         if (!(error instanceof AppError && error.code === "service_zone.not_allowed")) throw error;
         throw new AppError("booking.not_found", { bookingId: id });
       }
+    } else {
+      const { departmentId } = await VENUE_SERVICE.readProfileZones(
+        tx,
+        session.device.deviceProfileId,
+      );
+      if (departmentId !== null && departmentId !== booking.departmentId)
+        throw new AppError("booking.not_found", { bookingId: id });
     }
     return { seat, booking };
   }

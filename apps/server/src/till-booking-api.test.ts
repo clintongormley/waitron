@@ -31,6 +31,7 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { BOOKINGS_ROUTES, bookings } from "@waitron/bookings";
 import { seedBusinessDay, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import {
+  departments,
   advanceOutcomes,
   invoiceCorrectionRefunds,
   refunds,
@@ -260,6 +261,27 @@ it("stops taking PINs after too many wrong ones", async () => {
   const right = await send(app, venue.cookie, "PATCH", path, { partySize: 6, ...approve() });
   expect(right.json.code).toBe("pin.throttled");
   expect(await stored(id)).toMatchObject({ partySize: 4, status: "booked" });
+});
+
+it("hides another department's booking without a table on every till route", async () => {
+  const [other] = await suite.db
+    .insert(departments)
+    .values({ name: "Roof", tradingName: "Roof" })
+    .returning();
+  const { id, take } = await readerBooking({ departmentId: other!.id, tableId: null });
+  await onlyCounter(venue);
+  const missing = refused(404, "booking.not_found", { bookingId: id });
+  const near = await table("Counter", venue.counterZone);
+  expect(await read(id)).toEqual(missing);
+  expect(await read(`${id}/also-booked?tableId=${near}&date=${day}`)).toEqual(missing);
+  expect(await change(id, { partySize: 6, ...approve() })).toEqual(missing);
+  expect(await send(venue.app, venue.cookie, "POST", `/api/bookings/${id}/assign`, {})).toEqual(
+    missing,
+  );
+  expect(await take()).toEqual(missing);
+  expect(await cancel(id)).toEqual(missing);
+  expect(await stored(id)).toMatchObject({ status: "booked", partySize: 4 });
+  expect(venue.card.collectCalls).toEqual([]);
 });
 
 it("refuses a table outside the zones, now or chosen", async () => {
@@ -936,8 +958,8 @@ it("checks a pending booking charge twice through the bill and shows one advance
   expect(await suite.db.select().from(sales)).toHaveLength(1);
 });
 
-async function readerBooking() {
-  const id = await book();
+async function readerBooking(values?: Partial<typeof bookings.$inferInsert>) {
+  const id = await book(values);
   const submissionId = randomUUID();
   const take = (extra: object = approve(), cookie = venue.cookie) =>
     send(venue.app, cookie, "POST", `/api/bookings/${id}/payments`, {
@@ -1286,8 +1308,8 @@ function bookingDashboard(services: import("@waitron/module").BookingAdvanceServ
 it.each(["till", "dashboard"])(
   "blocks Seat on the %s only during the booking refund call",
   async (source) => {
-    const { id, take } = await readerBooking();
-    await suite.db.update(bookings).set({ bookingDate: venueToday() }).where(eq(bookings.id, id));
+    const bookingDate = businessDayAt(await inTx(venue, readVenueClock), new Date());
+    const { id, take } = await readerBooking({ bookingDate });
     expect((await take()).json.outcome).toBe("received");
     const [sale] = await suite.db.select().from(sales);
     const { pressBody, press, tenderOf } = advanceBills(() => ({

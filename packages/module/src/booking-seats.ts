@@ -279,7 +279,10 @@ export interface CustomerBookings {
   find(
     tx: Transaction,
     ids: readonly string[],
-  ): Promise<{ found: CustomerBooking[]; bookingOf: Map<string, string> }>;
+  ): Promise<{
+    found: (CustomerBooking & { departmentId: string })[];
+    bookingOf: Map<string, string>;
+  }>;
   /**
    * Those `ids` name, as {@link find} reads them, that are still booked for the venue day `from`
    * (`YYYY-MM-DD`) or later, plus booked, seated or completed bookings with payment links
