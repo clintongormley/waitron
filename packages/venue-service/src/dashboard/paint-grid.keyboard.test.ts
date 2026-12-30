@@ -408,3 +408,46 @@ test("on a phone Add leaves the sticky day headings visible", async () => {
     await page.viewport(...previous);
   }
 });
+
+test("shortening special hours keeps lunch closed until the closure is deleted", async () => {
+  const dinner = { ...lunch, periodId: "dinner" };
+  const el = await grid([["mon", [dinner]]]);
+  el.closedErases = false;
+  el.underlay = new Map([["mon", [lunch]]]);
+  await el.updateComplete;
+  block(el, "mon", "13:00").focus();
+  await userEvent.keyboard("{Shift>}{ArrowUp}{/Shift}");
+  expect(el.days.get("mon")).toEqual([
+    { ...dinner, endsAt: "15:45" },
+    { periodId: null, startsAt: "15:45", endsAt: "16:00" },
+  ]);
+  await userEvent.keyboard("{Delete}");
+  expect(el.days.get("mon")).toEqual([{ ...lunch, periodId: null }]);
+  await userEvent.keyboard("{Delete}");
+  expect(el.days.get("mon")).toEqual([]);
+});
+
+test("Delete keeps focus on the joined closure so a second Delete restores the season", async () => {
+  const closed = { periodId: null, startsAt: "12:00", endsAt: "13:00" };
+  const later = { ...lunch, startsAt: "18:00", endsAt: "20:00" };
+  const el = await grid([["mon", [closed, lunch, later]]]);
+  el.closedErases = false;
+  el.underlay = new Map([["mon", [{ ...lunch, startsAt: "12:00" }]]]);
+  await el.updateComplete;
+  block(el, "mon", "13:00").focus();
+  await userEvent.keyboard("{Delete}");
+  expect(el.shadowRoot!.activeElement).toBe(block(el, "mon", "12:00"));
+  await userEvent.keyboard("{Delete}");
+  expect(el.days.get("mon")).toEqual([later]);
+});
+
+test("Delete on a zone's Open override reveals its usual closure", async () => {
+  const el = await grid([["mon", [{ ...lunch, periodId: "open" }]]]);
+  el.closedErases = false;
+  el.paintable = [null, "open"];
+  el.underlay = new Map([["mon", [{ ...lunch, periodId: null }]]]);
+  await el.updateComplete;
+  block(el, "mon", "13:00").focus();
+  await userEvent.keyboard("{Delete}");
+  expect(el.days.get("mon")).toEqual([]);
+});

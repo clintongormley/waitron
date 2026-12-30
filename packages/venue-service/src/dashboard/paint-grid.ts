@@ -282,7 +282,7 @@ export class PaintGrid extends LitElement {
       const block = this.#resizing;
       const index = block ? day.findIndex((p) => samePaint([p], [block])) : -1;
       if (block && index < 0) return;
-      const base = block ? deleteBlock(day, index) : day;
+      const base = block ? this.#withoutBlock(stretch.key, index) : day;
       this.#emit(stretch.key, paintStretch(base, paint, cutover, this.closedErases));
     },
   });
@@ -459,10 +459,20 @@ export class PaintGrid extends LitElement {
     this.#closeMenu();
     this.#deleteAt(selected.key, index);
   }
+  #withoutBlock(key: string, index: number): Paint[] {
+    const day = this.#day(key);
+    const block = day[index]!;
+    // A special department period leaves Closed behind. Removing a zone override
+    // or an explicit closure instead reveals the usual hours.
+    return !this.closedErases && !this.paintable && block.periodId !== null
+      ? changeBlockPeriod(day, index, null, this.#cutover(key), false)
+      : deleteBlock(day, index);
+  }
   #deleteAt(key: string, index: number): void {
-    const day = deleteBlock(this.#day(key), index);
+    const day = this.#withoutBlock(key, index);
+    const joined = this.#covering(key, this.#day(key)[index]!.startsAt, day);
     this.#emit(key, day);
-    void this.#focusAfter(key, (day[index] ?? day[index - 1])?.startsAt);
+    void this.#focusAfter(key, (joined ?? day[index] ?? day[index - 1])?.startsAt);
   }
   #resize(key: string, startsAt: string, later: boolean): void {
     const day = this.#day(key);
@@ -477,7 +487,7 @@ export class PaintGrid extends LitElement {
       : steps.reverse().find((step) => step < end);
     if (next === undefined || next <= start) return;
     const stretch = { ...block, endsAt: clockAt(next, cutover) };
-    const resized = paintStretch(deleteBlock(day, index), stretch, cutover, false);
+    const resized = paintStretch(this.#withoutBlock(key, index), stretch, cutover, false);
     this.#emit(key, resized);
     void this.#focusAfter(key, this.#covering(key, startsAt, resized)?.startsAt);
   }
