@@ -4294,12 +4294,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   alone when the people who can approve could not be read or this device could not save. Three
   reasons stand alone instead: "Can't be recorded: the box is waiting for its time to be
   confirmed.", that an earlier refund on the receipt still waits for the box's answer, and, for a
-  failure with no known cause, "Request unsuccessful, please try again." When a record whose answer
-  was lost is sent again, Send again stays while the box does not say whether it was recorded. If
-  the box did not record it and the window cannot go back to the form, the result is titled
-  "Refunded", without the green mark, with "The refund could not be recorded." as its large line in
-  place of the amount and the reason on the red line. Cancel and refund gives its own reason
-  instead: "The order is cancelled." or "Part of this order has already been refunded." (Only the
+  failure with no known cause, "Request unsuccessful, please try again."
+  After a refused record the separate terminal's step stays open with its tick on. It shows the
+  amount, "I have refunded €20.00 on the separate card terminal" («He devuelto 20,00 € en el
+  datáfono aparte»), the red line, Record the refund and Back. The heading and the sentence that say
+  to refund it now are hidden, so that nobody pays twice; they stay until a record has been refused,
+  and come back if the tick is taken off. Going back or closing the window does not lose it: until
+  it is recorded or the person signs out, Refund on that receipt opens this step again on the same
+  till, ticked. Taking the tick off forgets it, and the next refund starts afresh. (The watcher, 30
+  Dec 2026 13:55 and 14:20, and lane P's reads; not an owner decision; A2646, #7927.) When somebody
+  else refunded the same receipt while staff were at the separate card terminal, the refund is
+  recorded without lowering the receipt again, and one line in the result says so: "Refund recorded.
+  The receipt hasn’t changed." («Devolución registrada. El ticket no ha cambiado.»), or "The invoice
+  hasn’t changed." («La factura no ha cambiado.») on a full invoice. The green mark stays. Paid can
+  then be below zero, with the true minus sign, above what is still to pay. (Lane P and the watcher,
+  30 Dec 2026 13:13, not an owner decision; A2646, #7927.) When a record whose answer was lost is
+  sent again, Send again stays while the box does not say whether it was recorded. If the box did
+  not record it and the window cannot go back to the form, the result is titled "Refunded", without
+  the green mark, with "The refund could not be recorded." as its large line in place of the amount
+  and the reason on the red line. Cancel and refund gives its own reason instead: "The order is cancelled." or "Part of this order has already been refunded." (Only the
   first refund going out, the first line, Refund pressed again for a second one, and the separate
   terminal's sentence: owner, 25 Dec 2026 10:40, "Yes, land it (Recommended)". The rest is lane C's
   build and lane P's reads, not owner decisions; A2349, #7075.)
