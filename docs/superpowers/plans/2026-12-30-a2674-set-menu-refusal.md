@@ -27,7 +27,7 @@ it at medium (`set-menu-dish-choices.ts:431`). The footer reaches Select all aft
 
 Lane H watcher, `questions.md`, 30 Dec 2026 17:57 point 5. Audit closed. Set menus → Add products only.
 The watcher cleared this repair without a drawing at 18:36 on 30 December 2026.
-The first rows are hidden until you scroll. A lower row may still need a swipe.
+Before this repair, a refusal hid the first rows until you scrolled. After it, a lower row may still need a swipe.
 
 - [ ] **Red** — In `set-menu-dish-choices.test.ts` add “unticks refused Anchovies and
   retries with only Coffee at %i px” (360 × 844 and 390 × 844, `es-ES`, restore viewport,
