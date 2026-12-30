@@ -3577,6 +3577,8 @@ value never pushes the page sideways. The value can be text or markup. Name a st
 
 ### A booking's payments
 
+Use `namedPayments({ payments })` from [booking-refund.ts](../../packages/ui/src/booking-refund.ts) when confirming a booking cancellation. It returns only the sale ID, document number and remaining amount for each payment still waiting.
+
 Use `advanceLabel(locale)` from `@waitron/ui/src/booking-payment-line.js` above the amount on Pay and Paid.
 
 While you wait for a card payment to be confirmed, use `pendingCardLine(amount, createdAt, locale, timeZone)`

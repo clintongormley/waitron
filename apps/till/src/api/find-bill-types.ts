@@ -1,3 +1,4 @@
+import type { BookingBalance } from "@waitron/ui/src/booking-refund.js";
 import type { ServiceZoneSummary } from "./menu-api.js";
 import type { HardwareUnit } from "@waitron/shared";
 import type { RecipientIdentifierType } from "@waitron/country";
@@ -178,7 +179,7 @@ export interface UpcomingBooking {
   contactName: string;
   tableName: string | null;
 }
-export type FoundBookingPayment = BookingPaymentFacts & { waiting: boolean; left: string | null };
+export type FoundBookingPayment = BookingPaymentFacts & BookingBalance;
 export interface FoundBooking extends UpcomingBooking {
   contactPhone: string | null;
   notes: string | null;

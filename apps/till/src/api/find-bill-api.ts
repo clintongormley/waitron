@@ -1,3 +1,4 @@
+import { namedPayments, type BookingBalance } from "@waitron/ui/src/booking-refund.js";
 import type { TableBooking } from "@waitron/ui/src/booking-payment-line.js";
 import type { InvoiceRecipient } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import type { BillPaymentRequest, BillPaymentResult } from "./payments-api.js";
@@ -188,8 +189,17 @@ export class FindBillApi extends DrawerApi {
       override,
     });
   }
-  async cancelBooking(id: string, override?: TenderRefundRequest["override"]): Promise<void> {
-    await this.#request(`/api/bookings/${encodeURIComponent(id)}/cancel`, "POST", { override });
+  async cancelBooking(
+    id: string,
+    override?: TenderRefundRequest["override"],
+    settlement?: { payments: readonly BookingBalance[] } & (
+      { deposit: "keep" } | { deposit: "give_back"; place: string; note?: string }
+    ),
+  ): Promise<void> {
+    await this.#request(`/api/bookings/${encodeURIComponent(id)}/cancel`, "POST", {
+      override,
+      ...(settlement && { ...settlement, payments: namedPayments(settlement) }),
+    });
   }
   getFindBill(
     workingOrderId: string,

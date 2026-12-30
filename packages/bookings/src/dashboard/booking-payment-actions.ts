@@ -1,3 +1,4 @@
+import { namedPayments } from "@waitron/ui/src/booking-refund.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -110,13 +111,6 @@ export async function closeBooking(
   id: string,
 ): Promise<void> {
   await close(api, action, id, { payments: [] });
-}
-
-/** Each waiting payment the confirmation names, as the server checks it. */
-function namedPayments(booking: Booking): ConfirmedPayment[] {
-  return booking.payments.flatMap(({ saleId, waiting, left, invoiceNumber }) =>
-    waiting ? [{ saleId, amount: left!, invoiceNumber }] : [],
-  );
 }
 
 function sendChoice(
