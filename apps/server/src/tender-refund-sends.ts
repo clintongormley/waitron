@@ -102,7 +102,8 @@ export type RefundEvidence = { returned?: true } & (
  * concludes more than another. An outcome is recorded only on the provider's own record of the
  * refund, on a manager's confirmed outcome, or on a refusal the provider documents as no refund
  * made that answered the ONLY send: after a resend, a refusal answers that send alone and the
- * earlier one is still unknown.
+ * earlier one is still unknown. A refund with no send recorded is failed; `resolve` first asks the
+ * provider when a replaced box may have sent it.
  */
 export function refundOutcome(evidence: RefundEvidence): RefundOutcome {
   switch (evidence.kind) {

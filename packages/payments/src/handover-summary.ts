@@ -24,7 +24,7 @@ export type OpenPayments = {
     readonly paymentRef: string | null;
     /** What the provider is sent and looked up by: the processor's own reference, else ours. */
     readonly processorRef: string | null;
-    /** Null when the refund was never sent: the follow-up fails it without asking. */
+    /** Null when no send is recorded. */
     readonly sentAt: string | null;
   }[];
 };

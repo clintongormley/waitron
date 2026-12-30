@@ -276,13 +276,16 @@ describe.each([
     ["its list cannot be read", "completed"],
     ["its list cannot be read", "failed"],
   ] as const)("waits while %s, until a manager says %s", async (why, outcome) => {
-    const { now, card, refund, asks } = await unsentInTheCopy(NOT_MADE, open);
+    const { now, card, billId, refund, asks } = await unsentInTheCopy(NOT_MADE, open);
     if (why === "its list cannot be read") card.existingRefundRefs = unreadable;
     else card.scriptLookups({ kind: "unreachable" });
     await asks.loop();
     await asks.manager();
     expect(refundsOn(now)).toEqual([cardRefund("pending")]);
-    expect((await refund({ cashInstead: true })).status).toBe(409);
+    const waiting = { status: 409, json: { code: "bill.refund_in_progress" } };
+    expect(await refund({ cashInstead: true })).toMatchObject(open ? waiting : UNANSWERED);
+    if (!open)
+      await expect(answerNotPaid(now, billId)).rejects.toThrow('"bill.refund_in_progress"');
     expect(await managerSays(now, outcome, open)).toEqual({ status: 200, json: { outcome } });
     expect(refundsOn(now)).toEqual([cardRefund(outcome)]);
   });
