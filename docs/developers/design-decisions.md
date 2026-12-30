@@ -116,6 +116,75 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 - **Decision, Devices and Device profiles:** one panel under the heading, 12 px above the search, for the reads beside the list, rows kept ungreyed, the failed Edit first, the watcher, 16 Dec 2026 23:11 (`~/waitron-campaign-d/questions.md`, #6262), replacing the plan's floating panel, which blocked the first rows; not the owner's. The gap and the named subjects are lane P's reads of #6262 (`~/waitron-campaign-d/receipts/a1912-devices/impeccable-finish-review-1.md` and `-2.md`).
 - **Decision, the Image library:** its preview, Edit photo and Adjust framing join the places whose Try again follows "Keyboard focus after Try again", and Adjust framing's panel sits where the photo would be, lane P's reads of 17 Dec 2026 (`~/waitron-campaign-d/receipts/a1799-image/impeccable-finish-review-1.md` and `-2.md`), built in #6349; not the owner's.
 
+The following decisions use the pattern's topic names. The December placements through Card readers (#6438) fall under “One shared panel” and the owner's one-look rule of 13 Dec 2026. Individual choices are attributed separately.
+
+- **Use** — Try again placement — owner, 19 Dec 2026, on Card readers at 390 px, recorded by the watcher at 19:57; narrow-till exception cleared by the watcher at 21:09; built in #6438.
+- **Exception for Courses** — Courses' new-course row placement came from the watcher on 14 Dec 2026.
+- **Counter** — the watcher, 17 Dec 2026 22:25 and 18 Dec 2026 01:33, A1975, #6411; not an owner decision.
+- **Business-day start** — watcher, 20 Dec 2026 01:30, A1912, built in #6471; not an owner decision.
+- **Floor plan** — the panel, the kept red line and the deleted zone, the watcher, 22 Dec 2026 05:47; the separate names, lane I under the watcher's 07:36; the 12 px, lane P's read 1; #6783; not an owner decision.
+- **Setup handover** — lane P's read, A1799, #7365; not an owner decision.
+- **Saved** — Staffing, Extras and Scheduled backup — no owner decision recorded.
+- **One per page** — The panel at the top of a page with separately read sections was cleared at 21:49 (#6048 and #6073).
+- **Checks and approvals** — SumUp comparison — A2147, #6568; plan cleared by the watcher, 20 Dec 2026 13:57; not an owner decision.
+- **Orders** — the watcher, 20 Dec 2026 03:52 and 04:05, lane D's questions; A1799, #6504; not an owner decision.
+- **View details** — A2147, #6568; the watcher, 20 Dec 2026 15:09; not an owner decision.
+- **Special day hours** — A2147, #6576; cleared by the watcher 20 Dec 2026 13:57 and 15:09; not an owner decision.
+- **Email** — Hidden headings — the watcher, 20 Dec 2026 04:25, A2129, #6511; not an owner decision. Mail server sentence — the sentence, lane P's read 1, agreed by the watcher, 22 Dec 2026 10:08; A2225, #6797; not an owner decision. An isolated Couldn't deliver heading would read as a second failure.
+- **Cloud services** — the place and the named failures, lane P's read 1; the rest, lane I, as built, A2225, #6797; not an owner decision.
+- **Print windows** — the watcher, 20 Dec 2026 04:25, A2129, #6511; not an owner decision.
+- **Account settings** — A1799 plan, cleared by the watcher 18 Dec 2026; built in #6549; not an owner decision.
+- **Departments** — lane P's reads 2 and 3, A2523, #7600; not an owner decision.
+- **Department tabs** — Floor plans — as built, not an owner decision; A2630. Department tabs — lane P's reads 1 to 3, A2523; not an owner decision.
+- **Delete season** — the 12 px, lane P's read 1, asked for by the watcher, 22 Dec 2026 11:53; the rest, lane I, as built, A2225, #6809; not an owner decision.
+- **Profile forms** — A1799 plan, cleared by the watcher 18 Dec 2026 05:19, 20 Dec 2026 00:02 and 00:18; built in #6485; not an owner decision.
+- **Names** — A2159, cleared by the watcher 20 Dec 2026 17:52; built in #6594; not an owner decision.
+- **Edit device** — A1799, #6448; cleared by the watcher, 18 Dec 2026 05:19 and 19 Dec 2026 19:02; not an owner decision.
+- **Card readers** — watcher, 18 Dec 2026 05:11 and 19 Dec 2026 18:28; built in #6438; not an owner decision. The watcher placed one panel above the search and kept the list ungreyed (#6438).
+- **Special day editor** — the 16 px, lane P's read 1, asked for by the watcher, 22 Dec 2026 11:53; the rest, lane I, as built, A2225, #6809; not an owner decision.
+- **Calendar** — lane I, as built, A2225, #6809; not an owner decision.
+- **Alerts** — Alerts' open alerts and Sales' drawer close history, ungreyed, with the panel above them (the watcher, 17 Dec 2026, 03:12 and 03:18), and Sales' printers' panel above the Printer field and the report's panel under its first heading (lane P, 17 Dec 2026; all #6285).
+- **Handover check** — one notice on Sales and the shared panel on VAT, the watcher, 22 Dec 2026 01:22, A2225, #6749; not an owner decision.
+- **Menus** — Table — lane P's read 1, A2225, #6749; not an owner decision. Search — lane P's read 2 and the watcher, 22 Dec 2026 02:32, A2225, #6749; not an owner decision.
+- **Menu editor** — Tabs — one panel, the watcher, 22 Dec 2026 02:07, A2225, #6749; not an owner decision. Customer menu — lane P's read 2 and the watcher, 22 Dec 2026 02:32, A2225, #6749; not an owner decision.
+- **Translations** — the named subject, the watcher, 22 Dec 2026 01:22, A2225, #6749; the missing names' place and the 12 px, lane P's reads 1 and 2, A1799, #7354; not an owner decision.
+- **Attendance export** — lane P's read 1, A2225, #6749; not an owner decision.
+- **Edit person** — Form — lane P's read 1, 22 Dec 2026, A2225, #6764; not an owner decision. No access role — the watcher, 22 Dec 2026 04:33, A2225, #6764; not an owner decision.
+- **Unit checks** — lane P's read 1, 22 Dec 2026, A2225, #6764; not an owner decision.
+- **Extras** — lane P's read 1, 22 Dec 2026, A2225, #6764; not an owner decision.
+- **Conflicts** — Reload — the watcher, 21 Dec 2026 23:35; the place, lane P's read 1, A2225, #6764; not an owner decision. Missing photo — the watcher, 22 Dec 2026 04:33, A2225, #6764; not an owner decision.
+- **Cancellations and discounts** — Cancellations and discounts' lists and limit, ungreyed, with one panel for both reads above Search (the watcher, 17 Dec 2026, 16:48 and 17:17), and its sections left undrawn after a failed first read (lane P's read 2, 17 Dec 2026; all #6361).
+- **Adjustment report** — Refunded column — The watcher, 28 Dec 2026, 20:04; not an owner decision; A2421. One refund can cover several dishes.
+- **Staffing editors** — the watcher, 18 Dec 2026, 00:10.
+- **Staffing titles** — the watcher, 17 Dec 2026, 21:29.
+- **Staffing month and roles** — the watcher, 17 Dec 2026, 23:06; built in #6405.
+- **Rota** — the watcher, 18 Dec 2026, 01:10; built in #6415; not an owner decision. This includes the grid and pickers at full strength and the panel inside Publish.
+- **Fiscal filing** — Fiscal filing's and the AEAT certificate card's panel placements, and Fiscal filing's last report, Last read and Export at full strength (the watcher, 18 Dec 2026, 02:46 and 03:09; #6425).
+- **Business** — the card's own panel, the watcher, 18 Dec 2026, 02:46 and 03:09, #6425; the one panel and the undrawn card, A2149, #6571; not an owner decision.
+- **On the till** — the till's in-place panels on sign-in, Pass, Stations, a merged board, the order's foot, Paid and Split, and the guest bill, with their kept content ungreyed (the watcher, 17 Dec 2026, 03:40, and 18 Dec 2026, 03:42; #6430).
+- **No box** — the watcher, 27 Dec 2026 12:19, A2514, #7517; the notice without a button, lane P's read; not an owner decision.
+- **Payment methods** — owner, 27 Dec 2026 16:38, A2514, #7517.
+- **After payment** — A1799, #7401; not an owner decision.
+- **Booking and open bills** — #7385, A1799; not an owner decision.
+- **Refunds** — Reason — built in #6771, lane H's A2240, and moved in #6856; not an owner decision. Find a customer — #6969; not an owner decision.
+- **Clock out and times** — Clock out — the watcher, 22 Dec 2026 03:27, #6760; not an owner decision. Answer later — lane P's reading, #6760; not an owner decision.
+- **Focus on failure** — The approval queue, the correction windows' own Retry read, the till's own correction window and Menus joined the list with lane O's item A2144, queued by the watcher (20 Dec 2026, #6566; not an owner decision). Adjustment report — lane P's read 1, 17 Dec 2026, #6373; not an owner decision. Wi-Fi and Diagnostics — lane I, as built, #6783; not an owner decision. Cloud services — lane P's read 1, agreed by the watcher, 22 Dec 2026 10:08; A2225, #6797; not an owner decision.
+- **Exception** — All zones as built in #6245 (17 Dec 2026), not an owner decision.
+- **Usable content** — Staffing month and Staff roles — #6405. Rota — #6415. Fiscal filing — #6425.
+- **Backups** — First card — `load-failed-*`, owner, 25 Dec 2026 19:24, A2372. Scheduled backup — lane P's read 1 of A1912's Backups, written in by the watcher, 17 Dec 2026 17:28; built in #6356; not an owner decision.
+- **Bookings and Departments** — Bookings' list, Departments' list and Prep stations' two tabs, ungreyed, with the panel above them (the watcher, 17 Dec 2026, 08:50 and 08:55), Departments' panel under its heading and Add department, and Bookings' refused row action as the floating red box under the panel (the watcher, 17 Dec 2026, 09:14; all #6315).
+- **Prep stations** — the 12 px before loading, lane P's read 1, asked for by the watcher, 22 Dec 2026 11:53; the rest, lane I, as built, A2225, #6809; not an owner decision.
+- **Reasons and adjustments** — the Adjustment report's one panel under the date filter for every failure except Show more alone, with its report, kept rows and Show more ungreyed (the watcher, 17 Dec 2026, 18:33; #6373).
+- **My hours** — My hours' page, day window and Check your times, ungreyed, with the one panel under the period controls or in the open window (the watcher, 17 Dec 2026, 19:00; #6377), Hours' and To approve's kept content, ungreyed, with one panel under the filters, and the correction window's panel under its title bar (the watcher, 17 Dec 2026, 20:50; #6383), 16 px above and below that panel on both pages (the watcher, 17 Dec 2026, 21:29; #6386).
+- **To approve** — #6402; not an owner decision.
+- **Staffing placement** — the season and special-day staffing editors' grid and paint tools, ungreyed, with one panel under the area selector, 12 px above the Paint row (the watcher, 17 Dec 2026, 19:31), and "Saved." kept under "Can't reach the box." after a save as a named difference (the watcher, 17 Dec 2026, 20:28; both #6387).
+- **Diagnostics** — Log — watcher, 20 Dec 2026 01:30, A1912 Box and alerts, built in #6471; not an owner decision. Combined outage — lane I, as built, #6783; not an owner decision.
+- **Venue printers** — lane I, as built, #6783; not an owner decision.
+- **Show more** — the watcher, 22 Dec 2026 02:07, A2225, #6749; Find a customer, the watcher, 25 Dec 2026 16:57, #7216; not an owner decision. The person is at the bottom of a long list.
+- **Find a customer** — the one panel, the watcher, 26 Dec 2026 16:16; its place, lane P's read 1, A1799, #7354; not an owner decision.
+- **Box status** — the watcher, 28 Dec 2026 23:02: a person with a fault needs them most then; not an owner decision.
+- **Box status hours and readers** — Box status — Keeping the last backup answer, and speaking only when the reads keep failing: the watcher, 29 Dec 2026 02:00. The same for the hours, and the Card readers row: lane I's build after its own review. The rest: lane P's reads. None is an owner decision.
+
 ## List rows
 
 - **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-phone-rows.md`, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
