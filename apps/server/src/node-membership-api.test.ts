@@ -394,6 +394,17 @@ describe("POST /api/node/membership", () => {
     expect(await readHandoverRestriction(suite.node, self)).toMatchObject(restriction);
   });
 
+  it("a till bringing a verified removal pauses sales without saving the removal", async () => {
+    const { app, self, peer, peerSigner, held, stepDown, db } = await boxes();
+    const document = chart(5, peerSigner, [
+      [self, "evicted"],
+      [peer, "serving-primary"],
+    ]);
+    expect((await hand(app, { document })).body).toEqual({ accepted: false });
+    expect(stepDown).toHaveBeenCalledWith(expect.objectContaining({ successorNodeId: null }));
+    expect(await readNodeMembership(db)).toEqual(held);
+  });
+
   it("a restricted box holds a newer fencing chart without a second stepdown", async () => {
     const { app, self, peer, peerSigner, stepDown, db } = await boxes();
     const restriction = {

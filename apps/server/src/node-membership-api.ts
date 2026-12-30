@@ -48,6 +48,7 @@ function documentOf(raw: unknown): SignedMembershipDocument | null {
 export function saveVerifiedMembership(
   db: Database,
   incoming: SignedMembershipDocument,
+  pauseOnRemovalOf?: string,
 ): Promise<{ verdict: AcceptResult; held: SignedMembershipDocument | null }> {
   return withTransaction(db, async (tx) => {
     const held = await readNodeMembership(tx);
@@ -55,6 +56,8 @@ export function saveVerifiedMembership(
     // Judged against the chart held before it: a retirement chart is signed by the node it evicts.
     const verdict = acceptMembershipDocument(incoming, held?.body.term ?? null, trustSet, held);
     if (!verdict.accepted) return { verdict, held };
+    if (pauseOnRemovalOf !== undefined && standingOf(incoming, pauseOnRemovalOf) === "evicted")
+      return { verdict, held };
     if (await persistNodeMembershipIfNewerTx(tx, incoming)) return { verdict, held: incoming };
     return { verdict: { accepted: false, reason: "not_newer" }, held };
   });
@@ -145,7 +148,25 @@ export function mountNodeMembershipApi(app: Hono, deps: NodeMembershipApiDeps, l
     run(c, log, async () => {
       const incoming = documentOf(await readRawJsonBody<unknown>(c));
       if (incoming === null) return c.json({ accepted: false }, 200);
-      const { verdict, held: now } = await saveVerifiedMembership(deps.db, incoming);
+      const temporary =
+        deps.selling?.() === true &&
+        isMembershipDocument(incoming) &&
+        standingOf(incoming, deps.nodeId) === "evicted" &&
+        (await readHandoverRestriction(deps.node, deps.nodeId)) === null;
+      const { verdict, held: now } = await saveVerifiedMembership(
+        deps.db,
+        incoming,
+        temporary ? deps.nodeId : undefined,
+      );
+      if (temporary && verdict.accepted) {
+        await deps.stepDown?.({
+          kind: "superseded",
+          successorNodeId: null,
+          membershipTerm: incoming.body.term,
+          self: c,
+        });
+        return c.json({ accepted: false }, 200);
+      }
       if (!verdict.accepted && verdict.reason !== "not_newer")
         return c.json({ accepted: false }, 200);
       const accepted = verdict.accepted || matchesHeld(incoming, now);

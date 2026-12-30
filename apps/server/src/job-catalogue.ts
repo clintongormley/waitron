@@ -3,6 +3,7 @@ const stop = { kind: "job", stepdown: { stop: true } } as const;
 
 export const JOB_CATALOGUE = {
   "fiscal.drain": { ...stop, failsHealth: true },
+  "peer.watch": stop,
   "payments.reconcile": { ...stop, failsHealth: true },
   "card.follow_up": stop,
   "attendance.end_of_day": stop,

@@ -26,6 +26,7 @@ describe("job catalogue", () => {
       "mail.send",
       "menu.activation",
       "payments.reconcile",
+      "peer.watch",
       "receipt.owed",
       "spare.disk_slot",
       "tax_office.month_zip",

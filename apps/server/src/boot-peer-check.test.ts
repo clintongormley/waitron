@@ -254,7 +254,7 @@ describe("checkPeersAtStart — how the contributions combine", () => {
     expect(store.held()).toBe(newer);
   });
 
-  it("counted = with asked-only F is superseded (rule 1)", async () => {
+  it("a verified removal pauses even with agreement from another peer", async () => {
     const fencing = chart(6, [
       [OLD, "serving-primary"],
       [SELF, "evicted", OWN_ORIGIN],
@@ -266,7 +266,7 @@ describe("checkPeersAtStart — how the contributions combine", () => {
       joinedIds: [OLD, SPARE],
       answers: { [OLD]: status(fencing), [SPARE]: status(both) },
     });
-    expect(await checkPeersAtStart(d)).toBe("superseded");
+    expect(await checkPeersAtStart(d)).toBe("wait");
   });
 
   it("an open operation with this box as source never proceeds (rule 2), even with = from the peer", async () => {

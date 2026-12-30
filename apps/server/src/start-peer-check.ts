@@ -10,7 +10,11 @@ import {
   type NodeTransaction,
 } from "@waitron/db";
 import { ACTIVATED_OR_LATER } from "@waitron/handover";
-import { servingPrimaryNodeId, type SignedMembershipDocument } from "@waitron/membership";
+import {
+  standingOf,
+  servingPrimaryNodeId,
+  type SignedMembershipDocument,
+} from "@waitron/membership";
 import {
   nodeHandoverOperations,
   readHandoverRestriction,
@@ -200,6 +204,7 @@ export function createMainBoxAsk(
 
 export interface StartPeerCheckOutcome {
   result: StartCheckResult;
+  pauseSales?: true;
   hasCountedPeer?: true;
   /** For `superseded`, the box the restriction names, or `null` (see `successorAfterCheck`). */
   successorNodeId: string | null;
@@ -274,7 +279,9 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   let authority: Promise<string | undefined> | undefined;
   const askWhy = new Map<string, SilentReason>();
   const charts = new Map<string, SignedMembershipDocument>();
+  const unknownTo = new Set<string>();
   const result = await checkPeersAtStart({
+    unknownTo,
     held,
     nodeId,
     ownOrigin: ownEntry?.contactUrl ?? deps.advertisedOrigin,
@@ -289,6 +296,7 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
         sign: (body) => signAsThisBox({ node, ring, nodeId }, "query", body),
         publicKeyOf: await keyOf,
         authorityOf: () => venueAuthority,
+        onUnknown: () => unknownTo.add(peer.nodeId),
         onSilent: (id, reason) => askWhy.set(id, reason),
         ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
         lookup: deps.lookup,
@@ -299,14 +307,34 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
     },
     readRefusalChart: async (peer, signal) => {
       if (askWhy.get(peer.nodeId) !== "refused") return null;
-      const chart = await readTillMembership(peer.url, await authority, signal, deps.lookup);
+      const ca = await authority;
+      if (
+        unknownTo.has(peer.nodeId) &&
+        peer.standing === "sell-only" &&
+        held?.signerNodeId === nodeId &&
+        standingOf(held, nodeId) === "serving-primary" &&
+        (ca !== undefined || peer.url.startsWith("http://"))
+      ) {
+        const offer = await postMembershipChart(trimTrailingSlashes(peer.url), held, {
+          ca: ca ?? "",
+          signal,
+          lookup: deps.lookup,
+        }).catch(() => null);
+        if (offer?.accepted) {
+          unknownTo.delete(peer.nodeId);
+          return null;
+        }
+      }
+      const chart = await readTillMembership(peer.url, ca, signal, deps.lookup);
       if (chart !== null) charts.set(peer.nodeId, chart);
       return chart;
     },
     accept: persistingAccept({
       held,
       trustSet,
-      persist: (doc) => saveVerifiedMembership(db, doc),
+      persist: async (doc) => {
+        if (standingOf(doc, nodeId) !== "evicted") await saveVerifiedMembership(db, doc);
+      },
     }),
     openOperation: isOpenSourceOperation(open),
     timeoutMs,
@@ -323,9 +351,16 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   });
   const outcome: StartPeerCheckOutcome = {
     result,
+    ...(result === "wait" && answers.some((a) => a.answer === "pause")
+      ? { pauseSales: true as const }
+      : {}),
     ...(answers.some((answer) => answer.counted) ? { hasCountedPeer: true as const } : {}),
     ...(result === "wait"
-      ? { waitingOn: answers.filter((a) => a.counted && a.answer === "S").map((a) => a.nodeId) }
+      ? {
+          waitingOn: answers
+            .filter((a) => a.answer === "pause" || (a.counted && a.answer === "S"))
+            .map((a) => a.nodeId),
+        }
       : {}),
     successorNodeId:
       result === "superseded"

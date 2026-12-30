@@ -26,6 +26,7 @@ import { seedModuleSettings } from "../test/module-settings.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { mountManagementMembershipRoutes } from "./management-membership-routes.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
+import { mountNodeMembershipApi } from "./node-membership-api.js";
 import { mountPeerStatusApi } from "./peer-status-api.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import {
@@ -63,7 +64,12 @@ const boxCaPem = mintSelfSignedServerCert({
 async function linkedBoxes(
   held: boolean,
   peerState:
-    "same" | "takeover" | "removed" | "removed-at-held-term" | "removed-without-successor" = "same",
+    | "same"
+    | "before-join"
+    | "takeover"
+    | "removed"
+    | "removed-at-held-term"
+    | "removed-without-successor" = "same",
 ) {
   beforeServerStarts();
   await seedVenue(returning.db, { name: "Returning box venue", invoiceLocales: ["en"] });
@@ -95,7 +101,7 @@ async function linkedBoxes(
   app.use("*", async (c, next) => {
     await next();
     const { method, path } = c.req;
-    if (![SIGNED_REQUEST.path, "/management-api/membership", "/api/till"].includes(path)) return;
+    if (![SIGNED_REQUEST.path, "/api/node/membership", "/api/till"].includes(path)) return;
     requests.push({
       method,
       path,
@@ -112,6 +118,7 @@ async function linkedBoxes(
   });
   const peerUrl = `http://${listener.host}:${listener.port}`;
   const log = () => {};
+  mountNodeMembershipApi(app, { db: original.db, node: original.node, nodeId: ORIGINAL }, log);
   mountPeerStatusApi(app, { db: original.db, node: original.node, nodeId: ORIGINAL, ring }, log);
   mountManagementMembershipRoutes(
     app,
@@ -151,12 +158,19 @@ async function linkedBoxes(
       endorsements: [endorsement],
     };
   };
-  if (held) await writeNodeMembership(returning.db, chart(1, RETURNING));
+  if (held)
+    await writeNodeMembership(returning.db, chart(peerState === "before-join" ? 3 : 1, RETURNING));
   await writeNodeMembership(
     original.db,
-    peerState === "same"
-      ? chart(1, RETURNING)
-      : chart(peerState === "removed-at-held-term" ? 1 : 2, ORIGINAL),
+    peerState === "before-join"
+      ? signedMembershipDoc(2, {
+          signerNodeId: ORIGINAL,
+          keyPair: { privateKey: originalPrivate, publicKey: originalPublic },
+          nodes: [{ nodeId: ORIGINAL, contactUrl: peerUrl, standing: "serving-primary" }],
+        })
+      : peerState === "same"
+        ? chart(1, RETURNING)
+        : chart(peerState === "removed-at-held-term" ? 1 : 2, ORIGINAL),
   );
   await writeMirrorLink(returning.node, RETURNING, {
     originUrl: peerState === "takeover" ? STALE_LINK : peerUrl,
@@ -167,14 +181,25 @@ async function linkedBoxes(
 
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-reconcile-"));
   onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
-  return { requests, stateDir, closePeer: listener.close };
+  return {
+    requests,
+    stateDir,
+    closePeer: listener.close,
+    takeOver: () => writeNodeMembership(original.db, chart(2, ORIGINAL)),
+  };
 }
 
-async function withReturningBox(stateDir: string, visit: () => Promise<void>): Promise<void> {
+async function withReturningBox(
+  stateDir: string,
+  visit: () => Promise<void>,
+  restart?: () => void,
+): Promise<void> {
   const migrationsRoot = join(stateDir, "migrations");
   await copyMigrationsRoot(migrationsRoot);
   const server = await startServer(
     tradingBootEnv(returning.db, stateDir, RETURNING, migrationsRoot),
+    {},
+    { restart },
   );
   try {
     await visit();
@@ -194,6 +219,26 @@ it("a promoted spare with an unchanged chart starts after the signed check alone
   expect(requests).toEqual([SIGNED_REQUEST]);
 }, 60_000);
 
+it("a selling box checks again and stands down when the other box takes over", async () => {
+  const { stateDir, takeOver } = await linkedBoxes(true);
+  const restart = vi.fn();
+  await withReturningBox(
+    stateDir,
+    async () => {
+      const response = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
+      expect(await response.json()).toMatchObject({ acceptingSales: true });
+      await takeOver();
+      await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce(), { timeout: 25_000 });
+    },
+    restart,
+  );
+  expect(await readHandoverRestriction(returning.node, RETURNING)).toMatchObject({
+    kind: "superseded",
+    successorNodeId: ORIGINAL,
+    membershipTerm: 2,
+  });
+}, 60_000);
+
 it("a box with a saved link and no chart refuses to start", async () => {
   const { requests, stateDir } = await linkedBoxes(false);
   await expect(withReturningBox(stateDir, async () => {})).rejects.toMatchObject({
@@ -203,13 +248,22 @@ it("a box with a saved link and no chart refuses to start", async () => {
   expect(requests).toEqual([]);
 }, 60_000);
 
-it.each([
-  ["removed", 2, ORIGINAL],
-  ["removed-without-successor", 2, null],
-  ["removed-at-held-term", 1, ORIGINAL],
-] as const)(
-  "a returning box stays out of sales across restart when its signed chart says %s",
-  async (peerState, term, successor) => {
+it("a box restored before the spare joined receives the spare's signed takeover list first", async () => {
+  const { requests, stateDir } = await linkedBoxes(true, "before-join");
+  await withReturningBox(stateDir, async () => {
+    const response = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
+    expect(await response.json()).toMatchObject({ acceptingSales: true });
+  });
+  expect(requests).toEqual([
+    { ...SIGNED_REQUEST, status: 401 },
+    { method: "POST", path: "/api/node/membership", status: 200 },
+  ]);
+  expect(await readNodeMembership(original.db)).toEqual(await readNodeMembership(returning.db));
+}, 60_000);
+
+it.each(["removed", "removed-without-successor", "removed-at-held-term"] as const)(
+  "a returning box waits only while the other box answers when its signed chart says %s",
+  async (peerState) => {
     const { requests, stateDir, closePeer } = await linkedBoxes(true, peerState);
     const heldBefore = await readNodeMembership(returning.db);
     const refusesSales = async () => {
@@ -221,6 +275,7 @@ it.each([
     const chart = await readNodeMembership(original.db);
     expect(requests).toEqual([
       { method: "POST", path: SIGNED_REQUEST.path, status: 401 },
+      { method: "POST", path: "/api/node/membership", status: 200 },
       {
         method: "GET",
         path: "/api/till",
@@ -228,18 +283,13 @@ it.each([
         body: expect.objectContaining({ membership: chart }),
       },
     ]);
-    expect(await readNodeMembership(returning.db)).toEqual(term === 1 ? heldBefore : chart);
-    expect(await readHandoverRestriction(returning.node, RETURNING)).toEqual(
-      successor === null
-        ? null
-        : expect.objectContaining({
-            kind: "superseded",
-            successorNodeId: successor,
-            membershipTerm: term,
-          }),
-    );
+    expect(await readNodeMembership(returning.db)).toEqual(heldBefore);
+    expect(await readHandoverRestriction(returning.node, RETURNING)).toBeNull();
     await closePeer();
-    await withReturningBox(stateDir, refusesSales);
+    await withReturningBox(stateDir, async () => {
+      const response = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
+      expect(await response.json()).toMatchObject({ acceptingSales: true });
+    });
   },
   60_000,
 );

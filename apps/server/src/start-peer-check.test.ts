@@ -572,6 +572,22 @@ describe("activatedFrom: the sources of operations this box activated as destina
 describe("the real start check's inputs", () => {
   const suite = useVenueDb({ migrations });
 
+  it.each([
+    [401, "handover.peer_unknown", "wait"],
+    [401, "other", "proceed"],
+    [503, "handover.peer_unknown", "proceed"],
+  ] as const)(
+    "a demoted peer answering %i %s without a usable list gives %s",
+    async (status, code, result) => {
+      const b = await box(suite, { peerStanding: "sell-only" });
+      const outcome = await check(suite, b, async () =>
+        Response.json({ error: { code } }, { status }),
+      );
+      expect(outcome.result).toBe(result);
+      if (result === "wait") expect(outcome.waitingOn).toEqual([PEER.nodeId]);
+    },
+  );
+
   it("a box that activated as destination does not count the operation's source, and proceeds with that source silent", async () => {
     const b = await box(suite, { peerStanding: "sell-only", heldSignedByPeer: true });
     await insertOperation(suite, b.nodeId, { role: "destination", state: "return_complete" });
