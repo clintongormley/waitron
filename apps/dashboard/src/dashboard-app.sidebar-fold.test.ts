@@ -1187,9 +1187,13 @@ it("moves the passive approval count between Team, Approvals, search and the fol
     await el.updateComplete;
     expect(team.getAttribute("aria-label")).toBe("Team, 11 to approve");
     expect(team.querySelector("wt-count-badge")?.tone).toBe("warning");
+    const countRight = (row: HTMLElement) =>
+      row.querySelector("wt-count-badge")!.getBoundingClientRect().right;
+    const closedRight = countRight(team);
     team.click();
     await el.updateComplete;
     expect(team.querySelector("wt-count-badge")).toBeNull();
+    expect(countRight(button("nav-approvals"))).toBeCloseTo(closedRight, 0);
     expect(button("nav-approvals").getAttribute("aria-label")).toBe("Approvals, 11 to approve");
     button("nav-search").dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "Approvals" } }),

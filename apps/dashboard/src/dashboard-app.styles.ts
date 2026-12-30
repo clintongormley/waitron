@@ -71,8 +71,21 @@ export const dashboardAppStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  .nav-item wt-count-badge {
-    margin-inline-start: auto;
+  .nav-item:has(> wt-count-badge) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-1);
+  }
+  .nav-group-pages .nav-item wt-count-badge {
+    margin-inline-end: calc(var(--wt-space-4) + var(--wt-space-1));
+  }
+  :is(.nav-item, .nav-group) wt-count-badge::part(badge) {
+    line-height: calc(var(--wt-font-size-lg) - 2px);
+  }
+  .strip-button wt-count-badge::part(badge) {
+    min-inline-size: var(--wt-space-4);
+    line-height: var(--wt-space-3);
   }
   .strip-button wt-count-badge {
     position: absolute;
