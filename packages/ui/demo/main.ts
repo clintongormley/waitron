@@ -1,5 +1,6 @@
 import { html, nothing, render } from "lit";
 import { invoiceIdentifierFields } from "../src/invoice-identifier-fields.js";
+import { sharedTaxIdFields, type SharedTaxId } from "../src/shared-tax-id-fields.js";
 import {
   DROPDOWN_ICONS,
   applyTokens,
@@ -479,6 +480,9 @@ const panel = (theme: "light" | "dark") => `
     <wt-disclosure heading="Invoice identifier">
       <div class="invoice-identifier"></div>
     </wt-disclosure>
+    <wt-disclosure heading="Shared tax ID">
+      <div class="shared-tax-id"></div>
+    </wt-disclosure>
     <wt-dialog heading="Void sale">
       This creates a corrective record.
       <wt-button slot="footer" variant="danger">Void</wt-button>
@@ -631,6 +635,15 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
       identifier,
     );
   drawIdentifier();
+  const drawSharedTaxId = (value: SharedTaxId) =>
+    render(
+      sharedTaxIdFields({
+        ...{ value, error: "", locale: "en-GB", onLeave: () => {} },
+        change: drawSharedTaxId,
+      }),
+      el.querySelector<HTMLElement>(".shared-tax-id")!,
+    );
+  drawSharedTaxId({ on: true, letters: "B2" });
   const dateRange = el.querySelector("wt-date-range-filter")!;
   dateRange.choices = [
     { key: "this-month", label: "This month" },

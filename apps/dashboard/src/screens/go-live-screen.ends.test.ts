@@ -442,8 +442,9 @@ it("offers to ask the tax agency again after its refusal of a run, until it acce
 });
 
 describe("a press whose answer is lost", () => {
+  const sent = { shown: goLivePage, letters: "" };
   const answered = (body: BodyInit, status: number) => () =>
-    new DashboardApi("", async () => new Response(body, { status })).goLive({ shown: goLivePage });
+    new DashboardApi("", async () => new Response(body, { status })).goLive(sent);
   const cut = new ReadableStream({ start: (body) => body.error(new TypeError()) });
   const running = JSON.stringify({ error: refused("running") });
   const dropped = (): Promise<GoLiveView> => Promise.reject(LOST);

@@ -16,13 +16,6 @@ export const galicianGoLive = {
     "En servizo, todas as vendas son reais e envíanse á Axencia Tributaria a nome de:",
   "go_live.lead_no_agency": "En servizo, todas as vendas son reais, a nome de:",
   "go_live.change": "Cambia en Axustes do local",
-  "go_live.shared_tax_id": "Outro local usa este mesmo NIF",
-  "go_live.shared_tax_id_why":
-    "As facturas de cada local deben empezar distinto. En\u00a0servizo xa non se pode cambiar.",
-  "go_live.letters": "As túas facturas empezan por",
-  "go_live.letters_example": "Ata 6 letras ou cifras, p. ex., B2",
-  "go_live.letters_character": "«{character}» non é unha letra do A ao Z nin unha cifra.",
-  "go_live.letters_long": "Ten máis de 6 caracteres.",
   "go_live.deleted_title": "Bórrase para sempre",
   "go_live.deleted":
     "Todas as vendas, reservas, horas traballadas e compras de Preparación, incluídas as reservas futuras.",

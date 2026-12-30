@@ -12,6 +12,7 @@ export {
   seriesCodesFor,
   seriesCodesWith,
   tidyLetters,
+  type HeldCodes,
   type SeriesCodes,
 } from "./series-codes.js";
 export { shortNodeId } from "./short-node-id.js";

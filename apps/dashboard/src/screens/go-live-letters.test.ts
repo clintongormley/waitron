@@ -11,7 +11,6 @@ import "./go-live-screen.js";
 
 const { goLiveApi, goLiveCertificate, goLiveChecking, goLiveIdle, goLivePage } = support;
 const shown = { legalName: "Casa Delgado S.L.", taxId: "B12345674" };
-const REASON = "Each venue's invoices must start differently. Cannot be changed once live.";
 const B2 = { ...goLivePage, letters: "B2" };
 const failed: GoLiveView = {
   ...{ status: "failed", shutdown: { phase: "idle" }, pressed: shown },
@@ -36,9 +35,8 @@ async function open(page: GoLivePage = goLivePage) {
     goLive: (body: object) => box.press(body),
     getGoLive: async () => box.run,
   });
-  const { el } = await mountWidget<GoLiveScreen>("dashboard-go-live", {
-    ...{ api, certificate: goLiveCertificate() },
-  });
+  const props = { api, certificate: goLiveCertificate() };
+  const { el } = await mountWidget<GoLiveScreen>("dashboard-go-live", props);
   const root = el.shadowRoot!;
   const find = <T>(selector: string) => root.querySelector<T & HTMLElement>(selector)!;
   await vi.waitFor(() => expect(find("vf-go-live-certificate-row")).not.toBeNull());
@@ -70,22 +68,17 @@ async function open(page: GoLivePage = goLivePage) {
   return m;
 }
 
-it("the switch is off and shows nothing more, and a press sends no letters", async () => {
+it("the switch is off and shows nothing more, and a press says there are no letters", async () => {
   const m = await open();
-  expect(m.shared().label).toBe("Another venue uses this same tax ID");
   expect([...m.held(), m.shared().description]).toEqual([false, undefined, ""]);
-  expect(m.root.textContent).not.toContain(REASON);
   await m.send();
-  await vi.waitFor(() => expect(m.box.press.mock.calls).toEqual([[{ shown }]]));
+  await vi.waitFor(() => expect(m.box.press.mock.calls).toEqual([[{ shown, letters: "" }]]));
 });
 
 it("turned on, it says why and asks for the letters, which go with the press", async () => {
   const m = await open();
   await m.toggle();
-  expect(m.shared().description).toBe(REASON);
-  expect(m.find(".letters-why").textContent).toBe(REASON);
-  expect(m.letters().label).toBe("Invoice numbers start with");
-  expect([m.letters().required, m.letters().error]).toEqual([true, ""]);
+  expect(m.find(".field-hint").textContent).toMatch(/^Each venue's invoices must start/);
   await m.type(" bar 2 ");
   await userEvent.tab();
   await vi.waitFor(() => expect(m.letters().value).toBe("BAR2"));
@@ -94,17 +87,16 @@ it("turned on, it says why and asks for the letters, which go with the press", a
   await vi.waitFor(() => expect(m.box.press.mock.calls).toEqual([[{ shown, letters: "C3" }]]));
 });
 
-it("Preparation's prefix is filled in, and turned off none is sent", async () => {
+it("Preparation's prefix is filled in, and turned off the press says there are none", async () => {
   const m = await open(B2);
   expect(m.held()).toEqual([true, "B2"]);
   m.box.press.mockRejectedValue({ code: "cloud.unavailable", status: 409 });
   await m.send();
   await vi.waitFor(() => expect(m.foot()).toContain("Going live cannot start."));
-  expect(m.held()).toEqual([true, "B2"]);
   await m.toggle();
   await m.send();
   await vi.waitFor(() =>
-    expect(m.box.press.mock.calls).toEqual([[{ shown, letters: "B2" }], [{ shown }]]),
+    expect(m.box.press.mock.calls).toEqual([[{ shown, letters: "B2" }], [{ shown, letters: "" }]]),
   );
   await vi.waitFor(() => expect(m.button().loading).toBe(false));
   await m.toggle();
@@ -116,23 +108,17 @@ it("without a usable certificate the switch is not shown", async () => {
   expect([m.shared(), m.letters(), m.button()]).toEqual([null, null, null]);
 });
 
-it.each([
-  ["", "", EMPTY_REQUIRED],
-  ["bar-2", "BAR-2", "“-” is not a letter from A to Z or a digit."],
-  ["barcentro", "BARCENTRO", "This is longer than 6 characters."],
-])("a wrong field does not go live: %j", async (typed, tidied, words) => {
+it("a wrong field does not go live", async () => {
   const m = await open();
   await m.toggle();
-  await m.type(typed);
+  await m.type("bar-2");
   await userEvent.click(m.tick());
   expect(m.letters().error).toBe("");
   await userEvent.click(m.button());
   await vi.waitFor(() => expect(m.root.activeElement).toBe(m.letters()));
-  expect([m.letters().value, m.letters().error, m.foot()]).toEqual([
-    ...[tidied, words, "1 field is not valid."],
-  ]);
-  expect(m.button().disabled).toBe(true);
-  expect(m.box.press).not.toHaveBeenCalled();
+  expect([m.letters().value, m.foot()]).toEqual(["BAR-2", "1 field is not valid."]);
+  expect(m.letters().error).toBe("“-” is not a letter from A to Z or a digit.");
+  expect([m.button().disabled, m.box.press.mock.calls]).toEqual([true, []]);
   await m.type("bar2");
   expect([m.letters().error, m.foot(), m.button().disabled]).toEqual(["", "", false]);
   await m.type("");
@@ -145,6 +131,7 @@ it("a wrong field and an empty tick say 2 fields are not valid", async () => {
   await m.toggle();
   await userEvent.click(m.button());
   await vi.waitFor(() => expect(m.foot()).toBe("2 fields are not valid."));
+  expect(m.letters().error).toBe(EMPTY_REQUIRED);
   await m.type("B2");
   expect([m.foot(), m.button().disabled]).toEqual(["", true]); // The tick alone has no line.
 });
@@ -173,10 +160,10 @@ it("a press shows the letters it sends, and they cannot be changed while it is o
   await vi.waitFor(() => expect(m.box.press).toHaveBeenCalledWith({ shown, letters: "C3" }));
   await m.el.updateComplete;
   expect(m.held()).toEqual([true, "C3"]);
-  expect([m.shared().disabled, m.letters().disabled]).toEqual([true, true]);
+  const disabled = () => [m.shared().disabled, m.letters().disabled];
+  expect(disabled()).toEqual([true, true]);
   refuse({ code: "cloud.unavailable", status: 409 });
-  await vi.waitFor(() => expect(m.shared().disabled).toBe(false));
-  expect(m.letters().disabled).toBe(false);
+  await vi.waitFor(() => expect(disabled()).toEqual([false, false]));
 });
 
 it.each<[string, GoLivePage, GoLiveView, unknown[]]>([

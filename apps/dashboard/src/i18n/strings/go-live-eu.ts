@@ -17,13 +17,6 @@ export const basqueGoLive = {
     "«Zerbitzuan» moduan, salmenta guztiak benetakoak dira, eta izen honekin bidaltzen dira Zerga Agentziara:",
   "go_live.lead_no_agency": "«Zerbitzuan» moduan, salmenta guztiak benetakoak dira, izen honekin:",
   "go_live.change": "Aldatu «Lokalaren ezarpenak» atalean",
-  "go_live.shared_tax_id": "Beste lokal batek IFZ bera erabiltzen du",
-  "go_live.shared_tax_id_why":
-    "Lokal bakoitzaren fakturek hasiera desberdina behar dute. «Zerbitzuan» ezin da aldatu.",
-  "go_live.letters": "Zure fakturen hasiera",
-  "go_live.letters_example": "Gehienez 6 letra edo zifra, adibidez, B2",
-  "go_live.letters_character": "«{character}» ez da A-tik Z-rako letra bat, ezta zifra bat ere.",
-  "go_live.letters_long": "6 karaktere baino gehiago ditu.",
   "go_live.deleted_title": "Betiko ezabatzen da",
   "go_live.deleted":
     "Prestaketa moduko salmenta, erreserba, lan-ordu eta erosketa guztiak, etorkizuneko erreserbak barne.",

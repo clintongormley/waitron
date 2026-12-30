@@ -37,13 +37,13 @@ const run = createErrorBoundary(
 );
 
 /** `shown` is the name and tax ID the page showed; practice's own are the ones used, with
- * its saved certificate, and its saved mail server where none is sent. `letters` is there only when
- * the page showed some. */
+ * its saved certificate, and its saved mail server where none is sent. A press without `letters` is
+ * refused: they cannot be changed once live, so none is a choice that has to be said. */
 async function parseDetails(
   raw: unknown,
   look: ServerGoLive["look"],
 ): Promise<Omit<GoLiveRun, "personId" | "sessionId">> {
-  const { email, shown, letters = "" } = asObject(raw, "body");
+  const { email, shown, letters } = asObject(raw, "body");
   const before = await look();
   const page = asObject(shown, "shown");
   const legalName = asString(page.legalName, "legalName");

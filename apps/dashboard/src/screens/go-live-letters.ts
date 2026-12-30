@@ -1,26 +1,28 @@
-import { css, html, nothing, type ReactiveControllerHost } from "lit";
-import { EMPTY_REQUIRED } from "@waitron/ui";
-import { lettersFault, tidyLetters } from "@waitron/shared";
-import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-switch.js";
-import { fill, t } from "../i18n/t.js";
+import { css, type ReactiveControllerHost } from "lit";
+import { tidyLetters } from "@waitron/shared";
+import {
+  lettersError,
+  sharedTaxIdFields,
+  type SharedTaxId,
+} from "@waitron/ui/src/shared-tax-id-fields.js";
+import { currentLocale } from "../i18n/t.js";
 
 /** Whether another venue shares the tax ID, and what this one's invoice numbers start with, on the
  * Go live page. What is typed is kept while the switch is off. */
 export class GoLiveLetters {
   static readonly styles = css`
-    .shared-tax-id {
+    wt-switch.field {
       display: flex;
       margin-block: var(--wt-space-2);
     }
-    .shared-tax-id.on {
+    wt-switch.field.with-hint {
       margin-block-end: 0;
     }
-    .settings-card .letters-why {
+    .settings-card .field-hint {
       margin-block-end: var(--wt-space-3);
       color: var(--wt-color-text-muted);
     }
-    .letters {
+    wt-input.field {
       margin-block-end: var(--wt-space-4);
     }
   `;
@@ -29,16 +31,16 @@ export class GoLiveLetters {
   readonly #host: ReactiveControllerHost;
   readonly #changed: () => void;
   #given = "";
-  #held?: { on: boolean; letters: string };
+  #held?: SharedTaxId;
 
   constructor(host: ReactiveControllerHost, changed: () => void) {
     this.#host = host;
     this.#changed = changed;
   }
 
-  /** `given` is the box's. Once the page shows some they stay, whatever a later reading gives,
-   * except after a failure that the box still knows of. */
-  open(given = "", boxKnowsFailure = false): void {
+  /** `given` is the box's. What the page shows stays, whatever a later reading gives, except after a
+   * failure that the box still knows of. */
+  open(given: string, boxKnowsFailure = false): void {
     if (this.failed && boxKnowsFailure) this.#held = undefined;
     this.failed = false;
     this.#given = given;
@@ -56,76 +58,43 @@ export class GoLiveLetters {
     this.#held = undefined;
   }
 
-  /** What the press sends: nothing while the switch is off. */
-  get sent(): { letters?: string } {
-    return this.#held?.on ? { letters: tidyLetters(this.#held.letters) } : {};
+  /** What the press sends: `""` while the switch is off. */
+  get sent(): string {
+    return this.#held?.on ? tidyLetters(this.#held.letters) : "";
   }
 
   /** Whether the page shows other than the box gave. */
   get edited(): boolean {
-    return this.#held !== undefined && this.sent.letters !== (this.#given || undefined);
+    return (
+      this.#held !== undefined &&
+      (this.#held.on !== (this.#given !== "") || this.sent !== this.#given)
+    );
   }
 
   /** `""` when they can be used, or the switch is off. */
   get error(): string {
-    const { letters } = this.sent;
-    const fault = letters === undefined ? undefined : lettersFault(letters);
-    if (fault === undefined) return "";
-    if (fault === "empty") return EMPTY_REQUIRED;
-    if (fault === "long") return t("go_live.letters_long");
-    return fill("go_live.letters_character", fault);
+    return this.#held?.on ? lettersError(this.#held.letters, currentLocale()) : "";
   }
 
+  /** Not a change to the draft: reporting one here would close the unsaved-changes question, whose
+   * opening takes the focus from the field. */
   tidy(): void {
-    this.#set({ letters: tidyLetters(this.#held?.letters ?? "") });
-  }
-
-  #set(change: { on?: boolean; letters?: string }): void {
-    this.#held = { on: false, letters: "", ...this.#held, ...change };
+    this.#held &&= { ...this.#held, letters: tidyLetters(this.#held.letters) };
     this.#host.requestUpdate();
-    this.#changed();
   }
 
   render(attempted: boolean, disabled: boolean) {
-    const { on = false, letters = "" } = this.#held ?? {};
-    const why = on ? t("go_live.shared_tax_id_why") : "";
-    const error = attempted ? this.error : "";
-    return html`<wt-switch
-        class=${on ? "shared-tax-id on" : "shared-tax-id"}
-        name="sharedTaxId"
-        label=${t("go_live.shared_tax_id")}
-        description=${why}
-        .checked=${on}
-        ?disabled=${disabled}
-        @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-          event.stopPropagation();
-          this.#set({ on: event.detail.checked });
-        }}
-      ></wt-switch>
-      ${
-        on
-          ? html`<p class="letters-why" aria-hidden="true">${why}</p>
-              <wt-input
-                class="letters"
-                name="invoiceNumberPrefix"
-                autocomplete="off"
-                autocapitalize="characters"
-                autocorrect="off"
-                spellcheck="false"
-                label=${t("go_live.letters")}
-                hint=${t("go_live.letters_example")}
-                required
-                ?disabled=${disabled}
-                ?invalid=${error !== ""}
-                error=${error}
-                .value=${letters}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  event.stopPropagation();
-                  this.#set({ letters: event.detail.value });
-                }}
-                @focusout=${() => this.tidy()}
-              ></wt-input>`
-          : nothing
-      }`;
+    return sharedTaxIdFields({
+      value: this.#held ?? { on: false, letters: "" },
+      error: attempted ? this.error : "",
+      locale: currentLocale(),
+      disabled,
+      change: (next) => {
+        this.#held = next;
+        this.#host.requestUpdate();
+        this.#changed();
+      },
+      onLeave: () => this.tidy(),
+    });
   }
 }

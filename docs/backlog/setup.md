@@ -18,7 +18,7 @@ What constrains the next change to the wizard:
   is named `<code>-<installation name>`, and `stripOwnSuffixes`
   (`packages/fiscal-verifactu/src/reserved-series.ts`) removes a trailing `-<name>` that matches a
   recorded installation name, so the defaults are **S** (simplified invoices), **F** (full
-  invoices), **SR** (correctives of simplified invoices) and **FR** (correctives of full invoices). Nothing in the dashboard can change or add a series today.
+  invoices), **SR** (correctives of simplified invoices) and **FR** (correctives of full invoices).
 - **A sale's operation description comes from its department.** Save it on the **Details** tab
   of the department's dialog. When the department has none, the installed fiscal contribution's
   default fills it (`apps/server/src/sale-operation-description.ts`).

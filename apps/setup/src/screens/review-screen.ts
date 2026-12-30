@@ -20,6 +20,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { RECEIPT_LANGUAGES } from "../receipt-languages.js";
 import { formatAbsoluteTime, prefixOf } from "@waitron/shared";
+import { sharedTaxIdWord } from "@waitron/ui/src/i18n/shared-tax-id.js";
 import type { FiscalReadinessResult, ProvisionBody } from "../api/client.js";
 
 /** Never renders a secret: no PIN, password, certificate passphrase or PFX bytes — the certificate
@@ -270,7 +271,12 @@ export class SetupReviewScreen extends LitElement {
             ${this.#row("review.legal_name", venue?.legalName, "summary-legalName")}
             ${mode === "demo" ? nothing : this.#row("review.taxpayer_domicile", venue?.taxpayerDomicile, "summary-taxpayerDomicile")}
             ${this.#row("review.tax_id", venue?.taxId, "summary-taxId")}
-            ${letters === "" ? nothing : this.#row("venue.label.invoice_prefix", letters, "summary-invoiceNumberPrefix")}
+            ${
+              letters === ""
+                ? nothing
+                : html`<dt>${sharedTaxIdWord(currentLocale(), "letters")}</dt>
+                    <dd data-test="summary-invoiceNumberPrefix">${letters}</dd>`
+            }
             ${this.#row("review.country", venue?.country === undefined ? "—" : countryNameFor(venue.country, currentLocale()), "summary-country")}
             ${
               mode === "demo" || mode === "prepare"

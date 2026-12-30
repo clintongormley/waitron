@@ -23,7 +23,7 @@ export function seriesCodesFor(prefix: string): SeriesCodes {
   };
 }
 
-type HeldCodes = Partial<SeriesCodes> | undefined;
+export type HeldCodes = Partial<SeriesCodes> | undefined;
 
 const allCodes = (held: HeldCodes): SeriesCodes => ({
   seriesCode: held?.seriesCode ?? DEFAULT_SERIES_CODES.seriesCode,

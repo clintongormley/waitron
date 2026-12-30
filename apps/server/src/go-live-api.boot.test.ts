@@ -189,7 +189,7 @@ const EMAIL = {
   ...{ user: "till", password: "mail-SECRET-word", from: "owner@example.test" },
 };
 const SHOWN = { legalName: venue.legalName, taxId: venue.taxId };
-const DETAILS = { shown: SHOWN, email: EMAIL };
+const DETAILS = { shown: SHOWN, email: EMAIL, letters: "" };
 const IDLE = { status: 200, body: { status: "idle", shutdown: { phase: "idle" } } };
 const refusal = (code: string, params: object = {}) => ({ error: { code, params } });
 const refused = (status: number, code: string, of = {}) => ({ status, body: refusal(code, of) });
@@ -566,8 +566,8 @@ it("opens the page with practice's own details, and asks what a press would", LO
     const got = await box.fetched(`${PATH}/page`, { headers }, async (answer) => ({
       ...{ cache: answer.headers.get("cache-control"), body: (await answer.json()) as object },
     }));
-    expect(got).toMatchObject({ cache: "no-store", body: { ...SHOWN, stripe: true } });
-    expect(Object.keys(got.body).sort()).toEqual(["certificate", "legalName", "stripe", "taxId"]);
+    expect(got).toMatchObject({ cache: "no-store", body: { ...SHOWN, stripe: true, letters: "" } });
+    expect(Object.keys(got.body)).toHaveLength(5); // Those four, and the certificate below.
     // The host adds `filing` to the card and, on a practice box, `practice`.
     const { certificate } = got.body as { certificate: object };
     expect(certificate).not.toHaveProperty("practice");
@@ -576,13 +576,13 @@ it("opens the page with practice's own details, and asks what a press would", LO
   });
 });
 
+const pressWith = (letters: unknown) => box.answer(PATH, pressed(owner, { ...DETAILS, letters }));
+
 it("a bad prefix is refused before anything is built", LONG, async () => {
   await served(async () => {
     const field = refused(400, "setup.request_invalid", { field: "letters" });
-    for (const letters of ["b2", "B-2", "BAR2000", " ", "\u00d1", 7, null, ["B2"]])
-      expect(await box.answer(PATH, pressed(owner, { ...DETAILS, letters })), `${letters}`).toEqual(
-        field,
-      );
+    for (const letters of [undefined, "b2", "B-2", "BAR2000", " ", "\u00d1", 7, null, ["B2"]])
+      expect(await pressWith(letters), `${letters}`).toEqual(field);
     expect(await read(owner)).toEqual(IDLE);
     expect(held.asks).not.toContain("move");
     expect(existsSync(join(box.stateDir, "scratch/go-live"))).toBe(false);
@@ -591,10 +591,8 @@ it("a bad prefix is refused before anything is built", LONG, async () => {
 
 const codesIn = async (folder: string) => {
   const { venue: db, close } = await openVenueDatabase(join(box.stateDir, folder));
-  const codes = rowsIn(db, "invoice_series").map(({ code }) =>
-    String(code).replace(/-[^-]{5}$/, ""),
-  );
-  return close().then(() => codes.sort());
+  const codes = rowsIn(db, "invoice_series").map(({ code }) => String(code));
+  return close().then(() => codes.map((code) => code.replace(/-[^-]{5}$/, "")).sort());
 };
 
 it("after a failed Go live the page gives what was pressed", LONG, async () => {
@@ -612,19 +610,13 @@ it("after a failed Go live the page gives what was pressed", LONG, async () => {
   await served(async () => {
     expect(await letters()).toBe("B2");
     agency.accepts = false;
-    for (const [sent, given] of [
-      ["C3", "C3"],
-      ["", undefined],
-      [undefined, undefined],
-      ["C3", "C3"],
-    ] as const) {
-      const answer = await box.answer(PATH, pressed(owner, { ...DETAILS, letters: sent }));
-      expect(answer.status).toBe(202);
+    for (const sent of ["C3", "", "C3"]) {
+      expect((await pressWith(sent)).status).toBe(202);
       await ended("failed");
-      expect(await letters(), sent).toBe(given);
+      expect(await letters()).toBe(sent);
     }
     agency.accepts = true;
-    await box.answer(PATH, pressed(owner, { ...DETAILS, letters: await letters() }));
+    await pressWith(await letters());
     await ended("saved");
   });
   expect(await codesIn("go-live/live/venue")).toEqual(Object.values(seriesCodesFor("C3")).sort());
@@ -741,6 +733,7 @@ it(
       const details = {
         ...{ ...other, venue: { ...venue, ...other } },
         shown: SHOWN,
+        letters: "",
       };
       expect((await box.answer(PATH, pressed(owner, details))).status).toBe(202);
       await ended("saved");
@@ -826,7 +819,7 @@ it(
         const card = () =>
           box.read("/management-api/fiscal-certificate", { headers: { cookie: owner } });
         expect(await card()).not.toHaveProperty("goLiveRefusal");
-        const first = pressed(owner, { shown: SHOWN, email: EMAIL });
+        const first = pressed(owner);
         expect((await box.answer(PATH, first)).status).toBe(202);
         await ended("failed");
         const { taxId } = SHOWN;

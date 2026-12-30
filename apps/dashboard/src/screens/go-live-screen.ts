@@ -503,9 +503,10 @@ export class GoLiveScreen extends LitElement {
     }
     const generation = this.#generation;
     const { legalName, taxId } = this.form;
+    const letters = this.#letters.sent;
     this.busy = true;
     try {
-      const run = await this.api.goLive({ shown: { legalName, taxId }, ...this.#letters.sent });
+      const run = await this.api.goLive({ shown: { legalName, taxId }, letters });
       if (generation !== this.#generation) return;
       // An answer cut off before its first letter reads as no body.
       if (!run) throw UNKNOWN;
@@ -890,8 +891,10 @@ export class GoLiveScreen extends LitElement {
 
   #deleted({ stripe }: GoLiveForm) {
     return goLiveDeleted({
-      ...{ stripe, understood: this.understood },
-      ...{ attempted: this.#feedback.attempted, disabled: !!this.busy },
+      stripe,
+      understood: this.understood,
+      attempted: this.#feedback.attempted,
+      disabled: !!this.busy,
       change: (understood) => {
         this.understood = understood;
         this.#scope?.changed();

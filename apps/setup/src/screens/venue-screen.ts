@@ -45,8 +45,14 @@ import {
   isDemoStarterStaffLanguage,
   isStarterStaffLanguage,
   resolveContentText,
+  tidyLetters,
   type StarterStaffLanguage,
 } from "@waitron/shared";
+import {
+  lettersError,
+  sharedTaxIdFields,
+  type SharedTaxId,
+} from "@waitron/ui/src/shared-tax-id-fields.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -69,14 +75,7 @@ import { dispatchSetupAdvance, dispatchSetupGoto, dispatchSetupPatch } from "../
 import type { DeepPartial } from "../setup-app.js";
 import type { ProvisionBody } from "../api/client.js";
 import { VENUE_SERVER_FIELDS, type ServerField } from "../server-fields.js";
-import {
-  lettersError,
-  seriesCodesToSend,
-  sharedTaxIdFields,
-  sharedTaxIdFrom,
-  tidyLetters,
-  type SharedTaxId,
-} from "./shared-tax-id.js";
+import { seriesCodesToSend, sharedTaxIdFrom } from "./shared-tax-id.js";
 
 /** The business's registered address, asked for in parts and sent as one line. */
 const REGISTERED_PART = {
@@ -892,7 +891,7 @@ export class SetupVenueScreen extends LitElement {
     for (const key of REQUIRED_TEXT_FIELDS) {
       if (this.values[key].trim() === "") invalid.add(key);
     }
-    if (this.sharedTaxId.on && lettersError(this.sharedTaxId.letters) !== "")
+    if (this.sharedTaxId.on && lettersError(this.sharedTaxId.letters, currentLocale()) !== "")
       invalid.add("invoiceNumberPrefix");
     for (const key of this.#registeredErrors().keys()) invalid.add(key);
     const pack = this.#pack();
@@ -1067,7 +1066,8 @@ export class SetupVenueScreen extends LitElement {
   }
 
   #fieldMessage(key: FormField): string {
-    if (key === "invoiceNumberPrefix") return lettersError(this.sharedTaxId.letters);
+    if (key === "invoiceNumberPrefix")
+      return lettersError(this.sharedTaxId.letters, currentLocale());
     if (key === "invoiceLocales")
       return this.invoiceLocales.length ? t("venue.error.invoice_locales") : EMPTY_REQUIRED;
     if (this.values[key].trim() === "") return EMPTY_REQUIRED;
@@ -1169,17 +1169,18 @@ export class SetupVenueScreen extends LitElement {
   }
 
   #sharedTaxId(): TemplateResult {
-    return sharedTaxIdFields(
-      this.sharedTaxId,
-      this.#errors.get("invoiceNumberPrefix") ?? "",
-      (next) => {
+    return sharedTaxIdFields({
+      value: this.sharedTaxId,
+      error: this.#errors.get("invoiceNumberPrefix") ?? "",
+      locale: currentLocale(),
+      change: (next) => {
         this.sharedTaxId = next;
         this.#scope?.changed();
       },
-      () => this.#tidyLetters(),
-      (event) =>
+      onLeave: () => this.#tidyLetters(),
+      onKeydown: (event) =>
         submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")),
-    );
+    });
   }
 
   #registeredAddress(pack: CountryPack | undefined): TemplateResult {

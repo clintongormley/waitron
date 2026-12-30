@@ -56,16 +56,14 @@ describe("prefixOf", () => {
 });
 
 it("letters lose their spaces and become capitals, except those whose capital is made of others", () => {
-  expect(["b2", " Bar 2\t", "pe\u00f1a", "stra\u00dfe", "\u212a2"].map(tidyLetters)).toEqual([
-    ...["B2", "BAR2", "PE\u00d1A", "STRA\u00dfE", "\u212a2"],
-  ]);
+  const typed = ["b2", " Bar 2\t", "pe\u00f1a", "stra\u00dfe", "\u212a2"];
+  expect(typed.map(tidyLetters).join()).toBe("B2,BAR2,PE\u00d1A,STRA\u00dfE,\u212a2");
 });
 
 it("letters are 1 to 6 capitals or digits, and the first character that is not is named", () => {
   expect(["B", "7", "BAR200"].map(lettersFault)).toEqual(Array(3).fill(undefined));
-  expect(
-    ["", "BAR2000", "B-2000\u00d1", "b2", "B2\n", "BN\u0303", "B\u0301A"].map(lettersFault),
-  ).toEqual([
+  const wrong = ["", "BAR2000", "B-2000\u00d1", "b2", "B2\n", "BN\u0303", "B\u0301A"];
+  expect(wrong.map(lettersFault)).toEqual([
     ...["empty", "long", { character: "-" }, { character: "b" }, { character: "\n" }],
     ...[{ character: "N\u0303" }, { character: "B\u0301" }],
   ]);
@@ -74,10 +72,8 @@ it("letters are 1 to 6 capitals or digits, and the first character that is not i
 it("no letters keeps codes that have none, and gives the defaults in place of any others", () => {
   const bar = seriesCodesFor("bar");
   expect(seriesCodesWith(Object.assign({ legalName: "Bar" }, bar), "")).toEqual(bar);
-  expect(seriesCodesWith({ seriesCode: "X" }, "")).toEqual({
-    ...DEFAULT_SERIES_CODES,
-    seriesCode: "X",
-  });
+  const own = { ...DEFAULT_SERIES_CODES, seriesCode: "X" };
+  expect(seriesCodesWith({ seriesCode: "X" }, "")).toEqual(own);
   expect(seriesCodesWith(undefined, "")).toEqual(DEFAULT_SERIES_CODES);
   expect(seriesCodesWith(B2, "")).toEqual(DEFAULT_SERIES_CODES);
   for (const held of [bar, B2, undefined])

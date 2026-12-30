@@ -65,14 +65,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.section.venue": "Local",
   "venue.label.country": "País",
   "venue.label.tax_id": "Número de identificación fiscal",
-  "venue.label.shared_tax_id": "Outro local usa este mesmo NIF",
-  "venue.hint.shared_tax_id":
-    "As facturas de cada local deben empezar distinto. En\u00a0servizo xa non se pode cambiar.",
-  "venue.label.invoice_prefix": "As túas facturas empezan por",
-  "venue.hint.invoice_prefix": "Ata 6 letras ou cifras, p. ex., B2",
-  "venue.error.invoice_prefix_character":
-    "«{character}» non é unha letra do A ao Z nin unha cifra.",
-  "venue.error.invoice_prefix_long": "Ten máis de 6 caracteres.",
   "venue.label.legal_name": "Razón social",
   "venue.label.taxpayer_domicile": "Domicilio fiscal do negocio",
   "venue.label.registered_same": "Usa o enderezo do local",

@@ -44,15 +44,17 @@ async function open() {
   return { app, coordinator: app.leave.coordinator, screen, root, tick };
 }
 
-async function discard(app: GoLiveLeaveApp) {
+async function answer(app: GoLiveLeaveApp, choice: "keep" | "discard") {
   const { coordinator } = app.leave;
   const leaving = coordinator.request({ scopes: "all", reason: "navigation", proceed() {} });
-  await vi.waitFor(() => expect(coordinator.isAsking()).toBe(true));
-  await app.updateComplete;
+  await new Promise((done) => setTimeout(done, 100)); // Its opening takes the focus.
+  expect(coordinator.isAsking()).toBe(true);
   const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  await userEvent.click(question.shadowRoot!.querySelector("[data-choice=discard]")!);
-  expect(await leaving).toBe("proceeded");
+  await userEvent.click(question.shadowRoot!.querySelector(`[data-choice=${choice}]`)!);
+  return leaving;
 }
+const discard = async (app: GoLiveLeaveApp) =>
+  expect(await answer(app, "discard")).toBe("proceeded");
 
 it("asks before leaving once something is filled in, and empties the form on Discard", async () => {
   const { app, coordinator, tick } = await open();
@@ -74,7 +76,7 @@ it("empties the form on Cancel without a question, and then says so", async () =
   await vi.waitFor(() => expect(tick.checked).toBe(false));
 });
 
-it("asks before letters are lost, and Discard and Cancel put the box's back", async () => {
+it("asks before letters are lost, though the cursor is in them; Discard and Cancel put the box's back", async () => {
   const { app, coordinator, screen, root } = await open();
   const shared = () => root.querySelector<WtSwitch>("[name=sharedTaxId]")!;
   const turnOn = async () => {
@@ -83,6 +85,10 @@ it("asks before letters are lost, and Discard and Cancel put the box's back", as
     expect([shared().checked, coordinator.isDirty()]).toEqual([true, true]);
   };
   await turnOn();
+  const letters = root.querySelector("[name=invoiceNumberPrefix]")!.shadowRoot!;
+  await userEvent.fill(letters.querySelector("input")!, "b2");
+  expect(await answer(app, "keep")).toBe("kept");
+  expect(letters.querySelector("input")!.value).toBe("B2");
   await discard(app);
   await vi.waitFor(() => expect(shared().checked).toBe(false));
   await turnOn();

@@ -6429,8 +6429,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   invoices must start differently. Cannot be changed once live." («Las facturas de cada local deben
   empezar distinto. En vivo ya no se puede cambiar.»), and one required field, "Invoice numbers
   start with", with "Up to 6 letters or digits, e.g. B2" inside it while empty. The line stays
-  because it prevents two venues from choosing the same letters, and letters chosen without knowing
-  that they are fixed. 1 to 6 letters A to Z or digits; small letters become capitals and spaces go.
+  because it tells people to choose different letters for each venue, and that they are fixed once
+  live. 1 to 6 letters A to Z or digits; small letters become capitals and spaces go.
   The box suggests no letters: two venues can have the same name. Go live starts with what
   Preparation holds and, after a failed run, with what was pressed; without a certificate that works
   it shows neither switch nor field. Owner, 30 Dec 2026, 10:39 (rest as drawn, Review row included).

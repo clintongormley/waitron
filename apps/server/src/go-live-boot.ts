@@ -253,7 +253,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
         const certificate = await readCertificate();
         const letters = pressedLetters ?? prefixOf(details.venue);
         const stripe = await stripeOn(deps.practice.venue);
-        return { legalName, taxId, certificate, stripe, ...(letters === "" ? {} : { letters }) };
+        return { legalName, taxId, certificate, stripe, letters };
       } catch (error) {
         if (!isAppError(error)) throw error;
         if (

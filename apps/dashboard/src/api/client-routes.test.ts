@@ -2102,7 +2102,7 @@ it.each([
 it("reads and presses the box's Go live routes", async () => {
   const fetchImpl = vi.fn(async () => jsonResponse({}));
   const api = new DashboardApi("", fetchImpl);
-  const body = { shown: { legalName: "Casa Delgado S.L.", taxId: "B12345674" } };
+  const body = { shown: { legalName: "Casa Delgado S.L.", taxId: "B12345674" }, letters: "" };
   await api.getGoLivePage();
   await api.getGoLivePage(false, true);
   await api.goLiveClockChallenge();

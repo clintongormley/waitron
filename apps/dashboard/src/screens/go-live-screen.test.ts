@@ -137,7 +137,7 @@ describe("the form", () => {
       "Once you go live, every sale is real, under this name:",
     );
     await send(m);
-    expect(m.press.mock.calls).toEqual([[{ shown }]]);
+    expect(m.press.mock.calls).toEqual([[{ shown, letters: "" }]]);
   });
 
   it("leads to Venue settings where the tax module is off", async () => {
@@ -262,7 +262,7 @@ describe("the press", () => {
     button(m).click();
     button(m).click();
     await vi.waitFor(() => expect(button(m)).toBeNull());
-    expect(m.press.mock.calls).toEqual([[{ shown }]]);
+    expect(m.press.mock.calls).toEqual([[{ shown, letters: "" }]]);
   });
 
   it("marks the empty tick, puts the cursor in it and sends nothing when pressed too early", async () => {
@@ -333,9 +333,9 @@ describe("the press", () => {
     // The box counts the wait for an invoice code from an opening, which these two reads are not.
     expect(m.read.mock.calls).toEqual([[false], [false, true], [false, true]]);
     expect(m.press.mock.calls).toEqual([
-      [{ shown }],
-      [{ shown }],
-      [{ shown: { ...shown, legalName: "Nueva SL" } }],
+      [{ shown, letters: "" }],
+      [{ shown, letters: "" }],
+      [{ shown: { ...shown, legalName: "Nueva SL" }, letters: "" }],
     ]);
   });
 
