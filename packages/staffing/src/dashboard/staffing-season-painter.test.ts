@@ -1332,9 +1332,9 @@ it("the block window stages a move and saves both areas together", async () => {
   expect(to.left).toBeGreaterThan(from.right);
   const area = modal!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=area]")!;
   expect(area.getBoundingClientRect().height).toBeGreaterThan(0);
-  expect(area.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    modal!.querySelector("[name=staff-role]")!.getBoundingClientRect().top,
-  );
+  const role = modal!.querySelector("[name=staff-role]")!.getBoundingClientRect();
+  expect(area.getBoundingClientRect().height).toBe(role.height);
+  expect(area.getBoundingClientRect().bottom).toBeLessThanOrEqual(role.top);
   await userEvent.click(area);
   const options = [...area.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')];
   await userEvent.click(options.find((row) => row.textContent!.trim() === "Kitchen")!);

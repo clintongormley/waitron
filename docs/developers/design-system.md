@@ -2307,6 +2307,9 @@ handheld use for a till station and unavailable actions for a pass monitor. The 
 
 ### Accessible, clickable labels (`wt-input`, `wt-textarea`, `wt-price-input`, `wt-number-stepper`, `wt-switch`, `wt-slider`, `wt-combobox`)
 
+On a non-compact `wt-combobox` with its label inside the field, use `wrap-label` to let a long
+label take another line. A single line keeps the usual field height, as in Change staffing.
+
 Use `label-above` on `wt-input` for a separate label above a compact field. The required star stays with the label.
 
 All of them associate their visible `<label>` with the control through a real `for`/`id` pair —

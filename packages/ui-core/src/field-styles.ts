@@ -200,7 +200,7 @@ export const fieldStyles = css`
     align-self: stretch;
     padding-block-start: 0;
   }
-  :host([wrap-label]) .field:not([data-compact]) input.field-control {
+  :host([wrap-label]) .field:not([data-compact]) :is(input, button).field-control {
     min-height: 0;
   }
   :host([wrap-label]) .field:not([data-compact]) .inherit-cue {
