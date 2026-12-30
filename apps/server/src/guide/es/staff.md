@@ -496,7 +496,7 @@ hora con
 **(+1)** es del día siguiente. Puedes cambiar su fecha en la misma fila. Comprueba el nuevo total,
 indica el **Motivo** y pulsa **Guardar y enviar a** la persona.
 
-En **En desacuerdo**, compara lo fichado con la propuesta y la respuesta de la persona. Elige **Dejar lo fichado** o, si no hay fichajes, **No contar horas**. Para aceptar las horas de Ana, pulsa **Aceptar las horas de Ana** si aparece. Para enviarle otra propuesta, pulsa **Proponer otras horas a Ana…**.
+En **En desacuerdo**, compara lo fichado con la propuesta y la respuesta de la persona. Si falta la hora de salida, no puedes dejar el turno como se fichó. Elige **Dejar lo fichado** o, si no hay fichajes, **No contar horas**. Para aceptar las horas de Ana, pulsa **Aceptar las horas de Ana** si aparece. Para enviarle otra propuesta, pulsa **Proponer otras horas a Ana…**.
 
 Antes de aprobar una solicitud, compara **Pide**, **Fichado** y **Cuadrante**. Revisa los descansos debajo de cada turno. Si la entrada y la salida coinciden, un descanso distinto puede explicar la diferencia de horas.
 

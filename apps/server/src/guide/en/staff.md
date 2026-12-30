@@ -468,7 +468,7 @@ break has no end before its shift's clock-out, fill in its empty **Break ended**
 marked **(+1)** is on the next day. You can change its date in the same row. Check the new total,
 enter **Why**, then choose **Save and send to** the worker.
 
-Under **Disputed**, compare the clocked times with the proposal and the worker’s reply. Choose **Keep as clocked** or, if nothing was clocked, **Count no hours**. To accept the worker’s times, choose **Take Ana’s hours** when offered. To send a new proposal, choose **Propose other hours to Ana…**.
+Under **Disputed**, compare the clocked times with the proposal and the worker’s reply. Without a clock-out, you can’t keep an unfinished shift. Choose **Keep as clocked** or, if nothing was clocked, **Count no hours**. To accept the worker’s times, choose **Take Ana’s hours** when offered. To send a new proposal, choose **Propose other hours to Ana…**.
 
 Before you approve a request, compare **Asks for**, **Clocked** and **Rota**. Check the breaks under each shift. If the times look the same, a different break can explain the change in hours.
 

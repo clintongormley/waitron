@@ -290,8 +290,7 @@ Se ves cero minutos traballados, consulta **Avisos** antes de preguntar por unha
 
 No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprobar**. O número indica cantas solicitudes, desacordos e xornadas rematadas podes atender desde o punto de venda. Para cambiar as horas, escolle **Edita** nunha solicitude ou abre unha fila en **Xornadas rematadas**.
 
-
-En **En desacordo**, compara o fichado coa proposta e coa resposta da persoa traballadora. Escolle **Mantén o fichado** ou, se non hai fichaxes, **Non contar horas**. Para aceptar as horas de Ana, escolle **Acepta as horas de Ana** se aparece. Para enviarlle outra proposta, escolle **Propón outras horas a Ana…**.
+En **En desacordo**, compara o fichado coa proposta e coa resposta da persoa traballadora. Se falta a hora de saída, non podes manter a quenda sen rematar. Escolle **Deixa o fichado** ou, se non hai fichaxes, **Non contes ningunha hora**. Para aceptar as horas de Ana, escolle **Acepta as horas de Ana** se aparece. Para enviarlle outra proposta, escolle **Propón outras horas a Ana…**.
 
 Antes de aprobar unha solicitude, compara **Pide**, **Fichado** e **Previsto**. Revisa os descansos debaixo de cada quenda. Se a entrada e a saída coinciden, un descanso distinto pode explicar a diferenza de horas.
 

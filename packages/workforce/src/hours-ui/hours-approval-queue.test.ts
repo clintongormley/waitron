@@ -550,6 +550,12 @@ it("offers only distinct finished choices and can count an empty day as zero", a
   const { root } = await mount({
     items: [
       { ...disputed, comparison: { ...comparison, clocked: empty } },
+      {
+        ...disputed,
+        id: "none",
+        workerVersion: undefined,
+        comparison: { ...comparison, clocked: empty, worker: undefined },
+      },
       { ...disputed, id: "open", comparison: { ...comparison, clocked: open } },
       { ...disputed, id: "both-open", comparison: { ...comparison, clocked: open, worker: open } },
       { ...disputed, id: "same", comparison: { ...comparison, worker: comparison.clocked } },
@@ -560,11 +566,61 @@ it("offers only distinct finished choices and can count an empty day as zero", a
     "Count no hours",
     take,
     propose,
+    "Count no hours",
+    propose,
     take,
     propose,
     propose,
     "Keep as clocked, 10:00–17:00",
     propose,
+  ]);
+});
+
+it.each(["en-GB", "es-ES"])(
+  "fills the phone card and keeps an overnight choice on one line in %s",
+  async (locale) => {
+    const size = { width: innerWidth, height: innerHeight };
+    await page.viewport(390, 844);
+    try {
+      const { root } = await mount({ items: [disputed], finishedDays: [] }, { locale });
+      const take = root.querySelector("[data-approve-request]")!;
+      expect(take.getBoundingClientRect().width).toBe(
+        root.querySelector("article dl")!.getBoundingClientRect().width,
+      );
+      const range = document.createRange();
+      const text = document.createTreeWalker(take, NodeFilter.SHOW_TEXT);
+      while (text.nextNode()) {
+        const start = text.currentNode.textContent!.indexOf("10:00");
+        if (start < 0) continue;
+        range.setStart(text.currentNode, start);
+        range.setEnd(text.currentNode, text.currentNode.textContent!.length);
+        break;
+      }
+      expect(new Set([...range.getClientRects()].map((rect) => rect.top)).size).toBe(1);
+    } finally {
+      await page.viewport(size.width, size.height);
+    }
+  },
+);
+
+it("uses totals on both buttons when one day contains two shifts", async () => {
+  const split = {
+    times: [
+      times[0],
+      { ...times[1], at: "2026-10-13T10:00:00Z" },
+      { ...times[0], at: "2026-10-13T11:00:00Z" },
+      times[1],
+    ],
+    minutes: [120, 240],
+  };
+  const { root } = await mount({
+    items: [{ ...disputed, comparison: { ...comparison, clocked: split } }],
+    finishedDays: [],
+  });
+  expect(labels(root)).toEqual([
+    "Keep as clocked, 6 h",
+    "Take Javier’s hours, 15 h 15 min",
+    "Propose other hours to Javier…",
   ]);
 });
 

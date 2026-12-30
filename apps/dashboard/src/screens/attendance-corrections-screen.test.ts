@@ -689,6 +689,13 @@ it("a refused proposal naming reason marks the field and retains the draft for a
 });
 it("a worker's dispute delivered by the live feed updates the mounted manager detail", async () => {
   const m = await mount({ live: true });
+  const clockedHours = {
+    times: [
+      { kind: "in" as const, at: "2026-10-14T08:00:00Z", offsetMinutes: 120, automatic: false },
+      { kind: "out" as const, at: "2026-10-14T16:00:00Z", offsetMinutes: 120, automatic: false },
+    ],
+    minutes: [480],
+  };
   m.data.items = [
     {
       ...item,
@@ -714,6 +721,19 @@ it("a worker's dispute delivered by the live feed updates the mounted manager de
   m.data.items = [
     {
       ...m.data.items[0]!,
+      comparison: {
+        clocked: clockedHours,
+        requested: {
+          ...clockedHours,
+          times: [
+            clockedHours.times[0]!,
+            { ...clockedHours.times[1]!, at: "2026-10-14T16:30:00Z" },
+          ],
+          minutes: [510],
+        },
+        worker: clockedHours,
+        rota: [],
+      },
       status: "disputed",
       responseEntryIds: ["worker-response"],
       workerVersion: {

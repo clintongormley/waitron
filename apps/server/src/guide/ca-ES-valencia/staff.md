@@ -476,7 +476,7 @@ descans no té final abans de l’eixida del torn, omple el seu **Final del desc
 marcada amb **(+1)** és de l’endemà. Pots canviar-ne la data a la mateixa fila. Comprova el total nou,
 escriu el **Motiu** i després tria **Guarda i envia a** la persona treballadora.
 
-A **En desacord**, compara el fitxatge amb la proposta i la resposta de la persona treballadora. Tria **Mantén el fitxatge** o, si no hi ha cap fitxatge, **No comptis hores**. Per a acceptar les hores de Marta, tria **Accepta les hores de Marta** si apareix. Per a enviar-li una altra proposta, tria **Proposa altres hores a Marta…**.
+A **En desacord**, compara el fitxatge amb la proposta i la resposta de la persona treballadora. Si falta el fitxatge d’eixida, no pots mantindre el torn inacabat. Tria **Deixa-ho com s’ha fitxat** o, si no hi ha cap fitxatge, **No comptes cap hora**. Per a acceptar les hores de Marta, tria **Accepta les hores de Marta** si apareix. Per a enviar-li una altra proposta, tria **Proposa altres hores a Marta…**.
 
 Abans d’aprovar una sol·licitud, compara **Demana**, **Fitxat** i **Previst**. Revisa les pauses davall de cada torn. Si l’entrada i l’eixida coincidixen, una pausa diferent pot explicar la diferència d’hores.
 
