@@ -91,6 +91,14 @@ it("refuses to move a payment once the old box returns a receipt using it", asyn
   ]);
   await returnedTo(now, old);
   await expect(detail()).rejects.toMatchObject({ code: "booking.payments_changed" });
+  expect(await offered(now, billId)).toEqual([]);
+  await cash(now, billId, "5.00");
+  papersGone(now);
+  await on(now).reopen(billId);
+  expect((await on(now).onAdvance.balance(billId)).outstanding).toBe("10.00");
+  expect(await offered(now, billId)).toEqual([]);
+  await cash(now, billId, "10.00");
+  expect(await filed(now)).toBe("30.00");
 });
 
 it("drops a payment spent on another bill from Pay and refuses a stale selection", async () => {
