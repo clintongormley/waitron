@@ -86,6 +86,11 @@ files:
 
 ## PR 2 · Accept or decline (3 hours)
 
+30 Dec 2026 · Part 2 added 623 product lines and 869 test lines at `d54c7f7e65`.
+After the Back button checks, `git diff --numstat 8c71c30407 4a408b8828` shows
+623 product lines added and 482 removed, 881 test lines added and 337 removed.
+These counts include generated files and exclude guides.
+
 - [ ] Watcher, 30 Dec 04:25 and 04:30: land parts 1 and 2 together. Remove the duplicate incoming notices with the old window. Index the current business day’s answers and measure the read before and after on the box’s SQLite (node:26-slim). Report both figures. Earlier keeps the current table so staff can find the order.
 - [ ] Schema and service `department-transfers.test.ts` — store missing or blank reasons as NULL, trim text and constrain stored reasons to NULL or nonblank. Retire `reason_required` throughout. Run `pnpm --filter @waitron/server migration-baseline rebuild --set core` and the five schema checks in `.claude/rules/data.md`. Lead the PR with the venue reset and loss of older backup compatibility.
 - [ ] `department-transfer-api.test.ts` — only transfer allergy preview and acceptance allow empty or occupied tables awaiting clearing. Allow clearing on joined members through seatMergeMembers too, preserving held and moving checks. Test ordinary moves still refuse. Preserve closed-area confirmation and refuse tables needing moving. `floor-jobs.test.ts` and `floor-today.test.ts` — use the clearing signal for map, details and disabled ordinary choices. Keep Cleared available under other jobs until pressed. Tapping opens occupied orders, including joined tables. Long press keeps Open primary.
