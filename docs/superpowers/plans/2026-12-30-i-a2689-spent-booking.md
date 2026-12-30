@@ -7,22 +7,24 @@
 - **Current design** — Pay stays as drawn (`DESIGN.md`, Payment, `ah` 2, till redesign §7.1–7.11, owner approved 26 November 2026).
 - **Pieces used** — Keep `paymentsList` in `apps/till/src/widgets/bill-payments-list.ts` unchanged. Only the server’s figures change.
 
-## PLAN FOR APPROVAL
+## A €15 meal on each bill
 
-Start from #7964 and rebase onto main when it lands. Confirm overlap with Lane L first (asked 20:13, A2652).
+Start from #7964 and rebase when it lands. Check overlap with L on A2652 (asked 20:13). Leave refunds, tips, the first close, chain, hash and numbering alone.
 
-- [ ] In `booking-payment-used-elsewhere.test.ts`, use `paidThere()` and `answerNotPaid`. Apply Mia’s €10 here before `returnedTo` brings back the other bill’s receipt. Take €5 on the €15 meal, clear deliveries and reopen. Without Move, reproduce €0 due instead of €10 (`receipts/a2591/joined-7964.log:15`). Expect no offer, €10 cash to settle and `filed(now)` of €30 for both meals.
-- [ ] In the existing grouped read, only while this bill is reopened and another bill still uses the booking payment, zero its gross, VAT amounts and payment `left`. Preserve the first close and payment history. Add no refusal. Leave the chain, hash and numbering alone.
-- [ ] Require `pnpm --filter @waitron/server exec vitest run --maxWorkers=2 src/booking-payment-used-elsewhere.test.ts` to pass alone and with A2591’s Move case unchanged (line 101 at `1e10df8c21`, line 102 in the joined run). Check same-bill and released payments still work. Run `write-path.e2e.test.ts` and `inmutabilidad.test.ts` unedited. Lane L or O checks the money once. Request landing through the watcher. The owner lands before A2591.
-
-Clarify the reopening exception in the A2632 developer note and check the backlog against the result. Leave A2652’s refund and tip cases open.
+- [ ] In `booking-payment-used-elsewhere.test.ts`, use `paidThere`, `answerNotPaid` and `returnedTo`. Apply Mia’s €10 here before the old box reports spending it elsewhere. Take €5 and reopen. Reproduce €0 due without Move, then require €10 due, no offer, €10 cash to settle, €15 total, nothing owed or overpaid and €30 filed across both meals. Without that cash, check day close leaves €10 owed.
+- [ ] When another bill still uses that booking payment, zero its credit, VAT split and payment left on reopening and after this bill’s receipt stops deducting it. Keep the link. Exclude that spent money from `overBillSql` in `closed-bill-money.ts` so it cannot appear as a refund or tip.
+- [ ] In core’s `record-correction.ts`, allow a reopened bill to reverse this deduction without replacing it only for a linked booking payment proved spent elsewhere by the same check. Test that exception and the refusal without that evidence in `record-correction.reopening.test.ts`. Preserve existing exceptions. Stop for the watcher if this needs wider permission.
+- [ ] Run both suites, `overpaid-bills`, `find-bill-bills` and unchanged fiscal `write-path.e2e` and `inmutabilidad` with two workers. Repeat with A2591’s Move assertion unchanged (line 101 at `1e10df8c21`, 102 joined). Clarify A2632 in the developer notes and check the backlog. L or O reads the money once. The owner lands through the watcher before A2591.
 
 Land-check:
-product: 1-25
-tests: 10-30
+product: 10-65
+tests: 20-100
 files:
 - apps/server/src/bill-advances.ts
+- apps/server/src/closed-bill-money.ts
 - apps/server/src/booking-payment-used-elsewhere.test.ts
+- packages/core/src/record-correction.ts
+- packages/core/src/record-correction.reopening.test.ts
 - docs/superpowers/plans/2026-12-30-i-a2689-spent-booking.md
 - docs/developers/conventions-data.md
 - docs/backlog.md
