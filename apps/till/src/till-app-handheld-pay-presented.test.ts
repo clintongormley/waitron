@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { pressBack, pageEntry, settledAt } from "../test/window-back.js";
 import { appRefusal, appText, expectRefusal } from "../test/order-refusal.js";
 import { refusalText } from "./widgets/pay-refusal.js";
@@ -598,6 +599,73 @@ describe("a presented bill on a handheld", () => {
     expect(api.collectOrder).not.toHaveBeenCalled();
   });
 
+  it("reads a changed bill before giving manual charge instructions", async () => {
+    const getPartyBills = vi.fn().mockResolvedValue([placedBill]);
+    const previewBillPayment = vi
+      .fn()
+      .mockResolvedValue({ ...wholeCard, applied: "80.00", charged: "80.00" });
+    const { el } = await openPresented({ getPartyBills, previewBillPayment });
+    getPartyBills.mockResolvedValue([{ ...placedBill, outstanding: "80.00", hasPayments: true }]);
+    await userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
+    await flush(el);
+    expect(inPresented(el, ".other-card-steps")).toBeNull();
+    expect(presented(el)?.amount).toBe("80.00");
+    expect(await sheetMessage(el)).toBe(codeMessage("bill.allocation_changed"));
+  });
+
+  it("leaves Pay while the preview is waiting and ignores its answer", async () => {
+    const check = deferred<typeof wholeCard>();
+    const previewBillPayment = vi.fn().mockReturnValue(check.promise);
+    const { el } = await openPresented({ previewBillPayment });
+    await userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
+    expect(previewBillPayment).toHaveBeenCalledOnce();
+    history.back();
+    try {
+      await expect.poll(() => presented(el)).toBeNull();
+    } finally {
+      check.resolve(wholeCard);
+      await flush(el);
+    }
+    expect(presented(el)).toBeNull();
+  });
+
+  it("returns a copied bill to the copied bill question on preview refusal", async () => {
+    const { el } = await openPresented({
+      previewBillPayment: vi
+        .fn()
+        .mockRejectedValue({ code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" }),
+    });
+    await userEvent.click(inPresented(el, "[data-quiet-pay-cash]")!);
+    await flush(el);
+    expect(presented(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
+  });
+
+  it("keeps the charge warning on Back and through a failed and successful recheck", async () => {
+    const refusal = { code: "fiscal.taxpayer_domicile_missing", status: 409 };
+    const previewBillPayment = vi.fn().mockResolvedValue(wholeCard);
+    const { el } = await openPresented({
+      previewBillPayment,
+      collectOrder: vi.fn().mockRejectedValue(refusal),
+    });
+    const manual = () => userEvent.click(inPresented(el, "[data-quiet-pay-manual]")!);
+    await manual();
+    pastEarlyPress();
+    await userEvent.click(inPresented(el, "[data-pay-continue]")!);
+    await flush(el);
+    emit(inPresented(el, "wt-top-bar")!, "wt-back");
+    await expect.poll(() => inPresented(el, "[data-quiet-pay-manual]")).not.toBeNull();
+    expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
+    previewBillPayment.mockRejectedValueOnce(refusal);
+    await manual();
+    await flush(el);
+    expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
+    await manual();
+    await flush(el);
+    expect(inPresented(el, ".other-card-steps")).not.toBeNull();
+    expect(await sheetMessage(el)).toContain(t("recovery.manual_card"));
+  });
+
   it("another card machine with no operation number sends none", async () => {
     const { el } = await openPresented();
     await payFromSheet(el, { method: "manual" });
@@ -764,6 +832,9 @@ describe("a presented bill on a handheld", () => {
   it("the presented Cash screen sends €90 once for an €80.52 bill", async () => {
     const { el } = await openPresented({
       getPartyBills: vi.fn().mockResolvedValue([{ ...placedBill, outstanding: "80.52" }]),
+      previewBillPayment: vi
+        .fn()
+        .mockResolvedValue({ ...wholeCard, applied: "80.52", charged: "80.52" }),
     });
     const cash = inPresented(el, "[data-quiet-pay-cash]");
     expect(text(cash)).toBe(t("tender.cash"));

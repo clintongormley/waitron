@@ -704,7 +704,6 @@ export class BillPayCharge {
       sumUpConnected: this.pay.sumUpConnected,
       reference: this.opts.externalRef(),
       refused,
-      manualCardRefused: this.pay.refusal?.manualCard === true,
       feedback:
         refused || failure
           ? ""

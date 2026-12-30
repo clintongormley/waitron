@@ -133,7 +133,6 @@ export function otherCardPay(view: {
   notice: PayNotice | null;
   capture?: TemplateResult | typeof nothing;
   busy: boolean;
-  manualCardRefused: boolean;
   ready: boolean;
   missingMachine: boolean;
   checks: FormFeedback;
@@ -145,8 +144,8 @@ export function otherCardPay(view: {
   type: (reference: string) => void;
 }) {
   const { machines, machineId, amount, busy, checks, missingMachine } = view;
-  const recording = busy || view.manualCardRefused;
-  const missing = missingMachine && checks.attempted;
+  const recording = busy || checks.attempted;
+  const missing = missingMachine && !checks.shows("machine");
   const ready = view.ready && !missing && !(view.refused && missingMachine);
   // If the selected machine disappears, staff must choose before recording against another one.
   const single = machines.length === 1 && machines[0]?.id === machineId ? machines[0] : undefined;
@@ -250,8 +249,11 @@ export function otherCardPay(view: {
           .disabled=${busy || !ready}
           .loading=${busy}
           @click=${(event: MouseEvent) => {
-            if (!missingMachine) return view.record();
-            checks.press();
+            if (!missingMachine) {
+              checks.press();
+              return view.record();
+            }
+            checks.dismiss("machine");
             void checks.focus((event.currentTarget as Node).getRootNode() as ShadowRoot);
           }}
           >${amount === "" ? t("bill_pay.method_other_terminal") : fill(t("other_card.record"), { amount })}</wt-button

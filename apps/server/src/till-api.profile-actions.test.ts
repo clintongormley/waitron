@@ -564,6 +564,12 @@ type RouteGroup = {
 // Action cases name their behavioral receipt; the inventory walk checks the declared device proof.
 const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   {
+    proof: "session device (source)",
+    actions: ["take-orders"],
+    basis: "Only an invoice choice requires take-orders. This file checks the preview refusal.",
+    routes: ["POST /api/working-orders/:id/payments/preview"],
+  },
+  {
     proof: "matching request (source)",
     actions: ["take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
     basis: 'This file: "refuses guest Pay without a payment action or permission"',
@@ -998,7 +1004,6 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
       "POST /api/dead-ends/sale",
       "POST /api/parties/:id/bills/:billId/draft-preview",
       "POST /api/working-orders/:id/adjustments/preview",
-      "POST /api/working-orders/:id/payments/preview",
     ],
   },
   {
@@ -1464,6 +1469,20 @@ describe("the order of a sale's refusals", () => {
 });
 
 describe("the person's permission and the profile's action are both needed", () => {
+  it("refuses an invoice choice in the payment preview without take-orders", async () => {
+    const answer = await send(
+      sessions.get("take-orders")!,
+      "POST",
+      `/api/working-orders/${id}/payments/preview`,
+      {
+        ...billPayment("cash"),
+        ownReceipt: true,
+        invoice: { invoiceType: "F2" },
+      },
+    );
+    expect({ status: answer.status, error: answer.body.error }).toEqual(forbidden("take-orders"));
+  });
+
   it("takes a presented bill's cash payment on a till without take-orders", async () => {
     const billId = await counterOrder(v, "Draught beer");
     await placeByHand(v, billId);

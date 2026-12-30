@@ -524,6 +524,15 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
     return el;
   }
 
+  it("does not ask staff to charge again after a late refusal without a manual card flag", async () => {
+    const el = await openOther();
+    await take(el);
+    el.refusal = { code: "invoice.choice_changed" };
+    await el.updateComplete;
+    expect(root(el).querySelector(".other-card-steps")).toBeNull();
+    expect(root(el).querySelector("[data-other-card-declined]")).toBeNull();
+  });
+
   it("keeps the amount without asking for another charge during recording or after an invoice refusal", async () => {
     const el = await openOther();
     const screen = root(el);

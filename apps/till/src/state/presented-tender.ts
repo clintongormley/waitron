@@ -113,7 +113,7 @@ export class PresentedTender {
     this.host.start();
     if (detail.method === "card") {
       if (await this.host.payOnReader(open.id, bill, detail))
-        await this.#rereadChanged(open, "tender.owed_changed");
+        await this.rereadChanged(open, "tender.owed_changed");
       return;
     }
     const tender = wholeTender(detail, bill.outstanding);
@@ -152,13 +152,13 @@ export class PresentedTender {
       return true;
     });
     if (paid) this.host.close(open.id);
-    if (changed) await this.#rereadChanged(open, owedChangedWords(tender));
+    if (changed) await this.rereadChanged(open, owedChangedWords(tender));
   }
 
   /** Pay then shows what the bill owes now, or closes, saying so, when it owes nothing to take
    * here or cannot be read. The read itself can close Pay, by moving the till to another of the
    * table's bills. */
-  async #rereadChanged(open: PresentedPaying, words: StringKey): Promise<void> {
+  async rereadChanged(open: PresentedPaying, words: StringKey): Promise<void> {
     const read = await this.host.rereadBills();
     const bill = this.host.bill(open.billId);
     if (

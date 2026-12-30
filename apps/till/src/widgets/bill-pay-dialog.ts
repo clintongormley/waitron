@@ -1237,6 +1237,7 @@ export class TillBillPayDialog extends LitElement {
       this.cashTyped = false;
       this.#methodBeforeCash = this.method;
     } else {
+      this.#feedback.newRefusal("machine");
       this.#beforeManual = this.#draft();
       this.otherCardMachineId = openingMachine(this.otherCardMachines, this.otherCardMachineVenue);
     }
@@ -1379,7 +1380,7 @@ export class TillBillPayDialog extends LitElement {
       this.#manual = undefined;
       this.#restore(this.#beforeManual);
       this.#beforeManual = undefined;
-      this.#feedback.dismiss("refusal");
+      if (!this.refusal?.manualCard) this.#feedback.dismiss("refusal");
       void this.#focusButton("[data-quiet-pay-manual]");
     }
     this.quietEntry = false;

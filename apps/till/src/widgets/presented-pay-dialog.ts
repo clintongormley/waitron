@@ -205,6 +205,7 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ type: Boolean }) canPayInParts = false;
   @property({ attribute: false }) deferredOffered: DeferredOffer = { state: "hidden" };
 
+  @state() private checkingPayment = false;
   @state() private manualOpen = false;
   @state() private externalRef = "";
   readonly #machineChecks = new FormFeedback(this);
@@ -297,10 +298,15 @@ export class TillPresentedPayDialog extends LitElement {
    * not be confirmed: in place of `card_timeout` or `sale.unconfirmed`, after any other refusal. */
   async #unlessBarred(open: () => void): Promise<void> {
     if (!this.readerOnly) {
-      if (this.busy) return;
+      if (this.busy || this.checkingPayment) return;
       if (this.checkPayment) {
-        if (!(await this.checkPayment())) return;
-        await this.updateComplete;
+        this.checkingPayment = true;
+        try {
+          if (!(await this.checkPayment())) return;
+          await this.updateComplete;
+        } finally {
+          this.checkingPayment = false;
+        }
       }
       if (this.isConnected) open();
     } else if (UNANSWERED_REFUSALS.has(this.shownRefusal?.code ?? "")) this.shownRefusal = null;
@@ -569,7 +575,6 @@ export class TillPresentedPayDialog extends LitElement {
     return { ready, change: ready ? change : null };
   }
 
-  /** The change is the sheet's own sum: the presented sheet asks the box nothing before taking. */
   #cashScreen(): TemplateResult {
     const { change } = this.#cashCheck();
     const errors = this.#fieldErrors(new Map<Field, string>());
@@ -607,7 +612,6 @@ export class TillPresentedPayDialog extends LitElement {
       sumUpConnected: this.sumUpConnected,
       reference: this.externalRef,
       refused,
-      manualCardRefused: this.refusal?.manualCard === true,
       feedback: refused ? "" : this.#bottomMessage(),
       recovery: recoveryLink(this.shownRefusal),
       notice: this.notice,
@@ -645,6 +649,7 @@ export class TillPresentedPayDialog extends LitElement {
       payNeedsReader(this)
         ? readerNotShown(this.cardUnanswered)
         : undefined;
+    const busy = this.busy || this.checkingPayment;
     const barred = this.readerOnly ? { unavailable: t(UNCONFIRMED) } : {};
     const noMethod = offered
       ? null
@@ -685,7 +690,7 @@ export class TillPresentedPayDialog extends LitElement {
           ${this.#deferred()}
         </div>
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
-      actions: quietTenderActions(amount, this.busy, this.#landscape.matches, {
+      actions: quietTenderActions(amount, busy, this.#landscape.matches, {
         offline: this.boxOffline,
         message: html`${payRefusal(this.notice, "message")}${footLine(
           orManagerFinalises(

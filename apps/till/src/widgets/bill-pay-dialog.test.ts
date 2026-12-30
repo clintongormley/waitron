@@ -537,6 +537,22 @@ it("takes the tip chosen in Pay to Other card machine and keeps it after a decli
   expect(amount()).toBe(money("130.00"));
 });
 
+it("shows charge steps for a new attempt after Back from a refused manual card", async () => {
+  const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
+  await showCardQuote(el, "120.00");
+  await click(el, "[data-quiet-pay-manual]");
+  await click(el, "[data-pay-continue]");
+  el.refusal = { code: "fiscal.taxpayer_domicile_missing", manualCard: true };
+  await el.updateComplete;
+  expect(root(el).querySelector(".other-card-steps")).toBeNull();
+  el.leavePayChild("other-card");
+  await el.updateComplete;
+  expect.soft(actions(el).error).toContain(t("recovery.manual_card"));
+  await click(el, "[data-quiet-pay-manual]");
+  expect(root(el).querySelector(".other-card-steps")).not.toBeNull();
+  expect(root(el).querySelector("[data-other-card-declined]")).not.toBeNull();
+});
+
 it("rechecks an unread Other card amount without recording a payment", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   await showCardQuote(el, "120.00");

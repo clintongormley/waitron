@@ -18,7 +18,7 @@ import { settlementForTicket } from "./paid-settlement.js";
 import type { CancelCreditHost } from "../screens/cancel-credit.js";
 import type { PrintBillHost } from "../screens/print-bill.js";
 import type { PresentedPayDetail } from "../widgets/presented-pay-dialog.js";
-import { PresentedTender } from "./presented-tender.js";
+import { CHANGED, PresentedTender } from "./presented-tender.js";
 import * as payInvoice from "./pay-invoice-choice.js";
 import { isInvoiceChanged } from "./held-invoice.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
@@ -325,11 +325,10 @@ export class WholeBillPay {
   async checkPresented(id: number): Promise<boolean> {
     const open = this.presentedNow(id);
     if (!open || this.shared.submitting()) return false;
-    this.shared.setSubmitting(true);
     try {
       const expected = this.host.expectedEditFor(open.billId);
       if (expected == null) throw { code: "draft.out_of_date" };
-      await previewPayment(
+      const preview = await previewPayment(
         this.actions.api,
         open.billId,
         {
@@ -338,13 +337,24 @@ export class WholeBillPay {
         },
         expected,
       );
-      this.showPresentedRefusal(id, null);
+      if (!this.presentedNow(id)) return false;
+      const bill = this.actions.partyBills.find((row) => row.workingOrderId === open.billId);
+      if (!bill || compareDecimal(decimal(preview.applied), decimal(bill.outstanding)) !== 0) {
+        this.showPresentedRefusal(id, CHANGED);
+        await this.presentedTender.rereadChanged(open, "tender.owed_changed");
+        return false;
+      }
+      if (!open.refusal?.manualCard) this.showPresentedRefusal(id, null);
       return this.presentedNow(id) !== null;
     } catch (error) {
-      this.showPresentedRefusal(id, refusalOf(error, false));
+      if (!this.presentedNow(id)) return false;
+      if (this.actions.copiedBills.refused(error, open.billId)) this.closePresented(id);
+      else {
+        const refusal = refusalOf(error, false);
+        if (open.refusal?.manualCard && open.refusal.code === refusal.code) return false;
+        this.showPresentedRefusal(id, refusal);
+      }
       return false;
-    } finally {
-      this.shared.setSubmitting(false);
     }
   }
 
