@@ -906,12 +906,15 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
       expect(await after(await filed(what))).toEqual(["failed", "original"]);
     });
 
-    it("perhaps delivered there is listed as uncertain", async () => {
-      const box = await filed(what);
-      box.venue.db.run(sql`delete from invoice_deliveries where sale_id = ${box.id}`);
-      deliver(box.venue, box.id, "email", "sending");
-      expect(await listed(box)).toEqual(["uncertain"]);
-    });
+    it.each(kind === "invoice" ? ["email", "receipt", "a4"] : ["email"])(
+      "perhaps delivered there by %s is listed as uncertain",
+      async (medium) => {
+        const box = await filed(what);
+        box.venue.db.run(sql`delete from invoice_deliveries where sale_id = ${box.id}`);
+        deliver(box.venue, box.id, medium, "sending");
+        expect(await listed(box)).toEqual(["uncertain"]);
+      },
+    );
   });
 
   it("does not list a correction the old box never tried to print or email", async () => {

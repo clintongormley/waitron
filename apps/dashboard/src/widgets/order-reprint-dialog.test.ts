@@ -179,33 +179,33 @@ it("puts a bill label holding the invoice placeholder, and a printer name holdin
   );
 });
 
-it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
-  "says a receipt was queued in %s",
-  async (locale) => {
-    setLocale(locale);
-    const message = t("orders.reprint.queued")
-      .replace("{invoice}", "A/12")
-      .replace("{printer}", "Bar printer");
-    const api = {
-      getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]),
-      reprintOrder: vi.fn().mockResolvedValue(QUEUED),
-      liveData: new LiveData(),
-    } as unknown as DashboardApi;
-    const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
-      api,
-      row,
-    });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
-    );
-    printButton(el).click();
-    await vi.waitFor(() =>
-      expect(
-        [...el.shadowRoot!.querySelectorAll("p[role=status]")].map((line) => line.textContent),
-      ).toEqual([message]),
-    );
-  },
-);
+it.each([
+  ["es-ES", "Ticket A/12 puesto en cola para Bar printer."],
+  ["ca-ES", "Tiquet A/12 en cua per a Bar printer."],
+  ["ca-ES-valencia", "Tiquet A/12 en cua per a Bar printer."],
+  ["gl-ES", "Tícket A/12 en cola para Bar printer."],
+  ["eu-ES", "A/12 tiketa inprimatzeko ilaran dago (Bar printer)."],
+])("says a receipt was queued in %s", async (locale, message) => {
+  setLocale(locale);
+  const api = {
+    getOrderPrinters: vi.fn().mockResolvedValue([{ id: "printer-1", name: "Bar printer" }]),
+    reprintOrder: vi.fn().mockResolvedValue(QUEUED),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderReprintDialog>("dashboard-order-reprint-dialog", {
+    api,
+    row,
+  });
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-combobox")?.value).toBe("printer-1"),
+  );
+  printButton(el).click();
+  await vi.waitFor(() =>
+    expect(
+      [...el.shadowRoot!.querySelectorAll("p[role=status]")].map((line) => line.textContent),
+    ).toEqual([message]),
+  );
+});
 
 it("keeps a refused print open and shows the printer refusal under its control", async () => {
   setLocale("en-GB");

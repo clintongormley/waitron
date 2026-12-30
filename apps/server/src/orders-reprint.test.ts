@@ -20,6 +20,7 @@ import {
   sales,
   taxpayer,
 } from "@waitron/db";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createPrinter } from "@waitron/printing";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { previewCorrectionAmounts } from "@waitron/core";
@@ -655,6 +656,7 @@ describe("the invoice number answered for a reopened and corrected bill", () => 
     const { jobId, invoiceNumber } = answer.json as { jobId: string; invoiceNumber: string };
     const [job] = await venue.db.select().from(printJobs).where(eq(printJobs.id, jobId));
     expect(invoiceNumber).not.toBe(await listedNumber(party.tabId));
+    expect(invoiceNumber).toBe(filedInvoiceOf(venue.db, job!.saleId!).number);
     expect(decodeTicket(job!.payload)).toContain(invoiceNumber);
   });
 
@@ -681,10 +683,11 @@ describe("the invoice number answered for a reopened and corrected bill", () => 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { id, invoiceNumber } = answer.json as { id: string; invoiceNumber: string };
     const [paper] = await venue.db
-      .select({ payload: printJobs.payload })
+      .select({ payload: printJobs.payload, saleId: printJobs.saleId })
       .from(invoiceDeliveries)
       .innerJoin(printJobs, eq(printJobs.id, invoiceDeliveries.printJobId))
       .where(eq(invoiceDeliveries.id, id));
+    expect(invoiceNumber).toBe(filedInvoiceOf(venue.db, paper!.saleId!).number);
     expect(invoiceNumber).not.toBe(await listedNumber(party.tabId));
     expect(decodeTicket(paper!.payload)).toContain(invoiceNumber);
     await delivered();
