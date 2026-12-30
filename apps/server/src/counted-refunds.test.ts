@@ -1,3 +1,5 @@
+import { takeOver } from "./testing/taken-over.js";
+import { partSubmissionId } from "./give-back-press.js";
 import * as checks from "./counted-refunds.js";
 import { checkBeforeRefund } from "./counted-refunds.js";
 import { Hono } from "hono";
@@ -939,10 +941,11 @@ it.each(["bill", "give back", "receipt"])(
   },
 );
 
-async function lateAdvance(kind: "single" | "split" | "whole" = "single") {
+async function lateAdvance(kind: "single" | "split" | "whole" | "empty" | "six" = "single") {
   const on = dayCloseReopenedSteps(() => at);
   const whole = kind === "whole";
-  const amount = whole ? "10.00" : "5.00";
+  const empty = kind === "empty" || kind === "six";
+  const amount = kind === "six" ? "6.00" : whole || empty ? "10.00" : "5.00";
   const id = await on.advances.seated(
     "Small plate",
     "Small plate",
@@ -950,10 +953,10 @@ async function lateAdvance(kind: "single" | "split" | "whole" = "single") {
     ...(whole ? ["Small plate"] : []),
   );
   const sale = await on.advances.cardDeposit(id, kind === "split" ? "5.00" : "10.00", "reader");
-  if (kind !== "single") await on.advances.advance(id, "5.00");
+  if (whole || kind === "split") await on.advances.advance(id, "5.00");
   await on.onAdvance.cancel(id, "Small plate");
   await on.onAdvance.cancel(id, "Small plate");
-  if (whole) await on.onAdvance.cancel(id, "Small plate");
+  if (whole || empty) await on.onAdvance.cancel(id, "Small plate");
   const s = provider();
   await on.onAdvance.refundAdvance(id, sale, amount);
   const first = await s.count();
@@ -997,6 +1000,7 @@ it("does not give cash on a second press after the first finds the card refund o
     code: "bill.refund_confirmed",
     params: { provider: "fake", money: "5.00" },
   });
+  expect(s.totals()).toEqual([1000, -500]);
   expect((await s.cash()).status).toBe(409);
   await s.recover();
   expect((await s.balance()).overpaid).toBe("0.00");
@@ -1121,6 +1125,10 @@ it("retries a late refund after the records check recovers without giving cash a
   try {
     await s.recover();
     expect(s.totals()).toEqual([1000]);
+    expect((await s.balance()).overpaid).toBe("0.00");
+    s.down.add(s.reads.at(-1)!);
+    expect((await s.cash()).status).toBe(409);
+    expect(alerts()).toEqual(["bill.refund_found"]);
   } finally {
     check.mockRestore();
   }
@@ -1140,4 +1148,87 @@ it("collects the whole advance returned twice before Print, without filing the r
   await takeContribution(at.venue, s.id, "10.00");
   expect((await s.balance()).outstanding).toBe("0.00");
   expect(s.totals()).toEqual([1000, 500, -1000, 0]);
+});
+
+it.each(["empty", "six"] as const)(
+  "counts a duplicate return with no dishes left, %s",
+  async (kind) => {
+    const s = await lateAdvance(kind);
+    expect((await s.cash()).status).toBe(200);
+    s.show();
+    await s.recover();
+    const amount = kind === "six" ? "2.00" : "10.00";
+    expect((await s.balance()).outstanding).toBe(amount);
+    expect(
+      at.venue.db.all(
+        sql`select params from incidents where code='invoice_correction.filing_refused'`,
+      ),
+    ).toEqual([]);
+    await takeContribution(at.venue, s.id, amount);
+    expect((await s.balance()).outstanding).toBe("0.00");
+    expect(
+      at.venue.db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!.status,
+    ).toBe("settled");
+    expect(s.totals()).toEqual(kind === "six" ? [1000, -600, -400] : [1000, -1000]);
+  },
+);
+
+it("settles new food and the excess together", async () => {
+  const s = await lateAdvance("whole");
+  expect((await s.cash()).status).toBe(200);
+  s.show();
+  await s.recover();
+  const partyId = at.venue.db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!
+    .partyId!;
+  await dayCloseReopenedSteps(() => at).receipts.sendDish(partyId, s.id);
+  await serve(at.venue, { partyId }, s.id);
+  expect((await s.balance()).outstanding).toBe("15.00");
+  await takeContribution(at.venue, s.id, "15.00");
+  expect(s.totals()).toEqual([1000, 500, -1000, 500]);
+  expect((await s.balance()).outstanding).toBe("0.00");
+});
+
+it("does not issue a deposit for part of the excess", async () => {
+  const s = await lateAdvance("whole");
+  expect((await s.cash()).status).toBe(200);
+  s.show();
+  await s.recover();
+  await takeContribution(at.venue, s.id, "5.00", { ownReceipt: true });
+  expect(s.totals()).toEqual([1000, 500, -1000]);
+  await s.print();
+  expect((await s.balance()).outstanding).toBe("5.00");
+  await takeContribution(at.venue, s.id, "5.00");
+  expect(s.totals()).toEqual([1000, 500, -1000, 0]);
+});
+
+it("files the refund after a switch with the same id either box would use", async () => {
+  const s = await lateAdvance();
+  const v = at.venue;
+  const [first] = v.db.select().from(refunds).all();
+  await takeOver(v, { scenario: "emergency" });
+  s.show();
+  await s.recover();
+  expect(s.totals()).toEqual([1000, -500]);
+  expect(v.db.select().from(refunds).all().at(-1)).toMatchObject({
+    id: partSubmissionId(`late:${first!.id}`, 1),
+    counted: false,
+    lastLookupAnswer: null,
+  });
+});
+
+it("counts two late returns and the cash replacement", async () => {
+  const s = await lateAdvance();
+  await dayCloseReopenedSteps(() => at).onAdvance.refundAdvance(s.id, s.sale, "5.00");
+  await s.count();
+  expect((await s.cash()).status).toBe(200);
+  s.show();
+  s.events.push({ ...s.events[0]!, id: "second" });
+  await s.recover();
+  await s.recover(240000);
+  expect((await s.balance()).outstanding).toBe("10.00");
+  expect(s.totals()).toEqual([1000, -500, -500]);
+  await s.print();
+  expect((await s.balance()).outstanding).toBe("10.00");
+  await takeContribution(at.venue, s.id, "10.00");
+  expect((await s.balance()).outstanding).toBe("0.00");
 });

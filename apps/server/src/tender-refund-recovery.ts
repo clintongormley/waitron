@@ -1,3 +1,4 @@
+import { fileLate, waitingLate } from "./late-deposit-refund.js";
 import { countedOpen, countedSql, week } from "./counted-refunds.js";
 import { and, eq, or, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -65,6 +66,8 @@ export async function recoverTenderRefunds(
       .where(pendingConnected);
     return { pending: summary!.pending, nextDueAt: new Date(now.getTime() + RECHECK_MS) };
   }
+  for (const row of await deps.db.select().from(refunds).where(waitingLate))
+    await fileLate(deps, row);
   const batch = await deps.db
     .select({ id: refunds.id })
     .from(refunds)

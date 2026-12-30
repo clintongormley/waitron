@@ -95,6 +95,7 @@ export interface PaymentMoney {
   row: PaymentRow;
   netApplied: Decimal;
   lateRefund?: number;
+  repaid?: number;
   netTip: Decimal;
   ofAdvance: boolean;
 }
@@ -337,13 +338,18 @@ export function heldBookingPayments(payments: PaymentMoney[]): PaymentMoney[] {
 }
 
 // Repaying the excess restores money already on an advance, not a tender on the final receipt.
-export function settlementMoney(held: PaymentMoney[], advances: BillAdvances, due: Decimal) {
+export function settlementMoney(held: PaymentMoney[], advances: BillAdvances) {
   const own = held.filter(({ row }) => !advances.payments.has(row.id));
-  const excess = held.reduce((sum, p) => sum + (p.lateRefund ?? 0), 0);
-  if (!excess || due !== ZERO || !own.length) return own;
-  const paid = fundsOf(own[0]!.row.workingOrderId, due, own).received;
-  if (decimalToCents(paid) !== excess) return own;
-  return own.map((p) => ({ ...p, netApplied: ZERO }));
+  let excess = held.reduce((sum, p) => sum + (p.lateRefund ?? 0), 0);
+  if (!excess) return own;
+  for (const p of own) {
+    if (!receivedHoldsMoney(p)) continue;
+    const back = Math.min(excess, decimalToCents(p.netApplied));
+    p.netApplied = subtractDecimal(p.netApplied, centsToDecimal(back));
+    if (back && receivedHoldsMoney(p)) p.repaid = back;
+    excess -= back;
+  }
+  return excess ? undefined : own;
 }
 
 /** The tenders a bill's invoice is settled with from its part payments ({@link settlingPayments}),
@@ -388,9 +394,9 @@ function keptByIssuedBill({ held, advances }: HeldMoney, workingOrderId: string)
       ({ row }) =>
         row.workingOrderId === workingOrderId &&
         row.state === "received" &&
-        !advances.payments.has(row.id),
+        (!advances.payments.has(row.id) || !!advances.payments.get(row.id)?.lateRefund),
     )
-    .map(({ netApplied }) => netApplied);
+    .map(({ netApplied, lateRefund }) => (lateRefund ? centsToDecimal(-lateRefund) : netApplied));
 }
 /** What an issued bill's own payments have kept so far ({@link keptByIssuedBill}), tips aside. */
 export async function paidOnIssuedBill(tx: Transaction, workingOrderId: string): Promise<Decimal> {

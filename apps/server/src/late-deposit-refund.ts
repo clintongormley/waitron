@@ -1,12 +1,18 @@
-import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { refunds, type Transaction } from "@waitron/db";
-import { recordRefund } from "@waitron/payments";
-import { AppError, centsToDecimal, saleId } from "@waitron/shared";
+import { partSubmissionId } from "./give-back-press.js";
+import { advanceOwnGroups } from "./advance-own-groups.js";
+import { raiseRefundFound } from "./bill-refund-alerts.js";
+import { fileAfterRefund } from "./invoice-correction-alerts.js";
+import { requireEconomicWrite } from "./trading-admission.js";
+import { sql } from "drizzle-orm";
+import { refunds, withTransaction, type Transaction } from "@waitron/db";
+import { AppError, centsToDecimal, saleId, compareDecimal } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { billOfAdvance } from "./bill-advances.js";
-import { alertLateRefund } from "./counted-refunds.js";
-import { linkRefundToCorrection, readCorrectionRow } from "./invoice-correction-legs.js";
+import {
+  linkRefundToCorrection,
+  readCorrectionRow,
+  openCorrectionOf,
+} from "./invoice-correction-legs.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { storedActingConfig } from "./request-config.js";
@@ -16,100 +22,95 @@ import type { TenderRefundDeps } from "./tender-refunds.js";
 // A refund belongs to one correction. The discarded correction keeps the staff decision.
 export async function storeLateDepositRefund(
   tx: Transaction,
-  deps: TenderRefundDeps,
   row: typeof refunds.$inferSelect,
   providerRefundRef: string,
-  at: Date,
-  returnedAt: Date | undefined,
-): Promise<typeof refunds.$inferSelect | "ordinary"> {
+  completedAt: string,
+) {
   const { saleId: sale, requestedBy, authorizedBy } = row;
   const ended = await correctionOfLeg(tx, row.id);
-  if (!ended || !sale || !requestedBy || !authorizedBy) return "ordinary";
-  if ((await readCorrectionRow(tx, ended)).state !== "discarded") return "ordinary";
+  if (!ended || !sale || !requestedBy || !authorizedBy) return;
+  if ((await readCorrectionRow(tx, ended)).state !== "discarded") return;
   const bill = (await billOfAdvance(tx, sale))?.workingOrderId;
   if (
     !bill ||
     ((await advancesTakenOff(tx, [sale])).has(sale) && !(await isReopenedIn(tx, null, bill)))
   )
-    return "ordinary";
-  const pending = and(eq(refunds.saleId, sale), eq(refunds.state, "pending"));
-  if ((await tx.select().from(refunds).where(pending)).length > 0) return row;
-  const now = at.toISOString();
-  // Two boxes that both hear of it after a switch must store one refund, not two.
-  const hex = createHash("sha256").update(`late:${row.id}`).digest("hex");
-  const submissionId = [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    `8${hex.slice(13, 16)}`,
-    `8${hex.slice(17, 20)}`,
-    hex.slice(20, 32),
-  ].join("-");
-  const gross = centsToDecimal(row.appliedAmount);
-  let correctionId: string;
-  try {
-    const { correction } = await openReopenedAdvanceCorrection(
-      tx,
-      deps,
-      storedActingConfig(deps.cfg, row),
-      saleId(sale),
-      { submissionId, gross, reason: row.reason, kept: true },
-      {
-        personId: requestedBy,
-        authorization: {
-          authorizedBy,
-          permission: "sale.refund",
-          viaOverride: authorizedBy !== requestedBy,
-        },
-      },
-    );
-    correctionId = correction.id;
-  } catch (error) {
-    if (!(error instanceof AppError)) throw error;
-    if (
-      error.code === "invoice_correction.chain_unsound" ||
-      error.code === "clock.unusable" ||
-      error.code === "invoice_correction.refund_pending"
-    )
-      return row;
-    return "ordinary";
-  }
-  const [arrived] = await tx
+    return;
+  if ((await advanceOwnGroups(tx, [sale])).get(sale)!.gross === "0.00") return;
+  const fingerprint = `late:${row.id}`;
+  // Both boxes can hear of the same return after a switch.
+  const id = partSubmissionId(fingerprint, 1);
+  return tx
     .insert(refunds)
     .values({
-      ...row,
-      id: submissionId,
-      submissionId,
-      fingerprint: `late:${row.id}`,
+      id,
+      submissionId: id,
+      fingerprint,
+      saleId: sale,
+      tenderId: row.tenderId,
+      appliedAmount: row.appliedAmount,
+      source: row.source,
+      deviceId: row.deviceId,
+      nodeId: row.nodeId,
+      reason: row.reason,
+      requestedBy,
+      authorizedBy,
+      method: "card",
+      provider: row.provider,
+      providerPaymentRef: row.providerPaymentRef,
       state: "completed",
       providerStatus: "completed",
       providerRefundRef,
       createdAt: row.failedAt!,
-      completedAt: now,
-      failedAt: null,
-      attestedBy: null,
-      counted: false,
-      attestationNote: null,
-      sentAt: null,
-      sendCount: 0,
-      refsBeforeSend: null,
-      lastLookupAt: null,
-      nextRetryAt: null,
+      completedAt,
     })
     .returning();
-  await recordRefund(tx, {
-    ...(returnedAt && { at: returnedAt }),
-    provider: row.provider!,
-    paymentRef: row.providerPaymentRef!,
-    amount: gross,
-    authorizedBy,
-    providerRefundRef,
+}
+
+export const waitingLate = sql`${refunds.fingerprint} glob 'late:*' and not exists
+  (select 1 from invoice_correction_refunds l where l.tender_refund_id=${refunds.id})`;
+
+export async function fileLate(deps: TenderRefundDeps, row: typeof refunds.$inferSelect) {
+  const cfg = storedActingConfig(deps.cfg, row);
+  const id = await withTransaction(deps.db, async (tx) => {
+    await requireEconomicWrite(tx, deps.cfg, deps.admission);
+    if (await correctionOfLeg(tx, row.id)) return;
+    if (await openCorrectionOf(tx, row.saleId!)) return;
+    const { submissionId, reason } = row;
+    const authorizedBy = row.authorizedBy!;
+    const personId = row.requestedBy!;
+    const left = (await advanceOwnGroups(tx, [row.saleId!])).get(row.saleId!)!.gross;
+    const back = centsToDecimal(row.appliedAmount);
+    const gross = compareDecimal(left, back) < 0 ? left : back;
+    const now = deps.clock.now().instant;
+    try {
+      const { correction } = await openReopenedAdvanceCorrection(
+        tx,
+        deps,
+        cfg,
+        saleId(row.saleId!),
+        { submissionId, gross, reason, kept: true },
+        {
+          personId,
+          authorization: {
+            authorizedBy,
+            permission: "sale.refund",
+            viaOverride: authorizedBy !== personId,
+          },
+        },
+      );
+      await linkRefundToCorrection(tx, {
+        invoiceCorrectionId: correction.id,
+        tenderRefundId: row.id,
+        requestId: submissionId,
+        createdAt: now.toISOString(),
+      });
+      return correction.id;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      const bill = await billOfAdvance(tx, row.saleId!);
+      await raiseRefundFound(tx, row, bill!.workingOrderId, now);
+    }
   });
-  await linkRefundToCorrection(tx, {
-    invoiceCorrectionId: correctionId,
-    tenderRefundId: arrived!.id,
-    requestId: submissionId,
-    createdAt: now,
-  });
-  await alertLateRefund(tx, arrived!, at);
-  return arrived!;
+  if (id) await fileAfterRefund(deps, cfg, id, row.id);
 }

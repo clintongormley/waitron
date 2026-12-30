@@ -151,6 +151,11 @@ export async function readCorrectionLegsOf(
   const legs = new Map(correctionIds.map((id) => [id, [] as typeof links]));
   for (const link of links) legs.get(link.correctionId)!.push(link);
   const answer = new Map([...legs].map(([id, own]) => [id, legsOf(own)]));
+  // A late refund can exceed its own correction. Only the receipt's share is fileable.
+  for (const [id, { refunds, money }] of answer) {
+    if (refunds.length === 1 && refunds[0]!.fingerprint.startsWith("late:"))
+      money.completed = Math.min(money.completed, (await readCorrectionRow(tx, id)).gross);
+  }
   for (const { id, cents } of tx.all<{ id: string; cents: number }>(sql`
     select invoice_correction_id as id, sum(amount) as cents from bill_kept_tips
     where invoice_correction_id in (select value from json_each(${JSON.stringify(correctionIds)}))

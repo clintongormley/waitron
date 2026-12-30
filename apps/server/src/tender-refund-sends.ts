@@ -1,4 +1,4 @@
-import { storeLateDepositRefund } from "./late-deposit-refund.js";
+import { fileLate, storeLateDepositRefund } from "./late-deposit-refund.js";
 import { countedOpen, shareEqual, alertLateRefund } from "./counted-refunds.js";
 import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -289,11 +289,13 @@ async function recordOutcome(
   { signal, raisedBy }: Resolution,
 ): Promise<RefundRow> {
   signal.throwIfAborted();
-  return withIssuanceTransaction(
+  const saved = await withIssuanceTransaction(
     deps.db,
     (tx) => recordOutcomeIn(tx, deps, id, evidence, signal, raisedBy),
     deps.log,
   );
+  if (saved.fingerprint.startsWith("late:")) await fileLate(deps, saved);
+  return saved;
 }
 async function recordOutcomeIn(
   tx: Transaction,
@@ -332,18 +334,7 @@ async function recordOutcomeIn(
   }
   if (outcome !== "pending" && (await clockStopsRefund(tx, deps, evidence, reading))) return refund;
   const now = reading.instant.toISOString();
-  if (late && outcome === "completed" && evidence.lookup.kind === "match") {
-    const answer = await storeLateDepositRefund(
-      tx,
-      deps,
-      refund,
-      providerRef!,
-      reading.instant,
-      evidence.lookup.at,
-    );
-    if (answer !== "ordinary") return answer;
-  }
-  const [saved] = await tx
+  const update = tx
     .update(refunds)
     .set({
       state: late && outcome === "pending" ? "failed" : outcome,
@@ -359,6 +350,11 @@ async function recordOutcomeIn(
     })
     .where(eq(refunds.id, id))
     .returning();
+  const arrived =
+    late && outcome === "completed"
+      ? await storeLateDepositRefund(tx, refund, providerRef!, now)
+      : undefined;
+  const [saved] = arrived ?? (await update);
   if (outcome === "failed") await raiseCollectionReturned(tx, refund, reading.instant);
   if (outcome === "failed" && refund.saleId !== null) {
     const id = await correctionOfLeg(tx, refund.id);
@@ -392,7 +388,7 @@ async function recordOutcomeIn(
         undefined,
       ...(providerRef === null ? {} : { providerRefundRef: providerRef }),
     });
-  if (outcome === "completed" && refund.source !== "dashboard") {
+  if (!arrived && outcome === "completed" && refund.source !== "dashboard") {
     if (refund.billPaymentId !== null) await issueAfterBillRefund(tx, deps, saved!);
     if (refund.tenderId !== null) await settleAfterTenderRefund(tx, deps, saved!);
   }
