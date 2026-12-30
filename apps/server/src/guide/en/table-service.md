@@ -266,7 +266,7 @@ If the bill has been reopened and its receipt or invoice still stands, naming a 
 To make the receipt a full invoice, or to change the customer of a full invoice, open the bill at its table and
 choose **⋮** → **Full invoice**. Enter the details and choose **Use full invoice**, or **Change customer** if the
 bill already has a full invoice. The bill stays open and shows the customer's name with **Change**, above the
-buttons that close the bill, or on **Pay** while money is still owed. An overpaid bill does not show the name.
+buttons that close the bill, or on **Pay** while money is still owed. The page **Close** opens when there is money to pay or give back shows it too.
 Until the bill closes, you can correct the details or name another customer: choose **Change**, or **⋮** →
 **Full invoice** again. If the receipt should stay a receipt after all, open the details in the same way and
 choose **Receipt instead**. Only your last choice is issued.
@@ -1347,7 +1347,7 @@ When every bill with dishes is paid in full and closed, and there are no dishes 
 a wide till. The till opens an empty bill for the round.
 
 Otherwise, the foot keeps **Pay** and **Send**, or shows the
-[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send. On a reopened bill, [**Close, no changes**](table-service.md#print-bill) or [**Print the bill**](table-service.md#print-bill) then takes the place of **Send**.
+[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send. On a reopened bill, [**Close**](table-service.md#print-bill) then takes the place of **Send**.
 **Pay** shows what this bill still owes,
 including dishes not yet sent, less any card payment still waiting for an answer. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one bill still has an amount to pay, look for **Still to pay at this table**. It includes
@@ -1375,7 +1375,8 @@ are unsent.
 If you choose **Finish table** while a bill is still unpaid, the till says **A bill for this table
 is still unpaid.** above the foot. **Take payment** puts an
 unpaid bill on screen so you can take its payment. **Print the bill**, when offered, puts that bill on
-screen and prints it, or lists dishes not yet served.
+screen and prints it, or lists dishes not yet served. On a reopened bill, **Close** puts the bill on
+screen and [closes it](table-service.md#print-bill).
 
 If a bill is overpaid, choose **Refund** or **Keep as tip** in **Finish table**.
 **Keep as tip** records the whole overpayment, who kept it and when.
@@ -1520,17 +1521,25 @@ to the same customer. You need **Take payments** to reopen a bill. If its receip
 also need **Issue corrective receipts and invoices**, or the PIN of someone who has it, and the bill
 takes no new dishes.
 
-While a reopened bill still has money to pay, or is overpaid, the button that closes it again is at the
-bottom of the order, in place of **Send**. If you reopened it by mistake, choose **Close, no changes**:
-nothing is issued or printed. Once something has changed, the button is **Print the bill**, and the guests
-get a corrected receipt or invoice with all the dishes, what has been paid and what is still owed. If you
-add dishes, **Send** comes back until you have sent them. **Email** in **⋮** also closes the bill: it sends
-the corrected receipt or invoice, or a copy if nothing has changed.
-A till that may not print receipts has no **Print the bill**: use **Email** there.
+While a reopened bill still has money to pay, or is overpaid, **Close** is at the bottom of the order, in
+place of **Send**. If nothing has changed, it closes the bill at once, and nothing is issued or printed.
+Otherwise it opens a page with the amount still to pay, or overpaid. If the page asks, choose **Print receipt**
+or **Email receipt**, or **Print invoice** or **Email invoice** for a full invoice. Then choose **Close**. The
+guests get a corrected receipt or invoice with all the dishes, what has been paid and what is still owed. If
+you add dishes, **Send** comes back until you have sent them.
 
-On a reopened bill, **Print the bill** prints on this device's receipt printer and does not
-list dishes not yet served. With a new customer, it may print on the invoice printer instead.
-You can also take the payment without printing first. When the
+If the bill has a full invoice, or you named a customer, the page shows their name with **Change**. If a receipt was going to become that
+customer's full invoice, **Receipt instead** keeps it a receipt, when the total allows it.
+
+For a receipt, a till that may not print shows only the email address, and you can leave it blank. If
+the receipt or invoice can be neither printed nor emailed, the page says so. **Close** still closes the bill,
+and **Alerts** on the dashboard lists what was neither printed nor emailed. If this till may print but has no
+printer assigned for the receipt or invoice, closing the bill opens **Customer document**. Choose another printer there, or **Send by
+email** when it is offered.
+
+Closing a reopened bill this way does not list dishes not yet served. The receipt prints on this device's
+receipt printer. With a new customer, the invoice may print on the invoice printer instead.
+You can also take the payment without closing the bill first. When the
 bill has [nothing left to pay](table-service.md#close-paid-bill), the button that closes it is in place of **Pay**.
 
 If the guests leave before anything is served, choose **Close without paying** from **⋮**. Where a

@@ -266,8 +266,7 @@ Si has reobert el compte i el seu tiquet o la seva factura continua vigent, indi
 Per passar el tiquet a factura completa, o per canviar el client d’una factura completa, obre el compte a la seva
 taula i tria **⋮** → **Factura completa**. Introdueix les dades i tria **Fes servir la factura completa**, o
 **Canvia el client** si el compte ja té una factura completa. El compte continua obert i mostra el nom del client
-amb **Canvia**, damunt dels botons que tanquen el compte, o a **Cobra** mentre quedin diners per pagar. Si s’ha
-pagat de més, el compte no mostra el nom. Fins que el compte no es tanqui, pots corregir les dades o indicar un
+amb **Canvia**, damunt dels botons que tanquen el compte, o a **Cobra** mentre quedin diners per pagar. També surt a la pàgina que obre **Tanca** quan queden diners per pagar o per tornar. Fins que el compte no es tanqui, pots corregir les dades o indicar un
 altre client: tria **Canvia**, o un altre cop **⋮** → **Factura completa**. Si al final el tiquet ha de continuar
 sent un tiquet, obre les dades de la mateixa manera i tria **Fes un tiquet**. Només s’emet l’última tria.
 
@@ -1346,7 +1345,7 @@ Quan s’hagin cobrat i tancat tots els comptes amb plats i no hi hagi plats per
 una caixa de pantalla ampla. La caixa obre un compte buit per a la tanda.
 
 Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**, o bé els
-[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar. En un compte reobert, [**Tanca sense canvis**](table-service.md#print-bill) o [**Imprimeix el compte**](table-service.md#print-bill) surt llavors en lloc d’**Envia**.
+[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) surt llavors en lloc d’**Envia**.
 **Cobra** mostra el que queda per pagar d’aquest compte,
 inclosos els plats encara pendents d’enviar i descomptant els pagaments amb targeta que encara esperen resposta. Si no tens **Cobra pagaments**, l’import apareix a **Per pagar** en lloc de
 **Cobra**. Si més d’un compte encara té un import per pagar, cerca **Pendent de pagar en aquesta taula**. Inclou
@@ -1374,7 +1373,8 @@ pendents d’enviar.
 Si tries **Tanca la taula** mentre hi ha un compte impagat, la caixa diu **Encara hi ha un compte sense pagar
 en aquesta taula.** damunt del peu. **Cobra** mostra un compte
 impagat a la pantalla perquè el puguis cobrar. **Imprimeix el compte**, quan apareix, posa el compte a la
-pantalla i l’imprimeix, o llista els plats encara pendents de servir.
+pantalla i l’imprimeix, o llista els plats encara pendents de servir. En un compte reobert, **Tanca** posa el
+compte a la pantalla i [el tanca](table-service.md#print-bill).
 
 Si has cobrat de més, tria **Retorna** o **Conserva com a propina** a **Tanca la taula**.
 Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
@@ -1522,18 +1522,27 @@ Et cal **Cobra pagaments** per tornar a obrir un compte. Si el tiquet o la factu
 anterior, també et cal **Emet rebuts i factures rectificatius** o el PIN d’algú que tingui aquest permís,
 i al compte no s’hi poden afegir plats nous.
 
-Mentre un compte reobert encara tingui diners per pagar, o s’hagi pagat de més, el botó que el torna a
-tancar és a baix de la comanda, en lloc d’**Envia**. Si l’has tornat a obrir per error, tria **Tanca sense
-canvis**: no s’emet ni s’imprimeix res. Quan ha canviat alguna cosa, el botó és **Imprimeix el compte**, i
-els clients reben un tiquet o una factura corregits amb tots els plats, el que s’ha pagat i el que queda per
-pagar. Si afegeixes plats, **Envia** torna a aparèixer fins que els hagis enviat. **Envia per correu**, a
-**⋮**, també tanca el compte: envia el tiquet o la factura corregits, o una còpia si no ha canviat res.
-En una caixa que no pot imprimir tiquets no surt **Imprimeix el compte**: fes servir **Envia per correu**.
+Mentre un compte reobert encara tingui diners per pagar, o s’hagi pagat de més, **Tanca** és a baix de la
+comanda, en lloc d’**Envia**. Si no ha canviat res, tanca el compte a l’instant i no s’emet ni s’imprimeix res.
+Si ha canviat alguna cosa, obre una pàgina amb el que queda per pagar o el que s’ha pagat de més. Si la pàgina ho
+demana, tria **Imprimeix el tiquet** o **Envia per correu**, o bé **Imprimeix la factura** o **Envia la
+factura** si és una factura completa. Després tria **Tanca**. Els clients reben un tiquet o una factura
+corregits amb tots els plats, el que s’ha pagat i el que queda per pagar. Si afegeixes plats, **Envia** torna a
+aparèixer fins que els hagis enviat.
 
-En un compte reobert, **Imprimeix el compte** imprimeix a la impressora de tiquets d’aquest dispositiu i no
-llista els plats que encara no s’han servit. Amb un client nou, pot imprimir a la impressora de factures en
-lloc d’aquesta. També pots cobrar sense imprimir abans. Quan al compte [no li queda res per
-pagar](table-service.md#close-paid-bill), el botó que el tanca surt en lloc de **Cobra**.
+Si el compte té una factura completa, o has indicat un client, la pàgina mostra el nom del client amb **Canvia**. Si el tiquet havia de passar a ser la
+factura completa d’aquest client, **Fes un tiquet** el deixa com a tiquet, quan el total ho permet.
+
+Per a un tiquet, una caixa que no pot imprimir només mostra l’adreça electrònica, i la pots deixar en
+blanc. Si el tiquet o la factura no es pot imprimir ni enviar per correu, la pàgina ho diu. **Tanca** tanca el
+compte igualment, i a **Avisos** del tauler surt el que no s’ha imprès ni enviat. Si aquesta caixa pot
+imprimir però no té cap impressora assignada per al tiquet o la factura, en tancar el compte s’obre **Document per al client**. Tria-hi
+una altra impressora, o **Envia per correu electrònic** quan aparegui.
+
+Quan tanques així un compte reobert, no es llisten els plats que encara no s’han servit. El tiquet
+s’imprimeix a la impressora de tiquets d’aquest dispositiu. Amb un client nou, la factura es pot imprimir a la
+impressora de factures en lloc d’aquesta. També pots cobrar sense tancar abans el compte. Quan al compte [no li
+queda res per pagar](table-service.md#close-paid-bill), el botó que el tanca surt en lloc de **Cobra**.
 
 Si els clients marxen abans que els serveixis res, tria **Tanca sense cobrar** a **⋮**. Si cal
 rectificar un tiquet o una factura, et cal **Emet rebuts i factures rectificatius**.

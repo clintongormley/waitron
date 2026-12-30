@@ -1176,7 +1176,7 @@ uncertain send is still the original". So a guest can hold two originals, one of
   email;
 - after a print whose "printed" report was lost or came too late;
 - when a printer is deleted while it is printing;
-- when **Print the bill** on an unchanged reopened bill (`close-reopened`, A2548) prints a full invoice or its
+- when `close-reopened` (A2548), asked to print an unchanged reopened bill, prints a full invoice or its
   correction again after such a print. Lane L reproduced it with a full invoice on 28 December 2026;
 - when the old box printed the original after the last copy before an emergency switch: **Reprint**, **Print again**,
   **Orders**, **Retry original** and `close-reopened` on the new box can print a second one. Lane L ran it on 28 and 29
@@ -1502,7 +1502,7 @@ producer, whatever staff answered about it: after an emergency switch the old bo
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
 payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
 receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
-a refund, a full invoice, a change of customer, **Close without paying**, or **Print the bill** or **Email** on a reopened bill, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
+a refund, a full invoice, a change of customer, **Close without paying**, or **Close** on a changed reopened bill, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
 refused (`sale.correction_breakdown_invalid`, or for the bills of A2638 `sale.correction_history_unusable`)._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the

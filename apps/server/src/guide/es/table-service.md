@@ -278,8 +278,7 @@ Si la cuenta se ha reabierto y su ticket o factura sigue en vigor, indicar un cl
 Para pasar el ticket a factura completa, o para cambiar el cliente de una factura completa, abre la cuenta en su
 mesa y elige **⋮** → **Factura completa**. Introduce los datos y elige **Usar factura completa**, o **Cambiar
 cliente** si la cuenta ya tiene factura completa. La cuenta sigue abierta y muestra el nombre del cliente con
-**Cambiar**, encima de los botones que cierran la cuenta, o en **Cobrar** mientras quede dinero por pagar. Si se ha
-pagado de más, la cuenta no muestra el nombre. Hasta que la cuenta se cierre, puedes corregir los datos o indicar
+**Cambiar**, encima de los botones que cierran la cuenta, o en **Cobrar** mientras quede dinero por pagar. También aparece en la página que abre **Cerrar** cuando queda dinero por pagar o por devolver. Hasta que la cuenta se cierre, puedes corregir los datos o indicar
 otro cliente: elige **Cambiar**, o de nuevo **⋮** → **Factura completa**. Si al final el ticket debe seguir siendo
 ticket, abre los datos de la misma forma y elige **Ticket en su lugar**. Solo se emite lo último que elegiste.
 
@@ -1406,7 +1405,7 @@ toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
 En los demás casos, el pie mantiene **Cobrar** y **Enviar**, o muestra los
 [botones para cerrar la cuenta](table-service.md#close-paid-bill) si no queda nada por pagar. **Enviar** aparece en gris cuando no
-tienes nada que enviar. En una cuenta reabierta, [**Cerrar sin cambios**](table-service.md#print-bill) o [**Imprimir la cuenta**](table-service.md#print-bill) aparece entonces en lugar de **Enviar**. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
+tienes nada que enviar. En una cuenta reabierta, [**Cerrar**](table-service.md#print-bill) aparece entonces en lugar de **Enviar**. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Si más de una cuenta tiene aún un importe por pagar, consulta **Queda por pagar en la
 mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa y descuenta los pagos
 con tarjeta que aún esperan respuesta. Cuando el pedido
@@ -1433,7 +1432,8 @@ completó; esa ventana no acepta un cobro nuevo mientras haya platos sin enviar.
 Si eliges **Cerrar mesa** con una cuenta aún sin pagar, la caja indica **Hay una cuenta de esta mesa
 sin pagar.** encima del pie. **Cobrar esta cuenta** pone en pantalla
 una cuenta sin pagar para que la cobres. **Imprimir la cuenta**, cuando aparece, pone esa cuenta
-en pantalla y la imprime, o muestra los platos aún sin servir.
+en pantalla y la imprime, o muestra los platos aún sin servir. En una cuenta reabierta, **Cerrar** pone
+la cuenta en pantalla y [la cierra](table-service.md#print-bill).
 
 Si has cobrado de más, elige **Devolver** o **Dejar de propina** en **Cerrar mesa**.
 Al dejar de propina todo lo pagado de más, quedan registrados tu nombre y la hora.
@@ -1584,18 +1584,26 @@ mismo cliente. Necesitas **Cobrar pagos** para reabrir una cuenta. Si su ticket 
 de trabajo anterior, también necesitas **Emitir tickets y facturas rectificativos**, o el PIN de
 alguien que tenga ese permiso, y la cuenta no admite platos nuevos.
 
-Mientras a una cuenta reabierta le quede algo por pagar, o tenga dinero pagado de más, el botón que la
-vuelve a cerrar está en la parte inferior del pedido, en lugar de **Enviar**. Si la has reabierto por
-error, elige **Cerrar sin cambios**: no se emite ni se imprime nada. Cuando algo ha cambiado, el botón es
-**Imprimir la cuenta**, y los clientes reciben un ticket o una factura corregidos con todos los platos, lo
-pagado y lo que queda por pagar. Si añades platos, **Enviar** vuelve a aparecer hasta que los envíes.
-**Enviar por correo**, en **⋮**, también cierra la cuenta: envía el ticket o la factura corregidos, o una
-copia si no ha cambiado nada.
-En una caja que no puede imprimir tickets no aparece **Imprimir la cuenta**: usa **Enviar por correo**.
+Mientras a una cuenta reabierta le quede algo por pagar, o tenga dinero pagado de más, **Cerrar** está en la
+parte inferior del pedido, en lugar de **Enviar**. Si no ha cambiado nada, cierra la cuenta al momento y no se
+emite ni se imprime nada. Si algo ha cambiado, abre una página con lo que queda por pagar o lo pagado de más. Si la
+página lo pregunta, elige **Imprimir ticket** o **Enviar por correo**, o bien **Imprimir factura** o **Enviar
+factura** si es una factura completa. Después elige **Cerrar**. Los clientes reciben un ticket o una factura
+corregidos con todos los platos, lo pagado y lo que queda por pagar. Si añades platos, **Enviar** vuelve a
+aparecer hasta que los envíes.
 
-En una cuenta reabierta, **Imprimir la cuenta** imprime en la impresora de tickets de este dispositivo y
-no muestra los platos sin servir. Con un cliente nuevo, puede imprimir en la impresora de facturas en su
-lugar. También puedes cobrar sin imprimir antes. Cuando a la cuenta [no le queda nada por
+Si la cuenta tiene factura completa, o has indicado un cliente, la página muestra el nombre del cliente con **Cambiar**. Si el ticket iba a pasar a ser la
+factura completa de ese cliente, **Ticket en su lugar** lo deja como ticket, cuando el total lo permite.
+
+Para un ticket, una caja que no puede imprimir muestra solo la dirección de correo, y puedes dejarla en
+blanco. Si el ticket o la factura no se puede imprimir ni enviar por correo, la página lo dice. **Cerrar**
+cierra la cuenta igualmente, y en **Avisos** del panel aparece lo que no se ha imprimido ni enviado. Si esta
+caja puede imprimir pero no tiene ninguna impresora asignada para el ticket o la factura, al cerrar la cuenta se abre **Documento
+para el cliente**. Elige ahí otra impresora, o **Enviar por correo electrónico** cuando se ofrezca.
+
+Al cerrar así una cuenta reabierta no se muestran los platos sin servir. El ticket se imprime en la
+impresora de tickets de este dispositivo. Con un cliente nuevo, la factura puede imprimirse en la impresora de
+facturas en su lugar. También puedes cobrar sin cerrar antes la cuenta. Cuando a la cuenta [no le queda nada por
 pagar](table-service.md#close-paid-bill), el botón que la cierra aparece en lugar de **Cobrar**.
 
 Si los clientes se van antes de que se sirva nada, elige **Cerrar sin cobrar** en **⋮**. Cuando hay

@@ -301,8 +301,7 @@ Se a conta se reabriu e o seu tícket ou a súa factura segue en vigor, indicar 
 Para converter o tícket en factura completa, ou para cambiar o cliente dunha factura completa, abre a conta na súa
 mesa e escolle **⋮** → **Factura completa**. Introduce os datos e escolle **Usa a factura completa**, ou **Cambia o
 cliente** se a conta xa ten factura completa. A conta segue aberta e mostra o nome do cliente con **Cambia**,
-enriba dos botóns que pechan a conta, ou en **Cobra** mentres quede algo por pagar. Se se pagou de máis, a conta
-non mostra o nome. Ata que a conta se peche, podes corrixir os datos ou indicar outro cliente: escolle **Cambia**,
+enriba dos botóns que pechan a conta, ou en **Cobra** mentres quede algo por pagar. Tamén aparece na páxina que abre **Pecha** cando queda algo por pagar ou por devolver. Ata que a conta se peche, podes corrixir os datos ou indicar outro cliente: escolle **Cambia**,
 ou de novo **⋮** → **Factura completa**. Se ao final o tícket debe seguir sendo tícket, abre os datos do mesmo xeito
 e escolle **Usa un tícket**. Só se emite o último que escolliches.
 
@@ -1454,7 +1453,7 @@ nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
 Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**, ou os
 [botóns para pechar a conta](table-service.md#close-paid-bill) se non queda nada por pagar. **Envía** aparece en gris se non
-tes nada que enviar. Nunha conta reaberta, [**Pecha sen cambios**](table-service.md#print-bill) ou [**Imprime a conta**](table-service.md#print-bill) aparece entón no lugar de **Envía**. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
+tes nada que enviar. Nunha conta reaberta, [**Pecha**](table-service.md#print-bill) aparece entón no lugar de **Envía**. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
 enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se máis dunha conta ten
 aínda un importe por pagar, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
 enviaches de calquera conta da mesa e desconta os pagamentos con tarxeta que aínda agardan
@@ -1482,7 +1481,8 @@ comprobalo. Nesa xanela non podes cobrar de novo mentres haxa pratos sen enviar.
 Se escolles **Pecha a mesa** cando aínda queda unha conta por pagar, verás por riba dos botóns
 **Aínda queda unha conta desta mesa por pagar.**
 Escolle **Cobra esta conta** para ver unha conta pendente e cobrala. Se aparece **Imprime
-a conta**, ao escollela verás esa conta e imprimirase ou verás os pratos que faltan por servir.
+a conta**, ao escollela verás esa conta e imprimirase ou verás os pratos que faltan por servir. Nunha conta
+reaberta, **Pecha** mostra a conta en pantalla e [péchaa](table-service.md#print-bill).
 
 Se pagaron, por exemplo, 5,00 € de máis, escolle **Devolve 5,00 €** ou **Deixa 5,00 € de propina**
 en **Pecha a mesa**. A segunda opción garda todo o que pagaron de máis como propina e rexistra
@@ -1635,18 +1635,26 @@ Para reabrir unha conta precisas o permiso **Cobra pagamentos**. Se o tícket ou
 anterior, tamén precisas **Emite tíckets e facturas rectificativas** ou o PIN de quen teña ese permiso,
 e a conta non admite pratos novos.
 
-Mentres quede algo por pagar nunha conta reaberta, ou se pagase de máis, o botón que a volve pechar está na
-parte inferior do pedido, no lugar de **Envía**. Se a reabriches por erro, escolle **Pecha sen cambios**: non
-se emite nin se imprime nada. Cando algo cambiou, o botón é **Imprime a conta**, e os clientes reciben un
-tícket ou unha factura corrixidos con todos os pratos, o que se pagou e o que queda por pagar. Se engades
-pratos, **Envía** volve aparecer ata que os envíes. **Envía por correo**, en **⋮**, tamén pecha a conta:
-envía o tícket ou a factura corrixidos, ou unha copia se non cambiou nada.
-Nun punto de venda que non pode imprimir tíckets non aparece **Imprime a conta**: usa **Envía por correo**.
+Mentres quede algo por pagar nunha conta reaberta, ou se pagase de máis, **Pecha** está na parte inferior do
+pedido, no lugar de **Envía**. Se non cambiou nada, pecha a conta ao momento e non se emite nin se imprime nada.
+Se algo cambiou, abre unha páxina co que queda por pagar ou o que se pagou de máis. Se a páxina o pregunta, escolle
+**Imprime o tícket** ou **Envía por correo**, ou ben **Imprime a factura** ou **Envía a factura** se é unha
+factura completa. Despois escolle **Pecha**. Os clientes reciben un tícket ou unha factura corrixidos con todos
+os pratos, o que se pagou e o que queda por pagar. Se engades pratos, **Envía** volve aparecer ata que os envíes.
 
-Nunha conta reaberta, **Imprime a conta** imprime na impresora de tíckets deste dispositivo e non amosa os
-pratos sen servir. Cun cliente novo, pode imprimir na impresora de facturas no seu lugar. Tamén podes cobrar
-sen imprimir antes. Cando á conta [non lle queda nada por pagar](table-service.md#close-paid-bill), o botón
-que a pecha aparece no lugar de **Cobra**.
+Se a conta ten factura completa, ou indicaches un cliente, a páxina mostra o nome do cliente con **Cambia**. Se o tícket ía pasar a ser a factura
+completa dese cliente, **Usa un tícket** déixao como tícket, cando o total o permite.
+
+Para un tícket, un punto de venda que non pode imprimir mostra só o enderezo de correo, e podes deixalo en
+branco. Se o tícket ou a factura non se pode imprimir nin enviar por correo, a páxina dío. **Pecha** pecha a
+conta igualmente, e en **Avisos** do panel de control aparece o que non se imprimiu nin se enviou. Se este punto
+de venda pode imprimir pero non ten ningunha impresora asignada para o tícket ou a factura, ao pechar a conta ábrese **Documento para o
+cliente**. Escolle aí outra impresora, ou **Envía por correo electrónico** cando se ofreza.
+
+Ao pechar así unha conta reaberta non se amosan os pratos sen servir. O tícket imprímese na impresora de
+tíckets deste dispositivo. Cun cliente novo, a factura pode imprimirse na impresora de facturas no seu lugar.
+Tamén podes cobrar sen pechar antes a conta. Cando á conta [non lle queda nada por
+pagar](table-service.md#close-paid-bill), o botón que a pecha aparece no lugar de **Cobra**.
 
 Se marchan antes de que sirvas nada, escolle **Pecha sen cobrar** en **⋮**. Se cómpre corrixir
 un tícket ou unha factura, precisas o permiso **Emite tíckets e facturas rectificativas**.
