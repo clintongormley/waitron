@@ -1,7 +1,8 @@
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { expect, it, vi } from "vitest";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { EMPTY_REQUIRED } from "@waitron/ui";
-import { show } from "../../test/profile-window.js";
+import { show, ProfileHost } from "../../test/profile-window.js";
 it("starts from the venue figures and adds only the shown rules, keeping zero separate from off", async () => {
   const { el, root, request, type, save } = await show();
   expect([...root.querySelectorAll("wt-number-stepper")].map((n) => n.value)).toEqual([
@@ -161,4 +162,109 @@ it("keeps the typed hours and old revision on retry until Reload reads the store
     "PUT",
     expect.objectContaining({ revision: 8 }),
   );
+});
+
+async function openChange(root: ShadowRoot, index: number) {
+  const rows = root.querySelectorAll("wt-menu-row");
+  expect(rows).toHaveLength(2);
+  rows[index]!.shadowRoot!.querySelector("button")!.click();
+  await (root.host as HTMLElementTagNameMap["wt-rule-profile-window"]).updateComplete;
+  const dialog = root.querySelectorAll("wt-modal")[1]!;
+  await dialog.updateComplete;
+  await slidIn(dialog.shadowRoot!.querySelector('[part="dialog"]')!);
+  return dialog;
+}
+
+it("stages a correction for just the planned days until the profile is saved", async () => {
+  const { root, request, save, el } = await show("light", undefined, kitchen);
+  const dialog = await openChange(root, 0);
+  const input = dialog
+    .querySelectorAll("wt-number-stepper")[1]!
+    .shadowRoot!.querySelector("input")!;
+  expect(input.value).toBe("30");
+  input.value = "32";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  dialog.querySelector<HTMLElement>("[data-done]")!.click();
+  await el.updateComplete;
+  expect(request).not.toHaveBeenCalled();
+  await save();
+  expect(request).toHaveBeenCalledWith("/management-api/rule-profiles/k", "PUT", {
+    name: "Kitchen",
+    revision: 7,
+    versions: [first, { ...next, figures: { ...limits, maxWeekMinutes: 1920 } }],
+  });
+});
+
+it("only removes future changes and restores them on Cancel", async () => {
+  const { root, el, request, button } = await show("light", new ProfileHost(), kitchen);
+  const current = await openChange(root, 1);
+  expect(current.querySelector("[data-remove]")).toBeNull();
+  current.querySelector<HTMLElement>("[data-done]")!.click();
+  await el.updateComplete;
+  const future = await openChange(root, 0);
+  future.querySelector<HTMLElement>("[data-remove]")!.click();
+  await el.updateComplete;
+  expect(root.querySelectorAll("wt-menu-row")).toHaveLength(1);
+  expect(button.disabled).toBe(false);
+  await root.querySelector("wt-modal")!.requestClose("cancel");
+  await el.updateComplete;
+  expect(root.querySelectorAll("wt-menu-row")).toHaveLength(2);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("keeps a pending dated edit when inspecting today's saved limits", async () => {
+  const { root, el, type, save } = await show("light", undefined, kitchen);
+  await type("minRestMinutes", "11");
+  const dialog = await openChange(root, 1);
+  dialog.querySelector<HTMLElement>("[data-done]")!.click();
+  await el.updateComplete;
+  expect(root.querySelectorAll("wt-number-stepper")[3]!.value).toBe("11");
+  await save();
+  expect(root.querySelector("[data-apply]")).not.toBeNull();
+});
+
+async function deleting(uses: typeof kitchen.uses) {
+  const view = await show("light", undefined, { ...kitchen, uses });
+  const trigger = view.root.querySelector<HTMLElement>("[data-delete]");
+  expect(trigger).not.toBeNull();
+  trigger!.click();
+  await view.el.updateComplete;
+  const dialog = view.root.querySelector("wt-delete-dialog")!;
+  await dialog.updateComplete;
+  const modal = dialog.shadowRoot!.querySelector("wt-modal")!;
+  await modal.updateComplete;
+  await slidIn(modal.shadowRoot!.querySelector('[part="dialog"]')!);
+  return {
+    ...view,
+    dialog,
+    confirm: dialog.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-confirm"]'),
+  };
+}
+
+it.each([
+  [kitchen.uses, "2 people use this profile."],
+  [[{ ...kitchen.uses[0]!, before: "2026-12-30" }], "1 person had this profile before."],
+] as const)("explains current and past use without offering Delete", async (uses, message) => {
+  const { dialog, confirm } = await deleting([...uses]);
+  expect(dialog.textContent).toContain(message);
+  expect(confirm).toBeNull();
+});
+
+it("deletes an unused profile only after confirmation and tells the list", async () => {
+  const { el, request, confirm } = await deleting([]);
+  const saved = vi.fn();
+  el.addEventListener("rule-profile-saved", saved);
+  expect(request).not.toHaveBeenCalled();
+  confirm!.click();
+  await expect.poll(() => saved.mock.calls.length).toBe(1);
+  expect(request).toHaveBeenCalledWith("/management-api/rule-profiles/k", "DELETE");
+});
+
+it("shows the count if a contract took the profile before confirmation", async () => {
+  const { dialog, request, confirm } = await deleting([]);
+  request.mockRejectedValueOnce({ code: "rule_profile.in_use", params: { people: 1 } });
+  confirm!.click();
+  await expect.poll(() => dialog.textContent).toContain("1 person uses this profile.");
+  expect(dialog.closeOnly).toBe(true);
 });

@@ -1,3 +1,5 @@
+import { LitElement, html } from "lit";
+import { LeaveController } from "@waitron/ui";
 import "../src/dashboard/rule-profile-window.js";
 import { expect, onTestFinished, vi } from "vitest";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
@@ -58,3 +60,11 @@ export async function show(
   };
   return { el, root, request, type, save, button };
 }
+
+export class ProfileHost extends LitElement {
+  readonly leave = new LeaveController(this);
+  override render() {
+    return html`<slot></slot>`;
+  }
+}
+customElements.define("profile-test-host", ProfileHost);

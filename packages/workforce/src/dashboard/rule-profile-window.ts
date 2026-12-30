@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { RuleFigures } from "@waitron/country";
 import {
+  t as tableText,
   codeMessage,
   invalidFieldsMessage,
   codeOf,
@@ -39,7 +40,7 @@ import {
 import { applyFrom, inForce, type Dated } from "../dated-changes.js";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { profilePeople, duration } from "./rule-profiles-tab.js";
-import { changeDateWindow, changeDetails } from "./changes-card.js";
+import { changesCard, changeLabel, changeDateWindow, changeDetails } from "./changes-card.js";
 
 type Version = Dated & { figures: RuleFigures };
 export interface Profile {
@@ -55,7 +56,7 @@ function summary({ figures }: Version) {
     duration(figures.minRestMinutes, "resting"),
   ].join(" · ");
 }
-type Draft = { name: string; rules: RuleDraft };
+type Draft = { name: string; rules: RuleDraft; versions: Version[] };
 @customElement("wt-rule-profile-window")
 export class RuleProfileWindow extends LitElement {
   static override styles = [
@@ -102,9 +103,11 @@ export class RuleProfileWindow extends LitElement {
   @property({ attribute: false }) start!: RuleFigures;
   @property({ attribute: false }) profile?: Profile;
   @property({ attribute: false }) today!: string;
+  @state() private correction?: { row: Version; rules: RuleDraft };
   @state() private day?: string;
   @state() private draft!: Draft;
-  @state() private busy?: "save" | "reload";
+  @state() private busy?: "save" | "reload" | "delete";
+  @state() private deletion?: { people?: number; error?: string };
   @state() private conflict = false;
   @state() private failure?: ReturnType<typeof readFailure>;
   @state() private taken = false;
@@ -131,6 +134,7 @@ export class RuleProfileWindow extends LitElement {
       snapshot: (v) => v,
       equal: (a, b) =>
         a.name === b.name &&
+        JSON.stringify(a.versions) === JSON.stringify(b.versions) &&
         JSON.stringify(ruleFigures(a.rules) ?? a.rules) ===
           JSON.stringify(ruleFigures(b.rules) ?? b.rules),
       restore: (v) => {
@@ -155,6 +159,7 @@ export class RuleProfileWindow extends LitElement {
     const current = this.profile ? inForce(this.profile.versions, this.today)!.figures : this.start;
     this.baseline = this.draft = {
       name: this.profile?.name ?? "",
+      versions: this.profile?.versions ?? [],
       rules: ruleDraft(current, this.start),
     };
 
@@ -202,7 +207,10 @@ export class RuleProfileWindow extends LitElement {
     if (
       profile &&
       !day &&
-      JSON.stringify(figures) !== JSON.stringify(ruleFigures(this.baseline.rules))
+      JSON.stringify(figures) !==
+        JSON.stringify(
+          ruleFigures(ruleDraft(inForce(this.draft.versions, this.today)!.figures, this.start)),
+        )
     ) {
       this.day = this.today;
       return;
@@ -215,10 +223,10 @@ export class RuleProfileWindow extends LitElement {
       let detail;
       if (profile) {
         const versions = day
-          ? applyFrom(profile.versions, day, {
-              figures: { ...inForce(profile.versions, day)!.figures, ...figures },
+          ? applyFrom(this.draft.versions, day, {
+              figures: { ...inForce(this.draft.versions, day)!.figures, ...figures },
             })
-          : profile.versions;
+          : this.draft.versions;
         detail = await this.request(
           "/management-api/rule-profiles/" + encodeURIComponent(profile.id),
           "PUT",
@@ -237,12 +245,7 @@ export class RuleProfileWindow extends LitElement {
           "POST",
           { name, figures },
         );
-      if (!this.isConnected) return;
-      this.baseline = this.draft;
-      this.scope!.commit(this.baseline);
-      this.dispatchEvent(
-        new CustomEvent("rule-profile-saved", { detail, bubbles: true, composed: true }),
-      );
+      this.saved(detail);
     } catch (error) {
       const code = codeOf(error);
       if (code === "rule_profile.name_taken") {
@@ -255,6 +258,114 @@ export class RuleProfileWindow extends LitElement {
       this.busy = undefined;
     }
   }
+  private saved(detail: unknown) {
+    if (!this.isConnected) return;
+    this.baseline = this.draft;
+    this.scope!.commit(this.baseline);
+    this.dispatchEvent(
+      new CustomEvent("rule-profile-saved", { detail, bubbles: true, composed: true }),
+    );
+  }
+  private async deleteProfile(profile: Profile) {
+    if (this.busy || !this.deletion || this.deletion.people || profile.uses.length) return;
+    this.busy = "delete";
+    try {
+      this.saved(
+        await this.request(
+          "/management-api/rule-profiles/" + encodeURIComponent(profile.id),
+          "DELETE",
+        ),
+      );
+    } catch (error) {
+      const people = (error as { params?: { people?: number } } | null)?.params?.people;
+      this.deletion =
+        codeOf(error) === "rule_profile.in_use" && people
+          ? { people }
+          : { error: codeMessage(codeOf(error)) };
+    } finally {
+      this.busy = undefined;
+    }
+  }
+  private deleteDialog(profile: Profile) {
+    const { id, name, uses } = profile;
+    const active = this.deletion!.people ?? profilePeople(profile, this.today);
+    const count = active || new Set(uses.map((use) => use.personId)).size;
+    const message = active
+      ? t(count === 1 ? "usesOne" : "usesMany")
+      : t(count === 1 ? "hadOne" : "hadMany");
+    const copy = {
+      heading: t(count ? "inUse" : "deleteName").replace("{name}", () => name),
+      summary: () => ({ sentence: "", ends: [], irreversible: t("irreversible") }),
+      cancel: count ? t("close") : hoursText(currentLocale(), "action.cancel"),
+      confirm: t("delete"),
+      ends: "",
+      refusals: "",
+      retry: "",
+      loading: "",
+      refusal: () => "",
+    };
+    return html`<wt-delete-dialog
+      open
+      .closeOnly=${!!count}
+      .impact=${{ target: { id, name }, ends: [], removes: [], refusals: [] }}
+      .copy=${copy}
+      .submitting=${this.busy === "delete"}
+      .actionError=${this.deletion!.error ?? ""}
+      @wt-delete-confirm=${() => this.deleteProfile(profile)}
+      @wt-close=${(e: Event) => {
+        e.stopPropagation();
+        this.deletion = undefined;
+      }}
+    >
+      ${count ? html`<span slot="blocked-detail">${message.replace("{n}", String(count))}</span>` : nothing}
+    </wt-delete-dialog>`;
+  }
+  private cards(rules: RuleDraft, edit: (rules: RuleDraft) => void, check: boolean) {
+    const hour = (key: Parameters<typeof hourRule>[0]) => hourRule(key, rules, edit, check);
+    return html` ${settingsCard({ id: "hours", heading: t("hours"), editing: false, action: nothing, body: html`${hour("maxDayMinutes")}${hour("maxWeekMinutes")}${hour("maxExtraWeekMinutes")}` })}
+    ${settingsCard({ id: "rest", heading: t("restTitle"), editing: false, action: nothing, body: hour("minRestMinutes") })}
+    ${splitCard(rules, edit, check)}`;
+  }
+  private correct(row: Version, rules: RuleDraft) {
+    const figures = ruleFigures(rules);
+    const future = row.startsOn > this.today;
+    const finish = (remove: boolean) => {
+      if (remove ? !future : !figures) return;
+      const versions = this.draft.versions;
+      const current =
+        inForce(versions, this.today) === row &&
+        JSON.stringify(ruleFigures(this.draft.rules)) ===
+          JSON.stringify(ruleFigures(ruleDraft(row.figures, this.start)));
+      this.edit({
+        versions: remove
+          ? versions.filter((v) => v !== row)
+          : versions.map((v) =>
+              v === row ? { ...row, figures: { ...row.figures, ...figures } } : v,
+            ),
+        ...(current ? { rules } : {}),
+      });
+      this.correction = undefined;
+    };
+    return html`<wt-modal
+      open
+      heading=${changeLabel(row.startsOn)}
+      @wt-close=${() => (this.correction = undefined)}
+      @keydown=${(e: KeyboardEvent) => submitOnEnter(e, (e.currentTarget as HTMLElement).querySelector("[data-done]"))}
+    >
+      <div class="form">
+        ${this.cards(rules, (rules) => (this.correction = { row, rules }), true)}
+      </div>
+      <wt-form-actions slot="footer">
+        ${future ? html`<wt-button slot="start" data-remove variant="danger" @click=${() => finish(true)}>${t("removeChange")}</wt-button>` : nothing}
+        <wt-button slot="cancel" variant="secondary" @click=${() => (this.correction = undefined)}
+          >${hoursText(currentLocale(), "action.cancel")}</wt-button
+        >
+        <wt-button data-done variant="primary" ?disabled=${!figures} @click=${() => finish(false)}
+          >${tableText("table.done")}</wt-button
+        >
+      </wt-form-actions></wt-modal
+    >`;
+  }
   override render() {
     if (!this.draft) return nothing;
     const { name, rules } = this.draft;
@@ -263,7 +374,6 @@ export class RuleProfileWindow extends LitElement {
     const error = this.taken ? t("taken") : check && !name.trim() ? EMPTY_REQUIRED : "";
     const count = check ? invalidHours(rules).length + Number(!name.trim()) : 0;
     const edit = (rules: RuleDraft) => this.edit({ rules });
-    const hour = (key: Parameters<typeof hourRule>[0]) => hourRule(key, rules, edit, check);
     return html`<wt-modal
         open
         heading=${t(this.profile ? "editProfile" : "add")}
@@ -286,15 +396,15 @@ export class RuleProfileWindow extends LitElement {
             ></wt-input>
             ${this.profile ? settingsRows([{ label: t("people"), dataTest: "people", value: String(profilePeople(this.profile, this.today)) }]) : nothing}</wt-card
           >
-          ${settingsCard({ id: "hours", heading: t("hours"), editing: false, action: nothing, body: html`${hour("maxDayMinutes")}${hour("maxWeekMinutes")}${hour("maxExtraWeekMinutes")}` })}
-          ${settingsCard({ id: "rest", heading: t("restTitle"), editing: false, action: nothing, body: hour("minRestMinutes") })}
-          ${splitCard(rules, edit, check)}
+          ${this.cards(rules, edit, check)}
+          ${this.profile ? changesCard(this.draft.versions, this.today, summary, (row) => (this.correction = { row, rules: ruleDraft(row.figures, this.start) })) : nothing}
         </div>
         ${this.failure ? firstReadNotice(this.failure.unreachable ? "unreachable" : { failed: this.failure.message }, readStateCopy(currentLocale()), () => this.reload(), true, this.busy === "reload") : nothing}
         <wt-form-actions
           slot="footer"
           .error=${count ? invalidFieldsMessage(count) : this.conflict ? t("changed") : this.refusal}
         >
+          ${this.profile ? html`<wt-button slot="start" data-delete variant="danger" ?disabled=${!!this.busy} @click=${() => (this.deletion = {})}>${t("delete")}</wt-button>` : nothing}
           <wt-button
             slot="cancel"
             variant="secondary"
@@ -313,12 +423,14 @@ export class RuleProfileWindow extends LitElement {
           >
         </wt-form-actions></wt-modal
       >
+      ${this.deletion && this.profile ? this.deleteDialog(this.profile) : nothing}
+      ${this.correction ? this.correct(this.correction.row, this.correction.rules) : nothing}
       ${
         this.profile && this.day !== undefined
           ? changeDateWindow({
               day: this.day,
               details: changeDetails(
-                this.profile.versions,
+                this.draft.versions,
                 this.day,
                 this.today,
                 summary,

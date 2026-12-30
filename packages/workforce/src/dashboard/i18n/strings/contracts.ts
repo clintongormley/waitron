@@ -1,6 +1,63 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  delete: {
+    en: "Delete",
+    es: "Eliminar",
+    "ca-ES": "Elimina",
+    "gl-ES": "Eliminar",
+    "eu-ES": "Ezabatu",
+  },
+  close: { en: "Close", es: "Cerrar", "ca-ES": "Tanca", "gl-ES": "Pechar", "eu-ES": "Itxi" },
+  deleteName: {
+    en: "Delete {name}?",
+    es: "¿Eliminar {name}?",
+    "ca-ES": "Vols eliminar {name}?",
+    "gl-ES": "Eliminar {name}?",
+    "eu-ES": "{name} ezabatu?",
+  },
+  inUse: {
+    en: "{name} is still in use",
+    es: "{name} sigue en uso",
+    "ca-ES": "{name} encara es fa servir",
+    "gl-ES": "{name} segue en uso",
+    "eu-ES": "{name} erabiltzen da oraindik",
+  },
+  irreversible: {
+    en: "This can't be undone.",
+    es: "Esta acción no se puede deshacer.",
+    "ca-ES": "Aquesta acció no es pot desfer.",
+    "gl-ES": "Esta acción non se pode desfacer.",
+    "eu-ES": "Ezin da desegin.",
+  },
+  usesOne: {
+    en: "1 person uses this profile.",
+    es: "1 persona usa este perfil.",
+    "ca-ES": "1 persona fa servir aquest perfil.",
+    "gl-ES": "1 persoa usa este perfil.",
+    "eu-ES": "Pertsona batek erabiltzen du profil hau.",
+  },
+  usesMany: {
+    en: "{n} people use this profile.",
+    es: "{n} personas usan este perfil.",
+    "ca-ES": "{n} persones fan servir aquest perfil.",
+    "gl-ES": "{n} persoas usan este perfil.",
+    "eu-ES": "{n} pertsonak erabiltzen dute profil hau.",
+  },
+  hadOne: {
+    en: "1 person had this profile before.",
+    es: "1 persona tuvo este perfil antes.",
+    "ca-ES": "1 persona tenia aquest perfil abans.",
+    "gl-ES": "1 persoa tivo este perfil antes.",
+    "eu-ES": "Pertsona batek zuen profil hau lehen.",
+  },
+  hadMany: {
+    en: "{n} people had this profile before.",
+    es: "{n} personas tuvieron este perfil antes.",
+    "ca-ES": "{n} persones tenien aquest perfil abans.",
+    "gl-ES": "{n} persoas tiveron este perfil antes.",
+    "eu-ES": "{n} pertsonak zuten profil hau lehen.",
+  },
   editProfile: {
     en: "Edit profile",
     es: "Editar perfil",
@@ -180,6 +237,13 @@ const words = {
     "eu-ES": "Aldaketak",
   },
   now: { en: "Now", es: "Ahora", "ca-ES": "Ara", "gl-ES": "Agora", "eu-ES": "Orain" },
+  removeChange: {
+    en: "Remove this change",
+    es: "Quitar este cambio",
+    "ca-ES": "Treu aquest canvi",
+    "gl-ES": "Quitar este cambio",
+    "eu-ES": "Kendu aldaketa hau",
+  },
   original: {
     en: "Original rules",
     es: "Reglas iniciales",
