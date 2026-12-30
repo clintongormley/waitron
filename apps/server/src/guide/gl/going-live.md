@@ -80,7 +80,9 @@ A exportación non inclúe as vendas, os dispositivos vinculados e a impresora q
 
 ## Configura o servidor novo {#set-up}
 
-**Un restaurante de cada vez.** Se varios restaurantes comparten NIF, non configures un servidor mentres outro dos seus se estea configurando ou restaurando, estea pasando a En servizo, estea substituíndo o principal ou estea [recuperando unha identidade de facturación en conflito](box-status.md#invoice-conflict). Abre a páxina de configuración só cando ese servidor remate. Se daquela xa a tiñas aberta, volve cargala e énchea outra vez, ou agarda tres minutos desde que remate o outro servidor antes de escoller **Configura este servidor**. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes.
+**Restaurantes que comparten NIF.** En **O teu local**, activa **Outro local usa este mesmo NIF** e escribe ata 6 letras ou cifras en **As túas facturas empezan por**, por exemplo, B2. Usa unhas distintas para cada restaurante; só un deles pode deixar a opción desactivada. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes. Compróbaas antes de escoller **Configura este servidor**: co servidor en servizo xa non se poden cambiar.
+
+**Restaurantes coas mesmas letras, ou sen elas.** Configúraos dun en un. Non configures un servidor mentres outro dos seus se estea configurando ou restaurando, estea pasando a En servizo, estea substituíndo o principal ou estea [recuperando unha identidade de facturación en conflito](box-status.md#invoice-conflict). Abre a páxina de configuración só cando ese servidor remate. Se daquela xa a tiñas aberta, volve cargala e énchea outra vez, ou agarda tres minutos desde que remate o outro servidor antes de escoller **Configura este servidor**.
 
 Conecta o servidor novo á rede do local e acéndeo. Mentres o de preparación estea aceso, `waitron.local` pode abrir ese, así que usa o enderezo con números que amosa a pantalla do novo, como `http://192.168.1.21/setup/trust`. Un servidor que restableciches séguese abrindo en `waitron.local`.
 

@@ -1330,7 +1330,10 @@ forms before release.
   sentence that explains a wait or a refusal by the series. The recovery pack custodian's rows and
   printouts show each reservation's name (`S000001`) and what it is for, without the series codes.
   Logs, signed data and raw evidence keep the codes, including the raw block at the end of a
-  custodian printout. First setup shows none either (A2158).
+  custodian printout. First setup shows none either (A2158). The letters a venue's own numbers
+  start with are not a series: first setup and its Review show them as "Invoice numbers start with"
+  («Tus facturas empiezan por»), only for a venue that shares its tax ID, and never with an example
+  of a whole number (A2627).
 - **Owner decision:** no series on its own, 20 Dec 2026, "no invoice series anywhere. it isn't
   useful info" (A2179, #6649); purposes kept for the custodian, and what keeps the codes, the
   watcher, 20 Dec 2026 22:16, not an owner decision; the number's shape, none recorded: it is the
@@ -6395,6 +6398,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   and rows (Refusal line, "Which look") win over `2-review-refused-*`. A reply that cannot be read is
   shown in `wt-text-preview` above the red line, under the muted label "AEAT's reply" («Respuesta de
   la AEAT»), and scrolls inside its own rounded box when long. First setup shows no invoice series.
+  A venue that shares its tax ID has one more row after Tax ID, "Invoice numbers start with" (A2627).
   Nothing describes the page or a group: the lines that the frames draw under those headings are left
   out, and the facts start right under each group's heading (Don't, small grey sentences; owner, 23
   Dec 2026, 14:39, "Yes, keep the accountant's (Recommended)"; that the rule wins over these four
@@ -6405,6 +6409,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   person passes it before Provision. When a refusal comes back to Review, the page shows the red
   line and both buttons. A demo's Review has no tick, and its buttons stay held (the watcher, 27 Dec
   2026 00:23, on lane P's read; the refusal, lane P's read 2; not owner decisions; A2478, #7419).
+- **Another venue with the same tax ID:** `~/waitron-campaign-p/designs/a2627/pictures/`. Directly
+  under the tax ID, on Your venue in first setup (not Demo), a `wt-switch`, off: "Another venue uses
+  this same tax ID" («Otro local usa este mismo NIF»). Off, nothing more shows. On, one muted line,
+  "Each venue's invoices must start differently. Cannot be changed once live." («Las facturas de cada
+  local deben empezar distinto. En vivo ya no se puede cambiar.»), and one required field, "Invoice
+  numbers start with", with "Up to 6 letters or digits, e.g. B2" inside it while empty. The line
+  stays because it prevents two venues from choosing the same letters, and letters chosen without
+  knowing that they are fixed. 1 to 6 letters A to Z or digits; small letters become capitals and
+  spaces go. The box suggests no letters: two venues can have the same name. Owner, 30 Dec 2026,
+  10:39 (rest as drawn, Review row included).
 - **First setup's recovery pack (live box):** `5-done-pack-*` in the same folder. Approved 20 Dec
   2026; built in #6708. The pack's sentence, amber strip and label ("Master key · made on
   14 Dec 2026") are those of the Dashboard's window, without the sentence about an earlier pack. The

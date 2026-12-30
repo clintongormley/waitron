@@ -1,12 +1,21 @@
 # Set up your first Live fiscal identity
 
-Set up boxes for the same taxpayer one at a time, including boxes at other venues. Do not set up a
-box while another of them is being set up or restored, is going live, is taking over from its main box
-or is recovering from an invoice identity conflict. Open the setup page only when that box has finished. If
-the page was already open by then, reload it and fill it in again, or wait three minutes after the
-other box finishes before you choose **Provision this box**. Otherwise two boxes can choose the same names, even when both clocks are correct.
+If another venue uses the same tax ID, switch on **Another venue uses this same tax ID** on **Your
+venue** and enter letters or digits that no other venue uses in **Invoice numbers start with**. Only
+one venue can leave the switch off. Setup cannot check this against the other venues. The letters
+cannot be changed once the box is live.
 
-The same holds before you open the Dashboard's **Go live** page on a Preparation box.
+Set up boxes whose invoice numbers start the same way one at a time: boxes of one venue, or of
+venues with this tax ID that typed the same letters or none. Do not set up a box while another of
+them is being set up or restored, is going live, is taking over from its main box or is recovering
+from an invoice identity conflict. Open the setup page only when that box has finished. If the page
+was already open by then, reload it and fill it in again, or wait three minutes after the other box
+finishes before you choose **Provision this box**. Otherwise two boxes can choose the same names,
+even when both clocks are correct.
+
+The Dashboard's **Go live** page does not ask for letters. If another venue uses the same tax ID,
+open that page on a Preparation box only when no other box with this tax ID is doing any of those
+things. If the page was already open by then, reload it.
 
 ## Review the business and clock
 
@@ -18,10 +27,11 @@ Choose **Start a new restaurant** in the local setup wizard and enter the admini
 If you start empty for a Spanish venue that files with AEAT, choose the certificate before you
 enter the venue details. Check the tax ID and legal name the certificate supplies, and correct
 the legal name if needed. If you imported a prepared configuration, review whether it belongs
-to this same taxpayer before continuing.
+to this same taxpayer before continuing. If it came from another venue, change the letters.
 
 Leave the mail server blank or enter your settings and send a test message.
-On **Review and provision**, check the business details, the time zone
+On **Review and provision**, check the business details, what your invoice numbers start with
+if you share the tax ID, the time zone
 and the certificate. Choose **Provision this box** and keep the page open.
 
 If the box’s internet time service is out of sync, **Check the time** opens over Review.

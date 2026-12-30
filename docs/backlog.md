@@ -340,8 +340,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   [Detail](backlog/setup.md#a-running-business-changes-its-tax-id)
 - **A prefix per venue in invoice numbers (A2627, owner, 2026-12-30).** Records already file and show
   the box number with the prefix. Still open: Waitron Cloud's backup checker, which fails a prefixed
-  venue's copies until it is switched; the question in first setup; and the question on Go live, with
-  Cloud's check of the letters.
+  venue's copies until it is switched; and the question on Go live, with Cloud's check of the letters.
 - **Loose ends left by A496 (moving to a new tax ID).**
   [Detail](backlog/setup.md#loose-ends-left-by-a496-moving-to-a-new-tax-id)
 

@@ -80,7 +80,9 @@ The export leaves out sales, paired devices and the printer each one uses, card 
 
 ## Set up the new box {#set-up}
 
-**One restaurant at a time.** If several restaurants share a tax ID, do not set up a box while another of their boxes is being set up or restored, is going live, is taking over from its main box or is [recovering from an invoice identity conflict](box-status.md#invoice-conflict). Open the setup page only when that box has finished. If the page was already open by then, reload it and fill it in again, or wait three minutes after the other box finishes before you choose **Provision this box**. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one restaurant’s invoices.
+**Restaurants that share a tax ID.** On **Your venue**, switch on **Another venue uses this same tax ID** and enter up to 6 letters or digits in **Invoice numbers start with**, such as B2. Use different ones for each restaurant; only one of them can leave the switch off. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one restaurant’s invoices. Check them before you choose **Provision this box**: you cannot change them once the box is live.
+
+**Restaurants with the same letters, or with none.** Set them up one at a time. Do not set up a box while another of their boxes is being set up or restored, is going live, is taking over from its main box or is [recovering from an invoice identity conflict](box-status.md#invoice-conflict). Open the setup page only when that box has finished. If the page was already open by then, reload it and fill it in again, or wait three minutes after the other box finishes before you choose **Provision this box**.
 
 Connect the new box to the venue’s network and switch it on. While the Preparation box is on, `waitron.local` may open that one, so use the address with numbers that the new box’s screen shows, such as `http://192.168.1.21/setup/trust`. A box you have reset still opens at `waitron.local`.
 

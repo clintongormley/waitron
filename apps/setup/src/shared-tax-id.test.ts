@@ -170,7 +170,7 @@ it("on and empty does not continue", async () => {
 
 it.each([
   ["bar-2", "BAR-2", "“-” is not a letter from A to Z or a digit."],
-  ["peñabar", "PEÑABAR", "“Ñ” is not a letter from A to Z or a digit."],
+  ["pe\u00f1abar", "PE\u00d1ABAR", "“\u00d1” is not a letter from A to Z or a digit."],
   ["straße", "STRAßE", "“ß” is not a letter from A to Z or a digit."],
   ["barcentro", "BARCENTRO", "This is longer than 6 characters."],
 ])("refuses %s on Next, and then as the person types", async (typed, shown, words) => {
@@ -200,6 +200,7 @@ it("asks before Back drops typed letters, and Discard puts the switch back", asy
 
 it.each([
   ["an import with bar-S and the switch off sends bar-S unchanged", "bar-", "", "bar-"],
+  ["an import with bar-S and the letters C3 typed sends the C3 codes", "bar-", "", "C3-"],
   ["an import with B2 opens with the switch on", "B2-", "B2", ""],
 ])("%s", async (_name, before, filledIn, after) => {
   const venue = { ...details, ...codes(before) };
@@ -218,7 +219,7 @@ it.each([
   await toggle();
   await toggle();
   expect(letters().value).toBe("C3");
-  await toggle();
+  if (after !== "C3-") await toggle();
   expect(await sent()).toEqual(codes(after));
 });
 
