@@ -95,7 +95,6 @@ describe("the public surface", () => {
         "verifyChain",
         "WorkforceBackend",
         "validateRoster",
-        "comparePlannedVsActual",
         "projectWorkSessions",
         "projectCorrectionItems",
         "executeAttendanceCommand",

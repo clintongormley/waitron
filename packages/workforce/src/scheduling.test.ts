@@ -1,8 +1,9 @@
+import { readManagerHours } from "./hours-reads.js";
 import { CORE_MIGRATIONS, captureError, insertInChunks, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
-import { AppError } from "@waitron/shared";
+import { AppError, jobOrigin } from "@waitron/shared";
 import { getTableColumns, sql } from "drizzle-orm";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +17,6 @@ import {
   insertDraftShift,
   insertRosterVersion,
   insertShiftSwap,
-  insertTimeEntry,
   makeRuleset,
   seedFixtureVenue,
   seedPerson,
@@ -710,27 +710,48 @@ describe("a shift's times are stored in one spelling", () => {
   });
 });
 
-describe("getPlannedVsActual", () => {
+describe("Hours against the published rota", () => {
   // One venue across the suite: each case starts with no roster.
   beforeEach(clearRoster);
-  const week = { start: "2026-03-02", end: "2026-03-09" }; // Mon..Sun, half-open
+  async function comparison(date = "2026-03-02") {
+    const result = await run((tx) =>
+      readManagerHours(tx, {
+        selection: { kind: "week", date },
+        clock: { timeZone: "UTC", dayCutover: "06:00", cutoverChanges: [] },
+        now: new Date("2026-12-31T12:00Z"),
+      }),
+    );
+    return result.people.flatMap(({ personId, hours }) =>
+      hours.days.flatMap((day) =>
+        day.comparison
+          ? [
+              {
+                personId,
+                workDate: day.date,
+                workedMinutes: day.workedMinutes,
+                plannedMinutes: day.comparison.plannedMinutes,
+                shifts: day.comparison.shifts,
+              },
+            ]
+          : [],
+      ),
+    );
+  }
   async function seedSession(person: string, inAt: string, outAt: string): Promise<void> {
     const node = await seedNode(suite.db);
-    await insertTimeEntry(suite.db, {
+    const event = {
       nodeId: node,
       personId: person,
-      entryKind: "in",
-      eventAt: inAt,
-    });
-    await insertTimeEntry(suite.db, {
-      nodeId: node,
-      personId: person,
-      entryKind: "out",
-      eventAt: outAt,
+      offsetMinutes: 0,
+      origin: jobOrigin("dashboard"),
+    };
+    await run(async (tx) => {
+      await backend.clockIn(tx, { ...event, at: inAt });
+      await backend.clockOut(tx, { ...event, at: outAt });
     });
   }
   async function publishWeek(): Promise<void> {
-    const versionId = await seedRosterWeek(suite.db, week.start);
+    const versionId = await seedRosterWeek(suite.db, "2026-03-02");
     await run((tx) => backend.publishRoster(tx, { versionId }));
   }
 
@@ -743,31 +764,29 @@ describe("getPlannedVsActual", () => {
     });
     await publishWeek(); // the shift is now on a published version
     await seedSession(p, "2026-03-02T09:15:00Z", "2026-03-02T13:00:00Z");
-    const rows = await run((tx) => backend.getPlannedVsActual(tx, { period: week }));
+    const rows = await comparison();
     const row = rows.find((r) => r.personId === p && r.workDate === "2026-03-02")!;
     expect(row.plannedMinutes).toBe(240);
     expect(row.workedMinutes).toBe(225);
-    expect(row.lateMinutes).toBe(15);
-    expect(row.noShow).toBe(false);
-    expect(row.unplanned).toBe(false);
+    expect(row.shifts).toMatchObject([{ differences: [{ kind: "late", minutes: 15 }] }]);
+    expect(row.shifts[0]?.rota).toBeTruthy();
   });
 
   it("flags a no-show (published shift, not worked) and an unplanned day (worked, not planned)", async () => {
-    const noShowPerson = await seedPerson(suite.db, `ns-${crypto.randomUUID()}`);
+    const worker = await seedPerson(suite.db, `ns-${crypto.randomUUID()}`);
     await insertDraftShift(suite.db, {
-      personId: noShowPerson,
+      personId: worker,
       startsAt: "2026-03-03T09:00:00Z",
       endsAt: "2026-03-03T17:00:00Z",
     });
     await publishWeek();
-    const unplannedPerson = await seedPerson(suite.db, `up-${crypto.randomUUID()}`);
-    await seedSession(unplannedPerson, "2026-03-04T09:00:00Z", "2026-03-04T12:00:00Z");
-    const rows = await run((tx) => backend.getPlannedVsActual(tx, { period: week }));
-    const noShow = rows.find((r) => r.personId === noShowPerson)!;
-    expect(noShow.noShow).toBe(true);
+    await seedSession(worker, "2026-03-04T09:00:00Z", "2026-03-04T12:00:00Z");
+    const rows = await comparison();
+    const noShow = rows.find((r) => r.personId === worker && r.workDate === "2026-03-03")!;
+    expect(noShow.shifts).toMatchObject([{ differences: [{ kind: "no-show" }] }]);
     expect(noShow.workedMinutes).toBe(0);
-    const unplanned = rows.find((r) => r.personId === unplannedPerson)!;
-    expect(unplanned.unplanned).toBe(true);
+    const unplanned = rows.find((r) => r.personId === worker && r.workDate === "2026-03-04")!;
+    expect(unplanned.shifts).toMatchObject([{ differences: [{ kind: "unplanned" }] }]);
     expect(unplanned.plannedMinutes).toBe(0);
   });
 
@@ -794,7 +813,7 @@ describe("getPlannedVsActual", () => {
       startsAt: "2026-03-04T09:00:00Z",
       endsAt: "2026-03-04T17:00:00Z",
     });
-    const rows = await run((tx) => backend.getPlannedVsActual(tx, { period: week }));
+    const rows = await comparison();
     const plannedDays = rows
       .filter((r) => r.personId === p && r.plannedMinutes > 0)
       .map((r) => r.workDate);
@@ -807,17 +826,13 @@ describe("getPlannedVsActual", () => {
     await seedSession(p, "2026-03-01T09:00:00Z", "2026-03-01T12:00:00Z");
     await seedSession(p, "2026-03-08T09:00:00Z", "2026-03-08T12:00:00Z");
     await seedSession(p, "2026-03-09T09:00:00Z", "2026-03-09T12:00:00Z");
-    const rows = await run((tx) => backend.getPlannedVsActual(tx, { period: week }));
+    const rows = await comparison();
     const days = rows.filter((r) => r.personId === p).map((r) => r.workDate);
     expect(days).toEqual(["2026-03-08"]);
   });
 
   it("returns [] for a window with no shifts and no sessions", async () => {
-    const rows = await run((tx) =>
-      backend.getPlannedVsActual(tx, {
-        period: { start: "2026-12-07", end: "2026-12-14" },
-      }),
-    );
+    const rows = await comparison("2026-12-07");
     expect(rows).toEqual([]);
   });
 });

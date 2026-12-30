@@ -1,3 +1,5 @@
+import { readPeriodEntries } from "./record-reads.js";
+import { projectWorkSessions } from "./projection.js";
 import { setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { sql } from "drizzle-orm";
 import { StatementSync } from "node:sqlite";
@@ -257,7 +259,7 @@ it("keeps a week's reads bounded on a year of clock history", async () => {
     ),
   );
   const comparison = await timeRows(() =>
-    withTransaction(suite.db, (tx) => backend.getPlannedVsActual(tx, { period })),
+    withTransaction(suite.db, (tx) => readPeriodEntries(tx, { period })),
   );
   const hours = await timeRows(() =>
     withTransaction(suite.db, (tx) =>
@@ -272,8 +274,11 @@ it("keeps a week's reads bounded on a year of clock history", async () => {
 
   expect(summary.result.workedMinutes).toBe(3420);
   expect(
-    comparison.result
-      .filter((row) => row.personId === worker)
+    projectWorkSessions(comparison.result)
+      .filter(
+        (row) =>
+          row.personId === worker && row.workDate >= period.start && row.workDate < period.end,
+      )
       .reduce((minutes, row) => minutes + row.workedMinutes, 0),
   ).toBe(3420);
   expect(hours.result.workedMinutes).toBe(3420);

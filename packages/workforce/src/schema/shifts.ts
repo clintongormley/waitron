@@ -14,11 +14,6 @@ import {
 import { persons } from "@waitron/identity";
 import { rosterVersions } from "./roster-versions.js";
 
-/**
- * A planned shift — what a person is intended to work; planning data, so ordinary mutable rows. It is
- * joined to what was actually worked by person and local date (`comparePlannedVsActual`), not by a
- * foreign key: a worked session may have no planned shift, and a planned shift may be a no-show.
- */
 export const shifts = table(
   "shifts",
   {

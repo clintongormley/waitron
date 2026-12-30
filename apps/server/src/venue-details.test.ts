@@ -4,9 +4,9 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { allocationFixture } from "@waitron/fiscal-verifactu/test/allocation-fixture.js";
 import { ALLOCATED_FISCAL_RESTORE } from "@waitron/fiscal-verifactu";
-import { stampDeployment } from "@waitron/db";
+import { readVenueClock, stampDeployment } from "@waitron/db";
 import { Hono } from "hono";
-import { WorkforceBackend, employments } from "@waitron/workforce";
+import { readManagerHours, WorkforceBackend, employments } from "@waitron/workforce";
 import { startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountWorkforceApi } from "./workforce-api.js";
@@ -1432,9 +1432,17 @@ describe("workforce facts after venue corrections", () => {
     };
     const readCurrent = async () => ({
       roster: await get(`roster?extra=${venue.cfg.nodeId}&period=2026-10-05`),
-      comparison: await get(
-        `planned-vs-actual?extra=${venue.cfg.nodeId}&from=2026-10-06&to=2026-10-07`,
-      ),
+      comparison: await withTransaction(suite.db, async (tx) => {
+        const result = await readManagerHours(tx, {
+          selection: { kind: "week", date: "2026-10-06" },
+          clock: await readVenueClock(tx),
+          now: new Date("2026-10-07T12:00Z"),
+        });
+        return result.people
+          .find((p) => p.personId === personId)!
+          .hours.days.filter((day) => day.comparison)
+          .map(({ date, comparison }) => ({ date, comparison }));
+      }),
       summary: await withTransaction(suite.db, (tx) =>
         backend.workSummary(
           tx,
@@ -1449,15 +1457,10 @@ describe("workforce facts after venue corrections", () => {
       versions: suite.db.all(sql`select * from roster_versions`),
     });
     const before = await readCurrent();
-    expect(before.comparison).toEqual([
+    expect(before.comparison).toMatchObject([
       {
-        personId,
-        workDate: "2026-10-06",
-        plannedMinutes: 60,
-        workedMinutes: 60,
-        lateMinutes: 0,
-        noShow: false,
-        unplanned: false,
+        date: "2026-10-06",
+        comparison: { plannedMinutes: 60, clockedMinutes: 60, shifts: [{ differences: [] }] },
       },
     ]);
     const history = retained();
