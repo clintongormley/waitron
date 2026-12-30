@@ -185,6 +185,7 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 If the payment check that runs each night finds a refund made in your card provider’s app that Waitron did not have, **Alerts**
 on the dashboard names the provider, the amount and the receipt or full invoice, for example **SumUp refunded €26.70 on receipt A/118.**
 If the guest still owes that money and the bill shows **Pay**, take it there: at the table while it is open, otherwise on the receipt in **Bills**.
+If the guest has left and the table is still open, choose **Close without paying** from **⋮** once every dish is marked served.
 
 ## Choose documents after paying {#settlement-document}
 
