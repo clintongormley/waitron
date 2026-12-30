@@ -108,6 +108,7 @@ function requireApproverPermission(
   value: string | undefined,
 ):
   | "adjustment.approve"
+  | "booking.manage"
   | "payment.take"
   | "sale.refund"
   | "sale.rectify"
@@ -115,6 +116,7 @@ function requireApproverPermission(
   | "node.manage"
   | "order.custom_item" {
   if (
+    value !== "booking.manage" &&
     value !== "adjustment.approve" &&
     value !== "payment.take" &&
     value !== "sale.refund" &&

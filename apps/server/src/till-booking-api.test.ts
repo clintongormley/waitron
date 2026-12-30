@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { moduleCoreServices } from "./parties.js";
-import { sessionHolding } from "./testing/session-holding.js";
+import { personHolding, sessionHolding } from "./testing/session-holding.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { readBillEditState } from "./bill-editing.js";
 import { openStuckBills } from "./overpaid-bills.js";
@@ -351,6 +351,31 @@ it("refuses to change or cancel a booking whose guests have sat down, and leaves
     .from(workingOrders)
     .where(eq(workingOrders.id, party.tabId));
   expect(bill!.status).toBe("open");
+});
+
+it("lists paid Cancel approvers with booking, correction and payout rights together", async () => {
+  const rights = ["booking.manage", "sale.rectify", "sale.refund"];
+  const all = await personHolding(venue.db, rights);
+  const missing = [];
+  for (const right of rights)
+    missing.push(
+      await personHolding(
+        venue.db,
+        rights.filter((each) => each !== right),
+      ),
+    );
+  const result = await send(
+    venue.app,
+    venue.cookie,
+    "GET",
+    "/api/adjustment-approvers?permission=booking.manage&permission=sale.rectify&permission=sale.refund",
+  );
+  expect(result).toMatchObject({
+    status: 200,
+    json: expect.arrayContaining([expect.objectContaining({ personId: all })]),
+  });
+  for (const personId of missing)
+    expect(result.json).not.toContainEqual(expect.objectContaining({ personId }));
 });
 
 it("refuses to cancel while a payment waits, also one paid since the read, and credits nothing", async () => {
