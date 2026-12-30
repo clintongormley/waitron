@@ -893,6 +893,41 @@ it.each<["asks again" | "is closed" | "is not open", string]>([
   });
 });
 
+it("a page that first asks after live is saved is told before the restart", LONG, async () => {
+  await served(async () => {
+    // However long this machine's run takes, to the box it is a quick one.
+    const steady = vi.spyOn(performance, "now").mockReturnValue(performance.now());
+    try {
+      expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
+      await vi.waitFor(
+        async () => expect(await readGoLiveSwap(box.stateDir)).toMatchObject({ to: "live" }),
+        45_000,
+      );
+      await new Promise((done) => setTimeout(done, 2_000)); // As long as the page waits before it asks.
+      expect(restart).not.toHaveBeenCalled();
+      expect((await read(owner)).body).toMatchObject({ status: "saved" });
+      await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce(), 500);
+    } finally {
+      steady.mockRestore();
+    }
+  });
+});
+
+it(
+  "a press whose page then asks nothing holds the restart up by 5 seconds at most",
+  LONG,
+  async () => {
+    await served(async () => {
+      expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
+      await vi.waitFor(
+        async () => expect(await readGoLiveSwap(box.stateDir)).toMatchObject({ to: "live" }),
+        { timeout: 45_000, interval: 50 },
+      );
+      await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce(), 5_500);
+    });
+  },
+);
+
 it("restarts as live as soon as it is saved, where nobody has saved its pack", LONG, async () => {
   const value = {
     ...{ secretKey: "sk_test_SECRET", webhookSecret: "whsec_SECRET" },

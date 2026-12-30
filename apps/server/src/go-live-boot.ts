@@ -284,6 +284,8 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       // Two presses at once can both have looked.
       refuseWhileRunning();
       run = { status: "running" };
+      // Live can be saved before the page that pressed first asks.
+      askedAt = steadyNow();
       checked = false;
       const { legalName, taxId } = request.before.venue;
       const card = readCertificate().catch(() => undefined);
