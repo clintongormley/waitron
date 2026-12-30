@@ -1,7 +1,9 @@
+import { startConnected } from "./cloud-pairing.js";
+import { connectedStart } from "./testing/connected-start.js";
 import { jobFailingAlertSource } from "./alert-sources.js";
 import { runTestJob } from "./testing/run-job.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
-import { randomUUID } from "node:crypto";
+import { createPublicKey, randomUUID, verify } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -70,8 +72,11 @@ async function pending(automatic = true) {
 
 it("recovers a lost Live reply by signed status and refreshes the new installation", async () => {
   const f = await pending();
+  const key = join(f.options.tunnelDir, "public-key");
+  const before = await readFile(key, "utf8");
   f.loseCompletion();
   await expect(f.tick()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(await readFile(key, "utf8")).toBe(before);
   expect(f.actions()).toEqual(["status", "complete"]);
   expect(f.finish).not.toHaveBeenCalled();
   expect((await f.tick()).installation?.state).toBe("active");
@@ -79,6 +84,7 @@ it("recovers a lost Live reply by signed status and refreshes the new installati
   expect(f.actions()).toEqual(["status", "complete", "status"]);
   expect(f.finish).toHaveBeenCalledExactlyOnceWith(f.venueId, f.confirmedBy);
   expect(f.resume).toHaveBeenCalledTimes(1);
+  expect(await readFile(key, "utf8")).toBe(before);
 });
 
 it("leaves a confirmed import and a foreground refresh out of automatic completion", async () => {
@@ -375,4 +381,173 @@ it("reports a changed source on Try again and retires the billing message on a d
   f.loseCompletion();
   await expect(f.tick()).rejects.toMatchObject({ code: "cloud.unavailable" });
   expect((await createCloudConnection(f.options).status()).automaticGoLive).toBe("waiting");
+});
+
+it("signs one start with both installations and checks status with Live alone", async () => {
+  const f = await connectedStart();
+  const live = await f.start();
+  await f.unchanged();
+  expect(live.publicKey).not.toBe(f.practice.publicKey);
+  expect(live.goLive).toEqual({
+    automatic: true,
+    confirmedBy: f.confirmedBy,
+    nodeId: f.nodeId,
+    sourceInstallationId: f.registration.installationId,
+    tunnelPublicKey: f.tunnelPublicKey,
+  });
+  expect(live.view).toEqual({ requestId: live.requestId, ...f.reply });
+  expect(f.sent).toHaveLength(2);
+  for (const [i, body] of f.sent.entries()) {
+    const bytes = Buffer.from(body.payload, "base64url");
+    const valid = (key: string, signature: string) =>
+      verify(
+        null,
+        bytes,
+        createPublicKey({ key: Buffer.from(key, "base64url"), format: "der", type: "spki" }),
+        Buffer.from(signature, "base64url"),
+      );
+    expect(valid(live.publicKey, body.signature)).toBe(true);
+    if (i === 0) expect(valid(f.practice.publicKey, body.sourceSignature!)).toBe(true);
+    else expect(body.sourceSignature).toBeUndefined();
+    expect(JSON.parse(bytes.toString())).toEqual([
+      "waitron-cloud-pair-go-live-v1",
+      live.origin,
+      i === 0 ? "start" : "status",
+      live.requestId,
+      live.publicKey,
+      "production",
+      expect.any(Number),
+      f.reply.venueId,
+      f.registration.installationId,
+      f.nodeId,
+      f.tunnelPublicKey,
+      i === 0
+        ? [
+            live.code,
+            "Bar Pepe",
+            f.reply.organisationId,
+            f.reply.legalBusinessId,
+            "ES",
+            "B12345674",
+            "Oak Ltd",
+          ]
+        : [],
+    ]);
+  }
+});
+
+it.each(["production", "demo", "revoked", "installationId", "venueId"] as const)(
+  "refuses a changed practice connection before sending anything (%s)",
+  async (change) => {
+    const f = await connectedStart();
+    const saved = structuredClone(f.practice);
+    if (change === "production") saved.environment = change;
+    else if (change === "demo") saved.demo = true;
+    else if (change === "revoked") saved.lifecycle.revoked = true;
+    else saved.view.registration[change] = randomUUID();
+    await expect(
+      startConnected(
+        f.options,
+        saved,
+        f.request,
+        () => ({
+          ...f.reply,
+          requestId: randomUUID(),
+          state: "awaiting_local",
+          environment: "production",
+        }),
+        new AbortController().signal,
+      ),
+    ).rejects.toMatchObject({ code: "cloud.registration_conflict" });
+    expect(f.sent).toEqual([]);
+  },
+);
+
+it("keeps practice when Cloud already completed the switch", async () => {
+  const f = await connectedStart();
+  Object.assign(f.reply, {
+    state: "complete",
+    registration: { ...f.registration, installationId: randomUUID() },
+  });
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.sent).toHaveLength(1);
+  await f.unchanged();
+});
+
+it.each([
+  { state: "awaiting_cloud" },
+  { expiresAt: new Date(0).toISOString() },
+  { organisationId: randomUUID() },
+  { legalBusinessId: randomUUID() },
+])("keeps practice when Cloud answers %o", async (patch) => {
+  const f = await connectedStart();
+  Object.assign(f.reply, patch);
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.sent).toHaveLength(1);
+  await f.unchanged();
+});
+
+it("reports an unavailable switch before shutdown without asking for a pairing code", async () => {
+  const f = await connectedStart();
+  vi.mocked(fetch).mockResolvedValueOnce(
+    Response.json({ error: "pairing_unavailable" }, { status: 400 }),
+  );
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  await f.unchanged();
+});
+
+it("waits for other Cloud work before checking and starting Go live", async () => {
+  const f = await connectedStart();
+  const [, status, live] = await Promise.all([
+    f.client.syncTunnel(),
+    f.client.status("go-live"),
+    f.start(),
+  ]);
+  expect(status.installation?.state).toBe("active");
+  expect(live.view?.state).toBe("awaiting_local");
+});
+
+it("cancels the Go live check while another Cloud job has the turn", async () => {
+  const f = await connectedStart();
+  const controller = new AbortController();
+  const busy = f.client.syncTunnel();
+  const check = f.client.status("go-live", controller.signal);
+  controller.abort();
+  await expect(check).rejects.toBe(controller.signal.reason);
+  await busy;
+});
+
+it("reports an outage if refresh fails while preparing Live", async () => {
+  const f = await connectedStart();
+  vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 503 }));
+  await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+});
+
+it.each(["billing_business_change", "permission_denied", "backup_settings_missing"])(
+  "passes %s to the Go live page",
+  async (reason) => {
+    const f = await connectedStart();
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: reason }, { status: 400 }));
+    await expect(f.start()).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+      params: { reason },
+    });
+  },
+);
+
+it("refuses a registration still waiting for its first lease", async () => {
+  const f = await connectedStart();
+  delete f.practice.lifecycle;
+  await writeFile(f.file, JSON.stringify(f.practice));
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.sent).toEqual([]);
+});
+
+it("leaves practice connected while the tunnel service replaces its key", async () => {
+  const f = await connectedStart();
+  await writeFile(join(f.tunnelDir, "rotate-key"), "");
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.sent).toEqual([]);
+  await f.unchanged();
 });

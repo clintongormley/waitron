@@ -24,7 +24,6 @@ import {
   steadyNow,
 } from "@waitron/shared";
 import type { AdminShutdown } from "./admin-shutdown.js";
-import type { CloudConnection } from "./cloud-client.js";
 import { errnoOf } from "./errno.js";
 import { nameOf, type GoLiveCertificateRefusal } from "./fiscal-certificate-api.js";
 import { createGoLiveKeep } from "./go-live-keep.js";
@@ -38,12 +37,12 @@ import {
   tooLittleSpace,
 } from "./go-live-refusals.js";
 import { refuseGoLive, type GoLiveRefused } from "./go-live-refused.js";
-import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
+import { NO_CLOUD, createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { restartAfterResponse } from "./restart-after-response.js";
 
 export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onChecked"> & {
   /** Undefined on a box with no Cloud address. */
-  cloud: Pick<CloudConnection, "status"> | undefined;
+  cloud: GoLiveDeps["cloud"] | undefined;
   /** Undefined where the tax agency takes no certificate. */
   certificate: Pick<FiscalCertificateSeat, "read" | "refusal"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
@@ -84,10 +83,6 @@ interface Pressed {
 
 /** An open page asks every two seconds, and one that is not told in time never says "Restarting". */
 const TELL_PAGE_MS = 5_000;
-
-const NO_CLOUD: GoLiveDeps["cloud"] = {
-  status: async () => ({ state: "not_connected", code: "" }),
-};
 
 const diskIsFull = (error: unknown) =>
   diskFullIn(error) || firstCodeInCauseChain(error, (code) => code === "ENOSPC") !== null;

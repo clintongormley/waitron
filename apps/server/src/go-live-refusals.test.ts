@@ -38,7 +38,8 @@ import {
 } from "@waitron/payments";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { markJoined } from "./box-tls-install.js";
-import type { CloudConnectionStatus } from "./cloud-client.js";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { createCloudConnection, type CloudConnectionStatus } from "./cloud-client.js";
 import {
   assertDetailsUnchanged,
   assertMayGoLive,
@@ -119,13 +120,13 @@ async function file(name: string) {
   await mkdir(dirname(join(root, name)), { recursive: true });
   await writeFile(join(root, name), "{}");
 }
-const outcome = (asked: Promise<void>) =>
+const outcome = (asked: Promise<unknown>) =>
   asked.then(
     () => "may go live",
     ({ code, params }) => (code === "go_live.refused" ? params.reason : code),
   );
 /** What the refusal says beside its reason, or undefined when there is none. */
-const said = (asked: Promise<void>) =>
+const said = (asked: Promise<unknown>) =>
   asked.then(
     () => undefined,
     ({ params: { reason, ...details } }) => [reason, details],
@@ -174,11 +175,30 @@ it.each<[string, string, () => Partial<GoLiveRefusalDeps>]>([
   ["a build without a release number", "server.unreleased_build", () => unreleased],
   ["a host that sets the environment", "environment_fixed", () => ({ baseEnv: fixed })],
   ["a time service not synchronised", "time_not_synchronised", () => unsynchronised],
-  ["a Cloud connection", "cloud_connected", () => ({ cloud: connection(paired) })],
+  ["a Cloud connection", "cloud.registration_conflict", () => ({ cloud: connection(paired) })],
+  [
+    "waiting for the first Cloud lease",
+    "cloud.unavailable",
+    () => ({
+      cloud: connection({ ...paired, installation: { ...installation!, state: "pending" } }),
+    }),
+  ],
+  [
+    "a Cloud outage",
+    "cloud.unavailable",
+    () => ({
+      cloud: connection({ ...paired, installation: { ...installation!, state: "unavailable" } }),
+    }),
+  ],
   [
     "a Cloud connection that ended",
     "may go live",
     () => ({ cloud: connection({ ...paired, installation }) }),
+  ],
+  [
+    "an expired Cloud demo",
+    "cloud.registration_conflict",
+    () => ({ cloud: connection({ ...paired, demo: true, installation }) }),
   ],
   ["one byte short of room", "space_low", () => full],
   ["the venue folder on another disk", "venue_folder", () => ({ moveIo: twoDisks })],
@@ -194,6 +214,63 @@ it.each([
   await preparationBox();
   const short = assertMayGoLive({ ...deps, ...full, leftovers }, person);
   expect(await said(short)).toEqual(["space_low", { freeable }]);
+});
+
+it("refuses an active production registration on a practice box", async () => {
+  await preparationBox();
+  const f = await installationFixture(undefined, { environment: "production" });
+  onTestFinished(() => f.close());
+  await f.client.refresh();
+  expect((await f.client.status()).installation?.state).toBe("active");
+  expect(await answer({ cloud: f.client })).toBe("cloud.registration_conflict");
+});
+
+it("Go live rechecks an old stop without restoring access, and remembers a replacement", async () => {
+  await preparationBox();
+  const f = await installationFixture(undefined, { startupRenewal: true });
+  try {
+    f.revoke();
+    await f.client.refresh();
+    const before = f.requests.length;
+    f.offline();
+    expect(await answer({ cloud: f.client })).toBe("cloud.unavailable");
+    expect((await f.client.status()).installation?.state).toBe("revoked");
+    f.online();
+    expect(await answer({ cloud: f.client })).toBe("may go live");
+    const stopped = await f.client.status();
+    expect(stopped.installation?.state).toBe("revoked");
+    expect(stopped.installation).not.toHaveProperty("wentLive");
+    f.replaceByLiveBox();
+    expect(await answer({ cloud: f.client })).toBe("cloud.registration_conflict");
+    f.offline();
+    const restarted = createCloudConnection(f.options);
+    expect(await answer({ cloud: restarted })).toBe("cloud.registration_conflict");
+    expect((await restarted.status()).installation).toMatchObject({
+      state: "revoked",
+      wentLive: true,
+    });
+    expect(f.requests.slice(before).map((request) => request[2])).toEqual([
+      "renew",
+      "renew",
+      "renew",
+    ]);
+  } finally {
+    await f.close();
+  }
+});
+
+it("Go live refuses an unexpected lease for a stopped connection and keeps it stopped", async () => {
+  await preparationBox();
+  const f = await installationFixture(undefined, { startupRenewal: true });
+  try {
+    f.revoke();
+    await f.client.refresh();
+    f.acceptAgain();
+    expect(await answer({ cloud: f.client })).toBe("cloud.unavailable");
+    expect((await f.client.status()).installation?.state).toBe("revoked");
+  } finally {
+    await f.close();
+  }
 });
 
 const onNode = (write: Parameters<typeof withNodeTransaction<unknown>>[1]) =>

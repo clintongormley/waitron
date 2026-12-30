@@ -25,7 +25,7 @@ import { currentDiskKeyId, writeDiskRoot } from "../disk-root.js";
 import { createGoLiveKeep } from "../go-live-keep.js";
 import type { BuiltLive } from "../go-live-build.js";
 import { readDetails } from "../go-live-refusals.js";
-import { createGoLive, type GoLiveDeps, type GoLiveKeep } from "../go-live.js";
+import { NO_CLOUD, createGoLive, type GoLiveDeps, type GoLiveKeep } from "../go-live.js";
 import type { EntryDeps } from "../node-entry-deps.js";
 import { runEntry } from "../node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "../recovery-state.js";
@@ -147,6 +147,7 @@ export async function goLive(
     keep,
     built,
   ) => keep.save(built),
+  cloud: GoLiveDeps["cloud"] = NO_CLOUD,
 ) {
   const practice = await openBox();
   // Both looks must pass a box as setup leaves it.
@@ -170,8 +171,8 @@ export async function goLive(
     ...{ nameWait: createNameWait(clock.monotonic), testClock: clock },
     ...{ release: { bundled: true, version: "1.2.3" }, now: () => new Date(clock.wall()) },
     shutdown: createAdminShutdown({ check: nothing, save: nothing, clear: nothing }),
-    cloud: { status: async () => ({ state: "not_connected" }) as never },
     leftovers: async () => ({ bytes: 0 }),
+    cloud,
     ...{ timeServiceSynchronised: async () => true, writeDiskMasterKey: host.writeDiskMasterKey },
     writeDiskMasterSlot: async (slot) => {
       await host.writeDiskMasterSlot(slot);

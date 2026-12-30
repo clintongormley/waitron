@@ -8085,10 +8085,10 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   certificate replaced in practice during the wait is refused: the test was made with the other".
   Opening hours move to live's start of day. Tests: "with another tax ID practice's
   certificate is never opened" and "hours that cannot be converted are refused before any wait".
-- Sales, payments, refunds, invoice records, series and the Cloud connection never come; the box id
-  is new after its first four characters. Tests: "practice with sales, invoices and refunds gives a
-  live restaurant with none of them, a new box id and new series" and "nothing of practice's Cloud
-  connection is in live's files".
+- Sales, payments, refunds, invoice records and series stay in practice. The box id changes
+  after the first four characters. On a connected box, the swap moves Live’s new `cloud/`
+  folder into place and sets practice’s folder aside. See [the signed switch](cloud-connection.md#finishing-a-signed-switch-to-live),
+  `go-live-build.test.ts` and the interrupted moves in `go-live-swap-move.test.ts`.
 - `checkLive` is `finish()`'s last check: production, one box, none of those four kinds of row, four
   series, and a certificate login the box's key decrypts; it does not open the certificate file
   again. Test: "a live restaurant %s is refused" in `go-live-check.test.ts`.

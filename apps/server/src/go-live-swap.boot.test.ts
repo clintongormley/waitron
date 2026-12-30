@@ -16,6 +16,8 @@ import { openGoLiveSwap, readGoLiveSwap } from "@waitron/provisioning";
 import { PASSWORD } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
+import { writeCloudConnection } from "./cloud-client.js";
+import { connectedStart } from "./testing/connected-start.js";
 import type { BuiltLive } from "./go-live-build.js";
 import type { EntryDeps } from "./node-entry-deps.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
@@ -184,6 +186,38 @@ afterAll(() => {
   Socket.prototype.connect = connect;
   expect(outside).toEqual([]);
 });
+
+it(
+  "keeps the pending Live request across failed starts and restores the practice connection on rollback",
+  LONG,
+  async () => {
+    await boxAs("practice");
+    const cloud = await connectedStart();
+    await writeCloudConnection(box.stateDir, cloud.practice);
+    const connection = async (folder = "") =>
+      JSON.parse(await readFile(at(join(folder, "cloud/connection.json")), "utf8"));
+    const practice = await connection();
+    const { live } = await box.goLive([box.slot], undefined, undefined, {
+      status: cloud.client.status,
+      startGoLive: async (...args) => ({
+        ...(await cloud.client.startGoLive(...args)),
+        origin: "https://cloud.example.test",
+      }),
+    });
+    cloud.restoreFetch();
+    const pending = await connection(NEW);
+    expect(pending.goLive).toMatchObject({
+      nodeId: live!.nodeId,
+      tunnelPublicKey: cloud.tunnelPublicKey,
+    });
+    const { ask } = await failedLive();
+    expect(await connection()).toEqual(pending);
+    expect(await connection(ASIDE)).toEqual(practice);
+    expect((await ask(BACK, right)).status).toBe(200);
+    await start();
+    expect(await connection()).toEqual(practice);
+  },
+);
 
 it("sells as live, with practice set aside", LONG, async () => {
   await boxAs("saved");

@@ -1,3 +1,4 @@
+import { connectedStart } from "./testing/connected-start.js";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import {
@@ -801,4 +802,24 @@ it("nothing of practice's Cloud connection is in live's files", async () => {
   expect(await foundIn(state)).toEqual(words);
   const live = await (await practice.prepare()).finish();
   expect(await foundIn(live.folder)).toEqual([]);
+});
+
+it("keeps the signed Live request beside the restaurant that will complete it", async () => {
+  const practice = await practiceInUse();
+  const prepared = await practice.prepare();
+  const cloud = await connectedStart(prepared.nodeId, practice.administrator);
+  const request = { ...(await cloud.start()), origin: "https://cloud.example.test" };
+  const live = await prepared.finish(request);
+  const saved = await inLive(live, async (db) => (await readVenueSettings(db)).doc.preparation);
+  expect(saved).toMatchObject({
+    nodeId: live.nodeId,
+    installationId: cloud.registration.installationId,
+    venueId: cloud.registration.venueId,
+    origin: request.origin,
+    remoteAccess: request.remoteAccessEnabled,
+  });
+  const file = join(live.folder, "cloud/connection.json");
+  expect(JSON.parse(await readFile(file, "utf8"))).toEqual(request);
+  expect((await stat(file)).mode & 0o777).toBe(0o600);
+  await cloud.unchanged();
 });

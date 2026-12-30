@@ -19,6 +19,7 @@ import { planVenue } from "@waitron/provisioning";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import { diskKeyId } from "../disk-root.js";
+import type { PracticeCloud } from "../go-live-preparation.js";
 import { copyVenueForGoLive } from "../go-live-copy.js";
 import type { LiveBuildDeps } from "../go-live-build.js";
 import { ALL_MODULES } from "../modules.js";
@@ -27,6 +28,7 @@ import { practiceRequest } from "./practice-export.js";
 
 type Suite = ReturnType<typeof useVenueDb>;
 interface GoingLive {
+  cloud?: PracticeCloud;
   today: string;
   now?: Date;
   sessionId?: string;
@@ -39,7 +41,7 @@ export async function goLive(
   source: Suite,
   target: Suite,
   initialAdministratorId: string,
-  { today, now, sessionId, taxId, dayCutover }: GoingLive,
+  { today, now, sessionId, taxId, dayCutover, cloud }: GoingLive,
 ) {
   const [practice] = await source.db.select({ id: nodes.id }).from(nodes);
   const request = practiceRequest();
@@ -50,13 +52,18 @@ export async function goLive(
     modules: ALL_MODULES,
     initialAdministratorId,
     beforeCommit: (tx, { nodeId }) =>
-      copyVenueForGoLive({ venue: source.db, node: source.node }, tx, {
-        practiceNodeId: practice!.id,
-        liveNodeId: nodeId!,
-        sessionId: sessionId ?? randomUUID(),
-        today,
-        now: now ?? new Date(`${today}T12:00:00Z`),
-      }),
+      copyVenueForGoLive(
+        { venue: source.db, node: source.node },
+        tx,
+        {
+          practiceNodeId: practice!.id,
+          liveNodeId: nodeId!,
+          sessionId: sessionId ?? randomUUID(),
+          today,
+          now: now ?? new Date(`${today}T12:00:00Z`),
+        },
+        cloud,
+      ),
   });
 }
 

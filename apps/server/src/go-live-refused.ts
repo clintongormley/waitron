@@ -11,7 +11,6 @@ export type GoLiveRefusal =
   | "no_internet"
   | "venue_folder"
   | "environment_fixed"
-  | "cloud_connected"
   | "reader_test"
   | "cancelled"
   | "running";

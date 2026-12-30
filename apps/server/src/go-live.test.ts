@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { readFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ne } from "drizzle-orm";
@@ -19,7 +19,9 @@ import {
 } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { createMenu, previewMenu, publishMenu } from "@waitron/menu";
 import { payments } from "@waitron/payments";
 import { createNameWait } from "@waitron/provisioning";
 import { AppError } from "@waitron/shared";
@@ -27,18 +29,19 @@ import { VENUE_FILE, VENUE_HOLDER_FILE } from "@waitron/store";
 import { adminShutdownDuties } from "./admin-shutdown-duties.js";
 import type { BackupRuntimeStatus, BackupSupervisor } from "./backup-supervisor.js";
 import { createTurns } from "./backup-turns.js";
-import type { CloudConnectionStatus } from "./cloud-client.js";
 import type { ServerConfig } from "./config.js";
 import type { BuiltLive } from "./go-live-build.js";
 import { readDetails } from "./go-live-refusals.js";
-import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
+import { NO_CLOUD, createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { createJobRunner } from "./job-runner.js";
 import { copyMigrationsRoot } from "./testing/boot-harness.js";
+import { connectedStart } from "./testing/connected-start.js";
 import { fullPractice, ring, SESSIONS } from "./testing/full-practice.js";
 import { agency, CERTIFICATE, saveCertificate } from "./testing/go-live-agency.js";
 import { confirmMasterKey, diskHost, nightHours, sell } from "./testing/go-live.js";
 import { createHourTestClock } from "./testing/hour-test-clock.js";
 import { rowsIn } from "./testing/missing-ids.js";
+import { confineTo } from "./testing/session-holding.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { useTestProducer } from "./testing/test-producer.js";
 
@@ -126,7 +129,7 @@ async function practiceBox() {
     ...{ nameWait: createNameWait(clock.monotonic), testClock: clock, shutdown },
     leftovers: async () => ({ bytes: 0 }),
     now: () => new Date(clock.wall()),
-    cloud: { status: async () => ({ state: "not_connected", code: "" }) as CloudConnectionStatus },
+    cloud: NO_CLOUD,
     async timeServiceSynchronised() {
       if (shutdown.status().phase === "checking") await at.look();
       return true;
@@ -176,11 +179,93 @@ async function practiceBox() {
     await vi.waitFor(() => expect(job).toHaveBeenCalled());
   };
   return {
-    ...{ at, request, run, ending, goLive, shutdown, backup, job, sale, sellsAgain },
+    ...{ deps, at, request, run, ending, goLive, shutdown, backup, job, sale, sellsAgain },
     ...{ saved, cleared, openAtSlot, stateDir, folder, host, own, log },
   };
 }
 type Box = Awaited<ReturnType<typeof practiceBox>>;
+
+async function connectedBox() {
+  const box = await practiceBox();
+  const cloud = await connectedStart();
+  const startGoLive = vi.fn(async (...args: Parameters<typeof cloud.client.startGoLive>) => {
+    expect(box.shutdown.status().phase).toBe("idle");
+    const result = await cloud.client.startGoLive(...args);
+    return { ...result, origin: "https://cloud.example.test" };
+  });
+  box.deps.cloud = { status: cloud.client.status, startGoLive };
+  return { box, cloud, startGoLive };
+}
+
+it("starts the switch for the Live node and saves the same request after practice stops", async () => {
+  const { box, cloud, startGoLive } = await connectedBox();
+  const live = await box.run();
+  const saved = JSON.parse(await readFile(join(live.folder, "cloud/connection.json"), "utf8"));
+  expect(saved.requestId).toBe((await startGoLive.mock.results[0]!.value).requestId);
+  expect(saved.goLive).toMatchObject({
+    nodeId: live.nodeId,
+    confirmedBy: box.request.personId,
+    sourceInstallationId: cloud.registration.installationId,
+  });
+  const { country, legalName, taxId } = box.request.before.venue;
+  expect(startGoLive.mock.calls[0]![0].business).toEqual({ country, legalName, taxId });
+  await cloud.unchanged();
+});
+
+it.each(["press", "shutdown"])("requires the built-in Administrator at the %s", async (when) => {
+  const { box } = await connectedBox();
+  const { personId } = box.request;
+  await withTransaction(source.db, async (tx) => {
+    await seedPersons(tx, { displayName: "Other", role: "admin", email: "other@example.test" });
+    if (when === "press") return;
+    const { id } = await createMenu(tx, { name: "Lunch" });
+    await publishMenu(tx, id, (await previewMenu(tx, id)).hash, personId);
+  });
+  const deny = () =>
+    confineTo(source.db, personId, ["system.manage", "node.manage", "menu.manage"]);
+  if (when === "press") await deny();
+  else box.at.wait = deny;
+  const stop = vi.spyOn(box.deps.shutdown, "stopFor");
+  expect(await box.ending()).toBe("person_not_allowed");
+  expect(stop).toHaveBeenCalledTimes(when === "press" ? 0 : 1);
+  expect(box.saved).toEqual([]);
+  await box.sellsAgain();
+});
+
+it("never starts shutdown if Cloud refuses the switch", async () => {
+  const { box, cloud } = await connectedBox();
+  cloud.reply.state = "awaiting_cloud";
+  const stop = vi.spyOn(box.deps.shutdown, "stopFor");
+  expect(await box.ending()).toBe("cloud.unavailable");
+  expect(stop).not.toHaveBeenCalled();
+  await box.sellsAgain();
+});
+
+it.each(["expired", "disconnected", "venueId", "installationId"] as const)(
+  "resumes practice after a Cloud change at shutdown (%s)",
+  async (why) => {
+    const { box, startGoLive } = await connectedBox();
+    box.at.look = async () => {
+      if (why === "expired") {
+        const pending = await startGoLive.mock.results[0]!.value;
+        pending.view!.expiresAt = new Date(0).toISOString();
+      } else if (why === "disconnected") {
+        box.deps.cloud.status = async () => ({ state: "not_connected", code: "" });
+      } else {
+        const current = await box.deps.cloud.status();
+        box.deps.cloud.status = async () => ({
+          ...current,
+          registration: { ...current.registration!, [why]: crypto.randomUUID() },
+        });
+      }
+    };
+    expect(await box.ending()).toBe(
+      why === "expired" ? "cloud.unavailable" : "cloud.registration_conflict",
+    );
+    expect(box.saved).toEqual([]);
+    await box.sellsAgain();
+  },
+);
 
 it("practice sells during the wait, is refused while live is made, and sells again after a failure without a restart", async () => {
   const box = await practiceBox();

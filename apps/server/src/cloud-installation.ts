@@ -1,3 +1,4 @@
+import type { CloudSignInState } from "./cloud-sign-in.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import {
   encodeEmergencySpareRenewal,
@@ -8,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { AppError } from "@waitron/shared";
 import type {
   CloudConnectionOptions,
+  SavedCloudState,
   CloudRegistration,
   CloudInstallationCredentials,
 } from "./cloud-client-types.js";
@@ -706,6 +708,32 @@ export function checkedCloudOptions(
       await input.onReplacementChart?.(chart, state);
     },
   };
+}
+
+/** An older box may have saved only the refusal. A probe must never install a lease. */
+export async function checkPracticeStop(
+  state: SavedCloudState | CloudSignInState | undefined,
+  save: (state: SavedCloudState) => Promise<void>,
+) {
+  if (
+    state?.version !== 2 ||
+    state.environment !== "test" ||
+    !state.lifecycle?.revoked ||
+    state.lifecycle.wentLive
+  )
+    return state;
+  if (!state.view?.registration) unavailable();
+  const reply = await postCloudInstallation(state, "renew", pendingRequest("renew")).catch(
+    unavailable,
+  );
+  const value = await readInstallationReply(reply).catch(unavailable);
+  if (reply.status !== 403 || !object(value) || value.error !== "revoked") unavailable();
+  if (value.wentLive !== undefined) {
+    if (value.wentLive !== true) unavailable();
+    state.lifecycle.wentLive = true;
+    await save(state);
+  }
+  return state;
 }
 
 // The regular worker owns the saved lease and pending operation. A startup probe writes neither.

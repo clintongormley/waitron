@@ -35,8 +35,10 @@ import { AppError, PERSON_HEADER, VENUE_MODE_HEADER } from "@waitron/shared";
 import { GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import { request as venue } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
-import type { GoLiveKeep } from "./go-live.js";
+import { writeCloudConnection } from "./cloud-client.js";
+import { NO_CLOUD, type GoLiveDeps, type GoLiveKeep } from "./go-live.js";
 import { aeatNetwork, firstCertificate, standInForAeat } from "./testing/aeat-stand-in.js";
+import { connectedStart } from "./testing/connected-start.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { sell } from "./testing/go-live.js";
@@ -60,7 +62,8 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
 /** What a test puts in place of the wait for a name and of the save, and what it holds each question
  * about the time service with. `looks` counts the reads of practice's details, and `asks` names each
  * outside service asked and each folder moved to try the disk. `survey` holds the count of what can
- * be freed, and `unreadable` makes each read of the certificate fail. */
+ * be freed, and `unreadable` makes each read of the certificate fail. `cloud` stands in for the
+ * box's own connection. */
 const held = vi.hoisted(() => ({
   wait: undefined as ((ms: number) => Promise<void>) | undefined,
   timeAsked: undefined as (() => Promise<void>) | undefined,
@@ -77,6 +80,7 @@ const held = vi.hoisted(() => ({
   asks: [] as string[],
   survey: undefined as Promise<void> | undefined,
   unreadable: false,
+  cloud: undefined as GoLiveDeps["cloud"] | undefined,
 }));
 vi.mock("node:net", async (original) => {
   const net = await original<typeof import("node:net")>();
@@ -108,7 +112,7 @@ vi.mock("./go-live-refusals.js", async (original) => {
   return { ...real, readDetails, assertDetailsUnchanged };
 });
 vi.mock("./go-live.js", async (original) => {
-  const { createGoLive: real } = await original<typeof import("./go-live.js")>();
+  const { createGoLive: real, NO_CLOUD } = await original<typeof import("./go-live.js")>();
   const createGoLive: typeof real = (deps) => {
     const timeServiceSynchronised = async () => {
       await held.timeAsked?.();
@@ -116,7 +120,7 @@ vi.mock("./go-live.js", async (original) => {
     };
     return real({ ...deps, wait: held.wait, timeServiceSynchronised });
   };
-  return { createGoLive };
+  return { createGoLive, NO_CLOUD };
 });
 vi.mock("./go-live-keep.js", async (original) => {
   const { createGoLiveKeep: real } = await original<typeof import("./go-live-keep.js")>();
@@ -159,9 +163,10 @@ vi.mock("./go-live-boot.js", async (original) => {
         },
       },
       cloud: {
-        async status() {
-          held.asks.push("cloud");
-          return deps.cloud?.status() ?? { state: "not_connected", code: "" };
+        startGoLive: (...asked) => (held.cloud ?? deps.cloud ?? NO_CLOUD).startGoLive(...asked),
+        async status(purpose, signal) {
+          held.asks.push(signal ? `${purpose} with signal` : (purpose ?? "cloud"));
+          return (held.cloud ?? deps.cloud ?? NO_CLOUD).status(purpose, signal);
         },
       },
     });
@@ -214,7 +219,7 @@ const restart = vi.fn();
 beforeEach(async () => {
   Object.assign(held, { beforeWrite: undefined, timeAsked: undefined, keep: undefined });
   held.beforeSave = undefined;
-  Object.assign(held, { survey: undefined, unreadable: false });
+  Object.assign(held, { survey: undefined, unreadable: false, cloud: undefined });
   Object.assign(held, { offline: false, onBox: false, bootId: "boot", step: 0 });
   held.reachable = undefined;
   held.wait = async (ms) => clock.advance(ms);
@@ -352,8 +357,8 @@ it("makes the live restaurant after one press, and answers the press first", LON
       status: "saved",
       shutdown: { phase: "ready", goLive: true },
     });
-    const looksMoved = [firstLook, held.asks.slice(length)];
-    expect(looksMoved).toEqual(Array(2).fill(expect.arrayContaining(["move"])));
+    for (const checks of [firstLook, held.asks.slice(length)])
+      expect(checks).toEqual(expect.arrayContaining(["move", "go-live with signal"]));
     expect(await taken()).toBe(503);
     pages.push(await page(owner), await page(waiter));
     expect(pages).toEqual(Array(4).fill(pageSays({ running: true })));
@@ -380,6 +385,68 @@ it("makes the live restaurant after one press, and answers the press first", LON
   expect(inLive.toDo).toEqual([]); // Practice had no Stripe.
   expect((await started("venue")).lines).toEqual([]);
 });
+
+it(
+  "a connected box goes live once Cloud agrees, and Preparation sells on while Cloud does not answer",
+  LONG,
+  async () => {
+    const cloud = await connectedStart();
+    const cloudReply = vi.mocked(fetch).getMockImplementation()!;
+    cloud.restoreFetch();
+    let answering = false;
+    let asked = 0;
+    const real = globalThis.fetch;
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      if (new URL(String(url)).origin !== cloud.options.origin) return real(url, init);
+      asked += 1;
+      return answering ? cloudReply(url, init) : Promise.reject(new Error("no answer"));
+    });
+    onTestFinished(() => spy.mockRestore());
+    await writeCloudConnection(box.stateDir, cloud.practice);
+    const connection = async (folder = "") =>
+      JSON.parse(await readFile(join(box.stateDir, folder, "cloud/connection.json"), "utf8"));
+    held.cloud = {
+      status: cloud.client.status,
+      // The stand-in for Cloud has no HTTPS address, which live's settings require.
+      startGoLive: async (...sent) => ({
+        ...(await cloud.client.startGoLive(...sent)),
+        origin: "https://cloud.example.test",
+      }),
+    };
+    await served(async () => {
+      expect(await page(owner)).toMatchObject(pageSays(SHOWN));
+      expect(asked).toBe(0);
+      const unanswered = refusal("cloud.unavailable");
+      expect(await press("failed")).toEqual(failed({ phase: "idle" }, unanswered));
+      expect(asked).toBe(1);
+      expect(await taken()).toBe(404);
+      expect(await readGoLiveSwap(box.stateDir)).toBeNull();
+      answering = true;
+      await press("saved");
+      expect(await taken()).toBe(503);
+    });
+    const { liveNodeId } = (await readGoLiveSwap(box.stateDir))!;
+    const signed = await connection("go-live/live");
+    expect(signed).toMatchObject({
+      environment: "production",
+      goLive: {
+        ...{ nodeId: liveNodeId, confirmedBy: personId },
+        sourceInstallationId: cloud.registration.installationId,
+      },
+    });
+    expect(signed.publicKey).not.toBe(cloud.practice.publicKey);
+    expect(await connection()).toEqual(cloud.practice);
+    await box.entry({
+      startServer: async (merged, base, stop) => {
+        const server = await startServer(merged, base, { boxHost: synchronisedBoxHost(), ...stop });
+        expect(await box.ask().finally(() => server.close())).toBe(200);
+        return server;
+      },
+    });
+    expect(await readGoLiveSwap(box.stateDir)).toMatchObject({ to: "live", opened: true });
+    expect(await connection()).toEqual(signed);
+  },
+);
 
 it("says how far a run is when asked, and nothing of a wait", LONG, async () => {
   const gate = () => {

@@ -28,6 +28,7 @@ import {
 } from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
 import {
+  AppError,
   BOX_FILE_VARIABLES,
   builtRelease,
   businessDayAt,
@@ -201,23 +202,50 @@ export async function beforeClockCheck(deps: GoLiveRefusalDeps, personId: string
   return person;
 }
 
-/** Every check of `assertMayGoLive` that only reads. */
-export async function assertMayOpen(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
+export async function assertMayOpen(
+  deps: GoLiveRefusalDeps,
+  personId: string,
+  purpose?: "go-live",
+  signal?: AbortSignal,
+) {
   await beforeClockCheck(deps, personId);
   if (!(await deps.timeServiceSynchronised()) && deps.confirmedTime?.() === undefined)
     refuseGoLive("time_not_synchronised");
-  if (!cloudDisconnected(await deps.cloud.status())) refuseGoLive("cloud_connected");
+  const connection = await deps.cloud.status(purpose, signal);
+  if (
+    connection.installation?.state === "unavailable" ||
+    connection.installation?.state === "pending"
+  )
+    throw new AppError("cloud.unavailable", {});
+  const registration =
+    connection.state === "complete" &&
+    connection.environment === "test" &&
+    connection.installation?.state === "active"
+      ? connection.registration
+      : undefined;
+  if (
+    connection.demo ||
+    connection.installation?.wentLive ||
+    (!registration && !cloudDisconnected(connection))
+  )
+    throw new AppError("cloud.registration_conflict", {});
   if (await spaceLow(deps)) refuseGoLive(await tooLittleSpace(deps));
+  return registration;
 }
 
 /** Refuses what must not go live. Asked before the wait and again once practice has stopped. */
-export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
-  await assertMayOpen(deps, personId);
+export async function assertMayGoLive(
+  deps: GoLiveRefusalDeps,
+  personId: string,
+  signal?: AbortSignal,
+) {
+  const registration = await assertMayOpen(deps, personId, "go-live", signal);
   // The swap cannot move a file between two disks. This moves folders, so two at once can collide.
   await probeEnvironmentMove(deps.config, deps.moveIo).catch((error: unknown) => {
     if (codeOf(error) !== "setup.start_again_set_aside_unavailable") throw error;
     refuseGoLive("venue_folder");
   });
+  return registration;
 }
 
 export type PracticeDetails = Awaited<ReturnType<typeof readDetails>>;
