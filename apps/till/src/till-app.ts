@@ -2657,7 +2657,12 @@ export class TillApp extends TillStartup {
       this.#opening.replaceApi();
     }
     if (changed.has("api")) this.#ownTime.stopHours();
-    if (changed.has("billRefunding")) this.#bodies.reopenedBill.refundChanged();
+    if (
+      changed.has("billRefunding") ||
+      changed.has("billPaying") ||
+      changed.has("settlementDocument")
+    )
+      this.#bodies.reopenedBill.moneyChanged();
     if (changed.has("drill")) {
       if (this.drill?.kind !== "ticket") {
         this.givingBack = null;
@@ -5470,6 +5475,8 @@ export class TillApp extends TillStartup {
     this.#documentDelivery.showTicket(invoiceIssuedNow);
     if (settlement !== null) {
       this.settlementDocument = settlement;
+      if (settlement.found && workingOrderId && this.#ownBill?.billId === workingOrderId)
+        void this.#ownBill.read();
       if (this.result?.invoiceType !== "F1")
         void this.#documentDelivery.readInvoicePrinters("receipt");
     } else {

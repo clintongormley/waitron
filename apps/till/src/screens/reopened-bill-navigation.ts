@@ -134,8 +134,7 @@ export class ReopenedBillNavigation {
     await this.#close.save(billId, close, false);
   }
 
-  /** The refund window closed, or its request was answered. */
-  refundChanged(): void {
+  moneyChanged(): void {
     queueMicrotask(() => this.#showFound());
   }
 
@@ -144,6 +143,11 @@ export class ReopenedBillNavigation {
   #showFound(): void {
     const billId = this.session?.billId;
     if (!this.#found || !billId || this.#close.busy(billId) || this.#refunded) return;
+    if (
+      this.app.billPaying?.billId === billId ||
+      (this.app.settlementDocument() && this.app.ticketWorkingOrderId() === billId)
+    )
+      return;
     const refunding = this.app.refunds().app.billRefunding;
     if (refunding?.billId === billId && refunding.busy) return;
     const { receipt } = this.#found;

@@ -1,6 +1,18 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { deferred } from "../test/clock-app.js";
+import { liveReadFixture } from "../test/live-connection.js";
 import { takeCash } from "../test/cash-pay.js";
-import { cash, choosePayWay, dialog, inDialog, takenOf, till, type } from "../test/bill-pay-app.js";
+import {
+  cash,
+  choosePayWay,
+  dialog,
+  flush,
+  inDialog,
+  invoiceOf,
+  takenOf,
+  till,
+  type,
+} from "../test/bill-pay-app.js";
 import {
   ID,
   balance,
@@ -8,6 +20,7 @@ import {
   foot,
   openFromBills,
   press,
+  receipt,
   resetBox,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 
@@ -81,3 +94,56 @@ it("refreshes the bill instead of taking money when the balance has just been cl
     ]);
   expect(dialog(el)).toBeNull();
 });
+
+it.each([true, false])(
+  "shows change before the newest receipt (early close news %s)",
+  async (early) => {
+    const stream = liveReadFixture();
+    const answer = deferred<void>();
+    const takeBillPayment = vi.fn(async () => {
+      await answer.promise;
+      return takenOf(
+        { id: "cash-2", applied: "9.00", tendered: "10.00", change: "1.00" },
+        { ...balance, status: "settled", outstanding: "0.00" },
+        invoiceOf("60.00"),
+      );
+    });
+    const { el, api } = await openFromBills({
+      ...cashTill(),
+      readLiveEvents: stream.read,
+      takeBillPayment,
+      previewBillPayment: vi.fn().mockResolvedValue(cash("9.00", "1.00")),
+    });
+    press(el, '[data-foot="pay"]');
+    await expect.poll(() => inDialog(el, '[data-quiet-pay-way="whole"]')).toBeTruthy();
+    await choosePayWay(el, "whole");
+    await takeCash(el, { tendered: "10" });
+    expect(takeBillPayment).toHaveBeenCalledOnce();
+    api.getBillReopening!.mockClear();
+    box.reopened = false;
+    box.receipt = { saleId: "sale-new", workingOrderId: null };
+    if (early) {
+      stream.event("ready");
+      stream.event("change", '[{"type":"working_orders"}]');
+      await expect.poll(() => api.getBillReopening!.mock.calls.length).toBeGreaterThan(0);
+      await flush(el);
+      expect(dialog(el)).not.toBeNull();
+      expect(api.getTransactionReceipt!).not.toHaveBeenCalled();
+    }
+    answer.resolve();
+    const paid = () => el.shadowRoot!.querySelector("till-settlement-document-dialog")?.shadowRoot;
+    await expect
+      .poll(() => paid()?.querySelector("[data-settlement-change]")?.textContent)
+      .toContain("€1.00");
+    expect(api.getTransactionReceipt!).not.toHaveBeenCalled();
+    paid()!
+      .querySelector("till-paid-screen")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!
+      .click();
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith(
+      "sale-new",
+      expect.anything(),
+    );
+  },
+);
