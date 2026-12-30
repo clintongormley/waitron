@@ -80,7 +80,7 @@ La exportación no incluye las ventas, los dispositivos vinculados y la impresor
 
 ## Configurar el servidor nuevo {#set-up}
 
-**Restaurantes que comparten NIF.** En **Tu local**, activa **Otro local usa este mismo NIF** y escribe hasta 6 letras o cifras en **Tus facturas empiezan por**, por ejemplo, B2. Usa unas distintas para cada restaurante; solo uno de ellos puede dejar la opción desactivada. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes. Compruébalas antes de elegir **Configurar este servidor**: con el servidor en vivo ya no se pueden cambiar.
+**Restaurantes que comparten NIF.** En **Tu local**, activa **Otro local usa este mismo NIF** y escribe hasta 6 letras o cifras en **Tus facturas empiezan por**, por ejemplo, B2. Usa unas distintas para cada restaurante; solo uno de ellos puede dejar la opción desactivada. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes. La configuración no puede comprobarlo: revisa lo que has escrito antes de elegir **Configurar este servidor**, porque con el servidor en vivo ya no se puede cambiar.
 
 **Restaurantes con las mismas letras, o sin ellas.** Configúralos de uno en uno. No configures un servidor mientras otro de los suyos se esté configurando o restaurando, esté pasando a En vivo, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página de configuración solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla y rellénala otra vez, o espera tres minutos desde que termine el otro servidor antes de elegir **Configurar este servidor**.
 
