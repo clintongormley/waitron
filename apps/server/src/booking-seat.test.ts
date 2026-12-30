@@ -3,6 +3,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import type { TradingContext } from "./trading-context.js";
 import { createZone } from "./testing/service-zone.js";
 import {
+  VENUE_SERVICE_ROUTES,
   createDepartment,
   createServiceZone,
   readBusinessDayScheduleRevision,
@@ -179,6 +180,54 @@ it("rejects a skipped minute on creation and a date-only edit without a table", 
       error: { code: "booking.invalid", params: { field: "bookingTime" } },
     });
   }
+});
+
+it("moves coming bookings with the zone so staff can edit and seat them", async () => {
+  const v = await setupVenue();
+  const app = mountApp(v.ctx);
+  VENUE_SERVICE_ROUTES.mount(app, v.ctx, noopLog);
+  const { zoneId, tableId, destination } = await withTransaction(db, async (tx) => {
+    const zone = await createZone(tx, { name: "Tables" });
+    const table = await createTable(tx, { label: "7", zoneId: zone.id });
+    const bar = await createDepartment(tx, { name: "Bar" });
+    return { zoneId: zone.id, tableId: table.id, destination: bar.id };
+  });
+  const url = "/management-api/bookings";
+  const reserve = async (bookingDate: string) => {
+    const res = await post(app, url, v.managerCookie, {
+      bookingDate,
+      bookingTime: "20:00",
+      partySize: 2,
+      contactName: "Lee",
+      tableId,
+    });
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { id: string }).id;
+  };
+  const department = async (id: string) =>
+    (await db.execute(sql`select department_id from bookings where id = ${id}`)).rows[0]!
+      .department_id;
+  const past = await reserve("2026-08-19");
+  const id = await reserve("2026-08-20");
+  const source = await department(id);
+  const headers = { cookie: v.managerCookie, "content-type": "application/json" };
+  const move = await app.request(`/management-api/venue-service/zones/${zoneId}`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify({ departmentId: destination }),
+  });
+  expect(move.status).toBe(204);
+  expect(await department(past)).toBe(source);
+  const departmentId = await department(id);
+  expect.soft(departmentId).toBe(destination);
+  const edit = await app.request(`${url}/${id}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify({ departmentId, tableId, notes: "Window" }),
+  });
+  const seat = await post(app, `${url}/${id}/seat`, v.managerCookie);
+  expect.soft(edit.status, await edit.text()).toBe(204);
+  expect(seat.status, await seat.text()).toBe(200);
 });
 
 describe("bookings seat route → real seatTable", () => {

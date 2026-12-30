@@ -962,7 +962,12 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         onlyKeys(body, ["departmentId"]);
         await gated(sessionId, async (tx) => {
           const departmentId = requireBodyUuid(body.departmentId, "departmentId");
-          await configureZone(tx, { zoneId, departmentId }, ctx.phonePaymentAvailable);
+          await configureZone(
+            tx,
+            { zoneId, departmentId },
+            ctx.phonePaymentAvailable,
+            ctx.core.moveZoneBookings,
+          );
         });
         return c.body(null, 204);
       }),

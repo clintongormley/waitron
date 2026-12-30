@@ -465,6 +465,9 @@ export class BookingForm extends LitElement {
                   data-test="booking-department"
                   label=${t("booking.department")}
                   required
+                  search="auto"
+                  searchPlaceholder=${t("booking.combobox_search")}
+                  noResultsLabel=${t("booking.combobox_no_results")}
                   .options=${Array.from(departments, ([value, label]) => ({ value, label }))}
                   .value=${this.departmentId}
                   .error=${errors.departmentId ?? ""}

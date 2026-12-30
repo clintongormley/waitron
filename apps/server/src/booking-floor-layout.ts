@@ -1,5 +1,5 @@
 import { diningTables } from "@waitron/db";
-import type { CoreServices } from "@waitron/module";
+import type { CoreServices, TableRemoval } from "@waitron/module";
 import { bookingRoom } from "./booking-room.js";
 import { eq } from "drizzle-orm";
 import { placeOf } from "./floor-booking-warnings.js";
@@ -30,3 +30,11 @@ export const bookingTableOffLayout: CoreServices["bookingTableOffLayout"] = asyn
 };
 
 export const bookingFloorServices = { bookingRoom, bookingTableOffLayout };
+
+export function bookingFloorFor(removals: readonly TableRemoval[], now: () => Date) {
+  const moveZoneBookings: CoreServices["moveZoneBookings"] = async (tx, zoneId, departmentId) => {
+    const at = now();
+    for (const module of removals) await module.moveZoneBookings?.(tx, zoneId, departmentId, at);
+  };
+  return { ...bookingFloorServices, moveZoneBookings };
+}

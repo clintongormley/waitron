@@ -260,6 +260,7 @@ describe("booking-form", () => {
     el.tables = [...tables, { ...TABLES[0]!, id: "third", label: "3", department: bar }];
     await el.updateComplete;
     expect(field()?.options).toHaveLength(2);
+    expect(field()?.search).toBe("auto");
     await fillValid(el);
     await setSelect(el, "booking-department", "room");
     await setSelect(el, "booking-table", "t-2");
