@@ -743,22 +743,35 @@ describe("W69 held move basket protection", () => {
       expect(currentApi.setWorkingOrderLabel).not.toHaveBeenCalled();
     },
   );
-  it("keeps a new order saved and open after cancelling Move", async () => {
-    const { el } = await mountApp({ moveBill: vi.fn() });
-    const c = await toCounter(el);
-    c.store.addProduct(coffee, "2");
-    const id = c.store.id;
-    await billChoice(c, "move");
-    await page.getByRole("button", { name: t("action.cancel"), exact: true }).click();
-    expect(currentApi.parkOrder).toHaveBeenCalledOnce();
-    expect(c.store.id).toBe(id);
-    expect(c.store.persisted).toBe(true);
-    expect(c.store.lines[0]!.quantity).toBe("2");
-    expect(currentApi.moveBill).not.toHaveBeenCalled();
-    expect(counterTicketMenu(c).querySelector('[data-action="discard"] wt-menu-row')?.label).toBe(
-      t("counter.cancel_order"),
-    );
-  });
+  it.each(["new", "edited"])(
+    "keeps the %s order saved and open after cancelling Move",
+    async (kind) => {
+      const { c } = await loaded(
+        {
+          getTabLines: vi.fn().mockResolvedValue({
+            revision: 0,
+            lines: [line({ sentAt: null, firedAt: null, state: null })],
+          }),
+        },
+        undefined,
+        kind === "edited",
+      );
+      if (kind === "new") c.store.addProduct(coffee, "2");
+      else c.store.setLineQuantity(0, "2");
+      const id = c.store.id;
+      await billChoice(c, "move");
+      await page.getByRole("button", { name: t("action.cancel"), exact: true }).click();
+      if (kind === "new") expect(currentApi.parkOrder).toHaveBeenCalledOnce();
+      else expect(currentApi.updateWorkingOrder).toHaveBeenCalledOnce();
+      expect(c.store.id).toBe(id);
+      expect(c.store.persisted).toBe(true);
+      expect(c.store.lines[0]!.quantity).toBe("2");
+      expect(currentApi.moveBill).not.toHaveBeenCalled();
+      expect(counterTicketMenu(c).querySelector('[data-action="discard"] wt-menu-row')?.label).toBe(
+        t("counter.cancel_order"),
+      );
+    },
+  );
   it.each(["storage.disk_full", "working_order.not_open"])(
     "keeps edits and the picker closed when saving for Move fails with %s",
     async (code) => {

@@ -666,7 +666,7 @@ If an extra has its own ×, tap it to cancel just that extra.
 
 On **Counter**, open the order and choose **Move to a table** from its **⋮** menu.
 Waitron saves the order before you pick a table. If you cancel, the saved order stays open.
-If you haven’t sent any dishes, choose **Cancel order** from the same menu to cancel in one tap.
+If you haven’t sent any dishes, choose **Cancel order** from the same menu to cancel the order in one tap.
 
 If an unsent order at that table
 blocks the move, choose **Take over draft** for each bill listed. Close the message, then choose

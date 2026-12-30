@@ -53,9 +53,9 @@ A new payment is refused while its bill has unsent dishes. The till says **This 
 while it has unsent dishes.** Another bill's unsent dishes do not block this payment.
 
 On a saved Counter bill, × removes an unsent dish locally and opens the **Cancel** sheet for a sent
-dish. The row's Cancel action opens the same sheet. Before you send any dishes, **Cancel order**
-in the bill menu cancels the order in one tap. A kept charge remains on the bill to pay. Whole-basket saves refuse to
-remove or reduce sent dishes and their extras.
+dish. The row's Cancel action opens the same sheet. A kept charge remains on the bill to pay.
+Before you send any dishes, **Cancel order** in the bill menu cancels the order in one tap.
+Whole-basket saves refuse to remove or reduce sent dishes and their extras.
 
 On a paid bill, the **Cancel** sheet offers **Cancel and refund** only when this device can refund an original cash or card payment that still has money
 available toward the bill. The device profile must allow that payment method. When payments have
