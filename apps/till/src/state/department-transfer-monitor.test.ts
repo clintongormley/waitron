@@ -304,14 +304,13 @@ describe("DepartmentTransferMonitor", () => {
     const monitor = new DepartmentTransferMonitor({ api, changed() {} });
     monitors.push(monitor);
     monitor.start();
-    await settle();
-    expect(monitor.snapshot.receivedHistory).toEqual([withdrawn]);
+    await expect.poll(() => monitor.snapshot.receivedHistory).toEqual([withdrawn]);
     expect(monitor.snapshot.incoming).toEqual([]);
     expect(monitor.snapshot.notifications).toEqual([]);
     receiving = false;
     monitor.refresh();
     await settle();
-    expect(monitor.snapshot.receivingAllowed).toBe(false);
+    await expect.poll(() => monitor.snapshot.receivingAllowed).toBe(false);
     expect(monitor.snapshot.receivedHistory).toEqual([]);
   });
 
