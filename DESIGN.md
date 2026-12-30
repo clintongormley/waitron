@@ -5024,7 +5024,20 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   approved 27 Dec 2026. The editor and the windows stay as here.
 - **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
   `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov. Its Year/Month/Week switch and painter rows take
-  one-of-each round 10.
+  one-of-each round 10. Approved 30 Dec 2026 ("lgtm"), not built yet: the next entry, which wins
+  over these pictures wherever both draw the same thing.
+- **Calendar on a phone, its hours editors, and its Help words (not built, A2671; opening at the
+  top, A2670):** `mockups/2026-12-30-calendar-phone/pictures/`, with `design.md` in the folder above
+  them, which also describes the states with no picture. The editor of a season's hours: `01`–`07`,
+  `09` and `10`; Staffing: `08`, `08b`; a special day: `11`–`12d`; Month and Week: `13`–`15`; the
+  wide editors: `17`, `18` and `20`; Help: `16`, `19`; Spanish and dark: `90`–`96`. Approved 30 Dec
+  2026 ("lgtm"). Under 720 px wide or 480 px high an editor shows one day at a time: a strip of
+  seven days, then that day's hours as rows, each opening a window. The wide grid stays, and there a
+  block opens the same window in place of the "Change to" menu. No editor has instruction sentences
+  or a "Shaded: …" line at any width; how it works is in Help. "Close the whole venue" stands under
+  a special day's dates, above the department. Year and Month open at the top of the page at every
+  width, and only Today scrolls. In `20` the ⋮ is drawn too near the date: it stays at the column's
+  right edge.
 - **Table types (A1013 stage 1):** `mockups/2026-12-29-online-booking/pictures/` `07-table-types-*`,
   `08-table-type-*`, `09-floor-plan-*` and `09-add-tables-1280`, with `91-es-table-type-*` and
   `94-dark-table-type-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher"). Spec for this entry
@@ -5056,7 +5069,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   hours); `06-calendar-*` (Online booking under the Calendar's Show); with the Spanish `90-*` and
   `91-es-paint-hours-*`, `91-es-profile-*`, and the dark `94-dark-paint-hours-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
   Once built, the painter's switch has three choices, Opening hours, Staffing and Online booking; the
-  rest of "Calendar" above stays. Set aside: `first-round/`, which the owner did not approve.
+  rest of the two Calendar entries above stays, and "Calendar on a phone" replaces the grey
+  sentences, the "Shaded: …" line and the phone layout of `05-paint-hours-*`, `91-es-paint-hours-*`
+  and `94-dark-paint-hours-*`. Set aside: `first-round/`, which the owner did not approve.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
 - **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
