@@ -1,5 +1,5 @@
 import { proposeShortName } from "@waitron/shared";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./floor-plan-tables-panel.js";
@@ -564,21 +564,36 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const
   "keeps Place clear of the table name in %s",
   async (locale) => {
     setLocale(locale);
-    const el = await open();
+    const el = await open({ marks: new Map([["m3", "No room"]]) });
+    const root = document.documentElement.style;
+    const original = root.fontSize;
+    onTestFinished(() => {
+      root.fontSize = original;
+    });
     el.style.setProperty("--wt-font-family", "Verdana");
     const spare = row(el, "Terrace 2");
     const button = toggle(spare);
     const label = t("floor_plan_editor.place");
     expect(button.innerText).toBe(label);
     expect(button.getAttribute("aria-label")).toContain(label);
-    for (const width of [288, 390]) {
+    for (const [width, size] of [
+      [288, 16],
+      [390, 16],
+      [390, 32],
+    ] as const) {
+      root.fontSize = size + "px";
       el.style.width = width + "px";
       const text = document.createRange();
       text.selectNodeContents(button.querySelector(".place")!);
       expect(text.getClientRects()).toHaveLength(1);
-      expect(text.getBoundingClientRect().right).toBeLessThan(
-        spare.querySelector("[data-name]")!.getBoundingClientRect().left,
-      );
+      const word = text.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      const name = spare.querySelector("[data-name]")!.getBoundingClientRect();
+      expect(word.left).toBeGreaterThanOrEqual(bounds.left);
+      expect(word.right).toBeLessThanOrEqual(bounds.right);
+      expect(word.right).toBeLessThan(name.left);
+      text.selectNodeContents(spare.querySelector("[data-mark]")!);
+      expect(text.getBoundingClientRect().left).toBeCloseTo(name.left, 0);
     }
   },
 );

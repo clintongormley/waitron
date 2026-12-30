@@ -30,7 +30,7 @@ export class FloorPlanTablesPanel extends LitElement {
         gap: var(--wt-space-2);
         container-type: inline-size;
         --column-gap: var(--wt-space-2);
-        --toggle-width: var(--wt-tap-min);
+        --toggle-width: max(var(--wt-tap-min), 3.5 * var(--wt-font-size-sm));
         --seat-width: calc(var(--wt-space-6) + var(--wt-space-2));
       }
       @container (width >= 320px) {

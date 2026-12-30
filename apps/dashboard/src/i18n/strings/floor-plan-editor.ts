@@ -65,7 +65,6 @@ export const valencianFloorPlanEditor = {
   "floor_plan_editor.shared_tables":
     "Tots els conjunts compartixen les taules. Si ací n’afiges una, l’edites o l’elimines, el canvi s’aplica a tots.",
   "floor_plan_editor.delete_on_save": "Esta taula s’eliminarà quan premes «Guarda».",
-  "floor_plan_editor.place": "Col·loca",
   "floor_plan_editor.add_tables": "Afig taules",
   "floor_plan_editor.add_joined_table": "Afig una taula unida",
 } satisfies Partial<typeof catalanFloorPlanEditor>;
