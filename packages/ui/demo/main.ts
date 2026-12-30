@@ -48,6 +48,7 @@ import "../src/components/wt-address-lookup.js";
 import "../src/components/wt-colour-chooser.js";
 import "../src/components/wt-count-badge.js";
 import "../src/components/wt-initials.js";
+import "../src/components/wt-sum-lines.js";
 import "../src/components/wt-choice-row.js";
 import "../src/components/wt-floor-plan-canvas.js";
 import "../src/components/wt-floor-map.js";
@@ -122,6 +123,12 @@ const panel = (theme: "light" | "dark") => `
       <wt-initials name="Javier Torres"></wt-initials>
       <wt-initials name="Javier Torres" size="lg"></wt-initials>
     </div>
+    <wt-sum-lines
+      style="margin-bottom:16px"
+      label="What one hour of work costs"
+      total-label="One hour of work costs"
+      total="€18.17"
+    ></wt-sum-lines>
     <div>
       <wt-choice-row heading="Demo">A practice server. Nothing is filed to AEAT.</wt-choice-row>
       <wt-choice-row heading="Prepare your restaurant">Enter your real menus, then practise.</wt-choice-row>
@@ -1073,6 +1080,11 @@ for (const panel of app.querySelectorAll(".panel")) {
   report.addEventListener("wt-report-download", () => {
     report.open = false;
   });
+  panel.querySelector("wt-sum-lines")!.lines = [
+    { label: "Hourly wage", value: "€12.00" },
+    { label: "Paid holidays", value: "€1.74" },
+    { label: "Social security, 32.23%", value: "€4.43" },
+  ];
   const modal = panel.querySelector("wt-modal")!;
   panel.querySelector(".open-modal")!.addEventListener("click", () => {
     modal.open = true;
