@@ -388,7 +388,7 @@ export const tableOrderScreenStyles = css`
   }
 
   /* Nothing sent: no box, so no gap above the first course. */
-  [data-sent-orders]:not(:has(> :not(till-sent-orders[data-empty]))) {
+  [data-sent-orders]:not(:has(> :not(till-sent-orders[data-empty], [data-totals-said]))) {
     display: none;
   }
 
