@@ -25,11 +25,9 @@ export interface DeclarationCopy {
   productId: string;
   holder: object;
   values: Record<string, unknown>;
-  /** What a declarations change corrects: the same in every version, whatever offer ids it holds. */
+  /** Stable across versions even when offer ids differ. */
   subject: string;
   target: MenuPatchTarget;
-  /** A variant's dish, whose declarations change takes the variant too. */
-  dish?: DeclarationCopy;
 }
 
 const subjectOf = (target: MenuPatchTarget, productId: string): string =>
@@ -52,7 +50,7 @@ export function declarationCopies(document: MenuDocument): DeclarationCopy[] {
         ...offer.variants.map((variant) => {
           const { id } = variant;
           const target = { kind: "variant", menuItemId: offer.id, variantId: id } as const;
-          return { ...copy(target, id, variant), dish };
+          return copy(target, id, variant);
         }),
         ...offer.offeredModifiers.flatMap((list) =>
           list.kind === "extras"

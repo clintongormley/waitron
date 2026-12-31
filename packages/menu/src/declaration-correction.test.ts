@@ -8,20 +8,17 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
-import type { ProductAllergens } from "@waitron/shared";
+import type { MenuDocument, ProductAllergens } from "@waitron/shared";
 import { useMenuDb } from "../test/fixtures.js";
 import { libraryImageName } from "../test/library-images.js";
 import { menusFixture, offerOf, product, type MenusFixture } from "../test/menus-fixture.js";
 import {
   correctMenuDeclarations,
-  declarationChanges,
-  findDeclarationDrift,
   linesReadingChange,
   replacedLiveDeclarations,
   waitingDeclarationMenus,
 } from "./declaration-correction.js";
-import { documentSetMenuOffers } from "./menu-document.js";
-import { declarationCopies } from "./menu-patch-declarations.js";
+import { declarationCopies, liveDeclarations } from "./menu-patch-declarations.js";
 import * as publication from "./menu-publication.js";
 import { patchLiveMenu, previewMenu, publishMenu, readLiveDocuments } from "./menu-publication.js";
 import { readMenuStructure } from "./menu-structure.js";
@@ -60,42 +57,29 @@ const declare = (productId: string, allergens: ProductAllergens) =>
   app((tx) => updateProduct(tx, productId, { allergens }));
 const valuesOf = (...productIds: string[]) =>
   app((tx) => readProductDeclarationValues(tx, productIds));
-const drift = (productIds: string[], before: Awaited<ReturnType<typeof valuesOf>>) =>
-  app((tx) => findDeclarationDrift(tx, productIds, before));
-const waiting = (productIds: string[], before: Awaited<ReturnType<typeof valuesOf>>) =>
+const waiting = (productIds: string[], before?: Awaited<ReturnType<typeof valuesOf>>) =>
   app((tx) => waitingDeclarationMenus(tx, productIds, before));
-const correct = (target: object) => ({ target, field: "declarations", value: "product" });
 const offer = async (menuId: string, productId: string) => ({
   kind: "offer" as const,
   menuItemId: await app((tx) => offerOf(tx, menuId, productId)),
 });
 
-describe("findDeclarationDrift", () => {
+describe("waitingDeclarationMenus", () => {
   it("names a live menu holding the dish, its variant, or it as an extra", async () => {
-    const v1 = await publish(f.lunch);
-    const lemonade = await offer(f.lunch, f.lemonade);
-    const lunch = { menuId: f.lunch, name: "Lunch Menu", liveVersionId: v1, queued: [] };
+    await publish(f.lunch);
+    const lunch = { menuId: f.lunch, name: "Lunch Menu", live: true, queued: [] };
 
     const extraBefore = await valuesOf(f.extraLemon);
     await declare(f.extraLemon, { celery: {} });
-    expect(await drift([f.extraLemon], extraBefore)).toEqual([
-      {
-        ...lunch,
-        live: [correct({ kind: "extra", listId: f.extrasList, productId: f.extraLemon })],
-      },
-    ]);
+    expect(await waiting([f.extraLemon], extraBefore)).toEqual([lunch]);
 
     const variantBefore = await valuesOf(f.large);
     await declare(f.large, { fish: {} });
-    expect(await drift([f.large], variantBefore)).toEqual([
-      { ...lunch, live: [correct({ ...lemonade, kind: "variant", variantId: f.large })] },
-    ]);
+    expect(await waiting([f.large], variantBefore)).toEqual([lunch]);
 
     const dishBefore = await valuesOf(f.lemonade, f.large);
     await declare(f.lemonade, { milk: {} });
-    expect(await drift([f.lemonade, f.large], dishBefore)).toEqual([
-      { ...lunch, live: [correct(lemonade)] },
-    ]);
+    expect(await waiting([f.lemonade, f.large], dishBefore)).toEqual([lunch]);
   });
 
   it("names a set-menu's holding menu", async () => {
@@ -110,24 +94,21 @@ describe("findDeclarationDrift", () => {
       await addSetMenuDishes(tx, id, [{ productId: f.burger, excludedVariantIds: [] }]);
       await addMember(tx, f.lunchRoot, { kind: "set_menu", menuId: id });
     });
-    const v1 = await publish(f.lunch);
-    const live = (await app((tx) => readLiveDocuments(tx, [f.lunch]))).get(f.lunch)!.document;
-    const copy = documentSetMenuOffers(live).find(({ productId }) => productId === f.burger)!;
+    await publish(f.lunch);
     const before = await valuesOf(f.burger);
     await declare(f.burger, { eggs: {} });
-    expect(await drift([f.burger], before)).toEqual([
+    expect(await waiting([f.burger], before)).toEqual([
       {
         menuId: f.lunch,
         name: "Lunch Menu",
-        liveVersionId: v1,
-        live: [correct({ kind: "offer", menuItemId: copy.id })],
+        live: true,
         queued: [],
       },
     ]);
   });
 
   it("names a menu whose live version lacks the dish but a queued version holds it, and a menu with only a scheduled first version, with live: false and the dates they start", async () => {
-    const v1 = await publish(f.lunch);
+    await publish(f.lunch);
     await app((tx) => addMember(tx, f.lunchRoot, product(f.burger)));
     const lunchAt = hoursFromNow(24);
     const dinnerAt = hoursFromNow(48);
@@ -155,36 +136,6 @@ describe("findDeclarationDrift", () => {
         queued: [{ versionId: lunchQueued, activatesAt: lunchAt.toISOString(), stillOld: true }],
       },
     ]);
-    expect(await drift([f.burger], before)).toEqual([
-      {
-        menuId: f.dinner,
-        name: "Dinner Menu",
-        liveVersionId: null,
-        live: [],
-        queued: [
-          {
-            versionId: dinnerQueued,
-            activatesAt: dinnerAt.toISOString(),
-            changes: [correct(await offer(f.dinner, f.burger))],
-            stillOld: true,
-          },
-        ],
-      },
-      {
-        menuId: f.lunch,
-        name: "Lunch Menu",
-        liveVersionId: v1,
-        live: [],
-        queued: [
-          {
-            versionId: lunchQueued,
-            activatesAt: lunchAt.toISOString(),
-            changes: [correct(await offer(f.lunch, f.burger))],
-            stillOld: true,
-          },
-        ],
-      },
-    ]);
   });
 
   it("stillOld is true while a queued copy holds the value before the save, and false once it holds a third value", async () => {
@@ -193,12 +144,12 @@ describe("findDeclarationDrift", () => {
     const queued = await queue(f.lunch, hoursFromNow(24));
     const first = await valuesOf(f.soup);
     await declare(f.soup, { milk: {} });
-    const [once] = await drift([f.soup], first);
+    const [once] = await waiting([f.soup], first);
     expect(once!.queued).toEqual([expect.objectContaining({ versionId: queued, stillOld: true })]);
 
     const second = await valuesOf(f.soup);
     await declare(f.soup, { fish: {} });
-    const [twice] = await drift([f.soup], second);
+    const [twice] = await waiting([f.soup], second);
     expect(twice!.queued).toEqual([
       expect.objectContaining({ versionId: queued, stillOld: false }),
     ]);
@@ -214,7 +165,7 @@ describe("findDeclarationDrift", () => {
     const later = await queue(f.lunch, laterAt);
     const before = await valuesOf(f.burger);
     await declare(f.burger, { sesame: {} });
-    const [lunch] = await drift([f.burger], before);
+    const [lunch] = await waiting([f.burger], before);
     expect(lunch!.queued.map(({ versionId, activatesAt }) => ({ versionId, activatesAt }))).toEqual(
       [
         { versionId: sooner, activatesAt: soonerAt.toISOString() },
@@ -225,15 +176,14 @@ describe("findDeclarationDrift", () => {
 
   it("names a live menu not sold at this hour", async () => {
     // The fixture sets up no service periods, so Dinner is sold nowhere at any hour.
-    const v1 = await publish(f.dinner);
+    await publish(f.dinner);
     const before = await valuesOf(f.burger);
     await declare(f.burger, { milk: {} });
-    expect(await drift([f.burger], before)).toEqual([
+    expect(await waiting([f.burger], before)).toEqual([
       {
         menuId: f.dinner,
         name: "Dinner Menu",
-        liveVersionId: v1,
-        live: [correct(await offer(f.dinner, f.burger))],
+        live: true,
         queued: [],
       },
     ]);
@@ -245,14 +195,11 @@ describe("findDeclarationDrift", () => {
     await declare(f.lemonade, { milk: {} });
     const current = await valuesOf(f.lemonade, f.large);
     expect(current.get(f.large)!.allergens).toEqual({ milk: {} });
-    const live = (await app((tx) => readLiveDocuments(tx, [f.lunch]))).get(f.lunch)!.document;
-    const lemonade = await offer(f.lunch, f.lemonade);
-    expect(declarationChanges(live, new Set([f.large]), current)).toEqual([
-      correct({ ...lemonade, kind: "variant", variantId: f.large }),
-    ]);
-    expect(await drift([f.lemonade, f.large], before)).toEqual([
-      expect.objectContaining({ menuId: f.lunch, live: [correct(lemonade)] }),
-    ]);
+    for (const ids of [[f.large], [f.lemonade, f.large]]) {
+      expect(await waiting(ids, before)).toEqual([
+        expect.objectContaining({ menuId: f.lunch, live: true }),
+      ]);
+    }
   });
 
   it("names nothing once the menus agree", async () => {
@@ -261,17 +208,24 @@ describe("findDeclarationDrift", () => {
     await queue(f.lunch, hoursFromNow(24));
     const before = await valuesOf(f.soup);
     await declare(f.soup, { milk: {} });
-    const [found] = await drift([f.soup], before);
+    const [found] = await waiting([f.soup], before);
     await app((tx) =>
       correctMenuDeclarations(tx, f.soup, PERSON, {
         queued: found!.queued.map(({ versionId }) => versionId),
       }),
     );
-    expect(await drift([f.soup], before)).toEqual([]);
+    expect(await waiting([f.soup], before)).toEqual([]);
   });
-});
 
-describe("waitingDeclarationMenus", () => {
+  it("does not use either live value when copies of one dish disagree", async () => {
+    await publish(f.lunch);
+    const live = (await app((tx) => readLiveDocuments(tx, [f.lunch]))).get(f.lunch)!.document;
+    const soup = live.offers[(await offer(f.lunch, f.soup)).menuItemId]!;
+    const duplicate = { ...soup, id: "second", allergens: { milk: {} } };
+    const mixed = { ...live, offers: { ...live.offers, second: duplicate } };
+    expect(liveDeclarations(mixed).get(`offer//${f.soup}`)).toBeNull();
+  });
+
   it("on reopening, ticks only the schedule matching this menu's live declarations", async () => {
     await publish(f.lunch);
     await app((tx) => updateProduct(tx, f.soup, { unitPrice: "5.50" }));
@@ -305,7 +259,7 @@ describe("waitingDeclarationMenus", () => {
     await publish(f.lunch);
     await declare(f.soup, { milk: {} });
     const before = await valuesOf(f.soup);
-    expect(await drift([f.soup], before)).toHaveLength(1);
+    expect(await waiting([f.soup])).toHaveLength(1);
     expect(await waiting([f.soup], before)).toEqual([]);
   });
 });
@@ -363,7 +317,7 @@ describe("correctMenuDeclarations", () => {
     const dinnerFirst = await queue(f.dinner, dinnerAt);
     const before = await valuesOf(f.extraLemon);
     await declare(f.extraLemon, { celery: {} });
-    const found = await drift([f.extraLemon], before);
+    const found = await waiting([f.extraLemon], before);
     expect(found.map(({ name }) => name)).toEqual([
       "Bar",
       "Dinner Menu",
@@ -422,12 +376,11 @@ describe("correctMenuDeclarations", () => {
     ).toHaveLength(6);
     expect((await documentOf(lunchQueued[1]!.versionId)).contentHash).toBe(unnamedHash);
     // Only Lunch's unnamed queued version still shows the old value.
-    expect(await drift([f.extraLemon], before)).toEqual([
+    expect(await waiting([f.extraLemon], before)).toEqual([
       {
         menuId: f.lunch,
         name: "Lunch Menu",
-        liveVersionId: (await liveOf(f.lunch))!.versionId,
-        live: [],
+        live: false,
         queued: [expect.objectContaining({ versionId: lunchQueued[1]!.versionId })],
       },
     ]);
@@ -438,11 +391,18 @@ describe("correctMenuDeclarations", () => {
     await app((tx) => addMember(tx, f.lunchRoot, product(f.extraLemon)));
     const queued = await queue(f.lunch, hoursFromNow(24));
     await declare(f.extraLemon, { celery: {} });
-    const [found] = await drift([f.extraLemon], new Map());
-    expect(found!.live).toHaveLength(1);
-    expect(found!.queued[0]!.changes).toHaveLength(2);
+    const [found] = await waiting([f.extraLemon]);
+    expect(found!.live).toBe(true);
+    expect(found!.queued[0]!.versionId).toBe(queued);
+    const places = (document: MenuDocument) =>
+      declarationCopies(document)
+        .filter((copy) => copy.productId === f.extraLemon)
+        .map((copy) => copy.target.kind)
+        .sort();
+    expect(places((await liveOf(f.lunch))!.document)).toEqual(["extra"]);
+    expect(places((await documentOf(queued)).document)).toEqual(["extra", "offer"]);
     await corrections(f.extraLemon, [queued]);
-    expect(await drift([f.extraLemon], new Map())).toEqual([]);
+    expect(await waiting([f.extraLemon])).toEqual([]);
   });
 
   it("corrects a named queued version whose live version already agrees, making no new live version", async () => {
@@ -463,9 +423,9 @@ describe("correctMenuDeclarations", () => {
     expect(requeued!.versionId).not.toBe(queued);
     expect(requeuedUnnamed!.activatesAt).toEqual(unnamedAt);
     expect((await documentOf(requeuedUnnamed!.versionId)).contentHash).toBe(unnamedHash);
-    expect(await drift([f.burger], new Map())).toEqual([
+    expect(await waiting([f.burger])).toEqual([
       expect.objectContaining({
-        live: [],
+        live: false,
         queued: [expect.objectContaining({ versionId: requeuedUnnamed!.versionId })],
       }),
     ]);
@@ -534,7 +494,7 @@ describe("correctMenuDeclarations", () => {
         },
       ],
     });
-    expect(await drift([f.lemonade, f.large, jug], new Map())).toEqual([]);
+    expect(await waiting([f.lemonade, f.large, jug])).toEqual([]);
   });
 
   it("an unticked scheduled version holding a variant the live version lacks keeps its document", async () => {
@@ -552,9 +512,9 @@ describe("correctMenuDeclarations", () => {
     });
     const [requeued] = await queuedOf(f.lunch);
     expect((await documentOf(requeued!.versionId)).contentHash).toBe(hash);
-    expect(await drift([f.lemonade, f.large, jug], new Map())).toEqual([
+    expect(await waiting([f.lemonade, f.large, jug])).toEqual([
       expect.objectContaining({
-        live: [],
+        live: false,
         queued: [expect.objectContaining({ versionId: requeued!.versionId })],
       }),
     ]);

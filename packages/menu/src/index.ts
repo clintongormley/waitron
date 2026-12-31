@@ -264,7 +264,6 @@ export { readLiveSetMenu } from "./live-set-menu.js";
 export {
   correctMenuDeclarations,
   linesReadingChange,
-  replacedLiveDeclarations,
   waitingDeclarationMenus,
   type DeclarationMenu,
   type LiveDeclarationChange,
