@@ -173,7 +173,7 @@ export const ALERT_MESSAGES: Readonly<
     es: "No se ha podido emitir una factura completa porque falta el domicilio fiscal del negocio.",
     "ca-ES":
       "No s’ha pogut emetre una factura completa perquè falta el domicili fiscal del negoci.",
-    "eu-ES": "Ezin izan da faktura osoa jaulki, enpresaren zerga-helbidea falta delako.",
+    "eu-ES": "Ezin izan da faktura osoa jaulki, negozioaren zerga-helbidea falta delako.",
     "gl-ES":
       "Non se puido emitir unha factura completa porque falta o domicilio fiscal do negocio.",
   },

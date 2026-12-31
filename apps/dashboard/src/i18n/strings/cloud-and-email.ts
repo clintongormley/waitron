@@ -25,7 +25,7 @@ export const catalanCloudAndEmail = {
   "cloud.replacement_warning":
     "Mantén fora de servei el servidor anterior. Després de l’aprovació, cal comprovar per separat l’accés a Cloud i les còpies de seguretat.",
   "cloud.recovery_title": "Recupera un compte de titular de Cloud",
-  "cloud.recovery_help": "Comprova el compte i el local abans de decidir.",
+  "cloud.recovery_help": "Comprova el compte abans de decidir.",
   "cloud.recovery_local":
     "Per aprovar o rebutjar la recuperació, obre el tauler a l’adreça del servidor del local. L’accés remot del personal no permet aprovar-la.",
   "cloud.recovery_account": "Compte de Cloud",
@@ -51,7 +51,7 @@ export const catalanCloudAndEmail = {
   "cloud.code": "Si Cloud et demana un codi, introdueix aquest.",
   "cloud.check": "Comprova la connexió",
   "cloud.confirm": "Connecta aquest local",
-  "cloud.confirm_help": "Comprova el negoci i el local abans de connectar.",
+  "cloud.confirm_help": "Comprova el negoci abans de connectar aquest local.",
   "cloud.switch_ends":
     "En connectar, el servidor de preparació es queda sense Cloud i els codis QR de la carta deixen de funcionar uns minuts.",
   "cloud.menu_links_end":
@@ -331,6 +331,7 @@ export const valencianCloudAndEmail = {
   "cloud.recovery_changed": "Esta sol·licitud de recuperació ja no està disponible.",
   "cloud.code": "Si Cloud et demana un codi, introduïx este.",
   "cloud.confirm": "Connecta este local",
+  "cloud.confirm_help": "Comprova el negoci abans de connectar este local.",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’esta demostració.",
   "cloud.went_live":
     "Este restaurant ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’este servidor.",

@@ -15,7 +15,7 @@ If the screen offers **Sign in to Waitron Cloud**, choose it and sign in. See
 
 Choose **Connect to Cloud**, then **Open Cloud**, and sign in. If Cloud asks for the
 code, enter the one shown locally. Then approve the business in Cloud. Return to Waitron, choose **Check connection**, check
-the business and venue, then choose **Connect this venue**. On a live box that takes over
+the business, then choose **Connect this venue**. On a live box that takes over
 from a Preparation box, the page says above the buttons what the press ends. The server checks
 your local permission and its primary role again before signing the final request.
 

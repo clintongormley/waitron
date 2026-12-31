@@ -612,7 +612,7 @@ Verifica primer el correu a la pàgina de recuperació de Cloud. Al local, obri
 **Sistema → Serveis al núvol** al principal vinculat i tria **Més → Recupera un compte de titular de Cloud**.
 Cal tenir la sessió iniciada com a administrador del servidor. Si t’ho demana, inicia sessió com a administrador.
 
-Comprova el correu, el compte, el negoci i el local. Si aproves
+Comprova el correu i el compte. Si aproves
 la recuperació, pots acabar a la mateixa pàgina de Cloud i tornar a configurar
 l’inici de sessió. Si rebutges la recuperació, la sol·licitud es tanca definitivament.
 Si cancel·les, no envies cap decisió. Quan conste l’aprovació, torna a la mateixa pàgina

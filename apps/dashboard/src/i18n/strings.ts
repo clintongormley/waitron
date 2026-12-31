@@ -897,7 +897,7 @@ export const en = {
   "cloud.replacement_warning":
     "Keep the previous box out of service. Cloud access and backups need separate checks after approval.",
   "cloud.recovery_title": "Recover a Cloud owner account",
-  "cloud.recovery_help": "Check the account and venue before deciding.",
+  "cloud.recovery_help": "Check the account before deciding.",
   "cloud.recovery_local":
     "Open this dashboard at the venue’s own box address to approve or refuse recovery. Remote staff access cannot approve recovery.",
   "cloud.recovery_account": "Cloud account",
@@ -922,7 +922,7 @@ export const en = {
   "cloud.code": "If Cloud asks for a code, enter this one.",
   "cloud.check": "Check connection",
   "cloud.confirm": "Connect this venue",
-  "cloud.confirm_help": "Check the business and venue before connecting.",
+  "cloud.confirm_help": "Check the business before connecting this venue.",
   "cloud.switch_ends":
     "Connecting cuts the preparation box off from Cloud and stops the menu’s QR codes for a few minutes.",
   "cloud.menu_links_end":
@@ -6563,7 +6563,7 @@ export const es: Record<StringKey, string> = {
   "cloud.replacement_warning":
     "Mantén el servidor anterior fuera de servicio. Comprueba por separado el acceso a Cloud y las copias después de la aprobación.",
   "cloud.recovery_title": "Recuperar una cuenta propietaria de Cloud",
-  "cloud.recovery_help": "Comprueba la cuenta y el local antes de decidir.",
+  "cloud.recovery_help": "Comprueba la cuenta antes de decidir.",
   "cloud.recovery_local":
     "Abre este panel en la dirección del servidor del local para aprobar o rechazar la recuperación. El acceso remoto del personal no permite aprobarla.",
   "cloud.recovery_account": "Cuenta de Cloud",
@@ -6589,7 +6589,7 @@ export const es: Record<StringKey, string> = {
   "cloud.code": "Si Cloud te pide un código, introduce este.",
   "cloud.check": "Comprobar conexión",
   "cloud.confirm": "Conectar este local",
-  "cloud.confirm_help": "Comprueba el negocio y el local antes de conectar.",
+  "cloud.confirm_help": "Comprueba el negocio antes de conectar este local.",
   "cloud.switch_ends":
     "Al conectar, el servidor de preparación se queda sin Cloud y los códigos QR de la carta dejan de funcionar unos minutos.",
   "cloud.menu_links_end":

@@ -115,9 +115,7 @@ it.each([
   await expect.poll(() => f.find("recovery-approve")).not.toBeNull();
   expect(f.calls).toEqual([{ action: "read", method: "POST", body: {} }]);
   if (locale === "en")
-    expect(f.panel().querySelector("p")!.textContent).toBe(
-      "Check the account and venue before deciding.",
-    );
+    expect(f.panel().querySelector("p")!.textContent).toBe("Check the account before deciding.");
   for (const value of [
     request.email,
     request.accountId,

@@ -24,7 +24,7 @@ export const basqueCloudServices = {
   "cloud.replacement_warning":
     "Ez jarri aurreko Waitron zerbitzaria martxan. Onartu ondoren, Clouderako sarbidea eta segurtasun-kopiak bereizita egiaztatu behar dira.",
   "cloud.recovery_title": "Berreskuratu Cloudeko jabearen kontua",
-  "cloud.recovery_help": "Berrikusi kontua eta lokala erabakia hartu aurretik.",
+  "cloud.recovery_help": "Berrikusi kontua erabakia hartu aurretik.",
   "cloud.recovery_local":
     "Ireki kontrol-panela lokaleko Waitron zerbitzariaren helbidean berreskuratzea onartzeko edo baztertzeko. Langileen urruneko sarbideak ez du onartzeko aukerarik ematen.",
   "cloud.recovery_account": "Cloudeko kontua",
@@ -32,7 +32,7 @@ export const basqueCloudServices = {
   "cloud.recovery_approve": "Onartu berreskuratzea",
   "cloud.recovery_refuse": "Baztertu berreskuratzea",
   "cloud.recovery_approve_help":
-    "Onartuz gero, kontu honek Waitron Clouderako sarbidea berreskuratuko du. Amaitu Cloudeko berreskuratze-orri berean eta konfiguratu berriro saio-hasiera. Utziz gero, ez da erabakirik bidaliko.",
+    "Onartuz gero, kontu honek Waitron Clouderako sarbidea berreskuratu ahal izango du. Amaitu Cloudeko berreskuratze-orri berean eta konfiguratu berriro saio-hasiera. Utziz gero, ez da erabakirik bidaliko.",
   "cloud.recovery_refuse_help":
     "Baztertuz gero, behin betiko itxiko da berreskuratze-eskaera hau. Utziz gero, ez da erabakirik bidaliko.",
   "cloud.recovery_approved":
@@ -50,7 +50,7 @@ export const basqueCloudServices = {
   "cloud.code": "Cloudek kodea eskatzen badizu, sartu hau.",
   "cloud.check": "Egiaztatu konexioa",
   "cloud.confirm": "Konektatu lokal hau",
-  "cloud.confirm_help": "Berrikusi negozioa eta lokala konektatu aurretik.",
+  "cloud.confirm_help": "Berrikusi negozioa lokal hau konektatu aurretik.",
   "cloud.switch_ends":
     "Konektatzean, prestaketako Waitron zerbitzaria Cloud gabe geratuko da eta kartaren QR kodeek ez dute funtzionatuko minutu batzuetan.",
   "cloud.menu_links_end":

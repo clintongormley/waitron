@@ -24,7 +24,7 @@ export const galicianCloudServices = {
   "cloud.replacement_warning":
     "Mantén fóra de servizo o servidor anterior. Tras a aprobación, o acceso a Cloud e as copias de seguridade requiren comprobacións por separado.",
   "cloud.recovery_title": "Recupera a conta da persoa propietaria en Cloud",
-  "cloud.recovery_help": "Revisa a conta e o local antes de decidir.",
+  "cloud.recovery_help": "Revisa a conta antes de decidir.",
   "cloud.recovery_local":
     "Abre este panel no enderezo do servidor do local para aprobar ou rexeitar a recuperación. O acceso remoto do persoal non permite aprobala.",
   "cloud.recovery_account": "Conta de Cloud",
@@ -50,7 +50,7 @@ export const galicianCloudServices = {
   "cloud.code": "Se Cloud che pide un código, introduce este.",
   "cloud.check": "Comproba a conexión",
   "cloud.confirm": "Conecta este local",
-  "cloud.confirm_help": "Revisa o negocio e o local antes de conectar.",
+  "cloud.confirm_help": "Revisa o negocio antes de conectar este local.",
   "cloud.switch_ends":
     "Ao conectar, o servidor de preparación queda sen Cloud e os códigos QR da carta deixan de funcionar uns minutos.",
   "cloud.menu_links_end":

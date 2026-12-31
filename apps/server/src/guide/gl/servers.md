@@ -291,7 +291,7 @@ O servidor tamén informa cando Waitron non se inicia. Este informe contén os m
 
 Se estás a recuperar unha conta propietaria de Cloud, verifica primeiro o teu correo na páxina de recuperación de Cloud. No local, abre **Sistema → Servizos na nube** no servidor principal vinculado e escolle **Máis → Recupera a conta da persoa propietaria en Cloud**. Debe haber unha sesión aberta cunha conta de Administrador do servidor. Usa **Inicia sesión como administrador** se se che pide.
 
-Comproba o correo, a conta, o negocio e o local. **Aproba a recuperación** permíteche rematar na mesma páxina de recuperación de Cloud e volver configurar o inicio de sesión. **Rexeita a recuperación** remata esa solicitude definitivamente. **Cancela** non envía ningunha decisión. Cando se rexistre a aprobación, volve á mesma páxina de recuperación de Cloud para rematar.
+Comproba o correo e a conta. **Aproba a recuperación** permíteche rematar na mesma páxina de recuperación de Cloud e volver configurar o inicio de sesión. **Rexeita a recuperación** remata esa solicitude definitivamente. **Cancela** non envía ningunha decisión. Cando se rexistre a aprobación, volve á mesma páxina de recuperación de Cloud para rematar.
 
 ## Comproba o arranque de emerxencia en Cloud {#cloud-emergency}
 

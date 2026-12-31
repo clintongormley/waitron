@@ -43,7 +43,7 @@ async function open(status: object) {
   return { ...mounted, root, rows: () => texts("dt").map((dt, i) => [dt, texts("dd")[i]]) };
 }
 
-it("asks the person connecting to check the business and the venue", async () => {
+it("shows the business and the venue to the person connecting", async () => {
   setLocale("en");
   const { root, rows, host } = await open({
     ...connecting("Sun Hospitality"),
@@ -53,7 +53,7 @@ it("asks the person connecting to check the business and the venue", async () =>
     ["Business", "Sun Hospitality"],
     ["Venue", "Bar Sol"],
   ]);
-  expect(root.textContent).toContain("Check the business and venue before connecting.");
+  expect(root.textContent).toContain("Check the business before connecting this venue.");
   expect(root.textContent).not.toContain("Shared group");
   await expectNoA11yViolations(host);
 });

@@ -550,7 +550,7 @@ If you are recovering a Cloud owner account, verify your email on Cloud’s reco
 At the venue, open **System → Cloud services** on the paired main box and choose **More → Recover a Cloud owner account**.
 A box administrator must be signed in; use **Sign in as administrator** if asked.
 
-Check the email, account, business and venue. **Approve recovery** lets you finish on the same
+Check the email and account. **Approve recovery** lets you finish on the same
 recovery page in Cloud and set up sign-in again. **Refuse recovery** ends that request permanently.
 **Cancel** sends no decision. After approval is recorded, return to the same Cloud recovery page to finish.
 
