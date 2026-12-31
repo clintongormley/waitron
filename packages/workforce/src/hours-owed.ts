@@ -1,5 +1,6 @@
 import type { CountryWorkRules } from "@waitron/country";
 import { addDay } from "@waitron/shared";
+import { stretchesOf } from "./contract-hours.js";
 
 export type OwedRules = CountryWorkRules["noProfile"];
 
@@ -133,34 +134,6 @@ const worked = (minutes: number, backMinutesPerHour: number) =>
 export const difference = (part: MonthPart) =>
   part.minutesPerWeek === 0 ? 0 : part.workedMinutes + part.rotaMinutes - part.contractMinutes;
 
-/**
- * Joins the parts of one contract that touch and have the same hours a week, so that hours over in
- * one and short in the next cancel out. The rules, and full or part time, are those of the last day.
- */
-function stretches(parts: readonly MonthPart[]): MonthPart[] {
-  const joined: MonthPart[] = [];
-  for (const part of parts) {
-    const last = joined.at(-1);
-    if (
-      last === undefined ||
-      last.employmentId !== part.employmentId ||
-      last.minutesPerWeek !== part.minutesPerWeek ||
-      last.before !== part.from
-    ) {
-      joined.push(part);
-      continue;
-    }
-    joined[joined.length - 1] = {
-      ...part,
-      from: last.from,
-      workedMinutes: last.workedMinutes + part.workedMinutes,
-      rotaMinutes: last.rotaMinutes + part.rotaMinutes,
-      contractMinutes: last.contractMinutes + part.contractMinutes,
-    };
-  }
-  return joined;
-}
-
 function lastDay(month: string, monthsLater = 0): string {
   const [year, number] = month.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(year, number + monthsLater, 0)).toISOString().slice(0, 10);
@@ -220,9 +193,11 @@ function lapse(books: Books, day: string, ending: string | null = null): void {
 
 function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string | null): void {
   record(books, { kind: "month", month }, () => {
-    for (const stretch of stretches(parts)) {
-      const { extraHours, makeUpMonths } = stretch.rules;
-      const minutes = difference(stretch);
+    for (const stretch of stretchesOf(parts)) {
+      // Hours over in one part and short in the next cancel out; the last day's terms apply.
+      const { fullTime, rules } = stretch.at(-1)!;
+      const { extraHours, makeUpMonths } = rules;
+      const minutes = sum(stretch, difference);
       if (minutes < 0) {
         const left = take(books.owed, -minutes);
         add(books.makeUp, { minutes: left, month, by: makeUpBy(month, makeUpMonths) });
@@ -230,7 +205,7 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
       }
       const left = take(books.makeUp, minutes);
       if (extraHours.kind === "paid") {
-        pay(books, month, stretch.fullTime, left);
+        pay(books, month, fullTime, left);
         continue;
       }
       add(books.owed, {
@@ -239,7 +214,7 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
         by: lastDay(month, extraHours.months),
         month,
         backMinutesPerHour: extraHours.backMinutesPerHour,
-        fullTime: stretch.fullTime,
+        fullTime,
         waiting: extraHours.kind === "either",
       });
     }

@@ -8,6 +8,7 @@ import {
   contractParts,
   plannedMinutes,
 } from "./contract-hours.js";
+import type { ContractHours, ContractPart } from "./contract-hours.js";
 import type { AbsenceKind } from "./schema/absences.js";
 import type { WorkRulesData } from "./work-rules.js";
 
@@ -134,9 +135,138 @@ describe("contractHours", () => {
     expect(asked(thirty, "2026-09").minutes).toBe(128 * 60 + 34);
   });
 
-  it("rounds each part of a month that changes", () => {
+  it("adds up the parts of a month whose hours change", () => {
     const { minutes, parts } = asked({ hours: { "2026-01-01": 40, "2026-01-15": 20 } }, "2026-01");
     expect([minutes, ...parts.map((part) => part.minutes)]).toEqual([7714, 4800, 2914]);
+  });
+
+  describe("a stretch at the same hours", () => {
+    const cutAt = (week: number, start: string, ...cuts: string[]) => ({
+      hours: Object.fromEntries([start, ...cuts].map((day) => [day, week])),
+    });
+    const added = (parts: readonly ContractPart[]) =>
+      contractHours({ parts, leave: [], publicHolidays: [], country }).parts.map(
+        (part) => part.minutes,
+      );
+    const totalOf = ({ minutes, publicHolidayMinutes, leave }: ContractHours["parts"][number]) =>
+      leave.reduce((total, line) => total + line.minutes, minutes + publicHolidayMinutes);
+
+    it("is rounded once when a dated change leaves the hours as they are", () => {
+      expect(asked(FORTY, "2026-01").minutes).toBe(10_629);
+      const { minutes, parts } = asked(cutAt(40, "2026-01-01", "2026-01-05"), "2026-01");
+      expect([minutes, ...parts.map((part) => part.minutes)]).toEqual([10_629, 1371, 9258]);
+    });
+
+    it("is rounded once over three parts", () => {
+      const cut = cutAt(40, "2026-01-01", "2026-01-05", "2026-01-09");
+      expect(added(partsOf(cut, "2026-01"))).toEqual([1371, 1372, 7886]);
+    });
+
+    it.each([
+      [40, true],
+      [40, false],
+      [37.5, true],
+      [37.5, false],
+    ])("asks for the same wherever %s hours are cut, holidays using leave: %s", (week, uses) => {
+      const leave = [
+        ...days("holiday", "2026-12-14", 5),
+        ...days("sick_leave", "2026-12-21", 2),
+        ...days("holiday", "2026-12-28", 2),
+      ];
+      const wrong: unknown[] = [];
+      let cases = 0;
+      // On the first and last days a public holiday brings a one-day part below zero.
+      for (const publicHolidays of [
+        ["2026-12-08", "2026-12-16", "2026-12-25"],
+        ["2026-12-01", "2026-12-08", "2026-12-31"],
+      ]) {
+        const month = (...cuts: string[]) =>
+          asked(
+            { ...cutAt(week, "2026-12-01", ...cuts), publicHolidaysUseLeave: uses },
+            "2026-12",
+            leave,
+            publicHolidays,
+          );
+        const total = (hours: ContractHours) =>
+          hours.parts.reduce((sum, part) => sum + totalOf(part), 0);
+        const whole = month();
+        expect(total(whole)).toBe(Math.round((week * 60 * 31) / 7));
+        for (const { date } of days("holiday", "2026-12-02", 30)) {
+          const cut = month(date);
+          const lines = cut.parts.flatMap((part) => [
+            part.publicHolidayMinutes,
+            ...part.leave.map((line) => line.minutes),
+          ]);
+          const short = publicHolidays[0] === "2026-12-01" && /-(02|31)$/.test(date);
+          const uneven = cut.parts.some((part) => {
+            const length = (Date.parse(part.part.before) - Date.parse(part.part.from)) / 86_400_000;
+            return Math.abs(totalOf(part) - (week * 60 * length) / 7) > 1.5;
+          });
+          if (
+            cut.parts.length !== 2 ||
+            cut.minutes !== whole.minutes ||
+            total(cut) !== total(whole) ||
+            Math.min(...lines) < 0 ||
+            uneven !== short
+          )
+            wrong.push({ date, publicHolidays, minutes: cut.minutes, total: total(cut), uneven });
+          cases++;
+        }
+      }
+      expect(wrong).toEqual([]);
+      expect(cases).toBe(60);
+    });
+
+    it("takes no line below zero when rounding leaves minutes to take off", () => {
+      const { minutes, parts } = asked(
+        cutAt(5 / 60, "2031-11-01", "2031-11-30"),
+        "2031-11",
+        [...days("holiday", "2031-11-03", 5), ...days("sick_leave", "2031-11-10", 4)],
+        ["2031-11-01", "2031-11-02", "2031-11-30"],
+      );
+      expect(minutes).toBe(13);
+      expect(parts.map((part) => part.publicHolidayMinutes)).toEqual([1, 0]);
+      expect(parts.reduce((total, part) => total + totalOf(part), 0)).toBe(21);
+    });
+
+    it("counts each part's public holidays by its own profile", () => {
+      const parts = partsOf(
+        { ...cutAt(40, "2026-12-01", "2026-12-16"), publicHolidaysUseLeave: true },
+        "2026-12",
+      );
+      parts[1]!.rules.figures = { ...country.profileStart, publicHolidaysUseLeave: false };
+      const leave = [...days("holiday", "2026-12-08", 1), ...days("holiday", "2026-12-25", 1)];
+      const result = contractHours({
+        parts,
+        leave,
+        publicHolidays: leave.map(({ date }) => date),
+        country,
+      });
+      expect(result.parts).toMatchObject([
+        { publicHolidayDays: 0, leave: [{ kind: "holiday", days: 1 }] },
+        { publicHolidayDays: 1, leave: [] },
+      ]);
+      // 2,400 × (30 ÷ 7 - 1 ÷ 6)
+      expect(result.minutes).toBe(9886);
+    });
+
+    it("ends when the hours a week change", () => {
+      const changing = { hours: { "2026-02-01": 40, "2026-02-05": 20 } };
+      // Together they are 5,485.71.
+      expect(added(partsOf(changing, "2026-02"))).toEqual([1371, 4114]);
+    });
+
+    it("ends with the contract, even when the next one follows at once", () => {
+      const parts = partsOf(cutAt(40, "2026-01-01", "2026-01-05"), "2026-01");
+      parts[1]!.employmentId = "second";
+      expect(added(parts)).toEqual([1371, 9257]);
+    });
+
+    it("ends at a gap", () => {
+      const parts = partsOf(cutAt(40, "2026-01-01", "2026-01-05", "2026-01-06"), "2026-01");
+      // Together they are 10,285.71.
+      expect(added([parts[0]!, parts[2]!])).toEqual([1371, 8914]);
+    });
   });
 
   it("asks for nothing with no contract, or with no hours a week", () => {
