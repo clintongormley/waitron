@@ -2529,6 +2529,9 @@ it("reads the season across New Year for the pressed yearly occurrence", async (
     .soft(grid(painter).columns.map((c) => c.label))
     .toEqual(["Fri 24 Dec", "Sun 26 Dec", "Sat 1 Jan", "Thu 6 Jan"]);
   expect.soft(chipLabels(painter)[1]).toBe("26 Dec 2027");
+  expect(
+    painter.shadowRoot!.querySelectorAll('[name^="venueClosed."]')[1]?.getAttribute("name"),
+  ).toBe("venueClosed.2027-12-26");
   await removeRun(painter, "2027-12-26");
   await removeRun(painter, "2027-01-06");
   expect(chips(painter)).toEqual(["2026-12-24", "2027-01-01"]);
@@ -2538,29 +2541,12 @@ it("reads the season across New Year for the pressed yearly occurrence", async (
   expect(chipLabels(painter)).toEqual(["24 Dec 2026", "1 Jan 2027"]);
 });
 
-it("saves a closure on the original 6 January after pressing next year's 6 January", async () => {
-  const { painter, writes } = await mount({
-    occurrence: "2028-01-06",
-    days: {
-      sd1: storedDay({
-        repeatsYearly: true,
-        dates: [{ date: "2027-01-06", closedAllDay: false }],
-        shownDates: { "2027-01-06": "2028-01-06" },
-      }),
-    },
-  });
-  expect(grid(painter).columns[0]?.label).toBe("Thu 6 Jan");
-  tick(painter, "2027-01-06").click();
-  await settle(painter);
-  await save(painter, writes);
-  expect(writes[0]!.body).toMatchObject({ dates: [{ date: "2027-01-06", closedAllDay: true }] });
-});
-
-it("keeps the displayed year on refresh and in Add dates", async () => {
+it("keeps the displayed year on refresh and in Add dates and saves the original date", async () => {
   const sd1 = dated("2027-01-06");
   sd1.repeatsYearly = true;
   sd1.shownDates = { "2027-01-06": "2028-01-06" };
-  const { painter } = await mount({ occurrence: "2028-01-06", days: { sd1 } });
+  const { painter, writes } = await mount({ occurrence: "2028-01-06", days: { sd1 } });
+  expect(grid(painter).columns[0]?.label).toBe("Thu 6 Jan");
   sd1.dates = dated("2027-01-06", "2027-01-07").dates;
   sd1.shownDates["2027-01-07"] = "2028-01-07";
   painter.model = painterModel();
@@ -2573,13 +2559,27 @@ it("keeps the displayed year on refresh and in Add dates", async () => {
   calendar.dispatchEvent(new CustomEvent("remove-dates", { detail: { dates: ["2028-01-07"] } }));
   await settle(painter);
   expect(chips(painter)).toEqual(["2027-01-06"]);
+  tick(painter, "2027-01-06").click();
+  await settle(painter);
+  await save(painter, writes);
+  expect(writes[0]!.body).toMatchObject({ dates: [{ date: "2027-01-06", closedAllDay: true }] });
+});
+
+it("keeps a moving holiday separate from the next stored day", async () => {
+  const sd1 = dated("2026-04-03", "2026-04-04");
+  sd1.repeatsYearly = true;
+  sd1.shownDates = { "2026-04-03": "2027-03-26", "2026-04-04": "2027-04-04" };
+  const { painter } = await mount({ occurrence: "2027-03-26", days: { sd1 } });
+  expect.soft(chipLabels(painter)).toEqual(["26 Mar", "4 Apr"]);
+  await removeRun(painter, "2026-04-03");
+  expect(chips(painter)).toEqual(["2026-04-04"]);
 });
 
 it("opens the pressed phone day and names the displayed year on refusal", async () => {
   const previous = [innerWidth, innerHeight] as const;
   try {
     await page.viewport(390, 844);
-    const sd1 = dated("2027-01-01", "2027-01-06");
+    const sd1 = dated("2027-01-01", "2027-01-06", "2027-12-24");
     sd1.repeatsYearly = true;
     sd1.shownDates = { "2027-01-01": "2028-01-01", "2027-01-06": "2028-01-06" };
     const { painter, writes } = await mount({
@@ -2593,7 +2593,8 @@ it("opens the pressed phone day and names the displayed year on refusal", async 
     const root = painter.shadowRoot!;
     const strip = root.querySelector("painter-day-strip")!;
     expect.soft(strip.selected).toBe("2027-01-06");
-    expect.soft(strip.days[1]!.name).toContain("6 Jan 2028");
+    expect.soft(strip.days[0]!.key).toBe("2027-12-24");
+    expect.soft(strip.days[2]!.name).toContain("6 Jan 2028");
     expect.soft(root.querySelector(".day-heading")?.textContent).toContain("Thu 6 Jan");
     await typeName(painter, "Renamed");
     await save(painter, writes);

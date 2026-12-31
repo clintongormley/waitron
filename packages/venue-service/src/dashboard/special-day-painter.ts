@@ -461,7 +461,7 @@ export class SpecialDayPainter extends LitElement {
       (!this.phone.matches ||
         !this.open ||
         this.readOnly ||
-        copying !== (this.selectedDate ?? this.draft.dates[0]?.date))
+        copying !== (this.selectedDate ?? this.orderedDates[0]?.date))
     )
       this.chooser.close(false);
     if (

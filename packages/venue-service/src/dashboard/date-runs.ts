@@ -5,11 +5,19 @@ import { addDays } from "../hours-rules.js";
 import { formatShortDate } from "./hours-view.js";
 
 /** Sorted dates as runs of consecutive dates, each its first and last date. */
-export function runsOf(dates: readonly LocalDate[]): [LocalDate, LocalDate][] {
+export function runsOf(
+  dates: readonly LocalDate[],
+  shown?: (date: LocalDate) => LocalDate,
+): [LocalDate, LocalDate][] {
   const runs: [LocalDate, LocalDate][] = [];
   for (const date of dates) {
     const last = runs.at(-1);
-    if (last && addDays(last[1], 1) === date) last[1] = date;
+    if (
+      last &&
+      addDays(last[1], 1) === date &&
+      (!shown || addDays(shown(last[1]), 1) === shown(date))
+    )
+      last[1] = date;
     else runs.push([date, date]);
   }
   return runs;

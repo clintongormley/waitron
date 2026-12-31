@@ -110,6 +110,19 @@ export class PainterFrame extends LitElement {
         align-items: center;
         gap: var(--wt-space-2) var(--wt-space-3);
       }
+      @container (width >= 960px) {
+        .band[data-special] + .bar {
+          grid-template-columns: auto minmax(0, max-content) minmax(max-content, 1fr) auto auto;
+        }
+      }
+      @container (720px <= width < 960px) {
+        .band[data-special] + .bar {
+          grid-template-columns: auto minmax(0, 1fr) auto auto;
+          grid-template-areas:
+            "title title title title"
+            "close picker link actions";
+        }
+      }
       @container (width < 720px) {
         .bar {
           grid-template-columns: auto minmax(0, 1fr) auto;

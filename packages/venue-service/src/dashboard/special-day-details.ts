@@ -182,7 +182,7 @@ export function specialDayDetails(details: Details) {
         ${t("special.dates")}<span class="required" data-required aria-hidden="true">*</span>
       </p>
       <ul aria-labelledby="dates-label">
-        ${runsOf(dates).map(([first, last]) => {
+        ${runsOf(dates, details.shownDate).map(([first, last]) => {
           const span = (show: (date: LocalDate) => string) =>
             first === last
               ? show(details.shownDate(first))
