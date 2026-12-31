@@ -120,8 +120,8 @@ files:
 ## Pull request 2: Check card payments
 
 Land-check:
-product: 50-90
-tests: 130-230
+product: 110-170
+tests: 330-440
 files:
 - docs/superpowers/plans/2026-12-31-a2732-dashboard-timeouts.md
 - apps/dashboard/src/screens/payments-screen*.ts
