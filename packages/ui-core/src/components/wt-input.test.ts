@@ -1851,3 +1851,30 @@ test("forwards the numeric keyboard hint to the text input without sanitizing it
   expect(input.inputMode).toBe("numeric");
   expect(input.value).toBe("09100");
 });
+
+test("a suggestion adds to the hint and leaves Undo usable when the editor clears the suggestion", async () => {
+  const el = await mount(
+    '<wt-input label="English" value="Soup" hint="Name" suggestion="Suggested"><button slot="end">Undo suggestion</button></wt-input>',
+  );
+  host.style.setProperty("--wt-color-suggestion-fill", "rgb(211, 210, 209)");
+  host.style.setProperty("--wt-color-suggestion-line", "rgb(100, 99, 98)");
+  await settle(el);
+  const { field, input } = parts(el);
+  const undo = el.querySelector("button")!;
+  const descriptions = () =>
+    input
+      .getAttribute("aria-describedby")!
+      .split(" ")
+      .map((id) => el.shadowRoot!.getElementById(id)!.textContent);
+  expect(descriptions()).toEqual(["Name", "Suggested"]);
+  expect(getComputedStyle(field).backgroundColor).toBe("rgb(211, 210, 209)");
+  expect(getComputedStyle(field).boxShadow).toContain("rgb(100, 99, 98)");
+  await vi.waitFor(() => expectApart(textArea(input), undo.getBoundingClientRect(), "Undo"));
+  const space = getComputedStyle(input).paddingRight;
+  el.removeAttribute("suggestion");
+  await settle(el);
+  expect(descriptions()).toEqual(["Name"]);
+  expect(getComputedStyle(field).backgroundColor).not.toBe("rgb(211, 210, 209)");
+  expect(getComputedStyle(input).paddingRight).toBe(space);
+  expect(undo.getBoundingClientRect().width).toBeGreaterThan(0);
+});

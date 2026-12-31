@@ -1193,6 +1193,7 @@ What each element sends, and what its code does not show at a glance:
   Set `--wt-count-line-height` and `--wt-count-min-width` on the badge to fit a compact space. Both default to `--wt-space-5`.
   The Dashboard menu draws it 18 px tall, or 14 px on a folded section’s icon.
   On phone menu tiles, the till sets a 20 px line height on the `badge` part to clear the dish name.
+- `wt-banner` — Only a suggestion strip takes a second button in `slot="secondary"`. Handle its click directly. The main action keeps its usual event or link.
 - `wt-banner`: the host takes `role="status"` unless given a role. With `action-label` and `action-href`, the action is a native link. Its click bubbles without firing `wt-banner-action`. On the strip, `tone="warning"`
   shows a warning triangle and semibold 15 px text on the warning tint. The icon slot can replace
   the triangle. On the same strip, `tone="neutral"`
@@ -1294,6 +1295,7 @@ What each element sends, and what its code does not show at a glance:
   hash, base64 data and loaded face. Your editor decides whether the result still belongs to the draft.
 - `wt-file-input`: with `trigger`, pass the same disabled state to the slotted button. The caller
   uploads the files. `wt-change` — `{ files }`.
+- `wt-input` — A nonempty `suggestion` adds its text to the native input’s accessible description and applies the suggestion fill and line. The caller owns the value and the Undo button.
 - `wt-input`: a `password` field that names no `autocomplete` gets `new-password`, a `search` field
   `off`. Set `spellcheck`, `autocorrect` and `autocapitalize` off on a field holding a code, key, tax
   number or printer address. `active` draws the focused look without focus, for the field a keypad
@@ -1366,6 +1368,7 @@ What each element sends, and what its code does not show at a glance:
   uses the published component, so keep the export until that consumer and the pages listed in
   `docs/backlog/dashboard.md` are gone.
 - On Backups, pair [`turnOffActions`](../../apps/dashboard/src/screens/backup-turn-off.ts) with `turnOffStyles`. Pass `armed`, `disabled` and the current `label`. Handle both presses in `press` and clear the confirmation in `cancel`. The row returns focus to Turn off after Cancel.
+- `wt-form-actions` — Set `jumpTargets` to a new array of heading elements in one scroll area when you change items or languages. Each heading’s text becomes its link text in the single button above the actions. Pass an empty array to remove it.
 - `wt-form-actions`: the primary buttons line up with the bottom row when the Cancel group wraps. Its message is the red line above its buttons, drawn by
   `formMessage(message)`: the warning sign (20 px), then the words in bold 16 px
   `--wt-color-danger`, wrapping beside it, 16 px above and 12 px below. In the row, the 16 px

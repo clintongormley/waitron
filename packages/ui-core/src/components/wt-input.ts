@@ -72,6 +72,11 @@ export class WtInput extends LitElement {
         margin-block-end: var(--wt-space-1);
       }
 
+      .field[data-suggestion] {
+        --wt-color-field-fill: var(--wt-color-suggestion-fill);
+        --wt-color-field-underline: var(--wt-color-suggestion-line);
+      }
+
       .field.has-end {
         --end-space: calc(max(var(--wt-tap-min), var(--end-width, 0px)) + var(--wt-space-3));
       }
@@ -245,6 +250,7 @@ export class WtInput extends LitElement {
 
   @property() value = "";
   @property() label = "";
+  @property() suggestion = "";
   @property() name = "";
   @property() type = "text";
   @property({ attribute: "inputmode" }) override inputMode = "";
@@ -295,6 +301,7 @@ export class WtInput extends LitElement {
   // shadow root, so repeated names do not collide with another field's label association.
   private readonly generatedInputId = uniqueId(this.localName);
   private readonly errorId = uniqueId(`${this.localName}-error`);
+  private readonly suggestionId = uniqueId(`${this.localName}-suggestion`);
   private readonly hintId = uniqueId(`${this.localName}-hint`);
 
   protected get inputLocale(): string {
@@ -425,6 +432,7 @@ export class WtInput extends LitElement {
     const inherits = inherited !== undefined && this.value === "";
     const describedBy = [
       ...(description ? [this.hintId] : []),
+      ...(this.suggestion ? [this.suggestionId] : []),
       ...(inherits ? [this.inheritedId] : []),
       ...(message ? [this.errorId] : []),
       ...(decoration?.extraDescriptionIds ?? []),
@@ -523,6 +531,7 @@ export class WtInput extends LitElement {
           class=${fieldClass ? `field ${fieldClass}` : "field"}
           part="field"
           data-label=${labelState}
+          ?data-suggestion=${!!this.suggestion}
           ?data-invalid=${this.invalid || this.error !== ""}
           ?data-active=${this.active}
           ?data-disabled=${this.disabled}
@@ -548,6 +557,7 @@ export class WtInput extends LitElement {
             >`
           : nothing
       }
+      ${this.suggestion ? html`<span hidden id=${this.suggestionId}>${this.suggestion}</span>` : nothing}
       ${description ? html`<p id=${this.hintId} class=${this.helpText ? "help-text" : "hint"} part=${this.helpText ? "help-text" : nothing} data-hint>${description}</p>` : nothing}
       ${inherits ? inheritedDescription(this.inheritedId, typeof placeholder === "string" ? placeholder : inherited.value, inherited.suffix) : nothing}
       ${message ? html`<p id=${this.errorId} class="error" part="error" data-error>${message}</p>` : nothing}

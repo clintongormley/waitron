@@ -1398,3 +1398,31 @@ test("measures the space above its line again when its message changes, and not 
   await row.updateComplete;
   expect(above()).toBe("12px");
 });
+
+test("the phone footer lists only headings below the window and jumps to the first", async () => {
+  const box = await mount(`<div>
+    <div style="height:100px; overflow:auto">
+      <section style="height:120px">Spanish</section>
+      <section style="height:120px">English</section>
+      <section style="height:120px">French</section>
+    </div>
+    <wt-form-actions slot="footer"><wt-button>Done</wt-button></wt-form-actions>
+  </div>`);
+  const actions = box.querySelector("wt-form-actions")!;
+  const root = box.querySelector("div")!;
+  const headings = [...root.querySelectorAll("section")];
+  actions.jumpTargets = headings;
+  const jump = () => actions.shadowRoot!.querySelector("button");
+  await vi.waitFor(() => expect(jump()?.textContent?.trim()).toBe("English, French"));
+  await userEvent.click(jump()!);
+  await vi.waitFor(() => expect(jump()?.textContent?.trim()).toBe("French"));
+  expect(root.scrollTop).toBe(120);
+  await userEvent.click(jump()!);
+  await vi.waitFor(() => expect(jump()).toBeNull());
+  expect(root.scrollTop).toBe(240);
+  root.scrollTop = 0;
+  await vi.waitFor(() => expect(jump()?.textContent?.trim()).toBe("English, French"));
+  actions.jumpTargets = [];
+  await actions.updateComplete;
+  expect(jump()).toBeNull();
+});

@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import "./wt-icon.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import { dangerIcon } from "../danger-icon.js";
 import { FORM_MESSAGE_STYLE } from "../form-message-style.js";
@@ -234,6 +235,20 @@ export class WtFormActions extends LitElement {
         display: none;
       }
 
+      .jump {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+        min-height: var(--wt-tap-min);
+        background: transparent;
+        border: none;
+        padding: 0;
+        font: inherit;
+        text-align: start;
+        color: var(--wt-color-text-muted);
+        cursor: pointer;
+      }
+
       .actions {
         display: flex;
         align-items: center;
@@ -318,12 +333,14 @@ export class WtFormActions extends LitElement {
     this.watched = this.parentNode!;
     this.watched.addEventListener("focusin", this.onFocusIn);
     this.#resize.observe(this);
+    if (this.hasUpdated) this.#watchTargets();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.watched.removeEventListener("focusin", this.onFocusIn);
     this.#resize.unobserve(this);
+    this.#targets?.disconnect();
     cancelAnimationFrame(this.#fitFrame);
     this.#fitFrame = 0;
     this.#measure(null);
@@ -453,6 +470,39 @@ export class WtFormActions extends LitElement {
     bar.style.setProperty("--space-above", `${above}px`);
   }
 
+  @property({ attribute: false }) jumpTargets: readonly HTMLElement[] = [];
+  @state() private unseen: readonly HTMLElement[] = [];
+  #targets?: IntersectionObserver;
+
+  #watchTargets(): void {
+    this.#targets?.disconnect();
+    const first = this.jumpTargets[0];
+    if (!first) {
+      if (this.unseen.length) this.unseen = [];
+      return;
+    }
+    // The modal scrolls its body separately from the footer.
+    let root = flatParent(first);
+    while (root && !(root instanceof Element && scrollsOverflow(getComputedStyle(root)))) {
+      root = flatParent(root);
+    }
+    const body = root instanceof Element ? root : document.documentElement;
+    this.#targets = new IntersectionObserver(
+      () => {
+        const bottom = body.getBoundingClientRect().top + body.clientTop + body.clientHeight;
+        this.unseen = this.jumpTargets.filter(
+          (target) => target.getBoundingClientRect().top >= bottom,
+        );
+      },
+      { root: body, threshold: 0.001 },
+    );
+    for (const target of this.jumpTargets) this.#targets.observe(target);
+  }
+
+  protected override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has("jumpTargets") && this.isConnected) this.#watchTargets();
+  }
+
   override updated(changed: Map<string, unknown>): void {
     this.syncEmpty();
     if (changed.has("error") || changed.has("showError")) this.#fitSpaceAbove();
@@ -469,6 +519,18 @@ export class WtFormActions extends LitElement {
   override render() {
     return html`
       <div class="bar" data-bar>
+        ${
+          this.unseen.length
+            ? html`<button
+                type="button"
+                class="jump"
+                @click=${() => this.unseen[0]!.scrollIntoView({ block: "start" })}
+              >
+                <wt-icon name="chevron-down" size="sm"></wt-icon
+                >${this.unseen.map((target) => target.textContent.trim()).join(", ")}
+              </button>`
+            : nothing
+        }
         <slot name="above" @slotchange=${this.syncEmpty}></slot>
         ${this.showError ? errorLines(this.error).map((line) => formMessage(line)) : nothing}
         <div class="actions" data-actions>

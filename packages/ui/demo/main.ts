@@ -141,6 +141,31 @@ const panel = (theme: "light" | "dark") => `
       <wt-choice-row heading="Live">The real thing. Every sale is filed to AEAT.</wt-choice-row>
     </div>
     <wt-toast open message="2 new alerts" close-label="Close" duration="0"></wt-toast>
+    <section class="demo-suggestions" style="font-family:var(--wt-font-family); font-size:var(--wt-font-size-md); color:var(--wt-color-text); display:grid; gap:var(--wt-space-3); padding:var(--wt-space-4); background:var(--wt-color-surface)">
+      <wt-banner tone="suggestion" action-label="Review">
+        <span slot="message"><strong>149 items</strong> to review</span>
+        <wt-button slot="secondary" variant="secondary">Accept all</wt-button>
+      </wt-banner>
+      <div style="overflow:auto; height:calc(2 * var(--wt-tap-min) + var(--wt-space-2))">
+        ${["English", "French", "Catalan"]
+          .map(
+            (language) => `
+          <section style="min-height:calc(2 * var(--wt-tap-min) + var(--wt-space-2)); display:grid; align-content:start; gap:var(--wt-space-2)">
+            <strong>${language}</strong>
+            <wt-input label="Menu name" value="Soup" suggestion="Suggested">
+              <wt-icon-button slot="end" icon="undo" label="Undo suggestion"
+                style="--wt-color-surface:transparent; --wt-color-border:transparent"></wt-icon-button>
+            </wt-input>
+          </section>`,
+          )
+          .join("")}
+      </div>
+      <wt-form-actions slot="footer">
+        <wt-button slot="cancel" variant="secondary">Close</wt-button>
+        <wt-button slot="secondary" variant="secondary">Skip</wt-button>
+        <wt-button variant="primary">Save and next</wt-button>
+      </wt-form-actions>
+    </section>
     <wt-banner message="Waitron was updated." action-label="Reload"></wt-banner>
     <wt-banner tone="neutral" message="Switching to Station…"></wt-banner>
     <wt-banner action-label="Show only these" action-variant="link">
@@ -540,6 +565,19 @@ app.innerHTML = `<div class="panels">${panel("light")}${panel("dark")}</div>`;
 
 for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   applyTokens(el);
+  const suggestions = el.querySelector(".demo-suggestions")!;
+  suggestions.querySelector("wt-form-actions")!.jumpTargets = [
+    ...suggestions.querySelectorAll<HTMLElement>("section > strong"),
+  ];
+  for (const field of suggestions.querySelectorAll("wt-input")) {
+    field.addEventListener("input", () => (field.suggestion = ""));
+    field.querySelector("wt-icon-button")!.addEventListener("click", (event) => {
+      field.value = "";
+      field.suggestion = "";
+      (event.currentTarget as HTMLElement).remove();
+      field.focus();
+    });
+  }
   el.querySelector("wt-dish-facts")!.nutrition = {
     allergens: { gluten: { kinds: ["wheat"] }, eggs: {}, milk: {} },
     diets: ["no_fish"],

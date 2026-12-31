@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { relativeLuminance } from "./colour.js";
+import { contrastRatio, hexToRgb, relativeLuminance } from "./colour.js";
 import {
   CONTRAST_GROUPS,
   THEME_RULES,
@@ -246,4 +246,20 @@ describe("checkRules and failureLabels", () => {
       "--wt-color-text on --wt-color-track: 1.10, needs more than 1.1",
     ]);
   });
+});
+
+test.each(MODES)("suggestions keep the focused label and bottom line legible in %s", (mode) => {
+  const colour = colourOf(mode);
+  const surface = hexToRgb(colour("--wt-color-surface"));
+  const purple = hexToRgb(colour("--wt-color-station-purple"));
+  const fill = colour("--wt-color-suggestion-fill");
+  const line = colour("--wt-color-suggestion-line");
+  const tint = Uint8ClampedArray.from(
+    purple,
+    (channel, i) => 255 * (channel * 0.75 + surface[i]! * 0.25),
+  );
+  expect(hexToRgb(fill)).toEqual(Array.from(tint, (byte) => byte / 255));
+  expect(line).toBe(colour("--wt-color-station-purple-dot"));
+  expect(contrastRatio(colour("--wt-color-field-label-focus"), fill)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(line, fill)).toBeGreaterThanOrEqual(3);
 });
