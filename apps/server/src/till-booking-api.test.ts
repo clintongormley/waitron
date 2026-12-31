@@ -631,6 +631,10 @@ it.each(["before applying", "after applying", "after closing"])(
       );
       billId = tabId;
       expect(taken, JSON.stringify(taken.json)).toMatchObject({ status: 200 });
+      expect((await read(id)).json.booking).toHaveProperty(
+        "payments.0.usedOn.countsOnOpenBill",
+        true,
+      );
     }
     const body = await pressBody(saleId, "1.00", await tenderOf(saleId));
     if (when === "after closing") {

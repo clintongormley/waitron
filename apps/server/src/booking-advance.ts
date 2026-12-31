@@ -46,7 +46,6 @@ import {
   saleId as brandSaleId,
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
-import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import {
   advancesLeftHere,
@@ -161,7 +160,7 @@ export async function abandonBookingCard(tx: Transaction, orderId: string) {
     await BOOKINGS_PAYMENTS.usedOnBill(
       tx,
       used.saleId,
-      async (ids) => (await advancesLeftWaiting(tx, ids)).size > 0,
+      async (ids) => (await advancesLeftHere(tx, ids)).size > 0,
     );
 }
 
