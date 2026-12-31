@@ -299,6 +299,7 @@ body {
 .booking header .menu-languages {
   flex-shrink: 0;
 }
+.booking.booking-change,
 .booking:not(:has(.book-columns)) {
   padding-inline: max(var(--wt-space-4), (100% - 440px)/2);
 }
@@ -329,6 +330,11 @@ body {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
 }
 .booking .book-summary {
+  background: var(--wt-color-surface);
+  border: 1px solid var(--wt-color-border);
+  border-radius: var(--wt-radius-md);
+  padding: var(--wt-space-3);
+
   flex-wrap: wrap;
   gap: var(--wt-space-2);
 }
@@ -491,23 +497,35 @@ body {
   justify-content: flex-end;
   text-align: center;
 }
+.booking-change .book-summary {
+  margin-bottom: var(--wt-space-3);
+}
+.booking-change .month-open {
+  display: none;
+}
 @media (min-width: 840px) {
+  .booking-change wt-foot-button-bar {
+    width: 100%;
+  }
+  .booking-change wt-foot-button-bar::part(footer) {
+    padding-inline: 0;
+  }
   .booking .party-limit {
     display: block;
     margin-top: var(--wt-space-6);
   }
-  .booking .book-columns wt-foot-button-bar::part(footer) {
+  .booking:not(.booking-change) .book-columns wt-foot-button-bar::part(footer) {
     display: flex;
     align-items: center;
     padding-inline: 0;
     border: 0;
   }
-  .book-columns {
+  .booking:not(.booking-change) .book-columns {
     display: grid;
     grid-template-columns: 2fr 3fr;
     gap: clamp(var(--wt-space-5), 4vw, var(--wt-space-5) + var(--wt-space-6));
   }
-  .booking .book-columns .book-times {
+  .booking:not(.booking-change) .book-columns .book-times {
     grid-template-columns: repeat(
       auto-fill,
       minmax(max(var(--book-time-min), (100% - 5 * var(--wt-space-2)) / 6), 1fr)

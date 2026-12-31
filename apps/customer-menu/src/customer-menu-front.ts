@@ -1,3 +1,4 @@
+import { bookingOwn } from "./booking/booking-own.js";
 import { bookingPage } from "./booking/booking-page.js";
 import type { Department } from "./booking/booking-api.js";
 import { customerBookingPath, formatBusinessDate } from "@waitron/shared";
@@ -74,6 +75,8 @@ export function menuLanguages(
 }
 
 export function showFront(main: HTMLElement, front: MenuFront, booking?: string) {
+  const key = /^\/_book\/b\/([a-zA-Z0-9._-]{16,512})$/.exec(location.pathname)?.[1];
+  if (key) return bookingOwn(main, front, key);
   const choices = front.bookingDepartments;
   const only =
     choices?.length === 1 && !front.menus.length && !front.ordering

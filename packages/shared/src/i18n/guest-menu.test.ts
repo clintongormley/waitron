@@ -109,3 +109,11 @@ it("distinguishes a Spanish request from a confirmed table", () => {
   expect(words.requestSent).toBe("Solicitud enviada");
   expect(words.tableBooked).toBe("Tu mesa está reservada");
 });
+
+it.each([
+  ["es", "pago a cuenta"],
+  ["ca", "pagament a compte"],
+  ["gl", "pagamento a conta"],
+])("names the booking advance in %s", (language, term) => {
+  expect(guestMenuWords(language, "en").text.paymentWarning).toContain(term);
+});

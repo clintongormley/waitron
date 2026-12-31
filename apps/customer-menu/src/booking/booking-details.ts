@@ -16,6 +16,16 @@ import { html, nothing } from "lit";
 import { GuestAllergies } from "../guest-tiles.js";
 import type { Time, Place } from "./booking-api.js";
 
+export function bookingRefusal(code: string, t: Record<string, string>, unavailable: string) {
+  return code === "booking.too_many"
+    ? unavailable
+    : code === "booking.paused"
+      ? t.bookPaused
+      : ["booking.off", "booking.not_offered"].includes(code)
+        ? t.bookOff
+        : (t[code] ?? t.checkFailed);
+}
+
 export class BookingDetails {
   contact = { name: "", phone: "", email: "", note: "" };
   allergies = new GuestAllergies();
@@ -176,7 +186,15 @@ export class BookingDetails {
   ) {
     const allergens = place.privacyNoticeUrl ? this.allergies.values : [];
     if (this.#sent)
-      return done(this.#sent, language, t, this.contact.email.trim(), allergens!, this.#eventId);
+      return done(
+        this.#sent,
+        language,
+        t,
+        this.contact.email.trim(),
+        allergens!,
+        this.#eventId,
+        this.#language,
+      );
     const area = place.zones.find((a) => a.id === zone);
     const guests = party === 1 ? t.guestOne : t.guestCount!.replace("{n}", String(party));
     const evening = formatBusinessDate(slot.businessDay, language).replace(/\.$/, "");
@@ -200,8 +218,7 @@ export class BookingDetails {
             : nothing
         }`;
     const offline = slot.asks ? t.requestOffline : t.bookOffline;
-    const refusal =
-      this.#error === "booking.too_many" ? unavailable : (t[this.#error] ?? t.checkFailed);
+    const refusal = bookingRefusal(this.#error, t, unavailable);
     if (this.#full) {
       const pick = (time: Time, id: string) => {
         this.#full = undefined;
@@ -345,10 +362,6 @@ export class BookingDetails {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          background: var(--wt-color-surface);
-          border: 1px solid var(--wt-color-border);
-          border-radius: var(--wt-radius-md);
-          padding: var(--wt-space-3);
         }
         .booking wt-textarea,
         .booking wt-input,

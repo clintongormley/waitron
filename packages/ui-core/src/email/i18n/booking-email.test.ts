@@ -68,7 +68,7 @@ const guestReads = {
   "ca-ES": {
     messages: {
       booking_confirmed:
-        "La teva taula està reservada\nGreen House\nLa teva taula està reservada\n\nPots modificar la reserva fins a les 19:00 del dt. 12 de gen. Si arribes tard, et guardem la taula durant 15 minuts.\n\nQuan  dt. 12 de gen. 2027 21:00\u2060–\u206023:00\nComensals  4\nZona  Terrace\nNom  Laura Vega\nAdreça  1 Main Street\nTelèfon  +34 910 000 000\n\nVeure reserva:\nhttps://venue.example/_book/b/private-booking-key",
+        "La teva taula està reservada\nGreen House\nLa teva taula està reservada\n\nPots canviar la reserva fins a les 19:00 del dt. 12 de gen. Si arribes tard, et guardem la taula durant 15 minuts.\n\nQuan  dt. 12 de gen. 2027 21:00\u2060–\u206023:00\nComensals  4\nZona  Terrace\nNom  Laura Vega\nAdreça  1 Main Street\nTelèfon  +34 910 000 000\n\nVeure reserva:\nhttps://venue.example/_book/b/private-booking-key",
       booking_requested:
         "Hem rebut la teva sol·licitud\nGreen House\nHem rebut la teva sol·licitud\n\nEncara no està confirmada. Et respondrem tan aviat com puguem.\n\nQuan  dt. 12 de gen. 2027 21:00\u2060–\u206023:00\nComensals  4\nNom  Laura Vega\nTelèfon  +34 910 000 000\n\nVeure sol·licitud:\nhttps://venue.example/_book/b/private-booking-key",
       booking_declined:
@@ -88,7 +88,7 @@ const guestReads = {
   "ca-ES-valencia": {
     messages: {
       booking_confirmed:
-        "La teua taula està reservada\nGreen House\nLa teua taula està reservada\n\nPots modificar la reserva fins a les 19:00 del dt. 12 de gen. Si arribes tard, et guardem la taula durant 15 minuts.\n\nQuan  dt. 12 de gen. 2027 21:00\u2060–\u206023:00\nComensals  4\nZona  Terrace\nNom  Laura Vega\nAdreça  1 Main Street\nTelèfon  +34 910 000 000\n\nVeure reserva:\nhttps://venue.example/_book/b/private-booking-key",
+        "La teua taula està reservada\nGreen House\nLa teua taula està reservada\n\nPots canviar la reserva fins a les 19:00 del dt. 12 de gen. Si arribes tard, et guardem la taula durant 15 minuts.\n\nQuan  dt. 12 de gen. 2027 21:00\u2060–\u206023:00\nComensals  4\nZona  Terrace\nNom  Laura Vega\nAdreça  1 Main Street\nTelèfon  +34 910 000 000\n\nVeure reserva:\nhttps://venue.example/_book/b/private-booking-key",
       booking_requested:
         "Hem rebut la teua sol·licitud\nGreen House\nHem rebut la teua sol·licitud\n\nEncara no està confirmada. Et respondrem tan prompte com puguem.\n\nQuan  dt. 12 de gen. 2027 21:00\u2060–\u206023:00\nComensals  4\nNom  Laura Vega\nTelèfon  +34 910 000 000\n\nVeure sol·licitud:\nhttps://venue.example/_book/b/private-booking-key",
       booking_declined:

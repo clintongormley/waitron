@@ -1,5 +1,6 @@
 import "../main.css";
 import { guestMenuWords } from "@waitron/shared";
+import { bookingSummary } from "@waitron/ui-core/email";
 import { page, userEvent } from "vitest/browser";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { mountCustomerMenu } from "../main.js";
@@ -18,7 +19,7 @@ const front = {
   menus: [],
   bookingDepartments: [restaurant],
 };
-function open(snapshot: object, reply?: (url: URL) => unknown) {
+function open(snapshot: object, reply?: (url: URL, options: RequestInit) => unknown) {
   const script = document.createElement("script");
   script.id = "customer-menu-data";
   script.type = "application/json";
@@ -26,9 +27,10 @@ function open(snapshot: object, reply?: (url: URL) => unknown) {
   const root = document.createElement("main");
   root.id = "customer-menu";
   document.body.append(script, root);
-  vi.stubGlobal("fetch", async (url: string) =>
-    Response.json((await reply?.(new URL(url, location.href))) ?? {}),
-  );
+  vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+    const data = await reply?.(new URL(url, location.href), options);
+    return data instanceof Response ? data : Response.json(data ?? {});
+  });
   onTestFinished(() => {
     sessionStorage.removeItem("booking:sol");
     root.remove();
@@ -863,8 +865,9 @@ it("waits for the running read and serves the last of three quick party changes"
   expect(peak).toBe(1);
 });
 
-async function details(slot = {}, overrides = {}, area = "") {
-  const root = open({ booking: "sol", front }, (url) => {
+async function details(slot = {}, overrides = {}, area = "", language = "en") {
+  const t = guestMenuWords(language, "en").text;
+  const root = open({ booking: "sol", front: { ...front, language } }, (url) => {
     if (url.pathname.includes("/place/")) return { ...place, ...overrides };
     if (url.pathname.includes("/days/")) return { "2027-01-09": "open" };
     return [{ ...time, ...slot }];
@@ -872,8 +875,8 @@ async function details(slot = {}, overrides = {}, area = "") {
   await expect.poll(() => root.textContent).toContain("Dinner");
   if (area) press(root, area);
   press(root, "21:00");
-  press(root, "Continue");
-  await expect.poll(() => root.textContent).toContain("Your details");
+  press(root, t.continue!);
+  await expect.poll(() => root.textContent).toContain(t.yourDetails!);
   return root;
 }
 
@@ -991,6 +994,10 @@ it("retries the same booking after losing the answer and downloads the confirmed
   expect(root.textContent).toContain("If you’re late, we hold your table for 15 minutes.");
   expect(root.textContent).toContain("You can change this booking until 19:00 on Sat 9 Jan.");
   expect(root.querySelector("[href^='tel:']")).toBeTruthy();
+  for (const action of ["change", "cancel"])
+    expect(root.querySelector('[href$="#' + action + '"]')?.getAttribute("href")).toBe(
+      "/_book/b/private?lang=en#" + action,
+    );
   expect(root.querySelector("[href*='maps']")?.getAttribute("href")).toContain("1%20Main%20Street");
   expect(root.querySelector("wt-foot-button-bar [icon=pencil]")?.textContent).toContain(
     "Change booking",
@@ -1497,3 +1504,425 @@ it.each([false, true])(
     expect(sessionStorage.getItem("booking:sol")).toBeNull();
   },
 );
+
+const own = { ...booked.booking, address: "sol", zone: place.zones[1], hasPayment: false };
+const key = "test-private-key-123456";
+function fromLink(
+  booking: object,
+  hash = "",
+  answer?: (url: string) => Response,
+  venue = place,
+  slots: () => object[] = () => [time, { ...time, time: "20:30" }],
+) {
+  const previous = location.href;
+  history.replaceState(null, "", "/_book/b/" + key + hash);
+  onTestFinished(() => history.replaceState(null, "", previous));
+  const requests: { url: string; options: RequestInit }[] = [];
+  const root = open(
+    {
+      front: {
+        ...front,
+        languages: ["en", "es", "ca", "gl"],
+        menus: [{ address: "food", name: "Menu" }],
+      },
+    },
+    (url, options) => {
+      requests.push({ url: url.pathname, options });
+      if (url.pathname === "/_book/api/booking")
+        return booking instanceof Response
+          ? booking
+          : { ...booking, email: "customer@example.com", allergens: ["nuts"] };
+      if (url.pathname.includes("/place/")) return venue;
+      if (url.pathname.includes("/days/")) return { [time.date]: "open" };
+      if (url.pathname.includes("/times/")) return slots();
+      return answer?.(url.pathname);
+    },
+  );
+  return { root, requests };
+}
+it("reads just the linked booking and asks before cancelling a paid table", async () => {
+  const { root, requests } = fromLink({ ...own, hasPayment: true }, "", () =>
+    Response.json({ ...own, status: "cancelled", canCancel: false }),
+  );
+  await expect.poll(() => root.textContent).toContain("Laura");
+  expect(requests).toEqual([
+    {
+      url: "/_book/api/booking",
+      options: expect.objectContaining({
+        cache: "no-store",
+        credentials: "omit",
+        headers: expect.objectContaining({ Authorization: "Bearer " + key }),
+      }),
+    },
+  ]);
+  expect(root.textContent).toContain("Your booking");
+  expect(root.textContent).toContain("Terrace");
+  expect(root.textContent).not.toContain("undefined");
+  expect(root.innerHTML).not.toContain("customer@example.com");
+  press(root, "Cancel booking");
+  expect(root.textContent).toContain("You may not get your advance payment back.");
+  press(root, "Keep booking");
+  expect(requests).toHaveLength(1);
+  press(root, "Cancel booking");
+  press(root, "Yes, cancel booking");
+  await expect.poll(() => root.textContent).toContain("Booking cancelled");
+  expect(requests[1]).toMatchObject({
+    url: "/_book/api/booking/cancel",
+    options: { method: "POST", body: "{}", headers: { Authorization: "Bearer " + key } },
+  });
+  expect(root.querySelector("footer wt-button")?.getAttribute("href")).toBe("/en/book/sol");
+});
+it("withdraws a request only after confirmation, even from the cancel link", async () => {
+  const { root, requests } = fromLink(
+    { ...own, status: "requested", changeUntil: null },
+    "#cancel",
+    () => Response.json({ ...own, status: "withdrawn", canCancel: false }),
+  );
+  await expect.poll(() => root.textContent).toContain("Withdraw this request?");
+  expect(root.textContent).not.toContain("Change booking");
+  expect(root.textContent).not.toContain("advance payment");
+  expect(requests).toHaveLength(1);
+  press(root, "Yes, withdraw request");
+  await expect.poll(() => root.textContent).toContain("Request withdrawn");
+  expect(requests[1]?.url).toBe("/_book/api/booking/cancel");
+});
+it("keeps Cancel and Call after the change deadline", async () => {
+  const { root } = fromLink({ ...own, changeUntil: null }, "#change");
+  await expect
+    .poll(() => root.textContent)
+    .toContain("This booking can no longer be changed online.");
+  expect(root.textContent).not.toContain("Change booking");
+  expect(root.querySelector("footer [href]")?.getAttribute("href")).toBe("tel:+34910000000");
+  press(root, "Cancel booking");
+  expect(root.textContent).toContain("Cancel this booking?");
+});
+
+it("counts the guest’s own table as free and replaces the booking only on Save", async () => {
+  const { root, requests } = fromLink(own, "#change", () =>
+    Response.json({ ...own, party: 3, time: "20:30", arrivesAt: "2027-01-09T19:30:00Z" }),
+  );
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  expect(root.textContent).toContain("Yours until you save the change.");
+  expect(root.querySelector(".book-areas [selected]")?.getAttribute("label")).toBe("Terrace");
+  press(root, "3");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "20:30");
+  expect(requests.some((r) => r.options.method === "POST")).toBe(false);
+  press(root, "Save change");
+  await expect.poll(() => root.textContent).toContain("Your booking has changed");
+  expect(root.querySelector(".book-row")?.textContent).toContain("20:30");
+  expect(requests.map((r) => r.url)).toContain("/_book/api/days/sol");
+  expect(requests.map((r) => r.url)).toContain("/_book/api/times/sol");
+  for (const { url, options } of requests)
+    expect(new Headers(options.headers).get("Authorization")).toBe(
+      url.includes("/place/") ? null : "Bearer " + key,
+    );
+  expect(requests.at(-1)).toMatchObject({
+    url: "/_book/api/booking/change",
+    options: { method: "POST" },
+  });
+  expect(JSON.parse(String(requests.at(-1)?.options.body))).toEqual({
+    party: 3,
+    zone: "terrace",
+    date: time.date,
+    time: "20:30",
+  });
+  expect(root.innerHTML).not.toContain("customer@example.com");
+});
+it("leaves the old table when staff would have to accept a change", async () => {
+  const { root } = fromLink(own, "", () =>
+    Response.json({ error: { code: "booking.asks_staff" } }, { status: 409 }),
+  );
+  await expect.poll(() => root.textContent).toContain("Laura");
+  press(root, "Change booking");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "20:30");
+  press(root, "Save change");
+  await expect.poll(() => root.textContent).toContain("Staff would have to confirm this change.");
+  expect(root.textContent).toContain("21:00");
+  expect(root.querySelector('[href^="tel:"]')).toBeTruthy();
+  press(root, "Back to your booking");
+  expect(root.textContent).toContain("Cancel booking");
+});
+it("lets guests leave the choices without writing, even when bookings are off", async () => {
+  const { root, requests } = fromLink(own, "#change", undefined, { ...place, state: "off" });
+  await expect.poll(() => root.textContent).toContain("No online bookings right now.");
+  press(root, "Back to your booking");
+  expect(root.textContent).toContain("Laura");
+  expect(requests).toHaveLength(2);
+});
+it.each([401, 410, 503])("recognises an unusable link (%i)", async (code) => {
+  const { root } = fromLink(Response.json({ error: { code: "failed" } }, { status: code }));
+  await expect
+    .poll(() => root.textContent)
+    .toContain(
+      code === 503 ? "We can’t open your booking right now." : "This link is no longer valid.",
+    );
+  expect(root.querySelector("footer")).toBeNull();
+  if (code === 503) expect(root.textContent).toContain("Try again");
+  else expect(root.querySelector('[href="/en/book/sol"]')?.textContent).toContain("Book a table");
+});
+it("keeps the warning beside a refused cancellation and lets the guest keep the table", async () => {
+  const { root } = fromLink({ ...own, hasPayment: true }, "#cancel", () =>
+    Response.json({ error: { code: "booking.payment_in_progress" } }, { status: 409 }),
+  );
+  await expect.poll(() => root.textContent).toContain("Cancel this booking?");
+  press(root, "Yes, cancel booking");
+  await expect.poll(() => root.textContent).toContain("A card payment is in progress.");
+  expect(root.textContent).toContain("You may not get your advance payment back.");
+  expect(root.querySelector("footer")!.textContent).toMatch(/payment back.*card payment/s);
+  press(root, "Keep booking");
+  expect(root.textContent).toContain("Change booking");
+});
+it("puts Save and Back in one bar and leaves the current booking unchanged on Back", async () => {
+  const { root, requests } = fromLink(own, "#change");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "20:30");
+  expect(root.querySelector("footer")?.textContent).toContain("Back to your booking");
+  press(root, "Back to your booking");
+  expect(root.textContent).toContain("21:00");
+  expect(requests.some((r) => r.options.method === "POST")).toBe(false);
+});
+it.each([
+  ["declined", "We can’t take your booking"],
+  ["missed", "We couldn’t confirm your table"],
+  ...["completed", "seated", "no_show"].map(
+    (state) => [state, "This booking can no longer be changed online."] as const,
+  ),
+] as const)("shows guests the outcome for %s without offering changes", async (status, label) => {
+  const { root } = fromLink({ ...own, status, canCancel: false, changeUntil: null }, "#cancel");
+  await expect.poll(() => root.textContent).toContain("Laura");
+  expect(root.textContent).toContain(label);
+  if (status === "declined" || status === "missed") {
+    expect(root.querySelector("h2")?.textContent).toContain(label);
+    expect(root.querySelector("footer wt-button")?.textContent).toContain("Make a new booking");
+  } else {
+    expect(root.querySelector("footer")).toBeNull();
+    expect(root.querySelector('[href^="tel:"]')).toBeTruthy();
+  }
+});
+it("reads the current booking automatically when the reply to a change was lost", async () => {
+  const original = { ...own };
+  const { root, requests } = fromLink(original, "#change", () => {
+    original.time = "20:30";
+    original.arrivesAt = "2027-01-09T19:30:00Z";
+    throw new TypeError("offline");
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "20:30");
+  press(root, "Save change");
+  await expect.poll(() => root.querySelector(".book-row")?.textContent).toContain("20:30");
+  expect(requests.filter((r) => r.options.method === "POST")).toHaveLength(1);
+  expect(requests.at(-1)?.url).toBe("/_book/api/booking");
+  for (const r of requests) expect(r.options.referrerPolicy).toBe("no-referrer");
+});
+it("lines up Call with the address on a phone", async () => {
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  await page.viewport(390, 844);
+  const { root } = fromLink(own);
+  await expect.poll(() => root.textContent).toContain("Laura");
+  await document.fonts.ready;
+  expect(root.querySelector("[href^='tel:']")?.getBoundingClientRect().left).toBe(
+    root.querySelector(".book-address")?.getBoundingClientRect().left,
+  );
+  expect(root.querySelector("[href^='tel:']")!.getBoundingClientRect().width).toBeLessThan(220);
+});
+it("keeps changes in the booking column on a computer", async () => {
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  await page.viewport(1200, 900);
+  const { root } = fromLink(own);
+  await expect.poll(() => root.textContent).toContain("Laura");
+  const width = root.querySelector(".book-row")!.clientWidth;
+  press(root, "Change booking");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  expect(root.querySelector(".book-columns")!.clientWidth).toBe(width);
+  expect(root.querySelector(".booking-days")).toBeTruthy();
+});
+it.each(["change", "cancel"])(
+  "keeps the page while sending and checks a lost %s before reporting failure",
+  async (action) => {
+    const change = action === "change";
+    const { root, requests } = fromLink(
+      own,
+      "#" + action,
+      () => new Response(null, { status: 503 }),
+    );
+    await expect.poll(() => root.textContent).toContain(change ? "Dinner" : "Cancel this booking?");
+    if (change) press(root, "20:30");
+    const button = change ? "Save change" : "Yes, cancel booking";
+    await new Promise(requestAnimationFrame);
+    const save = root.querySelector<HTMLElement>("footer wt-button")!;
+    if (change) save.focus();
+    press(root, button);
+    const language = root.querySelector<HTMLElement>(".menu-languages summary")!;
+    language.focus();
+    expect(document.activeElement).not.toBe(language);
+    if (change) expect.soft(save.closest("[inert]")).toBeNull();
+    expect(root.querySelector("wt-button[loading]")?.textContent).toContain(button);
+    await expect.poll(() => root.textContent).toContain("Request unsuccessful, please try again.");
+    if (change) expect(document.activeElement).toBe(save);
+    language.focus();
+    expect(document.activeElement).toBe(language);
+    expect(requests.at(-1)?.url).toBe("/_book/api/booking");
+    expect(root.textContent).toContain("21:00");
+    if (change)
+      expect(root.querySelector(".book-times [selected]")?.getAttribute("label")).toBe("20:30");
+    else expect(root.querySelector('[href^="tel:"]')).toBeTruthy();
+    press(root, button);
+    const posts = requests.filter((r) => r.options.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[1]?.options.body).toBe(posts[0]?.options.body);
+  },
+);
+it("reads the cancellation after a lost reply", async () => {
+  const b = { ...own };
+  const { root } = fromLink(b, "#cancel", () => {
+    b.status = "cancelled";
+    throw new TypeError();
+  });
+  await expect.poll(() => root.textContent).toContain("Cancel this booking?");
+  press(root, "Yes, cancel booking");
+  await expect.poll(() => root.textContent).toContain("Booking cancelled");
+});
+it("stops offering a refused cancellation", async () => {
+  const { root } = fromLink(own, "#cancel", () =>
+    Response.json({ error: { code: "booking.not_cancellable" } }, { status: 409 }),
+  );
+  await expect.poll(() => root.textContent).toContain("Cancel this booking?");
+  press(root, "Yes, cancel booking");
+  await expect.poll(() => root.textContent).toContain("no longer be cancelled");
+  expect(root.textContent).not.toContain("cancel booking");
+  expect(root.textContent).not.toContain("Cancel booking");
+  expect(root.querySelector('[href^="tel:"]')).toBeTruthy();
+});
+it("offers Call for a request time and skips Save for the existing table", async () => {
+  const { root } = fromLink(own, "#change", undefined, place, () => [
+    time,
+    { ...time, time: "20:30", asks: "always" },
+  ]);
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  expect(location.hash).toBe("");
+  press(root, "21:00");
+  expect(root.textContent).not.toContain("Save change");
+  press(root, "20:30");
+  expect(root.textContent).toContain("Staff would have to confirm");
+  expect(root.querySelector('footer [href^="tel:"]')).toBeTruthy();
+  expect(root.textContent).not.toContain("Save change");
+});
+it("refreshes a filled time and keeps the area", async () => {
+  let full = false;
+  const { root } = fromLink(
+    own,
+    "#change",
+    () => {
+      full = true;
+      return Response.json({ error: { code: "booking.full" } }, { status: 409 });
+    },
+    place,
+    () => (full ? [time] : [time, { ...time, time: "20:30" }]),
+  );
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "20:30");
+  press(root, "Save change");
+  await expect.poll(() => root.textContent).toContain("20:30 is now full");
+  expect(root.querySelector('.book-times [label="20:30"]')).toBeNull();
+  expect(root.querySelector('.book-times [label="21:00"]')).toBeTruthy();
+  expect(root.querySelector(".book-areas [selected]")?.getAttribute("label")).toBe("Terrace");
+});
+it.each([
+  ["off", "No online bookings right now."],
+  ["paused", "No online bookings today."],
+  ["too_many", "Terrace"],
+  ["unknown", "Request unsuccessful, please try again."],
+])("keeps Save after %s", async (code, message) => {
+  const { root } = fromLink(own, "#change", () =>
+    Response.json({ error: { code: "booking." + code } }, { status: 409 }),
+  );
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "20:30");
+  press(root, "Save change");
+  await expect
+    .poll(() => root.querySelector('footer [role="alert"]')?.textContent)
+    .toContain(message);
+  expect(root.textContent).toContain("Save change");
+});
+it("shows four shapes on a slow read and offers retry after a refusal", async () => {
+  const { root } = fromLink(Response.json({ error: { code: "limit.reached" } }, { status: 429 }));
+  await expect.poll(() => root.textContent).toContain("Try again");
+  let finish!: (value: Response) => void;
+  const read = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  vi.stubGlobal("fetch", () => read);
+  press(root, "Try again");
+  await expect.poll(() => root.querySelectorAll("wt-placeholder").length).toBe(4);
+  const shapes = root.querySelectorAll("wt-placeholder");
+  expect(shapes[1]!.getBoundingClientRect().top).toBeGreaterThan(
+    shapes[0]!.getBoundingClientRect().bottom,
+  );
+  finish(Response.json(own));
+  await expect.poll(() => root.textContent).toContain("Laura");
+});
+it.each(["es", "ca", "gl"])("names the advance in %s", async (lang) => {
+  const { root } = fromLink({ ...own, hasPayment: true }, "?lang=" + lang + "#cancel");
+  await expect.poll(() => root.textContent).toContain("Laura");
+  expect(root.querySelector("footer")?.textContent).toContain(
+    guestMenuWords(lang, "en").text.paymentWarning!,
+  );
+  if (lang === "ca") {
+    const { businessDay, arrivesAt, changeUntil, venue } = own;
+    expect(root.textContent).toContain(
+      bookingSummary(lang, venue.timeZone, {
+        businessDay,
+        arrival: arrivesAt,
+        changeUntil,
+        holdMinutes: own.lateMinutes,
+      }).deadline,
+    );
+  }
+});
+it("uses the message colour after the deadline", async () => {
+  const { root } = fromLink({ ...own, changeUntil: null });
+  await expect.poll(() => root.textContent).toContain("Laura");
+  expect(root.querySelector(".book-message")?.textContent).toContain("no longer be changed");
+});
+it("keeps the proposed time when neither the change nor the following read answers", async () => {
+  const { root } = fromLink(own, "#change");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  const offline = vi.fn().mockRejectedValue(new TypeError("offline"));
+  vi.stubGlobal("fetch", offline);
+  press(root, "20:30");
+  press(root, "Save change");
+  await expect.poll(() => root.textContent).toContain("Request unsuccessful, please try again.");
+  expect(offline.mock.calls.map(([url]) => url)).toEqual([
+    "/_book/api/booking/change",
+    "/_book/api/booking",
+  ]);
+  expect(root.querySelector(".book-summary")?.textContent).toContain("21:00");
+  expect(root.querySelector(".book-times [selected]")?.getAttribute("label")).toBe("20:30");
+  press(root, "Back to your booking");
+  await expect.poll(() => root.textContent).toContain("Try again");
+  expect(root.textContent).not.toContain("Laura");
+});
+it("checks again on Keep when the cancellation and the read both lost contact", async () => {
+  const { root } = fromLink(own, "#cancel");
+  await expect.poll(() => root.textContent).toContain("Cancel this booking?");
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+  press(root, "Yes, cancel booking");
+  await expect.poll(() => root.textContent).toContain("Request unsuccessful");
+  vi.stubGlobal("fetch", async () => Response.json({ ...own, status: "cancelled" }));
+  press(root, "Keep booking");
+  await expect.poll(() => root.textContent).toContain("Booking cancelled");
+});
+it("keeps Valencian on both private links", async () => {
+  const language = "ca-ES-valencia";
+  const root = await details({}, { languages: [language] }, "", language);
+  fill(root);
+  press(root, "No");
+  vi.stubGlobal("fetch", async () => Response.json(booked, { status: 201 }));
+  press(root, guestMenuWords(language, "en").text.bookNow!);
+  const links = () => root.querySelectorAll('[href^="/_book/b/private?lang=ca-ES-valencia#"]');
+  await expect.poll(() => links().length).toBe(2);
+});

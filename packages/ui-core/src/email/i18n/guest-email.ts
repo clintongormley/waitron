@@ -64,7 +64,7 @@ const catalan = {
   reminderToday: "Ens veiem avui",
   pending: "Encara no està confirmada. Et respondrem tan aviat com puguem.",
   reminder: "Si no pots venir, cancel·la la reserva perquè algú altre pugui ocupar la taula.",
-  deadline: "Pots modificar la reserva fins a les {time} del {date}.",
+  deadline: "Pots canviar la reserva fins a les {time} del {date}.",
   hold: "Si arribes tard, et guardem la taula durant {minutes} minuts.",
   one: "Si arribes tard, et guardem la taula durant 1 minut.",
   night: "{day} a la nit, {time} ({date})",
