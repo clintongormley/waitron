@@ -2190,7 +2190,8 @@ code, one press sends them all (owner, 28 December 13:14 and 14:09), each as a r
 step of its own. "Refused" in Sending progress counts only invoices still refused (owner, 14:09)._
 
 A simplified invoice AEAT refused for a future date is put right by a replacement corrective
-invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09). (2026-11-28, A1619 PR 2: also once the receipt has a corrective, which money
+invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09).
+(2026-11-28, A1619 PR 2: also once the receipt has a corrective, which money
 given back or a credit files at once; the replacement carries the receipt's whole amount and the
 corrective keeps counting.) (2026-11-30, full invoice for a receipt, PR 3b: not offered for the credit that
 cancelled a receipt made a full invoice, plan N10; the remedy route refuses it with
