@@ -1,17 +1,13 @@
 import { zoneOwnHours } from "./zone-own-hours.js";
 import { readSettings, saveSettings, type Transaction, type SettingsChange } from "@waitron/db";
-import { AppError, collectionAddressWord } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import {
   COLLECTION_SETTINGS,
   collectionChoice,
   type CollectionSettings,
 } from "./collection-settings.js";
-import {
-  assertDepartment,
-  collectionDay,
-  listDepartments,
-  listServiceZones,
-} from "./operations.js";
+import { fillAddresses, fillImportedAddresses } from "./department-addresses.js";
+import { assertDepartment, collectionDay, listServiceZones } from "./operations.js";
 
 export async function collectionCounters(tx: Transaction) {
   return (await listServiceZones(tx)).filter((zone) => zone.serviceMode !== "table_tab");
@@ -27,33 +23,8 @@ export async function collectionDepartments(tx: Transaction) {
   });
 }
 
-async function fillAddresses(tx: Transaction, doc: Record<string, CollectionSettings>) {
-  const collecting = Object.keys(doc).filter((id) => doc[id]!.enabled);
-  if (collecting.length < 2 || collecting.every((id) => doc[id]!.address)) return false;
-  const taken = new Set(Object.values(doc).map((value) => value.address));
-  for (const { id, name } of await listDepartments(tx)) {
-    const settings = doc[id];
-    if (!settings?.enabled || settings.address) continue;
-    const word = collectionAddressWord(name);
-    let address = word || "1";
-    for (let n = 2; taken.has(address); n++) {
-      const suffix = String(n);
-      address = word ? word.slice(0, 62 - suffix.length) + "-" + suffix : suffix;
-    }
-    doc[id] = { ...settings, address };
-    taken.add(address);
-  }
-  return true;
-}
-
 export async function fillImportedCollectionAddresses(tx: Transaction) {
-  const { doc, revision } = await readSettings(tx, COLLECTION_SETTINGS);
-  if (await fillAddresses(tx, doc))
-    await saveSettings(tx, COLLECTION_SETTINGS, {
-      doc,
-      expectedRevision: revision,
-      personId: null,
-    });
+  await fillImportedAddresses(tx, COLLECTION_SETTINGS);
 }
 
 export async function saveCollectionSettings(

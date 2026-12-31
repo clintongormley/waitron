@@ -24,7 +24,8 @@ const defaultCollection = (): CollectionSettings => ({
   limit: 6,
 });
 
-function byDepartment<T extends object>(parse: (value: unknown) => SettingsParse<T>) {
+/** Reads a document that holds one entry for each department id. */
+export function byDepartment<T extends object>(parse: (value: unknown) => SettingsParse<T>) {
   return (value: unknown): SettingsParse<Record<string, T>> => {
     if (!isRecord(value)) return { ok: false, field: "doc" };
     const doc: Record<string, T> = {};
@@ -37,6 +38,18 @@ function byDepartment<T extends object>(parse: (value: unknown) => SettingsParse
     return { ok: true, doc };
   };
 }
+
+export type Addressed = { enabled: boolean; address?: string };
+
+/** Lowers an entry's address and refuses one already in `taken`. */
+export function parseAddress<T extends Addressed>(doc: T, taken: Set<string>): SettingsParse<T> {
+  if (!Object.hasOwn(doc, "address")) return { ok: true, doc };
+  const address = typeof doc.address === "string" ? doc.address.toLowerCase() : "";
+  if (!isCustomerMenuAddress(address) || taken.has(address)) return { ok: false, field: "address" };
+  taken.add(address);
+  return { ok: true, doc: { ...doc, address } };
+}
+
 export const COLLECTION_SETTINGS = defineSettingsDocument<Record<string, CollectionSettings>>({
   module: "collection",
   version: 1,
@@ -66,14 +79,7 @@ export const COLLECTION_SETTINGS = defineSettingsDocument<Record<string, Collect
         (key) => !["enabled", "zoneId", "address", ...fields].includes(key),
       );
       if (extra !== undefined) return { ok: false, field: extra };
-      const doc = value as unknown as CollectionSettings;
-      if (!Object.hasOwn(value, "address")) return { ok: true, doc };
-      if (typeof value.address !== "string") return { ok: false, field: "address" };
-      const address = value.address.toLowerCase();
-      if (!isCustomerMenuAddress(address) || addresses.has(address))
-        return { ok: false, field: "address" };
-      addresses.add(address);
-      return { ok: true, doc: { ...doc, address } };
+      return parseAddress(value as unknown as CollectionSettings, addresses);
     })(input);
   },
   clearMissing: (doc, held) =>

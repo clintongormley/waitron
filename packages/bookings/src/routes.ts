@@ -30,6 +30,7 @@ import {
   type CreateBookingInput,
   type UpdateBookingPatch,
 } from "./bookings.js";
+import { mountOnlineBooking } from "./online/routes.js";
 import { BOOKINGS_PERMISSIONS } from "./permissions.js";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody } from "@waitron/server-kit";
@@ -260,6 +261,7 @@ function screenPatch(v: Record<string, unknown>): UpdateBookingPatch {
 export const BOOKINGS_ROUTES: ModuleRoutes = {
   mount(app, ctx: ModuleRouteContext, log: Logger): void {
     const { db, core } = ctx;
+    mountOnlineBooking(app, ctx, log);
 
     // Every route's database work goes through here, so the permission check is in one place.
     const gated = <T>(

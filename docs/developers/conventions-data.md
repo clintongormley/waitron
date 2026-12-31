@@ -7690,7 +7690,8 @@ provider On/Off choices and practice switch. When the bundle lacks the payments 
 take their default.
 
 A document may hold the id of a row it chooses, such as a printer or zone; clear it when that row is
-deleted.
+deleted. Online booking's document instead drops a deleted department's entry at the next save of any
+department's settings: venue-service deletes departments and cannot import bookings, which imports it.
 A per-module database rule is a pair of triggers in `packages/db/triggers/core.sql`, named
 `settings_<module>_<rule>_insert` and `_update`: `before insert` and `before update of doc on settings`,
 with `when new.module = '<module>'`, raising the domain code through `raise(abort, '<code>')`.
