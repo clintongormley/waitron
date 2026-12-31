@@ -37,6 +37,7 @@ export interface NetHours {
 }
 export interface NetSummary extends NetHours {
   parts: (NetHours & {
+    employmentId: string;
     from: string;
     before: string;
     minutesPerWeek: number;

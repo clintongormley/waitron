@@ -491,6 +491,71 @@ it("adds frozen totals without changing the live working-time export", async () 
   expect(cells(after, "frozen-sessions")).toMatchObject([{ workedMinutes: 480 }]);
 });
 
+it.each([true, false])(
+  "joins equal weekly minutes only within one contract (separate: %s)",
+  async (separate) => {
+    await day();
+    await close();
+    const record = await read();
+    const first = {
+      employmentId: "first",
+      from: period.start,
+      before: "2026-01-08",
+      minutesPerWeek: 420,
+      workedMinutes: 480,
+      contractedMinutes: 420,
+      extraMinutes: separate ? 60 : 0,
+      leaveDays: 0,
+      publicHolidayDays: 0,
+    };
+    const second = {
+      ...first,
+      employmentId: separate ? "second" : "first",
+      from: first.before,
+      before: "2026-01-15",
+      workedMinutes: 0,
+      extraMinutes: 0,
+    };
+    record.closures[0]!.snapshot.summaries = [
+      {
+        personId: worker,
+        summary: null,
+        net: {
+          workedMinutes: 480,
+          contractedMinutes: 840,
+          extraMinutes: first.extraMinutes,
+          parts: [first, second],
+        },
+      },
+    ];
+    const { formatTimeRecordExport } = await import("./record-export.js");
+    const exported = formatTimeRecordExport(
+      record,
+      input({ locale: "en" }),
+      new Map([[worker, "Worker"]]),
+      "Deli",
+      [],
+    );
+    const rows = cells(exported, "frozen-summaries").slice(1);
+    expect(rows).toMatchObject(
+      separate
+        ? [
+            { periodEnd: "2026-01-07", overtimeMinutes: 60 },
+            { periodStart: "2026-01-08", overtimeMinutes: 0 },
+          ]
+        : [
+            {
+              periodStart: period.start,
+              periodEnd: "2026-01-14",
+              workedMinutes: 480,
+              contractedMinutes: 840,
+              overtimeMinutes: 0,
+            },
+          ],
+    );
+  },
+);
+
 it("keeps the full frozen period and empty and populated summary values", async () => {
   const { seedEmployment } = await import("../test/fixtures.js");
   const employmentId = await seedEmployment(suite.db, { personId: worker });
@@ -520,15 +585,16 @@ it("keeps the full frozen period and empty and populated summary values", async 
     summaryAvailable: "Yes",
     workedMinutes: 960,
     contractedMinutes: 4646,
-    dailyAccrualOvertimeMinutes: "",
-    periodNetOvertimeMinutes: "",
+    periodStart: period.start,
+    periodEnd: "2026-01-31",
     overtimeMinutes: 120,
   });
   expect(cells(exported, "frozen-summaries").filter((r) => r.personId === worker)).toMatchObject([
-    { periodStart: "", periodEnd: "", workedMinutes: 960 },
+    { periodStart: period.start, periodEnd: "2026-01-31", workedMinutes: 960 },
     {
       periodStart: "2026-01-01",
       periodEnd: "2026-01-06",
+      minutesPerWeek: 420,
       workedMinutes: 480,
       contractedMinutes: 360,
       overtimeMinutes: 120,
@@ -546,7 +612,12 @@ it("keeps the full frozen period and empty and populated summary values", async 
     workedMinutes: "",
     contractedMinutes: "",
   });
-  expect(cells(exported, "frozen-days")).toEqual([]);
+  expect(exported.sections.some((s) => s.key === "frozen-days")).toBe(false);
+  const keys = exported.sections
+    .find((s) => s.key === "frozen-summaries")!
+    .columns.map((c) => c.key);
+  expect(keys).not.toContain("dailyAccrualOvertimeMinutes");
+  expect(keys).not.toContain("periodNetOvertimeMinutes");
   expect(cells(exported, "automatic-marks")).toHaveLength(1);
   expect(cells(exported, "automatic-marks")[0]!.entryId).toBe(automaticId);
   expect(cells(exported, "frozen-history").find((r) => r.entryId === automaticId)).toMatchObject({
@@ -631,8 +702,8 @@ it("retains unknown actor references instead of dropping their decisions", async
 
 it.each([
   ["gl-ES", "Por riba do contratado (minutos)"],
-  ["ca-ES", "Per sobre del que s’ha contractat (minuts)"],
-  ["ca-ES-valencia", "Per sobre del que s’ha contractat (minuts)"],
+  ["ca-ES", "Per sobre del contracte (minuts)"],
+  ["ca-ES-valencia", "Per sobre del contracte (minuts)"],
 ] as const)("labels the monthly excess in %s", async (locale, label) => {
   const exported = await doc({ locale });
   const summary = exported.sections.find((s) => s.key === "frozen-summaries")!;
@@ -808,7 +879,6 @@ it.each([
     "Treball registrat al tancament",
     "Historial registrat al tancament",
     "Resums registrats al tancament",
-    "Totals diaris registrats al tancament",
     "Fitxatges automàtics al tancament",
     "Canvis posteriors al tancament",
   ]);
@@ -904,7 +974,9 @@ it.each([
       "Deli",
       [],
     );
-    expect(cells(exported, "frozen-summaries")[2]).toMatchObject({
+    expect(cells(exported, "frozen-summaries")).toHaveLength(2);
+    expect(cells(exported, "frozen-summaries")[1]).toMatchObject({
+      minutesPerWeek: 1200,
       periodStart: february.start,
       periodEnd: "2026-02-28",
       contractedMinutes: 4800,

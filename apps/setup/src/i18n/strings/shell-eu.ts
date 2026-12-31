@@ -170,7 +170,8 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
     "Waitron zerbitzariak ez du onartu konfigurazioa inportatzeko eskaera.",
   "shell.configuration.department_deleted":
     "Esportazio honek ezabatutako sail bati egiten dio erreferentzia.",
-  "shell.configuration.contract_overlaps": "Data hauek beste kontratu batekoekin gainjartzen dira.",
+  "shell.configuration.contract_overlaps":
+    "Esportazio honetan pertsona beraren bi kontraturen datak gainjartzen dira.",
   "shell.configuration.zone_deleted": "Esportazio honek ezabatutako zerbitzu-eremu bat dauka.",
   "shell.configuration.file_rejected":
     "Waitron zerbitzariak ezin izan du konfigurazio-fitxategi hau onartu.",

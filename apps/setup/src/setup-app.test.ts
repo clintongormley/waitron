@@ -4060,7 +4060,7 @@ describe("restore and configuration outcomes", () => {
         code: "contract.overlaps",
         params: { startDate: "2025-01-01", endDate: "2026-01-01" },
       }),
-    ).toBe("These dates overlap another contract.");
+    ).toBe("This export has two contracts with overlapping dates for the same person.");
   });
 
   it.each([

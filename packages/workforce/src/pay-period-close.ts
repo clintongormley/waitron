@@ -212,6 +212,7 @@ export async function closePayPeriod(
       const { from, before, minutesPerWeek } = part;
       const workedMinutes = worked(from, before);
       return {
+        employmentId: part.employmentId,
         from,
         before,
         minutesPerWeek,

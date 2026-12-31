@@ -346,7 +346,7 @@ Contact $& Bar to ask. Its privacy notice: https://examplebar.example/privacy
 What each file holds
 ${PROFILE_LINE}
 ${SIGN_IN_LINE}
-- employment.json: the start and end dates of your contracts. For each change, you can see when it took effect, whether you worked full or part time, your weekly minutes, the rule profile, any individual rules and who recorded them. The venue uses your contracted minutes to calculate extra hours.
+- employment.json: the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and who recorded the terms. The venue uses your contracted minutes to calculate extra hours.
 - rota.json: your shifts (their times and the state of the rota each is on), the availability recorded for you, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave. Used to plan the rota.
 - absences.json: your absences: the kind (holiday, sick leave, other leave or unpaid), the dates, whether it was approved, who decided it and any note. If a manager declined your request, you also get any reason they gave. Used to plan the rota around your time off.
 - attendance.json: the questions the box asked you about missing clock-in or clock-out times or an automatic clock-out, the reminder email about a question on missing times, if the box prepared one, the answers you or a supervisor, manager or admin gave and who authorised them, and the activity (sign-ins, orders, payments, breaks) the box records to notice them. Used to keep your working-time record complete.

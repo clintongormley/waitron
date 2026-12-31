@@ -65,6 +65,7 @@ const SUMMARY_KEYS = [
   "periodStart",
   "periodEnd",
   "workedMinutes",
+  "minutesPerWeek",
   "contractedMinutes",
   "dailyAccrualOvertimeMinutes",
   "periodNetOvertimeMinutes",
@@ -158,7 +159,7 @@ export function formatTimeRecordExport(
     rows: data.map((cells, index) => ({
       key: `${key}:${index}`,
       cells: Object.fromEntries(
-        Object.entries(cells).map(([column, value]) => [column, inWords(column, value)]),
+        keys.map((column) => [column, inWords(column, cells[column] ?? null)]),
       ),
     })),
   });
@@ -257,13 +258,34 @@ export function formatTimeRecordExport(
     for (const item of closure.snapshot.summaries) {
       const { summary: s, net } = item;
       const total = net ?? s;
+      const savedParts = net?.parts ?? [];
+      const parts: typeof savedParts = [];
+      for (const part of savedParts) {
+        const previous = parts.at(-1);
+        if (
+          previous &&
+          previous.employmentId === part.employmentId &&
+          previous.minutesPerWeek === part.minutesPerWeek &&
+          previous.before === part.from
+        ) {
+          previous.before = part.before;
+          previous.workedMinutes += part.workedMinutes;
+          previous.contractedMinutes += part.contractedMinutes;
+          previous.extraMinutes += part.extraMinutes;
+        } else parts.push({ ...part });
+      }
+      const whole =
+        parts.length === 1 &&
+        parts[0]!.from === closure.period.start &&
+        parts[0]!.before === closure.period.end;
       const row = {
         closureId: closure.closureId,
         personId: item.personId,
         personName: name(item.personId),
         summaryAvailable: total !== null,
-        periodStart: null,
-        periodEnd: null,
+        periodStart: closure.period.start,
+        periodEnd: addDay(closure.period.end, -1),
+        minutesPerWeek: whole ? parts[0]!.minutesPerWeek : null,
         workedMinutes: total?.workedMinutes ?? null,
         contractedMinutes: total?.contractedMinutes ?? null,
         dailyAccrualOvertimeMinutes: s?.dailyAccrualOvertimeMinutes ?? null,
@@ -271,15 +293,17 @@ export function formatTimeRecordExport(
         overtimeMinutes: net?.extraMinutes ?? s?.overtimeMinutes ?? null,
       };
       summaries.push(row);
-      for (const part of net?.parts ?? [])
-        summaries.push({
-          ...row,
-          periodStart: part.from,
-          periodEnd: addDay(part.before, -1),
-          workedMinutes: part.workedMinutes,
-          contractedMinutes: part.contractedMinutes,
-          overtimeMinutes: part.extraMinutes,
-        });
+      if (!whole)
+        for (const part of parts)
+          summaries.push({
+            ...row,
+            minutesPerWeek: part.minutesPerWeek,
+            periodStart: part.from,
+            periodEnd: addDay(part.before, -1),
+            workedMinutes: part.workedMinutes,
+            contractedMinutes: part.contractedMinutes,
+            overtimeMinutes: part.extraMinutes,
+          });
       for (const d of s?.days ?? [])
         days.push({
           closureId: closure.closureId,
@@ -376,20 +400,38 @@ export function formatTimeRecordExport(
       frozenHistory,
       "details",
     ),
-    section("frozen-summaries", ["closureId", ...SUMMARY_KEYS], summaries, "details"),
     section(
-      "frozen-days",
+      "frozen-summaries",
       [
         "closureId",
-        "personId",
-        "personName",
-        "date",
-        "workedMinutes",
-        "contractedTargetMinutes",
-        "overtimeMinutes",
+        ...SUMMARY_KEYS.filter(
+          (key) =>
+            (key !== "dailyAccrualOvertimeMinutes" &&
+              key !== "periodNetOvertimeMinutes" &&
+              key !== "minutesPerWeek") ||
+            summaries.some((row) => row[key] != null),
+        ),
       ],
-      days,
+      summaries,
+      "details",
     ),
+    ...(days.length
+      ? [
+          section(
+            "frozen-days",
+            [
+              "closureId",
+              "personId",
+              "personName",
+              "date",
+              "workedMinutes",
+              "contractedTargetMinutes",
+              "overtimeMinutes",
+            ],
+            days,
+          ),
+        ]
+      : []),
     section("automatic-marks", ["closureId", "entryId"], marks),
     section(
       "impacts",

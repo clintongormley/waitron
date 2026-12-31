@@ -120,6 +120,7 @@ function canonicalSnapshot(snapshot: PayPeriodSnapshot) {
                   contractedMinutes: net.contractedMinutes,
                   extraMinutes: net.extraMinutes,
                   parts: net.parts.map((part) => ({
+                    employmentId: part.employmentId,
                     from: part.from,
                     before: part.before,
                     minutesPerWeek: part.minutesPerWeek,

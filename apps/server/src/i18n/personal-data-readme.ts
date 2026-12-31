@@ -66,8 +66,8 @@ const catalanReadme: ReadmeWords = {
     },
     "employment.json": {
       holds:
-        "les dates d’inici i de fi dels teus contractes. Per a cada canvi hi consten la data d’efecte, la jornada completa o parcial, els minuts setmanals, el perfil de regles, les regles individuals i qui les va registrar.",
-      use: "El local fa servir els minuts contractats per calcular les hores extres.",
+        "les dates d’inici i de fi dels teus contractes, i les seves condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i qui va registrar les condicions.",
+      use: "El local fa servir els teus minuts contractats per calcular les hores addicionals.",
       sentTo: [`${CONFIG_EXPORT} els teus contractes, també després que te’n vagis.`],
       kept: [`${KEPT_BY_NOTHING} un contracte.`],
     },
@@ -255,7 +255,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         holds:
-          "the start and end dates of your contracts. For each change, you can see when it took effect, whether you worked full or part time, your weekly minutes, the rule profile, any individual rules and who recorded them.",
+          "the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and who recorded the terms.",
         use: "The venue uses your contracted minutes to calculate extra hours.",
         sentTo: [
           "A manager or admin can download a configuration export that holds your employment contracts, including after you leave.",
@@ -445,8 +445,8 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         holds:
-          "las fechas de inicio y fin de tus contratos. Para cada cambio constan la fecha de efecto, la jornada completa o parcial, los minutos semanales, el perfil de reglas, las reglas individuales y quién las registró.",
-        use: "El local usa tus minutos contratados para calcular las horas extra.",
+          "las fechas de inicio y fin de tus contratos, y sus condiciones desde cada fecha de efecto: jornada completa o parcial, minutos semanales, el perfil de reglas, las reglas distintas para ti y quién registró las condiciones.",
+        use: "El local usa tus minutos contratados para calcular las horas adicionales.",
         sentTo: [
           "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos, también después de que te vayas.",
         ],
@@ -642,7 +642,9 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         ...ca["employment.json"]!,
-        use: "El local utilitza els minuts contractats per a calcular les hores extres.",
+        holds:
+          "les dates d’inici i de fi dels teus contractes, i les seues condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i qui va registrar les condicions.",
+        use: "El local utilitza els teus minuts contractats per a calcular les hores addicionals.",
         sentTo: [`${CONFIG_EXPORT} els teus contractes, també després que te’n vages.`],
       },
       "rota.json": {

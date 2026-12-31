@@ -232,6 +232,7 @@ it("freezes the same boundary-crossing history as the full period read", async (
           extraMinutes: 0,
           parts: [
             {
+              employmentId,
               from: period.start,
               before: period.end,
               minutesPerWeek: 2400,
@@ -799,15 +800,13 @@ it.each([false, true])(
         .returning();
       id = next!.id;
     }
-    await suite.db
-      .insert(api.employmentTerms)
-      .values({
-        employmentId: id,
-        startsOn: "2026-01-15",
-        fullTime: true,
-        minutesPerWeek: 2400,
-        differences: { noticeDays: 7 },
-      });
+    await suite.db.insert(api.employmentTerms).values({
+      employmentId: id,
+      startsOn: "2026-01-15",
+      fullTime: true,
+      minutesPerWeek: 2400,
+      differences: { noticeDays: 7 },
+    });
     await work(3, Array<number>(23).fill(480));
     const { snapshot } = await close({ period: january });
     expect(snapshot.summaries[0]!.net).toMatchObject({
@@ -845,6 +844,7 @@ it("keeps January's extra hours when shorter weeks after a terms change fall sho
         extraMinutes: 300,
         parts: [
           {
+            employmentId,
             from: january.start,
             before: "2026-01-15",
             minutesPerWeek: 2400,
@@ -855,6 +855,7 @@ it("keeps January's extra hours when shorter weeks after a terms change fall sho
             leaveDays: 0,
           },
           {
+            employmentId,
             from: "2026-01-15",
             before: january.end,
             minutesPerWeek: 1200,

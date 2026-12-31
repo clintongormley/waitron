@@ -209,6 +209,7 @@ it("still verifies the January closing with a daily summary", () => {
 it("verifies each monthly total and each contract part field independently", () => {
   const row = rich();
   const part = {
+    employmentId: "contract",
     from: "2026-01-05",
     before: "2026-01-12",
     minutesPerWeek: 420,

@@ -628,7 +628,7 @@ Conserva el paquet corresponent a cada còpia antiga que puguis necessitar. Per 
 et caldrà la clau mestra antiga.
 
 **Filtració d’una exportació de configuració.** El fitxer inclou tot el personal, també el que ja no
-hi treballa, amb nom, correu, telèfon, rol, estat i dades laborals amb disponibilitat.
+hi treballa, amb nom, correu, telèfon, rol, estat i dades laborals, inclosa la disponibilitat.
 També inclou el compte bancari del negoci, si l’has indicat. Indica qui va publicar cada versió de les cartes que està a la venda, qui va programar cadascuna de les pendents, i quan. Mai no conté PIN, contrasenyes, claus d’accés personals, secrets del segon factor, codis de
 recuperació ni vincles amb Google. Es xifra amb la frase de pas triada en descarregar-lo, de 12
 caràcters com a mínim. L’exposició depèn de la solidesa de la frase i de si també s’ha filtrat. Cap
