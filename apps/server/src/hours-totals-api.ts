@@ -26,11 +26,12 @@ export async function hoursTotals(
   const { authority } = await resolveManagementSession(tx, token);
   if (!holds(authority, "workforce.correct") && !holds(authority, "schedule.manage"))
     throw new AppError("authorization.not_permitted", { permission: "workforce.correct" });
-  const month = query.get("month");
-  if (!month || query.size !== 1)
+  if (query.size && (query.size !== 1 || !query.get("month")))
     throw new AppError("management.request_invalid", { field: "month" });
-  const businessDay = requirePeriod(month + "-01", "month");
   const clock = await readVenueClock(tx);
+  const today = businessDayAt(clock, now);
+  const month = query.get("month") ?? today.slice(0, 7);
+  const businessDay = requirePeriod(month + "-01", "month");
   const policy = await readPaidBreakPolicy(tx);
   const rows = await readHoursTotals(tx, { month, now, policy });
   const names = new Map(
@@ -46,7 +47,7 @@ export async function hoursTotals(
         )
     ).map((row) => [row.id, row.name]),
   );
-  const showTips = holds(authority, "report.view");
+  const showTips = holds(authority, "report.view") && holds(authority, "report.export");
   const tips = new Map<string, number>();
   const period = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
   if (showTips) {
@@ -61,7 +62,7 @@ export async function hoursTotals(
     }
   }
   return {
-    today: businessDayAt(clock, now),
+    today,
     monthClose: await hoursMonthClose(
       tx,
       clock,

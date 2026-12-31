@@ -10,6 +10,7 @@ import { Hono } from "hono";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { mountManagementAttendanceApi } from "./management-attendance-api.js";
 import { mountReportApi } from "./report-api.js";
 import { attendanceEntry } from "@waitron/workforce/test/attendance-questions.js";
 import { jobOrigin } from "@waitron/shared";
@@ -301,11 +302,29 @@ it("returns the payment tip and kept excess to their separate trading days' list
   });
   const app = new Hono();
   mountReportApi(app, { db, cfg: venue, venueLocale: "es-ES", workforceEnabled: true }, () => {});
+  mountManagementAttendanceApi(app, { db, cfg: venue, now: () => new Date() }, () => {});
   for (const role of ["manager", "supervisor"] as const) {
-    const session = await withTransaction(db, async (tx) => {
-      const [person] = await seedPersons(tx, { displayName: role, role });
-      return startManagementSession(tx, { method: "password", personId: person!.id });
-    });
+    const [person] = await seedPersons(db, { displayName: role, role });
+    const signIn = () =>
+      withTransaction(db, (tx) => {
+        return startManagementSession(tx, { method: "password", personId: person!.id });
+      });
+    vi.setSystemTime(new Date("2026-08-06T12:01:00Z"));
+    try {
+      const session = await signIn();
+      const totals = await app.request("/management-api/attendance/totals?month=2026-08", {
+        headers: { cookie: MANAGEMENT_COOKIE + "=" + session.token },
+      });
+      expect(totals.status).toBe(200);
+      if (role === "supervisor") expect(await totals.text()).not.toContain('"tips"');
+      else
+        expect(await totals.json()).toMatchObject({
+          people: expect.arrayContaining([expect.objectContaining({ personId: marc, tips: 500 })]),
+        });
+    } finally {
+      vi.useRealTimers();
+    }
+    const session = await signIn();
     const report = async (query: string) => {
       const res = await app.request("/management-api/reports/" + query, {
         headers: { cookie: MANAGEMENT_COOKIE + "=" + session.token },

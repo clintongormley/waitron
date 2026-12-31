@@ -77,10 +77,10 @@ export class HoursApi {
       this.own(selected),
     );
   }
-  totalsQuery(month: string): ResourceQuery<HoursTotals> {
+  totalsQuery(month: string | null): ResourceQuery<HoursTotals> {
     return this.#query("hours-totals", [month], () =>
       this.request<HoursTotals>(
-        `/management-api/attendance/totals?month=${encodeURIComponent(month)}`,
+        "/management-api/attendance/totals" + (month ? `?month=${encodeURIComponent(month)}` : ""),
         "GET",
         undefined,
         { passive: true },

@@ -2,7 +2,7 @@ import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { QueryController, type LiveData } from "@waitron/dashboard-kit";
 import type { HoursTotals, ManagerHours } from "@waitron/dashboard-modules";
-import { formatMonthTitle, calendarDateKey, isCalendarDate } from "@waitron/shared";
+import { formatMonthTitle, isCalendarDate } from "@waitron/shared";
 import { periodStepper, type UrlStateController, navigationGuardFor } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-tabs.js";
 import type { HoursApi } from "../api/hours.js";
@@ -14,7 +14,7 @@ import { dashboardReadNotice } from "../widgets/dashboard-read-notice.js";
 import { totalsTable } from "./hours-totals.js";
 
 export class HoursTabs {
-  #month = "";
+  #month?: string | null;
   #today?: string;
   #data?: HoursTotals;
   #queries: QueryController;
@@ -38,13 +38,13 @@ export class HoursTabs {
   }
 
   get active() {
-    return !!this.#month;
+    return this.#month !== undefined;
   }
 
   #address(only: boolean) {
-    if (!only && this.url.read("tab") !== "totals") return "";
+    if (!only && this.url.read("tab") !== "totals") return undefined;
     const month = this.url.read("month") ?? this.url.read("period")?.slice(0, 7);
-    return month && isCalendarDate(month + "-01") ? month : calendarDateKey(Date.now()).slice(0, 7);
+    return month && isCalendarDate(month + "-01") ? month : null;
   }
 
   changed(only: boolean) {
@@ -62,7 +62,7 @@ export class HoursTabs {
 
   #read() {
     void this.#queries
-      .watch("totals", this.#api!.totalsQuery(this.#month), (data) => {
+      .watch("totals", this.#api!.totalsQuery(this.#month ?? null), (data) => {
         this.#data = data;
         this.#today = data.today.slice(0, 7);
         this.host.requestUpdate();
@@ -70,7 +70,7 @@ export class HoursTabs {
       .catch(() => undefined);
   }
 
-  #go(tab: string | null, month: string) {
+  #go(tab: string | null, month: string | null) {
     void this.url.write({
       ...clearedDayAddress,
       tab,
@@ -93,8 +93,8 @@ export class HoursTabs {
         { key: "totals", label: t("hours.totals") },
       ]}
       @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
-        if (event.detail.value === "days") this.#go(null, this.#month);
-        else this.#go("totals", period?.start.slice(0, 7) ?? this.#address(true));
+        if (event.detail.value === "days") this.#go(null, this.#month ?? this.#today ?? null);
+        else this.#go("totals", period?.start.slice(0, 7) ?? this.#address(true) ?? null);
       }}
     >
       <div class="hours-panel" slot=${value}>${this.active ? this.#totals() : days}</div>
@@ -102,9 +102,17 @@ export class HoursTabs {
   }
 
   #totals() {
-    const month = this.#month;
+    const month = this.#month ?? this.#today;
     const failure = this.#queries.failure("totals");
     const today = this.#today;
+    if (!month)
+      return failure
+        ? dashboardReadNotice(
+            failure.error,
+            () => this.#read(),
+            t("attendance.corrections_load_failed"),
+          )
+        : this.#loading.render("loading", true);
     return html`<div class="actions period" role="group" aria-label=${t("hours.window")}>
         ${periodStepper({
           title: html`<span data-hours-period aria-live="polite"

@@ -189,8 +189,8 @@ async function mount(
           people: [{ personId: "worker", displayName: "Ana" }],
         });
       if (path.includes("/me/attendance/day?")) return Response.json(ownDay(path));
-      if (path.includes("/attendance/totals?"))
-        return Response.json({ today: "2026-12-30", people: [] });
+      if (path.includes("/attendance/totals"))
+        return Response.json({ today: "2025-12-31", people: [] });
       if (path.includes("/attendance/hours?"))
         return Response.json({
           ...managerHours(),
@@ -617,9 +617,10 @@ it("opens only Totals from a former report bookmark with scheduling access alone
   expect(location.pathname).toBe("/hours");
   await expect.poll(() => hoursScreen(el).querySelector("wt-data-table")).not.toBeNull();
   expect(hoursScreen(el).querySelector("wt-tabs, [data-export], workforce-hours-view")).toBeNull();
-  expect(requests).toEqual([
-    expect.stringMatching(/^\/management-api\/attendance\/totals\?month=\d{4}-\d{2}$/),
-  ]);
+  expect(requests).toEqual(["/management-api/attendance/totals"]);
+  expect(hoursScreen(el).querySelector("[data-hours-period]")?.textContent).toContain(
+    "December 2025",
+  );
 });
 
 it.each(["one person", "Everyone"])(
