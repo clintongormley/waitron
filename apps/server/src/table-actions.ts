@@ -1,3 +1,4 @@
+import { updatePartyBookings } from "./party-bookings.js";
 import { allowTableOrders } from "./guest-approval.js";
 import { earliestTime } from "./time-order.js";
 import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
@@ -166,6 +167,7 @@ export async function moveGuests(
     }
     await leaveMergeOf(tx, toTableId, held);
     const relocating = await billsTaking(tx, partyId, ["open", "placed", "settled"]);
+    await updatePartyBookings(tx, partyId);
     for (const expected of options.expectedEdits.filter((edit) => relocating.includes(edit.billId)))
       await relocateBillEditor(tx, expected.billId, expected);
     return { partyId, billIds: await shownBillIds(tx, cfg, partyId) };
@@ -221,6 +223,7 @@ export async function joinTables(
     options.slipsLater === undefined ? { parties: [partyId] } : { later: options.slipsLater };
   return withMovedSlips(tx, cfg, reach, async () => {
     await addTable(tx, partyId, tableId);
+    await updatePartyBookings(tx, partyId);
     return { partyId, billIds: await shownBillIds(tx, cfg, partyId) };
   });
 }
@@ -358,6 +361,7 @@ export async function combineParties(
     .set({ state: "closed", closedAt: at, closedBy: args.operatorId, mergedIntoPartyId: into })
     .where(eq(parties.id, from));
   await closePartyTables(tx, from);
+  await updatePartyBookings(tx, into);
   await refreshSharedWarnings(tx, cfg, { partyId: into });
 }
 
@@ -551,6 +555,8 @@ export async function splitTable(
       looseMoves.map(({ billId }) => sentWork.get(billId) ?? null),
     );
   await enqueueMovedSlipsForNamesGone(tx, cfg, notWhole, namesOnPaper);
+  await updatePartyBookings(tx, partyId);
+  await updatePartyBookings(tx, newParty);
   return {
     partyId: newParty,
     billIds: await shownBillIds(tx, cfg, newParty),

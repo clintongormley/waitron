@@ -1,3 +1,4 @@
+import { updatePartyBookings } from "./party-bookings.js";
 import { releaseTableOrders } from "./guest-approval.js";
 import {
   type Transaction,
@@ -204,6 +205,7 @@ export async function closeParty(
     .where(eq(parties.id, partyId));
   await leaveForClearing(tx, tables, at, options.keepCallsAfter);
   await closePartyTables(tx, partyId);
+  await updatePartyBookings(tx, partyId);
   return { state: "closed" };
 }
 /**

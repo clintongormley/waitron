@@ -1,3 +1,4 @@
+import { updatePartyBookings } from "./party-bookings.js";
 import { carryMergeInvoice, checkMergeInvoice } from "./merge-invoice.js";
 import { expandPortionRows } from "./order-portions.js";
 import { inspectTargetTable } from "./move-bill-target.js";
@@ -622,6 +623,7 @@ async function moveBillOnce(
 
   await printHoldTickets(tx, cfg, held);
   await enqueueMovedSlips(tx, cfg, before, result.billId);
+  if (result.partyId !== null) await updatePartyBookings(tx, result.partyId);
   return result;
 }
 
