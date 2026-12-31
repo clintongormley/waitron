@@ -4371,14 +4371,18 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
   });
 
   it("retries only the lost Free preview and leaves the choice ready to confirm", async () => {
+    let answer!: (value: AdjustmentPreview) => void;
     const previewAdjustment = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("offline"))
-      .mockResolvedValue(preview({ billTotal: { before: "40.00", after: "10.00" } }));
+      .mockReturnValueOnce(new Promise<AdjustmentPreview>((resolve) => (answer = resolve)));
     const el = await openSentDiscount({ previewAdjustment });
     await tap(el, '[data-reason="r-house"]');
     expect(sheet(el)!.busy).toBe(false);
     await tap(el, "[data-first-read-retry]");
+    expect(inSheet(el, "[data-first-read-retry][loading]")).not.toBeNull();
+    answer(preview({ billTotal: { before: "40.00", after: "10.00" } }));
+    await flush(el);
     expect(previewAdjustment.mock.calls).toEqual([
       ["wo-4", houseAsk],
       ["wo-4", houseAsk],

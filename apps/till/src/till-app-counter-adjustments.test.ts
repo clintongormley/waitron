@@ -6235,14 +6235,18 @@ describe("till-app: an extra's Cancel on the Counter", () => {
   }
 
   it("retries only the lost extra preview even when the bill still has money due", async () => {
+    const wait = deferred<AdjustmentPreview>();
     const previewAdjustment = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("offline"))
-      .mockResolvedValue(leaves("8.50"));
+      .mockReturnValueOnce(wait.promise);
     const { el } = await opened({ previewAdjustment });
     await tapExtra(el, '[data-reason="r-mistake"]');
     expect(inExtra(el, "[data-first-read-retry]")).not.toBeNull();
     await tapExtra(el, "[data-first-read-retry]");
+    expect(inExtra(el, "[data-first-read-retry][loading]")).not.toBeNull();
+    wait.resolve(leaves("8.50"));
+    await flush(el);
     expect(previewAdjustment.mock.calls).toEqual([
       ["wo-9", cancelAsk],
       ["wo-9", cancelAsk],
