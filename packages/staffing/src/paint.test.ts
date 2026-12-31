@@ -178,8 +178,15 @@ describe("season staffing", () => {
 
   it("reads back a saved week for a department and a station", async () => {
     const v = await venue();
-    const late = block(v.cook, { headcount: 1, startsAt: "20:00", endsAt: "02:00" });
-    const early = block(v.waiter, { startsAt: "07:00", endsAt: "11:30" });
+    const late = block(v.cook, {
+      headcount: 1,
+      startsAt: "20:00",
+      endsAt: "02:00",
+      setupNote: "Set tables",
+      cleanupMinutes: 45,
+      cleanupNote: "Fold chairs",
+    });
+    const early = block(v.waiter, { startsAt: "07:00", endsAt: "11:30", setupMinutes: 0 });
     await inTx((tx) =>
       saveSeasonStaffing(tx, v.seasonId, [
         { area: dept(v), weekday: 5, blocks: [late, early] },

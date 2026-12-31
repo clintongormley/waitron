@@ -35,6 +35,26 @@ describe("parseBlocks", () => {
     ]);
   });
 
+  it("accepts setup and cleanup filling an overnight block and a note on inherited time", () => {
+    const day = [
+      block({
+        startsAt: "23:00",
+        endsAt: "00:15",
+        setupMinutes: 15,
+        cleanupMinutes: 60,
+        cleanupNote: "Wash dishes",
+      }),
+      block({ setupNote: "Set tables", cleanupMinutes: 0 }),
+    ];
+    expect(parseBlocks(day, "blocks", "06:00")).toEqual(day);
+  });
+
+  it("rejects overlapping setup and cleanup even before the date's changeover is known", () => {
+    expect(
+      refusal(() => parseBlocks([block({ setupMinutes: 60, cleanupMinutes: 195 })], "blocks")),
+    ).toEqual({ code: "staffing.invalid", params: { field: "blocks.0.cleanupMinutes" } });
+  });
+
   it("accepts a block past midnight that ends before the changeover", () => {
     expect(parseBlocks([block({ startsAt: "20:00", endsAt: "02:00" })], "blocks", "06:00")).toEqual(
       [block({ startsAt: "20:00", endsAt: "02:00" })],
@@ -77,6 +97,9 @@ describe("parseBlocks", () => {
       [block({ startsAt: "05:00", endsAt: "07:00" })],
       "blocks.0.endsAt",
     ],
+    ["negative setup", [block({ setupMinutes: -15 })], "blocks.0.setupMinutes"],
+    ["cleanup off the quarter hour", [block({ cleanupMinutes: 20 })], "blocks.0.cleanupMinutes"],
+    ["a numeric note", [block({ setupNote: 1 })], "blocks.0.setupNote"],
     ["an unknown key", [block({ note: "x" })], "blocks.0.note"],
     [
       "a missing staff role",

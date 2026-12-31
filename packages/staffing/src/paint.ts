@@ -107,6 +107,10 @@ async function readPaint(
       staffRoleId: staffingBlocks.staffRoleId,
       headcount: staffingBlocks.headcount,
       startsAt: staffingBlocks.startsAt,
+      setupMinutes: staffingBlocks.setupMinutes,
+      setupNote: staffingBlocks.setupNote,
+      cleanupMinutes: staffingBlocks.cleanupMinutes,
+      cleanupNote: staffingBlocks.cleanupNote,
       endsAt: staffingBlocks.endsAt,
     })
     .from(staffingDays)
@@ -136,6 +140,10 @@ async function readPaint(
         staffRoleId: row.staffRoleId,
         headcount: row.headcount!,
         startsAt: wireTime(row.startsAt!),
+        ...(row.setupMinutes !== null && { setupMinutes: row.setupMinutes }),
+        ...(row.setupNote !== null && { setupNote: row.setupNote }),
+        ...(row.cleanupMinutes !== null && { cleanupMinutes: row.cleanupMinutes }),
+        ...(row.cleanupNote !== null && { cleanupNote: row.cleanupNote }),
         endsAt: wireTime(row.endsAt!),
       });
   }
@@ -280,6 +288,10 @@ async function insertDay(
       staffRoleId: b.staffRoleId,
       headcount: b.headcount,
       startsAt: storedTime(b.startsAt),
+      setupMinutes: b.setupMinutes,
+      setupNote: b.setupNote,
+      cleanupMinutes: b.cleanupMinutes,
+      cleanupNote: b.cleanupNote,
       endsAt: storedTime(b.endsAt),
     })),
   );

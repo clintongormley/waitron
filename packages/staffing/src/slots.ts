@@ -3,7 +3,14 @@ export interface AreaRef {
   kind: AreaKind;
   id: string;
 }
-export interface StaffingBlock {
+export interface ShiftWork {
+  setupMinutes?: number;
+  setupNote?: string;
+  cleanupMinutes?: number;
+  cleanupNote?: string;
+}
+
+export interface StaffingBlock extends ShiftWork {
   staffRoleId: string;
   headcount: number;
   startsAt: string;
