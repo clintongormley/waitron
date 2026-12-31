@@ -25,6 +25,7 @@ import { staffActivity, attendanceQuestions } from "./schema/attendance.js";
 import { absences } from "./schema/absences.js";
 import { availability } from "./schema/availability.js";
 import { employments } from "./schema/employments.js";
+import { balanceCorrections, beforeWaitron, payrollAdditions } from "./schema/hours-owed.js";
 import { employmentTerms, ruleProfiles } from "./schema/work-rules.js";
 import { rosterVersions } from "./schema/roster-versions.js";
 import { shiftSwaps } from "./schema/shift-swaps.js";
@@ -851,6 +852,87 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
     ]);
   });
 
+  it("lists what each contract had before Waitron, its payroll additions and its corrections, as saved", async () => {
+    const { marta, colleague, manager } = await seedAll(suite.db);
+    const contractOf = async (personId: string) =>
+      (await suite.db.select().from(employments).where(eq(employments.personId, personId))).find(
+        ({ endDate }) => endDate === null,
+      )!.id;
+    const [employmentId, theirs] = [await contractOf(marta), await contractOf(colleague)];
+    const by = { employmentId, createdByPersonId: manager.id };
+    const [early, late] = ["2026-01-10T09:00:00.000Z", "2026-02-10T09:00:00.000Z"];
+    const before = {
+      countFrom: "2026-01-01",
+      workedMinutes: 0,
+      holidayDays: 3,
+      owedMinutes: 90,
+      owedBy: "2026-04-30",
+    };
+    const hours = { month: "2026-01-01", kind: "hours", minutes: 330 } as const;
+    const holidays = { month: "2025-12-01", kind: "holidays", days: 2, holidayYear: 2025 } as const;
+    const timeOff = { side: "time_off", fromAmount: 60, toAmount: 120 } as const;
+    const left = { side: "holidays", fromAmount: -1, toAmount: 0, holidayYear: 2026 } as const;
+    // The later save of each kind goes in first, so dropping an order reorders its list.
+    await suite.db.insert(beforeWaitron).values([
+      { ...by, ...before, createdAt: late },
+      { employmentId, createdAt: early },
+      { employmentId: theirs, workedMinutes: 7777 },
+    ]);
+    await suite.db.insert(payrollAdditions).values([
+      { ...by, ...holidays, createdAt: late },
+      {
+        ...{ employmentId, ...hours, answersQuestion: true, createdAt: early },
+        ...{ removedAt: late, removedByPersonId: manager.id },
+      },
+      { employmentId: theirs, ...hours, minutes: 7777 },
+    ]);
+    await suite.db.insert(balanceCorrections).values([
+      { ...by, ...timeOff, takeBy: "2026-06-30", reason: "Agreed", createdAt: late },
+      { employmentId, ...left, reason: "Counted wrong", createdAt: early },
+      { employmentId: theirs, ...timeOff, reason: "Theirs" },
+    ]);
+
+    const createdBy = "Luis Manager";
+    const { employments: contracts } = JSON.parse((await download(marta))[0]!.text) as {
+      employments: object[];
+    };
+    const lists = ["beforeWaitron", "payrollAdditions", "corrections"];
+    expect(contracts.filter((contract) => lists.some((list) => list in contract))).toEqual([
+      expect.objectContaining({
+        startDate: "2025-03-01",
+        beforeWaitron: [
+          {
+            countFrom: null,
+            workedMinutes: null,
+            holidayDays: null,
+            owedMinutes: null,
+            owedBy: null,
+            createdBy: null,
+            createdAt: early,
+          },
+          { ...before, createdBy, createdAt: late },
+        ],
+        payrollAdditions: [
+          {
+            ...{ ...hours, days: null, holidayYear: null, answersQuestion: true },
+            ...{ removedAt: late, removedBy: createdBy, createdBy: null, createdAt: early },
+          },
+          {
+            ...{ ...holidays, minutes: null, answersQuestion: false },
+            ...{ removedAt: null, removedBy: null, createdBy, createdAt: late },
+          },
+        ],
+        corrections: [
+          { ...left, takeBy: null, reason: "Counted wrong", createdBy: null, createdAt: early },
+          {
+            ...{ ...timeOff, holidayYear: null, takeBy: "2026-06-30", reason: "Agreed" },
+            ...{ createdBy, createdAt: late },
+          },
+        ],
+      }),
+    ]);
+  });
+
   it("holds none of a colleague's values", async () => {
     const { marta, colleague } = await seedAll(suite.db);
     const text = (await download(marta)).map((f) => f.text).join("\n");
@@ -1220,6 +1302,9 @@ describe("prepare's reads", () => {
       }));
     });
     expect(plans.map((p) => p.from)).toEqual([
+      "employments",
+      "employments",
+      "employments",
       "employments",
       "employments",
       "absences",

@@ -46,6 +46,13 @@ export {
   ruleProfileVersions,
 } from "./schema/work-rules.js";
 export {
+  balanceCorrections,
+  beforeWaitron,
+  payrollAdditions,
+  payrollMonths,
+  timeOffChoices,
+} from "./schema/hours-owed.js";
+export {
   timeEntries,
   workforceCorrectionStatus,
   workforceEntryKind,

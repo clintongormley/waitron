@@ -7,6 +7,13 @@ export {
   ruleProfiles,
   ruleProfileVersions,
 } from "./work-rules.js";
+export {
+  balanceCorrections,
+  beforeWaitron,
+  payrollAdditions,
+  payrollMonths,
+  timeOffChoices,
+} from "./hours-owed.js";
 export { timeEntries, workforceCorrectionStatus, workforceEntryKind } from "./time-entries.js";
 export { rosterVersions, rosterVersionStatus } from "./roster-versions.js";
 export { shifts } from "./shifts.js";

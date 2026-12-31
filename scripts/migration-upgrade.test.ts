@@ -1447,6 +1447,10 @@ const CANDIDATES: Record<string, readonly Value[]> = {
   "sales.repeats_sale_id": [null],
   // The CHECK wants a bare `YYYY-MM-DD`, a shape none of the generic text values has.
   "special_day_dates.date": ["2026-01-01", "2026-01-02"],
+  // Their CHECKs want the first day of a month.
+  "payroll_additions.month": ["2026-01-01", "2026-02-01"],
+  "payroll_months.month": ["2026-01-01", "2026-02-01"],
+  "time_off_choices.month": ["2026-01-01", "2026-02-01"],
   // Its CHECKs want bare `YYYY-MM-DD` days, `starts_on` before `recorded_on`.
   "takeaway_vat_corrections.starts_on": ["2026-01-01", "2026-01-02"],
   "takeaway_vat_corrections.recorded_on": ["2026-01-02", "2026-01-03"],

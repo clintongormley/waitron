@@ -55,6 +55,22 @@ it("covers the actual composition and every migrated data table, including disab
   expect(media.backup!.verification!.data.tables).toEqual(["media_images", "media_blobs"]);
 });
 
+it("keeps every table but a node's own in venue.db, the file a spare copies whole", () => {
+  const inVenue = suite.db
+    .all<{ name: string }>(sql`select name from sqlite_schema where type='table'`)
+    .map((row) => row.name);
+  const shared = ALL_MODULES.flatMap((module) => module.classification ?? [])
+    .filter((entry) => entry.class !== "local")
+    .map((entry) => entry.table);
+  expect(shared).toEqual(
+    expect.arrayContaining([
+      ...["before_waitron", "payroll_additions", "time_off_choices"],
+      ...["balance_corrections", "payroll_months"],
+    ]),
+  );
+  expect(shared.filter((table) => !inVenue.includes(table))).toEqual([]);
+});
+
 it.each(ALL_MODULES.map((module) => module.name))(
   "refuses removal of the actual %s verification owner without any fallback",
   (name) => {
