@@ -1,7 +1,7 @@
 import { and, asc, gte, inArray, lte } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { rosterVersions, shifts } from "@waitron/workforce";
-import { addDays } from "@waitron/venue-service";
+import { addDays, offsetMinutes, serviceMinuteInstant } from "@waitron/venue-service";
 import type { RotaShift } from "./slots.js";
 
 export const mondayOf = (date: string): string =>
@@ -79,4 +79,14 @@ export async function readRotaRows(
     byWeek.set(week, list);
   }
   return { versions, selected, byWeek };
+}
+
+// Fill uses the first occurrence of a repeated hour, as times() does.
+export function serviceMinuteClock(timeZone: string, businessDay: string, cutover: string) {
+  const before = new Date(Date.parse(businessDay) - 86_400_000);
+  const after = Date.parse(businessDay) + 2 * 86_400_000;
+  if (offsetMinutes(before.getTime(), timeZone) === offsetMinutes(after, timeZone))
+    return undefined;
+  return (wall: number) =>
+    serviceMinuteInstant(timeZone, businessDay, cutover, wall, before).getTime() / 60_000;
 }
