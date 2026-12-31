@@ -421,6 +421,13 @@ Si **Cancel·la la reserva** està en gris, la reserva té un pagament pendent d
 al tauler, a **Reserves**, on un encarregat també pot decidir què fer amb els diners
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 
+## Configura les reserves en línia {#online-booking}
+
+De moment, les reserves en línia estan desactivades. Quan estiguin disponibles, obre **Departaments**
+al tauler i tria un departament amb taules. Desa el telèfon a **Tiquets** abans d’activar
+**Reserves en línia**. Tria quan s’obren les dates i fins quan es pot reservar o canviar una reserva
+abans de l’arribada. Si desactives les reserves en línia, es mantenen les que ja s’han fet.
+
 ## Tria un document i una impressora {#invoice-printer}
 
 Obre una venda a **Comptes** per comprovar el tiquet en el format de paper de 80 mm. El tiquet apareix
