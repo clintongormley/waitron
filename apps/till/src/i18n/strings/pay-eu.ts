@@ -351,6 +351,7 @@ export const basquePay = {
   "paid.counter_read_failed": "Ezin izan da kargatu ordaintzeko geratzen den zenbatekoa ({order}).",
   "paid.deduction": "{way}, {method}",
   "paid.deduction_pending": "{way}, {method} · Erantzunik gabe oraindik",
+  "paid.from_tip": "{amount} eskupekotik",
   "paid.in_cash": "{amount} eskudirutan",
   "paid.invoice_at_end": "Faktura osoa amaieran, kontuarekin batera",
   "paid.invoice_options": "Fakturaren aukerak",

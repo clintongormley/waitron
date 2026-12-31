@@ -108,12 +108,24 @@ describe("TillApi: Pay for items", () => {
   it.each([true, false])(
     "uses the edited tip against the displayed debt with receipt requests allowed %s",
     async (allowed) => {
-      const fetchStub = vi.fn().mockResolvedValue(jsonResponse(balance));
+      const request = {
+        submissionId: "sub-7",
+        amount: "1.25",
+        outstanding: "3.00",
+        expectedEdit: null,
+        shownInvoice: null,
+        receiptLanguage: "ca",
+      };
+      const result = {
+        outcome: "received",
+        payment: { submissionId: request.submissionId, fromTip: true },
+        balance,
+      };
+      const fetchStub = vi.fn().mockResolvedValue(jsonResponse(result));
       const signal = new AbortController().signal;
-      const request = { submissionId: "sub-7", amount: "1.25", outstanding: "3.00" };
       const api = new TillApi("", fetchStub);
       api.setReceiptCapability(() => allowed);
-      await expect(api.useTip("wo-4", request, { signal })).resolves.toEqual(balance);
+      await expect(api.useTip("wo-4", request, { signal })).resolves.toEqual(result);
       expect(fetchStub).toHaveBeenCalledWith(
         "/api/working-orders/wo-4/use-tip",
         expect.objectContaining({

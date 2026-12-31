@@ -14,6 +14,7 @@ import { ignoreEarlyPress } from "./reason-steps.js";
 export type PayWay = PayChoice["kind"];
 
 export interface PayRequest {
+  useTip?: { amount: string; outstanding: string; receiptLanguage?: string };
   choice: PayChoice;
   pay: PayMethod;
   card?: CardEntry;
@@ -68,11 +69,11 @@ export function billPayConfirmation(
     ${view.scope === null ? nothing : html`<p class="scope" data-pay-scope>${view.scope}</p>`}
     ${view.warning}
     <dl class="figure-rows">
-      <div class=${cash === null ? "headline" : ""} data-pay-applied>
-        <dt>${t("bill_pay.applied")}</dt>
+      <div class=${cash === null || asked.useTip ? "headline" : ""} data-pay-applied>
+        <dt>${t(asked.useTip ? "bill_pay.tip" : "bill_pay.applied")}</dt>
         ${amount(preview.applied)}
       </div>
-      ${cash === null ? nothing : cashRows(cash.tendered, preview.change!)}
+      ${cash === null || asked.useTip ? nothing : cashRows(cash.tendered, preview.change!)}
       ${
         view.showTip
           ? html`<div data-pay-tip>

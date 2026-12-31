@@ -47,7 +47,12 @@ export function confirmedPayment(
     asked.card?.entry === "reader" && app.readerMakesSlip(readerId ?? asked.card.readerId);
   const previous = app.unansweredPayments.get(key);
   const shownInvoice = shownInvoiceOf(payInvoice.payHeldInvoice(open, app.payInvoiceFacts()));
-  const body = { ...confirmation, ...detail, shownInvoice };
+  const body = {
+    ...confirmation,
+    ...detail,
+    ...(asked.useTip && { useTip: asked.useTip }),
+    shownInvoice,
+  };
   const keyed = submissionFor(open.billId, body, previous ?? null);
   const submission: PendingBillPayment =
     keyed === previous

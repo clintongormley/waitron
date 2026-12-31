@@ -880,9 +880,10 @@ export class PaymentsApi extends KitchenApi {
   }
   useTip(
     billId: string,
-    request: import("@waitron/ui").TipUseRequest,
+    request: import("@waitron/ui").TipUseRequest &
+      Pick<BillPaymentRequest, "expectedEdit" | "shownInvoice" | "receiptLanguage">,
     options: ReadOptions = {},
-  ): Promise<BillBalance> {
+  ): Promise<BillPaymentResult> {
     return this.#request(
       `/api/working-orders/${billId}/use-tip`,
       "POST",

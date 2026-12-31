@@ -788,11 +788,12 @@ export class BillPaymentResults {
     );
   }
 
-  async onBillPayConfirm(event: Event, onReceipt: NonNullable<PendingBillPayment["onReceipt"]>) {
+  async onBillPayConfirm(
+    confirmation: BillPayConfirmDetail,
+    onReceipt: NonNullable<PendingBillPayment["onReceipt"]>,
+  ) {
     let open = this.app.billPaying!;
     if (open.busy) return;
-    const confirmation: BillPayConfirmDetail =
-      (event as CustomEvent<BillPayConfirmDetail | null>).detail ?? {};
     const { quote } = confirmation;
     if (quote !== undefined) {
       if (

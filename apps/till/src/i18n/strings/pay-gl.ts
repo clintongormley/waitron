@@ -403,6 +403,7 @@ export const galicianPay = {
   "paid.counter_read_failed": "Non se puido cargar o importe pendente en {order}.",
   "paid.deduction": "{way}, {method}",
   "paid.deduction_pending": "{way}, {method} · Aínda sen resposta",
+  "paid.from_tip": "{amount} da propina",
   "paid.in_cash": "{amount} en efectivo",
   "paid.invoice_at_end": "Factura completa ao final, coa conta",
   "paid.invoice_options": "Opcións da factura",

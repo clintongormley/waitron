@@ -272,10 +272,6 @@ export class FoundBillOpening {
       );
   }
 
-  refreshTip() {
-    return this.#history?.refreshTip();
-  }
-
   async #readRefundableTenders(afterRefund = false, paymentId?: string): Promise<void> {
     const receipt = this.host.historicalReceipt;
     if (receipt?.kind !== "invoice") return;

@@ -374,6 +374,7 @@ export const catalanPay = {
   "paid.counter_read_failed": "No s’ha pogut carregar l’import pendent a {order}.",
   "paid.deduction": "{way}, {method}",
   "paid.deduction_pending": "{way}, {method} · Encara sense resposta",
+  "paid.from_tip": "{amount} de la propina",
   "paid.in_cash": "{amount} en efectiu",
   "paid.invoice_at_end": "Factura completa al final, amb el compte",
   "paid.invoice_options": "Opcions de la factura",

@@ -820,8 +820,7 @@ export class TillBillPayDialog extends LitElement {
     if (taken !== null) {
       if (this.payHistory || this.#beforeManual) this.#retireTender();
       this.itemsReview = false;
-      this.payHistory?.retirePayChild("items", "pay");
-      this.payHistory?.retirePayChild("amount", "pay");
+      this.#payEntry.retireChoices();
       this.amountStep = null;
     }
     this.#afterTaken = null;
@@ -1441,6 +1440,7 @@ export class TillBillPayDialog extends LitElement {
     this.nextOffered = false;
     this.quietEntry = false;
     this.#afterTaken = "next";
+    this.requestUpdate();
     if (split) this.#openSplit();
     else this.#askGuest();
     if (!split) void this.#focusButton("wt-top-bar");

@@ -104,6 +104,7 @@ export type CardEntry =
 /** A payment as confirmed, before it has a submission id; `items` when it goes to Pay for items. */
 /** `shownInvoice` is named at the press, by the sender, as Pay drew it. */
 export type Confirmation = Omit<BillPaymentRequest, "submissionId" | "shownInvoice"> & {
+  useTip?: import("../widgets/bill-pay-confirmation.js").PayRequest["useTip"];
   items?: ItemsPart;
   shownInvoice?: ShownInvoice;
 };

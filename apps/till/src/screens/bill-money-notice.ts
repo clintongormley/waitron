@@ -131,7 +131,6 @@ interface BillOrderTotals {
   draftTotal?: string | null;
   refundOutcome?: string;
   takesPayment: boolean;
-  useTip?: (bill: BillBalance, busy: boolean) => TemplateResult | typeof nothing;
   busy: boolean;
   onGiveBack: (excess: string | null) => void;
   onKeepAsTip: (excess: string) => void;
@@ -254,10 +253,6 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const received = receivedOnBill(balance);
   const paid = !isZeroDecimal(received) || balance.overpaidInAdvances !== undefined;
   const hasPayments = notice.balance && notice.balance.payments.length > 0;
-  const tip =
-    notice.takesPayment && notice.draftTotal === undefined
-      ? notice.useTip?.(balance, notice.busy)
-      : nothing;
   const history = hasPayments
     ? html`<div class="bill-money-actions">
         <wt-button
@@ -270,8 +265,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
         >
       </div>`
     : nothing;
-  if (!paid && !pending && !balance.tipToUse)
-    return hasPayments ? html`${outcome}${history}` : outcome;
+  if (!paid && !pending) return hasPayments ? html`${outcome}${history}` : outcome;
   const { draftTotal } = notice;
   const total = draftTotal === undefined ? balance.total : draftTotal;
   const outstanding =
@@ -352,7 +346,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
             ${reason && !keep ? html`<p role="status">${reason}</p>` : nothing}`
           : nothing
     }
-    ${tip} ${history}
+    ${history}
   </div>`;
 }
 

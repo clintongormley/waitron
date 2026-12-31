@@ -650,9 +650,7 @@ export class TillApp extends TillStartup {
     refreshMakeNow: () => this.#refreshMakeNow(),
     draftReadDone: () => this.#tableDraftFlow.readDone,
     refreshDraft: () => this.#tableDraftFlow.refresh(),
-    rereadBills: async () => {
-      await Promise.all([this.#tableReads.rereadBillsOnTimer(), this.#opening.refreshTip()]);
-    },
+    rereadBills: () => this.#tableReads.rereadBillsOnTimer(),
     rereadOrder: () => this.#tableReads.rereadOpenTableOrder(),
     watchPrint: (live) => this.#tablePrint.watch(live),
     stopPrint: () => this.#tablePrint.stop(),
@@ -6401,7 +6399,6 @@ export class TillApp extends TillStartup {
         @choose-bill-invoice=${(event: Event) => this.#invoiceRecipient.chooseTable(event)}
         @refund-excess=${(event: CustomEvent<BillRefundRefusal>) => this.#finishActions.refund(event.detail)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#refunds.openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
-        @order-tip=${(event: Event) => this.#paymentChecks.onOrderTip(event, this.#store.id)}
         @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onKeepAsTip(event.detail)}
         @counter-bill-pay=${(event: Event) => void this.#counterBillPay.onCounterBillPay(event, false, tenderAgreement(event))}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}

@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, type TemplateResult } from "lit";
 import { EARLY_PRESS_MS } from "./reason-steps.js";
 import { AmountFeedback } from "./till-amount-entry.js";
 import { amountPay } from "./amount-pay.js";
@@ -72,7 +72,7 @@ export class PayTip {
     this.pay.requestUpdate();
   }
 
-  screen() {
+  screen(feedback: TemplateResult) {
     const limit = this.pay.balance?.tipToUse ?? "0.00";
     const value = this.#typed ?? limit;
     return amountPay(this.pay, this.#feedback, {
@@ -82,7 +82,7 @@ export class PayTip {
       ownReceipt: null,
       decline: "",
       notices: html``,
-      feedback: html``,
+      feedback,
       back: () => this.opts.backFromChild("use-tip"),
       type: (text) => {
         this.#typed = text;

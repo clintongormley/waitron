@@ -157,6 +157,15 @@ export class BillPayEntry {
     );
   }
 
+  retireChoices() {
+    if (this.tip.step) {
+      this.tip.step = undefined;
+      this.pay.payHistory?.retirePayChild("use-tip", "pay");
+    }
+    this.pay.payHistory?.retirePayChild("items", "pay");
+    this.pay.payHistory?.retirePayChild("amount", "pay");
+  }
+
   get offerReplacement() {
     return (
       this.pay.handheld &&
@@ -255,7 +264,7 @@ export class BillPayEntry {
       return quietZeroPay(this.pay, this.pay.zeroClose, this.opts.money("0.00"), () =>
         this.opts.requestClose(),
       );
-    if (this.tip.step) return this.tip.screen();
+    if (this.tip.step) return this.tip.screen(this.#footLine(this.opts.messages().bottom()));
     if (this.opts.cashScreen()) return this.charge.cashPay();
     if (this.opts.beforeManual()) return this.charge.otherCardPay();
     if (this.opts.amountStep() === "amount") return this.#amountPay();

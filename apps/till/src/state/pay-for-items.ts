@@ -410,6 +410,14 @@ export async function takePayment(
   request: Confirmation & { submissionId: string; shownInvoice: ShownInvoice },
   { checking, ...options }: ReadOptions & { checking?: boolean },
 ): Promise<BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance }> {
+  if (request.useTip) {
+    const { submissionId, expectedEdit, shownInvoice } = request;
+    return api.useTip(
+      billId,
+      { submissionId, ...request.useTip, expectedEdit, shownInvoice },
+      options,
+    );
+  }
   const { items } = request;
   if (checking) {
     const checked = await api.checkBillReaderPayment(billId, request.submissionId, {
