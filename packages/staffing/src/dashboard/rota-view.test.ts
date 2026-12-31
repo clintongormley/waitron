@@ -677,6 +677,42 @@ describe("the Rota's bar", () => {
     inOrder([...left, ...right]);
     expect(box(right[0]!).left - box(q(el, "[name=by]")!).right).toBeGreaterThanOrEqual(room);
   });
+  it("shows a newly late shift before publishing a week left open across the venue day change", async () => {
+    const { api, request } = rotaApi(async (week) => allFilled(week), new LiveData());
+    const original = request.getMockImplementation()!;
+    let today = "2026-11-30";
+    const late: RosterBreach = {
+      kind: "short_notice",
+      personId: "ana",
+      businessDay: "2026-12-01",
+      shiftId: "filled",
+      days: 0,
+      leastDays: 1,
+      published: false,
+      source: barProfile,
+    };
+    request.mockImplementation(async (...args) => {
+      if (!args[0].includes("/roster/breaches?")) return original(...args);
+      const rules = workRules();
+      return {
+        today,
+        rules,
+        clock: rules.clock,
+        breaches: today === "2026-12-01" ? [late] : [],
+      } as never;
+    });
+    const el = await mount(api);
+    Object.assign(el, { today });
+    const count = () => normal(q(el, "[data-test=labour-count]")!.textContent!);
+    await vi.waitFor(() => expect(count()).toBe("No warnings"));
+    today = "2026-12-01";
+    Object.assign(el, { today });
+    await vi.waitFor(() => expect(count()).toBe("⚠ 1 warning"));
+    q<HTMLElement>(el, "[data-test=publish-week]")!.click();
+    await vi.waitFor(() =>
+      expect(q(el, "rota-publish-dialog")).toMatchObject({ open: true, breaches: [late] }),
+    );
+  });
   it("the labour count leads with a warning sign and is drawn in the danger colour", async () => {
     const el = await mount(withWarnings().api);
     await vi.waitFor(() => expect(q(el, "[data-test=labour-count]")).toBeTruthy());
