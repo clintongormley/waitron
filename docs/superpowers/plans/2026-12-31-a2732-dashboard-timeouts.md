@@ -56,7 +56,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 **1b. The default.** *Red:* in `request.test.ts`, replace "puts no limit on a write" with: a POST, PUT, PATCH and DELETE whose fetch never answers each fail at 30 s as `{ code: "connection.timed_out" }`, called once; the same for a body that stalls; a file-returning POST and a `FormData` POST wait 120 s; GET downloads still have no limit.
 *Change:* the rule at `request.ts:118–121` and its comment at 26–34; correct the comment at `apps/server/src/stream-api.ts:115–117`, which says sends have no limit. The assertions below stay as written: one shared test helper (`packages/dashboard-kit/src/testing/ignore-send-signal.ts`, the watcher's suggestion of 31 Dec) accepts the added signal on a send and still compares every other key.
 
-**2. Two screens that know only `connection.failed`.** *Red:* an upload failing with `connection.timed_out` offers Retry with the same words as `connection.failed`; a handover start that times out shows only `servers.handover_reconnect`. *Change:* `packages/media/src/dashboard/image-upload-results.ts:46,49` and `apps/dashboard/src/screens/servers-screen.ts:847` use `isUnreachableReadError`. An upload is matched by content, so Retry adds no second image. The order window's Keep as tip and Check again also read the balance again after a lost reply. No other screen that tests for `connection.failed` on a send misses the second code (every use of both codes was read; `diagnostics-screen.ts:722` is a read).
+**2. Two screens that know only `connection.failed`.** *Red:* an upload failing with `connection.timed_out` offers Retry with the same words as `connection.failed`; a handover start that times out shows only `servers.handover_reconnect`. *Change:* `packages/media/src/dashboard/image-upload-results.ts:46,49` and `apps/dashboard/src/screens/servers-screen.ts:847` use `isUnreachableReadError`. An upload is matched by content, so Retry adds no second image. Third, in `apps/dashboard/src/widgets/order-detail-dialog.ts` (found in review): *Red:* Keep as tip or Check again gets no answer, and the old balance stays. *Change:* read the balance again and keep the refusal. No other screen that tests for `connection.failed` on a send misses the second code (every use of both codes was read; `diagnostics-screen.ts:722` is a read).
 
 **Pull request 2.**
 
@@ -72,7 +72,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 
 **Assertions that gain the longer limit as a last argument** (14, every existing value unchanged): Stripe's `stripe-add-reader.test.ts` and `stripe-connect-form.test.ts`, SumUp's `sumup-add-reader.test.ts` and `sumup-connect-form.test.ts`.
 
-**File sizes** (`scripts/product-file-size.test.ts`; 1,000 unless a cap is given): `payments-screen.ts` 2,663 of 2,750; `servers-screen.ts` 1,444 of 1,500; `servers-api.ts` 635; `orders-api.ts` 475; `backup-api.ts` 448; `payments-api.ts` 420; `cloud-api.ts` 337; `stream-api.ts` 332; `email-theme-api.ts` 229; `request.ts` 210; `image-upload-results.ts` 188; `recovery-pack.ts` 153; SumUp client 102; `replacement-pack.ts` 59; Stripe client 45. No cap rises.
+**File sizes** (`scripts/product-file-size.test.ts`; 1,000 unless a cap is given): `payments-screen.ts` 2,663 of 2,750; `order-detail-dialog.ts` 999 of 1,000; `servers-screen.ts` 1,444 of 1,500; `servers-api.ts` 635; `orders-api.ts` 475; `backup-api.ts` 448; `payments-api.ts` 420; `cloud-api.ts` 337; `stream-api.ts` 332; `email-theme-api.ts` 229; `request.ts` 210; `image-upload-results.ts` 188; `recovery-pack.ts` 153; SumUp client 102; `replacement-pack.ts` 59; Stripe client 45. No cap rises.
 
 **Staff guides.** None describes a spinner, a refusal's place, Enter or a lost reply on this page (English read, `table-service.md:1688–1703`, `card-readers.md:35`), so none of the five changes.
 
@@ -81,7 +81,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 The Dashboard never repeats any of these by itself.
 
 - **Money, no id; the box's own state refuses or absorbs a repeat (read, not run):** Check on a bill payment, bill refund, tender refund or order refund; Record confirmed outcome (bill payment, bill refund, tender refund); Record outcome (held payment); partial refund release and retain; booking give-back, cancel and no-show (they name the payments shown); new purchase invoice (supplier, number and issue date are unique together); fiscal retry and remedy.
-- **Money, with an id, so safe:** order refund and keep as tip, booking payment (`submissionId`), invoice deliveries (`requestKey`).
+- **Money, with an id, so safe:** order refund, booking payment (`submissionId`), invoice deliveries (`requestKey`). Keep as tip has an id too, but a second press makes a new one; the box refuses that press because the overpaid amount has changed (`apps/server/src/bill-overpaid.ts:133,157`).
 - **A repeat makes a second one:** every print (reprint, resend, test print, test page, sample receipt, equipment label, table codes, drawer close and category reports) and Test drawer, which opens it again; Add for products, categories, units, menus, sections, themes, access roles, staff, stations, courses, departments, zones, table types, floor plans, periods, special days, option and extra lists, device profiles, printers, rule profiles, adjustment reasons, shifts, swaps, absences and bookings, unless a unique name refuses it; copies and duplicates; invitation, reset and test emails.
 - **A repeat sets the same thing again:** saves, deletes, switches and orderings.
 
@@ -89,7 +89,7 @@ The Dashboard never repeats any of these by itself.
 
 Land-check:
 product: 120-190
-tests: 170-270
+tests: 300-370
 files:
 - docs/superpowers/plans/2026-12-31-a2732-dashboard-timeouts.md
 - packages/dashboard-kit/src/request*.ts

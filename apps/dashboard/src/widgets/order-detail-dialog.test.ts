@@ -1905,7 +1905,7 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
   let tillCompleted = false;
   setLocale("en");
   const resolveOrderRefund = vi.fn(async () => {
-    if (source === "unanswered") throw { code: "connection.failed" };
+    if (source === "unanswered") throw { code: "server.internal", status: 502 };
     return { outcome };
   });
   const api = {
@@ -1977,7 +1977,7 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
   expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
   expect(root.querySelector("wt-form-actions")?.error).toBe(
     source === "unanswered"
-      ? codeMessage("connection.failed")
+      ? codeMessage("server.internal")
       : outcome === "failed"
         ? "The refund failed. No money was refunded by this attempt."
         : "",
