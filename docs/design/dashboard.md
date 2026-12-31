@@ -127,9 +127,10 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   box is trying, and "Not connected to Waitron Cloud" once Cloud has refused; under it, "You can
   keep selling." («Puedes seguir vendiendo.»). A refusal is the red line above the buttons, which
   start at the left as Connect to Cloud does; none is filled. A lost request or a key conflict
-  offers **Start again**. A plan that belongs to another business, or an account with no active
-  owner, offers **Try again** and **Open Waitron Cloud**, never Start again, which would tie the
-  live restaurant to the practice business. When Waitron Cloud cannot store the restaurant's
+  offers **Start again**. A plan that belongs to another business, an account with no active owner,
+  or a business with a pending transfer offer, offers **Try again** and **Open Waitron Cloud**,
+  never Start again, which would tie the live restaurant to the practice business.
+  When Waitron Cloud cannot store the restaurant's
   backups, **Try again** stands alone, because nothing in the account can change that. No sentence
   suggests that somebody else has registered the tax ID. A box that is not the main one keeps "Not
   connected to Waitron Cloud", says that it is not the main box, and has neither the selling

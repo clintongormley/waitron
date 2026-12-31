@@ -11,6 +11,10 @@ desk files are the owner's answers, each named here by its file name alone: look
 lane's `questions.md` are in that lane's `archive/` folder. In a new entry, write the date, the
 owner's words and the pull request beside the pointer, so the entry stands without the file.
 
+## Status colours
+
+- **Suggestion** — purple for a new suggestion: owner, 31 Dec 2026, "yes fine", to "Is purple right for "new suggestion"?" (`2026-12-31-a2736-translations-one-at-a-time-design.md`; pictures 01 to 06). The strip uses the field's purple, not picture 01's stronger one: the spec's text. The label's ordinary colour while the field is focused: the watcher, 31 Dec 2026 20:54, not an owner decision (A2736, #8149).
+
 ## Buttons
 
 - Loading: (the spinner on Send: watcher, 9 Dec 2026 18:11)
@@ -105,6 +109,7 @@ owner's words and the pull request beside the pointer, so the entry stands witho
 
 ## Page banner and notices
 
+- **Suggestions waiting** — a strip with two actions: the approved pictures and the A2736 spec, owner, 31 Dec 2026. Words wrapping beside the buttons on a phone: picture 01 and lane P's read, not an owner decision (A2736, #8149).
 - Use: (owner, 11 Dec 2026, "Remove all three", A2007, #5757)
 - **Owner decision:** notice strip: 12 Oct 2026, "notices are a strip, never a dialog or a step" (`docs/superpowers/specs/2026-10-19-a798-degraded-trading-design.md` §6 item 4). Undo bar: 2 Dec 2026, one-of-each spec, Round 11. `wt-banner` itself: none recorded.
 
@@ -220,6 +225,7 @@ The following decisions use the pattern's topic names. The December placements t
 
 ## Button row and pinned footer
 
+- **Languages still below (phone)** — the approved pictures and the A2736 spec, owner, 31 Dec 2026. Moving focus to the heading: lane P's read, not an owner decision (A2736, #8149).
 - Use: in Chromium and in WebKit (the till's iPhone and iPad) alike (#5465).
 - **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2; the order screen's foot at every width, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §10); the Counter's foot, 9 Dec 2026, A1988 boards `c1`, `c2`, `c6` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.2); sideways Paid, 8 Dec 2026 20:41, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026 01:34, not the owner's (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-08 01:34").
 - **Decision, a till window's buttons:** the approved frames `till/` `cb`, `ce` (27 Nov 2026) and `h2` (11 Dec 2026) draw 52 and 16, and `h2` the stacked phone pair; applied to the till's `wt-form-actions` by the watcher's item A2027 (#5904). The three newly stacked windows, Custom item's margin and the time window's two-line layout follow lane P's reads of A2027 (12 and 13 Dec 2026), not the owner's. A2032 (#5929) moved the remaining till windows onto the row; its lone Cancel at the left, Late send's stack with Cancel on top, the counter Hold window at one size and the merge window's three-choice layout follow the watcher's ruling of 13 Dec 2026 13:38, not the owner's.
@@ -703,6 +709,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 - Waitron Cloud, the shorter words on Remote access, Venues, Venue details, connecting and removing a venue (D815, Cloud #1892): owner, 30 Dec 2026 11:35, "Yes, both (Recommended)" (`20261230-0616-b-d815-cloud-words.md`). They were told, not asked, that "Charges for this venue continue." shows only for a venue that is paid for or will be when its trial ends. Exactly when the trial's sentence shows: lane B, not an owner decision.
 - Waitron Cloud, signed-in devices named by browser and kind (D815, Cloud #1895): owner, 30 Dec 2026 11:35, "Yes, both (Recommended)", and the built screen 30 Dec 2026, "Yes, land it (Recommended)" (`20261230-2149-h-d815-devices.md`). They were told, not asked, that two devices can have the same name. The line between devices and the time added to a button's spoken name: lane P's reads, not an owner decision.
 - Another venue with the same tax ID (A2627): the switch's words, and the rest as drawn with the Review row, owner, 30 Dec 2026, 10:39, as quoted in the builder's notes. The muted line stays because it tells people to choose different letters for each venue, and that they are fixed once live. No letters are suggested, because two venues can have the same name. The small line through `switchWithHint`, and Enter not pressing Go live: lane P's read, 30 Dec 2026, not owner decisions.
+- Going live into a business with a pending transfer offer, refused at the start and at completion (D846, #8148): the watcher, 31 Dec 2026 20:34; the sentence, the watcher, 20:38; its place is that of the other reasons Cloud gives (A2581). Not owner decisions.
 - Go live's check with Waitron Cloud (A2627, #7992, Cloud #1899): owner, 30 Dec 2026, 10:41, "Yes, add it (Recommended)", and 10:43, "And then we have to make sure that the prefixes are different.", as quoted in the builder's notes. The refusal under the switch names the venue and not the letters, because with the switch off nothing on the page speaks of letters. Go live stays available because the refusal comes from outside the page and may no longer be true. The box answers the press first and checks afterwards, and the page keeps its own check as well: the watcher, 30 Dec 2026, 21:04. The places and words of the refusals are lane P's, not owner decisions. A reopened page shows a remembered refusal only while it can still be true; otherwise it shows today's page (lane P's second read, 30 Dec 2026, not an owner decision). The tick is asked before the other venues are checked, so a press that sends nothing does not stop the switch from turning on by itself (lane J's own review, not an owner decision).
 - The rest of this list was moved on 30 Dec 2026 (A2688) from DESIGN.md's entries for the guests' emails and pages, from "Emails to guests" to "The emails of a collection order". Labels are the entries' and their bullets' names. All dates are 2026.
 - **The daily report by email** — Tips as a row of its own: the watcher, 24 Dec 18:39.
