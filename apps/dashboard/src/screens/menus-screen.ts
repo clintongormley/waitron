@@ -86,7 +86,7 @@ import "../widgets/section-add-products.js";
 import "../widgets/device-home-preview.js";
 import "../widgets/home-shortcut-picker.js";
 import "../widgets/menu-patch-dialog.js";
-import { renderPatchAction, renderPatchDialog } from "../widgets/menu-patch-tree.js";
+import { renderPatchAction, renderPatchDialog, showNotice } from "../widgets/menu-patch-tree.js";
 import "../widgets/status-dot.js";
 import "../widgets/menu-copy-dialog.js";
 import "../widgets/menu-delete-dialog.js";
@@ -509,11 +509,10 @@ export class MenusScreen extends LitElement {
   @state() private preview: MenuPreview | null = null;
   @state() private previewError: { error: unknown } | null = null;
   @state() private previewResetRequired = false;
-  /** The menus whose publish is out. Replaced, never mutated, so a change re-renders. */
   @state() private publishing: ReadonlySet<string> = new Set();
   @state() private copyingMenu: MenuSummary | null = null;
   @state() private publishResult: PublishResult | null = null;
-  @state() private patchNotice?: string;
+  @state() private patchNotice?: () => string;
   @state() private patching: { id: string; name: string } | null = null;
   @state() private scheduleAvailable = false;
   readonly #publicationHeading: MenuPublicationHeading = {
@@ -1287,6 +1286,7 @@ export class MenusScreen extends LitElement {
     this.structureError = null;
     this.memberError = null;
     this.publishResult = null;
+    this.patchNotice = undefined;
     this.patching = null;
     this.#releasePreview();
     this.#releaseHome();
@@ -1323,6 +1323,7 @@ export class MenusScreen extends LitElement {
       const patch = this.#patch.restore(judged ? this.menus : null);
       if (patch) {
         if (patch.menu) this.patchNotice = undefined;
+        else if (this.patchNotice) showNotice(this.renderRoot);
         this.patching = patch.menu;
         this.unavailableMenu = patch.refusal;
       }

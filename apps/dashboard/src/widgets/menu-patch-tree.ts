@@ -137,14 +137,21 @@ export function renderPatchAction(menuId: string, open: () => void): TemplateRes
   >`;
 }
 
+export function showNotice(root: ParentNode): void {
+  // History restores the list's previous scroll position after popstate.
+  requestAnimationFrame(() =>
+    root.querySelector("[data-patch-notice]")?.scrollIntoView({ block: "nearest" }),
+  );
+}
+
 /** The Menus list's live menu window. */
 export function renderPatchDialog(
   api: DashboardApi,
   menu: { id: string; name: string } | null,
-  notice: string | undefined,
-  on: { closed(id: string): void; patched(notice?: string): void },
+  notice: (() => string) | undefined,
+  on: { closed(id: string): void; patched(notice?: () => string): void },
 ): TemplateResult {
-  return html`${notice ? html`<div class="header"><wt-notice duration="0">${notice}</wt-notice></div>` : nothing}<dashboard-menu-patch-dialog
+  return html`${menu || notice ? html`<div class=${notice ? "header" : ""} data-patch-notice><wt-notice duration="0">${notice?.()}</wt-notice></div>` : nothing}<dashboard-menu-patch-dialog
       .api=${api}
       menuId=${menu?.id ?? ""}
       menuName=${menu?.name ?? ""}

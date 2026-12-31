@@ -1224,7 +1224,7 @@ it.each([
     const el = await mount(
       stubApi({ patchLiveMenu: vi.fn().mockResolvedValue({ ...patched, skipped }) }),
     );
-    let notice;
+    let notice: (() => string) | undefined;
     el.addEventListener("wt-menu-patched", (event) => {
       notice = event.detail.notice;
     });
@@ -1234,10 +1234,28 @@ it.each([
     await type(el, "wt-input", "kitchen-name", "SALAD");
     await press(el, "review");
     await press(el, "put-live");
-    expect(notice).toBe(words);
+    expect(notice?.()).toBe(words);
+    setLocale("es-ES");
+    expect(notice?.()).not.toBe(words);
     expect(el.open).toBe(false);
   },
 );
+
+it("names the omitted price when the same dish's name went live", async () => {
+  const el = await mount(
+    stubApi({ patchLiveMenu: vi.fn().mockResolvedValue({ ...patched, skipped: [1] }) }),
+  );
+  let notice: (() => string) | undefined;
+  el.addEventListener("wt-menu-patched", (event) => {
+    notice = event.detail.notice;
+  });
+  await pick(el, "Soup");
+  await type(el, "wt-input", "name", "Winter soup");
+  await type(el, "wt-price-input", "price", "4");
+  await press(el, "review");
+  await press(el, "put-live");
+  expect(notice?.()).toBe("Corrections left out for Soup (Price).");
+});
 
 it("puts only the changes live, then says so and closes", async () => {
   const api = stubApi();
@@ -1312,27 +1330,28 @@ it("keeps a refused field's sentence until the next send", async () => {
   expect(field(el, "wt-input", "kitchen-name").value).toBe("SALAD");
 });
 
-it("shows the refusal's own reason under the first language of a translated field", async () => {
-  const el = await mount(
-    stubApi({
-      patchLiveMenu: vi.fn(async () => {
-        throw refusal("menu_patch.invalid", {
-          change: 0,
-          field: "customerName",
-          reason: "content.translation_required",
-        });
+it.each(["content.translation_required", "content.translation_invalid"])(
+  "shows %s: the refusal's own reason under the first language of a translated field",
+  async (reason) => {
+    const el = await mount(
+      stubApi({
+        patchLiveMenu: vi.fn(async () => {
+          throw refusal("menu_patch.invalid", {
+            change: 0,
+            field: "customerName",
+            reason,
+          });
+        }),
       }),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-input", "customer-name-en", "Daily soup");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(field(el, "wt-input", "customer-name-en").error).toBe(
-    codeMessage("content.translation_required"),
-  );
-  expect(field(el, "wt-input", "customer-name-es").error).toBe("");
-});
+    );
+    await pick(el, "Soup");
+    await type(el, "wt-input", "customer-name-en", "Daily soup");
+    await press(el, "review");
+    await press(el, "put-live");
+    expect(field(el, "wt-input", "customer-name-en").error).toBe(codeMessage(reason));
+    expect(field(el, "wt-input", "customer-name-es").error).toBe("");
+  },
+);
 
 it("explains a refusal that names no field shown, at the bottom, and keeps Put live working", async () => {
   for (const [error, message] of [
@@ -1623,11 +1642,12 @@ it("saves both edits when English is switched off before the box receives them",
   setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
   await flush(el);
   expect(field(el, "wt-input", "customer-name-en").value).toBe("Fresh soup");
+  await type(el, "wt-input", "customer-name-en", "Seasonal soup");
   await press(el, "review");
   expect(reviewLines(el)).toHaveLength(2);
   await press(el, "put-live");
   expect(el.open).toBe(false);
-  expect(saved?.offers["mi-soup"]!.customerName).toEqual({ es: "Daily soup", en: "Fresh soup" });
+  expect(saved?.offers["mi-soup"]!.customerName).toEqual({ es: "Daily soup", en: "Seasonal soup" });
 });
 
 it("Patch cannot change declarations on any kind of item", async () => {

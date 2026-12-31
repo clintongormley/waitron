@@ -14,14 +14,7 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import {
-  MONEY_SCALE,
-  decimal,
-  formatMoney,
-  textSearch,
-  toScale,
-  type AppError,
-} from "@waitron/shared";
+import { MONEY_SCALE, decimal, formatMoney, textSearch, toScale } from "@waitron/shared";
 import { parseMenuPatch, patchFieldValue } from "@waitron/menu/src/menu-patch.js";
 import type { MenuDocument } from "@waitron/shared";
 import { PATCH_FIELDS } from "@waitron/menu/src/menu-patch-types.js";
@@ -147,8 +140,6 @@ export class MenuPatchDialog extends LitElement {
   readonly #feedback = new FormFeedback(this);
   #typed = new Map<string, Typed>();
   #openedMenu: string | null = null;
-  /** The `changeKey` of the change a bottom "no longer fits" refusal names. */
-  #refusedKey: string | null = null;
   #scope: DraftScope<Edit[]> | undefined;
   #leave: LeaveCoordinator | undefined;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -218,7 +209,6 @@ export class MenuPatchDialog extends LitElement {
     this.busy = false;
     this.refusal = null;
     this.queued = [];
-    this.#refusedKey = null;
     this.#draft = null;
     this.#feedback.reset();
     this.#typed = new Map();
@@ -273,15 +263,6 @@ export class MenuPatchDialog extends LitElement {
     } catch (error) {
       if (session === this.#session) this.readError = { error };
     }
-  }
-
-  /** A "no longer fits" refusal goes once the change it names is no longer staged. */
-  #retireRefusal(): void {
-    if (
-      this.refusal?.code === "menu_patch.invalid" &&
-      !this.#draft!.changes().some((change) => changeKey(change) === this.#refusedKey)
-    )
-      this.refusal = null;
   }
 
   override connectedCallback(): void {
@@ -380,11 +361,21 @@ export class MenuPatchDialog extends LitElement {
     if (skipped.length) {
       const items = itemNames(this.live!.document);
       const keys = new Set(skipped.map((index) => targetKey(sent[index]!.target)));
-      const names = conjunctionList([...keys].map((key) => items.get(key)!));
-      notice = fill(
-        skipped.length === sent.length ? "menu_patch.all_skipped" : "menu_patch.some_skipped",
-        { names },
+      // When a dish gains variants, only its ordinary price drops out.
+      const kept = new Set(
+        sent.filter((_, i) => !skipped.includes(i)).map(({ target }) => targetKey(target)),
       );
+      const names = [...keys].map((key) => ({ name: items.get(key)!, priceOnly: kept.has(key) }));
+      const key =
+        skipped.length === sent.length ? "menu_patch.all_skipped" : "menu_patch.some_skipped";
+      notice = () =>
+        fill(key, {
+          names: conjunctionList(
+            names.map(({ name, priceOnly }) =>
+              priceOnly ? `${name} (${t("editor.price")})` : name,
+            ),
+          ),
+        });
     }
     this.dispatchEvent(
       new CustomEvent("wt-menu-patched", {
@@ -399,27 +390,8 @@ export class MenuPatchDialog extends LitElement {
 
   async #refused(error: unknown, sent: readonly MenuPatchChange[]): Promise<void> {
     const placed = placeRefusal(error, sent);
-    if ("change" in placed && TRANSLATED.has(placed.change.field)) {
-      const { target, field, value } = placed.change;
-      if (
-        (error as AppError<"menu_patch.invalid">).params.reason === "content.translation_invalid" &&
-        refusedLanguage(target, field, value as Record<string, string>) === undefined
-      ) {
-        this.refusal = {
-          code: "menu_patch.invalid",
-          params: (error as AppError<"menu_patch.invalid">).params,
-        };
-        this.#refusedKey = changeKey(placed.change);
-        return;
-      }
-    }
     if ("refusal" in placed) {
       this.refusal = placed.refusal;
-      const named = sent[placed.refusal.params.change as number];
-      this.#refusedKey =
-        placed.refusal.code === "menu_patch.invalid" && named !== undefined
-          ? changeKey(named)
-          : null;
       return;
     }
     const { change, message } = placed;
@@ -467,7 +439,6 @@ export class MenuPatchDialog extends LitElement {
   }
 
   #changed(): void {
-    this.#retireRefusal();
     this.#scope!.changed();
     this.requestUpdate();
   }
@@ -790,6 +761,6 @@ declare global {
     "dashboard-menu-patch-dialog": MenuPatchDialog;
   }
   interface HTMLElementEventMap {
-    "wt-menu-patched": CustomEvent<MenuPatchResult & { notice?: string }>;
+    "wt-menu-patched": CustomEvent<MenuPatchResult & { notice?: () => string }>;
   }
 }

@@ -199,17 +199,12 @@ export function applyMenuPatch(
     }
     for (const copy of located.copies as Copy[]) {
       if (TRANSLATED.has(field)) {
-        let merged: Record<string, string> | null;
-        try {
-          merged = mergeOptionalTranslations(
-            copy[field] as Record<string, string> | null,
-            value as Record<string, string> | null,
-            // Only supplied keys replace live text. An explicit blank clears that language.
-            value === null ? languages : { ...languages, languages: Object.keys(value as Copy) },
-          );
-        } catch (error) {
-          throw refusalFrom(error, index, field);
-        }
+        const merged = mergeOptionalTranslations(
+          copy[field] as Record<string, string> | null,
+          value as Record<string, string> | null,
+          // Only supplied keys replace live text. An explicit blank clears that language.
+          value === null ? languages : { ...languages, languages: Object.keys(value as Copy) },
+        );
         copy[field] = merged === null && field === "names" ? {} : merged;
       } else if (field === "price") {
         const price = toScale(decimal(value as string), 2);
