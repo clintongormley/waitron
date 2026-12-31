@@ -66,6 +66,7 @@ async function mount(
     today: "2026-12-31",
     revision: 0,
     contracts: [],
+    limits: [],
     profiles: [],
   });
   if (offline) {
@@ -348,6 +349,7 @@ it.each(["add", "edit", "search", "skip"])(
       today: "2026-12-31",
       revision: 0,
       contracts: [],
+      limits: [],
       profiles: [],
     });
     await hold.promise;

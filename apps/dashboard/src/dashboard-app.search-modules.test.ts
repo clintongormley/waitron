@@ -1718,6 +1718,7 @@ it.each(["/staff", "/staff/contract/cy"])(
       today: "2026-12-31",
       revision: 0,
       contracts: [],
+      limits: [],
       profiles: [],
     });
     const { el } = await mount({
