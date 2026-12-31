@@ -1274,11 +1274,13 @@ lane L's trials against the stand-in agency and the plan's reader:
 
 **A reopened bill the old box had already corrected usually closes filing nothing while nobody here changed its dishes
 or discounts: since the switch when it was open then, since this reopening when it was closed (A2463, the
-watcher's choice, 26 December 2026). Changed here, the ordinary close files that change. Where that is refused, or would
-count again what is filed already, it files what the bill's own dishes come to, less what every box has filed for it, by
-VAT rate, and nothing when that is nothing (A2652; the owner, 30 December 2026: "Yes, the same bill put right
-(Recommended)"). Its paper then names no dish.** It counts again after such a close, when the old box took a booking
-payment or a payment on account back off the bill, or when a dish was only swapped for the same one. A dish
+watcher's choice, 26 December 2026). Changed here, the ordinary close files that change. Where that is refused, it files
+what the bill's own dishes come to, less what every box has filed for it, by VAT rate, and nothing when that is nothing
+(A2652; the owner, 30 December 2026: "Yes, the same bill put right (Recommended)"). It does the same where the ordinary
+close would count again what is filed already (lane L, 31 December 2026, not an owner decision). Its paper then says
+"Amount of the correction", not the dish.** It counts again after such a close, when the old box took a booking
+payment or a payment on account back off the bill, or when a dish was only swapped for the same one at the same price
+and VAT rate. A dish
 that never got a receipt row, such as a beer a set menu covers, counts as added when it was sent or moved since the
 switch, or has no sent time. What is still wrong:
 
@@ -1292,6 +1294,12 @@ switch, or has no sent time. What is still wrong:
   no alert.
 - Two refusals stay, the same on a box that never switched, each met on one of 932 made-up bills: a close with
   `sale.correction_reopening_invalid`, and a discount that no longer holds, `adjustment.no_longer_applies` (run).
+- Giving back 5.00 of a 15.00 payment on account on a printed 30.00 bill of this kind can be refused, with nothing
+  filed (`sale.correction_breakdown_invalid`, run): a refund's own close never files the difference, the watcher's
+  choice of 30 December 2026. Doing so filed the right amounts in one trial.
+- Both boxes took a 20.00 salad off, and a 14.00 set menu was sold here: Pay says 20.00 over where 6.00 is right, until
+  the bill is reopened (run).
+- **Print** can ask how to send a corrected receipt and then file nothing, when both boxes took the same wine off (run).
 - A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back, closes at the right
   30.00 (A2652).
 - What this box's bill says is filed, so a change the old box made and staff here do not enter is lost: a 10.00 wine
@@ -1336,8 +1344,9 @@ switch, or has no sent time. What is still wrong:
   asks 10.00. Money the old box kept as a charge stays taken: the guest pays 15.00 for the meal as well.
   It waits until all the old box's records are here, at the day close too. If they stop half way and the rest comes
   after that night, 15.00 is filed. If the rest never comes, 5.00 stays filed and Pay says 5.00 over until staff reopen
-  the bill and close it: 15.00 is then filed and Pay asks 15.00. If the rest comes after staff did that, 25.00 is filed
-  where 15.00 is right, and Alerts says two boxes corrected the sale (run).
+  the bill and close it: 15.00 is then filed and Pay asks 15.00. If the rest comes after staff did that, or is turned
+  away because the bill is still reopened and comes again once it is closed, 25.00 is filed where 15.00 is right, and
+  Alerts says two boxes corrected the sale (run).
   If the correction is refused at the day close, Alerts names the bill and the day close tries again; until then the bill
   can be recorded as left unpaid for 5.00, and that record keeps saying 5.00 (run).
 - A bill staff answered **Not paid** closes by itself, as paid on the old box, when that box's records show it was sold
@@ -1517,7 +1526,7 @@ way, which it looks at again each minute. A held dish comes off (A2397, above). 
 printed and not paid, whose first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
 producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
 correction, and the same check catches the others. One exception: it corrects the receipt of a printed, unpaid bill that
-takes off a booking payment the old box gave back or kept, and the bill stays unpaid (A2652, above). While that correction is refused, or a payment on the bill is under way, it
+takes off a booking payment the old box gave back or kept, once all that box's records are here, and the bill stays unpaid (A2652, above). While that correction is refused, or a payment on the bill is under way, it
 holds back the report for up to an hour, and Alerts then names the bill (run). Any other such bill does not hold back the report, even with a
 payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
 receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
