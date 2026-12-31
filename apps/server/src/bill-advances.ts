@@ -415,8 +415,12 @@ export async function readBillAdvances(
       advance.method === "booking_advance" && compareDecimal(gross, ZERO) === 0 && !advance.deducted
         ? (givenBack?.returned ?? 0)
         : 0;
-    // That box took the whole receipt back and kept money of it, as a charge or a tip.
-    const keptThere = advance.takenBackThere && (givenBack?.returned ?? 0) < advance.total;
+    // What that box took back with no refund coming back for it: kept as a charge or a tip, or
+    // refunded in a row this box already holds.
+    const unreturned = advance.takenBackThere
+      ? Math.max(0, advance.total - (givenBack?.returned ?? 0))
+      : 0;
+    const lateRefund = Math.max(0, (givenBack?.late ?? 0) - unreturned);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       ...(advance.method === "booking_advance" && {
@@ -435,12 +439,12 @@ export async function readBillAdvances(
       left:
         compareDecimal(gross, ZERO) !== 0
           ? gross
-          : advance.spentElsewhere || keptThere
+          : advance.spentElsewhere || unreturned > 0
             ? ZERO
             : centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack)),
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: (givenBack?.plain ?? 0) - returnedBack,
-      ...(givenBack?.late && { lateRefund: givenBack.late }),
+      ...(lateRefund > 0 && { lateRefund }),
       toCorrect: givenBack ? givenBack.applied - givenBack.filed : 0,
     });
   }

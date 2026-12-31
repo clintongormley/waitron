@@ -10,6 +10,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { attestTenderRefund } from "./tender-refund-sends.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, strandedPending } from "./testing/bill-venue.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
@@ -305,6 +306,51 @@ it.each<[string, Step[], number[], number, number, boolean?]>([
   expect(filedHere(box)).toEqual(filed);
   expect(byRate(box, billId)).toEqual({ "10.00": total });
 });
+
+it.each([
+  ["all 10.00 went back", "10.00", [-1000]],
+  ["8.00 went back and it kept 2.00 as a tip", "8.00", [-800, -200]],
+])(
+  "asks 20.00 for a salad when a refund counted as failed here is found after the old box took the deposit back: %s",
+  async (_, back, takenBack) => {
+    const old = await provisionOldBox(main.db);
+    const { seated, cardDeposit } = on(old).advances;
+    const billId = await seated("Salad bowl", "Wine");
+    await cardDeposit(billId, "10.00", "reader");
+    await steps(takeOff("Salad bowl"), takeOff("Wine"))(old, billId);
+    old.venue.card.scriptNextRefund({
+      made: "completed",
+      answer: { kind: "uncertain", reason: "timeout" },
+    });
+    await depositBack(back)(old, billId);
+    const box = await takeOverOnCopy(old);
+    await checkRefunds(old);
+    if (back === "8.00") {
+      const url = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+      const rest = { submissionId: randomUUID(), overpaid: "2.00" };
+      on(old).ok(await send(old.venue.app, old.venue.cookie, "POST", url, rest));
+    }
+    const { db, adminId, card } = box.venue;
+    const [refund] = db.all<{ id: string }>(sql`select id from refunds where state = 'pending'`);
+    await attestTenderRefund(
+      { ...box.venue, admission: testTradingAdmission(), refundProviderFor: async () => card },
+      refund!.id,
+      "failed",
+      { attestedBy: adminId, note: "Not listed" },
+    );
+    await answerNotPaid(box, billId);
+    await add("Salad bowl")(box, billId);
+    await returnedTo(box, old);
+    expect(await money(box, billId)).toBe("open 20.00, 20.00 owed, 0.00 over");
+    await checkRefunds(box);
+    expect(await money(box, billId)).toBe("open 20.00, 20.00 owed, 0.00 over");
+    await close(box, billId);
+    expect((await balance(box, billId)).status).toBe("settled");
+    const filed = db.all<{ total: number }>(sql`select total from sales order by rowid`);
+    expect(filed.map(({ total }) => total)).toEqual([1000, ...takenBack, 2000]);
+    await standsFiled(box, billId, { "10.00": 2000 });
+  },
+);
 
 it("closes at a cent more than was filed, whose base rounds to two cents", async () => {
   const { box, billId } = await switched({ there: wineBack });
