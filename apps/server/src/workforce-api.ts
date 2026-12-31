@@ -111,7 +111,12 @@ function requireDecision(v: unknown): "approved" | "rejected" {
 async function readRosterBreaches(
   tx: Transaction,
   period: string,
-): Promise<{ breaches: RosterBreach[]; rules: WorkRulesData; around: PlannedShift[] }> {
+): Promise<{
+  breaches: RosterBreach[];
+  rules: WorkRulesData;
+  around: PlannedShift[];
+  clock: Awaited<ReturnType<typeof readVenueClock>>;
+}> {
   const week = weekStartOf(period);
   const clock = await readVenueClock(tx);
   const shifts: PlannedShift[] = [];
@@ -148,7 +153,7 @@ async function readRosterBreaches(
     ...new Set([...active.map(({ id }) => id), ...shifts.map(({ personId }) => personId)]),
   ];
   const rules = await readWorkRules(tx, { personIds });
-  return { breaches: validateRoster(shifts, { data: rules, weeks: [week] }), rules, around };
+  return { breaches: validateRoster(shifts, { data: rules, weeks: [week], clock }), rules, around, clock };
 }
 
 export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger): void {

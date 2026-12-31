@@ -53,6 +53,7 @@ const rules = (
     },
   ],
   contracts,
+  limits: [],
   breakRule: { ...country.breakRule, counts: true },
 });
 const split = (limits: Partial<RuleFigures["split"]>) => ({ split: { ...OFF.split, ...limits } });
@@ -110,7 +111,12 @@ const check = (
   shifts: PlannedShift[],
   data: WorkRulesData,
   weeks = [...new Set(shifts.map((s) => weekStartOf(s.businessDay)))],
-): RosterBreach[] => validateRoster(shifts, { data, weeks });
+): RosterBreach[] =>
+  validateRoster(shifts, {
+    data,
+    weeks,
+    clock: { timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] },
+  });
 
 describe("validateRoster — every check", () => {
   /** `broken` is one minute past `limit`, `kept` one minute inside it. */

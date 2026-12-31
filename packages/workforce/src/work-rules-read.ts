@@ -1,3 +1,4 @@
+import { personLimits } from "./schema/person-limits.js";
 import type { Database, Transaction } from "@waitron/db";
 import { asc, eq, inArray } from "drizzle-orm";
 import { readBreakRule } from "./pay-periods.js";
@@ -52,8 +53,28 @@ export async function readWorkRules(
     contracts.set(row.employmentId, contract);
   }
   return {
+    limits: await readLimitRows(tx, input.personIds),
     profiles: [...profiles.values()],
     contracts: [...contracts.values()],
     breakRule: await readBreakRule(tx),
   };
+}
+
+export const limitColumns = {
+  id: personLimits.id,
+  personId: personLimits.personId,
+  kind: personLimits.kind,
+  weekdays: personLimits.weekdays,
+  startsAt: personLimits.startsAt,
+  endsAt: personLimits.endsAt,
+  fromDate: personLimits.fromDate,
+  untilDate: personLimits.untilDate,
+};
+
+export function readLimitRows(tx: Database | Transaction, personIds?: readonly string[]) {
+  return tx
+    .select(limitColumns)
+    .from(personLimits)
+    .where(personIds && inArray(personLimits.personId, [...personIds]))
+    .orderBy(asc(personLimits.createdAt), asc(personLimits.id));
 }

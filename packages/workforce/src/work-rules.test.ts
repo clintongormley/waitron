@@ -39,6 +39,7 @@ const data = (...contracts: Contract[]): WorkRulesData => ({
     },
   ],
   contracts,
+  limits: [],
   breakRule: country.breakRule,
 });
 const withDifferences = (differences: RuleDifferences) =>

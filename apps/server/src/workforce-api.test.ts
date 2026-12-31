@@ -17,7 +17,7 @@ import { jobOrigin } from "@waitron/shared";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, readVenueClock, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { ALL_MODULES } from "./modules.js";
@@ -110,6 +110,7 @@ const figuresOf = (figures: Partial<RuleFigures>): RuleFigures => ({
   ...figures,
 });
 async function clearRules(): Promise<void> {
+  await suite.db.delete(workforce.personLimits);
   await suite.db.delete(employmentTerms);
   await suite.db.delete(employments);
   await suite.db.delete(ruleProfileVersions);
@@ -1036,6 +1037,31 @@ describe("roster warnings while planning", () => {
     expect(response.status).toBe(200);
     return (await response.json()) as Body;
   }
+
+  it("warns about a stored limit without a contract only in the requested week and shares the venue clock", async () => {
+    const [row] = await suite.db
+      .insert(workforce.personLimits)
+      .values({ personId, kind: "cannot", weekdays: [2] })
+      .returning();
+    const shiftId = await planned("2026-03-03T11:00:00Z", "2026-03-03T13:00:00Z");
+    await planned("2026-03-10T11:00:00Z", "2026-03-10T13:00:00Z");
+    const result = await answer();
+    expect(result.breaches).toEqual([
+      {
+        kind: "limit",
+        source: { kind: "limit" },
+        personId,
+        shiftId,
+        businessDay: "2026-03-03",
+        preference: false,
+        limits: [expect.objectContaining({ id: row!.id })],
+      },
+    ]);
+    expect(result).toHaveProperty(
+      "clock",
+      await withTransaction(suite.db, (tx) => readVenueClock(tx)),
+    );
+  });
 
   it("keeps split warnings in the selected week and leaves adjacent weeks out", async () => {
     const { split } = figuresOf({});
