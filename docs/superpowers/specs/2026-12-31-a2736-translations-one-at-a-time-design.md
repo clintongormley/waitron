@@ -4,7 +4,7 @@ Date: 31 December 2026. Status: approved by the owner in the translations design
 
 It replaces the translation editor window and the review of suggestions, and changes [the languages design of 28 November](2026-11-28-languages-and-translations-design.md) §4.4 and §4.5.
 
-**Pictures:** `~/waitron-campaign-shared/mockups/2026-12-31-translations/pictures/`: 16 scenes, `01` to `11`, in English, light and dark at 1280 and light at 390 (never committed). Beside them `rules-check.md` ("Verdict: conforms") and `stranger-read.md` ("Verdict: understood"). Where this text and a picture differ, this text wins; the known differences are named below. Spanish is drawn in none of them.
+**Pictures:** `~/waitron-campaign-shared/mockups/2026-12-31-translations/pictures/`: 18 scenes, `01` to `11`, in English, light and dark at 1280 and light at 390 (never committed). `07` to `11` were redrawn after the last checks, on the owner's words about the form. Beside them `rules-check.md` ("Verdict: conforms") and `stranger-read.md` ("Verdict: understood"). Where this text and a picture differ, this text wins; the known differences are named below. Spanish is drawn in none of them.
 
 ## Why
 
@@ -30,11 +30,13 @@ What it costs was worked out the same day. Cloud splits a run into groups of abo
 | No list | Asked "Shall I drop the list?": "yes" |
 | One Translate button for each thing | "each place we have translations (eg a product) will have a single Translate button which shows all translatable strings for that thing, in all languages" |
 | The form keeps only the main language's fields | Shown both forms: "ah ok, yes that's better" |
-| Translated names stay readable in the form | "when you have all the languages filled in, does it show all the translations in the collapsed view?" |
+| Translations are read in the form, each under its own field, descriptions too | "i think keep the translations with the correct field"; on descriptions: "i'd still show them in the open version" |
+| The form's button is Edit translations, and asking the AI is a second press | "This will exist for the free account too, so after opening that window you need a further click to call the translation service (on paid)" |
+| Translated names stay readable in the closed form | "when you have all the languages filled in, does it show all the translations in the collapsed view?" |
 
 The owner expects to change things after using it: "once i use it it'll be easier to see how i feel".
 
-Not owner decisions, but choices of the design session: which places get the button, guest emails staying out, "Out of date", the two switches' words, and Edit translations.
+Not owner decisions, but choices of the design session: which places get the button, guest emails staying out, "Out of date", the two switches' words, and what a free account sees in the window.
 
 ## One window
 One window shows one item (a product, a section, an image, a unit …) with a block for the main language and one for each other language, each with all the item's texts: Customer-facing name on one line, and Description where it has one; a unit has Name and Abbreviation. Blocks stand two to a row, and one to a row on a phone. The page and every form open the same window.
@@ -42,7 +44,8 @@ One window shows one item (a product, a section, an image, a unit …) with a bl
 - **A suggestion** is a field in the suggestion colour with the undo arrow inside it (spoken name "Undo suggestion"; a screen reader also hears "suggested" with the field). Undo puts back what stood there, blank or saved. When a saved text would be replaced it stands under the field: "Was: Ham croquettes" (04). Typing in the field makes it the person's own: the colour goes, the arrow stays. It needs its own two colour tokens in both themes, fill and bottom line: as drawn, three quarters of the prep stations' purple tint over the surface, and their purple dot. The teal label must reach 4.5 on it and the line 3. The field always keeps room for the arrow, so words never run under it.
 - **A blank that is meant to be blank** shows its value after ↳, as today, is not counted as missing and is never filled unasked: a variant's description, which comes from its product as one value for every language; an included folder's name, from its menu; a regional version, from its base language. A language locked on a live menu stays locked, with its reason.
 - **On a phone** the languages still below stand over the foot with an arrow, "English, French": only those not in view, in the window from a form too, until the last one is. Pressing it scrolls to the first of them. (09 lists English though it is in view, and 08 leaves the line out: the text wins.)
-- **Suggest again** asks for new suggestions for every text of the item, the main language included. It says **Suggest** while the item has never had one.
+- **Suggest again** asks for new suggestions for every text of the item, the main language included. While anything is blank that is not meant to be, the button says **Translate** instead and asks only for the blank texts; it is the window's main button until something is suggested or typed (07b).
+- **Opening the window never asks the AI.** A press of Translate or Suggest again does. Without the paid service, neither button is there and everything can still be typed (07c). The page's own lines about connecting to Waitron Cloud stay as today.
 - **Main language:** the AI may suggest a better spelling or name, shown the same way (04).
 - **Nothing is saved** until the button at the right of the foot.
 - A name that does not say what it is keeps today's grey sentence under its blank field.
@@ -61,13 +64,13 @@ One window shows one item (a product, a section, an image, a unit …) with a bl
 - Running, refusals, consent, the monthly limit and the required-language warning stay as today; while it runs, "You can leave this page." is added. Translate all sends blank texts without a suggestion, and never touches a saved one.
 
 ## In a form (07 to 11)
-- The form has fields for the main language only. Under the last of them the other languages' saved names are listed to read, one to a line (07, 09c), and after Done the new ones too, then one **Translate** button. It says **Edit translations** when nothing is missing (09c still says Translate). Beside it stands, in grey, what is missing: "Catalan and French missing". Missing descriptions count: "French description missing". With nothing missing there is no grey line. Suggestions waiting and languages out of date are said there too.
-- **Closed (09d),** the product's Details line shows the name in every language, as today, then "Description" with the languages that have one. The descriptions' own text is left out there: the line has room for two rows only, and 09d is cut off. On a phone the line may end in "…".
-- It opens the window over the form with every text in every language. Blank ones are asked for at once, with the turning circle in each (08), and come back as suggestions (09). When nothing is blank, nothing is asked until Suggest again. A suggestion already waiting from Translate all is shown instead of asking again.
-- **Done** can be pressed as soon as something is suggested, typed or undone, also while others still load; a suggestion that comes late never replaces typed words. (08 draws it grey: nothing has come yet.)
-- **Done** puts the texts in the form; the form's own Save keeps them, and until then the line says "Catalan and French added, not saved yet" (09b). Cancel leaves the form as it was.
-- Without Waitron Cloud the button says "Edit translations" and the window has no suggestions, so names can still be typed. A venue with one language has no button.
-- When the box refuses a language's text, the line by Translate turns red and names the language, and the window opens with that field marked.
+- The form has fields for the main language only. Under each field stand the other languages to read, one to a line: the language in grey, then the text, whole, or "Missing" in grey (07, 09c). A blank that is meant to be blank shows its ↳ value. Names stand under the name, descriptions under the description.
+- Under the last of them, one button, always **Edit translations**, in every venue with more than one language. Beside it, in grey, only what the lines cannot say: "Suggestions to review", "Out of date", or "Not saved yet" after Done (09b).
+- **Closed (09d),** the product's Details line stays as today: names, then descriptions, cut with "…" at two rows.
+- The button opens the window over the form with every text in every language, as saved or as typed in the form (07b). A suggestion already waiting from Translate all is there. While Translate works, a circle turns in each blank field (08); they come back as suggestions (09).
+- **Done** can be pressed as soon as something is suggested, typed or undone, also while others still load; a suggestion that comes late never replaces typed words. It is grey until then (07b, 08).
+- **Done** puts the texts in the form; the form's own Save keeps them, and until then "Not saved yet" stands by the button (09b). Cancel leaves the form as it was.
+- When the box refuses a language's text, that language's line under the field turns red with the reason, and the window opens with that field marked.
 - While Translate all runs, a form's request waits its turn, with the turning circle.
 - Places: products, variants, menus, menu sections, set menus, included folders, options, their labels, extras, courses, names and descriptions changed on a live menu, images, units, reasons for cancellations and discounts. **Not** guest emails, whose messages have their own languages, wording and inserted details, nor receipt headers and footers: they stay as they are.
 - A failure is the red line above the window's foot buttons, and the fields stay open for typing.
@@ -88,5 +91,5 @@ The table of names, its ticks, paging and the limit of 100; choosing between nam
 ## A suggested order
 
 1. The window, the page and Accept all, for names, on today's runs.
-2. A run for one item, and Translate in every form.
+2. A run for one item, and Edit translations in every form.
 3. Descriptions and main-language improvements, once Cloud takes them.

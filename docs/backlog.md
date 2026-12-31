@@ -413,7 +413,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, a Translate button in every form with names, descriptions included. Approved 31 December, not built; needs Cloud work and a quality trial for descriptions before it goes live.
+- **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. Approved 31 December, not built; needs Cloud work and a quality trial for descriptions before it goes live.
   [Design](superpowers/specs/2026-12-31-a2736-translations-one-at-a-time-design.md)
 
 ### Service periods, opening hours and departments
