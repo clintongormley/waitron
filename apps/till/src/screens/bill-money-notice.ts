@@ -9,6 +9,7 @@ import {
   formatMoney,
   isZeroDecimal,
   subtractDecimal,
+  sumDecimals,
 } from "@waitron/shared";
 import type { BillBalance, BillPaymentView, BillRefundView } from "../api/payments-api.js";
 import "../widgets/refund-waiting.js";
@@ -267,19 +268,24 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const refundPending = refunds.some((refund) => refund.state === "pending");
   const checks = notice.refundChecks;
   const waiting = checks ? refunds.filter(waitingForSumUp) : [];
-  const counted = refunds.filter(
-    (r) =>
-      !r.superseded &&
-      r.countedBy &&
-      r.countedAt &&
-      refundMayStillArrive(r) &&
-      (shownExcess ||
-        (!refunds.some(
+  const counted = refunds.filter((r) => {
+    const at = r.countedAt;
+    if (r.superseded || !r.countedBy || !at || !refundMayStillArrive(r)) return false;
+    if (shownExcess) return true;
+    const settled = sumDecimals([
+      ...refunds
+        .filter(
           (other) =>
-            other.state === "completed" && other.completedAt && other.completedAt > r.countedAt!,
-        ) &&
-          !balance.keeps?.some((keep) => keep.at > r.countedAt!))),
-  );
+            other.paymentId === r.paymentId &&
+            other.state === "completed" &&
+            other.completedAt &&
+            other.completedAt > at,
+        )
+        .map((other) => moneyPlus(other.appliedAmount, other.tipAmount)),
+      ...(balance.keeps ?? []).filter((keep) => keep.at > at).map((keep) => decimal(keep.amount)),
+    ]);
+    return compareDecimal(settled, moneyPlus(r.appliedAmount, r.tipAmount)) < 0;
+  });
   const payments = liveRefundPayments(balance);
   const first = payments[0];
   const reason = overpaidChoiceReason(balance, payments);

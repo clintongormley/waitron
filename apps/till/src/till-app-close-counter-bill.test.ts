@@ -2482,7 +2482,7 @@ describe("a changed half-price order says no sum until the box gives it", () => 
   });
 });
 
-it("updates the Counter order when View payments confirms a SumUp refund", async () => {
+it.each([true, false])("updates the Counter order after a SumUp check (sent %s)", async (sent) => {
   const refund = {
     id: "refund-1",
     paymentId: paidByCard.id,
@@ -2499,7 +2499,7 @@ it("updates the Counter order when View payments confirms a SumUp refund", async
   } as const;
   const payment = { ...paidByCard, entry: "reader", applied: "11.00" } as const;
   const { el } = await openCounter({
-    sent: false,
+    sent,
     price: "9.00",
     balance: {
       received: "11.00",
@@ -2508,11 +2508,13 @@ it("updates the Counter order when View payments confirms a SumUp refund", async
       payments: [{ ...payment, refunds: [refund] }],
     },
     api: {
-      listWorkingOrders: vi.fn().mockResolvedValue([{ ...paidRow, outstanding: "-2.00" }]),
+      listWorkingOrders: vi
+        .fn()
+        .mockResolvedValue(sent ? [] : [{ ...paidRow, outstanding: "-2.00" }]),
       checkBillRefund: async () =>
         balanceOf({
           workingOrderId: ID,
-          status: "open",
+          status: sent ? "placed" : "open",
           revision: 4,
           total: "9.00",
           received: "9.00",
@@ -2528,6 +2530,14 @@ it("updates the Counter order when View payments confirms a SumUp refund", async
   });
   const waiting = () => counter(el).shadowRoot!.querySelector("till-refund-waiting");
   await expect.poll(waiting).toBeTruthy();
+  if (sent) {
+    waiting()!.shadowRoot!.querySelector<HTMLElement>(".ask-actions wt-button")!.click();
+    await expect
+      .poll(() => counter(el).shadowRoot!.textContent)
+      .toContain("SumUp confirmed the refund of €2.00.");
+    expect(waiting()).toBeNull();
+    return;
+  }
   pastEarlyPress();
   viewPayments(el)!.click();
   const actions = () => dialog(el)?.shadowRoot?.querySelector("till-refund-waiting")?.shadowRoot;

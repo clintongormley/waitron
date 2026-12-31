@@ -1405,27 +1405,34 @@ describe("SumUp refund on the reopened bill", () => {
     expect(own(el)!.shadowRoot!.textContent).toContain("The first refund may still go through.");
   });
 
-  it("offers to keep the whole refund when all of it is extra", async () => {
-    const { el } = await waiting(refund.sentAt);
-    const screen = own(el)!;
-    screen.bill = {
-      ...screen.bill!,
-      balance: {
-        ...screen.bill!.balance,
-        overpaid: "8.50",
-        outstanding: "-8.50",
-        total: "51.50",
-        payments: [{ ...card, refunds: [{ ...refund, appliedAmount: "8.50", tipAmount: "0.00" }] }],
-      },
-    };
-    await screen.updateComplete;
-    const notice = inOwn(el, "till-refund-waiting")!.shadowRoot!;
-    notice.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
-    await flush(el);
-    expect(notice.textContent).toContain(
-      "You can then refund the €8.50 again or keep it as a tip.",
-    );
-  });
+  it.each([true, false])(
+    "offers to keep the whole excess according to payment.take (%s)",
+    async (takesPayment) => {
+      const { el } = await waiting(refund.sentAt, takesPayment ? undefined : ["sale.refund"]);
+      const screen = own(el)!;
+      screen.bill = {
+        ...screen.bill!,
+        balance: {
+          ...screen.bill!.balance,
+          overpaid: "8.50",
+          outstanding: "-8.50",
+          total: "51.50",
+          payments: [
+            { ...card, refunds: [{ ...refund, appliedAmount: "8.50", tipAmount: "0.00" }] },
+          ],
+        },
+      };
+      await screen.updateComplete;
+      const notice = inOwn(el, "till-refund-waiting")!.shadowRoot!;
+      notice.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
+      await flush(el);
+      expect(notice.textContent).toContain(
+        takesPayment
+          ? "You can then refund the €8.50 again or keep it as a tip."
+          : "You can then refund the €8.50 again.",
+      );
+    },
+  );
 
   it("offers only Check again on a till without reader payments", async () => {
     const { el } = await waiting(refund.sentAt, undefined, false);
@@ -1531,6 +1538,58 @@ describe("SumUp refund on the reopened bill", () => {
     await screen.updateComplete;
     expect(inOwn(el, "[data-counted-refund]")).toBeNull();
   });
+  it.each([
+    ["other guest", "62.00", "8.00"],
+    ["partial", "58.00", "12.00"],
+    ["tip still owed", "52.00", "18.00"],
+  ] as const)(
+    "keeps the warning after a later refund (%s)",
+    async (kind, received, outstanding) => {
+      const { el } = await waiting(refund.sentAt);
+      const screen = own(el)!;
+      const counted = {
+        ...refund,
+        state: "failed" as const,
+        countedBy: "Ana",
+        countedAt: refund.lastLookupAt,
+      };
+      const later = {
+        ...refund,
+        id: "later",
+        state: "completed" as const,
+        appliedAmount: kind === "partial" ? "2.00" : "8.00",
+        tipAmount: kind === "other guest" ? "0.50" : "0.00",
+        completedAt: "2026-10-17T10:01:00Z",
+      };
+      screen.bill = {
+        ...screen.bill!,
+        balance: {
+          ...screen.bill!.balance,
+          total: "70.00",
+          overpaid: "0.00",
+          received,
+          outstanding,
+          payments:
+            kind !== "other guest"
+              ? [{ ...card, tip: "0.50", refunds: [counted, later] }]
+              : [
+                  { ...card, tip: "0.50", refunds: [counted] },
+                  {
+                    ...card,
+                    id: "other",
+                    tip: "0.50",
+                    applied: "10.00",
+                    refunds: [{ ...later, paymentId: "other" }],
+                  },
+                ],
+        },
+      };
+      await screen.updateComplete;
+      expect(inOwn(el, "[data-counted-refund]")?.textContent).toContain(
+        "The first refund may still go through.",
+      );
+    },
+  );
   it("drops the counted warning after cash settles the excess", async () => {
     const { el } = await waiting(refund.sentAt);
     const screen = own(el)!;

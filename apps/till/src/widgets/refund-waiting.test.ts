@@ -225,7 +225,11 @@ it("does not claim SumUp is offline during an unanswered lookup", async () => {
   expect(el.shadowRoot!.textContent).toContain("Check again");
   el.refund = { ...el.refund, id: "another" };
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector('[role="status"]')).toBeNull();
+  const fresh = el.shadowRoot!.querySelector('[role="status"]')?.textContent;
+  expect(fresh).toContain("Checking…");
+  expect(fresh).toContain("Check again");
+  expect(fresh).not.toContain("Last checked");
+  expect(fresh).not.toContain("Count as not refunded");
 });
 
 it("pairs the check time with its label", async () => {

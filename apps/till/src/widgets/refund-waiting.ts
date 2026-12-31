@@ -96,7 +96,7 @@ export class TillRefundWaiting extends LitElement {
   private lastResult?: WaitingRefund;
   private get canCount() {
     const answer = this.lastResult?.lastLookupAnswer;
-    return this.allowCount && answer !== "pending" && answer !== "ambiguous";
+    return !!this.lastResult && this.allowCount && answer !== "pending" && answer !== "ambiguous";
   }
   override willUpdate(changed: PropertyValues<this>) {
     const prior = changed.get("refund");
@@ -177,8 +177,9 @@ export class TillRefundWaiting extends LitElement {
       this.timer = setTimeout(() => this.requestUpdate(), remaining);
       return nothing;
     }
-    if (!this.lastResult) return nothing;
-    const { answer, title, when } = refundLookup(this.lastResult, this.checked, this.timeZone);
+    const { answer, title, when } = this.lastResult
+      ? refundLookup(this.lastResult, this.checked, this.timeZone)
+      : { answer: null, title: t("server.cover.checking"), when: "" };
     const canCount = this.canCount;
     return html`<div class=${this.inHistory ? "history" : "tone"} role="status">
         ${
