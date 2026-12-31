@@ -27,6 +27,7 @@ import type {
   HoursSelection,
   ManagerHours,
   PersonHours,
+  RotaShift,
 } from "./attendance-contract.js";
 import {
   readAttendanceDay as readDay,
@@ -46,7 +47,8 @@ import {
   readLatestPayrollEnd,
 } from "./pay-period-reads.js";
 import type { PayPeriodClosure } from "./record-types.js";
-import { readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
+import { plannedMinutes } from "./contract-hours.js";
+import { readBreakRule, readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { entryDate } from "./record-period.js";
 import { absences } from "./schema/absences.js";
@@ -344,6 +346,7 @@ export async function readManagerHours(
       .from(absences)
       .where(and(lt(absences.startsOn, period.end), gte(absences.endsOn, period.start))),
   );
+  const breakRule = await readBreakRule(tx);
   const people: ManagerHours["people"] = [];
   for (const row of rows) {
     const { personId } = row;
@@ -371,13 +374,22 @@ export async function readManagerHours(
       }
     }
     const times = entries.get(personId) ?? [];
+    const published = rota.get(personId) ?? [];
+    const planned = plannedMinutes(
+      published.map(({ shift }) => ({ ...shift, shiftId: shift.id, personId })),
+      breakRule,
+    );
+    const ended = new Map<RotaShift, number>();
+    for (const { shift } of published) {
+      const { startsAt, endsAt, startsOffsetMinutes, endsOffsetMinutes } = shift;
+      ended.set(
+        { startsAt, endsAt, startsOffsetMinutes, endsOffsetMinutes },
+        Date.parse(endsAt) <= input.now.getTime() ? planned.get(shift.id)! : 0,
+      );
+    }
     const comparisons = hoursDifferences({
-      rota: (rota.get(personId) ?? []).map(({ shift }) => ({
-        startsAt: shift.startsAt,
-        endsAt: shift.endsAt,
-        startsOffsetMinutes: shift.startsOffsetMinutes,
-        endsOffsetMinutes: shift.endsOffsetMinutes,
-      })),
+      rota: [...ended.keys()],
+      ended,
       sessions: projectWorkSessions(times),
       open: openShiftsFor(effectiveClockEntries(times).sort(compareEvents)).map((s) => s.start),
       now: input.now.getTime(),
