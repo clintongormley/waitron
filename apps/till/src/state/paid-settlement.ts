@@ -265,10 +265,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
     if (!(await actions.switchTo(next)) || actions.billId() !== next) return;
     const [lines, balance] = await Promise.all([actions.readLines(), actions.readBalance()]);
     if (!current() || actions.billId() !== next) return;
-    if (lines && actions.linesSettled()) {
-      await stillOwes();
-      return;
-    }
+    if (lines && actions.linesSettled() && !(await stillOwes())) return;
     if (!lines || !balance) {
       actions.setError("table.reread_failed");
       return;

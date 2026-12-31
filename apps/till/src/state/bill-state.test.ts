@@ -213,6 +213,12 @@ describe("stillToPay", () => {
     ],
     ["a placed bill at zero with no receipt", { status: "placed", outstanding: "0.00" }, false],
     ["a settled bill", { status: "settled", outstanding: "0.00" }, false],
+    ["a closed bill a refund left owing", { status: "settled", outstanding: "5.00" }, true],
+    [
+      "a closed bill owing, deferred",
+      { status: "settled", outstanding: "5.00", deferred: true },
+      false,
+    ],
     ["an abandoned bill", { status: "abandoned", outstanding: "10.00" }, false],
   ] as const)("%s: %#", (_, over, expected) => {
     expect(stillToPay(bill(over))).toBe(expected);
@@ -555,6 +561,13 @@ describe("finishBlocker", () => {
     expect(finishBlocker([owing, over], undefined)).toBe(owing);
     const waiting = { ...covered, reserved: "10.00" };
     expect(finishBlocker([waiting, over], undefined)).toBe(waiting);
+  });
+
+  it("names a closed bill a refund left owing after one paid over its total, unless deferred", () => {
+    const closed = { ...paid, outstanding: "5.00" };
+    expect(finishBlocker([closed, over], undefined)).toBe(over);
+    expect(finishBlocker([empty, closed], undefined)).toBe(closed);
+    expect(finishBlocker([{ ...closed, deferred: true }], undefined)).toBeUndefined();
   });
 
   it("names an exactly paid order sent from a Counter after one paid over its total, until it has its receipt", () => {

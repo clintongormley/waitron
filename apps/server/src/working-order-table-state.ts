@@ -16,6 +16,7 @@ import type { Logger } from "@waitron/server-kit";
 import {
   type TimingBand,
   type TableSignal,
+  centsToDecimal,
   rawCentsToDecimal,
   partyDisplayName,
   toScale,
@@ -24,6 +25,7 @@ import {
   MONEY_SCALE,
 } from "@waitron/shared";
 import { sql, eq, isNull } from "drizzle-orm";
+import { closedBillsOwing } from "./closed-bill-money.js";
 import { foodOnItsWay } from "./delivery-release.js";
 import type { Placement } from "./floor-reset-plan.js";
 import { placementOf } from "./floor-today-store.js";
@@ -55,9 +57,10 @@ export interface TableParty {
   /** `name`, or else the party's tables' shown names ({@link partyDisplayName}). */
   displayName: string;
   /**
-   * The bill the till opens the table on: the lowest-numbered bill still owing, else the
-   * highest-numbered shown bill, else null. Only a read for opening the screen; nothing writes to it
-   * or sends to it in its stead.
+   * The bill the till opens the table on: the lowest-numbered open or placed bill, else the
+   * lowest-numbered closed one a refund left owing (not a deferred one), else the highest-numbered
+   * shown bill, else null. Only a read for opening the screen; nothing writes to it or sends to it
+   * in its stead.
    */
   openingBillId: string | null;
   /** What the party's bills, and those of every party merged into it, still owe. */
@@ -432,10 +435,14 @@ async function readTodayTables(tx: Transaction): Promise<Map<string, TableToday>
   );
 }
 /** {@link TableParty.openingBillId}; `bills` come in number order, unnumbered last. */
-function openingBillOf(bills: readonly FamilyBill[]): string | null {
+function openingBillOf(
+  bills: readonly FamilyBill[],
+  closedOwing: ReadonlyMap<string, number>,
+): string | null {
   const shown = bills.filter((bill) => bill.status !== "abandoned" && !bill.leftUnpaid);
   const owing = shown.find((bill) => bill.status === "open" || bill.status === "placed");
-  return (owing ?? shown.at(-1))?.workingOrderId ?? null;
+  const closed = shown.find((bill) => closedOwing.has(bill.workingOrderId));
+  return (owing ?? closed ?? shown.at(-1))?.workingOrderId ?? null;
 }
 /**
  * Each table a party holds, with the party, and what else was read of each party,
@@ -466,12 +473,18 @@ async function readSeatedParties(
   const partyIds = [...new Set(members.map((member) => member.partyId))];
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
-  const open = [...bills.values()].flat().filter((bill) => bill.status === "open");
+  const all = [...bills.values()].flat();
+  const open = all.filter((bill) => bill.status === "open");
   const owed = new Map(
     (await withReopenedMoney(tx, open, new Set(open.map((bill) => bill.workingOrderId)))).map(
       (bill) => [bill.workingOrderId, bill.outstanding],
     ),
   );
+  const closedOwing = await closedBillsOwing(
+    tx,
+    all.filter((bill) => bill.status === "settled" && !bill.deferred).map((b) => b.workingOrderId),
+  );
+  for (const [billId, cents] of closedOwing) owed.set(billId, centsToDecimal(cents));
   const unsentDrafts = await readUnsentDrafts(tx, partyIds, bills);
   const reminders = await readReleaseReminders(tx, partyIds, { includeNaturalDue: true });
   const notes = await VENUE_SERVICE.readKitchenNotes(
@@ -509,7 +522,7 @@ async function readSeatedParties(
       state: member.state,
       name: member.name,
       displayName: partyDisplayName(member.name, labels.get(member.partyId)!),
-      openingBillId: openingBillOf(own),
+      openingBillId: openingBillOf(own, closedOwing),
       outstanding: toScale(
         sumDecimals(
           own

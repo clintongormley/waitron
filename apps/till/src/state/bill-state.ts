@@ -103,6 +103,13 @@ export function settledOwes(
   );
 }
 
+/** {@link settledOwes}, not closed as a deferred payment, which the customer pays outside Waitron. */
+export function closedToPay(
+  bill: Pick<PartyBill, "status" | "outstanding" | "leftUnpaid" | "deferred">,
+): boolean {
+  return settledOwes(bill) && !bill.deferred;
+}
+
 /** A closed bill Pay can take money on, once its balance shows no refund waiting. Where that read
  * failed, the box refuses the payment itself. A card still waiting does not stop it: staff may
  * choose another way to pay from Pay. */
@@ -113,8 +120,7 @@ export function closedOwes(
 ): boolean {
   return (
     bill !== undefined &&
-    settledOwes(bill) &&
-    !bill.deferred &&
+    closedToPay(bill) &&
     (balance === null ? balanceFailed || !readsBalance(bill) : !refundWaits(balance))
   );
 }
@@ -131,24 +137,25 @@ export function wholeOverpaidOf(bill: Pick<PartyBill, "overpaid" | "wholeOverpai
 }
 
 /** The bill Finish table's refusal names: an open or placed one owing money or waiting for a card
- * first, then one paid over its total, closed or not, then an open bill
- * (or {@link awaitsReceipt}) with nothing left to pay: Finish does not wait for one with no dish
- * (`billOwes`, apps/server/src/party-close.ts); within each, a bill other than `shownId` first, as
- * the bill on screen is charged below. */
+ * first, then one paid over its total, closed or not, then a closed one {@link closedToPay}, then an
+ * open bill (or {@link awaitsReceipt}) with nothing left to pay: Finish does not wait for one with
+ * no dish (`billOwes`, apps/server/src/party-close.ts); within each, a bill other than `shownId`
+ * first, as the bill on screen is charged below. */
 export function finishBlocker(
   bills: readonly PartyBill[],
   shownId: string | undefined,
 ): PartyBill | undefined {
   const unpaid = bills.filter(
-    (bill) => !bill.leftUnpaid && (owing(bill) || overpaidOf(bill) !== null),
+    (bill) => !bill.leftUnpaid && (owing(bill) || overpaidOf(bill) !== null || closedToPay(bill)),
   );
   const nothingToPay = (bill: PartyBill) =>
     awaitsReceipt(bill.status, bill.invoiceNumber) &&
     isZeroDecimal(decimal(bill.outstanding)) &&
     reservedOf(bill) === null;
   for (const tier of [
-    unpaid.filter((bill) => overpaidOf(bill) === null && !nothingToPay(bill)),
+    unpaid.filter((bill) => owing(bill) && overpaidOf(bill) === null && !nothingToPay(bill)),
     unpaid.filter((bill) => overpaidOf(bill) !== null),
+    unpaid.filter(closedToPay),
     unpaid.filter(nothingToPay),
   ]) {
     const found = tier.find((bill) => bill.workingOrderId !== shownId) ?? tier[0];
@@ -208,17 +215,21 @@ export function printBillOffered(
 }
 
 /**
- * An open or placed bill the table cannot finish without paying, or giving back or keeping what
- * it was paid over its total, as near the server's `billOwes` as the wire allows: the bills read
- * sends no line count, so an open bill whose lines total zero reads as not owing, and the server's
- * refusal of Finish table handles it.
+ * A bill the table cannot finish without paying, or, open or placed, giving back or keeping what
+ * it was paid over its total. A closed one counts by {@link closedToPay}; the others as near the
+ * server's `billOwes` as the wire allows: the bills read sends no line count, so an open bill whose
+ * lines total zero reads as not owing, and the server's refusal of Finish table handles it.
  */
 export function stillToPay(
-  bill: Pick<PartyBill, "status" | "outstanding" | "leftUnpaid" | "overpaid" | "invoiceNumber">,
+  bill: Pick<
+    PartyBill,
+    "status" | "outstanding" | "leftUnpaid" | "overpaid" | "invoiceNumber" | "deferred"
+  >,
 ): boolean {
   return (
     !bill.leftUnpaid &&
-    ((bill.status === "placed" && bill.invoiceNumber !== undefined) ||
+    (closedToPay(bill) ||
+      (bill.status === "placed" && bill.invoiceNumber !== undefined) ||
       (awaitsReceipt(bill.status, bill.invoiceNumber) &&
         (compareDecimal(decimal(bill.outstanding), decimal("0")) !== 0 ||
           overpaidOf(bill) !== null)))

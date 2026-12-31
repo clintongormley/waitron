@@ -9,7 +9,7 @@ import {
   toScale,
 } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
-import { leftToPay, owing, paidInPart, settledOwes, stillOwed } from "./bill-state.js";
+import { closedToPay, leftToPay, owing, paidInPart, stillOwed } from "./bill-state.js";
 import { panelTotal } from "./draft-layout.js";
 import type { OrderLine } from "./working-order.js";
 
@@ -106,8 +106,7 @@ export function footPayAmount(
   );
 }
 
-const counted = (bill: PartyBill) =>
-  (owing(bill) && !bill.leftUnpaid) || (settledOwes(bill) && !bill.deferred);
+const counted = (bill: PartyBill) => (owing(bill) && !bill.leftUnpaid) || closedToPay(bill);
 
 /** `owed` when above zero, else nothing: the floor counts a bill paid over its total at zero. */
 function aboveZero(owed: Decimal): Decimal[] {

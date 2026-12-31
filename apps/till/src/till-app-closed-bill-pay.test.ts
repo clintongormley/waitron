@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import type { PartyBill } from "./api/floor-api.js";
@@ -406,5 +406,93 @@ describe("Pay on a closed table bill that still owes money", () => {
     await flush(el, 6);
     expect(tableOrder(el).orderId).toBe("wo-4");
     expect(foot(el).join()).not.toContain("Pay");
+  });
+});
+
+describe("Paid while another bill of the table is closed and owes money", () => {
+  function startOn(start: "floor" | "menu") {
+    const key = "waitron.orderStart." + JSON.stringify([location.origin, "till-dev"]);
+    localStorage.setItem(key, JSON.stringify({ start }));
+    onTestFinished(() => localStorage.removeItem(key));
+  }
+
+  /** Bill 1 paid in full, with Bill 2, €20.00 in all, closed and owing €5.00. */
+  async function payBill1(over: Partial<PartyBill> = {}) {
+    const bill2 = billOf({
+      workingOrderId: "wo-5",
+      billNumber: 2,
+      status: "settled",
+      total: "20.00",
+      outstanding: "5.00",
+      hasPayments: true,
+      receiptAvailable: true,
+      invoiceNumber: "A/8",
+      ...over,
+    });
+    const owing = refunded("completed");
+    const balances: Record<string, BillBalance> = {
+      "wo-4": owing,
+      "wo-5": { ...owing, workingOrderId: "wo-5", total: "20.00", received: "15.00" },
+    };
+    const bill1 = billOf({ status: "settled", outstanding: "5.00", hasPayments: true });
+    const { el, api } = await openClosed({
+      api: {
+        getPartyBills: vi.fn(async () => [{ ...bill1 }, { ...bill2 }]),
+        getBillBalance: vi.fn(async (id: string) => balances[id]!),
+        getTabLines: vi.fn(async () => ({ lines: [], revision: 1, settled: true })),
+        takeBillPayment: vi.fn(async (id: string) => {
+          (id === "wo-4" ? bill1 : bill2).outstanding = "0.00";
+          const before = balances[id]!;
+          const payment = paymentOf({ id: `pay-${id}`, applied: "5.00", tendered: "5.00" });
+          balances[id] = {
+            ...before,
+            received: before.total,
+            outstanding: "0.00",
+            payments: [...before.payments, payment],
+          };
+          return takenOf(payment, balances[id], {
+            ...invoiceOf(before.total),
+            invoiceType: "F2",
+          });
+        }),
+      },
+    });
+    await openPay(el);
+    await typeCash(el, "5");
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => paid(el)?.next || paid(el)?.backToTable).toBeTruthy();
+    return { el, api };
+  }
+
+  it.each(["floor", "menu"] as const)(
+    "offers it next on a till that starts on the %s, and opens Pay on it",
+    async (start) => {
+      startOn(start);
+      const { el, api } = await payBill1();
+      await expect.poll(() => paid(el)?.next).toBe("Pay Bill 2");
+      expect(text(paid(el)!)).toContain("Bill 2 €5.00");
+      paid(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+      await expect.poll(() => dialog(el)).toBeTruthy();
+      expect(tableOrder(el).orderId).toBe("wo-5");
+      await flush(el);
+      await typeCash(el, "5");
+      await takeBillPaymentFromDialog(el);
+      await expect
+        .poll(() => vi.mocked(api.takeBillPayment).mock.calls.map(([id]) => id))
+        .toEqual(["wo-4", "wo-5"]);
+      const last = start === "floor" ? "Back to 4" : "New sale";
+      await expect.poll(() => paid(el)?.next || paid(el)?.backToTable).toBe(last);
+    },
+  );
+
+  it.each<[string, Partial<PartyBill>]>([
+    ["closed as a deferred payment", { deferred: true }],
+    ["left unpaid", { leftUnpaid: true }],
+  ])("does not offer one %s", async (_, over) => {
+    startOn("floor");
+    const { el } = await payBill1(over);
+    await flush(el, 6);
+    expect(text(paid(el)!)).not.toContain("Bill 2");
+    expect(paid(el)!.next || paid(el)!.backToTable).toBe("Back to 4");
   });
 });

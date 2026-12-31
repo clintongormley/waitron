@@ -454,6 +454,26 @@ export async function closedBillMoney(
   );
 }
 
+/** What each of these closed bills owes, in cents, leaving out those that owe nothing. Name no
+ * deferred bill: {@link closedBillMoney} also allows for a deferred payment, this does not. */
+export async function closedBillsOwing(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<Map<string, number>> {
+  if (billIds.length === 0) return new Map();
+  const { rows } = await tx.execute<{ bill: string; owed: number }>(
+    sql`select s.working_order_id as bill,
+        ${owedCentsSql(sql`s.id`, sql`s.working_order_id`)} as owed
+      from sales s where s.working_order_id in (${sql.join(
+        billIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})`,
+  );
+  return new Map(
+    rows.map((row) => [row.bill, Number(row.owed)] as const).filter(([, owed]) => owed > 0),
+  );
+}
+
 // The exceptions accept the risk that the old box paid after its last copy.
 // An outright refusal can leave no provider status and settles only the send it
 // answered. A recorded full return still blocks. Cancelled collections use canRetryCollection.
