@@ -212,6 +212,7 @@ export const catalanAppearance = {
   "appearance.against.warning": "Color d’avís",
   "appearance.against.google-button-line": "Vora del botó de Google",
   "appearance.against.highlight": "Ressaltat de la cerca",
+  "appearance.against.suggestion-fill": "Fons dels suggeriments",
   "appearance.against.table-calm": "Taules del plànol",
   "appearance.against.table-calm-edge": "Vora de les targetes de taula",
   "appearance.against.badge-neutral-tint": "Etiquetes grises com No disponible",
