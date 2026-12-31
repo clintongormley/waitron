@@ -517,6 +517,26 @@ export async function saveLayout(
   const saved = await writeSave(tx, at, checked, now, removals);
   if (shared) await bumpLayoutRevisions(tx, checked.departmentId, at.zoneId, now, at.setId);
   await firstSaveReset(tx, removals, at.zoneId, now);
+  // The first reset creates its own tables. Only reserve names still free after it runs.
+  const tables = checked.tables;
+  if (tables.some((table) => table.id === undefined)) {
+    const { zoneId } = at;
+    const live = await tx
+      .select({ label: diningTables.label, shortName: diningTables.shortName })
+      .from(diningTables)
+      .where(eq(diningTables.zoneId, zoneId));
+    const labels = new Set(live.map((row) => row.label));
+    const names = new Set(live.map((row) => shortNameKey(row.shortName ?? row.label)));
+    const working = tables.flatMap((table) => {
+      if (table.id !== undefined || table.partKeys.length > 0) return [];
+      const label = table.label.trim();
+      if (labels.has(label) || names.has(shortNameKey(table.shortName ?? label))) return [];
+      return [
+        { zoneId, label, planTableId: saved.ids[table.key]!, ...shortNameColumns(table.shortName) },
+      ];
+    });
+    await insertInChunks(tx, diningTables, working);
+  }
   const answer: SavedLayout = { revision: saved.revision, ids: saved.ids };
   const layouts = [];
   for (const { ref, before, window } of warningLayouts) {
@@ -605,25 +625,7 @@ async function writeSave(
       created.push({ id, zoneId, label: table.label.trim(), ...masterColumns(table) });
     }
   }
-  if (created.length > 0) {
-    await tx.insert(floorPlanTables).values(created);
-    // Other zones were checked on save. Today's names here can still differ until reset.
-    const live = await tx
-      .select({ label: diningTables.label, shortName: diningTables.shortName })
-      .from(diningTables)
-      .where(eq(diningTables.zoneId, zoneId));
-    const labels = new Set(live.map((row) => row.label));
-    const names = new Set(live.map((row) => shortNameKey(row.shortName ?? row.label)));
-    const working = tables.flatMap((table) => {
-      if (table.id !== undefined || table.partKeys.length > 0) return [];
-      const label = table.label.trim();
-      if (labels.has(label) || names.has(shortNameKey(table.shortName ?? label))) return [];
-      return [
-        { zoneId, label, planTableId: ids.get(table.key)!, ...shortNameColumns(table.shortName) },
-      ];
-    });
-    await insertInChunks(tx, diningTables, working);
-  }
+  if (created.length > 0) await tx.insert(floorPlanTables).values(created);
   for (const table of tables) {
     if (table.id === undefined) continue;
     const next = { label: table.label.trim(), ...masterColumns(table) };
