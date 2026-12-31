@@ -1,4 +1,3 @@
-import { managementOriginFor } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
@@ -34,7 +33,6 @@ export interface ContentSuggestionsApiDeps {
     Partial<Pick<CloudConnection, "translation">>;
   cloudOrigin?: string;
   context: TranslationContext;
-  managementOrigin: string;
   isPrimary: () => boolean;
   wake: () => void;
 }
@@ -106,8 +104,6 @@ export function mountContentSuggestionsApi(
     }),
     (c) =>
       run(c, log, async () => {
-        if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
-          return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
         const sessionId = requireManagementSession(c);
         const body = await readRawJsonBody<unknown>(c);
         if (!body || typeof body !== "object" || Array.isArray(body) || Object.keys(body).length)

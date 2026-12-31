@@ -1,4 +1,3 @@
-import { managementOriginFor } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import type { Transaction } from "@waitron/db";
 import type { PersonAuthority } from "@waitron/identity";
@@ -145,7 +144,6 @@ export function mountContentTranslationsApi(
   gated: GatedWork,
   log: Logger,
   context: TranslationContext,
-  managementOrigin?: string,
 ): void {
   const path = "/management-api/content-translations";
   app.get(`${path}/cells`, (c) =>
@@ -184,11 +182,6 @@ export function mountContentTranslationsApi(
   app.put(path, (c) =>
     run(c, log, async () => {
       const session = requireManagementSession(c);
-      if (
-        c.req.header("origin") !==
-        managementOriginFor(c, managementOrigin ?? new URL(c.req.url).origin)
-      )
-        return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
       const input = await body(c);
       return c.json(
         await gated(c, session, (tx, _personId, authority) => {

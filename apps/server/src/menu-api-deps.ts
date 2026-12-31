@@ -19,7 +19,6 @@ export interface MenuApiDeps {
   /** The start clock gate the till routes read (`startClockGateHolds`); `takeawayVatDay` refuses
    * `clock.unconfirmed` while it holds. */
   clockUnconfirmed: () => boolean;
-  managementOrigin?: string;
   /** The content languages the venue must keep; none when absent. */
   contentLanguageRules?: ContentLanguageRules;
   contentLanguageNote?: RequiredContentLanguageNote | null;
