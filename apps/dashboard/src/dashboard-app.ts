@@ -3132,7 +3132,13 @@ export class DashboardApp extends LitElement {
               this.#sessionPermissions.includes("venue.configure")),
         ),
         ...DASHBOARD_MODULES.filter((c) => this.#enabledModules.includes(c.module)).flatMap(
-          (c) => c.searchDestinations ?? [],
+          (c) =>
+            c.searchDestinations?.filter(
+              (item) =>
+                item.kind !== "setting" ||
+                !item.requiresGuestBooking ||
+                this.#moduleContexts.get("bookings")?.guestBooking,
+            ) ?? [],
         ),
       ],
       calendarViews: this.#calendarViews(this.#enabledModules),

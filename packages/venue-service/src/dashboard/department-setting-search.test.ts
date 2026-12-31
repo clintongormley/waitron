@@ -151,3 +151,13 @@ it("opens Pay before sending once per table department instead of offering zone 
     ),
   ).toBe(false);
 });
+it("limits online booking search to active departments with table service", async () => {
+  const { ctx } = context();
+  expect(await resolve("opens", { ...ctx, guestBooking: true })).toEqual([
+    {
+      id: "room / west",
+      label: "Restaurant",
+      path: "/venue-operations/department/room%20%2F%20west/view/online-booking",
+    },
+  ]);
+});

@@ -175,6 +175,7 @@ export interface DashboardSettingCandidate {
 }
 
 export interface DashboardSettingSearchDestination {
+  requiresGuestBooking?: boolean;
   kind: "setting";
   id: string;
   screen: string;

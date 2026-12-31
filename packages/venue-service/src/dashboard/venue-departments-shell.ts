@@ -44,6 +44,7 @@ type View =
   | "service"
   | "tables"
   | "phone"
+  | "online-booking"
   | "transfers"
   | "periods"
   | "floor-plans"

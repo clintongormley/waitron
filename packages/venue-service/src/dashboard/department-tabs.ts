@@ -7,6 +7,7 @@ export type DepartmentTab =
   | "service"
   | "tables"
   | "phone"
+  | "online-booking"
   | "periods"
   | "floor-plans"
   | "receipt"
@@ -16,6 +17,7 @@ export function offeredDepartmentTabs(
   departmentId: string,
   receipts = false,
   phone = false,
+  guestBooking = false,
 ): DepartmentTab[] {
   const zones = model?.zones.filter(
     (zone) => zone.departmentId === departmentId && zone.active !== false,
@@ -27,6 +29,7 @@ export function offeredDepartmentTabs(
     "details",
     ...(tables ? (["tables"] as const) : []),
     ...(tables && phone && model?.phoneByDepartment?.[departmentId] ? (["phone"] as const) : []),
+    ...(tables && guestBooking ? (["online-booking"] as const) : []),
     ...(counters ? (["service"] as const) : []),
     ...(counters && collection.available ? (["collection"] as const) : []),
     "periods",
