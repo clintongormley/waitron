@@ -271,7 +271,7 @@ export async function removeMember(
 }
 
 /** A member named by the list holding it. */
-export interface MemberAt {
+interface MemberAt {
   listId: string;
   memberId: string;
 }

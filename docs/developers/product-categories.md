@@ -101,8 +101,9 @@ with the `menu.manage` permission.
 
 A malformed id gives `shared.invalid_id` (400). A malformed product list gives
 `management.request_invalid` (400) with the field name. An unknown list or a member missing
-from that list gives `menu_section.not_found` (404). Removing an owned section through the
-member route gives `menu_section.wrong_role` (409). To delete that section, leave it out
+from that list gives `menu_section.not_found` (404). Unknown or repeated product ids give
+`menu_section.membership_invalid` (400). Adding products to a Device Home Page or removing
+an owned section through the member route gives `menu_section.wrong_role` (409). To delete that section, leave it out
 when you save the structure.
 
 ### Menu structure, prices and publication
@@ -302,6 +303,7 @@ missing name. The draft represents a saved missing tile as `{ kind: "missing" }`
 must still be on this page. If another Save removed it, the request answers
 `menu_section.not_found` (400) and the screen names the removed shortcut.
 
+A new shortcut pointing to a Device Home Page gives `menu_section.wrong_role` (400).
 A newly chosen target that was deleted comes back in `dropped`. Other new targets must be
 top-level products or sections reached by the working menu. A member id held by another list or
 repeated in the draft answers `menu_section.membership_invalid` (400). A repeated live target

@@ -18,8 +18,6 @@ export function nullOrUuid(value: unknown, field: string): string | null {
     throw new AppError("management.request_invalid", { field });
   return value;
 }
-/** A section's, a menu's or an include folder's presentation body, shape only: the menu
- * function each route hands it to checks the values. */
 export function sectionInput(body: Record<string, unknown>, creating: true): SectionInput;
 export function sectionInput(body: Record<string, unknown>, creating: false): SectionPatch;
 export function sectionInput(body: Record<string, unknown>, creating: boolean): SectionPatch {

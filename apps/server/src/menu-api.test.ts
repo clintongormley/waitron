@@ -6019,6 +6019,23 @@ describe("mountMenuApi — section members", () => {
     });
   });
 
+  it("refuses to remove an owned section as a dish", async () => {
+    const app = mountApp();
+    const menu = await createMenuVia(app, "Lunch");
+    const row = ownedRow("Drinks");
+    await saveRows(app, menu, [row]);
+    const root = await menuRootVia(app, menu);
+    const response = await send(
+      app,
+      "DELETE",
+      `/management-api/sections/${root}/members/${row.id}`,
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "menu_section.wrong_role", params: { sectionId: row.sectionId } },
+    });
+  });
+
   it("requires a management session and refuses staff on both section routes", async () => {
     const app = mountApp();
     const menuId = await createMenuVia(app, "Gate");
@@ -6092,6 +6109,18 @@ describe("mountMenuApi — Device Home Page", () => {
       homeSectionId: m.homeSectionId,
       shortcuts: [],
       order: "home_first",
+    });
+  });
+
+  it("refuses a shortcut pointing at the Device Home Page itself", async () => {
+    const app = mountApp();
+    const m = await menuWithTargets(app);
+    const ref = { kind: "section", sectionId: m.homeSectionId };
+    const response = await send(app, "PUT", homeOf(m.menuId), {
+      body: { order: "menu_first", shortcuts: [{ memberId: crypto.randomUUID(), ref }] },
+    });
+    expect(await json(response, 400)).toMatchObject({
+      error: { code: "menu_section.wrong_role", params: { field: "shortcuts.0.ref" } },
     });
   });
 
