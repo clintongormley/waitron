@@ -800,7 +800,7 @@ it.each([150000, 170000])(
       const body = await result.text();
       expect(body).not.toMatch(/150000|170000|amountCents/);
       expect(JSON.parse(body)).toMatchObject({
-        error: { code: "contract.pay_change", params: {} },
+        error: { code: "contract.pay_change", params: { startsOn: next.startsOn } },
       });
       expect(await read()).toMatchObject({
         revision: 1,
@@ -818,7 +818,7 @@ it("does not lose pay when a future contract is sent back as new without pay acc
   expect(await limited.refused(1, [draft])).toEqual({
     status: 409,
     code: "contract.pay_change",
-    params: {},
+    params: { startsOn: first.startsOn },
   });
   expect(await read()).toMatchObject({ revision: 1, contracts: [{ terms: [{ pay: salary }] }] });
 });
