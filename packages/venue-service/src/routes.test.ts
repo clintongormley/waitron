@@ -907,6 +907,21 @@ describe("whole service settings saves", () => {
     },
   );
 
+  it("refuses phone settings that are not on or off, for a department and for its zones", async () => {
+    const fx = await settingsFixture();
+    const zone = { id: fx.zoneId, name: "Garden", ...zoneSettings };
+    for (const [field, patch] of [
+      ["phonePayment", { phonePayment: "yes" }],
+      ["phoneOrders", { phoneOrders: "yes" }],
+      ["phonePayment", { zones: [{ ...zone, phonePayment: "yes" }] }],
+      ["approveEveryOrder", { zones: [{ ...zone, approveEveryOrder: "yes" }] }],
+    ] as const) {
+      const body = { ...departmentSettings, ...patch };
+      const result = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, body);
+      expect(await result.json()).toMatchObject({ error: { params: { field } } });
+    }
+  });
+
   it("saves the department warning timings independently and keeps Off on a later edit", async () => {
     const fx = await settingsFixture();
     const timings = async (patch: Record<string, unknown>) => {

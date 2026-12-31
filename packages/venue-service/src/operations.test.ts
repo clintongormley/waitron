@@ -2459,6 +2459,18 @@ describe("zone offers from the published menus", () => {
     });
   });
 
+  it("also offers a requested dish's product from the zone's other menu when asked", async () => {
+    const { menuId, burger, burgerOffer, diningZone } = await seedTwoMenuVenue();
+    await scoped(async (tx) => {
+      const { id } = await addProductToMenu(tx, { menuId, productId: burger });
+      await publish(tx, menuId);
+      const read = (includeProductMatches: boolean) =>
+        listZoneOffers(tx, diningZone, { menuItemIds: [burgerOffer], includeProductMatches });
+      expect((await read(false)).offers.map((offer) => offer.id)).toEqual([burgerOffer]);
+      expect((await read(true)).offers.map((offer) => offer.id)).toEqual([id, burgerOffer]);
+    });
+  });
+
   it("records the version each line's offer was served from, and refuses an offer the snapshot lacks", async () => {
     const venue = await seedTwoMenuVenue();
     await scoped(async (tx) => {
