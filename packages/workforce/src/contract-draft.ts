@@ -13,7 +13,16 @@ export type DraftTerms = Dated & {
   profileId: string | null;
   differences: RuleDifferences;
 };
+export interface BeforeWaitron {
+  countFrom: string | null;
+  workedMinutes: number | null;
+  holidayDays: number | null;
+  owedMinutes: number | null;
+  owedBy: string | null;
+}
+
 export interface ContractDraft {
+  beforeWaitron?: BeforeWaitron;
   id: string | null;
   startDate: string;
   endDate: string | null;

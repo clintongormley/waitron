@@ -1272,3 +1272,61 @@ describe("limits beside pay", () => {
     expect(await readPaid()).toEqual(before);
   });
 });
+
+it("keeps zero apart from blank in Before Waitron and records only changed figures", async () => {
+  const { read, save, refused } = await manager();
+  const beforeWaitron = {
+    countFrom: "2026-11-15",
+    workedMinutes: 0,
+    holidayDays: null,
+    owedMinutes: 95,
+    owedBy: "2027-02-28",
+  };
+  expect((await save(0, [{ ...contract("2026-01-01"), beforeWaitron }])).status).toBe(200);
+  const first = await read();
+  expect(first.contracts[0]).toMatchObject({ beforeWaitron });
+  expect((await save(first.revision, first.contracts)).status).toBe(200);
+  const changed = [{ ...first.contracts[0], beforeWaitron: { ...beforeWaitron, holidayDays: 0 } }];
+  expect(await refused(first.revision, changed)).toMatchObject({ code: "contract.changed" });
+  expect((await save((await read()).revision, changed)).status).toBe(200);
+  expect((await read()).contracts[0]).toMatchObject(changed[0]!);
+  expect(await suite.db.all(sql`select holiday_days from before_waitron order by rowid`)).toEqual([
+    { holiday_days: null },
+    { holiday_days: 0 },
+  ]);
+});
+
+it.each([
+  ["countFrom", "2025-12-31"],
+  ["countFrom", "2026-12-31"],
+  ["workedMinutes", 8785 * 60],
+  ["workedMinutes", 61],
+  ["holidayDays", 366],
+  ["owedMinutes", -1],
+  ["owedBy", null],
+  ["owedBy", "2027-02-29"],
+] as const)("refuses Before Waitron %s of %s at its field", async (field, value) => {
+  const { save } = await manager();
+  const beforeWaitron = {
+    countFrom: "2026-11-01",
+    workedMinutes: null,
+    holidayDays: null,
+    owedMinutes: 45,
+    owedBy: "2027-02-28",
+    [field]: value,
+  };
+  const answer = await save(0, [{ ...contract("2026-01-01"), beforeWaitron }]);
+  expect(answer.status).toBe(400);
+  expect(await answer.json()).toMatchObject({
+    error: { code: "contract.invalid", params: { field } },
+  });
+});
+
+it("accepts just time off when counting starts on 1 January", async () => {
+  const { save, read } = await manager();
+  const beforeWaitron = { countFrom: "2026-01-01", owedMinutes: 45, owedBy: "2026-04-30" };
+  expect((await save(0, [{ ...contract("2025-08-01"), beforeWaitron }])).status).toBe(200);
+  expect((await read()).contracts[0]).toMatchObject({
+    beforeWaitron: { ...beforeWaitron, workedMinutes: null, holidayDays: null },
+  });
+});
