@@ -1,3 +1,4 @@
+import { stalledBox } from "../test/stalled-read.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1212,6 +1213,31 @@ describe("a table's sent dish cancels in a step sheet", () => {
         .shadowRoot!.querySelector("[data-reason][current]")
         ?.getAttribute("data-reason"),
     ).toBe(previewAdjustment.mock.calls[0]![1].reasonId);
+    expect(cancelItem).not.toHaveBeenCalled();
+  });
+
+  it("releases Back after a silent box during the cancellation preview", async () => {
+    const box = stalledBox();
+    const cancelItem = vi.fn();
+    const el = await tableWithSentWine({
+      previewAdjustment: vi.fn(box.api.previewAdjustment.bind(box.api)),
+      cancelItem,
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    pastEarlyPress();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      cancelSheet(el)!.shadowRoot!.querySelector<HTMLElement>("[data-reason]")!.click();
+      await vi.advanceTimersByTimeAsync(25_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(box.aborted()).toBe(true);
+    await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+    await expect
+      .poll(() => cancelSheet(el)!.shadowRoot!.querySelector("[data-answer]"))
+      .not.toBeNull();
     expect(cancelItem).not.toHaveBeenCalled();
   });
 

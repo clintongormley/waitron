@@ -1,3 +1,4 @@
+import { stalledBox } from "../test/stalled-read.js";
 import { discardUnsavedLeave } from "../test/bill-pay-app.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
@@ -3011,6 +3012,22 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
     describe("a lost reply", () => {
       const lost = () => new TypeError("Failed to fetch");
+
+      it("follows a completed split after a silent box without sending twice", async () => {
+        const box = stalledBox();
+        fakeTimers();
+        const splitTable = vi.fn(box.api.splitTable.bind(box.api));
+        const { el } = await requestOut("wo-4", { splitTable });
+        api.getTablesState!.mockResolvedValue(oneTableFloor());
+        api.getPartyBills!.mockResolvedValue([partyBill("b2", 2, "20.00")]);
+        await vi.advanceTimersByTimeAsync(25_000);
+        await flush(el, 8);
+        expect(box.aborted()).toBe(true);
+        expect(tableOrder(el)!.orderId).toBe("b2");
+        expect(panelOpen(el)).toBe(false);
+        expect(banner(el)).toBeNull();
+        expect(splitTable).toHaveBeenCalledTimes(1);
+      });
 
       it("the re-read shows the table gone: no message, no panel, and the split is followed", async () => {
         const { el, refuse } = await requestOut("wo-4");
