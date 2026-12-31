@@ -28,7 +28,7 @@ This is research, not legal advice. The limits are at the end.
 
 On 13 November T17 was added for the tax adviser, a second point of judgement. The figures above
 were counted and estimated before it. On 25 November P11 was added for the privacy specialist, also
-after those figures.
+after those figures. On 31 December P12 to P14 were added for the privacy specialist.
 
 So about 4 to 7 hours rather than about 25. At the tax adviser's €300 an hour that is €1,200 to
 €2,100 rather than about €7,500. The hours are our estimate, and the other two advisers' rates are
@@ -429,6 +429,10 @@ tell customers which allergens a dish contains.
 - **P10. Collecting a customer's details for an invoice.** Staff show or say a short notice before taking
   the details, and the full notice is a sign or a link they can reach at once (LOPDGDD article 11). The
   email comes too late to be the first notice. Is this wording right?
+
+  > **Protección de datos.** *[Razón social]* usa tu nombre, NIF y domicilio para emitir tu factura.
+  > Derechos y más información: *[dirección de la página]*.
+
 - **P11. The new exemption from the record of processing** (added 2026-11-25). Parliament passed a new
   GDPR article 30(5) on 24 November; the Council has still to adopt it. Under it an organisation with
   fewer than 1,000 people records only a use of data likely to be high risk within article 35, or a core
@@ -445,9 +449,17 @@ tell customers which allergens a dish contains.
     data, needing a data protection officer and a record of that processing? We think the notes are
     incidental to hosting a till, but the working party's guidance on data protection officers (WP243,
     page 9) adds up a processor's customers. Needed before Cloud's first customer.
-
-  > **Protección de datos.** *[Razón social]* usa tu nombre, NIF y domicilio para emitir tu factura.
-  > Derechos y más información: *[dirección de la página]*.
+- **P12. A guest who books online and tells us an allergy** (added 2026-12-31, with P13 and P14; the
+  owner chose to build on our guesses and ask afterwards). The booking page asks "Any allergies?",
+  answered No or Yes; Yes shows the allergens to choose from. There is no tick, and the restaurant's
+  privacy notice is linked below. We think choosing Yes and the allergens there is the explicit consent
+  of article 9(2)(a). Is it?
+- **P13. A guest who tells staff an allergy when booking**, by phone or in person. Staff type it without
+  saying anything first. We think the guest telling us so that we can use it is enough. Must staff say
+  something before typing it, as P2's short explanation supposes?
+- **P14. A restaurant with no privacy page.** Its booking page does not ask for allergies; the guest can
+  still leave a note and a phone number. Is leaving out the allergy question enough, and could it ask
+  with the notice given another way?
 
 ## How a venue gives the tax office access
 
