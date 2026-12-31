@@ -1,3 +1,4 @@
+import { BalanceWindow } from "./hours-correct.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { pageToast } from "../widgets/page-toast.js";
 import { PayrollWindow } from "./hours-payroll.js";
@@ -65,7 +66,7 @@ export class HoursTabs {
       this.host.requestUpdate();
     }
   }
-  #payroll?: PayrollWindow;
+  #payroll?: PayrollWindow | BalanceWindow;
   #person?: PersonHoursTotals;
   #personKey = "";
   #choice: { busy: boolean; saved?: boolean; error?: string } = { busy: false };
@@ -219,7 +220,7 @@ export class HoursTabs {
       const focused = this.host.shadowRoot?.activeElement;
       const job = focused?.getAttribute("data-add-payroll");
       this.#person = data;
-      this.#payroll?.refresh(data);
+      if (this.#payroll instanceof PayrollWindow) this.#payroll.refresh(data);
       this.host.requestUpdate();
       if (job)
         void this.host.updateComplete.then(() => {
@@ -309,6 +310,33 @@ export class HoursTabs {
                 void this.#save(id!, employmentId, "keep", () =>
                   this.#api!.keepAsTimeOff(id!, { employmentId, months }),
                 ),
+              correct: (run, opener, holidays) => {
+                this.#choice = { busy: false };
+                const editor = new BalanceWindow(
+                  this.host,
+                  run,
+                  holidays,
+                  opener,
+                  () => {
+                    if (this.#payroll !== editor) return;
+                    editor.dispose();
+                    this.#payroll = undefined;
+                    this.#choice = { busy: false };
+                    this.host.requestUpdate();
+                    opener.focus();
+                  },
+                  (body) =>
+                    void this.#save(
+                      id!,
+                      body.employmentId,
+                      "add",
+                      () => this.#api!.correctBalance(id!, body),
+                      opener,
+                    ),
+                );
+                this.#payroll = editor;
+                this.host.requestUpdate();
+              },
               add: (run, opener, answersQuestion) => {
                 this.#choice = { busy: false };
                 const payroll = new PayrollWindow(

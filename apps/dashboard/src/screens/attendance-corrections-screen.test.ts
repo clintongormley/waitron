@@ -91,6 +91,7 @@ async function mount(
     carriedDays?: number;
     unknownYear?: number;
     daysOnly?: boolean;
+    edits?: unknown[];
     owedMinutes?: number;
     removed?: string[];
     splitPayment?: boolean;
@@ -130,6 +131,10 @@ async function mount(
         return new Response(null, { status: 204 });
       }
       if (init.method === "POST") {
+        if (options.edits && path === "/management-api/attendance/totals/worker/corrections") {
+          options.edits.push(JSON.parse(init.body as string));
+          return new Response(null, { status: 204 });
+        }
         if (
           options.keep &&
           path ===
@@ -222,6 +227,7 @@ async function mount(
                 : undefined,
               ending: options.ending ?? null,
               owed: {
+                makeUp: [],
                 forPayroll: {
                   startMinutes: options.daysOnly
                     ? 0
@@ -1894,4 +1900,107 @@ it("keeps adjacent payroll Remove buttons apart on a phone", async () => {
   await expect
     .poll(() => removed)
     .toEqual(["/management-api/attendance/totals/worker/payroll/first"]);
+});
+
+async function openBalance(options: Parameters<typeof mount>[0], side = "time") {
+  openWorkerTotals();
+  const edits: unknown[] = [];
+  const { root } = await mount({
+    ...options,
+    edits,
+    keep: { separate: true, payroll: true, reduced: false, requests: [] },
+  });
+  const action = () => root.querySelector<HTMLElement>(`[data-correct="${side}"]`);
+  await expect.poll(action).toBeTruthy();
+  action()!.click();
+  const dialog = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal[data-balance]");
+  await expect.poll(dialog).toBeTruthy();
+  const panel = dialog()!;
+  const change = (field: Element, value: string) =>
+    field.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  const save = () => panel.querySelector<HTMLElement>("wt-button[variant=primary]")!.click();
+  return { edits, panel, change, save, dialog };
+}
+
+it("shows the increase but saves the new total with a date and a required reason", async () => {
+  const { edits, panel, change, save, dialog } = await openBalance({ owedMinutes: 540 });
+  expect(panel.heading).toBe("Correct time off owed");
+  expect(panel.querySelector("wt-input[type=date]")).toBeNull();
+  change(panel.querySelector("wt-number-stepper")!, "12");
+  await expect.poll(() => panel.textContent).toContain("+3 h");
+  change(panel.querySelector("wt-input[type=date]")!, "2027-04-30");
+  save();
+  const reason = () =>
+    panel.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[data-reason]")!;
+  await expect.poll(() => reason().error).toBeTruthy();
+  expect(edits).toHaveLength(0);
+  change(reason(), "August stock count");
+  await expect
+    .poll(
+      () =>
+        panel.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[variant=primary]")!
+          .disabled,
+    )
+    .toBe(false);
+  save();
+  await expect.poll(dialog).toBeNull();
+  expect(edits).toEqual([
+    {
+      employmentId: "job",
+      seen: { totalMinutes: 540, holidaysLeft: 5 },
+      reason: "August stock count",
+      corrections: [{ id: expect.any(String), side: "time_off", to: 720, takeBy: "2027-04-30" }],
+    },
+  ]);
+});
+
+it("clears hours to make up without a date", async () => {
+  const { edits, panel, change, save } = await openBalance({ owedMinutes: -360 });
+  expect(panel.heading).toBe("Correct hours to make up");
+  change(panel.querySelector("wt-number-stepper")!, "0");
+  change(panel.querySelector("wt-input[data-reason]")!, "Shift recorded twice");
+  await expect.poll(() => panel.textContent).toContain("6 h");
+  expect(panel.querySelector("wt-input[type=date]")).toBeNull();
+  save();
+  await expect.poll(() => edits[0]).toMatchObject({ corrections: [{ side: "make_up", to: 0 }] });
+});
+
+it("corrects carried and current holidays together for a leaver", async () => {
+  const { edits, panel, change, save } = await openBalance(
+    { carriedDays: 3, ending: "2026-10-10" },
+    "holidays",
+  );
+  const fields = panel.querySelectorAll("wt-number-stepper");
+  expect(Array.from(fields, (field) => [field.label, field.value])).toEqual([
+    ["From 2025", "3"],
+    ["For 2026", "30"],
+  ]);
+  change(fields[0]!, "0");
+  change(fields[1]!, "35");
+  change(panel.querySelector("wt-input[data-reason]")!, "Reconciled leave");
+  await expect.poll(() => panel.textContent).toContain("+5 days");
+  save();
+  await expect
+    .poll(() => edits[0])
+    .toMatchObject({
+      corrections: [
+        { side: "holidays", holidayYear: 2025, to: 0 },
+        { side: "holidays", holidayYear: 2026, to: 35 },
+      ],
+    });
+});
+
+it("leaves an unknown previous year empty and sends only the year confirmed", async () => {
+  const { edits, panel, change, save } = await openBalance({ unknownYear: 2025 }, "holidays");
+  const fields = panel.querySelectorAll("wt-number-stepper");
+  expect(Array.from(fields, (field) => field.value)).toEqual(["", "5"]);
+  change(fields[0]!, "0");
+  change(panel.querySelector("wt-input[data-reason]")!, "All taken");
+  await panel.updateComplete;
+  await new Promise(requestAnimationFrame);
+  save();
+  await expect
+    .poll(() => edits[0])
+    .toMatchObject({ corrections: [{ side: "holidays", holidayYear: 2025, to: 0 }] });
 });

@@ -173,6 +173,7 @@ export function holidayCard(
           </div>
         `,
       )}
+    ${removal ? correctButton(removal, locale, true) : nothing}
   </wt-card>`;
 }
 
@@ -303,11 +304,22 @@ type Balance = Pick<
 
 type Run = import("../hours-totals-types.js").PersonHoursTotals["runs"][number];
 type Choice = {
+  correct: (run: Run, opener: HTMLElement, holidays: boolean) => void;
   add: (run: Run, opener: HTMLElement, answersQuestion: boolean) => void;
   remove: (id: string, employmentId: string) => void;
   keep: (employmentId: string, months: readonly string[]) => void;
   busy: boolean;
 };
+
+function correctButton({ run, choice }: Removal, locale: string, holidays: boolean) {
+  return html`<wt-button
+    variant="secondary"
+    data-correct=${holidays ? "holidays" : "time"}
+    .disabled=${choice.busy}
+    @click=${(e: Event) => choice.correct(run, e.currentTarget as HTMLElement, holidays)}
+    >${hoursText(locale, "hours.correct")}</wt-button
+  >`;
+}
 
 function addButton(run: Run, choice: Choice, locale: string, answersQuestion: boolean) {
   return html`<wt-button
@@ -463,6 +475,7 @@ export function owedCard(
     ${end ? html`<div class="muted">${figure(t(end.differenceMinutes > 0 ? "hours.forecast_over" : "hours.forecast_short", { month: formatMonthName(Number(end.month.slice(5)), locale), time: time(Math.abs(end.differenceMinutes)) }), time(short ? -end.totalMinutes : end.totalMinutes))}</div>` : nothing}
     ${(short ? b.makeUp : b.owed).map(({ minutes, by }) => (by ? html`<div class=${today >= addDay(by, -28) ? "warning" : "muted"}>${figure(t(short ? "hours.makeup_by" : "hours.owed_by", { date: date(by) }), time(minutes))}</div>` : nothing))}
     ${after}
+    ${removal && !(short && removal.run.ending && removal.run.ending < today) ? correctButton(removal, locale, false) : nothing}
   </wt-card>`;
 }
 
