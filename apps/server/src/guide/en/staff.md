@@ -105,6 +105,12 @@ Changing your own sign-in details and making a new master key still ask after yo
 Choose **Cancel** to leave the action undone. If the disk is full, open **Box status** and use
 **Free** to make room before confirming. See [Free space on the box](box-status.md#free-space).
 
+## Contracts {#contracts}
+
+In **Users**, open the menu beside a name and choose **Open contract…** to enter the start date and weekly hours.
+
+If several people follow the same rules, create a profile in **Contracts → Rule profiles**. Choose it on each contract. For example, if one person needs a longer rest between working days, use **Custom rules** on their contract. Remove that rule to use the profile's rest period again.
+
 ## Access roles {#access-roles}
 
 Choose access roles for what each person needs to do, rather than for their job title. Their

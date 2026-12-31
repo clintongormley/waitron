@@ -1,0 +1,187 @@
+import { it, expect } from "vitest";
+import { show, original, first, planned } from "../../test/contract-window.js";
+
+function change(field: Element, value: string) {
+  field.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+  );
+}
+
+it("keeps the difference across profiles, but updates the inherited figure and hides the card for None", async () => {
+  const { root, el } = await show();
+  expect(root.textContent).toContain("Rest between working days: 10 h");
+  expect(root.textContent).toContain("Floor: 12 h");
+  expect(root.querySelector("[data-add-rule]")!.closest("wt-card[raised]")).toBeTruthy();
+  const profile = root.querySelector('[name="profile"]')!;
+  change(profile, "kitchen");
+  await el.updateComplete;
+  expect(root.textContent).toContain("Kitchen: 11 h");
+  expect(root.textContent).toContain("Rest between working days: 10 h");
+  change(profile, "");
+  await el.updateComplete;
+  expect(root.textContent).not.toContain("Custom rules");
+});
+it("removes the key from the selected date, keeping earlier terms", async () => {
+  const { press, save, ready, apply, request, root } = await show();
+  root.querySelector<HTMLElement>("[data-remove-rule]")!.focus();
+  await press("[data-remove-rule]");
+  expect(root.activeElement).toBe(root.querySelector("[data-add-rule]"));
+  await save();
+  await ready();
+  await apply();
+  expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
+    revision: 1,
+    contracts: [
+      {
+        ...original,
+        terms: [first, { ...first, id: null, startsOn: "2026-01-10", differences: {} }],
+      },
+    ],
+  });
+});
+it("offers only remaining rules and keeps off distinct from Remove", async () => {
+  const { press, root, save, ready, apply, request, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  const select = root.querySelector(
+    "wt-combobox[name=rule]",
+  ) as HTMLElementTagNameMap["wt-combobox"];
+  const inherited = select.closest("wt-modal")!.querySelector("dd")!;
+  expect(inherited.textContent).toContain("9 h");
+  expect(getComputedStyle(inherited).marginInlineStart).toBe("0px");
+  expect(select.options.map((o) => o.value)).not.toContain("minRestMinutes");
+  change(select, "maxDayMinutes");
+  await el.updateComplete;
+  root.querySelector("wt-switch[name=maxDayMinutes]")!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Most hours in a day: Not checked");
+  await save();
+  await ready();
+  await apply();
+  expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
+    revision: 1,
+    contracts: [
+      {
+        ...original,
+        terms: [
+          first,
+          {
+            ...first,
+            id: null,
+            startsOn: "2026-01-10",
+            differences: { minRestMinutes: 600, maxDayMinutes: null },
+          },
+        ],
+      },
+    ],
+  });
+});
+it("opens all five split settings without a separate Check this rule", async () => {
+  const { press, root, ready, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  change(root.querySelector("[name=rule]")!, "split");
+  await el.updateComplete;
+  expect([...root.querySelectorAll("wt-switch")].map((s) => s.getAttribute("name"))).toEqual([
+    "allowed",
+    "minPartMinutes",
+    "maxPartMinutes",
+    "minGapMinutes",
+    "maxGapMinutes",
+  ]);
+});
+it("changes only the corrected period", async () => {
+  const { press, root, ready, save, request, el } = await show([
+    { ...original, terms: [first, planned] },
+  ]);
+  await press("wt-menu-row");
+  await ready();
+  root.querySelectorAll<HTMLElement>("[data-remove-rule]")[1]!.click();
+  await el.updateComplete;
+  await press("[data-done]");
+  await save();
+  expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
+    revision: 1,
+    contracts: [{ ...original, terms: [first, { ...planned, differences: {} }] }],
+  });
+});
+
+it("explains an empty rule after the first press of Done", async () => {
+  const { press, ready, root, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  const done = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-rule-done]")!;
+  const field = done.closest("wt-modal")!.querySelector("wt-number-stepper")!;
+  expect.soft(field.label).toBe("At most");
+  expect.soft(field.clientWidth).toBeLessThan(field.parentElement!.clientWidth);
+  change(field, "");
+  await el.updateComplete;
+  expect(done.disabled).toBe(false);
+  expect(done.variant).toBe("primary");
+  await press("[data-rule-done]");
+  expect(field.error).toBeTruthy();
+  expect(done.disabled).toBe(true);
+});
+
+it("keeps Save disabled after restoring the same two rules in reverse order", async () => {
+  const { press, ready, root, button, el, type, save, request } = await show([
+    {
+      ...original,
+      terms: [{ ...first, differences: { minRestMinutes: 600, maxDayMinutes: null } }],
+    },
+  ]);
+  await press("[data-remove-rule]");
+  await press("[data-add-rule]");
+  await ready();
+  const modal = root.querySelector("[data-rule-done]")!.closest("wt-modal")!;
+  expect(modal.querySelector("wt-number-stepper")!.label).toBe("At least");
+  change(modal.querySelector("wt-number-stepper")!, "10");
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Rest between working days: 10 h");
+  expect(button.disabled).toBe(true);
+  await type("ends", "2026-03-31");
+  await save();
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it("shows the profile figure in force on the start of a future contract", async () => {
+  const { data, root, type } = await show();
+  const floor = data.profiles[0]!;
+  floor.versions.push({
+    id: "spring",
+    startsOn: "2026-03-01",
+    figures: { ...floor.versions[0]!.figures, minRestMinutes: 780 },
+  });
+  await type("starts", "2026-03-01");
+  expect(root.textContent).toContain("Floor: 13 h");
+});
+
+it("keeps a correction unchanged after restoring its first rule", async () => {
+  const { press, ready, root, el } = await show([
+    {
+      ...original,
+      terms: [first, { ...planned, differences: { minRestMinutes: 600, maxDayMinutes: null } }],
+    },
+  ]);
+  await press("wt-menu-row");
+  await ready();
+  const done = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-done]")!;
+  const modal = done.closest("wt-modal")!;
+  modal.querySelector<HTMLElement>("[data-remove-rule]")!.click();
+  await el.updateComplete;
+  expect(done.disabled).toBe(false);
+  modal.querySelector<HTMLElement>("[data-add-rule]")!.click();
+  await ready();
+  change(
+    root
+      .querySelector("[data-rule-done]")!
+      .closest("wt-modal")!
+      .querySelector("wt-number-stepper")!,
+    "10",
+  );
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(done.disabled).toBe(true);
+});

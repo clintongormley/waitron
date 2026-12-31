@@ -165,7 +165,7 @@ export const en = {
   "permission.person.email.help":
     "Change another person’s email address in Users, with Manage staff details, Manage staff permissions and every permission they hold. The old address is notified.",
   "permission.schedule.manage.help":
-    "Plan and publish the rota, manage staff roles and their holders, and handle swaps and absences. Change staff scheduling details in Users too.",
+    "Plan and publish the rota, manage contracts, rule profiles, staff roles and their holders, and handle swaps and absences. Change staff scheduling details in Users too.",
   "permission.workforce.correct.help":
     "Review attendance questions, propose or respond to changes, and approve finished days. Approving your own time also needs Approve your own working time.",
   "permission.workforce.self_approve.help":
@@ -3473,6 +3473,7 @@ export const en = {
   "person.question_reactivate": "Enable {name} and send an invitation?",
   "person.question_resend-invitation": "Send a new invitation to {name}?",
   "person.reset_pin": "Reset PIN",
+  "person.open_contract": "Open contract…",
   "person.reset_login": "Reset login",
   "person.disable": "Disable",
   "person.enable_and_invite": "Enable and send invitation",
@@ -5823,7 +5824,7 @@ export const es: Record<StringKey, string> = {
   "permission.person.email.help":
     "Cambia el correo de otra persona en Usuarios, con Gestionar datos del personal, Gestionar permisos del personal y todos sus permisos. Se avisa a la dirección anterior.",
   "permission.schedule.manage.help":
-    "Planifica y publica el cuadrante, gestiona los roles de personal y sus titulares, y tramita cambios de turno y ausencias. También cambia los datos de planificación del personal en Usuarios.",
+    "Planifica y publica el cuadrante, gestiona los contratos, los perfiles de reglas, los roles de personal y sus titulares, y tramita cambios de turno y ausencias. También cambia los datos de planificación del personal en Usuarios.",
   "permission.workforce.correct.help":
     "Revisa las incidencias de presencia, propón cambios o responde a ellos y aprueba los días terminados. Para aprobar tus propias horas también necesitas el permiso Aprobar tus propias horas.",
   "permission.workforce.self_approve.help":
@@ -9215,6 +9216,7 @@ export const es: Record<StringKey, string> = {
   "person.question_reactivate": "¿Habilitar a {name} y enviarle una invitación?",
   "person.question_resend-invitation": "¿Enviar una nueva invitación a {name}?",
   "person.reset_pin": "Restablecer PIN",
+  "person.open_contract": "Abrir contrato…",
   "person.reset_login": "Restablecer acceso",
   "person.disable": "Deshabilitar",
   "person.enable_and_invite": "Habilitar y enviar invitación",

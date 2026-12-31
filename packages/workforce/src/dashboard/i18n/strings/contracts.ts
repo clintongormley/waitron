@@ -467,3 +467,5 @@ const words = {
 export function contractsText(key: keyof typeof words) {
   return pickLocale(words[key]);
 }
+
+export const profilesLabel = words.profiles;

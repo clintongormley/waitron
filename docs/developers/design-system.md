@@ -2205,6 +2205,7 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 
 `wt-icon` in `@waitron/ui-core` includes `account-person`, `calendar`, `check`, `chevron-down`, `chevron-left`, `chevron-right`, `close`, `close-thin`, `download`, `hamburger`, `inherit`, `menu-retry`, `menu-search`, `search`, `search-clear` and `warning`.
 Importing `@waitron/ui` registers the shared icons in `packages/ui/src/components/wt-icon.ts`.
+Use `menu-contract` for **Open contract…** in a user’s menu.
 Use `menu-guests` for the two-person icon on the bill menu’s table link and the Guests row.
 Use `open-in-new` on links that open a separate tab, as in the till’s Dashboard row and the Dashboard’s public menu link.
 Some links that open a separate tab have no icon, such as the two app store links under an

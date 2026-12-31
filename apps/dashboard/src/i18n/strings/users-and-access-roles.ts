@@ -83,7 +83,7 @@ export const catalanUsersAndAccessRoles = {
     "Canvia el correu d’una altra persona a Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tingui la persona. El sistema avisa l’adreça anterior.",
   "permission.schedule.manage": "Gestiona els torns",
   "permission.schedule.manage.help":
-    "Planifica i publica els torns, gestiona els rols de personal i qui els té, i tramita els canvis de torn i les absències. També pots canviar les dades de planificació del personal a Usuaris.",
+    "Planifica i publica els torns, gestiona els contractes, els perfils de regles, els rols de personal i qui els té, i tramita els canvis de torn i les absències. També pots canviar les dades de planificació del personal a Usuaris.",
   "permission.workforce.correct": "Corregeix el registre horari",
   "permission.workforce.correct.help":
     "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per aprovar les teves hores també et cal el permís «Aprova el teu registre horari».",
@@ -192,6 +192,7 @@ export const catalanUsersAndAccessRoles = {
   "person.question_reactivate": "Vols activar {name} i enviar-li una invitació?",
   "person.question_resend-invitation": "Vols enviar una invitació nova a {name}?",
   "person.reset_pin": "Restableix el PIN",
+  "person.open_contract": "Obre el contracte…",
   "person.reset_login": "Restableix l’accés",
   "person.disable": "Desactiva",
   "person.enable_and_invite": "Activa i envia una invitació",
@@ -307,6 +308,7 @@ export const valencianUsersAndAccessRoles = {
   "person.email_help_label": "Per a què s’usa el correu electrònic?",
   "person.save_role": "Guarda el rol",
   "person.reset_pin": "Restablix el PIN",
+  "person.open_contract": "Obri el contracte…",
   "person.reset_login": "Restablix l’accés",
   "person.set_password": "Definix la contrasenya",
   "person.confirm_reset_pin":

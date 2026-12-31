@@ -79,7 +79,7 @@ export const basqueUsersAndAccessRoles = {
   "permission.person.email.help":
     "Aldatu beste pertsona baten helbide elektronikoa «Erabiltzaileak» atalean. «Kudeatu langileen datuak», «Kudeatu langileen baimenak» eta pertsona horren baimen guztiak behar dituzu. Aurreko helbidera abisua bidaliko da.",
   "permission.schedule.manage.help":
-    "Planifikatu eta argitaratu txanden egutegia, kudeatu lan-rolak eta rol bakoitza nork duen, eta izapidetu txanda-trukeak eta absentziak. Aldatu langileen ordutegia planifikatzeko datuak ere «Erabiltzaileak» atalean.",
+    "Planifikatu eta argitaratu txanden egutegia, kudeatu kontratuak, arau-profilak, lan-rolak eta rol bakoitza nork duen, eta izapidetu txanda-trukeak eta absentziak. Aldatu langileen ordutegia planifikatzeko datuak ere «Erabiltzaileak» atalean.",
   "permission.workforce.correct.help":
     "Berrikusi bertaratze-gorabeherak, proposatu aldaketak edo erantzun proposamenei, eta onartu amaitutako lanaldiak. Zure orduak onartzeko, «Onartu zure lanorduak» baimena ere behar duzu.",
   "permission.workforce.self_approve.help":
@@ -199,6 +199,7 @@ export const basqueUsersAndAccessRoles = {
   "person.question_reactivate": "{name} gaitu eta gonbidapena bidali?",
   "person.question_resend-invitation": "Gonbidapen berria bidali {name} erabiltzaileari?",
   "person.reset_pin": "Berrezarri PINa",
+  "person.open_contract": "Ireki kontratua…",
   "person.reset_login": "Berrezarri sarbidea",
   "person.disable": "Desgaitu",
   "person.enable_and_invite": "Gaitu eta bidali gonbidapena",

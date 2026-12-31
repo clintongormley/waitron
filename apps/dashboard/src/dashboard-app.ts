@@ -3753,7 +3753,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-access-roles-screen>`;
       case "staff":
         return html`<dashboard-staff-screen
-          .staffingEnabled=${this.#enabledModules.includes("staffing")}
+          .enabledModules=${this.#enabledModules}
           .address=${this.#staffAddress}
           .canReadPerson=${this.#sessionPermissions.includes("person.manage")}
           .venueCountry=${this.#venueCountry}

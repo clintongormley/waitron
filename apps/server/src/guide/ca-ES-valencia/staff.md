@@ -109,6 +109,12 @@ En canviar les teues pròpies dades d’inici de sessió i en crear una clau mes
 Tria **Cancel·la** per a deixar l’acció sense fer. Si el disc és ple, obri **Estat del servidor** i usa
 **Allibera** per a fer espai abans de confirmar. Consulta [Com alliberar espai al servidor](box-status.md#free-space).
 
+## Contractes {#contracts}
+
+A **Usuaris**, obri el menú al costat del nom i tria **Obri el contracte…** per a indicar la data d’inici i les hores setmanals.
+
+Si diverses persones seguixen les mateixes regles, crea un perfil a **Contractes → Perfils de regles**. Tria’l a cada contracte. Per exemple, si una persona necessita més descans entre jornades, usa **Regles pròpies** al seu contracte. Trau esta regla per a tornar a aplicar el descans del perfil.
+
 ## Rols d’accés {#access-roles}
 
 Tria els rols d’accés segons el que cada persona necessita fer, no segons el seu càrrec. Els

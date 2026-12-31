@@ -2442,7 +2442,7 @@ it("restores sorting by staff roles before the first Users page arrives", async 
   const api = stubApi();
   const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
     api,
-    staffingEnabled: true,
+    enabledModules: ["staffing"],
   });
   await flush(el);
   expect(api.listStaffPage).toHaveBeenNthCalledWith(

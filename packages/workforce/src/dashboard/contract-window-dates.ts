@@ -31,8 +31,8 @@ export function datedContract(
 export function withTerms(
   contract: ContractDraft,
   day: string,
-  edit: Omit<Terms, keyof Dated | "differences">,
+  edit: Omit<Terms, keyof Dated | "differences"> & Partial<Pick<Terms, "differences">>,
 ): ContractDraft {
   const { differences } = inForce(contract.terms, day)!;
-  return { ...contract, terms: applyFrom(contract.terms, day, { ...edit, differences }) };
+  return { ...contract, terms: applyFrom(contract.terms, day, { differences, ...edit }) };
 }

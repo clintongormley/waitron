@@ -110,6 +110,12 @@ Elige **Cancelar** para dejar la acción sin realizar. Si el disco está lleno, 
 servidor** y usa **Liberar** para dejar espacio antes de confirmar. Consulta
 [Liberar espacio en el servidor](box-status.md#free-space).
 
+## Contratos {#contracts}
+
+En **Usuarios**, abre el menú junto al nombre y elige **Abrir contrato…** para indicar la fecha de inicio y las horas semanales.
+
+Si varias personas siguen las mismas reglas, crea un perfil en **Contratos → Perfiles de reglas**. Elígelo en cada contrato. Por ejemplo, si una persona necesita más descanso entre jornadas, usa **Reglas propias** en su contrato. Quita esa regla para volver a usar el descanso del perfil.
+
 ## Roles de acceso {#access-roles}
 
 Elige los roles de acceso según lo que cada persona necesita hacer, no según su puesto. Sus

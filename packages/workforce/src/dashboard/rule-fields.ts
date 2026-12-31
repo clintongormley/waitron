@@ -71,6 +71,8 @@ export function hourRule(
   draft: RuleDraft,
   edit: (next: RuleDraft) => void,
   feedback?: FormFeedback,
+  switchLabel?: string,
+  fieldLabel?: string,
 ) {
   const field = draft[key];
   const label = t(labels[key]);
@@ -78,7 +80,7 @@ export function hourRule(
   return html`<div class="rule">
     <wt-switch
       name=${key}
-      label=${label}
+      label=${switchLabel ?? label}
       .checked=${field.on}
       @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
         event.stopPropagation();
@@ -91,9 +93,9 @@ export function hourRule(
             .error=${(field.value ? feedback?.checksNumber(key) : feedback?.attempted) && minutes(field) === undefined ? (field.value ? t("positiveHours") : EMPTY_REQUIRED) : ""}
             @focusout=${() => feedback?.leaveNumber(key)}
             required
-            hide-label
+            ?hide-label=${!switchLabel}
             name=${key}
-            label=${label}
+            label=${fieldLabel ?? label}
             unit="h"
             .step=${0.5}
             .decimalLocale=${currentLocale()}
@@ -142,6 +144,15 @@ export function splitCard(
   feedback?: FormFeedback,
 ) {
   return html`<wt-disclosure card heading=${t("splitTitle")} summary=${splitSummary(draft)}>
+    ${splitFields(draft, edit, feedback)}
+  </wt-disclosure>`;
+}
+export function splitFields(
+  draft: RuleDraft,
+  edit: (next: RuleDraft) => void,
+  feedback?: FormFeedback,
+) {
+  return html`
     <div class="rule">
       <wt-switch
         name="allowed"
@@ -154,7 +165,7 @@ export function splitCard(
       ></wt-switch>
     </div>
     ${draft.allowed ? splitKeys.map((key) => hourRule(key, draft, edit, feedback)) : nothing}
-  </wt-disclosure>`;
+  `;
 }
 
 // A change of date carries edits onto the rules already in force there.

@@ -1,5 +1,6 @@
 import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { contractHref } from "@waitron/dashboard-modules";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import { itemEditLink, rowActionTail, type DataTableColumn } from "@waitron/ui";
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
@@ -42,6 +43,7 @@ export class StaffList extends LitElement {
   @property({ attribute: false }) serverPaging?: { page: number; pageSize: number; total: number };
 
   @property({ attribute: false }) currentPersonId: string | null = null;
+  @property({ type: Boolean }) canOpenContracts = false;
   @property({ type: Boolean }) canAdminister = false;
   @property({ type: Boolean }) canExportPersonalData = false;
   @property({ attribute: false }) downloadingPersonId: string | null = null;
@@ -66,6 +68,7 @@ export class StaffList extends LitElement {
       currentLocale(),
       this.accessRoles,
       this.currentPersonId,
+      this.canOpenContracts,
       this.canAdminister,
       this.canExportPersonalData,
       this.downloadingPersonId,
@@ -184,6 +187,16 @@ export class StaffList extends LitElement {
                 this.#emitEdit({ personId: person.personId, opener: menu });
               },
             })}
+            ${
+              this.canOpenContracts && person.status !== "suspended"
+                ? html`<a
+                    href=${contractHref(person.personId)}
+                    data-test=${`contract-${person.personId}`}
+                    ><wt-icon name="menu-contract" size="lg"></wt-icon
+                    >${t("person.open_contract")}</a
+                  >`
+                : nothing
+            }
             ${this.#action(person, "reset-login", "menu-reset-login", t("person.reset_login"))}
             ${this.#action(person, "reset-pin", "menu-reset-pin", t("person.reset_pin"))}
             ${
