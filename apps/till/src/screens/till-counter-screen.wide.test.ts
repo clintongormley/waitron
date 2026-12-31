@@ -4,6 +4,7 @@ import { startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
 import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
 import { nextLogoLoad } from "@waitron/ui/test/venue-logo-fixture.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
+import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { FormFactor } from "../layout.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { watchKeyboardInsets, type VisibleArea } from "@waitron/ui/src/keyboard-inset.js";
@@ -23,6 +24,7 @@ import {
   showShellDrill,
   staffNoticeIn,
 } from "../widgets/test-helpers.js";
+import { line as tabLine } from "../../test/bill-pay-app.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
@@ -72,6 +74,30 @@ const menus: TillZoneMenu[] = servedMenus(
   [{ id: "drinks", name: "Drinks", isDefault: true, versionId: "drinks-v1" }],
   offered.map((each) => ({ id: each.menuItemId!, menuId: "drinks", productId: each.id })),
 );
+
+const paidOrder: CounterWaitingOrder = {
+  items: [{ lineId: "line-1", name: "Cola", quantity: "2", note: null, extras: [] }],
+  id: "paid-411",
+  orderNumber: 411,
+  label: "Pau",
+  status: "settled",
+  openedAt: "2026-12-05T10:00:00.000Z",
+  settledAt: "2026-12-05T10:01:00.000Z",
+  readyAt: null,
+  zoneId: "bar",
+  collectedAt: null,
+  total: "5.00",
+  counts: { ordered: 2, unsent: 0, held: 0, waiting: 2, ready: 0 },
+  canHandOver: true,
+  serviceMode: null,
+  movableDishes: [],
+};
+const paidDishes = {
+  settled: true,
+  lines: [
+    tabLine({ id: "line-1", lineNo: 1, name: "Cola", quantity: "2", unitPriceGross: "2.50" }),
+  ],
+};
 
 const frames = async () => {
   for (let frame = 0; frame < 2; frame++)
@@ -349,6 +375,66 @@ const header = (shell: TillShell) => shell.shadowRoot!.querySelector<HTMLElement
 const sending = { orderFlow: "ticket_then_pay" } as const;
 
 describe("Counter's order column", () => {
+  describe("a paid order", () => {
+    const openPaid = async (
+      width: number,
+      height: number,
+      formFactor: FormFactor = "till",
+      over: Partial<TillCounterScreen> = {},
+    ) => {
+      const mounted = await inCounterShell(width, height, formFactor, {
+        counterFloor: true,
+        store: new WorkingOrderStore(),
+        zoneName: "Counter",
+        selectedServiceZoneId: "bar",
+        counterWaiting: [paidOrder],
+        api: { getTabLines: async () => paidDishes } as never,
+        ...over,
+      });
+      mounted.el.dispatchEvent(
+        new CustomEvent("open-paid-order", { detail: { id: paidOrder.id } }),
+      );
+      await expect.poll(() => mounted.el.shadowRoot!.querySelectorAll(".sent-row").length).toBe(1);
+      await settled(mounted.el);
+      return mounted;
+    };
+
+    it.each([
+      [1280, 800, 420],
+      [1180, 820, 420],
+      [800, 1280, 400],
+    ])(
+      "stands at the right of a %i × %i till over its bar, %i wide",
+      async (width, height, column) => {
+        const { el, shell } = await openPaid(width, height);
+        const bar = rect(shell.shadowRoot!.querySelector(".floor-controls")!);
+        const top = rect(inShadow(el, "[data-order-top-bar]")!);
+        const dishes = rect(inShadow(el, "[data-draft-pane]")!);
+        for (const part of [top, dishes]) {
+          expect([part.width, part.right]).toEqual([column, width]);
+        }
+        const row = rect(inShadow(el, ".sent-row")!);
+        expect([dishes.right - row.right, row.left - dishes.left]).toEqual([0, 1]);
+        expect(rect(inShadow(el, "[data-order-dock]")!).bottom).toBe(bar.top);
+        await expect.element(page.getByRole("region", { name: /No\. 411.*Pau/ })).toBeVisible();
+      },
+    );
+
+    it("fills an upright phone", async () => {
+      const { el } = await openPaid(390, 844, "phone-portrait");
+      for (const part of ["[data-order-top-bar]", "[data-draft-pane]"])
+        expect([rect(inShadow(el, part)!).left, rect(inShadow(el, part)!).right]).toEqual([0, 390]);
+    });
+
+    it("opens the order's ⋮ over its own column", async () => {
+      await openPaid(1280, 800, "till", { canEditKitchenNote: true });
+      await userEvent.click(page.getByRole("button", { name: "Bill actions" }));
+      const note = page.getByText("Kitchen note", { exact: true });
+      await expect.element(note).toBeVisible();
+      expect(rect(note.element()).left).toBeGreaterThan(1280 - 420);
+    });
+  });
+
   // Upright, the bar under the sale already takes the shell's region to the window's sides
   // (floor-bar.ts), so the edge mark must not take the body past them again.
   it.each([

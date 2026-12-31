@@ -37,7 +37,7 @@ export const counterScreenStyles = [
   orderNumberStyles,
   orderColumnStyles,
   orderColumnShared(
-    ":host([wide]) .sale-grid, :host([wide]) .screen[data-order-id]",
+    ":host([wide]) .sale-grid",
     ":host([wide]) till-tender-pay::part(order-foot)",
     ":host([wide]) .sale-grid",
   ),
@@ -68,10 +68,12 @@ export const counterScreenStyles = [
     }
 
     :host > .screen {
-      display: flex;
-      flex-direction: column;
       height: 100%;
       min-height: 0;
+    }
+    :host > .screen:not(.columns) {
+      display: flex;
+      flex-direction: column;
     }
 
     .sent-list .sent-row {
@@ -90,9 +92,10 @@ export const counterScreenStyles = [
       min-height: 0;
       overflow: auto;
     }
-    :host([wide]) .screen[data-order-id] {
-      max-inline-size: var(--order-column-width);
-      margin-inline: auto;
+    /* Every dish here is sent, so the whole pane is the sent rows' colour, to its edges. */
+    .screen.columns[data-order-id] .draft-pane {
+      padding: 0;
+      background: var(--wt-color-bg);
     }
     .body.grid-body {
       display: flex;

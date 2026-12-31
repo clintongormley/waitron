@@ -265,7 +265,7 @@ export class CounterPaidOrder {
       top: orderTopBar({
         back: orderBack(host.zoneName, this.#starting !== undefined, () => this.back()),
         inert: false,
-        title: html`<span slot="title" class="order-title"
+        title: html`<span slot="title" id="draft-title" class="order-title"
           >${namedOrderNumber(order.orderNumber, name, order)}</span
         >`,
         actions: items.some((item) => item !== nothing)
@@ -276,6 +276,8 @@ export class CounterPaidOrder {
             })
           : nothing,
       }),
+      // No menu beside it, but on a wide till the order keeps its own column.
+      menu: host.wide ? () => html`` : undefined,
       rows: html` ${
         order.collection
           ? html`<wt-menu-row
