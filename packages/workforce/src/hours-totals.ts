@@ -8,6 +8,7 @@ import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
 import { readApprovedLeave, type ApprovedDay } from "./approved-leave.js";
 import {
   contractHours,
+  unroundedMinutes,
   contractParts,
   defaultDay,
   earlierFigures,
@@ -24,6 +25,7 @@ import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js
 import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
 import {
   dayInRun,
+  holidayCalculation,
   holidayBalances,
   runYear,
   previewHoliday,
@@ -532,6 +534,41 @@ function hasBooking(run: Run, bookings?: readonly HolidayBooking[]) {
   return bookings?.some(
     ({ startsOn, endsOn }) =>
       endsOn >= run.startsOn && (run.ending === null || startsOn <= run.ending),
+  );
+}
+
+export async function readSeasonContracts(
+  tx: Transaction,
+  year: number,
+  now: Date,
+  periods: readonly { start: string; end: string }[],
+) {
+  const { venue, persons } = await totalsData(tx, {
+    month: year + "-12",
+    now,
+    policy: await readPaidBreakPolicy(tx),
+  });
+  const { country, publicHolidays, data } = venue;
+  return persons.flatMap((person) =>
+    person.runs.flatMap((run) => {
+      const { personId, leave } = person;
+      const { contracts } = run;
+      const parts = periods.flatMap(({ start, end }) =>
+        contractParts({ ...data, contracts }, personId, { start, end: addDay(end, 1) }),
+      );
+      if (!parts.length) return [];
+      const hours = contractHours({ parts, country, publicHolidays, leave });
+      const minutes = periods.map(({ start, end }) =>
+        sum(hours.parts, (line) =>
+          line.part.from >= start && line.part.from <= end ? line.minutes : 0,
+        ),
+      );
+      const { result } = holidayCalculation(venue, person, run).holidaysOf(year);
+      const unbooked = Math.round(
+        unroundedMinutes(parts.at(-1)!.minutesPerWeek, Math.max(0, result.left), 0, country),
+      );
+      return [{ personId, minutes, unbooked }];
+    }),
   );
 }
 

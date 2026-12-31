@@ -1,7 +1,16 @@
-import { CORE_MIGRATIONS, staffRoles, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, personStaffRoles, staffRoles, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seasons, specialDayDates, specialDays } from "@waitron/venue-service";
-import { setBreakRule, WORKFORCE_MIGRATIONS } from "@waitron/workforce";
+import {
+  absences,
+  readCountryWork,
+  ruleProfiles,
+  ruleProfileVersions,
+  employments,
+  employmentTerms,
+  setBreakRule,
+  WORKFORCE_MIGRATIONS,
+} from "@waitron/workforce";
 import { expect, it } from "vitest";
 import { seedVenueWithStaff } from "../test/seed.js";
 import { saveSeasonStaffing, saveSpecialDayStaffing } from "./paint.js";
@@ -70,4 +79,139 @@ it("deducts a break only for the position that continues into the touching block
     return role!.id;
   });
   expect((await read(2026)).seasons[0]!.required[role]).toBe(705);
+});
+
+it("splits a May hire by day and uses the same hours only once across two roles", async () => {
+  const v = await seedVenueWithStaff(suite.db);
+  const [chef, server] = await withTransaction(suite.db, async (tx) => {
+    await tx.insert(seasons).values({ name: "Spring", startsOn: "03-01" });
+    const roles = await tx
+      .insert(staffRoles)
+      .values([{ name: "Chef" }, { name: "Server" }])
+      .returning();
+    await tx
+      .insert(personStaffRoles)
+      .values(roles.map(({ id }) => ({ personId: v.ana, staffRoleId: id })));
+    const [job] = await tx
+      .insert(employments)
+      .values({
+        personId: v.ana,
+        startDate: "2027-05-29",
+        endDate: "2027-06-02",
+      })
+      .returning();
+    await tx.insert(employmentTerms).values({
+      employmentId: job!.id,
+      startsOn: job!.startDate,
+      fullTime: false,
+      minutesPerWeek: 1680,
+    });
+    const [special] = await tx.insert(specialDays).values({ name: "Opening" }).returning();
+    const [date] = await tx
+      .insert(specialDayDates)
+      .values({ specialDayId: special!.id, date: "2027-06-01" })
+      .returning();
+    await saveSpecialDayStaffing(tx, special!.id, [
+      {
+        area: { kind: "station", id: v.stationId },
+        dateId: date!.id,
+        blocks: roles.map(({ id }, index) => ({
+          staffRoleId: id,
+          headcount: 1,
+          startsAt: "12:00",
+          endsAt: index ? "18:00" : "14:00",
+        })),
+      },
+    ]);
+    return roles.map(({ id }) => id);
+  });
+  const result = await read(2027);
+  expect(
+    result.seasons.map((s) => Object.values(s.contracted ?? {}).reduce((a, b) => a + b, 0)),
+  ).toEqual([0, 720, 480]);
+  expect(result.seasons[2]!.contracted).toEqual({ [chef!]: 120, [server!]: 360 });
+});
+
+it("deducts booked days once and puts unbooked leave in the season with more spare hours", async () => {
+  const v = await seedVenueWithStaff(suite.db);
+  const role = await withTransaction(suite.db, async (tx) => {
+    await tx.insert(seasons).values({ name: "Winter", startsOn: "01-01" });
+    const [chef] = await tx.insert(staffRoles).values({ name: "Chef" }).returning();
+    const staffRoleId = chef!.id;
+    await tx.insert(personStaffRoles).values({ personId: v.ana, staffRoleId });
+    const startsOn = "2027-01-01";
+    const [job] = await tx
+      .insert(employments)
+      .values({ personId: v.ana, startDate: startsOn })
+      .returning();
+    const [profile] = await tx
+      .insert(ruleProfiles)
+      .values({ name: "Kitchen", nameFolded: "kitchen" })
+      .returning();
+    const profileId = profile!.id;
+    const figures = { ...(await readCountryWork(tx)).profileStart, holidayDays: 12 };
+    await tx.insert(ruleProfileVersions).values({ profileId, startsOn, figures });
+    await tx.insert(employmentTerms).values({
+      employmentId: job!.id,
+      startsOn,
+      profileId,
+      fullTime: false,
+      minutesPerWeek: 1680,
+    });
+    await tx.insert(absences).values({
+      personId: v.ana,
+      kind: "holiday",
+      startsOn: "2027-06-08",
+      endsOn: "2027-06-09",
+      status: "approved",
+    });
+    await saveSeasonStaffing(tx, v.seasonId, [
+      {
+        area: { kind: "station", id: v.stationId },
+        weekday: 2,
+        blocks: [{ staffRoleId, headcount: 2, startsAt: "12:00", endsAt: "18:00" }],
+      },
+    ]);
+    return staffRoleId;
+  });
+  const result = await read(2027);
+  expect(result.seasons.map((s) => s.contracted[role])).toEqual([141 * 240, 212 * 240]);
+});
+
+it("can move a shared cook to service when the other cook only doubles as a porter", async () => {
+  const v = await seedVenueWithStaff(suite.db);
+  const [cook, server] = await withTransaction(suite.db, async (tx) => {
+    const roles = await tx
+      .insert(staffRoles)
+      .values([{ name: "Cook" }, { name: "Server" }, { name: "Porter" }])
+      .returning();
+    const startsOn = "2026-12-31";
+    const [first, second] = [v.ana, v.marc].sort();
+    for (const [personId, other] of [
+      [first!, roles[1]!],
+      [second!, roles[2]!],
+    ] as const) {
+      await tx
+        .insert(personStaffRoles)
+        .values([roles[0]!, other].map((r) => ({ personId, staffRoleId: r.id })));
+      const [job] = await tx
+        .insert(employments)
+        .values({ personId, startDate: startsOn })
+        .returning();
+      await tx
+        .insert(employmentTerms)
+        .values({ employmentId: job!.id, startsOn, fullTime: false, minutesPerWeek: 1680 });
+    }
+    await saveSeasonStaffing(tx, v.seasonId, [
+      {
+        area: { kind: "station", id: v.stationId },
+        weekday: 4,
+        blocks: roles
+          .slice(0, 2)
+          .map((r) => ({ staffRoleId: r.id, headcount: 1, startsAt: "12:00", endsAt: "14:00" })),
+      },
+    ]);
+    return roles.map((r) => r.id);
+  });
+  expect((await read(2026)).seasons[0]!.contracted).toEqual({ [cook!]: 240, [server!]: 240 });
 });

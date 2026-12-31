@@ -29,7 +29,7 @@ export function yearParts(
   );
 }
 
-function holidayCalculation(
+export function holidayCalculation(
   { data, country, publicHolidays, today }: Venue,
   { personId, leave }: { personId: string; leave: readonly LeaveDay[] },
   run: CountedRun,

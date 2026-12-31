@@ -4,13 +4,15 @@ import { addDays, readDayPlan, readSeasons, venueLocalMoment } from "@waitron/ve
 import { serviceMinuteClock } from "./rota-data.js";
 import { resolveStaffing } from "./paint.js";
 import { blockSpan } from "./slots.js";
-import { readBreakRule } from "@waitron/workforce";
+import { listStaffRoles } from "./staff-roles.js";
+import { readBreakRule, readSeasonContracts } from "@waitron/workforce";
 import { plannedMinutes } from "@waitron/workforce/contract-hours";
 
 interface SeasonHours {
   name: string;
   start: string;
   end: string;
+  contracted: Record<string, number>;
   required: Record<string, number>;
 }
 
@@ -42,6 +44,7 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
         start: day,
         end: day,
         required: {},
+        contracted: {},
       });
       previous = id;
     }
@@ -68,6 +71,72 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
       const minutes = plannedMinutes(shifts, rule);
       for (const { role, shiftId } of shifts)
         season.required[role] = (season.required[role] ?? 0) + minutes.get(shiftId)!;
+    }
+  }
+  const roles = await listStaffRoles(tx);
+  const people = (await readSeasonContracts(tx, year, at, seasons))
+    .map(({ personId, minutes, unbooked }) => ({
+      minutes,
+      unbooked,
+      ids: roles.filter((role) => role.holderIds.includes(personId)).map((role) => role.id),
+    }))
+    .filter((person) => person.ids.length);
+  const spare = seasons.map(
+    ({ required }, index) =>
+      people.reduce((sum, p) => sum + p.minutes[index]!, 0) -
+      Object.values(required).reduce((a, b) => a + b, 0),
+  );
+  for (const { minutes, unbooked } of people) {
+    let remaining = unbooked;
+    for (const i of [...minutes.keys()].sort((a, b) => spare[b]! - spare[a]!)) {
+      const taken = Math.min(remaining, Math.max(0, minutes[i]!));
+      minutes[i] = minutes[i]! - taken;
+      spare[i] = spare[i]! - taken;
+      remaining -= taken;
+    }
+  }
+  for (const [index, { required, contracted }] of seasons.entries()) {
+    const staff = people.map(({ minutes, ids }) => ({
+      ids,
+      left: minutes[index]!,
+      used: new Map<string, number>(),
+    }));
+    // A holder already counted elsewhere can switch if another holder can cover those minutes.
+    function cover(id: string, wanted: number, seen: Set<string>): number {
+      if (seen.has(id)) return 0;
+      seen.add(id);
+      for (const person of staff) {
+        if (!person.ids.includes(id)) continue;
+        let found = Math.min(wanted, person.left);
+        if (found > 0) person.left -= found;
+        else {
+          for (const [other, used] of person.used) {
+            if (!used) continue;
+            found = cover(other, Math.min(wanted, used), seen);
+            if (found > 0) {
+              person.used.set(other, used - found);
+              break;
+            }
+          }
+        }
+        if (found > 0) {
+          person.used.set(id, (person.used.get(id) ?? 0) + found);
+          return found;
+        }
+      }
+      return 0;
+    }
+    for (const [id, needed] of Object.entries(required)) {
+      let left = needed;
+      while (left > 0) {
+        const covered = cover(id, left, new Set());
+        if (!covered) break;
+        left -= covered;
+      }
+      if (needed > left) contracted[id] = needed - left;
+    }
+    for (const { ids, left } of staff) {
+      if (left > 0) contracted[ids[0]!] = (contracted[ids[0]!] ?? 0) + left;
     }
   }
   return { seasons };

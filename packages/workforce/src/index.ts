@@ -258,6 +258,7 @@ export {
   defaultCountFrom,
   hasToSettle,
   readHoursHistory,
+  readSeasonContracts,
   readHoursTotals,
 } from "./hours-totals.js";
 export { recordPayrollMonth } from "./payroll-months.js";
