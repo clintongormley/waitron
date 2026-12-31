@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 
 describe("QUERY_DEPENDENCIES", () => {
-  it("reads the labour warnings again when a shift, a contract, a rule, a person or the venue's day changes", () => {
+  it("reads the labour warnings again when a shift, a contract, a rule, a limit, a person or the venue's day changes", () => {
     expect(QUERY_DEPENDENCIES["rota-warnings"]).toEqual([
       "shifts",
       "roster_versions",
@@ -11,6 +11,7 @@ describe("QUERY_DEPENDENCIES", () => {
       "employment_terms",
       "rule_profiles",
       "rule_profile_versions",
+      "person_limits",
       "taxpayer",
       "settings.workforce",
       "settings.business_day",
@@ -69,7 +70,6 @@ describe("QUERY_DEPENDENCIES", () => {
       "special_day_dates",
       "opening_hours",
     ]);
-    expect(QUERY_DEPENDENCIES["rota-warnings"]).toContain("person_limits");
     expect(Object.keys(QUERY_DEPENDENCIES)).toEqual([
       "staff-roles",
       "painter-staff-roles",
