@@ -48,6 +48,36 @@ describe("format-neutral invoice content", () => {
     },
   );
 
+  it.each(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "prints cash with no change line when the change is nothing, in %s",
+    (locale) => {
+      const { cash, change } = receiptLabelsFor(locale);
+      const printedWith = (given: string) =>
+        printedLines(
+          formatReceipt({
+            ...FULL_INVOICE_FIXTURE,
+            invoiceLocale: locale,
+            result: {
+              ...FULL_INVOICE_FIXTURE.result,
+              total: "8.00",
+              payments: undefined,
+              tender: { method: "cash", change: given },
+            },
+          }),
+        ).map((line) => line.replace(/\s+/g, " ").trim());
+
+      const exact = printedWith("0.00");
+      expect(exact).toContain(`${cash} ${formatMoney("8.00", locale)}`.replace(/\s+/g, " "));
+      expect(exact.join("\n")).not.toContain(change);
+      expect(printedWith("2.00")).toEqual(
+        expect.arrayContaining([
+          `${cash} ${formatMoney("10.00", locale)}`.replace(/\s+/g, " "),
+          `${change} ${formatMoney("2.00", locale)}`.replace(/\s+/g, " "),
+        ]),
+      );
+    },
+  );
+
   it("keeps separate filed discount families when two positions reuse the same line object", () => {
     const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
     const line = {

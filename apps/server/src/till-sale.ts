@@ -10,6 +10,7 @@ import { clearBillRequestIfPaid } from "./bill-request.js";
 // its codes.
 import "./errors.js";
 import { cardOf } from "./card-details.js";
+import { advancePlacesOf } from "./refund-drawers.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { replayPrepayMadeHere, storePrepayMadeHere } from "./made-here.js";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
@@ -131,7 +132,11 @@ export async function readTenderBlock(
     .limit(1);
   // Invoice-first issuance legitimately precedes the tender.
   if (row === undefined) return { method: "unpaid" };
-  if (row.method === "other") return { method: "other" };
+  if (row.method === "other") {
+    const places = await advancePlacesOf(tx, [saleId], Date.now());
+    const place = places.get(saleId)?.place ?? "outside_waitron";
+    return place === "outside_waitron" ? { method: "other" } : { method: "cash", change: "0.00" };
+  }
   if (row.method === "deferred") return { method: "deferred" };
   const tender = {
     ...row,

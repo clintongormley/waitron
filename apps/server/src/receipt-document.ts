@@ -412,7 +412,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     }
   } else if (t.method === "cash") {
     row(label.cash, formatMoney(addDecimal(facts.total, decimal(t.change)), locale));
-    row(label.change, formatMoney(t.change, locale));
+    if (t.change !== "0.00") row(label.change, formatMoney(t.change, locale));
   } else if (t.method === "other") {
     text(label.otherPayment);
   } else if (t.method === "card") {
