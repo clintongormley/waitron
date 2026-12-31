@@ -1,3 +1,4 @@
+import { currentLocale } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
@@ -8,7 +9,8 @@ import type { BookingProfile } from "../../online/profile.js";
 import { sizeRows, type SizeRange } from "../../online/size-rows.js";
 import { guestsText, t, tf } from "../strings.js";
 
-type Zones = NonNullable<BookingProfile["zones"]>;
+import { typedCount, type Editable, type Feedback } from "./accept-section.js";
+type Zones = Editable<NonNullable<BookingProfile["zones"]>>;
 type Change = CustomEvent<{ value: string }>;
 
 @customElement("booking-size-limits")
@@ -46,7 +48,7 @@ export class SizeLimitsTable extends LitElement {
         left: 0;
         background: var(--wt-color-surface);
         z-index: 1;
-        padding-inline: var(--wt-space-2);
+        padding-inline: var(--wt-space-4) var(--wt-space-1);
       }
       thead th {
         font-size: var(--wt-font-size-sm);
@@ -75,6 +77,25 @@ export class SizeLimitsTable extends LitElement {
         padding: 0;
         cursor: pointer;
       }
+      tbody th {
+        overflow-wrap: normal;
+      }
+      wt-icon {
+        flex: none;
+        color: var(--wt-color-text-muted);
+      }
+      tbody td:not(:has(wt-combobox)) {
+        padding-inline-start: var(--wt-space-3);
+      }
+      @media (max-width: 500px) {
+        th:first-child {
+          padding-inline: var(--wt-space-1);
+        }
+        span,
+        .child {
+          padding-inline-start: var(--wt-space-1);
+        }
+      }
       button[aria-expanded="false"] wt-icon {
         transform: rotate(-90deg);
       }
@@ -83,7 +104,7 @@ export class SizeLimitsTable extends LitElement {
         padding-inline-start: var(--wt-space-4);
       }
       .child {
-        padding-inline-start: var(--wt-space-6);
+        padding-inline-start: var(--wt-space-2);
       }
       wt-number-stepper {
         --wt-stepper-field-width: 100%;
@@ -97,6 +118,7 @@ export class SizeLimitsTable extends LitElement {
   @property({ attribute: false }) zones: Zones = [];
   @property({ attribute: false }) names: ReadonlyMap<string, string> = new Map();
   @property({ type: Boolean }) disabled = false;
+  @property({ attribute: false }) feedback?: Feedback;
   @state() private open: SizeRange[] = [];
 
   private change(zone: Zones[number], patch: Partial<Zones[number]>) {
@@ -137,7 +159,10 @@ export class SizeLimitsTable extends LitElement {
       </tr>`;
     };
     return html`<div>
-      <table style=${"min-width:" + (this.zones.length + 1) * 120 + "px"}>
+      <table
+        aria-label=${t("booking.sizes")}
+        style=${"min-width:" + (this.zones.length + 1) * (currentLocale() === "eu-ES" ? 140 : 120) + "px"}
+      >
         <thead>
           <tr>
             <th scope="col">${t("booking.simultaneous")}</th>
@@ -183,10 +208,12 @@ export class SizeLimitsTable extends LitElement {
                     .label=${t("booking.walk_ins") + " · " + name(z)}
                     .value=${String(z.walkInTables)}
                     max="99"
+                    .error=${this.feedback?.errors["walk-" + z.zoneId] ?? ""}
+                    @focusout=${() => this.feedback?.leave("walk-" + z.zoneId)}
                     .increaseLabel=${(label: string) => tf("booking.increase", { label })}
                     .decreaseLabel=${(label: string) => tf("booking.decrease", { label })}
                     ?disabled=${this.disabled}
-                    @wt-change=${(e: Change) => this.change(z, { walkInTables: Number(e.detail.value) })}
+                    @wt-change=${(e: Change) => this.change(z, { walkInTables: typedCount(e.detail.value) })}
                   ></wt-number-stepper>
                 </td>`,
             )}

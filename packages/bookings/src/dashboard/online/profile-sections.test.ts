@@ -2,6 +2,7 @@ import { render, type TemplateResult } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { chooseOption, chooseOptions } from "@waitron/ui/src/test-helpers.js";
+import type { Editable } from "./accept-section.js";
 import type { BookingProfile } from "../../online/profile.js";
 
 const initial = currentLocale();
@@ -30,7 +31,7 @@ function select(value: string) {
 it("keeps the two reasons for staff approval independent, and removes both for Always", async () => {
   setLocale("en");
   const { acceptSection } = await import("./accept-section.js");
-  let answer: BookingProfile["accept"] = { kind: "never" };
+  let answer: Editable<BookingProfile["accept"]> = { kind: "never" };
   const draw = () =>
     show(
       acceptSection(answer, false, (next) => {
@@ -42,7 +43,7 @@ it("keeps the two reasons for staff approval independent, and removes both for A
   select("sometimes");
   await draw();
   const fields = host.querySelectorAll("wt-number-stepper");
-  expect(Array.from(fields, (f) => f.placeholder)).toEqual(["Off", "Off"]);
+  expect(Array.from(fields, (f) => f.unit)).toEqual(["Off", "Off"]);
   fields[0]!.shadowRoot!.querySelectorAll("button")[1]!.click();
   await draw();
   expect(answer).toEqual({ kind: "sometimes", partiesOver: 1, lessThanHours: null });
@@ -59,7 +60,7 @@ it("keeps the two reasons for staff approval independent, and removes both for A
 it("replaces interval, stay and guest cap with editable sittings", async () => {
   setLocale("en");
   const { arrivalTimesSection } = await import("./arrival-times-section.js");
-  let answer: BookingProfile["arrivals"] = {
+  let answer: Editable<BookingProfile["arrivals"]> = {
     kind: "any",
     everyMinutes: 30,
     keptMinutes: 120,
@@ -118,7 +119,7 @@ it("uses the supplied capacity for a single zone without asking which zones to o
   const draft = { zones: null, largestParty: null };
   const table = await showLimits(draft, 6, rooms.slice(0, 1));
   expect(host.querySelector("wt-combobox")).toBeNull();
-  expect(host.querySelector("wt-number-stepper")!.placeholder).toContain("6");
+  expect(host.querySelector("wt-number-stepper")!.unit).toBe("6 guests");
   expect(table.textContent).toContain("1 to 6 guests");
   expect(table.querySelectorAll("thead th")).toHaveLength(2);
   table.querySelector("wt-number-stepper")!.shadowRoot!.querySelectorAll("button")[1]!.click();
@@ -190,9 +191,13 @@ it("offers Delete until the box reports the seasons or dates using the profile",
   dialog.querySelector<HTMLElement>('[data-test="delete-confirm"]')!.click();
   expect(deletes).toBe(1);
   for (const [seasons, dates, where] of [
-    [["Winter"], ["2026-12-24"], "in Winter and on 24 Dec"],
+    [["Winter"], [`${new Date().getFullYear()}-12-24`], "in Winter and on 24 Dec"],
     [["Summer", "Winter"], [], "in Summer and Winter"],
-    [[], ["2026-12-24", "2026-12-25"], "on 24 Dec and 25 Dec"],
+    [
+      [],
+      [`${new Date().getFullYear()}-12-24`, `${new Date().getFullYear()}-12-25`],
+      "on 24 Dec and 25 Dec",
+    ],
   ] as const) {
     const blocked = await draw({
       code: "booking_profile.painted",
@@ -217,7 +222,7 @@ it("does not double the full stop after an abbreviated month", async () => {
       false,
       {
         code: "booking_profile.painted",
-        params: { name: "Busy", seasons: [], dates: ["2026-12-24"] },
+        params: { name: "Busy", seasons: [], dates: [`${new Date().getFullYear()}-12-24`] },
       },
       () => {},
       () => {},

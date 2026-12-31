@@ -1,6 +1,6 @@
 import { html, nothing } from "lit";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
-import { conjunctionList, formatDayAndMonth } from "@waitron/shared";
+import { conjunctionList, formatDateRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { format } from "@waitron/venue-service/dashboard/hours-view";
 import { namedDeleteCopy } from "@waitron/venue-service/dashboard/service-delete-copy";
@@ -10,16 +10,22 @@ type Painted = { name: string; seasons: string[]; dates: string[] };
 
 function paintedMessage({ name, seasons, dates }: Painted) {
   const locale = currentLocale();
+  const date = (day: string) =>
+    formatDateRange(day, day, locale, Number(day.slice(0, 4)) !== new Date().getFullYear());
   const places = [];
   if (seasons.length)
     places.push(tf("booking.in_seasons", { seasons: conjunctionList(seasons, locale) }));
-  if (dates.length)
+  if (dates.length && locale.startsWith("es"))
+    places.push(
+      conjunctionList(
+        dates.map((day) => tf("booking.on_dates", { dates: date(day) })),
+        locale,
+      ),
+    );
+  else if (dates.length)
     places.push(
       tf("booking.on_dates", {
-        dates: conjunctionList(
-          dates.map((day) => formatDayAndMonth(day, locale)),
-          locale,
-        ),
+        dates: conjunctionList(dates.map(date), locale),
       }),
     );
   return tf("booking.painted", { name, where: conjunctionList(places, locale).replace(/\.$/, "") });

@@ -20,20 +20,23 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import {
   rememberedColourChoices,
   NO_COLOUR_USERS,
+  firstUnusedCalendarColour,
+  type ColourUser,
 } from "@waitron/venue-service/dashboard/calendar-colours";
 import { format } from "@waitron/venue-service/dashboard/hours-view";
 import type { BookingProfile } from "../../online/profile.js";
-import { t } from "../strings.js";
-import { acceptSection, type Change } from "./accept-section.js";
+import { t, tf } from "../strings.js";
+import { acceptSection, type Editable, type Change } from "./accept-section.js";
 import { anyTime, arrivalTimesSection } from "./arrival-times-section.js";
 import { zoneSection, type ProfileZone } from "./zone-section.js";
 import { profileDeleteDialog } from "./profile-delete-dialog.js";
 
-type Draft = Omit<BookingProfile, "id" | "departmentId" | "colour"> & { colour?: string };
-function initial(p: BookingProfile | null): Draft {
+type Draft = Editable<Omit<BookingProfile, "id" | "departmentId">>;
+function initial(p: BookingProfile | null, users = NO_COLOUR_USERS): Draft {
   if (!p)
     return {
       name: "",
+      colour: firstUnusedCalendarColour(users),
       arrivals: anyTime,
       largestParty: null,
       zones: null,
@@ -50,35 +53,44 @@ export class BookingProfileScreen extends LitElement {
     css`
       :host {
         display: grid;
-        gap: 16px;
-        max-width: 720px;
+        gap: var(--wt-space-4);
+        max-width: var(--wt-form-max-width);
         grid-template-columns: minmax(0, 1fr);
       }
       h2,
       h3 {
         margin: 0;
       }
+      h3,
+      small {
+        color: var(--wt-color-text-muted);
+      }
       h3 {
-        margin-top: 12px;
+        margin-top: var(--wt-space-3);
         font-size: var(--wt-font-size-sm);
         text-transform: uppercase;
       }
       .pair,
       .identity {
         display: grid;
-        gap: 12px;
+        gap: var(--wt-space-3);
+      }
+      .pair {
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
       }
       wt-number-stepper {
         --wt-stepper-field-width: 100%;
       }
-      .pair:has(> wt-number-stepper:first-child) {
+      .pair:has(> wt-number-stepper:first-child):not(.wide) {
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+      }
+      .sittings {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       .sitting {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: var(--wt-space-2);
       }
       .sitting wt-input {
         flex: 1;
@@ -90,16 +102,24 @@ export class BookingProfileScreen extends LitElement {
         max-width: 100%;
       }
       wt-form-actions {
-        margin-top: 20px;
+        margin-top: var(--wt-space-5);
       }
     `,
   ];
-  @property({ attribute: false }) profile: BookingProfile | null = null;
+  @property({ attribute: false }) profile:
+    | (BookingProfile & {
+        painted?: { seasons: readonly string[]; dates: readonly string[] } | null;
+      })
+    | null = null;
   @property() departmentId = "";
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) zones: readonly ProfileZone[] = [];
   @property({ attribute: false }) capacity: number | null = null;
   @property({ type: Boolean }) disabled = false;
+  @property({ attribute: false }) colourUsers: readonly ColourUser[] = NO_COLOUR_USERS;
+  private remembered = new Map<string, NonNullable<Draft["zones"]>[number]>();
+  private previous?: Draft["arrivals"];
+  private sometimes?: Extract<Draft["accept"], { kind: "sometimes" }>;
   @state() private value = initial(null);
   @state() private busy = false;
   @state() private deleting = false;
@@ -115,7 +135,10 @@ export class BookingProfileScreen extends LitElement {
       (changed.has("profile") && changed.get("profile")?.id !== this.profile?.id)
     ) {
       this.draft?.scope.dispose();
-      this.value = initial(this.profile);
+      this.value = initial(this.profile, this.colourUsers);
+      this.remembered.clear();
+      this.previous = undefined;
+      this.sometimes = undefined;
       this.feedback.reset();
       this.refusal = undefined;
       this.deleting = false;
@@ -136,6 +159,22 @@ export class BookingProfileScreen extends LitElement {
     super.disconnectedCallback();
   }
   private edit(change: Partial<Draft>) {
+    const { arrivals, accept } = this.value;
+    if (change.arrivals && change.arrivals.kind !== arrivals.kind) {
+      change.arrivals = this.previous ?? change.arrivals;
+      this.previous = arrivals;
+    }
+    if (change.accept && change.accept.kind !== accept.kind) {
+      if (accept.kind === "sometimes") this.sometimes = accept;
+      if (change.accept.kind === "sometimes" && this.sometimes) change.accept = this.sometimes;
+    }
+    if (
+      !this.profile?.zones &&
+      change.zones?.length &&
+      change.zones.length === this.zones.length &&
+      change.zones.every((z) => z.walkInTables === 0 && z.sizes.every((n) => n === null))
+    )
+      change.zones = null;
     this.value = { ...this.value, ...change };
     this.refusal = undefined;
     this.draft!.scope.changed();
@@ -154,11 +193,26 @@ export class BookingProfileScreen extends LitElement {
   private errors() {
     const { name, arrivals, zones } = this.value;
     const errors: Record<string, string> = {};
+    const check = (key: string, n: number | string | null, max: number, min = 1) => {
+      if (n !== null && (typeof n !== "number" || n < min || n > max))
+        errors[key] =
+          n === ""
+            ? EMPTY_REQUIRED
+            : tf("booking.count_error", { min: String(min), max: String(max) });
+    };
+    check("largest", this.value.largestParty, 20);
+    if (arrivals.kind === "any") check("most", arrivals.guestsPerTime, 999);
+    const { accept } = this.value;
+    if (accept.kind === "sometimes") {
+      check("over", accept.partiesOver, 999);
+      check("notice", accept.lessThanHours, 720);
+    }
+    for (const z of zones ?? []) check("walk-" + z.zoneId, z.walkInTables, 99, 0);
     if (!name.trim()) errors.name = EMPTY_REQUIRED;
     if (zones?.length === 0 && this.profile?.zones?.length !== 0) errors.zones = EMPTY_REQUIRED;
     if (arrivals.kind === "sittings")
       arrivals.times.forEach((time, i) => {
-        if (!time) errors[i] = EMPTY_REQUIRED;
+        if (!time) errors[i] = t("booking.time_required");
         else if (
           !/^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(time) ||
           arrivals.times.indexOf(time) !== i
@@ -204,11 +258,20 @@ export class BookingProfileScreen extends LitElement {
     const locked = this.disabled || this.busy;
     const save = saveActionState(this.draft?.scope);
     const errors = this.feedback.validation(this.errors());
+    const feedback = {
+      errors,
+      leave: (key: string) => {
+        this.feedback.editNumber(key);
+        this.feedback.leaveNumber(key);
+      },
+    };
+    if (codeOf(this.refusal) === "booking_profile.name_taken")
+      errors.name = format("prep.name_taken");
     const fields = new Set(Object.keys(errors));
-    const choices = this.choices(NO_COLOUR_USERS);
+    const choices = this.choices(this.colourUsers);
     const error =
       codeOf(this.refusal) === "booking_profile.name_taken"
-        ? format("prep.name_taken")
+        ? ""
         : this.refusal
           ? codeMessage(codeOf(this.refusal))
           : "";
@@ -222,11 +285,11 @@ export class BookingProfileScreen extends LitElement {
       <div class="identity">
         <wt-colour-chooser
           .label=${format("hours.colour")}
-          .choices=${this.profile ? choices : [{ value: "", label: t("booking.automatic") }, ...choices]}
-          .value=${v.colour ?? ""}
+          .choices=${choices}
+          .value=${v.colour}
           required
           ?disabled=${locked}
-          @wt-change=${(e: Change) => this.edit({ colour: e.detail.value || undefined })}
+          @wt-change=${(e: Change) => this.edit({ colour: e.detail.value })}
         ></wt-colour-chooser>
         <wt-input
           required
@@ -239,9 +302,9 @@ export class BookingProfileScreen extends LitElement {
           @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-save]"))}
         ></wt-input>
       </div>
-      ${arrivalTimesSection(v.arrivals, locked, (arrivals) => this.edit({ arrivals }), errors)}
-      ${zoneSection(v, this.zones, this.capacity, locked, (limits) => this.edit(limits), errors.zones)}
-      ${acceptSection(v.accept, locked, (accept) => this.edit({ accept }))}
+      ${arrivalTimesSection(v.arrivals, locked, (arrivals) => this.edit({ arrivals }), feedback)}
+      ${zoneSection(v, this.zones, this.capacity, locked, (limits) => this.edit(limits), feedback, this.remembered)}
+      ${acceptSection(v.accept, locked, (accept) => this.edit({ accept }), feedback)}
       <wt-form-actions
         .error=${this.deleting ? "" : this.feedback.message({ request: error }, fields, invalidFieldsMessage)}
       >
@@ -255,7 +318,13 @@ export class BookingProfileScreen extends LitElement {
                 ?disabled=${this.busy}
                 @click=${() => {
                   this.deleting = true;
-                  this.refusal = undefined;
+                  const profile = this.profile!;
+                  this.refusal = profile.painted
+                    ? {
+                        code: "booking_profile.painted",
+                        params: { name: profile.name, ...profile.painted },
+                      }
+                    : undefined;
                 }}
                 >${format("venue.delete_dialog")}</wt-button
               >`
@@ -263,6 +332,7 @@ export class BookingProfileScreen extends LitElement {
         }
         <wt-button
           data-save
+          ?loading=${this.busy && !this.deleting}
           variant=${save.variant}
           ?disabled=${locked || save.unchanged || fields.size > 0}
           @click=${() => this.write(false)}

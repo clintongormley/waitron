@@ -6,9 +6,9 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import type { BookingProfile } from "../../online/profile.js";
 import { t } from "../strings.js";
-import { limitField, type Change } from "./accept-section.js";
+import { limitField, type Editable, type Feedback, type Change } from "./accept-section.js";
 
-type Arrival = BookingProfile["arrivals"];
+type Arrival = Editable<BookingProfile["arrivals"]>;
 export const anyTime = {
   kind: "any",
   everyMinutes: 30,
@@ -24,8 +24,18 @@ export function arrivalTimesSection(
   a: Arrival,
   disabled: boolean,
   set: (answer: Arrival) => void,
-  errors: Record<string, string> = {},
+  feedback?: Feedback,
 ) {
+  function sittings(e: Event, times: string[], index: number) {
+    const root = (e.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
+    set({ kind: "sittings", times });
+    requestAnimationFrame(() =>
+      root
+        .querySelectorAll(".sitting wt-input")
+        [Math.min(index, times.length - 1)]?.shadowRoot?.querySelector("input")
+        ?.focus(),
+    );
+  }
   return html`<h3>${t("booking.arrivals")}</h3>
     <wt-segmented-control
       hide-label
@@ -47,16 +57,18 @@ export function arrivalTimesSection(
               .value=${String(a.everyMinutes)}
               @wt-change=${(e: Change) => set({ ...a, everyMinutes: Number(e.detail.value) as 15 | 30 | 60 })}
             ></wt-segmented-control>
-            <wt-combobox
-              required
-              .label=${t("booking.kept")}
-              ?disabled=${disabled}
-              .options=${stays}
-              .value=${String(a.keptMinutes)}
-              @wt-change=${(e: Change) => set({ ...a, keptMinutes: Number(e.detail.value) })}
-            ></wt-combobox>
-            ${limitField(t("booking.most"), a.guestsPerTime, 999, t("booking.unlimited"), disabled, (guestsPerTime) => set({ ...a, guestsPerTime }))}`
-        : html`<div class="pair">
+            <div class="pair">
+              <wt-combobox
+                required
+                .label=${t("booking.kept")}
+                ?disabled=${disabled}
+                .options=${stays}
+                .value=${String(a.keptMinutes)}
+                @wt-change=${(e: Change) => set({ ...a, keptMinutes: Number(e.detail.value) })}
+              ></wt-combobox>
+              ${limitField(t("booking.most"), a.guestsPerTime, 999, t("booking.unlimited"), disabled, (guestsPerTime) => set({ ...a, guestsPerTime }), "most", feedback)}
+            </div>`
+        : html`<div class="pair sittings">
               ${a.times.map(
                 (time, i) =>
                   html`<div class="sitting">
@@ -64,7 +76,7 @@ export function arrivalTimesSection(
                       required
                       type="time"
                       step="900"
-                      .error=${errors[i] ?? ""}
+                      .error=${feedback?.errors[i] ?? ""}
                       .label=${t("booking.arrive")}
                       .value=${time}
                       ?disabled=${disabled}
@@ -75,7 +87,12 @@ export function arrivalTimesSection(
                       variant="ghost"
                       aria-label=${t("booking.remove_sitting") + " " + time}
                       ?disabled=${disabled || a.times.length === 1}
-                      @click=${() => set({ ...a, times: a.times.filter((_, j) => j !== i) })}
+                      @click=${(e: Event) =>
+                        sittings(
+                          e,
+                          a.times.filter((_, j) => j !== i),
+                          i,
+                        )}
                       ><wt-icon name="menu-delete"></wt-icon
                     ></wt-button>
                   </div>`,
@@ -84,7 +101,7 @@ export function arrivalTimesSection(
             <wt-button
               data-add
               ?disabled=${disabled}
-              @click=${() => set({ ...a, times: [...a.times, ""] })}
+              @click=${(e: Event) => sittings(e, [...a.times, ""], a.times.length)}
               ><wt-icon name="plus"></wt-icon>${t("booking.add_sitting")}</wt-button
             >
             <small>${t("booking.until_sitting")}</small>`
