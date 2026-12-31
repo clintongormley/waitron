@@ -1297,6 +1297,7 @@ forms before release.
 - **Rule:** a whole number written the screen language's way, its thousands grouped as in Money:
   English `1,310`; Spanish `1310`, `12.345`; Catalan and Valencian `1.310`; Galician `1 310`, with a
   no-break space. An alert that groups a number does so from four digits in Spanish too (`1.310`).
+  A page line that repeats an alert's count groups it the same way.
   Order numbers and other identifiers are never grouped. A count badge shows up to `99`, then `99+`.
   Bills lists the newest 1,000 of Any kind, Bills, Paid and Payments and then says `1,000+ found`,
   `1000+ resultados`, `1.000+ resultats` or, in Galician, `1 000+ resultados`. Staff,
