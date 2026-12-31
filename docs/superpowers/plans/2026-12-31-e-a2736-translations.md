@@ -4,7 +4,7 @@
 
 - `rg 'TranslationDrafts|translationEditorHref|saveContentTranslations|listTranslationItems|listTranslationGapCounts' apps packages` found the links, drafts, conflict decisions, checked writes and gap queries. Keep them and Venue settings’ count response. Replace paging and staging.
 - `rg 'slot="end"|still below|two actions|wt-banner' packages/{ui,ui-core}/src/components` found a measured input slot, banner and pinned actions. Extend them for purple suggestions, two actions and unseen languages.
-- `git show 5dac228e3d:packages/menu/src/content-suggestion-store.ts` shows J’s source evidence on waiting suggestions only. **Out of date** (05) needs the source language and text saved per translation by every writer, compared on read, removed on deletion and advanced on Keep or an accepted AI correction. Trace writers and agree storage separately before offering that Show choice.
+- `git show 5dac228e3d:packages/menu/src/content-suggestion-store.ts` shows J’s source evidence on waiting suggestions only. **Out of date** (05) needs the source language and text saved per translation by every writer, compared on read, removed on deletion and advanced on Keep or an accepted AI correction. Watcher to assign after tracing writers (estimate 600–1,000 added lines). Until then omit its Show choice, amber counts, old source and Keep.
 
 ## Current design
 
@@ -33,7 +33,7 @@ files:
 
 ## PR 2 · Keep the bell until nothing waits
 
-- [ ] After A2733, stop acknowledging on open. Share eligible suggestions between bell and page. In `content-suggestion-store.list.test.ts` count distinct items by language including spelling fixes, excluding staff notes, stale, locked and inherited cells. In `content-suggestions-api.test.ts` and `alert-sources.test.ts` open, partially accept, then clear the last. Check Translate all skips saved and waiting names in `content-suggestion-collect.test.ts`.
+- [ ] After A2733, remove the opened and preview flow, keeping the unused openedAt column to avoid a venue reset for cleanup alone. Replace the raw waiting gate with live eligibility even for corrections alone. Hide and prune a staff typo once the wrong text is gone, preserving any other note. Share eligible suggestions between bell and page. In `content-suggestion-store.list.test.ts` count distinct items by language including spelling fixes, excluding staff notes, stale, locked and inherited cells. In `content-suggestions-api.test.ts` and `alert-sources.test.ts` open, partially accept, then clear the last. Check corrected staff notes disappear and Translate all skips saved and waiting names in `content-suggestion-collect.test.ts`.
 
 Land-check:
 product: 180-340
@@ -42,35 +42,16 @@ files:
 - packages/menu/src/content-suggestion-*
 - apps/server/src/content-suggestions-api*
 - apps/server/src/alert-sources*
+- apps/dashboard/src/api/*translat*
+- apps/dashboard/src/screens/content-languages-screen*
+- apps/dashboard/src/widgets/content-translations-*
+- packages/menu/src/index.ts
 - apps/dashboard/src/i18n/alert*
 - docs/developers/products.md
 
-## PR 3 · One shared Review window
+## PR 3 · Accept all before replacing the editor
 
-- [ ] Replace both editors, obsolete tests, 50-row paging and the 100-field user limit together. Read ordered matching references and one item’s fields. Keep transport bounds. In `content-translations-dialog.{review,unsaved,drafts}.test.ts` cover 150 items × two languages, Languages (main always shown), Show, Kind, Search, two blocks across or one on phones, ↳, locks, units, Was, staff notes and item links. Typing removes purple only. Skip, back and Close ask only for typing. Enter never saves. Check last Save versus finished message.
-- [ ] Save and next settles shown edits and Undo together. In `content-translation-save.test.ts` and `content-translations-api.test.ts` check suggestion identity, permissions and rollback. Preserve conflict choice and reread after uncertain saves.
-
-Land-check:
-product: 450-650
-tests: 250-350
-files:
-- apps/dashboard/src/widgets/content-translations-*
-- apps/dashboard/src/widgets/content-suggestions-bar*
-- apps/dashboard/src/screens/content-languages-screen*
-- apps/dashboard/src/api/*translat*
-- apps/dashboard/src/api/live-queries*
-- apps/dashboard/src/dashboard-app.test.ts
-- apps/dashboard/src/i18n/*
-- apps/server/src/content-translations-api*
-- apps/server/src/guide/*/content-and-images.md
-- packages/menu/src/content-translation*
-- packages/menu/src/content-suggestion-*
-- packages/menu/src/index.ts
-- docs/developers/products.md
-
-## PR 4 · Page and Accept all
-
-- [ ] In `content-languages-screen.translate-all.test.ts` check the two-action bar, per-language item counts opening filtered Review, › for Everything, consent, running copy and refusals. In `content-accept-dialog.test.ts` confirm once by language, blanks by default, applicable replacement and main correction switches reset off. Exercise both, Cancel and 300 suggestions. Save by whole item in bounded parts, leave exclusions waiting, reread uncertain results and show confirmed totals and how many remain after part two fails.
+- [ ] In `content-languages-screen.translate-all.test.ts` check PR 1’s two-action bar, Review opening today’s editor, consent, running copy and refusals. In `content-accept-dialog.test.ts` confirm once by language, blanks by default, applicable replacement and main correction switches reset off. Exercise both, Cancel and 300 suggestions. Use the existing checked save by whole item in bounded parts, leave exclusions waiting, reread uncertain results and show confirmed totals and how many remain after part two fails.
 
 Land-check:
 product: 350-550
@@ -84,5 +65,47 @@ files:
 - apps/server/src/guide/*/content-and-images.md
 - docs/developers/products.md
 - docs/backlog.md
+
+## PR 4 · Read one item in every language and save decisions
+
+- [ ] Use the cells route for fields beyond the eight-language page limit. Exercise nine in the existing editor’s All view. Add ordered matching references for Review, keeping permissions. In `content-translations-api.test.ts` and `content-translation-save.test.ts` save edits and dismissed suggestion IDs together, including Undo alone. Check identity and baseline in one transaction. Retry an already settled ID without deleting its replacement. Check rollback, refused kinds, byte limits and uncertain replies.
+
+Land-check:
+product: 280-490
+tests: 220-390
+files:
+- apps/dashboard/src/widgets/content-translations-*
+- apps/dashboard/src/api/*translat*
+- apps/server/src/content-translations-api*
+- packages/menu/src/content-translation*
+- packages/menu/src/content-suggestion-*
+- packages/menu/src/index.ts
+- docs/developers/products.md
+
+## PR 5 · One shared Review window
+
+- [ ] Replace both editors, obsolete tests, 50-row paging and the 100-field user limit together. Wire the language counts to filtered Review and › to Everything. In `content-translations-dialog.{review,unsaved,drafts}.test.ts` cover 150 items × two languages, Languages (main always shown), Show, Kind, Search, two blocks across or one on phones, ↳, locks, units, Was, staff notes and item links. Typing removes purple only. Skip, back and Close ask only for typing. Enter never saves. Check last Save versus finished message.
+- [ ] Use PR 1’s input and footer. Keep language blocks independent of Review so J can return drafts with Done. No Translate or Suggest again yet. Remove Review waiting fixes and notes, waitingFixes and fixesOnly end to end. Preserve navigation, accessibility, conflict choice and uncertain-save tests. Retire only checks for removed controls, staging and paging. Expect to replace much of the four files’ 2,557 lines and several thousand test lines. Check the size cap and English guard with the watcher before changing their lists.
+
+Land-check:
+product: 550-700
+tests: 250-350
+files:
+- apps/dashboard/src/widgets/content-translations-*
+- apps/dashboard/src/widgets/content-suggestions-bar*
+- apps/dashboard/src/screens/content-languages-screen*
+- apps/dashboard/src/api/*translat*
+- apps/dashboard/src/api/live-queries*
+- apps/dashboard/src/dashboard-app.test.ts
+- apps/dashboard/src/i18n/*
+- apps/server/src/content-translations-api*
+- apps/server/src/content-suggestions-api*
+- scripts/product-file-size-limits.json
+- scripts/english-only.test.ts
+- apps/server/src/guide/*/content-and-images.md
+- packages/menu/src/content-translation*
+- packages/menu/src/content-suggestion-*
+- packages/menu/src/index.ts
+- docs/developers/products.md
 
 Each PR starts with failing focused tests, fake Cloud only. Full review for saves. Update all five languages and guides, check phone and desktop in both themes, picture read then lane P, owner sees the finished whole.
