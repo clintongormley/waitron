@@ -1,3 +1,4 @@
+import { refundOutcome, staffBillBalance } from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
@@ -435,27 +436,34 @@ export function corrections(detail: OrderDetailDto, balance: OrderMoney | null) 
 }
 
 export function history(balance: OrderMoney) {
-  return html`${ui.billPayBalance(balance, currentLocale())}
+  return html`${staffBillBalance(balance, currentLocale())}
     <h3>${t("orders.detail.payments")}</h3>
     <ul>
       ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
         paymentNote: ({ note }) => paymentNoteText(note, currentLocale()),
-        refundNote: ({ reason, note, drawer }, keptTipOnly) =>
-          [
-            !keptTipOnly &&
-            reason &&
-            reason !== en["sales.overpaid"] &&
-            reason !== es["sales.overpaid"]
-              ? `${t("payments.bill.refund_reason")}: ${reason}`
-              : "",
-            paymentNoteText(note, currentLocale()),
-            drawer &&
-              fill(billMoneyWords(currentLocale())["give_back.drawer"], { printer: drawer.name }),
-          ]
-            .filter(Boolean)
-            .join("\n"),
+        refundNote: (refund, keptTipOnly) => {
+          const { reason, note, drawer } = refund;
+          return refundOutcome(
+            refund,
+            currentLocale(),
+            balance.timeZone,
+            [
+              !keptTipOnly &&
+              reason &&
+              reason !== en["sales.overpaid"] &&
+              reason !== es["sales.overpaid"]
+                ? `${t("payments.bill.refund_reason")}: ${reason}`
+                : "",
+              paymentNoteText(note, currentLocale()),
+              drawer &&
+                fill(billMoneyWords(currentLocale())["give_back.drawer"], { printer: drawer.name }),
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          );
+        },
       })}
     </ul>`;
 }

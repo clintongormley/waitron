@@ -1,3 +1,4 @@
+import { recentRefundTime } from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { formatBoxTime } from "@waitron/ui/src/box-time-format.js";
 import {
@@ -7,8 +8,6 @@ import {
   formatElapsedAgo,
   formatInvalidFieldsMessage,
   formatMoney,
-  calendarDateKey,
-  formatRecentMinute,
   staffCatalogueText,
   type RegionalStaffText,
 } from "@waitron/shared";
@@ -151,10 +150,7 @@ export function carriedText(
 }
 
 export function recentTime(at: string, timeZone?: string): string {
-  const now = new Date();
-  return calendarDateKey(at, timeZone) === calendarDateKey(now, timeZone)
-    ? clockTime(Date.parse(at), timeZone)
-    : formatRecentMinute(at, currentLocale(), { now, timeZone });
+  return recentRefundTime(at, currentLocale(), timeZone);
 }
 
 export function clockTime(at: Date | number, timeZone?: string): string {

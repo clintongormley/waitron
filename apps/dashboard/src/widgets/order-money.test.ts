@@ -265,3 +265,68 @@ it("shows a refund's note in both of Orders' lists", () => {
   render(orderPayments({ ...detail, payments: [payment] } as never, String), root);
   expect(root.querySelector("li > div")!.textContent!.trim()).toMatch(/·\s+Broken · Note: TX1$/);
 });
+
+it.each([
+  ["pending", {}, "Waiting for SumUp", ""],
+  ["completed", {}, "", "Confirmed by SumUp"],
+  ["failed", {}, "Not refunded, confirmed by SumUp", ""],
+  [
+    "failed",
+    { countedBy: "Jo", countedAt: "2026-09-30T19:18:00Z" },
+    "Counted as not refunded by Jo",
+    "It may still go through.",
+  ],
+  [
+    "failed",
+    { recordedBy: "Lee", recordedAt: "2026-09-30T19:30:00Z" },
+    "Not refunded, recorded by Lee",
+    "",
+  ],
+  ["completed", { recordedBy: "Lee", recordedAt: "2026-09-30T19:30:00Z" }, "", "Recorded by Lee"],
+] as const)(
+  "distinguishes the SumUp refund outcome in Orders (%s, %j)",
+  async (state, decision, message, note) => {
+    setLocale("en");
+    const { balance } = paidOrder("reader");
+    const refund = {
+      id: "refund",
+      appliedAmount: "5.00",
+      tipAmount: "0.00",
+      state,
+      ...decision,
+      createdAt: "2026-09-30T19:14:00Z",
+      completedAt: null,
+      provider: "sumup",
+      sentAt: new Date().toISOString(),
+      reason: "Broken",
+      note: "TX1",
+    };
+    const root = document.createElement("div");
+    render(
+      history({
+        ...balance,
+        timeZone: "Europe/Madrid",
+        payments: [{ ...balance.payments[0]!, refunds: [refund] }],
+      } as OrderMoney),
+      root,
+    );
+    const row = [...root.querySelectorAll("wt-menu-row")].at(-1)!;
+    document.body.append(root);
+    await row.updateComplete;
+    const description = row.shadowRoot!.textContent!;
+    root.remove();
+    const line = row.querySelector("[data-refund-state]")?.textContent ?? "";
+    if (state === "pending")
+      expect(root.querySelector("[data-waiting-refund]")?.textContent ?? "").toMatch(
+        /Refund waiting for SumUp\s*−\u2060€5\.00/,
+      );
+    if (message) expect(line).toContain(message);
+    else expect(line).toBe("");
+    if (note) expect(description).toContain(note);
+    if ("recordedBy" in decision) {
+      expect(line + description).toContain("21:30");
+      expect(description).not.toContain("Confirmed by SumUp");
+    }
+    expect(description).toContain("Reason: Broken\nNote: TX1");
+  },
+);

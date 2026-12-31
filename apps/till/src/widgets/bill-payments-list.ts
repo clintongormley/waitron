@@ -1,4 +1,9 @@
-import { refundLookup, refundAvailableAt, refundMayStillArrive } from "./refund-lookup.js";
+import {
+  refundOutcome,
+  waitingForSumUp,
+  staffBillBalance,
+} from "@waitron/ui/src/bill-money/refund-outcome.js";
+import { refundLookup, refundAvailableAt } from "./refund-lookup.js";
 import { ref } from "lit/directives/ref.js";
 import type { BillPayEntry } from "./bill-pay-entry.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
@@ -10,7 +15,7 @@ import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
-import { recentTime, clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import { PAYMENT_METHODS, paymentHistory as drawHistory } from "@waitron/ui";
 import { paymentNoteText } from "@waitron/ui/src/booking-payment-line.js";
 export { PAYMENT_METHODS };
@@ -40,11 +45,7 @@ import {
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
-import {
-  billPayBalance as drawBalance,
-  alreadyRefundedRow as drawRefunded,
-  tipRow as drawTip,
-} from "@waitron/ui";
+import { alreadyRefundedRow as drawRefunded, tipRow as drawTip } from "@waitron/ui";
 import { payLine, type SheetView } from "./pay-equipment.js";
 
 export interface PaymentsListHost {
@@ -127,14 +128,10 @@ export function payCaptureWarning(
     : payLine(html`<span data-capture-warning> ${captureText(warning)} </span>`, slot);
 }
 
-export function waitingForSumUp(refund: BillRefundView) {
-  return refund.state === "pending" && refund.provider === "sumup" && !!refund.sentAt;
-}
-
+export { waitingForSumUp };
 export const waitingLabel = () => fill(t("refund_waiting.row"), { provider: "SumUp" });
 export function billPayBalance(balance: BillBalance | null) {
-  const waiting = balance?.payments.flatMap((p) => p.refunds.filter(waitingForSumUp));
-  return drawBalance(balance, currentLocale(), undefined, waiting, waitingLabel());
+  return staffBillBalance(balance, currentLocale());
 }
 export function alreadyRefundedRow(balance: BillBalance) {
   return drawRefunded(balance, currentLocale());
@@ -604,52 +601,19 @@ export function paymentHistory(
 
 function refundHistoryNote(refund: BillRefundView, interactive: boolean, timeZone?: string) {
   const note = paymentNoteText(refund.note, currentLocale());
-  if (refund.countedBy && refund.countedAt) {
-    return {
-      at: refund.createdAt,
-      counted: true,
-      message: fill(t("refund_waiting.history_counted"), {
-        name: refund.countedBy,
-        time: recentTime(refund.countedAt, timeZone),
-      }),
-      note: [refundMayStillArrive(refund) && t("refund_waiting.history_risk"), note]
-        .filter(Boolean)
-        .join("\n"),
-    };
-  }
-  if (refund.recordedBy && refund.recordedAt) {
-    const decision = { name: refund.recordedBy, time: recentTime(refund.recordedAt, timeZone) };
-    if (refund.state === "failed")
-      return {
-        at: refund.createdAt,
-        message: fill(t("refund_waiting.recorded_failed"), decision),
-        note,
-      };
-    return {
-      at: refund.createdAt,
-      note: [fill(t("refund_waiting.recorded"), decision), note].filter(Boolean).join("\n"),
-    };
-  }
-  if (refund.provider === "sumup" && refund.sentAt) {
-    if (refund.state === "pending") {
-      const lookup =
-        !interactive &&
-        refund.lastLookupAnswer &&
-        refundAvailableAt(refund) <= (refund.boxTime ? Date.parse(refund.boxTime) : Date.now())
-          ? refundLookup(refund, false, timeZone)
-          : undefined;
-      return {
-        message: fill(t("refund_waiting.history_waiting"), { provider: "SumUp" }),
-        note: [lookup?.title, lookup?.when, note].filter(Boolean).join("\n"),
-      };
-    }
-    if (refund.state === "completed")
-      return {
-        at: refund.createdAt,
-        note: [t("refund_waiting.confirmed"), note].filter(Boolean).join("\n"),
-      };
-    if (refund.state === "failed" && !refund.returned)
-      return { at: refund.createdAt, note, message: t("refund_waiting.not_refunded") };
-  }
-  return note;
+  const lookup =
+    !interactive &&
+    refund.provider === "sumup" &&
+    refund.sentAt &&
+    refund.state === "pending" &&
+    refund.lastLookupAnswer &&
+    refundAvailableAt(refund) <= (refund.boxTime ? Date.parse(refund.boxTime) : Date.now())
+      ? refundLookup(refund, false, timeZone)
+      : undefined;
+  return refundOutcome(
+    refund,
+    currentLocale(),
+    timeZone,
+    [lookup?.title, lookup?.when, note].filter(Boolean).join("\n"),
+  );
 }

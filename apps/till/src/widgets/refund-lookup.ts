@@ -1,10 +1,7 @@
 import type { BillRefundView } from "../api/payments-api.js";
 import { recentTime, fill, t } from "../i18n/t.js";
 
-export function refundMayStillArrive(refund: BillRefundView) {
-  return refund.sentAt && Date.now() - Date.parse(refund.sentAt) < 7 * 86400000;
-}
-
+export { refundMayStillArrive } from "@waitron/ui/src/bill-money/refund-outcome.js";
 export function refundAvailableAt(refund: BillRefundView) {
   const minute = Date.parse(refund.sentAt!) + 60000;
   return refund.lastLookupAt && Date.parse(refund.lastLookupAt) >= minute ? 0 : minute;

@@ -652,6 +652,8 @@ If SumUp hasn’t confirmed a refund, choose **Check again** on the bill or in *
 If you’re still unsure, wait. **Count as not refunded** lets you refund the money again without cancelling
 the first request. If both go through, the guest gets the money twice.
 
+In **Orders** on the Dashboard, open the paid or reopened bill to see who counted the refund as not made and when. SumUp may still confirm it later.
+
 If the card provider cannot refund the payment yet, this attempt refunded no money.
 You can close the window and start a new refund later.
 

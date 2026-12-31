@@ -722,6 +722,8 @@ Se SumUp non confirmou a devolución, escolle **Comproba de novo** na conta ou e
 Se aínda tes dúbidas, agarda. **Dar por non feita** permíteche devolver os cartos outra vez sen cancelar
 a primeira solicitude. Se se completan as dúas devolucións, o cliente cobra dúas veces.
 
+En **Pedidos** do panel de control, abre a conta pagada ou reaberta para ver quen deu a devolución por non feita e cando. SumUp aínda pode confirmala máis tarde.
+
 Se o provedor da tarxeta aínda non pode devolver o pagamento, neste intento non se devolveu
 diñeiro. Podes pechar a xanela e iniciar outra devolución máis tarde.
 

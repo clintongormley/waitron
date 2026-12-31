@@ -26,6 +26,14 @@ export function billMoneyWords(locale: string) {
     case "es":
     case "es-ES":
       return {
+        "refund_waiting.row": "Devolución esperando a {provider}",
+        "refund_waiting.history_counted": "Dada por no hecha por {name}\u00a0·\u00a0{time}",
+        "refund_waiting.history_risk": "Aún puede llegar.",
+        "refund_waiting.recorded": "Registrado por {name}\u00a0·\u00a0{time}",
+        "refund_waiting.recorded_failed": "No devuelto, registrado por {name}\u00a0·\u00a0{time}",
+        "refund_waiting.confirmed": "Confirmado por SumUp",
+        "refund_waiting.history_waiting": "Esperando a {provider}",
+        "refund_waiting.not_refunded": "No devuelto, confirmado por SumUp",
         "tender_refund.failed": "La devolución ha fallado. Este intento no ha devuelto dinero.",
         "give_back.refunded_card": "{amount} devueltos a la tarjeta {card}",
         "give_back.refunded_card_any": "{amount} devueltos a la tarjeta",
@@ -110,6 +118,14 @@ export function billMoneyWords(locale: string) {
         "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
         "refund.provider_balance_unavailable":
           "El proveïdor de la targeta encara no pot fer la devolució.",
+        "refund_waiting.row": "Devolució pendent de {provider}",
+        "refund_waiting.history_counted": "Donada per no feta per {name}\u00a0·\u00a0{time}",
+        "refund_waiting.history_risk": "Encara pot arribar.",
+        "refund_waiting.recorded": "Registrat per {name}\u00a0·\u00a0{time}",
+        "refund_waiting.recorded_failed": "No retornat, registrat per {name}\u00a0·\u00a0{time}",
+        "refund_waiting.confirmed": "Confirmat per SumUp",
+        "refund_waiting.history_waiting": "Pendent de {provider}",
+        "refund_waiting.not_refunded": "No retornat, confirmat per SumUp",
         "tender_refund.failed":
           locale === "ca-ES-valencia"
             ? "No s’ha pogut fer la devolució. Este intent no ha retornat cap import."
@@ -203,6 +219,14 @@ export function billMoneyWords(locale: string) {
         "bill_refund.amount_invalid": "O importe debe ser maior ca 0 e de ata {amount}.",
         "refund.provider_balance_unavailable":
           "O provedor da tarxeta aínda non pode facer esta devolución.",
+        "refund_waiting.row": "Devolución á espera de {provider}",
+        "refund_waiting.history_counted": "Dada por non feita por {name}\u00a0·\u00a0{time}",
+        "refund_waiting.history_risk": "Aínda pode chegar.",
+        "refund_waiting.recorded": "Rexistrado por {name}\u00a0·\u00a0{time}",
+        "refund_waiting.recorded_failed": "Non devolto, rexistrado por {name}\u00a0·\u00a0{time}",
+        "refund_waiting.confirmed": "Confirmado por SumUp",
+        "refund_waiting.history_waiting": "Á espera de {provider}",
+        "refund_waiting.not_refunded": "Non devolto, confirmado por SumUp",
         "tender_refund.failed":
           "Non se puido facer a devolución. Non se devolveu ningún importe neste intento.",
         "give_back.amount": "Importe que se devolve",
@@ -275,6 +299,14 @@ export function billMoneyWords(locale: string) {
           "Zenbatekoak 0 baino handiagoa izan behar du, eta gehienez {amount}.",
         "refund.provider_balance_unavailable":
           "Ordainketa-hornitzaileak oraindik ezin du itzulketa hau egin.",
+        "refund_waiting.row": "Itzulketa {provider} zerbitzuaren zain",
+        "refund_waiting.history_counted": "Egin gabetzat emana · {name}\u00a0·\u00a0{time}",
+        "refund_waiting.history_risk": "Oraindik irits daiteke.",
+        "refund_waiting.recorded": "Erregistratua · {name}\u00a0·\u00a0{time}",
+        "refund_waiting.recorded_failed": "Itzuli gabe, erregistratua · {name}\u00a0·\u00a0{time}",
+        "refund_waiting.confirmed": "SumUp zerbitzuak berretsita",
+        "refund_waiting.history_waiting": "{provider} zerbitzuaren zain",
+        "refund_waiting.not_refunded": "Itzuli gabe, SumUp zerbitzuak berretsita",
         "tender_refund.failed": "Itzulketak huts egin du. Saiakera honetan ez da dirurik itzuli.",
         "give_back.amount": "Itzultzekoa",
         "refund_payout.paid_guests": "Ordaintzaileak: mahaikideak",
@@ -347,6 +379,14 @@ export function billMoneyWords(locale: string) {
         "bill_refund.amount": "Amount to refund",
         "bill_refund.amount_invalid": "The amount must be over 0 and up to {amount}.",
         "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
+        "refund_waiting.row": "Refund waiting for {provider}",
+        "refund_waiting.history_counted": "Counted as not refunded by {name}\u00a0·\u00a0{time}",
+        "refund_waiting.history_risk": "It may still go through.",
+        "refund_waiting.recorded": "Recorded by {name}\u00a0·\u00a0{time}",
+        "refund_waiting.recorded_failed": "Not refunded, recorded by {name}\u00a0·\u00a0{time}",
+        "refund_waiting.confirmed": "Confirmed by SumUp",
+        "refund_waiting.history_waiting": "Waiting for {provider}",
+        "refund_waiting.not_refunded": "Not refunded, confirmed by SumUp",
         "tender_refund.failed": "The refund failed. No money was refunded by this attempt.",
         "give_back.amount": "Refund",
         "refund_payout.paid_guests": "Paid by guests",

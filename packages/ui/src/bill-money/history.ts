@@ -1,3 +1,4 @@
+import type { RefundDecision } from "./refund-outcome.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   formatMoney,
@@ -22,7 +23,7 @@ export const PAYMENT_METHODS = {
   booking_advance: "bill_pay.method_booking",
 } as const;
 
-interface HistoryRefund {
+interface HistoryRefund extends RefundDecision {
   superseded?: boolean;
   drawer?: { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   dashboard?: true;

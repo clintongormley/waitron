@@ -658,6 +658,8 @@ Si SumUp no ha confirmat la devolució, tria **Comprova-ho de nou** al compte o 
 Si encara tens dubtes, espera. **Dona per no feta** et permet retornar els diners una altra vegada sense
 cancel·lar la primera sol·licitud. Si es completen les dos devolucions, el client cobra dos vegades.
 
+A **Comandes** del tauler de control, obri el compte pagat o reobert per a veure qui va donar la devolució per no feta i quan. SumUp encara la pot confirmar més tard.
+
 Si el proveïdor de la targeta encara no pot retornar el pagament, en este intent no s’han retornat
 diners. Pots tancar la finestra i començar una devolució nova més avant.
 
