@@ -1,3 +1,4 @@
+import "../widgets/hours-balance.js";
 import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { HoursTabs } from "./hours-totals-tabs.js";
 import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
@@ -79,7 +80,12 @@ import {
   wholeMonth,
 } from "../hours-format.js";
 import { managerDayHistory } from "../widgets/attendance-history.js";
-import { firstName, personName, hoursText } from "@waitron/dashboard-modules/hours-ui";
+import {
+  firstName,
+  personName,
+  hoursText,
+  totalsStyles,
+} from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-button.js";
 
@@ -99,6 +105,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     dashboardReadNoticeStyles,
     ListRefusalActions.styles,
     pageToastStyles,
+    totalsStyles,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
@@ -354,6 +361,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (!this.#initialized || this.#url.read("dashboard") !== "hours") return;
     this.requestUpdate();
     if (this.#tabs.changed(this.totalsOnly)) void this.#start();
+    else this.#tabs.syncPerson();
     if (this.#tabs.active) return;
     const date = this.#listDate();
     const day = this.#url.read("day");
@@ -427,7 +435,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       </div>
       ${monthlyClose(this.hours?.monthClose)}`;
   }
-  #hoursRecord(disabled: boolean) {
+  #hoursRecord(disabled: boolean, pageFailed: boolean) {
     const hours = this.hours;
     if (!hours) return nothing;
     return html`<section data-person-hours>
@@ -457,7 +465,9 @@ export class AttendanceCorrectionsScreen extends LitElement {
           if (this.personId) void this.#openDay(date);
           else void this.#url.write({ ...clearedDayAddress, dayPerson: personId, day: date });
         }}
-      ></workforce-hours-view>
+      >
+        ${this.#tabs.balance(hours.period, this.#openedDay?.fromEveryone ? "" : this.personId, pageFailed)}
+      </workforce-hours-view>
     </section>`;
   }
   #person(id: string): string {
@@ -931,7 +941,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
             this.lookups && this.hours
               ? html`<div>
                   ${this.#listRefusals.render(showDialog ? null : this.addressRefusal, t("action.close"))}
-                  ${this.#hoursRecord(disabled)}
+                  ${this.#hoursRecord(disabled, !!readError)}
                 </div>`
               : nothing
           } `,
@@ -981,7 +991,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         }}
       ></dashboard-attendance-export-dialog>
     </div>`;
-    return html`${screen}
+    return html`${screen} ${this.#tabs.personDialog()}
     ${editor.dialog(t("hours.tab"), { handleRetries: true, retryRead: () => this.#retryFailed() })}`;
   }
 }

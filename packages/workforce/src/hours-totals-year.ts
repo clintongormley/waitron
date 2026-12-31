@@ -2,22 +2,11 @@ import { addDay } from "@waitron/shared";
 import { contractParts, earliest, latest } from "./contract-hours.js";
 import type { ContractPart } from "./contract-hours.js";
 import type { OwedMonth } from "./hours-owed.js";
-import type { CountedRun, Person, Venue } from "./hours-totals.js";
+import type { CountedRun, Person, RunMonth, Venue } from "./hours-totals.js";
 import { earlierPart, holidayYear, sum, yearHours } from "./hours-year.js";
-import type { HolidayYear, YearHours } from "./hours-year.js";
+import type { RunHolidays } from "./hours-totals-types.js";
+import type { YearHours } from "./hours-year.js";
 import type { Period } from "./projection.js";
-
-interface YearDays {
-  year: number;
-  days: number;
-}
-/** What came in, was corrected since and the year's own lines add up to `left`. */
-export interface RunHolidays extends HolidayYear {
-  /** Of each earlier year, as it stood without the corrections made since 1 January. */
-  cameIn: YearDays[];
-  /** What those corrections changed: less than their days where the year had too many taken. */
-  correctedSince: YearDays[];
-}
 
 const yearOf = (day: string) => Number(day.slice(0, 4));
 const january = (year: number) => `${year}-01-01`;
@@ -29,7 +18,7 @@ export const dayInRun = (
 ) => latest(startsOn, earliest(day, ending ?? day));
 
 export function runYear(
-  { data, country, publicHolidays, today }: Venue,
+  { data, country, publicHolidays, today, rotaUntil }: Venue,
   { personId, leave }: Person,
   run: CountedRun,
   input: {
@@ -38,7 +27,7 @@ export function runYear(
     /** From the month counting starts to the month under way. */
     counted: readonly OwedMonth[];
     /** Those and the whole of the year of `asked`. */
-    months: readonly OwedMonth[];
+    months: readonly RunMonth[];
     toleranceOn: (day: string) => number | null;
   },
 ): { year: YearHours; holidays: RunHolidays } {
@@ -110,6 +99,7 @@ export function runYear(
     year: yearHours({
       year,
       until: asked,
+      rotaUntil,
       before:
         earlier.length > 0
           ? {
@@ -128,6 +118,9 @@ export function runYear(
       later: months
         .filter((month) => isOfYear(month) && !counted.includes(month))
         .flatMap(({ parts }) => parts),
+      countedHolidayDays: sum(months.filter(isOfYear), ({ hours }) =>
+        sum(hours.parts, ({ leave }) => leave.find(({ kind }) => kind === "holiday")?.days ?? 0),
+      ),
       holidays: year === shown ? result : holidaysOf(year).result,
       toleranceBasisPoints: toleranceOn(latest(january(year), earliest(today, `${year}-12-31`))),
       country,

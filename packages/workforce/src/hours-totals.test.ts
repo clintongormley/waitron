@@ -61,6 +61,7 @@ function monthOf({ month }: api.PersonTotals) {
   const lines =
     month.workedMinutes +
     month.rotaMinutes -
+    month.withoutHoursRotaMinutes -
     month.contractMinutes +
     publicHolidays.minutes +
     leave.reduce((sum, { minutes }) => sum + minutes, 0) -
@@ -166,10 +167,16 @@ describe("the design's people", () => {
     await publish("2026-12-21", "2027-01-04");
     const makeUp = ["6:00 from 2026-11 by 2027-11-30"];
     const draft = await totals(marta, "2026-12", at("2026-12-26"));
+    expect(draft.month.rotaUntil).toBe("2026-12-27");
+    const november = await totals(marta, "2026-11", at("2026-12-26"));
+    expect(november.month.rotaUntil).toBeNull();
+    expect(november.runs[0]!.year.rotaUntil).toBe("2026-12-27");
     expect(monthOf(draft)).toMatchObject({ rota: "10:00", difference: "0:29" });
     expect(owedBy(draft)).toMatchObject({ makeUp, monthEnd: null });
     await publish("2026-12-28");
     const person = await totals(marta, "2026-12", at("2026-12-26"));
+    expect(person.month.rotaUntil).toBe("2026-12-31");
+    expect(person.runs[0]!.year.rotaUntil).toBe("2026-12-31");
     expect(owedBy(person)).toMatchObject({ makeUp, monthEnd: "0:29 leaves -5:31" });
   });
 
@@ -241,7 +248,9 @@ describe("the design's people", () => {
       },
       { ...correction, side: "holidays", fromAmount: 3, toAmount: 90, holidayYear: 2026 },
     ]);
-    expect(owedBy(await totals(diego, "2026-12", now))).toMatchObject({
+    const december = await totals(diego, "2026-12", now);
+    expect(december.month.payrollMinutes).toBe(240);
+    expect(owedBy(december)).toMatchObject({
       total: "8:00",
       owed: ["5:00 by 2027-03-31", "3:00 by 2027-04-30"],
       lines: [...months, "payroll -4:00", "correction 3:00"],
@@ -304,6 +313,27 @@ describe("a month", () => {
   let eva: string;
   beforeEach(async () => {
     eva = await seedPerson(suite.db, "Eva");
+  });
+
+  it.each([
+    [0, 360],
+    [120, 0],
+    [120, 360],
+  ])("separates %i worked and %i planned minutes after the contract ends", async (worked, rota) => {
+    await hire(eva, { from: "2026-12-14", to: "2026-12-20", hours: "35" });
+    await work(eva, "2026-12-14", "5");
+    if (worked) await work(eva, "2026-12-22", "2");
+    if (rota) {
+      await plan(eva, "2026-12-29", "09:00", "15:00");
+      await publish("2026-12-28");
+    }
+    const person = await totals(eva, "2026-12", at("2026-12-28"));
+    expect(person.month).toMatchObject({
+      withoutHoursMinutes: worked,
+      withoutHoursRotaMinutes: rota,
+      rotaMinutes: rota,
+    });
+    expect(monthOf(person).difference).toBe("-30:00");
   });
 
   it("has two runs of contracts around a gap, the running one first", async () => {
@@ -548,6 +578,16 @@ describe("a month", () => {
     });
   });
 
+  it("counts the selected year across months without a contract", async () => {
+    await work(eva, "2025-12-31", "2");
+    await work(eva, "2026-11-30", "5:15");
+    await work(eva, "2026-12-01", "8");
+    await work(eva, "2027-01-01", "1");
+    const person = await totals(eva, "2026-12", at("2027-01-02"));
+    expect(person.month.workedMinutes).toBe(480);
+    expect(person.yearWorkedMinutes).toBe(795);
+  });
+
   it("has no difference without a contract, or with 0 hours a week", async () => {
     await work(eva, "2026-12-01", "8");
     const without = { worked: "8:00", contract: "0:00", without: "8:00", difference: null };
@@ -692,6 +732,17 @@ describe("the year", () => {
       most: "183:26",
     });
     expect(await yearOf(personId, "2026-11")).toEqual({ ...december, difference: "9:00" });
+  });
+
+  it("counts only holidays within the hours shown for the selected year", async () => {
+    const before = { countFrom: "2026-11-01", holidayDays: 20 };
+    const { personId, employmentId } = await counted({ from: "2026-01-01" }, before);
+    await holiday(personId, "2026-12-29", "2026-12-30");
+    const selected = async () =>
+      (await totals(personId, "2026-12", at("2027-01-04"))).runs[0]!.year;
+    expect((await selected()).contractHolidayDays).toBe(2);
+    await suite.db.insert(api.beforeWaitron).values({ employmentId, ...before, workedMinutes: 0 });
+    expect((await selected()).contractHolidayDays).toBe(22);
   });
 
   it("has Sofia's hours before 1 November when they are typed, or starts that day", async () => {
@@ -920,6 +971,8 @@ describe("holidays", () => {
     const removed = { removedAt: "2027-02-10T10:00:00.000Z", removedByPersonId: personId };
     await suite.db.insert(api.payrollAdditions).values({ ...paid, days: 2, ...removed });
     await suite.db.insert(api.payrollAdditions).values({ ...paid, days: 1 });
+    expect((await totals(personId, "2027-02", now)).month.payrollDays).toBe(1);
+    expect((await totals(personId, "2027-01", now)).month.payrollDays).toBe(0);
     expect(await holidaysOf(personId, now)).toMatchObject({ payroll: 1, left: 2 });
     expect((await totals(personId, "2027-02", now)).runs[0]!.payrollHolidayDays).toBe(1);
     expect((await totals(personId, "2026-12", now)).runs[0]!.payrollHolidayDays).toBe(0);
@@ -1129,4 +1182,17 @@ describe("the hours kept between reads", () => {
     expect(await withTransaction(second.db, (tx) => worked(tx))).toBe("3:00");
     expect(await run((tx) => worked(tx))).toBe("8:00");
   });
+});
+
+it("shows both open months of this year on 2 February", async () => {
+  const { personId } = await counted({ from: "2027-01-01" });
+  await work(personId, "2027-01-20", "3");
+  await work(personId, "2027-02-01", "5");
+  const open = async (month: string) => {
+    const { year } = (await totals(personId, month, at("2027-02-02"))).runs[0]!;
+    expect(year.workedMinutes).toBe(480);
+    return year.yearOpenMonths.map((row) => row.month);
+  };
+  expect(await open("2027-02")).toEqual(["2027-01", "2027-02"]);
+  expect(await open("2027-01")).toEqual(["2027-01", "2027-02"]);
 });

@@ -119,6 +119,8 @@ describe("what a closing gave payroll", () => {
     expect(await payroll(ana, "2026-12", "2026-12-09")).toBe(NOTHING);
 
     await work(ana, "2026-11-30", "0:30");
+    const closed = await totals(ana, "2026-11", at("2026-12-09"));
+    expect(closed.month.payrollMinutes).toBe(240);
     const december = "extra 0:00 0:00, changes 0:00 0:30";
     expect(await payroll(ana, "2026-11", "2026-12-09")).toBe(november);
     expect(await payroll(ana, "2026-12", "2026-12-09")).toBe(december);

@@ -13,7 +13,12 @@ import {
 import { Hono } from "hono";
 import { beforeEach, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { saveVenueFields, withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import {
+  departments,
+  saveVenueFields,
+  withTransaction,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -37,19 +42,21 @@ import {
   employments,
   employmentTerms,
   payrollAdditions,
+  saveTipChoice,
   rosterVersions,
   readAttendanceInbox,
   setPayPeriodSettings,
   timeEntries,
   upsertAttendanceQuestion,
 } from "@waitron/workforce";
-import { jobOrigin } from "@waitron/shared";
+import { seedBillPayment, seedOpenOrder } from "@waitron/reporting/test/fixtures.js";
+import { deviceId, jobOrigin } from "@waitron/shared";
 import type {
   AttendanceCommandResult,
   PersonHours,
   ManagerHours,
-  HoursTotals,
 } from "@waitron/workforce/attendance-contract";
+import type { HoursTotals } from "@waitron/workforce";
 import { ALL_MODULES } from "./modules.js";
 import { createClockVenue, type ClockVenue } from "./testing/clock-venue.js";
 import { mountManagementAttendanceApi } from "./management-attendance-api.js";
@@ -951,6 +958,111 @@ it("returns the selected month's payroll and public holiday columns", async () =
   });
 });
 
+it("My hours reads the signed-in worker alone and refuses a person selector", async () => {
+  const route = own + "totals?month=2026-01";
+  const response = await ask(route);
+  expect(response.status).toBe(200);
+  const body = await response.text();
+  expect(JSON.parse(body)).toMatchObject({
+    today: "2026-10-31",
+    personId: venue.personId,
+    month: { month: "2026-01", workedMinutes: 480 },
+    tips: 0,
+  });
+  expect(body).not.toContain(owner);
+  expect((await ask(route + "&personId=" + owner)).status).toBe(400);
+  expect((await ask(route, undefined, "")).status).toBe(401);
+});
+
+it("requires a totals permission even when a worker knows the person's id", async () => {
+  const route = "/management-api/attendance/totals/" + venue.personId + "?month=2026-01";
+  expect((await ask(route)).status).toBe(403);
+  const response = await ask(route, undefined, ownerCookie);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    personId: venue.personId,
+    month: { workedMinutes: 480 },
+    tips: 0,
+  });
+});
+
+it.each(["workforce.correct", "schedule.manage"])(
+  "can read another person without %s but cannot see tips without reports",
+  async (removed) => {
+    await setBuiltInRoleForTest(suite.db, venue.personId, "manager");
+    await withTransaction(suite.db, async (tx) => {
+      await removeBuiltInPermissionForTest(tx, "manager", removed);
+      await removeBuiltInPermissionForTest(tx, "manager", "report.view");
+    });
+    const response = await ask("/management-api/attendance/totals/" + owner + "?month=2026-01");
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({ personId: owner, month: { workedMinutes: 0 } });
+    expect(body.canOpenContract).toBe(removed !== "schedule.manage");
+    expect(body).not.toHaveProperty("tips");
+  },
+);
+
+it("omits another person's tips with report viewing alone", async () => {
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage", "report.view"]);
+  const route = "/management-api/attendance/totals/" + owner + "?month=2026-01";
+  const response = await ask(route, undefined, cookie);
+  expect(response.status).toBe(200);
+  expect(await response.json()).not.toHaveProperty("tips");
+});
+
+it("rejects unknown people and malformed or repeated months", async () => {
+  const route = "/management-api/attendance/totals/" + crypto.randomUUID() + "?month=2026-01";
+  expect((await ask(route, undefined, ownerCookie)).status).toBe(404);
+  for (const query of ["", "?month=2026-13", "?month=2026-01&month=2026-02"]) {
+    expect((await ask(own + "totals" + query)).status).toBe(400);
+  }
+});
+
+it("shows only the worker's share in the selected month and leaves internal payroll maps off the wire", async () => {
+  const { db } = suite;
+  await seedEmployment(db, venue);
+  await withTransaction(db, async (tx) => {
+    const shift = {
+      ...venue.cfg,
+      personId: owner,
+      origin: jobOrigin("dashboard"),
+      offsetMinutes: 60,
+    };
+    await backend.clockIn(tx, { ...shift, at: "2026-01-05T09:00:00Z" });
+    await backend.clockOut(tx, { ...shift, at: "2026-01-05T13:00:00Z" });
+  });
+  const [department] = await db.select().from(departments).where(eq(departments.active, true));
+  const day = "2026-01-05";
+  await withTransaction(db, (tx) =>
+    saveTipChoice(tx, department!.id, day, {
+      method: "equal",
+      from: day,
+      personIds: [venue.personId, owner],
+    }),
+  );
+  const device = deviceId(venue.deviceId);
+  const { orderId } = await seedOpenOrder(db, { deviceId: device, nodeId: venue.cfg.nodeId }, 1);
+  await seedBillPayment(
+    db,
+    { workingOrderId: orderId, deviceId: device },
+    {
+      method: "card",
+      applied: "10.00",
+      tip: "6.00",
+      state: "received",
+      at: day + "T12:00:00Z",
+    },
+  );
+  const january = await (await ask(own + "totals?month=2026-01")).json();
+  expect(january).toMatchObject({ tips: 300, runs: [{ owed: { totalMinutes: 0 } }] });
+  expect(january).not.toHaveProperty("runs.0.payroll");
+  expect(january).not.toHaveProperty("runs.0.owed.paid");
+  expect(january).not.toHaveProperty("runs.0.owed.extraByMonth");
+  expect(january).not.toHaveProperty("runs.0.owed.givenByPayroll");
+  expect(await (await ask(own + "totals?month=2026-02")).json()).toMatchObject({ tips: 0 });
+});
+
 it("keeps the whole month's work but only the new contract's balance after a gap", async () => {
   const personId = venue.personId;
   const [first, next] = await suite.db
@@ -968,6 +1080,24 @@ it("keeps the whole month's work but only the new contract's balance after a gap
   const response = await ask(totals, undefined, ownerCookie);
   expect(await response.json()).toMatchObject({
     people: [{ personId, workedMinutes: 480, balance: { payrollHolidayDays: 2 } }],
+  });
+});
+
+it("keeps January work without showing a settled job from last year", async () => {
+  const personId = venue.personId;
+  await suite.db
+    .insert(employments)
+    .values({ personId, startDate: "2025-01-01", endDate: "2025-02-28" });
+  const read = async () => (await ask(own + "totals?month=2026-01")).json();
+  expect.soft(await read()).toMatchObject({ hasContract: false, yearWorkedMinutes: 480, runs: [] });
+  await suite.db.insert(employments).values({ personId, startDate: "2026-01-01" });
+  expect
+    .soft(await read())
+    .toMatchObject({ hasContract: true, runs: [{ startsOn: "2026-01-01" }] });
+  const earlier = await ask(own + "totals?month=2025-12");
+  expect(await earlier.json()).toMatchObject({
+    hasContract: false,
+    runs: [{ startsOn: "2026-01-01" }],
   });
 });
 

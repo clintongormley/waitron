@@ -78,6 +78,7 @@ describe.each(["light", "dark"] as const)("own Hours panel in%s", (theme) => {
         const request: DashboardRequest = async <T>(url: string) => {
           if (state === "loading") await waiting;
           if (state === "refused") throw { status: 403, code: "permission.denied" };
+          if (url.includes("/totals?")) return { runs: [] } as T;
           return (
             url.endsWith("/inbox")
               ? {

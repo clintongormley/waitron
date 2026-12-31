@@ -39,6 +39,7 @@ async function mount(failedRefresh = false) {
       } as T;
     }
     if (written && failedRefresh) throw { code: "connection.lost" };
+    if (url.includes("/totals?")) return { runs: [] } as T;
     const view = hoursView({ selection: { kind: "week" } });
     const [out] = view.record.entries;
     const clockIn = {

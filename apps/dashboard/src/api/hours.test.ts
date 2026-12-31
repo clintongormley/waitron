@@ -212,3 +212,26 @@ it("keeps each month of Totals live without extending the session", async () => 
     watch.unsubscribe();
   }
 });
+
+it("keeps My hours separate from each person's monthly totals without extending the session", async () => {
+  const { api, calls, activity } = await client();
+  const mine = api.personTotalsQuery("2026-12", null);
+  const other = api.personTotalsQuery("2026-12", "staff/a");
+  const keys = [
+    mine.key,
+    other.key,
+    api.personTotalsQuery("2026-12", "staff/b").key,
+    api.personTotalsQuery("2026-11", "staff/a").key,
+    api.totalsQuery("2026-12").key,
+  ];
+  expect(new Set(keys).size).toBe(5);
+  expect(other.dependencies).toEqual(api.totalsQuery("2026-12").dependencies);
+  expect(mine.dependencies).toEqual(other.dependencies);
+  await mine.read();
+  await other.read();
+  expect(calls.map((call) => call.path)).toEqual([
+    "/box/management-api/me/attendance/totals?month=2026-12",
+    "/box/management-api/attendance/totals/staff%2Fa?month=2026-12",
+  ]);
+  expect(activity).toEqual([]);
+});

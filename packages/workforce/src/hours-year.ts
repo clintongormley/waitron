@@ -1,7 +1,7 @@
 import type { CountryWorkRules } from "@waitron/country";
-import { calendarDays, countDays, unroundedMinutes } from "./contract-hours.js";
+import { calendarDays, countDays, earliest, unroundedMinutes } from "./contract-hours.js";
 import type { ContractPart, LeaveDay } from "./contract-hours.js";
-import { difference } from "./hours-owed.js";
+import { difference, lastDay } from "./hours-owed.js";
 import type { MonthPart, OwedMonth } from "./hours-owed.js";
 
 export interface YearHours {
@@ -9,6 +9,7 @@ export interface YearHours {
   since: string | null;
   workedMinutes: number;
   rotaMinutes: number;
+  rotaUntil: string | null;
   /** Of the whole year, whichever month is on screen. */
   contractMinutes: number;
   /** To the end of the month on screen: the three figures below added up. */
@@ -16,6 +17,11 @@ export interface YearHours {
   beforeMinutes: number | null;
   closedMinutes: number;
   openMonths: readonly { month: string; minutes: number }[];
+  yearClosed: { month: string; minutes: number } | null;
+  yearOpenMonths: YearHours["openMonths"];
+  toleranceBasisPoints: number | null;
+  holidayBalanceKnown: boolean;
+  contractHolidayDays: number;
   holidayDays: number;
   /** Of the contract's hours, those that holiday still to take will take off. */
   holidayLeftMinutes: number;
@@ -70,6 +76,7 @@ export function yearHours(input: {
   year: number;
   /** The month on screen, "2026-12". */
   until: string;
+  rotaUntil: string | null;
   /** `null` without an earlier part of this year. */
   before: { workedMinutes: number | null; contractMinutes: number } | null;
   countFrom: string;
@@ -78,6 +85,7 @@ export function yearHours(input: {
   /** The rest of the year under contract. */
   later: readonly MonthPart[];
   holidays: HolidayYear;
+  countedHolidayDays: number;
   toleranceBasisPoints: number | null;
   country: CountryWorkRules;
 }): YearHours {
@@ -95,13 +103,17 @@ export function yearHours(input: {
   const parts = months.flatMap((month) => month.parts);
   const contractMinutes =
     earlier.contractMinutes + sum([...parts, ...later], (part) => part.contractMinutes);
-  const shown = months.filter(({ month }) => month <= until);
-  const openMonths = shown
+  const yearOpenMonths = months
     .filter(({ closedAt }) => closedAt === null)
     .map(({ month, parts }) => ({ month, minutes: sum(parts, difference) }));
+  const open = yearOpenMonths.at(-1);
+  const openMonths = yearOpenMonths.filter(({ month }) => month <= until);
+  const closed = months.filter(({ closedAt }) => closedAt !== null);
+  const last = closed.at(-1);
+  const balance = (month: OwedMonth) => sum(month.parts, difference);
   const closedMinutes = sum(
-    shown.filter(({ closedAt }) => closedAt !== null),
-    (month) => sum(month.parts, difference),
+    closed.filter(({ month }) => month <= until),
+    balance,
   );
   const differenceMinutes =
     (beforeMinutes ?? 0) + closedMinutes + sum(openMonths, ({ minutes }) => minutes);
@@ -115,12 +127,21 @@ export function yearHours(input: {
   return {
     since: before !== null && typedMinutes === null ? countFrom : null,
     workedMinutes: earlier.workedMinutes + sum(parts, (part) => part.workedMinutes),
+    rotaUntil: open && input.rotaUntil ? earliest(input.rotaUntil, lastDay(open.month)) : null,
     rotaMinutes: sum(parts, (part) => part.rotaMinutes),
     contractMinutes,
     differenceMinutes,
     beforeMinutes,
     closedMinutes,
     openMonths,
+    yearClosed: last ? { month: last.month, minutes: sum(closed, balance) } : null,
+    yearOpenMonths,
+    toleranceBasisPoints,
+    holidayBalanceKnown: holidays.unknown === null,
+    contractHolidayDays:
+      before !== null && typedMinutes === null
+        ? input.countedHolidayDays
+        : holidays.taken + holidays.booked,
     holidayDays,
     holidayLeftMinutes: Math.round(unroundedMinutes(minutesPerWeek, holidayDays, 0, input.country)),
     mostMinutes,

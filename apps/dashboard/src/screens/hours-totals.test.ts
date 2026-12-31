@@ -1,5 +1,7 @@
+import { deferred } from "../../test/manager-hours-fixtures.js";
 import { applyTokens } from "@waitron/ui";
 import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
+import { userEvent } from "vitest/browser";
 import { render } from "lit";
 import { beforeEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -248,7 +250,10 @@ it("lists people by name, filters by name and hides withheld tips", async ({ onT
 
   const other = { ...person, name: "Alex Green", personId: "q" };
   const show = async (people: (typeof person & { tips?: number })[]) => {
-    render(totalsTable({ today: "2026-12-20", people }, "2026-12"), host);
+    render(
+      totalsTable({ today: "2026-12-20", people }, "2026-12", () => undefined),
+      host,
+    );
     const table = host.querySelector("wt-data-table")!;
     expect(table).not.toBeNull();
     await table.updateComplete;
@@ -281,7 +286,7 @@ it("lists people by name, filters by name and hides withheld tips", async ({ onT
   expect(root.querySelector("tbody")!.textContent).not.toContain("€0.00");
 });
 
-it("keeps the selected month and shows plain rows without a person window", async ({
+it("links the selected month to a person and restores focus without filtering Days", async ({
   onTestFinished,
 }) => {
   const { createRequest } = await import("@waitron/dashboard-kit");
@@ -293,14 +298,69 @@ it("keeps the selected month and shows plain rows without a person window", asyn
     screen.remove();
     history.replaceState(null, "", prior);
   });
+  const held = deferred<void>();
+  let offline = true;
   screen.request = createRequest({
-    fetchImpl: async () => Response.json({ today: "2026-12-20", people: [person] }),
+    fetchImpl: async (url) => {
+      if (url === "/management-api/attendance/totals?month=2026-12")
+        return Response.json({ today: "2026-12-20", people: [person] });
+      await held.promise;
+      if (url !== "/management-api/attendance/totals/p?month=2026-12" || offline)
+        throw new Error("offline");
+      return Response.json({
+        displayName: "Diego Molina",
+        runs: [],
+        canOpenContract: true,
+        yearWorkedMinutes: 750,
+        month: {
+          month: "2026-12",
+          workedMinutes: 120,
+          publicHolidays: { days: 0, minutes: 0 },
+          leave: [],
+          differenceMinutes: null,
+        },
+      });
+    },
   });
-  document.body.append(screen);
-  const root = () => screen.shadowRoot?.querySelector("wt-data-table")?.shadowRoot;
-  await expect.poll(() => root()?.querySelector("tbody")?.textContent).toContain("Diego Molina");
-  expect(root()?.querySelector(".row-activate")).toBeNull();
-  expect(location.pathname).toBe("/hours/tab/totals/month/2026-12");
+  const host = document.createElement("div");
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  applyTokens(host);
+  host.append(screen);
+  const row = () =>
+    screen.shadowRoot
+      ?.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector<HTMLElement>(".row-activate");
+  const list = "/hours/tab/totals/month/2026-12";
+  await expect.poll(() => row()?.getAttribute("href")).toBe(list + "/totals-person/p");
+  expect(location.pathname).toBe(list);
+  row()!.click();
+  await expect.poll(() => location.pathname).toBe(list + "/totals-person/p");
+  const dialog = () => screen.shadowRoot!.querySelector("wt-modal");
+  const retry = () => dialog()?.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(() => dialog()?.querySelector("wt-placeholder")).toBeTruthy();
+  held.resolve();
+  await expect.poll(retry).toBeTruthy();
+  offline = false;
+  retry()!.click();
+  await expect.poll(() => dialog()?.heading).toBe("Totals for Diego Molina");
+  expect(dialog()!.textContent).toContain("12 h 30 min");
+  const link = dialog()!.querySelector('wt-button[href="/contracts/person/p"]');
+  expect(link?.textContent.trim()).toBe("Open contract…");
+  expect(dialog()!.querySelectorAll("wt-card")).toHaveLength(1);
+  expect(getComputedStyle(dialog()!).getPropertyValue("--wt-dialog-surface").trim()).toBe(
+    getComputedStyle(host).getPropertyValue("--wt-color-bg").trim(),
+  );
+  const foot = dialog()!.querySelector("wt-button")!.getBoundingClientRect();
+  expect(foot.left).toBeLessThan(innerWidth / 2);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => location.pathname).toBe(list);
+  await expect.poll(() => row()?.matches(":focus")).toBe(true);
+  row()!.click();
+  await expect.poll(() => dialog()?.textContent).toContain("12 h 30 min");
+  history.back();
+  await expect.poll(() => dialog()?.shadowRoot?.querySelector("dialog[open]") ?? null).toBeNull();
+  expect(location.pathname).toBe(list);
 });
 
 it("keeps deadlines, carried days and contract status together beside the sidebar", async ({
@@ -338,7 +398,10 @@ it("keeps deadlines, carried days and contract status together beside the sideba
       differenceMinutes: null,
     },
   ];
-  render(totalsTable({ today: "2026-12-20", people }, "2026-12"), host);
+  render(
+    totalsTable({ today: "2026-12-20", people }, "2026-12", () => undefined),
+    host,
+  );
   const table = host.querySelector("wt-data-table")!;
   await table.updateComplete;
   const root = table.shadowRoot!;

@@ -4,6 +4,7 @@ import { payrollDownload } from "./payroll-download.js";
 import { readVenueLocale } from "./venue-locale.js";
 import { renderWorkbook, workbookDownloadHeaders } from "./xlsx-workbook.js";
 import { hoursTotals, hoursMonthClose } from "./hours-totals-api.js";
+import { mountPersonTotals } from "./hours-totals-api-person.js";
 import type { Context, Hono } from "hono";
 import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager, holds, resolveManagementSession } from "@waitron/identity";
@@ -80,6 +81,7 @@ export function mountManagementAttendanceApi(
   log: Logger,
 ): void {
   mountAttendanceExportApi(app, deps, log);
+  mountPersonTotals(app, deps, log);
   app.get("/management-api/me/attendance/inbox", (c) =>
     run(c, log, async () => {
       const token = requireManagementSession(c);

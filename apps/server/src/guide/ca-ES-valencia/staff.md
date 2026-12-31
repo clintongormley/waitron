@@ -476,6 +476,8 @@ Fes Ctrl-clic en un dia o en **Corregix les meues hores** (Cmd-clic en un Mac) p
 Si **Exporta el registre de jornada** està disponible, pots començar una exportació amb el període que estàs mirant. Per a exportar un sol dia, tria la mateixa data a **Des de** i **Fins a**.
 Si les teues hores o preguntes no es carreguen, selecciona **Torna-ho a provar** a la finestra oberta o a la pàgina.
 
+Per a veure les propines del mes, les hores de festa i les vacances pendents, tria **Obri els totals**.
+
 A la caixa o al tauler, tria **Corregix les meues hores** al dia que té una hora incorrecta o que falta. La finestra
 mostra les hores d’aquell dia: canvia les incorrectes i omple les que vas oblidar. Si vas oblidar acabar un
 descans, omple el seu **Final del descans** buit. Si vas oblidar fitxar un descans sencer, tria **Afig un descans**

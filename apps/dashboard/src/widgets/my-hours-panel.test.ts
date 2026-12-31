@@ -57,6 +57,7 @@ async function mount(
   options: {
     active?: boolean;
     live?: boolean;
+    handlesTotals?: boolean;
     fetch?: (url: string, method: string, body: unknown) => Promise<unknown>;
   } = {},
 ) {
@@ -65,6 +66,7 @@ async function mount(
   const request: DashboardRequest = async <T>(url: string, method = "GET", body?: unknown) => {
     paths.push(url);
     if (method === "POST") sent.push(body as OwnAttendanceCommand);
+    if (url.includes("/totals?") && !options.handlesTotals) return { runs: [] } as T;
     if (options.fetch) return (await options.fetch(url, method, body)) as T;
     return (
       url.endsWith("/inbox")
@@ -1775,4 +1777,246 @@ it("retries the day needed for a question without sending an answer", async () =
   await expect.element(retry).not.toBeInTheDocument();
   expect(editor.open).toBe(false);
   expect(sent).toEqual([]);
+});
+
+it("opens only my own totals and tips for the selected month and returns to it on Back", async () => {
+  const previous = location.href;
+  history.replaceState(null, "", "/my-hours");
+  try {
+    let offline = false;
+    const { el, paths, liveData } = await mount({
+      handlesTotals: true,
+      live: true,
+      fetch: async (url) => {
+        if (url.endsWith("/inbox")) return inbox();
+        if (offline && url.includes("/totals?")) throw new Error("offline");
+        if (url.includes("/totals?"))
+          return {
+            personId: "p1",
+            month: {
+              month: "2026-01",
+              workedMinutes: 480,
+              withoutHoursMinutes: 480,
+              rotaMinutes: 360,
+              withoutHoursRotaMinutes: 360,
+              rotaUntil: "2026-01-31",
+              publicHolidays: { days: 0, minutes: 0 },
+              leave: [],
+              differenceMinutes: null,
+            },
+            yearWorkedMinutes: 480,
+            runs: [],
+            tips: 10120,
+          };
+        if (url.includes("kind=month"))
+          return hoursView({
+            selection: { kind: "month" },
+            period: { start: "2026-01-01", end: "2026-02-01" },
+          });
+        if (url.includes("/hours?")) return hoursView({ selection: { kind: "week" } });
+        return [];
+      },
+    });
+    await ready(el);
+    await expect
+      .poll(() => paths.filter((url) => url.includes("/totals")))
+      .toEqual(["/management-api/me/attendance/totals?month=2026-01"]);
+    const view = el.shadowRoot!.querySelector("workforce-hours-view")!;
+    view.dispatchEvent(
+      new CustomEvent("hours-select", { detail: { selection: { kind: "month" } } }),
+    );
+    const panel = page.elementLocator(el);
+    const open = panel.getByRole("link", { name: "Open totals" });
+    await expect.element(open).toBeVisible();
+    await expect.element(open).toHaveAttribute("href", "/my-hours/totals/2026-01");
+    expect(view.querySelector("dashboard-hours-balance")!.shadowRoot!.textContent).toContain(
+      "No contract",
+    );
+    const totals = () => paths.filter((url) => url.includes("/totals"));
+    const route = "/management-api/me/attendance/totals?month=2026-01";
+    for (let i = 0; i < 5; i++) {
+      liveData!.invalidate([{ type: "working_order_lines" }]);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+    expect(totals()).toEqual([route, route]);
+    liveData!.invalidate([{ type: "time_off_choices" }]);
+    await expect.poll(totals).toHaveLength(3);
+    await open.click();
+    const dialog = panel.getByRole("dialog", { name: "My totals" });
+    await expect.element(dialog).toBeVisible();
+    await expect.element(panel.getByText("€101.20")).toBeVisible();
+    const modal = view
+      .querySelector("dashboard-hours-balance")!
+      .shadowRoot!.querySelector("wt-modal")!;
+    expect(modal.querySelector("wt-card")!.querySelector("wt-sum-lines")).toBeNull();
+    const card = modal.querySelector("wt-card")!.textContent;
+    expect(card).toContain("8 h");
+    expect(card).toMatch(/On the rota until 31\sJan\s*6 h/);
+    expect(card).not.toContain(hoursText("en-GB", "hours.excluded_shifts"));
+    expect(card).not.toContain(hoursText("en-GB", "hours.without_hours"));
+    expect(modal.querySelector("wt-card [slot=header]")?.textContent).toBe("January 2026");
+    await expect.poll(totals).toEqual([route, route, route, route]);
+    offline = true;
+    liveData!.invalidate([{ type: "working_order_lines" }]);
+    await expect.poll(totals).toHaveLength(5);
+    const retry = panel.getByRole("button", { name: "Try again" });
+    await expect.element(retry).toBeVisible();
+    expect(modal.open && modal.isConnected).toBe(true);
+    await expect.element(panel.getByText("€101.20")).toBeVisible();
+    offline = false;
+    await retry.click();
+    await expect.element(retry).not.toBeInTheDocument();
+    await expect.poll(totals).toHaveLength(6);
+    expect(location.pathname).toBe("/my-hours/totals/2026-01");
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/my-hours");
+    await expect.poll(() => modal.open).toBe(false);
+    await expect.element(open).toBeVisible();
+    history.forward();
+    await expect.element(dialog).toBeVisible();
+    expect(location.pathname).toBe("/my-hours/totals/2026-01");
+    await expect.element(panel.getByText("€101.20")).toBeVisible();
+  } finally {
+    history.replaceState(null, "", previous);
+  }
+});
+
+it("offers only one retry at a time for my monthly balance", async () => {
+  const reply = deferred<{ runs: [] }>();
+  let failed = true;
+  const { el, paths } = await mount({
+    handlesTotals: true,
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) return inbox();
+      if (url.includes("/totals?")) {
+        if (failed) throw new Error("offline");
+        return reply.promise;
+      }
+      if (url.includes("kind=week")) return hoursView({ selection: { kind: "week" } });
+      if (!url.includes("kind=month")) return [];
+      return hoursView({
+        selection: { kind: "month" },
+        period: { start: "2026-01-01", end: "2026-02-01" },
+      });
+    },
+  });
+  await ready(el);
+  el.shadowRoot!.querySelector("workforce-hours-view")!.dispatchEvent(
+    new CustomEvent("hours-select", { detail: { selection: { kind: "month" } } }),
+  );
+  const panel = page.elementLocator(el);
+  const retry = panel.getByRole("button", { name: "Try again" });
+  await expect.element(retry).toBeVisible();
+  failed = false;
+  await retry.click();
+  await expect.poll(() => paths.filter((url) => url.includes("/totals?"))).toHaveLength(3);
+  await expect.element(retry, { timeout: 1500 }).toBeDisabled();
+  reply.resolve({ runs: [] });
+  await expect.element(panel.getByRole("link", { name: "Open totals" })).toBeVisible();
+});
+
+it.each([
+  ["2026-01-01", "2026-01"],
+  ["2026-01-05", "2025-12"],
+])(
+  "shows the balance for a week crossing New Year when today is %s",
+  async (businessDay, month) => {
+    const { el, paths } = await mount({
+      fetch: async (url) => {
+        if (url.endsWith("/inbox")) return inbox();
+        if (businessDay === "2026-01-05" && url.endsWith("kind=week"))
+          return hoursView({ selection: { kind: "week" }, businessDay });
+        if (url.includes("/hours?"))
+          return hoursView({
+            selection: url.includes("date=")
+              ? { kind: "week", date: "2025-12-29" }
+              : { kind: "week" },
+            period: { start: "2025-12-29", end: "2026-01-05" },
+            businessDay,
+            days: [],
+          });
+        return [];
+      },
+    });
+    await ready(el);
+    if (businessDay === "2026-01-05") {
+      el.shadowRoot!.querySelector("workforce-hours-view")!.dispatchEvent(
+        new CustomEvent("hours-select", {
+          detail: { selection: { kind: "week", date: "2025-12-29" } },
+        }),
+      );
+    }
+    await expect
+      .poll(() => paths.filter((url) => url.includes("/totals")).slice(-1))
+      .toEqual(["/management-api/me/attendance/totals?month=" + month]);
+    await expect.element(page.elementLocator(el).getByText("Open totals")).toBeVisible();
+  },
+);
+
+it("keeps a saved My totals window open through the first wait and failure", async ({
+  onTestFinished,
+}) => {
+  const prior = location.href;
+  history.replaceState(null, "", "/my-hours/totals/2026-01");
+  onTestFinished(() => history.replaceState(null, "", prior));
+  const held = deferred<void>();
+  const { el } = await mount({
+    handlesTotals: true,
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) return inbox();
+      if (url.includes("/totals?")) {
+        await held.promise;
+        throw new Error("offline");
+      }
+      if (url.includes("/hours?"))
+        return hoursView({
+          selection: { kind: "month", date: "2026-01-01" },
+          period: { start: "2026-01-01", end: "2026-02-01" },
+        });
+      return [];
+    },
+  });
+  await ready(el);
+  const balance = el.shadowRoot!.querySelector("dashboard-hours-balance")!.shadowRoot!;
+  const modal = () => balance.querySelector("wt-modal");
+  await expect.poll(() => modal()?.querySelector("wt-placeholder")).toBeTruthy();
+  await expect
+    .poll(() => modal()?.textContent, { timeout: 6500 })
+    .toContain("Still waiting for the box");
+  held.resolve();
+  await expect.poll(() => modal()?.querySelector("[data-first-read-retry]")).toBeTruthy();
+  expect(modal()?.open).toBe(true);
+  expect(balance.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+}, 10000);
+
+it("uses the page retry when both my week and its balance fail", async () => {
+  let offline = false;
+  const { el, liveData } = await mount({
+    live: true,
+    handlesTotals: true,
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) return inbox();
+      if (offline) throw new Error("offline");
+      if (url.includes("/totals?")) return { runs: [] };
+      if (url.includes("/hours?")) return hoursView({ selection: { kind: "week" } });
+      return [];
+    },
+  });
+  await ready(el);
+  const panel = page.elementLocator(el);
+  const link = panel.getByRole("link", { name: "Open totals" });
+  await expect.element(link).toBeVisible();
+  offline = true;
+  liveData!.invalidate([{ type: "time_entries" }]);
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-first-read-retry]")).toBeTruthy();
+  await expect.element(link).not.toBeInTheDocument();
+  expect(
+    root
+      .querySelector("dashboard-hours-balance")!
+      .shadowRoot!.querySelector("[data-first-read-retry]"),
+  ).toBeNull();
+  offline = false;
+  await panel.getByRole("button", { name: "Try again" }).click();
+  await expect.element(link).toBeVisible();
 });

@@ -133,11 +133,13 @@ const year = (input: Partial<Year>) =>
   yearHours({
     year: 2026,
     until: "2026-12",
+    rotaUntil: null,
     before: null,
     countFrom: "2026-01-01",
     months: [],
     later: [],
     holidays: HOLIDAYS,
+    countedHolidayDays: 0,
     toleranceBasisPoints: 1000,
     country,
     ...input,
@@ -215,6 +217,13 @@ describe("yearHours", () => {
     expect(result.closedMinutes + open).toBe(result.differenceMinutes);
   });
 
+  it("keeps later closed months on the year card without counting them in the list", () => {
+    expect(year({ months: DIEGO, until: "2026-10" })).toMatchObject({
+      closedMinutes: 0,
+      yearClosed: { month: "2026-11", minutes: mins(9) },
+    });
+  });
+
   it("stops the difference, not the contract, at the month on screen", () => {
     expect(year({ months: DIEGO }).openMonths).toEqual([
       { month: "2026-12", minutes: mins(12, 20) },
@@ -234,12 +243,18 @@ describe("yearHours", () => {
     expect(year({ ...fromNovember, later: [monthPart(mins(100), { workedMinutes: 0 })] })).toEqual({
       since: null,
       workedMinutes: mins(1651),
+      rotaUntil: null,
       rotaMinutes: 0,
       contractMinutes: mins(1778, 34),
       differenceMinutes: -mins(27, 34),
       beforeMinutes: -mins(28, 34),
       closedMinutes: mins(1),
       openMonths: [],
+      yearOpenMonths: [],
+      yearClosed: { month: "2026-11", minutes: mins(1) },
+      toleranceBasisPoints: 1000,
+      holidayBalanceKnown: true,
+      contractHolidayDays: 25,
       holidayDays: 5,
       holidayLeftMinutes: mins(28, 34),
       mostMinutes: mins(177, 51),
@@ -292,6 +307,18 @@ describe("yearHours", () => {
       month("2026-12", monthPart(109_250, { workedMinutes: 109_250 + difference }), false),
     ];
     expect(year({ months, toleranceBasisPoints })).toMatchObject({ mostMinutes, past });
+  });
+
+  it("keeps the exact rule when two percentages round to the same minutes", () => {
+    const later = [monthPart(30)];
+    expect(year({ later, toleranceBasisPoints: 1100 })).toMatchObject({
+      mostMinutes: 3,
+      toleranceBasisPoints: 1100,
+    });
+  });
+
+  it("marks a missing holiday balance even when days are left", () => {
+    expect(year({ holidays: { ...HOLIDAYS, unknown: 2026 } }).holidayBalanceKnown).toBe(false);
   });
 
   it("does not take holidays left for extra hours", () => {

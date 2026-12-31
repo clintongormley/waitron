@@ -14,11 +14,10 @@ import {
 import type { ContractHours, LeaveDay } from "./contract-hours.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
-import type { GivenMonth, HoursOwed, OwedMonth, PayrollHours } from "./hours-owed.js";
+import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
 import { dayInRun, runYear } from "./hours-totals-year.js";
-import type { RunHolidays } from "./hours-totals-year.js";
+import type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
 import { sum } from "./hours-year.js";
-import type { YearHours } from "./hours-year.js";
 import { nightMinutes } from "./night-minutes.js";
 import { readClosureDates } from "./pay-period-reads.js";
 import { readPaidBreakPolicy, resolvePayPeriod } from "./pay-periods.js";
@@ -40,57 +39,6 @@ import { readCountryWork, readWorkRules } from "./work-rules-read.js";
 import { rulesOn, type WorkRulesData } from "./work-rules.js";
 import { readWorkedDays, type WorkedDays } from "./worked-days.js";
 
-/** An unbroken run of contracts: each starts no later than the day after the one before ends. */
-export interface RunTotals {
-  employmentIds: string[];
-  startsOn: string;
-  /** The run's last day. */
-  ending: string | null;
-  countFrom: string;
-  owed: HoursOwed;
-  /**
-   * What the month asked for gives payroll: once closed, what its closing gave. Only the oldest open
-   * month has the changes to earlier ones.
-   */
-  payroll: { extra: PayrollHours; changes: PayrollHours };
-  /** Days of holiday on the payroll of the month asked for. */
-  payrollHolidayDays: number;
-  /** The year of the month asked for. */
-  year: YearHours;
-  /** The year under way or, for a run that ended or is still to come, its last or first. */
-  holidays: RunHolidays;
-}
-/**
- * worked + rota - contract + public holidays + leave - before - without = difference. The contract,
- * public holidays and leave are those of the days that count.
- */
-export interface PersonMonth {
-  month: string;
-  /** Every hour of the month, as is `rotaMinutes`. */
-  workedMinutes: number;
-  nightWorkedMinutes: number;
-  publicHolidayWorkedMinutes: number;
-  /** Still to be worked; 0 once the month is closed. */
-  rotaMinutes: number;
-  /** Before public holidays and leave are taken off. */
-  contractMinutes: number;
-  publicHolidays: { days: number; minutes: number };
-  leave: { kind: AbsenceKind; days: number; minutes: number }[];
-  /** `null` when no day that counts has contract hours. */
-  differenceMinutes: number | null;
-  /** Under a contract with hours, before the day counting starts. */
-  beforeCountFromMinutes: number;
-  /** Without a contract, or with 0 hours a week. */
-  withoutHoursMinutes: number;
-}
-export interface PersonTotals {
-  hasContract: boolean;
-  personId: string;
-  month: PersonMonth;
-  /** The running one first, then those that ended, the latest first, then those still to come. */
-  runs: RunTotals[];
-}
-
 type Contract = WorkRulesData["contracts"][number];
 interface Run {
   contracts: Contract[];
@@ -108,7 +56,7 @@ export interface CountedRun extends Run, Omit<Choices, "before"> {
   before: Choices["before"][number] | undefined;
 }
 /** One run's part of a month, from the day counting starts. */
-interface RunMonth extends OwedMonth {
+export interface RunMonth extends OwedMonth {
   hours: ContractHours;
 }
 export interface Person {
@@ -463,11 +411,12 @@ function personMonth(
   venue: Venue,
   person: Person,
   month: string,
-  counted: readonly RunMonth[],
+  runs: readonly { totals: RunTotals; month: RunMonth }[],
 ): PersonMonth {
   const { start, end } = periodOf(month);
   const { worked, rota } = person;
   const both = [...worked, ...rota];
+  const counted = runs.map((run) => run.month);
   const parts = counted.flatMap((run) => run.parts);
   const lines = counted.flatMap(({ hours }) => hours.parts);
 
@@ -481,15 +430,30 @@ function personMonth(
     minutes: sum(lines, (line) => line.publicHolidayMinutes),
   };
   const hasHours = ({ minutesPerWeek }: { minutesPerWeek: number }) => minutesPerWeek > 0;
-  const inParts = (list: readonly { from: string; before: string; minutesPerWeek: number }[]) =>
-    sum(list.filter(hasHours), ({ from, before }) => minutesIn(both, from, before));
-  const underHours = inParts(contractParts(venue.data, person.personId, { start, end }));
+  const inParts = (
+    days: readonly DayMinutes[],
+    list: readonly { from: string; before: string; minutesPerWeek: number }[],
+  ) => sum(list.filter(hasHours), ({ from, before }) => minutesIn(days, from, before));
+  const contracts = contractParts(venue.data, person.personId, { start, end });
+  const workedUnderHours = inParts(worked, contracts);
+  const rotaUnderHours = inParts(rota, contracts);
+  const workedMinutes = minutesIn(worked, start, end);
+  const rotaMinutes = minutesIn(rota, start, end);
   return {
     month,
-    workedMinutes: minutesIn(worked, start, end),
     nightWorkedMinutes: Math.round(
       sum(worked, (row) => (start <= row.date && row.date < end ? row.night() : 0)),
     ),
+    rotaUntil:
+      venue.closedAt.has(month) || !venue.rotaUntil || venue.rotaUntil < start
+        ? null
+        : earliest(venue.rotaUntil, addDay(end, -1)),
+    payrollMinutes: sum(runs, ({ totals }) => {
+      const { extra } = totals.payroll;
+      return extra.partTimeMinutes + extra.fullTimeMinutes;
+    }),
+    payrollDays: sum(runs, ({ totals }) => totals.payrollHolidayDays),
+    workedMinutes,
     // The record selects sessions by work date. Holiday rates follow the venue's day change.
     publicHolidayWorkedMinutes: sum(worked, ({ date, startedAt, minutes }) =>
       start <= date &&
@@ -498,7 +462,7 @@ function personMonth(
         ? minutes
         : 0,
     ),
-    rotaMinutes: minutesIn(rota, start, end),
+    rotaMinutes,
     contractMinutes:
       sum(lines, ({ minutes }) => minutes) +
       publicHolidays.minutes +
@@ -506,8 +470,9 @@ function personMonth(
     publicHolidays,
     leave: [...leave.values()],
     differenceMinutes: parts.some(hasHours) ? sum(parts, difference) : null,
-    beforeCountFromMinutes: underHours - inParts(parts),
-    withoutHoursMinutes: minutesIn(both, start, end) - underHours,
+    beforeCountFromMinutes: workedUnderHours + rotaUnderHours - inParts(both, parts),
+    withoutHoursMinutes: workedMinutes - workedUnderHours,
+    withoutHoursRotaMinutes: rotaMinutes - rotaUnderHours,
   };
 }
 
@@ -692,6 +657,7 @@ function totalsForMonth(
 ) {
   const { closedAt, today } = venue;
   const asked = periodOf(month);
+  const year = Number(month.slice(0, 4));
   const people = persons.map((person): PersonTotals => {
     const runs = person.runs
       .filter(({ startsOn }) => startsOn <= today || startsOn < asked.end)
@@ -700,11 +666,11 @@ function totalsForMonth(
       ({ totals: { startsOn, ending } }) =>
         startsOn < asked.end && (ending === null || ending >= asked.start),
     );
-    const counted = runs.map((run) => run.month);
     return {
       hasContract,
       personId: person.personId,
-      month: personMonth(venue, person, month, counted),
+      month: personMonth(venue, person, month, runs),
+      yearWorkedMinutes: minutesIn(person.worked, `${year}-01-01`, `${year + 1}-01-01`),
       runs: runs.map(({ totals }) => totals),
     };
   });

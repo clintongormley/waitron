@@ -216,7 +216,6 @@ export type {
   AttendanceDayView,
   AttendanceManagerQueue,
   AttendanceLookups,
-  HoursTotals,
 } from "./attendance-contract.js";
 export { WORKFORCE_PERMISSIONS } from "./permissions.js";
 export {
@@ -257,8 +256,14 @@ export {
 } from "./hours-totals.js";
 export { recordPayrollMonth } from "./payroll-months.js";
 export { prepareWorkedDays } from "./worked-days.js";
-export type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals.js";
-export type { RunHolidays } from "./hours-totals-year.js";
+export type {
+  HoursTotals,
+  PersonHoursTotals,
+  PersonMonth,
+  PersonTotals,
+  RunTotals,
+  RunHolidays,
+} from "./hours-totals-types.js";
 
 export { readContractPay, readSocialSecurity } from "./contract-pay.js";
 export { nightMinutes } from "./night-minutes.js";

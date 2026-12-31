@@ -1,13 +1,21 @@
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
+import {
+  personTotalsModal,
+  personTotalsFailure,
+  watchPersonTotals,
+} from "../widgets/hours-balance.js";
 import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { QueryController, type LiveData } from "@waitron/dashboard-kit";
-import type { HoursTotals, ManagerHours } from "@waitron/dashboard-modules";
-import { formatMonthTitle, isCalendarDate } from "@waitron/shared";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import { totalsContent } from "@waitron/dashboard-modules/hours-ui";
+import { contractHref } from "@waitron/dashboard-modules";
+import type { HoursTotals, ManagerHours, PersonHoursTotals } from "@waitron/dashboard-modules";
+import { formatMonthTitle, calendarDateKey, isCalendarDate } from "@waitron/shared";
 import {
   formMessage,
   saveFile,
+  DialogEntryHistory,
   periodStepper,
   type UrlStateController,
   navigationGuardFor,
@@ -19,7 +27,7 @@ import { clearedDayAddress } from "../navigation.js";
 import { wholeMonth, periodLabelCandidates } from "../hours-format.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { dashboardReadNotice } from "../widgets/dashboard-read-notice.js";
-import { totalsTable } from "./hours-totals.js";
+import { personTotalsTitle, totalsTable } from "./hours-totals.js";
 
 export class HoursTabs {
   #month?: string | null;
@@ -55,10 +63,15 @@ export class HoursTabs {
       this.host.requestUpdate();
     }
   }
+  #person?: PersonHoursTotals;
+  #personKey = "";
+  #totalsEntry: DialogEntryHistory;
+  #totalsOpener: HTMLElement | null = null;
   #today?: string;
   #data?: HoursTotals;
   #queries: QueryController;
   #loading: FirstListRead;
+  #personLoading: FirstListRead;
   #api?: HoursApi;
 
   constructor(
@@ -66,15 +79,33 @@ export class HoursTabs {
     private url: UrlStateController,
     private restore: () => void,
   ) {
+    this.#totalsEntry = new DialogEntryHistory(url, "totalsPerson");
+    host.addEventListener("hours-open-totals", (event) => {
+      const { personId, month, opener } = (
+        event as CustomEvent<{ personId: string; month: string; opener: HTMLElement }>
+      ).detail;
+      this.#open(personId, month, opener);
+    });
     this.#queries = new QueryController(
       host,
       () => host.liveData,
       () => undefined,
     );
+    this.#personLoading = new FirstListRead(
+      host,
+      () => !!this.#personKey && !this.#person && !this.#queries.failing("person"),
+    );
     this.#loading = new FirstListRead(
       host,
       () => this.active && !this.#data && !this.#queries.failing("totals"),
     );
+  }
+
+  #open(personId: string, month: string, opener: HTMLElement) {
+    this.#totalsOpener = opener;
+    void this.#totalsEntry.writeStep(personId, { month }, { start: true }).then(() => {
+      if (!navigationGuardFor(window)) this.restore();
+    });
   }
 
   get active() {
@@ -93,6 +124,7 @@ export class HoursTabs {
 
   start(api: HoursApi, only: boolean) {
     this.#api = api;
+    this.syncPerson(true);
     this.#queries.release("totals");
     this.#data = undefined;
     this.#downloadFailure = undefined;
@@ -149,6 +181,66 @@ export class HoursTabs {
     </wt-tabs>`;
   }
 
+  balance(period: ManagerHours["period"], personId: string, pageFailed: boolean) {
+    if (!personId || !wholeMonth(period) || this.url.read("dashboard") !== "hours") return nothing;
+    return html`<dashboard-hours-balance
+      slot="balance"
+      .pageFailed=${pageFailed}
+      .api=${this.#api}
+      .personId=${personId}
+      month=${period.start.slice(0, 7)}
+    ></dashboard-hours-balance>`;
+  }
+
+  #personMonth() {
+    return this.#address(true) ?? calendarDateKey(Date.now()).slice(0, 7);
+  }
+
+  syncPerson(force = false) {
+    const id = this.url.read("totalsPerson");
+    const month = this.#personMonth();
+    const key = id ? month + "/" + id : "";
+    if (!force && key === this.#personKey) return;
+    this.#queries.release("person");
+    this.#person = undefined;
+    this.#personKey = key;
+    if (id) void this.#readPerson(month, id);
+  }
+
+  #readPerson(month: string, id: string) {
+    return watchPersonTotals(this.#queries, this.#api!.personTotalsQuery(month, id), (data) => {
+      this.#person = data;
+      this.host.requestUpdate();
+    });
+  }
+
+  personDialog() {
+    const id = this.url.read("totalsPerson");
+    const close = () => {
+      if (!id) return;
+      void this.#totalsEntry.close(id);
+      if (!navigationGuardFor(window)) this.restore();
+    };
+    const failure =
+      id && personTotalsFailure(this.#queries, () => this.#readPerson(this.#personMonth(), id));
+    const data = this.#person;
+    return personTotalsModal(
+      !!id,
+      this.#totalsOpener,
+      data ? personTotalsTitle(data.displayName) : t("hours.totals"),
+      close,
+      failure ||
+        (data
+          ? totalsContent(data, currentLocale(), t("hours.total_difference"))
+          : id
+            ? this.#personLoading.render()
+            : nothing),
+      id && !failure && data?.canOpenContract && !data.runs.length
+        ? html`<wt-button href=${contractHref(id)}>${t("person.open_contract")}</wt-button>`
+        : nothing,
+    );
+  }
+
   #totals() {
     const month = this.#month ?? this.#today;
     const failure = this.#queries.failure("totals");
@@ -182,6 +274,6 @@ export class HoursTabs {
       </div>
       ${monthlyClose(this.#data?.monthClose)}
       ${failure ? dashboardReadNotice(failure.error, () => this.#read(), t("attendance.corrections_load_failed")) : nothing}
-      ${this.#data ? totalsTable(this.#data, month) : this.#loading.render("loading", !failure)}`;
+      ${this.#data ? totalsTable(this.#data, month, (id, opener) => this.#open(id, month, opener)) : this.#loading.render("loading", !failure)}`;
   }
 }

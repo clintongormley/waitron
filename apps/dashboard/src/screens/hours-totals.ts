@@ -1,4 +1,6 @@
 import "@waitron/ui/src/components/wt-data-table.js";
+import { encodePathSegment, rowLinkColumn } from "@waitron/ui";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { HoursTotals } from "@waitron/dashboard-modules";
@@ -18,6 +20,11 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 type Holidays = NonNullable<HoursTotals["people"][number]["balance"]>["holidays"];
 
 const together = (text: string) => text.replaceAll(" ", "\u00a0");
+
+export function personTotalsTitle(name: string): string {
+  const values = { name };
+  return hoursText(currentLocale(), "hours.person_totals", values);
+}
 
 export function holidayFigures(today: string, holidays: Holidays) {
   const { year, left, by, earlier, unknown } = holidays;
@@ -39,13 +46,14 @@ export function holidayFigures(today: string, holidays: Holidays) {
     alerts.push(alerts.length ? line : fill("hours.holiday_from", { days: days(row.days), year }));
     return line;
   });
+  const carry = carried.length ? warning(carried.join(", ")) : nothing;
   const cell = html`
     ${unknown === year ? nothing : due ? warning(days(own)) : html`<div>${days(own)}</div>`}
     ${due ? warning(fill("hours.by_date", { date: together(formatAbsoluteDate(by, locale)) })) : nothing}
-    ${carried.length ? warning(carried.join(", ")) : nothing}
+    ${carry}
     ${unknown === null ? nothing : html`<div style="color: var(--wt-color-text-muted)">${fill("hours.days_unknown", { year: String(unknown) })}</div>`}
   `;
-  return { cell, phone: alerts.join(", ") };
+  return { cell, phone: alerts.join(", "), own, carry };
 }
 
 const warning = (text: string) => html`<div style="color: var(--wt-color-warning)">${text}</div>`;
@@ -194,7 +202,11 @@ export function totalsColumns(
   return columns;
 }
 
-export function totalsTable({ today, people }: HoursTotals, month: string) {
+export function totalsTable(
+  { today, people }: HoursTotals,
+  month: string,
+  open: (id: string, opener: HTMLElement) => void,
+) {
   return html`<wt-data-table
     aria-label=${t("hours.totals")}
     wrap-to-fit
@@ -214,11 +226,17 @@ export function totalsTable({ today, people }: HoursTotals, month: string) {
     lastShownColumnLabel=${t("table.column_last_shown")}
     columnPositionLabel=${t("table.column_position")}
     .rows=${[...people].sort((a, b) => a.name.localeCompare(b.name, currentLocale()))}
-    .columns=${totalsColumns(
-      today,
-      month,
-      people.some((person) => person.tips !== undefined),
-    )}
+    .columns=${[
+      ...totalsColumns(
+        today,
+        month,
+        people.some((person) => person.tips !== undefined),
+      ),
+      rowLinkColumn<Person>(t("hours.totals")),
+    ]}
+    .rowHref=${(person: Person) => "/hours/tab/totals/month/" + month + "/totals-person/" + encodePathSegment(person.personId)}
+    .rowClick=${(person: Person, opener: HTMLElement) => open(person.personId, opener)}
+    .rowClickLabel=${(person: Person) => personTotalsTitle(person.name)}
     .phoneRow=${(person: Person) => totalsPhoneRow(today, month, person)}
     .rowKey=${(person: Person) => person.personId}
   ></wt-data-table>`;
