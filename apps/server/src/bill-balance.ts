@@ -210,6 +210,7 @@ export interface BillBalance {
   tips: Decimal;
   /** The most of the tip that may pay what the bill owes; absent when none may. */
   tipToUse?: Decimal;
+  tipAvailable?: Decimal;
   /** Each time the tip was used to pay the bill, by its request id, however many tips it took. */
   tipsUsed?: { id: string; at: string; by: string; amount: Decimal }[];
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
@@ -925,13 +926,17 @@ export async function readBillBalance(
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
-  const reopenedOrRefunded = reopened !== undefined || bill.payments.some(wasRefunded);
-  if (order.status === "settled" || (!dashboard && reopenedOrRefunded)) {
+  if (
+    order.status === "settled" ||
+    (!dashboard && (order.status === "open" || order.status === "placed"))
+  ) {
     const tips = usableTips(bill.payments, returned);
     const usable = money(sumDecimals(tips.map(usableTip)));
     const tipToUse = compareDecimal(usable, bill.outstanding) < 0 ? usable : bill.outstanding;
-    if (compareDecimal(tipToUse, ZERO) > 0 && !(await tipUseRefusal(tx, bill, tips)))
+    if (compareDecimal(tipToUse, ZERO) > 0 && !(await tipUseRefusal(tx, bill, tips))) {
       bill.tipToUse = tipToUse;
+      if (!dashboard) bill.tipAvailable = usable;
+    }
   }
   return bill;
 }

@@ -1,9 +1,10 @@
 import type { Hono } from "hono";
-import { withTransaction } from "@waitron/db";
-import { readRawJsonBody } from "@waitron/server-kit";
+import { parseBillEditExpected } from "./bill-editing.js";
+import { parseShownInvoice } from "./merge-invoice.js";
+import { readRawJsonBody, requireString } from "@waitron/server-kit";
 import { decimal } from "@waitron/shared";
-import { asObject, requireBillParam } from "./bill-payments-api.js";
-import { payWithTip } from "./bill-tip-use.js";
+import { asObject, receiptChoice, requireBillParam } from "./bill-payments-api.js";
+import { takeTipPayment } from "./bill-tip-use.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -33,15 +34,26 @@ export function mountBillTipUseApi(app: Hono, deps: TillApiDeps, log: Logger, ru
       await assertRequestDevice(deps, c, session);
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
-      const { submissionId, ask } = parseTipUse(await readRawJsonBody<unknown>(c));
-      const cfg = requestCfg(deps.cfg, session);
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const { submissionId, ask } = parseTipUse(body);
       const { personId, sessionId } = session;
       return c.json(
-        await withTransaction(deps.db, (tx) =>
-          payWithTip(tx, saleDepsOf(deps, log), cfg, id, submissionId, ask, {
-            personId,
-            sessionId,
-          }),
+        await takeTipPayment(
+          { ...saleDepsOf(deps, log), disk: deps.disk },
+          requestCfg(deps.cfg, session),
+          id,
+          {
+            submissionId,
+            ...ask,
+            ...receiptChoice(body),
+            expectedEdit:
+              body.expectedEdit == null ? null : parseBillEditExpected(body.expectedEdit),
+            shownInvoice: parseShownInvoice(body.shownInvoice),
+            ...(body.receiptLanguage === undefined
+              ? {}
+              : { receiptLanguage: requireString(body.receiptLanguage, "receiptLanguage") }),
+          },
+          { personId, sessionId },
         ),
       );
     }),

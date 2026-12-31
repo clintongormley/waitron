@@ -1,6 +1,9 @@
+import { readBillEditState } from "./bill-editing.js";
+import * as reopenClose from "./bill-reopen-close.js";
+import * as settlement from "./bill-payment-settlement.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
 import { listOpenIncidents } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -8,6 +11,7 @@ import { registerModulePermissions, startManagementSession } from "@waitron/iden
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
 import {
+  AppError,
   decimal,
   centsToDecimal,
   decimalToCents,
@@ -314,17 +318,78 @@ describe("a tip kept from a booking payment, on one box", () => {
     });
   });
 
-  it("is used before the last dish is sent", async () => {
+  it.each([false, true])("closes Mia's booking with the tip, reopened %s", async (again) => {
+    const box = await provisionOldBox(main.db);
+    const { billId, takeOffAndKeep } = await booked(box);
+    await takeOffAndKeep(box);
+    if (again) {
+      await close(box, billId);
+      await on(box).reopen(billId);
+    }
+    await add(box, billId, "Small plate");
+    await post(box, `/api/working-orders/${billId}/use-tip`, {
+      amount: "5.00",
+      outstanding: "5.00",
+      expectedEdit: await inTx(box.venue, (tx) => readBillEditState(tx, billId)),
+      shownInvoice: null,
+    });
+    expect(await watch(box, billId)()).toMatchObject({
+      status: "settled",
+      asked: "0.00",
+      tips: "0.00",
+      agency: "10.00",
+    });
+  });
+
+  it.each(["refused", "silent"])(
+    "undoes a final payment when the reopened close is %s",
+    async (mode) => {
+      const { box, billId, look } = await reopened();
+      await add(box, billId, "Small plate");
+      const { venue } = box;
+      const body = {
+        submissionId: randomUUID(),
+        amount: "5.00",
+        outstanding: "5.00",
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+        shownInvoice: null,
+      };
+      const pay = () =>
+        send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/use-tip`, body);
+      const before = await look();
+      const stop =
+        mode === "silent"
+          ? vi.spyOn(settlement, "issueWhenFullyPaid").mockResolvedValueOnce({ invoice: null })
+          : vi
+              .spyOn(reopenClose, "closeSettledReopenedBill")
+              .mockRejectedValueOnce(new AppError("bill.changed", { workingOrderId: billId }));
+      try {
+        const answer = await pay();
+        if (mode === "silent") expect(answer.status).toBe(500);
+        else expect(answer.json).toMatchObject({ code: "bill.changed" });
+      } finally {
+        stop.mockRestore();
+      }
+      expect(await look()).toEqual(before);
+      expect(
+        venue.db.all(
+          sql`select data from activity_log where kind='bill.tip_used' and subject_id=${billId}`,
+        ),
+      ).toEqual([]);
+      expect((await pay()).status).toBe(200);
+      expect(await look()).toMatchObject({ status: "settled", agency: "10.00" });
+    },
+  );
+
+  it("closes a table with a dish sent on hold", async () => {
     const { box, billId, look } = await reopened();
     await add(box, billId, "Small plate", "hold");
-    await useTip(box, billId, "5.00", { outstanding: "5.00" });
-    expect(await look()).toMatchObject({ status: "open", asked: "0.00", agency: "5.00" });
-    const groups = `/api/parties/${on(box).partyOf(billId)}/groups`;
-    const { app, cookie } = box.venue;
-    const { json } = await send(app, cookie, "GET", groups);
-    const held = (json.groups as { id: string; state: string }[]).find((g) => g.state === "held")!;
-    await post(box, `${groups}/${held.id}/fire`, { expectedPartyRevision: json.revision });
-    await close(box, billId);
+    await post(box, `/api/working-orders/${billId}/use-tip`, {
+      amount: "5.00",
+      outstanding: "5.00",
+      expectedEdit: await inTx(box.venue, (tx) => readBillEditState(tx, billId)),
+      shownInvoice: null,
+    });
     expect(await look()).toMatchObject({
       status: "settled",
       tips: "0.00",

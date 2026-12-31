@@ -1057,7 +1057,7 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: [],
     basis:
-      'Use the tip moves money the bill already received from a tip to what the bill owes, so it takes no payment, hands none out, prints nothing and opens no drawer; bill-tip-use.test.ts "writes the refund and the payment together, and no drawer job, receipt or filed record"',
+      "Tip uses money already received. The last payment can issue the chosen document without opening the drawer (bill-tip-use.test.ts).",
     routes: ["POST /api/working-orders/:id/use-tip"],
   },
   {
