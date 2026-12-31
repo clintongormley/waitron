@@ -202,6 +202,26 @@ describe("mountWorkforceApi — roster read/create", () => {
       expect(await res.json()).toEqual([
         { personId, totalMinutes: 240, owed: [{ minutes: 240, by }] },
       ]);
+      const [request] = await suite.db
+        .insert(absences)
+        .values({
+          personId,
+          kind: "holiday",
+          startsOn: "2026-12-31",
+          endsOn: "2026-12-31",
+        })
+        .returning();
+      const requests = await send(app, "GET", "/management-api/absences", { cookie });
+      await withTransaction(suite.db, (tx) =>
+        workforce.setAbsenceStatus(tx, {
+          absenceId: request!.id,
+          status: "rejected",
+          decidedByPersonId: personId,
+        }),
+      );
+      expect(await requests.json()).toMatchObject([
+        { personId, holidayBalances: [{ year: 2026, left: 2 }] },
+      ]);
     } finally {
       vi.useRealTimers();
     }

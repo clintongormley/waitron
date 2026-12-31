@@ -801,6 +801,42 @@ describe("holidays", () => {
     });
   const of2026 = (days: number) => [{ year: 2026, days }];
 
+  it("previews each request alone, carrying what December would leave into January", async () => {
+    const { personId } = await counted({ from: "2026-01-01" });
+    await holiday(personId, "2026-07-01", "2026-07-25");
+    const request = (startsOn: string, endsOn: string) =>
+      insertAbsence(suite.db, { personId, startsOn, endsOn });
+    const first = await request("2026-12-21", "2026-12-23");
+    const second = await request("2026-12-30", "2027-01-03");
+    const now = at("2026-12-20");
+    const rows = await run((tx) => api.listPendingAbsences(tx, now));
+    expect(rows.find(({ id }) => id === first)?.holidayBalances).toEqual([{ year: 2026, left: 2 }]);
+    expect(rows.find(({ id }) => id === second)?.holidayBalances).toEqual([
+      { year: 2026, left: 3 },
+      { year: 2027, left: 30 },
+    ]);
+    expect(await holidaysOf(personId, now)).toMatchObject({ year: 2026, left: 5 });
+  });
+
+  it("shows carried days in an excess, leaves an unknown balance blank and follows the public holiday rule", async () => {
+    const { personId } = await counted({ from: "2026-01-01" });
+    await holiday(personId, "2026-07-01", "2026-07-27");
+    const unknown = await counted({ from: "2026-01-01" }, { countFrom: "2026-11-01" });
+    const skip = await counted({ from: "2026-01-01", figures: { publicHolidaysUseLeave: false } });
+    const request = (personId: string, startsOn = "2026-12-08", endsOn = startsOn) =>
+      insertAbsence(suite.db, { personId, startsOn, endsOn });
+    const excess = await request(personId, "2027-01-01", "2027-02-03");
+    const missing = await request(unknown.personId);
+    const exempt = await request(skip.personId);
+    const noContract = await request(await seedPerson(suite.db, "Without contract"));
+    const rows = await run((tx) => api.listPendingAbsences(tx, at("2026-12-01")));
+    const preview = (id: string) => rows.find((row) => row.id === id)!.holidayBalances;
+    expect(preview(excess)).toEqual([{ year: 2027, left: -1, allowance: 33, carried: of2026(3) }]);
+    expect(preview(missing)).toEqual([{ year: 2026, unknown: 2026 }]);
+    expect(preview(exempt)).toEqual([{ year: 2026, left: 30 }]);
+    expect(preview(noContract)).toBeUndefined();
+  });
+
   it("go into the next year, and are used first", async () => {
     const { personId } = await counted({ from: "2026-01-01" });
     await holiday(personId, "2026-07-01", "2026-07-27");

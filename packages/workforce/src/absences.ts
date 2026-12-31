@@ -1,3 +1,5 @@
+import { previewHolidays } from "./hours-totals.js";
+import type { HolidayBalance } from "./hours-totals-year.js";
 import { shiftLocalDate } from "./shift-local-date.js";
 import { isDeepStrictEqual } from "node:util";
 import { scheduleDecision, withdrawOpenSwaps, type ShiftTiming } from "./shift-swaps.js";
@@ -139,6 +141,7 @@ export async function setAbsenceStatus(
 }
 
 export interface PendingAbsenceRow {
+  holidayBalances?: HolidayBalance[];
   preview: { remove: ShiftTiming[]; keep: ShiftTiming[] };
   id: string;
   personId: string;
@@ -152,7 +155,10 @@ export interface PendingAbsenceRow {
   createdAt: string;
 }
 
-export async function listPendingAbsences(tx: Transaction): Promise<PendingAbsenceRow[]> {
+export async function listPendingAbsences(
+  tx: Transaction,
+  previewAt?: Date,
+): Promise<PendingAbsenceRow[]> {
   const { rows } = await tx.execute<{
     id: string;
     person_id: string;
@@ -181,6 +187,13 @@ export async function listPendingAbsences(tx: Transaction): Promise<PendingAbsen
       status: r.status,
       note: r.note,
       createdAt: r.created_at,
+    });
+  }
+  const requests = pending.filter((row) => row.kind === "holiday");
+  if (previewAt && requests.length) {
+    const balances = await previewHolidays(tx, requests, previewAt);
+    requests.forEach((row, i) => {
+      if (balances[i]!.length) row.holidayBalances = balances[i]!;
     });
   }
   return pending;

@@ -502,7 +502,9 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
   app.get("/management-api/absences", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const rows = await gated(sessionId, SCHEDULE_PERMISSION, (tx) => listPendingAbsences(tx));
+      const rows = await gated(sessionId, SCHEDULE_PERMISSION, (tx) =>
+        listPendingAbsences(tx, new Date()),
+      );
       return c.json(rows);
     }),
   );
