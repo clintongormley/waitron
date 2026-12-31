@@ -1202,6 +1202,28 @@ describe("bookings-screen", () => {
     expect(q(el, "complete-bk-b")).toBeNull();
   });
 
+  it("keeps the list near the seated party after Complete", async () => {
+    const tables = [{ id: "t-2", name: "Table 2" }];
+    let rows = Array.from({ length: 40 }, (_, i) =>
+      booking({ id: String(i), contactName: `Guest ${i}`, status: "seated", tables }),
+    );
+    const api = stubApi({
+      listBookings: async () => rows,
+      completeBooking: async (id) => {
+        rows = rows.map((row) => (row.id === id ? { ...row, status: "completed" } : row));
+      },
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    const button = () => q(el, "complete-38");
+    await expect.poll(button).toBeTruthy();
+    button()!.scrollIntoView({ block: "center" });
+    const before = window.scrollY;
+    expect(before).toBeGreaterThan(0);
+    await userEvent.click(button()!);
+    await expect.poll(button).toBeNull();
+    expect(window.scrollY).toBeGreaterThan(before / 2);
+  });
+
   it("a seated row shows only Complete (and clicking it completes) — no Seat/Edit/No-show/Cancel", async () => {
     const api = stubApi({
       listBookings: vi
@@ -2636,6 +2658,23 @@ describe("Bookings by table", () => {
     data.rooms[0]!.periods[1]!.zones[0]!.tables = [bench];
     liveData.invalidate([{ type }]);
     await expect.poll(() => timeline()?.textContent).toContain("Bench");
+  });
+
+  it("keeps the open service when bookings refresh after closing", async () => {
+    const data = structuredClone(day);
+    const periods = data.rooms[0]!.periods;
+    periods.push({
+      ...periods[1]!,
+      name: "Late",
+      startsAt: "2026-08-20T23:00:00Z",
+      endsAt: "2026-08-21T02:00:00Z",
+    });
+    const { timeline, liveData, now } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    now.mockReturnValue(Date.parse("2026-08-20T23:01:00Z"));
+    data.bookings = [{ ...guest, contactName: "Rosa" }];
+    liveData.invalidate([{ type: "bookings" }]);
+    await expect.poll(() => timeline()?.textContent).toContain("Rosa");
   });
 
   it("shows a single service as text and skips a counter without tables or guests", async () => {
