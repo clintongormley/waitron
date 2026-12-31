@@ -1,10 +1,4 @@
-import {
-  baseStyles,
-  formMessageStyles,
-  ListRefusalActions,
-  pageTitleStyles,
-  periodStepperStyles,
-} from "@waitron/ui";
+import { ListRefusalActions, periodStepperStyles } from "@waitron/ui";
 import { totalsStyles } from "@waitron/dashboard-modules/hours-ui";
 import { dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
 import { pageToastStyles } from "../widgets/page-toast.js";
@@ -90,9 +84,6 @@ const screenStyles = css`
 `;
 
 export const attendanceCorrectionsStyles = [
-  baseStyles,
-  formMessageStyles,
-  pageTitleStyles,
   periodStepperStyles,
   screenStyles,
   dashboardReadNoticeStyles,

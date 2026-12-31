@@ -6,6 +6,9 @@ import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import {
+  baseStyles,
+  formMessageStyles,
+  pageTitleStyles,
   DialogEntryHistory,
   encodePathSegment,
   ListRefusalActions,
@@ -83,7 +86,12 @@ export class AttendanceCorrectionsScreen extends LitElement {
     new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
   }
-  static override styles = attendanceCorrectionsStyles;
+  static override styles = [
+    baseStyles,
+    formMessageStyles,
+    pageTitleStyles,
+    ...attendanceCorrectionsStyles,
+  ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
   @property({ attribute: false }) totalsOnly = false;
