@@ -21,9 +21,8 @@ import {
   weekdayLabel,
   type Paint,
   type PaintColumn,
-  type PaintPeriod,
 } from "@waitron/venue-service/painter";
-import type { BookingProfile } from "../../online/profile.js";
+import { bookingProfiles, bookingShow } from "./booking-show.js";
 import { bookingHours } from "./booking-paint.js";
 import { bookingProfilePath } from "./booking-profile-path.js";
 import "./booking-painter.js";
@@ -40,10 +39,7 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
   const hours = bookingHours(request, department.id, kind, id);
   const [source, { profiles }] = await Promise.all([
     hours.read(),
-    request<{ profiles: (PaintPeriod & Pick<BookingProfile, "arrivals">)[] }>(
-      `/management-api/bookings/departments/${encodeURIComponent(department.id)}/profiles`,
-      "GET",
-    ),
+    bookingProfiles(request, department.id),
   ]);
   const underlay = new Map<string, readonly Paint[]>();
   const columns: PaintColumn[] = [];
@@ -124,6 +120,7 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
 export const bookingCalendar: DashboardCalendarView & DashboardCalendarPainter = {
   id: "online",
   order: 20,
+  show: bookingShow,
   labelKey: "booking.paint.online",
   painterOnly: true,
   requiresPermission: "venue.configure",

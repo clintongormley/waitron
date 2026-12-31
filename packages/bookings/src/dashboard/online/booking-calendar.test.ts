@@ -305,3 +305,38 @@ test("Calendar opens the requested department week, then shades the special date
     .toBe("Online booking hours could not be loaded.");
   expect(editor()?.shadowRoot?.querySelector("paint-grid")).toBeNull();
 });
+
+test("Calendar shows the season, inherited, cleared and replaced dates in the profile colours", async () => {
+  const specialDay = { id: "fair", name: "Fair" };
+  const show = BOOKINGS_DASHBOARD.calendarPainter?.find((p) => p.id === "online")?.show;
+  expect(show).toBeTypeOf("function");
+  const request = createRequest({
+    fetchImpl: async (url) => {
+      const key = String(url).replace("/management-api/", "");
+      if (key === "bookings/departments/hall/paint/special-days/fair")
+        return Response.json({
+          days: [
+            { dateId: "fri", date, blocks: null, seasonBlocks: [block] },
+            { dateId: "sat", date: "2027-01-09", blocks: [], seasonBlocks: [block] },
+            {
+              dateId: "sun",
+              date: "2027-01-10",
+              blocks: [{ ...block, startsAt: "14:00" }],
+              seasonBlocks: [],
+            },
+          ],
+        });
+      return Response.json(replies.get(key));
+    },
+  });
+  const result = await show!(request, "hall", [
+    { date: "2027-01-04", weekday: 1, seasonId: "winter", specialDay: null },
+    { date: "2027-01-05", weekday: 2, seasonId: "winter", specialDay: null },
+    { date, weekday: 5, seasonId: "winter", specialDay },
+    { date: "2027-01-09", weekday: 6, seasonId: "winter", specialDay },
+    { date: "2027-01-10", weekday: 0, seasonId: "winter", specialDay },
+  ]);
+  expect(result.periods).toMatchObject([{ id: "quiet", name: "Quiet", colour: "green" }]);
+  const quiet = { periodId: "quiet", startsAt: "13:00", endsAt: "15:00" };
+  expect(result.ranges).toEqual([[quiet], [], [quiet], [], [{ ...quiet, startsAt: "14:00" }]]);
+});
