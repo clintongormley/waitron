@@ -12,6 +12,7 @@ import {
   CORE_CHANGE_SOURCES,
   billDepartures,
   floorPlanTables,
+  incidents,
   installChangeFeed,
   parties,
   partyTables,
@@ -784,8 +785,12 @@ it("finds another table for a staff choice whose zone closes, and leaves it ther
     );
   const lee = await book("Lee", "19:30", id("B"));
   const ana = await book("Ana", "19:45", id("C"));
+  const losses = new Set<string>();
+  const { refreshBookingWarning } = await import("./booking-room-alert.js");
   const settled = async () => {
-    await settleBookingDays(suite.db, bookingRoom, now, true, new AbortController().signal);
+    await settleBookingDays(suite.db, bookingRoom, now, true, new AbortController().signal, losses);
+    await inTx(venue, (tx) => refreshBookingWarning(tx, losses, now));
+    losses.clear();
     const { found } = await inTx(venue, (tx) => BOOKINGS_CUSTOMERS.find(tx, [lee, ana]));
     return new Map(found.map((b) => [b.contactName, [b.chosenBy, ...b.tables.map((t) => t.id)]]));
   };
@@ -804,6 +809,9 @@ it("finds another table for a staff choice whose zone closes, and leaves it ther
       ["Ana", ["waitron"]],
     ]),
   );
+  expect(await suite.db.select().from(incidents)).toMatchObject([
+    { code: "booking.no_table", params: { count: 1, bookingIds: [ana] } },
+  ]);
   await close([]);
   // Waitron's own first choice in the zone is A.
   expect(await settled()).toEqual(
@@ -812,4 +820,59 @@ it("finds another table for a staff choice whose zone closes, and leaves it ther
       ["Ana", ["waitron", id("A")]],
     ]),
   );
+  expect(
+    (await suite.db.select().from(incidents)).filter((r) => r.acknowledgedAt === null),
+  ).toEqual([]);
+});
+
+it("combines released and rearranged bookings, then clears the warning when none still need a table", async () => {
+  const { venue, departmentId, id } = await plannedRoom();
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
+  const runner = createJobRunner({ now: () => now, log: vi.fn() });
+  const add = vi.spyOn(runner, "add").mockImplementation(() => {});
+  registerBookingRoom(runner, suite.db, bookingRoom, () => true);
+  const job = add.mock.calls[0]![0];
+  const pass = async (at = now) => {
+    await job.pass({ now: at, signal: new AbortController().signal });
+    return (await suite.db.select().from(incidents)).filter((r) => r.acknowledgedAt === null);
+  };
+  const guest = { createdBy: OPERATOR, contactName: "Lee", chosenBy: "waitron" } as const;
+  const book = (date: string, tableId?: string, partySize = 100) =>
+    inTx(venue, async (tx) => {
+      const slot = await bookingSlot(tx, date, "19:00", bookingRoom);
+      return seedBooking(tx, { ...slot, ...guest, departmentId, partySize, tableId });
+    });
+  try {
+    await book("2026-10-10");
+    const moved = await book("2026-10-11", id("A"), 2);
+    const later = await book("2026-10-11", id("B"));
+    await inTx(venue, async (tx) => {
+      for (const key of ["A", "B"]) await BOOKINGS_TABLE_REMOVAL.release(tx, id(key), key);
+    });
+    vi.spyOn(bookingRoom, "read").mockRejectedValueOnce(new Error("layout unavailable"));
+    await expect(pass()).rejects.toThrow("layout unavailable");
+    const first = await pass();
+    const params = { count: 1, businessDay: "2026-10-11", bookingIds: [later] };
+    expect(first).toMatchObject([{ code: "booking.no_table", severity: "warning", params }]);
+    const warning = first[0]!.id;
+    expect(await suite.db.select().from(bookingTables)).toMatchObject([{ bookingId: moved }]);
+    const earlier = await book("2026-10-10", id("C"));
+    await inTx(venue, (tx) => takeOffToday(tx, id("C"), [], now));
+    const both = { count: 2, businessDay: "2026-10-10", bookingIds: [earlier, later] };
+    expect(await pass()).toMatchObject([{ id: warning, params: both }]);
+    await inTx(venue, (tx) =>
+      tx.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, earlier)),
+    );
+    expect(await pass()).toMatchObject([{ id: warning, params }]);
+    await inTx(venue, (tx) =>
+      tx.insert(bookingTables).values({ bookingId: later, tableId: id("C"), position: 0 }),
+    );
+    expect(await pass()).toEqual([]);
+    await inTx(venue, (tx) => BOOKINGS_TABLE_REMOVAL.release(tx, id("C"), "C"));
+    expect(await pass()).toMatchObject([{ params }]);
+    expect(await pass(new Date("2026-10-12T12:00:00Z"))).toEqual([]);
+  } finally {
+    await job.onStop!();
+    await runner.stopJobs();
+  }
 });

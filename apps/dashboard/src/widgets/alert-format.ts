@@ -181,6 +181,13 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
     isCalendarDate(day)
   )
     return { screen, reportDay: day };
+  if (
+    alert.code === "booking.no_table" &&
+    screen === "bookings" &&
+    typeof day === "string" &&
+    isCalendarDate(day)
+  )
+    return { screen, path: `/bookings/date/${day}` };
   if (alert.code === "bill.closed_at_day_end" && screen === "orders" && typeof day === "string")
     return { screen, path: `/orders/closed/box/from/${day}/to/${day}` };
   return screen === "orders" &&
@@ -328,6 +335,7 @@ export function sourceBesideArea(
 }
 
 export function areaLabel(area: string): string {
+  if (area === "bookings") return tKit("nav.bookings");
   const key = `alerts.area.${area}`;
   const label = tKit(key);
   return label === key ? area : label;

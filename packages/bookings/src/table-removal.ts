@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
-import { diningTables } from "@waitron/db";
+import { diningTables, noteChange } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
 import { AppError, type DeleteImpactRefusal } from "@waitron/shared";
 import "./errors.js";
@@ -169,7 +169,14 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
           eq(bookings.chosenBy, "waitron"),
         ),
       );
-    await tx.delete(bookingTables).where(inArray(bookingTables.bookingId, automatic));
+    const released = await tx
+      .delete(bookingTables)
+      .where(inArray(bookingTables.bookingId, automatic))
+      .returning({ id: bookingTables.bookingId });
+    if (released.length)
+      await noteChange(tx, {
+        resources: released.map(({ id }) => ({ type: "bookings.released", id })),
+      });
     await tx
       .update(bookingTables)
       .set({ tableLabel: label, tableId: null })

@@ -472,6 +472,14 @@ describe("ALL_MODULES fiscal-none member", () => {
 });
 
 describe("ALL_MODULES alerts seat", () => {
+  it("limits the lost table alert to booking managers", () => {
+    expect(ALL_MODULES.find((m) => m.name === "bookings")?.alerts?.events ?? []).toContainEqual({
+      prefix: "booking.no_table",
+      area: "bookings",
+      permission: "booking.manage",
+      screen: "bookings",
+    });
+  });
   it("core, payments and fiscal-verifactu carry their event-code claims, by reference", () => {
     expect(ALL_MODULES.find((m) => m.name === "core")?.alerts).toBe(CORE_ALERTS);
     expect(ALL_MODULES.find((m) => m.name === "payments")?.alerts).toBe(PAYMENTS_ALERTS);

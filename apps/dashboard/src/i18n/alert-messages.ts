@@ -1749,6 +1749,21 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES": "El servidor no ha pogut tancar la comanda {orderNumber} al final de la jornada.",
     "gl-ES": "O servidor non puido pechar o pedido {orderNumber} ao final do día.",
   },
+  "booking.no_table": {
+    en: "{count:count} bookings have no table.",
+    es: "Hay {count:count} reservas sin mesa.",
+    "ca-ES": "Hi ha {count:count} reserves sense taula.",
+    "gl-ES": "Hai {count:count} reservas sen mesa.",
+    "eu-ES": "{count:count} erreserbak ez dute mahairik.",
+    one: {
+      param: "count",
+      en: "1 booking has no table.",
+      es: "Hay 1 reserva sin mesa.",
+      "ca-ES": "Hi ha 1 reserva sense taula.",
+      "gl-ES": "Hai 1 reserva sen mesa.",
+      "eu-ES": "Erreserba batek ez du mahairik.",
+    },
+  },
   "bill.closed_at_day_end": {
     en: "The box closed {count:count} bills at the end of the day.",
     es: "El servidor cerró {count:count} cuentas al final del día.",

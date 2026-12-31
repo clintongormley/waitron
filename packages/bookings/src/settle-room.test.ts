@@ -13,7 +13,7 @@ import {
 import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { BookingRoom } from "@waitron/module";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { createBooking, getBooking, updateBooking } from "./bookings.js";
 import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 import { readRoom, settleRoom, settleBookingDays } from "./settle-room.js";
@@ -414,19 +414,32 @@ it("places only the edited automatic arrival again inside two hours", async () =
   });
 });
 
-it("checks a staff table but releases an automatic table missing from the new layout", async () => {
-  await withTransaction(suite.db, async (tx) => {
+const edits = [{ bookingTime: "21:00" }, { bookingDate: "2027-01-09" }, { partySize: 5 }];
+it.each(edits)("reports a lost table after %j and checks a staff choice", async (edit) => {
+  const released: unknown[] = [];
+  onTestFinished(
+    subscribeToChanges(({ resources }) => {
+      for (const r of resources) if (r.type === "bookings.released") released.push(r.id);
+    }),
+  );
+  const id = await withTransaction(suite.db, async (tx) => {
     const { room, book, ask, id, units } = await oneTable(tx);
     const key = await book("19:00");
     await settleRoom(tx, room, ask);
     units.length = 0;
     const dinner = async () => "Dinner";
-    await updateBooking(tx, key, { bookingTime: "21:00" }, dinner, room);
+    await updateBooking(tx, key, edit, dinner, room);
     expect((await getBooking(tx, key))?.tables).toEqual([]);
     await expect(updateBooking(tx, key, { tableId: id }, dinner, room)).rejects.toMatchObject({
       code: "booking.table_off_layout",
     });
+    const other = await book("16:00");
+    await updateBooking(tx, other, { bookingTime: "17:00" }, dinner, room);
+    await tx.insert(bookingTables).values({ bookingId: other, tableId: id, position: 0 });
+    await updateBooking(tx, other, { tableId: null }, dinner, room);
+    return key;
   });
+  expect(released).toEqual([id]);
 });
 
 it.each([

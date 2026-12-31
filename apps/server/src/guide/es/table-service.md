@@ -2149,7 +2149,7 @@ antelación, elige **Actualizar plano** cuando se ofrezca el siguiente plano y l
 mesas para ese servicio. La distribución que prepares se conserva al empezar el servicio.
 
 Antes de actualizar o restablecer el plano, comprueba la hora y la mesa de cada reserva que
-aparezca en los avisos. Si el plano elimina una mesa que eligió Waitron, Waitron busca otra. La reserva puede quedarse sin mesa.
+aparezca en los avisos. Si el plano elimina una mesa que eligió Waitron, Waitron busca otra. Si quedan reservas sin mesa, **Avisos** del panel dice cuántas. Elige **Ir a Reservas** ahí para ver el primer día afectado.
 
 Para dejar espacio, mantén pulsada una mesa libre o un grupo de mesas unidas y arrástralo a
 **Quitar**. También puedes mantener pulsado, soltar y elegir **Quitar** en su menú. Si la mesa

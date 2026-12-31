@@ -16,6 +16,7 @@ export type IncidentSeverity = "warning" | "error";
  * Staff may mark an incident handled and add a note once. While open, a
  * `bill.closed_at_day_end` can count further bills closed that night, and a
  * `bill.returned_payment_conflict` without a sale can collect further missing payments and refunds.
+ * An open `booking.no_table` tracks which affected bookings still need a table.
  * **Nothing in the database enforces that.** This engine has no roles and no grants, and
  * no trigger on this table guards it (its only triggers are the change feed's,
  * `packages/db/src/change-feed.ts`), so the rule is the code's to keep.

@@ -1,6 +1,6 @@
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { page, userEvent } from "vitest/browser";
-import { captureAppLinks } from "@waitron/ui";
+import { captureAppLinks, NavigationGuard } from "@waitron/ui";
 import type { WtBanner } from "@waitron/ui/src/components/wt-banner.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -653,6 +653,28 @@ describe("bookings-screen", () => {
     expect(form(el).open).toBe(false);
   });
 
+  it("opens the alert day, drops it on a pick and restores that pick on Back", async () => {
+    startAt("/bookings/date/2026-08-20");
+    const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
+    onTestFinished(() => guard.dispose());
+    const api = stubApi();
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    expect(api.listBookings).toHaveBeenCalledExactlyOnceWith("2026-08-20");
+    expect(form(el).open).toBe(false);
+    emitFromChild(el.shadowRoot!.querySelector("wt-input")!, "wt-change", { value: "2026-08-25" });
+    await expect.poll(() => location.pathname).toBe("/bookings");
+    expect(api.listBookings).toHaveBeenLastCalledWith("2026-08-25");
+    await guard.write("/bookings/date/2026-08-20");
+    await expect.poll(() => api.listBookings).toHaveBeenLastCalledWith("2026-08-20");
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/bookings");
+    await expect.poll(() => api.listBookings).toHaveBeenLastCalledWith("2026-08-25");
+    await guard.write("/bookings/date/2026-08-20");
+    await guard.write("/bookings/date/2026-08-20/booking/missing");
+    await expect.poll(() => location.pathname).toBe("/bookings");
+    expect(api.listBookings).toHaveBeenLastCalledWith("2026-08-20");
+  });
+
   it.each(["cancel", "save"] as const)(
     "opens a copied booking after its own day loads and clears the address on %s",
     async (action) => {
@@ -740,6 +762,9 @@ describe("bookings-screen", () => {
       el.shadowRoot!.querySelector<WtBanner>('wt-banner[variant="floating-dismissible"]');
     await expect.poll(refusal).not.toBeNull();
     expect(getComputedStyle(refusal()!).position).toBe("absolute");
+    history.replaceState(null, "", "/bookings/date/2026-08-21");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await expect.poll(refusal).toBeNull();
   });
 
   it("translates the open link refusal when the dashboard language changes", async () => {
