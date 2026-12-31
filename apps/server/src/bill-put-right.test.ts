@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { listOpenIncidents } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { setTakeawayVatRate } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
@@ -17,6 +18,7 @@ import {
   pressChange,
   tenderOf,
 } from "./testing/full-invoice-give-back.js";
+import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { billRevisionOf, payInCash } from "./testing/split-after-print-fixture.js";
 import {
   answerNotPaid,
@@ -48,6 +50,23 @@ const main = useVenueDb({
 });
 
 const on = (box: AdvanceVenue) => dayCloseReopenedSteps(() => box);
+const offered = ({ venue: { db }, offerFor }: AdvanceVenue, dish: string) =>
+  db.get<{ menuId: string; productId: string }>(
+    sql`select menu_id as menuId, product_id as productId from menu_items
+      where id = ${offerFor(dish)}`,
+  )!;
+/** Prints the bill without its salad, then with a Burger sold as a 14.00 set menu. */
+const setMenuForSalad: Step = async (box, billId) => {
+  const { menuId, productId } = offered(box, "Burger");
+  await inTx(box.venue, (tx) => setMenuOnFullMenu(tx, menuId, productId));
+  const burger = steps(reopen, add("Burger"), print);
+  await steps(reopen, takeOff("Salad bowl"), print, burger)(box, billId);
+};
+/** The wine to take away, 21% until now, is at 10%. */
+const wineAt10: Step = (box) => {
+  const { productId } = offered(box, "Wine");
+  return inTx(box.venue, (tx) => setTakeawayVatRate(tx, productId, "10.00"));
+};
 /** Every dish on the bill at `from` cents is `to` cents instead. */
 const price =
   (from: number, to: number): Step =>
@@ -313,6 +332,14 @@ it("files nothing while a card waits or after a crash, and once when two people 
   expect(byRate(box, billId)).toEqual({ "10.00": 2400 });
 });
 
+// 6.00 is right; the box says 20.00, as the set menu's 14.00 may be the salad charged again.
+it("never says 26.00 is over when both boxes took the salad off and a set menu was sold here", async () => {
+  const there = steps(reopen, takeOff("Salad bowl"), print);
+  const { box, billId } = await switched({ deposit: "10.00", there, here: setMenuForSalad });
+  expect(filedHere(box)).toEqual([-2000, 1400]);
+  expect(await money(box, billId)).toBe("settled 4.00, -20.00 owed, 20.00 over");
+});
+
 it("changes nothing on a box that never switched: both refusals stay", async () => {
   const box = await provisionOldBox(main.db);
   const { seated, cardDeposit, payRest } = on(box).advances;
@@ -438,19 +465,28 @@ it.each<[string, Parameters<typeof switched>[0], Step, number[], Record<string, 
   },
 );
 
-it("names the dish on the paper when the full invoice was made here", async () => {
-  const { box, billId } = await switched({
-    there: goodwill("5.00"),
-    here: steps(fullSeriesOn, madeFull),
-  });
-  await steps(snack, print)(box, billId);
-  expect(byRate(box, billId)).toEqual({ "10.00": 2900 });
+const madeFullHere = { there: goodwill("5.00"), here: steps(fullSeriesOn, madeFull) };
+const atNewRate = steps(wineAt10, fresh("Wine"));
+const menuFirst = steps(setMenuForSalad, snack);
+const withMenu = { ...madeFullHere, deposit: "10.00" };
+const newRate = { ...taken, there: madeFull };
+const snackLine = { dish: "Snack", gross: "4.00" };
+const wineLine = { dish: "Wine", gross: "10.00" };
+
+it.each<[string, Parameters<typeof switched>[0], Step, Record<string, number>, typeof wineLine]>([
+  ["on a full invoice made here", madeFullHere, snack, { "10.00": 2900 }, snackLine],
+  ["after a set menu", withMenu, menuFirst, { "10.00": 2300 }, snackLine],
+  ["whose VAT rate changed", newRate, atNewRate, { "10.00": 3000 }, wineLine],
+])("names the dish on the paper %s", async (_, bill, here, rates, line) => {
+  const { box, billId } = await switched(bill);
+  await steps(here, print)(box, billId);
+  await standsFiled(box, billId, rates);
   const { id } = box.venue.db.get<{ id: string }>(
     sql`select id from sales order by rowid desc limit 1`,
   )!;
   expect((await on(box).advances.readTicket(id)).lines.at(-1)).toMatchObject({
-    descriptions: { "es-ES": "Snack (customer)" },
-    gross: "4.00",
+    descriptions: { "es-ES": `${line.dish} (customer)` },
+    gross: line.gross,
   });
 });
 

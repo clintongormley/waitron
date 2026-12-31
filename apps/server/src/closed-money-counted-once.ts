@@ -17,7 +17,7 @@ import { groupBy } from "./group-by.js";
 interface ChangeLine {
   /** Its correction's place in filing order. */
   filed: number;
-  /** Of a correction filed here by the difference (`differenceFromFiled`). */
+  /** {@link filedByDifference}. */
   difference: number;
   bill: string;
   node: string;
@@ -36,6 +36,13 @@ interface ChangeLine {
   held: number;
   copied: string | null;
 }
+
+/** Whether the line `l` of the correction `c` was filed here by the difference
+ * (`differenceFromFiled`): it names nothing, and is no set menu's own row. */
+export const filedByDifference = sql<number>`(c.restates_sale_id is null
+  and l.corrects_line_id is null and l.product_id is null and l.set_menu_role is null
+  and not ${cameBackSql(sql`c`)}
+  and not exists (select 1 from sale_line_dishes d where d.sale_line_id = l.id))`;
 
 /**
  * What two boxes' corrections certainly took off each of these bills twice, in cents; no entry for
@@ -77,9 +84,7 @@ export async function takenOffTwice(
             join sale_lines ol on ol.id = o.sale_line_id join sales os on os.id = ol.sale_id
             where o.dish_line_id = d.dish_line_id and os.issued_at <= a.activated_at)) as held,
       wo.copied_fingerprint as copied, c.rowid as filed,
-      c.restates_sale_id is null and l.corrects_line_id is null and l.product_id is null
-        and not ${cameBackSql(sql`c`)}
-        and not exists (select 1 from sale_line_dishes d where d.sale_line_id = l.id) as difference
+      ${filedByDifference} as difference
     from sales s join working_orders wo on wo.id = s.working_order_id
     join sales c on ${correctivesOf(sql`c`, sql`s.id`)}
     join sale_lines l on l.sale_id = c.id

@@ -34,6 +34,7 @@ import {
 } from "./bill-reopen-change.js";
 import { figuresOf } from "./bill-reopen-change-deductions.js";
 import { givenBackSql } from "./closed-bill-money.js";
+import { filedByDifference } from "./closed-money-counted-once.js";
 import { groupBy } from "./group-by.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -106,15 +107,15 @@ export async function changeToFile(
 }
 
 /** Whether `lines` count again what is filed already: a difference, an advance another box took back
- * off the bill's receipt, or a dish it swapped for the same one at the same price. */
+ * off the bill's receipt, or a dish it swapped for the same one at the same price and VAT rate. */
 function countsAgain(tx: Transaction, billId: string, { lines }: ReopenedBillChange): boolean {
   if (lines.length === 0 || !anotherBoxFiled(tx, billId)) return false;
   const advance = lines.some(({ deductsSaleId }) => deductsSaleId) ? 1 : 0;
   const filed = tx.get(sql`select 1 from sales own
     join sales c on ${correctivesOf(sql`c`, sql`own.id`)} join sale_lines l on l.sale_id = c.id
     where own.working_order_id = ${billId} and iif(l.deducts_sale_id is null,
-      l.product_id is null and l.corrects_line_id is null, ${advance} and ${cameBackSql(sql`c`)})`);
-  const swapped = [...groupBy(lines, productKey).values()].every(
+      ${filedByDifference}, ${advance} and ${cameBackSql(sql`c`)})`);
+  const swapped = [...groupBy(lines, (l) => productKey(l) + l.vatRate).values()].every(
     (own) => own.length > 1 && own.reduce((sum, l) => sum + stringToCents(l.lineGross!), 0) === 0,
   );
   return filed !== undefined || swapped;
