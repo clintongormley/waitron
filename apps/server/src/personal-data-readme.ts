@@ -70,7 +70,11 @@ export interface CustomerCopyReadmeInput extends Omit<PersonalDataReadmeInput, "
   readonly anyTaxRecord: boolean;
   /** Whether any invoice or receipt in the download has an email. */
   readonly anyEmail: boolean;
-  readonly anyStaffNotes: boolean;
+  readonly anyBookingNotes: boolean;
+  /** Whether any booking in the download was asked about allergens. */
+  readonly anyAllergens: boolean;
+  /** Whether staff had to answer any booking in the download. */
+  readonly anyAsks: boolean;
   /** Whether a ticked visit also holds something the copy leaves out. */
   readonly leftOut: boolean;
 }
@@ -86,7 +90,12 @@ export function customerCopyReadme(input: CustomerCopyReadmeInput): string {
     fillTemplate(w.prepared, { name: input.customer, date: input.date }),
     "",
     w.filesHeading,
-    `- customer.json: ${own.details}${input.anyStaffNotes ? ` ${own.staffNotes}` : ""}`,
+    [
+      `- customer.json: ${own.details}`,
+      ...(input.anyBookingNotes ? [own.notes] : []),
+      ...(input.anyAllergens ? [own.allergens] : []),
+      ...(input.anyAsks ? [own.asks] : []),
+    ].join(" "),
     ...(receipts ? [`- receipts/: ${own.receipts}`] : []),
     ...(invoices
       ? [`- invoices.json: ${own.invoices} ${own.use}`, `- invoices/: ${own.pdfs}`]

@@ -240,7 +240,8 @@ It also lists the references and dates for hours or holiday days you added to or
 
 Look in `menu-publications.json` for the menu editions you published or scheduled and the
 cancellations recorded under your name. If Bookings is on, `bookings-created.json` lists the
-bookings you created, and `booking-payments-recorded.json` the booking payments you recorded.
+bookings you created, `booking-requests-answered.json` the guests' booking requests you answered,
+and `booking-payments-recorded.json` the booking payments you recorded.
 
 A `README.txt` explains each file, who else receives the data, how long it is kept and your
 rights. The download never holds a secret such as your PIN or password. For anything else about
@@ -266,7 +267,7 @@ them all, up to 500. Tick only visits of the person who asked, then press **Down
 
 The ZIP holds:
 
-- `customer.json`: their bookings with the staff notes and payments, their orders, their online
+- `customer.json`: their bookings with their notes and payments, their orders, their online
   payments, and the receipts the box emailed them or tried to.
 - `invoices.json`: the name, tax number and address on each of their full invoices, and each email to
   their own addresses. A document other than a Spanish tax ID also has its type and issuing country.

@@ -157,7 +157,7 @@ Busca en `staff-actions.json` as contas, borradores e liñas que se che atribúe
 Se decidiches sobre ausencias, cambios de quenda ou respostas doutras persoas sobre as súas horas, ou publicaches un cadro de quendas, busca as referencias e datas dos rexistros en `workforce-decisions.json`. Se rexistraches condicións de contrato para outras persoas, as cifras de antes de Waitron, os días e as horas en que non poden traballar ou que prefiren, ou cifras de perfís de regras, ese ficheiro tamén dá as súas referencias e datas.
 Tamén figuran as referencias e datas das horas ou dos días de vacacións que engadiches á nómina doutras persoas ou retiraches dela e das horas que lles deixaches para librar. Se corrixiches o saldo de horas ou de vacacións doutra persoa, só ves a referencia e a data da corrección.
 
-Busca en `menu-publications.json` as edicións da carta que publicaches ou programaches e as cancelacións rexistradas ao teu nome. Se Reservas está activo, `bookings-created.json` recolle as reservas que creaches e `booking-payments-recorded.json` os pagamentos de reservas que rexistraches.
+Busca en `menu-publications.json` as edicións da carta que publicaches ou programaches e as cancelacións rexistradas ao teu nome. Se Reservas está activo, `bookings-created.json` recolle as reservas que creaches, `booking-requests-answered.json` as solicitudes de reserva de clientes ás que respondiches e `booking-payments-recorded.json` os pagamentos de reservas que rexistraches.
 
 O ficheiro `README.txt` explica o contido de cada ficheiro, quen máis recibe os datos, canto tempo se conservan e que dereitos tes. A descarga nunca inclúe segredos como o PIN ou o contrasinal. Para outras consultas sobre os teus datos, pregunta no local.
 
@@ -171,7 +171,7 @@ Cando un cliente pregunta que datos ten o local sobre el, un administrador pode 
 
 O ZIP contén:
 
-- `customer.json`: as súas reservas coas notas do persoal e os pagamentos, os pedidos, os pagamentos en liña e os tíckets que o servidor lle enviou ou tentou enviarlle por correo.
+- `customer.json`: as súas reservas coas notas e os pagamentos, os pedidos, os pagamentos en liña e os tíckets que o servidor lle enviou ou tentou enviarlle por correo.
 - `invoices.json`: o nome, o NIF e o enderezo de cada unha das súas facturas completas, e cada envío aos seus propios enderezos de correo. Un documento que non sexa un NIF español leva tamén o tipo e o país emisor.
 - Unha copia en PDF de cada factura completa e de cada tícket que se lle enviou por correo.
 - `README.txt`, no idioma do local, que explica os ficheiros ao cliente.

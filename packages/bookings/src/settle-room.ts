@@ -14,6 +14,7 @@ import { profileAt } from "./online/arrival-times.js";
 import { readPaintedDay, type DepartmentDay } from "./online/painted-day.js";
 import { arrangeRoom, tableZones, type RoomQuestion } from "./arrange/arrange-room.js";
 import { bookingsWhere, insertTables } from "./booking-rows.js";
+import { HOLDS_TABLES } from "./holds-tables.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 
 type BookingRow = Awaited<ReturnType<typeof bookingsWhere>>[number];
@@ -58,7 +59,7 @@ export async function readRoom(
     and(
       eq(bookings.departmentId, departmentId),
       eq(bookings.businessDay, businessDay),
-      eq(bookings.status, "booked"),
+      inArray(bookings.status, HOLDS_TABLES),
     )!,
   );
   const waiting: RoomGuest[] = edited
@@ -177,7 +178,7 @@ export async function settleBookingDays(
       .from(bookings)
       .where(
         and(
-          eq(bookings.status, "booked"),
+          inArray(bookings.status, HOLDS_TABLES),
           future ? gte(bookings.businessDay, today) : eq(bookings.businessDay, today),
         ),
       )

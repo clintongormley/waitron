@@ -8,7 +8,10 @@ import {
   floorZones,
   enumCheck,
   enumType,
+  flag,
   id,
+  json,
+  jsonShapeCheck,
   label,
   newId,
   nowIso,
@@ -18,13 +21,24 @@ import {
   workingOrders,
   persons,
 } from "@waitron/db";
+import type { AllergenCode } from "@waitron/shared";
 
 /**
  * `booked` on creation; `seated` when a tab is opened; then terminal `completed` / `no_show` /
  * `cancelled`. A booking is cancelled, never deleted — but nothing in the database refuses a
  * delete; this module simply has no delete verb.
  */
-export const bookingStatus = enumType(["booked", "seated", "completed", "no_show", "cancelled"]);
+export const bookingStatus = enumType([
+  "booked",
+  "seated",
+  "completed",
+  "no_show",
+  "cancelled",
+  "requested",
+  "declined",
+  "withdrawn",
+  "missed",
+]);
 
 /**
  * A booking is a future wall-clock intention, so `booking_date` and `booking_time` are venue-local,
@@ -51,7 +65,18 @@ export const bookings = table(
     // Set on seat.
     tabId: id("tab_id"),
     status: bookingStatus("status").notNull().default("booked"),
-    createdBy: id("created_by").notNull(),
+    source: enumType(["staff", "online"])("source").notNull().default("staff"),
+    email: label("email"),
+    language: label("language"),
+    // Null: no answer recorded. Empty: the guest answered No.
+    allergens: json<AllergenCode[]>("allergens"),
+    openEnded: flag("open_ended").notNull().default(false),
+    // Why staff must answer the guest's request; null when nobody had to.
+    asks: enumType(["partySize", "notice", "always"])("asks"),
+    // Guests for partySize, hours for notice.
+    asksLimit: count("asks_limit"),
+    answeredBy: id("answered_by"),
+    createdBy: id("created_by"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },
   (t) => [
@@ -64,6 +89,11 @@ export const bookings = table(
       columns: [t.createdBy],
       foreignColumns: [persons.id],
       name: "bookings_created_by_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.answeredBy],
+      foreignColumns: [persons.id],
+      name: "bookings_answered_by_fk",
     }).onDelete("restrict"),
     foreignKey({
       columns: [t.wantedZoneId],
@@ -80,6 +110,14 @@ export const bookings = table(
     check("bookings_chosen_by_ck", enumCheck(t.chosenBy)),
     check("bookings_party_size_ck", sql`${t.partySize} > 0`),
     check("bookings_status_ck", enumCheck(t.status)),
+    check("bookings_source_ck", enumCheck(t.source)),
+    check("bookings_allergens_ck", jsonShapeCheck(t.allergens, "array")),
+    check("bookings_asks_ck", enumCheck(t.asks)),
+    check(
+      "bookings_asks_limit_ck",
+      sql`(${t.asksLimit} is not null) = (${t.asks} is not null and ${t.asks} in ('partySize', 'notice'))`,
+    ),
+    check("bookings_created_by_ck", sql`${t.source} = 'online' or ${t.createdBy} is not null`),
   ],
 );
 

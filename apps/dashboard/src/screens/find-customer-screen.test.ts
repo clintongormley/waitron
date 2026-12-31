@@ -574,6 +574,17 @@ it("tells one person's visits apart by name: each says the visit and its date", 
   ]);
 });
 
+it("shows a guest's request with its status, to look at and not to edit", async () => {
+  const request = { ...LI, booking: { ...LI.booking!, status: "requested" as const } };
+  const { root } = await searched([request]);
+  expect(text(row(root, "Li Bo"))).toContain("Requested");
+  expect(menu(root, "Li Bo")).toBeNull();
+  expect(link(root, "Li Bo").getAttribute("href")).toBe("/find/booking/b2");
+  expect(link(root, "Li Bo").getAttribute("aria-label")).toMatch(/^View details: /);
+  await page.viewport(390, 1100);
+  await expect.poll(() => text(row(root, "Li Bo"))).toContain("Sat 2 Jan 14:00 · Requested");
+});
+
 it("prints an order's receipt again from its window, and says so there", async () => {
   history.replaceState(null, "", "/find/order/o2");
   const { root } = await mountFind(vi.fn());

@@ -4,6 +4,7 @@ import type { TableRemoval } from "@waitron/module";
 import { AppError, type DeleteImpactRefusal } from "@waitron/shared";
 import "./errors.js";
 import { floorGraceStart } from "./floor.js";
+import { HOLDS_TABLES } from "./holds-tables.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
@@ -11,7 +12,7 @@ function holdsTable(today: string, now: Date) {
   return or(
     eq(bookings.status, "seated"),
     and(
-      eq(bookings.status, "booked"),
+      inArray(bookings.status, HOLDS_TABLES),
       eq(bookings.chosenBy, "person"),
       or(gte(bookings.bookingDate, today), gte(bookings.arrivesAt, floorGraceStart(now))),
     ),
@@ -25,7 +26,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
       .from(diningTables)
       .where(eq(diningTables.zoneId, zoneId));
     const coming = and(
-      eq(bookings.status, "booked"),
+      inArray(bookings.status, HOLDS_TABLES),
       gte(bookings.arrivesAt, floorGraceStart(now)),
     );
     await tx
@@ -61,8 +62,8 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
         and(
           inArray(bookingTables.tableId, [...tableIds]),
           includeSeated
-            ? inArray(bookings.status, ["booked", "seated"])
-            : eq(bookings.status, "booked"),
+            ? inArray(bookings.status, [...HOLDS_TABLES, "seated"])
+            : inArray(bookings.status, HOLDS_TABLES),
           gte(bookings.bookingDate, fromDate),
           lte(bookings.bookingDate, throughDate),
         ),
@@ -116,7 +117,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
             eq(bookings.departmentId, departmentId),
             or(
               eq(bookings.status, "seated"),
-              and(eq(bookings.status, "booked"), gte(bookings.bookingDate, date)),
+              and(inArray(bookings.status, HOLDS_TABLES), gte(bookings.bookingDate, date)),
             ),
           ),
         );
@@ -165,7 +166,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
       .where(
         and(
           eq(bookingTables.tableId, tableId),
-          eq(bookings.status, "booked"),
+          inArray(bookings.status, HOLDS_TABLES),
           eq(bookings.chosenBy, "waitron"),
         ),
       );

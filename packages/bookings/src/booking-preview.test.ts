@@ -784,6 +784,24 @@ it("lists the chosen table's other booked and seated bookings of the business da
   expect(await answer()).toMatchObject({ tables: [tables["5"]], alsoBooked: [] });
 });
 
+it("counts a guest's request at the chosen table as a booking there", async () => {
+  const chosen = { tables: [tables["4"].id] };
+  const id = await book("Ron", { ...chosen, bookingTime: "13:30" });
+  await suite.db.update(bookings).set({ status: "requested" }).where(eq(bookings.id, id));
+  expect(await answer(chosen)).toMatchObject({
+    problem: null,
+    alsoBooked: [{ guestName: "Ron", time: "13:30", partySize: 2 }],
+  });
+  expect(await answer({ ...chosen, bookingTime: "13:00" })).toMatchObject({
+    problem: { kind: "taken", guestName: "Ron" },
+  });
+  for (const partySize of [2, undefined])
+    expect(await preview({ bookingId: id, partySize })).toMatchObject({
+      status: 409,
+      body: { error: { code: "booking.invalid_transition" } },
+    });
+});
+
 it("puts five at a chosen table for four without a problem", async () => {
   expect(await answer({ partySize: 5, tables: [tables["4"].id] })).toMatchObject({
     tables: [tables["4"]],

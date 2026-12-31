@@ -1,8 +1,10 @@
+import { HOLDS_TABLES } from "@waitron/bookings";
 import { formatInvoiceNumber } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
 import { holds, type PersonAuthority } from "@waitron/identity";
 import type {
   BookingAdvanceServices,
+  BookingAsk,
   CustomerBooking,
   CustomerBookingPayment,
   CustomerBookings,
@@ -30,7 +32,23 @@ import {
   type OrderRow,
 } from "./orders-list.js";
 
-type FoundBooking = CustomerBooking & { payments: CustomerBookingPayment[] };
+type FoundBooking = CustomerBooking & BookingAsk & { payments: CustomerBookingPayment[] };
+
+/** What the page shows of a booking. */
+type ShownBooking = Pick<
+  FoundBooking,
+  | "id"
+  | "bookingDate"
+  | "bookingTime"
+  | "partySize"
+  | "contactName"
+  | "contactPhone"
+  | "notes"
+  | "tables"
+  | "tabId"
+  | "status"
+  | "payments"
+>;
 
 export interface FoundRow {
   id: string;
@@ -50,7 +68,7 @@ export interface FoundRow {
       > & { online: boolean })
     | null;
   /** The row itself, or the booking its order's guests were seated on. */
-  booking: FoundBooking | null;
+  booking: ShownBooking | null;
 }
 
 export interface FoundPage {
@@ -71,6 +89,20 @@ function instantOf({ bookingDate, bookingTime }: CustomerBooking, timeZone: stri
   const [first] = localTimeOccurrences(bookingDate, bookingTime, timeZone);
   return first ?? new Date(utc - offsetMinutes(utc - 86_400_000, timeZone) * 60_000);
 }
+
+const shownBooking = (booking: FoundBooking): ShownBooking => ({
+  id: booking.id,
+  bookingDate: booking.bookingDate,
+  bookingTime: booking.bookingTime,
+  partySize: booking.partySize,
+  contactName: booking.contactName,
+  contactPhone: booking.contactPhone,
+  notes: booking.notes,
+  tables: booking.tables,
+  tabId: booking.tabId,
+  status: booking.status,
+  payments: booking.payments,
+});
 
 /** Somebody a visit names, with the record that does: neither for an email or the name staff gave. */
 export interface VisitPerson extends KnownPerson {
@@ -103,7 +135,7 @@ export async function readVisitPeople(
   visits: readonly {
     id: string;
     order?: Pick<OrderRow, "orderNumber" | "partyName">;
-    waiting?: CustomerBooking;
+    waiting?: CustomerBooking & BookingAsk;
   }[],
 ): Promise<Map<string, VisitPeople>> {
   const orderIds = visits.flatMap(({ id, waiting }) => (waiting ? [] : id));
@@ -209,7 +241,8 @@ export async function readFound(
       return placedAt(order.id, new Date(order.wantedAt ?? order.at), coming);
     }),
     ...found.waiting.map((booking) => {
-      const coming = booking.status === "booked" && booking.bookingDate >= today;
+      const coming =
+        HOLDS_TABLES.some((status) => status === booking.status) && booking.bookingDate >= today;
       return placedAt(booking.id, instantOf(booking, timeZone), coming);
     }),
   ].sort(
@@ -239,6 +272,7 @@ export async function readFound(
     const order = orders.get(id);
     const { bookings: seen, collection, people, numbers } = visits.get(id)!;
     const { customer, person } = chosenCustomer(people, numbers, question, deps.callingCode);
+    const booking = person?.booking ?? seen[0];
     return {
       id,
       part: PARTS[place]!,
@@ -258,7 +292,7 @@ export async function readFound(
             online: collection !== undefined && !collection.takenOver,
           }
         : null,
-      booking: person?.booking ?? seen[0] ?? null,
+      booking: booking ? shownBooking(booking) : null,
     };
   });
   return { rows, more: pages < MOST_PAGES && placed.length > limit, timeZone };

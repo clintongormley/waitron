@@ -328,7 +328,9 @@ export class FindCustomerScreen extends LitElement {
     if (isHeading(row)) return { title: headingText(row) };
     const { order } = row;
     const { name, detail } = row.customer;
-    const usual = order ? order.status === "paid" && !order.credited : row.coming;
+    const usual = order
+      ? order.status === "paid" && !order.credited
+      : row.coming && row.booking!.status === "booked";
     const line = [...this.#visit(row), this.#date(row), ...(usual ? [] : this.#status(row))];
     return {
       title: name ?? none,

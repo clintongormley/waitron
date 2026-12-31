@@ -167,6 +167,10 @@ export const galicianReadme: ReadmeWords = {
       holds: "o identificador de cada reserva que creaches e cando a creaches.",
       use: "O local usa estes datos para saber quen tomou cada reserva.",
     },
+    "booking-requests-answered.json": {
+      holds: "o identificador de cada solicitude de reserva dun cliente á que respondiches.",
+      use: "O local usa estes datos para saber quen respondeu a cada solicitude.",
+    },
     "booking-payments-recorded.json": {
       holds:
         "o identificador de cada pagamento previo ao día da reserva que rexistraches, o identificador da reserva e cando rexistraches o pagamento.",

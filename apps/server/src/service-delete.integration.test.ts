@@ -165,13 +165,14 @@ describe("real module floor deletion", () => {
     },
   );
 
-  it("refuses a booked descendant through the enabled booking removal seat", async () => {
+  it.each(["booked", "requested"] as const)("refuses a table with a %s party", async (status) => {
     const f = await target();
     const bookingId = await run(async (tx) =>
       seedBooking(tx, {
         ...(await bookingSlot(tx, "2026-10-12", "20:00:00")),
         partySize: 2,
         contactName: "Guest",
+        status,
         tableId: f.tableId,
         createdBy: venue.operator.personId,
       }),

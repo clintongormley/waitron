@@ -46,8 +46,9 @@ async function oneTable(tx: Transaction) {
       };
     },
   };
-  const book = async (time: string) =>
+  const book = async (time: string, status?: "booked" | "requested") =>
     seedBooking(tx, {
+      status,
       ...(await bookingSlot(tx, businessDay, time)),
       departmentId,
       createdBy,
@@ -218,16 +219,30 @@ it.each([
   });
 });
 
+it("keeps a request's table from a new party", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id } = await oneTable(tx);
+    const request = await book("19:00", "requested");
+    await tx.insert(bookingTables).values({ bookingId: request, tableId: id, position: 0 });
+    const wanted = await book("19:30");
+    expect(await settleRoom(tx, room, { ...ask, wanted })).toEqual({ found: false, moved: [] });
+    expect((await getBooking(tx, wanted))?.tables).toEqual([]);
+    expect((await getBooking(tx, request))?.tables).toEqual([{ id, name: "12" }]);
+  });
+});
+
 it.each([
-  ["19:59", "waitron", "12"],
-  ["20:00", "waitron", "14"],
-  ["20:00", "person", "12"],
-] as const)("at 18:00 a %s booking chosen by %s gets table %s", async (time, chosenBy, label) => {
+  ["19:59", "waitron", "12", "booked"],
+  ["20:00", "waitron", "14", "booked"],
+  ["20:00", "person", "12", "booked"],
+  ["20:00", "waitron", "14", "requested"],
+] as const)("at 18:00 a %s booking chosen by %s gets table %s (%s)", async (...row) => {
+  const [time, chosenBy, label, status] = row;
   await withTransaction(suite.db, async (tx) => {
     const { room, book, ask, id, units, zoneId } = await oneTable(tx);
     const [small] = await tx.insert(diningTables).values({ zoneId, label: "14" }).returning();
     units.push({ tableIds: [small!.id], zoneId, seats: 2, order: 1 });
-    const bookingId = await book(time);
+    const bookingId = await book(time, status);
     await tx.update(bookings).set({ chosenBy }).where(eq(bookings.id, bookingId));
     await tx.insert(bookingTables).values({ bookingId, tableId: id, position: 0 });
     await settleRoom(tx, room, ask);
@@ -332,6 +347,17 @@ it("looks at every booking of a crowded day, one short transaction at a time", a
   read.mockClear();
   await settleBookingDays(suite.db, room, ask.now, true, new AbortController().signal);
   expect(read).toHaveBeenCalledTimes(1);
+});
+
+it("gives a request a table on its own, on a day with no booking", async () => {
+  const { room, ask, id, request } = await withTransaction(suite.db, async (tx) => {
+    const setup = await oneTable(tx);
+    return { ...setup, request: await setup.book("19:00", "requested") };
+  });
+  await settleBookingDays(suite.db, room, ask.now, false, new AbortController().signal);
+  expect(await withTransaction(suite.db, (tx) => getBooking(tx, request))).toMatchObject({
+    tables: [{ id }],
+  });
 });
 
 it("releases the writer between 200 days and emits no changes on a settled pass", async () => {
@@ -530,8 +556,13 @@ async function walkInAsk(tx: Transaction, spare: string[]) {
   for (const label of spare)
     units.push({ tableIds: [await addTable(label)], zoneId, seats: 4, order: units.length });
   await paintDay(tx, departmentId, businessDay, { "13:00-23:30": keptFor(180) });
-  const bookAt = async (tableId: string, time: string, chosenBy: "waitron" | "person") => {
-    const bookingId = await book(time);
+  const bookAt = async (
+    tableId: string,
+    time: string,
+    chosenBy: "waitron" | "person",
+    status?: "requested",
+  ) => {
+    const bookingId = await book(time, status);
     await tx.update(bookings).set({ chosenBy }).where(eq(bookings.id, bookingId));
     await tx.insert(bookingTables).values({ bookingId, tableId, position: 0 });
     return bookingId;
@@ -559,6 +590,17 @@ it.each([
     const { id, bookAt, reach } = await walkInAsk(tx, spare);
     const bookingId = await bookAt(id, time, "waitron");
     expect(await reach(id)).toEqual(answer ? { [bookingId]: answer } : {});
+  });
+});
+
+it.each([
+  ["moves when another table is free", ["14"], "moves"],
+  ["stays when no other table is free", [], "stays"],
+])("on a walk-in's table, a guest's request %s", async (_, spare, answer) => {
+  await withTransaction(suite.db, async (tx) => {
+    const { id, bookAt, reach } = await walkInAsk(tx, spare);
+    const request = await bookAt(id, "20:30", "waitron", "requested");
+    expect(await reach(id)).toEqual({ [request]: answer });
   });
 });
 

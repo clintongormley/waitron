@@ -442,6 +442,17 @@ it("refuses to change or cancel a booking whose guests have sat down, and leaves
   expect(bill!.status).toBe("open");
 });
 
+it.each(["cancel", "date"])("refuses %s on a guest's request and leaves it", async (action) => {
+  const id = await book({ status: "requested" });
+  const before = await stored(id);
+  const answer =
+    action === "cancel"
+      ? await cancel(id)
+      : await change(id, { bookingDate: venueToday(), bookingTime: "20:00", ...approve() });
+  expect(answer).toEqual(refused(409, "booking.invalid_transition", { bookingId: id }));
+  expect(await stored(id)).toEqual(before);
+});
+
 it("refuses to cancel while a payment waits, also one paid since the read, and credits nothing", async () => {
   const id = await book();
   expect((await read(id)).json.booking).toMatchObject({ payments: [] });

@@ -4,6 +4,7 @@ import { businessDayAt } from "@waitron/shared";
 import type { CustomerBookings } from "@waitron/module";
 import { advanceStatus, bookingsWhere, updateBooking } from "./bookings.js";
 import { withPayments, withSeatDays } from "./booking-list.js";
+import { HOLDS_TABLES } from "./holds-tables.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
@@ -17,7 +18,9 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
     const coming = await tx
       .select({ id: bookings.id, arrivesAt: bookings.arrivesAt, businessDay: bookings.businessDay })
       .from(bookings)
-      .where(and(eq(bookings.status, "booked"), gte(bookings.arrivesAt, now.toISOString())));
+      .where(
+        and(inArray(bookings.status, HOLDS_TABLES), gte(bookings.arrivesAt, now.toISOString())),
+      );
     for (const row of coming) {
       const businessDay = businessDayAt(clock, new Date(row.arrivesAt));
       if (businessDay !== row.businessDay)

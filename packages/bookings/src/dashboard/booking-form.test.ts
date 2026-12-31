@@ -685,10 +685,29 @@ beforeEach(() => {
 });
 afterEach(() => setLocale(previousLocale));
 
-it("names every booking status in the Basque preview", () => {
+it("names a staff booking's statuses in the Basque preview", () => {
   expect(
     ["booked", "seated", "completed", "no_show", "cancelled"].map((value) =>
       bookingStatusName(value, "eu-ES"),
     ),
   ).toEqual(["Erreserbatuta", "Mahaian", "Amaituta", "Ez da agertu", "Bertan behera utzita"]);
+});
+
+const REQUEST_STATUSES = ["requested", "declined", "withdrawn", "missed"];
+
+it("names a request's statuses in English", () => {
+  expect(REQUEST_STATUSES.map((value) => bookingStatusName(value, "en-GB"))).toEqual([
+    "Requested",
+    "Declined",
+    "Withdrawn",
+    "Missed",
+  ]);
+});
+
+it.each(["es-ES", "ca-ES", "gl-ES", "eu-ES"])("translates a request's statuses to %s", (locale) => {
+  for (const value of REQUEST_STATUSES) {
+    const name = bookingStatusName(value, locale);
+    expect(name, value).toMatch(/\S/);
+    expect([value, bookingStatusName(value, "en-GB")], value).not.toContain(name);
+  }
 });

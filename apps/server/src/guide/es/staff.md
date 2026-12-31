@@ -252,8 +252,8 @@ También figuran las referencias y fechas de las horas o los días de vacaciones
 
 Consulta `menu-publications.json` para ver las ediciones de carta que publicaste o programaste
 y las cancelaciones que constan a tu nombre. Si Reservas está activado, `bookings-created.json`
-recoge las reservas que creaste, y `booking-payments-recorded.json`, los pagos de reservas que
-registraste.
+recoge las reservas que creaste; `booking-requests-answered.json`, las solicitudes de reserva de
+clientes a las que respondiste, y `booking-payments-recorded.json`, los pagos de reservas que registraste.
 
 Un `README.txt` explica cada archivo, quién más recibe los datos, cuánto tiempo se guardan y tus
 derechos. La copia nunca contiene secretos como tu PIN o tu contraseña. Para cualquier otra cosa
@@ -281,7 +281,7 @@ barra las cuenta todas, hasta 500. Marca solo visitas de quien lo ha pedido y pu
 
 El ZIP contiene:
 
-- `customer.json`: sus reservas con las notas del personal y los pagos, sus pedidos, sus pagos en
+- `customer.json`: sus reservas con sus notas y pagos, sus pedidos, sus pagos en
   línea y los tickets que el servidor le envió o intentó enviarle por correo.
 - `invoices.json`: el nombre, el NIF y la dirección de cada una de sus facturas completas, y cada
   envío a sus propias direcciones de correo. Un documento que no sea un NIF español lleva también su

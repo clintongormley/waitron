@@ -5,6 +5,7 @@ export { bookings, bookingTables, bookingStatus } from "./schema/bookings.js";
 export { bookingAdvances } from "./schema/booking-advances.js";
 export { bookingPaintBlocks, bookingPaintDays } from "./schema/booking-paint.js";
 export { bookingProfiles } from "./schema/booking-profiles.js";
+export { HOLDS_TABLES } from "./holds-tables.js";
 export { BOOKINGS_CLASSIFICATION } from "./classification.js";
 export { BOOKINGS_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
 export { BOOKINGS_CUSTOMERS } from "./customer-bookings.js";

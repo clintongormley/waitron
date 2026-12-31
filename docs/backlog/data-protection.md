@@ -21,8 +21,9 @@ compliance”.
   question 10 of the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md));
   actual book/venue clocks, longer floors and proportionality require fiscal/commercial, labour
   and privacy agreement. Unnecessary identifying information is assessed separately for earlier
-  removal, subject to remaining evidence duties. The schema has booking names/phones, account
-  names/emails/telephones, invoice identities, staff links, card metadata/provider references,
+  removal, subject to remaining evidence duties. The schema has booking
+  names/phones/emails, languages, allergens and why staff had to answer a request, account names/emails/telephones, invoice
+  identities, staff links, card metadata/provider references,
   health fields and free-text/payload routes; no absence-of-personal-data assumption is accepted.
 
   Explicit deletion, supersession or archive opens a separate retirement assessment, potentially
@@ -197,7 +198,8 @@ by the answers):
   too, the results showing each row's name before it is ticked (decision 20, changed by A2374). The last is on
   the privacy specialist's list as
   [Q63](../compliance/asesor-questions.md#q63-an-invoice-with-someone-elses-name-on-a-customers-tax-number-added-2026-11-24).
-- **S9** — erase a booking guest's details on request. Waits for the privacy specialist (A664 G3).
+- **S9** — erase a booking guest's details on request, including the booking's email, language and
+  allergens. Waits for the privacy specialist (A664 G3).
 - **S11** — clear a former employee's email a year after she leaves, keeping her name. Adds a
   migration; waits for the labour and privacy specialists (A664 G2, G3).
 - **Receipts and invoices** — a privacy line waits for the specialist's answer to Q59 (design

@@ -559,6 +559,27 @@ describe("bookings-screen", () => {
     expect(api.seatBooking).toHaveBeenCalledWith("bk-late", { tableId: "t-2" });
   });
 
+  it.each(["requested", "declined", "withdrawn", "missed"] as const)(
+    "gives a %s row its status and no menu or editor",
+    async (status) => {
+      startAt("/bookings");
+      const api = stubApi({
+        listBookings: vi
+          .fn()
+          .mockResolvedValue([BOOKINGS[0], booking({ id: "bk-online", status })]),
+      });
+      const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      host.style.inlineSize = "390px";
+      const row = (id: string) =>
+        el
+          .shadowRoot!.querySelector("wt-data-table")
+          ?.shadowRoot!.querySelector(`[data-row-key="${id}"]`);
+      await expect.poll(() => row("bk-late")?.querySelector("wt-row-actions")).toBeTruthy();
+      expect(row("bk-online")!.textContent).toContain(bookingStatusName(status));
+      expect(row("bk-online")!.querySelector("wt-row-actions, a.row-activate")).toBeNull();
+    },
+  );
+
   it("links the booked guest's phone row and Edit menu to the same editor", async () => {
     startAt("/bookings");
     const api = stubApi({

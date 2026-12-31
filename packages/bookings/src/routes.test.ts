@@ -951,6 +951,29 @@ describe("Bookings API: a booking's payments", () => {
     ]);
   });
 
+  it.each(["seat", "complete", "no-show", "cancel", "payments"])(
+    "409s %s on a guest's request with booking.invalid_transition",
+    async (action) => {
+      const { ctx, core, managerCookie } = await setupVenue();
+      const app = mountApp(ctx);
+      const tableId = await seedTable();
+      const id = await createBooking(app, managerCookie, { tableId });
+      await suite.db.update(bookings).set({ status: "requested" }).where(eq(bookings.id, id));
+      const path = `/management-api/bookings/${id}/${action}`;
+      const closes = action === "no-show" || action === "cancel";
+      const body = action === "payments" ? e1() : closes ? { payments: [] } : {};
+      const res = await send(app, "POST", path, managerCookie, body);
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({
+        error: { code: "booking.invalid_transition", params: { bookingId: id } },
+      });
+      expect(await listOn(app, managerCookie, "2026-08-20")).toMatchObject([
+        { id, status: "requested", tabId: null, payments: [] },
+      ]);
+      expect(core.issued).toEqual([]);
+    },
+  );
+
   it("refuses a person without booking.manage and issues nothing", async () => {
     const { ctx, core, managerCookie, staffCookie } = await setupVenue();
     const app = mountApp(ctx);

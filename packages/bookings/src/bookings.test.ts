@@ -43,6 +43,7 @@ import {
   markNoShow,
   recordBookingAdvance,
   seatBooking,
+  type UpdateBookingPatch,
 } from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import "./errors.js";
@@ -104,7 +105,7 @@ function scoped<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
 /** Insert a booking directly at an arbitrary status, bypassing the lifecycle verbs. */
 async function seedBooking(
   createdBy: string,
-  status: "booked" | "seated" | "completed" | "no_show" | "cancelled",
+  status: (typeof bookings.$inferInsert)["status"],
 ): Promise<string> {
   return scoped(async (tx) => {
     const [row] = await tx
@@ -459,7 +460,7 @@ describe("updateBooking", () => {
     ).rejects.toMatchObject({ code: "booking.not_found" });
   });
 
-  it.each(["seated", "completed", "no_show", "cancelled"] as const)(
+  it.each(["seated", "completed", "no_show", "cancelled", "requested"] as const)(
     "rejects an edit of a %s booking with booking.invalid_transition",
     async (status) => {
       const { createdBy } = await setupVenue();
@@ -472,6 +473,22 @@ describe("updateBooking", () => {
       expect(await scoped((tx) => getBooking(tx, id))).toEqual(before);
     },
   );
+
+  it("gives a request other tables, but nothing else with them", async () => {
+    const { createdBy } = await setupVenue();
+    const id = await seedBooking(createdBy, "requested");
+    const tableId = await makeTable();
+    const change = (patch: UpdateBookingPatch) =>
+      scoped((tx) => updateBooking(tx, id, { ...patch, tables: [tableId] }));
+    await expect(change({ notes: "Window" })).rejects.toMatchObject({
+      code: "booking.invalid_transition",
+    });
+    await change({ notes: undefined });
+    expect(await scoped((tx) => getBooking(tx, id))).toMatchObject({
+      status: "requested",
+      tables: [{ id: tableId }],
+    });
+  });
 
   it("rejects a non-positive party size with booking.invalid", async () => {
     const { createdBy } = await setupVenue();
@@ -1370,7 +1387,7 @@ describe("recordBookingAdvance", () => {
     expect(core.issued.map((req) => req.tableId)).toEqual([null]);
   });
 
-  it.each(["seated", "completed", "no_show", "cancelled"] as const)(
+  it.each(["seated", "completed", "no_show", "cancelled", "requested"] as const)(
     "refuses a %s booking and asks core for nothing",
     async (status) => {
       const { core, createdBy, recordedBy } = await setupPaymentVenue();

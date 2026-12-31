@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d1d5473f-b5d8-4f2a-838f-7631de03ed81",
+  "id": "70c14c46-f132-4d0f-be98-b5b22cb33a5a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "booking_tables": {
@@ -202,11 +202,69 @@
           "autoincrement": false,
           "default": "'booked'"
         },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'staff'"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "allergens": {
+          "name": "allergens",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "open_ended": {
+          "name": "open_ended",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "asks": {
+          "name": "asks",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "asks_limit": {
+          "name": "asks_limit",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "answered_by": {
+          "name": "answered_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "created_at": {
@@ -264,6 +322,19 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
+        "bookings_answered_by_fk": {
+          "name": "bookings_answered_by_fk",
+          "tableFrom": "bookings",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "answered_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "bookings_wanted_zone_fk": {
           "name": "bookings_wanted_zone_fk",
           "tableFrom": "bookings",
@@ -304,7 +375,27 @@
         },
         "bookings_status_ck": {
           "name": "bookings_status_ck",
-          "value": "\"bookings\".\"status\" in ('booked', 'seated', 'completed', 'no_show', 'cancelled')"
+          "value": "\"bookings\".\"status\" in ('booked', 'seated', 'completed', 'no_show', 'cancelled', 'requested', 'declined', 'withdrawn', 'missed')"
+        },
+        "bookings_source_ck": {
+          "name": "bookings_source_ck",
+          "value": "\"bookings\".\"source\" in ('staff', 'online')"
+        },
+        "bookings_allergens_ck": {
+          "name": "bookings_allergens_ck",
+          "value": "json_valid(\"bookings\".\"allergens\") and json_type(\"bookings\".\"allergens\") = 'array'"
+        },
+        "bookings_asks_ck": {
+          "name": "bookings_asks_ck",
+          "value": "\"bookings\".\"asks\" in ('partySize', 'notice', 'always')"
+        },
+        "bookings_asks_limit_ck": {
+          "name": "bookings_asks_limit_ck",
+          "value": "(\"bookings\".\"asks_limit\" is not null) = (\"bookings\".\"asks\" is not null and \"bookings\".\"asks\" in ('partySize', 'notice'))"
+        },
+        "bookings_created_by_ck": {
+          "name": "bookings_created_by_ck",
+          "value": "\"bookings\".\"source\" = 'online' or \"bookings\".\"created_by\" is not null"
         }
       }
     },

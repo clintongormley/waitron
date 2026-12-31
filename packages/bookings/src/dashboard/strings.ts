@@ -1514,6 +1514,34 @@ const BOOKING_STATUS_NAMES: NameTable = {
     "ca-ES": "Cancel·lada",
     "gl-ES": "Cancelada",
   },
+  requested: {
+    "eu-ES": "Eskatuta",
+    en: "Requested",
+    es: "Solicitada",
+    "ca-ES": "Sol·licitada",
+    "gl-ES": "Solicitada",
+  },
+  declined: {
+    "eu-ES": "Baztertuta",
+    en: "Declined",
+    es: "Rechazada",
+    "ca-ES": "Rebutjada",
+    "gl-ES": "Rexeitada",
+  },
+  withdrawn: {
+    "eu-ES": "Erretiratuta",
+    en: "Withdrawn",
+    es: "Retirada",
+    "ca-ES": "Retirada",
+    "gl-ES": "Retirada",
+  },
+  missed: {
+    "eu-ES": "Erantzunik gabe",
+    en: "Missed",
+    es: "Sin respuesta",
+    "ca-ES": "Sense resposta",
+    "gl-ES": "Sen resposta",
+  },
 };
 
 export function bookingStatusName(value: string, locale: string = currentLocale()): string {

@@ -441,10 +441,10 @@ export async function getBooking(tx: Transaction, id: string): Promise<Booking |
   return row;
 }
 
-async function openBooking(tx: Transaction, id: string) {
+async function openBooking(tx: Transaction, id: string, orRequested = false) {
   const stored = await getBooking(tx, id);
   if (stored === undefined) throw new AppError("booking.not_found", { bookingId: id });
-  if (stored.status !== "booked")
+  if (stored.status !== "booked" && !(orRequested && stored.status === "requested"))
     throw new AppError("booking.invalid_transition", { bookingId: id });
   return stored;
 }
@@ -548,7 +548,10 @@ export async function planBookingUpdate(
   requireValidBooking(patch);
   const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
   let departmentId: string | undefined;
-  const stored = await openBooking(tx, id);
+  const onlyTables = Object.entries(patch).every(
+    ([field, value]) => value === undefined || ["tableId", "tables", "move"].includes(field),
+  );
+  const stored = await openBooking(tx, id, onlyTables);
   const held = stored.tables.flatMap(({ id }) => (id === null ? [] : [id]));
   const tableChanges =
     patch.tables !== undefined ||
@@ -767,7 +770,7 @@ function outcomeOf(by: BookingCloser): "kept" | "given_back" {
 }
 
 /** Every status Cancel closes from, which includes No-show's. */
-const CANCELLABLE: readonly (typeof bookings.$inferSelect)["status"][] = ["booked", "seated"];
+const CANCELLABLE = ["booked", "seated"] as const;
 
 function linkedPayment(tx: Transaction, currentBillId?: string) {
   return exists(

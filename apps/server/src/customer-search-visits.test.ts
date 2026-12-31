@@ -754,7 +754,7 @@ function forgotten(columns: readonly string[]) {
     sales: ["sales.counterparty_legal_name", "sales.counterparty_tax_id"],
     invoice_deliveries: ["invoice_deliveries.recipient"],
     bill_payments: ["bill_payments.receipt_email"],
-    bookings: ["bookings.contact_name", "bookings.contact_phone"],
+    bookings: ["bookings.contact_name", "bookings.contact_phone", "bookings.email"],
   };
   for (const [source, copied] of Object.entries(searched)) {
     const { words, phones = [] } = searchSources(enabledSearchSources(ALL_MODULES)).find(

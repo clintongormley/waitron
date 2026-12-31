@@ -1,7 +1,7 @@
 import { diningTables, floorZones, newId, tableInService, type Transaction } from "@waitron/db";
 import type { CoreServices } from "@waitron/module";
 import { compareNamedLabels } from "@waitron/shared";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { arrangeRoom } from "./arrange/arrange-room.js";
 import { clash } from "./arrange/room-clash.js";
 import { bookingsWhere, requireOneZone } from "./booking-rows.js";
@@ -12,6 +12,7 @@ import {
   planStay,
   type CreateBookingInput,
 } from "./bookings.js";
+import { HOLDS_TABLES } from "./holds-tables.js";
 import { bookings } from "./schema/bookings.js";
 import { readRoom, type RoomGuest } from "./settle-room.js";
 import { venueWallClockAt } from "./wall-clock.js";
@@ -230,7 +231,7 @@ export async function previewBooking(tx: Transaction, input: PreviewBookingInput
           tx,
           and(
             eq(bookings.businessDay, businessDay),
-            or(eq(bookings.status, "booked"), eq(bookings.status, "seated")),
+            inArray(bookings.status, [...HOLDS_TABLES, "seated"]),
           )!,
         )
       : [];
