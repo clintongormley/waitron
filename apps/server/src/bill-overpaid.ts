@@ -146,9 +146,8 @@ export async function keepOverpaidAsTip(
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
   await checkGuestRefund(tx, workingOrderId, null);
-  const reopening = await isReopenedIn(tx, null, workingOrderId);
-  if (reopening) await refuseUnansweredCopiedBill(tx, [workingOrderId]);
-  const reopened = !settled && reopening;
+  const reopened = !settled && (await isReopenedIn(tx, null, workingOrderId));
+  if (reopened) await refuseUnansweredCopiedBill(tx, [workingOrderId]);
   const excess = settled
     ? centsToDecimal(own + heldInAdvances(extra))
     : reopened

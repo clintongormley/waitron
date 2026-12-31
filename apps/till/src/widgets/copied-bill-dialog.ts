@@ -26,8 +26,8 @@ export interface CopiedBill {
   invoiceNumber?: string;
   /** The box refuses ending a reopened bill as paid on the old box, so that choice is not shown. */
   reopened?: true;
-  /** Set where it asks whether the money was already refunded: before Refund, or after Keep as tip. */
-  refund?: "refund" | "tip";
+  /** Set where it asks whether the money was already refunded: the words of its first button. */
+  refund?: "copied_bill.go_to_refund" | "copied_bill.not_refunded";
   /** What the box said to the last answer sent, shown just above the buttons. */
   refusal?: string;
   /** Where the last answer sent left the sheet: its step, the number typed, and what the box said
@@ -98,12 +98,6 @@ export function askIfPaid(
     (host.shadowRoot ?? host).append(sheet);
   });
 }
-
-const NORMAL = {
-  paid: "copied_bill.normal",
-  refund: "copied_bill.go_to_refund",
-  tip: "copied_bill.not_refunded",
-} as const;
 
 @customElement("till-copied-bill-dialog")
 export class TillCopiedBillDialog extends LitElement {
@@ -222,7 +216,7 @@ export class TillCopiedBillDialog extends LitElement {
     const copy = this.bill.collection;
     const until = copy?.payBy ? Date.parse(copy.payBy) : 0;
     const normal = !copy
-      ? t(NORMAL[this.bill.refund ?? "paid"])
+      ? t(this.bill.refund ?? "copied_bill.normal")
       : copy.payBy === null
         ? t("copied_bill.unpaid")
         : until > Date.now()

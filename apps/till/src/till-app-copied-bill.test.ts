@@ -745,7 +745,7 @@ it("asks when Keep as tip is refused at the Counter, and sends it no second time
   });
   await expect.poll(() => sheet(el)).not.toBeNull();
   await sheet(el)!.updateComplete;
-  expect(asked(el)[0]).toBe("Has this order been paid?");
+  expect(asked(el)).toEqual(REFUNDED);
   expect(appText(el)).not.toContain(t("sale.error"));
   await inSheet(el, "[data-copied-normal]");
   expect(answers()).toEqual([["wo-9", expect.objectContaining({ answer: "normal" })]]);

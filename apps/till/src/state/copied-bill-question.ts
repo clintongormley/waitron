@@ -252,8 +252,8 @@ export class CopiedBillQuestion {
   }
 
   /** A refusal for a copied bill nobody has answered asks the question of the bill it names, or
-   * else of `billId`; the action is sent again only when pressed again. After Keep as tip on a
-   * reopened bill it asks whether the money was refunded. True when it was that refusal. */
+   * else of `billId`; the action is sent again only when pressed again. After Keep as tip
+   * it asks whether the money was already refunded. True when it was that refusal. */
   refused(
     error: unknown,
     billId?: string,
@@ -329,7 +329,10 @@ export class CopiedBillQuestion {
     }
     if (collection) target.collection = collection;
     if (reopened === true) target = { ...target, reopened };
-    if (reason === "refund" || (reason === "tip" && reopened)) target.refund = reason;
+    if (reason === "refund") target.refund = "copied_bill.go_to_refund";
+    // The box refuses Keep as tip on a copied bill only when it is reopened.
+    if (reason === "tip")
+      target = { ...target, reopened: true, refund: "copied_bill.not_refunded" };
     const readInsets =
       surface === "found" ? undefined : () => this.host.orderSheetInsets?.(billId, surface);
     const outcome = await askCopiedBill(this.element, api, target, asking.signal, readInsets);
