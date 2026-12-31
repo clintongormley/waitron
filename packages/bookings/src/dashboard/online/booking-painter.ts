@@ -5,7 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { readFailure, currentLocale, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import {
@@ -68,6 +68,7 @@ type Drafts = ReadonlyMap<string, { hours: Hours; source: Source; changes: Booki
 export class BookingPainter extends LitElement {
   static override styles = [
     FirstListRead.styles,
+    firstReadNoticeStyles,
     addHoursStyles,
     painterGridStyles,
     phoneStyles,

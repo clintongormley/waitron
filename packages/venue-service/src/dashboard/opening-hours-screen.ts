@@ -161,7 +161,6 @@ export class OpeningHoursScreen extends LitElement {
   private readonly monthWatch = new MonthWatch();
   private readonly now = new CalendarNow(this);
   private readonly selection = new CalendarSelectMode(this);
-  /** The address's station, or "" for none. */
   @state() private stationId = "";
   @state() private show: CalendarShow = "";
   /** The venue's active stations, in Show's order; undefined until the list first answers. */
@@ -188,7 +187,6 @@ export class OpeningHoursScreen extends LitElement {
   /** The open request the box was last shown for: once that box is hidden, a content change
    *  while its close is on the way must not show it again. */
   private dayBoxPlaced?: CalendarDayOpen;
-  /** What a box button does once the box has closed. */
   private afterDayBox?: () => unknown;
   @state() private readError: ReturnType<typeof readFailure> | null = null;
   readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {
@@ -209,12 +207,9 @@ export class OpeningHoursScreen extends LitElement {
   @state() private painter?: PainterAddress;
   /** Set while the address is the special-day painter's, over the view underneath as above. */
   @state() private special?: SpecialAddress;
-  /** The public holidays the view that opened the special-day painter sent with its date. */
   private sentHolidays?: { date: LocalDate; holidays: readonly HolidayFact[] };
-  /** The month read for a new special day's date when no other read covers it. */
   @state() private holidayRead?: { month: string; holidays: readonly HolidayFact[] };
   private readonly holidayWatch = new MonthWatch();
-  /** The address of the view the painter opened over, or none on a direct load. */
   private baseHref?: string;
   /** The history entry this screen pushed the painter into over `base`: only from that entry
    *  does closing go back, because only there is the entry below known to be the base view. */

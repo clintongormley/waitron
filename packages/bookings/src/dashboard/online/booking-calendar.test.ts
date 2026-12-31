@@ -250,6 +250,7 @@ test("Calendar opens the requested department week, then shades the special date
   render(handle.render(true), root);
   const retry = () => editor()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(() => !!retry()).toBe(true);
+  expect(retry()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
   expect(currentFrame()).toBe(frame);
   refuse = false;
   retry()!.click();

@@ -25,11 +25,8 @@ import {
 } from "@waitron/venue-service/painter";
 import type { BookingProfile } from "../../online/profile.js";
 import { bookingHours } from "./booking-paint.js";
+import { bookingProfilePath } from "./booking-profile-path.js";
 import "./booking-painter.js";
-
-function bookingProfilePath(departmentId: string) {
-  return `/venue-operations/department/${encodeURIComponent(departmentId)}/view/online-booking/new`;
-}
 
 async function load(request: DashboardRequest, host: CalendarViewHost) {
   const { params } = host;

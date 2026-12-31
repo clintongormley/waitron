@@ -719,6 +719,7 @@ export class DashboardApp extends LitElement {
   @state() private about: LegalAbout | null = null;
 
   #enabledModules: readonly string[] = [];
+  #guestBooking?: true;
   #activeScreens = new Map<
     string,
     { screen: DashboardScreenPlacement; handle: DashboardScreenHandle }
@@ -1732,6 +1733,7 @@ export class DashboardApp extends LitElement {
     let hasUsageProvider = false;
     this.#coreSearchContext = undefined;
     this.#enabledModules = [...enabled];
+    this.#guestBooking = guestBooking;
     const knownGroups = new Set<NavGroupId>(NAV_GROUPS.map((g) => g.id));
     const knownTabs = new Set<string>(VENUE_SETTINGS_TABS);
     const ids = new Set<string>(CORE_SCREENS);
@@ -1743,6 +1745,7 @@ export class DashboardApp extends LitElement {
     const calendarViews = this.#calendarViews(enabled);
     const calendarPainter = DASHBOARD_MODULES.filter((module) => enabled.includes(module.module))
       .flatMap((module) => module.calendarPainter ?? [])
+      .filter((painter) => painter.id !== "online" || guestBooking)
       .filter((painter) => this.#sessionPermissions.includes(painter.readPermission))
       .sort((a, b) => a.order - b.order);
     this.#coreSearchContext = {
@@ -1857,7 +1860,7 @@ export class DashboardApp extends LitElement {
         if (ids.has(view.id))
           throw new Error(`dashboard module "${c.module}" repeats calendar view id "${view.id}"`);
         ids.add(view.id);
-        views.push(view);
+        if (view.id !== "online" || this.#guestBooking) views.push(view);
       }
     }
     return views
