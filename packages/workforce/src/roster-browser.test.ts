@@ -1,41 +1,64 @@
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import type { WorkTimeRuleset as BrowserRules } from "@waitron/workforce/roster-validation";
-import { makeRuleset } from "../test/fixtures.js";
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
 
 it("offers the real roster validator and rules through its public browser subpath", async () => {
   const subpath = "@waitron/workforce/roster-validation";
   const api: typeof import("./roster-validation.js") = await import(/* @vite-ignore */ subpath);
-  const rules: BrowserRules = makeRuleset();
+  const startsOn = "2026-01-01";
+  const figures = { ...NEUTRAL_WORK_RULES.profileStart, minRestMinutes: 720 };
+  const data: WorkRulesData = {
+    profiles: [{ id: "bar", name: "Bar", versions: [{ startsOn, figures }] }],
+    contracts: [
+      {
+        personId: "Ana",
+        employmentId: "job",
+        startDate: startsOn,
+        endDate: null,
+        terms: [
+          {
+            id: "terms",
+            startsOn,
+            fullTime: true,
+            minutesPerWeek: 2400,
+            profileId: "bar",
+            differences: {},
+          },
+        ],
+      },
+    ],
+    breakRule: NEUTRAL_WORK_RULES.breakRule,
+  };
   const breaches = api.validateRoster(
     [
       {
         shiftId: "sunday",
         personId: "Ana",
+        businessDay: "2026-03-01",
         startsAt: "2026-03-01T20:00:00Z",
         endsAt: "2026-03-01T23:00:00Z",
-        startsOffsetMinutes: 0,
-        endsOffsetMinutes: 0,
       },
       {
         shiftId: "monday",
         personId: "Ana",
+        businessDay: "2026-03-02",
         startsAt: "2026-03-02T07:00:00Z",
         endsAt: "2026-03-02T10:00:00Z",
-        startsOffsetMinutes: 0,
-        endsOffsetMinutes: 0,
       },
     ],
-    rules,
+    { data, weeks: ["2026-03-02"] },
   );
-  expect(breaches.filter((breach) => breach.kind === "rest_too_short")).toEqual([
+  expect(breaches).toEqual([
     {
       kind: "rest_too_short",
       personId: "Ana",
       previousShiftId: "sunday",
       shiftId: "monday",
+      businessDay: "2026-03-02",
       restMinutes: 480,
       requiredMinutes: 720,
+      source: { kind: "profile", name: "Bar" },
     },
   ]);
 });
@@ -75,7 +98,6 @@ const SIDE_EFFECT_IMPORTS: Record<string, string[]> = {
 it("keeps the browser files' runtime imports and re-exports inside the browser entries", () => {
   const files = [
     "roster-validation.ts",
-    "ruleset.ts",
     "work-rules.ts",
     "contract-hours.ts",
     "hours-owed.ts",

@@ -2,7 +2,12 @@ import type { CountryWorkRules } from "@waitron/country";
 import { getCountryPack } from "@waitron/country-packs";
 import { addDay } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
-import { contractHours, contractParts, plannedMinutes } from "./contract-hours.js";
+import {
+  contractedWeekMinutes,
+  contractHours,
+  contractParts,
+  plannedMinutes,
+} from "./contract-hours.js";
 import type { AbsenceKind } from "./schema/absences.js";
 import type { WorkRulesData } from "./work-rules.js";
 
@@ -311,10 +316,32 @@ describe("contractHours", () => {
   });
 });
 
+describe("contractedWeekMinutes", () => {
+  const asks = (setup: Setup) =>
+    contractedWeekMinutes(
+      contractParts(rulesData(setup), "ana", { start: "2026-03-02", end: "2026-03-09" }),
+    );
+
+  it("shares a week between two sets of terms by days, to the minute", () => {
+    expect(asks({ hours: { "2026-01-01": 40, "2026-03-05": 20 } })).toBe(1714);
+  });
+
+  it("asks for the full week when the contract starts or ends inside it", () => {
+    expect(asks({ hours: { "2026-03-06": 30 } })).toBe(1800);
+    expect(asks({ hours: { "2026-01-01": 30 }, endDate: "2026-03-04" })).toBe(1800);
+  });
+
+  it("asks for nothing without a contract, which is not the same as a contract of no hours", () => {
+    expect(asks({ hours: { "2026-04-01": 40 } })).toBeNull();
+    expect(asks({ hours: { "2026-01-01": 0 } })).toBe(0);
+  });
+});
+
 describe("plannedMinutes", () => {
   const shift = (shiftId: string, from: string, to: string, personId = "ana") => ({
     shiftId,
     personId,
+    businessDay: "2026-03-02",
     startsAt: `2026-03-02T${from}:00Z`,
     endsAt: `2026-03-02T${to}:00Z`,
     startsOffsetMinutes: 60,

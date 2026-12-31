@@ -1,10 +1,10 @@
-import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
+import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
-import { rotaApi, rotaWeek } from "../testing/rota-fixture.js";
+import { barProfile, rotaApi, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { RotaView } from "./rota-view.js";
 
 const breach: RosterBreach = {
@@ -12,27 +12,10 @@ const breach: RosterBreach = {
   personId: "ana",
   previousShiftId: "previous",
   shiftId: "filled",
+  businessDay: "2026-12-01",
   restMinutes: 540,
   requiredMinutes: 720,
-};
-const ruleset: WorkTimeRuleset = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual",
-  referencePeriodDays: null,
-  compensationWindowDays: null,
-  dailyTargetMinutes: null,
-  maxWeeklyMinutes: 2400,
-  minInterShiftRestMinutes: 720,
-  maxOrdinaryDailyMinutes: 540,
-  breakThresholdMinutes: 360,
-  minBreakMinutes: 15,
-  weeklyRestMinutes: 2160,
-  annualOvertimeCapHours: 80,
-  nightWindowStartMinute: 1320,
-  nightWindowEndMinute: 360,
-  nightPremiumPct: null,
-  splitShiftPremium: null,
-  breaksCountAsWorked: false,
+  source: barProfile,
 };
 afterEach(() => {
   cleanup();
@@ -126,7 +109,7 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
     const original = client.request.getMockImplementation()!;
     client.request.mockImplementation((async (path: string, method: string, body: unknown) => {
       if (path.includes("/roster/breaches?") && state === "labour-count")
-        return { breaches: [breach], ruleset };
+        return { breaches: [breach], rules: workRules() };
       if (path.endsWith("/change-week"))
         return { versionId: "draft", openSwaps: [{ swapId: "s1", fromShiftId: "filled" }] };
       return original(path, method, body);

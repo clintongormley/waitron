@@ -3,18 +3,20 @@ import { mountManagementAttendanceApi } from "./management-attendance-api.js";
 import {
   insertAbsence,
   insertDraftShift,
+  seedEmployment,
   seedRosterWeek,
 } from "@waitron/workforce/test/fixtures.js";
+import type { RuleFigures } from "@waitron/country";
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { sessionHolding } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import * as workforce from "@waitron/workforce";
 import { WorkforceBackend } from "@waitron/workforce";
-import { AppError, jobOrigin } from "@waitron/shared";
+import { jobOrigin } from "@waitron/shared";
 import { seedNode } from "@waitron/db/testing/seed.js";
-import { makeRuleset } from "@waitron/workforce/test/fixtures.js";
 import { Hono } from "hono";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
@@ -24,14 +26,18 @@ import {
   listSwapsForPerson,
   listAbsencesForPerson,
   WORKFORCE_MIGRATIONS,
+  type WorkRulesData,
   attendanceDays,
   absences,
+  employments,
+  employmentTerms,
+  ruleProfiles,
+  ruleProfileVersions,
   shiftSwaps,
   shifts,
   rosterVersions,
 } from "@waitron/workforce";
 import { WORKFORCE_ES_MIGRATIONS, convenioConfig } from "@waitron/workforce-es";
-import * as workforceEs from "@waitron/workforce-es";
 import type { Logger } from "./logger.js";
 import { mountWorkforceApi } from "./workforce-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -82,7 +88,7 @@ const suite = useVenueDb({
   },
 });
 
-function mountApp(rulesEnabled = true, attendanceEnabled = false): Hono {
+function mountApp(attendanceEnabled = false): Hono {
   const app = new Hono();
   // A placeholder nodeId: no route here appends a clock event (only roster/swap/absence), so it is
   // plumbed into cfg but never reaches the chain.
@@ -92,17 +98,45 @@ function mountApp(rulesEnabled = true, attendanceEnabled = false): Hono {
       db: suite.db,
       attendanceEnabled,
       cfg: { nodeId: "00000000-0000-4000-8000-000000000000" },
-      ...(rulesEnabled
-        ? {}
-        : {
-            resolveRules: async () => {
-              throw new AppError("convenio.not_found", {});
-            },
-          }),
     },
     noopLog,
   );
   return app;
+}
+
+const BAR = { kind: "profile", name: "Bar" };
+const figuresOf = (figures: Partial<RuleFigures>): RuleFigures => ({
+  ...NEUTRAL_WORK_RULES.profileStart,
+  ...figures,
+});
+async function clearRules(): Promise<void> {
+  await suite.db.delete(employmentTerms);
+  await suite.db.delete(employments);
+  await suite.db.delete(ruleProfileVersions);
+  await suite.db.delete(ruleProfiles);
+}
+/** The profile "Bar", every rule off but `figures`, and a 40-hour contract on it for each person. */
+async function seedRules(figures: Partial<RuleFigures>, people = [personId]): Promise<void> {
+  const startsOn = "2026-01-01";
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Bar", nameFolded: "bar" })
+    .returning();
+  const profileId = profile!.id;
+  await suite.db
+    .insert(ruleProfileVersions)
+    .values({ profileId, startsOn, figures: figuresOf(figures) });
+  for (const person of people) {
+    const employmentId = await seedEmployment(suite.db, { personId: person });
+    await suite.db.insert(employmentTerms).values({
+      employmentId,
+      startsOn,
+      fullTime: true,
+      minutesPerWeek: 2400,
+      profileId,
+      differences: {},
+    });
+  }
 }
 
 async function send(
@@ -406,18 +440,37 @@ describe("mountWorkforceApi — shift routes", () => {
   });
 });
 
+async function planned(
+  startsAt: string,
+  endsAt: string,
+  rosterVersionId: string | null = null,
+  offset = 0,
+  worker = personId,
+) {
+  const [row] = await suite.db
+    .insert(shifts)
+    .values({
+      personId: worker,
+      startsAt,
+      endsAt,
+      startsOffsetMinutes: offset,
+      endsOffsetMinutes: offset,
+      rosterVersionId:
+        rosterVersionId ??
+        (await seedRosterWeek(
+          suite.db,
+          new Date(Date.parse(startsAt) + offset * 60000).toISOString().slice(0, 10),
+        )),
+    })
+    .returning();
+  return row!.id;
+}
+
 describe("mountWorkforceApi — publish", () => {
-  async function seedAgreement(): Promise<void> {
-    await withTransaction(suite.db, async (tx) => {
-      await tx
-        .insert(convenioConfig)
-        .values({ id: 1 })
-        .onConflictDoNothing({ target: convenioConfig.id });
-    });
-  }
+  afterEach(clearRules);
 
   it("publishes a draft and returns { breaches } (a clean roster → empty array)", async () => {
-    await seedAgreement();
+    await seedRules({ maxDayMinutes: 540 });
     const app = mountApp();
     const create = await send(app, "POST", "/management-api/roster", {
       body: { period: "2026-05-04" },
@@ -438,26 +491,39 @@ describe("mountWorkforceApi — publish", () => {
   });
 
   it("returns the advisory breaches but still publishes a breaching roster (owner decision 2026-08-02)", async () => {
-    await seedAgreement();
+    await seedRules({ maxDayMinutes: 540, minRestMinutes: 720 });
     const app = mountApp();
     const create = await send(app, "POST", "/management-api/roster", {
       body: { period: "2026-05-11" },
     });
     const { versionId } = (await create.json()) as { versionId: string };
-    // A 12h shift breaches the 9h ordinary-daily max AND owes a break — a non-empty breaches array.
+    // The published week before ends at 22:00 on Sunday.
+    await planned("2026-05-10T16:00:00Z", "2026-05-10T20:00:00Z");
     await send(app, "POST", `/management-api/roster/${versionId}/shifts`, {
       body: {
         personId,
-        startsAt: "2026-05-11T08:00:00Z",
+        startsAt: "2026-05-11T06:00:00Z",
         startsOffsetMinutes: 0,
-        endsAt: "2026-05-11T20:00:00Z",
+        endsAt: "2026-05-11T18:00:00Z",
         endsOffsetMinutes: 0,
       },
     });
     const res = await send(app, "POST", `/management-api/roster/${versionId}/publish`);
     expect(res.status).toBe(200);
-    const { breaches } = (await res.json()) as { breaches: { kind: string }[] };
-    expect(breaches.map((b) => b.kind)).toContain("exceeds_daily_max");
+    const monday = { personId, businessDay: "2026-05-11", source: BAR };
+    expect(await res.json()).toEqual({
+      breaches: [
+        {
+          ...monday,
+          kind: "rest_too_short",
+          previousShiftId: expect.any(String),
+          shiftId: expect.any(String),
+          restMinutes: 600,
+          requiredMinutes: 720,
+        },
+        { ...monday, kind: "exceeds_daily_max", plannedMinutes: 720, maxMinutes: 540 },
+      ],
+    });
     // Still published:
     const roster = await send(app, "GET", `/management-api/roster?period=2026-05-11`);
     expect(((await roster.json()) as { version: { status: string } }).version.status).toBe(
@@ -465,35 +531,30 @@ describe("mountWorkforceApi — publish", () => {
     );
   });
 
-  it("publishes without labour warnings when the venue has no convenio_config (A585-7)", async () => {
+  it("publishes without labour warnings when the venue has no profile and no contract", async () => {
     const app = mountApp();
-    // The suite shares its database: the venue's rules come back after the case.
-    const removed = await suite.db.delete(convenioConfig).returning();
-    try {
-      const create = await send(app, "POST", "/management-api/roster", {
-        body: { period: "2026-05-18" },
-      });
-      const { versionId } = (await create.json()) as { versionId: string };
-      const res = await send(app, "POST", `/management-api/roster/${versionId}/publish`);
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ breaches: [] });
-      const roster = await send(app, "GET", `/management-api/roster?period=2026-05-18`);
-      expect(await roster.json()).toMatchObject({
-        version: { id: versionId, status: "published" },
-      });
-    } finally {
-      if (removed.length > 0) await suite.db.insert(convenioConfig).values(removed);
-    }
+    const create = await send(app, "POST", "/management-api/roster", {
+      body: { period: "2026-05-18" },
+    });
+    const { versionId } = (await create.json()) as { versionId: string };
+    await planned("2026-05-18T06:00:00Z", "2026-05-18T20:00:00Z", versionId);
+    const res = await send(app, "POST", `/management-api/roster/${versionId}/publish`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ breaches: [] });
+    const roster = await send(app, "GET", `/management-api/roster?period=2026-05-18`);
+    expect(await roster.json()).toMatchObject({
+      version: { id: versionId, status: "published" },
+    });
   });
 
-  it("leaves the roster draft when resolving its labour rules fails unexpectedly", async () => {
+  it("leaves the roster draft when reading its labour rules fails unexpectedly", async () => {
     const app = mountApp();
     const create = await send(app, "POST", "/management-api/roster", {
       body: { period: "2026-08-17" },
     });
     const { versionId } = (await create.json()) as { versionId: string };
     const spy = vi
-      .spyOn(workforceEs, "resolveWorkTimeRuleset")
+      .spyOn(workforce, "readWorkRules")
       .mockRejectedValueOnce(new Error("rules probe"));
     try {
       const response = await send(app, "POST", `/management-api/roster/${versionId}/publish`);
@@ -619,9 +680,9 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
       }
     });
     for (let i = 0; i < 6; i++) await seedRequestedAbsence();
-    const app = mountApp(true, true);
+    const app = mountApp(true);
     const read = (cookie: string, enabled = true) =>
-      send(enabled ? app : mountApp(true, false), "GET", "/management-api/approvals/count", {
+      send(enabled ? app : mountApp(), "GET", "/management-api/approvals/count", {
         cookie,
       });
     using scans = vi.spyOn(workforce, "readAttendanceManagerQueue");
@@ -680,7 +741,7 @@ describe("mountWorkforceApi — swap + absence approvals", () => {
   });
 
   it("counts my accepted swap and absence but skips a paused swap and drops a shift when it starts", async () => {
-    const app = mountApp(true, true);
+    const app = mountApp(true);
     const url = "/management-api/approvals/count";
     const count = async (cookie = managerCookie) => {
       const result = await send(app, "GET", url, { cookie });
@@ -904,11 +965,9 @@ describe("roster warnings while planning", () => {
     await suite.db.delete(shiftSwaps);
     await suite.db.delete(shifts);
     await suite.db.delete(rosterVersions);
-    await suite.db.delete(convenioConfig);
+    await clearRules();
   });
-  async function warningVenue(withRules = true, overrides = {}) {
-    if (withRules) await suite.db.insert(convenioConfig).values({ ...overrides });
-  }
+  afterEach(clearRules);
   async function version(periodStart: string, status: "published" | "draft" | "superseded") {
     const end = new Date(Date.parse(periodStart) + 6 * 86400000).toISOString().slice(0, 10);
     const [row] = await suite.db
@@ -922,39 +981,20 @@ describe("roster warnings while planning", () => {
       .returning();
     return row!.id;
   }
-  async function planned(
-    startsAt: string,
-    endsAt: string,
-    rosterVersionId: string | null = null,
-    offset = 0,
-    worker = personId,
-  ) {
-    const [row] = await suite.db
-      .insert(shifts)
-      .values({
-        personId: worker,
-        startsAt,
-        endsAt,
-        startsOffsetMinutes: offset,
-        endsOffsetMinutes: offset,
-        rosterVersionId:
-          rosterVersionId ??
-          (await seedRosterWeek(
-            suite.db,
-            new Date(Date.parse(startsAt) + offset * 60000).toISOString().slice(0, 10),
-          )),
-      })
-      .returning();
-    return row!.id;
-  }
   const read = (period = "2026-03-02", cookie = managerCookie) =>
     send(mountApp(), "GET", `/management-api/roster/breaches?period=${period}`, { cookie });
 
+  type Body = { rules: WorkRulesData; breaches: Array<Record<string, unknown>> };
+  async function answer(period?: string): Promise<Body> {
+    const response = await read(period);
+    expect(response.status).toBe(200);
+    return (await response.json()) as Body;
+  }
+
   it("keeps split warnings in the selected week and leaves adjacent weeks out", async () => {
-    await warningVenue(true, {
-      splitMinSegmentMinutes: 180,
-      splitMaxSegmentMinutes: 300,
-      splitMinGapMinutes: 90,
+    const { split } = figuresOf({});
+    await seedRules({
+      split: { ...split, minPartMinutes: 180, maxPartMinutes: 300, minGapMinutes: 90 },
     });
     let first = "",
       later = "";
@@ -966,27 +1006,26 @@ describe("roster warnings while planning", () => {
         later = b;
       }
     }
-    const response = await read();
-    expect(response.status).toBe(200);
-    const { breaches } = await response.json();
-    expect(breaches.filter((b: { kind: string }) => b.kind.startsWith("split_"))).toEqual([
+    const { breaches } = await answer();
+    const day = { personId, businessDay: "2026-03-03", source: BAR };
+    expect(breaches).toEqual([
       {
+        ...day,
         kind: "split_gap_too_short",
-        personId,
         shiftId: later,
         gapMinutes: 89,
         requiredMinutes: 90,
       },
       {
+        ...day,
         kind: "split_segment_too_short",
-        personId,
         shiftId: first,
         plannedMinutes: 179,
         limitMinutes: 180,
       },
       {
+        ...day,
         kind: "split_segment_too_long",
-        personId,
         shiftId: later,
         plannedMinutes: 301,
         limitMinutes: 300,
@@ -994,8 +1033,8 @@ describe("roster warnings while planning", () => {
     ]);
   });
 
-  it("uses preferred drafts and adjacent weeks, keeps boundary rest warnings and returns the resolved rules", async () => {
-    await warningVenue();
+  it("uses preferred drafts and adjacent weeks, keeps boundary rest warnings and returns the rules it used", async () => {
+    await seedRules({ minRestMinutes: 720, maxDayMinutes: 600 });
     const previous = await version("2026-02-23", "published");
     const published = await version("2026-03-02", "published");
     const draft = await version("2026-03-02", "draft");
@@ -1008,86 +1047,95 @@ describe("roster warnings while planning", () => {
       "2026-03-02T11:00:00Z",
       published,
     );
+    // Twenty-four hours: past the longest day if it were read.
     const ignoredHistory = await planned(
-      "2026-03-04T00:00:00Z",
-      "2026-03-05T00:00:00Z",
+      "2026-03-04T08:00:00Z",
+      "2026-03-05T08:00:00Z",
       superseded,
     );
     await planned("2026-03-03T09:00:00Z", "2026-03-03T13:00:00Z");
     const sunday = await planned("2026-03-08T22:00:00Z", "2026-03-09T00:00:00Z", draft);
     const nextMonday = await planned("2026-03-09T05:00:00Z", "2026-03-09T09:00:00Z", next);
-    const response = await read("2026-03-04");
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as {
-      ruleset: unknown;
-      breaches: Array<Record<string, unknown>>;
-    };
-    expect(body.ruleset).toEqual({
-      ...makeRuleset(),
-      splitMinSegmentMinutes: null,
-      splitMaxSegmentMinutes: null,
-      splitMinGapMinutes: null,
-    });
-    expect(body.breaches.filter((b) => b.kind === "rest_too_short")).toEqual([
+    const { breaches, rules } = await answer("2026-03-04");
+    expect(rules).toEqual(await withTransaction(suite.db, (tx) => workforce.readWorkRules(tx)));
+    expect(rules.profiles).toMatchObject([
       {
-        kind: "rest_too_short",
-        personId,
+        name: "Bar",
+        versions: [{ figures: figuresOf({ minRestMinutes: 720, maxDayMinutes: 600 }) }],
+      },
+    ]);
+    expect(rules.contracts.map((contract) => contract.personId)).toEqual([personId]);
+    const rest = { kind: "rest_too_short", personId, requiredMinutes: 720, source: BAR };
+    expect(breaches).toEqual([
+      {
+        ...rest,
         previousShiftId: sundayBefore,
         shiftId: monday,
+        businessDay: "2026-03-02",
         restMinutes: 420,
-        requiredMinutes: 720,
       },
       {
-        kind: "rest_too_short",
-        personId,
+        ...rest,
         previousShiftId: sunday,
         shiftId: nextMonday,
+        businessDay: "2026-03-09",
         restMinutes: 300,
-        requiredMinutes: 720,
       },
     ]);
-    expect(body.breaches).not.toEqual(
+    expect(breaches).not.toEqual(
       expect.arrayContaining([expect.objectContaining({ shiftId: ignoredPublished })]),
     );
-    expect(body.breaches).not.toEqual(
+    expect(breaches).not.toEqual(
       expect.arrayContaining([expect.objectContaining({ shiftId: ignoredHistory })]),
     );
-    expect(body.breaches.filter((b) => b.kind === "night_work").map((b) => b.shiftId)).toEqual([
-      sunday,
-    ]);
   });
 
-  it("keeps a draft shift's warnings within its authoring week", async () => {
-    await warningVenue();
-    const included = await planned("2026-03-01T23:30:00Z", "2026-03-02T07:30:00Z", null, 60);
-    const excluded = await planned("2026-03-08T23:30:00Z", "2026-03-09T07:30:00Z", null, 60);
-    const response = await read();
-    expect(response.status).toBe(200);
-    const { breaches } = (await response.json()) as { breaches: Array<Record<string, unknown>> };
-    expect(breaches.filter((b) => b.kind === "break_owed").map((b) => b.shiftId)).toEqual([
-      included,
-    ]);
-    expect(breaches.some((b) => b.shiftId === excluded)).toBe(false);
-  });
-
-  it("keeps day/week warnings in the requested week and omits the annual cap", async () => {
-    await warningVenue(true, {
-      maxOrdinaryDailyMinutes: 60,
-      maxWeeklyMinutes: 120,
-      annualOvertimeCapHours: 0,
-    });
-    for (const day of ["2026-02-24", "2026-03-03", "2026-03-10"])
-      await planned(`${day}T09:00:00Z`, `${day}T13:00:00Z`);
-    const response = await read();
-    expect(response.status).toBe(200);
-    const { breaches } = (await response.json()) as { breaches: Array<Record<string, unknown>> };
+  it("counts a shift after midnight in the week of its business day", async () => {
+    await seedRules({ maxDayMinutes: 400 });
+    // Half past one on the two Mondays in Madrid; the venue's day changes at six.
+    await planned("2026-03-02T00:30:00Z", "2026-03-02T08:30:00Z", null, 60);
+    await planned("2026-03-09T00:30:00Z", "2026-03-09T08:30:00Z", null, 60);
+    const { breaches } = await answer();
     expect(breaches).toEqual([
       {
         kind: "exceeds_daily_max",
         personId,
-        workDate: "2026-03-03",
+        businessDay: "2026-03-08",
+        plannedMinutes: 480,
+        maxMinutes: 400,
+        source: BAR,
+      },
+    ]);
+  });
+
+  it("takes Friday evening and the hours after midnight as one day, without a short rest", async () => {
+    await seedRules({ maxDayMinutes: 400, minRestMinutes: 720 });
+    await planned("2026-03-06T17:00:00Z", "2026-03-06T22:30:00Z", null, 60);
+    await planned("2026-03-06T23:30:00Z", "2026-03-07T01:00:00Z", null, 60);
+    const { breaches } = await answer();
+    expect(breaches).toMatchObject([
+      {
+        kind: "exceeds_daily_max",
+        businessDay: "2026-03-06",
+        plannedMinutes: 420,
+        source: BAR,
+      },
+    ]);
+  });
+
+  it("keeps day/week warnings in the requested week", async () => {
+    await seedRules({ maxDayMinutes: 60, maxWeekMinutes: 120 });
+    for (const day of ["2026-02-24", "2026-03-03", "2026-03-10"])
+      await planned(`${day}T09:00:00Z`, `${day}T13:00:00Z`);
+    const { breaches } = await answer();
+    expect(breaches).toEqual([
+      {
+        kind: "exceeds_daily_max",
+        personId,
+        businessDay: "2026-03-03",
         plannedMinutes: 240,
         maxMinutes: 60,
+        source: BAR,
       },
       {
         kind: "exceeds_weekly_max",
@@ -1095,88 +1143,32 @@ describe("roster warnings while planning", () => {
         weekStart: "2026-03-02",
         plannedMinutes: 240,
         maxMinutes: 120,
+        source: BAR,
       },
     ]);
   });
 
-  it("judges weekly rest with surrounding weeks, but not for a person whose only shifts are in the requested week", async () => {
-    await warningVenue();
-    const [worker] = await seedPersons(suite.db, { displayName: crypto.randomUUID() });
-    await planned("2026-03-01T09:00:00Z", "2026-03-01T17:00:00Z");
-    for (let day = 2; day <= 8; day++)
-      for (const person of [personId, worker!.id]) {
-        const date = `2026-03-${String(day).padStart(2, "0")}`;
-        await planned(`${date}T09:00:00Z`, `${date}T17:00:00Z`, null, 0, person);
-      }
-    await planned("2026-03-09T09:00:00Z", "2026-03-09T17:00:00Z");
-    const response = await read();
-    expect(response.status).toBe(200);
-    const { breaches } = (await response.json()) as { breaches: Array<Record<string, unknown>> };
-    expect(breaches.filter((b) => b.kind === "weekly_rest_insufficient")).toEqual([
-      {
-        kind: "weekly_rest_insufficient",
-        personId,
-        weekStart: "2026-03-02",
-        longestRestMinutes: 960,
-        requiredMinutes: 2160,
-      },
+  it("sends the contracts of everybody active and of a disabled person with a shift, and nobody else's", async () => {
+    const [disabled, gone] = await seedPersons(suite.db, [
+      { displayName: "Disabled", status: "suspended" },
+      { displayName: "Gone", status: "suspended" },
     ]);
-  });
-
-  it("reads the adjacent draft week and leaves out a shift in the following week", async () => {
-    await warningVenue();
-    const [control] = await seedPersons(suite.db, { displayName: crypto.randomUUID() });
-    for (const person of [personId, control!.id]) {
-      for (let day = 1; day <= 7; day++) {
-        const date = `2026-03-0${day}`;
-        await planned(`${date}T09:00:00Z`, `${date}T17:00:00Z`, null, 60, person);
-      }
-      // Ends after the asked week, so the rest that follows lies outside it.
-      await planned("2026-03-08T19:00:00Z", "2026-03-09T00:00:00Z", null, 60, person);
-      await planned("2026-03-15T23:30:00Z", "2026-03-16T03:00:00Z", null, 60, person);
-    }
-    await planned("2026-03-12T09:00:00Z", "2026-03-12T17:00:00Z", null, 60, control!.id);
-    const response = await read();
-    expect(response.status).toBe(200);
-    const { breaches } = (await response.json()) as { breaches: Array<Record<string, unknown>> };
-    expect(breaches.filter((b) => b.kind === "weekly_rest_insufficient")).toEqual([
-      {
-        kind: "weekly_rest_insufficient",
-        personId: control!.id,
-        weekStart: "2026-03-02",
-        longestRestMinutes: 1560,
-        requiredMinutes: 2160,
-      },
-    ]);
-  });
-
-  it("reads the venue's warnings without an extra filter", async () => {
-    await warningVenue(true, { maxOrdinaryDailyMinutes: 60 });
-    await planned("2026-03-03T09:00:00Z", "2026-03-03T13:00:00Z");
-    const response = await send(
-      mountApp(),
-      "GET",
-      "/management-api/roster/breaches?period=2026-03-02",
+    await seedRules({ maxDayMinutes: 60 }, [personId, staffId, disabled!.id, gone!.id]);
+    await planned("2026-03-03T09:00:00Z", "2026-03-03T13:00:00Z", null, 0, disabled!.id);
+    const { breaches, rules } = await answer();
+    expect(new Set(rules.contracts.map((contract) => contract.personId))).toEqual(
+      new Set([personId, staffId, disabled!.id]),
     );
-    expect(response.status).toBe(200);
-    const { breaches } = (await response.json()) as { breaches: Array<Record<string, unknown>> };
-    expect(breaches.filter((b) => b.kind === "exceeds_daily_max")).toEqual([
-      {
-        kind: "exceeds_daily_max",
-        personId,
-        workDate: "2026-03-03",
-        plannedMinutes: 240,
-        maxMinutes: 60,
-      },
+    expect(breaches).toMatchObject([
+      { kind: "exceeds_daily_max", personId: disabled!.id, source: BAR },
     ]);
   });
 
-  it("returns convenio.not_found when no labour rules row exists", async () => {
-    await warningVenue(false);
-    expect(await refusal(await read())).toEqual([409, "convenio.not_found", {}]);
+  it("answers without a breach for a venue with no profile and no contract", async () => {
+    await planned("2026-03-03T06:00:00Z", "2026-03-03T22:00:00Z");
+    expect(await answer()).toMatchObject({ breaches: [], rules: { profiles: [], contracts: [] } });
   });
   it("refuses staff and unauthenticated reads", async () => {
-    await warningVenue();
     const denied = await read("2026-03-02", staffCookie);
     expect(denied.status).toBe(403);
     expect(await refusal(denied)).toEqual([
@@ -1193,7 +1185,6 @@ describe("roster warnings while planning", () => {
     expect(response.status).toBe(401);
   });
   it.each(["", "2026-02-30", "not-a-date"])("refuses the invalid period %s", async (period) => {
-    await warningVenue();
     expect((await read(period)).status).toBe(400);
   });
 });
@@ -1241,15 +1232,15 @@ it("uses the venue break for paid time in Hours", async () => {
   );
 });
 
-it("keeps ordinary rotas but ignores retained Spanish rules while workforce-es is Off", async () => {
+it("takes no warning from a retained row of agreement rules", async () => {
   await suite.db
     .insert(convenioConfig)
     .values({ id: 1 })
     .onConflictDoNothing({ target: convenioConfig.id });
-  const app = mountApp(false);
+  const app = mountApp();
   const response = await send(app, "GET", "/management-api/roster/breaches?period=2026-12-07");
-  expect(response.status).toBe(409);
-  expect(await refusal(response)).toEqual([409, "convenio.not_found", {}]);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ breaches: [] });
   const create = await send(app, "POST", "/management-api/roster", {
     body: { period: "2026-12-07" },
   });

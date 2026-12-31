@@ -1,6 +1,6 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { formatDayLength, formatTimeRange } from "@waitron/shared";
-import type { WorkTimeRuleset } from "@waitron/workforce/roster-validation";
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import { candidateWarnings, breachText, rosterBaseline } from "./rota-warnings.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -93,7 +93,7 @@ export class SlotPicker extends LitElement {
   ];
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) pickedSlot!: Slot;
-  @property({ attribute: false }) ruleset: WorkTimeRuleset | null = null;
+  @property({ attribute: false }) rules: WorkRulesData | null = null;
   @property({ type: Boolean }) busy = false;
   @property() error = "";
   @property({ type: Boolean, attribute: false }) showCancel = false;
@@ -111,7 +111,7 @@ export class SlotPicker extends LitElement {
       : holders;
     const area = this.week.areas.find((a) => areaKey(a.area) === areaKey(this.pickedSlot.area))!;
     const length = slotMinutes(this.week, this.pickedSlot);
-    const baseline = this.ruleset ? rosterBaseline(this.week, this.ruleset) : undefined;
+    const baseline = this.rules ? rosterBaseline(this.week, this.rules) : undefined;
     // The popup it sits in carries this text as its heading, which is what a screen reader hears.
     return html`<div>
       <p class="title" data-test="picker-title" aria-hidden="true">
@@ -121,6 +121,13 @@ export class SlotPicker extends LitElement {
       ${!holders.length ? emptyReadMessage(t("staffing.rota.no_holders")) : nothing}
       ${people.map((p) => {
         const status = conflict(this.week, p.personId, this.pickedSlot, true);
+        const warnings = candidateWarnings(
+          this.week,
+          this.pickedSlot,
+          p.personId,
+          this.rules,
+          baseline,
+        );
         return html`<button
           data-person=${p.personId}
           ?data-busy=${!!status}
@@ -140,13 +147,20 @@ export class SlotPicker extends LitElement {
           ${p.staffRoleIds.map((id) => this.week.staffRoles.find((r) => r.id === id)?.name).join(", ")}<small
             >${status || t("staffing.rota.free")} · ${hours(p)}</small
           >${
-            p.contractedMinutes !== null && p.plannedMinutes + length > p.contractedMinutes
+            !this.rules &&
+            p.contractedMinutes !== null &&
+            p.plannedMinutes + length > p.contractedMinutes
               ? html`<small class="over" data-test="would-go-over"
                   >${tf("staffing.rota.would_go_over", { contract: formatDayLength(p.contractedMinutes) })}</small
                 >`
               : nothing
           }
-          ${candidateWarnings(this.week, this.pickedSlot, p.personId, this.ruleset, baseline).map((b) => html`<small>${breachText(b)}</small>`)}
+          ${warnings.map(
+            (b) =>
+              html`<small class=${b.kind === "exceeds_weekly_max" ? "over" : nothing}
+                >${breachText(b)}</small
+              >`,
+          )}
         </button>`;
       })}
       ${formMessage(this.error)}

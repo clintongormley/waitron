@@ -34,7 +34,7 @@ function moneyNum(cents: number | null): number | null {
 
 /**
  * Resolves the venue's `convenio_config` row into the regime-neutral `WorkTimeRuleset`
- * the generic engine consumes. Throws `convenio.not_found` when the venue has none.
+ * the monthly closing reads. Throws `convenio.not_found` when the venue has none.
  */
 export async function resolveWorkTimeRuleset(tx: Transaction | Database): Promise<WorkTimeRuleset> {
   const rows = await tx

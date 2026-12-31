@@ -2,7 +2,7 @@ import { afterEach, describe, test } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
-import { rotaWeek } from "../testing/rota-fixture.js";
+import { barProfile, rotaWeek } from "../testing/rota-fixture.js";
 import { RotaByPerson } from "./rota-by-person.js";
 afterEach(() => {
   cleanup();
@@ -19,7 +19,13 @@ describe.each(["light", "dark"] as const)("Rota by person accessibility (%s)", (
       el.editable = state !== "published";
       if (state === "warnings")
         el.breaches = [
-          { kind: "night_work", personId: "ana", shiftId: "filled", nightMinutes: 120 },
+          {
+            kind: "split_not_allowed",
+            personId: "ana",
+            businessDay: "2026-12-01",
+            shiftId: "filled",
+            source: barProfile,
+          },
         ];
       if (state === "partly uncovered")
         el.week.shifts = el.week.shifts.filter((s) => s.shiftId === "part");

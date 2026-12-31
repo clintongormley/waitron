@@ -1,9 +1,10 @@
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
-import { rotaWeek } from "../testing/rota-fixture.js";
+import { barProfile, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { StaffingApi } from "./client.js";
 import "./rota-view.js";
 
@@ -18,31 +19,14 @@ const rest = {
   personId: "ana",
   previousShiftId: "previous",
   shiftId: "filled",
+  businessDay: "2026-12-01",
   restMinutes: 540,
   requiredMinutes: 720,
+  source: barProfile,
 };
-const ruleset = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual",
-  referencePeriodDays: null,
-  compensationWindowDays: null,
-  dailyTargetMinutes: null,
-  maxWeeklyMinutes: 2400,
-  minInterShiftRestMinutes: 720,
-  maxOrdinaryDailyMinutes: 540,
-  breakThresholdMinutes: 360,
-  minBreakMinutes: 15,
-  weeklyRestMinutes: 2160,
-  annualOvertimeCapHours: 80,
-  nightWindowStartMinute: 1320,
-  nightWindowEndMinute: 360,
-  nightPremiumPct: null,
-  splitShiftPremium: null,
-  breaksCountAsWorked: false,
-};
-async function mount(missing = false) {
+async function mount(rules = workRules()) {
   const live = new LiveData();
-  let breaches: RosterBreach[] = [rest];
+  let breaches: RosterBreach[] = rules.contracts.length ? [rest] : [];
   let published = false;
   let changed = false;
   const request = vi.fn(async (path: string, method: string) => {
@@ -55,10 +39,7 @@ async function mount(missing = false) {
           changedSincePublished: false,
         },
       };
-    if (path.includes("/roster/breaches?")) {
-      if (missing) throw { code: "configuration.not_found", status: 409, params: {} };
-      return { breaches, ruleset };
-    }
+    if (path.includes("/roster/breaches?")) return { breaches, rules };
     if (path.endsWith("/change-week")) {
       changed = true;
       return { versionId: "draft", openSwaps: [{ swapId: "swap", fromShiftId: "filled" }] };
@@ -155,7 +136,7 @@ describe("planning warnings and publication", () => {
       "Open swap requests pause while the rota is in draft.",
     );
   });
-  it("previews a candidate's rest warning in the real picker and clears it without rules", async () => {
+  it("previews a candidate's rest warning in the real picker and clears it without a contract", async () => {
     const { el } = await mount();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeTruthy(),
@@ -163,7 +144,7 @@ describe("planning warnings and publication", () => {
     click(el.shadowRoot!.querySelector("rota-by-role")!.shadowRoot!, "[data-slot=empty]");
     await el.updateComplete;
     const picker = el.shadowRoot!.querySelector<
-      LitElement & { week: ReturnType<typeof rotaWeek>; ruleset: unknown }
+      LitElement & { week: ReturnType<typeof rotaWeek>; rules: WorkRulesData | null }
     >("slot-picker")!;
     picker.week = {
       ...rotaWeek(),
@@ -173,6 +154,7 @@ describe("planning warnings and publication", () => {
           ...rotaWeek().shifts[0]!,
           shiftId: "late",
           personId: "marc",
+          businessDay: "2026-12-03",
           startsAt: "2026-12-03T17:00:00Z",
           endsAt: "2026-12-03T23:00:00Z",
         },
@@ -185,7 +167,7 @@ describe("planning warnings and publication", () => {
     expect(picker.shadowRoot!.querySelector("[data-person=joan]")!.textContent).not.toContain(
       "9 h rest",
     );
-    picker.ruleset = null;
+    picker.rules = workRules(undefined, {});
     await picker.updateComplete;
     expect(picker.shadowRoot!.querySelector("[data-person=marc]")!.textContent).not.toContain(
       "9 h rest",
@@ -239,13 +221,16 @@ describe("planning warnings and publication", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Published"));
     expect(request).toHaveBeenCalledWith("/management-api/roster/draft/publish", "POST");
   });
-  it("keeps filling and publishing available without labour rules", async () => {
-    const { el, request } = await mount(true);
+  it("keeps filling and publishing available, with no number of warnings, while nobody has a contract", async () => {
+    const { el, request } = await mount(workRules(undefined, {}));
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=bar]")!.textContent).not.toContain(
-        "No labour rules to check against",
-      ),
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+          "[data-test=publish-week]",
+        )!.disabled,
+      ).toBe(false),
     );
+    expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeNull();
     click(el.shadowRoot!.querySelector("rota-by-role")!.shadowRoot!, "[data-slot=empty]");
     await el.updateComplete;
     const picker = el.shadowRoot!.querySelector<LitElement>("slot-picker")!;
@@ -292,6 +277,23 @@ describe("planning request failures", () => {
     click(dialog.shadowRoot!, "[data-test=publish]");
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Published"));
   });
+  it("treats a 409 from the warnings as a failed read, not as a week without rules", async () => {
+    const { el, request, live } = await mount();
+    const original = request.getMockImplementation()!;
+    request.mockImplementation(async (path, method) => {
+      if (path.includes("/roster/breaches?"))
+        throw { code: "configuration.not_found", status: 409, params: {} };
+      return original(path, method);
+    });
+    live.invalidate([{ type: "shifts" }]);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.textContent).toContain("The labour warnings could not be loaded."),
+    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish-week]")!
+        .disabled,
+    ).toBe(true);
+  });
   it("keeps a change-week refusal for retry", async () => {
     const { el, request, setPublished } = await mount();
     setPublished();
@@ -316,7 +318,7 @@ describe("planning request failures", () => {
       expect(el.shadowRoot!.querySelector("[data-test=publish-week]")).toBeTruthy(),
     );
   });
-  it("distinguishes a failed warning read from missing rules and recovers on a rules change", async () => {
+  it("distinguishes a failed warning read from a week with no contracts and recovers on a contract change", async () => {
     const { el, request, live } = await mount();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeTruthy(),
@@ -327,9 +329,9 @@ describe("planning request failures", () => {
       if (path.includes("/roster/breaches?") && refuse) throw { code: "connection.failed" };
       return original(path, method);
     });
-    live.invalidate([{ type: "work_time_rules" }]);
+    live.invalidate([{ type: "employment_terms" }]);
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Can't reach the box."));
-    expect(el.shadowRoot!.textContent).not.toContain("No labour rules to check against");
+    expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeNull();
     expect(
       (
         el.shadowRoot!.querySelector(
@@ -338,7 +340,7 @@ describe("planning request failures", () => {
       ).disabled,
     ).toBe(true);
     refuse = false;
-    live.invalidate([{ type: "work_time_rules" }]);
+    live.invalidate([{ type: "employment_terms" }]);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.textContent).not.toContain("Can't reach the box."),
     );
@@ -357,9 +359,10 @@ it("draws a daily warning on that person's cards on that date in the area, and t
     {
       kind: "exceeds_daily_max",
       personId: "ana",
-      workDate: "2026-12-01",
+      businessDay: "2026-12-01",
       plannedMinutes: 600,
       maxMinutes: 540,
+      source: barProfile,
     },
     {
       kind: "exceeds_weekly_max",
@@ -367,6 +370,7 @@ it("draws a daily warning on that person's cards on that date in the area, and t
       weekStart: "2026-11-30",
       plannedMinutes: 2460,
       maxMinutes: 2400,
+      source: barProfile,
     },
   ]);
   live.invalidate([{ type: "shifts" }]);

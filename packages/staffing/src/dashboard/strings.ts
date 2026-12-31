@@ -55,12 +55,8 @@ const en = {
   "staffing.rota.publish_error": "Could not publish the week: {reason}",
   "staffing.breach.rest_too_short": "{restMinutes} h rest; minimum {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h planned; daily maximum {maxMinutes} h",
+    "{businessDay}: {plannedMinutes} h planned; daily maximum {maxMinutes} h",
   "staffing.breach.exceeds_weekly_max": "{plannedMinutes} h planned; weekly maximum {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "{longestRestMinutes} h weekly rest; minimum {requiredMinutes} h",
-  "staffing.breach.break_owed": "{minBreakMinutes} min break owed after {thresholdMinutes} h",
-  "staffing.breach.night_work": "{nightMinutes} h night work",
   "staffing.breach.split_segment_too_short":
     "Split stretch {plannedMinutes} min; minimum {limitMinutes} min",
   "staffing.breach.split_segment_too_long":
@@ -69,7 +65,8 @@ const en = {
     "Split gap {gapMinutes} min; minimum {requiredMinutes} min",
   "staffing.breach.split_gap_overlap":
     "Shifts overlap by {overlapMinutes} min; minimum gap {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded": "{overtimeMinutes} h overtime; cap {capMinutes} h",
+  "staffing.breach.split_gap_too_long": "Split gap {gapMinutes} min; maximum {maxMinutes} min",
+  "staffing.breach.split_not_allowed": "Split shift not allowed",
 
   "staffing.rota.unfilled_count": "{count} unfilled",
   "staffing.rota.tab": "Rota",
@@ -351,13 +348,9 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.publish_error": "No se pudo publicar la semana: {reason}",
   "staffing.breach.rest_too_short": "{restMinutes} h de descanso; mínimo {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h previstas; máximo diario {maxMinutes} h",
+    "{businessDay}: {plannedMinutes} h previstas; máximo diario {maxMinutes} h",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} h previstas; máximo semanal {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "{longestRestMinutes} h de descanso semanal; mínimo {requiredMinutes} h",
-  "staffing.breach.break_owed": "{minBreakMinutes} min de pausa tras {thresholdMinutes} h",
-  "staffing.breach.night_work": "{nightMinutes} h de trabajo nocturno",
   "staffing.breach.split_segment_too_short":
     "Turno partido de {plannedMinutes} min; mínimo {limitMinutes} min",
   "staffing.breach.split_segment_too_long":
@@ -366,7 +359,9 @@ const es: Record<keyof typeof en, string> = {
     "Pausa entre turnos de {gapMinutes} min; mínimo {requiredMinutes} min",
   "staffing.breach.split_gap_overlap":
     "Los turnos se solapan {overlapMinutes} min; pausa mínima de {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded": "{overtimeMinutes} h extra; límite {capMinutes} h",
+  "staffing.breach.split_gap_too_long":
+    "Pausa entre turnos de {gapMinutes} min; máximo {maxMinutes} min",
+  "staffing.breach.split_not_allowed": "Turno partido no permitido",
 
   "staffing.rota.unfilled_count": "{count} sin cubrir",
   "staffing.rota.tab": "Turnos",
@@ -651,14 +646,9 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.rota.publish_error": "Ezin izan da astea argitaratu: {reason}",
   "staffing.breach.rest_too_short": "Atsedena: {restMinutes} h. Gutxienez {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h aurreikusita. Egunean gehienez {maxMinutes} h",
+    "{businessDay}: {plannedMinutes} h aurreikusita. Egunean gehienez {maxMinutes} h",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} h aurreikusita. Astean gehienez {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "Asteko atsedena: {longestRestMinutes} h. Gutxienez {requiredMinutes} h",
-  "staffing.breach.break_owed":
-    "{thresholdMinutes} h igarota, {minBreakMinutes} min-ko atsedenaldia dagokio",
-  "staffing.breach.night_work": "Gaueko lana: {nightMinutes} h",
   "staffing.breach.split_segment_too_short":
     "Lanaldi zatituaren tartea: {plannedMinutes} min. Gutxienez {limitMinutes} min",
   "staffing.breach.split_segment_too_long":
@@ -667,8 +657,9 @@ const eu: Record<keyof typeof en, string> = {
     "Txanden arteko atsedena: {gapMinutes} min. Gutxienez {requiredMinutes} min",
   "staffing.breach.split_gap_overlap":
     "Txandak {overlapMinutes} min gainjartzen dira. Gutxieneko tartea: {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded":
-    "Aparteko orduak: {overtimeMinutes} h. Muga: {capMinutes} h",
+  "staffing.breach.split_gap_too_long":
+    "Txanden arteko atsedena: {gapMinutes} min. Gehienez {maxMinutes} min",
+  "staffing.breach.split_not_allowed": "Lanaldi zatitua ez dago baimenduta",
   "staffing.rota.unfilled_count": "{count} bete gabe",
   "staffing.rota.tab": "Txanden egutegia",
   "staffing.rota.week_view": "Astea",
@@ -949,14 +940,9 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.rota.publish_error": "Non se puido publicar a semana: {reason}",
   "staffing.breach.rest_too_short": "{restMinutes} h de descanso. Mínimo: {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h previstas. Máximo diario: {maxMinutes} h",
+    "{businessDay}: {plannedMinutes} h previstas. Máximo diario: {maxMinutes} h",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} h previstas. Máximo semanal: {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "{longestRestMinutes} h de descanso semanal. Mínimo: {requiredMinutes} h",
-  "staffing.breach.break_owed":
-    "Faltan {minBreakMinutes} min de descanso despois de {thresholdMinutes} h",
-  "staffing.breach.night_work": "{nightMinutes} h de traballo nocturno",
   "staffing.breach.split_segment_too_short":
     "Tramo da quenda partida: {plannedMinutes} min. Mínimo: {limitMinutes} min",
   "staffing.breach.split_segment_too_long":
@@ -965,7 +951,9 @@ const gl: Record<keyof typeof en, string> = {
     "Pausa da quenda partida: {gapMinutes} min. Mínimo: {requiredMinutes} min",
   "staffing.breach.split_gap_overlap":
     "As quendas solápanse {overlapMinutes} min. Pausa mínima: {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded": "{overtimeMinutes} h extra. Límite: {capMinutes} h",
+  "staffing.breach.split_gap_too_long":
+    "Pausa da quenda partida: {gapMinutes} min. Máximo: {maxMinutes} min",
+  "staffing.breach.split_not_allowed": "Quenda partida non permitida",
   "staffing.rota.unfilled_count": "{count} sen cubrir",
   "staffing.rota.tab": "Cadro de quendas",
   "staffing.rota.week_view": "Semana",
@@ -1246,14 +1234,9 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.publish_error": "No s’ha pogut publicar la setmana: {reason}",
   "staffing.breach.rest_too_short": "{restMinutes} h de descans, mínim de {requiredMinutes} h",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h previstes, màxim diari de {maxMinutes} h",
+    "{businessDay}: {plannedMinutes} h previstes, màxim diari de {maxMinutes} h",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} h previstes, màxim setmanal de {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "{longestRestMinutes} h de descans setmanal, mínim de {requiredMinutes} h",
-  "staffing.breach.break_owed":
-    "Calen {minBreakMinutes} min de pausa després de {thresholdMinutes} h",
-  "staffing.breach.night_work": "{nightMinutes} h de treball nocturn",
   "staffing.breach.split_segment_too_short":
     "Tram de jornada partida de {plannedMinutes} min, mínim de {limitMinutes} min",
   "staffing.breach.split_segment_too_long":
@@ -1262,7 +1245,9 @@ const ca: Record<keyof typeof en, string> = {
     "Pausa entre trams de {gapMinutes} min, mínim de {requiredMinutes} min",
   "staffing.breach.split_gap_overlap":
     "Els torns se superposen {overlapMinutes} min, cal una pausa mínima de {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded": "{overtimeMinutes} h extres, límit de {capMinutes} h",
+  "staffing.breach.split_gap_too_long":
+    "Pausa entre trams de {gapMinutes} min, màxim de {maxMinutes} min",
+  "staffing.breach.split_not_allowed": "Jornada partida no permesa",
   "staffing.rota.unfilled_count": "{count} sense cobrir",
   "staffing.rota.tab": "Quadrant",
   "staffing.rota.week_view": "Setmana",

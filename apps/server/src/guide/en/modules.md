@@ -141,8 +141,8 @@ After restarting, you can still take cash and enter cards taken on a separate te
 payments, refunds and payment checks remain available. To add readers again, turn Payments on,
 restart, then turn the provider on.
 
-With Spanish workforce rules off, you can still plan rotas and record working time. Spanish-rule
-checks and the Spain time-record export are unavailable until you turn the module on and restart.
+With Spanish workforce rules off, you can still plan rotas and record working time. The Spain
+time-record export is unavailable until you turn the module on and restart.
 Your personal-data download keeps your clock records in `clock-entries.json`; its Spanish-format
 `time-record.pdf` and `time-record.xlsx` files are omitted while the module is off.
 
