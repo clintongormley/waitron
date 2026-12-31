@@ -187,6 +187,26 @@ it("nothing served, left unpaid, reopened and a dish taken off with its charge k
   });
 });
 
+it("Bills offers to reopen a bill left unpaid, of a table or of the Counter, and still offers Cancel bill after a second night", async () => {
+  const box = await provisionOldBox(main.db);
+  const { venue } = box;
+  const { tabId } = await on(box).printedUnpaid("unserved");
+  const counter = await sentCounterOrder(venue, venue.zoneId, ["Octopus"]);
+  markServedAtTable(venue, counter);
+  const offers = async (billId: string) => {
+    const get = async (path: string) => (await send(venue.app, venue.cookie, "GET", path)).json;
+    const { mayReopen } = await get(`/api/working-orders/${billId}/reopening`);
+    return { mayReopen, cancel: "cancellable" in (await get(`/api/bills/${billId}`)) };
+  };
+  await night(box, 1);
+  expect(await offers(tabId)).toEqual({ mayReopen: true, cancel: true });
+  expect(await offers(counter)).toEqual({ mayReopen: true, cancel: false });
+  for (const billId of [tabId, counter]) await reopen(box, billId);
+  await night(box, 2);
+  expect(await offers(tabId)).toEqual({ mayReopen: true, cancel: true });
+  expect(await offers(counter)).toEqual({ mayReopen: true, cancel: false });
+});
+
 interface Kind {
   /** The bill as the old box holds it at the switch. */
   open(old: AdvanceVenue): Promise<string>;
