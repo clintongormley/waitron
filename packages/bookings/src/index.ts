@@ -1,7 +1,7 @@
 // Keeps errors.ts reachable from the barrel (scripts/errors-reachable.test.ts).
 import "./errors.js";
 
-export { bookings, bookingStatus } from "./schema/bookings.js";
+export { bookings, bookingTables, bookingStatus } from "./schema/bookings.js";
 export { bookingAdvances } from "./schema/booking-advances.js";
 export { BOOKINGS_CLASSIFICATION } from "./classification.js";
 export { BOOKINGS_CUSTOMERS } from "./customer-bookings.js";

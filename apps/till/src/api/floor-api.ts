@@ -32,8 +32,8 @@ import type { TillSaleResult } from "./payments-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 export interface SeatBookings {
-  booking: (FloorSeatBooking & { tableLabel: string }) | null;
-  warnings: { guestName: string; tableLabel: string; time: string }[];
+  booking: (FloorSeatBooking & { tableLabel: string; tableLabels?: string[] }) | null;
+  warnings: { guestName: string; tableLabel: string; tableLabels?: string[]; time: string }[];
 }
 
 export interface FloorZone {
@@ -388,6 +388,7 @@ export function seatTableRequest(
 export interface FloorBookingMoveRead {
   booking: FloorMoveBooking;
   destinationBookings?: FloorDestinationBooking[];
+  movingTableIds?: string[];
   authorizers: StaffMember[];
 }
 

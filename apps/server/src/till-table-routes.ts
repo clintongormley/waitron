@@ -57,7 +57,8 @@ import {
 import { requireTargetTable, whole } from "./floor-today-api.js";
 import { joinMergeMembers, writeMerge } from "./floor-today-merges.js";
 import { ensureToday, todayReconciliationDue } from "./floor-today-store.js";
-import { zoneOfTable, refuseTakenOff } from "./floor-today-table.js";
+import { finishSeating } from "./seat-tables.js";
+import { zoneOfTable, refuseTakenOff, refuseHeld } from "./floor-today-table.js";
 import { sendingCfg } from "./made-here.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type SlipsLater, withMovedSlips } from "./moved-slips.js";
@@ -66,7 +67,6 @@ import {
   seatTable,
   holderOf,
   holdersOf,
-  partyRevision,
   setPartyName,
   setPartyGuestCount,
   memberTables,
@@ -283,10 +283,11 @@ export function mountTillTableRoutes(
         const warningsOnly = c.req.query("warningsOnly") === "1";
         const others = requireOtherTables(c.req.queries("withTableIds"), id);
         const selected = [id, ...others];
-        const joins = tx
-          .select({ id: diningTables.mergeId })
-          .from(diningTables)
-          .where(inArray(diningTables.id, selected));
+        const joins = (keys: string[]) =>
+          tx
+            .select({ id: diningTables.mergeId })
+            .from(diningTables)
+            .where(inArray(diningTables.id, keys));
         const tables = await tx
           .select({
             id: diningTables.id,
@@ -298,7 +299,10 @@ export function mountTillTableRoutes(
           .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
           .where(
             and(
-              or(inArray(diningTables.id, selected), inArray(diningTables.mergeId, joins)),
+              or(
+                inArray(diningTables.id, selected),
+                inArray(diningTables.mergeId, joins(selected)),
+              ),
               tableInService(diningTables.id),
               eq(diningTables.takenOff, false),
               isNull(diningTables.needsClearingSince),
@@ -320,26 +324,59 @@ export function mountTillTableRoutes(
         )
           return null;
         const now = deps.clock.now().instant;
-        const card =
-          warningsOnly || others.length
-            ? null
-            : await bookingSeating.read(tx, now, id, async (saleIds) => {
+        const card = warningsOnly
+          ? null
+          : await bookingSeating.read(
+              tx,
+              now,
+              id,
+              async (saleIds) => {
                 const left = await advancesLeftWaiting(tx, saleIds);
                 return left.size ? sumDecimals([...left.values()]) : undefined;
-              });
+              },
+              others,
+            );
+        const { tables: held, ...details } = card ?? {};
+        const booked = (held ?? []).flatMap(({ id, name }) =>
+          id === null ? [] : [{ tableId: id, name }],
+        );
+        const extra = booked.filter(({ tableId }) => !labels.has(tableId));
+        if (extra.length) {
+          const joined = await tx
+            .select({ tableId: diningTables.id, name: diningTables.label })
+            .from(diningTables)
+            .where(inArray(diningTables.mergeId, joins(extra.map((t) => t.tableId))));
+          extra.push(...joined);
+          await checkZones(tx, session, extra);
+          for (const { tableId, name } of extra) labels.set(tableId, name);
+        }
         const window = await seatBookingWindow(tx, first.departmentId, now);
         const rows = window
-          ? await bookingsInWindow(tx, deps.tableRemovals ?? [], ids, window)
+          ? await bookingsInWindow(tx, deps.tableRemovals ?? [], [...labels.keys()], window)
           : [];
-        const warnings = rows
-          .filter((row) => row.id !== card?.id)
-          .map(({ tableId, time, guestName }) => ({
-            tableLabel: labels.get(tableId)!,
-            time,
-            guestName,
-          }));
+        const unique = new Map<string, { time: string; guestName: string; names: string[] }>();
+        for (const { id, tableId, time, guestName } of rows) {
+          if (id === card?.id) continue;
+          const name = labels.get(tableId)!;
+          const previous = unique.get(id);
+          if (previous) previous.names.push(name);
+          else unique.set(id, { time, guestName, names: [name] });
+        }
+        const warnings = [...unique.values()].map(({ names, time, guestName }) => ({
+          tableLabel: names[0]!,
+          ...(names.length > 1 && { tableLabels: names }),
+          time,
+          guestName,
+        }));
         return card || warnings.length
-          ? { booking: card && { ...card, tableLabel: labels.get(id)! }, warnings }
+          ? {
+              booking: card && {
+                ...details,
+                tableLabel: labels.get(id)!,
+                ...(booked.length > 1 && { tableLabels: booked.map((table) => table.name) }),
+              },
+              warnings,
+            }
           : null;
       });
       return c.json(booking);
@@ -375,7 +412,6 @@ export function mountTillTableRoutes(
       if (initialNote !== undefined && initialNote !== null && typeof initialNote !== "string")
         throw new AppError("kitchen_note.invalid", { field: "note" });
       const withTableIds = requireOtherTables(body.withTableIds, id);
-      if (bookingId !== undefined && withTableIds.length > 0) throw invalid("withTableIds");
       const sendCfg = sendingCfg(cfg, c, session.device);
       const result = await withTransaction(deps.db, async (tx) => {
         await catchUpFloor(tx);
@@ -383,9 +419,10 @@ export function mountTillTableRoutes(
           { tableId: id },
           ...withTableIds.map((tableId) => ({ tableId })),
         ]);
+        let tableIds = [id, ...withTableIds];
         const open = async (count: number | null, label: string | null | undefined) => ({
           ...(await seatTable(tx, cfg, {
-            tableId: id,
+            tableId: tableIds[0]!,
             guestCount: count,
             name: label,
             operatorId: personId,
@@ -403,7 +440,14 @@ export function mountTillTableRoutes(
                 deps.clock.now().instant,
                 id.toLowerCase(),
                 bookingId,
-                async (booking, saleIds) => {
+                async (booking, saleIds, bookedIds) => {
+                  tableIds = [...new Set([...bookedIds, ...withTableIds])];
+                  await checkZones(
+                    tx,
+                    session,
+                    bookedIds.map((tableId) => ({ tableId })),
+                  );
+                  await refuseHeld(tx, tableIds);
                   const party = await open(booking.partySize, bookingPartyName(booking.name));
                   await applySeatedAdvances(tx, deps, cfg, party.tabId, personId, saleIds);
                   return { ...party, guestCount: booking.partySize };
@@ -413,22 +457,7 @@ export function mountTillTableRoutes(
           initialNote === undefined
             ? undefined
             : await VENUE_SERVICE.writeKitchenNote(tx, { partyId: seated.partyId }, 0, initialNote);
-        for (const otherId of withTableIds) {
-          if ((await holderOf(tx, otherId)) === seated.partyId) continue;
-          await joinTables(tx, sendCfg, seated.partyId, otherId, {
-            expectedEdits: [
-              { billId: seated.tabId, editorVersion: 0, draftId: null, draftRevision: null },
-            ],
-            expectedPartyRevision: await partyRevision(tx, seated.partyId),
-            operatorId: personId,
-            otherPartyId: null,
-          });
-          await joinMergeMembers(tx, sendCfg, seated.partyId, otherId, personId);
-        }
-        // After the writes, so a seat's and a join's own refusals answer first, as on the join route.
-        await refuseTakenOff(tx, [id, ...withTableIds]);
-        const revision =
-          withTableIds.length === 0 ? seated.revision : await partyRevision(tx, seated.partyId);
+        const revision = await finishSeating(tx, sendCfg, seated, tableIds, personId);
         return {
           ...seated,
           revision,

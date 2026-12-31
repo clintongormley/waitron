@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { bookings } from "@waitron/bookings";
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookings, bookingTables } from "@waitron/bookings";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { devices, floorZones, sales, taxpayer, tenders } from "@waitron/db";
 import { correctionReasonFor, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -57,17 +57,14 @@ async function paidAhead(
   const day = venueToday();
   const { bookingId, tableId } = await inTx(venue, async (tx) => {
     const table = await createTable(tx, { label: `For ${contactName}`, zoneId });
-    const [booking] = await tx
-      .insert(bookings)
-      .values({
-        ...(await bookingSlot(tx, addDay(day, 1), "21:00")),
-        partySize: 4,
-        contactName,
-        tableId: table.id,
-        createdBy: venue.adminId,
-      })
-      .returning({ id: bookings.id });
-    return { bookingId: booking!.id, tableId: table.id };
+    const bookingId = await seedBooking(tx, {
+      ...(await bookingSlot(tx, addDay(day, 1), "21:00")),
+      partySize: 4,
+      contactName,
+      tableId: table.id,
+      createdBy: venue.adminId,
+    });
+    return { bookingId, tableId: table.id };
   });
   const saleId = await issueBookingPayment(
     { venue },
@@ -245,17 +242,35 @@ describe("a booking's payment in Bills", () => {
     const salesIn = (rows: Row[]) => rows.map((row) => row.payment?.saleId ?? row.saleId);
     const change = (bookingId: string, values: Partial<typeof bookings.$inferInsert>) =>
       inTx(venue, (tx) => tx.update(bookings).set(values).where(eq(bookings.id, bookingId)));
+    const unassign = (bookingId: string) =>
+      inTx(venue, (tx) => tx.delete(bookingTables).where(eq(bookingTables.bookingId, bookingId)));
     const counterTill = async () => {
       await onlyCounter(venue);
       return venue.appWith({ customerSearch: { find: (await readyList(suite.db)).hits } });
     };
+
+    it("hides the payment when the second table is outside the profile", async () => {
+      const { bookingId, saleId } = await paidAhead("Oriol", {}, venue.counterZone);
+      await change(bookingId, { contactPhone: "+34612345678" });
+      await inTx(venue, async (tx) => {
+        const table = await createTable(tx, { label: "Outside", zoneId: venue.zoneId });
+        await tx.insert(bookingTables).values({ bookingId, tableId: table.id, position: 1 });
+      });
+      const all = venue.appWith({ customerSearch: { find: (await readyList(suite.db)).hits } });
+      const queries = ["Oriol", "612345678"];
+      for (const q of queries)
+        expect(salesIn(await ask({ type: "bills", q }, all))).toEqual([saleId]);
+      const app = await counterTill();
+      for (const q of queries)
+        for (const type of TYPES) expect(await ask({ type, q }, app)).toEqual([]);
+    });
 
     it("is not found by the booking's name or phone, while others still are", async () => {
       const hidden = await paidAhead("Oriol");
       await change(hidden.bookingId, { contactPhone: "+34612345678" });
       const near = await paidAhead("Nora", {}, venue.counterZone);
       const free = await paidAhead("Marta");
-      await change(free.bookingId, { tableId: null });
+      await unassign(free.bookingId);
       const everyZone = venue.appWith({
         customerSearch: { find: (await readyList(suite.db)).hits },
       });
@@ -275,13 +290,13 @@ describe("a booking's payment in Bills", () => {
         createDepartment(tx, { name: "Roof", tradingName: "Roof" }),
       );
       const hidden = await paidAhead("Oriol");
+      await unassign(hidden.bookingId);
       await change(hidden.bookingId, {
-        tableId: null,
         departmentId: roof.id,
         contactPhone: "+34612345678",
       });
       const own = await paidAhead("Marta");
-      await change(own.bookingId, { tableId: null });
+      await unassign(own.bookingId);
       const everyZone = venue.appWith({
         customerSearch: { find: (await readyList(suite.db)).hits },
       });
@@ -311,9 +326,10 @@ describe("a booking's payment in Bills", () => {
         createDepartment(tx, { name: "Roof", tradingName: "Roof" }),
       );
       const other = await paidAhead("Oriol");
-      await change(other.bookingId, { tableId: null, departmentId: roof.id });
+      await unassign(other.bookingId);
+      await change(other.bookingId, { departmentId: roof.id });
       const own = await paidAhead("Marta");
-      await change(own.bookingId, { tableId: null });
+      await unassign(own.bookingId);
       const app = await counterTill();
       await inTx(venue, (tx) =>
         tx.update(floorZones).set({ active: false }).where(eq(floorZones.id, venue.counterZone)),

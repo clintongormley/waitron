@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { listTableTypes } from "./table-types.js";
 import { outsideManagement } from "./cloud-remote-management.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import { bookings } from "@waitron/bookings";
+import { bookings, bookingTables } from "@waitron/bookings";
 import { resetZone } from "./floor-today-store.js";
 import {
   diningTables,
@@ -232,32 +232,34 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
         .from(diningTables)
         .where(inArray(diningTables.planTableId, Object.values(ids)));
       const createdBy = await seedPerson(tx, { displayName: "Booking clerk" });
+      const bookingIds = [];
+      for (const [key, contactName, time, status] of [
+        ["4", "Already seated", "12:50", "seated"],
+        ["4", "Garcia", "13:30", "booked"],
+        ["6", "Lee", "13:45", "booked"],
+        ["Group", "Sanchez", "14:00", "booked"],
+        ["6", "Cancelled", "14:15", "cancelled"],
+        ["8", "Unaffected table", "14:30", "booked"],
+        ["4", "Between services", "17:30", "booked"],
+        ["4", "Dinner guest", "21:30", "booked"],
+      ] as const) {
+        bookingIds.push(
+          await seedBooking(tx, {
+            createdBy,
+            contactName,
+            status,
+            partySize: 4,
+            ...(await bookingSlot(tx, "2026-08-21", `${time}:00`)),
+            tableId: live.find((table) => table.planTableId === ids[key])!.id,
+          }),
+        );
+      }
       return tx
-        .insert(bookings)
-        .values(
-          await Promise.all(
-            (
-              [
-                ["4", "Already seated", "12:50", "seated"],
-                ["4", "Garcia", "13:30", "booked"],
-                ["6", "Lee", "13:45", "booked"],
-                ["Group", "Sanchez", "14:00", "booked"],
-                ["6", "Cancelled", "14:15", "cancelled"],
-                ["8", "Unaffected table", "14:30", "booked"],
-                ["4", "Between services", "17:30", "booked"],
-                ["4", "Dinner guest", "21:30", "booked"],
-              ] as const
-            ).map(async ([key, contactName, time, status]) => ({
-              createdBy,
-              contactName,
-              status,
-              partySize: 4,
-              ...(await bookingSlot(tx, "2026-08-21", `${time}:00`)),
-              tableId: live.find((table) => table.planTableId === ids[key])!.id,
-            })),
-          ),
-        )
-        .returning();
+        .select()
+        .from(bookings)
+        .leftJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
+        .where(inArray(bookings.id, bookingIds))
+        .orderBy(asc(bookings.bookingTime));
     });
 
     const moved = evening.map((table) =>
@@ -289,10 +291,11 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     const after = await suite.db
       .select()
       .from(bookings)
+      .leftJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
       .where(
         inArray(
           bookings.id,
-          before.map(({ id }) => id),
+          before.map(({ bookings }) => bookings.id),
         ),
       )
       .orderBy(asc(bookings.bookingTime));
@@ -889,19 +892,22 @@ describe("table types", () => {
     const first = await read(standard);
     expect(first.tables[0]).toMatchObject({ typeId, seats: 4 });
     const tableId = first.tables[0]!.liveTableId!;
-    const [booking] = await withTransaction(suite.db, async (tx) =>
-      tx
-        .insert(bookings)
-        .values({
-          tableId,
-          ...(await bookingSlot(tx, "2026-08-22", "13:00:00")),
-          partySize: 4,
-          contactName: "Lee",
-          status: "booked",
-          createdBy: await seedPerson(tx, { displayName: "Window clerk" }),
-        })
-        .returning(),
-    );
+    const booking = await withTransaction(suite.db, async (tx) => {
+      const id = await seedBooking(tx, {
+        tableId,
+        ...(await bookingSlot(tx, "2026-08-22", "13:00:00")),
+        partySize: 4,
+        contactName: "Lee",
+        status: "booked",
+        createdBy: await seedPerson(tx, { displayName: "Window clerk" }),
+      });
+      return tx
+        .select()
+        .from(bookings)
+        .leftJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
+        .where(eq(bookings.id, id))
+        .get();
+    });
     expect((await list())[1]!.tables).toBe(10);
     const item = "table-types/" + typeId;
     const refused = await request(item, "DELETE", undefined, cookie);
@@ -923,9 +929,13 @@ describe("table types", () => {
     expect(await live()).toBe(4);
     await withTransaction(suite.db, (tx) => resetZone(tx, [], zoneId, now, "due"));
     expect(await live()).toBe(1);
-    expect(await suite.db.select().from(bookings).where(eq(bookings.id, booking!.id))).toEqual([
-      booking,
-    ]);
+    expect(
+      await suite.db
+        .select()
+        .from(bookings)
+        .leftJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
+        .where(eq(bookings.id, booking!.bookings.id)),
+    ).toEqual([booking]);
   });
 });
 

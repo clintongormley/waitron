@@ -1,6 +1,5 @@
 import { bookingRoom } from "./booking-room.js";
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
-import { bookings } from "@waitron/bookings";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { ALL_MODULES, enabledFloorAnnotators } from "./modules.js";
 import { eq, sql } from "drizzle-orm";
@@ -133,7 +132,7 @@ it("uses the enabled seating module at the thirty-minute booking boundary", asyn
   const db = suite.db;
   await seedVenue(db, { timeZone: "Europe/Madrid" });
   await db.update(floorZones).set({ tableOrdering: "on" });
-  await db.insert(bookings).values({
+  await seedBooking(db, {
     tableId: "a",
     ...(await bookingSlot(db, "2026-12-23", "13:30", bookingRoom)),
     partySize: 2,

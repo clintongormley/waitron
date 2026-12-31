@@ -13,8 +13,7 @@ const booking: Booking = {
   contactName: "Morgan",
   contactPhone: null,
   notes: null,
-  tableId: null,
-  tableName: null,
+  tables: [],
   tabId: null,
   status: "booked",
   payments: [

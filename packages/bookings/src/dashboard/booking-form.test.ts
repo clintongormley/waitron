@@ -70,8 +70,7 @@ const EDIT_BOOKING: Booking = {
   contactName: "Taylor",
   contactPhone: "600100200",
   notes: "Window",
-  tableId: "t-2",
-  tableName: "Table 2",
+  tables: [{ id: "t-2", name: "Table 2" }],
   tabId: null,
   status: "booked",
   payments: [],
@@ -333,6 +332,18 @@ describe("booking-form", () => {
     ).toBe("t-2");
   });
 
+  it("keeps the surviving table when editing a phone number", async () => {
+    const booking = {
+      ...EDIT_BOOKING,
+      tables: [{ id: null, name: "Removed" }, ...EDIT_BOOKING.tables],
+    };
+    const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps({ booking }));
+    const done = nextEvent<{ patch: Record<string, unknown> }>(el, "update-booking");
+    await setInput(el, "contact-phone", "600100201");
+    await click(el, "confirm");
+    expect((await done).detail.patch).toMatchObject({ contactPhone: "600100201", tableId: "t-2" });
+  });
+
   it("emits update-booking { id, patch } for an edit", async () => {
     const { el } = await mountWidget<BookingForm>(
       "dashboard-booking-form",
@@ -425,7 +436,7 @@ describe("booking-form", () => {
     try {
       const { el } = await mountWidget<BookingForm>(
         "dashboard-booking-form",
-        baseProps({ booking: { ...EDIT_BOOKING, tableId: "t-gone" } }),
+        baseProps({ booking: { ...EDIT_BOOKING, tables: [{ id: "t-gone", name: "Table 2" }] } }),
       );
       el.tableRefusal = { layoutName: "Dinner" };
       await el.updateComplete;

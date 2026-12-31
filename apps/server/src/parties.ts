@@ -59,7 +59,7 @@ import type { InvoiceChoiceRow } from "./working-order-invoice.js";
 import { allowTableOrders } from "./guest-approval.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import { ensureToday } from "./floor-today-store.js";
-import { refuseTakenOff } from "./floor-today-table.js";
+import { seatBookingTables } from "./seat-tables.js";
 import { readCorrectiveNumbers } from "./orders-list.js";
 import { itemsStartAsFullInvoice } from "./pay-for-items-invoice.js";
 import { readIssuedSales } from "./sale-due.js";
@@ -248,10 +248,7 @@ export function moduleCoreServices(
   return {
     seatTable: async (tx, req) => {
       await ensureToday(tx, removals, now());
-      const seated = await seatTable(tx, dashboard, req);
-      // After the seat, so its own refusals answer first, as on the till's seat route.
-      await refuseTakenOff(tx, [req.tableId]);
-      return seated;
+      return seatBookingTables(tx, dashboard, req);
     },
     ...bookingFloorFor(removals, now),
     floorDeletion: floorDeletionFor(removals),

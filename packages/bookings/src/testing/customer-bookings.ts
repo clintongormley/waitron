@@ -27,8 +27,7 @@ export const BO: DashboardCustomerBooking = {
   contactName: "Bo Li",
   contactPhone: "612 345 678",
   notes: null,
-  tableId: null,
-  tableName: null,
+  tables: [],
   tabId: null,
   status: "booked",
   payments: [],
@@ -38,7 +37,7 @@ export const PAST: DashboardCustomerBooking = {
   id: "bk-past",
   bookingDate: "2026-11-20",
   partySize: 3,
-  tableName: "Terrace 5",
+  tables: [{ id: null, name: "Terrace 5" }],
   status: "cancelled",
   payments: [DEPOSIT],
 };

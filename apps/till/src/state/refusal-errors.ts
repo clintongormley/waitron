@@ -38,7 +38,7 @@ export function belowOwnReceipts(error: unknown) {
   return { code: refused.code, advances: refused.advances };
 }
 
-export function tableWriteError(error: unknown): CounterError {
+export function tableWriteError(error: unknown, seatingBooking = false): CounterError {
   const recovery = recoveryRefusalOf(error) ?? overBooking(error) ?? belowOwnReceipts(error);
   if (recovery !== undefined) return recovery;
   const period = periodRefusal(error);
@@ -48,7 +48,13 @@ export function tableWriteError(error: unknown): CounterError {
   const refused = error as { code?: string; tableId?: unknown } | undefined;
   const code = refused?.code;
   if (code === undefined || !TABLE_REFUSALS.has(code)) return "table.error";
-  return code === "table.needs_moving" && typeof refused!.tableId === "string"
+  const nameTable =
+    code === "table.needs_moving" ||
+    (seatingBooking &&
+      (code === "tab.already_open" ||
+        code === "table.needs_clearing" ||
+        code === "table.taken_off"));
+  return nameTable && typeof refused!.tableId === "string"
     ? { code, tableId: refused!.tableId }
     : withDishes(code, error);
 }

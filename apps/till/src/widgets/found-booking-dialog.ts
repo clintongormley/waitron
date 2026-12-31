@@ -1,5 +1,6 @@
 import {
   addDecimal,
+  bookingTableNames,
   decimal,
   formatMoney,
   formatWeekdayDate,
@@ -54,7 +55,7 @@ const draftOf = (booking: FoundBooking): Draft => ({
   bookingDate: booking.bookingDate,
   bookingTime: booking.bookingTime.slice(0, 5),
   partySize: booking.partySize,
-  tableId: booking.tableId ?? NO_TABLE,
+  tableId: booking.tables.find((table) => table.id !== null)?.id ?? NO_TABLE,
 });
 
 /** The refusals after which the results may be out of date. `server.internal` also stands for no
@@ -206,9 +207,9 @@ export class TillFoundBookingDialog extends LitElement {
         label,
       }));
       if (!this.isConnected) return;
-      const { tableId, tableName } = booking;
-      if (tableId !== null && !tables.some(({ value }) => value === tableId))
-        tables.unshift({ value: tableId, label: tableName ?? "" });
+      const table = booking.tables.find((each) => each.id !== null);
+      if (table?.id && !tables.some(({ value }) => value === table.id))
+        tables.unshift({ value: table.id, label: table.name });
       this.tables = [{ value: NO_TABLE, label: t("department_transfer.no_table") }, ...tables];
       this.tableError = undefined;
       this.#feedback.reset();
@@ -306,7 +307,7 @@ export class TillFoundBookingDialog extends LitElement {
         ${row(t("found_booking.date"), formatWeekdayDate(booking.bookingDate, currentLocale()))}
         ${row(t("found_booking.time"), booking.bookingTime.slice(0, 5))}
         ${row(t("seat.guest_count"), booking.partySize)}
-        ${row(t("found_booking.table"), booking.tableName)}
+        ${row(t("found_booking.table"), bookingTableNames(booking.tables))}
         ${row(t("found_booking.notes"), booking.notes)}
       </dl>
       ${bookingText.paymentLines(booking.payments, currentLocale())}`;

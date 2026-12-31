@@ -1,3 +1,5 @@
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingRoom } from "./booking-room.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { createJobRunner } from "./job-runner.js";
 import { existsSync } from "node:fs";
@@ -187,7 +189,13 @@ describe("boot with internet time confirmed", () => {
           recursive: true,
         });
       }
-      await seedModuleSettings(suite.db, { "fiscal-none": false });
+      await seedModuleSettings(suite.db, { "fiscal-none": false, bookings: false });
+      const bookingId = await seedBooking(suite.db, {
+        ...(await bookingSlot(suite.db, "2026-10-14", "06:00", bookingRoom)),
+        contactName: "Guest",
+        partySize: 2,
+        createdBy: venue.managerId,
+      });
       const database = suite.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;
       // What a start that deleted old backups before this boot left for it.
       const venueDb = await lstat(database, { bigint: true });
@@ -326,6 +334,9 @@ describe("boot with internet time confirmed", () => {
         },
       );
       expect(changed.status).toBe(200);
+      expect(suite.db.all(sql`select business_day from bookings where id = ${bookingId}`)).toEqual([
+        { business_day: "2026-10-13" },
+      ]);
       expect(await clocks.archive!.readClock()).toEqual({
         timeZone: "Europe/Madrid",
         dayCutover: "05:00",

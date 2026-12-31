@@ -2,6 +2,7 @@ const HIERARCHY_DELETE_READS = [
   "settings.collection",
   "floor_zones",
   "floor_zones.today",
+  "bookings",
   "dining_tables",
   "dining_tables.today",
   "floor_plans",

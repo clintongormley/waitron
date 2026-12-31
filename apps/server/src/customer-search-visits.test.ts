@@ -1,4 +1,8 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import {
+  bookingSlot,
+  seedBooking,
+  type BookingSeed,
+} from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -583,25 +587,21 @@ describe("receipts, invoices, payments and numbers", () => {
 
 describe("bookings", () => {
   const withoutBookings = ALL_MODULES.filter(({ name }) => name !== "bookings");
-  const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
+  const book = (values: Partial<BookingSeed> = {}) =>
     inTx(venue, async (tx) => {
-      const [booking] = await tx
-        .insert(bookings)
-        .values({
-          ...(await bookingSlot(
-            tx,
-            values.bookingDate ?? venueToday(),
-            values.bookingTime ?? "21:00",
-          )),
-          partySize: 4,
-          contactName: "Marta Ruiz",
-          contactPhone: "+34 612 345 678",
-          notes: "Window, allergic to nuts",
-          createdBy: venue.adminId,
-          ...values,
-        })
-        .returning({ id: bookings.id });
-      return booking!.id;
+      return seedBooking(tx, {
+        ...(await bookingSlot(
+          tx,
+          values.bookingDate ?? venueToday(),
+          values.bookingTime ?? "21:00",
+        )),
+        partySize: 4,
+        contactName: "Marta Ruiz",
+        contactPhone: "+34 612 345 678",
+        notes: "Window, allergic to nuts",
+        createdBy: venue.adminId,
+        ...values,
+      });
     });
   /** Seats a party as the till does for a booking, by the module's own seat. */
   async function seatedOnBooking(...dishes: string[]) {

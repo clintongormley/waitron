@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRequest } from "@waitron/dashboard-kit";
-import { BookingApi } from "./client.js";
+import { type Booking, BookingApi } from "./client.js";
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return { ok, status, json: async () => body, text: async () => JSON.stringify(body) } as Response;
@@ -14,7 +14,7 @@ function emptyResponse(): Response {
 const api = (fetchImpl: typeof fetch) => new BookingApi(createRequest({ fetchImpl }));
 
 describe("BookingApi — bookings", () => {
-  const booking = {
+  const booking: Booking = {
     id: "bk-1",
     bookingDate: "2026-08-20",
     bookingTime: "20:00:00",
@@ -22,7 +22,8 @@ describe("BookingApi — bookings", () => {
     contactName: "Morgan",
     contactPhone: null,
     notes: null,
-    tableId: null,
+    tables: [],
+    payments: [],
     tabId: null,
     status: "booked",
   };

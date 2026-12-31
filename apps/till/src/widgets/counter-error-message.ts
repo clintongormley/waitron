@@ -66,9 +66,17 @@ export function errorText(
       if (menu !== undefined)
         return t("menu.period_not_running").replace("{menu}", () => menu.name);
     }
-    if (error.code === "table.needs_moving") {
+    if (error.tableId !== undefined) {
       const table = tables.find((each) => each.id === error.tableId);
-      if (table !== undefined) return tableSentence(table, "floor.needs_moving_first");
+      if (table !== undefined) {
+        if (error.code === "table.taken_off") return `${table.label}: ${codeMessage(error.code)}`;
+        if (error.code === "table.needs_moving")
+          return tableSentence(table, "floor.needs_moving_first");
+        if (error.code === "tab.already_open")
+          return tableSentence(table, "floor.back_group_occupied");
+        if (error.code === "table.needs_clearing")
+          return tableSentence(table, "floor.back_group_needs_clearing");
+      }
     }
     const message =
       error.dishes === undefined

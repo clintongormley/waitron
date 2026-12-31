@@ -146,9 +146,10 @@ describe("till-app: seating a party", () => {
       partySize: 4,
       note: "Birthday cake",
     };
-    const getSeatBooking = vi
-      .fn()
-      .mockResolvedValue({ booking: { ...booking, tableLabel: "4" }, warnings: [] });
+    const getSeatBooking = vi.fn().mockResolvedValue({
+      booking: { ...booking, tableLabel: "4", tableLabels: ["Table 4", "Table 9"] },
+      warnings: [],
+    });
     const seatBooking = vi
       .fn()
       .mockRejectedValueOnce({
@@ -188,7 +189,7 @@ describe("till-app: seating a party", () => {
       screen
         .shadowRoot!.querySelector("till-seat-dialog")!
         .renderRoot.querySelector("wt-card .caption")?.textContent,
-    ).toContain("Booked for 21:30 · 4");
+    ).toContain("Booked for 21:30 · Table\u00a04 and Table\u00a09");
     await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
     const modal = () => el.shadowRoot!.querySelector("till-late-send-dialog");
     await expect
@@ -433,6 +434,27 @@ describe("till-app: seating a party", () => {
     await flush(el);
 
     expect(tableOrder(el)!.party!.displayName).toBe(shown);
+  });
+
+  it.each([
+    ["tab.already_open", "Guests are still at Window."],
+    ["table.needs_clearing", "Window needs clearing."],
+    ["table.taken_off", "Window: That table is off today's plan."],
+  ])("names the other table when booking seating fails with %s", async (code, message) => {
+    const { el } = await mountApp({
+      getTablesState: vi.fn().mockResolvedValue([table9, table({ id: "t8", label: "Window" })]),
+      seatBooking: vi.fn().mockRejectedValue({ code, tableId: "t8" }),
+    });
+    const screen = await toFloor(el);
+    emit(screen, "open-table", {
+      tableId: "t9",
+      seated: false,
+      bookingId: "booked-9",
+      guestCount: 4,
+    });
+    await flush(el);
+    expect(banner(el)!.textContent).toBe(message);
+    expect(tableOrder(el)).toBeNull();
   });
 
   it("says the table needs clearing when seating it is refused for that, and re-reads the floor", async () => {

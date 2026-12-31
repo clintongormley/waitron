@@ -1,5 +1,5 @@
 import { bookingRoom } from "./booking-room.js";
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { createZone } from "./testing/service-zone.js";
 import { randomUUID } from "node:crypto";
@@ -8,7 +8,6 @@ import { DEFAULT_TIME_ZONE, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { bookings } from "@waitron/bookings";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { nodeId as brandNodeId } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
@@ -54,7 +53,7 @@ function asApp<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
 
 async function insertBooking(tableId: string, time: string): Promise<void> {
   await asApp(async (tx) =>
-    tx.insert(bookings).values({
+    seedBooking(tx, {
       tableId,
       ...(await bookingSlot(tx, "2026-09-15", time, bookingRoom)),
       partySize: 2,

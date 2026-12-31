@@ -16,8 +16,7 @@ const booked: Booking = {
   contactName: "Morgan",
   contactPhone: null,
   notes: null,
-  tableId: null,
-  tableName: null,
+  tables: [],
   tabId: null,
   status: "booked",
   payments: [],
@@ -484,7 +483,12 @@ it.each([
   async (action, status, body) => {
     const { screen, writes } = await mount({
       bookings: [
-        { ...booked, status, tableId: "table-one", tabId: status === "seated" ? "tab-one" : null },
+        {
+          ...booked,
+          status,
+          tables: [{ id: "table-one", name: "Table 1" }],
+          tabId: status === "seated" ? "tab-one" : null,
+        },
       ],
     });
     screen.shadowRoot!.querySelector<HTMLElement>(`[data-test=${action}-booking-one]`)!.click();

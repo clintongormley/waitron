@@ -1,3 +1,4 @@
+import { bookingTables } from "./schema/bookings.js";
 import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { sql, eq } from "drizzle-orm";
@@ -49,9 +50,10 @@ async function insertBooking(fields: {
   const slot = await bookingSlot(db, fields.date, fields.time ?? "20:00:00");
   await db.execute(sql`
     insert into bookings
-      (department_id, business_day, arrives_at, until_at, id, created_at, table_id, booking_date, booking_time, party_size, contact_name, created_by, status)
+      (department_id, business_day, arrives_at, until_at, id, created_at, booking_date, booking_time, party_size, contact_name, created_by, status)
     values
-      (${slot.departmentId}, ${slot.businessDay}, ${slot.arrivesAt}, ${slot.untilAt}, ${id}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time ?? "20:00:00"}, 2, ${fields.contact ?? "Ana"}, ${personId}, ${fields.status ?? "booked"})`);
+      (${slot.departmentId}, ${slot.businessDay}, ${slot.arrivesAt}, ${slot.untilAt}, ${id}, ${nowIso()}, ${fields.date}, ${fields.time ?? "20:00:00"}, 2, ${fields.contact ?? "Ana"}, ${personId}, ${fields.status ?? "booked"})`);
+  await db.insert(bookingTables).values({ bookingId: id, tableId: fields.tableId, position: 0 });
   return id;
 }
 
@@ -181,9 +183,9 @@ describe("BOOKINGS_TABLE_REMOVAL.release", () => {
     await inTx((tx) => BOOKINGS_TABLE_REMOVAL.release(tx, t, "Terrace 4"));
 
     const released = await inTx((tx) => getBooking(tx, past));
-    expect(released).toMatchObject({ tableId: null, tableLabel: "Terrace 4" });
+    expect(released).toMatchObject({ tables: [{ id: null, name: "Terrace 4" }] });
     const untouched = await inTx((tx) => getBooking(tx, kept));
-    expect(untouched).toMatchObject({ tableId: other, tableLabel: null });
+    expect(untouched).toMatchObject({ tables: [{ id: other, name: "Terrace 5" }] });
   });
 });
 
@@ -235,8 +237,7 @@ describe("BOOKINGS_TABLE_REMOVAL.deleteRefusals", () => {
       await inTx((tx) => BOOKINGS_TABLE_REMOVAL.deleteRefusals!(tx, [], AFTER_MADRID_MIDNIGHT)),
     ).toEqual([]);
     expect(await inTx((tx) => getBooking(tx, past))).toMatchObject({
-      tableId: t,
-      tableLabel: null,
+      tables: [{ id: t, name: "Hierarchy" }],
     });
   });
 });

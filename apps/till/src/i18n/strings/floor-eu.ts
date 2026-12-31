@@ -1,3 +1,4 @@
+import { seatingWords } from "@waitron/ui/src/i18n/seating-strings.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import type { StringKey } from "../strings.js";
 
@@ -94,9 +95,8 @@ export const basqueFloor = {
   "floor.allergy": "Alergia",
   "floor.back_group_check_plan": "{table} mahaiak ez du nora itzuli.",
   "floor.back_group_delivery_pending": "Janaria mahai honetara bidean da: {table}.",
-  "floor.back_group_needs_clearing": "{table} mahaia garbitu behar da.",
+  ...seatingWords.eu,
   "floor.back_group_needs_moving": "{table} mahaia mugitu behar da.",
-  "floor.back_group_occupied": "Mahaikideak mahai honetan daude oraindik: {table}.",
   "floor.back_group_saved_missing": "{table} mahaiak ez du lekurik gordeta.",
   "floor.back_to_saved": "Itzuli gordetako lekura",
   "floor.bills": "Kontuak",
@@ -244,7 +244,6 @@ export const basqueFloor = {
   "floor.named_discount": "Eskaera hau mugituz gero, plater baten deskontua galduko litzateke.",
   "floor.needs_clearing": "Garbitu behar da",
   "floor.needs_moving": "Mugitu behar da",
-  "floor.needs_moving_first": "{table} mahaia mugitu behar da.",
   "floor.no_open_bills": "Ez dago kontu irekirik",
   "floor.no_spares": "Ez dago ordezko mahairik",
   "floor.no_tables": "Eremu honetan ez dago mahairik",

@@ -1,7 +1,7 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { bookingAdvances, bookings } from "@waitron/bookings";
+import { bookingAdvances } from "@waitron/bookings";
 import { deviceProfiles, taxpayer, workingOrders, type Database } from "@waitron/db";
 import { validateCapabilities } from "@waitron/layouts";
 import { createCategory, createProduct } from "@waitron/menu";
@@ -96,16 +96,13 @@ export async function bookedParty(
       label: `B-${randomUUID().slice(0, 8)}`,
       zoneId: venue.zoneId,
     });
-    const [booking] = await tx
-      .insert(bookings)
-      .values({
-        ...(await bookingSlot(tx, day, "21:00")),
-        partySize: 40,
-        contactName: opts.contactName ?? "Acme SL",
-        tableId: table.id,
-        createdBy: venue.adminId,
-      })
-      .returning({ id: bookings.id });
+    const id = await seedBooking(tx, {
+      ...(await bookingSlot(tx, day, "21:00")),
+      partySize: 40,
+      contactName: opts.contactName ?? "Acme SL",
+      tableId: table.id,
+      createdBy: venue.adminId,
+    });
     const { tabId } = await openPartyTab(tx, venue.cfg, {
       tableId: table.id,
       lines: opts.dishes?.map((dish) => ({ menuItemId: at.offerFor(dish), quantity: "1" })) ?? [
@@ -118,7 +115,7 @@ export async function bookedParty(
         .set({ dining: opts.dining })
         .where(eq(workingOrders.id, tabId));
     await fireAll(tx, venue.cfg, tabId);
-    return { tableId: table.id, bookingId: booking!.id, billId: tabId };
+    return { tableId: table.id, bookingId: id, billId: tabId };
   });
   const saleId = await issueBookingPayment(at, { bookingId, tableId, day }, opts);
   return { billId, tableId, bookingId, advanceSaleId: saleId };

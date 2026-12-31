@@ -1,3 +1,4 @@
+import type { CustomerBooking } from "./booking-seats.js";
 import type { Transaction } from "@waitron/db";
 
 export type BookingTableOffLayout = (
@@ -45,8 +46,15 @@ export interface FloorAnnotator {
       tx: Transaction,
       now: Date,
       tableIds: readonly string[],
-    ): Promise<FloorDestinationBooking[]>;
-    checkDestination(tx: Transaction, now: Date, tableId: string, time: string): Promise<void>;
+      movingId: string,
+    ): Promise<{ destinationBookings: FloorDestinationBooking[]; movingTableIds: string[] }>;
+    checkDestination(
+      tx: Transaction,
+      now: Date,
+      tableId: string,
+      time: string,
+      movingId: string,
+    ): Promise<void>;
     move(
       tx: Transaction,
       now: Date,
@@ -60,13 +68,18 @@ export interface FloorAnnotator {
       now: Date,
       tableId: string,
       waitingTotal?: (saleIds: readonly string[]) => Promise<string | undefined>,
-    ): Promise<FloorSeatBooking | null>;
+      others?: readonly string[],
+    ): Promise<(FloorSeatBooking & { tables?: CustomerBooking["tables"] }) | null>;
     open<T extends { tabId: string }>(
       tx: Transaction,
       now: Date,
       tableId: string,
       bookingId: string,
-      seat: (party: { name: string; partySize: number }, saleIds: readonly string[]) => Promise<T>,
+      seat: (
+        party: { name: string; partySize: number },
+        saleIds: readonly string[],
+        tableIds: readonly string[],
+      ) => Promise<T>,
     ): Promise<T>;
   };
 }

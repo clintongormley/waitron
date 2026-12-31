@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { billlessSale } from "./testing/order-venue.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
@@ -576,7 +576,7 @@ describe("issueBillAtClose", () => {
     const { tabId, tableId } = await seatedWith(venue, "Red wine bottle");
     const day = venueToday();
     const bookingId = randomUUID();
-    await venue.db.insert(bookings).values({
+    await seedBooking(venue.db, {
       id: bookingId,
       tableId,
       tabId,

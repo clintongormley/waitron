@@ -111,6 +111,7 @@ export const TILL_LIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
     "persons",
     "parties",
     "party_tables",
+    "bookings",
     "dining_tables",
     "floor_zones",
     "departments",
@@ -147,6 +148,7 @@ export const TILL_LIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
   ],
   equipment: [...DEVICE_TYPES, "printers", "persons", "guest_table_orders"],
   floor: [
+    "bookings",
     ...DEVICE_TYPES,
     ...ORDER_TYPES,
     "floor_zones",

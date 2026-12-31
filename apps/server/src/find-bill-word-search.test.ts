@@ -1,11 +1,15 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import {
+  bookingSlot,
+  seedBooking,
+  type BookingSeed,
+} from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createDepartment } from "@waitron/venue-service";
-import { bookings } from "@waitron/bookings";
+import { bookingTables, bookings } from "@waitron/bookings";
 import {
   billAdvances,
   billPayments,
@@ -1605,25 +1609,21 @@ describe("the bookings still to come", () => {
     today = venueToday();
     tomorrow = addDay(today, 1);
   });
-  const coming = (values: Partial<typeof bookings.$inferInsert> = {}) =>
+  const coming = (values: Partial<BookingSeed> = {}) =>
     inTx(venue, async (tx) => {
-      const [booking] = await tx
-        .insert(bookings)
-        .values({
-          ...(await bookingSlot(
-            tx,
-            values.bookingDate ?? tomorrow,
-            values.bookingTime ?? "21:00:00",
-          )),
-          partySize: 4,
-          contactName: "Marta Ruiz",
-          contactPhone: "612 345 678",
-          notes: "Window",
-          createdBy: venue.adminId,
-          ...values,
-        })
-        .returning({ id: bookings.id });
-      return booking!.id;
+      return seedBooking(tx, {
+        ...(await bookingSlot(
+          tx,
+          values.bookingDate ?? tomorrow,
+          values.bookingTime ?? "21:00:00",
+        )),
+        partySize: 4,
+        contactName: "Marta Ruiz",
+        contactPhone: "612 345 678",
+        notes: "Window",
+        createdBy: venue.adminId,
+        ...values,
+      });
     });
   const table = (label: string, zoneId: string) =>
     inTx(venue, async (tx) => (await createTable(tx, { label, zoneId })).id);
@@ -1632,7 +1632,8 @@ describe("the bookings still to come", () => {
   it("stand beside the bills found, the soonest first, with no phone or note", async () => {
     const { orderId, saleId } = await receipt();
     await guest(orderId, "Marta Ruiz");
-    const later = await coming({ tableId: await table("Terrace 3", venue.zoneId) });
+    const tableId = await table("Terrace 3", venue.zoneId);
+    const later = await coming({ tableId });
     const sooner = await coming({ bookingDate: today, bookingTime: "00:01:00" });
     await coming({ bookingDate: addDay(today, -1) });
     await coming({ status: "cancelled" });
@@ -1642,8 +1643,8 @@ describe("the bookings still to come", () => {
     expect(idsOf(page)).toEqual([`sale:${saleId}`]);
     const facts = { bookingTime: "21:00:00", partySize: 4, contactName: "Marta Ruiz" };
     expect(page.upcoming).toEqual([
-      { ...facts, id: sooner, bookingDate: today, bookingTime: "00:01:00", tableName: null },
-      { ...facts, id: later, bookingDate: tomorrow, tableName: "Terrace 3" },
+      { ...facts, id: sooner, bookingDate: today, bookingTime: "00:01:00", tables: [] },
+      { ...facts, id: later, bookingDate: tomorrow, tables: [{ id: tableId, name: "Terrace 3" }] },
     ]);
     expect(upcoming(await search("612345678"))).toEqual([sooner, later]);
     expect(upcoming(await search("nobody"))).toEqual([]);
@@ -1699,6 +1700,16 @@ describe("the bookings still to come", () => {
     expect(await search("")).not.toHaveProperty("upcoming");
     const preparing = venue.appWith({ customerSearch: { find: openList(suite.db).hits } });
     expect(await ask(preparing, { preset: "unchosen", q: "marta" })).not.toHaveProperty("upcoming");
+  });
+
+  it("hides a booking whose second table is outside the profile", async () => {
+    const bookingId = await coming({ tableId: await table("Bar 1", venue.counterZone) });
+    const tableId = await table("Terrace 3", venue.zoneId);
+    await suite.db.insert(bookingTables).values({ bookingId, tableId, position: 1 });
+    const { search } = await tillWithList();
+    expect(upcoming(await search("marta", { zoneId: venue.zoneId }))).toEqual([bookingId]);
+    await onlyCounter(venue);
+    expect(upcoming(await search("marta"))).toEqual([]);
   });
 
   it("show at a table of the device's zones, or at none", async () => {

@@ -1,7 +1,7 @@
 import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import type { BookingPayments } from "@waitron/module";
 import { addDay } from "@waitron/shared";
-import { completeAfterUse, completeSeatedBill } from "./bookings.js";
+import { completeAfterUse, completeSeatedBill, heldTables } from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
@@ -14,7 +14,7 @@ export const BOOKINGS_PAYMENTS: BookingPayments = {
     return tx
       .select({
         saleId: bookingAdvances.advanceSaleId,
-        tableId: bookings.tableId,
+        tables: heldTables,
         contactName: bookings.contactName,
         partySize: bookings.partySize,
         bookingDate: bookings.bookingDate,

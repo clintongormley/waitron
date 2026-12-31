@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -202,17 +202,13 @@ async function seatedPrepaid(grossPrice: number) {
     createTable(tx, { label: "Dining 4", zoneId: venue.zoneId }),
   );
   const day = venueToday();
-  const { id: bookingId } = await db
-    .insert(bookings)
-    .values({
-      tableId,
-      ...(await bookingSlot(db, day, "14:00")),
-      partySize: 2,
-      contactName: "Mia",
-      createdBy: venue.adminId,
-    })
-    .returning()
-    .get();
+  const bookingId = await seedBooking(db, {
+    tableId,
+    ...(await bookingSlot(db, day, "14:00")),
+    partySize: 2,
+    contactName: "Mia",
+    createdBy: venue.adminId,
+  });
   const saleId = await issueBookingPayment(
     { venue },
     { bookingId, tableId, day },

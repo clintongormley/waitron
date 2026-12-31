@@ -10,6 +10,7 @@ import {
   formatBusinessDate,
   formatMoney,
   formatRecentDate,
+  bookingTableNames,
   formatUpcomingDay,
   textSearch,
 } from "@waitron/shared";
@@ -333,7 +334,7 @@ export function upcomingBookingRow(
     <span class="place">${booking.contactName}</span>
     <span class="amount"></span>
     <span class="way"><span class="detail">${line.join(" · ")}</span></span>
-    <span class="number">${booking.tableName}</span>
+    <span class="number">${bookingTableNames(booking.tables)}</span>
   </button>`;
 }
 

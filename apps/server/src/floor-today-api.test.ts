@@ -1,5 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
-import { bookings } from "@waitron/bookings";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { mergeOf as mergeColumns } from "@waitron/db";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -1711,20 +1710,16 @@ describe("Update layout", () => {
   });
 
   async function book(tableId: string, time: string, date = "2026-10-12") {
-    const [row] = await inTx(v, async (tx) =>
-      tx
-        .insert(bookings)
-        .values({
-          tableId,
-          ...(await bookingSlot(tx, date, time)),
-          partySize: 2,
-          contactName: "Taylor",
-          createdBy: await seedPerson(tx, { displayName: randomUUID() }),
-          status: "booked",
-        })
-        .returning({ id: bookings.id }),
+    return inTx(v, async (tx) =>
+      seedBooking(tx, {
+        tableId,
+        ...(await bookingSlot(tx, date, time)),
+        partySize: 2,
+        contactName: "Taylor",
+        createdBy: await seedPerson(tx, { displayName: randomUUID() }),
+        status: "booked",
+      }),
     );
-    return row!.id;
   }
 
   it("names a booking on another member when refusing to take off a joined group", async () => {

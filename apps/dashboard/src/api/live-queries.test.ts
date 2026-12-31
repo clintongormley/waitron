@@ -1226,6 +1226,7 @@ it.each(["Zone", "Department"] as const)(
     const reads = [
       "floor_zones",
       "floor_zones.today",
+      "bookings",
       "dining_tables",
       "dining_tables.today",
       "floor_plans",
