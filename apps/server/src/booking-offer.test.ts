@@ -488,13 +488,19 @@ it("serves the short booking page and public place through the live menu, closin
 it("lets staff read during the guest's turn", async () => {
   const r = await restaurant({ inside: [4], terrace: [] });
   await r.save({ address: "room" });
-  const started = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
+  let signalStart!: () => void;
+  let release!: () => void;
+  const started = new Promise<void>((resolve) => {
+    signalStart = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const reader = ALL_MODULES.find((m) => m.bookingGuests)!.bookingGuests!;
   const view = createPublicMenuView(suite.db, "en", undefined, undefined, {
     reader: async (...args) => {
-      started.resolve();
-      await release.promise;
+      signalStart();
+      await held;
       return reader(...args);
     },
     room: r.room,
@@ -502,7 +508,7 @@ it("lets staff read during the guest's turn", async () => {
     ready: () => true,
   });
   const guest = view.booking!.read({ kind: "place", address: "room" });
-  await started.promise;
+  await started;
   const staff = suite.db.withReadTransaction(async (tx) => {
     await readSettings(tx, ONLINE_BOOKING_SETTINGS);
     return "staff";
@@ -512,7 +518,7 @@ it("lets staff read during the guest's turn", async () => {
       await Promise.race([staff, new Promise((resolve) => setImmediate(() => resolve("waiting")))]),
     ).toBe("staff");
   } finally {
-    release.resolve();
+    release();
     await guest;
     expect(await staff).toBe("staff");
     view.close();
