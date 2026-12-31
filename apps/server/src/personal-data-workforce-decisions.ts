@@ -98,8 +98,8 @@ async function workforceDecisions(db: Database, personId: string) {
     swaps: swaps.sort(byTime),
     rotas: rotas.sort(byTime),
     attendance: attendance.sort(byTime),
-    ...(contractTerms.length > 0 && { contractTerms: contractTerms.sort(byTime) }),
-    ...(profileVersions.length > 0 && { ruleProfileVersions: profileVersions.sort(byTime) }),
+    contractTerms: contractTerms.sort(byTime),
+    ruleProfileVersions: profileVersions.sort(byTime),
   };
 }
 

@@ -158,6 +158,8 @@ it("exports only decisions made for other staff after the initial write turn", a
       { id: "second-rota", periodStart: "2026-11-23", periodEnd: "2026-11-29", at: AT },
     ],
     attendance: [{ id: "answer", action: "approve", at: AT }],
+    contractTerms: [],
+    ruleProfileVersions: [],
   });
   await expect((await prepareWorkforceDecisions("dina"))()).resolves.toEqual([]);
 });
@@ -324,6 +326,7 @@ it("names whoever last changed contract terms or a profile's figures, in both pe
   expect(await copy(ana.personId, FILE)).toEqual({
     ...nothingElse,
     contractTerms: [{ id: first!.id, at: AT }],
+    ruleProfileVersions: [],
   });
   expect(await copy(bob.personId, FILE)).toEqual({
     ...nothingElse,
