@@ -654,6 +654,8 @@ cancel·lar la primera sol·licitud. Si es completen les dues devolucions, el cl
 
 A **Comandes** del tauler, obre la comanda per veure qui va donar la devolució per no feta i quan. Durant una setmana des que envies la sol·licitud, fixa’t en l’avís **Encara pot arribar.**
 
+Si SumUp confirma el resultat durant aquesta setmana, obre **Comprova els pagaments amb targeta** i tria **Registra el resultat confirmat** al costat de la devolució.
+
 Si el proveïdor de la targeta encara no pot retornar el pagament, l’intent no ha retornat cap import.
 Pots tancar la finestra i iniciar una devolució nova més tard.
 

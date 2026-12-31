@@ -41,6 +41,13 @@ export function staffBillBalance(balance: BillMoneyBalance | null, locale: strin
   );
 }
 
+export function refundCount(name: string, at: string, locale: string, timeZone?: string) {
+  return fill(billMoneyWords(locale)["refund_waiting.history_counted"], {
+    name,
+    time: recentRefundTime(at, locale, timeZone),
+  });
+}
+
 export function refundOutcome(
   refund: RefundDecision & { state: string; createdAt: string },
   locale: string,
@@ -53,10 +60,7 @@ export function refundOutcome(
     return {
       at: refund.createdAt,
       counted: true,
-      message: fill(t("refund_waiting.history_counted"), {
-        name: refund.countedBy,
-        time: recentRefundTime(refund.countedAt, locale, timeZone),
-      }),
+      message: refundCount(refund.countedBy, refund.countedAt, locale, timeZone),
       note: [refundMayStillArrive(refund) && t("refund_waiting.history_risk"), note]
         .filter(Boolean)
         .join("\n"),

@@ -1108,6 +1108,61 @@ describe("actionsPersonalData", () => {
     }
   });
 
+  it("includes the till count and later review in each manager's own export", async () => {
+    const { db } = suite;
+    const counter = randomUUID();
+    const reviewer = randomUUID();
+    await seedPerson(db, { id: counter, displayName: "Counter" });
+    await seedPerson(db, { id: reviewer, displayName: "Reviewer" });
+    const { billPaymentId } = await seedBillPayment(db, place, {
+      method: "card",
+      applied: 500,
+      requestedBy: LEWIS,
+    });
+    const id = randomUUID();
+    const sentAt = "2026-10-20T13:00:00.000Z";
+    const reviewedAt = "2026-10-20T14:00:00.000Z";
+    await db.insert(refunds).values({
+      id,
+      billPaymentId,
+      nodeId: place.nodeId,
+      source: "device",
+      deviceId: place.deviceId,
+      submissionId: randomUUID(),
+      fingerprint: id,
+      reason: "Wrong dish",
+      requestedBy: LEWIS,
+      authorizedBy: LEWIS,
+      appliedAmount: 500,
+      method: "card",
+      provider: "sumup",
+      providerPaymentRef: "payment",
+      createdAt: sentAt,
+      sentAt,
+      sendCount: 1,
+      state: "failed",
+      counted: true,
+      attestedBy: counter,
+      failedAt: "2026-10-20T13:01:00.000Z",
+    });
+    await db
+      .update(refunds)
+      .set({
+        reviewedBy: reviewer,
+        reviewedAt,
+        reviewNote: "Private confirmation",
+      })
+      .where(eq(refunds.id, id));
+    for (const person of [counter, reviewer]) {
+      const file = await text(person);
+      expect(JSON.parse(file).refunds).toMatchObject([
+        { kind: "bill_payment", yourPart: ["attested"], state: "failed", at: sentAt },
+      ]);
+      expect(file).not.toContain("Private confirmation");
+      expect(file).not.toContain(reviewedAt);
+    }
+  });
+
   it("says a refund went back outside Waitron, not how the guest paid", async () => {
     const { db } = suite;
     const grace = "00000000-0000-4000-8000-0000000000e4";
