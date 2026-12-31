@@ -1,6 +1,6 @@
 import { addDay } from "@waitron/shared";
 import { countDays, contractParts, earliest, latest } from "./contract-hours.js";
-import type { ContractPart } from "./contract-hours.js";
+import type { ContractPart, LeaveDay } from "./contract-hours.js";
 import type { OwedMonth } from "./hours-owed.js";
 import type { CountedRun, Person, RunMonth, Venue } from "./hours-totals.js";
 import { earlierPart, holidayYear, sum, yearHours } from "./hours-year.js";
@@ -31,7 +31,7 @@ export function yearParts(
 
 function holidayCalculation(
   { data, country, publicHolidays, today }: Venue,
-  { personId, leave }: Person,
+  { personId, leave }: { personId: string; leave: readonly LeaveDay[] },
   run: CountedRun,
 ) {
   const { contracts, countFrom, before } = run;
@@ -261,7 +261,7 @@ export function holidayBalances(
     const start = latest(request.startsOn, run.startsOn);
     const end = earliest(request.endsOn, run.ending ?? request.endsOn);
     if (start > end) continue;
-    const leave = [...person.leave];
+    const leave: LeaveDay[] = [...person.leave];
     for (let date = start; date <= end; date = addDay(date, 1)) {
       leave.push({ date, kind: "holiday" });
     }

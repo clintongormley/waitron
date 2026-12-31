@@ -29,7 +29,6 @@ import {
   listPendingAbsences,
   absences,
   readHoursHistory,
-  readPaidBreakPolicy,
   contractParts,
   nightMinutes,
   plannedMinutes,
