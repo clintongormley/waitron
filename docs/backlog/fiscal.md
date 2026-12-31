@@ -1321,10 +1321,6 @@ switch, or has no sent time. What is still wrong:
     10.00 and Pay then asks the right 10.00; taking 10.00 first and then pressing **Print** ends the same.
   - Once that 20.00 bill is closed, 4.00 for a snack taken off afterwards should show as 4.00 over. It shows 0.00, and
     giving it back as paid too much is refused (`bill.overpaid_changed`); an ordinary refund of 4.00 works.
-- The old box gave a 10.00 deposit back by card after the switch, and this box found that refund at the card company
-  before the old box's records came back. On the closed 20.00 bill, **Give money back** counts the 10.00 as already
-  returned: 5.00 of goodwill files 5.00 less and hands the guest nothing, so 15.00 is filed for 20.00 paid (run). The
-  money already back is counted by `alreadyBackSql` in `apps/server/src/closed-bill-money.ts`.
   - A paid bill reopened with its wine off, nothing owed: Pay asks 10.00. Found here before the records are back,
     Close is also refused (`sale.correction_history_unusable`) and the bill stays open.
   - Only 3.00 of a 5.00 deposit, a 20.00 salad then sold here, found here once the old box's records are back: Pay asks
