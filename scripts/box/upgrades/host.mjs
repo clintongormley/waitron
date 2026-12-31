@@ -767,7 +767,9 @@ export async function createUpgradeHost({
       },
       async checkBackupPermission() {
         if (byHand === "spare") {
-          process.stderr.write("Looking at the main box again in 100 seconds\n");
+          process.stderr.write(
+            "Checking that the main box is not being upgraded. This takes 100 seconds.\n",
+          );
           await delay(mainClosesWithinMs);
         }
         if (byHand && (await askByHand()) !== byHand) throw new Error(otherBoxUnchecked);

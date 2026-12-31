@@ -4012,7 +4012,11 @@ describe("a chosen version that does not open", () => {
       });
       if (early) box.docker.spare = () => closing;
       const confirm = vi.fn(() => true);
+      const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
       await expect(box.applyByHand(confirm)).rejects.toThrow("The main box is being upgraded.");
+      const line = "Checking that the main box is not being upgraded. This takes 100 seconds.\n";
+      expect(said.mock.calls.flat().includes(line)).toBe(!early);
+      said.mockRestore();
       expect(seen).toEqual(early ? [] : [true, 1]);
       expect(confirm).not.toHaveBeenCalled();
       await untouched(box);
