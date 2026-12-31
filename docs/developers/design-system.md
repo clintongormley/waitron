@@ -1586,8 +1586,10 @@ form `modal` only fades in. A step that takes the place of its open menu does no
 menu when it takes its place back; a veil still fading in goes on with its fade. The same holds for a
 `wt-row-actions` that is a row of another one's sheet, as the table menu is in the till's bill menu:
 the other sheet stays open under it, not drawn, and its veil is the only one. Do not open a step
-from that inner menu: the other sheet is drawn again beneath the step, with a second veil. With
-`prefers-reduced-motion: reduce` nothing moves or fades.
+from that inner menu: the other sheet is drawn again beneath the step, with a second veil. The
+till's list of sent dishes sets `data-in-place` itself (`showRowSheet`) when a redraw replaces an
+open dish's sheet, so the new one does not move either. With `prefers-reduced-motion: reduce` nothing
+moves or fades.
 
 A closed sheet goes back the way it came, over the same time (a sliding one on past the reach of its
 shadow), and the veil fades out with it. It is closed from the start: the events, the button's

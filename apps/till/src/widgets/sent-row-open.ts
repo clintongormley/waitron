@@ -10,6 +10,7 @@ import {
   type WtRowActions,
   actionChoiceStyles,
 } from "@waitron/ui/src/components/wt-row-actions.js";
+import { menuLayerOf } from "@waitron/ui/src/components/menu-panel-placement.js";
 import { heldAsItLeaves } from "./leaving-sheet.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
 
@@ -287,6 +288,23 @@ export function openRowMore(root: ParentNode, lineId: string): WtRowActions | nu
   return box?.querySelector("[data-sent-row]")?.getAttribute("data-sent-row") === lineId
     ? more
     : null;
+}
+
+/** Shows `sheet` once it is drawn, if it is still the open row's and `wanted`. With `inPlace` it
+ * takes the place of a sheet a redraw replaced, so it does not slide up again. */
+export function showRowSheet(
+  sheet: WtRowActions,
+  inPlace: boolean,
+  wanted: () => boolean,
+): Promise<void> {
+  return sheet.updateComplete.then(() => {
+    if (!wanted() || !sheet.hasAttribute("data-sent-more")) return;
+    sheet.show();
+    // Showing clears the mark, so it goes on after.
+    if (inPlace)
+      for (const each of [sheet.renderRoot.querySelector("wt-step-sheet"), menuLayerOf(sheet)])
+        each?.toggleAttribute("data-in-place", true);
+  });
 }
 
 export interface SentRowControls {

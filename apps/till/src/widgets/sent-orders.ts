@@ -46,6 +46,7 @@ import {
   sentRowControls,
   sentRowDrawn,
   openRowMore,
+  showRowSheet,
 } from "./sent-row-open.js";
 import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { unfoldArrow } from "./sent-row-unfold.js";
@@ -132,6 +133,7 @@ export class TillSentOrders extends LitElement {
   readonly #courseOpen = new Map<string, boolean>();
   readonly #open = new OpenSentRow();
   #sheetVisible = false;
+  #wasOpen = false;
   /** The unfolded row, by its portions as it stood when unfolded, for the bill and party shown: a
    * serve can move a row's first portion to another row. */
   #unfolded?: RowPortions;
@@ -355,10 +357,7 @@ export class TillSentOrders extends LitElement {
     const sheet = this.renderRoot.querySelector<WtRowActions>("[data-sent-more]");
     if (!sheet) this.#sheetVisible = false;
     else if (this.#sheetVisible && !sheet.hasAttribute("data-open"))
-      void sheet.updateComplete.then(() => {
-        if (this.#sheetVisible && sheet.hasAttribute("data-sent-more")) sheet.show();
-        this.#holdFocus();
-      });
+      void showRowSheet(sheet, this.#wasOpen, () => this.#sheetVisible).then(this.#holdFocus);
     this.#holdFocus();
     const row = this.#rows().find((each) => this.#open.is(this.#opening, each.id));
     if (row && sheet?.hasAttribute("data-open")) this.#info(row);
@@ -554,7 +553,7 @@ export class TillSentOrders extends LitElement {
     this.#releasePointer();
   }
   /** While the Serve buttons are disabled, keep keyboard focus inside the sheet. */
-  #holdFocus(): void {
+  readonly #holdFocus = (): void => {
     const hold = this.#focusAfterServe;
     if (hold === undefined) return;
     const box = this.renderRoot.querySelector("li[data-open]");
@@ -588,7 +587,7 @@ export class TillSentOrders extends LitElement {
     const live = this.#rows().find((row) => this.#open.is(this.#opening, row.id));
     if (!this.busy && (live === undefined || sentRowDrawn(live, this.lines) !== hold.drawn))
       this.#focusAfterServe = undefined;
-  }
+  };
   /** Each `[data-sent-row]` button is one drawn row, in the order the drawn sections list them. */
   #focusRowHolding(portions: readonly string[]): void {
     const live = this.#model();
@@ -709,6 +708,7 @@ export class TillSentOrders extends LitElement {
     }
     if (!this.#open.is(opening, row.id)) this.#open.toggle(opening, row, portion);
     if (held) this.#sheetVisible = true;
+    this.#wasOpen = false;
     this.requestUpdate();
     this.#releasePointer();
     if (!this.#open.is(this.#opening, row.id)) return;
@@ -927,7 +927,7 @@ export class TillSentOrders extends LitElement {
             this.#serveRow(row, serve, drawn, groupId, shown, opening, event),
           toggle: (open) => {
             if (!this.#open.is(opening, row.id)) return;
-            this.#sheetVisible = open;
+            this.#sheetVisible = this.#wasOpen = open;
             this.#toldOpen = "";
             this.requestUpdate();
             if (!open) return this.#dispatch("sent-line-closed", null);
