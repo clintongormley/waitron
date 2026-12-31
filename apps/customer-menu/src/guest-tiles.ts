@@ -21,8 +21,14 @@ export class GuestAllergies {
   #answer?: "none" | "allergies";
   #codes = new Set<AllergenCode>();
 
-  restore(codes: AllergenCode[]) {
-    this.#answer = codes.length ? "allergies" : "none";
+  get answer() {
+    return this.#answer;
+  }
+  restore(
+    codes: AllergenCode[],
+    answer: "none" | "allergies" = codes.length ? "allergies" : "none",
+  ) {
+    this.#answer = answer;
     this.#codes = new Set(codes);
   }
 
@@ -30,13 +36,17 @@ export class GuestAllergies {
     return this.#answer === "none" ? [] : this.#codes.size ? [...this.#codes] : null;
   }
 
-  questions(text: Record<string, string>, refresh: () => void) {
+  questions(text: Record<string, string>, refresh: () => void, validate = false) {
     const answer = (value: "none" | "allergies") => {
       this.#answer = value;
       refresh();
     };
     return html` <h3 class="section-title" id="party-allergies">${text.anyAllergies}</h3>
-      <div role="group" aria-labelledby="party-allergies">
+      <div
+        role="group"
+        aria-invalid=${validate && !this.#answer ? "true" : nothing}
+        aria-labelledby="party-allergies"
+      >
         ${guestAllergyQuestion({
           none: text.partyNo!,
           allergies: text.partyYes!,
@@ -48,7 +58,12 @@ export class GuestAllergies {
       ${
         this.#answer === "allergies"
           ? html`<h3 class="section-title" id="allergic-to">${text.allergicTo}</h3>
-              <div class="allergen-grid" role="group" aria-labelledby="allergic-to">
+              <div
+                class="allergen-grid"
+                role="group"
+                aria-invalid=${validate && !this.#codes.size ? "true" : nothing}
+                aria-labelledby="allergic-to"
+              >
                 ${allergenChoices((code) => ({
                   label: text[code]!,
                   pressed: this.#codes.has(code),

@@ -2288,6 +2288,7 @@ it.each(["#e9e9e9", "#353535", "#e0e0e0", "#ffffff"])(
       pageColor === "#ffffff" ? { pageColor, textColor: "#767676" } : { pageColor };
     const { tokens, scheme } = prepareMenuAppearance(WAITRON_DEFAULTS, appearance)!;
     const fill = tokens["--wt-color-field-fill"]!;
+    expect(tokens["--wt-color-danger"]).toBe(WAITRON_DEFAULTS[scheme]["--wt-color-danger"]);
     expect.soft(contrastRatio(pageColor, fill)).toBeGreaterThan(1.1);
     expect(contrastRatio(tokens["--wt-color-field-value"]!, fill)).toBeGreaterThanOrEqual(4.5);
     expect(

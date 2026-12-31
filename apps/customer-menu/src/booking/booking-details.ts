@@ -1,7 +1,10 @@
 import { collectionValue, saveCollectionValue } from "../collection-send.js";
 import type { AllergenCode } from "@waitron/shared";
 import { done, type Confirmation } from "./booking-done.js";
-import { formatBusinessDate, isValidEmail } from "@waitron/shared";
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
+import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
+import "@waitron/ui-core/components/wt-textarea";
+import { formatBusinessDate, isValidTelephone, isValidEmail } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-input.js";
 import { allergenGridStyles } from "@waitron/ui/src/allergen-choices.js";
 import { togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
@@ -16,6 +19,8 @@ export class BookingDetails {
   #busy = false;
   #retry = "";
   #error = "";
+  #validate = false;
+  #field?: string;
   #full?: { times: Time[]; zones: Place["zones"] };
   #previous = "";
   #key: string;
@@ -24,38 +29,63 @@ export class BookingDetails {
     this.#key = "booking:" + address;
     this.#language = language;
   }
+  resetErrors() {
+    this.#error = "";
+    this.#field = undefined;
+    this.#full = undefined;
+  }
+  get canChange() {
+    return !this.#sent && !this.#busy && !this.#retry;
+  }
+  draft(slot: Time, party: number, zone: string) {
+    if (!this.canChange) return;
+    this.#save(slot, party, zone, false);
+  }
+  #save(slot: Time, party: number, zone: string, locked: boolean) {
+    return saveCollectionValue(
+      this.#key,
+      JSON.stringify({
+        slot,
+        party,
+        zone,
+        locked,
+        contact: this.contact,
+        answer: this.allergies.answer,
+        allergens: this.allergies.values,
+        body: this.#previous,
+      }),
+    );
+  }
   restore() {
     const saved = collectionValue(this.#key);
     if (!saved) return;
-    const { body, slot, locked } = JSON.parse(saved) as {
+    const data = JSON.parse(saved) as {
       body: string;
       slot: Time;
       locked: boolean;
-    };
-    const {
-      name,
-      phone,
-      email,
-      note = "",
-      allergens,
-      party,
-      zone,
-    } = JSON.parse(body) as typeof this.contact & {
-      allergens: AllergenCode[];
+      contact: BookingDetails["contact"];
       party: number;
-      zone?: string;
+      zone: string;
+      answer?: "none" | "allergies";
+      allergens: AllergenCode[] | null;
     };
-    this.contact = { name, phone, email, note };
-    this.allergies.restore(allergens);
+    const { body, slot, locked } = data;
     this.#previous = body;
+    this.contact = data.contact;
+    if (data.answer) this.allergies.restore(data.allergens ?? [], data.answer);
     if (locked) this.#retry = body;
-    return { slot, party, zone };
+    return { slot, party: data.party, zone: data.zone };
   }
-  async send(body: string, slot: Time, draw: (focus?: boolean) => void) {
+  async send(
+    body: string,
+    slot: Time,
+    party: number,
+    zone: string,
+    draw: (focus?: boolean) => void,
+  ) {
     if (this.#busy) return;
     this.#previous = body;
-    const save = (locked: boolean) =>
-      saveCollectionValue(this.#key, JSON.stringify({ body, slot, locked }));
+    const save = (locked: boolean) => this.#save(slot, party, zone, locked);
     if (!save(true)) {
       this.#error = "checkFailed";
       draw();
@@ -83,14 +113,12 @@ export class BookingDetails {
           error: { code: string; params: { field?: string; times: Time[]; zones: Place["zones"] } };
         };
         if (error.code === "booking.full") this.#full = error.params;
-        else if (error.code === "request.invalid")
+        else if (error.code === "request.invalid") {
+          const field = error.params?.field;
+          this.#field = field && Object.hasOwn(this.contact, field) ? field : undefined;
           this.#error =
-            error.params.field === "phone"
-              ? "bookBadPhone"
-              : error.params.field === "email"
-                ? "invalidEmail"
-                : "checkFailed";
-        else this.#error = error.code;
+            field === "phone" ? "bookBadPhone" : field === "email" ? "invalidEmail" : "checkFailed";
+        } else this.#error = error.code;
         if (
           [400, 409, 413].includes(response.status) ||
           (!this.#retry && [401, 403, 404].includes(response.status))
@@ -131,11 +159,6 @@ export class BookingDetails {
           : ["booking.off", "booking.not_offered", "venue.unavailable"].includes(this.#error)
             ? t.bookOff
             : (t[this.#error] ?? t.checkFailed);
-    const back = () => {
-      this.#error = "";
-      this.#full = undefined;
-      change();
-    };
     if (this.#full) {
       const pick = (time: Time, id: string) => {
         this.#full = undefined;
@@ -154,35 +177,62 @@ export class BookingDetails {
         </div>
         <footer>
           <wt-foot-button-bar
-            ><wt-button variant="secondary" @click=${back}
+            ><wt-button variant="secondary" @click=${change}
               >${t.anotherDay}</wt-button
             ></wt-foot-button-bar
           >
         </footer>`;
     }
-    const field = (name: keyof typeof this.contact, label: string, type = "text") =>
-      html` <wt-input
-        name=${name}
+    const { name, phone, email } = this.contact;
+    const errors = {
+      name: name.trim() ? "" : EMPTY_REQUIRED,
+      phone: !phone.trim() ? EMPTY_REQUIRED : isValidTelephone(phone.trim()) ? "" : t.bookBadPhone!,
+      email: !email.trim() ? EMPTY_REQUIRED : isValidEmail(email.trim()) ? "" : t.invalidEmail!,
+      note: "",
+    };
+    const edited = () => {
+      this.draft(slot, party, zone);
+      draw();
+    };
+    const update = (key: keyof typeof this.contact) => (e: CustomEvent<{ value: string }>) => {
+      if (!this.#field || this.#field === key) {
+        this.#field = undefined;
+        this.#error = "";
+      }
+      this.contact[key] = e.detail.value;
+      edited();
+    };
+    const field = (key: "name" | "phone" | "email", label: string, type = "text") =>
+      html`<wt-input
+        required
+        name=${key}
         label=${label}
         type=${type}
-        ?required=${name !== "note"}
-        autocomplete=${name === "note" ? "off" : name === "phone" ? "tel" : name}
-        .maxlength=${name === "note" ? 500 : name === "name" ? 100 : 320}
-        .value=${this.contact[name]}
-        @wt-change=${(e: CustomEvent<{ value: string }>) => {
-          this.#error = "";
-          this.contact[name] = e.detail.value;
-          draw();
-        }}
+        autocomplete=${key === "phone" ? "tel" : key}
+        .maxlength=${key === "phone" ? 40 : key === "name" ? 100 : 320}
+        .error=${this.#field === key ? refusal : this.#validate ? errors[key] : ""}
+        .value=${this.contact[key]}
+        @wt-change=${update(key)}
       ></wt-input>`;
     const reason = (
       slot.asks === "notice" ? t.askNotice : slot.asks === "partySize" ? t.askParty : t.askAlways
     )!.replace("{n}", String(slot.asksLimit));
-    const { name, phone, email } = this.contact;
-    const valid =
-      name.trim() && phone.trim() && isValidEmail(email.trim()) && this.allergies.values;
-    const submit = () => {
-      if (!valid || this.#busy) return;
+    const invalid = Object.entries(errors).find(([, error]) => error)?.[0];
+    const valid = !invalid && this.allergies.values;
+    const submit = (event: Event) => {
+      if (this.#busy) return;
+      if (!valid || this.#field) {
+        this.#validate = true;
+        const target = invalid ?? this.#field;
+        const form = (event.currentTarget as HTMLElement).closest(".booking")!;
+        draw();
+        form
+          .querySelector<HTMLElement>(
+            target ? `[name="${target}"]` : "[aria-invalid=true] :is(wt-choice-tile,button)",
+          )
+          ?.focus();
+        return;
+      }
       const previous = this.#previous && (JSON.parse(this.#previous) as { submissionId: string });
       const makeBody = (submissionId: string) =>
         JSON.stringify({
@@ -205,11 +255,16 @@ export class BookingDetails {
             ? this.#previous
             : makeBody(crypto.randomUUID())),
         slot,
+        party,
+        zone,
         draw,
       );
     };
     return html` <h2 tabindex="-1">${t.yourDetails}</h2>
       <style>
+        ${formMessageStyles.cssText} .booking h3:has(+ [aria-invalid="true"]) {
+          color: var(--wt-color-danger);
+        }
         ${togglePillStyles.cssText}${allergenGridStyles.cssText} .booking .allergen-grid {
           --wt-color-allergen-off: color-mix(
             in srgb,
@@ -238,6 +293,7 @@ export class BookingDetails {
           border-radius: var(--wt-radius-md);
           padding: var(--wt-space-3);
         }
+        .booking wt-textarea,
         .booking wt-input,
         .booking .book-privacy {
           display: block;
@@ -250,16 +306,29 @@ export class BookingDetails {
             <strong>${formatBusinessDate(slot.date, language)} ${slot.time}</strong
             ><br />${guests}${area ? " · " + area.name : ""}
           </div>
-          <wt-button variant="secondary" @click=${back}>${t.change}</wt-button>
+          <wt-button variant="secondary" @click=${change}>${t.change}</wt-button>
         </div>
         ${field("name", t.collectionName!)}${field("phone", t.bookPhone!, "tel")}${field("email", t.bookEmail!, "email")}
-        ${this.allergies.questions(t, draw)} ${field("note", t.bookNote!)}
+        ${this.allergies.questions(t, edited, this.#validate)}
+        <wt-textarea
+          name="note"
+          label=${t.bookNote}
+          maxlength="500"
+          .value=${this.contact.note}
+          .error=${this.#field === "note" ? refusal : ""}
+          @wt-change=${update("note")}
+        ></wt-textarea>
         ${place.privacyNoticeUrl ? html`<a class="book-privacy" target="_blank" rel="noreferrer" href=${place.privacyNoticeUrl}>${t.privacyNotice}</a>` : nothing}
       </div>
       <footer>
         <wt-foot-button-bar>
-          ${this.#retry || this.#error ? html`<span slot="message" role="alert">${this.#error ? refusal : t.bookOffline}</span>` : slot.asks ? html`<span slot="message">${t.askStaff!.replace("{bookings}", reason)}</span>` : nothing}
-          <wt-button variant="primary" ?disabled=${!valid} ?loading=${this.#busy} @click=${submit}
+          ${slot.asks ? html`<span slot="message">${t.askStaff!.replace("{bookings}", reason)}</span>` : nothing}
+          ${!this.#field && (this.#retry || this.#error) ? formMessage((this.#error ? refusal : t.bookOffline)!, "message") : nothing}
+          <wt-button
+            variant="primary"
+            ?disabled=${this.#validate && !valid}
+            ?loading=${this.#busy}
+            @click=${submit}
             >${this.#retry ? t.tryAgain : slot.asks ? t.sendRequest : t.bookNow}</wt-button
           >
         </wt-foot-button-bar>

@@ -64,6 +64,20 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   };
   const details = new BookingDetails(address, front.language);
   let editing = false;
+  function change() {
+    if (!editing || !details.canChange) return;
+    details.resetErrors();
+    showDetails(false);
+    void load();
+  }
+  window.addEventListener("popstate", () => {
+    if (main.isConnected) change();
+  });
+  function enterDetails() {
+    if (!history.state?.bookingDetails) history.pushState({ bookingDetails: true }, "");
+    details.draft(selected!, party, zone);
+    showDetails(true);
+  }
   function showDetails(value: boolean) {
     editing = value;
     draw();
@@ -124,7 +138,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
           day = selected.businessDay;
           party = saved.party;
           zone = saved.zone ?? "";
-          editing = true;
+          enterDetails();
           return;
         }
       }
@@ -455,7 +469,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                                 ><span slot="message">
                                   ${date(selected.date)} ${selected.time} ·
                                   ${guests}${area ? " · " + area.name : ""}</span
-                                ><wt-button variant="primary" @click=${() => showDetails(true)}
+                                ><wt-button variant="primary" @click=${enterDetails}
                                   >${t.continue}</wt-button
                                 >
                               </wt-foot-button-bar>
@@ -488,7 +502,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                 (slot, id) => {
                   selected = slot;
                   zone = id;
-                  showDetails(true);
+                  enterDetails();
                 },
                 language,
                 t,
@@ -496,10 +510,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                 selected,
                 party,
                 zone,
-                () => {
-                  showDetails(false);
-                  void load();
-                },
+                change,
                 (focus) => (focus ? showDetails(true) : draw()),
               )
             : place && (day || place.state === "off")

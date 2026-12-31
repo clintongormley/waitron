@@ -112,6 +112,7 @@ function menuAppearanceTokens(
   const tint = textColor ?? pageColor;
   return {
     ...palette,
+    "--wt-color-danger": defaults[scheme]["--wt-color-danger"]!,
     "--wt-menu-dish-line": `color-mix(in oklab, var(--wt-color-text) ${scheme === "light" ? 12 : 24}%, var(--wt-color-bg))`,
     ...(tint && { "--wt-color-text-muted": tintedSecondaryText(palette, tint) }),
     "--wt-menu-heading-font": uploadedStack(headingHash, headingFont ?? "system"),

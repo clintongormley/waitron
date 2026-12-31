@@ -290,6 +290,16 @@ it.each(["dark", "light"] as const)(
     press(root, "21:00");
     press(root, "Continue");
     press(root, "Yes");
+    await expect
+      .poll(() => root.querySelector("wt-input")?.shadowRoot?.querySelector("[data-required]"))
+      .toBeTruthy();
+    const star = root.querySelector("wt-input")!.shadowRoot!.querySelector("[data-required]")!;
+    expect(
+      contrastRatio(
+        hex(getComputedStyle(star).color),
+        appearance!.tokens["--wt-color-field-fill"]!,
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
     for (const choice of ["Nuts", "Eggs"]) {
       const pill = [...root.querySelectorAll(".toggle-pill")].find(
         (el) => el.textContent.trim() === choice,
@@ -866,6 +876,10 @@ it("keeps contact details and allergy choices when changing the time", async () 
   expect(root.textContent).toContain("Sat 9 Jan 21:00");
   const input = fill(root);
   press(root, "Yes");
+  press(root, "Book table");
+  expect(root.querySelector(".allergen-grid[aria-invalid=true] button")).toBe(
+    document.activeElement,
+  );
   expect(root.querySelector("footer wt-button[disabled]")).toBeTruthy();
   press(root, "Nuts");
   expect(root.querySelector("footer wt-button:not([disabled])")?.textContent.trim()).toBe(
@@ -894,7 +908,9 @@ it.each([
 
 function fill(root: HTMLElement) {
   const input = (field: string) =>
-    root.querySelector('wt-input[name="' + field + '"]')!.shadowRoot!.querySelector("input")!;
+    root
+      .querySelector('[name="' + field + '"]')!
+      .shadowRoot!.querySelector<HTMLInputElement | HTMLTextAreaElement>("input,textarea")!;
   for (const [field, value] of Object.entries({
     name: "Laura",
     phone: "+34600000002",
@@ -1040,7 +1056,13 @@ it.each([
     Response.json({ error: { code, params: { field: "phone" } } }, { status: 409 }),
   );
   press(root, "Book table");
-  await expect.poll(() => root.textContent).toContain(message);
+  await expect
+    .poll(() =>
+      code === "request.invalid"
+        ? input("phone").getRootNode().textContent
+        : root.querySelector(".form-message")?.textContent,
+    )
+    .toContain(message);
   expect(input("phone").value).toBe("+34600000002");
   expect(root.textContent).toContain("Change");
 });
@@ -1153,4 +1175,84 @@ it("refreshes availability after a time fills up", async () => {
     .poll(() => root.querySelector(".book-times wt-choice-tile")?.getAttribute("label"))
     .toBe("22:00");
   expect(root.textContent).not.toContain("Continue");
+});
+
+it("marks missing answers only on first press and focuses the first invalid contact", async () => {
+  const root = await details();
+  const send = vi.fn();
+  vi.stubGlobal("fetch", send);
+  expect(root.querySelector("footer wt-button:not([disabled])")).toBeTruthy();
+  expect(root.querySelector("[aria-invalid=true]")).toBeNull();
+  press(root, "Book table");
+  expect(document.activeElement).toBe(root.querySelector("[name=name]"));
+  expect(root.querySelector("[aria-labelledby=party-allergies][aria-invalid=true]")).toBeTruthy();
+  for (const field of root.querySelectorAll("wt-input")) {
+    await expect
+      .poll(() => field.shadowRoot!.querySelector("input")?.getAttribute("aria-invalid"))
+      .toBe("true");
+  }
+  const input = fill(root);
+  expect(input("phone").maxLength).toBe(40);
+  expect(input("note").localName).toBe("textarea");
+  press(root, "No");
+  for (const [field, value, message] of [
+    ["phone", "123", "Invalid phone number."],
+    ["email", "ana@", "Invalid email address."],
+  ] as const) {
+    input(field).value = value;
+    input(field).dispatchEvent(new Event("input", { bubbles: true }));
+    await expect.poll(() => input(field).getRootNode().textContent).toContain(message);
+  }
+  expect(send).not.toHaveBeenCalled();
+});
+
+it("keeps the reason for a request beside a refusal", async () => {
+  const root = await details({ asks: "always" });
+  fill(root);
+  press(root, "No");
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ error: { code: "booking.paused" } }, { status: 409 }),
+  );
+  press(root, "Send request");
+  await expect
+    .poll(() => root.querySelector("footer [role=alert]")?.textContent)
+    .toContain("No online bookings today");
+  expect(root.querySelector("footer")?.textContent).toContain("Bookings must be confirmed");
+});
+
+it("restores unsent details and an unfinished allergy answer after changing language", async () => {
+  const root = await details();
+  fill(root);
+  press(root, "Yes");
+  root.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  const next = open({ booking: "sol", front: { ...front, language: "es" } }, (url) =>
+    url.pathname.includes("/place/") ? place : [],
+  );
+  await expect
+    .poll(() => next.querySelector<HTMLInputElement>('[name="name"]')?.value)
+    .toBe("Laura");
+  expect(next.querySelector<HTMLTextAreaElement>('[name="note"]')?.value).toBe("Birthday");
+  expect(next.querySelector(".allergen-grid")).toBeTruthy();
+  expect(next.querySelector(".book-summary")?.textContent).toContain("21:00");
+  expect(next.querySelector("article")?.lang).toBe("es");
+});
+
+it("returns from details to fresh times on browser Back without losing the guest", async () => {
+  const root = await details();
+  fill(root);
+  press(root, "No");
+  expect(history.state?.bookingDetails).toBe(true);
+  history.back();
+  await expect.poll(() => root.textContent).toContain("Continue");
+  press(root, "Continue");
+  expect(root.querySelector<HTMLInputElement>("[name=name]")?.value).toBe("Laura");
+  await expect
+    .poll(() =>
+      root
+        .querySelector("[data-allergy-none]")
+        ?.shadowRoot?.querySelector("button")
+        ?.getAttribute("aria-pressed"),
+    )
+    .toBe("true");
 });
