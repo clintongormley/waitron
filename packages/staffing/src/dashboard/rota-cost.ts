@@ -94,6 +94,7 @@ export class RotaCost extends LitElement {
         ? html`${
             this.cost.totalCents
               ? html`<wt-sum-lines
+                  label=${t("staffing.cost.total")}
                   .lines=${this.cost.lines.map((line) => ({ label: label(line), value: money(line.cents) }))}
                   total-label=${t(this.person ? "staffing.cost.total" : "staffing.cost.sum")}
                   total=${money(this.cost.totalCents)}

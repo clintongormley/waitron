@@ -374,7 +374,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.cost.no_contract": "Sin {name}: no tiene contrato",
   "staffing.cost.contract_ended": "Sin {name}: contrato finalizado",
   "staffing.rota.contract_ended": "Contrato finalizado",
-  "staffing.cost.no_pay": "Sin {name}: sin salario",
+  "staffing.cost.no_pay": "Sin {name}: no tiene salario",
   "staffing.rota.no_pay": "Sin salario",
   "staffing.cost.no_hours": "Sin {name}: no se puede calcular con 0 horas de contrato",
   "staffing.rota.no_hours": "No se puede calcular con 0 horas de contrato",
@@ -1775,6 +1775,7 @@ const ca: Record<keyof typeof en, string> = {
 };
 
 const valencia: Partial<typeof ca> = {
+  "staffing.cost.work": "{time} de faena",
   "staffing.notice.draft_same": "El mateix dia, si es publica hui.",
   "staffing.notice.draft_one": "Amb 1 dia d’antelació, si es publica hui.",
   "staffing.notice.draft_many": "Amb {days} dies d’antelació, si es publica hui.",

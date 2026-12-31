@@ -7,6 +7,10 @@ import { anyoneUnderContract } from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
 
 export const rotaHeadStyles = css`
+  :host > .cost-failed {
+    display: block;
+    margin-block-end: var(--wt-space-3);
+  }
   .head {
     display: flex;
     flex-wrap: wrap;

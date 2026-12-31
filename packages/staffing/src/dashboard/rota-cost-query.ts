@@ -30,8 +30,11 @@ export class RotaCostQuery {
   }
 
   weekFigure(week: RotaWeek, show: Show) {
-    if (this.failed) return html`<span role="status">${t("staffing.cost.failed")}</span>`;
+    if (this.failed)
+      return html`<span class="cost-failed" role="status">${t("staffing.cost.failed")}</span>`;
     if (!this.value) return nothing;
+    const { totalCents, leftOut } = this.value.week;
+    if (!totalCents && !(this.host.narrow && leftOut.length)) return nothing;
     return html`<rota-figure
       ?phone=${this.host.narrow}
       .week=${week}

@@ -1,4 +1,5 @@
 // Rota connects addresses, permissions and navigation to Week, Month and the editors.
+import type { Cost } from "@waitron/workforce";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -6,6 +7,7 @@ import {
   type DashboardRequest,
   type DashboardCalendarPainter,
 } from "@waitron/dashboard-kit";
+import { applyTokens } from "@waitron/ui";
 import { render } from "lit";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import { staffingMonth } from "../testing/staffing-month-fixture.js";
@@ -57,14 +59,18 @@ async function mount(
     if (url.pathname.includes("/staffing/special-days/")) return specialDayStaffing();
     if (url.pathname.endsWith("/staff-roles")) return { staffRoles: [] };
     if (url.pathname.endsWith("/roster/cost")) {
-      const cost = { totalCents: 12345, lines: [{ kind: "holidays", cents: 12345 }], leftOut: [] };
+      const cost: Cost = {
+        totalCents: 12345,
+        lines: [{ kind: "holidays", cents: 12345 }],
+        leftOut: [],
+      };
       const area = url.searchParams.has("area");
-      const total = (totalCents: number) => ({
+      const total = (totalCents: number): Cost => ({
         totalCents,
         lines: [{ kind: "normal", minutes: 120, hourCents: null, cents: totalCents }],
         leftOut: (area ? ["ibra"] : ["ibra", "marc", "joan"]).map((personId) => ({
           personId,
-          reason: "no_contract",
+          reason: "no_contract" as const,
         })),
       });
       return {
@@ -784,6 +790,32 @@ it.each([1280, 390])(
   },
 );
 
+it("keeps the phone exclusion without leaving an empty figure beside Publish", async () => {
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(1280, 800));
+  const { screen, request } = await mount(
+    "/rota/view/week/week/2026-11-30/area/everyone/by/person",
+  );
+  const read = request.getMockImplementation()!;
+  request.mockImplementation(async (url) => {
+    if (!url.includes("/roster/cost?")) return read(url);
+    const excluded: Cost = {
+      totalCents: 0,
+      lines: [],
+      leftOut: [{ personId: "ana", reason: "no_pay" }],
+    };
+    return { week: excluded, days: { "2026-12-01": excluded }, people: { ana: excluded } };
+  });
+  screen.permissions = [...managers, "staff_pay.manage"];
+  const root = () => week(screen)?.shadowRoot;
+  await expect
+    .poll(() => root()?.querySelector("rota-figure")?.shadowRoot?.textContent)
+    .toContain("Without Ana: no pay");
+  await page.viewport(1280, 800);
+  await expect.poll(() => root()?.querySelector("rota-by-person")).toBeTruthy();
+  expect(root()?.querySelector("rota-figure")).toBeNull();
+});
+
 it("keeps shifts and reports a failed cost read without showing zero", async () => {
   const originalViewport = [window.innerWidth, window.innerHeight] as const;
   onTestFinished(() => page.viewport(...originalViewport));
@@ -804,6 +836,17 @@ it("keeps shifts and reports a failed cost read without showing zero", async () 
   await expect.poll(() => root()?.textContent).toContain("Staff cost could not be loaded");
   expect(shift()).toBeTruthy();
   expect(root()?.textContent).not.toContain("€0.00");
+  applyTokens(screen);
+  await page.viewport(390, 844);
+  await expect.poll(() => root()?.querySelector("rota-day")).toBeTruthy();
+  const day = root()!.querySelector("rota-day")!;
+  expect
+    .soft(
+      day.getBoundingClientRect().top - day.previousElementSibling!.getBoundingClientRect().bottom,
+    )
+    .toBeCloseTo(12, 0);
+  await page.viewport(1280, 800);
+  await expect.poll(shift).toBeTruthy();
   const grid = root()!.querySelector("rota-by-person")!.shadowRoot!;
   const menu = grid.querySelector('[data-person="ana"] wt-row-actions')!;
   await userEvent.click(menu.shadowRoot!.querySelector('[part="trigger"]')!);
@@ -811,6 +854,13 @@ it("keeps shifts and reports a failed cost read without showing zero", async () 
   const popup = grid.querySelector("rota-popup")!;
   await expect.poll(() => popup.shown).toBe(true);
   expect(popup.textContent).toContain("Staff cost could not be loaded.");
+  const failure = popup.querySelector('[role="status"]')!;
+  expect
+    .soft(
+      failure.getBoundingClientRect().top -
+        popup.querySelector("rota-cost")!.getBoundingClientRect().bottom,
+    )
+    .toBeCloseTo(12, 0);
   expect(popup.textContent?.replace(/\s+/g, " ")).toContain(
     "Staff cost, whole week · 30 Nov – 6 Dec 2026",
   );

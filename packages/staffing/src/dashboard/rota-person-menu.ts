@@ -49,7 +49,7 @@ export function personPopup(grid: Grid) {
               .person=${person}
               .cost=${grid.canSeePay ? grid.peopleCosts?.[person.personId] : undefined}
             ></rota-cost>
-            ${grid.canSeePay && grid.costFailed ? html`<span role="status">${t("staffing.cost.failed")}</span>` : nothing}`
+            ${grid.canSeePay && grid.costFailed ? html`<span class="cost-failed" role="status">${t("staffing.cost.failed")}</span>` : nothing}`
         : nothing
     }
   </rota-popup>`;

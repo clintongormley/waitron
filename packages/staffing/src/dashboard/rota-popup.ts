@@ -24,6 +24,10 @@ export class RotaPopup extends LitElement {
         padding: var(--wt-space-3);
         ${popupSurfaceStyles}
       }
+      ::slotted(.cost-failed) {
+        display: block;
+        margin-block-start: var(--wt-space-3);
+      }
       ::slotted(.cost-context) {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);

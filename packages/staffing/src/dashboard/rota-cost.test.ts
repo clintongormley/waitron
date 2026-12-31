@@ -54,6 +54,7 @@ it("shows Ana's contracted hours and all six amounts from her weekly cost", asyn
   expect(hours.lines).toEqual([{ label: "Planned / contract", value: "34 h / 30 h" }]);
   const sum = panel.shadowRoot!.querySelectorAll("wt-sum-lines")[1]!;
   await sum.updateComplete;
+  expect(sum.shadowRoot!.querySelector("dl")!.getAttribute("aria-label")).toBe("Staff cost");
   expect(
     Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (node) => node.textContent!.trim()),
   ).toEqual([
