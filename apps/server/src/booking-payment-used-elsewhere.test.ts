@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readBillAdvances } from "./bill-advances.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
@@ -322,6 +323,58 @@ it.each(["cash", "day close"])(
       });
     }
     expect(await filed(now)).toBe("30.00");
+  },
+);
+
+it.each(["kept as a tip", "given back"])(
+  "counts none of a payment spent elsewhere when part of it was %s before the records return",
+  async (how) => {
+    const { now, old, billId, mia } = await paidThere();
+    await answerNotPaid(now, billId);
+    const { ok, onAdvance, settled, listed, nextDayClose } = on(now);
+    ok(await take(now, billId, mia));
+    await cash(now, billId, "5.00");
+    papersGone(now);
+    await onAdvance.reopen(billId);
+    await onAdvance.cancel(billId, "Small plate");
+    await onAdvance.cancel(billId, "Small plate");
+    const bookingPayment = async () => {
+      const { credits } = await inTx(now.venue, (tx) => readBillAdvances(tx, [billId]));
+      const { payments } = await onAdvance.balance(billId);
+      const { left, refundable } = payments.find(({ saleId }) => saleId === mia)!;
+      return { counts: credits.get(billId)!.map(({ gross }) => gross), left, refundable };
+    };
+    if (how === "kept as a tip") {
+      const path = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+      const body = { submissionId: randomUUID(), overpaid: "10.00" };
+      ok(await send(now.venue.app, now.venue.cookie, "POST", path, body));
+    } else {
+      const { payments } = await onAdvance.balance(billId);
+      const paid = payments.find(({ method }) => method === "cash")!;
+      ok(await settled.refund(billId, paid.id, "5.00", { overpaid: true }));
+      ok(await onAdvance.refundAdvance(billId, mia, "5.00"));
+    }
+    const tip = how === "kept as a tip" ? "5.00" : "0.00";
+    expect(await bookingPayment()).toEqual({
+      counts: ["10.00"],
+      left: "10.00",
+      refundable: { applied: "5.00", tip },
+    });
+
+    await returnedTo(now, old);
+    const spent = { counts: ["0.00"], left: "0.00", refundable: { applied: "0.00", tip } };
+    expect(await bookingPayment()).toEqual(spent);
+
+    await newDayCloseJob(now.venue, { at: (await nextDayClose()).at }).pass();
+    expect(await bookingPayment()).toEqual(spent);
+    expect(await listed(billId)).toBe(0);
+    expect(await onAdvance.balance(billId)).toMatchObject({
+      status: "settled",
+      total: "5.00",
+      outstanding: "5.00",
+      overpaid: "0.00",
+    });
+    expect(await filed(now)).toBe("15.00");
   },
 );
 

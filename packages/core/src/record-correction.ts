@@ -232,7 +232,8 @@ export interface RecordCorrectionInput {
  * the number, with the same code when it disagrees with the invoice or the corrections already
  * recorded against it (including a replacement deduction differing from its advance, and, closing a
  * reopened bill, a deduction reversed and not replaced while its advance stands above zero; the day
- * close may take off less, or none, where that brings the reopened bill to exactly 0.00),
+ * close may take off less, or none, where that brings the reopened bill to exactly 0.00; a booking's
+ * payment spent on another bill counts as standing at zero),
  * or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
  * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier

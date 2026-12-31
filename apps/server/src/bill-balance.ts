@@ -573,14 +573,14 @@ export function refundableOf(
   advance: (PaymentMoney & Pick<AdvancePaymentMoney, "toCorrect" | "waitingTip">) | undefined,
 ): { applied: Decimal; tip: Decimal } {
   if (payment.state !== "received") return { applied: ZERO, tip: ZERO };
-  if (advance !== undefined)
-    return {
-      applied: subtractDecimal(
-        advance.netApplied,
-        addDecimal(centsToDecimal(advance.toCorrect), advance.waitingTip ?? ZERO),
-      ),
-      tip: advance.netTip,
-    };
+  if (advance !== undefined) {
+    const applied = subtractDecimal(
+      advance.netApplied,
+      addDecimal(centsToDecimal(advance.toCorrect), advance.waitingTip ?? ZERO),
+    );
+    // Money spent on another bill already counts for nothing in `netApplied`.
+    return { applied: compareDecimal(applied, ZERO) < 0 ? ZERO : applied, tip: advance.netTip };
+  }
   const held = own.filter((refund) => refund.state !== "failed");
   const less = (amount: number, pick: (refund: PaymentRefund) => number) =>
     centsToDecimal(
