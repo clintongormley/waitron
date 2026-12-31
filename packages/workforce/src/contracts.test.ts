@@ -424,6 +424,7 @@ it("keeps custom pay rules until the contract returns to the profile", async () 
   const differences = {
     fullTimeYearMinutes: null,
     holidayDays: 23,
+    publicHolidaysUseLeave: true,
     extraHours: { kind: "time_off", backMinutesPerHour: 90, months: 4 },
     night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 0 },
     holidayExtraBasisPoints: null,

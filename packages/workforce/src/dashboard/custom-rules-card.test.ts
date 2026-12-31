@@ -464,3 +464,39 @@ it("offers notice in whole days and keeps the chosen minimum on this contract", 
   await press("[data-rule-done]");
   expect(root.textContent).toContain("Notice of the rota: At least 5 days");
 });
+
+it("lets one contract count public holidays against leave without changing the profile", async () => {
+  const { press, root, el, save, ready, apply, request } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  change(root.querySelector("[name=rule]")!, "publicHolidaysUseLeave");
+  await el.updateComplete;
+  root
+    .querySelector("wt-switch[name=publicHolidaysUseLeave]")!
+    .shadowRoot!.querySelector("input")!
+    .click();
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Public holidays use up holiday days: Yes");
+  expect(root.textContent).toContain("Floor: No");
+  await save();
+  await ready();
+  await apply();
+  expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
+    revision: 1,
+    contracts: [
+      {
+        ...original,
+        terms: [
+          first,
+          {
+            ...first,
+            id: null,
+            startsOn: "2026-01-10",
+            differences: { ...first.differences, publicHolidaysUseLeave: true },
+          },
+        ],
+      },
+    ],
+  });
+});

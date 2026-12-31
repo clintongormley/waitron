@@ -40,7 +40,12 @@ const mostHours: Partial<Record<NumberKey, number>> = {
 type NumericField = { on: boolean; value: string };
 type CostRules = Pick<
   RuleFigures,
-  "night" | "holidayExtraBasisPoints" | "fullTimeYearMinutes" | "holidayDays" | "extraHours"
+  | "night"
+  | "holidayExtraBasisPoints"
+  | "fullTimeYearMinutes"
+  | "holidayDays"
+  | "publicHolidaysUseLeave"
+  | "extraHours"
 >;
 
 function costRules({
@@ -48,9 +53,17 @@ function costRules({
   holidayExtraBasisPoints,
   fullTimeYearMinutes,
   holidayDays,
+  publicHolidaysUseLeave,
   extraHours,
 }: CostRules): CostRules {
-  return { night, holidayExtraBasisPoints, fullTimeYearMinutes, holidayDays, extraHours };
+  return {
+    night,
+    holidayExtraBasisPoints,
+    fullTimeYearMinutes,
+    holidayDays,
+    publicHolidaysUseLeave,
+    extraHours,
+  };
 }
 
 export type RuleDraft = Record<NumberKey, NumericField> &
@@ -540,6 +553,8 @@ export function splitFields(
 // A change of date carries edits onto the rules already in force there.
 export function carryEdits(base: RuleDraft, edited: RuleDraft, target: RuleDraft) {
   const result = { ...target };
+  if (base.publicHolidaysUseLeave !== edited.publicHolidaysUseLeave)
+    result.publicHolidaysUseLeave = edited.publicHolidaysUseLeave;
   if (base.holidayDays !== edited.holidayDays) {
     result.holidayDays = edited.holidayDays;
     result.daysInput = edited.daysInput;
@@ -708,5 +723,19 @@ export function premiumField(
           ></wt-price-input>`
     }
     ${warning ? html`<span role="status" style="grid-column:1/-1;color:var(--wt-color-warning);font-size:var(--wt-font-size-sm)">${warning.note}</span>` : nothing}
+  </div>`;
+}
+
+export function holidaySwitch(draft: RuleDraft, edit: (next: RuleDraft) => void) {
+  return html`<div class="rule">
+    <wt-switch
+      name="publicHolidaysUseLeave"
+      label=${t("publicHolidaysUseLeave")}
+      .checked=${draft.publicHolidaysUseLeave}
+      @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+        event.stopPropagation();
+        edit({ ...draft, publicHolidaysUseLeave: event.detail.checked });
+      }}
+    ></wt-switch>
   </div>`;
 }

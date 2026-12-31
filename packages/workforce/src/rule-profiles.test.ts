@@ -33,6 +33,7 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     yearToleranceBasisPoints: 99,
     fullTimeYearMinutes: 108000,
     holidayDays: 23,
+    publicHolidaysUseLeave: true,
     extraHours: { ...stored.extraHours, kind: "either" },
     holidayExtraBasisPoints: 0,
   });
@@ -50,6 +51,7 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     split,
     fullTimeYearMinutes: 108000,
     holidayDays: 23,
+    publicHolidaysUseLeave: true,
     extraHours: { ...stored.extraHours, kind: "either" },
     holidayExtraBasisPoints: 0,
   });
@@ -82,6 +84,7 @@ const figures = {
   noticeDays: null,
   fullTimeYearMinutes: null,
   holidayDays: 30,
+  publicHolidaysUseLeave: true,
   extraHours: NEUTRAL_WORK_RULES.profileStart.extraHours,
   night: { startMinute: 1320, endMinute: 360, warn: false, extraBasisPoints: null },
   holidayExtraBasisPoints: null,

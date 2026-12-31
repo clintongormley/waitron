@@ -36,6 +36,7 @@ it("keeps a zero limit distinct from off and sends only the rules on the form", 
     noticeDays: null,
     fullTimeYearMinutes: null,
     holidayDays: 0,
+    publicHolidaysUseLeave: false,
     extraHours: start.extraHours,
     holidayExtraBasisPoints: null,
   });
@@ -229,6 +230,7 @@ it("carries premium and time-off edits onto the night hours and deadline for the
       holidayExtraBasisPoints: 0,
       fullTimeYearMinutes: 107010,
       holidayDays: 23,
+      publicHolidaysUseLeave: true,
       extraHours: { ...start.extraHours, kind: "either", backMinutesPerHour: 90 },
     },
     start,
@@ -249,6 +251,7 @@ it("carries premium and time-off edits onto the night hours and deadline for the
     holidayExtraBasisPoints: 0,
     fullTimeYearMinutes: 107010,
     holidayDays: 23,
+    publicHolidaysUseLeave: true,
     extraHours: { kind: "either", backMinutesPerHour: 90, months: 5 },
   });
 });
