@@ -232,7 +232,9 @@ const quietPanelStyles = css`
     }
 
     .quiet-pay-footer
-      wt-foot-button-bar:has(.pay-links [data-quiet-pay-manual] + .deferred)::part(footer) {
+      wt-foot-button-bar:has(.pay-links [data-quiet-pay-manual] + .deferred):not(
+        :has(.pay-tip-actions)
+      )::part(footer) {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .quiet-pay-footer wt-foot-button-bar > [slot="message"] {
@@ -299,6 +301,10 @@ const quietPanelStyles = css`
       .pay-links:has([data-quiet-pay-manual] + .deferred) {
       display: grid;
       grid-template-columns: 92px 80px;
+    }
+    .quiet-pay-footer wt-foot-button-bar:has(.pay-tip-actions) .pay-links wt-button {
+      --wt-button-padding-inline: 0px;
+      text-wrap: balance;
     }
   }
 

@@ -1,4 +1,5 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
+import { page } from "vitest/browser";
 import { balanceOf } from "../../test/bill-pay-app.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -101,4 +102,31 @@ it("returns to Pay when a fresh balance has no tip left", async () => {
   await el.updateComplete;
   expect(root.querySelector("[data-quiet-pay]")).not.toBeNull();
   expect(tip()).toBeNull();
+});
+
+it("fits Tip and both links in one row on a sideways phone in Basque", async () => {
+  await page.viewport(640, 360);
+  onTestFinished(() => page.viewport(1280, 900));
+  const { el, root } = await pay({
+    takesCash: true,
+    takesManualCard: true,
+    cardReader: "sumup_cloud",
+    deferredOffered: { state: "offered" },
+    balance: balanceOf({
+      total: "1235.00",
+      outstanding: "1235.00",
+      tipAvailable: "110.00",
+      tipToUse: "110.00",
+    }),
+  });
+  setLocale("eu-ES");
+  onTestFinished(() => setLocale("en"));
+  el.requestUpdate();
+  await el.updateComplete;
+  await document.fonts.ready;
+  const buttons = [...root.querySelectorAll<HTMLElement>(".quiet-pay-footer wt-button")];
+  expect(buttons).toHaveLength(5);
+  const boxes = buttons.map((button) => button.getBoundingClientRect());
+  const top = Math.min(...boxes.map((box) => box.top));
+  expect(Math.max(...boxes.map((box) => box.bottom)) - top).toBe(52);
 });
