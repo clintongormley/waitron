@@ -1294,11 +1294,14 @@ switch, or has no sent time. What is still wrong:
   no alert.
 - Two refusals stay, the same on a box that never switched, each met on one of 932 made-up bills: a close with
   `sale.correction_reopening_invalid`, and a discount that no longer holds, `adjustment.no_longer_applies` (run).
-- Giving back 5.00 of a 15.00 payment on account on a printed, unpaid 30.00 bill of this kind is refused, with no money
-  given back and nothing filed (`sale.correction_breakdown_invalid` or `sale.correction_history_unusable`, run): a
-  refund's own close never files the difference, the watcher's choice of 30 December 2026. Closing it first, or printing
-  it again with or without a dish taken off, does not help. Staff reopen the bill, discount it by 20.00, press
-  **Refund €5.00**, take the discount off and print: 30.00 stays filed and Pay asks 20.00 (run).
+- Money given back from a payment on account of a printed, unpaid bill of this kind is filed the same way, but only where
+  it would otherwise be refused (the watcher, 31 December 2026, not an owner decision). 5.00 of 15.00 on a 30.00 bill
+  leaves 30.00 filed, and Pay asks 20.00 (run). What is still wrong with it (all run):
+  - A 10.00 wine the old box took off and nobody here did is filed and charged again by the refund, as **Reopen bill** and
+    **Print** do: Pay asks 25.00 where 15.00 is right. The refund window does not say so; an alert comes afterwards. Taking
+    the wine off here first gives the right amounts.
+  - Once the bill is paid and closed, the refund is refused, from the payment and from the bill's own receipt. A box that
+    never switched gives it back from the bill's receipt.
 - Both boxes took a 20.00 salad off, and a 14.00 set menu was sold here: Pay says 20.00 over where 6.00 is right, until
   the bill is reopened (run).
 - **Print** can ask how to send a corrected receipt and then file nothing, when both boxes took the same
@@ -1338,8 +1341,6 @@ switch, or has no sent time. What is still wrong:
   right: the bill asks for that 5.00 again (run).
 - If both boxes took the 10.00 wine off and this box then made the full invoice, a 4.00 snack leaves 14.00 where 24.00
   is right (run).
-- A printed, unpaid bill sold a snack here before the full invoice came, 3.00 of its deposit then given back: that
-  3.00 waits and Pay is refused until staff reopen and close the bill, at the right 34.00 (run).
 - A booking payment. This box takes a 10.00 one off a 15.00 meal and prints 5.00, or the day close files it. When the
   old box's records say that box gave the 10.00 back, or kept it or part of it as a charge or a tip, this box corrects the
   receipt to 15.00 by itself and Pay asks 15.00; 10.00 when only 5.00 went back (A2652; the watcher, 30 December 2026,

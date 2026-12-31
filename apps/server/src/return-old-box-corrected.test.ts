@@ -649,7 +649,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       expect(await money(spare, billId)).toBe("settled 20.00 23.00 -3.00 5.00");
     });
 
-    it("waits with a deposit's money given back here once the old box had taken a dish off", async () => {
+    it("files its own dishes again when a deposit's money is given back once the old box had taken one off", async () => {
       const { bill, deposit } = await withDeposit("printed, unpaid");
       const spare = await switched(bill, async () => {
         await takeOff(bill.venue, bill.billId);
@@ -658,7 +658,8 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
       ok(await askRefund(spare, deposit, "3.00"));
-      expect(corrections(spare)).toEqual(["old -11.00"]);
+      expect(corrections(spare)).toEqual(["old -11.00", "new -3.00", "new 14.00"]);
+      expect(await money(spare, bill.billId)).toBe("placed 71.50 19.00 52.50 0.00");
     });
 
     it.each(["nothing", "a beer it had sold, and corrected, before the copy"])(

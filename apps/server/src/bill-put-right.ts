@@ -86,13 +86,15 @@ export function anotherBoxFiled(tx: Transaction, billId: string): boolean {
 }
 
 /** What a close of `billId` files, unless filing it is refused: {@link changeSinceLastClose}, or
- * {@link differenceFromFiled} when that is refused ({@link putsRight}) or {@link countsAgain}. */
+ * {@link differenceFromFiled} when that is refused ({@link putsRight}) or, unless `onlyIfRefused`,
+ * {@link countsAgain}. */
 export async function changeToFile(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: SaleOriginConfig,
   billId: string,
   pricing: Pricing,
+  onlyIfRefused = false,
 ): Promise<ReopenedBillChange | BillDifference> {
   const change = await withRecoverableWrite(
     tx,
@@ -102,7 +104,7 @@ export async function changeToFile(
       return null;
     },
   );
-  if (change !== null && !countsAgain(tx, billId, change)) return change;
+  if (change !== null && (onlyIfRefused || !countsAgain(tx, billId, change))) return change;
   return differenceFromFiled(tx, deps, cfg, billId, pricing);
 }
 

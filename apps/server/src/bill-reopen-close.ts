@@ -44,7 +44,6 @@ import {
 } from "./bill-put-right.js";
 import { fileChange, fileWholeCredit } from "./bill-reopen-filing.js";
 import {
-  changeSinceLastClose,
   dishLinesStillCharged,
   productsChargedBeyondHeld,
   readLastClosed,
@@ -119,8 +118,8 @@ export interface SourceClosing {
   unsent?: true;
   /** As `crystalliseBillDiscounts` reads it, for the bill itself; not passed to its source bills. */
   chosenCardAllowed?: true;
-  /** Closes only to correct the bill for a refund: it files {@link changeSinceLastClose} or is
-   * refused, never the {@link differenceFromFiled}. */
+  /** Closes only to correct the bill for a refund: it files the {@link differenceFromFiled} only
+   * when the ordinary change is refused. */
   forRefund?: true;
 }
 
@@ -187,14 +186,13 @@ export async function closeReopenedBill(
     );
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const hasDish = await holdsADish(tx, billId);
-  const changeNow = sources.forRefund ? changeSinceLastClose : changeToFile;
   const pricing = {
     asked: sources.asked,
     chosenCardAllowed: sources.chosenCardAllowed,
     closing: { reopenedAt: reopening.reopenedAt },
   };
   let change: ReopenedBillChange | BillDifference | null = hasDish
-    ? await changeNow(tx, deps, cfg, billId, pricing)
+    ? await changeToFile(tx, deps, cfg, billId, pricing, sources.forRefund)
     : null;
   const customer = (await readWaitingCustomers(tx, [billId])).get(billId);
   const changed = change === null || change.changed || customer !== undefined;
@@ -216,7 +214,7 @@ export async function closeReopenedBill(
     tx,
     () => file(change),
     async (error) => {
-      if (sources.forRefund || !putsRight(tx, billId, error)) throw error;
+      if (!putsRight(tx, billId, error)) throw error;
       change = await differenceFromFiled(tx, deps, cfg, billId, hasDish ? pricing : null);
       return file(change);
     },

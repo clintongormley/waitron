@@ -516,3 +516,38 @@ it("files a snack once when money of the deposit is given back after the old box
   expect(byRate(box, billId)).toEqual({ "10.00": 3400 });
   expect(await money(box, billId)).toBe("placed 34.00, 27.00 owed, 0.00 over");
 });
+
+it.each([
+  ["eaten in", "seated", { "10.00": 3000 }],
+  ["taken away", "seatedTakeaway", { "10.00": 2000, "21.00": 1000 }],
+] as const)(
+  "gives back once 5.00 of a payment on account on a printed bill both boxes corrected, %s",
+  async (_, seat, rates) => {
+    const old = await provisionOldBox(main.db);
+    const billId = await on(old).advances[seat]("Salad bowl", "Wine", "Small plate");
+    await on(old).advances.advance(billId, "15.00");
+    await on(old).onAdvance.print(billId);
+    const box = await takeOverOnCopy(old);
+    await answerNotPaid(box, billId);
+    await steps(reopen, takeOff("Wine"), print)(old, billId);
+    await returnedTo(box, old);
+    await steps(reopen, takeOff("Small plate"), print)(box, billId);
+    expect(await money(box, billId)).toBe("placed 30.00, 15.00 owed, 0.00 over");
+    const before = filedHere(box);
+    const { db } = box.venue;
+    const drawers = () => db.all(sql`select id from print_jobs where kind = 'drawer'`).length;
+    const opened = drawers();
+    const paid = await depositOf(box, billId);
+    const body = await on(box).advances.pressBody(paid, "5.00");
+    for (const time of ["first", "again"]) {
+      on(box).ok(await on(box).advances.press(paid, body));
+      expect(filedHere(box), time).toEqual([...before, -500, 500]);
+      expect(await money(box, billId)).toBe("placed 30.00, 20.00 owed, 0.00 over");
+      expect(await on(box).advances.refundsOf(paid)).toEqual([
+        { appliedAmount: 500, state: "completed" },
+      ]);
+      expect(drawers()).toBe(opened + 1);
+    }
+    await standsFiled(box, billId, rates);
+  },
+);
