@@ -55,7 +55,7 @@ export class ContentAcceptDialog extends LitElement {
     ];
     return html`<wt-modal
       open
-      size="standard"
+      size="compact"
       .opener=${this.opener}
       .dismissible=${!this.busy}
       heading=${t("suggestions.accept_question")}
@@ -106,6 +106,7 @@ export class ContentAcceptDialog extends LitElement {
           >${t("action.cancel")}</wt-button
         >
         <wt-button
+          variant="primary"
           ?disabled=${this.busy || !selected.length}
           @click=${() => this.dispatchEvent(new CustomEvent("accept-names", { detail: selected }))}
           >${t("suggestions.accept")}</wt-button

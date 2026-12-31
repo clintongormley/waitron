@@ -45,6 +45,8 @@ async function show(props: Partial<ContentAcceptDialog> = {}) {
 
 it("offers blank names by language without switches when no saved names would change", async () => {
   const { root, modal, accept, sent } = await show({ replacements: [], corrections: [] });
+  expect.soft(accept.variant).toBe("primary");
+  expect(modal.size).toBe("compact");
   expect(modal.heading).toBe("Accept suggestions?");
   expect([...root.querySelectorAll("li")].map((row) => row.textContent?.trim())).toEqual([
     "French: 2 names",

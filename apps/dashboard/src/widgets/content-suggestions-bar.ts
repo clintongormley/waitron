@@ -207,6 +207,7 @@ export class ContentSuggestionsBar extends LitElement {
               <wt-button
                 slot="secondary"
                 data-test="review-suggestions"
+                variant="primary"
                 ?disabled=${this.reviewDisabled}
                 @click=${() => this.dispatchEvent(new CustomEvent("review-suggestions", { bubbles: true, composed: true }))}
                 >${t("suggestions.review_suggestions")}</wt-button

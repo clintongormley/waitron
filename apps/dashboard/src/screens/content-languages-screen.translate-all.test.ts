@@ -474,6 +474,9 @@ describe("Translate all on the Translations page", () => {
     await vi.waitFor(() => expect(strip()).not.toBeNull());
     expect(strip()!.textContent).toContain("3 items to review");
     const accept = strip()!.querySelector<HTMLElement>("[data-test=accept-all]")!;
+    expect(strip()!.querySelector("[data-test=review-suggestions]")?.getAttribute("variant")).toBe(
+      "primary",
+    );
     expect(accept.textContent?.trim()).toBe("Accept all");
     expect(strip()!.querySelector("[data-test=review-suggestions]")?.textContent?.trim()).toBe(
       "Review",
