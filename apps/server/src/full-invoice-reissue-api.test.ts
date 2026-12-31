@@ -1954,38 +1954,28 @@ describe("Make it a full invoice on a corrected receipt", () => {
     return { ...bill, correctedId: await corrected(bill, [["Toast", "4.00"]]) };
   }
 
-  /** Every document the receipt led to, in the order filed, as the agency has it. */
+  /** Every document filed since the receipt, in order. */
   function filed(saleId: string) {
     return venue.db
       .all<{ id: string }>(
-        sql`with recursive led(id) as (select ${saleId}
-            union select s.id from sales s join led on led.id in (s.corrects_sale_id, s.credits_sale_id)
-            union select r.invoice_sale_id from sale_reissues r join led on r.original_sale_id = led.id)
-          select s.id from sales s join led using (id) order by s.rowid`,
+        sql`select id from sales
+            where rowid >= (select rowid from sales where id = ${saleId}) order by rowid`,
       )
       .map(({ id }) => filedInvoiceOf(venue.db, id));
   }
 
-  /** What the agency holds: every total, less what each substitution says it replaces. */
-  const held = (saleId: string) =>
-    filed(saleId)
-      .flatMap(({ total, rectifiedAmount: was }) => [
-        Number(total),
-        ...(was ? [-Number(was.base), -Number(was.vat)] : []),
-      ])
-      .reduce((sum, amount) => sum + amount, 0)
-      .toFixed(2);
-
+  /** Each one's kind, total and VAT lines, then what a substitution says it replaces. */
   const amounts = (saleId: string) =>
-    filed(saleId).map(({ kind, total, breakdown }) => [
+    filed(saleId).map(({ kind, total, breakdown, rectifiedAmount: was }) => [
       kind,
       total,
       ...breakdown.map(({ rate, base, vat }) => [rate, base, vat]),
+      ...(was ? [["replaces", was.base, was.vat]] : []),
     ]);
 
   const EIGHT_FILED = [
     ["F2", "12.00", ["10.00", "10.91", "1.09"]],
-    ["R5", "8.00", ["10.00", "7.27", "0.73"]],
+    ["R5", "8.00", ["10.00", "7.27", "0.73"], ["replaces", "10.91", "1.09"]],
     ["F2", "-8.00", ["10.00", "-7.27", "-0.73"]],
     ["F1", "8.00", ["10.00", "7.27", "0.73"]],
   ];
@@ -2016,7 +2006,6 @@ describe("Make it a full invoice on a corrected receipt", () => {
     });
     expect(await paperOf(creditSaleId!)).toMatchObject({ total: "-8.00", credits: first });
     expect(amounts(saleId)).toEqual(EIGHT_FILED);
-    expect(held(saleId)).toBe("8.00");
   });
 
   it.each(["older", "newer"])(
@@ -2032,7 +2021,6 @@ describe("Make it a full invoice on a corrected receipt", () => {
       expect(made.status, JSON.stringify(made.json)).toBe(200);
       const { invoiceSaleId } = made.json as Record<string, string>;
       expect(amounts(bill.saleId).slice(-2)).toEqual(EIGHT_FILED.slice(-2));
-      expect(held(bill.saleId)).toBe("8.00");
       const before = written();
       for (const again of [asked, other])
         expect(await write(again, request({ medium: "receipt" }))).toMatchObject({
@@ -2045,6 +2033,18 @@ describe("Make it a full invoice on a corrected receipt", () => {
       expect(written()).toEqual(before);
     },
   );
+
+  it("gives what stands now for a receipt the agency refused, asked from its replacement or correction", async () => {
+    const bill = await paid(["Stew", "Toast"], "12.00");
+    const replacement = await replacementOf(bill.saleId);
+    expect(await preview(replacement)).toMatchObject({ status: 200, json: { total: "12.00" } });
+    const correctedId = await corrected(bill, [["Toast", "4.00"]]);
+
+    const made = await write(correctedId, request({ medium: "receipt" }));
+
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    expect(amounts(bill.saleId).slice(-2)).toEqual(EIGHT_FILED.slice(-2));
+  });
 
   it("waits while the bill is reopened again, can be taken back, and files at the close", async () => {
     const { saleId, billId, correctedId } = await correctedToEight();
@@ -2067,7 +2067,6 @@ describe("Make it a full invoice on a corrected receipt", () => {
     });
 
     expect(amounts(saleId)).toEqual(EIGHT_FILED);
-    expect(held(saleId)).toBe("8.00");
   });
 
   it.each<[reason: string, make: () => Promise<SaleId>]>([
@@ -2116,10 +2115,15 @@ describe("Make it a full invoice on a corrected receipt", () => {
     expect(made.status, JSON.stringify(made.json)).toBe(200);
     expect(amounts(bill.saleId)).toEqual([
       ["F2", "18.05", ["10.00", "10.91", "1.09"], ["21.00", "5.00", "1.05"]],
-      ["R5", "14.05", ["10.00", "7.27", "0.73"], ["21.00", "5.00", "1.05"]],
+      [
+        "R5",
+        "14.05",
+        ["10.00", "7.27", "0.73"],
+        ["21.00", "5.00", "1.05"],
+        ["replaces", "15.91", "2.14"],
+      ],
       ["F2", "-14.05", ["10.00", "-7.27", "-0.73"], ["21.00", "-5.00", "-1.05"]],
       ["F1", "14.05", ["10.00", "7.27", "0.73"], ["21.00", "5.00", "1.05"]],
     ]);
-    expect(held(bill.saleId)).toBe("14.05");
   });
 });

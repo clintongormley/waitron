@@ -43,17 +43,14 @@ export interface FullInvoiceReissueAnswer {
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 
-/** The receipt a corrected receipt corrects, however often it was corrected; any other sale is its
- * own. */
-function receiptBehind(tx: Transaction, saleId: SaleId): SaleId {
-  const [first] = tx.all<{ id: string }>(sql`with recursive behind(id) as (
-      select ${saleId}
-      union
-      select s.corrects_sale_id from behind b join sales s on s.id = b.id
-        where s.corrects_sale_id is not null and s.replaces_original = 0
-    ) select b.id from behind b join sales s on s.id = b.id
-      where s.corrects_sale_id is null or s.replaces_original = 1`);
-  return first === undefined ? saleId : brandSaleId(first.id);
+/** The sale a correction corrects; any other sale, a replacement included, is its own. One step is
+ * enough: the database refuses a correction of a correction. */
+function correctedSale(tx: Transaction, saleId: SaleId): SaleId {
+  const [row] = tx.all<{ id: string }>(
+    sql`select corrects_sale_id as id from sales
+        where id = ${saleId} and corrects_sale_id is not null and replaces_original = 0`,
+  );
+  return row === undefined ? saleId : brandSaleId(row.id);
 }
 
 /** Make it a full invoice: its preview, which files nothing, and its write, which with no recipient
@@ -71,9 +68,10 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
   );
 
   /** The clock first, so a box waiting for its time reads no sale; then the session, read again
-   * inside this transaction; then the receipt's orders, which it answers; then, writing nothing,
-   * what would stop a reopened bill closing ({@link refuseClosingFirst}). The receipt itself, `id`,
-   * is judged after: the close that a waiting customer is tried on can change what it stands at. */
+   * inside this transaction; then the receipt's orders; then, writing nothing, what would stop a
+   * reopened bill closing ({@link refuseClosingFirst}). Answers those orders and `id`, the sale to
+   * act on, looked up only once the zones are checked. The caller judges that sale: the close that a
+   * waiting customer is tried on can change what it stands at. */
   async function admit(tx: Transaction, session: Session, asked: SaleId) {
     await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
     const current = await recheckFireSession(tx, session);
@@ -85,7 +83,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       workingOrderIds.map((orderId) => ({ orderId })),
     );
     await refuseClosingFirst(tx, workingOrderIds, session.personId);
-    return { id: receiptBehind(tx, asked), workingOrderIds };
+    return { id: correctedSale(tx, asked), workingOrderIds };
   }
 
   app.post("/api/transactions/:saleId/full-invoice/preview", (c) =>
