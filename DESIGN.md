@@ -816,6 +816,7 @@ frost fades in with it:
 - A centred window only fades in.
 - A step opened from a menu takes the menu's place without moving, and so does the menu on the way
   back. The table's menu does the same when it opens from the bill's menu: one frost throughout.
+- A sent dish's sheet that takes the place of an open one when the orders are read again does not move.
 
 A till sheet leaves the way it came, over the same 150ms, slow then faster (`ease-in`), and the frost
 fades out with it:

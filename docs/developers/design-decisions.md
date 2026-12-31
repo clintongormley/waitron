@@ -24,6 +24,7 @@ owner's words and the pull request beside the pointer, so the entry stands witho
 
 - (owner, 12 Dec 2026, "Keep it (Recommended)", A1975).
 - A sheet leaving (A1975, #5935): a dialog's own buttons close it at once, and a menu closed by a tap on the bottom bar slides, owner, 13 Dec 2026 15:15, "agreed" and "i think that should slide too" (`20261213-1508-b-a1975-sheet-close.md`); Escape, owner, 13 Dec 2026 22:31, "i think ESC should make it fade as well. not disappear immediately." (lane B's questions).
+- A sent dish's sheet that takes the place of an open one does not move (A2727, #8127): lane P's read, 31 Dec 2026; not an owner decision.
 
 ## Month title
 
@@ -685,6 +686,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 - Hours, Withdraw change (A2700, #8004). Not owner decisions, from the watcher: the button in the waiting box, also for a change that answers the employee, 30 Dec 2026 23:25; departments stay as saved, 30 Dec 2026 23:43; the lines in History and on the employee's day, 31 Dec 2026 00:24. The button's words, look and spacing: lane P.
 - Planned vs actual became part of Hours (A2677 part 6, #8001) with the owner's approval of the A2677 drawing, 30 Dec 2026. Its table of daily rows with no Total (4 Dec 2026) no longer applies. Sending somebody who may not see Hours to their first page without a message follows the other retired addresses; not an owner decision.
 - The Rota, the order inside a staff role (A2692 part 6a, #8003): frames `16d`, `16e` and `17` and the contracts and rota rules spec, approved by the owner on 30 Dec 2026. The frames do not draw Not in a slot, a "not needed" shift, or a role planned only on a closed day; those keep what the Rota already did.
+- A closed bill's money, the name of a booking's payment (A2727, #8127): the watcher, 31 Dec 2026 14:47, "use the words the till uses". "Other" when the box has no record of the place: lane P's read. Not owner decisions.
 
 ## Guest, box and form pages
 
