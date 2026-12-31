@@ -922,6 +922,64 @@ it("keeps as a tip only what a booking's payment does not hold", async () => {
   await expect.poll(() => keepOrderOverpayment.mock.calls).toEqual([kept]);
 });
 
+it.each(["kept", "refused", "reopened", "closed"])(
+  "leaves only Check again when Keep as tip gets no answer, then %s",
+  async (then) => {
+    const { root, el, balance } = await openCardRefund();
+    const kept = { ...balance, overpaid: "0.00", tips: "5.00" };
+    const keepOrderOverpayment = vi.fn(async () => kept);
+    let lose!: (error: unknown) => void;
+    keepOrderOverpayment.mockReturnValueOnce(new Promise((_, reject) => (lose = reject)));
+    Object.assign(el.api, { keepOrderOverpayment });
+    root.querySelector<HTMLElement>("wt-dialog:not(.details) [slot=cancel]")!.click();
+    await expect.poll(() => root.querySelector("[data-send-card]")).toBeNull();
+    const read = vi.spyOn(el.api, "getOrderMoney");
+    root.querySelector<HTMLElement>("[data-keep-tip]")!.click();
+    const actions = () => root.querySelector("wt-form-actions")!;
+    await expect.poll(() => keepOrderOverpayment.mock.calls.length).toBe(1);
+    await el.updateComplete;
+    expect(root.querySelector("[data-keep-tip]")).toBeTruthy();
+    expect(actions().textContent).not.toContain("Check again");
+    if (then === "closed") {
+      el.orderId = null;
+      await el.updateComplete;
+    }
+    lose({ code: "connection.timed_out" });
+    if (then === "closed") {
+      await new Promise((done) => setTimeout(done));
+      el.orderId = "bill-1";
+    }
+    await expect.poll(() => actions().error).toBe("The box did not answer.");
+    await expect.poll(() => read.mock.calls.length).toBeGreaterThan(0);
+    await el.updateComplete;
+    expect(actions().error).toBe("The box did not answer.");
+    expect(root.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
+    const check = root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!;
+    expect(check.textContent?.trim()).toBe("Check again");
+    const sent = ["bill-1", expect.any(String), "5.00"];
+    expect(keepOrderOverpayment.mock.calls).toEqual([sent]);
+    if (then === "reopened") {
+      const order = await el.api.getOrder("bill-1");
+      vi.spyOn(el.api, "getOrder").mockResolvedValue({
+        ...order,
+        row: { ...order.row, status: "open", saleId: "sale-1" },
+      });
+      el.api.liveData.invalidate([{ type: "working_orders" }]);
+      await expect.poll(() => root.querySelector("[data-refund-card]")).toBeTruthy();
+      expect(actions().textContent).not.toContain("Check again");
+      return;
+    }
+    if (then === "refused")
+      keepOrderOverpayment.mockRejectedValueOnce({ code: "bill.overpaid_changed" });
+    check.click();
+    await expect.poll(() => keepOrderOverpayment.mock.calls.length).toBe(2);
+    expect(keepOrderOverpayment.mock.calls[1]).toEqual(keepOrderOverpayment.mock.calls[0]);
+    await expect.poll(() => actions().textContent).not.toContain("Check again");
+    if (then === "refused") expect(actions().error).toContain("has changed");
+    else expect(actions().error).toBe("");
+  },
+);
+
 it.each(["", "TX1"])("repeats only the request sent with the note %j", async (note) => {
   const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
   const sent = refundOrderOverpayment.mock.calls as unknown as { outsideNote?: string }[][];

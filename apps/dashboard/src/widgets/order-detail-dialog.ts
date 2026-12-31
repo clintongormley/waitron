@@ -284,7 +284,6 @@ export class OrderDetailDialog extends LitElement {
         const result = await this.api.refundOrderOverpayment(id, paymentId, refund);
         if (refund.drawer && result.refund.state === "completed")
           rememberRefundDrawer(refund.drawer);
-        this.#unanswered.delete(id);
         if (this.orderId === id) {
           this.#closeCard();
           this.balance = orderMoney.updatedBalance(this.balance, result.balance);
@@ -304,21 +303,23 @@ export class OrderDetailDialog extends LitElement {
           "tip" in request
             ? await this.api.useTip(id, request.tip)
             : await this.api.keepOrderOverpayment(id, request.submissionId, request.overpaid);
-        this.#unanswered.delete(id);
         if (this.orderId === id) {
           this.#closeTip();
           this.balance = orderMoney.updatedBalance(this.balance, result);
         }
       }
+      this.#unanswered.delete(request.id);
       this.api.liveData.invalidate([
         { type: "submissionId" in request || "tip" in request ? "bill_kept_tips" : "refunds" },
       ]);
     } catch (error) {
-      if (this.orderId !== request.id) return;
       const reason = codeOf(error);
       const code = reason === "bill.changed" ? "bill.overpaid_changed" : reason;
+      const noAnswer = code.startsWith("connection.") || code === "server.internal";
+      if (noAnswer && "submissionId" in request) this.#unanswered.set(request.id, request);
+      if (this.orderId !== request.id) return;
       if (code === "bill.refund_confirmed" || code === "bill.refund_not_sent") {
-        if ("refund" in request) this.#unanswered.delete(request.id);
+        this.#unanswered.delete(request.id);
         if (code === "bill.refund_confirmed" || orderMoney.stale(request, this.balance)) {
           this.#balanceChanged("refund" in request);
           this.api.liveData.invalidate([{ type: "refunds" }]);
@@ -336,7 +337,6 @@ export class OrderDetailDialog extends LitElement {
           undefined,
           "target" in request && request.target.kind === "keptTip",
         );
-      const noAnswer = code.startsWith("connection.") || code === "server.internal";
       if ("tip" in request) {
         if (orderMoney.tipRecorded(request, this.balance)) return this.#closeTip();
         if (noAnswer) {
@@ -354,7 +354,7 @@ export class OrderDetailDialog extends LitElement {
         if (orderMoney.pendingRefund(this.balance)) this.#unanswered.delete(request.id);
         return;
       }
-      if ("refund" in request) this.#unanswered.delete(request.id);
+      if (!noAnswer) this.#unanswered.delete(request.id);
       if (code === "drawer.assignment_changed" && this.card) {
         this.#submissionId = undefined;
         this.card = { ...this.card, drawer: "", unavailable: true };

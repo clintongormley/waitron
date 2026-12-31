@@ -48,7 +48,7 @@ export type Settlement = { id: string } & (
     }
 );
 
-export type Retry = Extract<Settlement, { paymentId: string } | { tip: ui.TipUseRequest }>;
+export type Retry = Exclude<Settlement, { refundId: string }>;
 
 export function updatedBalance(previous: OrderMoney | null, result: OrderMoney) {
   return { timeZone: previous?.timeZone, drawers: previous?.drawers, ...result };
@@ -73,7 +73,7 @@ export function keepRequest(id: string, balance: OrderMoney): Settlement {
 }
 
 export function answered(request: Retry, balance: OrderMoney, reopened: boolean) {
-  if (reopened && ("tip" in request || request.target.kind === "keptTip")) return true;
+  if (reopened && !("target" in request && request.target.kind === "overpaid")) return true;
   return "tip" in request
     ? tipRecorded(request, balance)
     : !!pendingRefund(balance) || stale(request, balance);
