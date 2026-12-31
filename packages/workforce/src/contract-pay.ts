@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { eq, inArray, isNotNull, and } from "drizzle-orm";
 import { readSettings, type Database, type Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { AppError, MAX_MONEY_INTEGER_DIGITS, MONEY_SCALE } from "@waitron/shared";
 import { readCountryWork, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { employments } from "./schema/employments.js";
 import { employmentTerms as terms } from "./schema/work-rules.js";
@@ -65,7 +65,8 @@ function invalid(): never {
   throw new AppError("contract.invalid", { field: "pay" });
 }
 
-const whole = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number =>
+const maxCents = 10 ** (MAX_MONEY_INTEGER_DIGITS + MONEY_SCALE) - 1;
+const whole = (value: unknown, min: number, max = maxCents): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 
 export function parsePay(value: unknown): PayTerms | null {
