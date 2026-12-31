@@ -92,6 +92,12 @@ function draftFor(contracts: ContractDraft[], index: number, today: string): Dra
 function dates(start: string, end: string | null) {
   return end ? formatDateRange(start, end, currentLocale()) : changeLabel(start);
 }
+function overlappingContract(rows: ContractDraft[], index: number, starts: string, ends?: string) {
+  return rows.find(
+    (item, i) =>
+      i !== index && (!ends || ends >= item.startDate) && (!item.endDate || item.endDate >= starts),
+  );
+}
 function overlapMessage(startDate: string, endDate: string | null) {
   return t("overlap").replace(
     "{dates}",
@@ -373,9 +379,10 @@ export class ContractWindow extends LitElement {
       const code = codeOf(error);
       if (code === "contract.changed") this.conflict = true;
       else if (code === "contract.overlaps") {
-        const { startDate, endDate } = (
-          error as { params: { startDate: string; endDate: string | null } }
-        ).params;
+        const { index, starts, ends } = this.draft;
+        const { startDate, endDate } =
+          (contracts && overlappingContract(contracts, index, starts, ends)) ??
+          (error as { params: { startDate: string; endDate: string | null } }).params;
         this.overlapField = startDate > this.draft.starts ? "ends" : "starts";
         this.overlap = overlapMessage(startDate, endDate);
         this.busy = undefined;
@@ -411,7 +418,7 @@ export class ContractWindow extends LitElement {
       const start = NEUTRAL_WORK_RULES.profileStart;
       parts.push(
         shared("splitTitle") +
-          " " +
+          ": " +
           splitSummary(ruleDraft({ ...start, split: row.differences.split }, start)),
       );
     }
@@ -433,12 +440,7 @@ export class ContractWindow extends LitElement {
     };
     if (starts && !errors.ends) {
       const rows = this.active ? this.contracts() : this.draft.contracts;
-      const other = rows.find(
-        (item, i) =>
-          i !== this.correcting!.index &&
-          (!ends || ends >= item.startDate) &&
-          (!item.endDate || item.endDate >= starts),
-      );
+      const other = overlappingContract(rows, this.correcting!.index, starts, ends);
       if (other)
         errors[other.startDate > starts ? "ends" : "starts"] = overlapMessage(
           other.startDate,

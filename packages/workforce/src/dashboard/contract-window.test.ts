@@ -218,6 +218,7 @@ it("uses the standard contract window and shows split shift differences for the 
   await save();
   await ready();
   expect(root.textContent).toMatch(/Split shifts.*Not allowed/);
+  expect(root.textContent).toContain("Split shifts: Not allowed");
   expect(root.querySelector("wt-modal")!.size).toBe("standard");
 });
 it("shows None as the selected profile on an empty contract", async () => {
@@ -634,4 +635,23 @@ it("aligns change dates with the contract card heading and uses its type size an
   expect(getComputedStyle(label).fontSize).toBe(getComputedStyle(title).fontSize);
   expect(getComputedStyle(label).fontWeight).toBe(getComputedStyle(title).fontWeight);
   expect(label.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left, 0);
+});
+
+it("names the other contract when both dates changed and the server reports this one", async () => {
+  const { root, press, type, ready, request, save } = await show([
+    { ...original, endDate: "2026-01-31" },
+    { ...future, endDate: null },
+  ]);
+  await press("wt-menu-row");
+  await ready();
+  await type("starts", "2026-02-08");
+  await press("[data-done]");
+  await type("ends", "2026-02-08");
+  request.mockRejectedValueOnce({
+    code: "contract.overlaps",
+    params: { startDate: original.startDate, endDate: "2026-02-08" },
+  });
+  await save();
+  expect(root.querySelector("wt-input")!.error).toBe("");
+  expect(root.querySelectorAll("wt-input")[1]!.error).toMatch(/from 8\sFeb\s2026/);
 });
