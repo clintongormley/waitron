@@ -18,7 +18,9 @@ it.each<[Opens, string]>([
   ],
 ])("previews %j before the venue changes business day", (opens, expected) => {
   setLocale("en");
-  expect(openingPreview(opens, new Date("2027-01-10T01:00Z"), clock)).toBe(expected);
+  expect(
+    openingPreview(opens, new Date("2027-01-10T01:00Z"), clock).replaceAll("\u00a0", " "),
+  ).toBe(expected);
 });
 
 it("changes the booking window and drops the preview while a required field is empty", async () => {
@@ -40,11 +42,11 @@ it("changes the booking window and drops the preview while a required field is e
     await mode.updateComplete;
     mode.shadowRoot!.querySelectorAll("button")[1]!.click();
     expect(host.querySelector("wt-combobox")!.value).toBe("1");
-    expect(host.textContent).toContain("The week of Mon 1 Feb");
+    expect(host.textContent?.replaceAll("\u00a0", " ")).toContain("The week of Mon 1 Feb");
     change("weekday", "0");
     change("at", "11:30");
     expect(card.summary).toBe("Every week: 4 weeks, on Sun at 11:30");
-    expect(host.textContent).toContain("11:30");
+    expect(host.textContent?.replaceAll("\u00a0", " ")).toContain("11:30");
     change("kind", "monthly");
     change("day", "31");
     const months = host.querySelectorAll("wt-segmented-control")[1]!;
@@ -57,7 +59,9 @@ it("changes the booking window and drops the preview while a required field is e
     ]);
     buttons[1]!.click();
     expect(card.summary).toBe("Every month: 2 months, on day 31 at 10:00");
-    expect(host.textContent).toContain("All of March opens on Sun 31 Jan 2027 at 10:00.");
+    expect(host.textContent?.replaceAll("\u00a0", " ")).toContain(
+      "All of March opens on Sun 31 Jan 2027 at 10:00.",
+    );
     const day = host.querySelector("wt-number-stepper")!;
     await day.updateComplete;
     const input = day.shadowRoot!.querySelector("input")!;

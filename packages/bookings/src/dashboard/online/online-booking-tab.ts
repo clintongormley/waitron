@@ -10,7 +10,14 @@ import {
   isUnreachableReadError,
   type DashboardRequest,
 } from "@waitron/dashboard-kit";
-import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
+import {
+  FormFeedback,
+  submitOnEnter,
+  baseStyles,
+  draftScopeFor,
+  saveActionState,
+  type DraftScope,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -44,6 +51,7 @@ export class OnlineBookingTab extends LitElement {
     profileListStyles,
     css`
       :host {
+        max-inline-size: var(--wt-form-max-width);
         display: grid;
         gap: var(--wt-space-4);
       }
@@ -56,6 +64,9 @@ export class OnlineBookingTab extends LitElement {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       @media (min-width: 720px) {
+        wt-disclosure > wt-number-stepper {
+          width: calc((100% - var(--wt-space-3)) / 2);
+        }
         .limits {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
@@ -103,6 +114,8 @@ export class OnlineBookingTab extends LitElement {
   private profiles!: Profiles["profiles"];
   private view!: View;
   private generation = 0;
+  private readonly feedback = new FormFeedback(this);
+  @state() private checkedPhone = false;
   private get base() {
     return "/management-api/bookings/departments/" + encodeURIComponent(this.departmentId);
   }
@@ -190,6 +203,7 @@ export class OnlineBookingTab extends LitElement {
         const ready = await this.ensurePhone(this.phone?.trim());
         if (scope !== this.scope) return;
         if (!ready) {
+          this.checkedPhone = false;
           this.phone = "";
           return;
         }
@@ -200,14 +214,49 @@ export class OnlineBookingTab extends LitElement {
         expectedRevision: this.view.revision,
       });
       if (scope !== this.scope) return;
+      this.feedback.reset();
       this.view = saved;
       this.draft = { doc: saved.doc, opening: {}, limits: {} };
       scope.commit(this.draft);
     } catch (error) {
-      if (scope === this.scope) this.error = codeMessage(codeOf(error));
+      if (scope !== this.scope) return;
+      if (codeOf(error) === "settings.out_of_date") {
+        try {
+          const fresh = await this.request<View>(this.base + "/settings", "GET");
+          if (scope !== this.scope) return;
+          const previous = this.view.doc;
+          const merged = { ...fresh.doc };
+          for (const key of [
+            "enabled",
+            "opens",
+            "lastBookingMinutes",
+            "lastChangeMinutes",
+            "lateMinutes",
+          ] as const) {
+            if (JSON.stringify(previous[key]) !== JSON.stringify(doc[key]))
+              Object.assign(merged, { [key]: doc[key] });
+          }
+          if (previous.message[this.language] !== doc.message[this.language])
+            merged.message = this.message(fresh.doc.message, doc.message[this.language] ?? "");
+          this.view = fresh;
+          this.draft = { doc: merged, opening: {}, limits: {} };
+          scope.commit({ doc: fresh.doc, opening: {}, limits: {} });
+          scope.changed();
+        } catch (failure) {
+          if (scope === this.scope) this.error = codeMessage(codeOf(failure));
+          return;
+        }
+      }
+      this.error = codeMessage(codeOf(error));
     } finally {
       this.saving = false;
     }
+  }
+  private message(original: Record<string, string>, value: string) {
+    const message = { ...original };
+    if (value) message[this.language] = value;
+    else delete message[this.language];
+    return message;
   }
   private phonePrompt() {
     if (this.phone === undefined) return nothing;
@@ -224,7 +273,8 @@ export class OnlineBookingTab extends LitElement {
         type="tel"
         label=${t("booking.contact_phone")}
         .value=${this.phone}
-        .error=${error}
+        .error=${this.checkedPhone ? error : ""}
+        @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("wt-modal[open] wt-button:not([slot])"))}
         ?disabled=${this.saving}
         @wt-change=${(e: CustomEvent<{ value: string }>) => {
           this.phone = e.detail.value;
@@ -236,9 +286,12 @@ export class OnlineBookingTab extends LitElement {
           >${t("action.cancel")}</wt-button
         >
         <wt-button
-          ?disabled=${!value || !!error || this.saving}
+          ?disabled=${!value || this.saving}
           ?loading=${this.saving}
-          @click=${() => void this.save()}
+          @click=${() => {
+            this.checkedPhone = true;
+            if (!error) void this.save();
+          }}
           >${t("action.save")}</wt-button
         >
       </wt-form-actions></wt-modal
@@ -253,6 +306,7 @@ export class OnlineBookingTab extends LitElement {
         variant="secondary"
         ?disabled=${this.saving}
         @click=${() => {
+          this.feedback.reset();
           this.draft = { doc: this.view.doc, opening: {}, limits: {} };
           this.error = "";
           this.scope?.changed();
@@ -284,7 +338,7 @@ export class OnlineBookingTab extends LitElement {
     const { businessDayClock: clock, seasons } = this.hours;
     const now = new Date();
     const disabled = this.readOnly || this.saving;
-    const painted = this.profiles.flatMap((p) => p.painted?.seasons ?? []);
+    const painted = this.profiles.flatMap((p) => (p.painted ? [p.painted] : []));
     const url =
       this.publicUrl && doc.address
         ? this.publicUrl + "/" + encodeURIComponent(doc.address)
@@ -304,10 +358,17 @@ export class OnlineBookingTab extends LitElement {
         t("booking.keep_existing"),
       )}
       ${this.phonePrompt()} ${profileList(this.profiles, !!painted.length)}
-      ${seasonWarnings(seasons, painted, doc.opens, now, clock)}
-      ${opensCard(doc.opens, now, clock, disabled, (opens, opening) => this.edit({ opens }, { opening }), opening)}
-      ${timeLimitsCard(doc, disabled, (name, value) => this.edit({ [name]: Number(value) }, { limits: { ...limits, [name]: value } }), limits)}
-      ${bookingPageCard(doc.message[this.language] ?? "", url, disabled, (value) => this.edit({ message: { ...doc.message, [this.language]: value } }))}`;
+      ${seasonWarnings(
+        seasons,
+        painted.flatMap((p) => p.seasons),
+        doc.opens,
+        now,
+        clock,
+        !!painted.length,
+      )}
+      ${opensCard(doc.opens, now, clock, disabled, (opens, opening) => this.edit({ opens }, { opening }), opening, this.feedback, this.view.doc.opens)}
+      ${timeLimitsCard(doc, disabled, (name, value) => this.edit({ [name]: Number(value) }, { limits: { ...limits, [name]: value } }), limits, this.feedback, this.view.doc.lastChangeMinutes)}
+      ${bookingPageCard(doc.message[this.language] ?? "", this.view.doc.enabled ? url : undefined, disabled, (value) => this.edit({ message: this.message(doc.message, value) }))}`;
   }
 }
 declare global {

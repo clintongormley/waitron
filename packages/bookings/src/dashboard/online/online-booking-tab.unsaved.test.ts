@@ -14,7 +14,7 @@ const doc = {
   lateMinutes: 15,
   message: { en: "Welcome", es: "Original" },
 };
-async function mount(readOnly = false) {
+async function mount(readOnly = false, initial: object = doc, stale = false) {
   setLocale("en");
   document.body.append(host);
   const writes: unknown[] = [];
@@ -40,16 +40,20 @@ async function mount(readOnly = false) {
               name: "Quiet",
               colour: "orange",
               arrivals: { kind: "interval", everyMinutes: 15 },
-              painted: { seasons: ["Summer"] },
+              painted: { seasons: [], specialDays: ["Christmas"], dates: [] },
             },
           ],
         };
       if (url !== "/management-api/bookings/departments/d/settings") throw new Error(url);
       if (method === "PUT") {
         writes.push(body);
+        if (stale && writes.length === 1)
+          throw Object.assign(new Error(), { code: "settings.out_of_date" });
         return { revision: 4, doc: { ...doc, message: { ...doc.message, en: "Hello" } } };
       }
-      return { revision: 3, doc };
+      return writes.length
+        ? { revision: 4, doc: { ...initial, lateMinutes: 25 } }
+        : { revision: 3, doc: initial };
     },
   });
   host.append(tab, footer);
@@ -58,6 +62,7 @@ async function mount(readOnly = false) {
   const field = root.querySelector("wt-textarea")!;
   return {
     root,
+    tab,
     field,
     writes,
     footer,
@@ -126,4 +131,59 @@ it("shows placeholders then names the failed read", async () => {
   await expect
     .poll(() => tab.shadowRoot?.textContent)
     .toContain("Online booking could not be loaded.");
+});
+it("retries at the current revision, keeping the edited minutes and the other change", async () => {
+  const { tab, root, save, writes } = await mount(false, { ...doc, lastChangeMinutes: 90 }, true);
+  const input = root
+    .querySelector('[name="lastChangeMinutes"]')!
+    .shadowRoot!.querySelector("input")!;
+  for (const value of ["", "4", "45"]) {
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await tab.updateComplete;
+  }
+  save().click();
+  await expect.poll(() => save().closest("wt-form-actions")?.error).toContain("Save again");
+  expect(input.value).toBe("45");
+  expect(writes[0]).toMatchObject({ expectedRevision: 3, doc: { lastChangeMinutes: 45 } });
+  save().click();
+  await expect
+    .poll(() => writes[1])
+    .toMatchObject({ expectedRevision: 4, doc: { lastChangeMinutes: 45, lateMinutes: 25 } });
+});
+it("keeps a disabled department’s link hidden, restores saved weeks and forgets a cleared first message", async () => {
+  const { tab, root, save, field } = await mount(false, {
+    ...doc,
+    enabled: false,
+    address: undefined,
+    message: {},
+    opens: { kind: "weekly", weeks: 6, weekday: 3, at: "18:00" },
+  });
+  expect.soft(root.querySelector("booking-page-share")).toBeNull();
+  const input = field.shadowRoot!.querySelector("textarea")!;
+  for (const value of ["x", ""]) {
+    input.value = value;
+    input.dispatchEvent(new Event("input"));
+    await tab.updateComplete;
+  }
+  expect.soft(save().disabled).toBe(true);
+  for (const value of ["monthly", "weekly"]) {
+    root
+      .querySelector("[name=kind]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    await tab.updateComplete;
+  }
+  expect(root.querySelector("wt-disclosure")!.summary).toContain("6 weeks, on Wed at 18:00");
+  expect(save().disabled).toBe(true);
+});
+it("waits for the person to leave a number before explaining its range", async () => {
+  const { root, tab } = await mount();
+  const field =
+    root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>('[name="lateMinutes"]')!;
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1" } }));
+  await tab.updateComplete;
+  expect(field.error).toBe("");
+  field.dispatchEvent(new FocusEvent("focusout"));
+  await tab.updateComplete;
+  expect(field.error).toContain("5 to 120");
 });

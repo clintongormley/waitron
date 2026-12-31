@@ -36,6 +36,8 @@ export const departmentSettingFields = [
 const searchableFields = [
   ...departmentSettingFields,
   ...[
+    "enable",
+    "profiles",
     "opens",
     "days",
     "weeks",

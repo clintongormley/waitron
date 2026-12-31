@@ -1,3 +1,4 @@
+import type { FormFeedback } from "@waitron/ui";
 import { numberError } from "./opens-card.js";
 import { html } from "lit";
 import "@waitron/ui/src/components/wt-disclosure.js";
@@ -12,8 +13,11 @@ export function timeLimitsCard(
   disabled: boolean,
   change: (field: Limit, minutes: string) => void,
   edits: Partial<Record<Limit, string>> = {},
+  feedback?: FormFeedback,
+  savedMinutes = limits.lastChangeMinutes,
 ) {
-  const hours = limits.lastChangeMinutes % 60 === 0;
+  const hours =
+    (edits.lastChangeMinutes === undefined ? limits.lastChangeMinutes : savedMinutes) % 60 === 0;
   const fields = [
     {
       name: "lastBookingMinutes",
@@ -54,7 +58,7 @@ export function timeLimitsCard(
     heading=${t("booking.limits")}
     .summaryFields=${fields.map(({ name, label, unit, scale }) => {
       const text = display(name, scale);
-      return { label, value: text ? `${text} ${unit}` : "" };
+      return { label, value: text ? `${text} ${unit}`.replaceAll(" ", "\u00a0") : "" };
     })}
   >
     <div class="limits">
@@ -65,14 +69,18 @@ export function timeLimitsCard(
             name=${name}
             label=${label}
             unit=${unit}
-            .error=${errors[index]}
+            .error=${!feedback || feedback.checksNumber(name) ? errors[index] : ""}
+            @focusout=${() => feedback?.leaveNumber(name)}
             .min=${min}
             .max=${max}
             .value=${display(name, scale)}
             ?disabled=${disabled}
             .decreaseLabel=${(label: string) => tf("booking.decrease", { label })}
             .increaseLabel=${(label: string) => tf("booking.increase", { label })}
-            @wt-change=${({ detail: { value } }: CustomEvent<{ value: string }>) => change(name, /^\d+$/.test(value) ? String(Number(value) * scale) : value)}
+            @wt-change=${({ detail: { value } }: CustomEvent<{ value: string }>) => {
+              feedback?.editNumber(name);
+              change(name, /^\d+$/.test(value) ? String(Number(value) * scale) : value);
+            }}
           ></wt-number-stepper>`,
       )}
     </div>

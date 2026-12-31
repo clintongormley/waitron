@@ -572,8 +572,8 @@ const eu: Record<keyof typeof en, string> = {
   "booking.one_month": "hilabete",
   "booking.month_unit": "hilabete",
   "booking.day_unit": "egun",
-  "booking.week_summary": "{span}, {day} {time}(e)tan",
-  "booking.month_summary": "{span}, hilaren {day}(e)an {time}(e)tan",
+  "booking.week_summary": "{span}, {day} {time}etan",
+  "booking.month_summary": "{span}, hilaren {day}(e)an {time}etan",
   "booking.range": "Sartu {min} eta {max} arteko zenbaki oso bat.",
   "booking.page": "Erreserba-orria",
   "booking.message": "Mezua",
@@ -759,7 +759,7 @@ const ca = {
   "booking.day_unit": "dies",
   "booking.week_summary": "{span}, el {day} a les {time}",
   "booking.month_summary": "{span}, el dia {day} a les {time}",
-  "booking.range": "Introdueix un nombre enter del {min} al {max}.",
+  "booking.range": "Introdueix un nombre enter entre {min} i {max}.",
   "booking.page": "Pàgina de reserves",
   "booking.message": "Missatge",
   "booking.link": "Enllaç",
@@ -919,8 +919,10 @@ const ca = {
 } satisfies Record<keyof typeof en, string>;
 
 const valencia = {
+  "booking.season_current":
+    "{name} no té horari de reserves. Els clients no poden reservar per a estes dates.",
   "booking.until_day": "Hui es pot reservar fins al {date}.",
-  "booking.range": "Introduïx un nombre enter del {min} al {max}.",
+  "booking.range": "Introduïx un nombre enter entre {min} i {max}.",
   "booking.no_phone": "Este departament no té número de telèfon.",
   "booking.weeks": "Setmanes obertes, inclosa esta",
   "booking.decrease": "Reduïx {label}",

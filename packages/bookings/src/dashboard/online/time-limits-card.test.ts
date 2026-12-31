@@ -31,9 +31,9 @@ it("summarises both advance deadlines and the time held after arrival", async ()
   const { card, inputs, changes } = await show(120);
   expect(card.open).toBe(false);
   expect(card.summaryFields).toEqual([
-    { label: "Last moment to book", value: "60 min before" },
-    { label: "Last moment to change", value: "2 h before" },
-    { label: "Hold a late table for", value: "15 min" },
+    { label: "Last moment to book", value: "60\u00a0min\u00a0before" },
+    { label: "Last moment to change", value: "2\u00a0h\u00a0before" },
+    { label: "Hold a late table for", value: "15\u00a0min" },
   ]);
   expect(inputs.map((i) => [i.value, i.min, i.max])).toEqual([
     ["60", 0, 10080],
@@ -52,7 +52,7 @@ it("summarises both advance deadlines and the time held after arrival", async ()
 
 it("retains a partial hour in minutes and locks all fields for a reader", async () => {
   const { card, inputs } = await show(90, true);
-  expect(card.summaryFields[1]?.value).toBe("90 min before");
+  expect(card.summaryFields[1]?.value).toBe("90\u00a0min\u00a0before");
   expect(inputs[1]?.value).toBe("90");
   expect(inputs.map((i) => i.disabled)).toEqual([true, true, true]);
 });
@@ -87,6 +87,6 @@ it("keeps the original units and a cleared field while the person types", async 
     expect(inputs[1]!.value).toBe(value);
     expect(inputs[1]!.unit).toBe("min before");
     expect(edits.lastChangeMinutes).toBe(value);
-    expect(card.summaryFields[1]?.value).toBe(value ? value + " min before" : "");
+    expect(card.summaryFields[1]?.value).toBe(value ? value + "\u00a0min\u00a0before" : "");
   }
 });

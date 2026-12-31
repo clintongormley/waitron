@@ -1,5 +1,5 @@
 import { html, nothing } from "lit";
-import { EMPTY_REQUIRED } from "@waitron/ui";
+import { type FormFeedback, EMPTY_REQUIRED } from "@waitron/ui";
 import { addDays } from "@waitron/venue-service/hours-occurrences";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
@@ -23,13 +23,21 @@ export function openingPreview(opens: Opens, now: Date, clock: BusinessDayClock)
   const locale = currentLocale();
   const { furthest, next } = openDates(opens, now, clock);
   if (opens.kind === "daily")
-    return tf("booking.until_day", { date: formatWeekdayDate(furthest, locale) });
+    return tf("booking.until_day", {
+      date: formatWeekdayDate(furthest, locale).replaceAll(" ", "\u00a0"),
+    });
   const opening = {
-    date: formatWeekdayDate(calendarDateKey(next.at, clock.timeZone), locale),
+    date: formatWeekdayDate(calendarDateKey(next.at, clock.timeZone), locale).replaceAll(
+      " ",
+      "\u00a0",
+    ),
     time: formatClockTime(next.at, clock.timeZone),
   };
   return opens.kind === "weekly"
-    ? tf("booking.next_week", { ...opening, week: formatBusinessDate(next.from, locale) })
+    ? tf("booking.next_week", {
+        ...opening,
+        week: formatBusinessDate(next.from, locale).replaceAll(" ", "\u00a0"),
+      })
     : tf("booking.next_month", {
         ...opening,
         month: formatMonthName(Number(next.from.slice(5, 7)), locale),
@@ -59,6 +67,8 @@ export function opensCard(
   disabled: boolean,
   change: (opens: Opens, edits: Edits) => void,
   edits: Edits = {},
+  feedback?: FormFeedback,
+  saved: Opens = opens,
 ) {
   const heading = t("booking.opens");
   const kinds = (["daily", "weekly", "monthly"] as const).map((value) => ({
@@ -100,6 +110,7 @@ export function opensCard(
           }));
   function stepper() {
     const update = ({ detail: { value } }: Change) => {
+      feedback?.editNumber(name);
       const next = !numberError(value, min, max) ? { ...opens, [name]: Number(value) } : opens;
       change(next, { ...edits, [name]: value });
     };
@@ -109,7 +120,8 @@ export function opensCard(
       label=${t(name === "day" ? "booking.month_day" : `booking.${name}`)}
       unit=${name === "days" ? t("booking.day_unit") : ""}
       .value=${text}
-      .error=${error}
+      .error=${!feedback || feedback.checksNumber(name) ? error : ""}
+      @focusout=${() => feedback?.leaveNumber(name)}
       .min=${min}
       .max=${max}
       ?disabled=${disabled}
@@ -126,7 +138,7 @@ export function opensCard(
       .options=${kinds}
       .value=${opens.kind}
       ?disabled=${disabled}
-      @wt-change=${(e: CustomEvent<{ value: Opens["kind"] }>) => change(defaults[e.detail.value], {})}
+      @wt-change=${(e: CustomEvent<{ value: Opens["kind"] }>) => change(saved.kind === e.detail.value ? saved : defaults[e.detail.value], {})}
     ></wt-segmented-control>
     ${
       opens.kind === "daily"

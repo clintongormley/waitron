@@ -19,8 +19,9 @@ export function seasonWarnings(
   opens: Opens,
   now: Date,
   clock: BusinessDayClock,
+  anyPaint = painted.length > 0,
 ) {
-  if (!painted.length) return [];
+  if (!anyPaint) return [];
   const today = businessDayAt(clock, now);
   const sorted = byStart(seasons);
   const current = seasonOnSorted(sorted, today);

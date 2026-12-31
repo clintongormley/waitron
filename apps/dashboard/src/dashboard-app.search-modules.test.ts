@@ -1763,6 +1763,10 @@ it("offers booking settings only while the box offers online booking", async () 
   Object.assign(session, { guestBooking: true });
   document.dispatchEvent(new Event("visibilitychange"));
   await vi.waitFor(() => expect(opens()?.textContent).toContain("Online booking"));
+  await search(el, "customers can book online");
+  expect(result(el, "venue-service:department:enable")).not.toBeNull();
+  await search(el, "booking profiles");
+  expect(result(el, "venue-service:department:profiles")).not.toBeNull();
   await search(el, "day of the month");
   expect(result(el, "venue-service:department:month_day")).not.toBeNull();
   await search(el, "last moment to book");
