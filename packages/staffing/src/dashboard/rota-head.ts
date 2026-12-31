@@ -1,10 +1,35 @@
-import { html, noChange, nothing, type TemplateResult } from "lit";
+import { css, html, noChange, nothing, type TemplateResult } from "lit";
 import type { RotaWeek } from "../staffing-types.js";
 import type { RotaWarnings } from "./client.js";
 import { warningList } from "./rota-warning-list.js";
 import type { Show } from "./rota-model.js";
 import { anyoneUnderContract } from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
+
+export const rotaHeadStyles = css`
+  :host > .cost-failed {
+    display: block;
+    margin-block-end: var(--wt-space-3);
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-2) var(--wt-space-1);
+    margin-block-end: var(--wt-space-3);
+  }
+  .head wt-combobox {
+    min-width: calc(var(--wt-tap-min) * 4);
+  }
+  .end {
+    justify-content: flex-end;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-3);
+    margin-inline-start: auto;
+  }
+`;
 
 export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarnings) {
   const { count, list, shown, preferencesOnly } = warningList(read, warnings.breaches, show);

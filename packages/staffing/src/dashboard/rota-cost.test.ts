@@ -1,0 +1,355 @@
+import { applyTokens } from "@waitron/ui";
+import { STAFFING_STRINGS } from "./strings.js";
+import { beforeEach, afterEach, expect, it, onTestFinished } from "vitest";
+import { setLocale } from "@waitron/dashboard-kit";
+import type { Cost } from "@waitron/workforce";
+import "./rota-cost.js";
+import { RotaByPerson } from "./rota-by-person.js";
+import { RotaFigure } from "./rota-figure.js";
+import { rotaWeek } from "../testing/rota-fixture.js";
+import { userEvent } from "vitest/browser";
+
+const ana: Cost = {
+  totalCents: 71185,
+  lines: [
+    { kind: "normal", minutes: 1800, hourCents: 1200, cents: 36000 },
+    { kind: "holidays", cents: 5234 },
+    { kind: "extra_paid", minutes: 240, hourCents: 1500, cents: 6000 },
+    { kind: "night", minutes: 240, basisPoints: 2500, cents: 1200 },
+    { kind: "public_holiday", minutes: 360, basisPoints: 7500, cents: 5400 },
+    { kind: "social_security", basisPoints: 3223, cents: 17351 },
+  ],
+  leftOut: [],
+};
+
+let panel: HTMLElementTagNameMap["rota-cost"];
+beforeEach(() => {
+  panel = document.createElement("rota-cost");
+});
+afterEach(() => {
+  panel.remove();
+  setLocale("en");
+});
+
+it("shows only planned hours for someone without a contract or a cost read", async () => {
+  setLocale("en");
+  panel.person = { plannedMinutes: 375, contractedMinutes: null };
+  document.body.append(panel);
+  await panel.updateComplete;
+  const lists = panel.shadowRoot!.querySelectorAll("wt-sum-lines");
+  expect(lists).toHaveLength(1);
+  expect(lists[0]!.label).toBe("Hours");
+  expect(lists[0]!.lines).toEqual([{ label: "Hours", value: "6 h 15 min" }]);
+  expect(lists[0]!.total).toBe("");
+});
+
+it("shows Ana's contracted hours and all six amounts from her weekly cost", async () => {
+  setLocale("en");
+  panel.person = { plannedMinutes: 2040, contractedMinutes: 1800 };
+  panel.cost = ana;
+  document.body.append(panel);
+  await panel.updateComplete;
+  const hours = panel.shadowRoot!.querySelector("wt-sum-lines")!;
+  expect(hours.label).toBe("Hours");
+  expect(hours.lines).toEqual([{ label: "Planned / contract", value: "34 h / 30 h" }]);
+  const sum = panel.shadowRoot!.querySelectorAll("wt-sum-lines")[1]!;
+  await sum.updateComplete;
+  expect(sum.shadowRoot!.querySelector("dl")!.getAttribute("aria-label")).toBe("Staff cost");
+  expect(
+    Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (node) => node.textContent!.trim()),
+  ).toEqual([
+    "30 h at €12.00",
+    "€360.00",
+    "Paid holidays",
+    "€52.34",
+    "4 h extra at €15.00",
+    "€60.00",
+    "4 h at night, 25% more",
+    "€12.00",
+    "6 h on public holidays, 75% more",
+    "€54.00",
+    "Social security, 32.23%",
+    "€173.51",
+    "Staff cost",
+    "€711.85",
+  ]);
+});
+
+it("keeps the box's amounts and leaves mixed rates out of the labels", async () => {
+  setLocale("en");
+  panel.cost = {
+    totalCents: 79450,
+    leftOut: [],
+    lines: [
+      { kind: "normal", minutes: 2400, hourCents: null, cents: 44301 },
+      { kind: "holidays", cents: 6441 },
+      { kind: "extra_time_off", minutes: 360, cents: 7611 },
+      { kind: "night", minutes: 375, basisPoints: null, cents: 1731 },
+      { kind: "social_security", basisPoints: null, cents: 19366 },
+    ],
+  };
+  document.body.append(panel);
+  await panel.updateComplete;
+  const sum = panel.shadowRoot?.querySelector("wt-sum-lines");
+  await sum?.updateComplete;
+  expect(sum?.lines).toEqual([
+    { label: "40 h of work", value: "€443.01" },
+    { label: "Paid holidays", value: "€64.41" },
+    { label: "6 h extra, as time off", value: "€76.11" },
+    { label: "6 h 15 min at night", value: "€17.31" },
+    { label: "Social security", value: "€193.66" },
+  ]);
+  expect(sum?.total).toBe("€794.50");
+});
+
+it("uses the Spanish catalogue and local number formatting for the same six lines", async () => {
+  setLocale("es");
+  panel.person = { plannedMinutes: 2040, contractedMinutes: 1800 };
+  panel.cost = ana;
+  document.body.append(panel);
+  await panel.updateComplete;
+  const sum = panel.shadowRoot!.querySelectorAll("wt-sum-lines")[1]!;
+  await sum.updateComplete;
+  const words = STAFFING_STRINGS.es;
+  expect(
+    Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (node) =>
+      node.textContent!.trim().replace(/\s/g, " "),
+    ),
+  ).toEqual([
+    words["staffing.cost.normal"].replace("{time}", "30 h").replace("{price}", "12,00 €"),
+    "360,00 €",
+    words["staffing.cost.holidays"],
+    "52,34 €",
+    words["staffing.cost.extra"].replace("{time}", "4 h").replace("{price}", "15,00 €"),
+    "60,00 €",
+    words["staffing.cost.more"]
+      .replace("{label}", words["staffing.cost.night"].replace("{time}", "4 h"))
+      .replace("{rate}", "25 %"),
+    "12,00 €",
+    words["staffing.cost.more"]
+      .replace("{label}", words["staffing.cost.public_holiday"].replace("{time}", "6 h"))
+      .replace("{rate}", "75 %"),
+    "54,00 €",
+    words["staffing.cost.rate"]
+      .replace("{label}", words["staffing.cost.social_security"])
+      .replace("{rate}", "32,23 %"),
+    "173,51 €",
+    words["staffing.cost.total"],
+    "711,85 €",
+  ]);
+});
+
+it.each([true, false])(
+  "opens weekly hours from the first menu entry with pay access %s",
+  async (pay) => {
+    setLocale("en");
+    const grid = new RotaByPerson();
+    grid.week = rotaWeek();
+    grid.canManage = true;
+    grid.canSeePay = pay;
+    grid.peopleCosts = { ana };
+    document.body.append(grid);
+    onTestFinished(() => grid.remove());
+    await grid.updateComplete;
+    const menu = grid.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      '[data-person="ana"] wt-row-actions',
+    )!;
+    const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+    await userEvent.click(trigger);
+    const action = menu.firstElementChild!;
+    expect(action.querySelector('wt-icon[name="menu-hours"]')).toBeTruthy();
+    expect(action.textContent?.trim()).toBe(pay ? "Hours and cost this week…" : "Hours this week…");
+    await userEvent.click(action);
+    const popup = grid.shadowRoot!.querySelector("rota-popup")!;
+    await expect.poll(() => popup.shown).toBe(true);
+    const content = popup.querySelector("rota-cost")!;
+    expect(content.person?.plannedMinutes).toBe(
+      grid.week.people.find((p) => p.personId === "ana")!.plannedMinutes,
+    );
+    expect(content.shadowRoot!.querySelectorAll("wt-sum-lines")[1]?.total).toBe(
+      pay ? "€711.85" : undefined,
+    );
+    grid.canSeePay = false;
+    await grid.updateComplete;
+
+    expect(content.shadowRoot!.querySelectorAll("wt-sum-lines")).toHaveLength(1);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+  },
+);
+
+it("names people missing from the total and explains each exclusion", async () => {
+  setLocale("en");
+  panel.people = rotaWeek().people;
+  panel.cost = {
+    ...ana,
+    leftOut: [
+      { personId: "marc", reason: "no_contract" },
+      { personId: "joan", reason: "contract_ended" },
+      { personId: "laia", reason: "no_pay" },
+      { personId: "ibra", reason: "no_hours" },
+    ],
+  };
+  document.body.append(panel);
+  await panel.updateComplete;
+  expect(
+    Array.from(panel.shadowRoot!.querySelectorAll("li"), (row) => row.textContent?.trim()),
+  ).toEqual([
+    "Without Marc: no contract",
+    "Without Joan: contract ended",
+    "Without Laia: no pay",
+    "Without Ibra: cannot be worked out with 0 contract hours",
+  ]);
+});
+
+it("opens the whole week's breakdown from the person's figure and returns focus on Escape", async () => {
+  setLocale("en");
+  const grid = new RotaByPerson();
+  grid.week = rotaWeek();
+  grid.canManage = true;
+  grid.canSeePay = true;
+  applyTokens(grid);
+  grid.peopleCosts = { ana: { ...ana, leftOut: [{ personId: "ana", reason: "no_pay" }] } };
+  document.body.append(grid);
+  onTestFinished(() => grid.remove());
+  await grid.updateComplete;
+  const figure = grid.shadowRoot!.querySelector<HTMLButtonElement>(
+    'button[aria-label="Staff cost, Ana, whole week, €711.85"]',
+  );
+  expect(figure?.textContent?.trim()).toBe("€711.85");
+  await userEvent.click(figure!);
+  const popup = grid.shadowRoot!.querySelector("rota-popup")!;
+  await expect.poll(() => popup.shown).toBe(true);
+  const detail = popup.querySelector("rota-cost")!.shadowRoot!;
+  expect(detail.querySelectorAll("wt-sum-lines")[1]?.total).toBe("€711.85");
+  expect(getComputedStyle(detail.querySelector("li")!).fontSize).toBe("12px");
+  expect(detail.querySelector("li")?.textContent?.trim()).toBe("No pay");
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => grid.shadowRoot!.activeElement).toBe(figure);
+  grid.canSeePay = false;
+  await grid.updateComplete;
+  expect(grid.shadowRoot!.textContent).not.toContain("€711.85");
+});
+
+it("names both exclusions on the phone even when part of Ana's week counts", async () => {
+  setLocale("en");
+  const figure = new RotaFigure();
+  figure.week = rotaWeek();
+  figure.show = { kind: "everyone" };
+  figure.phone = true;
+  figure.cost = {
+    ...ana,
+    leftOut: [
+      { personId: "ana", reason: "no_contract" },
+      { personId: "marc", reason: "no_pay" },
+    ],
+  };
+  document.body.append(figure);
+  onTestFinished(() => figure.remove());
+  await figure.updateComplete;
+  const root = figure.shadowRoot!;
+  expect(root.querySelector("button")?.textContent?.trim()).toBe("€711.85");
+  expect(Array.from(root.querySelectorAll("small"), (row) => row.textContent)).toEqual([
+    "Without Ana: no contract",
+    "Without Marc: no pay",
+  ]);
+  figure.cost = ana;
+  await figure.updateComplete;
+  expect(root.querySelector("small")).toBeNull();
+});
+
+it("keeps only the phone exclusion when nobody contributes to the week's cost", async () => {
+  setLocale("en");
+  const figure = new RotaFigure();
+  figure.week = rotaWeek();
+  figure.show = { kind: "everyone" };
+  figure.cost = {
+    totalCents: 0,
+    lines: [],
+    leftOut: [{ personId: "ibra", reason: "no_contract" }],
+  };
+  figure.phone = true;
+  document.body.append(figure);
+  onTestFinished(() => figure.remove());
+  await figure.updateComplete;
+  expect(figure.shadowRoot!.textContent?.trim()).toBe("Without Ibra: no contract");
+  figure.day = "2026-12-01";
+  await figure.updateComplete;
+  expect(figure.shadowRoot!.textContent?.trim()).toBe("");
+});
+
+it("omits a person's zero figure and sum while explaining the missing contract", async () => {
+  setLocale("en");
+  const grid = new RotaByPerson();
+  grid.week = rotaWeek();
+  grid.canManage = grid.canSeePay = true;
+  const cost: Cost = {
+    totalCents: 0,
+    lines: [],
+    leftOut: [{ personId: "ibra", reason: "no_contract" }],
+  };
+  grid.peopleCosts = { ibra: cost };
+  panel.people = grid.week.people;
+  panel.cost = cost;
+  document.body.append(grid, panel);
+  onTestFinished(() => grid.remove());
+  await Promise.all([grid.updateComplete, panel.updateComplete]);
+  expect(grid.shadowRoot!.querySelector('[data-person="ibra"]')).toBeTruthy();
+  expect.soft(grid.shadowRoot!.querySelector('[data-person="ibra"] .cost')).toBeNull();
+  expect(panel.shadowRoot!.querySelector("li")?.textContent?.trim()).toBe(
+    "Without Ibra: no contract",
+  );
+  expect(panel.shadowRoot!.querySelector("wt-sum-lines")).toBeNull();
+});
+
+it.each(["es", "gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
+  "uses singular labels for one extra hour in %s",
+  async (locale) => {
+    setLocale(locale);
+    panel.cost = {
+      totalCents: 3000,
+      leftOut: [],
+      lines: [
+        { kind: "extra_paid", minutes: 60, hourCents: null, cents: 1000 },
+        { kind: "extra_paid", minutes: 60, hourCents: 1000, cents: 1000 },
+        { kind: "extra_time_off", minutes: 60, cents: 1000 },
+      ],
+    };
+    document.body.append(panel);
+    await panel.updateComplete;
+    const words = STAFFING_STRINGS[locale === "ca-ES-valencia" ? "ca-ES" : locale];
+    const lines = panel.shadowRoot!.querySelector("wt-sum-lines")!.lines;
+    expect(lines.map((line) => line.label)).toEqual([
+      words["staffing.cost.paid_one"].replace("{time}", "1 h"),
+      words["staffing.cost.extra_one"].replace("{time}", "1 h").replace("{price}", lines[1]!.value),
+      words["staffing.cost.off_one"].replace("{time}", "1 h"),
+    ]);
+  },
+);
+
+it("names an inactive worker on the phone and in the breakdown, even for a small amount", async () => {
+  setLocale("en");
+  const figure = new RotaFigure();
+  applyTokens(figure);
+  figure.week = rotaWeek();
+  Object.assign(figure.week.shifts[0]!, { personId: "former", inactiveName: "Jo" });
+  figure.show = { kind: "everyone" };
+  figure.cost = {
+    totalCents: 90,
+    lines: [{ kind: "normal", minutes: 15, hourCents: 360, cents: 90 }],
+    leftOut: [{ personId: "former", reason: "contract_ended" }],
+  };
+  figure.phone = true;
+  document.body.append(figure);
+  onTestFinished(() => figure.remove());
+  await figure.updateComplete;
+  const root = figure.shadowRoot!;
+  expect.soft(root.querySelector("small")!.textContent).toBe("Without Jo: contract ended");
+  const button = root.querySelector("button")!;
+  expect.soft(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  await userEvent.click(button);
+  await expect.poll(() => root.querySelector("rota-popup")!.shown).toBe(true);
+  expect(root.querySelector("rota-cost")!.shadowRoot!.querySelector("li")!.textContent).toBe(
+    "Without Jo: contract ended",
+  );
+});

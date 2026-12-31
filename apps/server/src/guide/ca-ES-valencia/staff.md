@@ -398,6 +398,8 @@ Tria **Rol** per a vore qui cobrix cada lloc o **Persona** per a revisar la setm
 
 Si algú no pot treballar el dimarts de vesprada d’esta setmana, canvia a **Persona**. Obri **⋮** al costat del nom i tria **Afig una regla per a esta setmana…**. Les dates ja corresponen a la setmana que veus. Tria **No pot treballar**, marca el dimarts, desactiva **Tot el dia**, indica les hores i guarda la regla.
 
+Si pots vore els sous, prem un import subratllat del cost de personal per a vore el desglossament i qui en queda fora. Si tries una àrea, els totals del dia i de la setmana només inclouen eixa àrea. Per a consultar la setmana sencera d’una persona en totes les àrees, obri **Hores i cost d’esta setmana…** al costat del seu nom.
+
 Per a començar una setmana buida, tria **Copia la setmana anterior**. Tindràs un esborrany de totes les àrees, encara que només en veges una. Es copien els torns publicats o, si no es van publicar, els de l’esborrany. Abans de publicar, revisa els buits per permisos aprovats, comptes inactius o horaris que no encaixen aquell dia.
 
 Per a consultar el personal sense eixir de la setmana, fes Ctrl-clic a **Necessitats de personal** (Cmd-clic en un Mac). A **Mes**, pots fer el mateix amb una temporada o un dia especial després de seleccionar una data.

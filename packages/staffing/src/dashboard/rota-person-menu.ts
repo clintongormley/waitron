@@ -7,6 +7,11 @@ import {
   type BusinessDayClock,
   conjunctionListParts,
 } from "@waitron/shared";
+import type { RotaByPerson } from "./rota-by-person.js";
+import type { RotaDay } from "./rota-day.js";
+import { rotaWeekTitle } from "./rota-date-title.js";
+import "./rota-popup.js";
+import { money } from "./rota-cost.js";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { contractHref, contractsHref } from "@waitron/workforce/dashboard/contracts-address";
@@ -16,11 +21,71 @@ import { t, tf } from "./strings.js";
 
 type Person = RotaWeek["people"][number];
 
-export function personMenu(person: Person, align: "start" | "end" = "end") {
+type Grid = RotaByPerson | RotaDay;
+
+export async function openPersonWeek(grid: Grid, person: Person, anchor: HTMLElement) {
+  grid.weeklyPerson = person.personId;
+  await grid.updateComplete;
+  grid.shadowRoot?.querySelector("rota-popup")?.show(anchor);
+}
+
+export function personPopup(grid: Grid) {
+  if (!grid.canManage) return nothing;
+  const person = grid.week.people.find((p) => p.personId === grid.weeklyPerson);
+  return html`<rota-popup
+    .heading=${person?.name ?? ""}
+    @rota-popup-close=${() => {
+      grid.weeklyPerson = undefined;
+    }}
+  >
+    ${
+      person
+        ? html`<strong>${person.name}</strong>
+            <div class="cost-context">
+              ${grid.canSeePay ? t("staffing.cost.week") + " · " : nothing}${rotaWeekTitle(grid.week.week)}
+            </div>
+            <rota-cost
+              .people=${grid.week.people}
+              .person=${person}
+              .cost=${grid.canSeePay ? grid.peopleCosts?.[person.personId] : undefined}
+            ></rota-cost>
+            ${grid.canSeePay && grid.costFailed ? html`<span class="cost-failed" role="status">${t("staffing.cost.failed")}</span>` : nothing}`
+        : nothing
+    }
+  </rota-popup>`;
+}
+
+export function personCost(person: Person, grid: RotaByPerson) {
+  const cost = grid.peopleCosts?.[person.personId];
+  if (!grid.canSeePay || !grid.canManage || !cost?.totalCents) return nothing;
+  const amount = money(cost.totalCents);
+  return html`<button
+    class="cost grid"
+    aria-label=${tf("staffing.cost.person", { name: person.name, amount })}
+    @click=${(event: Event) => openPersonWeek(grid, person, event.currentTarget as HTMLElement)}
+  >
+    ${amount}
+  </button>`;
+}
+
+export function personMenu(person: Person, grid: Grid, align: "start" | "end" = "end") {
   return html`<wt-row-actions
     align=${align}
     label=${tf("staffing.rota.person_actions", { name: person.name })}
   >
+    <button
+      @click=${(event: Event) => {
+        const menu = (event.currentTarget as HTMLElement).closest("wt-row-actions")!;
+        void openPersonWeek(
+          grid,
+          person,
+          menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!,
+        );
+      }}
+    >
+      <wt-icon name="menu-hours" size="lg"></wt-icon
+      >${t(grid.canSeePay ? "staffing.cost.week_both" : "staffing.cost.week_hours")}
+    </button>
     <a href=${contractHref(person.personId)}
       ><wt-icon name="menu-contract" size="lg"></wt-icon>${t("staffing.rota.open_contract")}</a
     >
@@ -49,15 +114,15 @@ export const missingStyles = css`
   }
 `;
 
-export function missingContracts(read: RotaWeek, show: Show) {
+export function missingContracts(read: RotaWeek, show: Show, pay = false) {
   const people = peopleShown(read, show).filter((p) => p.plannedMinutes > 0 && missingContract(p));
   if (!people.length) return nothing;
   const message =
     people.length === 1
-      ? t("staffing.rota.missing_one")
+      ? t(pay ? "staffing.cost.excluded_one" : "staffing.rota.missing_one")
       : people.length === 2
-        ? t("staffing.rota.missing_two")
-        : t("staffing.rota.missing_many");
+        ? t(pay ? "staffing.cost.excluded_two" : "staffing.rota.missing_two")
+        : t(pay ? "staffing.cost.excluded_many" : "staffing.rota.missing_many");
   const [before, after] = message.split(people.length > 2 ? "{count}" : "{names}");
   let index = 0;
   return html`<p data-test="missing-contracts">

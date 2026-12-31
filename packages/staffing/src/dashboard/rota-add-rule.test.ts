@@ -55,7 +55,7 @@ async function open(person = "ana", refuse = false, phone = false) {
     el.shadowRoot?.querySelector(phone ? "rota-day" : "rota-by-person")?.shadowRoot;
   const row = () => grid()?.querySelector("[data-person=" + person + "]");
   await vi.waitFor(() => expect(row()?.querySelector("wt-row-actions")).toBeTruthy());
-  const action = row()!.querySelector<HTMLButtonElement>("wt-row-actions button");
+  const action = row()!.querySelector<HTMLButtonElement>("wt-row-actions a + button");
   expect(action?.textContent?.trim()).toBe("Add rule for this week…");
   const menu = row()!.querySelector("wt-row-actions")!.shadowRoot!;
   const trigger = menu.querySelector("button")!;

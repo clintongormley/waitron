@@ -389,6 +389,7 @@ export class RotaScreen extends LitElement {
               .openSetupPage=${(page: string) => this.write(page)}
               .params=${{ area: this.choice.area }}
               .canWrite=${this.canWeek}
+              .canSeePay=${this.permissions.includes("staff_pay.manage")}
               .canWriteStaffing=${this.canMonth && this.canWeek}
               .canOpenStaffing=${this.canMonth}
               .open=${this.open}

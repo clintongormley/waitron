@@ -1,4 +1,5 @@
 // Rota connects addresses, permissions and navigation to Week, Month and the editors.
+import type { Cost } from "@waitron/workforce";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -6,6 +7,7 @@ import {
   type DashboardRequest,
   type DashboardCalendarPainter,
 } from "@waitron/dashboard-kit";
+import { applyTokens } from "@waitron/ui";
 import { render } from "lit";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import { staffingMonth } from "../testing/staffing-month-fixture.js";
@@ -56,6 +58,27 @@ async function mount(
     if (url.pathname.includes("/staffing/seasons/")) return seasonStaffing();
     if (url.pathname.includes("/staffing/special-days/")) return specialDayStaffing();
     if (url.pathname.endsWith("/staff-roles")) return { staffRoles: [] };
+    if (url.pathname.endsWith("/roster/cost")) {
+      const cost: Cost = {
+        totalCents: 12345,
+        lines: [{ kind: "holidays", cents: 12345 }],
+        leftOut: [],
+      };
+      const area = url.searchParams.has("area");
+      const total = (totalCents: number): Cost => ({
+        totalCents,
+        lines: [{ kind: "normal", minutes: 120, hourCents: null, cents: totalCents }],
+        leftOut: (area ? ["ibra"] : ["ibra", "marc", "joan"]).map((personId) => ({
+          personId,
+          reason: "no_contract" as const,
+        })),
+      });
+      return {
+        week: total(area ? 20200 : 30300),
+        days: { "2026-12-01": total(area ? 4500 : 6500) },
+        people: { ana: cost },
+      };
+    }
     if (url.pathname.endsWith("/roster/breaches"))
       return { breaches: [], rules: workRules(undefined, {}) };
     throw new Error(`Unexpected Rota read ${pathname}`);
@@ -633,3 +656,243 @@ it("keeps a linked Person layout across week steps with nothing saved", async ()
   expect(location.pathname).toContain("/by/person");
   expect(week(screen)?.layout).toBe("person");
 });
+
+it.each([1280, 390])("reads and reveals weekly pay only while permitted at %i", async (width) => {
+  await page.viewport(width, 844);
+  onTestFinished(() => page.viewport(1280, 800));
+  const area = width === 390 ? "station%3Akitchen" : "everyone";
+  const { screen, request } = await mount(`/rota/view/week/week/2026-11-30/area/${area}/by/person`);
+  const reads = () =>
+    request.mock.calls.flatMap(([url]) => (url.includes("/roster/cost?") ? [url] : []));
+  const grid = () =>
+    week(screen)?.shadowRoot?.querySelector(width === 390 ? "rota-day" : "rota-by-person")
+      ?.shadowRoot;
+  const menu = () =>
+    grid()?.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      '[data-person="ana"] wt-row-actions',
+    );
+  await expect.poll(() => menu()?.firstElementChild?.textContent?.trim()).toBe("Hours this week…");
+  expect(reads()).toEqual([]);
+  screen.permissions = [...managers, "staff_pay.manage"];
+  const url = "/management-api/roster/cost?period=2026-11-30";
+  await expect.poll(reads).toEqual([width === 390 ? url + "&area=station%3Akitchen" : url]);
+  await userEvent.click(menu()!.shadowRoot!.querySelector('[part="trigger"]')!);
+  await userEvent.click(menu()!.firstElementChild!);
+  const total = () =>
+    grid()
+      ?.querySelector("rota-cost")
+      ?.shadowRoot?.querySelector("wt-sum-lines[total]")
+      ?.getAttribute("total");
+  await expect.poll(total).toBe("€123.45");
+  screen.permissions = managers;
+  await expect.poll(() => menu()?.firstElementChild?.textContent?.trim()).toBe("Hours this week…");
+  expect(grid()?.querySelector("rota-cost")).toBeTruthy();
+  expect(total()).toBeUndefined();
+});
+
+it.each([1280, 390])(
+  "filters week and day costs, keeping the person's whole week at %i",
+  async (width) => {
+    await page.viewport(width, 844);
+    onTestFinished(() => page.viewport(1280, 800));
+    const { screen } = await mount("/rota/view/week/week/2026-11-30/area/everyone/by/person", [
+      ...managers,
+      "staff_pay.manage",
+    ]);
+    const root = () => week(screen)?.shadowRoot;
+    const grid = () => root()?.querySelector("rota-by-person")?.shadowRoot;
+    const weekly = () => root()?.querySelector("rota-figure")?.shadowRoot;
+    const daily = () =>
+      (width === 390 ? root()?.querySelector("rota-day")?.shadowRoot : grid())?.querySelector(
+        "rota-figure[day]",
+      )?.shadowRoot;
+    await expect.poll(() => weekly()?.querySelector("button")?.textContent?.trim()).toBe("€303.00");
+    expect
+      .soft(weekly()?.querySelector("rota-popup")?.textContent?.replace(/\s+/g, " "))
+      .toContain("Staff cost · Everyone");
+    if (width === 390) {
+      expect(weekly()?.querySelector("small")?.textContent).toBe("Without 3 people");
+      expect(daily()).toBeFalsy();
+      expect(weekly()!.querySelector("button")!.getBoundingClientRect().right).toBeCloseTo(
+        weekly()!.host.getBoundingClientRect().right,
+        0,
+      );
+      const label = document.createRange();
+      label.selectNodeContents(
+        Array.from(weekly()!.childNodes).find(
+          (node) => node.textContent?.trim() === "Staff cost, whole week",
+        )!,
+      );
+      expect(label.getBoundingClientRect().left).toBeCloseTo(
+        weekly()!.host.getBoundingClientRect().left,
+        0,
+      );
+      const note = weekly()!.querySelector("small")!;
+      const gapAbove = note.getBoundingClientRect().top - label.getBoundingClientRect().bottom;
+      const gapBelow =
+        root()!.querySelector("rota-day")!.getBoundingClientRect().top -
+        note.getBoundingClientRect().bottom;
+      expect.soft(getComputedStyle(note).fontSize).toBe("12px");
+      expect.soft(gapBelow).toBeGreaterThan(gapAbove);
+      expect.soft(gapBelow).toBeGreaterThanOrEqual(12);
+      await userEvent.click(root()!.querySelector('[data-day="2026-12-01"]')!);
+    }
+    await expect.poll(() => daily()?.querySelector("button")?.textContent?.trim()).toBe("€65.00");
+    if (width === 1280) {
+      expect
+        .soft(daily()!.querySelector("button")!.getBoundingClientRect().left)
+        .toBeCloseTo(daily()!.host.getBoundingClientRect().left, 0);
+      for (const figure of [daily()!.querySelector("button")!, grid()!.querySelector(".cost")!]) {
+        const style = getComputedStyle(figure);
+        expect.soft(style.fontSize).toBe("12px");
+        expect.soft(style.fontWeight).toBe("400");
+        expect.soft(style.fontVariantNumeric).toContain("tabular-nums");
+        expect(figure.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      }
+    }
+    root()!
+      .querySelector("wt-combobox[name=area]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:kitchen" } }));
+    for (const [get, amount] of [
+      [weekly, "€202.00"],
+      [daily, "€45.00"],
+    ] as const) {
+      await expect.poll(() => get()?.querySelector("button")?.textContent?.trim()).toBe(amount);
+      const button = get()!.querySelector("button")!;
+      expect(button.getAttribute("aria-label")).toContain(
+        get === weekly ? "Staff cost, whole week" : "Staff cost, Tuesday 1 December",
+      );
+      await userEvent.click(button);
+      const popup = get()!.querySelector("rota-popup")!;
+      await expect.poll(() => popup.shown).toBe(true);
+      if (get === daily) expect(popup.querySelector("strong")?.textContent).toBe("Tue 1 Dec");
+      expect.soft(popup.textContent?.replace(/\s+/g, " ")).toContain("Staff cost · Kitchen");
+      expect
+        .soft(
+          popup.querySelector("rota-cost")?.shadowRoot?.querySelector("wt-sum-lines")?.totalLabel,
+        )
+        .toBe("Total");
+      expect(
+        popup.querySelector("rota-cost")?.shadowRoot?.querySelector("wt-sum-lines")?.total,
+      ).toBe(amount);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => get()?.activeElement).toBe(button);
+    }
+    if (width === 390)
+      expect(weekly()?.querySelector("small")?.textContent).toBe("Without Ibra: no contract");
+    if (width === 1280)
+      expect(grid()?.querySelector('[data-person="ana"] .cost')?.textContent?.trim()).toBe(
+        "€123.45",
+      );
+    screen.permissions = managers;
+    await expect.poll(weekly).toBeUndefined();
+    expect(daily()).toBeUndefined();
+  },
+);
+
+it("keeps the phone exclusion without leaving an empty figure beside Publish", async () => {
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(1280, 800));
+  const { screen, request } = await mount(
+    "/rota/view/week/week/2026-11-30/area/everyone/by/person",
+  );
+  const read = request.getMockImplementation()!;
+  request.mockImplementation(async (url) => {
+    if (!url.includes("/roster/cost?")) return read(url);
+    const excluded: Cost = {
+      totalCents: 0,
+      lines: [],
+      leftOut: [{ personId: "ana", reason: "no_pay" }],
+    };
+    return { week: excluded, days: { "2026-12-01": excluded }, people: { ana: excluded } };
+  });
+  screen.permissions = [...managers, "staff_pay.manage"];
+  const root = () => week(screen)?.shadowRoot;
+  await expect
+    .poll(() => root()?.querySelector("rota-figure")?.shadowRoot?.textContent)
+    .toContain("Without Ana: no pay");
+  await page.viewport(1280, 800);
+  await expect.poll(() => root()?.querySelector("rota-by-person")).toBeTruthy();
+  expect(root()?.querySelector("rota-figure")).toBeNull();
+});
+
+it("keeps shifts and reports a failed cost read without showing zero", async () => {
+  const originalViewport = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...originalViewport));
+  await page.viewport(1280, 800);
+  const { screen, request } = await mount(
+    "/rota/view/week/week/2026-11-30/area/everyone/by/person",
+  );
+  const root = () => week(screen)?.shadowRoot;
+  const shift = () =>
+    root()?.querySelector("rota-by-person")?.shadowRoot?.querySelector('[data-shift="filled"]');
+  await expect.poll(shift).toBeTruthy();
+  const read = request.getMockImplementation()!;
+  request.mockImplementation(async (url) => {
+    if (url.includes("/roster/cost?")) throw new Error("offline");
+    return read(url);
+  });
+  screen.permissions = [...managers, "staff_pay.manage"];
+  await expect.poll(() => root()?.textContent).toContain("Staff cost could not be loaded");
+  expect(shift()).toBeTruthy();
+  expect(root()?.textContent).not.toContain("€0.00");
+  applyTokens(screen);
+  await page.viewport(390, 844);
+  await expect.poll(() => root()?.querySelector("rota-day")).toBeTruthy();
+  const day = root()!.querySelector("rota-day")!;
+  expect
+    .soft(
+      day.getBoundingClientRect().top - day.previousElementSibling!.getBoundingClientRect().bottom,
+    )
+    .toBeCloseTo(12, 0);
+  await page.viewport(1280, 800);
+  await expect.poll(shift).toBeTruthy();
+  const grid = root()!.querySelector("rota-by-person")!.shadowRoot!;
+  const menu = grid.querySelector('[data-person="ana"] wt-row-actions')!;
+  await userEvent.click(menu.shadowRoot!.querySelector('[part="trigger"]')!);
+  await userEvent.click(menu.firstElementChild!);
+  const popup = grid.querySelector("rota-popup")!;
+  await expect.poll(() => popup.shown).toBe(true);
+  expect(popup.textContent).toContain("Staff cost could not be loaded.");
+  const failure = popup.querySelector('[role="status"]')!;
+  expect
+    .soft(
+      failure.getBoundingClientRect().top -
+        popup.querySelector("rota-cost")!.getBoundingClientRect().bottom,
+    )
+    .toBeCloseTo(12, 0);
+  expect(popup.textContent?.replace(/\s+/g, " ")).toContain(
+    "Staff cost, whole week · 30 Nov – 6 Dec 2026",
+  );
+  screen.permissions = managers;
+  await expect.poll(() => popup.textContent).not.toContain("Staff cost");
+  expect(popup.textContent?.replace(/\s+/g, " ")).toContain("30 Nov – 6 Dec 2026");
+});
+
+it.each([
+  [0, "Ibra has no contract", "is"],
+  [1, "Ana and Ibra have no contract", "are"],
+  [3, "4 people have no contract", "are"],
+] as const)(
+  "explains the Role omission only with pay access for %s additional people",
+  async (extra, subject, verb) => {
+    const originalViewport = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...originalViewport));
+    await page.viewport(1280, 800);
+    const { screen } = await mount(
+      "/rota/view/week/week/2026-11-30/area/everyone/by/role",
+      [...managers, "staff_pay.manage"],
+      (date) => {
+        const read = rotaWeek(date);
+        read.people.find((person) => person.personId === "ibra")!.plannedMinutes = 120;
+        for (const person of read.people.slice(0, extra)) person.contractedMinutes = null;
+        return read;
+      },
+    );
+    const note = () =>
+      week(screen)?.shadowRoot?.querySelector("[data-test=missing-contracts]")?.textContent?.trim();
+    await expect.poll(note).toBe(`${subject}, and ${verb} not in the staff cost.`);
+    screen.permissions = managers;
+    await expect.poll(note).toBe(`${subject}.`);
+  },
+);

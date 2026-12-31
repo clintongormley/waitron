@@ -410,6 +410,8 @@ Elige **Rol** para ver quién cubre cada puesto o **Persona** para revisar la se
 
 Si alguien no puede trabajar el martes por la tarde de esta semana, cambia a **Persona**. Abre **⋮** junto a su nombre y elige **Añadir regla para esta semana…**. Las fechas ya corresponden a la semana que ves. Elige **No puede trabajar**, marca el martes, desactiva **Todo el día**, indica las horas y guarda la regla.
 
+Si puedes ver los salarios, pulsa un importe subrayado del coste de personal para ver el desglose y quién queda fuera. Al elegir un área, los totales del día y de la semana solo incluyen esa área. Para consultar la semana completa de una persona en todas las áreas, abre **Horas y coste de esta semana…** junto a su nombre.
+
 Para empezar una semana vacía, elige **Copiar la semana anterior**. Obtendrás un borrador de todas las áreas, aunque solo estés viendo una. Se copian los turnos publicados o, si no se publicaron, los del borrador. Antes de publicar, revisa los huecos por permisos aprobados, cuentas inactivas u horarios que no encajan ese día.
 
 Para consultar el personal sin salir de la semana, haz clic en **Personal necesario** mientras mantienes pulsada la tecla Ctrl (Cmd en Mac). En **Mes**, selecciona una fecha y haz lo mismo con una temporada o un día especial.

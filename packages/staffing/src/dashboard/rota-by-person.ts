@@ -1,6 +1,8 @@
-import { contractHours, personMenu } from "./rota-person-menu.js";
+import { costFigureStyles } from "./rota-figure.js";
+import type { Cost } from "@waitron/workforce";
+import { contractHours, personCost, personMenu, personPopup } from "./rota-person-menu.js";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import type { RotaWeek } from "../staffing-types.js";
 import { RotaByRole, dayHead, focusIn } from "./rota-by-role.js";
@@ -29,6 +31,7 @@ export function noShiftsHint(read: RotaWeek, show: Show, narrow: boolean) {
 export class RotaByPerson extends LitElement {
   static override styles = [
     RotaByRole.styles,
+    costFigureStyles,
     css`
       .person-row {
         display: flex;
@@ -42,10 +45,15 @@ export class RotaByPerson extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) dayCosts?: Record<string, Cost>;
   @property() today = "";
   @property({ attribute: false }) show: Show = { kind: "everyone" };
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
+  @property({ type: Boolean }) canSeePay = false;
+  @property({ type: Boolean }) costFailed = false;
+  @property({ attribute: false }) peopleCosts?: Record<string, Cost>;
+  @state() weeklyPerson?: string;
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) editable = false;
   /** False when the venue has no active area, since a shift needs one. */
@@ -69,7 +77,7 @@ export class RotaByPerson extends LitElement {
         <thead>
           <tr>
             <th scope="col">${t("staffing.shift.personId")}</th>
-            ${this.week.days.map((d) => dayHead(this.week, this.show, d.businessDay, this.today))}
+            ${this.week.days.map((d) => dayHead(this.week, this.show, d.businessDay, this.today, this.dayCosts?.[d.businessDay]))}
           </tr>
         </thead>
         <tbody>
@@ -78,9 +86,10 @@ export class RotaByPerson extends LitElement {
               html`<tr data-person=${p.personId}>
                 <th scope="row">
                   <div class="person-row">
-                    <span>${p.name}</span>${this.canManage ? personMenu(p, "start") : nothing}
+                    <span>${p.name}</span>${this.canManage ? personMenu(p, this, "start") : nothing}
                   </div>
                   ${weekHours(contractHours(p, hours(p), this.canManage), this.week, this.breaches, p.personId)}
+                  ${personCost(p, this)}
                 </th>
                 ${this.week.days.map((day) => {
                   const shifts = personDayShifts(this.week, p.personId, day);
@@ -112,6 +121,7 @@ export class RotaByPerson extends LitElement {
           )}
         </tbody>
       </table>
+      ${personPopup(this)}
     </div>`;
   }
 }

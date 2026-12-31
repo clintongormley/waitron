@@ -861,8 +861,9 @@ Done go in the foot, and the stepper goes beside the dish name and price in a ri
 `wt-sum-lines` takes `lines` (a property only: `{ label, value, detail?, action? }[]`), `total-label`,
 `total` and `label`, the list's name for screen readers. Pass every figure already formatted
 (`formatMoney`, `formatDayLength`) and the total already added up. It fires no events. A long label
-wraps and a figure never does. To change the lines, assign a new array. It always draws the total
-and its line, so do not use it for rows without a total. Use `detail` for a note below the label.
+wraps and a figure never does. To change the lines, assign a new array. For the Rota’s hours list,
+omit both `total-label` and `total` to leave out the total and its line.
+Use `detail` for a note below the label.
 For a row action, pass a Lit template in `action` with a link-style `wt-button` whose spoken name
 identifies the row.
 

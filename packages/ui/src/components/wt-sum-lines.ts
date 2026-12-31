@@ -87,8 +87,12 @@ export class WtSumLines extends LitElement {
           html`<dt>${label}${action ?? " "}${detail ? html`<small>${detail}</small>` : nothing}</dt>
             <dd>${value}</dd>`,
       )}
-      <dt class="total">${this.totalLabel}</dt>
-      <dd class="total">${this.total}</dd>
+      ${
+        this.total
+          ? html`<dt class="total">${this.totalLabel}</dt>
+              <dd class="total">${this.total}</dd>`
+          : nothing
+      }
     </dl>`;
   }
 }

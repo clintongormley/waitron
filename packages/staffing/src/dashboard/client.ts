@@ -1,3 +1,4 @@
+import type { weekCost } from "@waitron/workforce";
 import type { LimitValues } from "@waitron/workforce/person-limits";
 import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-validation";
 import type { WorkRulesData } from "@waitron/workforce/work-rules";
@@ -159,6 +160,30 @@ export class StaffingApi {
         read: () =>
           this.request<RotaWeek>(
             `/management-api/staffing/rota?week=${encodeURIComponent(week)}`,
+            "GET",
+            undefined,
+            { passive: true },
+          ),
+      },
+      apply,
+    );
+  }
+  watchRotaCost(
+    queries: QueryController,
+    week: string,
+    area: string | null,
+    apply: (read: ReturnType<typeof weekCost>) => void,
+  ): Promise<void> {
+    const params = new URLSearchParams({ period: week });
+    if (area !== null) params.set("area", area);
+    return queries.watch(
+      "rota-cost",
+      {
+        key: `staffing:rota-cost:${params.toString()}`,
+        dependencies: QUERY_DEPENDENCIES["rota-cost"].map((type) => ({ type })),
+        read: () =>
+          this.request<ReturnType<typeof weekCost>>(
+            `/management-api/roster/cost?${params.toString()}`,
             "GET",
             undefined,
             { passive: true },

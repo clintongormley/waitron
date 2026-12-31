@@ -1,3 +1,5 @@
+import type { Cost } from "@waitron/workforce";
+import "./rota-figure.js";
 import type { RotaView } from "./rota-view.js";
 import { staffingLink } from "./staffing-link.js";
 import { todayStyles } from "./rota-today.js";
@@ -28,9 +30,16 @@ export function dayNote(week: RotaWeek, show: Show, businessDay: string, today: 
 }
 
 /** A day's header: the date, then what needs attention in scope, or Closed. */
-export function dayHead(week: RotaWeek, show: Show, businessDay: string, today: string) {
+export function dayHead(
+  week: RotaWeek,
+  show: Show,
+  businessDay: string,
+  today: string,
+  cost?: Cost,
+) {
   return html`<th scope="col" data-day-head=${businessDay}>
     ${gridDayLabel(businessDay)}${dayNote(week, show, businessDay, today)}
+    ${cost ? html`<rota-figure grid day=${businessDay} .week=${week} .show=${show} .cost=${cost}></rota-figure>` : nothing}
   </th>`;
 }
 
@@ -217,6 +226,7 @@ export class RotaByRole extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) dayCosts?: Record<string, Cost>;
   @property() today = "";
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
@@ -268,7 +278,7 @@ export class RotaByRole extends LitElement {
         <thead>
           <tr>
             <th scope="col">${t("staffing.rota.staff_role")}</th>
-            ${this.week.days.map((d) => dayHead(this.week, this.show, d.businessDay, this.today))}
+            ${this.week.days.map((d) => dayHead(this.week, this.show, d.businessDay, this.today, this.dayCosts?.[d.businessDay]))}
           </tr>
         </thead>
         <tbody>

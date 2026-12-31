@@ -246,6 +246,8 @@ Escolle **Rol** para ver quen cobre cada posto ou **Persoa** para revisar a sema
 
 Se alguén non pode traballar o martes pola tarde desta semana, cambia a **Persoa**. Abre **⋮** a carón do nome e escolle **Engade unha regra para esta semana…**. As datas xa corresponden á semana que ves. Escolle **Non pode traballar**, marca o martes, desactiva **Todo o día**, indica as horas e garda a regra.
 
+Se podes ver os salarios, preme nun importe subliñado do custo de persoal para ver a desagregación e quen queda fóra. Ao escoller unha área, os totais do día e da semana só inclúen esa área. Para consultar a semana completa dunha persoa en todas as áreas, abre **Horas e custo desta semana…** a carón do seu nome.
+
 Para comezar unha semana baleira, escolle **Copia a semana anterior**. Terás un borrador de todas as áreas, aínda que só vexas unha. Cópianse as quendas publicadas ou, se non se publicaron, as do borrador. Antes de publicar, revisa os ocos por permisos aprobados, contas inactivas ou horarios que non encaixan ese día.
 
 Para consultar o persoal necesario sen saír da semana, preme Ctrl e fai clic en **Persoal necesario** (Cmd e un clic nun Mac). En **Mes** podes facer o mesmo cunha tempada ou un día especial tras seleccionar unha data.
