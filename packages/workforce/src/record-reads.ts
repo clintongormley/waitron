@@ -164,22 +164,44 @@ async function readSelectedEntries(
 }
 
 export async function readFirstEffectiveClockInDate(tx: Transaction): Promise<string | null> {
+  return (await readFirstClockIns(tx)).venue;
+}
+
+export async function readFirstClockIns(tx: Transaction, personId?: string) {
+  // Only a corrected clock-in can move ahead of the first ordinary local day.
   const entries = await readSelectedEntries(
     tx,
     sql`
     with recursive
-    ${entryFamily(sql`
-      select ${seedColumns}
+    starts as (
+      select seed.id, date(seed.event_at, seed.event_offset_minutes || ' minutes') as day,
+        seed.person_id, exists (
+          select 1 from time_entries c where c.corrects_entry_id = seed.id
+          and c.person_id = seed.person_id and c.correction_status = 'approved'
+        ) as corrected
       from time_entries seed
       where seed.entry_kind = 'in' or (
         seed.entry_kind = 'correction' and seed.correction_status = 'approved'
         and seed.missing_entry_kind = 'in' and seed.corrects_entry_id is null
       )
+    ),
+    ${entryFamily(sql`
+      select ${seedColumns} from time_entries seed where seed.id in (
+        select id from starts where corrected
+        union select id from (select id from starts where not corrected order by day limit 1)
+        union select id from (select id from starts where not corrected and person_id = ${personId ?? null} order by day limit 1)
+      )
     `)}
     select id from family
   `,
   );
-  return firstClockInDate(effectiveClockEntries(entries));
+  const effective = effectiveClockEntries(entries);
+  return {
+    venue: firstClockInDate(effective),
+    person: personId
+      ? firstClockInDate(effective.filter((entry) => entry.personId === personId))
+      : null,
+  };
 }
 
 export function firstClockInDate(effective: readonly TimeEntryRecord[]): string | null {

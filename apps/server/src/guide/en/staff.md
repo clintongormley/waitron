@@ -115,6 +115,8 @@ You can also open a contract from **Rota**. Choose **Person**, open the menu bes
 
 If several people follow the same rules, create a profile in **Contracts → Rule profiles**. Choose it on each contract. For example, if one person needs a longer rest between working days, use **Custom rules** on their contract. Remove that rule to use the profile's rest period again.
 
+If someone worked here before you started using Waitron, open **Before Waitron** in their contract. Choose the day you want to count from. Enter the hours worked and holidays taken earlier that year, and any time off you owed them as of that day. In the rule profile, switch on **Public holidays use up holiday days** if public holidays during leave count against the holiday allowance. You can change this for one person in **Custom rules**.
+
 In **Rest and days off**, choose **2 days together** if two separate days off won’t do. Set **Most days in a row** to 6 and the rota warns you about a seventh day, even if it falls in the next week.
 
 If someone can’t work on Tuesdays, open their contract, choose **Custom rules → Add rule** and select **Cannot work**. Tick Tuesday. If they’d rather have Tuesdays off but can work if needed, choose **Prefers not to work** instead.
@@ -228,7 +230,7 @@ recorded activity, mail related to you, receipts you handed over and settings yo
 You also see when you created a master key.
 If you decided absences, swaps or attendance answers for other staff, or published a rota,
 look in `workforce-decisions.json` for the record references and dates.
-If you recorded contract terms for other staff, the days and times they cannot work or prefer, or
+If you recorded contract terms for other staff, their figures from before Waitron, the days and times they cannot work or prefer, or
 rule profile figures, that file gives their record references and dates too.
 It also lists the references and dates for hours or holiday days you added to or removed from payroll for other staff and hours you kept as time off for them. For corrections you made to other people’s hours or holiday balances, you see only the record reference and date.
 

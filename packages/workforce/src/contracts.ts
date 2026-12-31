@@ -1,13 +1,19 @@
-import { limitColumns, readLimitRows } from "./work-rules-read.js";
+import { limitColumns, readLimitRows, readWorkRules } from "./work-rules-read.js";
 import { isDeepStrictEqual } from "node:util";
-import { asc, eq, inArray, ne } from "drizzle-orm";
 import { nowIso, readVenueClock, type Transaction } from "@waitron/db";
+import { asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { persons } from "@waitron/identity";
 import { addDay, AppError, businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
 import { refuseOverlaps } from "./contract-overlaps.js";
-import type { ContractDraft, DraftTerms } from "./contract-draft.js";
+import type { BeforeWaitron, ContractDraft, DraftTerms } from "./contract-draft.js";
 import { inForce, nextAfter } from "./dated-changes.js";
 import "./errors.js";
+import { defaultCountFrom } from "./hours-totals.js";
+import { yearParts } from "./hours-totals-year.js";
+import { latest, earlierFigures, runsOf } from "./contract-hours.js";
+import { holidayYear } from "./hours-year.js";
+import { readFirstClockIns, readFirstEffectiveClockInDate } from "./record-reads.js";
+import { balanceCorrections, beforeWaitron } from "./schema/hours-owed.js";
 import { readClosures } from "./pay-period-reads.js";
 import {
   type ContractPay,
@@ -16,7 +22,7 @@ import {
   savedPay,
   payColumns,
 } from "./contract-pay.js";
-import { readWorkDefaults } from "./pay-periods.js";
+import { readCountryWork, readWorkDefaults } from "./pay-periods.js";
 import { invalidLimit, parseLimit, type LimitValues, type PersonLimit } from "./person-limits.js";
 import { isRecordDate } from "./record-dates.js";
 import { readProfileVersions, venueToday } from "./rule-profiles.js";
@@ -117,13 +123,54 @@ async function requirePerson(tx: Transaction, personId: string, withPay = false)
     .where(eq(contractRevisions.personId, personId));
   const contracts = (await readStored(tx, [personId], withPay)).get(personId)!;
   const limits = (await readLimits(tx, [personId])).get(personId)!;
-  return { person: found, revision: saved?.revision ?? 0, contracts, limits };
+  const runs = runsOf(contracts);
+  const runById = new Map(runs.flatMap((run) => run.contracts.map(({ id }) => [id, run] as const)));
+  const rows = await tx
+    .select()
+    .from(beforeWaitron)
+    .where(inArray(beforeWaitron.employmentId, [...runById.keys()]))
+    .orderBy(asc(beforeWaitron.createdAt), sql`rowid`);
+  for (const { employmentId, countFrom, workedMinutes, holidayDays, owedMinutes, owedBy } of rows)
+    for (const contract of runById.get(employmentId)!.contracts)
+      contract.beforeWaitron = { countFrom, workedMinutes, holidayDays, owedMinutes, owedBy };
+  return { person: found, revision: saved?.revision ?? 0, contracts, limits, rows, runs };
 }
 
 export async function readPersonContracts(tx: Transaction, personId: string, withPay = false) {
   const clock = await readVenueClock(tx);
   const today = businessDayAt(clock, new Date());
   const { countryCode, work } = await readWorkDefaults(tx);
+  const { rows, runs, ...detail } = await requirePerson(tx, personId, withPay);
+  const firstClockIns = await readFirstClockIns(tx, personId);
+  const corrections = await tx
+    .select({
+      employmentId: balanceCorrections.employmentId,
+      holidayYear: balanceCorrections.holidayYear,
+      at: balanceCorrections.createdAt,
+    })
+    .from(balanceCorrections)
+    .where(
+      inArray(
+        balanceCorrections.employmentId,
+        detail.contracts.map((row) => row.id),
+      ),
+    );
+  const correctedHolidayYears: Record<string, number[]> = {};
+  for (const run of runs) {
+    const ids = new Set(run.contracts.map((row) => row.id));
+    const saved = rows
+      .filter((row) => ids.has(row.employmentId))
+      .map((row) => ({ ...row, at: row.createdAt }));
+    const { isReplaced } = earlierFigures(run.startsOn, firstClockIns, today, saved);
+    const years = new Set(
+      corrections.flatMap((row) =>
+        ids.has(row.employmentId) && row.holidayYear !== null && !isReplaced(row)
+          ? [row.holidayYear]
+          : [],
+      ),
+    );
+    for (const id of ids) correctedHolidayYears[id] = [...years];
+  }
   return {
     today,
     countryCode,
@@ -132,7 +179,9 @@ export async function readPersonContracts(tx: Transaction, personId: string, wit
       country: work,
       socialSecurityBasisPoints: await readSocialSecurity(tx),
     }),
-    ...(await requirePerson(tx, personId, withPay)),
+    ...detail,
+    firstClockIns,
+    correctedHolidayYears,
     profiles: await readProfileVersions(tx),
   };
 }
@@ -224,6 +273,25 @@ function parseTerms(
   });
 }
 
+function parseBefore(value: unknown): BeforeWaitron {
+  const row = record(value, "beforeWaitron");
+  function count(key: string) {
+    const n = row[key];
+    if (n === null || (n === undefined && key !== "owedMinutes")) return null;
+    if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 0) invalid(key);
+    return n;
+  }
+  const { countFrom, owedBy } = row;
+  if (countFrom !== null && !isRecordDate(countFrom)) invalid("countFrom");
+  const workedMinutes = count("workedMinutes");
+  if (workedMinutes !== null && (workedMinutes % 60 !== 0 || workedMinutes > 8784 * 60))
+    invalid("workedMinutes");
+  const owedMinutes = count("owedMinutes");
+  if (owedBy !== null && !isRecordDate(owedBy)) invalid("owedBy");
+  if ((owedMinutes ?? 0) > 0 !== (owedBy !== null)) invalid("owedBy");
+  return { countFrom, workedMinutes, holidayDays: count("holidayDays"), owedMinutes, owedBy };
+}
+
 function parseContracts(
   input: unknown,
   stored: readonly StoredContract[],
@@ -233,7 +301,7 @@ function parseContracts(
   if (!Array.isArray(input)) invalid("contracts");
   const unclaimed = byId(stored);
   return input.map((item: unknown) => {
-    const { id, startDate, endDate, terms } = record(item, "contracts");
+    const { id, startDate, endDate, terms, beforeWaitron: before } = record(item, "contracts");
     const existing = claim(id, unclaimed);
     if (!isRecordDate(startDate)) invalid("startDate");
     if (endDate !== null && (!isRecordDate(endDate) || endDate < startDate)) invalid("endDate");
@@ -241,6 +309,7 @@ function parseContracts(
     return {
       ...contract,
       terms: parseTerms(terms, contract, existing?.terms ?? [], profileIds, canManagePay),
+      ...(before !== undefined && { beforeWaitron: parseBefore(before) }),
     };
   });
 }
@@ -249,12 +318,14 @@ function parseContracts(
 function refuseStartedChanges(
   stored: readonly StoredContract[],
   drafts: readonly ContractDraft[],
+  owners: Set<string>,
   today: string,
 ) {
   for (const contract of stored) {
     if (contract.startDate > today) continue;
     const draft = drafts.find(({ id }) => id === contract.id);
     if (!draft) throw new AppError("contract.started", {});
+    if (owners.has(contract.id) && draft.startDate > today) invalid("startDate");
     const kept = new Set(draft.terms.map(({ id }) => id));
     for (const row of contract.terms) {
       if (kept.has(row.id) || row.startsOn > today) continue;
@@ -409,7 +480,7 @@ export async function savePersonContracts(
     canManagePay,
   );
   const today = await venueToday(tx);
-  refuseStartedChanges(stored, drafts, today);
+  refuseStartedChanges(stored, drafts, new Set(found.rows.map((row) => row.employmentId)), today);
   await refuseClosedStartLeftOut(tx, stored, drafts);
   refuseOverlaps(stored, drafts);
   if (!canManagePay) refuseChangedPay(stored, drafts);
@@ -427,7 +498,9 @@ export async function savePersonContracts(
       await tx.delete(employments).where(eq(employments.id, contract.id));
   }
   const storedTerms = byId(stored.flatMap(({ terms }) => terms));
-  for (const { id, startDate, endDate, terms } of drafts) {
+  const previous = byId(stored);
+  for (const draft of drafts) {
+    const { id, startDate, endDate, terms } = draft;
     const values = { startDate, endDate };
     let employmentId = id;
     if (employmentId) {
@@ -438,6 +511,7 @@ export async function savePersonContracts(
         .values({ ...values, personId })
         .returning({ id: employments.id });
       employmentId = added!.id;
+      draft.id = employmentId;
     }
     for (const { id: termsId, pay, ...row } of terms) {
       const recorded = {
@@ -463,6 +537,71 @@ export async function savePersonContracts(
           .set(onlyConfirmed ? { payToCheck: false } : recorded)
           .where(eq(employmentTerms.id, termsId));
       }
+    }
+  }
+  drafts.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  for (const { contracts, startsOn } of runsOf(drafts)) {
+    const changed = [...contracts]
+      .reverse()
+      .find(
+        ({ id, beforeWaitron }) =>
+          beforeWaitron && !isDeepStrictEqual(beforeWaitron, previous.get(id!)?.beforeWaitron),
+      );
+    if (changed?.beforeWaitron) {
+      if (changed.startDate > today) invalid("startDate");
+      const before = changed.beforeWaitron;
+      const ids = contracts.map((contract) => contract.id!);
+      const first = await readFirstEffectiveClockInDate(tx);
+      const { countFrom, holidayDays } = before;
+      const saved = contracts.some(
+        ({ id }) => previous.get(id!)?.beforeWaitron?.countFrom === countFrom,
+      );
+      if (
+        countFrom &&
+        (countFrom < startsOn || countFrom > today || (first && countFrom < first && !saved))
+      )
+        invalid("countFrom");
+      if (holidayDays != null) {
+        const day =
+          countFrom ??
+          (await defaultCountFrom(tx, { personId, contractStart: startsOn, now: new Date() }));
+        const year = Number(day.slice(0, 4));
+        const data = await readWorkRules(tx, { personIds: [personId] });
+        const parts = yearParts(
+          { ...data, contracts: data.contracts.filter((row) => ids.includes(row.employmentId)) },
+          personId,
+          {
+            start: `${year}-01-01`,
+            end: `${year + 1}-01-01`,
+          },
+        );
+        const { forYear } = holidayYear({
+          year,
+          today,
+          parts,
+          country: await readCountryWork(tx),
+          holidays: [],
+          publicHolidays: [],
+          before: null,
+          earlier: [],
+          payroll: 0,
+          corrected: null,
+        });
+        if (holidayDays > forYear) invalid("holidayDays");
+      }
+      const [correction] = await tx
+        .select({ at: sql<string | null>`max(${balanceCorrections.createdAt})` })
+        .from(balanceCorrections)
+        .where(inArray(balanceCorrections.employmentId, ids));
+      const last = latest(
+        correction?.at ?? "",
+        found.rows.filter((row) => ids.includes(row.employmentId)).at(-1)?.createdAt ?? "",
+      );
+      const now = nowIso();
+      const createdAt = last >= now ? new Date(Date.parse(last) + 1).toISOString() : now;
+      await tx
+        .insert(beforeWaitron)
+        .values({ ...before, employmentId: changed.id!, createdAt, createdByPersonId: managerId });
     }
   }
   return { revision: await raiseRevision(tx, personId, current) };

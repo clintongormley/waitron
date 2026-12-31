@@ -120,6 +120,8 @@ También puedes abrir un contrato desde **Turnos**. Elige **Persona**, abre el m
 
 Si varias personas siguen las mismas reglas, crea un perfil en **Contratos → Perfiles de reglas**. Elígelo en cada contrato. Por ejemplo, si una persona necesita más descanso entre jornadas, usa **Reglas propias** en su contrato. Quita esa regla para volver a usar el descanso del perfil.
 
+Si alguien ya trabajaba aquí cuando empezaste a usar Waitron, abre **Antes de Waitron** en su contrato. Elige desde qué día quieres contar las horas. Indica las horas trabajadas y las vacaciones tomadas ese año antes de esa fecha, y las horas que tenía pendientes de librar a esa fecha. En el perfil de reglas, activa **Los festivos gastan días de vacaciones** si quieres que los festivos que caen en vacaciones cuenten como días de vacaciones. Puedes cambiarlo para una persona en **Reglas propias**.
+
 En **Descansos y días libres**, elige **2 días seguidos** si no bastan dos días libres separados. Si pones 6 en **Máximo de días seguidos**, el cuadrante te avisa del séptimo día, aunque caiga en la semana siguiente.
 
 Si alguien no puede trabajar los martes, en su contrato, elige **Reglas propias → Añadir regla** y selecciona **No puede trabajar**. Marca el martes. Si prefiere librar los martes pero puede trabajar si hace falta, elige **Prefiere no trabajar**.
@@ -239,7 +241,7 @@ los recibos que entregaste y los ajustes que guardaste por última vez.
 También verás cuándo creaste una clave maestra.
 Si decidiste sobre las ausencias, los cambios de turno o las respuestas de asistencia de otras
 personas, o publicaste un cuadrante, busca las referencias y las fechas en `workforce-decisions.json`.
-Si registraste condiciones de contrato para otras personas, los días y las horas en que no pueden
+Si registraste condiciones de contrato para otras personas, las cifras de antes de Waitron, los días y las horas en que no pueden
 trabajar o que prefieren, o cifras de perfiles de reglas, ese archivo también da sus referencias y
 fechas.
 También figuran las referencias y fechas de las horas o los días de vacaciones que añadiste a la nómina de otras personas o retiraste de ella y de las horas que les dejaste para librar. Si corregiste el saldo de horas o de vacaciones de otra persona, solo ves la referencia y la fecha de la corrección.

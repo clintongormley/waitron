@@ -34,6 +34,7 @@ export async function show(
   wrapper?: HTMLElement,
   limits: PersonLimit[] = [],
   withPay = false,
+  context: Partial<import("../src/dashboard/contract-window.js").ContractData> = {},
 ) {
   const locale = currentLocale();
   onTestFinished(() => {
@@ -70,6 +71,7 @@ export async function show(
       ],
     })),
   };
+  Object.assign(data, context);
   Object.assign(el, { request, data });
   if (wrapper) parent.append(wrapper);
   (wrapper ?? parent).append(el);

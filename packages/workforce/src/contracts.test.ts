@@ -8,12 +8,13 @@ import { persons } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { jobOrigin } from "@waitron/shared";
 import { routed } from "../test/contracts.js";
-import { seedFixtureVenue } from "../test/fixtures.js";
+import { insertTimeEntry, seedFixtureVenue } from "../test/fixtures.js";
 import { type ContractDraft, readPersonContracts, savePersonContracts } from "./contracts.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { closePayPeriod } from "./pay-period-close.js";
 import type { LimitValues, PersonLimit } from "./person-limits.js";
 import { employments } from "./schema/employments.js";
+import { balanceCorrections } from "./schema/hours-owed.js";
 import { personLimits } from "./schema/person-limits.js";
 import { employmentTerms, ruleProfiles, ruleProfileVersions } from "./schema/work-rules.js";
 
@@ -132,6 +133,8 @@ it.each([2250, 2265, 0, 10_080])("saves and reads %i minutes a week", async (min
     today: TODAY,
     dayCutover: "06:00",
     countryCode: "ES",
+    firstClockIns: { venue: null, person: null },
+    correctedHolidayYears: {},
     person: { personId: ana, name: "Ana", status: "active" },
     revision: 0,
     contracts: [],
@@ -421,6 +424,7 @@ it("keeps custom pay rules until the contract returns to the profile", async () 
   const differences = {
     fullTimeYearMinutes: null,
     holidayDays: 23,
+    publicHolidaysUseLeave: true,
     extraHours: { kind: "time_off", backMinutesPerHour: 90, months: 4 },
     night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 0 },
     holidayExtraBasisPoints: null,
@@ -1271,4 +1275,282 @@ describe("limits beside pay", () => {
     ]);
     expect(await readPaid()).toEqual(before);
   });
+});
+
+it("keeps zero apart from blank in Before Waitron and records only changed figures", async () => {
+  const { read, save, refused } = await manager();
+  vi.setSystemTime(new Date("2026-12-30T14:02:00Z"));
+  const beforeWaitron = {
+    countFrom: "2026-11-15",
+    workedMinutes: 0,
+    holidayDays: null,
+    owedMinutes: 95,
+    owedBy: "2027-02-28",
+  };
+  expect((await save(0, [{ ...contract("2026-01-01"), beforeWaitron }])).status).toBe(200);
+  const first = await read();
+  expect(first.contracts[0]).toMatchObject({ beforeWaitron });
+  expect((await save(first.revision, first.contracts)).status).toBe(200);
+  const changed = [{ ...first.contracts[0], beforeWaitron: { ...beforeWaitron, holidayDays: 0 } }];
+  expect(await refused(first.revision, changed)).toMatchObject({ code: "contract.changed" });
+  vi.setSystemTime(new Date("2026-12-30T14:01:00Z"));
+  expect((await save((await read()).revision, changed)).status).toBe(200);
+  expect((await read()).contracts[0]).toMatchObject(changed[0]!);
+  expect(await suite.db.all(sql`select holiday_days from before_waitron order by rowid`)).toEqual([
+    { holiday_days: null },
+    { holiday_days: 0 },
+  ]);
+});
+
+it.each([
+  ["countFrom", "2025-12-31"],
+  ["countFrom", "2026-12-31"],
+  ["workedMinutes", 8785 * 60],
+  ["workedMinutes", 61],
+  ["holidayDays", 366],
+  ["owedMinutes", -1],
+  ["owedBy", null],
+  ["owedBy", "2027-02-29"],
+] as const)("refuses Before Waitron %s of %s at its field", async (field, value) => {
+  const { save } = await manager();
+  const beforeWaitron = {
+    countFrom: "2026-11-01",
+    workedMinutes: null,
+    holidayDays: null,
+    owedMinutes: 45,
+    owedBy: "2027-02-28",
+    [field]: value,
+  };
+  const answer = await save(0, [{ ...contract("2026-01-01"), beforeWaitron }]);
+  expect(answer.status).toBe(400);
+  expect(await answer.json()).toMatchObject({
+    error: { code: "contract.invalid", params: { field } },
+  });
+});
+
+it("accepts just time off when counting starts on 1 January", async () => {
+  const { save, read } = await manager();
+  const beforeWaitron = { countFrom: "2026-01-01", owedMinutes: 45, owedBy: "2026-04-30" };
+  expect((await save(0, [{ ...contract("2025-08-01"), beforeWaitron }])).status).toBe(200);
+  expect((await read()).contracts[0]).toMatchObject({
+    beforeWaitron: { ...beforeWaitron, workedMinutes: null, holidayDays: null },
+  });
+});
+
+it("shares earlier hours across a renewal but starts afresh after a day away", async () => {
+  const { save, read, refused } = await manager();
+  const beforeWaitron = {
+    countFrom: "2026-01-01",
+    workedMinutes: null,
+    holidayDays: null,
+    owedMinutes: 45,
+    owedBy: "2026-04-30",
+  };
+  const january = contract("2026-01-01", "2026-06-30");
+  const july = { ...contract("2026-07-01", "2026-10-31"), beforeWaitron };
+  const november = contract("2026-11-02");
+  expect((await save(0, [july, january, november])).status).toBe(200);
+  const { revision, contracts } = await read();
+  expect(contracts.map((row) => row.beforeWaitron)).toEqual([
+    beforeWaitron,
+    beforeWaitron,
+    undefined,
+  ]);
+  expect(
+    await refused(revision, [contracts[0], contracts[1], { ...contracts[2], beforeWaitron }]),
+  ).toMatchObject({ params: { field: "countFrom" } });
+  const corrected = { ...beforeWaitron, owedMinutes: 90 };
+  expect(
+    (await save(revision, [{ ...contracts[0], beforeWaitron: corrected }, ...contracts.slice(1)]))
+      .status,
+  ).toBe(200);
+  expect((await read()).contracts.map((row) => row.beforeWaitron)).toEqual([
+    corrected,
+    corrected,
+    undefined,
+  ]);
+});
+
+it("does not give a new contract the holidays earned before a gap", async () => {
+  const { save } = await manager();
+  const { id } = await floorProfile();
+  await suite.db.update(ruleProfileVersions).set({
+    figures: { ...NEUTRAL_WORK_RULES.profileStart, holidayDays: 30 },
+  });
+  const first = contract("2026-01-01", "2026-10-31", [terms("2026-01-01", { profileId: id })]);
+  const last = contract("2026-11-02", null, [terms("2026-11-02", { profileId: id })]);
+  const beforeWaitron = {
+    countFrom: "2026-12-01",
+    holidayDays: 6,
+    owedMinutes: null,
+    owedBy: null,
+  };
+  const response = await save(0, [first, { ...last, beforeWaitron }]);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({ error: { params: { field: "holidayDays" } } });
+  expect(
+    (await save(0, [first, { ...last, beforeWaitron: { ...beforeWaitron, holidayDays: 5 } }]))
+      .status,
+  ).toBe(200);
+});
+
+it("uses the first clock-in year for holiday days when the date is blank", async () => {
+  const { ana, save, refused } = await manager();
+  await seedTaxpayer(suite.db);
+  const nodeId = await seedNode(suite.db);
+  await insertTimeEntry(suite.db, { nodeId, personId: ana, eventAt: "2025-12-10T09:00:00Z" });
+  const { id } = await floorProfile();
+  await suite.db.update(ruleProfileVersions).set({
+    figures: { ...NEUTRAL_WORK_RULES.profileStart, holidayDays: 30 },
+  });
+  const hire = contract("2025-11-02", null, [terms("2025-11-02", { profileId: id })]);
+  const earlier = (countFrom: string | null, holidayDays: number) => [
+    { ...hire, beforeWaitron: { countFrom, holidayDays, owedMinutes: null, owedBy: null } },
+  ];
+  expect(await refused(0, earlier("2025-12-09", 5))).toMatchObject({
+    params: { field: "countFrom" },
+  });
+  const excess = await save(0, earlier(null, 6));
+  expect(excess.status).toBe(400);
+  expect(await excess.json()).toMatchObject({ error: { params: { field: "holidayDays" } } });
+  expect((await save(0, earlier("2025-12-10", 5))).status).toBe(200);
+});
+
+it("refuses a future start that would leave earlier hours on a cancellable contract", async () => {
+  const { start, save, read } = await manager();
+  const beforeWaitron = {
+    countFrom: null,
+    workedMinutes: null,
+    holidayDays: null,
+    owedMinutes: 45,
+    owedBy: "2027-02-28",
+  };
+  const [saved] = await start([{ ...contract("2026-01-01"), beforeWaitron }]);
+  const startDate = "2026-12-31";
+  const moved = { ...saved, startDate, terms: [{ ...saved!.terms[0], startsOn: startDate }] };
+  const response = await save(1, [moved]);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    error: { code: "contract.invalid", params: { field: "startDate" } },
+  });
+  expect((await read()).contracts).toEqual([saved]);
+});
+
+it("refuses earlier hours first submitted with a future start", async () => {
+  const { save } = await manager();
+  const beforeWaitron = { countFrom: null, owedMinutes: 45, owedBy: "2027-02-28" };
+  const response = await save(0, [{ ...contract("2026-12-31"), beforeWaitron }]);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    error: { code: "contract.invalid", params: { field: "startDate" } },
+  });
+});
+
+it("gives the editor the venue and personal clock dates separately", async () => {
+  const { ana, read } = await manager();
+  await seedTaxpayer(suite.db);
+  const nodeId = await seedNode(suite.db);
+  await insertTimeEntry(suite.db, {
+    nodeId,
+    personId: await worker("Pat"),
+    eventAt: "2026-03-01T10:00:00Z",
+  });
+  await insertTimeEntry(suite.db, { nodeId, personId: ana, eventAt: "2026-04-15T10:00:00Z" });
+  expect(await read()).toMatchObject({
+    firstClockIns: { venue: "2026-03-01", person: "2026-04-15" },
+  });
+});
+
+it("warns about a holiday correction through an hours edit until the days are cleared", async () => {
+  const { start, read, save } = await manager();
+  const beforeWaitron = {
+    countFrom: "2026-11-01",
+    workedMinutes: null,
+    holidayDays: 0,
+    owedMinutes: null,
+    owedBy: null,
+  };
+  const [hire] = await start([{ ...contract("2026-01-01"), beforeWaitron }]);
+  await suite.db.insert(balanceCorrections).values({
+    employmentId: hire!.id,
+    side: "holidays",
+    holidayYear: 2026,
+    fromAmount: 0,
+    toAmount: 2,
+    reason: "Agreed",
+    createdAt: "2026-12-30T14:01:00.000Z",
+  });
+  vi.setSystemTime(new Date("2026-12-30T14:02:00Z"));
+  const changed = { ...beforeWaitron, workedMinutes: 60 };
+  expect((await save(1, [{ ...hire, beforeWaitron: changed }])).status).toBe(200);
+  expect(await read()).toMatchObject({ correctedHolidayYears: { [hire!.id]: [2026] } });
+  await suite.db.update(balanceCorrections).set({ createdAt: "2026-12-30T14:03:00.000Z" });
+  expect(
+    (await save(2, [{ ...hire, beforeWaitron: { ...changed, holidayDays: null } }])).status,
+  ).toBe(200);
+  expect(await read()).toMatchObject({ correctedHolidayYears: { [hire!.id]: [] } });
+});
+it("lets a renewal move into the future when the earlier contract owns the balance", async () => {
+  const { start, save, read } = await manager();
+  const [first, second] = await start([
+    {
+      ...contract("2026-01-01", "2026-11-30"),
+      beforeWaitron: { countFrom: null, owedMinutes: 45, owedBy: "2027-02-28" },
+    },
+    contract("2026-12-01"),
+  ]);
+  const startDate = "2026-12-31";
+  const moved = { ...second, startDate, terms: [{ ...second!.terms[0], startsOn: startDate }] };
+  expect((await save(1, [first, moved])).status).toBe(200);
+  expect((await read()).contracts.map((row) => row.beforeWaitron)).toEqual([
+    first!.beforeWaitron,
+    undefined,
+  ]);
+});
+it("keeps a saved December date when the first clock-in came in January and the figures change", async () => {
+  const { ana, start, save, read } = await manager();
+  const [first] = await start([
+    {
+      ...contract("2025-01-01", "2026-01-31"),
+      beforeWaitron: {
+        countFrom: "2025-12-30",
+        workedMinutes: 60,
+        owedMinutes: null,
+        owedBy: null,
+      },
+    },
+  ]);
+  await seedTaxpayer(suite.db);
+  const nodeId = await seedNode(suite.db);
+  await insertTimeEntry(suite.db, { nodeId, personId: ana, eventAt: "2026-01-04T09:00:00Z" });
+  expect(
+    (await save(1, [{ ...first, beforeWaitron: { ...first!.beforeWaitron, workedMinutes: 120 } }]))
+      .status,
+  ).toBe(200);
+  const [current] = (await read()).contracts;
+  const renewal = {
+    ...contract("2026-02-01"),
+    beforeWaitron: { ...current!.beforeWaitron, workedMinutes: 180 },
+  };
+  expect((await save(2, [current, renewal])).status).toBe(200);
+});
+it("takes the latest edit when adding a renewal after editing the original", async () => {
+  const { save, read } = await manager();
+  const earlier = (workedMinutes: number) => ({
+    countFrom: "2026-02-01",
+    workedMinutes,
+    owedBy: null,
+    owedMinutes: null,
+  });
+  expect(
+    (
+      await save(0, [
+        { ...contract("2026-01-01", "2026-08-31"), beforeWaitron: earlier(6000) },
+        { ...contract("2026-09-01"), beforeWaitron: earlier(7200) },
+      ])
+    ).status,
+  ).toBe(200);
+  expect((await read()).contracts.map((row) => row.beforeWaitron?.workedMinutes)).toEqual([
+    7200, 7200,
+  ]);
 });

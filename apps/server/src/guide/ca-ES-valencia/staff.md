@@ -119,6 +119,8 @@ També pots obrir un contracte des de **Quadrant**. Tria **Persona**, obri el me
 
 Si diverses persones seguixen les mateixes regles, crea un perfil a **Contractes → Perfils de regles**. Tria’l a cada contracte. Per exemple, si una persona necessita més descans entre jornades, usa **Regles pròpies** al seu contracte. Trau esta regla per a tornar a aplicar el descans del perfil.
 
+Si algú ja treballava ací quan vas començar a usar Waitron, obri **Abans de Waitron** en el seu contracte. Tria des de quin dia vols comptar les hores. Indica les hores treballades i les vacances fetes eixe any abans d’eixa data, i les hores de festa pendents a eixa data. En el perfil de regles, activa **Els festius descompten dies de vacances** si vols que els festius que cauen en vacances compten com a dies de vacances. Pots canviar-ho per a una persona en **Regles pròpies**.
+
 A **Descansos i dies lliures**, tria **2 dies seguits** si no n’hi ha prou amb dos dies lliures separats. Si poses 6 a **Màxim de dies seguits**, el quadrant t’avisa del seté dia, encara que caiga la setmana següent.
 
 Si algú no pot treballar els dimarts, al seu contracte, tria **Regles pròpies → Afig una regla** i selecciona **No pot treballar**. Marca el dimarts. Si preferix tindre festa els dimarts però pot treballar si cal, tria **Preferix no treballar**.
@@ -234,7 +236,7 @@ alertes que vas atendre, l’activitat registrada, els correus relacionats amb t
 lliurar i els ajustos que vas guardar per última vegada.
 Si vas decidir absències, canvis de torn o respostes d’assistència d’altres persones, o vas publicar
 un quadrant, mira `workforce-decisions.json` per a les referències dels registres i les dates.
-Si vas registrar condicions de contracte per a altres persones, els dies i les hores en què no poden
+Si vas registrar condicions de contracte per a altres persones, les xifres d’abans de Waitron, els dies i les hores en què no poden
 treballar o que preferixen, o xifres de perfils de regles, este fitxer també en dona les referències
 i les dates.
 També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per a compensar amb temps lliure. Si vas corregir el saldo d’hores o de vacances d’una altra persona, només veus la referència i la data de la correcció.

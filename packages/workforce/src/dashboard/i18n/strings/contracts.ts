@@ -1,6 +1,15 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  publicHolidaysUseLeave: {
+    en: "Public holidays use up holiday days",
+    es: "Los festivos gastan días de vacaciones",
+    "ca-ES": "Els festius descompten dies de vacances",
+    "gl-ES": "Os festivos descontan días de vacacións",
+    "eu-ES": "Jaiegunek opor-egunak kentzen dituzte",
+  },
+  yes: { en: "Yes", es: "Sí", "ca-ES": "Sí", "gl-ES": "Si", "eu-ES": "Bai" },
+  no: { en: "No", es: "No", "ca-ES": "No", "gl-ES": "Non", "eu-ES": "Ez" },
   yearHours: {
     en: "Full-time hours in a year",
     es: "Jornada anual a tiempo completo",

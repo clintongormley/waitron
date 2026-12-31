@@ -260,3 +260,59 @@ export function plannedMinutes(
   }
   return minutes;
 }
+
+export interface Run<T> {
+  contracts: T[];
+  startsOn: string;
+  ending: string | null;
+}
+
+/** `contracts` in the order they start. */
+export function runsOf<T extends { startDate: string; endDate: string | null }>(
+  contracts: readonly T[],
+): Run<T>[] {
+  const runs: Run<T>[] = [];
+  for (const contract of contracts) {
+    const { startDate: startsOn, endDate: ending } = contract;
+    const run = runs.at(-1);
+    if (run?.ending && startsOn <= addDay(run.ending, 1)) {
+      run.contracts.push(contract);
+      run.ending = ending;
+    } else runs.push({ contracts: [contract], startsOn, ending });
+  }
+  return runs;
+}
+
+export interface FirstClockIns {
+  venue: string | null;
+  person: string | null;
+}
+export function defaultDay(startsOn: string, first: FirstClockIns, today: string): string {
+  if (first.venue !== null && startsOn > first.venue) return startsOn;
+  return latest(startsOn, first.person ?? today);
+}
+export function earlierFigures(
+  startsOn: string,
+  first: FirstClockIns,
+  today: string,
+  saved: readonly { countFrom: string | null; holidayDays: number | null; at: string }[],
+) {
+  const countFromOf = (row?: (typeof saved)[number]) =>
+    row?.countFrom
+      ? latest(row.countFrom, first.venue ?? startsOn, startsOn)
+      : defaultDay(startsOn, first, today);
+  const before = saved.at(-1);
+  const holidayDaysOf = (row: (typeof saved)[number] | undefined, year: number) =>
+    row && Number((row.countFrom ?? countFromOf(row)).slice(0, 4)) === year
+      ? row.holidayDays
+      : null;
+  /** Typing the days of a year anew replaces the corrections made of it until then. */
+  const isReplaced = ({ holidayYear, at }: { holidayYear: number | null; at: string }) =>
+    holidayYear !== null &&
+    saved.some(
+      (row, index) =>
+        row.at >= at &&
+        holidayDaysOf(row, holidayYear) !== holidayDaysOf(saved[index - 1], holidayYear),
+    );
+  return { countFrom: countFromOf(before), isReplaced };
+}

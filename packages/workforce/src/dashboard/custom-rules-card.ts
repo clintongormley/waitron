@@ -15,6 +15,7 @@ import { NOT_SWITCHABLE } from "../shown-rules.js";
 import {
   noticeSummary,
   annualField,
+  holidaySwitch,
   extraFields,
   extraSummary,
   runLimit,
@@ -55,6 +56,7 @@ const labels = {
   extraHours: "extraHoursLabel",
   fullTimeYearMinutes: "yearHours",
   holidayDays: "holidays",
+  publicHolidaysUseLeave: "publicHolidaysUseLeave",
 } as const;
 type Key = keyof typeof labels;
 const keys = (Object.keys(labels) as Key[]).filter((key) => SHOWN_RULES.includes(key));
@@ -65,6 +67,7 @@ function figure(key: Key, values: RuleDifferences) {
     return splitSummary(ruleDraft({ ...start, split: values.split! }, start));
   }
   if (key === "holidayExtraBasisPoints") return premiumText(values.holidayExtraBasisPoints!);
+  if (key === "publicHolidaysUseLeave") return t(values.publicHolidaysUseLeave ? "yes" : "no");
   if (key === "holidayDays") return runLimit(values.holidayDays);
   if (key === "fullTimeYearMinutes")
     return values.fullTimeYearMinutes == null
@@ -294,7 +297,8 @@ export function ruleWindow(
     if (weekly && limit?.value) return weekly.save(limit.value);
     if (value !== undefined) {
       if (limit?.value) state.addLimit!(limit.value);
-      else state.done({ [key]: value });
+      else if (key !== "publicHolidaysUseLeave" || value !== state.figures.publicHolidaysUseLeave)
+        state.done({ [key]: value });
       update();
     } else {
       feedback.press();
@@ -335,7 +339,7 @@ export function ruleWindow(
       ></wt-combobox>
       ${
         profileKey
-          ? html`${profileKey === "holidayDays" || profileKey === "fullTimeYearMinutes" ? annualField(profileKey, draft, edit, feedback, state.countryCode, true) : profileKey === "extraHours" ? extraFields(draft, edit, feedback, true) : profileKey === "holidayExtraBasisPoints" ? premiumField(profileKey, draft, edit, feedback, state.countryCode, true) : profileKey === "night" ? nightFields(draft, edit, feedback) : profileKey === "split" ? splitFields(draft, edit, feedback) : ruleField(profileKey, draft, edit, feedback, NOT_SWITCHABLE.includes(profileKey) ? undefined : page("check"), page(key === "minRestMinutes" || key === "noticeDays" ? "minimum" : "maximum"))}
+          ? html`${profileKey === "publicHolidaysUseLeave" ? holidaySwitch(draft, edit) : profileKey === "holidayDays" || profileKey === "fullTimeYearMinutes" ? annualField(profileKey, draft, edit, feedback, state.countryCode, true) : profileKey === "extraHours" ? extraFields(draft, edit, feedback, true) : profileKey === "holidayExtraBasisPoints" ? premiumField(profileKey, draft, edit, feedback, state.countryCode, true) : profileKey === "night" ? nightFields(draft, edit, feedback) : profileKey === "split" ? splitFields(draft, edit, feedback) : ruleField(profileKey, draft, edit, feedback, NOT_SWITCHABLE.includes(profileKey) ? undefined : page("check"), page(key === "minRestMinutes" || key === "noticeDays" ? "minimum" : "maximum"))}
             ${settingsRows([{ label: profile, value: figure(profileKey, figures), dataTest: "profile" }])}`
           : limitFields(state.limit!, feedback.attempted ? limit!.errors : {}, (limit) =>
               update({ ...state, limit }),

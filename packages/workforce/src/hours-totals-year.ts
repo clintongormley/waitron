@@ -16,22 +16,33 @@ export const dayInRun = (
   day: string,
 ) => latest(startsOn, earliest(day, ending ?? day));
 
+// A part has only one set of figures, so cut where any profile's change.
+export function yearParts(
+  data: Venue["data"],
+  personId: string,
+  { start, end }: Period,
+): ContractPart[] {
+  const changes = data.profiles.flatMap(({ versions }) => versions.map((row) => row.startsOn));
+  const inside = changes.filter((day) => start < day && day < end).sort();
+  return [...new Set([...inside, end])].flatMap((end, index, ends) =>
+    contractParts(data, personId, { start: ends[index - 1] ?? start, end }),
+  );
+}
+
 function holidayCalculation(
   { data, country, publicHolidays, today }: Venue,
   { personId, leave }: Person,
   run: CountedRun,
 ) {
   const { contracts, countFrom, before } = run;
-  // A part has only one set of figures, so cut where any profile's change.
-  const partsIn = ({ start, end }: Period): ContractPart[] => {
-    const changes = data.profiles.flatMap(({ versions }) => versions.map((row) => row.startsOn));
-    const inside = changes.filter((day) => start < day && day < end).sort();
-    return [...new Set([...inside, end])].flatMap((end, index, ends) =>
-      contractParts({ ...data, contracts }, personId, { start: ends[index - 1] ?? start, end }),
-    );
-  };
-  const first = yearOf(countFrom);
-  const earlier = partsIn({ start: january(first), end: countFrom });
+  const partsIn = (period: Period) => yearParts({ ...data, contracts }, personId, period);
+  const opening =
+    before?.countFrom && (before.workedMinutes !== null || before.holidayDays !== null)
+      ? latest(before.countFrom, run.startsOn)
+      : countFrom;
+  const first = yearOf(opening);
+  const until = first === yearOf(countFrom) ? countFrom : opening;
+  const earlier = partsIn({ start: january(first), end: until });
   const holidayDays = before?.holidayDays ?? null;
   const taken = leave.flatMap(({ date, kind }) => (kind === "holiday" ? date : []));
   const ofHolidays = run.corrections.filter(({ side }) => side === "holidays");
@@ -50,7 +61,7 @@ function holidayCalculation(
         publicHolidays,
         before:
           year === first && earlier.length > 0
-            ? { until: addDay(countFrom, -1), days: holidayDays }
+            ? { until: addDay(until, -1), days: holidayDays }
             : null,
         earlier: brought,
         payroll: sum(run.payroll, (row) =>
@@ -76,7 +87,7 @@ function holidayCalculation(
     }
   };
 
-  return { holidaysOf, earlier, holidayDays, ofHolidays };
+  return { holidaysOf, earlier, holidayDays, ofHolidays, first, until };
 }
 
 export function runYear(
@@ -96,7 +107,11 @@ export function runYear(
   const { country, publicHolidays, today, rotaUntil } = venue;
   const { leave } = person;
   const { countFrom, before } = run;
-  const { holidaysOf, earlier, holidayDays, ofHolidays } = holidayCalculation(venue, person, run);
+  const { holidaysOf, earlier, holidayDays, ofHolidays, first, until } = holidayCalculation(
+    venue,
+    person,
+    run,
+  );
   const shown = yearOf(dayInRun(run, today));
   const { result, brought, holidayCorrectionDays } = holidaysOf(shown);
   const early = ofHolidays.filter((row) => row.on < january(shown));
@@ -138,7 +153,7 @@ export function runYear(
       until: asked,
       rotaUntil,
       before:
-        earlier.length > 0
+        year === first && earlier.length > 0
           ? {
               workedMinutes: before?.workedMinutes ?? null,
               contractMinutes: earlierPart({
@@ -149,8 +164,10 @@ export function runYear(
                 holidayDays,
               }),
             }
-          : null,
-      countFrom,
+          : year === yearOf(countFrom) && year > first
+            ? { workedMinutes: null, contractMinutes: 0 }
+            : null,
+      countFrom: year === first ? until : countFrom,
       months: counted.filter(isOfYear),
       later: months
         .filter((month) => isOfYear(month) && !counted.includes(month))

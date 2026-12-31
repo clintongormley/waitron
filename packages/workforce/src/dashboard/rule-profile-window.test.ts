@@ -21,6 +21,11 @@ it("starts from the venue figures and adds only the shown rules, keeping zero se
   el.addEventListener("rule-profile-saved", saved);
   await type("name", " Floor ");
   root
+    .querySelector('wt-switch[name="publicHolidaysUseLeave"]')!
+    .shadowRoot!.querySelector("input")!
+    .click();
+  await el.updateComplete;
+  root
     .querySelector('wt-switch[name="maxDayMinutes"]')!
     .shadowRoot!.querySelector("input")!
     .click();
@@ -41,6 +46,7 @@ it("starts from the venue figures and adds only the shown rules, keeping zero se
       noticeDays: null,
       fullTimeYearMinutes: null,
       holidayDays: 0,
+      publicHolidaysUseLeave: true,
       extraHours: NEUTRAL_WORK_RULES.profileStart.extraHours,
       holidayExtraBasisPoints: null,
     },
@@ -127,6 +133,7 @@ const limits = {
   noticeDays: null,
   fullTimeYearMinutes: null,
   holidayDays: 0,
+  publicHolidaysUseLeave: false,
   extraHours: NEUTRAL_WORK_RULES.profileStart.extraHours,
   holidayExtraBasisPoints: null,
 };

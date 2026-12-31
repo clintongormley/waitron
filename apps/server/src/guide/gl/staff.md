@@ -77,6 +77,8 @@ Tamén podes abrir un contrato desde **Cadro de quendas**. Escolle **Persoa**, a
 
 Se varias persoas seguen as mesmas regras, crea un perfil en **Contratos → Perfís de regras**. Escólleo en cada contrato. Por exemplo, se unha persoa precisa máis descanso entre xornadas, usa **Regras propias** no seu contrato. Retira esa regra para volver aplicar o descanso do perfil.
 
+Se alguén xa traballaba aquí cando empezaches a usar Waitron, abre **Antes de Waitron** no seu contrato. Escolle desde que día queres contar as horas. Indica as horas traballadas e as vacacións gozadas ese ano antes desa data, e as horas por librar a esa data. No perfil de regras, activa **Os festivos descontan días de vacacións** se queres que os festivos que caen nas vacacións conten como días de vacacións. Podes cambialo para unha persoa en **Regras propias**.
+
 En **Descansos e días libres**, escolle **2 días seguidos** se non abondan dous días libres separados. Se pos 6 en **Máximo de días seguidos**, o cadro de quendas avísate do sétimo día, aínda que caia na semana seguinte.
 
 Se alguén non pode traballar os martes, no seu contrato, escolle **Regras propias → Engade unha regra** e selecciona **Non pode traballar**. Marca o martes. Se prefire librar os martes pero pode traballar se fai falta, escolle **Prefire non traballar**.
@@ -148,7 +150,7 @@ En `handover-activations.json` verás cando cambiaches de servidor e se o cambio
 
 Busca en `staff-actions.json` as contas, borradores e liñas que se che atribúen, as alertas que atendiches, a actividade rexistrada, o correo relacionado contigo, os tíckets que entregaches e os axustes que gardaches en último lugar. Tamén verás cando creaches unha chave mestra.
 
-Se decidiches sobre ausencias, cambios de quenda ou respostas doutras persoas sobre as súas horas, ou publicaches un cadro de quendas, busca as referencias e datas dos rexistros en `workforce-decisions.json`. Se rexistraches condicións de contrato para outras persoas, os días e as horas en que non poden traballar ou que prefiren, ou cifras de perfís de regras, ese ficheiro tamén dá as súas referencias e datas.
+Se decidiches sobre ausencias, cambios de quenda ou respostas doutras persoas sobre as súas horas, ou publicaches un cadro de quendas, busca as referencias e datas dos rexistros en `workforce-decisions.json`. Se rexistraches condicións de contrato para outras persoas, as cifras de antes de Waitron, os días e as horas en que non poden traballar ou que prefiren, ou cifras de perfís de regras, ese ficheiro tamén dá as súas referencias e datas.
 Tamén figuran as referencias e datas das horas ou dos días de vacacións que engadiches á nómina doutras persoas ou retiraches dela e das horas que lles deixaches para librar. Se corrixiches o saldo de horas ou de vacacións doutra persoa, só ves a referencia e a data da corrección.
 
 Busca en `menu-publications.json` as edicións da carta que publicaches ou programaches e as cancelacións rexistradas ao teu nome. Se Reservas está activo, `bookings-created.json` recolle as reservas que creaches e `booking-payments-recorded.json` os pagamentos de reservas que rexistraches.

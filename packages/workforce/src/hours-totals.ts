@@ -9,9 +9,14 @@ import { readApprovedLeave } from "./approved-leave.js";
 import {
   contractHours,
   contractParts,
+  defaultDay,
+  earlierFigures,
+  type FirstClockIns,
   earliest,
   latest,
   plannedMinutes,
+  runsOf,
+  type Run as ContractRun,
 } from "./contract-hours.js";
 import type { ContractHours, LeaveDay } from "./contract-hours.js";
 import { hoursDifferences } from "./hours-differences.js";
@@ -42,11 +47,7 @@ import { rulesOn, type WorkRulesData } from "./work-rules.js";
 import { readWorkedDays, type WorkedDays } from "./worked-days.js";
 
 type Contract = WorkRulesData["contracts"][number];
-interface Run {
-  contracts: Contract[];
-  startsOn: string;
-  ending: string | null;
-}
+type Run = ContractRun<Contract>;
 interface DayMinutes {
   date: string;
   minutes: number;
@@ -117,20 +118,6 @@ export function hasToSettle(
   return owed.totalMinutes > 0 || holidays.left > 0 || holidays.unknown !== null;
 }
 
-/** `contracts` in the order they start. */
-function runsOf(contracts: readonly Contract[]): Run[] {
-  const runs: Run[] = [];
-  for (const contract of contracts) {
-    const { startDate: startsOn, endDate: ending } = contract;
-    const run = runs.at(-1);
-    if (run?.ending && startsOn <= addDay(run.ending, 1)) {
-      run.contracts.push(contract);
-      run.ending = ending;
-    } else runs.push({ contracts: [contract], startsOn, ending });
-  }
-  return runs;
-}
-
 function inOrder<T extends Run>(runs: readonly T[], today: string): T[] {
   const running = (run: T) => !hasEnded(run, today) && run.startsOn <= today;
   return [
@@ -140,14 +127,6 @@ function inOrder<T extends Run>(runs: readonly T[], today: string): T[] {
   ];
 }
 
-interface FirstClockIns {
-  venue: string | null;
-  person: string | null;
-}
-function defaultDay(startsOn: string, first: FirstClockIns, today: string): string {
-  if (first.venue !== null && startsOn > first.venue) return startsOn;
-  return latest(startsOn, first.person ?? today);
-}
 function firstClockIns(worked: ReadonlyMap<string, WorkedDays>) {
   const days = [...worked.values()].flatMap(({ firstClockIn }) => firstClockIn ?? []);
   const venue = days.length > 0 ? earliest(...days) : null;
@@ -590,26 +569,12 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
       .map((run) => {
         const ids = new Set(run.contracts.map(({ employmentId }) => employmentId));
         const isOwn = (row: { employmentId: string }) => ids.has(row.employmentId);
-        const countFromOf = (row?: Choices["before"][number]) =>
-          row?.countFrom
-            ? latest(row.countFrom, first.venue ?? run.startsOn, run.startsOn)
-            : defaultDay(run.startsOn, first, today);
         const saved = choices.before.filter(isOwn);
-        const before = saved.at(-1);
-        const holidayDaysOf = (row: Choices["before"][number] | undefined, year: number) =>
-          row && Number(countFromOf(row).slice(0, 4)) === year ? row.holidayDays : null;
-        /** Typing the days of a year anew replaces the corrections made of it until then. */
-        const isReplaced = ({ holidayYear, at }: Choices["corrections"][number]) =>
-          holidayYear !== null &&
-          saved.some(
-            (row, index) =>
-              row.at >= at &&
-              holidayDaysOf(row, holidayYear) !== holidayDaysOf(saved[index - 1], holidayYear),
-          );
+        const { countFrom, isReplaced } = earlierFigures(run.startsOn, first, today, saved);
         return {
           ...run,
-          countFrom: countFromOf(before),
-          before,
+          countFrom,
+          before: saved.at(-1),
           payroll: choices.payroll.filter(isOwn),
           kept: choices.kept.filter(isOwn),
           corrections: choices.corrections.filter((row) => isOwn(row) && !isReplaced(row)),
@@ -646,7 +611,9 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     };
   });
 
-  const starts = withoutLeave.flatMap(({ runs }) => runs.map(({ countFrom }) => countFrom));
+  const starts = withoutLeave.flatMap(({ runs }) =>
+    runs.map(({ countFrom, before }) => before?.countFrom ?? countFrom),
+  );
   const years = {
     from: Number(earliest(addDay(start, -1), ...starts).slice(0, 4)),
     to: Number(latest(month, today).slice(0, 4)),

@@ -13,6 +13,7 @@ export const SHOWN_RULES: readonly RuleKey[] = [
   "noticeDays",
   "fullTimeYearMinutes",
   "holidayDays",
+  "publicHolidaysUseLeave",
   "extraHours",
   "holidayExtraBasisPoints",
 ];
@@ -22,6 +23,7 @@ export const NOT_SWITCHABLE: readonly RuleKey[] = [
   "night",
   "extraHours",
   "holidayDays",
+  "publicHolidaysUseLeave",
   "fullTimeYearMinutes",
 ];
 
