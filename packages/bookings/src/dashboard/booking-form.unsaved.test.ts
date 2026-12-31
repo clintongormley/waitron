@@ -1,6 +1,7 @@
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
+import type { AllergenCode } from "@waitron/shared";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -195,6 +196,25 @@ it.each([
   expect(input(form, name).value).toBe(value);
 });
 
+it.each([{ email: "ana@example.com" }, { allergens: ["milk"] as AllergenCode[] }])(
+  "asks before closing on a changed %o, and gives back the saved one",
+  async (change) => {
+    const { screen } = await mount();
+    const form = await open(screen);
+    const guest = form.shadowRoot!.querySelector("booking-guest-fields")!;
+    const saved = guest.value;
+    const detail = { ...saved, ...change };
+    guest.dispatchEvent(new CustomEvent("guest-fields-change", { detail }));
+    await form.updateComplete;
+    expect(guest.value).toEqual(detail);
+    expect(unload()).toBe(true);
+    const closing = dialog(form).requestClose("escape");
+    await choose("discard");
+    expect(await closing).toBe(true);
+    expect(guest.value).toEqual(saved);
+  },
+);
+
 it("compares table selection and restores no table after discard", async () => {
   const { screen } = await mount();
   const form = await open(screen);
@@ -277,6 +297,9 @@ it.each([false, true])("commits accepted %s writes before a refused list refresh
             contactName: "Ortega",
             contactPhone: null,
             notes: null,
+            email: null,
+            language: null,
+            allergens: null,
           },
     },
   ]);

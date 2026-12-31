@@ -20,6 +20,8 @@ import "@waitron/ui/src/components/wt-number-stepper.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { alsoBooked, alsoBookedStyles } from "@waitron/ui/src/booking-payment-line.js";
+import "./booking-guest-fields.js";
+import { guestFieldErrors, type GuestFieldsValue } from "./booking-guest-fields.js";
 import { guestsText, t, tf } from "./strings.js";
 import {
   currentLocale,
@@ -99,7 +101,7 @@ export interface UpdateBookingDetail {
 const POSITIVE_INT = /^\d+$/;
 const PREVIEW_DELAY_MS = 300;
 
-interface BookingDraft {
+interface BookingDraft extends GuestFieldsValue {
   date: string;
   time: string;
   partySize: string;
@@ -129,6 +131,12 @@ function savedAnswer(booking: Booking | null, tables: NamedTable[]): BookingPrev
   return { tables, until, problem: null, alsoBooked: [], ...notes };
 }
 
+/** What saving sends of the guest's own fields: a language only with an email. */
+function sentGuest({ email, language, allergens }: GuestFieldsValue) {
+  const address = email.trim() || null;
+  return { email: address, language: address && language, allergens };
+}
+
 function comparable(value: BookingDraft): string {
   return JSON.stringify({
     ...value,
@@ -137,6 +145,8 @@ function comparable(value: BookingDraft): string {
       : { invalid: value.partySize },
     contactPhone: value.contactPhone.trim() === "" ? null : value.contactPhone,
     notes: value.notes.trim() === "" ? null : value.notes,
+    ...sentGuest(value),
+    allergens: value.allergens && [...value.allergens].sort(),
     choice: [...value.choice].sort(),
   });
 }
@@ -208,6 +218,7 @@ export class BookingForm extends LitElement {
   @state() private contactName = "";
   @state() private contactPhone = "";
   @state() private notes = "";
+  @state() private guest: GuestFieldsValue = { email: "", language: "", allergens: null };
   @state() private departmentId = "";
   @state() private until: string | null = "";
   @state() private choice: TableChoice = [];
@@ -269,6 +280,7 @@ export class BookingForm extends LitElement {
       contactName: this.contactName,
       contactPhone: this.contactPhone,
       notes: this.notes,
+      ...this.guest,
       departmentId: this.departmentId,
       until: this.until,
       choice: this.choice,
@@ -282,6 +294,8 @@ export class BookingForm extends LitElement {
     this.contactName = value.contactName;
     this.contactPhone = value.contactPhone;
     this.notes = value.notes;
+    const { email, language, allergens } = value;
+    this.guest = { email, language, allergens };
     this.departmentId = value.departmentId;
     this.until = value.until;
     this.#untilTypedAt = value.time;
@@ -331,12 +345,17 @@ export class BookingForm extends LitElement {
       delete patch.bookingDate;
       delete patch.bookingTime;
     }
+    if (same("email", "language")) {
+      delete patch.email;
+      delete patch.language;
+    }
     for (const field of [
       "partySize",
       "departmentId",
       "contactName",
       "contactPhone",
       "notes",
+      "allergens",
     ] as const)
       if (same(field)) delete patch[field];
     return patch;
@@ -494,6 +513,9 @@ export class BookingForm extends LitElement {
         contactName: b?.contactName ?? "",
         contactPhone: b?.contactPhone ?? "",
         notes: b?.notes ?? "",
+        email: b?.email ?? "",
+        language: b?.language ?? "",
+        allergens: b?.allergens ?? null,
         departmentId: b?.departmentId ?? "",
         until: "",
         choice: storedChoice(b),
@@ -589,6 +611,13 @@ export class BookingForm extends LitElement {
     this.#scope?.changed();
   }
 
+  #onGuestChange(event: CustomEvent<GuestFieldsValue>, opening: object): void {
+    event.stopPropagation();
+    if (!this.isConnected || !this.open || opening !== this.#opening) return;
+    this.guest = { ...event.detail };
+    this.#scope?.changed();
+  }
+
   #choose(choice: TableChoice): void {
     this.choice = choice;
     this.answer &&= { ...this.answer, tables: [], problem: null, alsoBooked: [] };
@@ -635,7 +664,7 @@ export class BookingForm extends LitElement {
   }
 
   #ownErrors(): Partial<Record<keyof BookingDraft, string>> {
-    const errors: Partial<Record<keyof BookingDraft, string>> = {};
+    const errors: Partial<Record<keyof BookingDraft, string>> = guestFieldErrors(this.guest);
     if (this.#departments.size > 1 && !this.#departments.has(this.departmentId))
       errors.departmentId = EMPTY_REQUIRED;
     if (this.date.trim() === "") errors.date = EMPTY_REQUIRED;
@@ -668,6 +697,7 @@ export class BookingForm extends LitElement {
       contactName: this.contactName,
       contactPhone: this.contactPhone.trim() === "" ? null : this.contactPhone,
       notes: this.notes.trim() === "" ? null : this.notes,
+      ...sentGuest(this.guest),
     };
 
     if (this.booking) {
@@ -840,6 +870,12 @@ export class BookingForm extends LitElement {
               @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "contactPhone", opening)}
             ></wt-input>
           </div>
+          <booking-guest-fields
+            .value=${this.guest}
+            .errors=${errors}
+            ?disabled=${this.busy}
+            @guest-fields-change=${(e: CustomEvent<GuestFieldsValue>) => this.#onGuestChange(e, opening)}
+          ></booking-guest-fields>
           <wt-input
             class="field"
             data-test="notes"
