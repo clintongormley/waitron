@@ -9,6 +9,7 @@ import { counterPaymentWindow, overpaidOf } from "./state/bill-state.js";
 import { billNoticeText } from "./state/reopened-bill.js";
 import { transferMenuLabel } from "./screens/counter-transfer-menu.js";
 import { t, fill, currentLocale } from "./i18n/t.js";
+import { guard } from "lit/directives/guard.js";
 import { keyed } from "lit/directives/keyed.js";
 import { type TemplateResult, html, nothing } from "lit";
 import * as deviceZones from "./state/device-zones.js";
@@ -38,7 +39,7 @@ export class TillScreenBodies {
   }
   #refundChecks(counter = false) {
     const { app, bill } = this.options;
-    return {
+    return guard([counter, app.api, bill.permissions, bill.capabilities], () => ({
       api: app.api,
       permissions: bill.permissions,
       capabilities: bill.capabilities,
@@ -46,7 +47,7 @@ export class TillScreenBodies {
         if (!counter) return this.options.tableReads().loadBillBalance();
         this.options.acceptCounterRefund(balance);
       },
-    };
+    }));
   }
   #returnRoom() {
     const { bill, deviceSettings } = this.options;

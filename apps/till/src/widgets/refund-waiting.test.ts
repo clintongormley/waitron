@@ -1,7 +1,7 @@
 import "./refund-waiting.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, PHONE_FONT, usePhoneFont } from "./test-helpers.js";
 import type { TillRefundWaiting } from "./refund-waiting.js";
 
 beforeEach(() => setLocale("en"));
@@ -34,9 +34,13 @@ async function show(change: Partial<TillRefundWaiting["refund"]> = {}) {
 it.each(["en", "es"])("fills the phone notice with the refund choices in %s", async (locale) => {
   try {
     setLocale(locale);
+    await usePhoneFont();
     const { el } = await show();
     el.style.width = "350px";
     await document.fonts.ready;
+    expect(getComputedStyle(el.shadowRoot!.querySelector("wt-button")!).fontFamily).toBe(
+      PHONE_FONT,
+    );
     const [check, count] = [...el.shadowRoot!.querySelectorAll("wt-button")].map((button) =>
       button.getBoundingClientRect(),
     );

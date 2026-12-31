@@ -1,4 +1,9 @@
-import { formatMoney, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
+import {
+  calendarDateKey,
+  formatRecentMinute,
+  formatMoney,
+  OLD_INVOICE_NUMBER_MAX,
+} from "@waitron/shared";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -7,7 +12,7 @@ import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { recentTime, currentLocale, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { askIfPaid, type CopiedBill } from "../widgets/copied-bill-dialog.js";
 import type { BillRow } from "../api/find-bill-types.js";
@@ -269,7 +274,9 @@ export class CopiedBillQuestion {
         label: [
           orderLabelFor(row.orderNumber),
           name,
-          recentTime(wantedAt, timeZone),
+          calendarDateKey(wantedAt, timeZone) === calendarDateKey(new Date(), timeZone)
+            ? clockTime(Date.parse(wantedAt), timeZone)
+            : formatRecentMinute(wantedAt, currentLocale(), { timeZone }),
           formatMoney(row.total, currentLocale()),
         ].join(" · "),
         sent: { revision, expectedEdit: null },

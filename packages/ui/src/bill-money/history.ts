@@ -111,7 +111,7 @@ export function paymentHistory<P extends DisplayPayment>(
       .value=${value}
     >
       <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
-      ${state ? html`<span role="status" slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
+      ${state ? html`<span role="status" tabindex="-1" slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
     </wt-menu-row>`;
   }
   for (const [index, payment] of balance.payments.entries()) {
