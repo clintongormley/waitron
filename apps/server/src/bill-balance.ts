@@ -26,7 +26,7 @@ import {
 } from "@waitron/shared";
 import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
-import type { AdvanceTicket, AdvancePaymentMoney, BillAdvances } from "./bill-advances.js";
+import { type AdvanceTicket, type AdvancePaymentMoney, bookingOf } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
 import { keptTipShares } from "./kept-tip-shares.js";
 import { billCardRefundRemaining, readRefundableTenders } from "./tender-refund-balance.js";
@@ -231,13 +231,6 @@ interface RefundDestination {
 /** Orders a tip used for the bill after the money guests paid, which goes back first. */
 const tipUsedLast = (a: PaymentRow, b: PaymentRow) => Number(isTipUsed(a)) - Number(isTipUsed(b));
 
-/** The advance {@link refundableOf} takes for a booking's payment; undefined for any other. */
-function bookingOf(payment: PaymentMoney, advances: BillAdvances["payments"]) {
-  const advance =
-    payment.row.method === "booking_advance" ? advances.get(payment.row.id) : undefined;
-  return advance && { ...payment, ...advance };
-}
-
 export function excessShares(
   received: PaymentMoney[],
   refunds: PaymentRefund[],
@@ -245,7 +238,7 @@ export function excessShares(
   booked: ReadonlyMap<string, number> = new Map(),
   /** The bill's advances. What went back of a booking before it came to the bill is already off
    * the amount the bill holds. */
-  advances: BillAdvances["payments"] = new Map(),
+  advances: Map<string, AdvancePaymentMoney> = new Map(),
 ) {
   // `held` is oldest first, so reversing it before this stable sort puts the later of two payments
   // received at the same instant first.
@@ -330,7 +323,7 @@ async function refundDestinations(
   cards: ReadonlyMap<string, CardCharge>,
   refunds: PaymentRefund[],
   advanced: Set<string>,
-  taken: BillAdvances["payments"],
+  taken: Map<string, AdvancePaymentMoney>,
   mealExtra: number,
   undecided: Awaited<ReturnType<typeof undecidedPayments>>,
   reopened: boolean,

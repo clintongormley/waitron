@@ -1,3 +1,4 @@
+import type { PaymentMoney } from "./bill-payment-rows.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { deductedHereSql, spentOnReopeningSql } from "./closed-bill-money.js";
 import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
@@ -278,6 +279,13 @@ export interface AdvancePaymentMoney {
 export interface BillAdvances {
   credits: Map<string, AdvanceCredit[]>;
   payments: Map<string, AdvancePaymentMoney>;
+}
+
+/** The advance a refund reads for a booking's payment; undefined for any other. */
+export function bookingOf(payment: PaymentMoney, advances: BillAdvances["payments"]) {
+  const advance =
+    payment.row.method === "booking_advance" ? advances.get(payment.row.id) : undefined;
+  return advance && { ...payment, ...advance };
 }
 
 const fullInvoiceSales = alias(sales, "full_invoice_sales");
