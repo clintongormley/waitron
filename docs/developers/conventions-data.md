@@ -2306,6 +2306,12 @@ puts both in foreign-key columns (read from `pragma_foreign_key_list`) and in th
 lists as `references`. At the declared `jsonReferences` paths it puts only the built-in role's; the
 exporting person's id there is refused. The export leaves out the columns a table lists in `omit`.
 
+A transfer table or settings document can declare `restricted`. If you call
+`buildConfigurationBundle` without its permission in `include`, the file gets the replacement
+values in `restricted.values`. Leaving out `include` grants no permissions. For example, without
+`staff_pay.manage`, the file keeps contract hours but clears dated pay and the venue contribution
+rate. The Go live copy passes all declared transfer permissions to keep those values on the box.
+
 Before writing anything, the import refuses (`setup.request_invalid`) an id that is not a lower-case
 UUID of any version, an id used twice in one table, the new administrator's id on an imported person,
 the id of one of the destination's built-in roles on a custom role, and a declared reference naming no row the file brings. After the last module has finished,

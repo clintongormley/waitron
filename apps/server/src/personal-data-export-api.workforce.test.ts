@@ -2,7 +2,7 @@ import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { seedAttendanceDay } from "@waitron/workforce/test/fixtures.js";
 import { seedRosterWeek } from "@waitron/workforce/test/fixtures.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { insertAttendanceMail } from "@waitron/workforce/test/fixtures.js";
 import { Hono } from "hono";
@@ -1006,10 +1006,10 @@ it("gives dated pay to the person and a pay holder, and explains its absence in 
               startsOn,
               pay: {
                 unit: "month",
-                amountCents: 150000,
+                amount: "1500.00",
                 paymentsPerYear: 14,
-                extraHourCents: 1800,
-                socialSecurityBasisPoints: 0,
+                extraHour: "18.00",
+                socialSecurityPercent: "0.00",
               },
             },
           ],
@@ -1025,11 +1025,14 @@ it("gives dated pay to the person and a pay holder, and explains its absence in 
     sql`update roles set permissions = json_insert(permissions, '$[#]', 'personal_data.export') where built_in_key='manager'`,
   );
   const limited = await download(staffPath, managerCookie);
-  expect(text(limited["employment.json"]!)).not.toMatch(/"pay|150000|socialSecurityBasisPoints/);
+  expect(text(limited["employment.json"]!)).not.toMatch(/"pay|150000|1500\.00|socialSecurity/);
   expect(text(limited["employment.json"]!)).toContain(startsOn);
   const readme = text(limited["README.txt"]!);
   expect(readme).toContain(
     "the rule profile, the rules that differ for you and who recorded them. This copy leaves out your pay. Used to manage your employment and pay",
   );
   expect(readme).not.toContain("It also holds your pay");
+  await withTransaction(suite.db, (tx) => setBuiltInRoleForTest(tx, marthaId, "manager"));
+  const own = await download(staffPath, cookie);
+  expect(text(own["employment.json"]!)).toEqual(text((await download())["employment.json"]!));
 });

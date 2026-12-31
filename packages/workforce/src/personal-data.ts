@@ -4,7 +4,7 @@ import { outgoingMail, readSettings, BUSINESS_DAY_SETTINGS } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { jsonFile, type ModulePersonalData, type PersonalDataFile } from "@waitron/module";
-import { timeZoneOffsetMinutes } from "@waitron/shared";
+import { basisPointsToDecimal, centsToDecimal, timeZoneOffsetMinutes } from "@waitron/shared";
 import { asc, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { localWallClock } from "./projection.js";
@@ -296,9 +296,26 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
               const before = under(beforeRows, id);
               const additions = under(additionRows, id);
               const corrections = under(correctionRows, id);
-              const terms = termRows.flatMap(({ employmentId, pay, ...term }) =>
-                employmentId === id ? [{ ...term, ...(pay?.unit && { pay }) }] : [],
-              );
+              const terms = termRows.flatMap(({ employmentId, pay, ...term }) => {
+                if (employmentId !== id) return [];
+                if (!pay?.unit) return [term];
+                return [
+                  {
+                    ...term,
+                    pay: {
+                      unit: pay.unit,
+                      amount: centsToDecimal(pay.amountCents!),
+                      paymentsPerYear: pay.paymentsPerYear,
+                      extraHour:
+                        pay.extraHourCents === null ? null : centsToDecimal(pay.extraHourCents),
+                      socialSecurityPercent:
+                        pay.socialSecurityBasisPoints === null
+                          ? null
+                          : basisPointsToDecimal(pay.socialSecurityBasisPoints),
+                    },
+                  },
+                ];
+              });
               return {
                 ...row,
                 ...(terms.length > 0 && { terms }),
