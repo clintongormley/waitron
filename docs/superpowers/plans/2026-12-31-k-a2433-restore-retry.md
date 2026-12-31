@@ -3,33 +3,38 @@
 ## Reuse search
 
 Searching server tests for `restartTitle` and `recovery-api/retry` found the
-visible heading wait in `start-failure-page.browser.test.ts:319–322` and one
-retry URL wait in `recovery-restore.test.ts:523`. Use the heading to tell when
-the new document is ready. The address alone cannot do that.
+heading wait in `start-failure-page.browser.test.ts:319–322`. Use the English
+version from `recovery-safe-mode.test.ts:256–257`. The existing pressed
+callback assertion checks the retry route (`recovery-surface.ts:779–782`).
 
 ## One browser test
 
-In a Linux Chromium replay of “keeps the start identifier when Try again
-restarts an emergency restore” at ffd62c0619, letting the restart page render
-before checking its address reproduced the 30 second timeout from #8102.
-The POST returned 200, the callback received pressed and the start identifier
-matched. The page had already replaced the retry address with / to avoid
-resubmission on refresh (`start-failure-page.ts:557–561`). The CI log has no
-navigation trace. This reproduction showed no hang for a person.
+I checked two of the three reported failures. Jobs 164018257271 and
+164023805493 timed out after 30 seconds at the retry URL wait. Neither log
+shows the browser's navigation order. At ffd62c0619 in Linux Chromium,
+the page replaced that address with / to prevent another submission on
+refresh (`start-failure-page.ts:557–561`). Waiting for the restart status
+element to attach before looking for the URL reproduced the timeout.
+The POST returned 200, the callback received pressed, the identifier matched
+and the page kept polling. This shows a test race. The simulated retry
+does not exercise a complete restore. The ordinary failed start case in
+`start-failure-page.browser.test.ts:316–349` covers moving on after a retry.
 
-- [ ] In `apps/server/src/recovery-restore.test.ts`, observe the retry URL
-  from before the click with Playwright's waitForURL at commit alongside
-  the click in Promise.all. Wait for the exact English restart heading before
-  reading the page. Keep all callback and identifier assertions. Leave the
-  page, fixture and time limits alone.
-- [ ] Repeat the late observation in a disposable copy. Run the case 20 times
-  under Linux load and the whole file once. Change only the restart response's
-  identifier in the copy and require the equality check to fail. Commit only
-  the test and this plan.
+- [ ] In “keeps the start identifier when Try again restarts an emergency
+  restore” in `apps/server/src/recovery-restore.test.ts:523`, replace the URL
+  wait with a wait for the visible heading “The box is restarting”. Keep the
+  click, callback and both identifier checks. Leave product and limits alone.
+- [ ] In a disposable copy under `mktemp -d`, require the same late observation
+  to pass with the heading wait. Without the forced ordering the original
+  wait passed 20/20 on two CPUs with two busy processes and navigation logging.
+  Require 20/20 again there and run the whole file once. Without load, change
+  only the restart response's identifier in the copy and require the equality
+  check to fail before the first poll. Commit no probe.
+- [ ] No second A2433 fix is ready. Confirm batching with the watcher before push.
 
 Land-check:
 product: 0-0
-tests: 5-10
+tests: 1-3
 files:
 - apps/server/src/recovery-restore.test.ts
 - docs/superpowers/plans/2026-12-31-k-a2433-restore-retry.md
