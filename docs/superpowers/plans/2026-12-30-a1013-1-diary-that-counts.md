@@ -827,86 +827,15 @@ files:
 - scripts/transferred-fields.ts
 ```
 
-## 6b and 7 together · Assign tables and warn staff about upcoming bookings
-
-On 31 December 2026 at 09:02 the watcher asked Lane K to combine these parts.
-Keep both sets of checks above, including the timed save on the bench box.
-The 08:13 decision also covers both ways of saving tables for one booking.
-All its tables must be in the same zone.
-
-Lane P passed the table editor and deletion messages at `55538ef658` and the
-walk-in warnings at `a99b95a0be`. The combined branch at `b4531f0ad6` keeps
-those Dashboard changes and the same `floor-layout-due.ts`. The replay includes
-the zone check, the booking type for deletion previews and the till cancellation
-check after the transaction commits.
-
-```
-Land-check:
-product: 540-850
-tests: 780-1200
-files:
-- apps/dashboard/src/i18n/codes.ts
-- apps/dashboard/src/i18n/strings.ts
-- apps/dashboard/src/i18n/strings/floor-plan-editor-eu.ts
-- apps/dashboard/src/i18n/strings/floor-plan-editor-gl.ts
-- apps/dashboard/src/i18n/strings/floor-plan-editor.ts
-- apps/dashboard/src/screens/floor-plan-table-panel.test.ts
-- apps/dashboard/src/screens/floor-plan-table-panel.ts
-- apps/server/src/booking-room-job.ts
-- apps/server/src/booking-room.test.ts
-- apps/server/src/booking-room.ts
-- apps/server/src/boot.ts
-- apps/server/src/floor-delete.bookings.test.ts
-- apps/server/src/floor-delete.test.ts
-- apps/server/src/floor-delete.ts
-- apps/server/src/floor-today-seat-api.test.ts
-- apps/server/src/guide/ca-ES-valencia/table-service.md
-- apps/server/src/guide/ca/table-service.md
-- apps/server/src/guide/en/table-service.md
-- apps/server/src/guide/es/table-service.md
-- apps/server/src/guide/gl/table-service.md
-- apps/server/src/job-catalogue.test.ts
-- apps/server/src/job-catalogue.ts
-- apps/server/src/management-api.service-delete.test.ts
-- apps/server/src/service-delete.integration.test.ts
-- apps/server/src/table-removal.ts
-- apps/server/src/till-booking-api.test.ts
-- apps/server/src/till-booking-api.ts
-- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
-- docs/superpowers/plans/2026-12-30-a1013-2-guest-page.md
-- packages/bookings/src/booking-rows.ts
-- packages/bookings/src/bookings.test.ts
-- packages/bookings/src/bookings.ts
-- packages/bookings/src/errors.ts
-- packages/bookings/src/index.ts
-- packages/bookings/src/routes.test.ts
-- packages/bookings/src/routes.ts
-- packages/bookings/src/settle-room.test.ts
-- packages/bookings/src/settle-room.ts
-- packages/bookings/src/table-removal.test.ts
-- packages/bookings/src/table-removal.ts
-- packages/bookings/src/testing/fake-core.ts
-- packages/module/src/module.ts
-- packages/module/src/table-removal.ts
-- packages/shared/src/delete-impact.ts
-- packages/ui-core/src/delete-impact.ts
-- packages/venue-service/src/dashboard/department-dialogs.ts
-- packages/venue-service/src/dashboard/service-delete-copy.test.ts
-- packages/venue-service/src/dashboard/service-delete-copy.ts
-- packages/venue-service/src/dashboard/strings.ts
-- packages/venue-service/src/errors.ts
-- packages/venue-service/src/floor-layout-due.db.test.ts
-- packages/venue-service/src/floor-layout-due.ts
-- packages/venue-service/src/index.ts
-- packages/venue-service/src/routes.ts
-- packages/venue-service/src/service-delete.ts
-- packages/venue-service/src/starter-hours.test.ts
-```
-
 ## 6a, 6b and 7 together · The room, table choices and walk-ins
 
 On 31 December 2026 the watcher combined these three parts at 10:24.
-The checks in all three still apply. The ranges below add their estimates
+The checks in all three still apply. The watcher’s 08:13 decision covers
+both ways of saving tables for one booking. All its tables must be in the
+same zone. Lane P read the table editor and deletion messages at `55538ef658`
+and the walk-in warnings at `a99b95a0be`.
+
+The ranges below add their estimates
 and the 10:10 allowance for the booking walk (180 product and 260 test lines).
 
 A seated booking follows its bill through moves, splits and Finish. Check that
@@ -968,6 +897,7 @@ files:
 - apps/till/test/find-bill-fixtures.ts
 - docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
 - docs/superpowers/plans/2026-12-30-a1013-2-guest-page.md
+- docs/superpowers/specs/2026-12-29-online-booking-design.md
 - packages/bookings/src/arrange/arrange-room.test.ts
 - packages/bookings/src/arrange/arrange-room.ts
 - packages/bookings/src/booking-rows.ts
