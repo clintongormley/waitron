@@ -87,7 +87,7 @@ it("does not count the same name in another language as confirmation", async () 
     },
     async () => ({ cells: names(1, "de") }),
   );
-  expect(result).toEqual({ accepted: 0, error, uncertain: true });
+  expect(result).toEqual({ accepted: 0, error, uncertain: true, unconfirmed: 1 });
 });
 
 it("keeps the confirmed count if the check itself fails", async () => {
@@ -101,7 +101,7 @@ it("keeps the confirmed count if the check itself fails", async () => {
       throw new Error("offline");
     },
   );
-  expect(result).toEqual({ accepted: 100, error, uncertain: true });
+  expect(result).toEqual({ accepted: 100, error, uncertain: true, unconfirmed: 1 });
 });
 
 it("does not submit an oversized item or silently divide its languages", async () => {

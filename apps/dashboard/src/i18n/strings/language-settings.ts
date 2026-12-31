@@ -194,6 +194,7 @@ export const catalanLanguageSettings = {
   "suggestions.accepted": "S’han acceptat {count} suggeriments.",
   "suggestions.left_one": "Queda 1 suggeriment.",
   "suggestions.left": "Queden {count} suggeriments.",
+  "suggestions.unconfirmed": "Suggeriments sense confirmar: {count}. Sense enviar: {unsent}.",
   "suggestions.accept": "Accepta",
   "suggestions.name_one": "{language}: 1 nom",
   "suggestions.names": "{language}: {count} noms",

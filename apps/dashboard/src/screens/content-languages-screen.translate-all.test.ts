@@ -606,3 +606,99 @@ it.each([SENDING, run()])("says staff can leave the page while $state", async (a
     "You can leave this page.",
   );
 });
+
+it("keeps keyboard focus on each working action and returns it to Accept all", async () => {
+  const more = deferred<ContentSuggestionRead>();
+  const saved = deferred<void>();
+  const first = read({ run: run({ waiting: 1, state: "done" }), next: "more" });
+  const { el } = await mount({
+    getContentSuggestions: async (query: { after?: string }) =>
+      query.after ? more.promise : first,
+    saveContentTranslations: () => saved.promise,
+  });
+  const strip = bar(el).shadowRoot!;
+  const opener = () => strip.querySelector<HTMLElement>("[data-test=accept-all]")!;
+  await vi.waitFor(() => expect(opener()).toBeTruthy());
+  await userEvent.click(opener());
+  expect.soft(opener().hasAttribute("loading")).toBe(true);
+  expect.soft(strip.activeElement).toBe(opener());
+  more.resolve(read({ suggestions: [offered("bread")] }));
+  const dialog = () => el.shadowRoot!.querySelector("dashboard-content-accept-dialog");
+  await vi.waitFor(() => expect(dialog()).not.toBeNull());
+  const root = dialog()!.shadowRoot!;
+  const confirm = root.querySelector("wt-button:not([slot])")!;
+  await userEvent.click(confirm);
+  expect.soft(confirm.hasAttribute("loading")).toBe(true);
+  expect.soft(root.activeElement).toBe(confirm);
+  saved.resolve();
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect.soft(strip.activeElement).toBe(opener());
+  expect(
+    button(el).compareDocumentPosition(opener()) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it("returns focus to the heading when accepting the last name removes the banner", async () => {
+  const { el } = await mount({
+    getContentSuggestions: vi
+      .fn()
+      .mockResolvedValueOnce(
+        read({
+          run: run({ waiting: 1, state: "done" }),
+          suggestions: [offered("bread")],
+        }),
+      )
+      .mockResolvedValue(read()),
+  });
+  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(1));
+  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+  const root = el.shadowRoot!;
+  const dialog = root.querySelector("dashboard-content-accept-dialog")!;
+  await userEvent.click(dialog.shadowRoot!.querySelector("wt-button:not([slot])")!);
+  await vi.waitFor(() => expect(bar(el).run).toBeNull());
+  await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
+});
+
+it.each(["connection.failed", "cloud.unavailable"])(
+  "retries a failed confirmation read without saving (%s)",
+  async (code) => {
+    const first = read({ run: run({ waiting: 1, state: "done" }), next: "more" });
+    const { el, api } = await mount({
+      getContentSuggestions: vi
+        .fn()
+        .mockResolvedValueOnce(first)
+        .mockRejectedValueOnce({ code })
+        .mockResolvedValue(read({ suggestions: [offered("bread")] })),
+    });
+    await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(1));
+    await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+    const root = el.shadowRoot!;
+    await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).not.toBeNull());
+    expect(bar(el).error).toBe("");
+    expect(root.querySelector("dashboard-content-accept-dialog")).toBeNull();
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() =>
+      expect(root.querySelector("dashboard-content-accept-dialog")).not.toBeNull(),
+    );
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    expect(api.saveContentTranslations).not.toHaveBeenCalled();
+  },
+);
+
+it("distinguishes a batch with a lost reply from names never sent", async () => {
+  setLocale("en-GB");
+  const { el } = await mount({
+    getContentSuggestions: async () =>
+      read({
+        run: run({ state: "done", waiting: 102 }),
+        suggestions: Array.from({ length: 102 }, (_, i) => offered(String(i))),
+      }),
+    saveContentTranslations: vi.fn().mockRejectedValue({ code: "connection.timed_out" }),
+    getContentTranslationCells: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+  });
+  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(102));
+  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+  const dialog = el.shadowRoot!.querySelector("dashboard-content-accept-dialog")!;
+  await userEvent.click(dialog.shadowRoot!.querySelector("wt-button:not([slot])")!);
+  await vi.waitFor(() => expect(bar(el).error).toBe("Unconfirmed suggestions: 100. Not sent: 2."));
+});

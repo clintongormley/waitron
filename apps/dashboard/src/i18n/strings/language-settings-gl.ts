@@ -209,6 +209,7 @@ export const galicianLanguageSettings = {
   "suggestions.accepted": "Aceptáronse {count} suxestións.",
   "suggestions.left_one": "Queda 1 suxestión.",
   "suggestions.left": "Quedan {count} suxestións.",
+  "suggestions.unconfirmed": "Suxestións sen confirmar: {count}. Sen enviar: {unsent}.",
   "suggestions.accept": "Aceptar",
   "suggestions.name_one": "{language}: 1 nome",
   "suggestions.names": "{language}: {count} nomes",

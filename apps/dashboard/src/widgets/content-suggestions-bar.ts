@@ -94,6 +94,7 @@ export class ContentSuggestionsBar extends LitElement {
   @property({ attribute: false }) nothing = false;
   @property({ attribute: false }) cloudOrigin: string | null = null;
   @property({ type: Number }) waitingFixes = 0;
+  @property({ type: Boolean }) loadingNames = false;
   @property({ type: Boolean }) reviewDisabled = false;
   @property({ type: Boolean }) reviewOnly = false;
   @property({ type: Boolean, reflect: true }) page = false;
@@ -196,6 +197,19 @@ export class ContentSuggestionsBar extends LitElement {
           : nothing
       }
       ${
+        this.reviewOnly
+          ? nothing
+          : html`<wt-button
+              class="start"
+              data-test="translate-all"
+              variant=${!this.page && (ready || this.busy) ? "primary" : "secondary"}
+              ?disabled=${!ready}
+              ?loading=${this.busy}
+              @click=${this.#press}
+              >${t("suggestions.translate_all")}</wt-button
+            >`
+      }
+      ${
         this.page && this.run && this.run.waiting > 0
           ? html`<wt-banner tone="suggestion">
               <span slot="message">${this.#waiting(this.run)}</span>
@@ -203,7 +217,8 @@ export class ContentSuggestionsBar extends LitElement {
                 slot="secondary"
                 data-test="accept-all"
                 variant="secondary"
-                ?disabled=${this.reviewDisabled}
+                ?loading=${this.loadingNames}
+                ?disabled=${this.reviewDisabled && !this.loadingNames}
                 @click=${(event: Event) => this.dispatchEvent(new CustomEvent("accept-all", { detail: event.currentTarget, bubbles: true, composed: true }))}
                 >${t("suggestions.accept_all")}</wt-button
               >
@@ -217,19 +232,6 @@ export class ContentSuggestionsBar extends LitElement {
               >
             </wt-banner>`
           : nothing
-      }
-      ${
-        this.reviewOnly
-          ? nothing
-          : html`<wt-button
-              class="start"
-              data-test="translate-all"
-              variant=${!this.page && (ready || this.busy) ? "primary" : "secondary"}
-              ?disabled=${!ready}
-              ?loading=${this.busy}
-              @click=${this.#press}
-              >${t("suggestions.translate_all")}</wt-button
-            >`
       }
     </div>`;
   }

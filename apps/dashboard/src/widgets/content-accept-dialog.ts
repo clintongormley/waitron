@@ -41,6 +41,10 @@ export class ContentAcceptDialog extends LitElement {
     `,
   ];
 
+  close() {
+    this.shadowRoot!.querySelector("wt-modal")!.open = false;
+  }
+
   override render() {
     const counts = new Map<string, number>();
     for (const { language } of this.blanks) counts.set(language, (counts.get(language) ?? 0) + 1);
@@ -107,7 +111,8 @@ export class ContentAcceptDialog extends LitElement {
         >
         <wt-button
           variant="primary"
-          ?disabled=${this.busy || !selected.length}
+          ?loading=${this.busy}
+          ?disabled=${!selected.length}
           @click=${() => this.dispatchEvent(new CustomEvent("accept-names", { detail: selected }))}
           >${t("suggestions.accept")}</wt-button
         >

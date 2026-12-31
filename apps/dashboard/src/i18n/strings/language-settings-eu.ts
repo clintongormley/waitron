@@ -217,6 +217,7 @@ export const basqueLanguageSettings = {
   "suggestions.accepted": "{count} iradokizun onartu dira.",
   "suggestions.left_one": "Iradokizun 1 falta da.",
   "suggestions.left": "{count} iradokizun falta dira.",
+  "suggestions.unconfirmed": "Berretsi gabeko iradokizunak: {count}. Bidali gabe: {unsent}.",
   "suggestions.accept": "Onartu",
   "suggestions.name_one": "{language}: izen bat",
   "suggestions.names": "{language}: {count} izen",
