@@ -317,7 +317,7 @@ describe("a day's open slots", () => {
     const { root } = await mount("marc", "2026-12-04", withOther(), workRules(null, { marc: 480 }));
     expect([...root.querySelectorAll("h3")].map((h) => normal(h.textContent!))).toEqual([
       "Puestos libres en los roles de Marc",
-      "Otros puestos libres este día",
+      STAFFING_STRINGS.es["staffing.rota.open_other"],
     ]);
     expect(normal(root.querySelector("[data-test=would-make]")!.textContent!)).toBe(
       "8 h de más. Contrato: 8 h.",
