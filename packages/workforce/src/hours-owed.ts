@@ -134,8 +134,8 @@ export const difference = (part: MonthPart) =>
   part.minutesPerWeek === 0 ? 0 : part.workedMinutes + part.rotaMinutes - part.contractMinutes;
 
 /**
- * Joins the parts of one contract that touch and have the same hours a week: a new profile changes
- * what becomes of extra hours, not how many there are. The profile of the last day decides.
+ * Joins the parts of one contract that touch and have the same hours a week, so that hours over in
+ * one and short in the next cancel out. The rules, and full or part time, are those of the last day.
  */
 function stretches(parts: readonly MonthPart[]): MonthPart[] {
   const joined: MonthPart[] = [];

@@ -151,7 +151,7 @@ export function holidayYear(input: {
    */
   earlier: readonly { year: number; days: number | null }[];
   payroll: number;
-  /** `null` when nobody corrected this year; any number, 0 too, makes its days known. */
+  /** `null` when no correction of this year counts; any number, 0 too, makes its days known. */
   corrected: number | null;
   country: CountryWorkRules;
 }): HolidayYear {
