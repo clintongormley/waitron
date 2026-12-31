@@ -76,6 +76,13 @@ export class TranslationDrafts {
   get hasTyping(): boolean {
     return [...this.#drafts.values()].some((draft) => draft.origin === "personal");
   }
+  get reviewing(): boolean {
+    return this.#reviewing;
+  }
+  canUndoSuggestion(cell: TranslationCellRef): boolean {
+    const draft = this.#drafts.get(translationCellKey(cell));
+    return this.#reviewing && !!draft?.suggestionId && draft.origin !== "undone";
+  }
   undoSuggestion(cell: TranslationCellRef): void {
     const key = translationCellKey(cell);
     const draft = this.#drafts.get(key);

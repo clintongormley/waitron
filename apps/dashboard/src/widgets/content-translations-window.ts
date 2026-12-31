@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-icon-button.js";
 import { photoHref, reasonHref } from "@waitron/dashboard-modules";
 import { courseAddress } from "../screens/courses-address.js";
 import { unitAddress } from "../screens/units-address.js";
@@ -295,15 +296,31 @@ export class ContentTranslationWindow extends LitElement {
     );
     this.requestUpdate();
   }
+  #restore(cell: TranslationCell): void {
+    if (this.drafts.reviewing) this.drafts.undoSuggestion(cell);
+    else this.drafts.unstage(cell);
+    const rejected = new Map(this.rejected);
+    rejected.delete(translationCellKey(cell));
+    this.rejected = rejected;
+    this.dispatchEvent(
+      new CustomEvent<TranslationWindowChange>("translation-change", {
+        detail: { cell, value: this.drafts.value(cell), accepted: true },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
   override render() {
     if (!this.drafts) return nothing;
-    const languages = translationColumns(
-      this.languages,
-      this.anchor,
-      this.width,
-      this.focused?.language ?? null,
-      this.main || undefined,
-    );
+    const languages = this.drafts.reviewing
+      ? this.languages
+      : translationColumns(
+          this.languages,
+          this.anchor,
+          this.width,
+          this.focused?.language ?? null,
+          this.main || undefined,
+        );
     let rows = this.rows.slice(0, 50);
     const held = this.#focusedRow;
     if (this.focused && held && !rows.some((row) => rowKey(row) === rowKey(held)))
@@ -369,7 +386,10 @@ export class ContentTranslationWindow extends LitElement {
             }}
             >${this.main ? t(`content_gaps.kind_${row.kind}`) : t("content_gaps.open")}</a
           >
-          <div class="fields" style=${`--translation-columns: ${languages.length}`}>
+          <div
+            class="fields"
+            style=${`--translation-columns: ${this.drafts.reviewing ? 2 : languages.length}`}
+          >
             ${repeat(
               languages,
               (language) => language,
@@ -401,7 +421,10 @@ export class ContentTranslationWindow extends LitElement {
                             const fault = this.errors.find(
                               (error) => translationCellKey(error.cell) === key,
                             )?.message;
-                            const active = this.drafts.origin(cell) !== null;
+                            const origin = this.drafts.origin(cell);
+                            const active = origin !== null;
+                            const undo = this.drafts.canUndoSuggestion(cell);
+                            const was = undo && this.drafts.baseline(cell)?.text;
                             const unnamedImage =
                               cell.kind === "image" && cell.effectiveDefaultText === null;
                             const secondaryLanguage = this.main && language !== this.main;
@@ -448,6 +471,7 @@ export class ContentTranslationWindow extends LitElement {
                                   ?hide-label=${hideLabel}
                                   label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
                                   placeholder=${inherited ? "" : placeholder}
+                                  .suggestion=${undo && (origin === "suggested" || origin === "fix") ? t("suggestions.suggested") : ""}
                                   .inherited=${inherited}
                                   .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
                                   .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
@@ -455,41 +479,40 @@ export class ContentTranslationWindow extends LitElement {
                                   @focusin=${() => this.#focus(row, cell)}
                                   @focusout=${() => this.#blur()}
                                   @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
-                                ></wt-input>
+                                >
+                                  ${
+                                    undo
+                                      ? html`<wt-icon-button
+                                          slot="end"
+                                          icon="undo"
+                                          label=${t("suggestions.undo")}
+                                          ?disabled=${this.disabled}
+                                          @click=${() => this.#restore(cell)}
+                                        ></wt-icon-button>`
+                                      : nothing
+                                  }
+                                </wt-input>
                                 ${
-                                  staged.has(key)
+                                  !this.drafts.reviewing && staged.has(key)
                                     ? html`<wt-button
                                         data-unstage=${key}
                                         variant="link"
                                         size=${this.width === "phone" ? "md" : "sm"}
                                         ?disabled=${this.disabled}
                                         aria-label=${fill("translations.unstage_named", { name: row.name, language: columnName(language), field: t(cell.field === "name" ? "units.name" : "units.abbreviation") })}
-                                        @click=${() => {
-                                          this.drafts.unstage(cell);
-                                          const rejected = new Map(this.rejected);
-                                          rejected.delete(key);
-                                          this.rejected = rejected;
-                                          this.dispatchEvent(
-                                            new CustomEvent<TranslationWindowChange>(
-                                              "translation-change",
-                                              {
-                                                detail: {
-                                                  cell,
-                                                  value: this.drafts.value(cell),
-                                                  accepted: true,
-                                                },
-                                                bubbles: true,
-                                                composed: true,
-                                              },
-                                            ),
-                                          );
-                                          this.requestUpdate();
-                                        }}
+                                        @click=${() => this.#restore(cell)}
                                         >${t("translations.unstage")}</wt-button
                                       >`
                                     : nothing
                                 }
                               </div>
+                              ${
+                                was
+                                  ? html`<div class="image-file">
+                                      ${fill("suggestions.was", { name: was })}
+                                    </div>`
+                                  : nothing
+                              }
                               ${
                                 !cell.eligible
                                   ? html`<p data-unavailable=${key}>

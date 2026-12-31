@@ -1,3 +1,5 @@
+import { TranslationDrafts } from "./content-translations-model.js";
+import type { ContentTranslationWindow } from "./content-translations-window.js";
 import { openTranslationReview } from "./content-translations-review.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1004,4 +1006,80 @@ it("reviews one of 150 items across suggestion pages and saves only the shown la
   });
   expect((await review.read(149)).drafts.staged()).toEqual([]);
   expect((await review.read(148)).drafts.value(cell("148"))).toBe("Name 148es");
+});
+
+it("keeps Undo when typing over a correction and restores the saved name before saving", async () => {
+  setLocale("en-GB");
+  const saved = cell("one", "en", "Cakee");
+  const drafts = new TranslationDrafts(
+    config,
+    [saved],
+    [
+      {
+        id: "fix",
+        kind: "product",
+        itemId: saved.id,
+        language: "en",
+        item: { name: "Staff cake" },
+        text: null,
+        placeholder: false,
+        offered: true,
+        stale: false,
+        cell: saved,
+        expected: saved.expected,
+        fix: { field: "en", wrong: "Cakee", right: "Cake" },
+      },
+    ],
+  );
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [{ ...row("one"), cells: [saved] }],
+      languages: ["en"],
+      anchor: "en",
+      drafts,
+    },
+  );
+  const root = el.shadowRoot!;
+  const field = root.querySelector("wt-input")!;
+  expect(field.value).toBe("Cake");
+  expect(field.suggestion).toBe("Suggested");
+  expect(root.textContent).toContain("Was: Cakee");
+  await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Chocolate cake");
+  expect(field.suggestion).toBe("");
+  expect(drafts.hasTyping).toBe(true);
+  await userEvent.click(page.getByRole("button", { name: "Undo suggestion" }));
+  expect(field.value).toBe("Cakee");
+  expect(drafts.hasTyping).toBe(false);
+  expect(root.textContent).not.toContain("Was: Cakee");
+  expect(field.querySelector("wt-icon-button")).toBeNull();
+  expect(drafts.submission().edits).toEqual([
+    expect.objectContaining({ text: "Cakee", suggestionId: "fix" }),
+  ]);
+});
+
+it("shows every review language in pairs on desktop and a single column on a phone", async () => {
+  const item = row("one");
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [item],
+      languages: config.languages,
+      anchor: "en",
+      drafts: new TranslationDrafts(config, item.cells, []),
+    },
+  );
+  const positions = () =>
+    [...el.shadowRoot!.querySelectorAll("wt-input")].map(
+      (input) => input.getBoundingClientRect().top,
+    );
+  const [main, second, third] = positions();
+  expect(second).toBe(main);
+  expect(third).toBeGreaterThan(main!);
+  el.width = "phone";
+  await el.updateComplete;
+  const phone = positions();
+  expect(phone).toHaveLength(3);
+  expect(phone[1]).toBeGreaterThan(phone[0]!);
+  expect(phone[2]).toBeGreaterThan(phone[1]!);
 });

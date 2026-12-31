@@ -185,6 +185,8 @@ export const galicianLanguageSettings = {
   "suggestions.fix_capacity": "O teu lote xa ten 100 campos.",
   "suggestions.use_fix": "Usa a corrección",
   "suggestions.suggested": "Suxestión",
+  "suggestions.undo": "Desfacer a suxestión",
+  "suggestions.was": "Antes: {name}",
   "suggestions.discard": "Descarta a suxestión",
   "suggestions.discard_named": "Descarta a suxestión para {name}",
   "suggestions.fix_internal": "Posible corrección ortográfica: {wrong} → {right}",

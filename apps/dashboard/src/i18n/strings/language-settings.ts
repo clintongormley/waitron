@@ -169,6 +169,8 @@ export const catalanLanguageSettings = {
   "suggestions.fix_capacity": "Ja hi ha 100 camps editats.",
   "suggestions.use_fix": "Aplica la correcció",
   "suggestions.suggested": "Suggeriment",
+  "suggestions.undo": "Desfés el suggeriment",
+  "suggestions.was": "Abans: {name}",
   "suggestions.discard": "Descarta el suggeriment",
   "suggestions.discard_named": "Descarta el suggeriment de {name}",
   "suggestions.fix_internal": "Possible correcció ortogràfica: {wrong} → {right}",

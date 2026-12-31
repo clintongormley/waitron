@@ -193,6 +193,8 @@ export const basqueLanguageSettings = {
   "suggestions.fix_capacity": "Zure multzoak dagoeneko 100 eremu ditu.",
   "suggestions.use_fix": "Erabili zuzenketa",
   "suggestions.suggested": "Iradokizuna",
+  "suggestions.undo": "Desegin iradokizuna",
+  "suggestions.was": "Lehen: {name}",
   "suggestions.discard": "Baztertu iradokizuna",
   "suggestions.discard_named": "Baztertu izen honen iradokizuna: {name}",
   "suggestions.fix_internal": "Balizko ortografia-zuzenketa: {wrong} → {right}",
