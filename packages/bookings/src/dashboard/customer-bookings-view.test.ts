@@ -281,36 +281,14 @@ describe("a booking on another page", () => {
 });
 
 describe("opening a booking by its id", () => {
-  const guest = { email: "bo@example.com", language: "es", allergens: ["milk", "nuts"] };
-
-  it.each([
-    ["none of the guest's details when only the note is changed", false, {}],
-    ["null for the allergies alone when only they are taken out", true, { allergens: null }],
-  ])("shows a found booking's saved details, and sends %s", async (_, clears, named) => {
-    const { el, view, request, form } = await results([BO], {
+  it("shows a found booking's saved email, language and allergies", async () => {
+    const guest = { email: "bo@example.com", language: "es", allergens: ["milk", "nuts"] };
+    const { el, view, form } = await results([BO], {
       "GET /management-api/bookings/bk-bo": { ...BO, ...guest },
-      "PATCH /management-api/bookings/bk-bo": {},
     });
     await view.open("bk-bo");
     await el.updateComplete;
-    const root = form().shadowRoot!;
-    const fields = root.querySelector("booking-guest-fields")!;
-    expect(fields.value).toEqual(guest);
-    await fields.updateComplete;
-    root
-      .querySelector("[name=notes]")!
-      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Terrace" } }));
-    if (clears)
-      fields.shadowRoot!.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!.click();
-    await form().updateComplete;
-    root.querySelector<HTMLElement>("[data-test=confirm]")!.click();
-    const sent = () => request.mock.calls.filter(([, method]) => method === "PATCH");
-    await expect.poll(sent).toHaveLength(1);
-    expect(sent()[0]).toEqual([
-      "/management-api/bookings/bk-bo",
-      "PATCH",
-      { notes: "Terrace", ...named },
-    ]);
+    expect(form().shadowRoot!.querySelector("booking-guest-fields")!.value).toEqual(guest);
   });
 
   it("opens nothing when a found booking cannot be read in full", async () => {
@@ -320,14 +298,17 @@ describe("opening a booking by its id", () => {
     expect(form().open).toBe(false);
   });
 
-  it("opens the booking window of one still booked, from the row it stands on", async () => {
-    const full = { ...BO, email: null, language: null, allergens: null };
-    const { el, view, request, form } = await results([full]);
+  it("opens the booking window of one still booked, as the box holds it now", async () => {
+    const now = { ...BO, contactName: "Bo Chen" };
+    const { el, view, request, form } = await results([BO], {
+      "GET /management-api/bookings/bk-bo": now,
+    });
     await view.open("bk-bo");
     await el.updateComplete;
-    expect(form()).toMatchObject({ open: true, booking: full });
+    expect(form()).toMatchObject({ open: true, booking: now });
     expect(request.mock.calls.map(([path]) => path)).toEqual([
       "/management-api/tables",
+      "/management-api/bookings/bk-bo",
       "/management-api/bookings/preview",
     ]);
     form().dispatchEvent(new CustomEvent("wt-close"));

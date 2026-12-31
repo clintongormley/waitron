@@ -6,8 +6,8 @@ import "@waitron/ui/src/components/wt-spinner.js";
 import { html, nothing, type LitElement, type ReactiveController } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { BookingApi, OnlineBookingPause } from "./client.js";
-import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { t } from "./strings.js";
+import { watchRead } from "./watch-read.js";
 
 /** Pausing today's online bookings, whatever date the page shows: the ⋮ after its title, and a
  * strip for each department paused. */
@@ -68,25 +68,13 @@ export class BookingPause implements ReactiveController {
   }
 
   load(): Promise<void> {
-    let initial = true;
-    return this.#queries
-      .watch(
-        "pauses",
-        {
-          key: "bookings:pauses",
-          dependencies: QUERY_DEPENDENCIES.pauses.map((type) => ({ type })),
-          // The end of the business day ends a pause without anything being written.
-          refreshMs: 60_000,
-          read: () => {
-            const api = this.page.api();
-            const reader = initial ? api : (api.background ?? api);
-            initial = false;
-            return reader.listPauses();
-          },
-        },
-        (departments) => this.#show(departments),
-      )
-      .catch(() => undefined);
+    return watchRead(
+      this.#queries,
+      "pauses",
+      this.page.api,
+      (api) => api.listPauses(),
+      (departments) => this.#show(departments),
+    );
   }
 
   #show(departments: OnlineBookingPause[]): void {

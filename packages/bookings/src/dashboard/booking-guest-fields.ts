@@ -1,4 +1,4 @@
-import { LitElement, type PropertyValues, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import {
@@ -44,9 +44,6 @@ export function guestFieldErrors(value: GuestFieldsValue): GuestFieldErrors {
   };
 }
 
-const sameAllergens = (a: GuestFieldsValue["allergens"], b: GuestFieldsValue["allergens"]) =>
-  JSON.stringify(a) === JSON.stringify(b);
-
 /** A booking's email, guest's language and allergies. The window keeps the value. */
 @customElement("booking-guest-fields")
 export class BookingGuestFields extends LitElement {
@@ -86,8 +83,6 @@ export class BookingGuestFields extends LitElement {
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   readonly #grid = new GuestAllergenGrid(this, currentLocale);
-  /** The allergies last given or told of, to tell the window's answer from a new value. */
-  #known: GuestFieldsValue["allergens"] = null;
   /** What no chosen allergen stands for: the answer the booking came with, never a new one. */
   #none: [] | null = null;
 
@@ -96,11 +91,8 @@ export class BookingGuestFields extends LitElement {
     new ContentLanguageController(this);
   }
 
-  override willUpdate(changed: PropertyValues): void {
-    const { allergens } = this.value;
-    if (!changed.has("value") || sameAllergens(allergens, this.#known)) return;
-    this.#known = allergens;
-    this.#none = allergens?.length === 0 ? [] : null;
+  override willUpdate(): void {
+    if (!this.hasUpdated && this.value.allergens?.length === 0) this.#none = [];
   }
 
   get #asked(): boolean {
@@ -109,7 +101,6 @@ export class BookingGuestFields extends LitElement {
 
   #change(change: Partial<GuestFieldsValue>): void {
     const detail = { ...this.value, ...change };
-    this.#known = detail.allergens;
     this.dispatchEvent(
       new CustomEvent("guest-fields-change", { detail, bubbles: true, composed: true }),
     );

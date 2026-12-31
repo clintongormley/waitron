@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
-import { ALLERGEN_CODES, contentLanguageDisplayName, type AllergenCode } from "@waitron/shared";
+import { ALLERGEN_CODES, contentLanguageDisplayName } from "@waitron/shared";
 import {
   currentContentLanguages,
   EMPTY_REQUIRED,
@@ -168,51 +168,12 @@ describe("allergies", () => {
     expect(root.querySelector(".allergen-kinds")).toBeNull();
   });
 
-  it.each<[AllergenCode[] | null, string]>([
-    [null, "nobody was asked"],
-    [[], "the guest answered none"],
-  ])("keeps %j (%s) when the switch goes on and off", async (allergens) => {
-    const { changes, press, last, on } = await draw({ allergens });
-    expect(on()).toBe(false);
-    await press("switch");
-    await press("switch");
-    expect(on()).toBe(false);
-    expect(changes.at(-1)).toEqual({ ...BLANK, allergens });
-    await press("switch");
-    await press("milk");
-    await press("milk");
-    expect(last()).toEqual(allergens);
-    expect(on()).toBe(true);
-    await press("milk");
-    await press("switch");
-    expect(last()).toEqual(allergens);
-    expect(on()).toBe(false);
-  });
-
-  it("starts on for a booking with allergies, and without them nobody has answered", async () => {
-    const { press, last, on, pressed } = await draw({ allergens: ["fish", "milk"] });
-    expect(on()).toBe(true);
-    expect(pressed()).toEqual(["fish", "milk"]);
-    await press("switch");
-    expect(last()).toBeNull();
-  });
-
-  it("follows a value from outside, and a change of another field leaves the switch alone", async () => {
-    const { el, press, last, on } = await draw({ allergens: [] });
+  it("stays on with none chosen while another field changes", async () => {
+    const { el, press, on } = await draw({ allergens: [] });
     await press("switch");
     el.value = { ...el.value, email: "ines@example.com" };
     await el.updateComplete;
     expect(on()).toBe(true);
-    el.value = { ...BLANK, allergens: ["eggs"] };
-    await el.updateComplete;
-    expect(on()).toBe(true);
-    el.value = { ...BLANK, allergens: null };
-    await el.updateComplete;
-    expect(on()).toBe(false);
-    await press("switch");
-    await press("milk");
-    await press("switch");
-    expect(last()).toBeNull();
   });
 });
 

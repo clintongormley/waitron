@@ -38,8 +38,6 @@ export type Booking = DashboardCustomerBooking & {
   language?: string | null;
   /** Null: nobody asked. Empty: the guest answered No. */
   allergens?: AllergenCode[] | null;
-  /** The instant it is late from; null unless booked. */
-  lateAt?: string | null;
   diary?: {
     department: string;
     period: string | null;

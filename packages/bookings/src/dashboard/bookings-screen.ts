@@ -13,7 +13,7 @@ import {
 import { bookingDayGroups } from "./booking-day-groups.js";
 import { keepsTables } from "./booking-tables-field.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
-import { watchTables } from "./watch-tables.js";
+import { watchRead } from "./watch-read.js";
 import {
   subscribeLocale,
   QueryController,
@@ -185,11 +185,13 @@ export class BookingsScreen extends LitElement {
   }
 
   #watchTables(): Promise<void> {
-    return watchTables(
+    return watchRead(
       this.#queries,
+      "tables",
       () => this.api,
+      (api) => api.listTables(),
       (tables) => {
-        this.tables = tables;
+        this.tables = tablesInNumberOrder(tables);
         this.#actions.tablesRead();
       },
     );

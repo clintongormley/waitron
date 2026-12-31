@@ -11,11 +11,7 @@ export function bookingDayGroups(ordered: Booking[], multiple: boolean) {
   for (const b of ordered) {
     const period = b.diary?.period ?? null;
     const sitting = b.diary?.sitting ?? null;
-    const key = JSON.stringify(
-      sitting === null
-        ? [b.departmentId, period, b.diary?.periodStart]
-        : [b.departmentId, { sitting }],
-    );
+    const key = JSON.stringify([b.departmentId, period, b.diary?.periodStart, sitting]);
     const title =
       (multiple ? `${b.diary!.department} · ` : "") +
       (sitting ?? period ?? t("booking.other_times"));
