@@ -344,7 +344,7 @@ export class OrderDetailDialog extends LitElement {
           this.#closeTip();
         } else {
           this.#unanswered.delete(request.id);
-          this.refusal = codeMessage(code);
+          this.refusal = codeMessage(reason);
         }
         this.api.liveData.invalidate([{ type: "bill_kept_tips" }]);
         return;
