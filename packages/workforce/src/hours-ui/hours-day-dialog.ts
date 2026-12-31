@@ -720,12 +720,11 @@ export class HoursDayDialog extends LitElement {
 
   #outcome(item: CorrectionItem) {
     if (item.status === "withdrawn") {
-      const manager = item.requestedByName
-        ? firstName(item.requestedByName)
-        : this.#t("attendance.author_manager");
-      return html`<small data-item=${item.id}
-        >${this.#t("hours.withdrew", { manager, time: requestedTimes(item) })}</small
-      >`;
+      const time = requestedTimes(item);
+      const message = item.requestedByName
+        ? this.#t("hours.withdrew", { manager: firstName(item.requestedByName), time })
+        : this.#t("hours.withdrew_unnamed", { time });
+      return html`<small data-item=${item.id}>${message}</small>`;
     }
     if (item.status === "declined") {
       const quote = (reason: string) =>
