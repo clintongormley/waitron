@@ -269,6 +269,7 @@ export class VenueDepartmentsShell extends LitElement {
     const current = new URL(navigationGuardFor(window)?.href ?? location.href);
     const tab = tabOf(this.view);
     if (
+      current.pathname.includes("/view/online-booking/") ||
       destination.origin !== current.origin ||
       destination.search !== current.search ||
       destination.hash !== current.hash ||

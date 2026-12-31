@@ -3019,7 +3019,8 @@ export class DashboardApp extends LitElement {
   #writeCurrentUrl(replace: boolean): void {
     if (this.profileOpen) this.#url.write({ dashboard: "profile" }, replace);
     else {
-      this.#writeScreenUrl(this.screen, replace);
+      if (this.screen !== "venue-operations" || this.#url.read("view") !== "online-booking")
+        this.#writeScreenUrl(this.screen, replace);
       this.#beneathProfile = navigationGuardFor(window)?.href ?? location.href;
     }
   }
