@@ -50,6 +50,7 @@ beforeEach(async () => {
       until: "20:30",
       untilAt: at("20:30"),
       asks: null,
+      asksLimit: null,
     }),
     departmentAt: async (_tx, address) => (address === "sol" ? floor.ask.departmentId : null),
     serving: () => true,
@@ -360,6 +361,7 @@ describe("a guest's key", () => {
       until: "23:00",
       untilAt: at("23:00"),
       asks: null,
+      asksLimit: null,
     });
     expect(await changeBooking({ ...deps, offer }, key, move({ time: "21:30" }))).toMatchObject({
       time: "21:30",

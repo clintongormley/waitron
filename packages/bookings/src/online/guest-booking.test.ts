@@ -41,6 +41,7 @@ const offers =
     until: "20:30",
     untilAt: at("20:30"),
     asks: null,
+    asksLimit: null,
     ...over,
   });
 
@@ -86,13 +87,18 @@ function idOf(saved: { id: string } | BookingRefusal): string {
 
 describe("book", () => {
   it.each([
-    [null, "booked"],
-    ["partySize", "requested"],
-  ] as const)("stores what the guest gave when staff are asked for %s", (asks, status) =>
+    [null, null, "booked"],
+    ["partySize", 3, "requested"],
+    ["notice", 24, "requested"],
+    ["always", null, "requested"],
+  ] as const)("stores what the guest gave when staff are asked for %s", (asks, asksLimit, status) =>
     inVenue(async ({ save, id: tableId, zoneId, ask }, tx) => {
-      const id = idOf(await save(offers({ asks })));
+      const id = idOf(await save(offers({ asks, asksLimit })));
       expect(await getBooking(tx, id)).toMatchObject({
         status,
+        asks,
+        asksLimit,
+        answeredBy: null,
         source: "online",
         createdBy: null,
         chosenBy: "waitron",
@@ -273,7 +279,7 @@ describe("change", () => {
     ...(["full", "too_many", "too_late", "not_open", "off", "paused", "asks_staff"] as const).map(
       (refusal): [BookingRefusal, CheckOffer] => [refusal, async () => refusal],
     ),
-    ["asks_staff", offers({ asks: "partySize" })],
+    ["asks_staff", offers({ asks: "partySize", asksLimit: 3 })],
   ])("leaves the booking as it was when the offer answers %s", (refusal, offer) =>
     inVenue(async ({ save, change }, tx) => {
       const id = idOf(await save());

@@ -2,7 +2,7 @@ import type { Database, Transaction } from "@waitron/db";
 import type { Logger } from "@waitron/server-kit";
 import type { AllergenCode } from "@waitron/shared";
 import type { BookingRoom } from "./booking-room.js";
-import type { BookingAdvanceServices, CustomerBooking } from "./booking-seats.js";
+import type { BookingAdvanceServices, BookingAsk, CustomerBooking } from "./booking-seats.js";
 
 /** A booking as its guest reads it: never their phone, email, allergens or note, nor a table. */
 export interface GuestBooking {
@@ -39,7 +39,7 @@ export interface GuestTimeAsk {
   changing?: string;
 }
 
-export interface OfferedBookingTime {
+export interface OfferedBookingTime extends BookingAsk {
   date: string;
   time: string;
   businessDay: string;
@@ -47,8 +47,6 @@ export interface OfferedBookingTime {
   until: string | null;
   /** When the table is free again, also when `until` is null. */
   untilAt: Date;
-  /** Why staff must accept it. */
-  asks: "partySize" | "notice" | "always" | null;
 }
 
 export type BookingRefusal =

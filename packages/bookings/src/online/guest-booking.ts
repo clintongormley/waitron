@@ -112,6 +112,8 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
           createdBy: null,
           online: {
             status: offered.asks === null ? "booked" : "requested",
+            asks: offered.asks,
+            asksLimit: offered.asksLimit,
             untilAt: offered.untilAt.toISOString(),
             openEnded: offered.until === null,
             email: guest.email,

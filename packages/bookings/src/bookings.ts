@@ -68,7 +68,7 @@ export interface CreateBookingInput extends BookingEnd {
   online?: Required<
     Pick<
       typeof bookings.$inferInsert,
-      "status" | "untilAt" | "openEnded" | "email" | "allergens" | "language"
+      "status" | "asks" | "asksLimit" | "untilAt" | "openEnded" | "email" | "allergens" | "language"
     >
   >;
 }
