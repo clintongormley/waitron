@@ -10,11 +10,14 @@ export const tenderOfPayment = or(
   eq(tenders.saleId, billAdvances.advanceSaleId),
 );
 
-/** The id of the bill payment the refund `r` gave back; for a booking's, the one on the meal's bill
- * before the card charge that took it. */
+/** The id of the bill payment of the tender `t`; for a booking's, the one on the meal's bill before
+ * the card charge that took it. */
+export const paymentOfTender = (t: SQL) => sql`coalesce((select bill_payment_id from bill_advances
+  where advance_sale_id=${t}.sale_id), ${t}.bill_payment_id)`;
+
+/** The id of the bill payment the refund `r` gave back. */
 export const paymentOfRefund = (r: SQL) => sql`coalesce(${r}.bill_payment_id,
-  (select bill_payment_id from bill_advances where advance_sale_id=${r}.sale_id),
-  (select bill_payment_id from tenders where id=${r}.tender_id))`;
+  (select ${paymentOfTender(sql`tenders`)} from tenders where id=${r}.tender_id))`;
 
 /** The stored tender of each of these bill payments that has one. */
 export async function tendersOfPayments(

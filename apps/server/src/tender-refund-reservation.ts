@@ -41,6 +41,7 @@ import {
   returnedElsewhere,
   paymentReturned,
 } from "./closed-bill-money.js";
+import { paymentOfTender } from "./bill-payment-tenders.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { canonicaliseUuid } from "./till-session.js";
 import type { CustomerRequestConfig, SaleOriginConfig } from "./trading-context.js";
@@ -144,13 +145,9 @@ export function assertRefundReplay(
     throw new AppError("submission.id_reused", { submissionId });
 }
 
-/** The bill payment of the tender `tenderId`; a booking's is the one that took it off a bill. */
 async function billPaymentOf(tx: Transaction, tenderId: string) {
   const [tender] = await tx
-    .select({
-      paymentId: sql<string | null>`coalesce((select a.bill_payment_id from bill_advances a
-        where a.advance_sale_id = ${tenders.saleId}), ${tenders.billPaymentId})`,
-    })
+    .select({ paymentId: sql<string | null>`${paymentOfTender(sql`${tenders}`)}` })
     .from(tenders)
     .where(eq(tenders.id, tenderId));
   return tender?.paymentId;

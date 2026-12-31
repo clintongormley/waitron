@@ -1,4 +1,4 @@
-import { paymentOfRefund } from "./bill-payment-tenders.js";
+import { paymentOfRefund, paymentOfTender } from "./bill-payment-tenders.js";
 import { billStaffNames } from "./kept-tip-shares.js";
 import type { RefundLookup } from "@waitron/payments";
 import { raiseRefundFound, refundAmountOf } from "./bill-refund-alerts.js";
@@ -32,8 +32,7 @@ export function completedTipAmounts(tx: Transaction, row: Row) {
           else coalesce(p.tip, t.tip_amount) end as tip,
         coalesce((select sum(amount) from bill_kept_tips where bill_payment_id = p.id), 0) as kept
       from (select 1) left join tenders t on t.id = ${row.tenderId}
-      left join bill_payments p on p.id = coalesce(${row.billPaymentId},
-        (select bill_payment_id from bill_advances where advance_sale_id = t.sale_id), t.bill_payment_id)
+      left join bill_payments p on p.id = coalesce(${row.billPaymentId}, ${paymentOfTender(sql`t`)})
     ), paid as (
       select r.tip_amount, r.kept_tip_amount from refunds r
       left join tenders rt on rt.id = r.tender_id
