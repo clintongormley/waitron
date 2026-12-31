@@ -79,6 +79,9 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .consent=${open.consent}
     .reasons=${open.reasons ?? null}
     .retryPreview=${open.retryPreview}
+    @preview-back=${() => {
+      open.retryPreview = undefined;
+    }}
     .reasonsFailure=${open.reasonsFailure}
     .reasonsLoading=${open.reasonsLoading === true}
     .busy=${busy}

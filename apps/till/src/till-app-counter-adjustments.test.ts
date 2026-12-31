@@ -5561,6 +5561,15 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     return { el, opener };
   }
 
+  it("names the Counter dish once after an unanswered How much preview", async () => {
+    const { el } = await opened('[data-comp-line="1"]', {
+      previewAdjustment: vi.fn().mockRejectedValue(new TypeError()),
+    });
+    await tapSheet(el, '[data-reason="r-complaint"]');
+    expect(inSheet(el, "[data-first-read-retry]")).not.toBeNull();
+    expect(inSheet(el, "[data-discount-title]")).toBeNull();
+  });
+
   it("keeps the Counter dish above the inset retry while no box takes sales", async () => {
     const { el } = await opened('[data-comp-line="1"]', {
       previewAdjustment: vi.fn().mockRejectedValue({ code: "server.waiting_sales" }),

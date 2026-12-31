@@ -272,6 +272,7 @@ export class TillCancelSheet extends LitElement {
   }
   #back(): void {
     if (this.#busy() || this.approval !== null) return;
+    if (this.retryPreview) this.#emit("preview-back");
     this.retryPreview = undefined;
     this.retriedReason = undefined;
     const step = this.step;

@@ -1205,8 +1205,10 @@ describe("a table's sent dish cancels in a step sheet", () => {
       .mockReturnValueOnce(wait)
       .mockResolvedValueOnce({ needsApproval: null, reduction: "5.00" })
       .mockRejectedValue({ code: "order.not_open" });
+    const cancelItem = vi.fn();
     const el = await tableWithSentWine({
       previewAdjustment,
+      cancelItem,
       listAdjustmentReasons: vi
         .fn()
         .mockResolvedValue([cancelReason, { ...cancelReason, id: "r-second", name: "Other" }]),
@@ -1214,37 +1216,23 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
     await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
+    expect(cancelSheet(el)!.busy).toBe(false);
     const root = cancelSheet(el)!.shadowRoot!;
     await tapInSheet(el, "[data-first-read-retry]");
     expect.soft(root.querySelector("[data-first-read-retry][loading]")).not.toBeNull();
     reject({ code: "server.waiting_sales" });
     await flush(el);
     await tapInSheet(el, "[data-first-read-retry]");
+    expect(previewAdjustment).toHaveBeenCalledTimes(3);
+    const first = previewAdjustment.mock.calls[0]!;
+    expect(previewAdjustment.mock.calls.slice(1)).toEqual([first, first]);
+    expect(root.querySelector("[data-reason][current]")?.getAttribute("data-reason")).toBe(
+      first[1].reasonId,
+    );
+    expect(cancelItem).not.toHaveBeenCalled();
     await tapInSheet(el, '[data-reason="r-second"]');
     expect(root.querySelector(`[data-reason="${cancelReason.id}"][current]`)).toBeNull();
     expect(previewAdjustment.mock.calls.at(-1)![1].reasonId).toBe("r-second");
-  });
-
-  it("retries only the lost cancellation preview and keeps the reason", async () => {
-    const previewAdjustment = vi
-      .fn()
-      .mockRejectedValueOnce(new TypeError("offline"))
-      .mockResolvedValue({ needsApproval: null, reduction: "5.00" });
-    const cancelItem = vi.fn();
-    const el = await tableWithSentWine({ previewAdjustment, cancelItem });
-    await openCancelSheet(el);
-    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
-    await tapInSheet(el, "[data-reason]");
-    expect(cancelSheet(el)!.busy).toBe(false);
-    await tapInSheet(el, "[data-first-read-retry]");
-    expect(previewAdjustment).toHaveBeenCalledTimes(2);
-    expect(previewAdjustment.mock.calls[1]).toEqual(previewAdjustment.mock.calls[0]);
-    expect(
-      cancelSheet(el)!
-        .shadowRoot!.querySelector("[data-reason][current]")
-        ?.getAttribute("data-reason"),
-    ).toBe(previewAdjustment.mock.calls[0]![1].reasonId);
-    expect(cancelItem).not.toHaveBeenCalled();
   });
 
   it("releases Back after a silent box during the cancellation preview", async () => {
@@ -1269,6 +1257,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect
       .poll(() => cancelSheet(el)!.shadowRoot!.querySelector("[data-answer]"))
       .not.toBeNull();
+    el.requestUpdate();
+    await flush(el);
+    expect(cancelSheet(el)!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     expect(cancelItem).not.toHaveBeenCalled();
   });
 

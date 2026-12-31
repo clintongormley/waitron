@@ -96,6 +96,9 @@ export function adjustmentSheetView(view: AdjustmentSheetView): TemplateResult {
         .target=${open.target}
         .reasons=${open.reasons}
         .retryPreview=${open.retryPreview}
+        @preview-back=${() => {
+          open.retryPreview = undefined;
+        }}
         .preview=${open.preview}
         .stop=${open.stop === true}
         .received=${view.received}
@@ -118,6 +121,9 @@ export function adjustmentSheetView(view: AdjustmentSheetView): TemplateResult {
         .target=${open.target}
         .reasons=${open.reasons}
         .retryPreview=${open.retryPreview}
+        @preview-back=${() => {
+          open.retryPreview = undefined;
+        }}
         .preview=${open.preview}
         .received=${view.received}
         .refusal=${open.refusal}

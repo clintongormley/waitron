@@ -142,6 +142,7 @@ export class TillExtraCancelSheet extends LitElement {
   #back(): void {
     if (this.busy || this.approval !== null) return;
     this.shownRefusal = "";
+    if (this.retryPreview) this.#emit("preview-back");
     this.retryPreview = undefined;
     this.step = this.step === "stop" && this.reason!.noteRequired ? "few-words" : "reasons";
   }

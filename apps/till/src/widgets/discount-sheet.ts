@@ -410,6 +410,7 @@ export class TillDiscountSheet extends LitElement {
   }
   #back(): void {
     if (this.busy || this.approval !== null) return;
+    if (this.retryPreview) this.#emit("preview-back");
     this.retryPreview = undefined;
     this.shownRefusal = "";
     if (this.step === "reasons") {
@@ -677,7 +678,7 @@ export class TillDiscountSheet extends LitElement {
         this.#dismiss(event.detail.reason);
       }}
       >${
-        approval === null && this.backLabel === "" && (step === "reasons" || this.retryPreview)
+        approval === null && this.backLabel === "" && step === "reasons"
           ? html`<p data-discount-title>${this.target.name}</p>`
           : nothing
       }${
