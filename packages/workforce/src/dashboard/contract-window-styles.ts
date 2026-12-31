@@ -30,6 +30,7 @@ export const contractWindowStyles = css`
   .rule wt-number-stepper {
     justify-self: start;
   }
+  wt-disclosure wt-number-stepper,
   wt-number-stepper[name="hours"] {
     --wt-stepper-field-width: 100%;
   }

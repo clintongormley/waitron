@@ -152,13 +152,6 @@ export class RuleProfileWindow extends LitElement {
         padding-block-end: var(--wt-space-3);
         border-block-end: 1px solid var(--wt-color-border);
       }
-      wt-disclosure::part(header),
-      wt-disclosure::part(body) {
-        padding-inline: 0;
-      }
-      wt-disclosure::part(header) {
-        margin-block-start: calc((1lh - var(--wt-tap-min)) / 2);
-      }
     `,
   ];
   @property({ attribute: false }) request!: DashboardRequest;

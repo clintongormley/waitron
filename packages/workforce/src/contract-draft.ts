@@ -15,8 +15,8 @@ export type DraftTerms = Dated & {
 };
 export interface BeforeWaitron {
   countFrom: string | null;
-  workedMinutes: number | null;
-  holidayDays: number | null;
+  workedMinutes?: number | null;
+  holidayDays?: number | null;
   owedMinutes: number | null;
   owedBy: string | null;
 }

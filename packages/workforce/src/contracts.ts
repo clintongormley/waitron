@@ -552,7 +552,7 @@ export async function savePersonContracts(
       const { countFrom, holidayDays } = before;
       if (countFrom && (countFrom < startsOn || countFrom > today || (first && countFrom < first)))
         invalid("countFrom");
-      if (holidayDays !== null) {
+      if (holidayDays != null) {
         const day =
           countFrom ??
           (await defaultCountFrom(tx, { personId, contractStart: startsOn, now: new Date() }));

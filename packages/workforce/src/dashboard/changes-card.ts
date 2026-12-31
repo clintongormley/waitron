@@ -1,13 +1,21 @@
+import { contractText } from "./i18n/strings/contract-window.js";
 import { hoursText } from "../hours-ui/strings.js";
 import { profilePeople } from "./rule-profiles-tab.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatAbsoluteDate } from "@waitron/shared";
+import { formatAbsoluteDate, formatDateRange } from "@waitron/shared";
 import { EMPTY_REQUIRED, settingsRows, submitOnEnter } from "@waitron/ui";
 import { inForce, nextAfter, type Dated } from "../dated-changes.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
 export const changesCardStyles = css`
+  wt-disclosure::part(header),
+  wt-disclosure::part(body) {
+    padding-inline: 0;
+  }
+  wt-disclosure::part(header) {
+    margin-block-start: calc((1lh - var(--wt-tap-min)) / 2);
+  }
   .two {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -166,4 +174,21 @@ export function changeDateWindow({
       >
     </wt-form-actions></wt-modal
   >`;
+}
+
+export function newContractFrom(day: string) {
+  return contractText("newFrom").replace("{date}", formatAbsoluteDate(day, currentLocale()));
+}
+export function dates(start: string, end: string | null) {
+  return end ? formatDateRange(start, end, currentLocale()) : changeLabel(start);
+}
+export function overlapMessage(startDate: string, endDate: string | null) {
+  return contractText("overlap").replace(
+    "{dates}",
+    endDate
+      ? dates(startDate, endDate)
+      : changeLabel(startDate).replace(/^./u, (letter) =>
+          letter.toLocaleLowerCase(currentLocale()),
+        ),
+  );
 }

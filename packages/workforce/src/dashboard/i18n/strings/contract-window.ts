@@ -1,5 +1,106 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 const words = {
+  beforeWaitron: {
+    en: "Before Waitron",
+    es: "Antes de Waitron",
+    "ca-ES": "Abans de Waitron",
+    "gl-ES": "Antes de Waitron",
+    "eu-ES": "Waitron baino lehen",
+  },
+  countFrom: {
+    en: "Count hours from",
+    es: "Contar horas desde",
+    "ca-ES": "Compta les hores des de",
+    "gl-ES": "Contar horas desde",
+    "eu-ES": "Orduak zenbatzen hasi",
+  },
+  workedHours: {
+    en: "Hours worked in {year} before that",
+    es: "Horas trabajadas en {year} hasta entonces",
+    "ca-ES": "Hores treballades el {year} fins llavors",
+    "gl-ES": "Horas traballadas en {year} ata entón",
+    "eu-ES": "{year}an ordura arte lan egindako orduak",
+  },
+  holidayDays: {
+    en: "Holiday taken in {year} before that",
+    es: "Vacaciones tomadas en {year} hasta entonces",
+    "ca-ES": "Vacances fetes el {year} fins llavors",
+    "gl-ES": "Vacacións gozadas en {year} ata entón",
+    "eu-ES": "{year}an ordura arte hartutako oporrak",
+  },
+  owedHours: {
+    en: "Time off owed as of that day",
+    es: "Horas por librar a esa fecha",
+    "ca-ES": "Hores pendents de gaudir en aquella data",
+    "gl-ES": "Horas por librar nesa data",
+    "eu-ES": "Egun hartan zor ziren atseden-orduak",
+  },
+
+  owedBy: {
+    en: "To be taken by",
+    es: "Para librar hasta el",
+    "ca-ES": "Per gaudir fins al",
+    "gl-ES": "Para librar ata o",
+    "eu-ES": "Hartzeko azken eguna",
+  },
+
+  workingUnit: {
+    en: "working days",
+    es: "días laborables",
+    "ca-ES": "dies laborables",
+    "gl-ES": "días laborables",
+    "eu-ES": "lanegun",
+  },
+  replaces: {
+    en: "This takes away the correction of {year}'s holidays.",
+    es: "Esto quita la corrección de las vacaciones de {year}.",
+    "ca-ES": "Això treu la correcció de les vacances de {year}.",
+    "gl-ES": "Isto elimina a corrección das vacacións de {year}.",
+    "eu-ES": "Honek {year}ko oporren zuzenketa kentzen du.",
+  },
+  firstClock: {
+    en: "The first clock-in was on {date}.",
+    es: "El primer fichaje fue el {date}.",
+    "ca-ES": "El primer fitxatge va ser el {date}.",
+    "gl-ES": "A primeira fichaxe foi o {date}.",
+    "eu-ES": "Lehen fitxaketa {date} izan zen.",
+  },
+  beforeStart: {
+    en: "The date is before the contract started.",
+    es: "La fecha es anterior al inicio del contrato.",
+    "ca-ES": "La data és anterior a l’inici del contracte.",
+    "gl-ES": "A data é anterior ao inicio do contrato.",
+    "eu-ES": "Data kontratua hasi aurrekoa da.",
+  },
+  future: {
+    en: "The date is after today.",
+    es: "La fecha es posterior a hoy.",
+    "ca-ES": "La data és posterior a avui.",
+    "gl-ES": "A data é posterior a hoxe.",
+    "eu-ES": "Data gaurkoa baino geroagokoa da.",
+  },
+  wholeHours: {
+    en: "Hours must be a whole number, zero or more.",
+    es: "Las horas deben ser un número entero, cero o más.",
+    "ca-ES": "Les hores han de ser un nombre enter, zero o més.",
+    "gl-ES": "As horas deben ser un número enteiro, cero ou máis.",
+    "eu-ES": "Orduek zenbaki osoa izan behar dute, zero edo handiagoa.",
+  },
+  minuteLimit: {
+    en: "Minutes must be between 0 and 59.",
+    es: "Los minutos deben estar entre 0 y 59.",
+    "ca-ES": "Els minuts han d’estar entre 0 i 59.",
+    "gl-ES": "Os minutos deben estar entre 0 e 59.",
+    "eu-ES": "Minutuek 0 eta 59 artean egon behar dute.",
+  },
+  tooManyDays: {
+    en: "This exceeds the year's holiday allowance.",
+    es: "Supera las vacaciones del año.",
+    "ca-ES": "Supera les vacances de l’any.",
+    "gl-ES": "Supera as vacacións do ano.",
+    "eu-ES": "Urteko opor-egunak gainditzen ditu.",
+  },
+
   restBetween: {
     en: "{time} rest between working days",
     es: "{time} de descanso entre jornadas",

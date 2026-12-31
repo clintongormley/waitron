@@ -590,7 +590,9 @@ it("flags a number on leaving Hours, but only flags an empty correction after Do
   await press("wt-menu-row");
   await ready();
   await type("hours", "");
-  const second = root.querySelectorAll("wt-number-stepper")[1]!;
+  const second = root.querySelectorAll<HTMLElementTagNameMap["wt-number-stepper"]>(
+    "wt-number-stepper[name=hours]",
+  )[1]!;
   expect(second.error).toBe("");
   await press("[data-done]");
   expect(second.error).toBeTruthy();
