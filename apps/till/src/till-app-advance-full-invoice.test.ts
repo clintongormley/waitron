@@ -50,6 +50,7 @@ import type { PartyBill } from "./api/floor-api.js";
 import type { BillPaymentRequest } from "./api/payments-api.js";
 import type { CapabilityFlag } from "./layout.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
+import { pageEntry } from "../test/window-back.js";
 
 usePressClock();
 
@@ -300,6 +301,7 @@ describe("till-app: a part payer's own full invoice", () => {
     const el = await separateChosen(fullInvoiceBill);
     const form = await openScreen(el, "[data-change-invoice]");
     await fill(form, SPANISH_CUSTOMER);
+    await pageEntry(/\/window\/1$/);
     history.back();
     const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes");
     await expect.poll(question).toHaveProperty("open", true);

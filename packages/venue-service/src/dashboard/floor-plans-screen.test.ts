@@ -1358,9 +1358,9 @@ it("keeps a single retry when plans and types both fail and restores both", asyn
 });
 
 it("Enter saves a new set, and Cancel closes the next one without saving", async () => {
-  const { root, writes } = await mountScreen();
+  const { screen, root, writes } = await mountScreen();
   const add = () => root.querySelector<HTMLElement>("[data-test=add-set]")!.click();
-  const dialog = () => root.querySelector("dashboard-floor-plan-set-dialog");
+  const dialog = () => dialogOf(screen);
   add();
   await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Brunch");
   await userEvent.keyboard("{Enter}");

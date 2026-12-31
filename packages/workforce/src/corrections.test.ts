@@ -7,6 +7,7 @@ import { AppError, deviceOrigin, jobOrigin } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { WorkforceBackend, type ClockEventInput } from "./clocking.js";
+import { recordInstant } from "./corrections.js";
 
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { recordedMinutes, seedFixtureVenue, seedPerson } from "../test/fixtures.js";
@@ -433,4 +434,10 @@ describe("correction reason length", () => {
     const id = await disagree("d".repeat(500));
     expect(await storedReason(id)).toBe("d".repeat(500));
   });
+});
+
+it("refuses an hour that does not exist as an invalid correction time", () => {
+  expect(() => recordInstant("2026-10-01T25:00:00Z", 0, "correction")).toThrow(
+    expect.objectContaining({ code: "correction.invalid", params: { reason: "invalid_time" } }),
+  );
 });

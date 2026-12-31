@@ -910,15 +910,22 @@ describe("whole service settings saves", () => {
   it("refuses phone settings that are not on or off, for a department and for its zones", async () => {
     const fx = await settingsFixture();
     const zone = { id: fx.zoneId, name: "Garden", ...zoneSettings };
-    for (const [field, patch] of [
-      ["phonePayment", { phonePayment: "yes" }],
-      ["phoneOrders", { phoneOrders: "yes" }],
-      ["phonePayment", { zones: [{ ...zone, phonePayment: "yes" }] }],
-      ["approveEveryOrder", { zones: [{ ...zone, approveEveryOrder: "yes" }] }],
+    for (const [params, patch] of [
+      [{ field: "phonePayment" }, { phonePayment: "yes" }],
+      [{ field: "phoneOrders" }, { phoneOrders: "yes" }],
+      [{ field: "phonePayment", zoneIndex: 0 }, { zones: [{ ...zone, phonePayment: "yes" }] }],
+      [
+        { field: "approveEveryOrder", zoneIndex: 0 },
+        { zones: [{ ...zone, approveEveryOrder: "yes" }] },
+      ],
     ] as const) {
       const body = { ...departmentSettings, ...patch };
       const result = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, body);
-      expect(await result.json()).toMatchObject({ error: { params: { field } } });
+      expect(result.status).toBe(400);
+      expect((await result.json()).error).toMatchObject({
+        code: "management.request_invalid",
+        params,
+      });
     }
   });
 

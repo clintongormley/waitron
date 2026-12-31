@@ -989,7 +989,7 @@ it("does not turn four long days a week into daily overtime", async () => {
   });
 });
 
-it("works out carried minutes again when an entry was added after they were prepared", async () => {
+it("works out carried minutes again when an entry was added after they were prepared, and shows them to that worker only", async () => {
   const target = await automatic();
   await close();
   const moveEnd = (correctsEntryId: string, at: string) =>
@@ -1008,6 +1008,9 @@ it("works out carried minutes again when an entry was added after they were prep
   const now = "2026-12-01T05:00:00Z";
   const { snapshot } = await close({ period: november, now, preparedAdjustments });
   expect(snapshot.adjustments).toEqual([{ ...carried, workedMinutes: 120 }]);
-  const record = await run((tx) => backend.timeRecord(tx, { period: november, personId: other }));
-  expect(record.closures[0]!.snapshot.adjustments).toEqual([]);
+  const shownTo = async (personId: string) =>
+    (await run((tx) => backend.timeRecord(tx, { period: november, personId }))).closures[0]!
+      .snapshot.adjustments;
+  expect(await shownTo(worker)).toEqual(snapshot.adjustments);
+  expect(await shownTo(other)).toEqual([]);
 });

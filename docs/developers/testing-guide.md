@@ -3038,6 +3038,21 @@ the frames.
 
 For a guarded Back or Forward traversal, poll for the resulting screen state: Your profile’s device-editor retention test reproduced an intermediate address with the modal still open when the guard’s restoring `history.go(1)` was held for 200 ms. On the till, a closed window's history step goes only after the window has, so the window closing is not the end: wait for the address the test expects, and for the entry too with `settledAt` (`apps/till/test/window-back.ts`) when the test reads the entry or presses Back next.
 
+### Back pressed before a window has its history entry
+
+The till draws a window over an order first; `schedule()` in `apps/till/src/order-window-steps.ts` adds
+its history entry in a later task. A test that polled only for the page and then called `history.back()`
+could land between the two: the page stayed open, and "makes the receipt of a bill overpaid a full invoice
+from its menu" failed on main's nightly run 52884894751 and on #7943. #7973 had
+fixed another of these, "goes back to the order, closing nothing". With the page caught as soon as it was
+drawn, ten cases of `till-app-close-paid-bill.test.ts` gave 8 failures: four lost their Back, and four
+failed on the move the case before had left unfinished. The other two pressed Back after the entry was
+there, and passed. With `pageEntry` first, all ten passed. In `till-app-close-counter-bill.test.ts`,
+"gives focus back to Change when staff leave the customer's page" lost all 10 Backs it pressed that way,
+and passed 20 times with the wait.
+The unsaved-details case that presses Back in `till-app-advance-full-invoice.test.ts` had the same gap: its
+Back was pressed on Pay's own entry, and it failed.
+
 **Guards that read the whole tree**
 
 ## Source scanners check filesystem type as well as the filename suffix — select files, not just paths ending in `.ts`.

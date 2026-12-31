@@ -38,6 +38,7 @@ import { appRefusal } from "../test/order-refusal.js";
 import { deferred, holdNext } from "../test/clock-app.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { noPrinter, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
+import { pageEntry } from "../test/window-back.js";
 
 usePressClock();
 const originalLocale = currentLocale();
@@ -1995,6 +1996,7 @@ it("gives focus back to Change when staff leave the customer's page", async () =
   await ready(el);
   choose(el, "change-invoice");
   await expect.poll(() => detailsScreen(el)).not.toBeNull();
+  await pageEntry(/\/window\/1$/);
   history.back();
   await expect.poll(() => detailsScreen(el)).toBeNull();
   await expect

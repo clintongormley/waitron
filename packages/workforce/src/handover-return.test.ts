@@ -295,9 +295,8 @@ describe("receiveWorkforceBatch", () => {
     await appendChainEntries(suite.db, oldBox, [clockIn(personId, 0)]);
     const batch = await readBatch();
     delete batch.entries[0]!.event_at;
-    expect(await receive(batch)).toMatchObject({
-      params: { reason: "malformed batch" },
-    });
+    expect(await receive(batch)).toEqual(invalid("malformed batch"));
+    expect(await heldChain(oldBox)).toEqual([]);
   });
 
   it("returns a day approval and refuses a changed digest before storing it", async () => {

@@ -162,6 +162,21 @@ it("leaves the name, revision and first figures intact if the second version fai
   expect((await read()).profiles).toEqual([profile]);
 });
 
+it("keeps the saved profiles when a new one has no figures or a save has no versions", async () => {
+  const { profile, read, save } = await manager();
+  await expect(
+    withTransaction(suite.db, (tx) =>
+      createRuleProfile(tx, "unused", { name: "Bar", figures: null }),
+    ),
+  ).rejects.toMatchObject({ code: "work_rules.invalid", params: { field: "figures" } });
+  const refused = await save(null as never);
+  expect(refused.status).toBe(400);
+  expect(await refused.json()).toMatchObject({
+    error: { code: "work_rules.invalid", params: { field: "versions" } },
+  });
+  expect((await read()).profiles).toEqual([profile]);
+});
+
 it("keeps the earlier rules and refuses a stale save after scheduling a change", async () => {
   const { profile, read, save } = await manager();
   const later = { id: null, startsOn: "2099-01-01", figures: { ...figures, maxDayMinutes: 390 } };

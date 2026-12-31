@@ -582,11 +582,14 @@ it.each([
   ["customer_names", { customer_names: { en: "Starters" } }],
   ["customer_names", { customer_names: "{" }],
   ["customer_names", { customer_names: '{"en":" Starters "}' }],
-])("refuses a kitchen course's bad %s, not a stored one: %j", (field, course) => {
+])("refuses a kitchen course's bad %s: %j", (field, course) => {
   const params = { field: `kitchen_courses.${field}` };
   expect(() => validateCoreConfiguration({ kitchen_courses: [course] })).toThrowError(
     expect.objectContaining({ code: "setup.request_invalid", params }),
   );
+});
+
+it("accepts a kitchen course as stored, and one with none of its settings", () => {
   const stored = { held_until_fired: 1, warn_minutes: 120, customer_names: '{"en":"Starters"}' };
   const kitchen_courses = [{ ...stored, fire_any_time: 0 }, {}];
   expect(() => validateCoreConfiguration({ kitchen_courses })).not.toThrow();

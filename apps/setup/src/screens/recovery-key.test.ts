@@ -11,7 +11,8 @@ const HINT = "It is on the first page of the recovery pack.";
 const REFUSED = "The key was refused.";
 const EN = MASTER_KEY_FIELD_WORDS.en;
 
-/** The form as `apps/server/src/recovery-sign-in.ts` and `recovery-administrator.ts` draw it. */
+/** The parts this field reads of the form `apps/server/src/recovery-sign-in.ts` and
+ * `recovery-administrator.ts` draw. */
 function draw({ lang = "en-GB", input = "", refusal = "" } = {}) {
   document.body.innerHTML = `<main><form method="post" class="box-form" novalidate>
 <setup-recovery-key lang="${lang}"><div class="field"><label for="recovery-key">Master key</label>
@@ -55,7 +56,7 @@ it("takes the key from the recovery pack's PDF and tells the page's form", async
   const { form, field, sent } = draw();
   const packKey = encodeMasterKeyCode(new Uint8Array(16).fill(1));
   const told: unknown[] = [];
-  // `apps/server/src/guide-pages.ts` checks the form again on this event.
+  // After a refused press, `apps/server/src/guide-pages.ts` checks the form again on this event.
   form.addEventListener("input", () => told.push(new FormData(form).get("masterKey")));
   chooseFiles(field, await recoveryPackPdf(null));
   await field.pdfRead;

@@ -175,28 +175,31 @@ it("adds a person to every chosen list from today, or to none if one cannot take
   await seedFixtureVenue(db);
   const nodeId = await seedNode(db);
   const [sam, alex] = await seedPersons(db, [{ displayName: "Sam" }, { displayName: "Alex" }]);
-  const [bar, deli, shut] = (
+  const [bar, deli, later, shut] = (
     await db
       .insert(departments)
-      .values([true, true, false].map((active, i) => ({ name: `D${i}`, tradingName: "", active })))
+      .values(
+        [true, true, true, false].map((active, i) => ({ name: `D${i}`, tradingName: "", active })),
+      )
       .returning()
-  ).map(({ id }) => id) as [string, string, string];
+  ).map(({ id }) => id) as [string, string, string, string];
   const from = "2026-12-10";
   await db.insert(tipRules).values([
     { departmentId: bar, from, method: "equal" },
-    { departmentId: deli, from: "2026-12-11", method: "equal" },
+    { departmentId: deli, from, method: "equal" },
+    { departmentId: later, from: "2026-12-11", method: "equal" },
     { departmentId: shut, from, method: "equal" },
   ]);
   const join = (...ids: string[]) => withTransaction(db, (tx) => joinTipLists(tx, sam!.id, ids));
   const refused = { code: "management.request_invalid", params: { field: "tipDepartmentIds" } };
   await expect(join(bar), "nobody has clocked in").rejects.toMatchObject(refused);
   await insertTimeEntry(db, { nodeId, personId: alex!.id, entryKind: "in" });
-  await expect(join(bar, deli), "starts tomorrow").rejects.toMatchObject(refused);
+  await expect(join(bar, later), "starts tomorrow").rejects.toMatchObject(refused);
   await expect(join(bar, shut), "switched off").rejects.toMatchObject(refused);
   expect(await db.select().from(tipMembers)).toEqual([]);
-  await join(bar, bar);
-  await withTransaction(db, (tx) => leaveTipLists(tx, alex!.id));
-  expect(await db.select().from(tipMembers)).toEqual([
-    { departmentId: bar, personId: sam!.id, from, until: null },
-  ]);
+  await join(bar, deli, bar);
+  const joined = await db.select().from(tipMembers);
+  expect(joined).toHaveLength(2);
+  for (const departmentId of [bar, deli])
+    expect(joined).toContainEqual({ departmentId, personId: sam!.id, from, until: null });
 });
