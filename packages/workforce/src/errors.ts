@@ -18,6 +18,8 @@ declare module "@waitron/shared" {
     "work_rules.invalid": { field: string };
     /** Another save of this person's contracts or limits came first. */
     "contract.changed": Record<string, never>;
+    /** Without the pay right, a save would change pay on a day still under contract. `startsOn` is the
+     * first such day. */
     "contract.pay_change": { startsOn: string };
     /** A contract, or terms still inside its dates, was left out on or after its first day. */
     "contract.started": Record<string, never>;

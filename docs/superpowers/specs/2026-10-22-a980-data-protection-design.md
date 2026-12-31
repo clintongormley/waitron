@@ -138,6 +138,10 @@ _2026-12-31, A2693 part 1a: `person_limits` replaces availability (s9): the days
 work or prefers, and who recorded them. They are in the person's own copy and, without who recorded them,
 in the configuration export._
 
+_2026-12-31, A2695 part 1a: a contract's dated terms (s8) also hold pay: the gross amount by the hour, month
+or year, payments a year, pay for an extra hour and the person's own social security percentage. Until part
+1b, pay is in neither the person's own copy nor the configuration export, and going live does not copy it._
+
 - s1 `persons` (`packages/identity/src/schema/persons.ts:31-37`)
 - s2 `persons.ts:52-62`; `management_account_actions` (`packages/identity/src/schema/management-account-actions.ts:14-19`)
 - s3 `persons.ts:38`

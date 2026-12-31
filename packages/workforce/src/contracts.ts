@@ -299,7 +299,7 @@ async function refuseClosedStartLeftOut(
   }
 }
 
-// Pay can change only at a terms boundary. Days outside either contract do not survive the edit.
+// Pay can change only where terms begin. Only days in both the stored and the saved contract count.
 function refuseChangedPay(stored: readonly StoredContract[], drafts: readonly ContractDraft[]) {
   for (const old of stored) {
     for (const draft of drafts) {
