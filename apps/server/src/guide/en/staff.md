@@ -517,7 +517,7 @@ open.
 
 To compare each person’s hours with their contract, open **Hours** and choose **Totals** if you see both tabs. For the current month, the difference includes the remaining shifts on the published rota. If you’ve published only the first week, the shortfall can look large.
 
-Open **Hours** in the dashboard. Use the arrows beside the month to move between months, and
+In **Days**, use the arrows beside the month to move between months, and
 **Today** to return to the current one. Check the closing date, then review the selected month's unresolved hours. For an overnight
 shift, look in the month when the shift started.
 

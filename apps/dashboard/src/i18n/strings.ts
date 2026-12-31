@@ -165,7 +165,7 @@ export const en = {
   "permission.person.email.help":
     "Change another person’s email address in Users, with Manage staff details, Manage staff permissions and every permission they hold. The old address is notified.",
   "permission.schedule.manage.help":
-    "Plan and publish the rota, manage contracts, rule profiles, staff roles and their holders, and handle swaps and absences. Change staff scheduling details in Users too.",
+    "Plan and publish the rota, manage contracts, rule profiles, staff roles and their holders, and handle swaps and absences. Change staff scheduling details in Users too. See everyone’s hours and remaining holiday days.",
   "permission.workforce.correct.help":
     "Review attendance questions, propose or respond to changes, and approve finished days. Approving your own time also needs Approve your own working time.",
   "permission.workforce.self_approve.help":
@@ -472,7 +472,7 @@ export const en = {
   "hours.tab": "Hours",
   "hours.days_tab": "Days",
   "hours.totals": "Totals",
-  "hours.search_names": "Search names",
+  "hours.search_names": "Search people",
   "hours.empty_totals": "No hours or contracts this month.",
   "hours.make_up": "{hours} to make up",
   "hours.off_due": "{hours} off owed by {date}",
@@ -5855,7 +5855,7 @@ export const es: Record<StringKey, string> = {
   "permission.person.email.help":
     "Cambia el correo de otra persona en Usuarios, con Gestionar datos del personal, Gestionar permisos del personal y todos sus permisos. Se avisa a la dirección anterior.",
   "permission.schedule.manage.help":
-    "Planifica y publica el cuadrante, gestiona los contratos, los perfiles de reglas, los roles de personal y sus titulares, y tramita cambios de turno y ausencias. También cambia los datos de planificación del personal en Usuarios.",
+    "Planifica y publica el cuadrante, gestiona los contratos, los perfiles de reglas, los roles de personal y sus titulares, y tramita cambios de turno y ausencias. También cambia los datos de planificación del personal en Usuarios. Consulta las horas y los días de vacaciones pendientes de cada persona.",
   "permission.workforce.correct.help":
     "Revisa las incidencias de presencia, propón cambios o responde a ellos y aprueba los días terminados. Para aprobar tus propias horas también necesitas el permiso Aprobar tus propias horas.",
   "permission.workforce.self_approve.help":
@@ -6167,10 +6167,10 @@ export const es: Record<StringKey, string> = {
   "hours.tab": "Horas",
   "hours.days_tab": "Días",
   "hours.totals": "Totales",
-  "hours.search_names": "Buscar nombres",
+  "hours.search_names": "Buscar personas",
   "hours.empty_totals": "No hay horas ni contratos este mes.",
   "hours.make_up": "{hours} por recuperar",
-  "hours.off_due": "{hours} de descanso pendientes hasta el {date}",
+  "hours.off_due": "{hours} para librar hasta el {date}",
   "hours.make_up_due": "{hours} por recuperar hasta el {date}",
   "hours.year_over": "{hours} de más en {year}",
   "hours.year_under": "{hours} de menos en {year}",
@@ -6184,13 +6184,13 @@ export const es: Record<StringKey, string> = {
   "hours.year_difference": "Diferencia en {year}",
   "hours.off_today": "Horas pendientes de librar, a hoy",
   "hours.holidays_today": "Vacaciones pendientes, a hoy",
-  "hours.payroll_extra": "Horas extra en nómina",
+  "hours.payroll_extra": "Horas adicionales en nómina",
   "hours.payroll_days": "Días de vacaciones en nómina",
   "hours.night_hours": "Horas nocturnas",
   "hours.public_hours": "Horas en festivos",
   "hours.day": "{count} día",
   "hours.days": "{count} días",
-  "hours.holiday_left": "{days} de vacaciones por disfrutar",
+  "hours.holiday_left": "{days} de vacaciones pendientes",
   "hours.holiday_from": "{days} de vacaciones de {year}",
   "hours.and_from": "y {count} de {year}",
   "hours.from_year": "{count} de {year}",

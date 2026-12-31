@@ -17,6 +17,8 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 
 type Holidays = NonNullable<HoursTotals["people"][number]["balance"]>["holidays"];
 
+const together = (text: string) => text.replaceAll(" ", "\u00a0");
+
 export function holidayFigures(today: string, holidays: Holidays) {
   const { year, left, by, earlier, unknown } = holidays;
   const own = left - earlier.reduce((sum, row) => sum + row.days, 0);
@@ -28,16 +30,18 @@ export function holidayFigures(today: string, holidays: Holidays) {
   const alerts = due ? [fill("hours.holiday_left", { days: days(own) })] : [];
   const carried = [...earlier].reverse().map((row, index) => {
     const year = String(row.year);
-    const line = fill(index === 0 ? "hours.and_from" : "hours.from_year", {
-      count: format(row.days),
-      year,
-    });
+    const line = together(
+      fill(index === 0 ? "hours.and_from" : "hours.from_year", {
+        count: format(row.days),
+        year,
+      }),
+    );
     alerts.push(alerts.length ? line : fill("hours.holiday_from", { days: days(row.days), year }));
     return line;
   });
   const cell = html`
     ${unknown === year ? nothing : due ? warning(days(own)) : html`<div>${days(own)}</div>`}
-    ${due ? warning(fill("hours.by_date", { date: formatAbsoluteDate(by, locale) })) : nothing}
+    ${due ? warning(fill("hours.by_date", { date: together(formatAbsoluteDate(by, locale)) })) : nothing}
     ${carried.length ? warning(carried.join(", ")) : nothing}
     ${unknown === null ? nothing : html`<div style="color: var(--wt-color-text-muted)">${fill("hours.days_unknown", { year: String(unknown) })}</div>`}
   `;
@@ -71,7 +75,7 @@ export function balanceFigures(
   for (const by of [...due.keys()].sort()) {
     const minutes = due.get(by)!;
     const hours = length(minutes);
-    const date = formatAbsoluteDate(by, locale);
+    const date = together(formatAbsoluteDate(by, locale));
     dates.push(
       warning(
         minutes === Math.abs(totalMinutes)
@@ -82,7 +86,7 @@ export function balanceFigures(
     alerts.push(
       fill(totalMinutes < 0 ? "hours.make_up_due" : "hours.off_due", {
         hours,
-        date: formatDayAndMonth(by, locale),
+        date: together(formatDayAndMonth(by, locale)),
       }),
     );
   }
@@ -103,7 +107,7 @@ function signedHours(minutes: number) {
 }
 
 const noContract = () =>
-  html`<span style="color: var(--wt-color-text-muted)">${t("hours.no_contract")}</span>`;
+  html`<span style="color: var(--wt-color-text-muted)">${together(t("hours.no_contract"))}</span>`;
 
 export function totalsPhoneRow(
   today: string,
@@ -138,7 +142,7 @@ export function totalsColumns(
   showTips: boolean,
 ): DataTableColumn<Person>[] {
   const locale = currentLocale();
-  const length = (minutes: number) => formatDayLength(minutes, locale).replaceAll(" ", "\u00a0");
+  const length = (minutes: number) => together(formatDayLength(minutes, locale));
   const difference =
     month === today.slice(0, 7) ? t("hours.forecast") : t("hours.total_difference");
   const year = fill("hours.year_difference", { year: month.slice(0, 4) });
@@ -164,7 +168,7 @@ export function totalsColumns(
     r.hasContract ? length(r.contractMinutes) : noContract(),
   );
   amount("difference", difference, (r) =>
-    r.differenceMinutes === null ? "—" : signedHours(r.differenceMinutes).replaceAll(" ", "\u00a0"),
+    r.differenceMinutes === null ? "—" : together(signedHours(r.differenceMinutes)),
   );
   amount("year", year, (r) => balance(r)?.year ?? "—");
   amount("owed", t("hours.off_today"), (r) => balance(r)?.timeOff ?? "—");

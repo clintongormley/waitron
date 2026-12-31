@@ -27,12 +27,12 @@ function figures(today: string, holidays: Parameters<typeof holidayFigures>[1] =
   render(cell, host);
   const amber = Array.from(host.children)
     .filter((line) => getComputedStyle(line).color === "rgb(170, 95, 0)")
-    .map((line) => line.textContent);
+    .map((line) => line.textContent.replaceAll("\u00a0", " "));
   host.remove();
   return {
-    lines: Array.from(host.children, (line) => line.textContent),
+    lines: Array.from(host.children, (line) => line.textContent.replaceAll("\u00a0", " ")),
     amber,
-    phone,
+    phone: phone.replaceAll("\u00a0", " "),
   };
 }
 
@@ -296,4 +296,56 @@ it("keeps the selected month and shows plain rows without a person window", asyn
   await expect.poll(() => root()?.querySelector("tbody")?.textContent).toContain("Diego Molina");
   expect(root()?.querySelector(".row-activate")).toBeNull();
   expect(location.pathname).toBe("/hours/tab/totals/month/2026-12");
+});
+
+it("keeps deadlines, carried days and contract status together beside the sidebar", async ({
+  onTestFinished,
+}) => {
+  const host = document.createElement("div");
+  applyTokens(host);
+  host.style.width = "948px";
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const holidays = { ...december, earlier: [{ year: 2025, days: 3 }] };
+  const people = [
+    {
+      ...person,
+      tips: 10120,
+      balance: {
+        ...balance,
+        holidays,
+        totalMinutes: 240,
+        owed: [{ minutes: 240, by: "2027-01-15" }],
+      },
+    },
+    {
+      ...person,
+      personId: "q",
+      name: "Alex Green",
+      hasContract: false,
+      balance: null,
+      differenceMinutes: null,
+    },
+  ];
+  render(totalsTable({ today: "2026-12-20", people }, "2026-12"), host);
+  const table = host.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const root = table.shadowRoot!;
+  const body = root.querySelector("tbody")!;
+  for (const phrase of ["No contract", "31 Dec 2026", "15 Jan 2027", "3 from 2025"]) {
+    const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const start = node.textContent!.replaceAll("\u00a0", " ").indexOf(phrase);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + phrase.length);
+      expect.soft(range.getClientRects().length, phrase).toBe(1);
+      break;
+    }
+    expect(node, phrase).not.toBeNull();
+  }
+  const scroll = root.querySelector(".scroll")!;
+  expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
 });

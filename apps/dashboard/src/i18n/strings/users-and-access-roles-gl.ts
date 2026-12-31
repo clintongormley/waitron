@@ -43,7 +43,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.person.email.help":
     "Cambia o enderezo de correo doutra persoa en «Usuarios». Tamén fan falta «Xestiona os datos do persoal», «Xestiona os permisos do persoal» e todos os permisos da persoa. Envíase un aviso ao enderezo anterior.",
   "permission.schedule.manage.help":
-    "Planifica e publica o cadro de quendas. Xestiona os contratos, os perfís de regras, os roles do persoal, as persoas que os teñen, os cambios de quenda e as ausencias. Tamén podes cambiar os datos do horario do persoal en «Usuarios».",
+    "Planifica e publica o cadro de quendas. Xestiona os contratos, os perfís de regras, os roles do persoal, as persoas que os teñen, os cambios de quenda e as ausencias. Tamén podes cambiar os datos do horario do persoal en «Usuarios». Consulta as horas e os días de vacacións pendentes de cada persoa.",
   "permission.workforce.correct.help":
     "Revisa as preguntas sobre as fichaxes, propón cambios ou responde a eles e aproba as xornadas rematadas. Para aprobar as túas tamén precisas «Aproba a túa propia xornada».",
   "permission.workforce.self_approve.help":

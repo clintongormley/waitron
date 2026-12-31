@@ -526,7 +526,7 @@ pendents.
 
 Per a comparar les hores de cada persona amb el seu contracte, obri **Hores** i tria **Totals** si veus les dos pestanyes. En el mes actual, la diferència inclou els torns pendents del quadrant publicat. Si només has publicat la primera setmana, pot semblar que falten moltes hores.
 
-Obri **Hores** al tauler. Usa les fletxes al costat del mes per a canviar de mes, i
+En **Dies**, usa les fletxes al costat del mes per a canviar de mes, i
 **Hui** per a tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn
 que acaba l’endemà, mira el mes en què va començar.
 
