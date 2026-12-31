@@ -662,11 +662,11 @@ async function payAccess() {
   const one = url + "/" + limited.ana;
   const read = async (all = false) =>
     (await app.request(all ? url : one, { headers: { cookie } })).json();
-  const save = (revision: number, draft: unknown) =>
+  const save = (revision: number, draft: unknown, limits?: unknown) =>
     app.request(one, {
       method: "PUT",
       headers: { cookie, "content-type": "application/json" },
-      body: JSON.stringify({ revision, contracts: [draft] }),
+      body: JSON.stringify({ revision, contracts: [draft], limits }),
     });
   const first = terms("2026-01-01", { minutesPerWeek: 2400 });
   const initial = contract(first.startsOn, null, [first]);
@@ -1092,5 +1092,90 @@ describe("limits", () => {
     const night = limit({ startsAt: "22:00", endsAt: "05:00" });
     expect((await request("POST", `/${ana}/limits`, night)).status).toBe(200);
     expect((await read()).limits).toMatchObject([{ startsAt: "22:00", endsAt: "05:00" }]);
+  });
+});
+
+describe("limits beside pay", () => {
+  const raise = { ...salary, amountCents: 170000 };
+
+  /** Ana is paid, has a raise planned that only a pay holder sees, and has one limit. */
+  async function paidWithLimit() {
+    const { limited, read, save, initial, first } = await payAccess();
+    const paid = [
+      { ...first, pay: salary },
+      { ...terms("2027-03-01", { minutesPerWeek: 2400 }), pay: raise },
+    ];
+    expect((await save(0, { ...initial, terms: paid }, [limit()])).status).toBe(200);
+    const readPaid = async () => (await read()) as Window;
+    const before = await readPaid();
+    expect(before).toMatchObject({
+      revision: 1,
+      contracts: [{ terms: [{ pay: salary }, { pay: raise }] }],
+      limits: [limit({ id: before.limits[0]!.id })],
+    });
+    const put = (revision: number, contracts: unknown, limits: unknown) =>
+      limited.request("PUT", "/" + limited.ana, { revision, contracts, limits });
+    return { limited, save, readPaid, before, put };
+  }
+
+  it("neither shows nor loses pay when somebody without pay access adds or saves limits", async () => {
+    const { limited, readPaid, before, put } = await paidWithLimit();
+    const answer = async (response: Response) => {
+      const text = await response.text();
+      expect([response.status, text]).toEqual([
+        200,
+        expect.not.stringMatching(/"pay|150000|170000|socialSecurityBasisPoints/i),
+      ]);
+      return JSON.parse(text) as Window;
+    };
+    const url = "/" + limited.ana;
+    await answer(await limited.request("POST", url + "/limits", limit({ weekdays: [6] })));
+    const seen = await answer(await limited.request("GET", url));
+    expect(seen.limits).toHaveLength(2);
+    await answer(await put(2, seen.contracts, [limit({ kind: "prefers", weekdays: [4] })]));
+    await answer(await limited.request("GET", ""));
+
+    const after = await readPaid();
+    expect(after).toMatchObject({ revision: 3, limits: [{ kind: "prefers", weekdays: [4] }] });
+    expect(after.contracts).toEqual(before.contracts);
+  });
+
+  it("keeps the limits when a pay holder saves pay without sending them", async () => {
+    const { save, readPaid, before } = await paidWithLimit();
+    const [draft] = before.contracts;
+    const [now, later] = draft!.terms;
+    const terms = [{ ...now, pay: { ...salary, amountCents: 160000 } }, later];
+    expect((await save(1, { ...draft, terms })).status).toBe(200);
+    const after = await readPaid();
+    expect(after).toMatchObject({
+      revision: 2,
+      contracts: [{ terms: [{ pay: { amountCents: 160000 } }, { pay: raise }] }],
+    });
+    expect(after.limits).toEqual(before.limits);
+  });
+
+  it("changes no limit when the pay sent with it is refused, and no pay when the limit is", async () => {
+    const { limited, save, readPaid, before, put } = await paidWithLimit();
+    const [seen] = (await limited.read()).contracts;
+    const [paid] = before.contracts;
+    const changed = [{ ...before.limits[0], kind: "prefers" }, limit({ weekdays: [6] })];
+    const withPay = (pay: unknown) => ({
+      ...paid,
+      terms: [{ ...paid!.terms[0], pay }, paid!.terms[1]],
+    });
+    const wrong = [limit({ weekdays: [] })];
+    const refusals = [
+      await put(1, [{ ...seen, terms: [{ ...seen!.terms[0], pay: null }] }], changed),
+      await put(1, [{ ...seen, terms: seen!.terms.slice(0, 1) }], changed),
+      await save(1, withPay({ ...salary, amountCents: 0 }), changed),
+      await save(1, withPay(raise), wrong),
+    ];
+    expect(await Promise.all(refusals.map(limited.refusal))).toMatchObject([
+      { status: 403, code: "authorization.not_permitted" },
+      { status: 409, code: "contract.pay_change", params: { startsOn: "2027-03-01" } },
+      { status: 400, code: "contract.invalid", params: { field: "pay" } },
+      { status: 400, code: "person_limit.invalid", params: { field: "weekdays" } },
+    ]);
+    expect(await readPaid()).toEqual(before);
   });
 });
