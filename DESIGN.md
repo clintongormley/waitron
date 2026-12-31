@@ -339,8 +339,8 @@ larger sizes and weights of its own (Patterns, "The kitchen card").
   menu switcher, the zone box); an order row's quantity, new or sent; the heading of a failed-load or connection panel ("Can't reach the box.", "[thing] could not be loaded."). Headline 18: a screen's title,
   a sheet's own title, a table's name on the map. Title 22.
   On a table's or a Counter order's totals, and above a bill's payments (Patterns), the last line, Still to
-  pay or Overpaid, is 22, label and amount alike; Total, Discount, Tip and Paid are 14 (owner, 20 Dec 2026,
-  A1988-2, #6562; Discount, Tip and the lists, see Patterns). Pay's own breakdown and
+  pay or Overpaid, is 22, label and amount alike; Total, Discount, Tip, Paid, Refunded and
+  Card refund in progress are 14 (Discount, Tip and the lists, see Patterns). Pay's own breakdown and
   the "Still to pay at this table" line stay 14. Kept for money only: Cash's typed amount
   and its € 24, the change to give 26, Paid's amount 30, the centred typed amount (An amount, Cash
   in or out, the float, the drawer count) 40, Pay's amount and Cash's "To pay" 42. On a tablet or
