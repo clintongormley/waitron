@@ -1,13 +1,10 @@
 import { it, expect } from "vitest";
 import { lineSeats } from "@waitron/shared";
 import { arrangeRoom, type RoomTable, type RoomBooking, type RoomLayout } from "./arrange-room.js";
+import { seeded } from "../testing/seeded.js";
 
 function rooms() {
-  let seed = 2631;
-  function pick(n: number) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return Math.floor((seed / 2 ** 32) * n);
-  }
+  const pick = seeded(2631);
   const plain = Array.from({ length: 300 }, (_, room) => {
     const length = 2 + pick(5);
     const tables: RoomTable[] = Array.from({ length }, (_, i) => {
