@@ -54,7 +54,13 @@ function holidayLine(balance: HolidayBalance, several: boolean, next?: HolidayBa
       ? html`<p>${prefix}${fill(`approvals.holiday_left_${number}`, { days: String(days) })}</p>`
       : nothing;
   if ("unknown" in balance) {
-    if (next && "unknown" in next && next.countFrom === balance.countFrom) return remaining;
+    if (
+      next &&
+      "unknown" in next &&
+      next.unknown === balance.unknown &&
+      next.countFrom === balance.countFrom
+    )
+      return remaining;
     return html`${remaining}
       <p class="muted">
         ${balance.contract ? prefix : ""}${fill("approvals.holiday_unknown", {

@@ -801,6 +801,19 @@ describe("holidays", () => {
     });
   const of2026 = (days: number) => [{ year: 2026, days }];
 
+  it("keeps sick leave and a mistyped old holiday visible without another holiday", async () => {
+    const { personId } = await counted({ from: "2026-01-01" });
+    const old = await insertAbsence(suite.db, {
+      personId,
+      startsOn: "0026-12-24",
+      endsOn: "0026-12-24",
+    });
+    const sick = await insertAbsence(suite.db, { personId, kind: "sick_leave" });
+    const rows = await run((tx) => api.listPendingAbsences(tx, at("2026-12-01")));
+    expect(rows.map((row) => row.id).sort()).toEqual([old, sick].sort());
+    expect(rows.find((row) => row.id === old)).not.toHaveProperty("holidayBalances");
+  });
+
   it("previews each request alone, carrying what December would leave into January", async () => {
     const { personId } = await counted({ from: "2026-01-01" });
     await holiday(personId, "2026-07-01", "2026-07-25");

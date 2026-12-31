@@ -1684,6 +1684,7 @@ it("refreshes listPendingAbsences balances after corrections, clock-ins and payr
       "before_waitron",
       "time_entries",
       "payroll_additions",
+      "payroll_months",
       "time_off_choices",
       "pay_period_closures",
     ]),

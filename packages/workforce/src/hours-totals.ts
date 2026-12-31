@@ -517,8 +517,9 @@ export async function previewHolidays(
   tx: Transaction,
   requests: readonly { personId: string; startsOn: string; endsOn: string }[],
   now: Date,
+  today: string,
 ) {
-  const month = monthOf(latest(...requests.map((row) => row.endsOn)));
+  const month = monthOf(latest(today, ...requests.map((row) => row.endsOn)));
   const personIds = [...new Set(requests.map((row) => row.personId))];
   const { venue, persons } = await totalsData(tx, {
     month,

@@ -105,6 +105,7 @@ it("refreshes rota balances after corrections, clock-ins and payroll changes", (
       "before_waitron",
       "time_entries",
       "payroll_additions",
+      "payroll_months",
       "time_off_choices",
       "pay_period_closures",
     ]),

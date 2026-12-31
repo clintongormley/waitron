@@ -190,14 +190,15 @@ export async function listPendingAbsences(
     });
   }
   if (!previewAt) return pending;
-  const nextYear = Number(businessDayAt(await readVenueClock(tx), previewAt).slice(0, 4)) + 1;
+  const today = businessDayAt(await readVenueClock(tx), previewAt);
+  const nextYear = Number(today.slice(0, 4)) + 1;
   // Bound the shared totals read before it chooses the latest month across all requests.
   const requests = pending.filter(({ kind, startsOn, endsOn }) => {
     const last = Number(endsOn.slice(0, 4));
     return kind === "holiday" && last <= nextYear && last <= Number(startsOn.slice(0, 4)) + 1;
   });
   if (requests.length) {
-    const balances = await previewHolidays(tx, requests, previewAt);
+    const balances = await previewHolidays(tx, requests, previewAt, today);
     requests.forEach((row, i) => {
       if (balances[i]!.length) row.holidayBalances = balances[i]!;
     });
