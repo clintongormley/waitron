@@ -107,8 +107,8 @@ export function blockFields(
     </div>
     ${hoursActions(adding, disabled, (remove) => {
       if (!remove && disabled) return;
-      if (!(draft.setupMinutes ?? inherited.setupMinutes)) draft.setupNote = undefined;
-      if (!(draft.cleanupMinutes ?? inherited.cleanupMinutes)) draft.cleanupNote = undefined;
+      if (draft.setupMinutes === 0) draft.setupNote = undefined;
+      if (draft.cleanupMinutes === 0) draft.cleanupNote = undefined;
       submit(remove);
     })}
   `;

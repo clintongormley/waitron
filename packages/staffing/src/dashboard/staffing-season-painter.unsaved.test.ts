@@ -423,6 +423,24 @@ it("saves a note alone, overrides cleanup with None and restores the lunch closi
   expect(await save()).toEqual([headChef]);
 });
 
+it("keeps a setup note while the inherited opening leaves no setup time", async () => {
+  const painter = await mount();
+  const block = { ...headChef, startsAt: "12:00", setupNote: "Set tables" };
+  await paint(painter, "2", [block]);
+  await openEditor(painter);
+  expect(
+    editor(painter).querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=setupNote]")!
+      .disabled,
+  ).toBe(true);
+  editor(painter)
+    .querySelector("wt-input[name=cleanupNote]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Wash pans" } }));
+  await settle(painter);
+  editor(painter).querySelector<HTMLElement>('[data-test="apply-hours"]')!.click();
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([{ ...block, cleanupNote: "Wash pans" }]);
+});
+
 it("keeps a block open when the two lengths together exceed its hours", async () => {
   const painter = await mount();
   await openEditor(painter);

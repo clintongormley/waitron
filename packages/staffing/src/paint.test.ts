@@ -36,6 +36,7 @@ import {
   saveSpecialDayStaffing,
 } from "./paint.js";
 import { slotsForDay, type ShiftWork, type AreaRef, type StaffingBlock } from "./slots.js";
+import { readRotaWeek } from "./rota.js";
 import { updateStaffRole } from "./staff-roles.js";
 
 describe("work inside a painted shift", () => {
@@ -1046,6 +1047,21 @@ it.each([
   expect(season.guides[station]![5]).toEqual(expected);
   expect(special.guides[station]![v.aug14]).toEqual(expected);
   expect(season.guides[`department:${v.departmentId}`]![5]).toEqual([lunchGuide(v)]);
+});
+
+it("gives Fill 90 minutes of cleanup when station orders stop half an hour early", async () => {
+  const v = await guideVenue();
+  const week = await inTx(async (tx) => {
+    await updateMenuPeriod(tx, v.periodId, {
+      lastOrders: [{ kind: "station", stationId: v.stationId, minutes: -30 }],
+    });
+    await saveSeasonStaffing(tx, v.seasonId, [
+      { area: grill(v), weekday: 5, blocks: [block(v.cook, { endsAt: "17:00" })] },
+    ]);
+    return readRotaWeek(tx, "2026-06-08");
+  });
+  const kitchen = week.days[4]!.areas.find(({ area }) => area.id === v.stationId)!;
+  expect(kitchen.match.slots[0]!.slot.cleanupMinutes).toBe(90);
 });
 
 it("A724 returns dated station guides without removing staffing on a closed date", async () => {
