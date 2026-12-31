@@ -564,7 +564,7 @@ also qualifies the historical operation-description references in this section.
   The server alert, device, kitchen, station and till suites in A2188 use English table, dish, device and customer samples.
   They keep Veri*Factu names, fiscal error codes, the fake AEAT's Spanish refusal text, the
   kitchen ticket's and printed invoice's Spanish wording, accented sort, wrap and character-table
-  samples, unit names given per language, workforce-es's `convenioConfig` table, es-ES locales,
+  samples, unit names given per language, es-ES locales,
   Spanish street addresses, the seeded default station "Cocina" and the Spanish names their shared
   venues create.
   A2220 checks individual server tests for Find a Bill, first fiscal document download,
@@ -811,7 +811,7 @@ the go-live deletion; future design commands are not current operating instructi
 
 **What slice 1 left (#490 and the preparation tasks):**
 
-- **Declined, with reasons:** writing `moneyNum` in `packages/workforce-es/src/convenio.ts` as
+- **Declined, with reasons:** writing `moneyNum` in the retired agreement reader as
   `cents / 100` — it would put a second copy of the money scale outside `packages/shared/src/cents.ts`
   and the files `packages/shared/src/conventions.test.ts` checks (P5, #531); and one constant for the
   `10000` literals — four sit in check constraints, where only `sql.raw(String(n))` renders the

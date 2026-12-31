@@ -8536,7 +8536,7 @@ These excerpts are from `CLAUDE.md` at `ce8d3f6f1474733a701ab982996caa898d00b243
 
 ### Migration-set ownership
 
-> Guard: the seven-sets cases in `packages/composition/src/composition.test.ts`, weaker than the rule: they pin today's sets and hosted modules.
+> Guard: the eight-sets cases in `packages/composition/src/composition.test.ts`, weaker than the rule: they pin today's sets and hosted modules.
 
 ### Starting migration rebuilds
 
