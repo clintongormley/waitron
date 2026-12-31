@@ -390,12 +390,14 @@ it("Close on its page, printing, shows the correction the close filed", async ()
 });
 
 it.each([
-  ["", false],
-  [", also when the news of the close comes before its answer", true],
+  ["", false, "0.00", "Bill closed."],
+  [", also when the news of the close comes before its answer", true, "0.00", "Bill closed."],
+  [", saying what is still overpaid", false, "20.00", "Bill closed. €20.00 overpaid."],
 ])(
   "a correction the box could not print is offered again on its own window, over Bills%s",
-  async (_, newsFirst) => {
+  async (_, newsFirst, overpaid, words) => {
     box.unchanged = false;
+    box.balance = { overpaid };
     const stream = liveReadFixture();
     const { el, api } = await openFromBills({
       readLiveEvents: stream.read,
@@ -422,7 +424,7 @@ it.each([
     expect(billsShown(el)).toBe(true);
     const shown = el.shadowRoot!.querySelector("till-settlement-document-dialog")!.shadowRoot!;
     expect(shown.querySelector("[data-undelivered]")!.textContent).toBe(t("paid.receipt_not_sent"));
-    expect(shown.querySelector("[data-refund-outcome]")!.textContent!.trim()).toBe("Bill closed.");
+    expect(shown.querySelector("[data-refund-outcome]")!.textContent!.trim()).toBe(words);
     expect(receipt(el)).toBeNull();
   },
 );

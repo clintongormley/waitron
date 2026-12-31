@@ -51,6 +51,7 @@ import * as fixture from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readTillPartyBills } from "./till-party-bills.js";
+import { withTransactionUndone } from "./undone-write.js";
 import { handOverOrder, placeOrder } from "./working-order-counter.js";
 import { parkOrder } from "./working-order-open.js";
 
@@ -224,15 +225,17 @@ const overpaidRows = parseTransactionsQuery(
 );
 
 /** Every overpaid bill and its amount, first with the settled bills {@link openExcess} picks out, then
- * with every settled bill reopened before the business day began worked out in full. */
+ * with every reopened, settled bill that is due to be listed worked out in full. */
 async function listedEitherWay(tx: Transaction, now: Date) {
   const clock = await readVenueClock(tx);
   const open = JSON.parse(await openExcess(tx, clock, now)) as { id: string }[];
   const dayStartedAt = businessDayBounds(clock, businessDayAt(clock, now)).startAt;
   const everyReopened = tx.all<{ id: string }>(sql`select distinct wo.id from bill_reopenings br
     join working_orders wo on wo.id = br.working_order_id
+    left join parties p on p.id = wo.party_id
     where wo.status = 'settled'
-      and (br.reopened_by_close = 1 or br.reopened_at < ${dayStartedAt})`);
+      and (br.reopened_by_close = 1 or br.reopened_at < ${dayStartedAt}
+        or wo.party_id is null or p.state = 'closed')`);
   return [open, [...open, ...everyReopened]].map((named) =>
     tx.all<{ bill: string; cents: number }>(
       sql`select * from (${overpaidRelation(JSON.stringify(named))}) where cents > 0 order by bill`,
@@ -958,7 +961,7 @@ it.each(["refund", "keep"])(
   },
 );
 
-it("lists a paid bill reopened and closed on a later day only from the day after that", async () => {
+it("lists a paid bill reopened and closed at its open table on a later day only from the day after that", async () => {
   const { tabId: billId } = await steps.settledCardBill();
   nextDay();
   expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
@@ -1025,7 +1028,34 @@ it("never lists a paid bill reopened and closed exactly paid", async () => {
   }
 });
 
-/** A paid €30.00 bill off its table, made cheaper the next day and closed while €9.50 overpaid. */
+/** The time the alert gives `billIds`, with every other test's bills left out of it. */
+const alertSince = (billIds: string[]) =>
+  withTransactionUndone(venue.db, async (tx) => {
+    tx.run(sql`drop trigger working_orders_enforce_transition`);
+    tx.run(sql`update working_orders set before_restore = 1 where id not in ${billIds}`);
+    const alerts = await overpaidBillAlertSource().read({ tx, now: new Date() });
+    const alert = alerts.find(({ code }) => code === "bill.overpaid");
+    expect(alert?.params.billIds).toEqual(expect.arrayContaining(billIds));
+    expect(alert?.params.count).toBe(billIds.length);
+    return alert!.since;
+  });
+
+it.each([
+  ["at its open table", paidThenCheaper, "printed"],
+  ["by the day close, off its table", finishedThenCheaper, "day_close"],
+  ["by the day close, on the way to another", dishMovedToAnotherPaidBill, "split"],
+])("dates the alert of a bill closed %s by the end of its day", async (_name, make, how) => {
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const { billId } = await make();
+  if (how === "printed") {
+    await steps.closeReopenedByPrint(billId);
+    nextDay();
+  } else await dayCloses();
+  expect(closes(billId).how).toEqual([how]);
+  expect(await alertSince([billId])).toBe("2027-01-13T04:00:00.000Z");
+});
+
+/** A paid €30.00 bill off its table, reopened the same day or the next, and closed while €10.00 overpaid. */
 describe.each(["finished table", "Counter"])("an overpaid %s bill closed by hand", (place) => {
   const openRow = async (billId: string) => {
     const read = await send(venue.app, venue.cookie, "GET", "/api/transactions?type=open");
@@ -1085,16 +1115,30 @@ describe.each(["finished table", "Counter"])("an overpaid %s bill closed by hand
     },
   );
 
-  it("dates its alert by when it was closed, never by a time still to come", async () => {
-    const { billId } = await closedOverpaid(false);
-    const alert = await inTx(venue, async (tx) =>
-      (await overpaidBillAlertSource().read({ tx, now: new Date() })).find(
-        ({ code }) => code === "bill.overpaid",
-      ),
-    );
-    expect(alert).toMatchObject({ since: "2027-01-12T12:00:00.000Z" });
-    expect(alert!.params.billIds).toContain(billId);
-  });
+  it.each([
+    [false, "2027-01-12T12:00:00.000Z", "2027-01-12T12:00:00.000Z"],
+    [true, "2027-01-13T10:00:00.000Z", "2027-01-13T04:00:00.000Z"],
+  ])(
+    "dates its alert by when it was closed on every later day, never by a time still to come, reopened on a later day %s",
+    async (later, closed, besideAtTable) => {
+      const { billId } = await closedOverpaid(later);
+      expect(await alertSince([billId])).toBe(closed);
+      const putBack = new Date(Date.parse(closed) - 3_600_000).toISOString();
+      at(putBack);
+      expect(await alertSince([billId])).toBe(putBack);
+      dayAfter();
+      expect(await newDayCloseJob(venue, { at: new Date() }).pass()).toBeNull();
+      expect(await alertSince([billId])).toBe(closed);
+
+      at("2027-01-12T13:00:00.000Z");
+      const { billId: atTable } = await paidThenCheaper();
+      await steps.closeReopenedByPrint(atTable);
+      dayAfter();
+      expect(await alertSince([billId, atTable])).toBe(besideAtTable);
+      expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
+      expect(await alertSince([billId, atTable])).toBe("2027-01-13T04:00:00.000Z");
+    },
+  );
 
   it.each([
     ["refund", false],

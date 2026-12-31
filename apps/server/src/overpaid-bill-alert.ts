@@ -19,12 +19,12 @@ export function overpaidBillAlertSource(
       const clock = await readVenueClock(tx);
       const bills = await outstandingBills(tx, clock, now);
       if (bills.length) {
-        const since = bills
-          .map(({ guestHold, closedAgain, opened }) => {
-            const { endAt } = businessDayBounds(clock, businessDayAt(clock, new Date(opened)));
-            return guestHold ?? (closedAgain && endAt > now.toISOString() ? closedAgain : endAt);
-          })
-          .sort()[0]!;
+        const dates = bills.map(({ guestHold, closedAgain, opened }) => {
+          const { endAt } = businessDayBounds(clock, businessDayAt(clock, new Date(opened)));
+          return guestHold ?? closedAgain ?? endAt;
+        });
+        // The box's clock can have been put back since.
+        const since = [...dates, now.toISOString()].sort()[0]!;
         alerts.push({
           key: "bill.overpaid",
           code: "bill.overpaid",

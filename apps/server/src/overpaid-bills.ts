@@ -121,6 +121,7 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
     bill: string;
     opened: string;
     guestHold: string | null;
+    /** When staff last closed it again, if it is now off its table. */
     closedAgain: string | null;
     tableName: string | null;
     billName: string | null;
@@ -132,7 +133,10 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
     keptBy: string | null;
   }>(sql`
     select b.bill, ${guestHoldAt} as guestHold, wo.trusted_opened_at as opened,
-      (select max(closed_at) from bill_reopenings where working_order_id = wo.id) as closedAgain, wo.status <> 'settled' as open, b.source, b.cents, b.keptBy,
+      case when wo.status = 'settled' and (wo.party_id is null or p.state = 'closed') then
+        (select case when closed_by is not null then closed_at end from bill_reopenings
+          where working_order_id = wo.id order by closed_at desc limit 1) end as closedAgain,
+      wo.status <> 'settled' as open, b.source, b.cents, b.keptBy,
       coalesce(p.name, ${tableNames}) as tableName,
       coalesce(wo.bill_name, case when wo.party_id is null then nullif(wo.label,'') end) as billName,
       wo.bill_number as billNumber, wo.order_number as orderNumber

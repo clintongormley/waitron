@@ -185,7 +185,7 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
   }),
   closeReopenedBill: vi.fn(async (_id: string, { how, recipient }: CloseSent) => {
     box.reopened = false;
-    box.balance = { status: "settled" };
+    box.balance = { ...box.balance, status: "settled" };
     if (!box.unchanged) {
       box.receipt = { saleId: "sale-r", workingOrderId: null };
       const way =

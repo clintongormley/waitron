@@ -336,6 +336,51 @@ describe("Refund on a finished table's reopened bill", () => {
     await expect.poll(() => api.closeReopenedBill!).toHaveBeenCalledOnce();
   });
 
+  const PRINTING = "The corrected receipt is printing.";
+  it.each<[string, string, string, () => void]>([
+    ["printed", "", `Bill closed. €20.00 overpaid. ${PRINTING}`, () => {}],
+    [
+      "with nothing changed",
+      "",
+      "Bill closed. €20.00 overpaid. Nothing changed.",
+      () => {
+        box.unchanged = true;
+      },
+    ],
+    [
+      "emailed, its address kept from this till",
+      "a@acme.com",
+      "Bill closed. €20.00 overpaid.",
+      () => {
+        box.correction = { saleId: "sale-r", way: "emailed", fullInvoice: false };
+      },
+    ],
+    [
+      "refunded in full at another till since",
+      "",
+      `Bill closed. ${PRINTING}`,
+      () => {
+        box.balance.overpaid = "0.00";
+      },
+    ],
+    [
+      "refunded in part at another till since",
+      "",
+      `Bill closed. €8.00 overpaid. ${PRINTING}`,
+      () => {
+        box.balance.overpaid = "8.00";
+      },
+    ],
+  ])("says what a bill closed is still overpaid: %s", async (_name, email, words, since) => {
+    overpaid();
+    const { el } = await openFromBills();
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
+    since();
+    if (box.unchanged) box.receipt = { saleId: "sale-1203", workingOrderId: ID };
+    await closeChanged(el, email || undefined);
+    await expect.poll(() => said(el)).toBe(words);
+  });
+
   it("offers Refund alone without Take payments", async () => {
     overpaid();
     const { el } = await openFromBills({}, ["sale.refund"]);
@@ -1027,6 +1072,15 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
     await expect.poll(() => receipt(el), { timeout: 8_000 }).not.toBeNull();
     expect(receiptsRead(api)).toEqual(["sale-r"]);
   }, 20_000);
+
+  it("says once why there is no Close on a bill exactly paid", async () => {
+    paidExactly();
+    box.balance.payments = [paidCard([refundOf({ state: "pending", completedAt: null })])];
+    const { el } = await openFromBills();
+    expect(foot(el)).toEqual([]);
+    const said = [...own(el)!.shadowRoot!.querySelectorAll(".bill-order-totals [role=status]")];
+    expect(said.map((line) => line.textContent)).toEqual([codeMessage("bill.refund_in_progress")]);
+  });
 
   it("offers Refund again once the card has refused it", async () => {
     const { el, paid, pending, news } = await waiting();
