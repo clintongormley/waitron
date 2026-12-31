@@ -95,9 +95,8 @@ export async function refundRefused(tx: Transaction, deps: TenderRefundDeps): Pr
   }
 }
 
-/** What is known of a card refund, from which design §6b's table decides its outcome. `returned`:
- * this one made nothing, and the provider lists refunds adding up to the whole payment.
- * On an unsent attempt, only the new `foundRefs` that stopped it belong in refsBeforeSend. */
+// A returned payment was fully refunded elsewhere. Only new refs that stopped a send count
+// towards refsBeforeSend on an unsent attempt.
 export type RefundEvidence = { returned?: true } & (
   | { kind: "never_sent"; foundRefs?: string[] }
   | { kind: "answer"; answer: RefundAnswer; sendCount: number }
@@ -477,8 +476,7 @@ async function settleAfterTenderRefund(tx: Transaction, deps: TenderRefundDeps, 
   );
 }
 
-/** Whether the refund is another box's, replaced by an emergency switch: that box may have sent a
- * refund the last copy shows unsent, so only the provider or a manager can say. */
+// The replaced box may have sent the refund after the last copy.
 function boxReplaced(
   tx: Database | Transaction,
   { cfg }: TenderRefundDeps,
@@ -519,7 +517,6 @@ export async function countRefundIn(
 ) {
   const row = await read(tx, id);
   const silent = check === "silent";
-  // A disconnected provider cannot supply a stored lookup answer.
   const answer = row.lastLookupAnswer ?? (check === "unreachable" ? check : null);
   if (
     !canResolve(deps.db, row, silent) ||
