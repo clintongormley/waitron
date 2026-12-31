@@ -13,6 +13,7 @@ import {
   fillAddresses,
   fillImportedAddresses,
   isRecord,
+  listDepartments,
 } from "@waitron/venue-service";
 import type { Opens } from "./opens.js";
 
@@ -136,7 +137,10 @@ export async function saveOnlineBookingSettings(
 ) {
   await assertDepartment(tx, departmentId);
   const { doc } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
-  const parsed = ONLINE_BOOKING_SETTINGS.parse({ ...doc, [departmentId]: change.doc });
+  // Deleting a department leaves its entry, which would keep its address taken and count as one on.
+  const open = new Set((await listDepartments(tx)).map(({ id }) => id));
+  const kept = Object.fromEntries(Object.entries(doc).filter(([id]) => open.has(id)));
+  const parsed = ONLINE_BOOKING_SETTINGS.parse({ ...kept, [departmentId]: change.doc });
   if (!parsed.ok)
     throw new AppError("settings.invalid", {
       module: ONLINE_BOOKING_SETTINGS.module,

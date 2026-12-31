@@ -170,6 +170,29 @@ describe("a department's settings", () => {
       expect(addresses.sort()).toEqual(["red-door", "red-door-2"]);
     }));
 
+  it("lose a closed department's entry at the next save, which frees its address", () =>
+    scoped(async (tx) => {
+      const { personId, first, second } = await twoDepartments(tx);
+      const doc = { ...STANDARD, enabled: true };
+      const save = (change: object, expectedRevision: number) =>
+        saveOnlineBookingSettings(tx, second, {
+          doc: { ...doc, ...change },
+          expectedRevision,
+          personId,
+        });
+      await saveOnlineBookingSettings(tx, first, {
+        doc: { ...doc, address: "door" },
+        expectedRevision: 0,
+        personId,
+      });
+      await tx.update(departments).set({ active: false }).where(eq(departments.id, first));
+      expect((await save({}, 1)).doc.address).toBeUndefined();
+      expect((await save({ address: "door" }, 2)).doc.address).toBe("door");
+      expect((await readSettings(tx, ONLINE_BOOKING_SETTINGS)).doc).toEqual({
+        [second]: { ...doc, address: "door" },
+      });
+    }));
+
   it("get their addresses after an import", () =>
     scoped(async (tx) => {
       const { first, second } = await twoDepartments(tx);

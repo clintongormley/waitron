@@ -174,6 +174,6 @@ export {
   collectionPause,
 } from "./collection-settings.js";
 export { fillAddresses, fillImportedAddresses } from "./department-addresses.js";
-export { isRecord } from "./request-keys.js";
+export { isRecord, onlyKeys } from "./request-keys.js";
 export { VENUE_SERVICE_HANDOVER } from "./collection-return.js";
 export { seedTableTypes } from "./provisioning-table-types.js";
