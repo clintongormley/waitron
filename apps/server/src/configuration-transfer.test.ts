@@ -2198,8 +2198,8 @@ it("transfers sections and their members, keeping their ids, with a section's im
       tx,
       (await readMenuStructure(tx, drinksMenu.id)).rootSectionId,
     );
+    await addMember(tx, drinks.id, { kind: "product", productId: water.id });
     await createSectionIn(tx, drinks.id, { internalName: "Beers" });
-    await addMember(tx, drinks.id, { kind: "product", productId: water.id }, 0);
     const { rootSectionId } = await readMenuStructure(tx, menu.id);
     await addMember(tx, rootSectionId, { kind: "section", sectionId: drinks.id });
     return { drinks: drinks.id, image: image.filename };

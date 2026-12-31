@@ -166,13 +166,10 @@ export async function seedMenus(
           : { kind: "station", stationId: stationIds[cat.station] },
       );
       const section = listProducts
-        ? await createSectionIn(
-            tx,
-            rootSectionId,
-            { internalName: plain(cat.name), ...(await presentation(cat.name, cat.sectionImage)) },
-            undefined,
-            locale,
-          )
+        ? await createSectionIn(tx, rootSectionId, {
+            internalName: plain(cat.name),
+            ...(await presentation(cat.name, cat.sectionImage)),
+          })
         : undefined;
       const productIds: string[] = [];
       for (const product of cat.products) {
@@ -259,16 +256,10 @@ export async function seedMenus(
           );
         return productId;
       });
-      const section = await createSectionIn(
-        tx,
-        rootSectionId,
-        {
-          internalName: plain(data.listedSection.name),
-          ...(await presentation(data.listedSection.name, data.listedSection.image)),
-        },
-        undefined,
-        locale,
-      );
+      const section = await createSectionIn(tx, rootSectionId, {
+        internalName: plain(data.listedSection.name),
+        ...(await presentation(data.listedSection.name, data.listedSection.image)),
+      });
       await addProducts(tx, section.id, listed);
     }
     return menu.id;

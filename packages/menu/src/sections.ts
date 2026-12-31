@@ -1,5 +1,3 @@
-import { assertMenuWritable } from "./delete.js";
-import { columnsFromOverrides } from "./include-folder.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { menus, sectionMembers, sections, type Transaction } from "@waitron/db";
 import {
@@ -30,13 +28,9 @@ import {
   heldMember,
   insertMember,
   membersOf,
-  moveMemberTo,
   nameOf,
   productsAbsentFromList,
-  refColumns,
-  refKey,
   renumber,
-  requirePosition,
 } from "./section-members.js";
 import { onStructureChanged } from "./section-structure.js";
 import { refuseIneligibleSetMenuProducts } from "./set-menus.js";
@@ -109,21 +103,11 @@ function requireWritableList(graph: SectionGraph, sectionId: string): void {
   if (graph.menu(menuId)?.active === false) throw new AppError("menu.deleted", { menuId });
 }
 
-export function writableMember(
-  graph: SectionGraph,
-  sectionId: string,
-  memberId: string,
-): SectionMember {
-  requireWritableList(graph, sectionId);
-  return heldMember(graph.children(sectionId), sectionId, memberId);
-}
-
 async function checkListRef(
   tx: Transaction,
   graph: SectionGraph,
   sectionId: string,
   ref: MemberRef,
-  replacing?: SectionMember,
 ) {
   if (ref?.kind !== "product") requireListAcceptsSections(graph, sectionId);
   if (ref?.kind === "section") {
@@ -134,18 +118,14 @@ async function checkListRef(
       throw new AppError("menu_section.wrong_role", { sectionId: ref.sectionId, role });
   }
   // An Inactive product is on no menu, so no list may take one.
-  const stored = await checkRef(tx, graph, sectionId, ref, replacing, { active: true });
+  const stored = await checkRef(tx, graph, sectionId, ref, { active: true });
   if (ref.kind === "section" && wouldCreateCycle(graph, sectionId, ref.sectionId))
     throw new AppError("menu_section.member_cycle", {
       sectionId,
       childSectionId: ref.sectionId,
     });
   const menuId = graph.ownerMenu(sectionId)!;
-  if (
-    ref.kind === "product" &&
-    graph.menu(menuId)?.kind === "set_menu" &&
-    !(replacing?.ref.kind === "product" && replacing.ref.productId === ref.productId)
-  )
+  if (ref.kind === "product" && graph.menu(menuId)?.kind === "set_menu")
     await refuseIneligibleSetMenuProducts(tx, menuId, [ref.productId]);
   return stored;
 }
@@ -167,28 +147,14 @@ export async function readSection(tx: Transaction, id: string): Promise<SectionD
   return { ...row, members: await membersOf(tx, id) };
 }
 
-/** A list's members; Home omits missing members. Use readMenuHome for its complete shortcuts. */
-export async function listMembers(tx: Transaction, sectionId: string): Promise<SectionMember[]> {
-  const [row] = await tx
-    .select({ id: sections.id })
-    .from(sections)
-    .where(eq(sections.id, sectionId));
-  if (!row) throw new AppError("menu_section.not_found", { sectionId });
-  return membersOf(tx, sectionId);
-}
-
 export async function createSectionIn(
   tx: Transaction,
   listId: string,
   input: SectionInput,
-  position?: number,
-  fallbackLanguage: string = FALLBACK_LOCALE,
 ): Promise<SectionDetails> {
-  void fallbackLanguage;
   const graph = await loadSectionGraph(tx);
   requireWritableList(graph, listId);
   requireListAcceptsSections(graph, listId);
-  requirePosition(position);
   const internalName = internalNameOf(input.internalName);
   const names = input.names === undefined ? {} : namesOf(input.names);
   const color = input.color === undefined ? null : sectionColorOf(input.color);
@@ -205,72 +171,9 @@ export async function createSectionIn(
     })
     .returning({ id: sections.id });
   const ref = { kind: "section", sectionId: created!.id } as const;
-  await insertMember(tx, listId, graph.children(listId), ref, ref, position);
+  await insertMember(tx, listId, graph.children(listId), ref, ref);
   await onStructureChanged(tx, menusContaining(graph, listId), graph);
   return readSection(tx, created!.id);
-}
-
-export async function updateSection(
-  tx: Transaction,
-  id: string,
-  patch: SectionPatch,
-  fallbackLanguage: string = FALLBACK_LOCALE,
-): Promise<SectionDetails> {
-  const [row] = await tx
-    .select({ role: sections.role, names: sections.names, ownerMenuId: sections.ownerMenuId })
-    .from(sections)
-    .where(eq(sections.id, id));
-  if (!row) throw new AppError("menu_section.not_found", { sectionId: id });
-  if (row.role !== "section")
-    throw new AppError("menu_section.wrong_role", { sectionId: id, role: row.role });
-  await assertMenuWritable(tx, row.ownerMenuId);
-  const values = await sectionPatchValues(tx, patch, fallbackLanguage, row.names);
-  if (Object.keys(values).length > 0)
-    await tx.update(sections).set(values).where(eq(sections.id, id));
-  return readSection(tx, id);
-}
-
-export async function deleteSection(tx: Transaction, id: string): Promise<void> {
-  await deleteSections(tx, [id]);
-}
-
-/** Deletes each named owned section and every owned section below it, refusing the whole call
- * before any write when one id is unknown or not an owned section. */
-export async function deleteSections(tx: Transaction, ids: readonly string[]): Promise<void> {
-  if (ids.length === 0) return;
-  const graph = await loadSectionGraph(tx);
-  const named = [...new Set(ids)];
-  for (const id of named) {
-    const role = graph.role(id);
-    if (role === undefined) throw new AppError("menu_section.not_found", { sectionId: id });
-    if (role !== "section") throw new AppError("menu_section.wrong_role", { sectionId: id, role });
-    requireWritableList(graph, id);
-  }
-  const deleted = new Set<string>();
-  const collect = (current: string): void => {
-    if (deleted.has(current)) return;
-    deleted.add(current);
-    for (const { ref } of graph.children(current))
-      if (ref.kind === "section" && graph.role(ref.sectionId) === "section") collect(ref.sectionId);
-  };
-  for (const id of named) collect(id);
-  for (const target of deleted)
-    for (const parent of graph.parents(target))
-      if (graph.role(parent) === "home_layout") await keepMissingTile(tx, graph, parent, target);
-  for (const batch of batches([...deleted]))
-    await tx.delete(sections).where(inArray(sections.id, batch));
-  const lists = new Set<string>();
-  for (const id of named)
-    for (const parent of graph.parents(id))
-      if (graph.role(parent) !== "home_layout" && !deleted.has(parent)) lists.add(parent);
-  for (const list of lists)
-    await renumber(
-      tx,
-      graph
-        .children(list)
-        .filter((member) => !(member.ref.kind === "section" && deleted.has(member.ref.sectionId))),
-    );
-  await writeStructureChange(tx, graph, named);
 }
 
 export async function keepMissingTile(
@@ -319,18 +222,15 @@ export async function detachMenuSections(tx: Transaction, menuId: string): Promi
       .where(inArray(sectionMembers.sectionId, ids));
 }
 
-/** Appends the member, or puts it at `position` and renumbers the list. */
 export async function addMember(
   tx: Transaction,
   sectionId: string,
   ref: MemberRef,
-  position?: number,
 ): Promise<SectionMember> {
   const graph = await loadSectionGraph(tx);
   requireWritableList(graph, sectionId);
-  requirePosition(position);
   const stored = await checkListRef(tx, graph, sectionId, ref);
-  const added = await insertMember(tx, sectionId, graph.children(sectionId), ref, stored, position);
+  const added = await insertMember(tx, sectionId, graph.children(sectionId), ref, stored);
   await onStructureChanged(tx, menusContaining(graph, sectionId), graph);
   return added;
 }
@@ -370,20 +270,6 @@ export async function removeMember(
   await onStructureChanged(tx, menusContaining(graph, sectionId), graph);
 }
 
-/** Moves the member to index `to` (past the end means last) and renumbers the whole list. */
-export async function moveMember(
-  tx: Transaction,
-  sectionId: string,
-  memberId: string,
-  to: number,
-): Promise<SectionMember[]> {
-  const graph = await loadSectionGraph(tx);
-  requireWritableList(graph, sectionId);
-  const moved = await moveMemberTo(tx, sectionId, graph.children(sectionId), memberId, to);
-  await onStructureChanged(tx, menusContaining(graph, sectionId), graph);
-  return moved;
-}
-
 /** A member named by the list holding it. */
 export interface MemberAt {
   listId: string;
@@ -416,61 +302,6 @@ async function writeStructureChange(
   await onStructureChanged(tx, [...menus].sort(), graph);
 }
 
-/**
- * Moves members of this menu's lists into one of its lists, keeping each member row (and so an
- * include's folder setting), placed in the order given at `position` of the destination counted
- * without them (past the end means last). Every source list is renumbered without them.
- */
-export async function moveMembersInto(
-  tx: Transaction,
-  toListId: string,
-  members: readonly MemberAt[],
-  position?: number,
-): Promise<SectionMember[]> {
-  const graph = await loadSectionGraph(tx);
-  requireWritableList(graph, toListId);
-  requirePosition(position);
-  const moving = heldMembers(graph, members);
-  const menu = graph.ownerMenu(toListId);
-  if (moving.some(({ listId }) => graph.ownerMenu(listId) !== menu))
-    throw new AppError("menu_section.invalid", { field: "listId" });
-  const movedIds = new Set(moving.map(({ member }) => member.id));
-  const staying = graph.children(toListId).filter((member) => !movedIds.has(member.id));
-  // Checked against the final list, so no update below passes through a duplicate either.
-  const held = new Set(staying.map((member) => refKey(member.ref)));
-  for (const { member } of moving) {
-    if (member.ref.kind === "section" && wouldCreateCycle(graph, toListId, member.ref.sectionId))
-      throw new AppError("menu_section.member_cycle", {
-        sectionId: toListId,
-        childSectionId: member.ref.sectionId,
-      });
-    const key = refKey(member.ref);
-    if (held.has(key)) throw new AppError("menu_section.member_duplicate", { sectionId: toListId });
-    held.add(key);
-  }
-  const ordered = [...staying];
-  ordered.splice(
-    Math.min(position ?? staying.length, staying.length),
-    0,
-    ...moving.map(({ member }) => member),
-  );
-  const arriving = moving.filter(({ listId }) => listId !== toListId);
-  for (const batch of batches(arriving.map(({ member }) => member.id)))
-    await tx
-      .update(sectionMembers)
-      .set({ sectionId: toListId })
-      .where(inArray(sectionMembers.id, batch));
-  await renumber(tx, ordered);
-  const sources = new Set(arriving.map(({ listId }) => listId));
-  for (const listId of sources)
-    await renumber(
-      tx,
-      graph.children(listId).filter((member) => !movedIds.has(member.id)),
-    );
-  await writeStructureChange(tx, graph, [toListId, ...sources]);
-  return ordered.map((member, at) => ({ ...member, position: at }));
-}
-
 /** Removes members from their lists; naming an owned section refuses the whole request. */
 export async function removeMembers(tx: Transaction, members: readonly MemberAt[]): Promise<void> {
   const graph = await loadSectionGraph(tx);
@@ -486,37 +317,6 @@ export async function removeMembers(tx: Transaction, members: readonly MemberAt[
       graph.children(listId).filter((member) => !removedIds.has(member.id)),
     );
   await writeStructureChange(tx, graph, lists);
-}
-
-/**
- * Swaps what a member holds, keeping its place, so a menu never passes through a state holding
- * neither the old ref nor the new one. The hook is told once, after the swap.
- */
-export async function replaceMember(
-  tx: Transaction,
-  sectionId: string,
-  memberId: string,
-  ref: MemberRef,
-): Promise<SectionMember> {
-  const graph = await loadSectionGraph(tx);
-  const current = writableMember(graph, sectionId, memberId);
-  refuseOwnedMember(graph, current);
-  const stored = await checkListRef(tx, graph, sectionId, ref, current);
-  const sameInclude =
-    ref.kind === "section" &&
-    current.ref.kind === "section" &&
-    ref.sectionId === current.ref.sectionId;
-  await tx
-    .update(sectionMembers)
-    .set(
-      sameInclude
-        ? refColumns(stored)
-        : { ...refColumns(stored), showAsFolder: true, ...columnsFromOverrides({}) },
-    )
-    .where(eq(sectionMembers.id, memberId));
-  // A replace changes what the list holds, never which menus reach the list.
-  await onStructureChanged(tx, menusContaining(graph, sectionId), graph);
-  return { ...current, ref };
 }
 
 function refuseOwnedMember(graph: SectionGraph, member: SectionMember): void {

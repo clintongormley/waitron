@@ -1,3 +1,4 @@
+import { editStructure } from "@waitron/menu/test/menu-structure-fixture.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hashes.js";
@@ -29,7 +30,6 @@ import {
   readContentLanguages,
   updateOptionList,
   writeProductModifiers,
-  addMember,
   readSection,
   listAvailableProducts,
   removeMember,
@@ -704,12 +704,13 @@ describe("zone-offer menu routes", () => {
     } finally {
       // Taking it off reset the menu's price for it; the suite's other cases read that price.
       await withTransaction(suite.db, async (tx) => {
-        await addMember(
-          tx,
-          held!.sectionId,
-          { kind: "product", productId: waterProduct.id },
-          held!.position,
-        );
+        await editStructure(tx, menuId, (rows) => {
+          rows.splice(held!.position, 0, {
+            id: randomUUID(),
+            kind: "product",
+            productId: waterProduct.id,
+          });
+        });
         await tx.execute(
           sql`update menu_items set gross_price = ${held!.grossPrice} where id = ${waterOfferId}`,
         );
