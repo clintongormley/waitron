@@ -305,8 +305,8 @@ machinery treat any path under `docs/` as documentation that nothing builds:
   `@waitron/dashboard`: the path docs/guide/en/products.md gave `kind: "documentation"` with no
   packages, and `apps/server/src/guide/en/products.md` gave `kind: "packages"` with
   `@waitron/server`.
-- The root `CLAUDE.md` (§6, Workflow) exempts a `docs/`-only change from the pull-request
-  ceremony, so a guide shipped in the image could be pushed straight to `main` with nothing run.
+- The root `CLAUDE.md` (§6, Workflow) exempts a `docs/`-only change outside `docs/design/` from the
+  pull-request ceremony, so a guide shipped in the image could be pushed straight to `main` with nothing run.
 
 Under `apps/server/src/` the guides are the server's own files. On pull requests, [focused guide checks](ci-and-gates.md#scoped-tests-and-full-verification)
 cover guide Markdown unless other files already select the server suite. The October measurement above describes the default classifier

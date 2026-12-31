@@ -2,7 +2,8 @@
 
 Every screen in this project is built from `wt-*` primitives styled by `--wt-*` tokens.
 [DESIGN.md](../../DESIGN.md) at the repository root is the rulebook for how things look: its
-formats, patterns and current drawings win wherever this document disagrees (owner, 2026-12-07).
+formats and patterns, and the drawings in the `docs/design/` files it lists, win wherever this
+document disagrees (owner, 2026-12-07).
 This document is how to use each shared component in code; [shared-pieces.md](shared-pieces.md)
 lists the pieces.
 
@@ -2610,8 +2611,8 @@ The switch reads that line as its description. Clear the refusal when the person
 
 How a form, its fields and its buttons look, and what they say, is in DESIGN.md:
 [Buttons](../../DESIGN.md#buttons), [Inputs / Fields](../../DESIGN.md#inputs--fields) and
-[Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs). DESIGN.md wins where they
-disagree.
+[Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs). The rulebook wins where
+they disagree.
 
 For editable rows such as the zones on Department details, line up the fields and actions
 across rows. On a phone, keep the action beside the name and put Service below it. Wrap a

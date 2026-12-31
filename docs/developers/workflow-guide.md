@@ -15,7 +15,9 @@ install, with no VS Code workspace file and no editor window; those are for the 
 interactive use. Name the branch right at creation; renaming it afterwards desynchronises the
 worktree directory from the name both commands derive.
 
-**A `docs/`-only change is exempt from the PR ceremony** (owner decision 2026-08-02): plain
+A change in `docs/design/`, like one to DESIGN.md, takes a pull request: both are the design rulebook.
+
+**Any other `docs/`-only change is exempt from the PR ceremony** (owner decision 2026-08-02): plain
 `git worktree add`, `commit -s`, fast-forward `main`, push direct — no PR, no CI wait, no Copilot.
 Measured: eslint lints 0 files under `docs/`, `prettier --file-info docs/backlog.md` is
 `ignored: true`, and CI classifies it documentation-only. A ROOT `CLAUDE.md` or `README.md` is
