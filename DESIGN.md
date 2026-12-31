@@ -418,7 +418,7 @@ its card, and 12 by 16 padding inside a card's rows.
 - **My hours on the till is the exception, on its day, week and month:** from 800 px wide everything sits in the 576 px middle column: the Worked panel, the rows, a day's waiting change, and the week's and month's switch and period row. The rows are one group with 12 px corners and a line on every side. The first block is 24 px under the top bar, and the rows are 16 px under the Worked panel, as a waiting change is under the rows. The week and month leave 24 px under their last line. Below 800 px there are no corners: the day's rows run the full width of the window, with a line above each and under the last; the week's and month's rows run the full width up to 576 px, with a line above each and none under the last. At every width the top bar, with Back, stays in view while the rows scroll. Drawn by `packages/workforce/src/hours-ui/hours-day-dialog.ts` and `hours-view.ts`; the Dashboard keeps its own look. Owner decisions: the day, frame `h3`, 11 Dec 2026, "Approve; yes to 9 (Recommended)" (desk `done/20261211-1817-b-a1979-drawings.md`), built in #5827; the week and month, 12 Dec 2026, "(a) Rounded box (Recommended)" (desk `done/20261212-0652-o-my-hours-week-wide.md`), built in #5897. Back staying in view on the week and month: the watcher, 12 Dec 2026 (#5897).
 - **Dialogs** come in three widths: compact (28rem) for a confirmation or a short editor of a few
   fields (owner, 14 Dec 2026, desk `done/20261214-1136-p-design-window-sizes.md`), standard (42rem)
-  for an ordinary editor, and wide (64rem). Fields inside stop at 36rem, except a rule profile's Name, which fills its card. On a phone the side margins
+  for an ordinary editor, and wide (64rem). Fields inside stop at 36rem, except Rule profile in a contract's window and Name in a rule profile's window, which fill their card. On a phone the side margins
   shrink smoothly rather than at a breakpoint.
 - **An account visit (Someone else… on a paired till)** runs edge to edge too: Find yourself, You,
   and You's Department, Change PIN, Language, Phone, My hours and My schedule. Done shows only on You, as a
@@ -1367,17 +1367,8 @@ forms before release.
 
 ### Business and venue names in Waitron Cloud
 
-- **Rule:** Waitron Cloud's pages never say "organisation". The name a person gave to their
-  businesses stands alone. Where it is typed, its label is "Name for all your businesses" («Nombre
-  para todos tus negocios»); where one is chosen or shown with a label, "Businesses" («Negocios»).
-  Where it heads a group or stands in a list and nobody has given one, it is "Unnamed" («Sin
-  nombre»); above the form that adds a business, no name means no line. A business is the legal
-  owner with the tax ID («NIF»); a venue is one restaurant. On Waitron Cloud's pages, connecting a
-  venue and reconnecting a restored box show one line, "Business" («Negocio»), with the legal name. The group's name shows
-  only in the list to choose from when connecting, before two businesses with the same name and
-  country: "Playa · Sol SL (ES)".
-- **Owner decision:** no "organisation", 29 Dec 2026 15:52, "Yes, and land it (Recommended)". The
-  labels and the line left out: lanes J and P, not owner decisions (D820, Cloud #1870).
+- **Rule:** Waitron Cloud's pages never say "organisation" and never show a shared name for a person's businesses. A business is the legal owner with the tax ID («NIF») and is shown by its legal name; a venue is one restaurant. Account lists each business's legal name, tax ID and country. In a transfer, its invitation and Activity history, businesses that belong together are named together, in the page's language: "Sol Hostelería SL and Olive SL" («Sol Hostelería SL y Olive SL»). There, and on Account, a business with no legal name is "Unnamed business" («Negocio sin nombre»). A set of businesses is chosen from a list only when there are several. The list is labelled "Businesses to transfer" («Negocios que traspasas») in a transfer, "Businesses" («Negocios») when recovering a backup, and in Activity history as that page says. Connecting a venue and reconnecting a restored box show one line, "Business" («Negocio»), with the legal name. Choices that would read the same are numbered: "Sol SL · 1", or "Sol SL (ES) · 1" when connecting.
+- **Owner decision:** 29 and 31 Dec 2026 ([receipts](docs/developers/design-decisions.md#business-and-venue-names-in-waitron-cloud)).
 
 ### Invoice and document numbers
 
