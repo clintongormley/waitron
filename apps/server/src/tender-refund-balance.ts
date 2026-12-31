@@ -121,10 +121,11 @@ export function pendingRefundRefusal(
 
 /** The payment that took the booking paid as the sale `saleId` off a bill, with what was kept of it
  * as a tip. Undefined while it is on no bill. */
-async function bookingOnBill(tx: Transaction, saleId: string) {
+export async function bookingOnBill(tx: Transaction, saleId: string) {
   const [onBill] = await tx
     .select({
       id: billPayments.id,
+      method: billPayments.method,
       billId: billPayments.workingOrderId,
       status: workingOrders.status,
       kept: keptOfPaymentSql,

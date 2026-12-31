@@ -238,8 +238,8 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
         coalesce(bp.id, t.id), r.id, coalesce(${COUNTED_AT}, t.settled_at), coalesce(bp.requested_by, original.operator_id), ${arrivedOr(sql`r.id`, sql`r.completed_at`)}, null
       from refunds r
       left join tenders t on t.id = r.tender_id
-      left join bill_payments bp on bp.id = coalesce(t.bill_payment_id, case when r.kept_tip_amount > 0 then
-        (select a.bill_payment_id from bill_advances a where a.advance_sale_id = r.sale_id) end)
+      left join bill_payments bp on bp.id = coalesce(case when r.kept_tip_amount > 0 then
+        (select a.bill_payment_id from bill_advances a where a.advance_sale_id = r.sale_id) end, t.bill_payment_id)
       left join sales original on original.id = r.sale_id
       left join advance_places place on place.advance_sale_id = r.sale_id
       where r.sale_id is not null and r.state = 'completed'

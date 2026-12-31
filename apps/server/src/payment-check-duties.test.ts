@@ -26,6 +26,7 @@ import { DEFAULT_DUTY_TIMINGS } from "./config.js";
 import { paymentCheckPass } from "./payment-check-duties.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { fiscalRecordCount, inTx, send } from "./testing/bill-venue.js";
+import { bookedParty } from "./testing/booked-party.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -446,3 +447,37 @@ it.each(["before", "after", "unknown"])(
     expect(client.sendRefundCalls).toHaveLength(1);
   },
 );
+
+it("names the meal's bill for a refund of a booking paid on the reader, with or without its first alert", async () => {
+  const { billId, advanceSaleId } = await bookedParty(advanceVenue, "Set dinner", {
+    dishes: ["Side"],
+    amount: "10.00",
+    invoice: "ticket",
+    reader: true,
+  });
+  const applied = await send(
+    venue().app,
+    venue().cookie,
+    "POST",
+    `/api/working-orders/${billId}/booking-payments`,
+    { submissionId: randomUUID(), advanceSaleId },
+  );
+  expect(applied.status, JSON.stringify(applied.json)).toBe(200);
+  const ref = `charge-${randomUUID()}`;
+  const [charge] = await venue()
+    .db.update(payments)
+    .set({ externalRef: ref })
+    .where(eq(payments.saleId, advanceSaleId))
+    .returning();
+  answer = [listed(ref, "4.00")];
+  await check(2);
+  const { id } = foundOn(charge!.billPaymentId!)[0]!;
+  const onMeal = [{ params: { orderId: billId, amount: "4.00" } }];
+  expect(flagsOf(id)).toMatchObject(onMeal);
+  await venue()
+    .db.delete(incidents)
+    .where(eq(incidents.id, flagsOf(id)[0]!.id));
+  answer = [];
+  await check(3);
+  expect(flagsOf(id)).toMatchObject(onMeal);
+});

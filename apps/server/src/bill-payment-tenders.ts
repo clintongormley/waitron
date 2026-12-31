@@ -1,4 +1,4 @@
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { billAdvances, billPayments, tenders, type Transaction } from "@waitron/db";
 import { type findPaymentByBillPayment, findPaymentsByBillPayments } from "@waitron/payments";
 
@@ -9,6 +9,12 @@ export const tenderOfPayment = or(
   eq(tenders.billPaymentId, billPayments.id),
   eq(tenders.saleId, billAdvances.advanceSaleId),
 );
+
+/** The id of the bill payment the refund `r` gave back; for a booking's, the one on the meal's bill
+ * before the card charge that took it. */
+export const paymentOfRefund = (r: SQL) => sql`coalesce(${r}.bill_payment_id,
+  (select bill_payment_id from bill_advances where advance_sale_id=${r}.sale_id),
+  (select bill_payment_id from tenders where id=${r}.tender_id))`;
 
 /** The stored tender of each of these bill payments that has one. */
 export async function tendersOfPayments(

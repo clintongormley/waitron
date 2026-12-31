@@ -1,14 +1,7 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import { currentIncidentsOf, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { credentialProvisioned, type KeyRing } from "@waitron/credentials";
-import {
-  billPayments,
-  incidents,
-  refunds,
-  tenders,
-  withTransaction,
-  type Database,
-} from "@waitron/db";
+import { billPayments, incidents, refunds, withTransaction, type Database } from "@waitron/db";
 import {
   payments,
   reconciliationRuns,
@@ -22,6 +15,7 @@ import {
 } from "@waitron/payments";
 import { codeOf } from "@waitron/server-kit";
 import { decimal } from "@waitron/shared";
+import { paymentOfRefund } from "./bill-payment-tenders.js";
 import { raiseRefundFound } from "./bill-refund-alerts.js";
 import type { DutyTimings } from "./config.js";
 import { storeFoundRefunds } from "./found-refunds.js";
@@ -170,11 +164,7 @@ async function storeFromSavedAnswers(
     const unflagged = await tx
       .select({ refund: refunds, orderId: billPayments.workingOrderId })
       .from(refunds)
-      .leftJoin(tenders, eq(tenders.id, refunds.tenderId))
-      .innerJoin(
-        billPayments,
-        eq(billPayments.id, sql`coalesce(${refunds.billPaymentId}, ${tenders.billPaymentId})`),
-      )
+      .innerJoin(billPayments, eq(billPayments.id, paymentOfRefund(sql`${refunds}`)))
       .where(
         and(
           eq(refunds.source, "payment_check"),

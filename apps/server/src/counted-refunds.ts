@@ -1,3 +1,4 @@
+import { paymentOfRefund } from "./bill-payment-tenders.js";
 import { billStaffNames } from "./kept-tip-shares.js";
 import type { RefundLookup } from "@waitron/payments";
 import { raiseRefundFound, refundAmountOf } from "./bill-refund-alerts.js";
@@ -27,10 +28,12 @@ export function completedTipAmounts(tx: Transaction, row: Row) {
   if (!row.tipAmount) return;
   const left = tx.get<{ tip: number; kept: number }>(sql`
     with payment as (
-      select p.id, coalesce(p.tip, t.tip_amount) as tip,
+      select p.id, case when p.method = 'booking_advance' then p.tip + t.tip_amount
+          else coalesce(p.tip, t.tip_amount) end as tip,
         coalesce((select sum(amount) from bill_kept_tips where bill_payment_id = p.id), 0) as kept
       from (select 1) left join tenders t on t.id = ${row.tenderId}
-      left join bill_payments p on p.id = coalesce(${row.billPaymentId}, t.bill_payment_id)
+      left join bill_payments p on p.id = coalesce(${row.billPaymentId},
+        (select bill_payment_id from bill_advances where advance_sale_id = t.sale_id), t.bill_payment_id)
     ), paid as (
       select r.tip_amount, r.kept_tip_amount from refunds r
       left join tenders rt on rt.id = r.tender_id
@@ -214,11 +217,8 @@ export async function shareEqual(
   return { kind: "none" };
 }
 
-const parent = (
-  r: SQL,
-) => sql`(select p.working_order_id from bill_payments p where p.id=coalesce(${r}.bill_payment_id,
-  (select bill_payment_id from bill_advances where advance_sale_id=${r}.sale_id),
-  (select bill_payment_id from tenders where id=${r}.tender_id)))`;
+const parent = (r: SQL) =>
+  sql`(select p.working_order_id from bill_payments p where p.id=${paymentOfRefund(r)})`;
 
 const paidBy = (r: SQL) =>
   sql`coalesce(${r}.bill_payment_id,(select bill_payment_id from tenders where id=${r}.tender_id))`;

@@ -1,7 +1,14 @@
 import { arrivedLate, countedOpen, week } from "./counted-refunds.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { billPayments, receivedBeforeTip, refunds, type Transaction } from "@waitron/db";
+import {
+  billAdvances,
+  billPayments,
+  receivedBeforeTip,
+  refunds,
+  tenders,
+  type Transaction,
+} from "@waitron/db";
 import { payments, recordedRefundRefs, recordRefund } from "@waitron/payments";
 import { AppError, decimalToCents, jobOrigin, type Decimal } from "@waitron/shared";
 import { raiseRefundFound } from "./bill-refund-alerts.js";
@@ -109,7 +116,8 @@ export async function storeFoundRefunds(
     .innerJoin(billPayments, eq(billPayments.id, payments.billPaymentId))
     .where(and(eq(payments.id, paymentId), eq(billPayments.state, "received")));
   if (found === undefined) return [];
-  const { payment, bill } = found;
+  const { payment } = found;
+  const bill = await paymentOnMeal(tx, found.bill);
   const stored: string[] = [];
   for (const refund of await newProviderRefunds(tx, payment, listed, box.now)) {
     // Reports count it when it entered Waitron, so a day already over never changes. When the
@@ -150,6 +158,21 @@ export async function storeFoundRefunds(
     stored.push(row!.id);
   }
   return stored;
+}
+
+/** `charge`, or the payment on the meal's bill where it took a booking. What went back before the
+ * booking came to that bill is off the amount there, so its amounts are the whole charge's. */
+async function paymentOnMeal(tx: Transaction, charge: typeof billPayments.$inferSelect) {
+  const [booked] = await tx
+    .select({ meal: billPayments, tender: tenders })
+    .from(tenders)
+    .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, tenders.saleId))
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .where(and(eq(tenders.billPaymentId, charge.id), eq(billPayments.method, "booking_advance")));
+  if (booked === undefined) return charge;
+  const { meal, tender } = booked;
+  const tip = meal.tip + tender.tipAmount;
+  return { ...meal, applied: tender.amount - tip, held: 0, tip };
 }
 
 export async function receiptThenTip(

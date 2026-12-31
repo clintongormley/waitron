@@ -2,9 +2,9 @@ import { checkBeforeRefund } from "./counted-refunds.js";
 import { terminalNotice } from "./terminal-refund-notice.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { Hono } from "hono";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
-import { billPayments, refunds, tenders, withTransaction } from "@waitron/db";
+import { billPayments, refunds, withTransaction } from "@waitron/db";
 import {
   createErrorBoundary,
   readJsonBody,
@@ -23,6 +23,7 @@ import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { resumeBillCardRefund, resumeTenderRefund } from "./tender-refund-sends.js";
 import { refuseUntilRefundable } from "./tender-refund-completion.js";
 import { AppError, decimal, jobOrigin } from "@waitron/shared";
+import { paymentOfRefund } from "./bill-payment-tenders.js";
 import { readBillBalance } from "./bill-balance.js";
 import type { Logger } from "./logger.js";
 import type { OrdersApiDeps } from "./orders-api.js";
@@ -144,14 +145,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
         const [match] = await tx
           .select({ tenderId: refunds.tenderId })
           .from(refunds)
-          .leftJoin(tenders, eq(tenders.id, refunds.tenderId))
-          .innerJoin(
-            billPayments,
-            or(
-              eq(billPayments.id, refunds.billPaymentId),
-              eq(billPayments.id, tenders.billPaymentId),
-            ),
-          )
+          .innerJoin(billPayments, eq(billPayments.id, paymentOfRefund(sql`${refunds}`)))
           .where(
             and(
               eq(billPayments.workingOrderId, id),

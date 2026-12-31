@@ -52,8 +52,10 @@ import {
   type InvoiceCorrectionDeps,
   type InvoiceCorrectionView,
 } from "./invoice-corrections.js";
+import { remainingKeptTip } from "./kept-tip-shares.js";
 import { printerLookup, resolveDrawerAssignment } from "./receipt-print.js";
 import { refuseUntilRefundable } from "./tender-refund-completion.js";
+import { bookingOnBill } from "./tender-refund-balance.js";
 import { isPartPayment } from "./tender-refund-reservation.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import { capturesFor, sendsRefunds } from "./tender-refunds.js";
@@ -676,9 +678,15 @@ export async function readFacts(
 ): Promise<GiveBackFacts> {
   await refuseCreditCorrection(tx, saleId);
   const correctable = await readCorrectableNow(tx, deps.backend, cfg, reading, saleId, () => false);
-  // A booking tip goes back through the bill's Refund, never through its advance invoice.
-  for (const tender of correctable.tenders)
-    if (tender.method === "other") tender.tipRemaining = ZERO;
+  // A tip kept from a booking goes back through the bill's Refund, never through its advance invoice.
+  for (const tender of correctable.tenders) {
+    const tip = decimalToCents(decimal(tender.tipRemaining));
+    const booked = tip > 0 ? await bookingOnBill(tx, tender.saleId) : undefined;
+    if (booked?.method === "booking_advance")
+      tender.tipRemaining = centsToDecimal(
+        Math.max(0, tip - (await remainingKeptTip(tx, booked.id))),
+      );
+  }
   const openCorrectionId = await openCorrectionOf(tx, saleId);
   let unchecked: Promise<boolean> | undefined;
   const recordsUnchecked = () => (unchecked ??= recordsNeedChecking(tx, deps.backend, cfg.nodeId));

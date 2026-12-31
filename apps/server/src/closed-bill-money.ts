@@ -677,18 +677,18 @@ export function excessRefunds(tx: Transaction) {
           where b.bill_payment_id = p.id and b.state = 'completed'), 0),
         sum(r.tip_amount) + coalesce((select sum(b.tip_amount) from refunds b
             where b.bill_payment_id = p.id and b.state = 'completed'), 0)
-        - max(t.tip_amount, coalesce(p.tip, advance.tip, t.tip_amount)
+        - max(t.tip_amount, coalesce(advance.tip + t.tip_amount, p.tip, t.tip_amount)
           + (select sum(unheard) from (select max(0, sum(o.kept_tip_amount)
               + coalesce((select sum(b.kept_tip_amount) from refunds b where b.bill_payment_id = p.id
                 and b.state = 'completed' and ${knownToRefunder(sql`b.created_at`)}), 0)
-              - coalesce((select sum(k.amount) from bill_kept_tips k where k.bill_payment_id = coalesce(p.id, advance.id)
+              - coalesce((select sum(k.amount) from bill_kept_tips k where k.bill_payment_id = coalesce(advance.id, p.id)
                 and ${knownToRefunder(sql`k.kept_at`)}), 0)) as unheard
             from refunds o where o.sale_id = s.id and o.tender_id = t.id and o.state = 'completed'
             group by o.node_id)))) as excess
     from refunds r join tenders t on r.tender_id = t.id
     join sales s on s.id = t.sale_id join invoice_series i on i.id = s.series_id
     left join bill_payments p on p.id = t.bill_payment_id
-    left join bill_advances a on a.advance_sale_id = s.id and p.id is null
+    left join bill_advances a on a.advance_sale_id = s.id and a.bill_payment_id is not p.id
     left join bill_payments advance on advance.id = a.bill_payment_id
     where r.state = 'completed'
     group by t.id having excess > sum(case when (r.failed_at is not null or r.late_refund_of is not null)
