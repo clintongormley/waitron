@@ -1443,7 +1443,10 @@ test.each(["window", "page"])("the language list follows a long jump in the %s",
   onTestFinished(() => {
     root.scrollTop = 0;
   });
+  box.hidden = true;
   actions.jumpTargets = [...box.querySelectorAll("h3")];
+  await actions.updateComplete;
+  box.hidden = false;
   const jump = () => actions.shadowRoot!.querySelector("button");
   root.scrollTop = 120;
   await vi.waitFor(() => expect(jump()?.textContent?.trim()).toBe("English, French"));

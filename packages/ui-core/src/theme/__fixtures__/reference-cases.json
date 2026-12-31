@@ -2132,7 +2132,7 @@
         "field-fill": "#000000",
         "field-underline": "#647c84",
         "field-line": "#7a8291",
-        "field-label-focus": "#629e79",
+        "field-label-focus": "#46815e",
         "field-value": "#ffffff",
         "field-fill-disabled": "#1f2229",
         "stepper-button": "#182c1f"
@@ -2684,7 +2684,7 @@
         "field-fill": "#101010",
         "field-underline": "#7c9097",
         "field-line": "#7d8390",
-        "field-label-focus": "#1a5fd0",
+        "field-label-focus": "#3377ea",
         "field-value": "#000000",
         "field-fill-disabled": "#f7f7f8",
         "stepper-button": "#e8f0ff"
@@ -2753,7 +2753,7 @@
       {
         "field": "handSet.light.field-fill",
         "mode": "light",
-        "against": ["field-label-focus", "text-muted", "danger", "field-value"],
+        "against": ["text-muted", "danger", "field-value"],
         "fix": null,
         "blockedBy": ["text"]
       }
@@ -3043,7 +3043,7 @@
         "field-fill": "#3b38fc",
         "field-underline": "#7c9097",
         "field-line": "#060812",
-        "field-label-focus": "#1a5fd0",
+        "field-label-focus": "#bfd7fe",
         "field-value": "#000000",
         "field-fill-disabled": "#f7f7f8",
         "stepper-button": "#e8f0ff"
@@ -3116,15 +3116,7 @@
       {
         "field": "handSet.light.field-fill",
         "mode": "light",
-        "against": [
-          "field-underline",
-          "primary",
-          "field-label-focus",
-          "text-muted",
-          "text",
-          "danger",
-          "field-value"
-        ],
+        "against": ["field-underline", "primary", "text-muted", "text", "danger", "field-value"],
         "fix": "#cad6fd",
         "blockedBy": []
       }

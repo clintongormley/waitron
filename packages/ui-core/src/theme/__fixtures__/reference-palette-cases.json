@@ -1120,7 +1120,7 @@
       {
         "field": "handSet.light.field-label-focus",
         "mode": "light",
-        "against": ["field-fill", "suggestion-fill"],
+        "against": ["field-fill"],
         "fix": null,
         "blockedBy": []
       },

@@ -72,7 +72,8 @@ export class WtInput extends LitElement {
         margin-block-end: var(--wt-space-1);
       }
 
-      .field[data-suggestion] {
+      .field[data-suggestion]:not([data-disabled]) {
+        --wt-color-field-label-focus: var(--wt-color-text-muted);
         --wt-color-field-fill: var(--wt-color-suggestion-fill);
         --wt-color-field-underline: var(--wt-color-suggestion-line);
       }

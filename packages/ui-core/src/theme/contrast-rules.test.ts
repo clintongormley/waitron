@@ -20,7 +20,7 @@ const SIZES: Record<ContrastGroupId, readonly [light: number, dark: number]> = {
   "lifted-surface": [6, 6],
   "sunken-surface": [1, 1],
   "bar-track": [3, 3],
-  field: [17, 17],
+  field: [16, 16],
   "primary-text": [4, 4],
   "search-highlight": [2, 2],
   "hover-text": [2, 2],
@@ -75,8 +75,8 @@ describe("the rule groups", () => {
   }
 
   test("all the rules, in table order", () => {
-    expect(allRules("light")).toHaveLength(419);
-    expect(allRules("dark")).toHaveLength(428);
+    expect(allRules("light")).toHaveLength(418);
+    expect(allRules("dark")).toHaveLength(427);
     expect(allRules("dark")).toEqual(CONTRAST_GROUPS.flatMap((group) => rulesIn(group.id, "dark")));
   });
 
@@ -174,8 +174,8 @@ describe.each(MODES)("Waitron's own palette (%s)", (mode) => {
 describe("the rules naming a colour the theme writes", () => {
   const themeTokens = new Set<string>(THEME_COLOURS.map(colourToken));
   test.each([
-    ["light", 121],
-    ["dark", 129],
+    ["light", 120],
+    ["dark", 128],
   ] as const)("%s", (mode, count) => {
     expect(THEME_RULES[mode]).toEqual(
       allRules(mode).filter((rule) => themeTokens.has(rule.a) || themeTokens.has(rule.b)),
@@ -255,7 +255,6 @@ test.each(MODES)("suggestions keep the focused label and bottom line legible in 
   const fill = colour("--wt-color-suggestion-fill");
   expect(rulesIn("field", mode).filter((rule) => rule.b === "--wt-color-suggestion-fill")).toEqual([
     expect.objectContaining({ a: "--wt-color-suggestion-line", kind: "at-least", need: 3 }),
-    expect.objectContaining({ a: "--wt-color-field-label-focus", kind: "at-least", need: 4.5 }),
   ]);
   const line = colour("--wt-color-suggestion-line");
   const tint = Uint8ClampedArray.from(
@@ -264,6 +263,6 @@ test.each(MODES)("suggestions keep the focused label and bottom line legible in 
   );
   expect(hexToRgb(fill)).toEqual(Array.from(tint, (byte) => byte / 255));
   expect(line).toBe(colour("--wt-color-station-purple-dot"));
-  expect(contrastRatio(colour("--wt-color-field-label-focus"), fill)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(colour("--wt-color-text-muted"), fill)).toBeGreaterThanOrEqual(4.5);
   expect(contrastRatio(line, fill)).toBeGreaterThanOrEqual(3);
 });

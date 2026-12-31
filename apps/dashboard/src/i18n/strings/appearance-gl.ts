@@ -212,7 +212,6 @@ export const galicianAppearance = {
   "appearance.against.warning": "Cor de aviso",
   "appearance.against.google-button-line": "Contorno do botón de Google",
   "appearance.against.highlight": "Resaltado da busca",
-  "appearance.against.suggestion-fill": "Fondo das suxestións",
   "appearance.against.table-calm": "Mesas no plano",
   "appearance.against.table-calm-edge": "Bordo da tarxeta da mesa",
   "appearance.against.badge-neutral-tint": "Etiquetas grises como «Non dispoñible»",

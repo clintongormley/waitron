@@ -499,7 +499,7 @@ export class WtFormActions extends LitElement {
       {
         root: body ?? document,
         // A long scroll can skip a heading entirely. Count passed headings as intersecting too.
-        rootMargin: `${(body ?? document.documentElement).scrollHeight}px 0px 0px`,
+        rootMargin: "1000000px 0px 0px",
         threshold: 0.001,
       },
     );

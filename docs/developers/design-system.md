@@ -1299,7 +1299,7 @@ What each element sends, and what its code does not show at a glance:
   `off`. Set `spellcheck`, `autocorrect` and `autocapitalize` off on a field holding a code, key, tax
   number or printer address. `active` draws the focused look without focus, for the field a keypad
   types into. `wt-change` — `{ value }`.
-  Use `suggestion` on an enabled, filled input. Its text joins the native input’s accessible description. Disabled and outlined fields keep their own colours. The caller owns the value and the Undo button.
+  Use `suggestion` on an enabled, filled input. Its text joins the native input’s accessible description. On focus the label keeps its usual colour and the line changes. The caller owns the value and the Undo button.
 - `wt-textarea`: Enter inserts a newline; `submitOnEnter` acts only on single-line inputs.
 - `wt-price-input`: `unit` is also the unit button's accessible name, so supply one. `disabled` locks
   the amount and the unit button; `readonly` holds just the amount. An empty `locale` draws no euro

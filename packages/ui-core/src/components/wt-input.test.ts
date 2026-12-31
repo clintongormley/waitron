@@ -1872,6 +1872,13 @@ test("a suggestion adds to the hint and leaves Undo usable when the editor clear
   expect(getComputedStyle(field).boxShadow).toContain("rgb(100, 99, 98)");
   await vi.waitFor(() => expectApart(textArea(input), undo.getBoundingClientRect(), "Undo"));
   const space = getComputedStyle(input).paddingRight;
+  const label = parts(el).label;
+  const resting = getComputedStyle(label).color;
+  input.focus();
+  await vi.waitFor(() =>
+    expect(getComputedStyle(field).boxShadow).not.toContain("rgb(100, 99, 98)"),
+  );
+  expect(getComputedStyle(label).color).toBe(resting);
   el.addEventListener("wt-change", () => el.removeAttribute("suggestion"));
   await userEvent.fill(page.elementLocator(input), "Soup edited");
   await settle(el);
@@ -1884,4 +1891,13 @@ test("a suggestion adds to the hint and leaves Undo usable when the editor clear
   expect(tip.getBoundingClientRect().right).toBeLessThanOrEqual(
     field.getBoundingClientRect().right,
   );
+});
+
+test("a disabled suggestion keeps the disabled underline", async () => {
+  const el = await mount(
+    '<wt-input disabled label="English" value="Soup" suggestion="Suggested"></wt-input>',
+  );
+  host.style.setProperty("--wt-color-field-underline", "rgb(11, 12, 13)");
+  await settle(el);
+  expect(getComputedStyle(parts(el).field, "::after").borderBottomColor).toBe("rgb(11, 12, 13)");
 });

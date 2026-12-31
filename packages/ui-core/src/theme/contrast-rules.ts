@@ -162,7 +162,6 @@ export const CONTRAST_GROUPS: readonly ContrastGroup[] = [
           ["field-fill"],
         ),
         ["text-muted", "field-fill-disabled"],
-        ["field-label-focus", "suggestion-fill"],
       ],
     ],
   ),
