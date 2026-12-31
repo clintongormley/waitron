@@ -44,8 +44,8 @@ function minutes({ on, value }: Hour, key?: HourKey) {
   if (!on) return null;
   const hours = Number(parseDecimalInput(value) ?? NaN);
   const result = Math.round(hours * 60);
-  const most = ((key && mostHours[key]) ?? Infinity) * 60;
-  return hours >= 0 && result <= most && Number.isSafeInteger(result) ? result : undefined;
+  const most = (key && mostHours[key]) ?? Infinity;
+  return hours >= 0 && hours <= most && Number.isSafeInteger(result) ? result : undefined;
 }
 
 export function ruleFigures(draft: RuleDraft) {

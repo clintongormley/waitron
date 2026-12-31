@@ -63,8 +63,8 @@ it("refuses more hours than a day or a week holds, and saves exactly that many",
   await type("name", "Floor");
   const highest = [...root.querySelectorAll("wt-number-stepper")].map((field) => field.max);
   expect(highest).toEqual([24, 168, null, 24]);
-  await type("maxDayMinutes", "24.5");
-  await type("maxWeekMinutes", "168.5");
+  await type("maxDayMinutes", "24.001");
+  await type("maxWeekMinutes", "168.001");
   await type("minRestMinutes", "99");
   await save();
   expect([...root.querySelectorAll("wt-number-stepper")].map((field) => field.error)).toEqual([
