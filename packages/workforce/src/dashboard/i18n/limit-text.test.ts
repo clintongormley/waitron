@@ -35,7 +35,7 @@ it.each([
     "No puede trabajar los martes.",
     "Prefiere no trabajar los domingos.",
     "Prefiere trabajar los sábados.",
-    "Solo trabaja de lunes a jueves, 09:00–14:00 y los viernes, 19:00–00:00.",
+    "Solo trabaja de lunes a jueves, 09:00–14:00, y los viernes, 19:00–00:00.",
   ],
 ])("writes whole sentences with one verb in %s", (locale, cannot, negative, positive, only) => {
   setLocale(locale);
@@ -93,4 +93,59 @@ it("inflects both ends of a Basque weekday range", () => {
   setLocale("eu-ES");
   expect(limitWhenText({ ...limit, weekdays: [1, 2, 3, 4, 5] })).toBe("Astelehenetik ostiralera");
   expect(limitWhenText({ ...limit, weekdays: [5, 6, 0] })).toBe("Ostiraletik igandera");
+});
+
+it("distinguishes all-day and timed windows in signed-in English", () => {
+  setLocale("en-GB");
+  expect(limitSentence([morning, friday])).toBe(
+    "Works only Monday to Thursday, 09:00–14:00, and Fridays, 19:00–00:00.",
+  );
+  expect(limitSentence([{ ...limit, kind: "works_only", weekdays: [1] }, friday])).toBe(
+    "Works only Mondays, all day, and Fridays, 19:00–00:00.",
+  );
+});
+const allDays = [0, 1, 2, 3, 4, 5, 6];
+it.each([
+  ["en-GB", "Cannot work any day.", "Prefers not to work any day."],
+  ["es-ES", "No puede trabajar ningún día.", "Prefiere no trabajar ningún día."],
+  ["ca-ES", "No pot treballar cap dia.", "Prefereix no treballar cap dia."],
+  ["ca-ES-valencia", "No pot treballar cap dia.", "Preferix no treballar cap dia."],
+  ["gl-ES", "Non pode traballar ningún día.", "Prefire non traballar ningún día."],
+  ["eu-ES", "Inongo egunetan ezin du lan egin.", "Inongo egunetan nahiago du lanik ez egin."],
+])("rules out all seven days in %s", (locale, cannot, negative) => {
+  setLocale(locale);
+  expect(limitSentence([{ ...limit, weekdays: allDays }])).toBe(cannot);
+  expect(limitSentence([{ ...limit, weekdays: allDays, kind: "prefers_not" }])).toBe(negative);
+});
+it("puts daily working hours first and distinguishes only from alone in Basque", () => {
+  const daily = { ...morning, weekdays: allDays };
+  setLocale("en-GB");
+  expect(limitSentence([daily])).toBe("Works only 09:00–14:00, every day.");
+  setLocale("eu-ES");
+  expect(limitKindText("works_only")).toBe("Egun hauetan bakarrik egiten du lan");
+  expect(limitSentence([daily])).toBe("Soilik 09:00–14:00 egiten du lan, egunero.");
+  expect(limitSentence([morning, friday])).toBe(
+    "Soilik astelehenetik ostegunera, 09:00–14:00, eta ostiraletan, 19:00–00:00, egiten du lan.",
+  );
+  expect(limitSentence([{ ...friday, kind: "cannot" }])).toBe(
+    "Ostiraletan, 19:00–00:00, ezin du lan egin.",
+  );
+});
+
+it.each([
+  ["en-GB", "Works only Mondays, all day, and Fridays, 19:00–00:00."],
+  ["es-ES", "Solo trabaja los lunes, todo el día, y los viernes, 19:00–00:00."],
+  ["ca-ES", "Només treballa els dilluns, tot el dia, i els divendres, 19:00–00:00."],
+  ["ca-ES-valencia", "Només treballa els dilluns, tot el dia, i els divendres, 19:00–00:00."],
+  ["gl-ES", "Só traballa os luns, todo o día, e os venres, 19:00–00:00."],
+  ["eu-ES", "Soilik astelehenetan, egun osoan, eta ostiraletan, 19:00–00:00, egiten du lan."],
+])("orders mixed windows from Monday in %s", (locale, text) => {
+  setLocale(locale);
+  expect(limitSentence([friday, { ...limit, kind: "works_only", weekdays: [1] }])).toBe(text);
+});
+it("orders two times on the same day", () => {
+  setLocale("en-GB");
+  expect(limitSentence([friday, { ...morning, weekdays: [5] }])).toBe(
+    "Works only Fridays, 09:00–14:00, and Fridays, 19:00–00:00.",
+  );
 });

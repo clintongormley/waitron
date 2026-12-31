@@ -144,6 +144,7 @@ it("checks each occurrence of a repeated hour without extending the limit betwee
   for (const zone of ["+02:00", "+01:00"]) {
     expect(check("2027-10-31T02:20" + zone, "2027-10-31T02:30" + zone, night)).toHaveLength(1);
   }
+  expect(check("2027-10-31T02:50+02:00", "2027-10-31T02:30+01:00", night)).toHaveLength(1);
   expect(check("2027-10-31T02:45+02:00", "2027-10-31T02:15+01:00", night)).toEqual([]);
 });
 

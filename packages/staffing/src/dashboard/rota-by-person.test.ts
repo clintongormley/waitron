@@ -754,7 +754,7 @@ it("shows the break once at the end of two touching shifts", async () => {
 
 it("shows a broken limit in red and an unmet preference in amber on the shift and in Publish", async () => {
   const { el, grid, root } = await mount();
-  grid.breaches = (["cannot", "prefers_not"] as const).map((kind) => ({
+  grid.breaches = (["prefers_not", "cannot"] as const).map((kind) => ({
     kind: "limit",
     source: { kind: "limit" },
     personId: "ana",
@@ -767,8 +767,8 @@ it("shows a broken limit in red and an unmet preference in amber on the shift an
         kind,
         personId: "ana",
         weekdays: [2],
-        startsAt: null,
-        endsAt: null,
+        startsAt: kind === "cannot" ? "09:00" : null,
+        endsAt: kind === "cannot" ? "14:00" : null,
         fromDate: null,
         untilDate: null,
       },
@@ -777,13 +777,20 @@ it("shows a broken limit in red and an unmet preference in amber on the shift an
   await grid.updateComplete;
   const dialog = el.shadowRoot!.querySelector<PublishDialog>("rota-publish-dialog")!;
   dialog.week = grid.week;
-  dialog.breaches = grid.breaches;
+  dialog.breaches = [...grid.breaches, ...grid.breaches];
   dialog.open = true;
   await dialog.updateComplete;
+  expect(dialog.shadowRoot!.querySelectorAll(".person-warnings li")).toHaveLength(2);
+  expect(dialog.shadowRoot!.querySelector(".person-warnings li")!.textContent).toContain("Cannot");
+  const notes = [...root.querySelectorAll("[data-shift=filled] small")].map((el) => el.textContent);
+  expect(notes.slice(-2)).toEqual([
+    "Cannot work on Tuesdays, 09:00–\u206014:00.",
+    "Prefers not to work on Tuesdays.",
+  ]);
   const probe = document.createElement("span");
   root.append(probe);
   for (const [text, token] of [
-    ["Cannot work on Tuesdays.", "danger"],
+    ["Cannot work on Tuesdays, 09:00–\u206014:00.", "danger"],
     ["Prefers not to work on Tuesdays.", "warning"],
   ] as const) {
     const line = [...root.querySelectorAll("small")].find((el) => el.textContent === text);

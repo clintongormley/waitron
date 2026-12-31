@@ -9,7 +9,7 @@ export { readCountryWork } from "./pay-periods.js";
 
 export async function readWorkRules(
   tx: Database | Transaction,
-  input: { personIds?: readonly string[] } = {},
+  input: { personIds?: readonly string[]; includeLimits?: boolean } = {},
 ): Promise<WorkRulesData> {
   const profiles = new Map<string, WorkRulesData["profiles"][number]>();
   const versions = await tx
@@ -53,7 +53,7 @@ export async function readWorkRules(
     contracts.set(row.employmentId, contract);
   }
   return {
-    limits: await readLimitRows(tx, input.personIds),
+    limits: input.includeLimits === false ? [] : await readLimitRows(tx, input.personIds),
     profiles: [...profiles.values()],
     contracts: [...contracts.values()],
     breakRule: await readBreakRule(tx),

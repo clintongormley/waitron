@@ -2,12 +2,13 @@ import { currentLocale } from "@waitron/dashboard-kit";
 import {
   addDay,
   conjunctionList,
+  conjunctionListParts,
   formatDateRange,
   formatTimeRange,
   formatWeekday,
 } from "@waitron/shared";
 import type { LimitKind, LimitValues } from "../person-limits.js";
-import { limitWords } from "./i18n/limit-words.js";
+import { eu, limitWords } from "./i18n/limit-words.js";
 
 export function limitKindText(kind: LimitKind): string {
   return limitWords(currentLocale())[kind];
@@ -21,7 +22,10 @@ function weekdays(limit: LimitValues, sentence: boolean): string {
   const locale = currentLocale();
   const words = limitWords(locale);
   const days = [1, 2, 3, 4, 5, 6, 0].filter((d) => limit.weekdays.includes(d));
-  if (days.length === 7) return words.every;
+  if (days.length === 7)
+    return sentence && (limit.kind === "cannot" || limit.kind === "prefers_not")
+      ? words.any
+      : words.every;
   const first = days[0]!,
     last = days.at(-1)!;
   if (days.length >= 3 && (last || 7) - first === days.length - 1) {
@@ -31,9 +35,11 @@ function weekdays(limit: LimitValues, sentence: boolean): string {
   const names = words.days.split(" ");
   const list = conjunctionList(
     days.map((d) => names[d]!),
-    locale === "en" ? "en-GB" : locale,
+    locale.startsWith("en") ? "en-GB" : locale,
   );
-  return sentence && !(locale === "en" && limit.kind === "works_only") ? words.on + list : list;
+  return sentence && !(locale.startsWith("en") && limit.kind === "works_only")
+    ? words.on + list
+    : list;
 }
 
 function dates({ fromDate, untilDate }: LimitValues): string {
@@ -60,12 +66,41 @@ export function limitWhenText(limit: LimitValues, options = { dates: true }): st
 
 export function limitSentence(limits: readonly LimitValues[]): string {
   const locale = currentLocale();
-  const label = limitKindText(limits[0]!.kind);
-  const entries = limits.map((l) => when(l, true, false));
-  const text =
-    locale === "en" && entries.length === 2 && entries[0]!.includes(",")
-      ? entries.join(", and ")
-      : conjunctionList(entries, locale);
-  if (locale.startsWith("eu")) return capital(text) + " " + label.toLowerCase() + ".";
+  const words = limitWords(locale);
+  const first = limits[0]!;
+  const label = words[first.kind];
+  const only = first.kind === "works_only";
+  const timed = limits.some((l) => l.startsAt);
+  if (
+    only &&
+    limits.length === 1 &&
+    first.weekdays.length === 7 &&
+    first.startsAt &&
+    first.endsAt
+  ) {
+    const times = formatTimeRange(first.startsAt, first.endsAt);
+    const hours = words === eu ? eu.only + times + eu.works : label + " " + times;
+    return hours + ", " + words.every + ".";
+  }
+  const day = (l: LimitValues) => Math.min(...l.weekdays.map((d) => d || 7));
+  const entries = [...limits]
+    .sort((a, b) => day(a) - day(b) || (a.startsAt ?? "").localeCompare(b.startsAt ?? ""))
+    .map((l) => {
+      const entry = when(l, true, false);
+      return timed && !l.startsAt ? entry + ", " + words.allDay : entry;
+    });
+  const text = timed
+    ? conjunctionListParts(entries, locale)
+        .map(({ type, value }) =>
+          type === "literal" && !value.startsWith(",") ? "," + value : value,
+        )
+        .join("")
+    : conjunctionList(entries, locale);
+  if (words === eu) {
+    const phrase = text + (timed ? "," : "");
+    return only
+      ? eu.only + phrase + eu.works + "."
+      : capital(phrase) + " " + label.toLowerCase() + ".";
+  }
   return label + " " + text + ".";
 }

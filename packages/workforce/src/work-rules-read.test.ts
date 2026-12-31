@@ -76,4 +76,5 @@ it("returns only the selected people's limits, even without contracts, without a
   ]);
   expect((await api.readWorkRules(db, { personIds: [] })).limits).toEqual([]);
   expect((await api.readWorkRules(db)).limits).toHaveLength(2);
+  expect((await api.readWorkRules(db, { includeLimits: false })).limits).toEqual([]);
 });

@@ -14,6 +14,22 @@ export type RotaRules = WorkRulesData & { clock: import("@waitron/shared").Busin
 export function breachTone(breach: RosterBreach) {
   return breach.kind === "limit" && breach.preference ? "warning" : "danger";
 }
+export function rulesFirst(breaches: readonly RosterBreach[]) {
+  return [...breaches].sort(
+    (a, b) => Number(breachTone(a) === "warning") - Number(breachTone(b) === "warning"),
+  );
+}
+
+export function listedBreaches(breaches: readonly RosterBreach[]) {
+  const seen = new Set<string>();
+  return breaches.filter((b) => {
+    if (b.kind !== "limit") return true;
+    const key = JSON.stringify([b.personId, breachText(b)]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 export function breachText(breach: RosterBreach, short = false, week?: string): string {
   if (breach.kind === "limit") return limitSentence(breach.limits);
   if (breach.kind === "exceeds_weekly_max") {

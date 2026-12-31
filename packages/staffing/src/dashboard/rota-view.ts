@@ -299,7 +299,7 @@ export class RotaView extends LitElement {
     staffRoleId?: string;
   };
   @state() private busy = false;
-  @state() private warnings?: RotaWarnings;
+  @state() private warnings?: RotaWarnings & { rules: import("./rota-warnings.js").RotaRules };
   @state() private warningsError?: ReturnType<typeof readFailure>;
   @state() private copying = false;
   #awaitingCopyRead = false;
@@ -310,7 +310,6 @@ export class RotaView extends LitElement {
   @state() private publishing = false;
   @state() private publishError = "";
   @state() narrow = false;
-  /** The phone's shown business day. */
   @state() private day = "";
   // The rota observation triggers this read; a second live observation would duplicate it.
   readonly #warningQueries = new QueryController(
@@ -492,7 +491,7 @@ export class RotaView extends LitElement {
   #watchWarnings(week: string) {
     return this.api
       .watchRotaWarnings(this.#warningQueries, week, (warnings) => {
-        this.warnings = warnings;
+        this.warnings = { ...warnings, rules: { ...warnings.rules, clock: warnings.clock } };
         if (
           this.publishing &&
           !this.busy &&
@@ -1150,7 +1149,7 @@ export class RotaView extends LitElement {
                     ? html`<slot-picker
                         .week=${read}
                         .pickedSlot=${this.picked}
-                        .rules=${this.warnings ? { ...this.warnings.rules, clock: this.warnings.clock } : null}
+                        .rules=${this.warnings?.rules ?? null}
                         .around=${this.warnings?.around}
                         .busy=${this.busy}
                         .error=${this.actionError}

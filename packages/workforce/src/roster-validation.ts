@@ -319,9 +319,12 @@ export function validateRoster(
 ): RosterBreach[] {
   const people = workdaysByPerson(shifts, data, weeks);
   return [
-    ...shifts
-      .flatMap((shift) => limitBreaches(shift, data.limits, clock))
-      .filter((b) => weeks.includes(weekStartOf(b.businessDay))),
+    ...shifts.flatMap((shift) => {
+      const limits = limitBreaches(shift, data.limits, clock);
+      return weeks.includes(weekStartOf(shift.businessDay))
+        ? limits
+        : limits.filter((b) => weeks.includes(weekStartOf(b.businessDay)));
+    }),
     ...people.flatMap(checkRest),
     ...people.flatMap(checkDay),
     ...people.flatMap((days) => checkWeek(days, data)),
