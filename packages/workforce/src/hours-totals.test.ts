@@ -925,10 +925,12 @@ describe("holidays", () => {
     });
     const across = await booking(personId, "2026-12-30", "2027-01-02");
     const january = await booking(personId, "2027-01-11", "2027-01-13");
-    expect(await preview(personId, january, null)).toEqual([{ year: 2027, before: 53, after: 56 }]);
+    expect(await preview(personId, january, null)).toEqual([
+      { year: 2027, from: "2027-01-11", through: "2027-01-13", days: 3, before: 53, after: 56 },
+    ]);
     expect(await preview(personId, across, "2026-12-30")).toEqual([
-      { year: 2026, before: 28, after: 29 },
-      { year: 2027, before: 53, after: 56 },
+      { year: 2026, from: "2026-12-31", through: "2026-12-31", days: 1, before: 28, after: 29 },
+      { year: 2027, from: "2027-01-01", through: "2027-01-02", days: 2, before: 53, after: 56 },
     ]);
     await suite.db
       .update(api.absences)
@@ -945,7 +947,7 @@ describe("holidays", () => {
     });
     const dates = await booking(personId, "2026-12-24", "2026-12-25");
     expect(await preview(personId, dates, "2026-12-24")).toEqual([
-      { year: 2026, before: 29, after: 29 },
+      { year: 2026, from: "2026-12-25", through: "2026-12-25", days: 0, before: 29, after: 29 },
     ]);
   });
 
@@ -953,7 +955,7 @@ describe("holidays", () => {
     const { personId } = await counted({ from: "2026-01-01" }, { countFrom: "2026-11-01" });
     const dates = await booking(personId, "2027-01-11", "2027-01-11");
     expect(await preview(personId, dates, null)).toEqual([
-      { year: 2027, before: null, after: null },
+      { year: 2027, from: "2027-01-11", through: "2027-01-11", days: 1, before: null, after: null },
     ]);
   });
 

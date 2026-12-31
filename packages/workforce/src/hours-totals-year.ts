@@ -87,7 +87,19 @@ function holidayCalculation(
     }
   };
 
-  return { holidaysOf, ofHolidays, earlier, holidayDays, first, until, partsIn };
+  const byYear = (dates: Person["leave"]) => {
+    return [...new Set(dates.map(({ date }) => yearOf(date)))].map((year) => {
+      const part = dates.filter(({ date }) => yearOf(date) === year);
+      const from = part[0]!.date;
+      const through = part.at(-1)!.date;
+      const days = sum(
+        partsIn({ start: from, end: addDay(through, 1) }),
+        (contract) => countDays(contract, part, publicHolidays, country).leave.get("holiday") ?? 0,
+      );
+      return { from, through, days };
+    });
+  };
+  return { holidaysOf, ofHolidays, earlier, holidayDays, first, until, byYear };
 }
 
 export interface HolidayChange {
@@ -109,22 +121,18 @@ export function previewHoliday(venue: Venue, people: Person[], change: HolidayCh
     if (!released.size) return [];
     const remaining = person.leave.filter((day) => !released.has(day));
     return person.runs.flatMap((run) => {
-      const years = new Set(
-        [...released]
-          .filter(({ date }) => dayInRun(run, date) === date)
-          .map(({ date }) => yearOf(date)),
-      );
-      if (!years.size) return [];
-      const balance = (leave: Person["leave"]) => {
-        const { holidaysOf } = holidayCalculation(venue, { ...person, leave }, run);
-        return (year: number) => {
-          const { result } = holidaysOf(year);
+      const dates = [...released].filter(({ date }) => dayInRun(run, date) === date);
+      if (!dates.length) return [];
+      const before = holidayCalculation(venue, person, run);
+      const after = holidayCalculation(venue, { ...person, leave: remaining }, run);
+      return before.byYear(dates).map((part) => {
+        const year = yearOf(part.from);
+        const balance = (figures: typeof before) => {
+          const { result } = figures.holidaysOf(year);
           return result.unknown === null ? result.left : null;
         };
-      };
-      const before = balance(person.leave);
-      const after = balance(remaining);
-      return [...years].map((year) => ({ year, before: before(year), after: after(year) }));
+        return { year, ...part, before: balance(before), after: balance(after) };
+      });
     });
   });
 }
@@ -146,8 +154,11 @@ export function runYear(
   const { country, publicHolidays, today, rotaUntil } = venue;
   const { leave } = person;
   const { countFrom, before } = run;
-  const { holidaysOf, ofHolidays, earlier, holidayDays, first, until, partsIn } =
-    holidayCalculation(venue, person, run);
+  const { holidaysOf, ofHolidays, earlier, holidayDays, first, until, byYear } = holidayCalculation(
+    venue,
+    person,
+    run,
+  );
   const bookings = venue.bookings?.flatMap((booking) => {
     const dates = leave.filter(
       ({ absenceId, date }) =>
@@ -156,16 +167,7 @@ export function runYear(
         date >= countFrom &&
         dayInRun(run, date) === date,
     );
-    return [...new Set(dates.map(({ date }) => yearOf(date)))].map((year) => {
-      const part = dates.filter(({ date }) => yearOf(date) === year);
-      const from = part[0]!.date;
-      const through = part.at(-1)!.date;
-      const days = sum(
-        partsIn({ start: from, end: addDay(through, 1) }),
-        (contract) => countDays(contract, part, publicHolidays, country).leave.get("holiday") ?? 0,
-      );
-      return { ...booking, from, through, days };
-    });
+    return byYear(dates).map((part) => ({ ...booking, ...part }));
   });
   const shown = yearOf(dayInRun(run, today));
   const { result, brought, holidayCorrectionDays } = holidaysOf(shown);
