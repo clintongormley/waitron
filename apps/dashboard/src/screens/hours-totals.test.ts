@@ -326,7 +326,7 @@ it("keeps deadlines, carried days and contract status together beside the sideba
     {
       ...person,
       personId: "m",
-      name: "Marta García",
+      name: "Mary Grant",
       balance: { ...balance, totalMinutes: -360 },
     },
     {
