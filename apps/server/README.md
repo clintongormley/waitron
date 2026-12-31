@@ -431,15 +431,14 @@ gateway, or explicitly switch authentication off.
 
 When you set up Live, the wizard installs the first AEAT certificate. Setup asks for none in Demo or
 Preparation. After setup, a manager or administrator installs or replaces it on the dashboard, under Venue settings → Business → AEAT certificate.
-The card behind it uses `GET /management-api/fiscal-certificate`, which needs `fiscal.view`, and
-`POST /management-api/fiscal-certificate`, which needs `system.manage`
-(`src/fiscal-certificate-api.ts`). Boot mounts both only when the enabled fiscal module offers a
+The card behind it uses `GET /management-api/fiscal-certificate`, which needs `fiscal.view`
+(`src/fiscal-certificate-api.ts`). Boot mounts it only when the enabled fiscal module offers a
 certificate seat, which today means Veri\*Factu. A primary that sends records to AEAT may use a
 certificate. So may a primary in Preparation, whose read also answers `practice: true`: it never
 sends its practice sales, with or without a certificate. The read answers `filing: false` on every
 other box: a Demo box, a preproduction box in neither mode without
-`WAITRON_FISCAL_TEST_SUBMISSIONS=enabled`, or a node that is not the primary. On such a box the POST
-is refused with `fiscal.certificate_not_used` (409).
+`WAITRON_FISCAL_TEST_SUBMISSIONS=enabled`, or a node that is not the primary. On such a box the requests
+below refuse a certificate with `fiscal.certificate_not_used` (409).
 
 The read's `installed` says whom the certificate is issued to (`holder`) and whether that name
 differs from the saved legal name (`nameDiffers`), both as in the `/read` answer below. No screen
@@ -449,30 +448,23 @@ uses, until the certificate changes or the server restarts. A file that did not 
 at the next read. When the stored file cannot be read, or is not the certificate the install record
 names, the `holder` has no name and no tax ID, and the rest of the card is answered as usual.
 
-The POST body carries `pfxBase64`, `passphrase` and `expectedRevision`, the revision the card read.
-The certificate's type (`sello` or `representante`) is read from the file's policies: a file naming
-no seal policy, or whose policies cannot be read, is a representative's. Before anything is saved it checks, in order
-(`installCertificate`, `packages/fiscal-verifactu/src/certificate-install.ts`):
+The window uses three requests, described below: `read` says whose certificate a file holds, `check`
+asks AEAT about it, and `venue-details/tax-details` saves it. The certificate's type (`sello` or
+`representante`) is read from the file's policies: a file naming no seal policy, or whose policies
+cannot be read, is a representative's. `check` tests a file in this order (`checkCandidate`,
+`packages/fiscal-verifactu/src/certificate-candidate.ts`, makes the first five):
 
 1. the file is at most 100 KiB;
 2. it opens with the passphrase and holds a private key;
 3. it is already valid and not yet expired;
 4. it is not the certificate already installed;
-5. the company tax ID it carries, when it carries one, is the taxpayer's;
-6. AEAT answers a read-only query (a `consultar`, which files nothing) made with it, at the address
-   for this environment and the type the file names, within 30 seconds.
-
-A refusal is the request's normal answer, `outcome: "refused"` with a `reason` and, where it
-belongs, the `field` it concerns. When every check passes, one transaction seals the certificate
-under `fiscal.aeat` and records the install, unless the vault changed after the card was read, which
-is refused with `fiscal.certificate_changed` (409), or the tax ID changed while AEAT answered, which
-is refused as `other_taxpayer`. The next filing pass reads the new certificate,
-so no restart is needed.
+5. the company tax ID it carries, when it carries one, is the one asked about;
+6. AEAT accepts it, at the address for this environment and the type the file names.
 
 `POST /management-api/fiscal-certificate/read` says whose certificate a file holds
 (`readCertificateFile`, `packages/fiscal-verifactu/src/certificate-read.ts`).
 The body carries `pfxBase64` and `passphrase`. It needs `system.manage` and a sign-in from the last
-15 minutes, as an install does, and checks both before it opens the file. It does not count as use of
+15 minutes, and checks both before it opens the file. It does not count as use of
 the session. A box that may not use a certificate refuses it with `fiscal.certificate_not_used`
 (409). It asks AEAT nothing and saves nothing.
 
@@ -482,9 +474,10 @@ the newest install record names this certificate) and `nameDiffers`. The `holder
 one. Both are null for a person whose certificate gives no valid personal tax ID. `nameDiffers` is
 false when there is no name. A person's certificate that represents a company is the company's.
 `nameDiffers` compares the
-holder's name with the saved legal name, ignoring capitals, accents, dots, commas and spaces. Checks
-1 to 3 above are refused as an install refuses them. Check 5 is made only in production; elsewhere
-another company's file is read. A refused file that could be opened still answers `holder` and
+holder's name with the saved legal name, ignoring capitals, accents, dots, commas and spaces. A file that
+fails one of checks 1 to 3 above is answered `outcome: "refused"` with a `reason` and, where it
+belongs, the `field` it concerns. Check 5 is made only in production, against the saved tax ID;
+elsewhere another company's file is read. A refused file that could be opened still answers `holder` and
 `validUntil`.
 
 `POST /management-api/fiscal-certificate/check` asks AEAT about a certificate, for a name and tax ID
@@ -495,7 +488,8 @@ series of its own, so it uses none of the venue's invoice numbers. Its folder un
 deleted when the sample ends, or at the box's next start if that fails. A sample that has not ended
 after 60 seconds is answered `unreachable`. When the browser goes away the check stops and remembers
 nothing, but a sample already begun runs to its end. Any other box that may use a certificate sends
-a read-only question and no invoice.
+a read-only query (a `consultar`, which files nothing) and no invoice, and waits at most 30 seconds for the
+answer.
 
 The body carries `legalName` and `taxId`, and `pfxBase64` and `passphrase`; without those two it
 checks the installed certificate. It has the same permission, sign-in and box rules as `read`. It
@@ -535,7 +529,9 @@ refused with `fiscal.certificate_changed` (409), and another name or tax ID with
 address and `venue-details/tax-id` can refuse it with `sif.identity_change_waiting`.
 `venue-details/tax-id` never looks at the remembered answer: in Preparation, while a certificate is
 installed, its `GET` answers `available: false` and its `PUT` refuses an otherwise valid change with
-`fiscal.certificate_not_validated` (409). A successful save of a
+`fiscal.certificate_not_validated` (409). One transaction seals a
+new certificate under `fiscal.aeat` and records the install; the next filing pass reads it, so no
+restart is needed. A successful save of a
 certificate or a new tax ID forgets the answer it used, never a newer one; a refused one keeps it.
 
 `waitron-credentials set --purpose fiscal.aeat` still writes the certificate, but it stores the
@@ -547,15 +543,15 @@ the dashboard unless you have no other way in.
 On a box that may use a certificate, **Validate certificate** on the card checks the certificate
 already installed (`validateCertificate`, `packages/fiscal-verifactu/src/certificate-validate.ts`).
 `POST /management-api/fiscal-certificate/validate` takes `expectedRevision` and needs `system.manage`,
-with no fresh sign-in. It checks the dates and the tax ID and, when those pass, sends AEAT the same read-only query as
-an install, to the address for the stored type. When AEAT accepts, it checks the dates once more. It opens the stored file as filing does, without
+with no fresh sign-in. It checks the dates and the tax ID and, when those pass, sends AEAT the read-only
+query described above, to the address for the stored type. When AEAT accepts, it checks the dates once more. It opens the stored file as filing does, without
 rewriting an old one, so a file that filing cannot open is answered `unreadable`.
 
 The answer is a `reason`, with a `date` for `expired` and `not_yet_valid`, and `unrecorded: true` when
 the newest install record names another certificate than the one checked. It never carries a tax ID,
 AEAT's own text or an HTTP status. The check itself writes nothing, holds no database lock while AEAT
 answers and stops when the browser goes away. In Preparation, a `valid` answer for the installed
-certificate and the saved tax ID ends an earlier Go live's refusal of it, as does an install or a save
+certificate and the saved tax ID ends an earlier Go live's refusal of it, as does a save
 that AEAT's answer allowed (`certificateAccepted`, `src/go-live-boot.ts`); the next Go live still makes
 its own test. Permission and revision are checked before and after it: a
 certificate replaced meanwhile is refused with `fiscal.certificate_changed`, and a box with none stored

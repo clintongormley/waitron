@@ -8,6 +8,7 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   aeatNetwork,
   expectOnlyTheCertificateCheck,
+  expectOnlyTheSampleInvoice,
   firstCertificate,
   standInForAeat,
 } from "./testing/aeat-stand-in.js";
@@ -111,11 +112,8 @@ it.each([
       expect(await saved.json()).toMatchObject(saves ? { model: { issuer: typed } } : refusal);
       expect(saved.status).toBe(saves ? 200 : 409);
     });
-    if (saves) {
-      expect(aeatNetwork.asked).toHaveLength(1);
-      expect(expectOnlyTheCertificateCheck).toThrow();
-      expect(aeatNetwork.asked[0]!.body).toMatch(/>T[0-9a-f]{12}-[^<]+</i);
-    } else if (status === 200) expectOnlyTheCertificateCheck();
+    if (saves) expectOnlyTheSampleInvoice();
+    else if (status === 200) expectOnlyTheCertificateCheck();
     else expect(aeatNetwork.asked).toEqual([]);
     const installed = suite.db.all(sql`select tax_id from verifactu_certificates`);
     expect(installed).toEqual(saves ? [{ tax_id: "B12345674" }] : []);

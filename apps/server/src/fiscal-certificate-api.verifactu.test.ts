@@ -127,33 +127,6 @@ describe("the certificate routes with the real Veri*Factu seat", () => {
   const revision = (db = suite.db) =>
     withTransaction(db, (tx) => credentialRevision(tx, { purpose: "fiscal.aeat" }));
 
-  it("a wrong passphrase through the route is refused under the passphrase field and leaves the vault unchanged", async () => {
-    const v = await venue();
-    const before = await revision();
-    const candidate = authority.issue();
-    const pfxBase64 = candidate.pfx.toString("base64");
-    const passphrase = "not-the-passphrase";
-    const response = await v.app.request(path, {
-      method: "POST",
-      headers: { cookie: v.cookie, "Content-Type": "application/json" },
-      body: JSON.stringify({ pfxBase64, passphrase, expectedRevision: before }),
-    });
-    const responseText = await response.clone().text();
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      outcome: "refused",
-      reason: "passphrase_wrong",
-      field: "passphrase",
-    });
-    expect(await revision()).toBe(before);
-    expect(v.logged.filter(([, event]) => event.startsWith("fiscal.certificate"))).toEqual([
-      ["info", "fiscal.certificate_refused", { reason: "passphrase_wrong", field: "passphrase" }],
-    ]);
-    const everything = [responseText, ...v.logged.map((line) => JSON.stringify(line))].join("\n");
-    expect(everything).not.toContain(passphrase);
-    expect(everything).not.toContain(pfxBase64);
-  });
-
   it("reads a file through the route and logs no file, passphrase, name or tax ID", async () => {
     const v = await venue();
     const read = async (candidate: { pfx: Buffer; passphrase: string }) => {

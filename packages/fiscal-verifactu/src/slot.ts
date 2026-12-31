@@ -19,7 +19,6 @@ import {
 } from "./certificate-refusal.js";
 import { queueReminders, currentReminderInstall, wordReminder } from "./certificate-reminders.js";
 import { readCertificateCard } from "./certificate-card.js";
-import { installCertificate } from "./certificate-install.js";
 import { checkCertificate } from "./certificate-check-file.js";
 import { prepareCertificateSave } from "./certificate-save.js";
 import { readCertificateFile } from "./certificate-read.js";
@@ -182,7 +181,6 @@ export const FISCAL_SLOT: FiscalContribution = {
     // The spread gives the card's interface the index signature the seat's opaque JSON needs.
     read: async (deps, now) => ({ ...(await readCertificateCard(deps, now)) }),
     readFile: readCertificateFile,
-    install: installCertificate,
     validate: validateCertificate,
     check: checkCertificate,
     prepareSave: prepareCertificateSave,

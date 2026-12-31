@@ -1,11 +1,27 @@
 import { AppError } from "@waitron/shared";
 import { localDate } from "./certificate-dates.js";
 import { normaliseTaxId, type CertificateDetails } from "./certificate-file.js";
-import type { InstallAnswer } from "./certificate-install.js";
 import { CERTIFICATE_MAX_BYTES } from "./certificate-limits.js";
 import { openCertificate } from "./certificate-open.js";
 import { isBase64 } from "./provisioning-secret.js";
 import "./errors.js";
+
+export interface FileRefusal {
+  outcome: "refused";
+  reason:
+    | "too_large"
+    | "unavailable"
+    | "unreadable"
+    | "old_encryption"
+    | "no_private_key"
+    | "passphrase_wrong"
+    | "expired"
+    | "not_yet_valid"
+    | "same"
+    | "other_taxpayer";
+  field?: "file" | "passphrase";
+  details?: Record<string, string | number>;
+}
 
 export function invalid(field: string): AppError {
   return new AppError("fiscal.certificate_request_invalid", { field });
@@ -21,10 +37,10 @@ export function parseCandidate(raw: unknown) {
 }
 
 export function refused(
-  reason: InstallAnswer["reason"],
-  field?: InstallAnswer["field"],
-  details?: InstallAnswer["details"],
-): { ok: false; answer: InstallAnswer; opened?: CertificateDetails } {
+  reason: FileRefusal["reason"],
+  field?: FileRefusal["field"],
+  details?: FileRefusal["details"],
+): { ok: false; answer: FileRefusal; opened?: CertificateDetails } {
   return {
     ok: false,
     answer: {

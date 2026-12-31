@@ -11,7 +11,6 @@ import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedPendingEnvios } from "../test/drain-fixtures.js";
 import { makeAuthority } from "../test/certificate-fixtures.js";
 import { seedTaxpayerNodeSif, TAXPAYER_A } from "../test/fixtures.js";
-import { mtlsFetch } from "./aeat-transport.js";
 import { recordInstall } from "./certificate-record.js";
 import { sealAeatSecret } from "./provisioning-secret.js";
 import { VerifactuBackend } from "./backend.js";
@@ -555,32 +554,5 @@ describe("FISCAL_SLOT.certificate", () => {
     expect(tested).toBe(installed.fingerprint);
     await withTransaction(suite.db, (tx) => refusal!.mark(tx, tested!, NOW));
     expect(await card()).toMatchObject({ notAcceptedAt: NOW.toISOString() });
-  });
-
-  it("install refuses a wrong passphrase without reaching the network", async () => {
-    const ring = await setupSeal();
-    const before = await revision();
-    const candidate = authority.issue();
-    vi.mocked(mtlsFetch).mockClear();
-
-    const answer = await FISCAL_SLOT.certificate!.install(
-      {
-        db: suite.db,
-        ring,
-        nodeId: TAXPAYER_A.nodeId,
-        environment: "preproduction",
-        authorize: async () => ({ personId: "p-1" }),
-      },
-      {
-        pfxBase64: candidate.pfx.toString("base64"),
-        passphrase: "not-the-pass",
-        expectedRevision: before,
-      },
-      NOW,
-    );
-
-    expect(answer).toEqual({ outcome: "refused", reason: "passphrase_wrong", field: "passphrase" });
-    expect(mtlsFetch).not.toHaveBeenCalled();
-    expect(await revision()).toBe(before);
   });
 });

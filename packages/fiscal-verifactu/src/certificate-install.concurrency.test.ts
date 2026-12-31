@@ -18,7 +18,9 @@ import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { aeatClientResolver, mtlsFetch } from "./aeat-transport.js";
 import { VerifactuBackend } from "./backend.js";
-import { installCertificate } from "./certificate-install.js";
+import { checkCertificate } from "./certificate-check-file.js";
+import { latestInstall } from "./certificate-record.js";
+import { prepareCertificateSave } from "./certificate-save.js";
 import { sealAeatSecret } from "./provisioning-secret.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS, timeoutMs: 120_000 });
@@ -31,6 +33,7 @@ const oldCert = authority.issue();
 const newCert = authority.issue({ commonName: "NEW CERT" });
 const NOW = new Date("2026-10-18T11:00:00Z");
 const NIF = "89890001K";
+const TAXPAYER = { personId: "p-1", legalName: "Waitron SL", taxId: NIF };
 
 const servers: AnsweringServer[] = [];
 afterEach(async () => {
@@ -44,19 +47,19 @@ function testRing(): KeyRing {
   });
 }
 
+function fileOf(file: { pfx: Buffer; passphrase: string }) {
+  return { pfxBase64: file.pfx.toString("base64"), passphrase: file.passphrase };
+}
+
 function bodyOf(file: { pfx: Buffer; passphrase: string }, expectedRevision: string | null) {
-  return {
-    pfxBase64: file.pfx.toString("base64"),
-    passphrase: file.passphrase,
-    expectedRevision,
-  };
+  return { ...fileOf(file), expectedRevision };
 }
 
 function revision(): Promise<string | null> {
   return withTransaction(suite.db, (tx) => credentialRevision(tx, { purpose: "fiscal.aeat" }));
 }
 
-describe("installCertificate beside the sale path", () => {
+describe("checking and installing a certificate beside the sale path", () => {
   it("a sale commits while the live check is held open", async () => {
     const { nodeId, seriesId } = await seedTaxpayerWithSif(suite.db, { nif: NIF });
     const ring = testRing();
@@ -72,22 +75,24 @@ describe("installCertificate beside the sale path", () => {
     });
     servers.push(server);
 
-    const install = installCertificate(
+    const check = checkCertificate(
       {
         db: suite.db,
         ring,
         nodeId,
         environment: "preproduction",
-        authorize: async () => ({ personId: "p-1" }),
+        signal: new AbortController().signal,
+        authorize: async () => TAXPAYER,
+        clock: () => NOW,
         transport: {
           endpointFor: () => server.origin,
           fetchFor: (material) => mtlsFetch(material, authority.caPem),
         },
       },
-      bodyOf(newCert, null),
+      fileOf(newCert),
       NOW,
     );
-    // Released in `finally`, so a failed expectation cannot leave the install pending.
+    // Released in `finally`, so a failed expectation cannot leave the check pending.
     try {
       await requestArrived;
 
@@ -105,7 +110,7 @@ describe("installCertificate beside the sale path", () => {
       release();
     }
 
-    await expect(install).resolves.toMatchObject({ outcome: "installed" });
+    await expect(check).resolves.toEqual({ reason: "valid", nameBound: true });
   });
 
   it("commits a sale while two passes share the first opening after restart", async () => {
@@ -182,20 +187,28 @@ describe("installCertificate beside the sale path", () => {
     const running = aeatClientResolver(transportDeps);
     const clientA = await running.resolve();
     try {
+      const deps = { db: suite.db, ring, nodeId, clock: () => NOW };
       await expect(
-        installCertificate(
+        checkCertificate(
           {
-            db: suite.db,
-            ring,
-            nodeId,
+            ...deps,
             environment: "preproduction",
-            authorize: async () => ({ personId: "p-1" }),
+            signal: new AbortController().signal,
+            authorize: async () => TAXPAYER,
             transport: transportDeps,
           },
-          bodyOf(newCert, await revision()),
+          fileOf(newCert),
           NOW,
         ),
-      ).resolves.toMatchObject({ outcome: "installed" });
+      ).resolves.toEqual({ reason: "valid", nameBound: true });
+      const certificate = bodyOf(newCert, await revision());
+      const saving = await prepareCertificateSave(deps, TAXPAYER, certificate);
+      await withTransaction(suite.db, (tx) => saving.write(tx, "p-1"));
+      saving.committed();
+      expect(await latestInstall(suite.db, nodeId)).toMatchObject({
+        source: "dashboard",
+        fingerprint: newCert.fingerprint,
+      });
 
       await clientA.consultar(header, filter);
       expect(server.sawClientCn()).toBe(mtlsMaterialFor(authority, oldCert).clientCn);

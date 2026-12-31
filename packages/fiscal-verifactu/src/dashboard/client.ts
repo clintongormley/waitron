@@ -40,7 +40,7 @@ export interface CertificateCardView {
 export type InstallBody = NonNullable<TaxDetailsSave["certificate"]>;
 
 export interface InstallAnswerView {
-  outcome: "installed" | "refused";
+  outcome: "refused";
   reason: string;
   field?: "file" | "passphrase";
   details?: Record<string, string | number>;
@@ -58,7 +58,7 @@ export type CertificateRead =
       installed: boolean;
       nameDiffers: boolean;
     })
-  | (Partial<CertificateFacts> & InstallAnswerView & { outcome: "refused" });
+  | (Partial<CertificateFacts> & InstallAnswerView);
 
 export type CertificateCheck =
   | (CertificateValidation & { nameBound?: true })

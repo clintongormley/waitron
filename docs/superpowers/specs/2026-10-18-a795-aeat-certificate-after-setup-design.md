@@ -10,7 +10,10 @@ below describe the earlier setup path. 2026-11-27 update: setup also refuses a c
 tax ID is not the venue's (`other_taxpayer`, SETUP-CERT-FIRST piece 1). 2026-12-29 update (A2580): a Preparation box may install
 a certificate, and the card, the window's title and six refusals are worded differently; the current
 words are in `packages/fiscal-verifactu/src/dashboard/strings.ts`. A2595 (same day) took the tax ID, AEAT's
-codes and its own text out of the sentences for AEAT's refusals and errors.
+codes and its own text out of the sentences for AEAT's refusals and errors. 2026-12-31 update (A2598): the
+single request that checked and installed a certificate is gone. The dashboard checks it with
+`POST …/fiscal-certificate/check` and saves it with the name and tax ID; see the
+[server README](../../../apps/server/README.md#installing-or-replacing-the-aeat-certificate-after-setup).
 
 Date: 2026-10-18, revised the same day after a fresh-context claims review (§10 lists what it
 changed). Status: **waiting on the owner's answers to three questions (§9)**. Nothing is built.

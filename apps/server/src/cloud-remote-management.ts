@@ -91,7 +91,7 @@ cloud/replacement/prepare cloud/replacement/reissue cloud/revoke cloud/sign-in/r
 cloud/sign-in/start cloud/start content-suggestions/jobs courses customers/copy customers/find
 device-profiles device-profiles/:id/copy diagnostics/verbosity email/failures/:messageId/retry
 email/failures/resume email/settings/test
-fiscal-certificate fiscal-certificate/check fiscal-certificate/read
+fiscal-certificate/check fiscal-certificate/read
 fiscal-certificate/validate
 fiscal-outbox/retry fiscal-records/remedy
 folders/delete folders/move images me/attendance/commands me/schedule/absences me/schedule/swaps

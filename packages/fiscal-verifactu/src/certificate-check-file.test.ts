@@ -1,7 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { credentialRevision, loadKeyRing, putCredential } from "@waitron/credentials";
 import { taxpayer, withTransaction } from "@waitron/db";
-import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError } from "@waitron/shared";
 import { SOAP_ENDPOINTS } from "@waitron/verifactu";
@@ -20,9 +19,7 @@ import { seedTaxpayerNodeSif, TAXPAYER_A } from "../test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { mtlsFetch } from "./aeat-transport.js";
 import { checkCertificate, type CheckDeps } from "./certificate-check-file.js";
-import { installCertificate } from "./certificate-install.js";
 import { openCertificate } from "./certificate-open.js";
-import { latestInstall } from "./certificate-record.js";
 import { readValidAnswer } from "./certificate-valid-answer.js";
 import { sealAeatSecret } from "./provisioning-secret.js";
 
@@ -122,39 +119,6 @@ describe("checkCertificate", () => {
     expect(writes()).toEqual(before);
     expect(f.server.requests()).toBe(1);
     expect(remembered() !== null).toBe(reason === "valid");
-  });
-
-  const install = (deps: CheckDeps, file: File) =>
-    installCertificate(
-      { ...deps, authorize: async () => ({ personId: "ana" }) },
-      { ...bodyOf(file), expectedRevision: null },
-      NOW,
-    );
-
-  it("today's Install still answers aeat_fault for an unknown tax ID", async () => {
-    const f = await fixture(fault(4104));
-    const answer = await install(f.deps, personFile);
-    expect(answer).toMatchObject({ outcome: "refused", reason: "aeat_fault" });
-  });
-
-  it.each([
-    ["a company's file", personFile],
-    ["an adviser's, which names no tax ID", authority.issue(personalSubject)],
-  ])("Install refuses %s when the tax ID is changed while AEAT answers", async (_name, file) => {
-    await seedPerson(suite.db, { id: "ana", displayName: "Ana" });
-    const { hold, release } = held();
-    const onRequest = () =>
-      void withTransaction(suite.db, (tx) => tx.update(taxpayer).set({ taxId: "B12345674" })).then(
-        release,
-      );
-    const f = await fixture({ hold, onRequest });
-    expect(await install(f.deps, file)).toEqual({
-      outcome: "refused",
-      reason: "other_taxpayer",
-      field: "file",
-      details: { nif: "89890001K", taxpayerNif: "B12345674" },
-    });
-    expect(await latestInstall(suite.db, TAXPAYER_A.nodeId)).toBeNull();
   });
 
   it("answers closed and unreachable when no answer came", async () => {

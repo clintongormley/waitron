@@ -1,5 +1,7 @@
 # A1154 changed test checks
 
+_2026-12-31, A2598: `certificate-install.default-transport.test.ts` was deleted with the one-step install request, and `certificate-install.test.ts` keeps only its time zone case; both are readable as they were at commit c35324cd28._
+
 _2026-11-29, full-invoice plan PR 1b: `substitution-path.e2e.test.ts` was deleted with the F3 writer; readable at commit 4701f3584e._
 
 _2026-11-24, A974: `served-at-huella.test.ts` moved to `served-at-fiscal-hash.test.ts`. The row below keeps the historical name and links to its current location._
@@ -39,7 +41,7 @@ Historical review inventory, 2026-10-28. The owner authorizes removal of the obs
 | [packages/fiscal-verifactu/src/canje-path.e2e.test.ts](../../packages/fiscal-verifactu/src/canje-path.e2e.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [packages/fiscal-verifactu/src/certificate-alerts.test.ts](../../packages/fiscal-verifactu/src/certificate-alerts.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [packages/fiscal-verifactu/src/certificate-card.test.ts](../../packages/fiscal-verifactu/src/certificate-card.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
-| [packages/fiscal-verifactu/src/certificate-install.default-transport.test.ts](../../packages/fiscal-verifactu/src/certificate-install.default-transport.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
+| [packages/fiscal-verifactu/src/certificate-install.default-transport.test.ts](https://github.com/clintongormley/waitron/blob/c35324cd280e8ab1a49f3d003a02804eaafa39b2/packages/fiscal-verifactu/src/certificate-install.default-transport.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [packages/fiscal-verifactu/src/certificate-install.test.ts](../../packages/fiscal-verifactu/src/certificate-install.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [packages/fiscal-verifactu/src/certificate-record.test.ts](../../packages/fiscal-verifactu/src/certificate-record.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
 | [packages/fiscal-verifactu/src/certificate-reminders.test.ts](../../packages/fiscal-verifactu/src/certificate-reminders.test.ts) | Fixture/helper identifiers renamed; expected values and retained assertions preserved. |
