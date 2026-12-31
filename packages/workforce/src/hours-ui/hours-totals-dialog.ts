@@ -16,6 +16,7 @@ import {
   centsToDecimal,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
+import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-sum-lines.js";
 import type { SumLine } from "@waitron/ui/src/components/wt-sum-lines.js";
 import { holidayDaysText, hoursText } from "./strings.js";
@@ -68,6 +69,12 @@ export const totalsStyles = css`
       align-items: start;
     }
   }
+  wt-card .later-bookings {
+    margin-top: var(--wt-space-5);
+  }
+  wt-card .later-bookings + div:has(wt-button) {
+    margin-top: var(--wt-space-4);
+  }
   wt-card > wt-button[data-correct] {
     margin-top: var(--wt-space-3);
   }
@@ -97,6 +104,7 @@ export function holidayCard(
   ended = false,
   removal?: Removal,
   corrections: Run["corrections"] = [],
+  change?: Choice["changeLeave"],
 ) {
   const t = hoursText.bind(null, locale);
   const days = holidayDaysText.bind(null, locale);
@@ -148,13 +156,39 @@ export function holidayCard(
     const value = days(-row.days);
     lines.push({ label, value, action: removeButton(removal!, row.id, label, value, locale) });
   }
-  for (const [key, count] of [
-    ["hours.holiday_taken", -h.taken],
-    ["hours.holiday_booked", -h.booked],
-    ["hours.holiday_payroll", -paid],
-  ] as const) {
-    if (count) lines.push({ label: t(key), value: days(count, true) });
-  }
+  if (h.taken) lines.push({ label: t("hours.holiday_taken"), value: days(-h.taken, true) });
+  const later = new Map<string, SumLine[]>();
+  if (change && h.bookings) {
+    for (const row of h.bookings) {
+      const partYear = row.from.slice(0, 4);
+      const dates = formatDateRange(row.startsOn, row.endsOn, locale);
+      const line = {
+        label:
+          t("hours.holiday_booked") +
+          " " +
+          formatDateRange(row.from, row.through, locale)
+            .replace("– ", "–\u00a0")
+            .replace(/–(?=\d)/, "–\u2060"),
+        value: days(partYear === year ? -row.days : row.days),
+        action: html`<wt-button
+          variant="link"
+          align="start"
+          aria-label=${t("hours.change_holiday", { dates })}
+          .disabled=${removal?.choice.busy ?? false}
+          @click=${(event: Event) => change(row.absenceId, event.currentTarget as HTMLElement)}
+          >${t("hours.change_booking")}</wt-button
+        >`,
+      };
+      if (partYear === year) lines.push(line);
+      else {
+        const group = later.get(partYear) ?? [];
+        group.push(line);
+        later.set(partYear, group);
+      }
+    }
+  } else if (h.booked)
+    lines.push({ label: t("hours.holiday_booked"), value: days(-h.booked, true) });
+  if (paid) lines.push({ label: t("hours.holiday_payroll"), value: days(-paid, true) });
   if (counted.length) lines.push(...changes(true));
   else if (h.corrected)
     lines.push({ label: t("hours.holiday_corrected"), value: days(h.corrected, true) });
@@ -175,7 +209,17 @@ export function holidayCard(
         : nothing
     }
     ${h.earlier.map((item) => html`<div class="warning">${t("hours.holiday_earlier", { year: String(item.year), days: days(item.days) })}</div>`)}
-    ${unknownDays(h, countFrom, locale)} ${previous}
+    ${unknownDays(h, countFrom, locale)}
+    ${Array.from(
+      later,
+      ([year, parts]) =>
+        html`<wt-sum-lines
+          class="later-bookings"
+          .label=${t("hours.holiday_title", { year })}
+          .lines=${parts}
+        ></wt-sum-lines>`,
+    )}
+    ${previous}
     ${corrections
       .filter((row) => row.side === "holidays" && !counted.includes(row))
       .map(
@@ -314,6 +358,7 @@ type Balance = Pick<
 
 type Run = import("../hours-totals-types.js").PersonHoursTotals["runs"][number];
 type Choice = {
+  changeLeave?: (absenceId: string, opener: HTMLElement) => void;
   correct: (run: Run, opener: HTMLElement, holidays: boolean) => void;
   add: (run: Run, opener: HTMLElement, answersQuestion: boolean) => void;
   remove: (id: string, employmentId: string) => void;
@@ -521,7 +566,7 @@ export function totalsContent(
         ? runs.map(
             (run) => html`
               ${owedCard(run.owed, run.countFrom, today, locale, actions ? payrollChoice(run, actions, locale) : nothing, actions && run.owed.forPayroll.canAddSeparately ? addButton(run, actions, locale, false) : nothing, !own && choice ? { run, choice } : undefined, run.corrections)}
-              ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today, !own && choice ? { run, choice } : undefined, run.corrections)}
+              ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today, !own && choice ? { run, choice } : undefined, run.corrections, own ? undefined : choice?.changeLeave)}
               ${countsInYear(run) ? yearCard(run.year, year, run.countFrom, locale, year < today.slice(0, 4) || (!!run.ending && run.ending < today)) : nothing}
             `,
           )

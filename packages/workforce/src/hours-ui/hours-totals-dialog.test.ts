@@ -15,6 +15,7 @@ async function holidays(
   today = "2027-01-02",
   ended = false,
   corrections?: Parameters<typeof holidayCard>[6],
+  change?: Parameters<typeof holidayCard>[7],
 ) {
   const root = (await mount("<div></div>")).attachShadow({ mode: "open" });
   root.adoptedStyleSheets = [totalsStyles.styleSheet!];
@@ -42,6 +43,7 @@ async function holidays(
       ended,
       undefined,
       corrections,
+      change,
     ),
     card,
   );
@@ -55,6 +57,53 @@ async function holidays(
     notes: card.textContent.replace(/\s+/g, " ").trim(),
   };
 }
+
+it("opens the whole booking from either year but deducts only this year's days", async () => {
+  const booking = { absenceId: "winter", startsOn: "2027-12-27", endsOn: "2028-01-05" };
+  const opened: string[] = [];
+  const input = {
+    booked: 5,
+    left: 27,
+    bookings: [
+      { ...booking, from: booking.startsOn, through: "2027-12-31", days: 5 },
+      { ...booking, from: "2028-01-01", through: booking.endsOn, days: 5 },
+    ],
+  };
+  const { card, figures } = await holidays(input, "en-GB", "2027-08-04", false, undefined, (id) =>
+    opened.push(id),
+  );
+  expect(figures.slice(-4)).toEqual([
+    "Booked 27 – 31 Dec 2027Change…",
+    "−5 days",
+    "Left",
+    "27 days",
+  ]);
+  const lists = card.querySelectorAll("wt-sum-lines");
+  expect(lists[1]!.label).toBe("Holidays in 2028");
+  expect(lists[1]!.total).toBe("");
+  expect(lists[1]!.lines[0]!.value).toBe("5 days");
+  for (const list of lists) {
+    const button = list.shadowRoot!.querySelector("wt-button")!;
+    expect(button.getAttribute("aria-label")?.replace(/\s/g, " ")).toBe(
+      "Change holiday, 27 Dec 2027 – 5 Jan 2028",
+    );
+    button.click();
+  }
+  expect(opened).toEqual(["winter", "winter"]);
+  const narrow = await holidays(input, "eu-ES", "2027-08-04", false, undefined, () => {});
+  narrow.card.style.cssText = "width:358px;font-family:var(--wt-font-family)";
+  const nodes = narrow.card
+    .querySelector("wt-sum-lines")!
+    .shadowRoot!.querySelector("dt:has(wt-button)")!.childNodes;
+  const label = Array.from(nodes).find((n) => n.nodeType === Node.TEXT_NODE)!;
+  const range = document.createRange();
+  range.setStart(label, label.textContent!.indexOf("2027"));
+  range.setEnd(label, label.textContent!.length);
+  expect(range.getClientRects()).toHaveLength(1);
+  const own = await holidays(input);
+  expect(own.figures.slice(-4)).toEqual(["Booked", "−5 days", "Left", "27 days"]);
+  expect(own.card.querySelectorAll("wt-sum-lines")).toHaveLength(1);
+});
 
 it("keeps January's opening days in the sum but warns only about days still left", async () => {
   const { figures, notes } = await holidays();
