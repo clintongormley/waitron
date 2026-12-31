@@ -369,10 +369,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **A2739. A simpler Patch live menu (owner, 2026-12-31).** Correct allergens only from the product, with a
   strip while a live menu shows the old ones; let the last correction win; drop the checks the window
-  can't trigger; correct any name shown. After A2734 and A2735.
+  can't trigger; correct any name shown. After A2735.
   [Design](superpowers/specs/2026-12-31-a2739-simpler-live-menu-design.md)
 
-- **A2735. Delete the twelve menu requests no screen uses (owner, 2026-12-31).** After A2734.
+- **A2735. Delete the twelve menu requests no screen uses (owner, 2026-12-31).**
   [Design](superpowers/specs/2026-12-31-a2734-simpler-menu-save-design.md#a2735-delete-the-menu-requests-no-screen-uses)
 
 - **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Folder photos
