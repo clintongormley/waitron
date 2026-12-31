@@ -8,6 +8,7 @@ import { LitElement, html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BO, PAST } from "../testing/customer-bookings.js";
+import type { Booking } from "./client.js";
 import { BOOKINGS_DASHBOARD } from "./index.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
@@ -116,6 +117,18 @@ describe("a booking on another page", () => {
     expect(open).toHaveBeenCalledExactlyOnceWith("bk-bo");
   });
 
+  it("asks for a table only where the booking's own department has a free one", async () => {
+    const inBar = { ...TABLE, department: { id: "bar", name: "Bar" } };
+    const inRoom = { ...TABLE, id: "t-2", department: { id: "room", name: "Room" }, inUse: true };
+    const booked: Booking[] = [
+      { ...BO, id: "bk-bar", departmentId: "bar" },
+      { ...BO, id: "bk-room", departmentId: "room" },
+    ];
+    const { items } = await results(booked, { "GET /management-api/tables": [inBar, inRoom] });
+    await expect.poll(() => text(items("bk-bar")[0]!)).toBe("Seat…");
+    expect(text(items("bk-room")[0]!)).toBe("Seat");
+  });
+
   it("seats its guests at a table of the venue, in a window of its own, and has the page read again", async () => {
     const { root, request, items } = await results([BO], {
       "POST /management-api/bookings/bk-bo/seat": { tabId: "tab-1" },
@@ -149,6 +162,68 @@ describe("a booking on another page", () => {
       .toBe(2);
     await el.updateComplete;
     expect(view.refusal()).toBe(message);
+  });
+
+  it("offers no list of tables while every one is in use, and clears its refusal once one is free", async () => {
+    const liveData = new LiveData();
+    let tables = [
+      { ...TABLE, inUse: true as const },
+      { ...TABLE, id: "t-2", inUse: true as const },
+    ];
+    const { root, view, items, request } = await results(
+      [BO],
+      { "GET /management-api/tables": () => tables },
+      liveData,
+    );
+    const reads = () => request.mock.calls.filter(([url]) => url.endsWith("/tables")).length;
+    await expect.poll(reads).toBe(1);
+    await expect.poll(() => text(items("bk-bo")[0]!)).toBe("Seat");
+    items("bk-bo")[0]!.click();
+    const message = "There is no table to seat this booking.";
+    await expect.poll(() => view.refusal()).toBe(message);
+    expect(root.querySelector("wt-modal")).toBeNull();
+    tables = [tables[1]!, tables[0]!];
+    liveData.invalidate([{ type: "party_tables" }]);
+    await expect.poll(reads).toBe(2);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(view.refusal()).toBe(message);
+    tables = [TABLE as never];
+    liveData.invalidate([{ type: "party_tables" }]);
+    await expect.poll(() => text(items("bk-bo")[0]!)).toBe("Seat…");
+    expect(view.refusal()).toBeNull();
+  });
+
+  it("judges its refusal by the booking's department once the booking has left the page", async () => {
+    const liveData = new LiveData();
+    const inBar = { ...TABLE, department: { id: "bar", name: "Bar" } };
+    const inRoom = { ...TABLE, id: "t-2", department: { id: "room", name: "Room" } };
+    let tables: object[] = [
+      { ...inBar, inUse: true },
+      { ...inRoom, inUse: true },
+    ];
+    const bar: Booking = { ...BO, id: "bk-bar", departmentId: "bar" };
+    const room: Booking = { ...BO, id: "bk-room", departmentId: "room" };
+    const { el, view, items, request } = await results(
+      [bar, room],
+      { "GET /management-api/tables": () => tables },
+      liveData,
+    );
+    const reads = () => request.mock.calls.filter(([url]) => url.endsWith("/tables")).length;
+    await expect.poll(reads).toBe(1);
+    items("bk-room")[0]!.click();
+    const message = "There is no table to seat this booking.";
+    await expect.poll(() => view.refusal()).toBe(message);
+    el.rows = [bar];
+    el.requestUpdate();
+    await el.updateComplete;
+    tables = [inBar, { ...inRoom, inUse: true }];
+    liveData.invalidate([{ type: "party_tables" }]);
+    await expect.poll(() => text(items("bk-bar")[0]!)).toBe("Seat…");
+    expect(view.refusal()).toBe(message);
+    tables = [{ ...inBar, inUse: true }, inRoom];
+    liveData.invalidate([{ type: "party_tables" }]);
+    await expect.poll(() => text(items("bk-bar")[0]!)).toBe("Seat");
+    expect(view.refusal()).toBeNull();
   });
 
   it.each([true, false])(

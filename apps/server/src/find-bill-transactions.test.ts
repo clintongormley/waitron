@@ -2149,7 +2149,7 @@ it("finds a kept tip by who kept it and its amount together, and no other person
 it("lists overpaid money and kept tips under every mix of zone limit, staff, search and dates", async () => {
   await tippedAndOverpaid();
   const [first, last] = (await list({ type: "overpaid" })).rows;
-  const days = { from: last!.issuedAt.slice(0, 10), to: first!.issuedAt.slice(0, 10) };
+  const days = { from: last!.businessDay!, to: first!.businessDay! };
   for (const allowed of [undefined, [venue.zoneId, venue.counterZone], [venue.counterZone]]) {
     const inZones = allowed && ((id: SQL) => VENUE_SERVICE.orderInZones(id, allowed));
     const hidden = allowed?.length === 1;

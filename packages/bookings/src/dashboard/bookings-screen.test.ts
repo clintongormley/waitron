@@ -727,7 +727,7 @@ describe("bookings-screen", () => {
       BOOKINGS_STRINGS.es["booking.combobox_no_results"],
     ],
   ] as const)(
-    "asks for the table to seat at in the shared dropdown, starting on the first table (%s)",
+    "asks for the table to seat at in the shared dropdown, starting on the first free table (%s)",
     async (locale, label, search, noResults) => {
       const before = currentLocale();
       setLocale(locale);
@@ -1450,14 +1450,17 @@ it("refreshes the tables through the api's background copy after an external cha
   expect(background.listTables).toHaveBeenCalledTimes(1);
 });
 
-it("refreshes the tables through the api itself when it has no background copy", async () => {
+it.each([
+  { type: "dining_tables", id: "t-2" },
+  { type: "party_tables", id: "p-1" },
+])("refreshes the tables with no background copy after a change to $type", async (change) => {
   const liveData = new LiveData();
   const api = Object.assign(stubApi(), { liveData });
   const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
   await flush(el);
   expect(api.listTables).toHaveBeenCalledTimes(1);
   vi.mocked(api.listTables).mockResolvedValue([TABLES[0]!]);
-  liveData.invalidate([{ type: "dining_tables", id: "t-2" }]);
+  liveData.invalidate([change]);
   await vi.waitFor(() =>
     expect((el as unknown as { tables: DashboardTable[] }).tables).toEqual([TABLES[0]]),
   );
@@ -1571,7 +1574,7 @@ it.each(["dining_tables", "floor_zones"])(
   },
 );
 
-it("moves an open seat picker to the first table still offered when a refresh drops its table", async () => {
+it("moves an open seat picker to the first free table when a refresh drops its table", async () => {
   const liveData = new LiveData();
   const api = Object.assign(stubApi(), { liveData });
   const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
@@ -1689,6 +1692,353 @@ describe("the table each booking row shows", () => {
     expect(shown).toEqual({
       Ana: "Terrace 7",
     });
+  });
+});
+
+describe("the table picker of Seat", () => {
+  type Picker = HTMLElementTagNameMap["wt-combobox"];
+  const picker = (el: BookingsScreen) =>
+    el.shadowRoot!.querySelector<Picker>("wt-combobox[name=seat-table]")!;
+  const tables = [
+    { ...TABLES[0]!, label: "Main dining 1" },
+    { ...TABLES[1]!, label: "Main dining 2", inUse: true as const },
+  ];
+
+  it.each([
+    ["en", "en"],
+    ["es", "es"],
+    ["gl-ES", "gl-ES"],
+    ["eu-ES", "eu-ES"],
+    ["ca-ES", "ca-ES"],
+    ["ca-ES-valencia", "ca-ES"],
+  ] as const)("says which table is in use, in %s", async (locale, words) => {
+    setLocale(locale);
+    const description = BOOKINGS_STRINGS[words]["booking.table_in_use"];
+    expect(description).toMatch(/\p{L}/u);
+    if (words !== "en") expect(description).not.toBe("In use");
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi({ listTables: vi.fn().mockResolvedValue(tables) }),
+    });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    expect(picker(el).options).toEqual([
+      { value: "t-1", label: "Main dining 1" },
+      { value: "t-2", label: "Main dining 2", description, disabled: true },
+    ]);
+  });
+
+  /** The box as it answers: a table in use is refused. */
+  const boxWith = (listed: DashboardTable[]) => {
+    const liveData = new LiveData();
+    const answers = { tables: listed };
+    const api = Object.assign(
+      stubApi({
+        listTables: vi.fn(async () => answers.tables),
+        seatBooking: vi.fn(async (_id: string, body?: { tableId?: string }) => {
+          if (answers.tables.find(({ id }) => id === body?.tableId)?.inUse)
+            throw Object.assign(new Error(), { code: "tab.already_open" });
+          return { tabId: "tab-9" };
+        }),
+      }),
+      { liveData },
+    );
+    return {
+      api,
+      async change(next: DashboardTable[]) {
+        const reads = vi.mocked(api.listTables).mock.calls.length;
+        answers.tables = next;
+        liveData.invalidate([{ type: "party_tables", id: "changed" }]);
+        await vi.waitFor(() => expect(api.listTables).toHaveBeenCalledTimes(reads + 1));
+      },
+    };
+  };
+  const [free, used] = tables as [DashboardTable, DashboardTable];
+
+  it("does not let a table in use be chosen", async () => {
+    setLocale("en");
+    const { api } = boxWith([free, used]);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    await picker(el).updateComplete;
+    await userEvent.click(picker(el));
+    const row = page.getByRole("option", { name: "Main dining 2" });
+    await expect.element(row).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(row, { force: true });
+    await el.updateComplete;
+    expect(picker(el).value).toBe("t-1");
+    await userEvent.keyboard("{Escape}");
+    await click(el, "confirm-seat-bk-late");
+    await flush(el);
+    expect(api.seatBooking).toHaveBeenCalledExactlyOnceWith("bk-late", { tableId: "t-1" });
+  });
+
+  it("starts on the first free table", async () => {
+    const { api } = boxWith([
+      { ...free, inUse: true },
+      { ...used, inUse: undefined },
+    ] as DashboardTable[]);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    expect(picker(el).value).toBe("t-2");
+    await click(el, "confirm-seat-bk-late");
+    await flush(el);
+    expect(api.seatBooking).toHaveBeenCalledExactlyOnceWith("bk-late", { tableId: "t-2" });
+  });
+
+  it("says there is no table, and opens no list, when every table is in use", async () => {
+    setLocale("en");
+    const { api } = boxWith([{ ...free, inUse: true }, used]);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    await flush(el);
+    expect(picker(el)).toBeNull();
+    expect(actionWarning(el)?.message).toBe("There is no table to seat this booking.");
+    expect(api.seatBooking).not.toHaveBeenCalled();
+  });
+
+  it("takes the message away once a table is free, and not before", async () => {
+    setLocale("en");
+    const busy = { ...free, inUse: true as const };
+    const { api, change } = boxWith([busy, used]);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    await flush(el);
+    const message = "There is no table to seat this booking.";
+    expect(actionWarning(el)?.message).toBe(message);
+    await change([used, busy]);
+    await flush(el);
+    expect(actionWarning(el)?.message).toBe(message);
+    await change([busy, { ...used, inUse: undefined } as never]);
+    await flush(el);
+    expect(actionWarning(el)).toBeNull();
+    await click(el, "seat-bk-late");
+    expect(picker(el).value).toBe("t-2");
+  });
+
+  it("keeps another action's refusal that replaced the message when a table is freed", async () => {
+    setLocale("en");
+    const { api, change } = boxWith([{ ...free, inUse: true }, used]);
+    let refuse!: (error: unknown) => void;
+    vi.mocked(api.markNoShow).mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "no-show-bk-early");
+    await click(el, "seat-bk-late");
+    expect(actionWarning(el)?.message).toBe("There is no table to seat this booking.");
+    refuse(Object.assign(new Error(), { code: "booking.not_found" }));
+    await flush(el);
+    expect(actionWarning(el)?.message).toBe(codeMessage("booking.not_found"));
+    await change([free, used]);
+    await flush(el);
+    expect(actionWarning(el)?.message).toBe(codeMessage("booking.not_found"));
+    await click(el, "seat-bk-late");
+    expect(picker(el).value).toBe("t-1");
+  });
+
+  it("keeps the box's refusal to seat another booking when a table is freed", async () => {
+    setLocale("en");
+    const { api, change } = boxWith([{ ...free, inUse: true }, used]);
+    let refuse!: (error: unknown) => void;
+    vi.mocked(api.seatBooking).mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const message = "There is no table to seat this booking.";
+    await click(el, "seat-bk-early");
+    await click(el, "seat-bk-late");
+    expect(actionWarning(el)?.message).toBe(message);
+    refuse(Object.assign(new Error(), { code: "booking.table_required" }));
+    await flush(el);
+    expect(actionWarning(el)?.message).toBe(message);
+    await change([free, used]);
+    await flush(el);
+    expect(actionWarning(el)?.message).toBe(message);
+  });
+
+  it("keeps the chosen table when a party sits there meanwhile, and shows the box's refusal", async () => {
+    setLocale("en");
+    const { api, change } = boxWith([free, { ...used, inUse: undefined } as never]);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    await change([{ ...free, inUse: true }, tables[1]!]);
+    await vi.waitFor(() => expect(picker(el).options[0]!.disabled).toBe(true));
+    expect(picker(el).value).toBe("t-1");
+    await click(el, "confirm-seat-bk-late");
+    await flush(el);
+    expect(api.seatBooking).toHaveBeenCalledExactlyOnceWith("bk-late", { tableId: "t-1" });
+    expect(actionWarning(el)?.message).toBe(codeMessage("tab.already_open"));
+    expect(picker(el).value).toBe("t-1");
+  });
+
+  it("goes to the first free table when the chosen one is taken off the floor", async () => {
+    const { api, change } = boxWith([free, used]);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    await change([used, { ...free, id: "t-3", label: "Main dining 3" }]);
+    await vi.waitFor(() => expect(picker(el).value).toBe("t-3"));
+    await change([used]);
+    await vi.waitFor(() => expect(picker(el)).toBeNull());
+    expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required"));
+  });
+
+  describe("with tables in two departments", () => {
+    const room = { id: "room", name: "Room" };
+    const bar = { id: "bar", name: "Bar" };
+    const inRoom = { ...free, department: room };
+    const inBar = { ...free, id: "t-bar", label: "Bar 1", department: bar };
+    const busy = (table: DashboardTable): DashboardTable => ({ ...table, inUse: true });
+    const message = "There is no table to seat this booking.";
+    /** Two bookings with no table, Morgan's in Room and Nora's in Bar. */
+    const onScreen = async (listed: DashboardTable[]) => {
+      setLocale("en");
+      const { api, change } = boxWith(listed);
+      const nora = booking({ id: "bk-bar", contactName: "Nora", departmentId: "bar" });
+      const morgan = { ...BOOKINGS[0]!, departmentId: "room" };
+      vi.mocked(api.listBookings).mockResolvedValue([morgan, nora]);
+      const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      await flush(el);
+      return {
+        el,
+        async change(next: DashboardTable[]) {
+          await change(next);
+          await flush(el);
+        },
+        /** Morgan's booking leaves the list, or comes back to it. */
+        async morganListed(there: boolean) {
+          vi.mocked(api.listBookings).mockResolvedValue(there ? [morgan, nora] : [nora]);
+          api.liveData.invalidate([{ type: "bookings" }]);
+          await vi.waitFor(() =>
+            expect(el.shadowRoot!.querySelector("[data-test=seat-bk-late]") !== null).toBe(there),
+          );
+        },
+      };
+    };
+
+    it("takes the message away only once a table of the booking's own department is free", async () => {
+      const { el, change } = await onScreen([busy(inRoom), busy(inBar)]);
+      await click(el, "seat-bk-late");
+      expect(actionWarning(el)?.message).toBe(message);
+      await change([busy(inRoom), inBar]);
+      expect(actionWarning(el)?.message).toBe(message);
+      await change([inRoom, inBar]);
+      expect(actionWarning(el)).toBeNull();
+    });
+
+    it("judges the message by the booking last asked about", async () => {
+      const { el, change } = await onScreen([busy(inRoom), busy(inBar)]);
+      await click(el, "seat-bk-late");
+      await click(el, "seat-bk-bar");
+      await change([inRoom, busy(inBar)]);
+      expect(actionWarning(el)?.message).toBe(message);
+      await change([busy(inRoom), inBar]);
+      expect(actionWarning(el)).toBeNull();
+    });
+
+    it("never moves an open list to another department's table, and says when its own has none", async () => {
+      const { el, change } = await onScreen([inBar, inRoom]);
+      await click(el, "seat-bk-late");
+      expect(picker(el).options.map(({ value }) => value)).toEqual(["t-1"]);
+      expect(picker(el).value).toBe("t-1");
+      await change([inBar, { ...inRoom, id: "t-3" }]);
+      expect(picker(el).value).toBe("t-3");
+      await change([inBar]);
+      expect(picker(el)).toBeNull();
+      expect(actionWarning(el)?.message).toBe(message);
+      await change([busy(inBar)]);
+      await change([inBar]);
+      expect(actionWarning(el)?.message).toBe(message);
+      await change([inBar, inRoom]);
+      expect(actionWarning(el)).toBeNull();
+    });
+
+    it("judges the message by the same department once its booking has left the list", async () => {
+      const { el, change, morganListed } = await onScreen([busy(inRoom), busy(inBar)]);
+      await click(el, "seat-bk-late");
+      await morganListed(false);
+      expect(actionWarning(el)?.message).toBe(message);
+      await change([busy(inRoom), inBar]);
+      expect(actionWarning(el)?.message).toBe(message);
+      await change([inRoom, inBar]);
+      expect(actionWarning(el)).toBeNull();
+    });
+
+    it("says nothing about an open window whose booking has left the list", async () => {
+      const { el, change, morganListed } = await onScreen([inRoom, inBar]);
+      await click(el, "seat-bk-late");
+      expect(picker(el).value).toBe("t-1");
+      await morganListed(false);
+      expect(picker(el)).toBeNull();
+      await change([busy(inRoom), inBar]);
+      expect(actionWarning(el)).toBeNull();
+      await change([inBar]);
+      expect(actionWarning(el)).toBeNull();
+    });
+
+    it("does not open the list again on a table no longer offered when the booking comes back", async () => {
+      const { el, change, morganListed } = await onScreen([inRoom, inBar]);
+      await click(el, "seat-bk-late");
+      expect(picker(el).value).toBe("t-1");
+      await morganListed(false);
+      await change([{ ...inRoom, id: "t-3" }, inBar]);
+      await morganListed(true);
+      expect(picker(el)).toBeNull();
+    });
+  });
+
+  it("still seats a booking that names its table at once", async () => {
+    const { api } = boxWith([free, { ...TABLES[1]! }]);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "seat-bk-early");
+    await flush(el);
+    expect(picker(el)).toBeNull();
+    expect(api.seatBooking).toHaveBeenCalledExactlyOnceWith("bk-early");
+  });
+
+  it("says it in the phone's window too", async () => {
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi({ listTables: vi.fn().mockResolvedValue(tables) }),
+    });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    host.style.inlineSize = "390px";
+    await expect.poll(() => picker(el).closest("wt-modal")).not.toBeNull();
+    expect(picker(el).options[1]!.description).toBe(t("booking.table_in_use"));
+  });
+
+  it("is wide enough at 1280 px to read its label and value", async () => {
+    setLocale("en");
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi({ listTables: vi.fn().mockResolvedValue(tables) }),
+    });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    await picker(el).updateComplete;
+    const root = picker(el).shadowRoot!;
+    const texts = [...root.querySelectorAll<HTMLElement>("*")].filter(
+      (node) =>
+        node.checkVisibility() &&
+        [...node.childNodes].some(
+          (child) =>
+            child.nodeType === Node.TEXT_NODE &&
+            ["Table", "Main dining 1"].includes(child.textContent!.trim()),
+        ),
+    );
+    expect(texts.map((node) => node.textContent!.trim()).sort()).toEqual([
+      "Main dining 1",
+      "Table",
+    ]);
+    for (const node of texts)
+      expect(node.scrollWidth, node.textContent!).toBeLessThanOrEqual(node.clientWidth);
+    expect(picker(el).getBoundingClientRect().width).toBeCloseTo(
+      el.shadowRoot!.querySelector(".picker")!.getBoundingClientRect().width,
+      0,
+    );
   });
 });
 

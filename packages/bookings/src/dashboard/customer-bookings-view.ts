@@ -47,13 +47,12 @@ export function customerBookingsView(
     () => undefined,
   );
   const showTables = (value: DashboardTable[]) => {
-    if (actions.noTablesOffered && value.length) actions.clearRefusal();
     tables = value;
-    actions.keepSeatTableOffered();
+    actions.tablesRead();
     element.requestUpdate();
   };
   const loadTables = () => watchTables(queries, () => api, showTables);
-  const tableFailure = () => (actions.noTablesOffered ? queries.failure("tables") : undefined);
+  const tableFailure = () => (actions.noTableIn !== null ? queries.failure("tables") : undefined);
   let watching = false;
   element.addController({
     // The ⋮ says "Seat…" or "Seat" by them, so they cannot wait until it is pressed.

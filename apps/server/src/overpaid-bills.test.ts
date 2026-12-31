@@ -2,7 +2,15 @@ import { guestHistory } from "./guest-order-money.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readVenueClock, taxpayer, type Transaction } from "@waitron/db";
+import {
+  billKeptTips,
+  billPayments,
+  readVenueClock,
+  serviceCommands,
+  taxpayer,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -556,7 +564,7 @@ it("finds overpaid bills by the business day each row shows, newest first", asyn
   // Sets the closed bill's extra aside at 04:59:59.999 on the 13th.
   expect((await closeBillOnNextDay(venue, closed)).outcome.kind).toBe("issued");
   nextDay();
-  const both = [closed, open].map((workingOrderId) => ({
+  const both = [open, closed].map((workingOrderId) => ({
     workingOrderId,
     type: "overpaid",
     businessDay: OPENED,
@@ -575,17 +583,139 @@ it("finds overpaid bills by the business day each row shows, newest first", asyn
   expect(await listed({ preset: "business-day" })).toEqual([]);
 });
 
-it("finds a kept tip by the calendar day it was kept, before the business day turns", async () => {
+it("dates a kept tip by the business day its bill was opened, and finds it by that day", async () => {
   at("2027-01-13T02:00:00.000Z");
+  const { billId } = await hakePaidApart();
+  nextDay();
+  expect(await shown(billId)).toEqual(everywhere("9.00"));
+  expectOk(await keepAsTip(billId, "9.00"));
+  expectOk(await pressClose(venue, venue.cookie, billId));
+  const tip = [{ workingOrderId: billId, type: "tip", businessDay: OPENED }];
+  expect(await listedFor({ preset: "any" }, billId)).toEqual(tip);
+  expect(await listedFor(custom("2027-01-12"), billId)).toEqual(tip);
+  expect(await listedFor({ preset: "yesterday" }, billId)).toEqual(tip);
+  expect(await listedFor(custom("2027-01-13"), billId)).toEqual([]);
+  expect(await listedFor({ preset: "today" }, billId)).toEqual([]);
+});
+
+const forgetOpening = (billId: string) =>
+  venue.db.run(sql`update working_orders set trusted_opened_at = null where id = ${billId}`);
+
+it("dates a kept tip by the day its bill was closed when it was opened before the time was confirmed", async () => {
+  const waiting = venue.appWith({ clock: venue.clock, clockUnconfirmed: () => true });
+  const party = await seatedWith({ ...venue, app: waiting }, "Soup", "Hake");
+  const billId = party.tabId;
+  expect(
+    venue.db.all(sql`select trusted_opened_at as opened from working_orders where id = ${billId}`),
+  ).toEqual([{ opened: null }]);
+  await fixture.printed(venue, party);
+  await takeContribution(venue, billId, "15.00");
+  await paySecondDishApart(billId, "15.00");
+  nextDay();
+  expectOk(await keepAsTip(billId, "9.00"));
+  expectOk(await pressClose(venue, venue.cookie, billId));
+  const tip = [{ workingOrderId: billId, type: "tip", businessDay: OPENED }];
+  expect(await listedFor({ preset: "any" }, billId)).toEqual(tip);
+  expect(await listedFor(custom(OPENED), billId)).toEqual(tip);
+  expect(await listedFor(custom("2027-01-13"), billId)).toEqual([]);
+});
+
+it("dates an undecided bill opened before the time was confirmed by the day it was closed", async () => {
+  const { tabId: billId } = await steps.settledCardBill();
+  expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
+  expectOk(await steps.discountDish(billId, "Octopus", "9.50"));
+  forgetOpening(billId);
+  await steps.closeReopenedByPrint(billId);
+  nextDay();
+  const undecided = [{ workingOrderId: billId, type: "overpaid", businessDay: OPENED }];
+  expect(await listedFor({ preset: "any" }, billId)).toEqual(undecided);
+  expect(await listedFor(custom(OPENED), billId)).toEqual(undecided);
+  expect(await listedFor(custom("2027-01-13"), billId)).toEqual([]);
+});
+
+it("dates an open bill holding a guest's money by when it was held, while its opening is unconfirmed", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Soup", "Hake");
+  const paymentId = await takeContribution(venue, billId, "20.00");
+  await cancelDish(billId, 1);
+  forgetOpening(billId);
+  await inTx(venue, (tx) =>
+    tx.insert(serviceCommands).values({
+      scopeKind: "bill",
+      scopeId: billId,
+      submissionId: `guest-unavailable:${paymentId}`,
+      kind: "guest-unavailable",
+      fingerprint: paymentId,
+      createdAt: new Date().toISOString(),
+      result: { value: { kept: [], unavailable: [], held: "9.00" } },
+    }),
+  );
+  nextDay();
+  const undecided = [{ workingOrderId: billId, type: "overpaid", businessDay: OPENED }];
+  expect(await listedFor({ preset: "any" }, billId)).toEqual(undecided);
+  expect(await listedFor(custom(OPENED), billId)).toEqual(undecided);
+});
+
+it("lists kept tips and undecided bills by when each was opened, not when its tip was kept", async () => {
+  const { billId: older } = await hakePaidApart();
+  const { billId: undecided } = await (at("2027-01-12T13:00:00.000Z"), hakePaidApart());
+  const { billId: newer } = await (at("2027-01-12T14:00:00.000Z"), hakePaidApart());
+  nextDay();
+  for (const billId of [newer, older]) {
+    expectOk(await keepAsTip(billId, "9.00"));
+    expectOk(await pressClose(venue, venue.cookie, billId));
+    at("2027-01-13T11:00:00.000Z");
+  }
+  const listed = await listedFor({ preset: "any" }, older, undecided, newer);
+  expect(listed.map(({ workingOrderId }) => workingOrderId)).toEqual([newer, undecided, older]);
+});
+
+it("loses and repeats no kept tip across pages when many bills were opened at one moment", async () => {
   const { billId } = await hakePaidApart();
   expectOk(await keepAsTip(billId, "9.00"));
   expectOk(await pressClose(venue, venue.cookie, billId));
-  nextDay();
-  const tip = [{ workingOrderId: billId, type: "tip", businessDay: undefined }];
-  expect(await listedFor(custom("2027-01-12"), billId)).toEqual([]);
-  expect(await listedFor(custom("2027-01-13"), billId)).toEqual(tip);
-  expect(await listedFor({ preset: "today" }, billId)).toEqual(tip);
-  expect(await listedFor({ preset: "yesterday" }, billId)).toEqual([]);
+  const opened = ["2026-11-20T12:00:00.000Z", "2026-11-20T13:00:00.000Z"];
+  const made = await inTx(venue, async (tx) => {
+    const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
+    const [payment] = await tx
+      .select()
+      .from(billPayments)
+      .where(eq(billPayments.workingOrderId, billId));
+    const [tip] = await tx
+      .select()
+      .from(billKeptTips)
+      .where(eq(billKeptTips.billPaymentId, payment!.id));
+    const ids: string[][] = [[], []];
+    for (let i = 0; i < 104; i++) {
+      const [id, billPaymentId] = [randomUUID(), randomUUID()];
+      ids[i % 2]!.push(id);
+      await tx.insert(workingOrders).values({
+        ...order!,
+        id,
+        orderNumber: 800_000 + i,
+        billNumber: null,
+        partyId: null,
+        trustedOpenedAt: opened[i % 2]!,
+      });
+      await tx
+        .insert(billPayments)
+        .values({ ...payment!, id: billPaymentId, workingOrderId: id, submissionId: randomUUID() });
+      const keptAt = new Date(Date.parse("2026-11-21T12:00:00.000Z") - i * 1000).toISOString();
+      await tx.insert(billKeptTips).values({ ...tip!, id: randomUUID(), billPaymentId, keptAt });
+    }
+    return ids;
+  });
+  const day = { type: "overpaid", ...custom("2026-11-20") };
+  const pages = await inTx(venue, async (tx) => {
+    const ids: (string | null)[] = [];
+    for (const page of ["0", "1", "2"]) {
+      const query = parseTransactionsQuery(new URLSearchParams({ ...day, page }));
+      ids.push(...(await readFindTransactions(tx, query)).rows.map((row) => row.workingOrderId));
+    }
+    return ids;
+  });
+  expect(pages).toHaveLength(104);
+  expect(new Set(pages.slice(0, 52))).toEqual(new Set(made[1]));
+  expect(new Set(pages.slice(52))).toEqual(new Set(made[0]));
 });
 
 it.each<[string, string[]]>([
