@@ -1524,8 +1524,11 @@ it.each(["cash", "card"] as const)(
     expect(inSheet(el, ".receipt-way, .receipt-unavailable")).toBeNull();
     await refundAndClose(el);
     await expect
-      .poll(() => text(counter(el).shadowRoot!.querySelector("[data-bill-received]")))
-      .toContain("€120.00");
+      .poll(() => text(counter(el).shadowRoot!.querySelector("[data-pay-refund-total]")))
+      .toBe("Refunded −\u2060€10.00");
+    expect(text(counter(el).shadowRoot!.querySelector("[data-bill-received]"))).toBe(
+      "Paid €130.00",
+    );
     expect(sent).toMatchObject([
       { paymentId: card ? reader.id : cashPaid.id, request: { appliedAmount: "10.00" } },
     ]);
