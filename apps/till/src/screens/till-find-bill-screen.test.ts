@@ -4109,6 +4109,10 @@ it.each(
       await vi.waitFor(() => expect(find(fieldOf[chosen])).toBeTruthy());
       await slidIn(slideOf(sheet()).sheet);
       await measured();
+      // DialogKeysFit sets this height only after its last change of key size or spacing;
+      // it may still adjust it slightly.
+      const pad = find("till-numeric-pad")!;
+      await vi.waitFor(() => expect(pad.parentElement!.style.minBlockSize).not.toBe(""));
       const body = sheet().shadowRoot!.querySelector("[part=rows]")!;
       const inside = (outer: Element, inner: Element) => {
         const [a, b] = [outer, inner].map((each) => each.getBoundingClientRect());
@@ -4117,7 +4121,7 @@ it.each(
       const list = find("[data-how]")!;
       expect({
         amount: inside(body, amountField(sheet())!),
-        keys: inside(body, find("till-numeric-pad")!),
+        keys: inside(body, pad),
         way: inside(list, find(`[data-way=${chosen}]`)!),
         field: inside(list, find(fieldOf[chosen])!),
         // The empty line in the foot goes before the list scrolls.
