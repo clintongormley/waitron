@@ -165,6 +165,10 @@ async function startPeer(answer: (box: string) => Partial<PeerStatusBody>) {
       res.end(JSON.stringify(signEnvelope("status", body as never, SPARE)));
     });
   });
+  return listenPeer(peer);
+}
+
+async function listenPeer(peer: ReturnType<typeof createServer>) {
   peer.listen(0, "127.0.0.1");
   await once(peer, "listening");
   const address = peer.address();
@@ -969,15 +973,24 @@ describe("the start check on a real start", () => {
   }, 60_000);
 
   it("a stopped box remembers removal reported by its replacement after the replacement goes silent", async () => {
-    const url: string = await startPeer((box) => ({
-      heldMembership: spareChart(3, [
-        [box, "evicted", OWN_URL],
-        [SPARE.nodeId, "serving-primary", url],
-      ]),
-    }));
+    let removal: SignedMembershipDocument | undefined;
+    peer = createServer((req, res) => {
+      if (!removal) {
+        req.socket.destroy();
+        return;
+      }
+      if (req.url === "/api/till") {
+        res.end(JSON.stringify({ membership: removal }));
+        return;
+      }
+      res.writeHead(401);
+      res.end(JSON.stringify({ error: { code: "handover.peer_unknown" } }));
+    });
+    const url = await listenPeer(peer);
     const booted = await boot(suite, {
       spareUrl: url,
       joined: true,
+      seams: { waitingStart: { intervalMs: 50, secure: () => true } },
       beforeStart: async (nodeId) => {
         await writeNodeMembership(
           suite.db,
@@ -998,6 +1011,22 @@ describe("the start check on a real start", () => {
       },
     });
     expect(booted.acceptingSales).toBe(false);
+    const page = async () => (await fetch(`http://127.0.0.1:${httpPort()}/`)).text();
+    expect(await page()).toContain('action="/carry-on"');
+    removal = spareChart(3, [
+      [booted.nodeId, "evicted", OWN_URL],
+      [SPARE.nodeId, "serving-primary", url],
+    ]);
+    await vi.waitFor(async () => expect(await readNodeMembership(suite.db)).toEqual(removal));
+    removal = undefined;
+    await vi.waitFor(
+      async () => expect(await page()).toContain("This box no longer runs the venue"),
+      { timeout: 5000 },
+    );
+    expect(
+      (await fetch(`http://127.0.0.1:${httpPort()}/carry-on`, { method: "POST" })).status,
+    ).toBe(404);
+    expect(await page()).not.toContain('action="/carry-on"');
     await server!.close();
     server = undefined;
     await new Promise<void>((done) => peer!.close(() => done()));

@@ -279,7 +279,8 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
   const charts = new Map<string, SignedMembershipDocument>();
   const unknownTo = new Set<string>();
   const signedReplies = new Set<string>();
-  const result = await checkPeersAtStart({
+  let removedByReplacement = false;
+  const decision = await checkPeersAtStart({
     watching: deps.watching === true,
     unknownTo,
     held,
@@ -344,6 +345,8 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
             !emergencyStop(stop, held)
           )
             return;
+          removedByReplacement = (await saveVerifiedMembership(db, doc)).verdict.accepted;
+          return;
         }
         if (!(await renewTakeover(deps, doc, activatedFrom))) await saveVerifiedMembership(db, doc);
       },
@@ -352,6 +355,7 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
     timeoutMs,
     onAnswers: (a) => (answers = a),
   });
+  const result = removedByReplacement ? "superseded" : decision;
   deps.log(deps.watching ? "debug" : "info", "handover.start_check", {
     result,
     peers: answers.map(({ nodeId: id, answer, counted, why }) => ({
