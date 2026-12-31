@@ -1344,7 +1344,7 @@ What each element sends, and what its code does not show at a glance:
   uses the published component, so keep the export until that consumer and the pages listed in
   `docs/backlog/dashboard.md` are gone.
 - On Backups, pair [`turnOffActions`](../../apps/dashboard/src/screens/backup-turn-off.ts) with `turnOffStyles`. Pass `armed`, `disabled` and the current `label`. Handle both presses in `press` and clear the confirmation in `cancel`. The row returns focus to Turn off after Cancel.
-- `wt-form-actions`: its message is the red line above its buttons, drawn by
+- `wt-form-actions`: the primary buttons line up with the bottom row when the Cancel group wraps. Its message is the red line above its buttons, drawn by
   `formMessage(message)`: the warning sign (20 px), then the words in bold 16 px
   `--wt-color-danger`, wrapping beside it, 16 px above and 12 px below. In the row, the 16 px
   counts the space the form already leaves above the row: a field's margin or the row's own (they

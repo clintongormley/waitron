@@ -38,7 +38,7 @@ function breakSummary(rule: CountryWorkRules["breakRule"]) {
     .replace("{time}", formatDayLength(rule.overMinutes));
 }
 
-function duration(minutes: number | null, detail?: "perWeek" | "resting") {
+export function duration(minutes: number | null, detail?: "perWeek" | "resting") {
   if (minutes === null) return t("off");
   const time = formatDayLength(minutes);
   return detail ? t(detail).replace("{time}", time) : time;
