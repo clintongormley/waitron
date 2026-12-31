@@ -1097,7 +1097,7 @@ describe("bounded multilingual translation HTTP contract", () => {
         { ...name!, language: "ca", expected: other!.expected, text: "Serving" },
       ],
     };
-    for (const suggestionId of [" ", 42, "é".repeat(131072)]) {
+    for (const suggestionId of [" ", 42, "£".repeat(131072)]) {
       await error(
         await send("PUT", { edits: [{ ...input.edits[0], suggestionId }] }),
         400,
