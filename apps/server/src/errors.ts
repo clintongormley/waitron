@@ -632,7 +632,7 @@ declare module "@waitron/shared" {
     "order.custom_item_rate_required": {
       workingOrderId: string;
       lineIds: string[];
-      draftItems?: { lineId: string; name: string; price: string }[];
+      draftItems?: { lineId: string; displayName: string; price: string }[];
     };
     /**
      * A working order this caller tried to REOPEN or AMEND is not `placed` (still open, settled,

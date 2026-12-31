@@ -491,7 +491,7 @@ export async function unchosenCustomLines(tx: Transaction, workingOrderId: strin
     .filter((row) => row.customItemKey === UNCHOSEN_KEY)
     .map((row) => ({
       lineId: row.id,
-      name: row.name!,
+      displayName: row.name!,
       price: centsToDecimal(row.price!),
     }));
   return {

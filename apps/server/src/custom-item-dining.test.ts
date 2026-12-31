@@ -18,6 +18,7 @@ import {
 } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { chooseCustomItemRates } from "./custom-item.js";
+import { stringifyMasked } from "./log-personal-data.js";
 import { seatTable } from "./parties.js";
 import { billActionBody } from "./testing/bill-action-fixture.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
@@ -182,11 +183,12 @@ describe("switching an order with custom items to takeaway", () => {
     );
     expect(moved.status, JSON.stringify(moved.json)).toBe(200);
     const asked = await switchTo(v, tabId, "takeaway");
+    expect(stringifyMasked(asked.json)).not.toContain("Bottle of Albarino");
     expect(asked.json).toMatchObject({
       code: "order.custom_item_rate_required",
       params: {
         lineIds: [lineId],
-        draftItems: [{ lineId, name: "Bottle of Albarino", price: "24.50" }],
+        draftItems: [{ lineId, displayName: "Bottle of Albarino", price: "24.50" }],
       },
     });
     const rated = await switchTo(v, tabId, "takeaway", [{ lineId, takeawayRateBp: 2100 }]);
