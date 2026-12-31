@@ -58,7 +58,7 @@ export const attendanceCorrectionsStyles = css`
       gap: var(--wt-space-1) var(--wt-space-4);
       align-items: end;
     }
-    [data-month-close] {
+    .selectors [data-month-close] {
       grid-column: 2;
     }
   }

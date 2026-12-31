@@ -1079,6 +1079,8 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   expect(root.querySelector("wt-tabs, [data-export], workforce-hours-view")).toBeNull();
   expect(root.querySelector("[data-month-close]")?.textContent).toContain("Month closes 8 Jan");
   expect(root.querySelector("[data-month-close] [href]")).toBeNull();
+  el.style.width = "948px";
+  expect(root.querySelector("wt-data-table")!.getBoundingClientRect().width).toBe(948);
   await click(root, "[data-step=previous]");
   await expect.poll(() => reads.at(-1)).toContain("month=2026-11");
   expect(root.querySelector("[data-month-close]")).toBeNull();
