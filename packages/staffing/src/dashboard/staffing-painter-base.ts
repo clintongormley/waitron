@@ -435,7 +435,7 @@ export abstract class StaffingPainterBase<
   protected inherited?(area: string, key: string): StaffingBlock[];
 
   protected readonly phone = watchPainterPhone(this, true);
-  @state() private selectedDay?: string;
+  @state() protected selectedDay?: string;
 
   protected abstract columns(read: R): readonly StaffingColumn[];
   private readonly actions = staffingActions(

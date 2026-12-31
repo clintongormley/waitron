@@ -90,6 +90,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
    *  An area or a date the fresh read no longer has loses its edits, named in the notice. Every
    *  area and date in the draft came from `previous`. */
   protected take(fresh: Draft, previous: SpecialDayStaffing | undefined): void {
+    if (!previous) this.selectedDay = this.read?.dates.find((d) => d.date === this.date)?.dateId;
     const gone = [...this.draft]
       .filter(([key, dates]) => !fresh.has(key) && !sameDates(dates, this.baseline.get(key)))
       .map(([key]) => previous!.areas.find(({ area }) => areaKey(area) === key)!.name);

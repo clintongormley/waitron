@@ -719,6 +719,7 @@ describe("the Staffing view's month", () => {
         area: "department:dep-bar",
         painter: "special-day",
         "special-day": "sd-eve",
+        date: "2026-12-24",
       });
     });
 
@@ -794,6 +795,7 @@ describe("the Staffing view's month", () => {
         month: "2026-12",
         painter: "special-day",
         "special-day": "sd-eve",
+        date: "2026-12-24",
       });
     });
 
@@ -817,6 +819,7 @@ describe("the Staffing view's month", () => {
         area: "department:dep-bar",
         painter: "special-day",
         "special-day": "sd-eve",
+        date: "2026-12-24",
       });
     });
 
@@ -1003,6 +1006,7 @@ describe("the day box", () => {
       area: "department:dep-bar",
       painter: "special-day",
       "special-day": "sd-eve",
+      date: "2026-12-24",
     });
   });
 
@@ -1017,7 +1021,7 @@ describe("the day box", () => {
     const { el, open } = await mount({ params: { month: "2026-12", area: "department:dep-bar" } });
     await openBox(el, "2026-12-24");
     expect(dayBox(el)!.querySelector("wt-button")!.shadowRoot!.querySelector("a")?.pathname).toBe(
-      "/rota/view/month/month/2026-12/area/department%3Adep-bar/painter/special-day/special-day/sd-eve",
+      "/rota/view/month/month/2026-12/area/department%3Adep-bar/painter/special-day/special-day/sd-eve/date/2026-12-24",
     );
     expect(boxButtons(el)).toEqual(["Show Christmas Eve staffing", "Show Winter's standard week"]);
     await pressBoxButton(el, "Show Christmas Eve staffing");
@@ -1026,6 +1030,7 @@ describe("the day box", () => {
       area: "department:dep-bar",
       painter: "special-day",
       "special-day": "sd-eve",
+      date: "2026-12-24",
     });
     await openBox(el, "2026-12-24");
     await pressBoxButton(el, "Show Winter's standard week");

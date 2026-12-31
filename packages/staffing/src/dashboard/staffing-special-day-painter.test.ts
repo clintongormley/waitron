@@ -39,6 +39,7 @@ afterEach(() => {
 });
 
 interface Options extends SpecialDayApiOptions {
+  date?: string;
   area?: string;
   readOnly?: boolean;
   liveData?: LiveData;
@@ -52,6 +53,7 @@ async function mount(options: Options = {}) {
   painter = document.createElement("staffing-special-day-painter");
   painter.api = api;
   painter.specialDayId = "xmas";
+  painter.date = options.date ?? "";
   painter.month = "2026-12";
   if (options.area) painter.area = options.area;
   painter.readOnly = options.readOnly ?? false;
@@ -1370,4 +1372,14 @@ it("copies staffing to another phone date, clears it and restores the season", a
   await action("Follow the season");
   expect(rows()).toMatchObject([{ name: "Sous chef\u00a0×\u00a02", inherited: true }]);
   expect(saveButton(painter).disabled).toBe(true);
+});
+
+it("opens the pressed date on a phone even when it comes second", async () => {
+  await page.viewport(390, 844);
+  try {
+    const { painter } = await mount({ date: "2026-12-25" });
+    expect(root(painter).querySelector("painter-day-strip")?.selected).toBe("day");
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });

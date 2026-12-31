@@ -273,10 +273,14 @@ test("Calendar opens the requested department week, then shades the special date
       { season: "spring", department: "bar", date: saturday },
       { replace: true },
     );
+  host.params = { season: "winter", department: "hall", date: "2027-02-30" };
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.model.initialDay, { timeout: 1000 }).toBeUndefined();
+  expect(rootOfEditor.querySelector("painter-day-strip")?.selected).toBe("6");
   host.params = { season: "winter", department: "hall" };
   render(handle.render(true), root);
   await expect.poll(() => editor()?.model.initialDay).toBeUndefined();
-  expect.soft(rootOfEditor.querySelector("painter-day-strip")?.selected).toBe("6");
+  await expect.poll(() => rootOfEditor.querySelector("painter-day-strip")?.selected).toBe("6");
   await page.viewport(1280, 900);
   host.canWrite = true;
   host.params = { "special-day": "fair" };

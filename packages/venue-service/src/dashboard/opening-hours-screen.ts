@@ -1329,10 +1329,10 @@ export class OpeningHoursScreen extends LitElement {
                 ?.scrollIntoView({ block: "nearest" });
           })
         : null;
-    const address = { specialDayId: id ?? null, date: null, dates: id ? undefined : dates };
+    const target = id ? { occurrence: dates[0] } : { dates };
     if (id !== undefined && current()) {
       this.failedSelection = undefined;
-      await this.openSpecialPainter(address);
+      await this.openSpecialPainter({ specialDayId: id, date: null, ...target });
     }
   };
   private openDays(event: CustomEvent<CalendarDaysOpen>) {
@@ -1348,7 +1348,7 @@ export class OpeningHoursScreen extends LitElement {
     const contiguous = daysBetween(from, to) === dates.length - 1;
     const open = () =>
       specialDayId
-        ? this.openSpecialPainter({ specialDayId, date: null })
+        ? this.openSpecialPainter({ specialDayId, date: null, occurrence: date })
         : this.openSpecialPainter(
             {
               specialDayId: null,
@@ -1453,8 +1453,7 @@ export class OpeningHoursScreen extends LitElement {
         this.shadowRoot?.querySelector("calendar-day-box")?.hide();
       },
       openSpecial: (address, holidays) => this.openSpecialPainter(address, holidays),
-      specialHref: (specialDayId) =>
-        this.withCalendarOrigin(this.specialUrl({ specialDayId, date: null })).href,
+      specialHref: (address) => this.withCalendarOrigin(this.specialUrl(address)).href,
       seasonHref: this.weekHref,
       openSeason: (seasonId) => this.openPainter(seasonId),
       openWeek:

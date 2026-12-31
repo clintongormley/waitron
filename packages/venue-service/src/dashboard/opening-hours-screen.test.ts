@@ -584,7 +584,7 @@ describe("Year special-day actions", () => {
         return withFeast
           ? [{ ...olderFeast }, summaryOf(feast), summaryOf(stored)]
           : [summaryOf(stored)];
-      if (path.endsWith("/special-days/annual%2Fday")) {
+      if (path.split("?")[0]!.endsWith("/special-days/annual%2Fday")) {
         if (readFails) throw { code: "connection.failed" };
         return { ...structuredClone(stored), repeatsYearly: !oneOff };
       }
@@ -1629,7 +1629,7 @@ describe("Month view", () => {
         }
         if (path.endsWith("/special-days"))
           return [summaryOf(company), { id: "xmas", name: "Christmas Day", latestDate: null }];
-        if (path.endsWith("/special-days/company")) return structuredClone(company);
+        if (path.split("?")[0]!.endsWith("/special-days/company")) return structuredClone(company);
         const year = /\/opening-hours\/year\?year=(\d+)$/.exec(path);
         if (year) {
           await yearHold;
@@ -2028,7 +2028,9 @@ describe("Month view", () => {
     boxButton(el, "special-edit")!.click();
     const form = await specialPainter(el);
     expect(form.specialDayId).toBe("company");
-    expect(location.pathname).toBe("/opening-hours/view/special-day/special-day/company");
+    expect(location.pathname).toBe(
+      "/opening-hours/view/special-day/special-day/company/occurrence/2026-12-14",
+    );
     expect(view()?.model?.month).toBe("2026-12");
     expect(drawnView(el)).toBe("month");
   });

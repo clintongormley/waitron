@@ -364,10 +364,10 @@ interface DayBoxView extends DayBoxReads {
   /** Hides the box and runs `run` once it has closed. */
   hideThen: (run: () => unknown) => void;
   openSpecial: (
-    address: { specialDayId: string | null; date: LocalDate | null },
+    address: { specialDayId: string | null; date: LocalDate | null; occurrence?: LocalDate },
     holidays?: readonly HolidayFact[],
   ) => unknown;
-  specialHref: (id: string) => string;
+  specialHref: (address: { specialDayId: string; date: null; occurrence: LocalDate }) => string;
   seasonHref: (seasonId: string) => string;
   openSeason: (seasonId: string) => unknown;
   openWeek?: () => unknown;
@@ -380,6 +380,7 @@ export function dayBoxTemplate(view: DayBoxView) {
   const { date, readOnly, openSpecial, openWeek } = view;
   const { shown, day, holidays } = content;
   const specialDayId = day?.specialDay?.id ?? null;
+  const saved = specialDayId ? { specialDayId, date: null, occurrence: date } : undefined;
   const season = content.seasons.find(({ id }) => id === day?.seasonId);
   const act = (run: () => unknown) => () => view.hideThen(run);
   const href = departmentPeriodsPath(content.departmentId || undefined);
@@ -393,11 +394,11 @@ export function dayBoxTemplate(view: DayBoxView) {
     readOnly,
     close: view.close,
     special:
-      !readOnly && specialDayId
+      !readOnly && saved
         ? {
             name: day!.specialDay!.name,
-            href: view.specialHref(specialDayId),
-            open: act(() => openSpecial({ specialDayId, date: null })),
+            href: view.specialHref(saved),
+            open: act(() => openSpecial(saved)),
           }
         : undefined,
     season:
