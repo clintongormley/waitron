@@ -547,6 +547,7 @@ export class HoursApprovalScreen extends LitElement {
         return;
       }
       this.#commands.busy = true;
+      this.#commands.actionError = "";
       try {
         const fresh = await this.#api!.background.day(item.personId, workerDate(item)).catch(
           () => null,
