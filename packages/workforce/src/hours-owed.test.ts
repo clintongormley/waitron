@@ -34,6 +34,7 @@ const PAID = rules("paid");
 /** A part that is `difference` over or under a contract of 100 hours. */
 function part(difference: string, partRules = TIME_OFF, more: Partial<MonthPart> = {}): MonthPart {
   return {
+    employmentId: "first",
     from: "2026-01-01",
     before: "2028-01-01",
     fullTime: true,
@@ -458,13 +459,17 @@ describe("hours to make up", () => {
   });
 });
 
-describe("a month in two parts", () => {
+describe("a month in two parts with different hours a week", () => {
   const january = (first: OwedRules) => ({
     today: "2026-02-10",
     months: [
       closed(
         "2026-01",
-        part("+5", first, { before: "2026-01-16", fullTime: false }),
+        part("+5", first, {
+          before: "2026-01-16",
+          fullTime: false,
+          minutesPerWeek: mins("20"),
+        }),
         part("-1:54", first, { from: "2026-01-16" }),
       ),
     ],
@@ -485,6 +490,95 @@ describe("a month in two parts", () => {
   it("owes nothing for a part with 0 hours a week", () => {
     const months = [closed("2026-11", part("+9", TIME_OFF, { minutesPerWeek: 0 }))];
     expect(owed({ months })).toMatchObject({ total: "0:00", lines: [] });
+  });
+});
+
+describe("a profile that changes inside a month, at the same hours a week", () => {
+  const to14 = { before: "2026-01-15" };
+  const from15 = { from: "2026-01-15" };
+  const january = (...parts: MonthPart[]) =>
+    owed({ today: "2026-02-10", months: [closed("2026-01", ...parts)] });
+  const longer: OwedRules = {
+    ...TIME_OFF,
+    extraHours: { kind: "time_off", backMinutesPerHour: 60, months: 6 },
+  };
+
+  it.each([
+    ["paid", PAID],
+    ["time off", TIME_OFF],
+  ])("counts nothing when the halves cancel out, with %s", (_name, profile) => {
+    const nothing = { total: "0:00", owed: [], makeUp: [], lines: [], paid: [] };
+    const over = "+6:51";
+    const short = "-6:51";
+    expect(january(part(over, PAID, to14), part(short, profile, from15))).toMatchObject(nothing);
+    expect(january(part(short, PAID, to14), part(over, profile, from15))).toMatchObject(nothing);
+  });
+  it("gives the whole of it as the profile of the last day says", () => {
+    expect(january(part("+4", PAID, to14), part("-1", longer, from15))).toMatchObject({
+      owed: ["3:00 by 2026-07-31"],
+      paid: [],
+    });
+    expect(january(part("+4", longer, to14), part("-1", PAID, from15))).toMatchObject({
+      owed: [],
+      makeUp: [],
+      paid: ["2026-01 part 0:00 full 3:00"],
+    });
+  });
+  it("pays it as full or part time by the last day", () => {
+    const partTime = { ...to14, fullTime: false };
+    expect(january(part("+1", PAID, partTime), part("+2", PAID, from15))).toMatchObject({
+      paid: ["2026-01 part 0:00 full 3:00"],
+    });
+  });
+  it.each<[string, Partial<MonthPart>, Partial<MonthPart>]>([
+    ["two contracts that touch", to14, { ...from15, employmentId: "second" }],
+    ["a change from 40 to 20 hours", to14, { ...from15, minutesPerWeek: mins("20") }],
+    ["parts with days between them", to14, { from: "2026-01-20" }],
+  ])("compares %s apart", (_name, first, second) => {
+    expect(january(part("+5", PAID, first), part("-5", PAID, second))).toMatchObject({
+      makeUp: ["5:00 from 2026-01 by 2027-01-31"],
+      paid: ["2026-01 part 0:00 full 5:00"],
+    });
+  });
+  it("compares 40, 20 and 40 hours a week as three", () => {
+    const twenty = { from: "2026-01-11", before: "2026-01-21", minutesPerWeek: mins("20") };
+    expect(
+      january(
+        part("+5", PAID, { before: "2026-01-11" }),
+        part("0", PAID, twenty),
+        part("-5", PAID, { from: "2026-01-21" }),
+      ),
+    ).toMatchObject({
+      makeUp: ["5:00 from 2026-01 by 2027-01-31"],
+      paid: ["2026-01 part 0:00 full 5:00"],
+    });
+  });
+  it("asks and heads for the month's end by the whole of an open month", () => {
+    const november = closed("2026-11", part("+3:30", EITHER));
+    const december = (first: MonthPart, second: MonthPart) =>
+      owed({
+        months: [
+          november,
+          open("2026-12", { ...first, before: "2026-12-15" }, { ...second, from: "2026-12-15" }),
+        ],
+      });
+    // 5 h short, then 3 h 36 min over with the rota.
+    expect(
+      december(
+        part("0", PAID, hours("65", "71", "1")),
+        part("0", EITHER, hours("73:45", "86:09", "16")),
+      ),
+    ).toMatchObject({
+      monthEnd: "2026-12 -1:24 leaves 2:06",
+      question: "2:06 from 2026-11",
+      start: "2:06",
+      most: "3:30",
+    });
+    expect(december(part("+5", EITHER), part("-5", TIME_OFF))).toMatchObject({
+      monthEnd: null,
+      question: "3:30 from 2026-11",
+      start: "3:30",
+    });
   });
 });
 

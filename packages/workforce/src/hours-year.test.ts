@@ -110,6 +110,7 @@ const HOLIDAYS = holidayYear({
 });
 function monthPart(contractMinutes: number, more: Partial<MonthPart> = {}): MonthPart {
   return {
+    employmentId: "first",
     from: "2026-01-01",
     before: "2027-01-01",
     fullTime: true,

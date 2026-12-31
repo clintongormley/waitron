@@ -5,6 +5,7 @@ export type OwedRules = CountryWorkRules["noProfile"];
 
 /** One part of a contract's hours, cut at the day counting starts. Minutes are whole everywhere. */
 export interface MonthPart {
+  employmentId: string;
   from: string;
   before: string;
   fullTime: boolean;
@@ -132,6 +133,34 @@ const worked = (minutes: number, backMinutesPerHour: number) =>
 export const difference = (part: MonthPart) =>
   part.minutesPerWeek === 0 ? 0 : part.workedMinutes + part.rotaMinutes - part.contractMinutes;
 
+/**
+ * Joins the parts of one contract that touch and have the same hours a week: a new profile changes
+ * what becomes of extra hours, not how many there are. The profile of the last day decides.
+ */
+function stretches(parts: readonly MonthPart[]): MonthPart[] {
+  const joined: MonthPart[] = [];
+  for (const part of parts) {
+    const last = joined.at(-1);
+    if (
+      last === undefined ||
+      last.employmentId !== part.employmentId ||
+      last.minutesPerWeek !== part.minutesPerWeek ||
+      last.before !== part.from
+    ) {
+      joined.push(part);
+      continue;
+    }
+    joined[joined.length - 1] = {
+      ...part,
+      from: last.from,
+      workedMinutes: last.workedMinutes + part.workedMinutes,
+      rotaMinutes: last.rotaMinutes + part.rotaMinutes,
+      contractMinutes: last.contractMinutes + part.contractMinutes,
+    };
+  }
+  return joined;
+}
+
 function lastDay(month: string, monthsLater = 0): string {
   const [year, number] = month.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(year, number + monthsLater, 0)).toISOString().slice(0, 10);
@@ -191,9 +220,9 @@ function lapse(books: Books, day: string, ending: string | null = null): void {
 
 function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string | null): void {
   record(books, { kind: "month", month }, () => {
-    for (const part of parts) {
-      const { extraHours, makeUpMonths } = part.rules;
-      const minutes = difference(part);
+    for (const stretch of stretches(parts)) {
+      const { extraHours, makeUpMonths } = stretch.rules;
+      const minutes = difference(stretch);
       if (minutes < 0) {
         const left = take(books.owed, -minutes);
         add(books.makeUp, { minutes: left, month, by: makeUpBy(month, makeUpMonths) });
@@ -201,7 +230,7 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
       }
       const left = take(books.makeUp, minutes);
       if (extraHours.kind === "paid") {
-        pay(books, month, part.fullTime, left);
+        pay(books, month, stretch.fullTime, left);
         continue;
       }
       add(books.owed, {
@@ -210,7 +239,7 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
         by: lastDay(month, extraHours.months),
         month,
         backMinutesPerHour: extraHours.backMinutesPerHour,
-        fullTime: part.fullTime,
+        fullTime: stretch.fullTime,
         waiting: extraHours.kind === "either",
       });
     }
