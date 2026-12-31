@@ -1992,6 +1992,15 @@ it("shows a missed shift again when leave no longer covers it", async () => {
   const after = await read();
   expect(after.comparison?.shifts[0]?.differences).toEqual([{ kind: "no-show" }]);
   expect(after.leave).toBeUndefined();
+  await f.run((tx) =>
+    tx
+      .update(api.absences)
+      .set({ endsOn: "2026-01-08", status: "cancelled" })
+      .where(eq(api.absences.id, id)),
+  );
+  const cancelled = await read();
+  expect(cancelled.comparison?.shifts[0]?.differences).toEqual([{ kind: "no-show" }]);
+  expect(cancelled.leave).toBeUndefined();
 });
 
 it("holds back a no-show when the question belongs to last month's business day", async () => {

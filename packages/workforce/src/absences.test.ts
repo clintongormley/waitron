@@ -382,6 +382,18 @@ it("shows local starts once and removes future work from the draft and published
     ]);
     const swaps = await db.execute(sql`select id from shift_swaps where from_shift_id=${future}`);
     expect(swaps.rows).toEqual([{ id: history }]);
+    const published = await ids(rosterVersionId);
+    await run((tx) =>
+      saveLeaveChange(tx, absenceId, {
+        startsOn: "2026-01-05",
+        endsOn: "2026-01-05",
+        lastDay: null,
+        changeId: crypto.randomUUID(),
+        changedByPersonId: colleague,
+      }),
+    );
+    expect(await ids(rosterVersionId)).toEqual(published);
+    expect(await ids(draft)).toEqual([{ id: unpublished }]);
   } finally {
     vi.useRealTimers();
   }

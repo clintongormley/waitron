@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "57cd8ce2-1b66-4797-82d3-ded751e39af6",
+  "id": "73d0de11-dff9-4fcb-827c-f2358af236d5",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -49,6 +49,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'requested'"
+        },
+        "changes": {
+          "name": "changes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
         },
         "note": {
           "name": "note",
@@ -137,7 +145,7 @@
         },
         "absences_status_ck": {
           "name": "absences_status_ck",
-          "value": "\"absences\".\"status\" in ('requested', 'approved', 'rejected')"
+          "value": "\"absences\".\"status\" in ('requested', 'approved', 'rejected', 'cancelled')"
         }
       }
     },
