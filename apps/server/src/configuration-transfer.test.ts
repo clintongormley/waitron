@@ -666,7 +666,7 @@ describe("configuration transfer database path", () => {
     });
   });
 
-  it.each([79, 80])(
+  it.each([79, 80, 81])(
     "refuses a format %i file carrying the retired agreement table as outdated",
     (version) => {
       const older = {
