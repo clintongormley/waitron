@@ -191,3 +191,16 @@ it("saves on Enter in the email", async () => {
   await userEvent.keyboard("{Enter}");
   expect(sent.mock.lastCall![0]).toMatchObject({ email: "ana@example.com" });
 });
+
+it("lines the email, language and allergens up with the fields round them", async () => {
+  await page.viewport(1280, 900);
+  const { el, fields, email, language } = await open(guest());
+  const box = (node: Element) => {
+    const { left, right } = node.getBoundingClientRect();
+    return { left, right };
+  };
+  const named = (name: string) => box(el.shadowRoot!.querySelector(`[name=${name}]`)!);
+  expect(box(email)).toEqual(named("contact-name"));
+  expect(box(language)).toEqual(named("contact-phone"));
+  expect(box(fields.shadowRoot!.querySelector("fieldset")!)).toEqual(named("notes"));
+});
