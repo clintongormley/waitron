@@ -1,3 +1,4 @@
+import { draftSection, editStructure } from "@waitron/menu/test/menu-structure-fixture.js";
 import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
@@ -35,7 +36,6 @@ import { deleteStation } from "./station-delete.js";
 import { createCourse, createStation, setProductCourse } from "./kitchen.js";
 import {
   addMember,
-  deleteSection,
   deleteMenu,
   readMenuHome,
   readCustomerMenuOnlineSettings,
@@ -4418,7 +4418,10 @@ it("round-trips missing home slots alongside live tiles with the same ids and un
     const home = await readMenuHome(tx, menu.id);
     const tile = await addShortcut(tx, menu.id, { kind: "section", sectionId: beer.id });
     await addShortcut(tx, menu.id, { kind: "product", productId: water.id });
-    await deleteSection(tx, beer.id);
+    await editStructure(tx, menu.id, (rows) => {
+      const beerRow = draftSection(rows, beer.id);
+      rows.splice(rows.indexOf(beerRow), 1);
+    });
     return { menu: menu.id, tile: tile.id, home: home.homeSectionId };
   });
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);

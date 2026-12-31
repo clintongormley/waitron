@@ -1,3 +1,4 @@
+import { draftSection, editStructure } from "@waitron/menu/test/menu-structure-fixture.js";
 import { seedPhotoMetadata } from "@waitron/db/testing/seed.js";
 import { columnsFromOverrides, overridesFromRow } from "@waitron/menu";
 import { eq, sql } from "drizzle-orm";
@@ -29,7 +30,6 @@ import {
   readMenuStructure,
   sections,
   updateProduct,
-  updateSection,
 } from "@waitron/menu";
 import { seedPerson, seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -251,13 +251,24 @@ describe("a section's image", () => {
   });
 
   it("is checked by the section writes before the database is asked", async () => {
-    const created = await withTransaction(suite.db, (tx) =>
-      createSectionIn(tx, ids.sectionId, { internalName: "Bread", image: PRESENT }),
-    );
+    await seedVenueSettings(suite.db);
+    const { menuId, created } = await withTransaction(suite.db, async (tx) => {
+      const menu = await createMenu(tx, { name: "Bakery menu" });
+      const { rootSectionId } = await readMenuStructure(tx, menu.id);
+      const created = await createSectionIn(tx, rootSectionId, {
+        internalName: "Bread",
+        image: PRESENT,
+      });
+      return { menuId: menu.id, created };
+    });
     expect(created.image).toBe(PRESENT);
     await expect(
-      withTransaction(suite.db, (tx) => updateSection(tx, created.id, { image: ABSENT })),
-    ).rejects.toMatchObject({ code: "menu_section.invalid", params: { field: "image" } });
+      withTransaction(suite.db, (tx) =>
+        editStructure(tx, menuId, (rows) => {
+          draftSection(rows, created.id).image = ABSENT;
+        }),
+      ),
+    ).rejects.toMatchObject({ code: "menu_section.invalid", params: { field: "rows.0.image" } });
     await expect(
       withTransaction(suite.db, (tx) =>
         createSectionIn(tx, ids.sectionId, { internalName: "X", image: ABSENT }),
