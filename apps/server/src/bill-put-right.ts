@@ -23,6 +23,7 @@ import {
   isAppError,
   saleId as brandSaleId,
   stringToCents,
+  type SaleId,
 } from "@waitron/shared";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { productKey } from "./added-rows.js";
@@ -33,6 +34,7 @@ import {
   type ReopenedBillChange,
 } from "./bill-reopen-change.js";
 import { figuresOf } from "./bill-reopen-change-deductions.js";
+import { reversedLines } from "./cancel-credit.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { filedByDifference } from "./closed-money-counted-once.js";
 import { groupBy } from "./group-by.js";
@@ -125,8 +127,9 @@ function countsAgain(tx: Transaction, billId: string, { lines }: ReopenedBillCha
 
 /**
  * What the reopened bill `billId` says, less what every box has filed for its sale: one line a VAT
- * rate, naming no dish. Its advances take off no more than its dishes come to. `pricing` is null for
- * a bill holding no dish. Pricing writes what `priceForIssuance` writes.
+ * rate, naming no dish, and once nothing of the meal is left, the {@link endedAdvances}. Its advances
+ * take off no more than its dishes come to. `pricing` is null for a bill holding no dish. Pricing
+ * writes what `priceForIssuance` writes.
  */
 export async function differenceFromFiled(
   tx: Transaction,
@@ -153,8 +156,11 @@ export async function differenceFromFiled(
     })
     .reduce(restate, NOTHING);
   const meal = restate(invoice?.priced ?? NOTHING, reversed(deducted));
-  const says = restate(neverBelowZero(await withGiveBacks(tx, ownId, meal)), deducted);
+  const left = neverBelowZero(await withGiveBacks(tx, ownId, meal));
+  const says = restate(left, deducted);
   const change = restate(says, reversed(await standingFigures(tx, ownId)));
+  const correctsSaleId = await correctionTargetFor(tx, ownId);
+  const reversals = decimalToCents(left.total) === 0 ? await endedAdvances(tx, correctsSaleId) : [];
   const groups = change.vatBreakdown.flatMap(({ rate, base, tax }) => {
     const gross = decimalToCents(base) + decimalToCents(tax);
     if (gross === 0) return [];
@@ -162,37 +168,67 @@ export async function differenceFromFiled(
     const within = Math.min(Math.max(decimalToCents(base), Math.min(gross, 0)), Math.max(gross, 0));
     return [{ rate, gross, base: within }];
   });
-  const correctsSaleId = await correctionTargetFor(tx, ownId);
+  // Without them the correction would read as leaving dishes an advance still pays for.
+  const ended = reversals.filter((line) => groups.some(({ rate }) => sameRate(rate, line.vatRate)));
+  const amounts = groups.flatMap(({ rate, gross, base }) => {
+    const own = ended.filter((line) => sameRate(rate, line.vatRate));
+    const rest = own.reduce((cents, line) => cents - stringToCents(line.lineGross!), gross);
+    const net = own.reduce((cents, line) => cents - stringToCents(line.lineTotal), base);
+    return rest === 0 ? [] : [{ rate, gross: rest, base: net }];
+  });
   const nameIn = (locale: string) => receiptLabelsFor(locale).rectificationAmount;
+  const lines = amounts.map(({ rate, gross, base }) => ({
+    productId: null,
+    name: nameIn("en-GB"),
+    descriptions: Object.fromEntries(own!.invoiceLocales.map((locale) => [locale, nameIn(locale)])),
+    quantity: gross > 0 ? "1" : "-1",
+    unitPrice: centsToDecimal(Math.abs(gross)),
+    vatRate: rate,
+    lineTotal: centsToDecimal(base),
+    lineGross: centsToDecimal(gross),
+    correctsLineId: null,
+  }));
   return {
     invoice,
     difference: true,
     otherInvoice: (await invoiceReopenedFrom(tx, billId)) !== correctsSaleId,
     correctsSaleId,
     total: centsToDecimal(groups.reduce((sum, { gross }) => sum + gross, 0)),
-    lines: groups.map(({ rate, gross, base }, index) => ({
-      lineNo: index + 1,
-      productId: null,
-      name: nameIn("en-GB"),
-      descriptions: Object.fromEntries(
-        own!.invoiceLocales.map((locale) => [locale, nameIn(locale)]),
-      ),
-      quantity: gross > 0 ? "1" : "-1",
-      unitPrice: centsToDecimal(Math.abs(gross)),
-      vatRate: rate,
-      lineTotal: centsToDecimal(base),
-      lineGross: centsToDecimal(gross),
-      correctsLineId: null,
-    })),
+    lines: [...lines, ...ended].map((line, index) => ({ ...line, lineNo: index + 1 })),
     split: groups.map(({ rate, gross, base }) => ({
       rate,
       base: centsToDecimal(base),
       tax: centsToDecimal(gross - base),
     })),
-    identities: groups.map(() => ({ dishLineIds: [] })),
+    identities: [...lines, ...ended].map(() => ({ dishLineIds: [] })),
     changed: groups.length > 0,
     onlyMovedOff: false,
   };
+}
+
+const sameRate = (left: string, right: string) =>
+  decimalToBasisPoints(decimal(left)) === decimalToBasisPoints(decimal(right));
+
+/** The lines reversing what the invoice `saleId` still takes off for advances wholly given back. */
+async function endedAdvances(tx: Transaction, saleId: SaleId) {
+  const rows = await tx
+    .select()
+    .from(saleLines)
+    .where(
+      and(
+        isNotNull(saleLines.deductsSaleId),
+        sql`${saleLines.saleId} in (select ${saleId} union
+          select c.id from sales c where ${correctivesOf(sql`c`, sql`${saleId}`)})`,
+      ),
+    );
+  const taken = new Set(rows.map((row) => row.correctsLineId));
+  const ended = [];
+  for (const row of rows) {
+    if (row.correctsLineId !== null || taken.has(row.id)) continue;
+    const advance = await correctionTargetFor(tx, brandSaleId(row.deductsSaleId!));
+    if (decimalToCents((await standingFigures(tx, advance)).total) === 0) ended.push(row);
+  }
+  return reversedLines(ended);
 }
 
 /** `priced` less the money given back on the sale `ownId`, which stays given. What a give-back took

@@ -433,11 +433,11 @@ export async function readBillAdvances(
       },
       // A backed-out advance can still pay the invoice that took it off, even at zero credit.
       left:
-        advance.spentElsewhere || (keptThere && compareDecimal(gross, ZERO) === 0)
-          ? ZERO
-          : compareDecimal(gross, ZERO) === 0
-            ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
-            : gross,
+        compareDecimal(gross, ZERO) !== 0
+          ? gross
+          : advance.spentElsewhere || keptThere
+            ? ZERO
+            : centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack)),
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: (givenBack?.plain ?? 0) - returnedBack,
       ...(givenBack?.late && { lateRefund: givenBack.late }),

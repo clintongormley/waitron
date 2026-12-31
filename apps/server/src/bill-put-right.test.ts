@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { listOpenIncidents } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
+import { sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
+import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, strandedPending } from "./testing/bill-venue.js";
@@ -551,3 +553,16 @@ it.each([
     await standsFiled(box, billId, rates);
   },
 );
+
+it("calls the correction a cancellation when nothing of a meal with a returned deposit is left", async () => {
+  const { box, billId } = await switched({ deposit: "10.00", there: sideSold });
+  await steps(reopen, takeOff("Salad bowl"), takeOff("Wine"))(box, billId);
+  await steps(depositBack("10.00"), print)(box, billId);
+  expect(await money(box, billId)).toBe("settled 0.00, -20.00 owed, 20.00 over");
+  expect(filedHere(box)).toEqual([-1000, -2600]);
+  const [, own] = await inTx(box.venue, (tx) =>
+    tx.select({ id: sales.id }).from(sales).where(eq(sales.nodeId, box.venue.cfg.nodeId)),
+  );
+  expect(await inTx(box.venue, (tx) => cancelsWhatItCorrects(tx, own!.id))).toBe(true);
+  await standsFiled(box, billId, {});
+});
