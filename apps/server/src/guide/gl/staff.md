@@ -69,7 +69,7 @@ Tamén confirmas a túa identidade antes de cambiar as copias de seguridade ou a
 
 Usa o contrasinal ou a clave de acceso e, se a túa conta o require, un código da aplicación de autenticación ou de recuperación. A confirmación vale para estas accións neste navegador durante 15 minutos ou ata que remate a sesión se remata antes. Iniciar sesión no panel co contrasinal ou coa clave de acceso tamén vale durante 15 minutos. Con Google non vale, nin tampouco cunha clave de acceso se a túa conta usa unha aplicación de autenticación. Ao cambiar os teus propios datos de inicio de sesión e ao crear unha chave mestra nova séguese pedindo a confirmación aínda que acabes de iniciar sesión. Escolle **Cancela** para deixar a acción sen facer. Se o disco está cheo, abre **Estado do servidor** e usa **Libera** para facer sitio antes de confirmar. Consulta [Libera espazo no servidor](box-status.md#free-space).
 
-## Contratos {#contracts}
+## Contratos e perfís de regras {#contracts}
 
 En **Usuarios**, abre o menú a carón do nome e escolle **Abre o contrato…** para indicar a data de inicio e as horas semanais.
 
@@ -77,7 +77,11 @@ Tamén podes abrir un contrato desde **Cadro de quendas**. Escolle **Persoa**, a
 
 Se varias persoas seguen as mesmas regras, crea un perfil en **Contratos → Perfís de regras**. Escólleo en cada contrato. Por exemplo, se unha persoa precisa máis descanso entre xornadas, usa **Regras propias** no seu contrato. Retira esa regra para volver aplicar o descanso do perfil.
 
-Se alguén xa traballaba aquí cando empezaches a usar Waitron, abre **Antes de Waitron** no seu contrato. Escolle desde que día queres contar as horas. Indica as horas traballadas e as vacacións gozadas ese ano antes desa data, e as horas por librar a esa data. No perfil de regras, activa **Os festivos descontan días de vacacións** se queres que os festivos que caen nas vacacións conten como días de vacacións. Podes cambialo para unha persoa en **Regras propias**.
+Compara os valores iniciais do perfil co teu convenio. Se alguén pasa de 30 a 40 horas semanais o 1 de marzo, cambia as horas e garda os cambios. En **Aplícase desde**, escolle o 1 de marzo. Febreiro conserva as horas anteriores.
+
+Se alguén xa traballaba aquí cando empezaches a usar Waitron, abre **Antes de Waitron** no seu contrato. Escolle desde que día queres contar as horas. Se ves os campos de horas traballadas e vacacións gozadas, conta só as horas e os días desde o inicio dese ano ata o día anterior á data escollida. Se nesa data lle debías tempo libre, indica as horas e os minutos e, en **Para librar ata o**, o último día en que pode librar.
+
+No perfil de regras, activa **Os festivos descontan días de vacacións** se queres que os festivos que caen nas vacacións conten como días de vacacións. Podes cambialo para unha persoa en **Regras propias**.
 
 En **Descansos e días libres**, escolle **2 días seguidos** se non abondan dous días libres separados. Se pos 6 en **Máximo de días seguidos**, o cadro de quendas avísate do sétimo día, aínda que caia na semana seguinte.
 
@@ -242,7 +246,9 @@ Para usar a túa conta, escolle **Outra persoa…** na pantalla de inicio de ses
 
 Abre **Equipo** → **Cadro de quendas** ou busca **Plan de persoal**. En **Semana** asignas as persoas e publicas o cadro de quendas. Usa **Amosa** para escoller **Todo o persoal** ou unha área. En **Mes** verás cantas persoas precisa cada área. Enriba de cada semana con quendas, comproba se o cadro figura como **Publicado** ou **Borrador**. Selecciona unha data para ver os roles e as horas e escolle **Cadro de quendas desta semana** para abrir esa semana. **Hoxe** lévate á semana ou ao mes actual.
 
-Selecciona o número de avisos para ver que debes revisar de cada persoa. A quenda amosa a duración do descanso en gris. Se o descanso non conta como traballo, unha quenda de 8 h 15 min con 15 min de descanso suma 8 h á semana.
+Selecciona o [número de avisos](staff.md#rota-warnings) para ver que debes revisar de cada persoa.
+
+A quenda amosa a duración do descanso en gris. Se o descanso non conta como traballo, unha quenda de 8 h 15 min con 15 min de descanso suma 8 h á semana.
 
 En **Persoal necesario**, abre un bloque e engade unha nota a **Montaxe** ou **Limpeza**, por exemplo «Recoller a terraza». Ambas forman parte da quenda. Unha duración con ↳ segue o horario de servizo. Podes escoller outra. Cando asignas a alguén, a quenda garda unha copia propia. Para cambiala, edita esa quenda. Cando a publiques, a persoa verá cada nota co seu horario nas súas quendas.
 
@@ -296,6 +302,14 @@ Para rexeitar unha solicitude, escolle **Rexeita…**, comproba os datos e escol
 En **Aprobacións**, comproba que quendas terás que cubrir antes de aprobar unha ausencia. Se pide vacacións, comproba cantos días lle quedarían se as aprobases. Ao aprobala, quítanse as quendas futuras do borrador e do cadro publicado. As que xa comezaron mantéñense. Non podes aprobar un cambio que lle asigne a alguén unha quenda que comece nun día de ausencia aprobado.
 
 Ao aprobar unha ausencia, tamén se retiran os cambios abertos das quendas que se quitan. Se alguén xa aceptou un, decide primeiro sobre ese cambio.
+
+## Que significa un aviso no cadro de quendas {#rota-warnings}
+
+Selecciona o número de avisos para ver que debes revisar de cada persoa. Se o aviso é sobre as horas ou o descanso, fíxate de onde vén o límite. Verás o contrato da persoa, o nome do seu perfil de regras ou **Regra personalizada**.
+
+Se alguén remata o domingo ás 23:00 e comeza o luns ás 09:00, descansa 10 horas. Se o seu perfil esixe 12, revisa as dúas semanas antes de mover unha quenda.
+
+Ao publicar, revisa toda a semana aínda que só vexas unha área. Para manter as quendas como están malia o aviso, escolle **Publica de todos os xeitos**.
 
 ## Horas e descansos {#hours}
 
@@ -360,15 +374,29 @@ Para comparar unha quenda co cadro de quendas, conta desde a primeira entrada at
 
 Para comprobar o estado de cada día nunha exportación, busca **Aprobación da xornada** no PDF ou as filas **day-approvals** en Excel. O total inclúe as horas rexistradas aínda que estean pendentes de aprobación ou haxa un desacordo aberto.
 
-## Pecha as horas do mes {#monthly-hours-close}
+## Horas pendentes {#hours-owed}
 
 Para comparar as horas de cada persoa co seu contrato, abre **Horas** e escolle **Totais** se ves as dúas lapelas. No mes actual, a diferenza inclúe as quendas pendentes do cadro de quendas publicado. Se só publicaches a primeira semana, pode parecer que faltan moitas horas.
 
-Para enviar o mes á asesoría, escolle **Descarga para nóminas (XLSX)** en **Totais**. Ata que peche o mes, o botón di **ata hoxe**.
+En España, pensa nun novembro con dous festivos e sen ausencias. Para unha xornada de 40 horas semanais, conta 40 ÷ 7 horas por día natural e resta 40 ÷ 6 horas por festivo. O cálculo é 30 × 40 ÷ 7 − 2 × 40 ÷ 6, é dicir, 158 h 6 min.
 
-Escolle unha persoa en **Totais** para ver que lle debes. Con **Engade á nómina…** inclúes as horas na nómina do mes máis antigo que segue aberto. Se o contrato rematou, tamén podes engadir os días de vacacións pendentes. Podes usar **Quita** ata que peche ese mes. Con **Deixa para librar** a persoa conserva as horas para librar.
+Para que alguén libre, asígnalle menos horas. Non tes que marcar nada. Se o mes vai reducir as horas pendentes de librar, verás cantas quedarán cando publiques o cadro de quendas ata a fin do mes.
+
+Se ao peche faltan horas, descóntanse primeiro das horas pendentes de librar máis antigas. Se lle debes 4 horas e traballa 6 menos das acordadas, quédanlle 2 por recuperar. As horas de máis serven primeiro para recuperalas. Abre o saldo para consultar a data límite. Con 12 meses de prazo, ten ata finais do vindeiro novembro para recuperar as de novembro. As que queden caducan daquela ou cando remata o contrato. Waitron non desconta nada do soldo.
+
+As vacacións pendentes pasan ao ano seguinte. En España só podes engadilas á nómina cando remata o contrato.
+
+**Pagar ou librar?** Escolle unha persoa en **Totais** para ver que lle debes. Con **Engade á nómina…** inclúes as horas na nómina do mes máis antigo que segue aberto. Se o contrato rematou, tamén podes engadir os días de vacacións pendentes. Podes usar **Quita** ata que peche ese mes. Con **Deixa para librar** a persoa conserva as horas para librar.
 
 Se o saldo é incorrecto, escolle **Corrixe…**, escribe o novo total e indica o motivo. Para pasar de 9 horas a 12, escribe 12. Se o contrato segue en vigor, indica ata cando se poden librar as 3 horas de máis. Para as vacacións, escribe os días pendentes de cada ano que queiras corrixir. A persoa ve o motivo en **As miñas horas**.
+
+## Descarga para nóminas {#payroll-download}
+
+Para enviar o mes á asesoría, escolle **Descarga para nóminas (XLSX)** en **Totais**. Ata que peche o mes, o botón di **Descarga para nóminas, ata hoxe (XLSX)**.
+
+Mentres o mes siga aberto, as cifras poden cambiar. O ficheiro inclúe as horas traballadas, as de contrato, as diferenzas, as horas nocturnas e en festivos, as horas de máis e os días de vacacións en nómina e os saldos. Inclúe as propinas se podes ver e exportar os informes. As horas van en decimais. Por exemplo, 12 h 20 min son 12,33. O ficheiro non inclúe soldos. Waitron non paga a ninguén.
+
+## Pecha as horas do mes {#monthly-hours-close}
 
 En **Días**, usa as frechas a carón do mes para cambiar de mes e **Hoxe** para volver ao actual. Comproba a data de peche e revisa as horas pendentes do mes seleccionado. Se unha quenda abrangue dous días, búscaa no mes no que comezou.
 
@@ -387,3 +415,5 @@ Se tes o permiso **Xestiona as copias de seguridade, as actualizacións e os cer
 Se corrixes horas despois do peche, escolle a persoa para ver o total ao pechar e canto se engadiu ou se restou desde entón.
 
 Para actualizar cifras que xa enviaches dun mes anterior, exporta enteiro o primeiro mes que peche tras o cambio. Busca **Axustes de meses anteriores** no PDF ou as filas **adjustments** en Excel. Os minutos positivos aumentan o total anterior e os negativos redúceno.
+
+Despois do peche, consulta a [descarga para nóminas](staff.md#payroll-download) do mes seguinte para ver os cambios nas horas de máis de meses anteriores. Podes seguir corrixindo as [horas pendentes](staff.md#hours-owed).
