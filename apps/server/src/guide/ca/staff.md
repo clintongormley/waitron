@@ -398,7 +398,9 @@ També torna a l’inici de sessió al cap de 30 segons sense cap toc ni cap tec
 
 Obre **Equip** → **Quadrant**, o cerca **Personal**. A **Setmana** és on assignes les persones i publiques el quadrant. Fes servir **Mostra** per triar **Tothom** o una àrea. **Mes** mostra quantes persones necessita cada àrea. A sobre de cada setmana amb quadrant, comprova si hi diu **Publicat** o **Esborrany**. Selecciona una data per veure’n els rols i les hores, i tria **Quadrant d’aquesta setmana** per obrir aquella setmana. **Avui** et torna a la setmana o al mes actual.
 
-[Què vol dir un avís al quadrant](staff.md#rota-warnings). El torn mostra la durada del descans en gris. Si el descans no compta com a feina, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
+Selecciona el [nombre d’avisos](staff.md#rota-warnings) per veure què has de revisar de cada persona.
+
+El torn mostra la durada del descans en gris. Si el descans no compta com a feina, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
 
 A **Necessitats de personal**, obre un bloc i afegeix una nota a **Muntatge** o **Neteja**, per exemple «Recollir la terrassa». Tots dos formen part del torn. Una durada amb ↳ segueix l’horari de servei. Pots triar-ne una altra. Quan hi assignes algú, el torn en desa una còpia pròpia. Per canviar-la, edita el torn. Quan el publiques, la persona veu cada nota amb l’horari corresponent als seus torns.
 
@@ -462,7 +464,7 @@ En aprovar una absència, també es retiren els canvis oberts dels torns que es 
 
 ## Què vol dir un avís al quadrant {#rota-warnings}
 
-Selecciona el nombre d’avisos per veure què has de revisar de cada persona. Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi veuràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
+Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi veuràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
 
 Si algú acaba diumenge a les 23:00 i comença dilluns a les 09:00, descansa 10 hores. Si el seu perfil n’exigeix 12, revisa totes dues setmanes abans de moure un torn.
 
@@ -575,7 +577,7 @@ pendents.
 
 Per comparar les hores de cada persona amb el seu contracte, obre **Hores** i tria **Totals** si veus les dues pestanyes. El mes actual, la diferència inclou els torns pendents del quadrant publicat. Si només has publicat la primera setmana, pot semblar que falten moltes hores.
 
-A Espanya, per a una jornada de 40 hores setmanals, compta 40 ÷ 7 hores per cada dia natural del contracte. Exclou els dies d’absència aprovada. Per cada festiu fora d’aquestes absències, resta 40 ÷ 6 hores. Al novembre, amb dos festius i sense absències, 30 × 40 ÷ 7 − 2 × 40 ÷ 6 dona 158 h 6 min.
+A Espanya, pensa en un novembre amb dos festius i sense absències. Per a una jornada de 40 hores setmanals, compta 40 ÷ 7 hores per dia natural i resta 40 ÷ 6 hores per festiu. El càlcul és 30 × 40 ÷ 7 − 2 × 40 ÷ 6, és a dir, 158 h 6 min.
 
 Perquè algú faci festa, assigna-li menys hores. No cal marcar res. Si el mes reduirà les hores de festa pendents, veuràs quantes en quedaran quan publiquis el quadrant fins a final de mes.
 
@@ -591,11 +593,9 @@ Si el saldo és incorrecte, tria **Corregeix…**, escriu el nou total i indica 
 
 Per enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanqui el mes, el botó diu **fins avui**.
 
-Mentre el mes sigui obert, les xifres poden canviar. El fitxer inclou les hores treballades, les de contracte, les diferències, les hores nocturnes i en festius, les hores de més i els dies de vacances en nòmina, i els saldos. Les hores s’expressen en decimals. Per exemple, 12 h 20 min són 12,33. El fitxer no inclou sous. Waitron no paga a ningú.
+Mentre el mes sigui obert, les xifres poden canviar. El fitxer inclou les hores treballades, les de contracte, les diferències, les hores nocturnes i en festius, les hores de més i els dies de vacances en nòmina, i els saldos. Les hores s’expressen en decimals. Per exemple, 12 h 20 min són 12,33. El fitxer no inclou sous. Waitron no paga a ningú. Inclou les propines si pots veure i exportar els informes.
 
 ## Tanca les hores del mes {#monthly-hours-close}
-
-Després del tancament, consulta la [descàrrega per a nòmines](staff.md#payroll-download) del mes següent per veure els canvis en les hores de més de mesos anteriors. Pots continuar corregint les [hores pendents](staff.md#hours-owed).
 
 A **Dies**, fes servir les fletxes al costat del mes per canviar de mes, i
 **Avui** per tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn
@@ -623,3 +623,5 @@ Per actualitzar les xifres que ja has enviat d’un mes anterior, exporta el pri
 que tanqui després del canvi. Busca **Ajustos de mesos anteriors** al PDF o
 les files **adjustments** a l’Excel. Els minuts positius augmenten el total anterior. Els minuts
 negatius el redueixen.
+
+Després del tancament, consulta la [descàrrega per a nòmines](staff.md#payroll-download) del mes següent per veure els canvis en les hores de més de mesos anteriors. Pots continuar corregint les [hores pendents](staff.md#hours-owed).

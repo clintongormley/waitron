@@ -246,7 +246,9 @@ Para usar a túa conta, escolle **Outra persoa…** na pantalla de inicio de ses
 
 Abre **Equipo** → **Cadro de quendas** ou busca **Plan de persoal**. En **Semana** asignas as persoas e publicas o cadro de quendas. Usa **Amosa** para escoller **Todo o persoal** ou unha área. En **Mes** verás cantas persoas precisa cada área. Enriba de cada semana con quendas, comproba se o cadro figura como **Publicado** ou **Borrador**. Selecciona unha data para ver os roles e as horas e escolle **Cadro de quendas desta semana** para abrir esa semana. **Hoxe** lévate á semana ou ao mes actual.
 
-[Que significa un aviso no cadro de quendas](staff.md#rota-warnings). A quenda amosa a duración do descanso en gris. Se o descanso non conta como traballo, unha quenda de 8 h 15 min con 15 min de descanso suma 8 h á semana.
+Selecciona o [número de avisos](staff.md#rota-warnings) para ver que debes revisar de cada persoa.
+
+A quenda amosa a duración do descanso en gris. Se o descanso non conta como traballo, unha quenda de 8 h 15 min con 15 min de descanso suma 8 h á semana.
 
 En **Persoal necesario**, abre un bloque e engade unha nota a **Montaxe** ou **Limpeza**, por exemplo «Recoller a terraza». Ambas forman parte da quenda. Unha duración con ↳ segue o horario de servizo. Podes escoller outra. Cando asignas a alguén, a quenda garda unha copia propia. Para cambiala, edita esa quenda. Cando a publiques, a persoa verá cada nota co seu horario nas súas quendas.
 
@@ -303,7 +305,7 @@ Ao aprobar unha ausencia, tamén se retiran os cambios abertos das quendas que s
 
 ## Que significa un aviso no cadro de quendas {#rota-warnings}
 
-Selecciona o número de avisos para ver que debes revisar de cada persoa. Se o aviso é sobre as horas ou o descanso, fíxate de onde vén o límite. Verás o contrato da persoa, o nome do seu perfil de regras ou **Regra personalizada**.
+Se o aviso é sobre as horas ou o descanso, fíxate de onde vén o límite. Verás o contrato da persoa, o nome do seu perfil de regras ou **Regra personalizada**.
 
 Se alguén remata o domingo ás 23:00 e comeza o luns ás 09:00, descansa 10 horas. Se o seu perfil esixe 12, revisa as dúas semanas antes de mover unha quenda.
 
@@ -376,7 +378,7 @@ Para comprobar o estado de cada día nunha exportación, busca **Aprobación da 
 
 Para comparar as horas de cada persoa co seu contrato, abre **Horas** e escolle **Totais** se ves as dúas lapelas. No mes actual, a diferenza inclúe as quendas pendentes do cadro de quendas publicado. Se só publicaches a primeira semana, pode parecer que faltan moitas horas.
 
-En España, para unha xornada de 40 horas semanais, conta 40 ÷ 7 horas por cada día natural do contrato. Exclúe os días de ausencia aprobada. Por cada festivo fóra desas ausencias, resta 40 ÷ 6 horas. En novembro, con dous festivos e sen ausencias, 30 × 40 ÷ 7 − 2 × 40 ÷ 6 dá 158 h 6 min.
+En España, pensa nun novembro con dous festivos e sen ausencias. Para unha xornada de 40 horas semanais, conta 40 ÷ 7 horas por día natural e resta 40 ÷ 6 horas por festivo. O cálculo é 30 × 40 ÷ 7 − 2 × 40 ÷ 6, é dicir, 158 h 6 min.
 
 Para que alguén libre, asígnalle menos horas. Non tes que marcar nada. Se o mes vai reducir as horas pendentes de librar, verás cantas quedarán cando publiques o cadro de quendas ata a fin do mes.
 
@@ -392,11 +394,9 @@ Se o saldo é incorrecto, escolle **Corrixe…**, escribe o novo total e indica 
 
 Para enviar o mes á asesoría, escolle **Descarga para nóminas (XLSX)** en **Totais**. Ata que peche o mes, o botón di **ata hoxe**.
 
-Mentres o mes siga aberto, as cifras poden cambiar. O ficheiro inclúe as horas traballadas, as de contrato, as diferenzas, as horas nocturnas e en festivos, as horas de máis e os días de vacacións en nómina e os saldos. As horas van en decimais. Por exemplo, 12 h 20 min son 12,33. O ficheiro non inclúe soldos. Waitron non paga a ninguén.
+Mentres o mes siga aberto, as cifras poden cambiar. O ficheiro inclúe as horas traballadas, as de contrato, as diferenzas, as horas nocturnas e en festivos, as horas de máis e os días de vacacións en nómina e os saldos. As horas van en decimais. Por exemplo, 12 h 20 min son 12,33. O ficheiro non inclúe soldos. Waitron non paga a ninguén. Inclúe as propinas se podes ver e exportar os informes.
 
 ## Pecha as horas do mes {#monthly-hours-close}
-
-Despois do peche, consulta a [descarga para nóminas](staff.md#payroll-download) do mes seguinte para ver os cambios nas horas de máis de meses anteriores. Podes seguir corrixindo as [horas pendentes](staff.md#hours-owed).
 
 En **Días**, usa as frechas a carón do mes para cambiar de mes e **Hoxe** para volver ao actual. Comproba a data de peche e revisa as horas pendentes do mes seleccionado. Se unha quenda abrangue dous días, búscaa no mes no que comezou.
 
@@ -415,3 +415,5 @@ Se tes o permiso **Xestiona as copias de seguridade, as actualizacións e os cer
 Se corrixes horas despois do peche, escolle a persoa para ver o total ao pechar e canto se engadiu ou se restou desde entón.
 
 Para actualizar cifras que xa enviaches dun mes anterior, exporta enteiro o primeiro mes que peche tras o cambio. Busca **Axustes de meses anteriores** no PDF ou as filas **adjustments** en Excel. Os minutos positivos aumentan o total anterior e os negativos redúceno.
+
+Despois do peche, consulta a [descarga para nóminas](staff.md#payroll-download) do mes seguinte para ver os cambios nas horas de máis de meses anteriores. Podes seguir corrixindo as [horas pendentes](staff.md#hours-owed).

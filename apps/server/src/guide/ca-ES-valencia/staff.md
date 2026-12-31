@@ -398,7 +398,9 @@ També torna a l’inici de sessió al cap de 30 segons sense cap toc ni cap tec
 
 Obri **Equip** → **Quadrant**, o busca **Personal**. A **Setmana** és on assignes les persones i publiques el quadrant. Usa **Mostra** per a triar **Tothom** o una àrea. **Mes** mostra quantes persones necessita cada àrea. Damunt de cada setmana amb quadrant, comprova si hi diu **Publicat** o **Esborrany**. Selecciona una data per a vore’n els rols i les hores, i tria **Quadrant d’esta setmana** per a obrir aquella setmana. **Hui** et torna a la setmana o al mes actual.
 
-[Què vol dir un avís al quadrant](staff.md#rota-warnings). El torn mostra la duració del descans en gris. Si el descans no compta com a treball, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
+Selecciona el [nombre d’avisos](staff.md#rota-warnings) per a vore què has de revisar de cada persona.
+
+El torn mostra la duració del descans en gris. Si el descans no compta com a treball, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
 
 En **Necessitats de personal**, obri un bloc i afig una nota a **Muntatge** o **Neteja**, per exemple «Recollir la terrassa». Els dos formen part del torn. Una duració amb ↳ seguix l’horari de servici. Pots triar-ne una altra. Quan hi assignes algú, el torn en guarda una còpia pròpia. Per a canviar-la, edita el torn. Quan el publiques, la persona veu cada nota amb l’horari corresponent en els seus torns.
 
@@ -462,7 +464,7 @@ En aprovar una absència, també es retiren els canvis oberts dels torns que es 
 
 ## Què vol dir un avís al quadrant {#rota-warnings}
 
-Selecciona el nombre d’avisos per a vore què has de revisar de cada persona. Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi voràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
+Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi voràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
 
 Si algú acaba diumenge a les 23:00 i comença dilluns a les 09:00, descansa 10 hores. Si el seu perfil n’exigix 12, revisa les dos setmanes abans de moure un torn.
 
@@ -575,11 +577,11 @@ pendents.
 
 Per a comparar les hores de cada persona amb el seu contracte, obri **Hores** i tria **Totals** si veus les dos pestanyes. En el mes actual, la diferència inclou els torns pendents del quadrant publicat. Si només has publicat la primera setmana, pot semblar que falten moltes hores.
 
-A Espanya, per a una jornada de 40 hores setmanals, compta 40 ÷ 7 hores per cada dia natural del contracte. Exclou els dies d’absència aprovada. Per cada festiu fora d’estes absències, resta 40 ÷ 6 hores. Al novembre, amb dos festius i sense absències, 30 × 40 ÷ 7 − 2 × 40 ÷ 6 dona 158 h 6 min.
+A Espanya, pensa en un novembre amb dos festius i sense absències. Per a una jornada de 40 hores setmanals, compta 40 ÷ 7 hores per dia natural i resta 40 ÷ 6 hores per festiu. El càlcul és 30 × 40 ÷ 7 − 2 × 40 ÷ 6, és a dir, 158 h 6 min.
 
 Perquè algú faça festa, assigna-li menys hores. No cal marcar res. Si el mes reduirà les hores de festa pendents, voràs quantes en quedaran quan publiques el quadrant fins a final de mes.
 
-Si en tancar falten hores, es descompten primer de les hores de festa pendents més antigues. Si li deus 4 hores i en treballa 6 menys de les acordades, li’n queden 2 per recuperar. Les hores de més serveixen primer per recuperar-les. Obri el saldo per a consultar la data límit. Amb 12 mesos de termini, té fins a finals del pròxim novembre per recuperar les de novembre. Les que queden caduquen aleshores o quan acaba el contracte. Waitron no descompta res del sou.
+Si en tancar falten hores, es descompten primer de les hores de festa pendents més antigues. Si li deus 4 hores i en treballa 6 menys de les acordades, li’n queden 2 per a recuperar. Les hores de més servixen primer per a recuperar-les. Obri el saldo per a consultar la data límit. Amb 12 mesos de termini, té fins a finals del pròxim novembre per a recuperar les de novembre. Les que queden caduquen aleshores o quan acaba el contracte. Waitron no descompta res del sou.
 
 Les vacances pendents passen a l’any següent. A Espanya només les pots afegir a la nòmina quan acaba el contracte.
 
@@ -591,11 +593,9 @@ Si el saldo és incorrecte, tria **Corregix…**, escriu el nou total i indica e
 
 Per a enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanque el mes, el botó diu **fins avui**.
 
-Mentre el mes estiga obert, les xifres poden canviar. El fitxer inclou les hores treballades, les de contracte, les diferències, les hores nocturnes i en festius, les hores de més i els dies de vacances en nòmina, i els saldos. Les hores s’expressen en decimals. Per exemple, 12 h 20 min són 12,33. El fitxer no inclou sous. Waitron no paga a ningú.
+Mentre el mes estiga obert, les xifres poden canviar. El fitxer inclou les hores treballades, les de contracte, les diferències, les hores nocturnes i en festius, les hores de més i els dies de vacances en nòmina, i els saldos. Les hores s’expressen en decimals. Per exemple, 12 h 20 min són 12,33. El fitxer no inclou sous. Waitron no paga a ningú. Inclou les propines si pots veure i exportar els informes.
 
 ## Tanca les hores del mes {#monthly-hours-close}
-
-Després del tancament, consulta la [descàrrega per a nòmines](staff.md#payroll-download) del mes següent per a vore els canvis en les hores de més de mesos anteriors. Pots continuar corregint les [hores pendents](staff.md#hours-owed).
 
 En **Dies**, usa les fletxes al costat del mes per a canviar de mes, i
 **Hui** per a tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn
@@ -623,3 +623,5 @@ Per a actualitzar les xifres que ja has enviat d’un mes anterior, exporta el p
 que tanque després del canvi. Busca **Ajustos de mesos anteriors** al PDF o
 les files **adjustments** a l’Excel. Els minuts positius augmenten el total anterior. Els minuts
 negatius el reduïxen.
+
+Després del tancament, consulta la [descàrrega per a nòmines](staff.md#payroll-download) del mes següent per a vore els canvis en les hores de més de mesos anteriors. Pots continuar corregint les [hores pendents](staff.md#hours-owed).

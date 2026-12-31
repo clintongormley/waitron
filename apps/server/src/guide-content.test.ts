@@ -406,7 +406,13 @@ it.each(GUIDE_LANGUAGES)("links staff to warnings, balances and payroll in %s", 
   }
   const locale = lang === "ca" || lang === "gl" ? `${lang}-ES` : lang;
   const balance = html.split('id="hours-owed"')[1]!.split('id="payroll-download"')[0]!;
-  for (const key of ["hours.pay_choice", "hours.pay_add"] as const) {
+  for (const key of [
+    "hours.pay_choice",
+    "hours.pay_add",
+    "hours.keep_time",
+    "hours.pay_remove",
+    "hours.correct",
+  ] as const) {
     expect(balance).toContain(`<strong>${hoursText(locale, key)}</strong>`);
   }
 });

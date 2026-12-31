@@ -120,7 +120,7 @@ También puedes abrir un contrato desde **Turnos**. Elige **Persona**, abre el m
 
 Si varias personas siguen las mismas reglas, crea un perfil en **Contratos → Perfiles de reglas**. Elígelo en cada contrato. Por ejemplo, si una persona necesita más descanso entre jornadas, usa **Reglas propias** en su contrato. Quita esa regla para volver a usar el descanso del perfil.
 
-Compara los valores iniciales del perfil con tu convenio. Si alguien pasa de 30 a 40 horas semanales el 1 de marzo, cambia las horas y guarda. En **Se aplica desde**, elige el 1 de marzo. Febrero conserva el horario anterior.
+Compara los valores iniciales del perfil con tu convenio. Si alguien pasa de 30 a 40 horas semanales el 1 de marzo, cambia las horas y guarda. En **Se aplica desde**, elige el 1 de marzo. Febrero conserva las horas anteriores.
 
 Si alguien ya trabajaba aquí cuando empezaste a usar Waitron, abre **Antes de Waitron** en su contrato. Elige desde qué día quieres contar las horas. Si ves los campos de horas trabajadas y vacaciones tomadas, cuenta solo las horas y los días desde el inicio de ese año hasta el día anterior a la fecha elegida. Si en esa fecha le debías tiempo libre, indica las horas y los minutos y, en **Para librar hasta el**, el último día en que puede librar.
 
@@ -410,7 +410,9 @@ La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la panta
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige un área o míralas todas. En **Mes** ves cuántas personas necesita cada área. Encima de cada semana con turnos, comprueba si pone **Publicado** o **Borrador**. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
 
-[Qué significa un aviso en Turnos](staff.md#rota-warnings). El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
+Selecciona el [número de avisos](staff.md#rota-warnings) para ver qué debes revisar de cada persona.
+
+El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
 
 En **Personal necesario**, abre un bloque y añade una nota a **Montaje** o **Limpieza**, por ejemplo «Recoger la terraza». Ambos forman parte del turno. Una duración con ↳ sigue el horario de servicio. Puedes elegir otra. Cuando asignas a alguien, el turno guarda su propia copia. Para cambiarla, edita ese turno. Al publicarlo, la persona ve cada nota con su horario en sus turnos.
 
@@ -476,7 +478,7 @@ Al aprobar una ausencia, también se retiran los cambios abiertos de los turnos 
 
 ## Qué significa un aviso en Turnos {#rota-warnings}
 
-Selecciona el número de avisos para ver qué debes revisar de cada persona. Si el aviso se refiere a las horas o al descanso, fíjate en el origen del límite. Verás el contrato de la persona, el nombre de su perfil de reglas o **Regla personalizada**.
+Si el aviso se refiere a las horas o al descanso, fíjate en el origen del límite. Verás el contrato de la persona, el nombre de su perfil de reglas o **Regla personalizada**.
 
 Si alguien termina el domingo a las 23:00 y empieza el lunes a las 09:00, descansa 10 horas. Si su perfil exige 12, revisa las dos semanas antes de mover un turno.
 
@@ -595,7 +597,7 @@ aprobación o el desacuerdo estén pendientes.
 
 Para comparar las horas de cada persona con su contrato, abre **Horas** y elige **Totales** si ves las dos pestañas. En el mes actual, la diferencia incluye los turnos pendientes del cuadrante publicado. Si solo has publicado la primera semana, puede parecer que faltan muchas horas.
 
-En España, para una jornada de 40 horas semanales, cuenta 40 ÷ 7 horas por cada día natural del contrato. Excluye los días de ausencia aprobada. Por cada festivo fuera de esas ausencias, resta 40 ÷ 6 horas. En noviembre, con dos festivos y sin ausencias, 30 × 40 ÷ 7 − 2 × 40 ÷ 6 da 158 h 6 min.
+En España, piensa en un noviembre con dos festivos y sin ausencias. Para una jornada de 40 horas semanales, cuenta 40 ÷ 7 horas por día natural y resta 40 ÷ 6 horas por festivo. El cálculo es 30 × 40 ÷ 7 − 2 × 40 ÷ 6, es decir, 158 h 6 min.
 
 Para que alguien libre, asígnale menos horas. No tienes que marcar nada. Si el mes va a reducir las horas pendientes de librar, verás cuántas quedarán cuando publiques el cuadrante hasta fin de mes.
 
@@ -611,11 +613,9 @@ Si el saldo es incorrecto, elige **Corregir…**, escribe el nuevo total e indic
 
 Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en **Totales**. Hasta que se cierre el mes, el botón dice **hasta hoy**.
 
-Mientras el mes siga abierto, las cifras pueden cambiar. El archivo incluye las horas trabajadas, las de contrato, las diferencias, las horas nocturnas y en festivos, las horas de más y los días de vacaciones en nómina, y los saldos. Las horas van en decimales. Por ejemplo, 12 h 20 min son 12,33. El archivo no incluye sueldos. Waitron no paga a nadie.
+Mientras el mes siga abierto, las cifras pueden cambiar. El archivo incluye las horas trabajadas, las de contrato, las diferencias, las horas nocturnas y en festivos, las horas de más y los días de vacaciones en nómina, y los saldos. Las horas van en decimales. Por ejemplo, 12 h 20 min son 12,33. El archivo no incluye sueldos. Waitron no paga a nadie. Incluye las propinas si puedes ver y exportar los informes.
 
 ## Cerrar las horas del mes {#monthly-hours-close}
-
-Tras el cierre, consulta la [descarga para nóminas](staff.md#payroll-download) del mes siguiente para ver cambios en las horas de más de meses anteriores. Puedes seguir corrigiendo las [horas pendientes](staff.md#hours-owed).
 
 En **Días**, usa las flechas junto al mes para cambiar de mes y **Hoy** para volver al actual.
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno
@@ -643,3 +643,5 @@ Para actualizar las cifras que ya enviaste de un mes anterior, exporta el primer
 completo que se cierre después del cambio. Busca **Ajustes de meses anteriores** en el PDF
 o las filas **adjustments** en Excel. Los minutos positivos aumentan el total anterior.
 Los minutos negativos lo reducen.
+
+Tras el cierre, consulta la [descarga para nóminas](staff.md#payroll-download) del mes siguiente para ver cambios en las horas de más de meses anteriores. Puedes seguir corrigiendo las [horas pendientes](staff.md#hours-owed).

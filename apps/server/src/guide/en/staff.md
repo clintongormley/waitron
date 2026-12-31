@@ -389,7 +389,9 @@ It also returns to sign-in after 30 seconds without a touch or key press.
 
 Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. Use **Show** to choose **Everyone** or an area. **Month** shows how many people each area needs. Above each week with a rota, check whether it is **Published** or **Draft**. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
 
-[What a rota warning means](staff.md#rota-warnings). A shift shows the length of its break in grey. If the break doesn’t count as work, an 8 h 15 min shift with a 15 min break adds 8 h to the week.
+Select the [warning count](staff.md#rota-warnings) to see what needs attention for each person.
+
+A shift shows the length of its break in grey. If the break doesn’t count as work, an 8 h 15 min shift with a 15 min break adds 8 h to the week.
 
 In **Staffing needs**, open a block and add a note to **Setup time** or **Cleanup time**, such as “Bring the terrace in”. Both are part of the shift. A length marked ↳ follows the service hours. Choose a different length to override it. When you assign someone, the shift keeps its own copy. Edit that shift to change it. Once you publish, the person sees each note with its times on their schedule.
 
@@ -453,7 +455,7 @@ Approving time off also withdraws open swaps for the shifts it removes. If a col
 
 ## What a rota warning means {#rota-warnings}
 
-Select the warning count to see what needs attention for each person. A warning about hours or rest tells you where the limit comes from. Look for the person’s contract, the name of their rule profile or **Custom rule**.
+A warning about hours or rest tells you where the limit comes from. Look for the person’s contract, the name of their rule profile or **Custom rule**.
 
 If someone finishes at 23:00 on Sunday and starts at 09:00 on Monday, they have 10 hours off. If their profile requires 12, check both weeks before you move a shift.
 
@@ -566,7 +568,7 @@ open.
 
 To compare each person’s hours with their contract, open **Hours** and choose **Totals** if you see both tabs. For the current month, the difference includes the remaining shifts on the published rota. If you’ve published only the first week, the shortfall can look large.
 
-In Spain, for a 40-hour week, count 40 ÷ 7 hours for each calendar day of the contract. Leave out days of approved leave. For each public holiday outside that leave, subtract 40 ÷ 6 hours. In November with two public holidays and no leave, 30 × 40 ÷ 7 − 2 × 40 ÷ 6 gives 158 h 6 min.
+In Spain, take a November with two public holidays and no leave. For a 40-hour week, count 40 ÷ 7 hours per calendar day and subtract 40 ÷ 6 hours per public holiday. That gives 30 × 40 ÷ 7 − 2 × 40 ÷ 6, or 158 h 6 min.
 
 To give someone time off, plan fewer hours. You don’t need to mark the time off. If the shorter month will use up time off, you can see how much will remain once you’ve published the rota to the end of the month.
 
@@ -582,11 +584,9 @@ If the balance is wrong, choose **Correct…**, enter the new total and give a r
 
 To send the month to your payroll office, choose **Download for payroll (XLSX)** in **Totals**. Until the month closes, the button says **so far**.
 
-The figures can still change while the month is open. The file shows hours worked, contract hours, differences, night and public holiday hours, extra hours and holiday days on payroll, and balances. Hours are decimals. For example, 12 h 20 min appears as 12.33. The file has no wages. Waitron pays nobody.
+The figures can still change while the month is open. The file shows hours worked, contract hours, differences, night and public holiday hours, extra hours and holiday days on payroll, and balances. Hours are decimals. For example, 12 h 20 min appears as 12.33. The file has no wages. Waitron pays nobody. It includes tips if you can view and export reports.
 
 ## Close monthly hours {#monthly-hours-close}
-
-After closing, check the [payroll download](staff.md#payroll-download) for the next month for changes to earlier extra hours. You can still correct [hours owed](staff.md#hours-owed).
 
 In **Days**, use the arrows beside the month to move between months, and
 **Today** to return to the current one. Check the closing date, then review the selected month's unresolved hours. For an overnight
@@ -615,3 +615,5 @@ To update figures you have already sent for an earlier month, export the whole f
 that closes after the change. Look for **Adjustments from earlier months** in the PDF or
 the **adjustments** rows in Excel. Positive minutes increase the earlier total. Negative
 minutes reduce it.
+
+After closing, check the [payroll download](staff.md#payroll-download) for the next month for changes to earlier extra hours. You can still correct [hours owed](staff.md#hours-owed).
