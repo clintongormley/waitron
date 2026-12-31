@@ -59,7 +59,7 @@ export function balanceFigures(
   const locale = currentLocale();
   const length = (minutes: number) => formatDayLength(Math.abs(minutes), locale);
   const holidays = holidayFigures(today, balance.holidays);
-  const yearText = signedHours(yearMinutes);
+  const yearText = together(signedHours(yearMinutes));
   const yearAlert = pastLimit
     ? fill(yearMinutes > 0 ? "hours.year_over" : "hours.year_under", {
         hours: length(yearMinutes),

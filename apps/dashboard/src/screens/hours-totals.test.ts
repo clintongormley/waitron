@@ -86,6 +86,11 @@ function text(content: unknown) {
   return host.textContent.replace(/\s+/g, " ").trim();
 }
 
+it("keeps the annual difference and its units together", () => {
+  const row = balanceFigures("2026-12-28", "2026-12", { ...balance, yearMinutes: 1280 });
+  expect(row.year).toBe("+21\u00a0h\u00a020\u00a0min");
+});
+
 it("keeps the whole balance but warns only about the hours due, before holidays and the year", () => {
   const row = balanceFigures("2026-12-03", "2026-11", {
     ...balance,
