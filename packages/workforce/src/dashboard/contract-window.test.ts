@@ -551,6 +551,7 @@ it("marks End date when it runs into the following contract", async () => {
   await type("ends", "2026-02-05");
   await save();
   expect(root.querySelectorAll("wt-input")[1]!.error).toMatch(/1\sFeb.*31\sMar/);
+  expect(root.querySelector("[data-add]")).toBeNull();
   expect(root.querySelector("wt-input")!.error).toBe("");
 });
 it("flags a number on leaving Hours, but only flags an empty correction after Done", async () => {

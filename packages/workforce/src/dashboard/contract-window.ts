@@ -516,7 +516,7 @@ export class ContractWindow extends LitElement {
           .options=${[{ value: "", label: shared("none") }, ...this.loaded.profiles.map((p) => ({ value: p.id, label: p.name }))]}
           @wt-change=${change("profile")}
         ></wt-combobox>
-        ${!correction && this.draft.ends && !this.draft.contracts.some((c, i) => i !== this.draft.index && c.startDate > this.draft.ends) ? html`<wt-button variant="secondary" data-add @click=${() => this.save(true)}>${t("add")}</wt-button>` : nothing}
+        ${!correction && this.draft.ends && !this.draft.contracts.some((c, i) => i !== this.draft.index && c.startDate >= this.draft.starts) ? html`<wt-button variant="secondary" data-add @click=${() => this.save(true)}>${t("add")}</wt-button>` : nothing}
       </div></wt-card
     >`;
   }
