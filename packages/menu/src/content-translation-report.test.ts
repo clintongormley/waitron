@@ -28,7 +28,7 @@ import {
   listTranslationGapReport,
 } from "./content-translation-report.js";
 import { createMenu, createProduct, deactivateMenu, deactivateProduct } from "./operations.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { saveFolder } from "../test/menu-structure-fixture.js";
 import { addMember, createSectionIn } from "./sections.js";
 import { setProductVariants } from "./variants.js";
 
@@ -270,10 +270,10 @@ describe("the missing-translations report", () => {
     await seedTaxpayer(suite.db);
     await withTransaction(suite.db, async (tx) => {
       const lunch = await venue(tx);
-      const { member, lunchRoot } = await lunchIncludingDrinks(tx, lunch.id);
+      const { member } = await lunchIncludingDrinks(tx, lunch.id);
       expect((await report(tx))("ca")).toEqual([]);
 
-      await setIncludeFolder(tx, lunchRoot, member, {
+      await saveFolder(tx, lunch.id, member, {
         showAsFolder: true,
         overrides: { names: { es: "FOLDER-ES Barra", ca: "" } },
       });
@@ -339,7 +339,7 @@ describe("the missing-translations report", () => {
         names: { es: "CLIENT-ES Vinoteca", ca: "CLIENT-CA Vinoteca", en: "CLIENT-EN Wine bar" },
       });
       const nested = await addMember(tx, wineBar.id, { kind: "section", sectionId: drinksRoot });
-      await setIncludeFolder(tx, wineBar.id, nested.id, {
+      await saveFolder(tx, lunch.id, nested.id, {
         showAsFolder: true,
         overrides: { names: { es: "FOLDER-ES Barra", ca: "" } },
       });
@@ -553,8 +553,8 @@ describe("the missing-translations report", () => {
       await seedTaxpayer(suite.db);
       await withTransaction(suite.db, async (tx) => {
         const lunch = await venue(tx);
-        const { member, lunchRoot } = await lunchIncludingDrinks(tx, lunch.id);
-        await setIncludeFolder(tx, lunchRoot, member, {
+        const { member } = await lunchIncludingDrinks(tx, lunch.id);
+        await saveFolder(tx, lunch.id, member, {
           showAsFolder: true,
           overrides: { names: { es: "FOLDER-ES Barra", ca: "" } },
         });

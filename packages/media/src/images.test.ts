@@ -1,3 +1,8 @@
+import {
+  draftSection,
+  editStructure,
+  saveFolder,
+} from "@waitron/menu/test/menu-structure-fixture.js";
 import { sampleImage } from "./testing/sample-image.js";
 import { createHash } from "node:crypto";
 import { columnsFromOverrides } from "@waitron/menu";
@@ -26,7 +31,6 @@ import {
   createUnit,
   setProductVariants,
   addMember,
-  setIncludeFolder,
   sections,
   optionLists,
   optionLabels,
@@ -832,7 +836,7 @@ it("sorts by the default when the requested language was disabled while retainin
 });
 
 it("protects an image used by sections, a menu's own list among them, and counts each use", async () => {
-  const { createSectionIn, updateSection, sections } = await import("@waitron/menu");
+  const { createSectionIn, sections } = await import("@waitron/menu");
   await seedTaxpayer(suite.db);
   await withTransaction(suite.db, async (tx) => {
     const { image } = await uploadImage(tx, { image: photo, names: { en: "Drinks" } }, {});
@@ -867,7 +871,9 @@ it("protects an image used by sections, a menu's own list among them, and counts
     expect((await listImages(tx, {})).images[0]!.usageCount).toBe(2);
     expect((await listImages(tx, { show: "unused" })).unusedTotal).toBe(0);
     expect(await deleteImage(tx, image.id, null)).toEqual({ deleted: false, uses });
-    await updateSection(tx, drinks.id, { image: null });
+    await editStructure(tx, menu!.id, (rows) => {
+      draftSection(rows, drinks.id).image = null;
+    });
     await tx.update(sections).set({ image: null }).where(eq(sections.id, root!.id));
     expect(await deleteImage(tx, image.id, null)).toEqual({ deleted: true, uses: [] });
   });
@@ -1391,7 +1397,7 @@ describe("free default choice with incomplete menu and image text", () => {
         kind: "section",
         sectionId: await root(included.id),
       });
-      await setIncludeFolder(tx, menuRoot, member.id, {
+      await saveFolder(tx, menu.id, member.id, {
         showAsFolder: true,
         overrides: { names: { en: "Folder" } },
       });

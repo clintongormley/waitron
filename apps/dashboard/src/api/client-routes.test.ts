@@ -1468,87 +1468,17 @@ describe("DashboardApi routes", () => {
     ]);
   });
 
-  it("sends every section-editor request to its route and returns the answers", async () => {
-    const section = {
-      id: "s1",
-      internalName: "Drinks",
-      names: { es: "Drinks" },
-      image: null,
-      color: null,
-      members: [],
-    };
-    const member = { id: "m1", position: 0, ref: { kind: "product", productId: "p1" } };
+  it("adds products and removes a dish through the section routes", async () => {
     const fetchImpl = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(section))
-      .mockResolvedValueOnce(jsonResponse(section))
-      .mockResolvedValueOnce(emptyResponse())
-      .mockResolvedValueOnce(jsonResponse([member]))
-      .mockResolvedValueOnce(jsonResponse(member))
       .mockResolvedValueOnce(jsonResponse({ added: 2 }))
-      .mockResolvedValueOnce(emptyResponse())
-      .mockResolvedValueOnce(jsonResponse([member]));
-    const api = new DashboardApi("", fetchImpl);
-    const ref = { kind: "section" as const, sectionId: "s2" };
-
-    await expect(
-      api.createSectionIn("root", { internalName: "Drinks", names: {} }),
-    ).resolves.toEqual(section);
-    await expect(api.updateSection("s1", { color: "teal" })).resolves.toEqual(section);
-    await expect(api.deleteSection("s1")).resolves.toBeUndefined();
-    await expect(api.listSectionMembers("s1")).resolves.toEqual([member]);
-    await expect(api.addSectionMember("s1", ref)).resolves.toEqual(member);
-    await expect(api.addSectionProducts("s1", ["p1", "p2"])).resolves.toEqual({ added: 2 });
-    await expect(api.removeSectionMember("s1", "m1")).resolves.toBeUndefined();
-    await expect(api.moveSectionMember("s1", "m1", 2)).resolves.toEqual([member]);
-    expect(callsOf(fetchImpl)).toEqual([
-      ["/management-api/sections/root/sections", "POST", { internalName: "Drinks", names: {} }],
-      ["/management-api/sections/s1", "PATCH", { color: "teal" }],
-      ["/management-api/sections/s1", "DELETE", undefined],
-      ["/management-api/sections/s1/members", "GET", undefined],
-      ["/management-api/sections/s1/members", "POST", { ref }],
-      ["/management-api/sections/s1/members/products", "POST", { productIds: ["p1", "p2"] }],
-      ["/management-api/sections/s1/members/m1", "DELETE", undefined],
-      ["/management-api/sections/s1/members/m1/position", "PUT", { to: 2 }],
-    ]);
-  });
-
-  it("moves several members into one list, removes several and deletes several sections, sending a position only when given", async () => {
-    const member = { id: "m1", position: 0, ref: { kind: "product", productId: "p1" } };
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValueOnce(jsonResponse([member]))
-      .mockResolvedValueOnce(jsonResponse([member]))
-      .mockResolvedValueOnce(emptyResponse())
       .mockResolvedValueOnce(emptyResponse());
     const api = new DashboardApi("", fetchImpl);
-    const members = [
-      { listId: "s1", memberId: "m1" },
-      { listId: "s2", memberId: "m2" },
-    ];
-
-    await expect(api.moveSectionMembersInto("root", members, 0)).resolves.toEqual([member]);
-    await expect(api.moveSectionMembersInto("root", members)).resolves.toEqual([member]);
-    await expect(api.removeSectionMembers(members)).resolves.toBeUndefined();
-    await expect(api.deleteSections(["s1", "s2"])).resolves.toBeUndefined();
+    await expect(api.addSectionProducts("s1", ["p1", "p2"])).resolves.toEqual({ added: 2 });
+    await expect(api.removeSectionMember("s1", "m1")).resolves.toBeUndefined();
     expect(callsOf(fetchImpl)).toEqual([
-      ["/management-api/sections/root/members/move-in", "POST", { members, position: 0 }],
-      ["/management-api/sections/root/members/move-in", "POST", { members }],
-      ["/management-api/section-members/remove", "POST", { members }],
-      ["/management-api/sections/delete", "POST", { sectionIds: ["s1", "s2"] }],
-    ]);
-  });
-
-  it("sets how one include shows its menu and returns the answer", async () => {
-    const folder = {
-      showAsFolder: true,
-      overrides: { names: { es: "Copas" }, color: "teal" },
-    } as const;
-    const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse(folder));
-    const api = new DashboardApi("", fetchImpl);
-    await expect(api.setIncludeFolder("s1", "m1", folder)).resolves.toEqual(folder);
-    expect(callsOf(fetchImpl)).toEqual([
-      ["/management-api/sections/s1/members/m1/folder", "PUT", folder],
+      ["/management-api/sections/s1/members/products", "POST", { productIds: ["p1", "p2"] }],
+      ["/management-api/sections/s1/members/m1", "DELETE", undefined],
     ]);
   });
 
@@ -3248,8 +3178,6 @@ it("sends set-menu terms and editor commands on their management routes", async 
   const addedLines = [{ id: "line", ...line }];
   const dishes = [{ productId: "dish", excludedVariantIds: ["variant"] }];
   const variants = [{ variantId: "variant", included: true, surcharge: "1.00" }];
-  const ref = { kind: "set_menu", menuId: "set" };
-  const member = { id: "member", ref, position: 0 };
   const fetchImpl = vi
     .fn()
     .mockResolvedValueOnce(jsonResponse(menu, true, 201))
@@ -3258,8 +3186,7 @@ it("sends set-menu terms and editor commands on their management routes", async 
     .mockResolvedValueOnce(jsonResponse({ lines: addedLines }))
     .mockResolvedValueOnce(jsonResponse(details))
     .mockResolvedValueOnce(jsonResponse({ details, addedLines }))
-    .mockResolvedValueOnce(jsonResponse({ details, addedLines }))
-    .mockResolvedValueOnce(jsonResponse(member, true, 201));
+    .mockResolvedValueOnce(jsonResponse({ details, addedLines }));
   const api = new DashboardApi("", fetchImpl);
 
   await expect(api.createMenu("Daily menu", terms)).resolves.toEqual(menu);
@@ -3269,7 +3196,6 @@ it("sends set-menu terms and editor commands on their management routes", async 
   await expect(api.saveSetMenuVariantChoices("set", "item", variants)).resolves.toEqual(details);
   await expect(api.addSetMenuDishes("set", dishes)).resolves.toEqual({ details, addedLines });
   await expect(api.copySetMenuDishes("set", "other")).resolves.toEqual({ details, addedLines });
-  await expect(api.placeSetMenu("root", "set")).resolves.toEqual(member);
   expect(callsOf(fetchImpl)).toEqual([
     ["/management-api/menus", "POST", { name: "Daily menu", ...terms }],
     ["/management-api/menus/set", "PATCH", { setPrice: "15.00" }],
@@ -3278,7 +3204,6 @@ it("sends set-menu terms and editor commands on their management routes", async 
     ["/management-api/menus/set/set-menu/items/item/variants", "PUT", { variants }],
     ["/management-api/menus/set/set-menu/dishes", "POST", { dishes }],
     ["/management-api/menus/set/set-menu/copy-dishes", "POST", { fromMenuId: "other" }],
-    ["/management-api/sections/root/members", "POST", { ref }],
   ]);
 });
 

@@ -21,8 +21,8 @@ import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { createMenu, createProduct } from "./operations.js";
 import { writeContentLanguages } from "./content-languages.js";
 import { setProductVariants } from "./variants.js";
-import { addMember } from "./sections.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { addMember, createSectionIn } from "./sections.js";
+import { saveFolder } from "../test/menu-structure-fixture.js";
 import type { TranslationRef } from "./content-translation-types.js";
 import {
   listTranslationTargets,
@@ -87,18 +87,15 @@ async function fixture(tx: Transaction) {
     .insert(extraLists)
     .values({ name: "STAFF Omitted absent extras" })
     .returning();
-  const [section] = await tx
-    .insert(sections)
-    .values({ internalName: "STAFF Mains", names: { es: "CLIENT Platos" }, ownerMenuId: menu.id })
-    .returning();
+  const section = await createSectionIn(tx, root, {
+    internalName: "STAFF Mains",
+    names: { es: "CLIENT Platos" },
+  });
   const member = await addMember(tx, root, { kind: "section", sectionId: childRoot });
-  await setIncludeFolder(
-    tx,
-    root,
-    member.id,
-    { showAsFolder: false, overrides: { names: { en: "" }, color: "teal" } },
-    "es",
-  );
+  await saveFolder(tx, menu.id, member.id, {
+    showAsFolder: false,
+    overrides: { names: { en: "" }, color: "teal" },
+  });
   await tx
     .update(sectionMembers)
     .set({ ...columnsFromOverrides({ names: { en: "" }, color: "teal" }) })
@@ -120,7 +117,7 @@ async function fixture(tx: Transaction) {
     option_label: label!.id,
     extra_list: extra!.id,
     menu: root,
-    section: section!.id,
+    section: section.id,
     included_menu: member.id,
     unit: unit!.id,
     absentExtra: absentExtra!.id,

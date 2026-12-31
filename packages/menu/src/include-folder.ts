@@ -1,23 +1,15 @@
-import { eq } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
   contentLanguageTag,
-  FALLBACK_LOCALE,
-  type ContentLanguages,
   isCalendarColour,
   type CalendarColour,
   MEDIA_FILENAME,
 } from "@waitron/shared";
-import { readContentLanguages } from "./content-languages.js";
-import {
-  mergeOptionalTranslations,
-  validateOptionalTranslations,
-} from "./optional-translations.js";
+import { validateOptionalTranslations } from "./optional-translations.js";
 import { sectionMembers } from "@waitron/db";
-import { loadSectionGraph } from "./section-graph.js";
-import type { IncludeFolder, IncludeFolderInput, IncludeFolderOverrides } from "@waitron/shared";
-import { sectionColorOf, sectionImageOf, writableMember } from "./sections.js";
+import type { IncludeFolderOverrides } from "@waitron/shared";
+import { sectionColorOf, sectionImageOf } from "./sections.js";
 import "./errors.js";
 
 type Rows = readonly Record<string, unknown>[];
@@ -79,7 +71,6 @@ function overridesShapeProblem(value: unknown): "overrides" | "names" | null {
 export async function checkedOverrides(
   tx: Transaction,
   value: unknown,
-  previous?: { stored: IncludeFolderOverrides; config: ContentLanguages },
 ): Promise<IncludeFolderOverrides> {
   const problem = overridesShapeProblem(value);
   if (problem !== null) throw new AppError("menu_section.invalid", { field: problem });
@@ -90,50 +81,11 @@ export async function checkedOverrides(
   } catch {
     throw new AppError("menu_section.invalid", { field: "names" });
   }
-  const trimmed =
-    previous === undefined
-      ? validated
-      : mergeOptionalTranslations(previous.stored.names ?? null, names ?? {}, previous.config);
   return {
-    ...(trimmed !== null ? { names: trimmed } : {}),
+    ...(validated !== null ? { names: validated } : {}),
     ...(image === undefined ? {} : { image: await sectionImageOf(tx, image) }),
     ...(color === undefined ? {} : { color: sectionColorOf(color) }),
   };
-}
-
-/**
- * Sets how one include of `listId` shows the menu it includes. Without `overrides` the stored ones
- * are kept. Which menus reach the include does not change, so no menu's offers are synced.
- */
-export async function setIncludeFolder(
-  tx: Transaction,
-  listId: string,
-  memberId: string,
-  input: IncludeFolderInput,
-  fallbackLanguage: string = FALLBACK_LOCALE,
-): Promise<IncludeFolder> {
-  const graph = await loadSectionGraph(tx);
-  const { ref } = writableMember(graph, listId, memberId);
-  if (ref.kind === "set_menu") throw new AppError("set_menu.wrong_place", { menuId: ref.menuId });
-  if (ref.kind !== "section") throw new AppError("menu_section.membership_invalid", {});
-  const role = graph.role(ref.sectionId)!;
-  if (role !== "menu_root")
-    throw new AppError("menu_section.wrong_role", { sectionId: ref.sectionId, role });
-  const { showAsFolder } = input;
-  if (typeof showAsFolder !== "boolean")
-    throw new AppError("menu_section.invalid", { field: "showAsFolder" });
-  let overrides = graph.folder(memberId).overrides;
-  if (input.overrides !== undefined) {
-    overrides = await checkedOverrides(tx, input.overrides, {
-      stored: overrides,
-      config: await readContentLanguages(tx, fallbackLanguage),
-    });
-  }
-  await tx
-    .update(sectionMembers)
-    .set({ showAsFolder, ...columnsFromOverrides(overrides) })
-    .where(eq(sectionMembers.id, memberId));
-  return { showAsFolder, overrides };
 }
 
 function importedOverrides(row: Record<string, unknown>): IncludeFolderOverrides {

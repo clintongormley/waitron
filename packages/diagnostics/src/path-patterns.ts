@@ -112,8 +112,6 @@ export const PATH_PATTERNS = [
   "/management-api/rule-profiles",
   "/management-api/rule-profiles/venue-rules",
   "/management-api/rule-profiles/:id",
-  "/management-api/section-members/remove",
-  "/management-api/sections/delete",
   "/management-api/servers",
   "/management-api/session",
   "/management-api/session/me",

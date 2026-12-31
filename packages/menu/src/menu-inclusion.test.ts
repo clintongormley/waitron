@@ -1,3 +1,4 @@
+import { editStructure, removeDraftSection } from "../test/menu-structure-fixture.js";
 import { addShortcut } from "../test/menu-home-fixture.js";
 import { describe, expect, it } from "vitest";
 import { products, withTransaction, type Transaction } from "@waitron/db";
@@ -5,15 +6,7 @@ import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useMenuDb, seedLegacySellingUnits } from "../test/fixtures.js";
 import { createMenu, createProduct, updateMenuDetails } from "./operations.js";
 import { readMenuStructure, requireMenuRoot } from "./menu-structure.js";
-import {
-  addMember,
-  createSectionIn,
-  deleteSection,
-  readSection,
-  removeMember,
-  replaceMember,
-  updateSection,
-} from "./sections.js";
+import { addMember, createSectionIn, readSection, removeMember } from "./sections.js";
 import { readMenuHome } from "./menu-home.js";
 import { listContentTranslationGaps } from "./content-languages.js";
 import { loadSectionGraph } from "./section-graph.js";
@@ -68,7 +61,8 @@ describe("menu inclusions and owned sections", () => {
   it("creates sections in place, refuses moving their member away, and accepts an own-section home tile", async () => {
     const f = await fixture();
     const first = await app((tx) => createSectionIn(tx, f.ar, { internalName: "First" }));
-    const own = await app((tx) => createSectionIn(tx, f.ar, { internalName: "Mine" }, 0));
+    const own = await app((tx) => createSectionIn(tx, f.ar, { internalName: "Mine" }));
+    await app((tx) => editStructure(tx, f.a, (rows) => rows.reverse()));
     expect((await app((tx) => readSection(tx, f.ar))).members.map((m) => m.ref)).toEqual([
       section(own.id),
       section(first.id),
@@ -88,12 +82,6 @@ describe("menu inclusions and owned sections", () => {
     await expect(app((tx) => removeMember(tx, f.ar, member.id))).rejects.toMatchObject({
       code: "menu_section.wrong_role",
     });
-    await expect(
-      app((tx) => replaceMember(tx, f.ar, member.id, section(f.br))),
-    ).rejects.toMatchObject({ code: "menu_section.wrong_role" });
-    await expect(
-      app((tx) => updateSection(tx, f.ar, { internalName: "Wrong" })),
-    ).rejects.toMatchObject({ code: "menu_section.wrong_role" });
   });
 
   it("attributes nested included products to the direct menu and preserves own placements", async () => {
@@ -245,7 +233,7 @@ describe("menu inclusions and owned sections", () => {
       await addMember(tx, child.id, section(f.br));
       await addMember(tx, child.id, product(dish.id));
     });
-    await app((tx) => deleteSection(tx, parent.id));
+    await app((tx) => removeDraftSection(tx, f.a, parent.id));
     await expect(app((tx) => readSection(tx, child.id))).rejects.toMatchObject({
       code: "menu_section.not_found",
     });

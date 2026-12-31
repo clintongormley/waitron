@@ -43,7 +43,6 @@ import type {
   MenuPriceRow,
   MenuStatus,
   Product,
-  SectionMember,
 } from "../api/client.js";
 import type { CategorySummary } from "../api/catalog-api.js";
 import type {
@@ -176,12 +175,6 @@ const menus: MenuSummary[] = [
   },
 ];
 
-const sectionMember = (id: string, position: number, sectionId: string): SectionMember => ({
-  id,
-  position,
-  ref: { kind: "section", sectionId },
-});
-
 const productNode = (memberId: string, productId: string): MenuStructureNode => ({
   memberId,
   ref: { kind: "product", productId },
@@ -301,17 +294,8 @@ const WRITES = [
   "duplicateMenu",
   "updateMenuDetails",
   "saveMenuStructure",
-  "createSectionIn",
-  "updateSection",
-  "setIncludeFolder",
-  "deleteSection",
-  "addSectionMember",
   "addSectionProducts",
   "removeSectionMember",
-  "removeSectionMembers",
-  "deleteSections",
-  "moveSectionMember",
-  "moveSectionMembersInto",
   "updateMenuItem",
   "publishMenu",
   "saveMenuHome",
@@ -448,13 +432,11 @@ function emptyHome(homeSectionId = "home-dinner"): MenuHome {
   return { ...menuHome(), homeSectionId, shortcuts: [] };
 }
 
-/** A menu's top level the fake keeps, so a move is visible in what the next read answers. */
 type ApiOverrides = Partial<Record<keyof DashboardApi, unknown>> & {
   priceRows?: ReturnType<typeof vi.fn<(id: string) => Promise<MenuPriceRow[]>>>;
 };
 
 function api(overrides: ApiOverrides = {}, nodes: MenuStructureNode[] = lunchNodes()) {
-  let root = nodes;
   const client = {
     listMenus: vi.fn().mockResolvedValue(menus),
     getCustomerMenuCloudStatus: vi.fn().mockResolvedValue({ status: "unavailable" }),
@@ -481,7 +463,7 @@ function api(overrides: ApiOverrides = {}, nodes: MenuStructureNode[] = lunchNod
             placeableSetMenus: [],
             includable: [],
             includedBy: [],
-            nodes: structuredClone(root),
+            nodes: structuredClone(nodes),
           }
         : {
             rootSectionId: "root-dinner",
@@ -513,83 +495,8 @@ function api(overrides: ApiOverrides = {}, nodes: MenuStructureNode[] = lunchNod
     })),
     updateMenuDetails: vi.fn().mockResolvedValue(undefined),
     saveMenuStructure: vi.fn().mockResolvedValue({ dropped: [] }),
-    createSectionIn: vi.fn(async (_id: string, input: { internalName: string }) => ({
-      id: "s-new",
-      internalName: input.internalName,
-      names: {},
-      image: null,
-      color: null,
-      members: [],
-    })),
-    updateSection: vi.fn(),
-    setIncludeFolder: vi.fn(),
-    deleteSection: vi.fn(),
-    addSectionMember: vi.fn().mockResolvedValue(sectionMember("m-new", 3, "s-new")),
     addSectionProducts: vi.fn().mockResolvedValue({ added: 1 }),
     removeSectionMember: vi.fn().mockResolvedValue(undefined),
-    removeSectionMembers: vi.fn(async (members: { listId: string; memberId: string }[]) => {
-      const gone = members
-        .filter(({ listId }) => listId === "root-lunch")
-        .map(({ memberId }) => memberId);
-      root = root.filter((node) => !gone.includes(node.memberId));
-    }),
-    /** Deletes the named sections and every section below them, wherever each is shown. */
-    deleteSections: vi.fn(async (ids: string[]) => {
-      const gone = new Set<string>();
-      const collect = (nodes: MenuStructureNode[], inside: boolean) => {
-        for (const node of nodes) {
-          const deleted =
-            node.ref.kind === "section" &&
-            !node.includedMenuId &&
-            (inside || ids.includes(node.ref.sectionId));
-          if (deleted && node.ref.kind === "section") gone.add(node.ref.sectionId);
-          collect(node.children ?? [], deleted);
-        }
-      };
-      collect(root, false);
-      const strip = (nodes: MenuStructureNode[]): MenuStructureNode[] =>
-        nodes.flatMap((node) =>
-          node.ref.kind === "section" && gone.has(node.ref.sectionId)
-            ? []
-            : [node.children ? { ...node, children: strip(node.children) } : node],
-        );
-      root = strip(root);
-    }),
-    /** Takes the named members out wherever they sit and appends them, in order, to `listId`. */
-    moveSectionMembersInto: vi.fn(
-      async (listId: string, members: { listId: string; memberId: string }[]) => {
-        const ids = members.map(({ memberId }) => memberId);
-        const taken = new Map<string, MenuStructureNode>();
-        const strip = (nodes: MenuStructureNode[]): MenuStructureNode[] =>
-          nodes.flatMap((node) => {
-            if (ids.includes(node.memberId)) {
-              if (!taken.has(node.memberId)) taken.set(node.memberId, node);
-              return [];
-            }
-            return [node.children ? { ...node, children: strip(node.children) } : node];
-          });
-        root = strip(root);
-        const moved = ids.flatMap((id) => (taken.has(id) ? [taken.get(id)!] : []));
-        const place = (nodes: MenuStructureNode[]): MenuStructureNode[] =>
-          nodes.map((node) =>
-            node.ref.kind === "section" && node.ref.sectionId === listId
-              ? { ...node, children: [...(node.children ?? []), ...structuredClone(moved)] }
-              : node.children
-                ? { ...node, children: place(node.children) }
-                : node,
-          );
-        root = listId === "root-lunch" ? [...root, ...moved] : place(root);
-        return [];
-      },
-    ),
-    moveSectionMember: vi.fn(async (list: string, memberId: string, to: number) => {
-      if (list === "root-lunch") {
-        const moved = root.find((node) => node.memberId === memberId)!;
-        root = root.filter((node) => node !== moved);
-        root.splice(to, 0, moved);
-      }
-      return root.map((node, position) => ({ id: node.memberId, position, ref: node.ref }));
-    }),
     priceRows: vi.fn(async (id: string) => (id === "menu-lunch" ? lunchPrices() : [])),
     updateMenuItem: vi.fn().mockResolvedValue(undefined),
     getMenuStatuses: vi.fn(async () => statuses()),
@@ -3603,7 +3510,7 @@ it("creates a section at the menu's top level from the root row's ⋮, and gives
   await el.updateComplete;
   inModal(el, "new-section", '[data-test="new-section-save"]').click();
   await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
-  expect(client.createSectionIn).not.toHaveBeenCalled();
+  expect(client.saveMenuStructure).not.toHaveBeenCalled();
   expect(structure(el).nodes.at(-1)?.internalName).toBe("Ciders");
   await afterDialogCloses(el);
   await settleStructure(el);
@@ -3831,7 +3738,6 @@ it("corrects the address without asking to leave when an open section form loses
   expect(location.pathname).toBe(LUNCH_PATH);
   inModal(el, "new-section", '[data-test="new-section-save"]').click();
   await new Promise((resolve) => setTimeout(resolve));
-  expect(client.addSectionMember.mock.calls).toEqual([]);
   expect(writeCalls(client)).toEqual([]);
   expect(modal(el, "new-section").open).toBe(false);
   expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
@@ -3976,7 +3882,7 @@ it("stages section details and confirms removing the nonempty section", async ()
     color: "#aa3300",
   });
   await vi.waitFor(() => expect(form.open).toBe(false));
-  expect(client.updateSection).not.toHaveBeenCalled();
+  expect(client.saveMenuStructure).not.toHaveBeenCalled();
   expect(structure(el).nodes.find(({ memberId }) => memberId === "m-drinks")).toMatchObject({
     internalName: "Drinks list",
     names: { en: "Refreshments", es: "Soft drinks" },
@@ -3990,7 +3896,7 @@ it("stages section details and confirms removing the nonempty section", async ()
   expect(modal(el, "delete-section").textContent).toContain(t("menus.remove_section_contents"));
   inModal(el, "delete-section", '[data-test="delete-confirm"]').click();
   await vi.waitFor(() => expect(topLevelKeys(el)).not.toContain("m-drinks"));
-  expect(client.deleteSection).not.toHaveBeenCalled();
+  expect(client.saveMenuStructure).not.toHaveBeenCalled();
   expect(client.removeSectionMember).not.toHaveBeenCalled();
 });
 
@@ -4024,7 +3930,7 @@ it("ArrowUp and ArrowDown reorder the list being edited, and focus stays on the 
   handle().focus();
   expect(list.shadowRoot.activeElement).toBe(handle());
   handle().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-  expect(client.moveSectionMember).not.toHaveBeenCalled();
+  expect(client.saveMenuStructure).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-drinks", "m-burger", "m-fav"]));
   await el.updateComplete;
   await list.updateComplete;
@@ -4032,7 +3938,7 @@ it("ArrowUp and ArrowDown reorder the list being edited, and focus stays on the 
   expect(list.shadowRoot!.activeElement).toBe(handle());
 
   handle().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
-  expect(client.moveSectionMember).not.toHaveBeenCalled();
+  expect(client.saveMenuStructure).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-burger", "m-drinks", "m-fav"]));
   await el.updateComplete;
   await list.updateComplete;
@@ -4777,7 +4683,7 @@ describe("the Structure tree", () => {
       "m-fav/m-fav-drinks/m-lager",
       "m-fav/m-fav-drinks/m-lemonade",
     ]);
-    expect(client.moveSectionMember).not.toHaveBeenCalled();
+    expect(client.saveMenuStructure).not.toHaveBeenCalled();
     expect(client.getMenuStructure).toHaveBeenCalledOnce();
   });
 
@@ -4853,7 +4759,7 @@ describe("the Structure tree", () => {
       handle.focus();
       await userEvent.keyboard("{ArrowDown}");
       await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-drinks", "m-burger", "m-fav"]));
-      expect(client.moveSectionMember).not.toHaveBeenCalled();
+      expect(client.saveMenuStructure).not.toHaveBeenCalled();
       await settleStructure(el);
       expect(structureRows(el).shadowRoot.activeElement).toBe(
         inStructure(el, '[data-test="drag-m-burger"]'),
@@ -5257,8 +5163,7 @@ describe("the Structure tree", () => {
         expect(topLevelKeys(el)).toEqual(["m-burger", "m-drinks", "m-fav"]);
         inModal(el, "remove-selected", '[data-test="delete-confirm"]').click();
         await vi.waitFor(() => expect(topLevelKeys(el)).toEqual(["m-fav"]));
-        expect(client.removeSectionMembers).not.toHaveBeenCalled();
-        expect(client.deleteSections).not.toHaveBeenCalled();
+        expect(client.saveMenuStructure).not.toHaveBeenCalled();
       },
     );
 
@@ -5494,8 +5399,7 @@ describe("the Structure tree", () => {
         expect(membersAt(el, "m-storage").map(({ memberId }) => memberId)).toEqual(["m-cake"]),
       );
       expect(membersAt(el, "m-desserts")).toEqual([]);
-      expect(client.moveSectionMembersInto).not.toHaveBeenCalled();
-      expect(client.moveSectionMember).not.toHaveBeenCalled();
+      expect(client.saveMenuStructure).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(structure(el).selected).toEqual(["m-coffee/m-iced"]));
     });
     it("A461 search drag ignores a hidden selected parent before grouping the visible child", async () => {
@@ -5527,7 +5431,7 @@ describe("the Structure tree", () => {
         expect(membersAt(el, "m-storage").map(({ memberId }) => memberId)).toEqual(["m-iced"]),
       );
       expect(membersAt(el, "m-coffee")).toEqual([]);
-      expect(client.moveSectionMembersInto).not.toHaveBeenCalled();
+      expect(client.saveMenuStructure).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(structure(el).selected).toEqual(["m-coffee"]));
     });
 
@@ -5965,7 +5869,7 @@ describe("the Structure tree", () => {
       client.getMenuStructure.mockResolvedValue(lunchWith([drinks!]));
       live.invalidate([{ type: "section_members" }]);
       await vi.waitFor(() => expect(modal(el, "remove-selected").open).toBe(false));
-      expect(client.removeSectionMembers).not.toHaveBeenCalled();
+      expect(client.saveMenuStructure).not.toHaveBeenCalled();
     });
 
     it("clears the chosen Move destination when a live update takes it away, and closes the dialog once nothing is left to move", async () => {
@@ -6005,7 +5909,7 @@ describe("the Structure tree", () => {
       client.getMenuStructure.mockResolvedValue(lunchWith([drinks!]));
       live.invalidate([{ type: "section_members" }]);
       await vi.waitFor(() => expect(modal(el, "move-selected").open).toBe(false));
-      expect(client.moveSectionMembersInto).not.toHaveBeenCalled();
+      expect(client.saveMenuStructure).not.toHaveBeenCalled();
     });
 
     it("A461 keeps a selected section a live rename hides from search in Move", async () => {
@@ -6040,7 +5944,7 @@ describe("the Structure tree", () => {
       expect(move.disabled).toBe(false);
       await el.updateComplete;
       expect(modal(el, "move-selected").open).toBe(true);
-      expect(client.moveSectionMembersInto).not.toHaveBeenCalled();
+      expect(client.saveMenuStructure).not.toHaveBeenCalled();
     });
 
     it("A461 keeps a selected product hidden by live availability in the open Remove confirm", async () => {
@@ -7349,7 +7253,7 @@ describe("an include's Edit dialog", () => {
     await includeForm(el).updateComplete;
     includeSave(el).click();
     await vi.waitFor(() => expect(includeModal(el).open).toBe(false));
-    expect(client.setIncludeFolder).not.toHaveBeenCalled();
+    expect(client.saveMenuStructure).not.toHaveBeenCalled();
     await vi.waitFor(async () => {
       await settleStructure(el);
       expect(text(inStructure(el, '[data-test="folder-setting-included-wine"]'))).toBe(
@@ -7426,7 +7330,7 @@ describe("an include's Edit dialog", () => {
     expect(includeModal(el).open).toBe(false);
     emit(includeForm(el), "wt-submit", { showAsFolder: false });
     await el.updateComplete;
-    expect(client.setIncludeFolder).not.toHaveBeenCalled();
+    expect(client.saveMenuStructure).not.toHaveBeenCalled();
   });
 });
 
@@ -10000,7 +9904,7 @@ describe("the name forms", () => {
       form: "new-section",
       save: "new-section-save",
       field: "internalName",
-      write: "createSectionIn",
+      write: "saveMenuStructure",
       path: LUNCH_PATH,
       open: async (el) => {
         if (currentPlace(el) !== "Lunch Menu › Drinks") await editDrinks(el);
@@ -10271,7 +10175,7 @@ it("offers only menus that can be included, and includes one as a folder", async
   await rowAction(el, id, "edit");
   expect(includeModal(el).open).toBe(true);
   expect(location.pathname).toBe(LUNCH_PATH);
-  expect(client.addSectionMember).not.toHaveBeenCalled();
+  expect(client.saveMenuStructure).not.toHaveBeenCalled();
 });
 
 describe("the include-a-menu field", () => {
@@ -10501,7 +10405,7 @@ describe("review fix: inclusion target and validation", () => {
     await openInclude(el, false);
     await takeDrinksOff(el, client, live);
     expect(modal(el, "include").open).toBe(false);
-    expect(client.addSectionMember).not.toHaveBeenCalled();
+    expect(client.saveMenuStructure).not.toHaveBeenCalled();
     expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
       t("menus.list_gone").replace("{name}", "Drinks"),
     );
@@ -10513,7 +10417,7 @@ describe("review fix: inclusion target and validation", () => {
     await openInclude(el, false);
     await visit(el, DINNER_PATH, "Dinner Menu");
     expect(modal(el, "include").open).toBe(false);
-    expect(client.addSectionMember).not.toHaveBeenCalled();
+    expect(client.saveMenuStructure).not.toHaveBeenCalled();
     expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
   });
   it("closes Include without a write when no menu is chosen, then reopens empty", async () => {
@@ -10528,7 +10432,7 @@ describe("review fix: inclusion target and validation", () => {
       inModal<HTMLElement & { value: string }>(el, "include", '[name="included-menu"]').value,
     ).toBe("");
     expect(await bottom(el, "include")).toBe("");
-    expect(client.addSectionMember).not.toHaveBeenCalled();
+    expect(client.saveMenuStructure).not.toHaveBeenCalled();
   });
   it("keeps an inclusion in its chosen section when a cycle is refused on Save", async () => {
     const client = includeApi({

@@ -30,8 +30,8 @@ import { saveContentTranslations } from "./content-translations.js";
 import { resolveTranslationCells } from "./content-translation-cells.js";
 type TranslationBatch = { edits: TranslationCellEdit[] };
 import { setProductVariants } from "./variants.js";
-import { addMember, updateSection } from "./sections.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { addMember, createSectionIn } from "./sections.js";
+import { saveFolder, editStructure, draftSection } from "../test/menu-structure-fixture.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const context = { fallbackLanguage: "es", required: ["es", "ca"] };
@@ -112,21 +112,15 @@ async function fixture() {
         customerName: { es: "CLIENT ES side" },
       })
       .returning();
-    const [section] = await tx
-      .insert(sections)
-      .values({ internalName: "STAFF Mains", names: { es: "CLIENT Platos" }, ownerMenuId: menu.id })
-      .returning();
+    const section = await createSectionIn(tx, root, {
+      internalName: "STAFF Mains",
+      names: { es: "CLIENT Platos" },
+    });
     const member = await addMember(tx, root, { kind: "section", sectionId: childRoot });
-    await setIncludeFolder(
-      tx,
-      root,
-      member.id,
-      {
-        showAsFolder: false,
-        overrides: { names: { ca: "CLIENT CA drinks" }, color: "teal", image: null },
-      },
-      "es",
-    );
+    await saveFolder(tx, menu.id, member.id, {
+      showAsFolder: false,
+      overrides: { names: { ca: "CLIENT CA drinks" }, color: "teal", image: null },
+    });
     const [unit] = await tx
       .insert(units)
       .values({
@@ -144,7 +138,7 @@ async function fixture() {
       option_label: label!.id,
       extra_list: extra!.id,
       menu: root,
-      section: section!.id,
+      section: section.id,
       included_menu: member.id,
       unit: unit!.id,
       menuId: menu.id,
@@ -584,48 +578,39 @@ describe("atomic content translations", () => {
     });
   });
   it.each(["configured", "unset"] as const)(
-    "menu, section and folder writes keep enabled maps optional with %s configuration",
+    "menu details respect enabled languages and Save keeps draft names with %s configuration",
     async (mode) => {
       const ids = await fixture();
       if (mode === "unset")
         await app((tx) =>
           seedVenueSettings(tx, { contentLanguages: null, defaultContentLanguage: null }),
         );
-      for (const writer of [
-        () => app((tx) => updateMenuDetails(tx, ids.menuId, { names: { ca: "CA only" } })),
-        () => app((tx) => updateSection(tx, ids.section, { names: { ca: "CA only" } }, "es")),
-        () =>
-          app((tx) =>
-            setIncludeFolder(
-              tx,
-              ids.menu,
-              ids.included_menu,
-              {
-                showAsFolder: false,
-                overrides: { names: { ca: "CA only", es: "", en: "" } },
-              },
-              "es",
-            ),
-          ),
-      ]) {
-        if (mode === "unset") {
-          await expect(writer()).rejects.toMatchObject({ code: "content.translation_invalid" });
-        } else {
-          await writer();
-        }
-      }
-      if (mode === "configured") {
-        const rows = await suite.db
-          .select({ id: sections.id, names: sections.names })
-          .from(sections);
+      const menuWrite = app((tx) =>
+        updateMenuDetails(tx, ids.menuId, { names: { ca: "CA only" } }),
+      );
+      if (mode === "unset")
+        await expect(menuWrite).rejects.toMatchObject({ code: "content.translation_invalid" });
+      else await menuWrite;
+      await app((tx) =>
+        editStructure(tx, ids.menuId, (rows) => {
+          draftSection(rows, ids.section).names = { ca: "CA only" };
+        }),
+      );
+      await app((tx) =>
+        saveFolder(tx, ids.menuId, ids.included_menu, {
+          showAsFolder: false,
+          overrides: { names: { ca: "CA only", es: "", en: "" } },
+        }),
+      );
+      const rows = await suite.db.select({ id: sections.id, names: sections.names }).from(sections);
+      if (mode === "configured")
         expect(rows.find((row) => row.id === ids.menu)!.names).toEqual({ ca: "CA only" });
-        expect(rows.find((row) => row.id === ids.section)!.names).toEqual({ ca: "CA only" });
-        const [member] = await suite.db
-          .select()
-          .from(sectionMembers)
-          .where(eq(sectionMembers.id, ids.included_menu));
-        expect(member!.folderNames).toEqual({ ca: "CA only" });
-      }
+      expect(rows.find((row) => row.id === ids.section)!.names).toEqual({ ca: "CA only" });
+      const [member] = await suite.db
+        .select()
+        .from(sectionMembers)
+        .where(eq(sectionMembers.id, ids.included_menu));
+      expect(member!.folderNames).toEqual({ ca: "CA only" });
       if (mode === "unset") {
         await app((tx) =>
           updateMenuDetails(tx, ids.menuId, { names: { es: "Spanish menu" } }, "es"),
@@ -635,15 +620,16 @@ describe("atomic content translations", () => {
           .from(sections)
           .where(eq(sections.id, ids.menu));
         expect(root!.names).toEqual({ es: "Spanish menu" });
-        await app((tx) => updateSection(tx, ids.section, { names: { es: "Spanish" } }, "es"));
         await app((tx) =>
-          setIncludeFolder(
-            tx,
-            ids.menu,
-            ids.included_menu,
-            { showAsFolder: false, overrides: { names: { es: "Spanish" } } },
-            "es",
-          ),
+          editStructure(tx, ids.menuId, (rows) => {
+            draftSection(rows, ids.section).names = { es: "Spanish" };
+          }),
+        );
+        await app((tx) =>
+          saveFolder(tx, ids.menuId, ids.included_menu, {
+            showAsFolder: false,
+            overrides: { names: { es: "Spanish" } },
+          }),
         );
       }
     },

@@ -25,13 +25,11 @@ import type {
   SectionInput,
   SetMenuLine,
   MenuKind,
-  SectionMember,
   MenuDeleteImpact,
   MenuPriceRow,
   PublishedMenuVersion,
   MenuPublicationsAnswer,
   QueuedEdition,
-  IncludeFolderInput,
   MenuStructureSaveInput,
   MenuStructureSaveResult,
 } from "@waitron/shared";
@@ -173,9 +171,6 @@ export class MenuApi {
     return this.#request(`/management-api/menus/${menuId}/set-menu/copy-dishes`, "POST", {
       fromMenuId,
     });
-  }
-  placeSetMenu(sectionId: string, menuId: string): Promise<SectionMember> {
-    return this.addSectionMember(sectionId, { kind: "set_menu", menuId });
   }
   getMenuDeleteImpact(id: string): Promise<MenuDeleteImpact> {
     return this.#request<MenuDeleteImpact>(
@@ -361,27 +356,12 @@ export class MenuApi {
   }
   // ── Menu sections (`/management-api/sections`) ─────────────────────────────────────────────
 
-  createSectionIn(id: string, input: SectionInput): Promise<SectionDetails> {
-    return this.#request(`/management-api/sections/${id}/sections`, "POST", input);
-  }
   updateMenuDetails(id: string, input: Partial<SectionInput> & SetMenuDraftTerms): Promise<void> {
     const { internalName, ...details } = input;
     return this.#request(`/management-api/menus/${id}`, "PATCH", {
       name: internalName,
       ...details,
     });
-  }
-  updateSection(id: string, patch: Partial<SectionInput>): Promise<SectionDetails> {
-    return this.#request(`/management-api/sections/${id}`, "PATCH", patch);
-  }
-  deleteSection(id: string): Promise<void> {
-    return this.#request(`/management-api/sections/${id}`, "DELETE");
-  }
-  listSectionMembers(id: string): Promise<SectionMember[]> {
-    return this.#request(`/management-api/sections/${id}/members`, "GET");
-  }
-  addSectionMember(id: string, ref: MemberRef): Promise<SectionMember> {
-    return this.#request(`/management-api/sections/${id}/members`, "POST", { ref });
   }
   /** Appends each product the section does not already hold. */
   addSectionProducts(
@@ -394,40 +374,5 @@ export class MenuApi {
   }
   removeSectionMember(id: string, memberId: string): Promise<void> {
     return this.#request(`/management-api/sections/${id}/members/${memberId}`, "DELETE");
-  }
-  /** Answers the whole list in its new order. */
-  moveSectionMember(id: string, memberId: string, to: number): Promise<SectionMember[]> {
-    return this.#request(`/management-api/sections/${id}/members/${memberId}/position`, "PUT", {
-      to,
-    });
-  }
-  /** Answers the destination list in its new order. */
-  moveSectionMembersInto(
-    listId: string,
-    members: { listId: string; memberId: string }[],
-    position?: number,
-  ): Promise<SectionMember[]> {
-    return this.#request(
-      `/management-api/sections/${listId}/members/move-in`,
-      "POST",
-      position === undefined ? { members } : { members, position },
-    );
-  }
-  removeSectionMembers(members: { listId: string; memberId: string }[]): Promise<void> {
-    return this.#request("/management-api/section-members/remove", "POST", { members });
-  }
-  deleteSections(sectionIds: string[]): Promise<void> {
-    return this.#request("/management-api/sections/delete", "POST", { sectionIds });
-  }
-  setIncludeFolder(
-    listId: string,
-    memberId: string,
-    input: IncludeFolderInput,
-  ): Promise<IncludeFolder> {
-    return this.#request(
-      `/management-api/sections/${listId}/members/${memberId}/folder`,
-      "PUT",
-      input,
-    );
   }
 }

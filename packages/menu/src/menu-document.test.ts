@@ -63,15 +63,8 @@ import {
   updateMenuItem,
   updateProduct,
 } from "./operations.js";
-import {
-  addMember,
-  createSectionIn,
-  moveMember,
-  removeMember,
-  updateSection,
-  deleteSection,
-} from "./sections.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { addMember, createSectionIn, removeMember } from "./sections.js";
+import { draftSection, editStructure, saveFolder } from "../test/menu-structure-fixture.js";
 import { setTakeawayVatRate } from "./takeaway-vat-rates.js";
 import { saveMenuStructure } from "./menu-structure-save.js";
 import { readMenuStructure, type MenuStructureNode } from "./menu-structure.js";
@@ -1199,9 +1192,7 @@ describe("diffMenuDocuments", () => {
   it("names a reorder of the top level as this menu's change", async () => {
     const f = await menusFixture(fx.db);
     const live = await build(f.lunch);
-    await app(async (tx) =>
-      moveMember(tx, f.lunchRoot, await memberOf(f.lunchRoot, { productId: f.soup }), 0),
-    );
+    await app(async (tx) => editStructure(tx, f.lunch, (rows) => rows.reverse()));
     expect(changeBodies(diffMenuDocuments(live, await build(f.lunch)))).toEqual([
       { kind: "order_changed", listSectionId: null, list: [], source: "this_menu" },
     ]);
@@ -1210,9 +1201,7 @@ describe("diffMenuDocuments", () => {
   it("names a reorder inside a section as that section's change", async () => {
     const f = await menusFixture(fx.db);
     const live = await build(f.lunch);
-    await app(async (tx) =>
-      moveMember(tx, f.drinks, await memberOf(f.drinks, { sectionId: f.beer }), 0),
-    );
+    await app(async (tx) => editStructure(tx, f.drinksMenu, (rows) => rows.reverse()));
     expect(changeBodies(diffMenuDocuments(live, await build(f.lunch)))).toEqual([
       {
         kind: "order_changed",
@@ -1256,7 +1245,11 @@ describe("diffMenuDocuments", () => {
   it("names a section removed and its products", async () => {
     const f = await menusFixture(fx.db);
     const live = await build(f.lunch);
-    await app(async (tx) => deleteSection(tx, f.beer));
+    await app(async (tx) =>
+      editStructure(tx, f.drinksMenu, (rows) => {
+        rows.pop();
+      }),
+    );
     expect(changeBodies(diffMenuDocuments(live, await build(f.lunch)))).toEqual([
       {
         kind: "section_removed",
@@ -1287,7 +1280,9 @@ describe("diffMenuDocuments", () => {
         .update(sections)
         .set({ image: libraryImageName("drinks.jpg") })
         .where(eq(sections.id, f.drinks));
-      await updateSection(tx, f.beer, { names: { en: "Cold beers" } });
+      await editStructure(tx, f.drinksMenu, (rows) => {
+        draftSection(rows, f.beer).names = { en: "Cold beers" };
+      });
     });
     expect(changeBodies(diffMenuDocuments(live, await build(f.lunch)))).toEqual([
       {
@@ -1373,7 +1368,9 @@ describe("diffMenuDocuments", () => {
   it("names a product and a section placed a second time", async () => {
     const f = await menusFixture(fx.db);
     f.beer = await app(async (tx) => {
-      await deleteSection(tx, f.beer);
+      await editStructure(tx, f.drinksMenu, (rows) => {
+        rows.pop();
+      });
       const included = await (
         await import("../test/included-menu.js")
       ).createIncludedMenu(tx, { internalName: "Beer", names: { en: "On tap" } });
@@ -2106,8 +2103,8 @@ describe("an include shown as a folder or directly", () => {
     };
     return find(structure.nodes, structure.rootSectionId)!;
   }
-  const setFolder = (listId: string, memberId: string, input: IncludeFolderInput) =>
-    app((tx) => setIncludeFolder(tx, listId, memberId, input));
+  const setFolder = (menuId: string, memberId: string, input: IncludeFolderInput) =>
+    app((tx) => saveFolder(tx, menuId, memberId, input));
   const sectionAt = (members: readonly DocumentMember[], sectionId: string) =>
     members.find(
       (member): member is DocumentSection =>
@@ -2122,7 +2119,7 @@ describe("an include shown as a folder or directly", () => {
           : member.menuId,
     );
   const fixBar = (f: Awaited<ReturnType<typeof menusFixture>>, memberId: string) =>
-    setFolder(f.lunchRoot, memberId, {
+    setFolder(f.lunch, memberId, {
       showAsFolder: true,
       overrides: { names: { en: "Bar" }, color: "blue" },
     });
@@ -2132,9 +2129,9 @@ describe("an include shown as a folder or directly", () => {
     const memberId = await includeIn(f.lunch, f.lunchRoot, f.drinks);
     const before = await build(f.lunch);
     const hash = menuDocumentHash(before);
-    await setFolder(f.lunchRoot, memberId, { showAsFolder: false });
+    await setFolder(f.lunch, memberId, { showAsFolder: false });
     expect(menuDocumentHash(await build(f.lunch))).not.toBe(hash);
-    await setFolder(f.lunchRoot, memberId, { showAsFolder: true, overrides: {} });
+    await setFolder(f.lunch, memberId, { showAsFolder: true, overrides: {} });
     const after = await build(f.lunch);
     expect(after).toEqual(before);
     expect(menuDocumentHash(after)).toBe(hash);
@@ -2142,7 +2139,7 @@ describe("an include shown as a folder or directly", () => {
 
   it("an include shown directly keeps its node, marked direct, with its members in their order", async () => {
     const f = await menusFixture(fx.db);
-    await setFolder(f.lunchRoot, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
+    await setFolder(f.lunch, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
       showAsFolder: false,
     });
     const document = await build(f.lunch);
@@ -2179,7 +2176,7 @@ describe("an include shown as a folder or directly", () => {
 
   it("the same menu is a folder in one including menu and direct in another", async () => {
     const f = await menusFixture(fx.db);
-    await setFolder(f.lunchRoot, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
+    await setFolder(f.lunch, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
       showAsFolder: false,
     });
     expect(sectionAt((await build(f.lunch)).root.members, f.drinks).direct).toBe(true);
@@ -2197,15 +2194,15 @@ describe("an include shown as a folder or directly", () => {
       await addMember(tx, f.drinks, section(root));
       return root;
     });
-    await setFolder(f.lunchRoot, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
+    await setFolder(f.lunch, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
       showAsFolder: false,
     });
     const wineInclude = await includeIn(f.drinksMenu, f.drinks, wineRoot);
-    await setFolder(f.drinks, wineInclude, { showAsFolder: true });
+    await setFolder(f.drinksMenu, wineInclude, { showAsFolder: true });
     const folder = shownMembers((await build(f.lunch)).root.members);
     expect(idsOf(folder)).toEqual([f.lemonade, f.beer, wineRoot, f.soup]);
     expect(folder[2]).not.toHaveProperty("direct");
-    await setFolder(f.drinks, wineInclude, { showAsFolder: false });
+    await setFolder(f.drinksMenu, wineInclude, { showAsFolder: false });
     expect(idsOf(shownMembers((await build(f.lunch)).root.members))).toEqual([
       f.lemonade,
       f.beer,
@@ -2221,7 +2218,7 @@ describe("an include shown as a folder or directly", () => {
         (await createSectionIn(tx, f.lunchRoot, { internalName: "Beer", names: { en: "Cerveza" } }))
           .id,
     );
-    await setFolder(f.lunchRoot, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
+    await setFolder(f.lunch, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
       showAsFolder: false,
     });
     const shown = shownMembers((await build(f.lunch)).root.members).filter(
@@ -2231,13 +2228,14 @@ describe("an include shown as a folder or directly", () => {
     expect(shown.map((member) => member.sectionId)).toEqual([f.beer, ownBeer]);
   });
 
-  it("an inactive included menu still drops out", async () => {
-    const f = await menusFixture(fx.db);
-    const memberId = await includeIn(f.lunch, f.lunchRoot, f.drinks);
-    await app((tx) => deactivateMenu(tx, f.drinksMenu));
-    const soup = await app((tx) => offerOf(tx, f.lunch, f.soup));
-    for (const showAsFolder of [true, false]) {
-      await setFolder(f.lunchRoot, memberId, { showAsFolder });
+  it.each([true, false])(
+    "an inactive included menu still drops out with showAsFolder %s",
+    async (showAsFolder) => {
+      const f = await menusFixture(fx.db);
+      const memberId = await includeIn(f.lunch, f.lunchRoot, f.drinks);
+      await setFolder(f.lunch, memberId, { showAsFolder });
+      await app((tx) => deactivateMenu(tx, f.drinksMenu));
+      const soup = await app((tx) => offerOf(tx, f.lunch, f.soup));
       const document = await build(f.lunch);
       expect(document.root.members).toEqual([
         { kind: "product", menuItemId: soup, productId: f.soup },
@@ -2245,8 +2243,8 @@ describe("an include shown as a folder or directly", () => {
       expect(Object.values(document.offers).some((offer) => offer.productId === f.lager)).toBe(
         false,
       );
-    }
-  });
+    },
+  );
 
   it("the folder shows the fixed names and colour, and follows every field left alone", async () => {
     const f = await menusFixture(fx.db);
@@ -2316,7 +2314,7 @@ describe("an include shown as a folder or directly", () => {
     const f = await menusFixture(fx.db);
     const memberId = await includeIn(f.lunch, f.lunchRoot, f.drinks);
     await fixBar(f, memberId);
-    await setFolder(f.lunchRoot, memberId, { showAsFolder: false });
+    await setFolder(f.lunch, memberId, { showAsFolder: false });
     const direct = sectionAt((await build(f.lunch)).root.members, f.drinks);
     expect(direct).toMatchObject({
       direct: true,
@@ -2325,7 +2323,7 @@ describe("an include shown as a folder or directly", () => {
       color: null,
     });
     expect(direct).not.toHaveProperty("fixed");
-    await setFolder(f.lunchRoot, memberId, { showAsFolder: true });
+    await setFolder(f.lunch, memberId, { showAsFolder: true });
     expect(sectionAt((await build(f.lunch)).root.members, f.drinks)).toMatchObject({
       names: { en: "Bar" },
       color: "blue",
@@ -2336,7 +2334,7 @@ describe("an include shown as a folder or directly", () => {
   it("a home shortcut to an included menu shown directly is kept", async () => {
     const f = await menusFixture(fx.db);
     await app((tx) => addShortcut(tx, f.lunch, section(f.drinks)));
-    await setFolder(f.lunchRoot, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
+    await setFolder(f.lunch, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
       showAsFolder: false,
     });
     expect((await build(f.lunch)).home.shortcuts).toEqual([
@@ -2353,10 +2351,10 @@ describe("an include shown as a folder or directly", () => {
       await addMember(tx, id, section(f.drinks));
       return id;
     });
-    await setFolder(f.lunchRoot, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
+    await setFolder(f.lunch, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
       showAsFolder: false,
     });
-    await setFolder(bar, await includeIn(f.lunch, bar, f.drinks), {
+    await setFolder(f.lunch, await includeIn(f.lunch, bar, f.drinks), {
       showAsFolder: true,
       overrides: { names: { en: "Bar drinks" } },
     });
@@ -2386,7 +2384,7 @@ describe("an include shown as a folder or directly", () => {
     it("switching an include to direct is one change this menu made, named direct", async () => {
       const f = await menusFixture(fx.db);
       const live = await build(f.lunch);
-      await setFolder(f.lunchRoot, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
+      await setFolder(f.lunch, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
         showAsFolder: false,
       });
       expect(changeBodies(diffMenuDocuments(live, await build(f.lunch)))).toEqual([
@@ -2401,7 +2399,7 @@ describe("an include shown as a folder or directly", () => {
       );
       const memberId = await includeIn(f.lunch, f.lunchRoot, f.drinks);
       const live = await build(f.lunch);
-      await setFolder(f.lunchRoot, memberId, {
+      await setFolder(f.lunch, memberId, {
         showAsFolder: true,
         overrides: { names: { en: "Bar" } },
       });
@@ -2418,7 +2416,7 @@ describe("an include shown as a folder or directly", () => {
       expect(changeBodies(diffMenuDocuments(fixed, renamed))).toEqual([
         { ...drinksChanged(f), fields: ["names"], ...fromDrinks(f) },
       ]);
-      await setFolder(f.lunchRoot, memberId, {
+      await setFolder(f.lunch, memberId, {
         showAsFolder: true,
         overrides: { names: { en: "Bar" }, color: "blue" },
       });
@@ -2444,7 +2442,7 @@ describe("an include shown as a folder or directly", () => {
           names: { en: "Something to drink", es: "Bebidas", fr: "Boissons" },
         }),
       );
-      await setFolder(f.lunchRoot, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
+      await setFolder(f.lunch, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
         showAsFolder: true,
         overrides: { names: { es: "Barra" } },
       });
@@ -2458,7 +2456,7 @@ describe("an include shown as a folder or directly", () => {
         writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "es", "fr"] }),
       );
       const live = await build(f.lunch);
-      await setFolder(f.lunchRoot, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
+      await setFolder(f.lunch, await includeIn(f.lunch, f.lunchRoot, f.drinks), {
         showAsFolder: true,
         overrides: { names: { en: "Bar" } },
       });
@@ -2494,7 +2492,7 @@ describe("an include shown as a folder or directly", () => {
         return id;
       });
       const live = await build(f.lunch);
-      await setFolder(bar, await includeIn(f.lunch, bar, f.drinks), { showAsFolder: false });
+      await setFolder(f.lunch, await includeIn(f.lunch, bar, f.drinks), { showAsFolder: false });
       expect(changeBodies(diffMenuDocuments(live, await build(f.lunch)))).toEqual([
         { ...drinksChanged(f), fields: ["direct"], source: "this_menu" },
       ]);
@@ -2515,7 +2513,9 @@ describe("an include shown as a folder or directly", () => {
       await app(async (tx) => {
         await removeMember(tx, f.lunchRoot, await memberOf(f.lunchRoot, { sectionId: f.drinks }));
         await addMember(tx, bar, section(f.drinks));
-        await updateSection(tx, f.beer, { names: { en: "Cold beers" } });
+        await editStructure(tx, f.drinksMenu, (rows) => {
+          draftSection(rows, f.beer).names = { en: "Cold beers" };
+        });
       });
       const changed = diffMenuDocuments(live, await build(f.lunch)).filter(
         (change) => change.kind === "section_changed",
@@ -2547,7 +2547,7 @@ describe("an include shown as a folder or directly", () => {
       });
       const lunch = await build(f.lunch);
       const drinks = await build(f.drinksMenu);
-      await setFolder(f.drinks, await includeIn(f.drinksMenu, f.drinks, wineRoot), {
+      await setFolder(f.drinksMenu, await includeIn(f.drinksMenu, f.drinks, wineRoot), {
         showAsFolder: false,
       });
       const wineChanged = { kind: "section_changed", sectionId: wineRoot, name: "Wine" };

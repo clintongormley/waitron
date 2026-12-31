@@ -35,7 +35,7 @@ import {
   createProduct,
   createUnit,
   deleteUnit,
-  listMembers,
+  readSection,
   menuItems,
   menuReleases,
   readContentLanguages,
@@ -2667,7 +2667,7 @@ describe("ordering extras and options — parent + child lines", () => {
         .where(inArray(menuItems.id, [menuOffer, burgerOffer, baconOffer]));
       for (const { menuId, productId } of taken) {
         const rootId = await requireMenuRoot(tx, menuId);
-        const [member] = (await listMembers(tx, rootId)).filter(
+        const [member] = (await readSection(tx, rootId)).members.filter(
           ({ ref }) => ref.kind === "product" && ref.productId === productId,
         );
         await removeMember(tx, rootId, member!.id);

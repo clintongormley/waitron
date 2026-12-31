@@ -681,7 +681,7 @@ describe("getHeldOrder", () => {
         )
       ).rows[0]!.menuId;
       const rootId = await menu.requireMenuRoot(tx, menuId);
-      const [member] = (await menu.listMembers(tx, rootId)).filter(
+      const [member] = (await menu.readSection(tx, rootId)).members.filter(
         ({ ref }) => ref.kind === "product" && ref.productId === coffeeId,
       );
       await menu.removeMember(tx, rootId, member!.id);

@@ -90,57 +90,24 @@ products in a section does not change their category or prep-station rules
 
 ### Section routes
 
-You edit sections within their owning menu. `mountSectionRoutes` in
-`apps/server/src/menu-sections-routes.ts` serves these routes behind the same manager session and
-permission as the category routes below. A section answer is
-`{ id, internalName, names, image, color, members }`. A member is `{ id, position, ref }`, where
-`ref` is `{ kind: "product", productId }` or `{ kind: "section", sectionId }`.
+To edit sections, change their order or include another menu, save the whole menu structure
+as described below. Two actions work on a single list. Both require a management session
+with the `menu.manage` permission.
 
 | Route | Body and success |
 | --- | --- |
-| `POST /management-api/sections/:id/sections` | `{ internalName, names?, image?, color?, position? }` creates a section in this list and gives it the same owner; 201, `{ id }` |
-| `GET /management-api/sections/:id` | 200, the section, a menu root or a menu's Device Home Page section |
-| `PATCH /management-api/sections/:id` | Supplied presentation fields from create; 200, the saved section |
-| `DELETE /management-api/sections/:id` | 204; deletes the section and its owned descendants, and preserves Device Home Page shortcuts pointing at them as missing slots |
-| `GET /management-api/sections/:id/members` | 200, the members in order |
-| `POST /management-api/sections/:id/members` | `{ ref, position? }`; 201, the new member |
-| `POST /management-api/sections/:id/members/products` | `{ productIds }`; 200, `{ added }`; skips products already held |
-| `DELETE /management-api/sections/:id/members/:memberId` | 204 |
-| `PUT /management-api/sections/:id/members/:memberId/position` | `{ to }`; 200, the members in their new order |
-| `PUT /management-api/sections/:id/members/:memberId/folder` | `{ showAsFolder, overrides? }` sets how an included menu held by this list shows: as one folder, or with its sections directly in its place. `overrides` holds what the folder fixes — `names` by language, `image`, `color` — and a key or language left out follows the included menu; without `overrides` the stored ones are kept; 200, `{ showAsFolder, overrides }` |
-| `POST /management-api/sections/:id/members/:memberId/replace` | `{ ref }`; 200, the member, keeping its id and position |
-| `POST /management-api/sections/:id/members/move-in` | `{ members: [{ listId, memberId }], position? }`; 200 |
-| `POST /management-api/section-members/remove` | `{ members: [{ listId, memberId }] }`; 204 |
-| `POST /management-api/sections/delete` | `{ sectionIds }`; 204; deletes each named section and its owned descendants |
+| `POST /management-api/sections/:id/members/products` | Send `{ productIds }`. The response is 200 with `{ added }`, counting only new products. A set menu also returns `addedLines`. |
+| `DELETE /management-api/sections/:id/members/:memberId` | Remove a member, for example a dish from a set menu. The response is 204. |
 
-The collection routes, usages routes and section duplication route have been removed. Create
-nested sections with `/:id/sections`; add products or include a menu root with the member routes.
-The generic readers give a partial view of a Device Home Page: they omit missing members, and the
-structure graph's `children` gives none of its members. Read it through the Device Home Page routes
-below.
+A malformed id gives `shared.invalid_id` (400). A malformed product list gives
+`management.request_invalid` (400) with the field name. An unknown list or a member missing
+from that list gives `menu_section.not_found` (404). Unknown, repeated, inactive or variant
+product ids give `menu_section.membership_invalid` (400).
 
-Malformed ids answer `shared.invalid_id` (400); a malformed body answers
-`management.request_invalid` (400), naming its field. `menu_section.not_found` names an unknown
-section (`sectionId`) or a member not held by that list (`sectionId`, `memberId`): 400 on
-`sections/delete`, `section-members/remove` where only the
-body names the section or member, and 404 elsewhere.
-`menu_section.wrong_role` (`sectionId`, `role`; 400 on `sections/delete`, `section-members/remove`
-and the Device Home Page Save, where only the body can name a section or member
-of the wrong kind, and 409 elsewhere, including when a member's `ref` or a move-in's `listId` names
-it) refuses presentation edits or deletes of roots
-and Device Home Page sections, structure writes into a Device Home Page section, and a member ref to
-anything other than a menu root.
-It also refuses removing or replacing a member that references an owned section, naming that
-section's id and `role: "section"`. Delete the section through `DELETE /management-api/sections/:id`, using the
-owned section's id.
-`menu_section.member_cycle` (409, `sectionId`, `childSectionId`) refuses a loop of inclusions,
-including a menu containing itself. `menu_section.member_duplicate` (409, `sectionId`) refuses
-an already-held target. `menu_section.membership_invalid` (400) refuses missing or variant product
-ids, an Inactive product, and repeated ids in a product batch. `menu_section.invalid` (400, `field`) refuses a blank
-internal name, an invalid colour or image, and a negative or non-integer position.
-Customer names can be blank in every language, including the default. Invalid language keys
-answer `content.language_invalid` (400); noncanonical keys, nontext values and oversized text
-answer `content.translation_invalid` (400).
+Changing a Device Home Page through either route or removing an owned section gives
+`menu_section.wrong_role` (409). To delete that section, leave it out when you save the
+structure. A deleted menu's list gives `menu.deleted` (409). Adding a product sold by
+measure to a set menu gives `set_menu.dish_sold_by_measure` (409).
 
 ### Menu structure, prices and publication
 
@@ -149,8 +116,13 @@ answer `content.translation_invalid` (400).
 `ownerMenuId` and `children`; an included menu root also carries `includedMenuId`, and `folder`
 (`{ showAsFolder, overrides }`), how this include shows it. `includable` lists active menus that
 would make no cycle as `{ id, name, rootSectionId }`; `includedBy` lists direct including menus as
-`{ id, name }`. Write the menu's top level through the member routes on `rootSectionId`. An
-unknown menu answers `menu.not_found` (404).
+`{ id, name }`. An unknown menu answers `menu.not_found` (404).
+
+Send `{ rows, prices }` to `PUT /management-api/menus/:id/structure`. Include the full draft,
+with nested `rows` for each section and `folder: { showAsFolder, overrides }` for each included
+menu. Keep the row and section ids when moving a section. Save replaces the structure and
+prices together. Check the returned `dropped` list for entries that could no longer be saved.
+Read and save Home shortcuts separately through the Device Home Page routes below.
 
 Creating a menu (`POST /management-api/menus`) and renaming one
 (`PATCH /management-api/menus/:id`, with `{ name }`) also refuse a name held by another menu
@@ -334,6 +306,7 @@ missing name. The draft represents a saved missing tile as `{ kind: "missing" }`
 must still be on this page. If another Save removed it, the request answers
 `menu_section.not_found` (400) and the screen names the removed shortcut.
 
+A new shortcut pointing to a Device Home Page gives `menu_section.wrong_role` (400).
 A newly chosen target that was deleted comes back in `dropped`. Other new targets must be
 top-level products or sections reached by the working menu. A member id held by another list or
 repeated in the draft answers `menu_section.membership_invalid` (400). A repeated live target

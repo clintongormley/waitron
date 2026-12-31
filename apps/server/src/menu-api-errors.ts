@@ -92,9 +92,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
 };
 export const run = createErrorBoundary(STATUS, "menu.failed");
 /** For a route where these codes are raised by what the request body or query string names
- * (docs/developers/conventions-data.md, "A refusal's HTTP status says what was wrong"). On the
- * member add and replace routes `set_menu.not_found` also comes from an inactive set menu owning
- * the list in the path. */
+ * (docs/developers/conventions-data.md, "A refusal's HTTP status says what was wrong"). */
 const runBodyIds = (...codes: string[]) =>
   createErrorBoundary(
     { ...STATUS, ...Object.fromEntries(codes.map((code) => [code, 400] as const)) },

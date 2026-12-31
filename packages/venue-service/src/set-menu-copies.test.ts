@@ -5,7 +5,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createExtraList,
   createMenu,
-  listMembers,
+  readSection,
   removeMember,
   requireMenuRoot,
   updateMenuDetails,
@@ -109,7 +109,7 @@ it("serves a recorded copy at its own price with the allergens and diets publish
     expect(await recorded()).toEqual(served({ fish: {} }, "vegan"));
 
     const root = await requireMenuRoot(tx, f.lunch);
-    for (const { id, ref } of await listMembers(tx, root))
+    for (const { id, ref } of (await readSection(tx, root)).members)
       if (ref.kind === "set_menu") await removeMember(tx, root, id);
     await declare({ eggs: {} }, "vegetarian");
     await f.publish();

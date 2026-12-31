@@ -79,9 +79,7 @@ function api() {
       .mockResolvedValue({ defaultLanguage: "en", languages: ["en", "es"] }),
     getMenuStatuses: vi.fn().mockResolvedValue({ lunch: status }),
     createMenu: vi.fn().mockResolvedValue(daily),
-    addSectionMember: vi.fn().mockResolvedValue({ id: "placed" }),
     removeSectionMember: vi.fn().mockResolvedValue(undefined),
-    moveSectionMembersInto: vi.fn().mockResolvedValue(undefined),
     saveMenuStructure: vi
       .fn<DashboardApi["saveMenuStructure"]>()
       .mockResolvedValue({ dropped: [] }),
@@ -778,7 +776,6 @@ it("offers a set menu in another list even when the root already holds it", asyn
   await page.getByRole("button", { name: "Set menu…", exact: true }).click();
   await page.getByRole("combobox", { name: /Set menu/ }).click();
   await page.getByRole("option", { name: "Daily menu" }).click();
-  expect(client.addSectionMember).not.toHaveBeenCalled();
   expect(client.saveMenuStructure).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(client.saveMenuStructure).toHaveBeenCalledExactlyOnceWith(
@@ -875,7 +872,6 @@ it("moves a set-menu placement into a section without editing the set menu", asy
   await page.getByRole("combobox", { name: /Destination/ }).click();
   await page.getByRole("option", { name: "Starters" }).click();
   await page.getByRole("button", { name: "Move", exact: true }).click();
-  expect(client.moveSectionMembersInto).not.toHaveBeenCalled();
   expect(client.saveMenuStructure).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(actions.element().matches(":focus")).toBe(true));
   await page.getByRole("button", { name: "Save", exact: true }).click();

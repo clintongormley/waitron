@@ -27,10 +27,11 @@ import {
 } from "./menu-document.js";
 import { patchLiveMenu, previewMenu, publishMenu, readLiveMenu } from "./menu-publication.js";
 import { queueMenuPublication } from "./menu-schedule.js";
-import { readMenuStructure, requireMenuRoot } from "./menu-structure.js";
+import { requireMenuRoot } from "./menu-structure.js";
 import { createMenu, updateMenuDetails, updateMenuItem, updateProduct } from "./operations.js";
 import { writeProductModifiers } from "./product-modifiers.js";
-import { addMember, createSectionIn, moveMember, removeMember } from "./sections.js";
+import { renumber } from "./section-members.js";
+import { addMember, createSectionIn, readSection, removeMember } from "./sections.js";
 import { addSetMenuDishes, saveSetMenuLines, saveSetMenuVariantChoices } from "./set-menus.js";
 import { createUnit, updateUnit } from "./units.js";
 import { setProductVariants } from "./variants.js";
@@ -854,8 +855,10 @@ it("lists reordering the same dishes in a set menu", async () => {
   await place();
   await publish();
   await app(async (tx) => {
-    const { rootSectionId, nodes } = await readMenuStructure(tx, f.daily);
-    await moveMember(tx, rootSectionId, nodes[0]!.memberId, 2);
+    const { members } = await readSection(tx, await requireMenuRoot(tx, f.daily));
+    const [first, ...rest] = members;
+    rest.splice(2, 0, first!);
+    await renumber(tx, rest);
   });
   expect((await preview()).changes).toEqual([
     expect.objectContaining({ kind: "set_menu_changed", fields: ["dishes"] }),

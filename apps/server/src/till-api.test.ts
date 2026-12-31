@@ -1,3 +1,4 @@
+import { editStructure } from "@waitron/menu/test/menu-structure-fixture.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hashes.js";
@@ -29,8 +30,7 @@ import {
   readContentLanguages,
   updateOptionList,
   writeProductModifiers,
-  addMember,
-  listMembers,
+  readSection,
   listAvailableProducts,
   removeMember,
 } from "@waitron/menu";
@@ -694,7 +694,7 @@ describe("zone-offer menu routes", () => {
 
     try {
       await withTransaction(suite.db, async (tx) => {
-        const [member] = (await listMembers(tx, held!.sectionId)).filter(
+        const [member] = (await readSection(tx, held!.sectionId)).members.filter(
           ({ ref }) => ref.kind === "product" && ref.productId === waterProduct.id,
         );
         await removeMember(tx, held!.sectionId, member!.id);
@@ -704,12 +704,13 @@ describe("zone-offer menu routes", () => {
     } finally {
       // Taking it off reset the menu's price for it; the suite's other cases read that price.
       await withTransaction(suite.db, async (tx) => {
-        await addMember(
-          tx,
-          held!.sectionId,
-          { kind: "product", productId: waterProduct.id },
-          held!.position,
-        );
+        await editStructure(tx, menuId, (rows) => {
+          rows.splice(held!.position, 0, {
+            id: randomUUID(),
+            kind: "product",
+            productId: waterProduct.id,
+          });
+        });
         await tx.execute(
           sql`update menu_items set gross_price = ${held!.grossPrice} where id = ${waterOfferId}`,
         );

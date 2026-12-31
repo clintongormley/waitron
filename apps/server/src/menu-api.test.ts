@@ -1,3 +1,4 @@
+import { outsideManagement } from "./cloud-remote-management.js";
 import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { createServer } from "node:http";
@@ -820,12 +821,10 @@ describe("content-language configuration", () => {
       body: { names: { es: "Spanish menu" } },
     });
     expect(response.status).toBe(204);
-    const root = await menuRootVia(app, menuId);
-    expect(await (await send(app, "GET", `/management-api/sections/${root}`)).json()).toMatchObject(
-      {
-        names: { en: "Stored English menu", es: "Spanish menu" },
-      },
-    );
+    const structure = await send(app, "GET", `/management-api/menus/${menuId}/structure`);
+    expect(await structure.json()).toMatchObject({
+      root: { names: { en: "Stored English menu", es: "Spanish menu" } },
+    });
   });
 
   it("starts from the configured site language and saves additional content languages", async () => {
@@ -1171,6 +1170,32 @@ async function menuRootVia(app: Hono, menuId: string): Promise<string> {
   return ((await structure.json()) as { rootSectionId: string }).rootSectionId;
 }
 
+const dishRow = (productId: string) => ({ id: crypto.randomUUID(), kind: "product", productId });
+const includeRow = (menuId: string) => ({
+  id: crypto.randomUUID(),
+  kind: "include",
+  menuId,
+  folder: { showAsFolder: true, overrides: {} },
+});
+const ownedRow = (internalName: string) => ({
+  id: crypto.randomUUID(),
+  kind: "section",
+  sectionId: crypto.randomUUID(),
+  internalName,
+  names: {},
+  color: null,
+  image: null,
+  rows: [],
+});
+
+async function saveRows(app: Hono, menuId: string, rows: unknown[]) {
+  const response = await send(app, "PUT", `/management-api/menus/${menuId}/structure`, {
+    body: { rows, prices: [] },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ dropped: [] });
+}
+
 async function offerVia(
   app: Hono,
   menuId: string,
@@ -1178,10 +1203,16 @@ async function offerVia(
   grossPrice: string | null = null,
 ): Promise<string> {
   const rootSectionId = await menuRootVia(app, menuId);
-  const member = await send(app, "POST", `/management-api/sections/${rootSectionId}/members`, {
-    body: { ref: { kind: "product", productId } },
-  });
-  expect(member.status).toBe(201);
+  const member = await send(
+    app,
+    "POST",
+    `/management-api/sections/${rootSectionId}/members/products`,
+    {
+      body: { productIds: [productId] },
+    },
+  );
+  expect(member.status).toBe(200);
+  expect(await member.json()).toEqual({ added: 1 });
   const itemId = (await menuPricesVia(app, menuId)).find(
     (row) => row.productId === productId,
   )!.menuItemId;
@@ -2189,8 +2220,8 @@ describe("mountMenuApi — products", () => {
     const variantOffer = await send(
       app,
       "POST",
-      `/management-api/sections/${rootSectionId}/members`,
-      { body: { ref: { kind: "product", productId: saved.variants[0]!.id } } },
+      `/management-api/sections/${rootSectionId}/members/products`,
+      { body: { productIds: [saved.variants[0]!.id] } },
     );
     expect(variantOffer.status).toBe(400);
     expect(await variantOffer.json()).toMatchObject({
@@ -4757,18 +4788,12 @@ describe("a menu's structure", () => {
     const drinksName = `Drinks ${crypto.randomUUID()}`;
     const drinksMenu = await createMenuVia(app, drinksName);
     const drinks = { id: await menuRootVia(app, drinksMenu) };
-    const members = `/management-api/sections/${rootSectionId}/members`;
-    const onRoot = await send(app, "POST", members, {
-      body: { ref: { kind: "section", sectionId: drinks.id } },
-    });
-    expect(onRoot.status).toBe(201);
-    const item = await send(app, "POST", members, {
-      body: { ref: { kind: "product", productId } },
-    });
-    expect(item.status).toBe(201);
+    const onRoot = includeRow(drinksMenu);
+    const item = dishRow(productId);
+    await saveRows(app, menuId, [onRoot, item]);
     expect(((await (await send(app, "GET", path)).json()) as { nodes: unknown[] }).nodes).toEqual([
       {
-        memberId: ((await onRoot.json()) as { id: string }).id,
+        memberId: onRoot.id,
         ref: { kind: "section", sectionId: drinks.id },
         internalName: drinksName,
         names: {},
@@ -4779,7 +4804,7 @@ describe("a menu's structure", () => {
         folder: { showAsFolder: true, overrides: {} },
         children: [],
       },
-      { memberId: ((await item.json()) as { id: string }).id, ref: { kind: "product", productId } },
+      { memberId: item.id, ref: { kind: "product", productId } },
     ]);
 
     expect(
@@ -4801,14 +4826,40 @@ describe("a menu's structure", () => {
       204,
     );
     expect(await menuPricesVia(app, menuId)).toEqual([]);
-    const again = await send(app, "POST", members, {
-      body: { ref: { kind: "product", productId } },
-    });
-    expect(again.status).toBe(201);
+    expect(await offerVia(app, menuId, productId)).toBe(itemId);
     expect(await menuPricesVia(app, menuId)).toMatchObject([
       { menuItemId: itemId, override: null },
     ]);
   });
+});
+
+it.each([
+  ["POST", "sections/:id/sections"],
+  ["GET", "sections/:id"],
+  ["PATCH", "sections/:id"],
+  ["DELETE", "sections/:id"],
+  ["GET", "sections/:id/members"],
+  ["POST", "sections/:id/members"],
+  ["POST", "sections/:id/members/move-in"],
+  ["POST", "section-members/remove"],
+  ["POST", "sections/delete"],
+  ["PUT", "sections/:id/members/:member/position"],
+  ["PUT", "sections/:id/members/:member/folder"],
+  ["POST", "sections/:id/members/:member/replace"],
+] as const)("retires %s %s locally and remotely", async (method, route) => {
+  const url =
+    "/management-api/" +
+    route.replace(":id", crypto.randomUUID()).replace(":member", crypto.randomUUID());
+  expect(outsideManagement(method, url)).toBe(false);
+  const response = await send(mountApp(), method, url);
+  expect(response.status).toBe(404);
+  expect(await response.text()).toBe("404 Not Found");
+});
+
+it("allows adding products and removing a dish remotely", () => {
+  const members = `/management-api/sections/${crypto.randomUUID()}/members`;
+  expect(outsideManagement("POST", `${members}/products`)).toBe(true);
+  expect(outsideManagement("DELETE", `${members}/${crypto.randomUUID()}`)).toBe(true);
 });
 
 it.each([
@@ -5150,13 +5201,7 @@ describe("publishing a menu", () => {
     const parent = await createMenuVia(app, `Evening ${crypto.randomUUID()}`);
     const productId = await createNamedProductVia(app, `Lager ${crypto.randomUUID()}`);
     await offerVia(app, child, productId, "2.00");
-    await offerVia(app, parent, productId);
-    const childRoot = await menuRootVia(app, child);
-    const parentRoot = await menuRootVia(app, parent);
-    const included = await send(app, "POST", `/management-api/sections/${parentRoot}/members`, {
-      body: { ref: { kind: "section", sectionId: childRoot } },
-    });
-    expect(included.status).toBe(201);
+    await saveRows(app, parent, [dishRow(productId), includeRow(child)]);
     const rows = await menuPricesVia(app, parent);
     expect(rows).toEqual(
       expect.arrayContaining([
@@ -5307,18 +5352,7 @@ describe("publishing a menu", () => {
       if (included) {
         const childRoot = await menuRootVia(app, ownerId);
         sectionIds.push(childRoot);
-        expect(
-          (
-            await send(
-              app,
-              "POST",
-              `/management-api/sections/${await menuRootVia(app, menuId)}/members`,
-              {
-                body: { ref: { kind: "section", sectionId: childRoot } },
-              },
-            )
-          ).status,
-        ).toBe(201);
+        await saveRows(app, menuId, [includeRow(ownerId)]);
       }
       const priceRows = await menuPricesVia(app, menuId);
       const itemId = priceRows.find((row) => row.productId === productId)!.menuItemId;
@@ -5894,635 +5928,131 @@ describe("menu routes whose own checks refuse a negative price", () => {
   });
 });
 
-describe("mountMenuApi — sections", () => {
-  interface Member {
-    id: string;
-    position: number;
-    ref: { kind: "product"; productId: string } | { kind: "section"; sectionId: string };
-  }
-  interface Section {
-    id: string;
-    internalName: string;
-    names: Record<string, string>;
-    image: string | null;
-    color: string | null;
-    members: Member[];
-  }
-  const json = async <T>(response: Response, status: number): Promise<T> => {
-    expect(response.status).toBe(status);
-    return (await response.json()) as T;
-  };
-  async function createSectionVia(app: Hono, internalName: string): Promise<Section> {
-    const menuId = await createMenuVia(app, internalName);
-    const root = await menuRootVia(app, menuId);
-    return json<Section>(await send(app, "GET", `/management-api/sections/${root}`), 200);
-  }
-  const product = (productId: string) => ({ kind: "product", productId });
-  const section = (sectionId: string) => ({ kind: "section", sectionId });
-
-  it("creates, reads, updates and deletes an owned section", async () => {
+describe("mountMenuApi — section members", () => {
+  it("adds only missing products and removes a dish without changing the inclusion", async () => {
     const app = mountApp();
-    const name = `ES drinks ${crypto.randomUUID()}`;
-    const menuId = await createMenuVia(app, "Owner");
-    const root = await menuRootVia(app, menuId);
-    const { id } = await json<{ id: string }>(
-      await send(app, "POST", `/management-api/sections/${root}/sections`, {
-        body: { internalName: ` ${name} `, names: { es: "ES drinks" }, color: "teal" },
-      }),
-      201,
-    );
-    const created = await json<Section>(
-      await send(app, "GET", `/management-api/sections/${id}`),
-      200,
-    );
-    expect(created).toEqual({
-      id: created.id,
-      internalName: name,
-      names: { es: "ES drinks" },
-      image: null,
-      color: "teal",
-      members: [],
-    });
-    const path = `/management-api/sections/${created.id}`;
-    expect(await json(await send(app, "GET", path), 200)).toEqual(created);
-    const updated = await json<Section>(
-      await send(app, "PATCH", path, { body: { internalName: `${name} 2`, color: null } }),
-      200,
-    );
-    expect(updated).toEqual({ ...created, internalName: `${name} 2`, color: null });
-    expect((await send(app, "DELETE", path)).status).toBe(204);
-    const gone = await send(app, "GET", path);
-    expect(gone.status).toBe(404);
-    expect(await gone.json()).toMatchObject({
-      error: { code: "menu_section.not_found", params: { sectionId: created.id } },
-    });
-  });
-
-  it("adds, lists, moves, replaces and removes members of an included menu", async () => {
-    const app = mountApp();
-    const menuId = await createMenuVia(app, `Menu ${crypto.randomUUID()}`);
-    const root = await menuRootVia(app, menuId);
-    const drinks = await createSectionVia(app, `ES drinks ${crypto.randomUUID()}`);
-    const beer = await createSectionVia(app, `Beers ${crypto.randomUUID()}`);
-    const water = await createNamedProductVia(app, "Water");
+    const menuId = await createMenuVia(app, "Menu");
+    const drinks = await createMenuVia(app, "Drinks");
+    const beer = await createMenuVia(app, "Beer");
+    const water = dishRow(await createNamedProductVia(app, "Water"));
     const juice = await createNamedProductVia(app, "Juice");
-    const lager = await createNamedProductVia(app, "Lager");
-    const members = `/management-api/sections/${drinks.id}/members`;
-
-    const first = await json<Member>(
-      await send(app, "POST", members, { body: { ref: product(water) } }),
-      201,
-    );
-    expect(first).toEqual({ id: first.id, position: 0, ref: product(water) });
-    const nested = await json<Member>(
-      await send(app, "POST", members, { body: { ref: section(beer.id), position: 0 } }),
-      201,
-    );
-    expect(nested.position).toBe(0);
-    expect(
-      await json(
-        await send(app, "POST", `${members}/products`, { body: { productIds: [water, juice] } }),
-        200,
-      ),
-    ).toEqual({ added: 1 });
-    const listed = await json<Member[]>(await send(app, "GET", members), 200);
-    expect(listed.map((member) => member.ref)).toEqual([
-      section(beer.id),
-      product(water),
-      product(juice),
-    ]);
-    const moved = await json<Member[]>(
-      await send(app, "PUT", `${members}/${nested.id}/position`, { body: { to: 2 } }),
-      200,
-    );
-    expect(moved.map((member) => member.ref)).toEqual([
-      product(water),
-      product(juice),
-      section(beer.id),
-    ]);
-    const replaced = await json<Member>(
-      await send(app, "POST", `${members}/${first.id}/replace`, { body: { ref: product(lager) } }),
-      200,
-    );
-    expect(replaced).toEqual({ id: first.id, position: 0, ref: product(lager) });
-    expect((await send(app, "DELETE", `${members}/${replaced.id}`)).status).toBe(204);
-    expect(
-      (await json<Member[]>(await send(app, "GET", members), 200)).map((member) => member.ref),
-    ).toEqual([product(juice), section(beer.id)]);
-
-    await json(
-      await send(app, "POST", `/management-api/sections/${root}/members`, {
-        body: { ref: section(drinks.id) },
-      }),
-      201,
-    );
-    const included = await json<{ includedBy: { id: string }[] }>(
-      await send(
-        app,
-        "GET",
-        `/management-api/menus/${(await suite.db.execute<{ owner: string }>(sql`select owner_menu_id as owner from sections where id=${drinks.id}`)).rows[0]!.owner}/structure`,
-      ),
-      200,
-    );
-    expect(included.includedBy.map((menu) => menu.id)).toContain(menuId);
+    const nested = includeRow(beer);
+    await saveRows(app, drinks, [nested, water]);
+    await saveRows(app, menuId, [includeRow(drinks)]);
+    const members = `/management-api/sections/${await menuRootVia(app, drinks)}/members`;
+    const added = await send(app, "POST", members + "/products", {
+      body: { productIds: [water.productId, juice] },
+    });
+    expect(added.status).toBe(200);
+    expect(await added.json()).toEqual({ added: 1 });
+    const read = async () =>
+      (await send(app, "GET", `/management-api/menus/${drinks}/structure`)).json();
+    const beerRef = { kind: "section", sectionId: await menuRootVia(app, beer) };
+    const juiceRef = { kind: "product", productId: juice };
+    expect(await read()).toMatchObject({
+      nodes: [
+        { ref: beerRef },
+        { memberId: water.id, ref: { productId: water.productId } },
+        { ref: juiceRef },
+      ],
+    });
+    expect((await send(app, "DELETE", `${members}/${water.id}`)).status).toBe(204);
+    expect(await read()).toMatchObject({
+      nodes: [{ ref: beerRef }, { ref: juiceRef }],
+      includedBy: [{ id: menuId }],
+    });
   });
 
-  it("answers a refused member write with its code and status", async () => {
+  it("refuses a cycle, a duplicate dish and a blank section name without changing the menu", async () => {
     const app = mountApp();
-    const menuId = await createMenuVia(app, `Menu ${crypto.randomUUID()}`);
-    const root = await menuRootVia(app, menuId);
-    const a = await createSectionVia(app, `A ${crypto.randomUUID()}`);
-    const b = await createSectionVia(app, `B ${crypto.randomUUID()}`);
-    const water = await createNamedProductVia(app, "Water");
-    const members = (id: string) => `/management-api/sections/${id}/members`;
-    await json(await send(app, "POST", members(a.id), { body: { ref: section(b.id) } }), 201);
-    await json(await send(app, "POST", members(a.id), { body: { ref: product(water) } }), 201);
-    for (const [path, body, status, code] of [
-      [members(b.id), { ref: section(a.id) }, 409, "menu_section.member_cycle"],
-      [members(a.id), { ref: product(water) }, 409, "menu_section.member_duplicate"],
-      [members(a.id), { ref: section(a.id) }, 409, "menu_section.member_cycle"],
-      [
-        members(a.id),
-        { ref: product("11111111-1111-4111-8111-111111111111") },
-        400,
-        "menu_section.membership_invalid",
-      ],
-      [
-        `${members(a.id)}/products`,
-        { productIds: ["11111111-1111-4111-8111-111111111111"] },
-        400,
-        "menu_section.membership_invalid",
-      ],
-      [members(a.id), { ref: product(water), position: -1 }, 400, "menu_section.invalid"],
-      [members(crypto.randomUUID()), { ref: product(water) }, 404, "menu_section.not_found"],
+    const menuId = await createMenuVia(app, "Refusals");
+    const dish = dishRow(await createNamedProductVia(app, "Water"));
+    const path = `/management-api/menus/${menuId}/structure`;
+    const before = await (await send(app, "GET", path)).json();
+    for (const [rows, status, code, field] of [
+      [[includeRow(menuId)], 409, "menu_section.member_cycle", "rows.0"],
+      [[dish, dishRow(dish.productId)], 409, "menu_section.member_duplicate", "rows.1"],
+      [[ownedRow(" ")], 400, "menu_section.invalid", "rows.0.internalName"],
     ] as const) {
-      const response = await send(app, "POST", path, { body });
-      expect(response.status, code).toBe(status);
-      expect(await response.json()).toMatchObject({ error: { code } });
+      const response = await send(app, "PUT", path, { body: { rows, prices: [] } });
+      expect(response.status).toBe(status);
+      expect(await response.json()).toMatchObject({ error: { code, params: { field } } });
+      expect(await (await send(app, "GET", path)).json()).toEqual(before);
     }
-    const blank = await send(app, "POST", `/management-api/sections/${root}/sections`, {
-      body: { internalName: "  " },
-    });
-    expect(blank.status).toBe(400);
-    expect(await blank.json()).toMatchObject({
-      error: { code: "menu_section.invalid", params: { field: "internalName" } },
-    });
-    const owned = await send(app, "DELETE", `/management-api/sections/${root}`);
-    expect(owned.status).toBe(409);
-    expect(await owned.json()).toMatchObject({ error: { code: "menu_section.wrong_role" } });
-    const unknownMember = crypto.randomUUID();
-    const missing = await send(app, "DELETE", `${members(a.id)}/${unknownMember}`);
-    expect(missing.status).toBe(404);
-    expect(await missing.json()).toMatchObject({
-      error: {
-        code: "menu_section.not_found",
-        params: { sectionId: a.id, memberId: unknownMember },
-      },
-    });
-    const unknownList = crypto.randomUUID();
-    const unlisted = await send(app, "GET", members(unknownList));
-    expect(unlisted.status).toBe(404);
-    expect(await unlisted.json()).toMatchObject({
-      error: { code: "menu_section.not_found", params: { sectionId: unknownList } },
-    });
   });
 
-  it("moves several members into one list and removes several at once", async () => {
+  it("screens product lists and member ids and identifies a missing member", async () => {
     const app = mountApp();
-    const menuId = await createMenuVia(app, `Menu ${crypto.randomUUID()}`);
-    const root = await menuRootVia(app, menuId);
-    const members = (id: string) => `/management-api/sections/${id}/members`;
-    const owned = async (name: string) =>
-      (
-        await json<{ id: string }>(
-          await send(app, "POST", `/management-api/sections/${root}/sections`, {
-            body: { internalName: `${name} ${crypto.randomUUID()}` },
-          }),
-          201,
-        )
-      ).id;
-    const add = async (list: string, productId: string) =>
-      (
-        await json<Member>(
-          await send(app, "POST", members(list), { body: { ref: product(productId) } }),
-          201,
-        )
-      ).id;
-    const refs = async (list: string) =>
-      (await json<Member[]>(await send(app, "GET", members(list)), 200)).map(({ ref }) => ref);
-    const a = await owned("A");
-    const b = await owned("B");
-    const water = await createNamedProductVia(app, "Water");
-    const juice = await createNamedProductVia(app, "Juice");
-    const tea = await createNamedProductVia(app, "Tea");
-    const waterMember = await add(a, water);
-    const juiceMember = await add(b, juice);
-    expect(await refs(root)).toEqual([section(a), section(b)]);
-
-    const moved = await json<Member[]>(
-      await send(app, "POST", `${members(root)}/move-in`, {
-        body: {
-          members: [
-            { listId: a, memberId: waterMember },
-            { listId: b, memberId: juiceMember },
-          ],
-          position: 1,
-        },
-      }),
-      200,
-    );
-    expect(moved.map(({ ref }) => ref)).toEqual([
-      section(a),
-      product(water),
-      product(juice),
-      section(b),
-    ]);
-    expect(moved.map(({ position }) => position)).toEqual([0, 1, 2, 3]);
-    expect(moved[1]!.id).toBe(waterMember);
-    expect(await refs(root)).toEqual(moved.map(({ ref }) => ref));
-    expect(await refs(a)).toEqual([]);
-    expect(await refs(b)).toEqual([]);
-
-    const atEnd = await json<Member[]>(
-      await send(app, "POST", `${members(b)}/move-in`, {
-        body: { members: [{ listId: root, memberId: waterMember }] },
-      }),
-      200,
-    );
-    expect(atEnd.map(({ ref }) => ref)).toEqual([product(water)]);
-
-    const teaMember = await add(a, tea);
+    const sectionId = await menuRootVia(app, await createMenuVia(app, "Checks"));
+    const members = `/management-api/sections/${sectionId}/members`;
+    const add = (body: unknown) => send(app, "POST", members + "/products", { body });
+    const uuid = crypto.randomUUID();
+    for (const body of [{}, { productIds: "nope" }, { productIds: [uuid, 7] }]) {
+      const response = await add(body);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: "productIds" } },
+      });
+    }
+    const invalid = await add({ productIds: [uuid, "nope"] });
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({
+      error: { code: "shared.invalid_id", params: { kind: "ProductId", value: "nope" } },
+    });
+    const unknown = await add({ productIds: [uuid] });
+    expect(unknown.status).toBe(400);
+    expect(await unknown.json()).toMatchObject({
+      error: { code: "menu_section.membership_invalid" },
+    });
+    expect((await send(app, "DELETE", members + "/nope")).status).toBe(400);
     expect(
       (
-        await send(app, "POST", "/management-api/section-members/remove", {
-          body: {
-            members: [
-              { listId: b, memberId: waterMember },
-              { listId: a, memberId: teaMember },
-            ],
-          },
+        await send(app, "POST", "/management-api/sections/nope/members/products", {
+          body: { productIds: [] },
         })
       ).status,
-    ).toBe(204);
-    expect(await refs(a)).toEqual([]);
-    expect(await refs(b)).toEqual([]);
-    expect(await refs(root)).toEqual([section(a), product(juice), section(b)]);
-  });
-
-  async function ownedSectionVia(app: Hono, listId: string): Promise<string> {
-    const { id } = await json<{ id: string }>(
-      await send(app, "POST", `/management-api/sections/${listId}/sections`, {
-        body: { internalName: `S ${crypto.randomUUID()}` },
-      }),
-      201,
-    );
-    return id;
-  }
-
-  it("deletes several owned sections in one request and marks the menu revision", async () => {
-    const app = mountApp();
-    const root = await menuRootVia(app, await createMenuVia(app, `Menu ${crypto.randomUUID()}`));
-    const a = await ownedSectionVia(app, root);
-    const b = await ownedSectionVia(app, root);
-    const kept = await ownedSectionVia(app, root);
-    const response = await send(app, "POST", "/management-api/sections/delete", {
-      body: { sectionIds: [a, b] },
+    ).toBe(400);
+    const missing = await send(app, "DELETE", members + "/" + uuid);
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({
+      error: { code: "menu_section.not_found", params: { sectionId, memberId: uuid } },
     });
-    expect(response.status).toBe(204);
-    expect(JSON.parse(response.headers.get("x-waitron-menu-revision") ?? "null")).toEqual({
-      epoch: expect.any(String),
-      sequence: expect.any(Number),
+  });
+
+  it("refuses to remove an owned section as a dish", async () => {
+    const app = mountApp();
+    const menu = await createMenuVia(app, "Lunch");
+    const row = ownedRow("Drinks");
+    await saveRows(app, menu, [row]);
+    const root = await menuRootVia(app, menu);
+    const response = await send(
+      app,
+      "DELETE",
+      `/management-api/sections/${root}/members/${row.id}`,
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "menu_section.wrong_role", params: { sectionId: row.sectionId } },
     });
-    for (const id of [a, b]) {
-      const gone = await send(app, "GET", `/management-api/sections/${id}`);
-      expect(gone.status).toBe(404);
-      expect(await gone.json()).toMatchObject({
-        error: { code: "menu_section.not_found", params: { sectionId: id } },
-      });
-    }
-    const left = await json<Member[]>(
-      await send(app, "GET", `/management-api/sections/${root}/members`),
-      200,
-    );
-    expect(left.map(({ ref, position }) => [ref, position])).toEqual([[section(kept), 0]]);
   });
 
-  it("answers a refused bulk section delete with its code and keeps every section", async () => {
+  it("requires a management session and refuses staff on both section routes", async () => {
     const app = mountApp();
-    const root = await menuRootVia(app, await createMenuVia(app, `Menu ${crypto.randomUUID()}`));
-    const a = await ownedSectionVia(app, root);
-    const unknown = crypto.randomUUID();
-    for (const [sectionIds, status, code, params] of [
-      [[a, unknown], 400, "menu_section.not_found", { sectionId: unknown }],
-      [[a, root], 400, "menu_section.wrong_role", { sectionId: root, role: "menu_root" }],
-    ] as const) {
-      const response = await send(app, "POST", "/management-api/sections/delete", {
-        body: { sectionIds },
-      });
-      expect(response.status, code).toBe(status);
-      expect(await response.json()).toEqual({ error: { code, params } });
-      expect(response.headers.get("x-waitron-menu-revision")).toBeNull();
-    }
-    expect((await send(app, "GET", `/management-api/sections/${a}`)).status).toBe(200);
-    expect((await send(app, "GET", `/management-api/sections/${root}`)).status).toBe(200);
-  });
-
-  it("answers a refused bulk member write with its code and status", async () => {
-    const app = mountApp();
-    const menuId = await createMenuVia(app, `Menu ${crypto.randomUUID()}`);
-    const root = await menuRootVia(app, menuId);
-    const members = (id: string) => `/management-api/sections/${id}/members`;
-    const { id: a } = await json<{ id: string }>(
-      await send(app, "POST", `/management-api/sections/${root}/sections`, {
-        body: { internalName: `A ${crypto.randomUUID()}` },
-      }),
-      201,
-    );
+    const menuId = await createMenuVia(app, "Gate");
+    const dish = dishRow(await createNamedProductVia(app, "Water"));
     const juice = await createNamedProductVia(app, "Juice");
-    const juiceInRoot = await json<Member>(
-      await send(app, "POST", members(root), { body: { ref: product(juice) } }),
-      201,
-    );
-    await json(await send(app, "POST", members(a), { body: { ref: product(juice) } }), 201);
-    const aInRoot = (await json<Member[]>(await send(app, "GET", members(root)), 200)).find(
-      ({ ref }) => ref.kind === "section" && ref.sectionId === a,
-    )!;
-    const before = await json<Member[]>(await send(app, "GET", members(root)), 200);
-    const moveIn = (list: string) => `${members(list)}/move-in`;
-    const remove = "/management-api/section-members/remove";
-    for (const [path, body, status, code] of [
-      [
-        moveIn(a),
-        { members: [{ listId: root, memberId: aInRoot.id }] },
-        409,
-        "menu_section.member_cycle",
-      ],
-      [
-        moveIn(a),
-        { members: [{ listId: root, memberId: juiceInRoot.id }] },
-        409,
-        "menu_section.member_duplicate",
-      ],
-      [
-        moveIn(a),
-        { members: [{ listId: root, memberId: crypto.randomUUID() }] },
-        404,
-        "menu_section.not_found",
-      ],
-      [
-        moveIn(root),
-        { members: [{ listId: root, memberId: juiceInRoot.id }], position: -1 },
-        400,
-        "menu_section.invalid",
-      ],
-      [
-        remove,
-        { members: [{ listId: root, memberId: aInRoot.id }] },
-        400,
-        "menu_section.wrong_role",
-      ],
-      [
-        remove,
-        { members: [{ listId: root, memberId: crypto.randomUUID() }] },
-        400,
-        "menu_section.not_found",
-      ],
-      [
-        remove,
-        { members: [{ listId: crypto.randomUUID(), memberId: juiceInRoot.id }] },
-        400,
-        "menu_section.not_found",
-      ],
+    await saveRows(app, menuId, [dish]);
+    const path = `/management-api/menus/${menuId}/structure`;
+    const before = await (await send(app, "GET", path)).json();
+    const members = `/management-api/sections/${await menuRootVia(app, menuId)}/members`;
+    for (const [method, url, body] of [
+      ["POST", members + "/products", { productIds: [juice] }],
+      ["DELETE", members + "/" + dish.id, undefined],
     ] as const) {
-      const response = await send(app, "POST", path, { body });
-      expect(response.status, code).toBe(status);
-      expect(await response.json()).toMatchObject({ error: { code } });
+      expect((await send(app, method, url, { body, cookie: null })).status).toBe(401);
+      expect((await send(app, method, url, { body, cookie: staffCookie })).status).toBe(403);
     }
-    expect(await json<Member[]>(await send(app, "GET", members(root)), 200)).toEqual(before);
-  });
-
-  it("screens every section body's shape and ids", async () => {
-    const app = mountApp();
-    const s = await createSectionVia(app, `S ${crypto.randomUUID()}`);
-    const id = s.id;
-    const member = crypto.randomUUID();
-    const uuid = "11111111-1111-4111-8111-111111111111";
-    const cases: [method: "POST" | "PATCH" | "PUT", path: string, body: unknown, field: string][] =
-      [
-        ["POST", `/management-api/sections/${id}/sections`, {}, "internalName"],
-        ["POST", `/management-api/sections/${id}/sections`, { internalName: 7 }, "internalName"],
-        [
-          "POST",
-          `/management-api/sections/${id}/sections`,
-          { internalName: "X", names: "x" },
-          "names",
-        ],
-        [
-          "POST",
-          `/management-api/sections/${id}/sections`,
-          { internalName: "X", names: { en: 5 } },
-          "names",
-        ],
-        ["PATCH", `/management-api/sections/${id}`, { names: { en: "Ok", es: null } }, "names"],
-        [
-          "POST",
-          `/management-api/sections/${id}/sections`,
-          { internalName: "X", image: 7 },
-          "image",
-        ],
-        [
-          "POST",
-          `/management-api/sections/${id}/sections`,
-          { internalName: "X", color: 7 },
-          "color",
-        ],
-        ["PATCH", `/management-api/sections/${id}`, { internalName: 7 }, "internalName"],
-        ["PATCH", `/management-api/sections/${id}`, { names: [] }, "names"],
-        ["POST", `/management-api/sections/${id}/members`, {}, "ref"],
-        ["POST", `/management-api/sections/${id}/members`, { ref: { kind: "x" } }, "ref"],
-        [
-          "POST",
-          `/management-api/sections/${id}/members`,
-          { ref: { kind: "product", productId: 7 } },
-          "ref",
-        ],
-        [
-          "POST",
-          `/management-api/sections/${id}/members`,
-          { ref: { kind: "section", sectionId: 7 } },
-          "ref",
-        ],
-        [
-          "POST",
-          `/management-api/sections/${id}/members`,
-          { ref: { kind: "product", productId: uuid }, position: "0" },
-          "position",
-        ],
-        ["POST", `/management-api/sections/${id}/members/products`, {}, "productIds"],
-        [
-          "POST",
-          `/management-api/sections/${id}/members/products`,
-          { productIds: "nope" },
-          "productIds",
-        ],
-        [
-          "POST",
-          `/management-api/sections/${id}/members/products`,
-          { productIds: [uuid, 7] },
-          "productIds",
-        ],
-        ["PUT", `/management-api/sections/${id}/members/${member}/position`, {}, "to"],
-        ["POST", `/management-api/sections/${id}/members/${member}/replace`, {}, "ref"],
-        ["POST", "/management-api/sections/delete", {}, "sectionIds"],
-        ["POST", "/management-api/sections/delete", { sectionIds: "nope" }, "sectionIds"],
-        ["POST", "/management-api/sections/delete", { sectionIds: [uuid, 7] }, "sectionIds"],
-        ["POST", "/management-api/sections/delete", { sectionIds: [] }, "sectionIds"],
-        ["POST", "/management-api/sections/delete", { sectionIds: [uuid, uuid] }, "sectionIds"],
-        ...[
-          `/management-api/sections/${id}/members/move-in`,
-          "/management-api/section-members/remove",
-        ].flatMap((path): [method: "POST", path: string, body: unknown, field: string][] => [
-          ["POST", path, {}, "members"],
-          ["POST", path, { members: [] }, "members"],
-          ["POST", path, { members: "nope" }, "members"],
-          ["POST", path, { members: [7] }, "members"],
-          ["POST", path, { members: [{ listId: id }] }, "members"],
-          ["POST", path, { members: [{ listId: 7, memberId: uuid }] }, "members"],
-          ["POST", path, { members: [{ listId: id, memberId: 7 }] }, "members"],
-          [
-            "POST",
-            path,
-            {
-              members: [
-                { listId: id, memberId: uuid },
-                { listId: id, memberId: uuid },
-              ],
-            },
-            "members",
-          ],
-        ]),
-        [
-          "POST",
-          `/management-api/sections/${id}/members/move-in`,
-          { members: [{ listId: id, memberId: uuid }], position: "0" },
-          "position",
-        ],
-      ];
-    for (const [method, path, body, field] of cases) {
-      const response = await send(app, method, path, { body });
-      expect(response.status, `${method} ${path} ${JSON.stringify(body)}`).toBe(400);
-      expect(await response.json()).toMatchObject({
-        error: { code: "management.request_invalid", params: { field } },
-      });
-    }
-    // A malformed id inside a body is refused as the categories' product list refuses one.
-    const idCases: [method: "POST", path: string, body: unknown, kind: string][] = [
-      [
-        "POST",
-        `/management-api/sections/${id}/members`,
-        { ref: { kind: "product", productId: "nope" } },
-        "ProductId",
-      ],
-      [
-        "POST",
-        `/management-api/sections/${id}/members`,
-        { ref: { kind: "section", sectionId: "nope" } },
-        "SectionId",
-      ],
-      [
-        "POST",
-        `/management-api/sections/${id}/members/${member}/replace`,
-        { ref: { kind: "section", sectionId: "nope" } },
-        "SectionId",
-      ],
-      [
-        "POST",
-        `/management-api/sections/${id}/members/products`,
-        { productIds: [uuid, "nope"] },
-        "ProductId",
-      ],
-      [
-        "POST",
-        `/management-api/sections/${id}/members/move-in`,
-        { members: [{ listId: "nope", memberId: uuid }] },
-        "SectionId",
-      ],
-      [
-        "POST",
-        "/management-api/section-members/remove",
-        { members: [{ listId: uuid, memberId: "nope" }] },
-        "SectionMemberId",
-      ],
-      ["POST", "/management-api/sections/delete", { sectionIds: [uuid, "nope"] }, "SectionId"],
-    ];
-    for (const [method, path, body, kind] of idCases) {
-      const response = await send(app, method, path, { body });
-      expect(response.status, `${method} ${path} ${JSON.stringify(body)}`).toBe(400);
-      expect(await response.json()).toMatchObject({
-        error: { code: "shared.invalid_id", params: { kind, value: "nope" } },
-      });
-    }
-    for (const path of [
-      "/management-api/sections/nope",
-      "/management-api/sections/nope/members",
-      `/management-api/sections/${id}/members/nope`,
-    ]) {
-      const method = path.endsWith("/nope") && path.includes("/members/") ? "DELETE" : "GET";
-      expect((await send(app, method, path)).status, path).toBe(400);
-    }
-  });
-
-  it("requires a management session and refuses staff on every section route", async () => {
-    const app = mountApp();
-    const id = (await createSectionVia(app, `Gate ${crypto.randomUUID()}`)).id;
-    const owned = await ownedSectionVia(app, id);
-    const member = crypto.randomUUID();
-    const routes: [
-      method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
-      path: string,
-      body?: unknown,
-    ][] = [
-      ["POST", `/management-api/sections/${id}/sections`, { internalName: "X" }],
-      ["GET", `/management-api/sections/${id}`],
-      ["PATCH", `/management-api/sections/${id}`, { internalName: "X" }],
-      ["DELETE", `/management-api/sections/${owned}`],
-      ["GET", `/management-api/sections/${id}/members`],
-      [
-        "POST",
-        `/management-api/sections/${id}/members`,
-        { ref: product("11111111-1111-4111-8111-111111111111") },
-      ],
-      ["POST", `/management-api/sections/${id}/members/products`, { productIds: [] }],
-      ["DELETE", `/management-api/sections/${id}/members/${member}`],
-      ["PUT", `/management-api/sections/${id}/members/${member}/position`, { to: 0 }],
-      ["POST", `/management-api/sections/${id}/members/${member}/replace`, { ref: section(id) }],
-      ["PUT", `/management-api/sections/${id}/members/${member}/folder`, { showAsFolder: false }],
-      [
-        "POST",
-        `/management-api/sections/${id}/members/move-in`,
-        { members: [{ listId: id, memberId: member }] },
-      ],
-      [
-        "POST",
-        "/management-api/section-members/remove",
-        { members: [{ listId: id, memberId: member }] },
-      ],
-      ["POST", "/management-api/sections/delete", { sectionIds: [owned] }],
-    ];
-    for (const [method, path, body] of routes) {
-      const options = body === undefined ? {} : { body };
-      expect((await send(app, method, path, { ...options, cookie: null })).status, path).toBe(401);
-      expect(
-        (await send(app, method, path, { ...options, cookie: staffCookie })).status,
-        path,
-      ).toBe(403);
-    }
-    // Nothing was written by the refused requests.
-    expect(
-      (await json<Section>(await send(app, "GET", `/management-api/sections/${id}`), 200))
-        .internalName,
-    ).toMatch(/^Gate /);
-    expect((await send(app, "GET", `/management-api/sections/${owned}`)).status).toBe(200);
+    expect(await (await send(app, "GET", path)).json()).toEqual(before);
   });
 });
 
@@ -6553,18 +6083,10 @@ describe("mountMenuApi — Device Home Page", () => {
     const soupName = `Soup ${crypto.randomUUID()}`;
     const soup = await createNamedProductVia(app, soupName);
     const elsewhere = await createNamedProductVia(app, `Elsewhere ${crypto.randomUUID()}`);
-    await offerVia(app, menuId, soup);
     const drinksName = `Drinks ${crypto.randomUUID()}`;
-    const { rootSectionId } = await json<{ rootSectionId: string }>(
-      await send(app, "GET", `/management-api/menus/${menuId}/structure`),
-      200,
-    );
-    const drinks = await json<{ id: string }>(
-      await send(app, "POST", `/management-api/sections/${rootSectionId}/sections`, {
-        body: { internalName: drinksName },
-      }),
-      201,
-    );
+    const rootSectionId = await menuRootVia(app, menuId);
+    const drinks = ownedRow(drinksName);
+    await saveRows(app, menuId, [dishRow(soup), drinks]);
     const [details] = await storedMenuParts(suite.db, menuId).then((rows) =>
       rows.map((row) => ({ homeSectionId: row.homeSectionId })),
     );
@@ -6573,7 +6095,7 @@ describe("mountMenuApi — Device Home Page", () => {
       soup,
       soupName,
       elsewhere,
-      drinks: drinks.id,
+      drinks: drinks.sectionId,
       drinksName,
       rootSectionId,
       homeSectionId: details!.homeSectionId,
@@ -6587,6 +6109,18 @@ describe("mountMenuApi — Device Home Page", () => {
       homeSectionId: m.homeSectionId,
       shortcuts: [],
       order: "home_first",
+    });
+  });
+
+  it("refuses a shortcut pointing at the Device Home Page itself", async () => {
+    const app = mountApp();
+    const m = await menuWithTargets(app);
+    const ref = { kind: "section", sectionId: m.homeSectionId };
+    const response = await send(app, "PUT", homeOf(m.menuId), {
+      body: { order: "menu_first", shortcuts: [{ memberId: crypto.randomUUID(), ref }] },
+    });
+    expect(await json(response, 400)).toMatchObject({
+      error: { code: "menu_section.wrong_role", params: { field: "shortcuts.0.ref" } },
     });
   });
 
@@ -6722,20 +6256,13 @@ describe("owned section routes", () => {
     });
     expect(created.status).toBe(201);
     const { id } = (await created.json()) as { id: string };
-    const root = await menuRootVia(app, id);
-    const child = await send(app, "POST", `/management-api/sections/${root}/sections`, {
-      body: { internalName: "Internal child", names: { en: "Guest child" }, position: 0 },
+    const path = `/management-api/menus/${id}/structure`;
+    const child = { ...ownedRow("Internal child"), names: { en: "Guest child" } };
+    await saveRows(app, id, [child]);
+    expect(await (await send(app, "GET", path)).json()).toMatchObject({
+      root: { names: { en: "Guests menu" }, color: "blue" },
+      nodes: [{ internalName: "Internal child", names: { en: "Guest child" } }],
     });
-    expect(child.status).toBe(201);
-    const { id: sectionId } = (await child.json()) as { id: string };
-    const details = await send(app, "GET", `/management-api/sections/${sectionId}`);
-    expect(await details.json()).toMatchObject({
-      internalName: "Internal child",
-      names: { en: "Guest child" },
-    });
-    expect(await (await send(app, "GET", `/management-api/sections/${root}`)).json()).toMatchObject(
-      { names: { en: "Guests menu" }, color: "blue" },
-    );
     expect(
       (
         await send(app, "PATCH", `/management-api/menus/${id}`, {
@@ -6743,9 +6270,9 @@ describe("owned section routes", () => {
         })
       ).status,
     ).toBe(204);
-    expect(await (await send(app, "GET", `/management-api/sections/${root}`)).json()).toMatchObject(
-      { names: { en: "Updated guest menu" } },
-    );
+    expect(await (await send(app, "GET", path)).json()).toMatchObject({
+      root: { names: { en: "Updated guest menu" } },
+    });
   });
 });
 

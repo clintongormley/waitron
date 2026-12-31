@@ -106,7 +106,6 @@ function client(
     getMenuSettings: async () => ({ defaultColor: null }),
     getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),
     getMenuStatuses: async () => ({ menu: { state: "unpublished", clashes: 0 } }),
-    moveSectionMembersInto: vi.fn(async () => []),
     saveMenuStructure: vi.fn(save),
     getMenuStructure: () => reads.structure(),
     getMenuHome: () => reads.home(),
@@ -119,7 +118,6 @@ function client(
         ),
       ),
   } as unknown as DashboardApi & {
-    moveSectionMembersInto: ReturnType<typeof vi.fn>;
     saveMenuStructure: ReturnType<typeof vi.fn>;
   };
   Object.defineProperty(api, "background", { get: () => api });
@@ -216,7 +214,6 @@ it("stages the move and keeps its member id in the one Structure save", async ()
   await chooseOption(destination(), "s-drinks");
   window().querySelector<HTMLElement>('[data-test="move-selected-save"]')!.click();
   await vi.waitFor(() => expect(window().open).toBe(false));
-  expect(api.moveSectionMembersInto).not.toHaveBeenCalled();
   expect(api.saveMenuStructure).not.toHaveBeenCalled();
   expect(app.leave.coordinator.isDirty()).toBe(true);
   screen.shadowRoot!.querySelector<HTMLElement>('[data-test="structure-save"]')!.click();

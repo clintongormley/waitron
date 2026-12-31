@@ -71,14 +71,6 @@ export function heldMember<Ref extends MemberRef | TileRef>(
   return member;
 }
 
-function requireIndex(value: number, field: "position" | "to"): void {
-  if (!Number.isInteger(value) || value < 0) throw new AppError("menu_section.invalid", { field });
-}
-
-export function requirePosition(position: number | undefined): void {
-  if (position !== undefined) requireIndex(position, "position");
-}
-
 /** Home tiles may target owned sections or menu roots; reach is checked by the shortcut writer. A
  * product must be Active too when `active`. */
 export async function checkRef(
@@ -86,7 +78,6 @@ export async function checkRef(
   graph: SectionGraph,
   sectionId: string,
   ref: MemberRef,
-  replacing?: SectionMember<MemberRef | TileRef>,
   { active = false }: { active?: boolean } = {},
 ): Promise<ShortcutRef> {
   const home = graph.role(sectionId) === "home_layout";
@@ -118,12 +109,7 @@ export async function checkRef(
   }
   const members = home ? graph.tiles(sectionId) : graph.children(sectionId);
   const key = refKey(ref);
-  if (
-    members.some(
-      ({ ref: held, id }) =>
-        id !== replacing?.id && held.kind !== "missing" && refKey(held) === key,
-    )
-  )
+  if (members.some(({ ref: held }) => held.kind !== "missing" && refKey(held) === key))
     throw new AppError("menu_section.member_duplicate", { sectionId });
   return stored;
 }
@@ -172,20 +158,13 @@ export async function insertMember(
   members: readonly SectionMember<MemberRef | TileRef>[],
   ref: MemberRef,
   stored: ShortcutRef,
-  position?: number,
 ): Promise<SectionMember> {
-  const at = position === undefined ? nextPosition(members) : Math.min(position, members.length);
+  const at = nextPosition(members);
   const [row] = await tx
     .insert(sectionMembers)
     .values({ sectionId, position: at, ...refColumns(stored) })
     .returning();
-  const added: SectionMember = { id: row!.id, position: row!.position, ref };
-  if (position !== undefined) {
-    const ordered = [...members];
-    ordered.splice(at, 0, added);
-    await renumber(tx, ordered);
-  }
-  return added;
+  return { id: row!.id, position: row!.position, ref };
 }
 
 /** Fills a new, empty list with the refs given, at positions 0..n-1. */
@@ -213,19 +192,4 @@ export async function deleteMember(
     tx,
     members.filter((member) => member.id !== memberId),
   );
-}
-
-export async function moveMemberTo<Ref extends MemberRef | TileRef>(
-  tx: Transaction,
-  sectionId: string,
-  members: readonly SectionMember<Ref>[],
-  memberId: string,
-  to: number,
-): Promise<SectionMember<Ref>[]> {
-  const member = heldMember(members, sectionId, memberId);
-  requireIndex(to, "to");
-  const ordered = members.filter((candidate) => candidate !== member);
-  ordered.splice(to, 0, member);
-  await renumber(tx, ordered);
-  return ordered.map((held, position) => ({ ...held, position }));
 }

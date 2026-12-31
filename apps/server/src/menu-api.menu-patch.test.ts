@@ -89,7 +89,7 @@ function mountApp(): Hono {
 
 async function send(
   app: Hono,
-  method: "POST" | "PATCH" | "GET",
+  method: "POST" | "PATCH" | "GET" | "PUT",
   path: string,
   opts: { body?: unknown; cookie?: string } = {},
 ): Promise<Response> {
@@ -120,15 +120,11 @@ async function lunchWithSoup(app: Hono): Promise<{ menuId: string; itemId: strin
     pricingUnit: "each",
     unitPrice: "4.00",
   });
-  const structure = await json<{ rootSectionId: string }>(
-    await send(app, "GET", `/management-api/menus/${menuId}/structure`),
-    200,
-  );
   await json(
-    await send(app, "POST", `/management-api/sections/${structure.rootSectionId}/members`, {
-      body: { ref: { kind: "product", productId } },
+    await send(app, "PUT", `/management-api/menus/${menuId}/structure`, {
+      body: { rows: [{ id: crypto.randomUUID(), kind: "product", productId }], prices: [] },
     }),
-    201,
+    200,
   );
   const { prices } = await json<{
     prices: { status: number; body: { menuItemId: string; productId: string }[] };

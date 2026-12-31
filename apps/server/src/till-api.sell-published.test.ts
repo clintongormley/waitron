@@ -1,3 +1,4 @@
+import { draftSection, editStructure } from "@waitron/menu/test/menu-structure-fixture.js";
 import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import * as media from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
@@ -59,7 +60,6 @@ import {
   updateExtraList,
   updateMenuItem,
   updateProduct,
-  updateSection,
   updateUnit,
   writeProductModifiers,
 } from "@waitron/menu";
@@ -465,7 +465,9 @@ describe("a basket that spans a publish (Review Focus 2)", () => {
 
     // v3 renames only the section holding Flan, which the basket holds nothing from.
     await withTransaction(suite.db, (tx) =>
-      updateSection(tx, v.dessertsId, { internalName: "House desserts" }),
+      editStructure(tx, v.menuId, (rows) => {
+        draftSection(rows, v.dessertsId).internalName = "House desserts";
+      }),
     );
     const v3 = await publish(v.menuId);
     expect(v3).not.toBe(v2);
@@ -1332,7 +1334,11 @@ describe("the Device Home Page each menu serves", () => {
 
   it("serves each menu's structure and Device Home Page on both offers routes, and its version alone in the menu state", async () => {
     const v = await setupLunch();
-    await app((tx) => updateSection(tx, v.dessertsId, { names: { es: "To finish" } }));
+    await app((tx) =>
+      editStructure(tx, v.menuId, (rows) => {
+        draftSection(rows, v.dessertsId).names = { es: "To finish" };
+      }),
+    );
     await app((tx) => addShortcut(tx, v.menuId, { kind: "section", sectionId: v.dessertsId }));
     await app((tx) =>
       editMenuHome(tx, v.menuId, (draft) => {

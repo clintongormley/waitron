@@ -54,6 +54,8 @@ describe("maskPath", () => {
       "/management-api/problem-reports/descriptions/private/send",
       "/management-api/problem-reports/descriptions/:id/send",
     ],
+    ["/management-api/section-members/remove", "/management-api/:id/:id"],
+    ["/management-api/sections/delete", "/management-api/:id/:id"],
     ["/api/unknown/guest-name", "/api/:id/:id"],
     ["/api/sales", "/api/:id"],
     ["/private/guest-name", "/:id/:id"],

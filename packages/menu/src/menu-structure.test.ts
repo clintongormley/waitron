@@ -1,3 +1,4 @@
+import { editStructure, removeDraftSection } from "../test/menu-structure-fixture.js";
 import { storedMenuParts } from "../test/menu-parts.js";
 import { createIncludedMenu as createSection } from "../test/included-menu.js";
 import { and, eq, sql } from "drizzle-orm";
@@ -33,15 +34,7 @@ import * as menuStructure from "./menu-structure.js";
 import * as sectionGraph from "./section-graph.js";
 import { readMenuStructure, syncMenuOffers } from "./menu-structure.js";
 import { createCategory } from "./categories.js";
-import {
-  SECTION_NAME,
-  addMember,
-  deleteSection,
-  createSectionIn,
-  replaceMember,
-  moveMember,
-  removeMember,
-} from "./sections.js";
+import { SECTION_NAME, addMember, createSectionIn, removeMember } from "./sections.js";
 import { listMenuVariants, setMenuVariants, setProductVariants } from "./variants.js";
 import type { MemberRef } from "@waitron/shared";
 
@@ -306,8 +299,7 @@ describe("a menu offers what its structure reaches", () => {
         await addMember(tx, root, product(f.burger));
       }
     });
-    const burgerOnLunch = await memberHolding(f.lunchRoot, product(f.burger));
-    await app((tx) => moveMember(tx, f.lunchRoot, burgerOnLunch, 0));
+    await app((tx) => editStructure(tx, f.lunch, (rows) => rows.reverse()));
     expect(await offerNames(f.lunch)).toEqual(["Burger (staff)", "Lemonade (staff)"]);
     expect(await offerNames(f.dinner)).toEqual(["Lemonade (staff)", "Burger (staff)"]);
   });
@@ -532,7 +524,11 @@ describe("a product that leaves a menu starts fresh there", () => {
       const child = await createSectionIn(tx, f.drinks, { internalName: "Owned drinks" });
       await addMember(tx, child.id, product(f.lemonade));
       await removeMember(tx, f.drinks, await memberHolding(f.drinks, product(f.lemonade)));
-      await deleteSection(tx, child.id);
+      await removeDraftSection(
+        tx,
+        (await sectionGraph.loadSectionGraph(tx)).ownerMenu(child.id)!,
+        child.id,
+      );
     });
     await expectFresh(f, settings);
   });
@@ -546,7 +542,11 @@ describe("a product that leaves a menu starts fresh there", () => {
       const child = await createSectionIn(tx, f.favourites, { internalName: "Owned favourites" });
       await addMember(tx, child.id, product(f.lemonade));
       await removeMember(tx, f.favourites, await memberHolding(f.favourites, product(f.lemonade)));
-      await deleteSection(tx, child.id);
+      await removeDraftSection(
+        tx,
+        (await sectionGraph.loadSectionGraph(tx)).ownerMenu(child.id)!,
+        child.id,
+      );
     });
     await expectFresh(f, settings);
   });
@@ -617,7 +617,11 @@ describe("a product that leaves a menu starts fresh there", () => {
       const copy = await createSection(tx, { internalName: "Lunch drinks" });
       await addMember(tx, copy.id, product(f.lemonade));
       await addMember(tx, copy.id, product(f.juice));
-      await replaceMember(tx, f.lunchRoot, drinksMember, section(copy.id));
+      await editStructure(tx, f.lunch, (rows) => {
+        const inclusion = rows.find((row) => row.id === drinksMember);
+        if (inclusion?.kind !== "include") throw new Error("Missing drinks");
+        inclusion.menuId = copy.ownerMenuId;
+      });
       return copy;
     });
     expect(await app((tx) => settingsOf(tx, f.lunch, f.lemonade))).toEqual(before);

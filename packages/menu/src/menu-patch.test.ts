@@ -10,7 +10,7 @@ import {
   section,
   type MenusFixture,
 } from "../test/menus-fixture.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { saveFolder } from "../test/menu-structure-fixture.js";
 import { writeProductModifiers } from "./product-modifiers.js";
 import { addMember, createSectionIn } from "./sections.js";
 import { updateMenuDetails, updateMenuItem } from "./operations.js";
@@ -398,7 +398,7 @@ async function drinksTwice(tx: Transaction, f: MenusFixture): Promise<void> {
     await createSectionIn(tx, f.lunchRoot, { internalName: "Bar", names: { en: "Bar" } })
   ).id;
   const member = await addMember(tx, bar, section(f.drinks));
-  await setIncludeFolder(tx, bar, member.id, {
+  await saveFolder(tx, f.lunch, member.id, {
     showAsFolder: true,
     overrides: { names: { en: "Bar drinks" } },
   });
@@ -727,7 +727,7 @@ describe("a section shown through folders fixing different languages", () => {
     const member = structure.root.members.find(
       (candidate) => candidate.ref.kind === "section" && candidate.ref.sectionId === f.drinks,
     )!;
-    await setIncludeFolder(tx, f.lunchRoot, member.id, {
+    await saveFolder(tx, f.lunch, member.id, {
       showAsFolder: true,
       overrides: { names: { en: "Fixed English" } },
     });
@@ -736,7 +736,7 @@ describe("a section shown through folders fixing different languages", () => {
       names: { en: "Bar" },
     });
     const second = await addMember(tx, bar.id, section(f.drinks));
-    await setIncludeFolder(tx, bar.id, second.id, {
+    await saveFolder(tx, f.lunch, second.id, {
       showAsFolder: true,
       overrides: { names: { es: "Fixed Spanish" } },
     });

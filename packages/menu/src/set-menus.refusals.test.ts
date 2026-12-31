@@ -10,7 +10,7 @@ import {
   updateMenuItem,
   updateProduct,
 } from "./operations.js";
-import { addMember, addProducts, replaceMember } from "./sections.js";
+import { addMember, addProducts } from "./sections.js";
 import {
   addSetMenuDishes,
   copySetMenuDishes,
@@ -99,11 +99,11 @@ function measuredUnit(tx: Transaction) {
   );
 }
 
-it.each(["add", "add products", "add member", "replace", "copy"] as const)(
+it.each(["add", "add products", "add member", "copy"] as const)(
   "%s accepts a dish of any VAT rate and refuses a dish sold by measure",
   async (operation) => {
     const ref = { kind: "product", productId: f.sirloin } as const;
-    const member = await app((tx) => addMember(tx, f.root, { kind: "product", productId: f.soup }));
+    await app((tx) => addMember(tx, f.root, { kind: "product", productId: f.soup }));
     const source = await app(async (tx) => {
       const menu = await createMenu(tx, { ...terms, name: "Evening menu" });
       await addSetMenuDishes(tx, menu.id, [pick(f.sirloin)]);
@@ -115,7 +115,6 @@ it.each(["add", "add products", "add member", "replace", "copy"] as const)(
           add: () => addSetMenuDishes(tx, f.menuId, [pick(f.sirloin)]),
           "add products": () => addProducts(tx, f.root, [f.sirloin]),
           "add member": () => addMember(tx, f.root, ref),
-          replace: () => replaceMember(tx, f.root, member.id, ref),
           copy: () => copySetMenuDishes(tx, f.menuId, source.id),
         };
         await writes[operation]();
@@ -132,9 +131,7 @@ it.each(["add", "add products", "add member", "replace", "copy"] as const)(
 
     await app((tx) => updateProduct(tx, f.sirloin, { unitId: null }));
     await write();
-    expect((await reading()).dishes.map(({ productId }) => productId)).toEqual(
-      operation === "replace" ? [f.sirloin] : [f.soup, f.sirloin],
-    );
+    expect((await reading()).dishes.map(({ productId }) => productId)).toEqual([f.soup, f.sirloin]);
   },
 );
 
@@ -239,16 +236,4 @@ it("caps a kept variant surcharge at 10,000.00", async () => {
     ),
   ).rejects.toMatchObject(surchargeRefusal);
   expect((await reading()).dishes[0]!.variants[0]!.surcharge).toBe("10000.00");
-});
-
-it("keeps a measured dish when replacing its member with the same product", async () => {
-  const ref = { kind: "product", productId: f.soup } as const;
-  const member = await app((tx) => addMember(tx, f.root, ref));
-  await app(async (tx) => {
-    const unit = await measuredUnit(tx);
-    await updateProduct(tx, f.soup, { unitId: unit.id });
-  });
-  const before = await reading();
-  expect(await app((tx) => replaceMember(tx, f.root, member.id, ref))).toEqual(member);
-  expect(await reading()).toEqual(before);
 });

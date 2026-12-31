@@ -7,7 +7,6 @@ import { listTranslationGapReport } from "./content-translation-report.js";
 import { readTranslationRows, resolveTranslationRow } from "./content-translation-targets.js";
 import { validateMenuConfiguration } from "./configuration-transfer.js";
 import { buildMenuDocument, documentOffers } from "./menu-document.js";
-import { setIncludeFolder } from "./include-folder.js";
 import { saveMenuHome } from "./menu-home.js";
 import { includableMenus } from "./menu-inclusion.js";
 import { indexMenuOccurrences } from "./menu-navigation.js";
@@ -139,21 +138,6 @@ it("refuses a section shortcut to a set menu", async () => {
         ],
       }),
     ),
-  ).rejects.toMatchObject({ code: "set_menu.wrong_place", params: { menuId: set.id } });
-});
-
-it("refuses folder settings for a placed set menu", async () => {
-  const { fullRoot, set, setRoot } = await app(menusFixture);
-  const [member] = await suite.db
-    .insert(sectionMembers)
-    .values({
-      sectionId: fullRoot,
-      childSectionId: setRoot,
-      position: 0,
-    })
-    .returning({ id: sectionMembers.id });
-  await expect(
-    app((tx) => setIncludeFolder(tx, fullRoot, member!.id, { showAsFolder: false })),
   ).rejects.toMatchObject({ code: "set_menu.wrong_place", params: { menuId: set.id } });
 });
 
