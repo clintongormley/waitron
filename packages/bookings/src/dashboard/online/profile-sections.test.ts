@@ -226,6 +226,7 @@ it("does not double the full stop after an abbreviated month", async () => {
   expect(host.textContent?.trim()).toMatch(/24.*[^.][.]$/);
 });
 it("offers the one replacement zone unticked until staff choose it", async () => {
+  setLocale("en");
   const { zoneSection } = await import("./zone-section.js");
   const draft: Limits = { zones: [], largestParty: 2 };
   const draw = () =>
@@ -233,6 +234,7 @@ it("offers the one replacement zone unticked until staff choose it", async () =>
   await draw();
   const selector = host.querySelector("wt-combobox");
   expect(selector?.values).toEqual([]);
+  expect(host.textContent).toContain("Guests cannot book any zone.");
   await chooseOptions(selector!, ["in"]);
   await draw();
   expect(draft.zones).toEqual([{ zoneId: "in", sizes: [null, null], walkInTables: 0 }]);

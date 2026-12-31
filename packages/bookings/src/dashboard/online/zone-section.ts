@@ -57,6 +57,6 @@ export function zoneSection(
             ?disabled=${disabled}
             @limits-change=${(e: CustomEvent<Columns>) => set({ largestParty, zones: e.detail })}
           ></booking-size-limits>`
-        : nothing
+        : html`<small>${t("booking.no_zones")}</small>`
     }`;
 }
