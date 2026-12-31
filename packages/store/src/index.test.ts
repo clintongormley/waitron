@@ -105,14 +105,20 @@ describe("openVenueStore", () => {
     const {
       store: { venue },
     } = await open();
-    const held = Promise.withResolvers<void>();
-    const started = Promise.withResolvers<void>();
+    let release!: () => void;
+    let signalStart!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      signalStart = resolve;
+    });
     const guest = venue.withReadTransaction(async (view) => {
-      started.resolve();
-      await held.promise;
+      signalStart();
+      await held;
       return tableNames(view);
     }, "guest");
-    await started.promise;
+    await started;
     const staff = venue.withReadTransaction(async (view) => tableNames(view));
     const closing = venue.close();
     try {
@@ -123,7 +129,7 @@ describe("openVenueStore", () => {
         ]),
       ).toEqual([]);
     } finally {
-      held.resolve();
+      release();
       await expect(guest).resolves.toEqual([]);
       await closing;
     }
