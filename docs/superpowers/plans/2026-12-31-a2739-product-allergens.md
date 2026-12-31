@@ -12,25 +12,28 @@ Reuse Products’ strip layout. Its count includes unrelated edits.
 ## One pull request
 
 A2735’s `git diff 3455b52771 b4d1504eb5` from its merge base changes separate section requests.
-No build dependency. Recheck `menu-api.menu-patch.test.ts:128` for G’s replacement setup on rebase.
+No build dependency. Recheck `menu-api.ts`, `client-routes.test.ts` and G’s replacement setup for `menu-api.menu-patch.test.ts:128` on rebase.
 
 Watch each test fail then pass, one suite at a time (`--maxWorkers=2`).
 
 - [ ] **“Save and Update now reach every copy”** in server `menu-api.test.ts` and `declaration-correction.test.ts`.
   Check dishes, variants, extras and set-menu copies, every live menu, ticked schedules only and open-order kitchen slips.
-  Share Save’s `declarationMenus` and local times with GET in `menu-products-routes.ts`.
+  Share Save’s `declarationMenus` and local times with GET in `menu-products-routes.ts`. On read skip the unchanged-save shortcut.
+  Opening now reads all live and scheduled documents and can return `menu.reset_required` for an old live format.
   Extend `waitingDeclarationMenus` in `declaration-correction.ts`. On opening, tick a scheduled version only if its values match all live copies on that menu (`liveDeclarations`). Save compares with the previous product values.
 - [ ] **“Disabled action stays visible”** in `wt-banner.test.ts`. Add `action-disabled` for unsaved allergen or diet edits.
   **“Update now keeps my edits”** in `products-screen.test.ts` and `menus-screen.product-editor.unsaved.test.ts`.
   Keep menus outside the draft in `product-editor-dialog.ts`. Call new `product-declarations.ts` from `product-editor.ts` (1,998/2,000 lines).
   Show only for live differences, including variants. Name one or two menus, count three or more. Hide on new products and variant windows.
-  Reopen `live-declarations-dialog.ts`. Not now and failures keep the strip. Success clears it.
+  Update now refreshes menu data alone from GET before opening `live-declarations-dialog.ts`. Test a schedule renumbered since opening.
+  Not now and failures keep the strip. Only a successful correction for this editor clears it. Focus the name field after closing on success.
   Use §1’s shorter failures only from the strip. Both paths show “Nothing else on them changes.” only under live menu names.
 - [ ] **After both paths pass**, “Patch cannot change declarations” in `menu-patch-dialog.test.ts` and `menu-api.menu-patch.test.ts`.
   Return `LiveMenu`. Remove declaration controls, scheduled review, `reviewed`, `queued`, `menu_patch.declarations_changed` and unused helpers.
-  In `menu-publication.ts` allow declaration writes only from `correctMenuDeclarations`. Keep Reload, `baseVersionId` and renumbering with scheduled dates and content unchanged.
+  Remove declarations from `PATCH_FIELDS`. Have `correctMenuDeclarations` update matching copies directly and share the store, publish and reschedule steps in `menu-publication.ts`.
+  Keep Reload, `baseVersionId` and renumbering with scheduled dates and content unchanged. Trim `getLiveMenu` subscriptions to the remaining reads.
 - [ ] Update help, Preview (publish or update from product), all translations, guides, banner docs and A1151.
-  Report box and window decision counts before/after. Full review. Lane P checks both themes at 390/1280 including Galician before push.
+  Report box and window decision counts before/after. Sizes below count additions only. Full review. Lane P checks both themes at 390/1280 including Galician before push and retires “Not built yet” in the design rules.
   `Design rule change:` amber Edit product strip under Page banner and notices.
 
 ```
@@ -52,6 +55,9 @@ files:
 - apps/server/src/declaration-correction.test.ts
 - packages/ui-core/src/components/wt-banner*.ts
 - apps/dashboard/src/api/catalog-api.ts
+- apps/dashboard/src/api/live-queries*.ts
+- apps/dashboard/src/testing/menu-product-fixture.ts
+- apps/dashboard/src/widgets/product-editor-dialog.test.ts
 - apps/dashboard/src/api/client.ts
 - apps/dashboard/src/api/client-routes.test.ts
 - apps/dashboard/src/api/menu-api.ts
