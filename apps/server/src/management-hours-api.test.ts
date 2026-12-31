@@ -27,6 +27,11 @@ import {
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   WorkforceBackend,
+  closePayPeriod,
+  readCountryWork,
+  recordPayrollMonth,
+  ruleProfiles,
+  ruleProfileVersions,
   employments,
   employmentTerms,
   payrollAdditions,
@@ -831,5 +836,77 @@ it("keeps the whole month's work but only the new contract's balance after a gap
   const response = await ask(totals, undefined, ownerCookie);
   expect(await response.json()).toMatchObject({
     people: [{ personId, workedMinutes: 480, balance: { payrollHolidayDays: 2 } }],
+  });
+});
+
+it("keeps November payroll at four hours after a late half-hour correction", async () => {
+  const { personId, cfg } = venue;
+  const origin = jobOrigin("dashboard");
+  const day = "2026-11-30";
+  const { profileStart } = await readCountryWork(suite.db);
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Paid", nameFolded: "paid" })
+    .returning();
+  const profileId = profile!.id;
+  await suite.db.insert(ruleProfileVersions).values({
+    profileId,
+    startsOn: day,
+    figures: { ...profileStart, extraHours: { ...profileStart.extraHours, kind: "paid" } },
+  });
+  const [contract] = await suite.db
+    .insert(employments)
+    .values({ personId, startDate: day })
+    .returning();
+  await suite.db.insert(employmentTerms).values({
+    employmentId: contract!.id,
+    startsOn: day,
+    profileId,
+    fullTime: false,
+    minutesPerWeek: 1680,
+  });
+  await withTransaction(suite.db, async (tx) => {
+    const common = { ...cfg, personId, origin, offsetMinutes: 60 };
+    await backend.clockIn(tx, { ...common, at: "2026-11-30T09:00:00Z" });
+    await backend.clockOut(tx, { ...common, at: "2026-11-30T17:00:00Z" });
+    await closePayPeriod(tx, {
+      nodeId: cfg.nodeId,
+      origin,
+      paidBreakPolicy: null,
+      period: { start: "2026-11-01", end: "2026-12-01" },
+      clock: { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
+      now: "2026-12-04T09:00:00.000Z",
+      afterClose: recordPayrollMonth,
+    });
+    const [out] = await tx
+      .select()
+      .from(timeEntries)
+      .where(eq(timeEntries.eventAt, "2026-11-30T17:00:00.000Z"));
+    const correctionId = await backend.requestCorrection(tx, {
+      nodeId: cfg.nodeId,
+      origin,
+      correctsEntryId: out!.id,
+      actorPersonId: personId,
+      at: "2026-11-30T17:30:00.000Z",
+      offsetMinutes: 60,
+      reason: "Left later",
+    });
+    await backend.approveCorrection(tx, {
+      nodeId: cfg.nodeId,
+      correctionId,
+      approverPersonId: owner,
+    });
+  });
+  const december = new Hono();
+  mountManagementAttendanceApi(
+    december,
+    { db: suite.db, cfg, now: () => new Date("2026-12-09T12:00:00Z") },
+    () => {},
+  );
+  const response = await december.request("/management-api/attendance/totals?month=2026-11", {
+    headers: { cookie: ownerCookie },
+  });
+  expect(await response.json()).toMatchObject({
+    people: [{ personId, workedMinutes: 510, balance: { payrollExtraMinutes: 240 } }],
   });
 });

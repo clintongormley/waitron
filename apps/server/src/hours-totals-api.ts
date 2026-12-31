@@ -71,7 +71,6 @@ export async function hoursTotals(
     ),
     people: rows.map(({ personId, hasContract, month: figures, runs }) => {
       const run = runs[0];
-      const extra = run?.owed.extraByMonth.get(month);
       return {
         personId,
         name: names.get(personId)!,
@@ -88,7 +87,8 @@ export async function hoursTotals(
         balance: run
           ? {
               payrollHolidayDays: run.payrollHolidayDays,
-              payrollExtraMinutes: extra ? extra.fullTimeMinutes + extra.partTimeMinutes : 0,
+              payrollExtraMinutes:
+                run.payroll.extra.fullTimeMinutes + run.payroll.extra.partTimeMinutes,
               yearMinutes: run.year.differenceMinutes,
               pastLimit: run.year.past,
               totalMinutes: run.owed.totalMinutes,
