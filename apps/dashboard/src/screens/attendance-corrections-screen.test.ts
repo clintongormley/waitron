@@ -1075,14 +1075,13 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   onTestFinished(() => history.replaceState(null, "", prior));
   history.replaceState(null, "", "/hours/month/2026-12");
   const november = deferred<Response>();
+  const refused = deferred<Response>();
   const reads: string[] = [];
   const request = createRequest({
     fetchImpl: async (path) => {
       reads.push(path);
       if (path.includes("totals.xlsx"))
-        return path.endsWith("2026-11")
-          ? new Response("", { status: 500 })
-          : new Response("payroll");
+        return path.endsWith("2026-11") ? refused.promise : new Response("payroll");
       if (path.endsWith("month=2026-11")) return november.promise;
       if (!path.includes("/totals?")) return new Response("", { status: 403 });
       return Response.json({
@@ -1135,6 +1134,9 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   );
   await expect.poll(() => payroll()?.textContent?.trim()).toBe("Download for payroll (XLSX)");
   await click(root, "[data-payroll]");
+  await click(root, "[data-step=next]");
+  await expect.poll(() => reads.at(-1)).toContain("totals?month=2026-12");
+  refused.resolve(new Response("", { status: 500 }));
   await expect
     .poll(() => root.querySelector('[role="alert"]')?.textContent)
     .toContain("Request unsuccessful, please try again.");

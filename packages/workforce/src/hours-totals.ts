@@ -693,7 +693,9 @@ function totalsForMonth(
   const { closedAt, today } = venue;
   const asked = periodOf(month);
   const people = persons.map((person): PersonTotals => {
-    const runs = person.runs.map((run) => runTotals(venue, person, run, month));
+    const runs = person.runs
+      .filter(({ startsOn }) => startsOn <= today || startsOn < asked.end)
+      .map((run) => runTotals(venue, person, run, month));
     const hasContract = runs.some(
       ({ totals: { startsOn, ending } }) =>
         startsOn < asked.end && (ending === null || ending >= asked.start),

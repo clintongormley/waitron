@@ -85,7 +85,7 @@ function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) 
         payroll ? hours(payroll.changes.partTimeMinutes) : null,
         payroll ? hours(payroll.changes.fullTimeMinutes) : null,
         run ? numeric(String(run.payrollHolidayDays)) : null,
-        run ? hours(run.owed.totalMinutes) : null,
+        run?.owed.totalMinutes ? hours(run.owed.totalMinutes) : null,
         run && run.holidays.unknown === null ? numeric(String(run.holidays.left)) : null,
         first ? hours(figures.nightWorkedMinutes) : null,
         first ? hours(figures.publicHolidayWorkedMinutes) : null,

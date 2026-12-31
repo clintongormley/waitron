@@ -40,15 +40,16 @@ export class HoursTabs {
   async #download() {
     if (!this.#data || this.#downloading || divertToPhone()) return;
     const month = this.#month;
-    const api = this.#api!;
+    const request = this.host.request;
     this.#downloading = true;
     this.#downloadFailure = undefined;
     this.host.requestUpdate();
     try {
-      const file = await api.payroll(month);
-      if (this.host.isConnected && api === this.#api) saveFile(file, `payroll-${month}.xlsx`);
+      const file = await this.#api!.payroll(month);
+      if (this.host.isConnected && request === this.host.request)
+        saveFile(file, `payroll-${month}.xlsx`);
     } catch (error) {
-      if (api === this.#api) this.#downloadFailure = { error };
+      if (request === this.host.request) this.#downloadFailure = { error };
     } finally {
       this.#downloading = false;
       this.host.requestUpdate();
@@ -61,7 +62,7 @@ export class HoursTabs {
   #api?: HoursApi;
 
   constructor(
-    private host: LitElement & { liveData?: LiveData },
+    private host: LitElement & { liveData?: LiveData; request: unknown },
     private url: UrlStateController,
     private restore: () => void,
   ) {

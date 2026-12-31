@@ -1,10 +1,13 @@
+import { payrollWords } from "./i18n/payroll.js";
+import { tipSheetWords } from "./i18n/accountant-export-tips.js";
 import { unzipSync } from "fflate";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { persons, startManagementSession } from "@waitron/identity";
 import { mountReportApi } from "./report-api.js";
 import { Hono } from "hono";
-import { beforeEach, expect, it } from "vitest";
+import * as shares from "./tip-shares.js";
+import { beforeEach, expect, it, vi, onTestFinished } from "vitest";
 import { eq } from "drizzle-orm";
 import { activityLog, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -137,23 +140,24 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
     expect(rows).toHaveLength(4);
     expect(rows.flat().join(" ")).not.toMatch(/€|17[.,]39|1739/);
     expect(rows[1]).toHaveLength(15);
+    const w = payrollWords.es;
     if (date === "2026-12-30")
       expect(rows[1]).toEqual([
-        "Nombre",
-        "Horas trabajadas",
-        "Horas de contrato",
-        "Diferencia a fin de mes, con el cuadrante",
-        "Diferencia anual",
-        "Horas complementarias",
-        "Horas extraordinarias",
-        "Cambios de meses anteriores · Horas complementarias",
-        "Cambios de meses anteriores · Horas extraordinarias",
-        "Días de vacaciones en nómina",
-        "Horas pendientes de librar · 30 dic 2026",
-        "Vacaciones pendientes · 30 dic 2026",
-        "Horas nocturnas",
-        "Horas en festivos",
-        "Propinas (EUR)",
+        w.name,
+        w.worked,
+        w.contract,
+        w.forecast,
+        w.year,
+        w.part,
+        w.full,
+        w.changes + " · " + w.part,
+        w.changes + " · " + w.full,
+        w.days,
+        w.owed + " · 30 dic 2026",
+        w.left + " · 30 dic 2026",
+        w.night,
+        w.public,
+        tipSheetWords.es.amount,
       ]);
     const title = rows[0]![0]!;
     expect(title).toContain("2026");
@@ -161,7 +165,7 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
     else expect(title).toContain(date.endsWith("30") ? "30" : "2027");
     expect(rows[2]![1]).toBe("8.00");
     expect(rows[2]![14]).toBe("0.00");
-    expect(rows[3]!.slice(0, 4)).toEqual(["Anna · contrato terminado el 10 dic 2026", "", "", ""]);
+    expect(rows[3]!.slice(0, 4)).toEqual(["Anna · " + w.ended + " 10 dic 2026", "", "", ""]);
     expect(rows[3]!.slice(5, 10)).toEqual(["2.50", "0.00", "0.00", "0.00", "3.00"]);
     expect(rows[3]![14]).toBeFalsy();
   }
@@ -192,6 +196,7 @@ it("includes each month touched by the accountant range only for a Totals reader
   expect(rows[0]![4]).toBe("Difference at month end, with the rota");
   expect(rows[1]!.slice(2, 5)).toEqual(["0.00", "", ""]);
   expect(rows[3]![2]).toBe("8.00");
+  expect(rows[3]![11]).toBe("");
   expect(rows.slice(1).map((row) => row.slice(0, 2))).toEqual([
     ["October 2026, still open on 30 Dec 2026", "Anna"],
     ["November 2026, still open on 30 Dec 2026", "Anna"],
@@ -287,4 +292,53 @@ it("separates part-time and full-time hours even on one person's row", async () 
   expect(rows.find((r) => r[0] === "Anna")?.slice(5, 7)).toEqual(["4.00", "1.00"]);
   expect(rows.slice(2).map((row) => row[0])).toEqual(["Aaron", "Anna"]);
   expect(rows.find((r) => r[0] === "Aaron")?.slice(5, 7)).toEqual(["0.00", "4.00"]);
+});
+
+it("matches the monthly files for a night shift before a future contract and a closed month", async () => {
+  mountReportApi(
+    app,
+    { db: suite.db, cfg: venue.cfg, venueLocale: "en-GB", workforceEnabled: true, now: () => now },
+    () => {},
+  );
+  await suite.db.insert(employments).values({ personId: venue.personId, startDate: "2026-12-31" });
+  const day = "2026-11-02";
+  await shift(venue.personId, day, "23:00");
+  const tips = vi
+    .spyOn(shares, "readDailyTips")
+    .mockImplementation(async (_tx, input, _policy, to) =>
+      input.businessDay <= day && day <= (to ?? input.businessDay)
+        ? [
+            {
+              businessDay: day,
+              day,
+              departmentId: null,
+              history: undefined,
+              choice: null,
+              minutes: new Map(),
+              shares: new Map([[venue.personId, 345]]),
+            },
+          ]
+        : [],
+    );
+  onTestFinished(() => tips.mockRestore());
+  await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
+  const { cookie } = await sessionHolding(suite.db, [
+    "schedule.manage",
+    "report.export",
+    "report.view",
+  ]);
+  const response = await app.request(
+    "/management-api/reports/accountant-export?from=2026-11-21&to=2026-12-04",
+    { method: "POST", headers: { cookie } },
+  );
+  const sheet = sheetNamed(unzipSync(new Uint8Array(await response.arrayBuffer())), "Payroll")!;
+  const rows = worksheetRows(sheet);
+  expect(rows[1]![0]).toBe("November 2026");
+  expect(rows[1]!.slice(13)).toEqual(["2.00", "15.00", "3.45"]);
+  expect(rows[2]!.slice(13)).toEqual(["0.00", "0.00", "0.00"]);
+  for (const [index, month] of ["2026-11", "2026-12"].entries()) {
+    const single = await download(cookie, month);
+    const monthly = worksheetRows(worksheetText(new Uint8Array(await single.arrayBuffer())));
+    expect(rows[index + 1]!.slice(1)).toEqual(monthly[2]);
+  }
 });
