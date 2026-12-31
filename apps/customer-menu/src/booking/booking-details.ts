@@ -1,3 +1,5 @@
+import { collectionValue, saveCollectionValue } from "../collection-send.js";
+import type { AllergenCode } from "@waitron/shared";
 import { done, type Confirmation } from "./booking-done.js";
 import { formatBusinessDate, isValidEmail } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-input.js";
@@ -15,20 +17,67 @@ export class BookingDetails {
   #retry = "";
   #error = "";
   #full?: { times: Time[]; zones: Place["zones"] };
-  async send(body: string, draw: () => void) {
+  #previous = "";
+  #key: string;
+  #language: string;
+  constructor(address: string, language: string) {
+    this.#key = "booking:" + address;
+    this.#language = language;
+  }
+  restore() {
+    const saved = collectionValue(this.#key);
+    if (!saved) return;
+    const { body, slot, locked } = JSON.parse(saved) as {
+      body: string;
+      slot: Time;
+      locked: boolean;
+    };
+    const {
+      name,
+      phone,
+      email,
+      note = "",
+      allergens,
+      party,
+      zone,
+    } = JSON.parse(body) as typeof this.contact & {
+      allergens: AllergenCode[];
+      party: number;
+      zone?: string;
+    };
+    this.contact = { name, phone, email, note };
+    this.allergies.restore(allergens);
+    this.#previous = body;
+    if (locked) this.#retry = body;
+    return { slot, party, zone };
+  }
+  async send(body: string, slot: Time, draw: (focus?: boolean) => void) {
     if (this.#busy) return;
+    this.#previous = body;
+    const save = (locked: boolean) =>
+      saveCollectionValue(this.#key, JSON.stringify({ body, slot, locked }));
+    if (!save(true)) {
+      this.#error = "checkFailed";
+      draw();
+      return;
+    }
     this.#busy = true;
     this.#error = "";
     draw();
     try {
       const response = await fetch("/_book/api/bookings", {
         method: "POST",
+        signal: AbortSignal.timeout(10000),
         credentials: "omit",
         headers: { "Content-Type": "application/json" },
         body,
       });
       if (response.ok) {
-        this.#sent = (await response.json()) as Confirmation;
+        const result = (await response.json()) as Confirmation;
+        if (!result.key || !result.booking) throw new Error("Missing booking");
+        this.#sent = result;
+        sessionStorage.removeItem(this.#key);
+        this.#retry = "";
       } else {
         const { error } = (await response.json()) as {
           error: { code: string; params: { field?: string; times: Time[]; zones: Place["zones"] } };
@@ -42,13 +91,19 @@ export class BookingDetails {
                 ? "invalidEmail"
                 : "checkFailed";
         else this.#error = error.code;
+        if (
+          [400, 409, 413].includes(response.status) ||
+          (!this.#retry && [401, 403, 404].includes(response.status))
+        ) {
+          save(false);
+          this.#retry = "";
+        } else this.#retry = body;
       }
-      this.#retry = "";
     } catch {
       this.#retry = body;
     }
     this.#busy = false;
-    draw();
+    draw(!!this.#sent || !!this.#full);
   }
   form(
     address: string,
@@ -60,7 +115,7 @@ export class BookingDetails {
     party: number,
     zone: string,
     change: () => void,
-    draw: () => void,
+    draw: (focus?: boolean) => void,
   ) {
     if (this.#sent)
       return done(this.#sent, language, t, this.contact.email.trim(), this.allergies.values!);
@@ -128,22 +183,28 @@ export class BookingDetails {
       name.trim() && phone.trim() && isValidEmail(email.trim()) && this.allergies.values;
     const submit = () => {
       if (!valid || this.#busy) return;
+      const previous = this.#previous && (JSON.parse(this.#previous) as { submissionId: string });
+      const makeBody = (submissionId: string) =>
+        JSON.stringify({
+          submissionId,
+          address,
+          party,
+          zone: zone || undefined,
+          date: slot.date,
+          time: slot.time,
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          allergens: valid,
+          note: this.contact.note.trim() || undefined,
+          language: place.languages.includes(this.#language) ? this.#language : place.languages[0],
+        });
       void this.send(
         this.#retry ||
-          JSON.stringify({
-            submissionId: crypto.randomUUID(),
-            address,
-            party,
-            zone: zone || undefined,
-            date: slot.date,
-            time: slot.time,
-            name: name.trim(),
-            email: email.trim(),
-            phone: phone.trim(),
-            allergens: valid,
-            note: this.contact.note.trim() || undefined,
-            language,
-          }),
+          (previous && makeBody(previous.submissionId) === this.#previous
+            ? this.#previous
+            : makeBody(crypto.randomUUID())),
+        slot,
         draw,
       );
     };
@@ -197,8 +258,8 @@ export class BookingDetails {
       </div>
       <footer>
         <wt-foot-button-bar>
-          ${this.#retry || this.#error ? html`<span slot="message" role="alert">${this.#retry ? t.bookOffline : refusal}</span>` : slot.asks ? html`<span slot="message">${t.askStaff!.replace("{bookings}", reason)}</span>` : nothing}
-          <wt-button variant="primary" ?disabled=${!valid || this.#busy} @click=${submit}
+          ${this.#retry || this.#error ? html`<span slot="message" role="alert">${this.#error ? refusal : t.bookOffline}</span>` : slot.asks ? html`<span slot="message">${t.askStaff!.replace("{bookings}", reason)}</span>` : nothing}
+          <wt-button variant="primary" ?disabled=${!valid} ?loading=${this.#busy} @click=${submit}
             >${this.#retry ? t.tryAgain : slot.asks ? t.sendRequest : t.bookNow}</wt-button
           >
         </wt-foot-button-bar>

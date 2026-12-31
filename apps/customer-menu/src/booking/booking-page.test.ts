@@ -29,6 +29,7 @@ function open(snapshot: object, reply?: (url: URL) => unknown) {
     Response.json((await reply?.(new URL(url, location.href))) ?? {}),
   );
   onTestFinished(() => {
+    sessionStorage.removeItem("booking:sol");
     root.remove();
     script.remove();
     vi.unstubAllGlobals();
@@ -38,6 +39,7 @@ function open(snapshot: object, reply?: (url: URL) => unknown) {
 }
 const place = {
   venue: { name: "Casa", phone: "+34910000000", timeZone: "Europe/Madrid" },
+  languages: ["en", "es"],
   departments: [restaurant],
   state: "on",
   message: "Dogs welcome",
@@ -870,6 +872,7 @@ it("keeps contact details and allergy choices when changing the time", async () 
     "Book table",
   );
   press(root, "Change");
+  await expect.poll(() => root.textContent).toContain("Continue");
   press(root, "Continue");
   await expect.poll(() => input("note").value).toBe("Birthday");
   expect(input("email").value).toBe("laura@example.com");
@@ -1040,4 +1043,114 @@ it.each([
   await expect.poll(() => root.textContent).toContain(message);
   expect(input("phone").value).toBe("+34600000002");
   expect(root.textContent).toContain("Change");
+});
+
+it("keeps the original booking through a lost reply, reload and rate limit", async () => {
+  const root = await details();
+  fill(root);
+  press(root, "Yes");
+  press(root, "Nuts");
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("lost reply"))
+    .mockResolvedValueOnce(Response.json({ error: { code: "limit.reached" } }, { status: 429 }))
+    .mockResolvedValueOnce(Response.json(booked, { status: 201 }));
+  vi.stubGlobal("fetch", send);
+  press(root, "Book table");
+  await expect.poll(() => root.textContent).toContain("No connection");
+  root.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  const next = open({ booking: "sol", front }, (url) =>
+    url.pathname.includes("/place/") ? place : [],
+  );
+  await expect.poll(() => next.textContent).toContain("Try again");
+  expect(next.querySelector<HTMLInputElement>('[name="name"]')?.value).toBe("Laura");
+  expect(next.querySelector("[aria-pressed=true]")?.textContent).toContain("Nuts");
+  vi.stubGlobal("fetch", send);
+  press(next, "Try again");
+  await expect.poll(() => next.textContent).toContain("Too many requests");
+  expect(next.querySelector("[inert] [name=name]")).toBeTruthy();
+  press(next, "Try again");
+  await expect.poll(() => next.textContent).toContain("Your table is booked");
+  expect(send.mock.calls.map((call) => call[1].body)).toEqual(
+    Array(3).fill(send.mock.calls[0]![1].body),
+  );
+  expect(sessionStorage.getItem("booking:sol")).toBeNull();
+});
+
+it("uses the first offered language and keeps the number until a refused booking changes", async () => {
+  const root = open({ booking: "sol", front }, (url) =>
+    url.pathname.includes("/place/")
+      ? { ...place, languages: ["fr", "es"] }
+      : url.pathname.includes("/days/")
+        ? { "2027-01-09": "open" }
+        : [time],
+  );
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "21:00");
+  press(root, "Continue");
+  await expect.poll(() => root.textContent).toContain("Your details");
+  const input = fill(root);
+  press(root, "No");
+  const send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+    Response.json({ error: { code: "booking.paused" } }, { status: 409 }),
+  );
+  vi.stubGlobal("fetch", send);
+  for (let i = 0; i < 3; i++) {
+    if (i === 2) {
+      input("name").value = "Laura Vega";
+      input("name").dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    press(root, "Book table");
+    await expect.poll(() => root.textContent).toContain("No online bookings today");
+  }
+  const bodies = send.mock.calls.map((call) => JSON.parse(String(call[1].body)));
+  expect(bodies[0].language).toBe("fr");
+  expect(bodies[1]).toEqual(bodies[0]);
+  expect(bodies[2].submissionId).not.toBe(bodies[0].submissionId);
+});
+
+it("keeps a desktop request on one line and focuses the result after sending", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(1200, 900);
+  const root = await details({ asks: "notice", asksLimit: 2 });
+  fill(root);
+  press(root, "No");
+  await document.fonts.ready;
+  const button = root.querySelector<HTMLElement>("footer wt-button")!;
+  const range = document.createRange();
+  range.selectNodeContents(button);
+  expect.soft(range.getClientRects().length).toBe(1);
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ ...booked, booking: { ...booked.booking, status: "requested" } }),
+  );
+  press(root, "Send request");
+  expect.soft(button.hasAttribute("loading")).toBe(true);
+  await expect.poll(() => root.textContent).toContain("Request sent");
+  expect(document.activeElement === root.querySelector("h2")).toBe(true);
+});
+
+it("refreshes availability after a time fills up", async () => {
+  const root = await details();
+  fill(root);
+  press(root, "No");
+  vi.stubGlobal("fetch", async (url: string) =>
+    url.endsWith("/bookings")
+      ? Response.json(
+          { error: { code: "booking.full", params: { times: [], zones: [] } } },
+          { status: 409 },
+        )
+      : Response.json(
+          url.includes("/days/") ? { "2027-01-09": "open" } : [{ ...time, time: "22:00" }],
+        ),
+  );
+  press(root, "Book table");
+  await expect.poll(() => root.textContent).toContain("21:00 is now full");
+  expect.soft(document.activeElement === root.querySelector("h2")).toBe(true);
+  press(root, "Choose another day");
+  await expect
+    .poll(() => root.querySelector(".book-times wt-choice-tile")?.getAttribute("label"))
+    .toBe("22:00");
+  expect(root.textContent).not.toContain("Continue");
 });

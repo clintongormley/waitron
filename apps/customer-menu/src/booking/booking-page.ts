@@ -62,7 +62,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     month = undefined;
     draw();
   };
-  const details = new BookingDetails();
+  const details = new BookingDetails(address, front.language);
   let editing = false;
   function showDetails(value: boolean) {
     editing = value;
@@ -113,11 +113,20 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (refreshDays && !turn) {
         const current = await api.place();
         if (version !== revision) return;
+        const saved = !place && details.restore();
         party = place
           ? Math.min(party, current.largestParty + 1)
           : Math.min(2, current.largestParty);
         place = current;
         if (day < place.today || day > place.furthest) day = "";
+        if (saved) {
+          selected = saved.slot;
+          day = selected.businessDay;
+          party = saved.party;
+          zone = saved.zone ?? "";
+          editing = true;
+          return;
+        }
       }
       if (place.state === "off") return;
       if (refreshDays) {
@@ -479,7 +488,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                 (slot, id) => {
                   selected = slot;
                   zone = id;
-                  draw();
+                  showDetails(true);
                 },
                 language,
                 t,
@@ -487,8 +496,11 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                 selected,
                 party,
                 zone,
-                () => showDetails(false),
-                draw,
+                () => {
+                  showDetails(false);
+                  void load();
+                },
+                (focus) => (focus ? showDetails(true) : draw()),
               )
             : place && (day || place.state === "off")
               ? choices()

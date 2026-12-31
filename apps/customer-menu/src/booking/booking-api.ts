@@ -7,6 +7,7 @@ export type Department = {
   nextForTwo: { date: string; time: string } | null;
 };
 export type Place = {
+  languages: string[];
   venue: { phone: string | null; timeZone: string };
   state: "on" | "paused" | "off";
   message: string;
