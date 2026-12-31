@@ -53,7 +53,7 @@ export function allergyText({ allergens }: Booking): string {
 }
 
 export function bookedBy({ source }: Booking): string {
-  return t(source === "online" ? "booking.online" : "booking.staff");
+  return t(source === "online" ? "booking.by_online" : "booking.staff");
 }
 
 function stay(b: Booking) {

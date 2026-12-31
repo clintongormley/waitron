@@ -1963,6 +1963,10 @@ it.each([
   "settings.venue",
   "day_cutover_changes",
   "taxpayer",
+  "settings.online_booking",
+  "booking_profiles",
+  "booking_paint_days",
+  "booking_paint_blocks",
 ])("regroups the open diary when %s changes", async (type) => {
   setLocale("en-GB");
   const liveData = new LiveData();
