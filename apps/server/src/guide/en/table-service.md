@@ -673,7 +673,7 @@ Choose **Print** for the first copy. You can reprint it from the dashboard’s *
 
 ## Cancel a dish on a saved Counter bill {#counter-cancel-item}
 
-You can cancel only the portions you haven’t served.
+You can't cancel portions that were marked served at a table before the bill moved to the Counter.
 
 Tap an unsent dish and choose **Remove**. If the dish has a × beside it, tap × instead.
 Tap × beside a sent dish to open the **Cancel** sheet. The title names the dish.
@@ -703,7 +703,7 @@ alongside any guests already at the table.
 ## Cancel a sent dish at a table {#cancel-sent-dish}
 
 You can cancel only the portions you haven’t served.
-Served portions stay on the bill. To give them away, apply a 100% discount.
+Served portions stay on the bill. To give them away, choose **Discount…** and a reason that allows **Free**.
 
 Among the table's sent dishes, tap the dish and choose **Cancel dish**. Use **−** in the dish's sheet
 to start cancelling one portion. In **Change dish**, **Cancel dish** opens the same sheet even
@@ -1024,7 +1024,7 @@ such as **Serve 3** serves them all. To serve a particular portion, tap the arro
 tap that portion, then choose **Serve 1**. The sheet also shows the dish's details and actions.
 
 To move several sent dishes to one station on an open table bill, hold the first dish and tap
-the others. Tap a course’s checkbox to select the whole course. To pick just one burger from
+the others. Tap a course's checkbox to select all its unserved dishes. To pick just one burger from
 a group, unfold the row before you hold the burger. Tap **Station**, then the station that
 should make the dishes. If any dish can’t move, they all stay where they are.
 
@@ -1589,7 +1589,7 @@ Open its receipt and choose **Reopen bill**. You need the same permissions. For 
 - To take money off, tap a dish and choose **Discount…**, or choose **⋮** → **Discount the bill**.
   Tap **×** beside a discount to remove it. If the guests now owe more, choose **Pay**.
   The last payment closes the bill.
-- **To take an unserved dish off,** tap it, choose **Take it off the bill** and say why. You may need the PIN of someone
+- **To take off a dish not marked as served,** tap it, choose **Take it off the bill** and say why. You may need the PIN of someone
   with **Approve discounts**.
 - **To undo either,** tap the **×** beside it. What was on the receipt stays in the list until the bill closes,
   crossed out and marked **Taken off** or **Discount removed**, and comes back exactly as it was. Where there is no
