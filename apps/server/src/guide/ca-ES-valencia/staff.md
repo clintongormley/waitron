@@ -127,6 +127,12 @@ Per a vore o canviar el salari d’una persona al contracte, necessites **Gestio
 
 Si veus **Han canviat les hores, revisa el salari**, comprova l’import mensual o anual. Per exemple, si la jornada passa de 40 a 30 hores setmanals, Waitron no reduïx el salari automàticament. Si el salari continua sent correcte, tria **Mantín este salari** i després **Guarda**.
 
+Posa 5 a **Màxim d’hores seguides**. Si assignes algú a la barra de 12:00 a 15:00 i a la cuina de 15:00 a 18:00, el quadrant t’avisa al primer torn. Són 6 hores seguides perquè no hi ha cap pausa entre els torns. El descans automàtic del local no interromp el còmput.
+
+A **Nits i festius**, fixa l’**Horari nocturn** i activa **Avisa dels torns de nit**. Amb un horari nocturn de 22:00 a 06:00, un torn de 15:00 a 23:15 indica 1 h 15 min de nit.
+
+Si assignes un torn fora de les dates del contracte, l’avís indica quan comença o acaba el contracte, fins i tot sense perfil de regles.
+
 ## Rols d’accés {#access-roles}
 
 Tria els rols d’accés segons el que cada persona necessita fer, no segons el seu càrrec. Els

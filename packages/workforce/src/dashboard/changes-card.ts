@@ -8,6 +8,17 @@ import { inForce, nextAfter, type Dated } from "../dated-changes.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
 export const changesCardStyles = css`
+  .two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wt-space-4);
+    align-items: start;
+  }
+  @container (max-width:26rem) {
+    .two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   .rule-heading,
   .changes wt-menu-row::part(label) {
     font-size: var(--wt-font-size-md);

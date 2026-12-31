@@ -149,7 +149,7 @@ export class RotaDay extends LitElement {
         this.canManage,
       );
       const label = html`<span class="person-label"
-        >${p.name}${weekHours(time, this.breaches, p.personId)}</span
+        >${p.name}${weekHours(time, this.week, this.breaches, p.personId)}</span
       >`;
       return html`<section data-person=${p.personId}>
         <div class="person-row">
@@ -178,7 +178,7 @@ export class RotaDay extends LitElement {
           ${this.canManage ? personMenu(p) : nothing}
         </div>
         ${shifts.map((s) => personShiftCard(this, s))}
-        ${warnings(dailyBreaches(this.breaches, p.personId, day.businessDay))}
+        ${warnings(this.week, dailyBreaches(this.breaches, p.personId, day.businessDay))}
       </section>`;
     };
     return html`${working.map(row)}${off.length ? html`<h4 class="off">${t("staffing.rota.not_working")}</h4>` : nothing}${off.map(row)}`;

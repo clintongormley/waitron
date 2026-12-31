@@ -221,14 +221,20 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
           )
           .orderBy(asc(shiftSwaps.id))
       : [],
-    people: people.map((p) => ({
-      ...p,
-      staffRoleIds: roles.filter((r) => r.holderIds.includes(p.personId)).map((r) => r.id),
-      contractedMinutes: contractedWeekMinutes(contractParts(rules, p.personId, period)),
-      plannedMinutes: placed
-        .filter((s) => s.personId === p.personId)
-        .reduce((n, s) => n + minutes.get(s.shiftId)!, 0),
-    })),
+    people: people.map((p) => {
+      const contractedMinutes = contractedWeekMinutes(contractParts(rules, p.personId, period));
+      return {
+        ...p,
+        staffRoleIds: roles.filter((r) => r.holderIds.includes(p.personId)).map((r) => r.id),
+        contractedMinutes,
+        ...(contractedMinutes === null && rules.contracts.some((c) => c.personId === p.personId)
+          ? { contractOutsideWeek: true as const }
+          : {}),
+        plannedMinutes: placed
+          .filter((s) => s.personId === p.personId)
+          .reduce((n, s) => n + minutes.get(s.shiftId)!, 0),
+      };
+    }),
     absences: leave,
     areas: areas.map((a) => ({ ...a, active: true })),
     staffRoles: roles,

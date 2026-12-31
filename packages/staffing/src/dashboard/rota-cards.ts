@@ -9,7 +9,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { areaKey, type Slot, type SlotStatus } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import { minuteTime, shiftTime } from "./rota-format.js";
-import { breachText, breachTone, rulesFirst, shiftBreaches } from "./rota-warnings.js";
+import { rotaBreachText, breachTone, rulesFirst, shiftBreaches } from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
 
 /** The element a card is drawn in and sends its events from. */
@@ -84,16 +84,16 @@ function swapNote(week: RotaWeek, shiftId: string) {
     ? html`<small>${t("staffing.shift.swap_heading")}</small>`
     : nothing;
 }
-function cardWarning(breach: RosterBreach) {
-  return breachText(breach, true)
+function cardWarning(week: RotaWeek, breach: RosterBreach) {
+  return rotaBreachText(week, breach, true)
     .split(/(\d+ (?:h|min)\b)/g)
     .map((part, i) => (i % 2 ? html`<span style="white-space: nowrap">${part}</span>` : part));
 }
-export function warnings(breaches: RosterBreach[]) {
+export function warnings(week: RotaWeek, breaches: RosterBreach[]) {
   return rulesFirst(breaches).map(
     (b) =>
       html`<small class=${breachTone(b)}
-        >${b.kind === "limit" ? keepTimesTogether(breachText(b)) : cardWarning(b)}</small
+        >${b.kind === "limit" ? keepTimesTogether(rotaBreachText(week, b)) : cardWarning(week, b)}</small
       >`,
   );
 }
@@ -107,6 +107,7 @@ export function dailyBreaches(breaches: RosterBreach[], personId: string, busine
 /** A person's warnings about their week. */
 export function weekHours(
   label: string | TemplateResult,
+  week: RotaWeek,
   breaches: RosterBreach[],
   personId: string,
 ) {
@@ -114,7 +115,7 @@ export function weekHours(
     .filter((b) => b.personId === personId && "weekStart" in b)
     .sort((a, b) => Number(a.kind === "days_off") - Number(b.kind === "days_off"));
   return html`<small class="hours"
-    >${label}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(b)}</span>`)}</small
+    >${label}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(week, b)}</span>`)}</small
   >`;
 }
 function areaNotes(host: CardHost, shiftId: string) {
@@ -123,7 +124,7 @@ function areaNotes(host: CardHost, shiftId: string) {
   if (host.show?.kind === "area" && shift.inactiveName)
     return html`${breakNote}${swapNote(host.week, shiftId)}`;
   const daily = dailyBreaches(host.breaches, shift.personId, shift.businessDay);
-  return html`${breakNote}${shiftNotes(host.week, shiftId)}${warnings([...shiftBreaches(host.breaches, shiftId), ...daily])}`;
+  return html`${breakNote}${shiftNotes(host.week, shiftId)}${warnings(host.week, [...shiftBreaches(host.breaches, shiftId), ...daily])}`;
 }
 
 function shiftLink(
@@ -266,7 +267,8 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
     ${over ? html`<small>${t("staffing.rota.over")}</small>` : nothing}
     ${uncovered.length > 0 ? html`<small class="danger">${tf("staffing.rota.uncovered", { times: uncovered.join(", ") })}</small>` : nothing}
     ${staffRole && !index.people.get(shift.personId)?.staffRoleIds.includes(staffRole.id) ? html`<small class="warning">${t("staffing.rota.outside_role")}</small>` : nothing}
-    ${shiftNotes(week, shift.shiftId)} ${warnings(shiftBreaches(host.breaches, shift.shiftId))}`;
+    ${shiftNotes(week, shift.shiftId)}
+    ${warnings(week, shiftBreaches(host.breaches, shift.shiftId))}`;
   const kind = over ? "over" : uncovered.length > 0 ? "partly_uncovered" : nothing;
   return host.editable
     ? shiftLink(

@@ -599,7 +599,17 @@ describe("validateRoster — the longest week", () => {
     const before = weekOf(1200);
     expect(check(before, data)).toEqual([]);
     const friday = daysOf("p1", ["2026-01-09"], 60);
-    expect(check([...before, ...friday], data)).toEqual(over(1260, 1200, BAR));
+    expect(check([...before, ...friday], data)).toEqual([
+      {
+        kind: "outside_contract",
+        businessDay: "2026-01-09",
+        endedOn: "2026-01-07",
+        personId: "p1",
+        shiftId: "p1-2026-01-09",
+        source: { kind: "contract" },
+      },
+      ...over(1260, 1200, BAR),
+    ]);
   });
 
   it("shares the week's hours by days when they change from 40 to 20 on Thursday", () => {
@@ -791,4 +801,49 @@ it("reserves Sunday and Monday for the previous week but reports only this week'
       source: BAR,
     },
   ]);
+});
+
+describe("warnings on the shift's business day", () => {
+  it("uses the new night on its first day and ignores the earlier, switched-off night", () => {
+    const night = { ...OFF.night, startMinute: 1320, endMinute: 360 };
+    const tue = "2026-01-06";
+    const data = rules({ night: { ...night, warn: false } }, undefined, [
+      { startsOn: tue, figures: { night: { ...night, warn: true } } },
+    ]);
+    const shifts = [part("before", 780, 135), part("after", 780, 135, { day: tue })];
+    expect(check(shifts, data)).toEqual([
+      {
+        kind: "night",
+        personId: "p1",
+        shiftId: "after",
+        businessDay: tue,
+        minutes: 75,
+        startMinute: 1320,
+        endMinute: 360,
+        source: BAR,
+      },
+    ]);
+  });
+
+  it("joins touching shifts in start order across the week boundary and warns only on the first", () => {
+    const shifts = [part("second", 0, 180), part("first", 780, 660, { day: "2026-01-04" })];
+    const data = rules({ maxStretchMinutes: 720 });
+    expect(check(shifts, data, [MON])).toEqual([]);
+    expect(check(shifts, data, ["2025-12-29"])).toMatchObject([
+      { kind: "stretch_too_long", shiftId: "first", minutes: 840, mostMinutes: 720, source: BAR },
+    ]);
+  });
+
+  it("reports each shift after the contract ends only in the requested week", () => {
+    const data = rules({}, [contract("p1", { endDate: "2026-01-03" })]);
+    const shifts = [
+      part("earlier", 0, 60, { day: "2026-01-04" }),
+      part("a", 0, 60),
+      part("b", 120, 60),
+    ];
+    expect(check(shifts, data, [MON])).toMatchObject([
+      { kind: "outside_contract", shiftId: "a", endedOn: "2026-01-03" },
+      { kind: "outside_contract", shiftId: "b", endedOn: "2026-01-03" },
+    ]);
+  });
 });

@@ -1,3 +1,4 @@
+import { validNight, validStretch } from "./shown-rules.js";
 import type { PersonLimit } from "./person-limits.js";
 import type { CountryWorkRules, DaysOffPattern, RuleFigures, RuleKey } from "@waitron/country";
 import { AppError } from "@waitron/shared";
@@ -145,6 +146,13 @@ const group =
   (value, field) =>
     parseAll(fields, value, field, `${field}.`);
 
+const parseNight = group({
+  startMinute: withinDay,
+  endMinute: withinDay,
+  extraBasisPoints: orOff(count),
+  warn: flag,
+});
+
 const FIGURES: Fields<RuleFigures> = {
   maxDayMinutes: orOff(withinDay),
   maxWeekMinutes: orOff(upTo(10080)),
@@ -162,7 +170,10 @@ const FIGURES: Fields<RuleFigures> = {
   maxDaysInRow: orOff((value, field) =>
     countFromOne(value, field) <= 14 ? Number(value) : invalid(field),
   ),
-  maxStretchMinutes: orOff(count),
+  maxStretchMinutes: orOff((value, field) => {
+    const minutes = count(value, field);
+    return validStretch(minutes) ? minutes : invalid(field);
+  }),
   split: group({
     allowed: flag,
     minPartMinutes: orOff(count),
@@ -170,12 +181,11 @@ const FIGURES: Fields<RuleFigures> = {
     minGapMinutes: orOff(count),
     maxGapMinutes: orOff(count),
   }),
-  night: group({
-    startMinute: withinDay,
-    endMinute: withinDay,
-    extraBasisPoints: orOff(count),
-    warn: flag,
-  }),
+  night(value, field) {
+    const night = parseNight(value, field);
+    if (!validNight(night)) invalid(field + ".endMinute");
+    return night;
+  },
   holidayExtraBasisPoints: orOff(count),
   noticeDays: orOff(count),
   extraHours: group({

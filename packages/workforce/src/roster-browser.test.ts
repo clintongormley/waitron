@@ -109,6 +109,9 @@ const SIDE_EFFECT_IMPORTS: Record<string, string[]> = {
 
 it("keeps the browser files' runtime imports and re-exports inside the browser entries", () => {
   const files = [
+    "contract-dates.ts",
+    "long-stretch.ts",
+    "night-minutes.ts",
     "days-off.ts",
     "days-in-row.ts",
     "limit-checks.ts",
@@ -116,16 +119,23 @@ it("keeps the browser files' runtime imports and re-exports inside the browser e
     "record-dates.ts",
     "roster-validation.ts",
     "work-rules.ts",
+    "shown-rules.ts",
     "contract-hours.ts",
     "hours-owed.ts",
     "hours-year.ts",
     "work-cost.ts",
     "errors.ts",
   ];
-  for (const file of files) {
-    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+  const hours = "@waitron/venue-service/hours-occurrences";
+  for (const file of [...files, hours]) {
+    const source = readFileSync(
+      new URL(file === hours ? import.meta.resolve(hours) : file, import.meta.url),
+      "utf8",
+    );
+    const allowed =
+      file === "night-minutes.ts" ? [...files, ...PACKAGES, hours] : [...files, ...PACKAGES];
     for (const specifier of runtimeImports(source))
-      expect([...files, ...PACKAGES], `${file}: ${specifier}`).toContain(
+      expect(allowed, `${file}: ${specifier}`).toContain(
         specifier!.replace("./", "").replace(/\.js$/, ".ts"),
       );
     expect(source).not.toMatch(/\b(?:require\s*\(|import\s*\()/);

@@ -2885,3 +2885,32 @@ describe("personal warning count", () => {
     }
   });
 });
+
+it("counts and shows a shift after the only contract ended", async () => {
+  const rules = workRules(null, { ana: 2400 });
+  const endedOn = "2026-11-29";
+  rules.contracts[0]!.endDate = endedOn;
+  const read = rotaWeek();
+  read.people[0]!.contractOutsideWeek = true;
+  read.people[0]!.contractedMinutes = null;
+  const client = withWarnings(async () => read, rules, [
+    {
+      kind: "outside_contract",
+      shiftId: "filled",
+      personId: "ana",
+      businessDay: "2026-12-01",
+      source: { kind: "contract" },
+      endedOn,
+    },
+  ]);
+  const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
+  const root = await everyone(el);
+  expect(normal(q(el, "[data-test=labour-count]")?.textContent ?? "")).toBe("⚠ 1 warning");
+  expect(root.querySelector("[data-shift=filled]")!.textContent).toContain(
+    "Contract ended on 29\u00a0Nov 2026.",
+  );
+  expect.soft(root.querySelector("[data-person=ana] .hours")?.textContent).toBe("38 h");
+  Object.assign(el, { layout: "role" });
+  await el.updateComplete;
+  expect(q(el, "[data-test=missing-contracts]")).toBeNull();
+});

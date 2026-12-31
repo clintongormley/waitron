@@ -85,6 +85,12 @@ Para ver ou cambiar o salario nun contrato, precisas **Xestiona o cadro de quend
 
 Se ves **Cambiaron as horas, revisa o salario**, comproba o importe mensual ou anual. Por exemplo, se alguén pasa de 40 a 30 horas semanais, Waitron non reduce o salario automaticamente. Se o salario segue sendo correcto, escolle **Manter este salario** e despois **Garda**.
 
+Pon 5 en **Máximo de horas seguidas**. Se asignas a alguén á barra de 12:00 a 15:00 e á cociña de 15:00 a 18:00, o cadro de quendas avísate na primeira quenda. Son 6 horas seguidas porque non hai pausa entre as quendas. O descanso automático do local non interrompe o cómputo.
+
+En **Noites e festivos**, fixa o **Horario nocturno** e activa **Avisar das quendas de noite**. Cun horario nocturno de 22:00 a 06:00, unha quenda de 15:00 a 23:15 indica 1 h 15 min de noite.
+
+Se asignas unha quenda fóra das datas do contrato, o aviso indica cando comeza ou remata o contrato, mesmo sen perfil de regras.
+
 ## Roles de acceso {#access-roles}
 
 Escolle os roles de acceso segundo o que precise facer cada persoa, con independencia do nome do seu posto. Os permisos súmanse. Quen teña os roles de acceso de camareiro e contable pode facer todo o que permita calquera dos dous. Os roles do persoal serven para figurar no cadro de quendas e nas pantallas de acceso dos dispositivos. Non outorgan permisos.

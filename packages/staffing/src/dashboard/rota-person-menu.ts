@@ -33,8 +33,12 @@ export function personMenu(person: Person, align: "start" | "end" = "end") {
   </wt-row-actions>`;
 }
 
+export function missingContract(person: Person) {
+  return person.contractedMinutes === null && !person.contractOutsideWeek;
+}
+
 export function contractHours(person: Person, label: string, canManage: boolean) {
-  return canManage && person.contractedMinutes === null
+  return canManage && missingContract(person)
     ? html`${label} · <span style="display: inline-block">${t("staffing.rota.no_contract")}</span>`
     : label;
 }
@@ -46,9 +50,7 @@ export const missingStyles = css`
 `;
 
 export function missingContracts(read: RotaWeek, show: Show) {
-  const people = peopleShown(read, show).filter(
-    (p) => p.plannedMinutes > 0 && p.contractedMinutes === null,
-  );
+  const people = peopleShown(read, show).filter((p) => p.plannedMinutes > 0 && missingContract(p));
   if (!people.length) return nothing;
   const message =
     people.length === 1

@@ -7,6 +7,7 @@ import { STAFFING_STRINGS } from "./strings.js";
 import {
   anyoneUnderContract,
   breachText,
+  rotaBreachText,
   candidateWarnings,
   rosterBaseline,
 } from "./rota-warnings.js";
@@ -341,7 +342,7 @@ it("checks Monday against Sunday but omits an existing short rest at the other e
   const before = rosterBaseline(week, rules, around);
   expect([...before]).toHaveLength(1);
   const added = candidateWarnings(week, slot, "ana", rules, before, around);
-  expect(breachText(added[0]!)).toBe("10 h rest before Mon 09:00. Bar: at least 12 h.");
+  expect(rotaBreachText(week, added[0]!)).toBe("10 h rest before Mon 09:00. Bar: at least 12 h.");
   expect(added).toMatchObject([
     {
       kind: "rest_too_short",
@@ -415,7 +416,7 @@ it("checks an after-midnight candidate against Tuesday's limit without a contrac
     },
   ];
   const { week, slot } = preview("2026-12-01", "00:30", "02:00");
-  expect(candidateWarnings(week, slot, "ana", rules).map((b) => breachText(b))).toEqual([
+  expect(candidateWarnings(week, slot, "ana", rules).map((b) => rotaBreachText(week, b))).toEqual([
     "Cannot work on Tuesdays.",
   ]);
 });
@@ -431,7 +432,7 @@ it("warns before choosing Sunday when only the following Monday would exceed the
   };
   const rules = workRules({ maxDaysInRow: 1 });
   const added = candidateWarnings(week, slot, "ana", rules, undefined, [monday]);
-  expect(added.map((b) => breachText(b))).toEqual(["2 days in a row. Bar: at most 1."]);
+  expect(added.map((b) => rotaBreachText(week, b))).toEqual(["2 days in a row. Bar: at most 1."]);
 });
 
 it("previews a joined run once and ignores a second shift on an already warned day", () => {
@@ -453,7 +454,7 @@ it("previews a joined run once and ignores a second shift on an already warned d
     candidateWarnings(week, slot, "ana", rules, undefined, [monday]).filter(
       (b) => b.kind === "days_in_row",
     );
-  expect(runs().map((b) => breachText(b))).toEqual(["3 days in a row. Bar: at most 1."]);
+  expect(runs().map((b) => rotaBreachText(week, b))).toEqual(["3 days in a row. Bar: at most 1."]);
   week.shifts.push(sunday);
   expect(runs()).toEqual([]);
 });
@@ -474,4 +475,17 @@ it("does not count a whole-day preference in favour of a Saturday slot as a warn
   ];
   const { week, slot } = preview("2026-12-05", "09:00", "12:00");
   expect(candidateWarnings(week, slot, "ana", rules)).toEqual([]);
+});
+
+it("keeps the night range together on a shift and in the picker", () => {
+  const week = rotaWeek();
+  const night = {
+    ...shiftOnDay,
+    kind: "night" as const,
+    minutes: 75,
+    startMinute: 1320,
+    endMinute: 360,
+  };
+  for (const short of [true, false])
+    expect(rotaBreachText(week, night, short)).toContain("22:00–\u206006:00");
 });

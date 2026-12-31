@@ -128,6 +128,12 @@ Para ver o cambiar el salario en un contrato, necesitas **Gestionar turnos** y *
 
 Si ves **Han cambiado las horas, revisa el salario**, comprueba el importe mensual o anual. Por ejemplo, si alguien pasa de 40 a 30 horas semanales, Waitron no reduce el salario automáticamente. Si el salario sigue siendo correcto, elige **Mantener este salario** y luego **Guardar**.
 
+Pon 5 en **Máximo de horas seguidas**. Si asignas a alguien a la barra de 12:00 a 15:00 y a la cocina de 15:00 a 18:00, el cuadrante te avisa en el primer turno. Son 6 horas seguidas porque no hay pausa entre los turnos. El descanso automático del local no interrumpe el cómputo.
+
+En **Noches y festivos**, fija el **Horario nocturno** y activa **Avisar de los turnos de noche**. Con un horario nocturno de 22:00 a 06:00, un turno de 15:00 a 23:15 indica 1 h 15 min de noche.
+
+Si asignas un turno fuera de las fechas del contrato, el aviso indica cuándo empieza o termina el contrato, incluso sin perfil de reglas.
+
 ## Roles de acceso {#access-roles}
 
 Elige los roles de acceso según lo que cada persona necesita hacer, no según su puesto. Sus

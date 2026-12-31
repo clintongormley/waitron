@@ -1,10 +1,12 @@
+import { contractText, nightText, stretchText } from "@waitron/workforce/dashboard/shift-warnings";
 import { daysOffText, daysInRowText } from "@waitron/workforce/dashboard/day-warnings";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { formatDayLength, formatWeekday } from "@waitron/shared";
+import { formatDayLength, formatWeekday, keepTimesTogether } from "@waitron/shared";
 import { limitSentence } from "@waitron/workforce/dashboard/limit-text";
 import { offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import { wall, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
+import { businessDayNow } from "./rota-format.js";
 import { slotInstants } from "./rota-model.js";
 import { dateLabel } from "./format.js";
 import { rosterWeeks, validateRoster, weekStartOf } from "@waitron/workforce/roster-validation";
@@ -31,7 +33,16 @@ export function listedBreaches(breaches: readonly RosterBreach[]) {
     return true;
   });
 }
-export function breachText(breach: RosterBreach, short = false, week?: string): string {
+export function rotaBreachText(week: RotaWeek, breach: RosterBreach, short = false) {
+  return breach.kind === "outside_contract"
+    ? contractText(breach, businessDayNow(week), currentLocale())
+    : breachText(breach, short, short ? undefined : week.week);
+}
+export function breachText(
+  breach: Exclude<RosterBreach, { kind: "outside_contract" }>,
+  short = false,
+  week?: string,
+): string {
   if (breach.kind === "limit") return limitSentence(breach.limits);
   if (breach.kind === "exceeds_weekly_max") {
     const over = formatDayLength(breach.plannedMinutes - breach.maxMinutes);
@@ -53,6 +64,12 @@ export function breachText(breach: RosterBreach, short = false, week?: string): 
       overlapMinutes: formatDayLength(-breach.gapMinutes),
       requiredMinutes: formatDayLength(breach.requiredMinutes),
     });
+  if (breach.kind === "stretch_too_long")
+    return stretchText(breach.minutes, breach.mostMinutes, source, currentLocale());
+  if (breach.kind === "night")
+    return keepTimesTogether(
+      nightText(breach.minutes, breach.startMinute, breach.endMinute, source, currentLocale()),
+    );
   if (breach.kind === "days_off") return daysOffText(breach.pattern, source, currentLocale());
   if (breach.kind === "days_in_row")
     return daysInRowText(breach.days, breach.mostDays, source, currentLocale());

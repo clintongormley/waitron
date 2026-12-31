@@ -5,7 +5,7 @@ import { formatTimeRange } from "@waitron/shared";
 import type { RotaRules } from "./rota-warnings.js";
 import { limitSentence } from "@waitron/workforce/dashboard/limit-text";
 import {
-  breachText,
+  rotaBreachText,
   breachTone,
   candidateWarnings,
   rosterBaseline,
@@ -175,7 +175,7 @@ export class SlotPicker extends LitElement {
           ${rulesFirst(warnings).map((b) => {
             const dated = b.kind === "days_off" && (severalWeeks || b.weekStart !== this.week.week);
             return html`<small class=${b.kind === "limit" ? breachTone(b) : "over"}
-              >${dated ? rotaWeekTitle(b.weekStart) + " · " : ""}${breachText(b, false, this.week.week)}</small
+              >${dated ? rotaWeekTitle(b.weekStart) + " · " : ""}${rotaBreachText(this.week, b)}</small
             >`;
           })}
           ${preferred ? html`<small>${limitSentence([preferred])}</small>` : nothing}

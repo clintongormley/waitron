@@ -307,3 +307,32 @@ it("names the unit in a custom run limit", async () => {
     "Most days in a row: 6 days",
   ]);
 });
+
+it("offers one stretch and edits night hours as a single custom rule", async () => {
+  const { press, ready, root, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  const select =
+    root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=rule]")!;
+  expect(select.options.map((o) => o.value)).toEqual(
+    expect.arrayContaining(["maxStretchMinutes", "night"]),
+  );
+  change(select, "night");
+  await el.updateComplete;
+  expect(root.querySelector("wt-switch[name=night]")).toBeNull();
+  change(root.querySelector("wt-input[name=startMinute]")!, "21:00");
+  await el.updateComplete;
+  const end = root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=endMinute]")!;
+  change(end, "21:00");
+  await el.updateComplete;
+  expect(end.error).toBe("");
+  end.dispatchEvent(new FocusEvent("focusout"));
+  await el.updateComplete;
+  expect(end.error).toBe("Start and end times must differ.");
+  change(end, "05:00");
+  await el.updateComplete;
+  root.querySelector("wt-switch[name=warn]")!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Night hours: 21:00–\u206005:00 · Warns about night shifts");
+});

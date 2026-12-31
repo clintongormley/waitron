@@ -5,7 +5,7 @@ import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import type { RotaWeek } from "../staffing-types.js";
 import { dateLabel } from "./format.js";
 import { conflicts, keepTimesTogether, otherShift } from "./rota-conflicts.js";
-import { breachText, breachTone, listedBreaches } from "./rota-warnings.js";
+import { rotaBreachText, breachTone, listedBreaches } from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
 
 export const warningListStyles = css`
@@ -66,9 +66,14 @@ export function warningList(
   const shiftLine = (shift: RotaWeek["shifts"][number], words: string) =>
     [dateLabel(shift.businessDay), otherShift(week, shift), words].join(" · ");
   for (const breach of listedBreaches(breaches).sort((a, b) => day(a).localeCompare(day(b)))) {
-    const words = breachText(breach, false, week.week);
+    const words = rotaBreachText(week, breach);
     const shift =
-      "shiftId" in breach && (breach.kind.startsWith("split_") || breach.kind === "days_in_row")
+      "shiftId" in breach &&
+      (breach.kind.startsWith("split_") ||
+        breach.kind === "days_in_row" ||
+        breach.kind === "stretch_too_long" ||
+        breach.kind === "night" ||
+        breach.kind === "outside_contract")
         ? week.shifts.find((s) => s.shiftId === breach.shiftId)
         : undefined;
     add(breach.personId, shift ? shiftLine(shift, words) : words, breachTone(breach));
