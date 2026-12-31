@@ -1,3 +1,4 @@
+import { markIncidentHandled } from "@waitron/core";
 import { tenderRefundIsLive } from "./tender-refund-sends.js";
 import type { RefundLookup } from "@waitron/payments";
 import { devices, floorZones } from "@waitron/db";
@@ -989,23 +990,39 @@ it("allows cash when a running recovery check cannot get an answer", async () =>
   }
 });
 
-it("does not warn again for an unrelated later refund", async () => {
-  const s = await counted();
-  s.show();
-  expect((await s.refund()).status).toBe(409);
-  expect(alerts()).toEqual([]);
-  const v = at.venue;
-  expect((await refundAsManager(v, s.id, s.payment, "3.00")).status).toBe(200);
-  s.events.push({
-    id: "unrelated",
-    amount: decimal("3.00"),
-    status: "REFUNDED",
-    timestamp: v.clock.now().instant.toISOString(),
-  });
-  await s.recover();
-  expect(s.rows().at(-1)?.state).toBe("completed");
-  expect(alerts()).toEqual([]);
-});
+it.each([false, true])(
+  "does not warn again for an unrelated later refund (handled: %s)",
+  async (handled) => {
+    const s = await counted();
+    const v = at.venue;
+    if (handled) {
+      expect((await s.refund(true)).status).toBe(200);
+      s.show();
+      await s.recover();
+      expect(alerts()).toEqual(["bill.refund_found"]);
+      const { id } = v.db.get<{ id: string }>(
+        sql`select id from incidents where code='bill.refund_found'`,
+      )!;
+      await inTx(v, (tx) =>
+        markIncidentHandled(tx, { id, personId: v.adminId, handledAt: v.clock.now().instant }),
+      );
+    } else {
+      s.show();
+      expect((await s.refund()).status).toBe(409);
+      expect(alerts()).toEqual([]);
+    }
+    expect((await refundAsManager(v, s.id, s.payment, "3.00")).status).toBe(200);
+    s.events.push({
+      id: "unrelated",
+      amount: decimal("3.00"),
+      status: "REFUNDED",
+      timestamp: v.clock.now().instant.toISOString(),
+    });
+    await s.recover();
+    expect(s.rows().at(-1)?.state).toBe("completed");
+    expect(alerts()).toEqual(handled ? ["bill.refund_found"] : []);
+  },
+);
 
 it("allows cash but stops another card send when the provider cannot open", async () => {
   const v = at.venue;
