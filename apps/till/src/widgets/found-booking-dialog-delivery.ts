@@ -1,3 +1,5 @@
+import { payPrinterOf } from "../state/pay-equipment.js";
+import type { PayDeviceSheetInputs } from "./pay-device-sheet.js";
 import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -53,4 +55,12 @@ export async function bookingDeliveryStatus(
     pending = true;
   }
   return { line: line ?? t("invoice.delivery_unknown"), pending, failed };
+}
+
+export function bookingPrinter(devices: PayDeviceSheetInputs) {
+  const printer = payPrinterOf(devices.equipment);
+  return (printer.kind === "ready" || printer.kind === "switched_off") &&
+    devices.capabilities.includes("print-receipt")
+    ? printer
+    : undefined;
 }

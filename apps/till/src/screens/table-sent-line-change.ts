@@ -27,6 +27,8 @@ import { closedZonePrompt } from "../widgets/late-send-prompts.js";
 import type { TableDraftSendHost } from "./table-draft-send.js";
 import type { ChangeLineDetail } from "./till-table-order-screen.js";
 
+export type SentLineRefusal = { lineNo: number; message: string; banner: SentItemRefusal };
+
 export interface TableSentLineChangeHost extends Pick<
   TableDraftSendHost,
   | "api"
@@ -52,9 +54,7 @@ export interface TableSentLineChangeHost extends Pick<
   readonly partyBills: readonly PartyBill[];
   readonly menuOffers: Pick<TillMenuOffers, "tableOffers">;
   readonly changedDish: Pick<ChangedDishQuestion, "taken" | "done" | "ask">;
-  setChangeRefusal(
-    value: { lineNo: number; message: string; banner: SentItemRefusal } | null,
-  ): void;
+  setChangeRefusal(value: SentLineRefusal | null): void;
   setEditDeadEnds(value: EditDeadEnds): void;
   setTabRevision(value: number): void;
   billChoiceCurrent(expected: BillEditExpected): boolean;

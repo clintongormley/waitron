@@ -96,7 +96,6 @@ import {
 import { type PendingDiscountView } from "@waitron/shared";
 import { TillLanguages } from "./state/till-languages.js";
 import { currentLocale, t } from "./i18n/t.js";
-import { type SentItemRefusal } from "./i18n/sent-item-refusal.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { TillBoxConnection } from "./till-box-connection.js";
 import { diag } from "./diagnostics.js";
@@ -269,6 +268,7 @@ import { TableServiceActions } from "./screens/table-service-actions.js";
 import { TableDraftSend, type TableDraftSendHost } from "./screens/table-draft-send.js";
 import {
   TableSentLineChange,
+  type SentLineRefusal,
   type TableSentLineChangeHost,
 } from "./screens/table-sent-line-change.js";
 import {
@@ -1682,11 +1682,7 @@ export class TillApp extends TillStartup {
   @state() private revealOtherDrafts = 0;
   @state() private guestsRefusal: { value: string; message: string } | null = null;
   /** A Change dish the kitchen refused as started, which the table screen shows in its window. */
-  @state() private changeRefusal: {
-    lineNo: number;
-    message: string;
-    banner: SentItemRefusal;
-  } | null = null;
+  @state() private changeRefusal: SentLineRefusal | null = null;
   @state() private splitRefusal: SplitRefusal | null = null;
   @state() private splitRowsUnread: SplitRefusal | null = null;
   /** Rows and their press revision. "failed" means there is no answer to keep. */

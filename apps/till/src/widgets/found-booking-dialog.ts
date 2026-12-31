@@ -7,7 +7,11 @@ import "./paid-screen.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import { paidPayment } from "../state/paid-payment.js";
 import { takenOnReaderText } from "./payment-taken.js";
-import { needsReceiptChoice } from "./pay-delivery.js";
+import {
+  invoiceDeliveryLabels,
+  receiptDeliveryLabels,
+  needsReceiptChoice,
+} from "./pay-delivery.js";
 import {
   DemoReaderStep,
   type SimulationOutcome,
@@ -22,14 +26,13 @@ import {
   renderDeviceSheet,
   type PayDeviceSheetInputs,
 } from "./pay-device-sheet.js";
-import {
-  payPrinterOf,
-  payReaderOf,
-  readyPayReader,
-  readerNotShown,
-} from "../state/pay-equipment.js";
+import { payReaderOf, readyPayReader, readerNotShown } from "../state/pay-equipment.js";
 import { stoppedOnReader } from "../till-app-helpers.js";
-import { bookingDeliveryStatus, type PaidAdvance } from "./found-booking-dialog-delivery.js";
+import {
+  bookingPrinter,
+  bookingDeliveryStatus,
+  type PaidAdvance,
+} from "./found-booking-dialog-delivery.js";
 import { DELIVERY_REREAD_MS } from "../screens/ticket-delivery.js";
 import { cardDeclineReason } from "./tender-pay-card.js";
 import { refusalText } from "./pay-refusal.js";
@@ -467,18 +470,9 @@ export class TillFoundBookingDialog extends LitElement {
       }`;
   }
 
-  #printer() {
-    const devices = this.devices!;
-    const printer = payPrinterOf(devices.equipment);
-    return (printer.kind === "ready" || printer.kind === "switched_off") &&
-      devices.capabilities.includes("print-receipt")
-      ? printer
-      : undefined;
-  }
-
   #document(billName: string) {
     const recipient = this.recipient;
-    const printer = this.#printer();
+    const printer = bookingPrinter(this.devices!);
     const email = !printer || (!!recipient && this.byEmail);
     const line = recipient
       ? {
@@ -501,19 +495,7 @@ export class TillFoundBookingDialog extends LitElement {
             this.devices!.equipment,
           ))
           ? deliveryChoice({
-              labels: recipient
-                ? {
-                    sendHeading: t("invoice.send_heading"),
-                    sendPrint: t("payment.print_invoice"),
-                    sendEmail: t("payment.email_invoice"),
-                    email: t("payment.invoice_address"),
-                  }
-                : {
-                    sendHeading: t("document.receipt"),
-                    sendPrint: t("action.print_receipt"),
-                    sendEmail: t("payment.email_receipt"),
-                    email: t("payment.receipt_address"),
-                  },
+              labels: recipient ? invoiceDeliveryLabels() : receiptDeliveryLabels(),
               medium: email ? "email" : "print",
               showWays: !!printer,
               email: this.email,
@@ -552,7 +534,7 @@ export class TillFoundBookingDialog extends LitElement {
     if (this.devices?.equipmentBusy) return;
     const devices = this.devices!;
     const reader = readyPayReader(devices.equipment, devices.fixedReader);
-    const printer = this.#printer();
+    const printer = bookingPrinter(devices);
     if (!reader) {
       this.refusal = devices.readerReason ?? readerNotShown(false);
       return;
