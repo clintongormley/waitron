@@ -3,7 +3,7 @@ import { pickLocale } from "@waitron/dashboard-kit";
 const words = {
   publicHolidaysUseLeave: {
     en: "Public holidays use up holiday days",
-    es: "Los festivos descuentan días de vacaciones",
+    es: "Los festivos gastan días de vacaciones",
     "ca-ES": "Els festius descompten dies de vacances",
     "gl-ES": "Os festivos descontan días de vacacións",
     "eu-ES": "Jaiegunek opor-egunak kentzen dituzte",

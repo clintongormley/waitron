@@ -45,8 +45,13 @@ export function runYear(
 ): Pick<RunTotals, "year" | "holidays" | "holidayCorrectionDays"> {
   const { contracts, countFrom, before } = run;
   const partsIn = (period: Period) => yearParts({ ...data, contracts }, personId, period);
-  const first = yearOf(countFrom);
-  const earlier = partsIn({ start: january(first), end: countFrom });
+  const opening =
+    before?.countFrom && (before.workedMinutes !== null || before.holidayDays !== null)
+      ? latest(before.countFrom, run.startsOn)
+      : countFrom;
+  const first = yearOf(opening);
+  const until = first === yearOf(countFrom) ? countFrom : opening;
+  const earlier = partsIn({ start: january(first), end: until });
   const holidayDays = before?.holidayDays ?? null;
   const taken = leave.flatMap(({ date, kind }) => (kind === "holiday" ? date : []));
   const ofHolidays = run.corrections.filter(({ side }) => side === "holidays");
@@ -65,7 +70,7 @@ export function runYear(
         publicHolidays,
         before:
           year === first && earlier.length > 0
-            ? { until: addDay(countFrom, -1), days: holidayDays }
+            ? { until: addDay(until, -1), days: holidayDays }
             : null,
         earlier: brought,
         payroll: sum(run.payroll, (row) =>
@@ -132,7 +137,7 @@ export function runYear(
       until: asked,
       rotaUntil,
       before:
-        earlier.length > 0
+        year === first && earlier.length > 0
           ? {
               workedMinutes: before?.workedMinutes ?? null,
               contractMinutes: earlierPart({
@@ -144,7 +149,7 @@ export function runYear(
               }),
             }
           : null,
-      countFrom,
+      countFrom: year === first ? until : countFrom,
       months: counted.filter(isOfYear),
       later: months
         .filter((month) => isOfYear(month) && !counted.includes(month))

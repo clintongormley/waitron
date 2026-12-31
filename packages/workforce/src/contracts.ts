@@ -1,7 +1,7 @@
 import { limitColumns, readLimitRows, readWorkRules } from "./work-rules-read.js";
 import { isDeepStrictEqual } from "node:util";
 import { nowIso, readVenueClock, type Transaction } from "@waitron/db";
-import { asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { persons } from "@waitron/identity";
 import { addDay, AppError, businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
 import { refuseOverlaps } from "./contract-overlaps.js";
@@ -10,7 +10,7 @@ import { inForce, nextAfter } from "./dated-changes.js";
 import "./errors.js";
 import { defaultCountFrom } from "./hours-totals.js";
 import { yearParts } from "./hours-totals-year.js";
-import { earlierFigures, runsOf } from "./contract-hours.js";
+import { latest, earlierFigures, runsOf } from "./contract-hours.js";
 import { holidayYear } from "./hours-year.js";
 import { readFirstClockIns, readFirstEffectiveClockInDate } from "./record-reads.js";
 import { balanceCorrections, beforeWaitron } from "./schema/hours-owed.js";
@@ -318,13 +318,14 @@ function parseContracts(
 function refuseStartedChanges(
   stored: readonly StoredContract[],
   drafts: readonly ContractDraft[],
+  owners: Set<string>,
   today: string,
 ) {
   for (const contract of stored) {
     if (contract.startDate > today) continue;
     const draft = drafts.find(({ id }) => id === contract.id);
     if (!draft) throw new AppError("contract.started", {});
-    if (contract.beforeWaitron && draft.startDate > today) invalid("startDate");
+    if (owners.has(contract.id) && draft.startDate > today) invalid("startDate");
     const kept = new Set(draft.terms.map(({ id }) => id));
     for (const row of contract.terms) {
       if (kept.has(row.id) || row.startsOn > today) continue;
@@ -479,7 +480,7 @@ export async function savePersonContracts(
     canManagePay,
   );
   const today = await venueToday(tx);
-  refuseStartedChanges(stored, drafts, today);
+  refuseStartedChanges(stored, drafts, new Set(found.rows.map((row) => row.employmentId)), today);
   await refuseClosedStartLeftOut(tx, stored, drafts);
   refuseOverlaps(stored, drafts);
   if (!canManagePay) refuseChangedPay(stored, drafts);
@@ -550,7 +551,13 @@ export async function savePersonContracts(
       const ids = contracts.map((contract) => contract.id!);
       const first = await readFirstEffectiveClockInDate(tx);
       const { countFrom, holidayDays } = before;
-      if (countFrom && (countFrom < startsOn || countFrom > today || (first && countFrom < first)))
+      const savedDate = previous.get(changed.id!)?.beforeWaitron?.countFrom;
+      if (
+        countFrom &&
+        (countFrom < startsOn ||
+          countFrom > today ||
+          (first && countFrom < first && countFrom !== savedDate))
+      )
         invalid("countFrom");
       if (holidayDays != null) {
         const day =
@@ -580,17 +587,16 @@ export async function savePersonContracts(
         });
         if (holidayDays > forYear) invalid("holidayDays");
       }
-      const [last] = await tx
-        .select({ createdAt: beforeWaitron.createdAt })
-        .from(beforeWaitron)
-        .where(inArray(beforeWaitron.employmentId, ids))
-        .orderBy(desc(beforeWaitron.createdAt))
-        .limit(1);
+      const [correction] = await tx
+        .select({ at: sql<string | null>`max(${balanceCorrections.createdAt})` })
+        .from(balanceCorrections)
+        .where(inArray(balanceCorrections.employmentId, ids));
+      const last = latest(
+        correction?.at ?? "",
+        found.rows.filter((row) => ids.includes(row.employmentId)).at(-1)?.createdAt ?? "",
+      );
       const now = nowIso();
-      const createdAt =
-        last && last.createdAt >= now
-          ? new Date(Date.parse(last.createdAt) + 1).toISOString()
-          : now;
+      const createdAt = last >= now ? new Date(Date.parse(last) + 1).toISOString() : now;
       await tx
         .insert(beforeWaitron)
         .values({ ...before, employmentId: changed.id!, createdAt, createdByPersonId: managerId });

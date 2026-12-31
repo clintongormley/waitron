@@ -31,7 +31,7 @@ import {
   work,
 } from "../test/hours-fixtures.js";
 import * as api from "./index.js";
-import { readRecordedEntriesForPeople } from "./record-reads.js";
+import { readFirstClockIns, readRecordedEntriesForPeople } from "./record-reads.js";
 
 vi.mock("./record-reads.js", { spy: true });
 
@@ -1131,6 +1131,20 @@ describe("the hours kept between reads", () => {
     return sizes;
   }
 
+  it("reads the two first dates without loading every ordinary shift", async () => {
+    const ben = await seedPerson(suite.db, "Ben");
+    await work(ben, "2026-12-02", "8");
+    await work(eva, "2026-12-03", "8");
+    const sizes = await entriesRead(async () => {
+      expect(await run((tx) => readFirstClockIns(tx, ben))).toEqual({
+        venue: "2026-12-01",
+        person: "2026-12-02",
+      });
+    });
+    expect(sizes).toHaveLength(1);
+    expect(sizes[0]).toBeLessThanOrEqual(2);
+  });
+
   it("are read again only for the person with a new entry", async () => {
     const ben = await seedPerson(suite.db, "Ben");
     await work(ben, "2026-12-01", "40");
@@ -1300,3 +1314,23 @@ it("shows both open months of this year on 2 February", async () => {
   expect(await open("2027-02")).toEqual(["2027-01", "2027-02"]);
   expect(await open("2027-01")).toEqual(["2027-01", "2027-02"]);
 });
+
+it.each(["2027-01-04", "2026-12-31"])(
+  "keeps December figures in December when the first clock-in is %s",
+  async (day) => {
+    const { personId } = await counted(
+      { from: "2026-01-01", figures: { holidayDays: 30 } },
+      { countFrom: "2026-12-30", workedMinutes: 90000, holidayDays: 12 },
+    );
+    await work(personId, day, "8");
+    const forMonth = async (month: string) =>
+      (await totals(personId, month, at("2027-01-05"))).runs[0]!;
+    const dec = await forMonth("2026-12");
+    const jan = await forMonth("2027-01");
+    expect(dec.countFrom).toBe(day);
+    expect.soft(dec.year.workedMinutes).toBe(90000 + (day.startsWith("2026") ? 480 : 0));
+    expect.soft(jan.year.workedMinutes).toBe(day.startsWith("2027") ? 480 : 0);
+    expect.soft(jan.holidays.taken).toBe(0);
+    expect(jan.holidays.cameIn).toEqual([{ year: 2026, days: 18 }]);
+  },
+);

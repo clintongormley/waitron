@@ -303,7 +303,9 @@ export function earlierFigures(
       : defaultDay(startsOn, first, today);
   const before = saved.at(-1);
   const holidayDaysOf = (row: (typeof saved)[number] | undefined, year: number) =>
-    row && Number(countFromOf(row).slice(0, 4)) === year ? row.holidayDays : null;
+    row && Number((row.countFrom ?? countFromOf(row)).slice(0, 4)) === year
+      ? row.holidayDays
+      : null;
   /** Typing the days of a year anew replaces the corrections made of it until then. */
   const isReplaced = ({ holidayYear, at }: { holidayYear: number | null; at: string }) =>
     holidayYear !== null &&

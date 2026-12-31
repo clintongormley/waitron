@@ -12,12 +12,13 @@ import { hoursText } from "../hours-ui/strings.js";
 import { contractsText as shared } from "./i18n/strings/contracts.js";
 import { contractText as t } from "./i18n/strings/contract-window.js";
 
-export type Earlier = Partial<
+type Fields = Partial<
   Record<
     "countFrom" | "workedHours" | "holidayDays" | "owedHours" | "owedMinutes" | "owedBy",
     string
   >
 >;
+export type Earlier = Omit<Fields, "owedBy"> & { owedBy?: string | null };
 type Input = { starts: string; index: number; contracts: ContractDraft[]; earlier?: Earlier };
 
 export function earlierBalance(
@@ -28,38 +29,46 @@ export function earlierBalance(
 ) {
   const { today, firstClockIns: first = { venue: null, person: null } } = data;
   const { starts, index, contracts, earlier: edit = {} } = draft;
-  if (!starts || starts >= today) return;
+  if (!starts || starts > today) return;
   const row = contracts[index];
-  const saved = row?.beforeWaitron;
   const run = runsOf([
     ...contracts.slice(0, index).filter((c) => c.startDate < starts),
-    { startDate: starts, endDate: null },
+    { ...row, startDate: starts, endDate: null },
   ]).at(-1)!;
+  const source = row ?? run.contracts.at(-2);
+  const saved = source?.beforeWaitron;
   const start = run.startsOn;
+  if (start === today) return;
   const country = getCountryPack(data.countryCode ?? "")?.work ?? NEUTRAL_WORK_RULES;
-  const date = edit.countFrom ?? saved?.countFrom ?? null;
+  const date =
+    edit.countFrom ??
+    (saved?.countFrom ? latest(saved.countFrom, first.venue ?? start, start) : null);
   const fallback = defaultDay(start, first, today);
   const from = date || fallback;
-  const year = from.slice(0, 4);
-  const show = from > latest(start, year + "-01-01");
+  const figureDate = edit.countFrom || saved?.countFrom || from;
+  const year = figureDate.slice(0, 4);
+  const show = figureDate > latest(start, year + "-01-01");
   const months =
     extra && extra.kind !== "paid" ? extra.months : country.noProfile.extraHours.months;
   const owed = saved?.owedMinutes;
   const values = {
-    countFrom: from,
+    countFrom: edit.countFrom ?? from,
     workedHours:
       edit.workedHours ?? (saved?.workedMinutes == null ? "" : String(saved.workedMinutes / 60)),
     holidayDays: edit.holidayDays ?? String(saved?.holidayDays ?? ""),
     owedHours: edit.owedHours ?? (owed == null ? "" : String(Math.floor(owed / 60))),
     owedMinutes: edit.owedMinutes ?? (owed == null ? "" : String(owed % 60)),
-    owedBy: edit.owedBy ?? saved?.owedBy ?? lastDay(from.slice(0, 7), months - 1),
+    owedBy:
+      edit.owedBy === null
+        ? ""
+        : (edit.owedBy ?? saved?.owedBy ?? lastDay(from.slice(0, 7), months - 1)),
   };
   const minutes =
     values.owedHours || values.owedMinutes
       ? Number(values.owedHours) * 60 + Number(values.owedMinutes)
       : null;
   const days = show && values.holidayDays ? Number(values.holidayDays) : null;
-  const errors: Earlier = {};
+  const errors: Fields = {};
   if (from < start) errors.countFrom = t("beforeStart");
   else if (first.venue && from < first.venue)
     errors.countFrom = t("firstClock").replace(
@@ -68,7 +77,9 @@ export function earlierBalance(
     );
   else if (from > today) errors.countFrom = t("future");
   if (minutes && !values.owedBy) errors.owedBy = EMPTY_REQUIRED;
-  if (refused === "holidayDays") errors.holidayDays = t("tooManyDays");
+  if (edit.owedBy === null) errors.owedBy = hoursText(currentLocale(), "attendance.date_required");
+  if (edit.countFrom === "")
+    errors.countFrom = hoursText(currentLocale(), "attendance.date_required");
   if (show && Number(values.workedHours) > 8784)
     errors.workedHours = t("range").replace("{max}", "8784");
   const whole = (s: string) => /^\d*$/.test(s) && Number.isSafeInteger(Number(s) * 60);
@@ -78,7 +89,7 @@ export function earlierBalance(
   if (!whole(values.owedMinutes) || Number(values.owedMinutes) > 59)
     errors.owedMinutes = t("minuteLimit");
   const oldYear = (saved?.countFrom ?? fallback).slice(0, 4);
-  const corrected = data.correctedHolidayYears?.[row?.id ?? ""] ?? [];
+  const corrected = data.correctedHolidayYears?.[source?.id ?? ""] ?? [];
   const replaces = corrected.filter(
     (y) =>
       (String(y) === oldYear ? (saved?.holidayDays ?? null) : null) !==
@@ -86,7 +97,9 @@ export function earlierBalance(
   );
   const value = draft.earlier
     ? {
-        countFrom: date || null,
+        countFrom:
+          (edit.countFrom ?? saved?.countFrom) ||
+          (days !== null || (show && values.workedHours) || minutes !== null ? from : null),
         owedMinutes: minutes,
         owedBy: minutes ? values.owedBy : null,
         ...(show
@@ -99,6 +112,8 @@ export function earlierBalance(
     : undefined;
   return {
     value,
+    fallback,
+    refused,
     errors,
     values,
     replaces,
@@ -107,6 +122,13 @@ export function earlierBalance(
     fold: !!saved,
     calendar: country.leave.countedIn === "calendar_days",
   };
+}
+
+export function changedEarlier(edit: Earlier, initial: ReturnType<typeof earlierBalance>) {
+  return initial &&
+    (Object.keys(edit) as (keyof Earlier)[]).every((key) => initial.values[key] === edit[key])
+    ? undefined
+    : edit;
 }
 
 export function earlierCard(
@@ -121,14 +143,26 @@ export function earlierCard(
       key === "owedMinutes"
         ? hoursText(currentLocale(), "hours.pay_minutes")
         : t(key).replace("{year}", year);
-    const error = feedback.attempted ? (errors[key] ?? "") : "";
+    const error =
+      key === balance.refused
+        ? key === "holidayDays"
+          ? t("tooManyDays")
+          : hoursText(currentLocale(), "attendance.date_required")
+        : (unit ? feedback.checksNumber(key) : feedback.attempted)
+          ? (errors[key] ?? "")
+          : "";
     const update = (e: CustomEvent<{ value: string }>) => {
       e.stopPropagation();
-      change({ [key]: e.detail.value });
+      if (unit) feedback.editNumber(key);
+      const input = (e.currentTarget as HTMLElement).shadowRoot?.querySelector("input");
+      if (key === "owedBy" && input?.validity.badInput) return change({ owedBy: null });
+      const cleared = key === "countFrom" && !e.detail.value && !input?.validity.badInput;
+      change({ [key]: cleared ? balance.fallback : e.detail.value });
     };
     return unit
       ? html`<wt-number-stepper
           clearable
+          @focusout=${() => feedback.leaveNumber(key)}
           name=${key === "holidayDays" ? "earlierDays" : key}
           label=${label}
           unit=${unit}
@@ -142,6 +176,7 @@ export function earlierCard(
         ></wt-number-stepper>`
       : html`<wt-input
           type="date"
+          .badInputMessage=${hoursText(currentLocale(), "attendance.date_required")}
           name=${key === "holidayDays" ? "earlierDays" : key}
           label=${label}
           ?required=${key === "owedBy" && !!(Number(values.owedHours) || Number(values.owedMinutes))}
@@ -154,7 +189,7 @@ export function earlierCard(
     card
     heading=${t("beforeWaitron")}
     .open=${!fold}
-    .hasError=${feedback.attempted && Object.keys(errors).length > 0}
+    .hasError=${!!balance.refused || (feedback.attempted && Object.keys(errors).length > 0)}
   >
     <div class="fields">
       <div class="two">${field("countFrom")}</div>

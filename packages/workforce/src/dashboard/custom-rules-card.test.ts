@@ -500,3 +500,14 @@ it("lets one contract count public holidays against leave without changing the p
     ],
   });
 });
+
+it("keeps following the profile when Done leaves the holiday switch unchanged", async () => {
+  const { press, root, el, ready, button } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  change(root.querySelector("[name=rule]")!, "publicHolidaysUseLeave");
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(button.disabled).toBe(true);
+  expect(root.textContent).not.toContain("Public holidays use up holiday days: No");
+});

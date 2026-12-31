@@ -1484,8 +1484,47 @@ it("warns about a holiday correction through an hours edit until the days are cl
   const changed = { ...beforeWaitron, workedMinutes: 60 };
   expect((await save(1, [{ ...hire, beforeWaitron: changed }])).status).toBe(200);
   expect(await read()).toMatchObject({ correctedHolidayYears: { [hire!.id]: [2026] } });
+  await suite.db.update(balanceCorrections).set({ createdAt: "2026-12-30T14:03:00.000Z" });
   expect(
     (await save(2, [{ ...hire, beforeWaitron: { ...changed, holidayDays: null } }])).status,
   ).toBe(200);
   expect(await read()).toMatchObject({ correctedHolidayYears: { [hire!.id]: [] } });
+});
+it("lets a renewal move into the future when the earlier contract owns the balance", async () => {
+  const { start, save, read } = await manager();
+  const [first, second] = await start([
+    {
+      ...contract("2026-01-01", "2026-11-30"),
+      beforeWaitron: { countFrom: null, owedMinutes: 45, owedBy: "2027-02-28" },
+    },
+    contract("2026-12-01"),
+  ]);
+  const startDate = "2026-12-31";
+  const moved = { ...second, startDate, terms: [{ ...second!.terms[0], startsOn: startDate }] };
+  expect((await save(1, [first, moved])).status).toBe(200);
+  expect((await read()).contracts.map((row) => row.beforeWaitron)).toEqual([
+    first!.beforeWaitron,
+    undefined,
+  ]);
+});
+it("keeps a saved December date when the first clock-in came in January and the figures change", async () => {
+  const { ana, start, save } = await manager();
+  const [first] = await start([
+    {
+      ...contract("2025-01-01"),
+      beforeWaitron: {
+        countFrom: "2025-12-30",
+        workedMinutes: 60,
+        owedMinutes: null,
+        owedBy: null,
+      },
+    },
+  ]);
+  await seedTaxpayer(suite.db);
+  const nodeId = await seedNode(suite.db);
+  await insertTimeEntry(suite.db, { nodeId, personId: ana, eventAt: "2026-01-04T09:00:00Z" });
+  expect(
+    (await save(1, [{ ...first, beforeWaitron: { ...first!.beforeWaitron, workedMinutes: 120 } }]))
+      .status,
+  ).toBe(200);
 });

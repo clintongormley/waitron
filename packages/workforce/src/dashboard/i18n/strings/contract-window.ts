@@ -1,5 +1,12 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 const words = {
+  futureBalance: {
+    en: "A contract with Before Waitron figures cannot start after today.",
+    es: "Un contrato con datos de Antes de Waitron no puede empezar después de hoy.",
+    "ca-ES": "Un contracte amb dades d’Abans de Waitron no pot començar després d’avui.",
+    "gl-ES": "Un contrato con datos de Antes de Waitron non pode comezar despois de hoxe.",
+    "eu-ES": "Waitron baino lehen ataleko datuak dituen kontratua ezin da gaur baino geroago hasi.",
+  },
   beforeWaitron: {
     en: "Before Waitron",
     es: "Antes de Waitron",
@@ -9,21 +16,21 @@ const words = {
   },
   countFrom: {
     en: "Count hours from",
-    es: "Contar horas desde",
+    es: "Contar las horas desde",
     "ca-ES": "Compta les hores des de",
     "gl-ES": "Contar horas desde",
     "eu-ES": "Orduak zenbatzen hasi",
   },
   workedHours: {
     en: "Hours worked in {year} before that",
-    es: "Horas trabajadas en {year} hasta entonces",
+    es: "Horas trabajadas en {year} antes de ese día",
     "ca-ES": "Hores treballades el {year} fins llavors",
     "gl-ES": "Horas traballadas en {year} ata entón",
     "eu-ES": "{year}an ordura arte lan egindako orduak",
   },
   holidayDays: {
     en: "Holiday taken in {year} before that",
-    es: "Vacaciones tomadas en {year} hasta entonces",
+    es: "Vacaciones cogidas en {year} antes de ese día",
     "ca-ES": "Vacances fetes el {year} fins llavors",
     "gl-ES": "Vacacións gozadas en {year} ata entón",
     "eu-ES": "{year}an ordura arte hartutako oporrak",

@@ -611,7 +611,9 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     };
   });
 
-  const starts = withoutLeave.flatMap(({ runs }) => runs.map(({ countFrom }) => countFrom));
+  const starts = withoutLeave.flatMap(({ runs }) =>
+    runs.map(({ countFrom, before }) => before?.countFrom ?? countFrom),
+  );
   const years = {
     from: Number(earliest(addDay(start, -1), ...starts).slice(0, 4)),
     to: Number(latest(month, today).slice(0, 4)),

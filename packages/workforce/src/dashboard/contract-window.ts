@@ -1,4 +1,4 @@
-import { earlierBalance, earlierCard, type Earlier } from "./before-waitron.js";
+import { earlierBalance, earlierCard, changedEarlier, type Earlier } from "./before-waitron.js";
 import { contractWindowStyles } from "./contract-window-styles.js";
 import type { ContractData } from "./contract-query.js";
 export type { ContractData } from "./contract-query.js";
@@ -316,11 +316,11 @@ export class ContractWindow extends LitElement {
     (!this.leave ||
       (await this.leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded");
   private refusedBalance?: string;
-  private get balance() {
-    const input = this.draft.fields;
+  private balanceFor(draft = this.draft) {
+    const input = draft.fields;
     return earlierBalance(
       this.loaded,
-      this.draft,
+      draft,
       input.profile
         ? (input.differences.extraHours ?? this.profileAt(input)?.figures.extraHours)
         : undefined,
@@ -328,6 +328,11 @@ export class ContractWindow extends LitElement {
     );
   }
   private edit(draft: Draft) {
+    if (draft.earlier)
+      draft.earlier = changedEarlier(
+        draft.earlier,
+        this.balanceFor({ ...draft, earlier: undefined }),
+      );
     this.refusedBalance = undefined;
     this.draft = draft;
     this.dateError = undefined;
@@ -386,7 +391,7 @@ export class ContractWindow extends LitElement {
       endDate: ends || null,
       terms: [{ id: null, startsOn: starts, ...values(fields), ...editedPay(fields) }],
     };
-    const beforeWaitron = this.balance?.value;
+    const beforeWaitron = this.balanceFor()?.value;
     if (beforeWaitron) rows[index] = { ...rows[index]!, beforeWaitron };
     return rows;
   }
@@ -394,7 +399,7 @@ export class ContractWindow extends LitElement {
     const { starts, ends, fields } = this.draft;
     return {
       ...fieldErrors(fields),
-      ...this.balance?.errors,
+      ...this.balanceFor()?.errors,
       starts: !starts ? EMPTY_REQUIRED : "",
       ends: ends && ends < starts ? t("order") : "",
     };
@@ -497,6 +502,7 @@ export class ContractWindow extends LitElement {
       );
     } catch (error) {
       const code = codeOf(error);
+      const field = (error as { params?: { field?: string } }).params?.field;
       if (code === "contract.changed") this.conflict = true;
       else if (code === "contract.pay_change") {
         const day = (error as { params: { startsOn: string } }).params.startsOn;
@@ -513,9 +519,15 @@ export class ContractWindow extends LitElement {
         } else this.refusal = codeMessage(code);
       } else if (
         code === "contract.invalid" &&
-        (error as { params?: { field: string } }).params?.field === "holidayDays"
+        (field === "holidayDays" ||
+          field === "countFrom" ||
+          (field === "startDate" &&
+            this.draft.starts > this.loaded.today &&
+            this.active?.beforeWaitron))
       ) {
-        this.refusedBalance = "holidayDays";
+        if (field === "startDate")
+          this.dateError = { field: "starts", message: t("futureBalance") };
+        else this.refusedBalance = field;
         this.busy = undefined;
         await this.feedback.focus(this.shadowRoot!);
       } else if (code === "contract.start_closed" || code === "contract.overlaps") {
@@ -889,7 +901,7 @@ export class ContractWindow extends LitElement {
       >
         <div class="form" ?inert=${!!this.busy}>
           ${this.card(this.draft.fields)} ${this.custom(this.draft.fields)}
-          ${earlierCard(this.balance, this.feedback, (patch) => this.edit({ ...this.draft, earlier: { ...this.draft.earlier, ...patch } }))}
+          ${earlierCard(this.balanceFor(), this.feedback, (patch) => this.edit({ ...this.draft, earlier: { ...this.draft.earlier, ...patch } }))}
           ${
             rows.length
               ? changesCard(

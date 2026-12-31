@@ -1,3 +1,4 @@
+import { userEvent } from "vitest/browser";
 import { expect, it } from "vitest";
 import { show, original, first } from "../../test/contract-window.js";
 import type { BeforeWaitron } from "../contract-draft.js";
@@ -61,13 +62,20 @@ it("folds a saved balance, warns on clearing corrected holidays and requires a d
   await type("owedBy", "");
   await save();
   expect(request).not.toHaveBeenCalled();
-  expect(root.querySelector("wt-input[name=owedBy]")!.getAttribute("required")).not.toBeNull();
+  expect(
+    root
+      .querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=owedBy]")!
+      .getAttribute("required"),
+  ).not.toBeNull();
   await type("owedBy", "2027-02-28");
   await save();
   expect(request).toHaveBeenCalledWith(expect.anything(), "PUT", {
     revision: 1,
     contracts: [
-      { ...original, beforeWaitron: { ...empty, owedMinutes: 45, owedBy: "2027-02-28" } },
+      {
+        ...original,
+        beforeWaitron: { ...empty, countFrom: "2026-11-01", owedMinutes: 45, owedBy: "2027-02-28" },
+      },
     ],
   });
 });
@@ -94,7 +102,7 @@ it("keeps typed figures while hidden but omits them on saving a January start", 
   });
 });
 it("marks the earliest clock date, invalid hours and a refused holiday figure on their fields", async () => {
-  const { root, type, save, request } = await open();
+  const { root, type, save, request, button } = await open();
   await type("countFrom", "2026-01-09");
   await type("workedHours", "8785");
   await save();
@@ -111,6 +119,7 @@ it("marks the earliest clock date, invalid hours and a refused holiday figure on
   request.mockRejectedValueOnce({ code: "contract.invalid", params: { field: "holidayDays" } });
   await save();
   expect(request).toHaveBeenCalledOnce();
+  expect(button.disabled).toBe(false);
   expect(
     root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=earlierDays]")!.error,
   ).toBeTruthy();
@@ -169,4 +178,140 @@ it("aligns the opening date with the contract start", async () => {
   const left = (name: string) =>
     root.querySelector('[name="' + name + '"]')!.getBoundingClientRect().left;
   expect(left("countFrom")).toBeCloseTo(left("starts"), 0);
+});
+
+it("marks a partial counting date instead of saving the suggested date", async () => {
+  const { root, type, save, request } = await open();
+  await type("workedHours", "1");
+  const field = root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=countFrom]")!;
+  const input = field.shadowRoot!.querySelector("input")!;
+  let partial = false;
+  input.addEventListener(
+    "input",
+    () => {
+      partial ||= input.validity.badInput;
+    },
+    true,
+  );
+  input.focus();
+  await userEvent.keyboard("{ArrowLeft}{Backspace}");
+  expect(partial).toBe(true);
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  expect(field.error).toBe("Enter a valid date.");
+});
+it("marks invalid minutes on leaving and forgets a reverted change", async () => {
+  const { root, type, button, el } = await open({
+    ...empty,
+    owedMinutes: 480,
+    owedBy: "2027-02-28",
+  });
+  const card = root.querySelector("wt-disclosure")!;
+  card.open = true;
+  await card.updateComplete;
+  const minutes = root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+    "wt-number-stepper[name=owedMinutes]",
+  )!;
+
+  await type("owedMinutes", "60");
+  minutes.dispatchEvent(new FocusEvent("focusout"));
+  await el.updateComplete;
+  expect.soft(minutes.error).toBeTruthy();
+  await type("owedMinutes", "0");
+  expect(button.disabled).toBe(true);
+});
+it("marks a rejected counting date without locking Save", async () => {
+  const { root, type, button, save, request } = await open();
+  await type("countFrom", "2026-10-10");
+  request.mockRejectedValueOnce({ code: "contract.invalid", params: { field: "countFrom" } });
+  await save();
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=countFrom]")!.error,
+  ).toBeTruthy();
+  expect(button.disabled).toBe(false);
+});
+it("keeps the previous figures visible when adding a consecutive contract", async () => {
+  const { root, press } = await show(
+    [{ ...original, endDate: "2026-11-30", beforeWaitron: { ...empty, workedMinutes: 6000 } }],
+    "light",
+    undefined,
+    [],
+    false,
+    { today: "2026-12-10" },
+  );
+  await press("[data-add]");
+  expect(root.querySelector("[name=workedHours]")).toHaveProperty("value", "100");
+});
+it("shows the later first clock-in and permits unrelated changes", async () => {
+  const { root, type, save, request } = await open({ ...empty, countFrom: "2026-01-05" });
+  expect.soft(root.querySelector("[name=countFrom]")).toHaveProperty("value", "2026-02-01");
+  await type("ends", "2026-12-31");
+  await save();
+  expect(request).toHaveBeenCalledOnce();
+});
+it("marks a future start refused because of an existing balance", async () => {
+  const { root, type, save, request } = await open({ ...empty, workedMinutes: 600 });
+  await type("starts", "2026-12-11");
+  request.mockRejectedValueOnce({ code: "contract.invalid", params: { field: "startDate" } });
+  await save();
+  expect(request).toHaveBeenCalledOnce();
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=starts]")!.error,
+  ).toContain("Before Waitron");
+});
+it("allows a cleared counting date to return to the default", async () => {
+  const { type, save, request } = await open({ ...empty, countFrom: "2026-10-01" });
+  await type("countFrom", "");
+  await save();
+  expect(request).toHaveBeenCalledOnce();
+});
+it("sends the suggested date with the figures when nobody has clocked in", async () => {
+  const { type, save, request } = await show(undefined, "light", undefined, [], false, {
+    today: "2026-12-30",
+  });
+  await type("workedHours", "1500");
+  await save();
+  expect(request).toHaveBeenCalledWith(
+    expect.anything(),
+    "PUT",
+    expect.objectContaining({
+      contracts: [
+        expect.objectContaining({
+          beforeWaitron: expect.objectContaining({ countFrom: "2026-12-30", workedMinutes: 90000 }),
+        }),
+      ],
+    }),
+  );
+});
+it("marks an unfinished due date even before hours are entered", async () => {
+  const { root, type, request, save } = await open();
+  await type("workedHours", "100");
+  const field = root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=owedBy]")!;
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("{ArrowLeft}{Backspace}");
+  expect(input.validity.badInput).toBe(true);
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  expect(field.error).toBe("Enter a valid date.");
+});
+it("still shows the balance on the day a continuous contract renews", async () => {
+  const { root } = await show(
+    [
+      { ...original, endDate: "2026-11-30" },
+      {
+        ...original,
+        id: "renewal",
+        startDate: "2026-12-01",
+        terms: [{ ...first, startsOn: "2026-12-01" }],
+        beforeWaitron: { ...empty, workedMinutes: 6000 },
+      },
+    ],
+    "light",
+    undefined,
+    [],
+    false,
+    { today: "2026-12-01" },
+  );
+  expect(root.querySelector("[name=workedHours]")).toHaveProperty("value", "100");
 });

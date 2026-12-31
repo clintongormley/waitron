@@ -297,7 +297,8 @@ export function ruleWindow(
     if (weekly && limit?.value) return weekly.save(limit.value);
     if (value !== undefined) {
       if (limit?.value) state.addLimit!(limit.value);
-      else state.done({ [key]: value });
+      else if (key !== "publicHolidaysUseLeave" || value !== state.figures.publicHolidaysUseLeave)
+        state.done({ [key]: value });
       update();
     } else {
       feedback.press();
