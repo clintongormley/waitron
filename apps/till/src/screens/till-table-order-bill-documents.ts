@@ -11,6 +11,7 @@ import {
   billName,
   emptyOpenBill,
   finishBlocker,
+  moneyMoves,
   overpaidOf,
   owing,
   printBillOffered,
@@ -288,7 +289,8 @@ export class TableOrderBillDocuments {
       host.paidBill !== undefined &&
       reopenedUnsettled(bill) &&
       host.takesPayment &&
-      !this.#paymentUnanswered(bill.workingOrderId)
+      !this.#paymentUnanswered(bill.workingOrderId) &&
+      (bill.workingOrderId !== host.orderId || !moneyMoves(this.options.pay.balanceShown()))
     );
   }
 
