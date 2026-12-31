@@ -2016,6 +2016,24 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     },
   );
 
+  it("opens Discount after discarding a refused kitchen change", async () => {
+    const { el, screen, dialog } = await openBurgerWindow({
+      listAdjustmentReasons: vi.fn().mockResolvedValue([]),
+    });
+    await changeNote(el, screen, "no onions");
+    await expect.poll(() => windowSentence(dialog)).toBe(started.es);
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-sent-change-refused-comp]")!.click();
+    const question = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
+      "wt-unsaved-changes",
+    )!;
+    await expect.poll(() => question.open).toBe(true);
+    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    await expect.poll(() => dialog.open).toBe(false);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-discount-sheet:not([inert])"))
+      .not.toBeNull();
+  });
+
   it("changes only the sent dish, leaving the New order's water unsaved and unsent, when the kitchen had started the dish", async () => {
     const { el, screen, dialog } = await openBurgerWindow();
     screen.draftStore!.addProduct(

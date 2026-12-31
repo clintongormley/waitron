@@ -11,6 +11,7 @@ import {
   tabLine,
   table7,
   tableOrder,
+  till,
   toFloor,
 } from "../test/party-app-fixture.js";
 import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
@@ -131,6 +132,9 @@ const edit = {
 };
 
 export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock> => ({
+  getTill: vi
+    .fn()
+    .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
   findBillOptions: vi.fn().mockResolvedValue({ ...billOptions, timeZone: "Europe/Madrid" }),
   listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
   listTransactions: vi.fn(async () => openPage([box.listed])),

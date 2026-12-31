@@ -85,7 +85,7 @@ export function takenOffRow(
         .dishName=${name}
         .removing=${view.removing}
         .busy=${view.busy === true}
-        .readOnly=${view.moneyMoves === true}
+        .readOnly=${view.readOnly === true || view.moneyMoves === true}
       ></till-bill-discount-row
       >${discountsUnder({ ...view, discounts: [] }, lineIds, true)}`,
     end: nothing,

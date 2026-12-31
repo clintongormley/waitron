@@ -1,4 +1,4 @@
-import { formMessageStyles } from "@waitron/ui";
+import { formMessage, formMessageStyles } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
@@ -163,8 +163,8 @@ export interface SentDishSheetView {
   /** Who at the table is allergic to the dish. */
   allergy: string | undefined;
   disabled: boolean;
-  /** Move to station… was tapped and waits for the stations. */
-  asking?: boolean;
+  dishError?: string;
+  asking?: "station" | "comp" | "void";
   choices: readonly SentSheetChoice[];
   serves?: TemplateResult | typeof nothing;
   quantityActions?: { count: number; add?: () => void; remove?: () => void };
@@ -284,9 +284,7 @@ function choice(view: SentDishSheetView, { action, act, keepOpen, ...given }: Se
   const { icon, words } = { ...CHOICES[action], ...given };
   // `action` is one of CHOICES' keys, never outside text.
   const marker = unsafeStatic(`data-sent-line-${action}`);
-  const busy =
-    (action === "station" && view.asking === true) ||
-    (action === "change" && view.change?.busy === true);
+  const busy = action === view.asking || (action === "change" && view.change?.busy === true);
   return staticHtml`<button
     type="button"
     data-row-choice
@@ -418,7 +416,7 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
             >${undoWords}</wt-button
           >
         </div>`
-  }${ordinary}${cancel}${sentChangeRefusal(change)}`;
+  }${ordinary}${cancel}${view.dishError ? formMessage(view.dishError) : sentChangeRefusal(change)}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.
@@ -450,8 +448,12 @@ export function sentChoices(
   if (offers.comp && offers.compServed)
     choices.push({ action: "comp", act: () => ask("comp"), keepOpen: true });
   else if (offers.comp || offers.compServed)
-    choices.push({ action: "comp", act: () => act(offers.comp ? "comp" : "comp-served") });
-  if (offers.void) choices.push({ action: "void", act: () => act("void") });
+    choices.push({
+      action: "comp",
+      keepOpen: true,
+      act: () => act(offers.comp ? "comp" : "comp-served"),
+    });
+  if (offers.void) choices.push({ action: "void", keepOpen: true, act: () => act("void") });
   return choices;
 }
 

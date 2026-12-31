@@ -98,6 +98,17 @@ it("distinguishes a failed Pay read from a box that did not answer", async () =>
   await expect.poll(() => banner(el)?.textContent).toBe("Request unsuccessful, please try again.");
 });
 
+it("keeps Pay without Put back on a payment-only device", async () => {
+  box.bill.takenOff = [takenDiscount({ kind: "bill" })];
+  const { el } = await openFromBills({
+    getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-cash"] }),
+  });
+  expect(foot(el)).toEqual([["Pay €9.00", "primary"]]);
+  expect(
+    inOwn(el, "till-bill-discount-row")!.shadowRoot!.querySelector("[data-put-back]"),
+  ).toBeNull();
+});
+
 it("shows Pay loading until the box fails to answer and leaves Pay available", async () => {
   box.bill.takenOff = [takenDiscount({ kind: "bill" })];
   const { el, api } = await openFromBills(cashTill());

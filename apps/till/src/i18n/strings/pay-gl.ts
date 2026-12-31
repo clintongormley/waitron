@@ -443,6 +443,7 @@ export const galicianPay = {
   "paid.receipt_active": "Este tícket xa está pendente de entrega.",
   "paid.receipt_unavailable": "Este servidor non pode enviar o tícket por correo.",
   "paid.receipt_not_sent": "Tícket sen enviar",
+  "paid.receipt_uncertain": "Pode que o tícket xa se enviase por correo.",
   "paid.receipt_options": "Opcións do tícket",
   "paid.receipt_printed": "Tícket impreso en {printer}",
   "paid.receipt_printed_unnamed": "Tícket impreso",

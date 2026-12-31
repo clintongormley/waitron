@@ -757,6 +757,20 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     expect(receiptsRead(api)).toEqual(["sale-r"]);
   });
 
+  it("keeps Refund and Close without dish changes on a payment-only device", async () => {
+    given("20.00");
+    const { el } = await openFromBills({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-cash"] }),
+    });
+    expect(refundOffered(el)).toBe("Refund €20.00");
+    expect(foot(el)).toEqual(CLOSE);
+    const root = own(el)!.shadowRoot!;
+    expect(root.querySelector("till-bill-discount-row")).not.toBeNull();
+    expect.soft(removable(el)).toEqual([]);
+    expect.soft(root.querySelector("[data-discount-bill]")).toBeNull();
+    expect(root.querySelector("[data-sent-dish-sheet], .served-mark")).toBeNull();
+  });
+
   it("acts on this bill, not on the table it was reopened from", async () => {
     const { el, api } = await reopenAfterFinish(discounts());
     await giveFree(el, "Red wine");

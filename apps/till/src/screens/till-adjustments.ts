@@ -48,7 +48,8 @@ import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { partyTitle } from "../widgets/table-targets.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
-import type { CounterLoad } from "./item-cancellation.js";
+import { t } from "../i18n/t.js";
+import type { CounterLoad, DishRead } from "./item-cancellation.js";
 
 type KitchenRead = { read: CancellationRead } | { refused: unknown };
 
@@ -245,10 +246,14 @@ export class TillAdjustments {
     if (control === null || !takesFocus(control)) focusOutward(this.host.root);
   }
 
-  async onAdjust(event: Event): Promise<void> {
-    const { kind, target, counter, replacesDiscountId, sentLineId, refocus } = (
-      event as CustomEvent<AdjustDetail>
-    ).detail;
+  onAdjust(event: Event): Promise<void> {
+    const detail = (event as CustomEvent<AdjustDetail & DishRead>).detail;
+    detail.reading = this.#open(detail);
+    return detail.reading;
+  }
+
+  async #open(detail: AdjustDetail & DishRead): Promise<void> {
+    const { kind, target, counter, replacesDiscountId, sentLineId, refocus } = detail;
     const surface = counter === true ? "counter" : "table";
     const orderId = surface === "counter" ? this.host.counterOrderId : this.host.activeTabId;
     if (
@@ -296,7 +301,10 @@ export class TillAdjustments {
       billId: orderId,
       load: this.host.counterLoad,
     };
-    const shown = () => surface !== "counter" || this.host.counterOrderCurrent(counterLoad);
+    const shown = () =>
+      surface === "counter"
+        ? this.host.counterOrderCurrent(counterLoad)
+        : detail.currentDish?.() !== false;
     const mine = { current: shown };
     this.#opening = mine;
     let ours: boolean;
@@ -317,8 +325,10 @@ export class TillAdjustments {
         session === this.host.operatorSession &&
         shown() &&
         (bill === null || this.host.billCompositionCurrent(bill))
-      )
-        this.host.errorKey = "adjust.reasons_error";
+      ) {
+        if (detail.currentDish) detail.dishError = t("adjust.reasons_error");
+        else this.host.errorKey = "adjust.reasons_error";
+      }
       return;
     } finally {
       ours = this.#opening === mine;
@@ -571,11 +581,22 @@ export class TillAdjustments {
       const approvers = await api.listApprovers(approval.permission, { signal: limit.signal });
       const now = this.#adjustingNow(open.id);
       if (now === null) return;
-      this.host.adjusting = { ...now, busy: false };
+      this.host.adjusting = { ...now, busy: false, retryPreview: undefined };
       this.host.adjustApproverError = null;
       this.host.adjustApprovers = approvers;
     } catch (error) {
-      if (this.#adjustingNow(open.id) !== null) await this.#onAdjustRefused(error, "approvers");
+      if (this.#adjustingNow(open.id) === null) return;
+      if (isBoxUnreachable(error) || isNetworkFailure(error))
+        this.host.adjusting = {
+          ...open,
+          busy: false,
+          refusal: null,
+          retryPreview: () => this.#onAdjustConfirm(),
+        };
+      else {
+        this.host.adjusting = { ...open, retryPreview: undefined };
+        await this.#onAdjustRefused(error, "approvers");
+      }
     } finally {
       limit.done();
     }

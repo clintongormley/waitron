@@ -914,6 +914,26 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       },
     );
 
+    it("keeps delivery uncertain when the router refuses a retry after a lost reply", async () => {
+      const { el } = await pendingShare();
+      const delivery = dialog(el)!.delivery;
+      const emailTransactionInvoice = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError())
+        .mockRejectedValue({ code: "server.waiting_sales" });
+      delivery.sendSeparate(
+        stubApi({ emailTransactionInvoice }),
+        "second",
+        "sale-two",
+        "other@example.org",
+      );
+      await vi.waitFor(() =>
+        expect(delivery.emailResult("second")?.line).toBe(
+          "The receipt may already have been emailed.",
+        ),
+      );
+    });
+
     it("emails a late separate receipt once while the next guest is paying", async () => {
       const getBillBalance = vi.fn(async () => ownIs("pending"));
       const emailTransactionInvoice = vi.fn().mockResolvedValue({});

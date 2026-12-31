@@ -1,10 +1,11 @@
 import type {
+  AdjustDetail,
   ChangeLineDetail,
   LinesIndex,
   TillTableOrderScreen,
 } from "./till-table-order-screen.js";
 import { sentMenuDishes } from "../state/set-menus.js";
-import type { CancelItemDetail } from "./item-cancellation.js";
+import type { CancelItemDetail, DishRead } from "./item-cancellation.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { allergyGuestWho } from "../widgets/party-allergy-mark.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -62,6 +63,8 @@ import { type SentRow, formsOneSentRow } from "../state/sent-sections.js";
 import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 
 export interface SentLinePending {
+  reading?: "comp" | "void";
+  dishError?: string;
   info: SentLineInfo;
   api: TillApi | undefined;
   partyId: string | null;
@@ -80,6 +83,7 @@ interface SentDishesOptions {
     | "changeRefusal"
     | "currentOrders"
     | "currentOrdersUnread"
+    | "dishChangesDisabled"
     | "groupCommandBusy"
     | "groups"
     | "isConnected"
@@ -195,6 +199,7 @@ export class TableOrderSentDishes {
     if (this.options.sentChangeOvertaken !== pending) this.options.sentChangeOvertaken = null;
   }
 
+  /** Run last in willUpdate so a change is checked against the current dish and bill. */
   follow(): void {
     this.#followSentPart();
     this.#followSentChange();
@@ -233,8 +238,6 @@ export class TableOrderSentDishes {
     return this.#change.sendingWords();
   }
 
-  /** Once the which-part step's action may no longer take either part, goes back to the dish's
-   * actions for good, as the step's Back does; focus that was in the step moves with it. */
   #followSentPart(): void {
     const asked = this.options.sentPart;
     if (asked === null) return;
@@ -252,10 +255,6 @@ export class TableOrderSentDishes {
       );
   }
 
-  /** Keeps the open Sent window's fields on the dish as it is stored. Once the dish can no longer be
-   * changed, or its stored facts change, what the fields staged is thrown away and they start again
-   * from the dish as it is then. `follow()` runs last in the screen's `willUpdate`, when
-   * everything this check reads is current. */
   #followSentChange(): void {
     const seed = this.#sentChangeSeed;
     if (this.options.sentChange === null && seed === undefined) return;
@@ -277,7 +276,6 @@ export class TableOrderSentDishes {
     );
   }
 
-  /** The dish line of each member a Sent window can change, or undefined when it is read-only. */
   #sentChangeLines(members: readonly SentSlice[]): TabLine[] | undefined {
     const zero = decimal("0");
     if (
@@ -508,10 +506,7 @@ export class TableOrderSentDishes {
     return true;
   }
 
-  /** Reopens the window of the Change dish the app says was refused, and tells the app whether it
-   * did: while another window is open, the change was not sent from here, or Sent does not show the
-   * dish, the app's banner says it instead. Either way the app then drops it, so a screen drawn
-   * afresh never says it again. */
+  /** Consume the refusal even when the banner shows it, so a redraw cannot reopen it. */
   #reopenRefusedChange(): void {
     const refusal = this.#host.changeRefusal;
     if (refusal === null) return;
@@ -537,7 +532,6 @@ export class TableOrderSentDishes {
     return this.options.sentChange?.pending === pending && this.options.sentChange.detail.changed;
   }
 
-  /** Asks the window's leave question, as Close does, and runs `act` only on Discard. */
   #askSentChangeLeave(act: () => void): void {
     const picker = this.#host.renderRoot.querySelector<TillModifierPicker>(
       "[data-sent-change-fields]",
@@ -565,6 +559,7 @@ export class TableOrderSentDishes {
   }
 
   canMoveSent(slice: SentSlice): boolean {
+    if (this.#host.dishChangesDisabled) return false;
     const store = this.options.draftStore();
     const locked = store instanceof DraftStore ? store.compositionLocked : store?.editsLocked;
     const line = this.#host.lines.find((line) => line.id === slice.row.lineId);
@@ -587,6 +582,7 @@ export class TableOrderSentDishes {
   }
 
   #canVoidSent(slice: SentSlice): boolean {
+    if (this.#host.dishChangesDisabled) return false;
     const store = this.options.draftStore();
     const locked = store instanceof DraftStore ? store.compositionLocked : store?.editsLocked;
     const bill = this.#host.bills.find((bill) => bill.workingOrderId === slice.row.workingOrderId);
@@ -600,11 +596,9 @@ export class TableOrderSentDishes {
     );
   }
 
-  /** What Discount… takes off the open sent dish and its extras, offering each one still charged;
-   * undefined when it may not be discounted or nothing on it still costs anything. A grouped
-   * cancelled row comps whole only, as the server takes part of a row from its portions not
-   * cancelled (`takenPortions`). */
+  /** A grouped cancelled row discounts whole because takenPortions uses uncancelled portions. */
   #sentCompTarget(members: readonly SentSlice[]): AdjustTarget | undefined {
+    if (this.#host.dishChangesDisabled) return;
     const lines = members.map((member) => this.#sentOrderLine(member));
     const line = lines[0];
     if (line === undefined || lines.some((one) => one === undefined)) return;
@@ -634,6 +628,7 @@ export class TableOrderSentDishes {
       !this.#host.isConnected ||
       this.#host.busy ||
       this.#host.groupCommandBusy ||
+      pending.reading ||
       this.options.sentStationAsking !== null
     )
       return;
@@ -646,6 +641,8 @@ export class TableOrderSentDishes {
     const own = this.#sentLineMembers();
     const members = apart ? this.#sentServedApart(own, this.#sentTakeBack(own)) : own;
     const slice = members?.[0];
+    const panel = this.#host.renderRoot.querySelector("till-sent-orders");
+    const sheet = panel?.openMore(pending.info.lineId);
     if (apart) action = "comp";
     else if (started) action = "void";
     if (
@@ -655,23 +652,40 @@ export class TableOrderSentDishes {
       (action === "void" && !this.#canVoidSent(slice)) ||
       (action === "comp" && this.#sentCompTarget(members) === undefined)
     )
-      return;
-    if (action !== "station") this.options.sentLinePending = null;
+      return sheet?.hide();
     this.#host.renderRoot.querySelector<WtDialog>("[data-sent-line-dialog]")!.closeAfter("saved");
     const lineIds =
       members.length > 1 ? { lineIds: members.map((member) => member.row.lineId) } : {};
-    if (action === "comp")
-      this.options.dispatch("adjust", {
-        kind: "comp",
-        target: this.#sentCompTarget(members)!,
-        sentLineId: pending.info.lineId,
+    if (action !== "station") {
+      const target = action === "comp" ? this.#sentCompTarget(members)! : undefined;
+      const detail: DishRead & (AdjustDetail | CancelItemDetail) = target
+        ? { kind: "comp", target, sentLineId: pending.info.lineId }
+        : { lineId: slice.row.lineId, ...lineIds, ...(started && { preparationStarted: true }) };
+      this.options.dispatch(target ? "adjust" : "cancel-item", detail);
+      const direct = !started && this.options.sentPart?.pending !== pending;
+      if (!detail.reading || !direct || !sheet?.hasAttribute("data-open")) {
+        this.options.sentLinePending = null;
+        void this.#host.updateComplete.then(() => sheet?.hide());
+        return;
+      }
+      detail.currentDish = () =>
+        this.options.sentLinePending === pending && sheet.hasAttribute("data-open");
+      const dismiss = detail.dismissRead;
+      if (dismiss) sheet.addEventListener("wt-row-actions-toggle", dismiss);
+      pending.reading = target ? "comp" : "void";
+      this.#host.requestUpdate();
+      void detail.reading.finally(() => {
+        if (dismiss) sheet.removeEventListener("wt-row-actions-toggle", dismiss);
+        Object.assign(pending, { dishError: detail.dishError, reading: undefined });
+        if (pending.dishError) {
+          const clear = () => {
+            pending.dishError = undefined;
+            this.#host.requestUpdate();
+          };
+          sheet.addEventListener("click", clear, { capture: true, once: true });
+        }
+        this.#host.requestUpdate();
       });
-    else if (action === "void") {
-      this.options.dispatch("cancel-item", {
-        lineId: slice.row.lineId,
-        ...lineIds,
-        ...(started ? { preparationStarted: true } : {}),
-      } satisfies CancelItemDetail);
     } else {
       this.options.sentStationAsking = pending;
       this.options.dispatch("move-station", {
@@ -749,9 +763,11 @@ export class TableOrderSentDishes {
       disabled:
         this.#host.busy ||
         this.#host.groupCommandBusy ||
+        !!pending.reading ||
         this.options.sentStationAsking !== null ||
         recall?.busy === true,
-      asking: this.options.sentStationAsking === pending,
+      dishError: pending.dishError,
+      asking: this.options.sentStationAsking === pending ? "station" : pending.reading,
       change: this.#change.step(pending, offers),
       quantityActions:
         count === null || (!offers.void && add === undefined)

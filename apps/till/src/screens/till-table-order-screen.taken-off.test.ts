@@ -76,6 +76,7 @@ async function table(over: Partial<TillTableOrderScreen>, theme?: "light" | "dar
   const { el, host } = await mountWidget<TillTableOrderScreen>(
     "till-table-order-screen",
     {
+      takesOrders: true,
       products: [],
       menus: [],
       orderId: "wo-4",
@@ -117,6 +118,12 @@ const names = (el: Element) =>
   );
 const struck = (at: Element | null) =>
   getComputedStyle(at!).textDecorationLine.includes("line-through");
+
+it("shows a removed dish without Put back on a payment-only device", async () => {
+  const { el } = await table({ takesOrders: false });
+  expect(words(markers(el)[0]!)).toContain("Taken off · Entry error");
+  expect(x(el, "record-wine")).toBeUndefined();
+});
 
 it("keeps a dish taken off among the served dishes, crossed out, with why and its ×", async () => {
   const { el } = await table({});

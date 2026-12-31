@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { stalledBox } from "../test/stalled-read.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -152,6 +153,75 @@ async function tapInSheet(el: TillApp, selector: string) {
 }
 
 usePressClock();
+it.each(["comp", "void"] as const)(
+  "holds the dish for %s and ignores a dismissed reply",
+  async (action) => {
+    const discount = action === "comp";
+    const failed = deferred<never>();
+    const late = deferred<unknown>();
+    const read = vi.fn().mockReturnValueOnce(failed.promise).mockReturnValueOnce(late.promise);
+    const el = await tableWithSentWine({
+      [discount ? "listAdjustmentReasons" : "getCancellation"]: read,
+    });
+    await openSentDetails(panelOf(el), "line-1");
+    const button = () =>
+      panelOf(el).shadowRoot!.querySelector<HTMLButtonElement>(
+        `li[data-open] [data-sent-line-${action}]`,
+      )!;
+    await userEvent.click(button());
+    await flush(el);
+    expect(dishSheetOpen(el)).toBe(true);
+    expect(button().getAttribute("aria-busy")).toBe("true");
+    expect(button().querySelector("wt-menu-row")!.busy).toBe(true);
+    button().click();
+    expect(read).toHaveBeenCalledOnce();
+    failed.reject(new TypeError("offline"));
+    await flush(el);
+    expect(button().closest("wt-row-actions")!.textContent).toContain(
+      discount ? t("adjust.reasons_error") : codeMessage("server.internal"),
+    );
+    expect(banner(el)).toBeNull();
+    expect(button().hasAttribute("aria-busy")).toBe(false);
+    await userEvent.click(button());
+    expect(read).toHaveBeenCalledTimes(2);
+    button().closest("wt-row-actions")!.hide();
+    await expect.poll(() => dishSheetOpen(el)).toBe(false);
+    late.resolve(
+      discount ? [cancelReason] : await cancellationStubs().getCancellation("v1", "line-1"),
+    );
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-discount-sheet:not([inert])")).toBeNull();
+  },
+);
+
+it("lets Cancel retry while the dismissed read is still pending", async () => {
+  const late = deferred<unknown>();
+  const read = vi
+    .fn()
+    .mockReturnValueOnce(late.promise)
+    .mockImplementation(cancellationStubs().getCancellation);
+  const el = await tableWithSentWine({ getCancellation: read });
+  async function pressCancel() {
+    await openSentDetails(panelOf(el), "line-1");
+    const button = panelOf(el).shadowRoot!.querySelector<HTMLElement>(
+      "li[data-open] [data-sent-line-void]",
+    )!;
+    await userEvent.click(button);
+    return button.closest("wt-row-actions")!;
+  }
+  const sheet = await pressCancel();
+  expect(read).toHaveBeenCalledOnce();
+  sheet.hide();
+  await expect.poll(() => dishSheetOpen(el)).toBe(false);
+  await pressCancel();
+  expect(read).toHaveBeenCalledTimes(2);
+  await expect.poll(() => cancelSheet(el)).not.toBeNull();
+  late.reject(new TypeError("offline"));
+  await flush(el);
+  expect(banner(el)).toBeNull();
+});
+
 afterEach(async () => {
   await page.viewport(1280, 900);
 });
@@ -783,7 +853,10 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(() => getCancellation.mock.calls.length).toBe(1);
     await flush(el);
     expect(cancelSheet(el)).toBeNull();
-    expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+    expect(
+      panelOf(el).shadowRoot!.querySelector("li[data-open] [role=alert]")?.textContent,
+    ).toContain(codeMessage("tab.cancel_context_changed"));
+    expect(banner(el)).toBeNull();
   });
 
   it("shows no amount for a dish in a set menu", async () => {

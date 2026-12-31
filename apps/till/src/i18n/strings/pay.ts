@@ -415,6 +415,7 @@ export const catalanPay = {
   "paid.receipt_active": "Aquest tiquet ja està pendent de lliurament.",
   "paid.receipt_unavailable": "Aquest servidor no pot enviar el tiquet per correu.",
   "paid.receipt_not_sent": "Tiquet sense enviar",
+  "paid.receipt_uncertain": "Pot ser que el tiquet ja s’hagi enviat per correu.",
   "paid.receipt_options": "Opcions del tiquet",
   "paid.receipt_printed": "Tiquet imprès a {printer}",
   "paid.receipt_printed_unnamed": "Tiquet imprès",
@@ -519,6 +520,7 @@ export const catalanPay = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianPay = {
+  "paid.receipt_uncertain": "Pot ser que el tiquet ja s’haja enviat per correu.",
   "refund_waiting.late": "Potser només s’endarrerix.",
   "refund_waiting.possible": "Pot ser que la devolució s’haja fet.",
   "refund_waiting.twice":

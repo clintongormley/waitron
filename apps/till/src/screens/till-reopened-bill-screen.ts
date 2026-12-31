@@ -170,6 +170,7 @@ export class TillReopenedBillScreen extends LitElement {
   @property({ attribute: false }) discount?: (on: AdjustDetail) => void;
   /** Asks why a dish comes off the bill; without it none can. */
   @property({ attribute: false }) takeOff?: (on: CancelItemDetail) => void;
+  @property({ type: Boolean }) dishChangesDisabled = false;
   /** The discount being removed, or what is being put back. */
   @property({ attribute: false }) removing: string | null = null;
   @property({ attribute: false }) keep?: (excess: string) => void;
@@ -238,6 +239,7 @@ export class TillReopenedBillScreen extends LitElement {
       ...this.#discounts(bill.bill, lines, this.removing, undefined, this.moneyMoves),
       busy: this.busy,
       removable: change ? bill.removable : [],
+      readOnly: this.dishChangesDisabled,
     };
     const named = ({ name = "" }: TabLine) => name;
     const rows = portionGroups(slices, portionKey, ({ row }) => row.lineNo).map((portions) => {

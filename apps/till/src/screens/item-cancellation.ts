@@ -9,7 +9,6 @@ import {
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
-import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
 import type { CancelItemRequest } from "../api/line-cancel-types.js";
@@ -42,10 +41,19 @@ export type CancelItemDetail = Pick<
   CancellingItem,
   "lineId" | "lineIds" | "preparationStarted" | "offBill"
 > & {
+  reading?: Promise<void>;
+  dismissRead?: () => void;
+  currentDish?: () => boolean;
+  dishError?: string;
   selection?: CancelSelection;
   /** Set once this is heard: whether a request taking the dish off is out or was answered. */
   sent?: boolean;
 };
+
+export type DishRead = Pick<
+  CancelItemDetail,
+  "reading" | "dismissRead" | "currentDish" | "dishError"
+>;
 
 type CancellationScope = Pick<
   CancellingItem,
@@ -167,7 +175,8 @@ export class ItemCancellation {
   async onCancelItem(event: CustomEvent<CancelItemDetail>): Promise<void> {
     event.detail.sent = false;
     try {
-      await this.#open(event);
+      event.detail.reading = this.#open(event);
+      await event.detail.reading;
     } finally {
       event.detail.selection?.settled();
     }
@@ -204,6 +213,9 @@ export class ItemCancellation {
       asked: event.detail,
       controller: new AbortController(),
     };
+    event.detail.dismissRead = () => {
+      if (this.host.cancelItemRead === opening) this.closeCancelItem();
+    };
     this.host.cancelItemRead = opening;
     this.host.errorKey = undefined;
     try {
@@ -238,10 +250,13 @@ export class ItemCancellation {
           ...lineIds,
         },
       );
+      if (event.detail.currentDish?.() === false) return;
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
       if (!this.host.billCompositionUnchanged(opening.bill)) return;
       if (consent.billId !== opening.billId) {
-        this.host.errorKey = { code: "tab.cancel_context_changed" };
+        const code = "tab.cancel_context_changed";
+        if (event.detail.currentDish) event.detail.dishError = codeMessage(code);
+        else this.host.errorKey = { code };
         return;
       }
       this.host.cancellingItem = {
@@ -264,11 +279,12 @@ export class ItemCancellation {
         refusal: "",
       };
     } catch (error) {
-      if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening))
-        this.host.errorKey = cancelRefusal(
-          (error as { code?: string } | undefined)?.code ?? "server.internal",
-          event.detail.selection?.count,
-        );
+      if (event.detail.currentDish?.() === false) return;
+      if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening)) {
+        const code = (error as { code?: string } | undefined)?.code ?? "server.internal";
+        if (event.detail.currentDish) event.detail.dishError = codeMessage(code);
+        else this.host.errorKey = cancelRefusal(code, event.detail.selection?.count);
+      }
     } finally {
       if (this.host.cancelItemRead === opening) this.host.cancelItemRead = undefined;
     }
@@ -381,28 +397,7 @@ export class ItemCancellation {
         await this.#sendItemCancellation(open, choice);
         return;
       }
-      const limit = limited(TABLE_REQUEST_LIMIT_MS);
-      let authorizers: StaffMember[];
-      try {
-        authorizers = await open.api.listApprovers(preview.needsApproval.permission, {
-          signal: limit.signal,
-        });
-      } finally {
-        limit.done();
-      }
-      if (!this.#cancellationReady(open)) return;
-      this.host.cancellingItem = {
-        ...open,
-        busy: false,
-        refusal: "",
-        approval: {
-          choice: structuredClone(choice),
-          reduction: preview.reduction,
-          authorizers,
-          error: null,
-          reason: t("adjust.approval_any"),
-        },
-      };
+      await this.#readManagers(open, choice, preview.needsApproval.permission, preview.reduction);
     } catch (error) {
       if (!this.itemCancellationShown(open)) return;
       if (readingPreview && (isBoxUnreachable(error) || isNetworkFailure(error))) {
@@ -413,6 +408,56 @@ export class ItemCancellation {
           retryPreview: () => this.#previewItemCancellation(open, choice, true),
         };
       } else await this.#refuseItemCancellation(open, choice, error, "preview");
+    }
+  }
+
+  async #readManagers(
+    open: CancellingItem,
+    choice: CancelItemChoice,
+    right: Parameters<TillApi["listApprovers"]>[0],
+    reduction?: string,
+  ) {
+    if (!this.#cancellationReady(open)) return;
+    this.host.cancellingItem = {
+      ...open,
+      busy: true,
+      refusal: "",
+      retryPreview: this.host.cancellingItem?.retryPreview,
+    };
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      const authorizers = await open.api.listApprovers(right, { signal: limit.signal });
+      if (!this.#cancellationReady(open)) return;
+      this.host.cancellingItem = {
+        ...open,
+        busy: false,
+        refusal: "",
+        approval: {
+          choice: structuredClone(choice),
+          authorizers,
+          error: null,
+          ...(reduction === undefined ? {} : { reduction, reason: t("adjust.approval_any") }),
+        },
+      };
+    } catch (error) {
+      if (!this.itemCancellationShown(open)) return;
+      if (isBoxUnreachable(error) || isNetworkFailure(error))
+        this.host.cancellingItem = {
+          ...open,
+          busy: false,
+          refusal: "",
+          retryPreview: () => this.#readManagers(open, choice, right, reduction),
+        };
+      else if (reduction !== undefined)
+        await this.#refuseItemCancellation(open, choice, error, "preview");
+      else
+        this.host.cancellingItem = {
+          ...open,
+          busy: false,
+          refusal: codeMessage("server.internal"),
+        };
+    } finally {
+      limit.done();
     }
   }
 
@@ -848,27 +893,7 @@ export class ItemCancellation {
         }
       }
     } else if (stage === "apply" && right !== undefined) {
-      this.host.cancellingItem = { ...open, busy: true, refusal: "" };
-      const limit = limited(TABLE_REQUEST_LIMIT_MS);
-      try {
-        const authorizers = await open.api.listApprovers(right, { signal: limit.signal });
-        if (!this.#cancellationReady(open)) return;
-        this.host.cancellingItem = {
-          ...open,
-          busy: false,
-          refusal: "",
-          approval: { choice: structuredClone(choice), authorizers, error: null },
-        };
-      } catch {
-        if (this.itemCancellationShown(open))
-          this.host.cancellingItem = {
-            ...open,
-            busy: false,
-            refusal: codeMessage("server.internal"),
-          };
-      } finally {
-        limit.done();
-      }
+      await this.#readManagers(open, choice, right);
     } else if (approverId !== undefined && APPROVER_REFUSALS.has(code) && asked !== undefined) {
       this.host.cancellingItem = {
         ...open,
