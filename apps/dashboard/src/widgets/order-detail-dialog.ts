@@ -229,7 +229,6 @@ export class OrderDetailDialog extends LitElement {
   }
   @state() private settling = false;
   @state() private changedBalance: false | "refund" | "keep" = false;
-
   readonly #unanswered = new Map<string, orderMoney.Retry>();
 
   private get unanswered() {
