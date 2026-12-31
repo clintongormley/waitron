@@ -318,19 +318,28 @@ it.each<[string, Step[], number[], number, number, boolean?]>([
 });
 
 type There = "refund" | "tip" | "counted" | "whole" | "cash too";
-/** A 10.00 card deposit on a table whose dishes were all taken off, which the old box gave back, a
- * 20.00 salad sold here and the old box's records back. */
+/** A card deposit on a table whose dishes (or, for 13.00, its salad) were taken off, which the old box
+ * gave back, a 20.00 salad sold here and the old box's records back. */
 async function depositGone(
   how: There,
-  { early = false, second = false, paidFirst = "" } = {},
+  {
+    early = false,
+    second = false,
+    paidFirst = "",
+    deposit = "10.00",
+    unanswered = how === "tip" ? "8.00" : "10.00",
+    later = "",
+    cashHere = false,
+  } = {},
 ): Promise<{ box: AdvanceVenue; billId: string }> {
   const old = await provisionOldBox(main.db);
   const { seated, cardDeposit } = on(old).advances;
   const billId = await seated("Salad bowl", "Wine");
-  await cardDeposit(billId, "10.00", "reader");
+  await cardDeposit(billId, deposit, "reader");
   if (second) await cardDeposit(billId, "10.00", "reader");
-  await steps(takeOff("Salad bowl"), takeOff("Wine"))(old, billId);
-  const back = depositBack(how === "tip" ? "8.00" : "10.00");
+  await takeOff("Salad bowl")(old, billId);
+  if (deposit === "10.00") await takeOff("Wine")(old, billId);
+  const back = depositBack(unanswered);
   if (how !== "whole") {
     const answer = { kind: "uncertain", reason: "timeout" } as const;
     old.venue.card.scriptNextRefund({ made: "completed", answer });
@@ -342,6 +351,7 @@ async function depositGone(
   if (how === "counted" || how === "cash too") await countFailed(old);
   if (how === "cash too") await cashWhileUnlisted(old, billId);
   else await checkRefunds(old);
+  if (later) await depositBack(later)(old, billId);
   if (how === "tip") {
     const url = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
     const rest = { submissionId: randomUUID(), overpaid: "2.00" };
@@ -349,6 +359,7 @@ async function depositGone(
   }
   if (early) await checkRefunds(box);
   await answerNotPaid(box, billId);
+  if (cashHere) await cashWhileUnlisted(box, billId);
   await add("Salad bowl")(box, billId);
   if (paidFirst) await payInCash(box.venue, billId, paidFirst);
   await returnedTo(box, old);
@@ -415,17 +426,30 @@ it.each<[string, Parameters<typeof depositGone>, Step, string]>([
   ["5.00 of the cash goes back", ["refund"], steps(checkRefunds, cashBack), "5.00"],
   ["5.00 so, 2.00 a tip", ["tip"], steps(checkRefunds, cashBack), "5.00"],
   ["paid here before the records", ["refund", { paidFirst: "10.00" }], checkRefunds, "10.00"],
+  [
+    "it went back in cash here and by card, paid before the records",
+    ["refund", { cashHere: true, paidFirst: "20.00" }],
+    checkRefunds,
+    "10.00",
+  ],
+  [
+    "3.00 of 13.00, the wine kept",
+    ["refund", { deposit: "13.00", unanswered: "3.00" }],
+    checkRefunds,
+    "0.00",
+  ],
+  ["7.00, then 3.00", ["refund", { unanswered: "7.00", later: "3.00" }], checkRefunds, "0.00"],
 ])(
-  "still asks what a closed bill owes whose deposit the old box gave back: %s",
+  "asks only what a closed bill owes whose deposit the old box gave back: %s",
   async (_, bill, then, owed) => {
     const { box, billId } = await depositGone(...bill);
     const { status, outstanding } = await balance(box, billId);
     if (status === "open") await payInCash(box.venue, billId, outstanding);
     await then(box, billId);
     expect(await balance(box, billId)).toMatchObject({ status: "settled", outstanding: owed });
-    await payInCash(box.venue, billId, owed);
+    if (owed !== "0.00") await payInCash(box.venue, billId, owed);
     expect(await balance(box, billId)).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
-    await expect(payInCash(box.venue, billId, owed)).rejects.toThrow("working_order.not_open");
+    await expect(payInCash(box.venue, billId, "1.00")).rejects.toThrow("working_order.not_open");
   },
 );
 
