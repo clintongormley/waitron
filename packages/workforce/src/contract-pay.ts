@@ -5,11 +5,10 @@ import { AppError } from "@waitron/shared";
 import { readCountryWork, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { employments } from "./schema/employments.js";
 import { employmentTerms as terms } from "./schema/work-rules.js";
+import type { ContractPay } from "./contract-draft.js";
 import type { PayTerms } from "./work-cost.js";
 
-export interface ContractPay extends PayTerms {
-  toCheck: boolean;
-}
+export type { ContractPay } from "./contract-draft.js";
 
 export async function readSocialSecurity(tx: Database | Transaction) {
   const { doc } = await readSettings(tx, WORKFORCE_SETTINGS);

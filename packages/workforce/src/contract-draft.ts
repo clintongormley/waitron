@@ -1,6 +1,10 @@
-import type { ContractPay } from "./contract-pay.js";
 import type { Dated } from "./dated-changes.js";
 import type { RuleDifferences } from "./work-rules.js";
+import type { PayTerms } from "./work-cost.js";
+
+export interface ContractPay extends PayTerms {
+  toCheck: boolean;
+}
 
 export type DraftTerms = Dated & {
   pay?: ContractPay | null;
