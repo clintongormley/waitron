@@ -1,6 +1,5 @@
 import { AppError, decimal, isAppError, toScale, type ContentLanguages } from "@waitron/shared";
 import "./errors.js";
-import { folderPresentation } from "./include-folder-presentation.js";
 import type { DocumentMember, MenuDocument, IncludeFolderOverrides } from "@waitron/shared";
 import { PATCH_FIELDS, type MenuPatchChange, type MenuPatchTarget } from "./menu-patch-types.js";
 import { isProductPrice } from "./price-limits.js";
@@ -121,36 +120,21 @@ export function parseMenuPatch(body: unknown): MenuPatchChange[] {
 const fixedOf = (copy: Copy): IncludeFolderOverrides =>
   (copy.fixed as IncludeFolderOverrides | undefined) ?? {};
 
-function sectionCopies(
-  members: readonly DocumentMember[],
-  sectionId: string,
-  takes: (fixed: IncludeFolderOverrides) => boolean,
-): Copy[] {
+function sectionCopies(members: readonly DocumentMember[], sectionId: string): Copy[] {
   return members.flatMap((member): Copy[] =>
     member.kind === "section"
       ? [
-          ...(member.sectionId === sectionId && takes(member.fixed ?? {}) ? [member as Copy] : []),
-          ...sectionCopies(member.members, sectionId, takes),
+          ...(member.sectionId === sectionId ? [member as Copy] : []),
+          ...sectionCopies(member.members, sectionId),
         ]
       : [],
   );
-}
-
-/** A fixed name is per language, so a copy refuses a names change only when it fixes every
- * language the change can write; without `languages`, every copy fixing names may take it. */
-function takesChange(field: string, languages?: ContentLanguages) {
-  return (fixed: IncludeFolderOverrides): boolean =>
-    field === "names"
-      ? languages === undefined ||
-        !languages.languages.every((language) => Object.hasOwn(fixed.names ?? {}, language))
-      : !Object.hasOwn(fixed, field);
 }
 
 function locate(
   document: MenuDocument,
   target: MenuPatchTarget,
   field: string,
-  languages?: ContentLanguages,
 ): Located | undefined {
   const setMenuOffers = () =>
     Object.values(document.setMenus ?? {}).flatMap((copy) => Object.values(copy.offers));
@@ -228,11 +212,7 @@ function locate(
       break;
     case "section":
       located = {
-        copies: sectionCopies(
-          document.root.members,
-          target.sectionId,
-          takesChange(field, languages),
-        ),
+        copies: sectionCopies(document.root.members, target.sectionId),
       };
   }
   return located.copies.length === 0 ? undefined : located;
@@ -240,36 +220,16 @@ function locate(
 
 const fixedNames = (copy: Copy): Record<string, string> => fixedOf(copy).names ?? {};
 
-/** The value a field holds now at the first copy a patch would change, preferring a copy that fixes
- * none of it; `undefined` when no copy takes the change, which for a section's names needs the
- * `languages` `applyMenuPatch` is given. Given them, each language of a section's names is read
- * from a copy that takes a change to it, so a value built from this one never carries one folder's
- * fixed text into another copy; a language every copy fixes keeps the fixed text. */
 export function patchFieldValue(
   document: MenuDocument,
   target: MenuPatchTarget,
   field: string,
-  languages?: ContentLanguages,
+  _languages?: ContentLanguages,
 ): unknown {
   if (!PATCH_FIELDS[target.kind].includes(field)) return undefined;
-  const located = locate(document, target, field, languages);
-  if (located === undefined) return undefined;
-  const copy =
-    located.copies.find((candidate) => !Object.hasOwn(fixedOf(candidate), field)) ??
-    located.copies[0]!;
-  const value = copy[field === "price" ? located.priceKey! : field];
-  if (field !== "names" || languages === undefined) return value;
-  const names = { ...(value as Record<string, string>) };
-  for (const language of languages.languages) {
-    const taking = located.copies.find(
-      (candidate) => !Object.hasOwn(fixedNames(candidate), language),
-    );
-    if (taking === undefined) continue;
-    const text = (taking.names as Record<string, string>)[language];
-    if (text === undefined) delete names[language];
-    else names[language] = text;
-  }
-  return names;
+  const located = locate(document, target, field);
+  if (!located) return undefined;
+  return located.copies[0]![field === "price" ? located.priceKey! : field];
 }
 
 /** The languages of a translated field that every copy of the target fixes: a patch changes none of
@@ -296,7 +256,7 @@ export function applyMenuPatch(
 ): MenuDocument {
   const patched = structuredClone(document);
   parseMenuPatch(changes).forEach(({ target, field, value }, index) => {
-    const located = locate(patched, target, field, languages);
+    const located = locate(patched, target, field);
     if (located === undefined) throw invalid(index, "target");
     for (const copy of located.copies as Copy[]) {
       if (TRANSLATED.has(field)) {
@@ -305,22 +265,13 @@ export function applyMenuPatch(
           merged = mergeOptionalTranslations(
             copy[field] as Record<string, string> | null,
             value as Record<string, string> | null,
-            languages,
+            // Only supplied keys replace live text. An explicit blank clears that language.
+            value === null ? languages : { ...languages, languages: Object.keys(value as Copy) },
           );
         } catch (error) {
           throw refusalFrom(error, index, field);
         }
-        const names = field === "names" ? fixedOf(copy).names : undefined;
-        // A section's names are never null.
-        copy[field] =
-          names !== undefined
-            ? folderPresentation(
-                { names: merged ?? {}, image: null, color: null },
-                { showAsFolder: true, overrides: { names } },
-              ).names
-            : merged === null && field === "names"
-              ? {}
-              : merged;
+        copy[field] = merged === null && field === "names" ? {} : merged;
       } else if (field === "price") {
         const price = toScale(decimal(value as string), 2);
         copy[located.priceKey!] = price;

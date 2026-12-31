@@ -471,16 +471,9 @@ describe("patchLiveMenu", () => {
     });
   });
 
-  it("merges against the fallback language when no content languages are saved", async () => {
+  it("keeps other languages when no content languages are saved", async () => {
     const target = { kind: "offer", menuItemId: await lemonadeItem() };
-    const changes = [{ target, field: "customerName", value: { es: "Limonada" } }];
-    await refuses(() => patch(v1, changes), {
-      code: "menu_patch.invalid",
-      params: { change: 0, field: "customerName" },
-    });
-    await app((tx) =>
-      patchLiveMenu(tx, f.lunch, v1, changes, ANA, { at: NOW, fallbackLanguage: "es" }),
-    );
+    await patch(v1, [{ target, field: "customerName", value: { es: "Limonada" } }]);
     const live = await app((tx) => readLiveMenu(tx, f.lunch));
     expect(live!.document.offers[target.menuItemId]!.customerName).toEqual({
       en: "Lemonade for guests",

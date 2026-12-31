@@ -17,7 +17,7 @@ import { updateMenuDetails, updateMenuItem } from "./operations.js";
 import { writeContentLanguages } from "./content-languages.js";
 import { liveVersions, previewMenu, publishMenu } from "./menu-publication.js";
 import { readMenuStructure } from "./menu-structure.js";
-import { applyMenuPatch, fixedLanguages, parseMenuPatch, patchFieldValue } from "./menu-patch.js";
+import { applyMenuPatch, parseMenuPatch, patchFieldValue } from "./menu-patch.js";
 import { PATCH_FIELDS, type MenuPatchChange } from "./menu-patch-types.js";
 import type { DocumentMember, FrozenOfferedModifier, MenuDocument } from "@waitron/shared";
 
@@ -250,26 +250,17 @@ describe("applyMenuPatch", () => {
     expect(nulled.offers[lemonade]!.description).toBeNull();
   });
 
-  it("refuses translated text in a switched-off language that differs from what is stored", async () => {
+  it("saves a language switched off after opening and keeps the other live text", async () => {
     const { f, document } = await liveLunch();
-    const lemonade = await menuItem(f, f.lemonade);
-    expect(
-      refusal(() =>
-        applyMenuPatch(
-          document,
-          [
-            {
-              target: { kind: "offer", menuItemId: lemonade },
-              field: "customerName",
-              value: { fr: "Citron" },
-            },
-          ],
-          languages,
-        ),
-      ),
-    ).toEqual({
-      code: "menu_patch.invalid",
-      params: { change: 0, field: "customerName", reason: "content.translation_invalid" },
+    const menuItemId = await menuItem(f, f.lemonade);
+    const patched = applyMenuPatch(
+      document,
+      [{ target: { kind: "offer", menuItemId }, field: "customerName", value: { fr: " Citron " } }],
+      languages,
+    );
+    expect(patched.offers[menuItemId]!.customerName).toEqual({
+      en: "Lemonade for guests",
+      fr: "Citron",
     });
   });
 
@@ -517,7 +508,7 @@ describe("applyMenuPatch on every copy", () => {
     expect(patchFieldValue(patched, list, "name")).toBe("Ice choice");
   });
 
-  it("patches a section everywhere it appears, except where an included folder fixes it", async () => {
+  it("patches a section everywhere it appears, keeping the included folder settings", async () => {
     const { f, document } = await liveLunch(drinksTwice);
     const before = sectionCopies(document.root.members, f.drinks);
     expect(before.map((copy) => copy.fixed)).toEqual([undefined, { names: { en: "Bar drinks" } }]);
@@ -546,7 +537,7 @@ describe("applyMenuPatch on every copy", () => {
     });
     expect(fixed).toMatchObject({
       internalName: "Drinks list",
-      names: { en: "Bar drinks" },
+      names: { en: "To drink" },
       image: "drinks.jpg",
       fixed: { names: { en: "Bar drinks" } },
     });
@@ -599,27 +590,21 @@ describe("applyMenuPatch on every copy", () => {
       ).toEqual({ code: "menu_patch.invalid", params: { change: 0, field: "target" } });
       expect(patchFieldValue(document, target, field)).toBeUndefined();
     }
-    const everyCopyFixed = structuredClone(document);
-    for (const copy of sectionCopies(everyCopyFixed.root.members, f.drinks))
-      copy.fixed = { names: { en: "Fixed", es: "Fijo" }, image: null };
-    const names = { kind: "section", sectionId: f.drinks } as const;
-    expect(
-      refusal(() =>
-        applyMenuPatch(
-          everyCopyFixed,
-          [{ target: names, field: "image", value: "x.jpg" }],
-          languages,
-        ),
-      ),
-    ).toEqual({ code: "menu_patch.invalid", params: { change: 0, field: "target" } });
-    expect(
-      refusal(() =>
-        applyMenuPatch(everyCopyFixed, [{ target: names, field: "names", value: null }], languages),
-      ),
-    ).toEqual({ code: "menu_patch.invalid", params: { change: 0, field: "target" } });
-    expect(patchFieldValue(everyCopyFixed, names, "image")).toBeUndefined();
-    expect(patchFieldValue(everyCopyFixed, names, "names", languages)).toBeUndefined();
-    expect(patchFieldValue(everyCopyFixed, names, "internalName")).toBe("Drinks");
+  });
+
+  it("replaces a photo even when every folder hides it", async () => {
+    const { f, document } = await liveLunch(drinksTwice);
+    const stored = structuredClone(document);
+    for (const copy of sectionCopies(stored.root.members, f.drinks))
+      copy.fixed = { ...copy.fixed, image: null };
+    const target = { kind: "section", sectionId: f.drinks } as const;
+    expect(patchFieldValue(stored, target, "image")).toBeNull();
+    expect(patchFieldValue(stored, target, "internalName")).toBe("Drinks");
+    const patched = applyMenuPatch(stored, [{ target, field: "image", value: "x.jpg" }], languages);
+    expect(sectionCopies(patched.root.members, f.drinks)).toMatchObject([
+      { image: "x.jpg", fixed: { image: null } },
+      { image: "x.jpg", fixed: { image: null } },
+    ]);
   });
 
   it("rethrows a fault that is not a refusal", async () => {
@@ -643,75 +628,6 @@ describe("applyMenuPatch on every copy", () => {
     const [change] = parseMenuPatch([{ target, field: "names", value: throwsInMerge }]);
     expect(() => applyMenuPatch(document, [change!], languages)).toThrow(TypeError);
     expect(readsOfEn).toBe(3);
-  });
-
-  it("patches the languages a folder does not fix, and skips a folder fixing them all", async () => {
-    const { f, document } = await liveLunch(async (tx, f) => {
-      await drinksTwice(tx, f);
-      await writeContentLanguages(tx, languages);
-      await updateMenuDetails(tx, f.drinksMenu, {
-        names: { en: "Something to drink", es: "Algo de beber" },
-      });
-    });
-    const target = { kind: "section", sectionId: f.drinks } as const;
-    expect(sectionCopies(document.root.members, f.drinks).map((copy) => copy.names)).toEqual([
-      { en: "Something to drink", es: "Algo de beber" },
-      { en: "Bar drinks", es: "Algo de beber" },
-    ]);
-    const patched = applyMenuPatch(
-      document,
-      parseMenuPatch([{ target, field: "names", value: { en: "To drink", es: "Bebidas" } }]),
-      languages,
-    );
-    const [direct, folder] = sectionCopies(patched.root.members, f.drinks);
-    expect(direct!.names).toEqual({ en: "To drink", es: "Bebidas" });
-    expect(folder!.names).toEqual({ en: "Bar drinks", es: "Bebidas" });
-    expect(folder!.fixed).toEqual({ names: { en: "Bar drinks" } });
-    const cleared = applyMenuPatch(
-      document,
-      parseMenuPatch([{ target, field: "names", value: null }]),
-      languages,
-    );
-    expect(sectionCopies(cleared.root.members, f.drinks).map((copy) => copy.names)).toEqual([
-      {},
-      { en: "Bar drinks" },
-    ]);
-
-    const blankFixed = structuredClone(document);
-    sectionCopies(blankFixed.root.members, f.drinks)[1]!.fixed = { names: { es: " " } };
-    sectionCopies(blankFixed.root.members, f.drinks)[0]!.fixed = { names: { en: "Ours" } };
-    expect(patchFieldValue(blankFixed, target, "names")).toEqual({
-      en: "Something to drink",
-      es: "Algo de beber",
-    });
-    const dropped = applyMenuPatch(
-      blankFixed,
-      parseMenuPatch([{ target, field: "names", value: { en: "To drink", es: "Bebidas" } }]),
-      languages,
-    );
-    expect(sectionCopies(dropped.root.members, f.drinks).map((copy) => copy.names)).toEqual([
-      { en: "Ours", es: "Bebidas" },
-      { en: "To drink" },
-    ]);
-
-    const fixedEverywhere = structuredClone(document);
-    sectionCopies(fixedEverywhere.root.members, f.drinks)[1]!.fixed = {
-      names: { en: "Bar drinks", es: "Barra" },
-    };
-    fixedEverywhere.root.members = [...fixedEverywhere.root.members].reverse();
-    expect(patchFieldValue(fixedEverywhere, target, "names")).toEqual({
-      en: "Something to drink",
-      es: "Algo de beber",
-    });
-    const skipped = applyMenuPatch(
-      fixedEverywhere,
-      parseMenuPatch([{ target, field: "names", value: { en: "To drink", es: "Bebidas" } }]),
-      languages,
-    );
-    expect(sectionCopies(skipped.root.members, f.drinks).map((copy) => copy.names)).toEqual([
-      { en: "Bar drinks", es: "Algo de beber" },
-      { en: "To drink", es: "Bebidas" },
-    ]);
   });
 });
 
@@ -742,51 +658,31 @@ describe("a section shown through folders fixing different languages", () => {
     });
   }
 
-  it("reads each language from a copy that takes it, so editing one leaves the other's copies alone", async () => {
+  it("reads the first copy and changes only the supplied languages in each copy", async () => {
     const { f, document } = await liveLunch(eachFolderFixesOneLanguage);
     const target = { kind: "section", sectionId: f.drinks } as const;
-    expect(sectionCopies(document.root.members, f.drinks).map((copy) => copy.names)).toEqual([
-      { en: "Fixed English", es: "Base Spanish" },
-      { en: "Base English", es: "Fixed Spanish" },
-    ]);
-    const live = patchFieldValue(document, target, "names", languages) as Record<string, string>;
-    expect(live).toEqual({ en: "Base English", es: "Base Spanish" });
-    expect(fixedLanguages(document, target, "names", languages)).toEqual([]);
+    expect(patchFieldValue(document, target, "names")).toEqual({
+      en: "Fixed English",
+      es: "Base Spanish",
+    });
     const patched = applyMenuPatch(
       document,
-      parseMenuPatch([{ target, field: "names", value: { ...live, es: "Changed Spanish" } }]),
+      [{ target, field: "names", value: { es: "Changed Spanish" } }],
       languages,
     );
     expect(sectionCopies(patched.root.members, f.drinks).map((copy) => copy.names)).toEqual([
       { en: "Fixed English", es: "Changed Spanish" },
-      { en: "Base English", es: "Fixed Spanish" },
+      { en: "Base English", es: "Changed Spanish" },
     ]);
-  });
-
-  it("names a language every copy fixes, and shows its fixed text", async () => {
-    const { f, document } = await liveLunch(async (tx, f) => {
-      await writeContentLanguages(tx, languages);
-      await updateMenuDetails(tx, f.drinksMenu, {
-        names: { en: "Base English", es: "Base Spanish" },
-      });
-    });
-    const target = { kind: "section", sectionId: f.drinks } as const;
-    const [only] = sectionCopies(document.root.members, f.drinks);
-    only!.names = { en: "Fixed English", es: "Base Spanish" };
-    only!.fixed = { names: { en: "Fixed English" } };
-    expect(fixedLanguages(document, target, "names", languages)).toEqual(["en"]);
-    expect(patchFieldValue(document, target, "names", languages)).toEqual({
-      en: "Fixed English",
-      es: "Base Spanish",
-    });
-    expect(fixedLanguages(document, target, "internalName", languages)).toEqual([]);
-    const lemonade = await menuItem(f, f.lemonade);
-    expect(
-      fixedLanguages(document, { kind: "offer", menuItemId: lemonade }, "customerName", languages),
-    ).toEqual([]);
-    expect(
-      fixedLanguages(document, { kind: "section", sectionId: "nope" }, "names", languages),
-    ).toEqual([]);
+    const cleared = applyMenuPatch(
+      patched,
+      [{ target, field: "names", value: { en: " " } }],
+      languages,
+    );
+    expect(sectionCopies(cleared.root.members, f.drinks).map((copy) => copy.names)).toEqual([
+      { es: "Changed Spanish" },
+      { es: "Changed Spanish" },
+    ]);
   });
 });
 
