@@ -69,6 +69,7 @@ import { contractText as t } from "./i18n/strings/contract-window.js";
 import { contractsText as shared } from "./i18n/strings/contracts.js";
 
 export interface ContractData {
+  countryCode?: string;
   country?: CountryWorkRules;
   socialSecurityBasisPoints?: number;
   today: string;
@@ -628,7 +629,7 @@ export class ContractWindow extends LitElement {
       },
       (rule) => {
         this.ruleFeedback.reset();
-        this.initialRule = this.rule = rule;
+        this.initialRule = this.rule = { ...rule, countryCode: this.loaded.countryCode };
         this.trackRule();
       },
       correction
@@ -735,7 +736,7 @@ export class ContractWindow extends LitElement {
         this.loaded.socialSecurityBasisPoints !== undefined
           ? payCard(
               input,
-              { ...values(input), figures },
+              { ...values(input), figures: figures && { ...figures, ...input.differences } },
               this.loaded.country!,
               this.loaded.socialSecurityBasisPoints,
               feedback,

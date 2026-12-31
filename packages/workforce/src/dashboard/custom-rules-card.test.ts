@@ -320,6 +320,18 @@ it("offers one stretch and edits night hours as a single custom rule", async () 
   change(select, "night");
   await el.updateComplete;
   expect(root.querySelector("wt-switch[name=night]")).toBeNull();
+  root
+    .querySelector("wt-switch[name=extraBasisPoints]")!
+    .shadowRoot!.querySelector("input")!
+    .click();
+  await el.updateComplete;
+  const amount = root.querySelector("wt-price-input[name=extraBasisPoints]")!;
+  expect(
+    root.querySelector("wt-switch[name=warn]")!.getBoundingClientRect().top -
+      amount.getBoundingClientRect().bottom,
+  ).toBeGreaterThan(0);
+  change(amount, "25");
+  await el.updateComplete;
   change(root.querySelector("wt-input[name=startMinute]")!, "21:00");
   await el.updateComplete;
   const end = root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=endMinute]")!;
@@ -334,7 +346,104 @@ it("offers one stretch and edits night hours as a single custom rule", async () 
   root.querySelector("wt-switch[name=warn]")!.shadowRoot!.querySelector("input")!.click();
   await el.updateComplete;
   await press("[data-rule-done]");
-  expect(root.textContent).toContain("Night hours: 21:00–\u206005:00 · Warns about night shifts");
+  expect(root.textContent).toContain(
+    "Night hours: 21:00–\u206005:00 · Warns about night shifts · 25% more at night",
+  );
+  expect(root.textContent).toContain("Floor: Not checked");
+});
+
+it("adds time off without a Check switch and removes the extra hours override", async () => {
+  const { press, ready, root, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  const select =
+    root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=rule]")!;
+  expect(select.options.map((o) => o.value)).toContain("extraHours");
+  expect(select.options.find((o) => o.value === "extraHours")?.label).toBe("Extra hours");
+  change(select, "extraHours");
+  await el.updateComplete;
+  expect(root.querySelector("wt-switch[name=extraHours]")).toBeNull();
+  change(root.querySelector("wt-segmented-control[name=extraHours]")!, "time_off");
+  await el.updateComplete;
+  expect(root.querySelector("[name=backMinutesPerHour]")!.hasAttribute("hide-label")).toBe(false);
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=backMinutesPerHour]")!
+      .value,
+  ).toBe("1");
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Extra hours: Time off · 1 h");
+  await press('[aria-label="Remove: Extra hours: Time off · 1 h"]');
+  await press("[data-add-rule]");
+  await ready();
+  expect(
+    root
+      .querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=rule]")!
+      .options.map((o) => o.value),
+  ).toContain("extraHours");
+});
+
+it.each([
+  ["holidayDays", "23", "Holidays a year: 23 days"],
+  ["fullTimeYearMinutes", "1800", "Full-time hours in a year: 1,800 h"],
+])("adds and removes %s without a Check switch", async (key, value, line) => {
+  const { press, ready, root, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  const select =
+    root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=rule]")!;
+  expect(select.options.map((o) => o.value)).toContain(key);
+  change(select, key);
+  await el.updateComplete;
+  expect(root.querySelector("wt-switch[name=" + key + "]")).toBeNull();
+  expect(root.querySelector("[name=" + key + "]")!.hasAttribute("hide-label")).toBe(false);
+  change(root.querySelector("[name=" + key + "]")!, value);
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain(line);
+  await press('[aria-label="Remove: ' + line + '"]');
+  expect(root.textContent).not.toContain(line);
+});
+
+it("uses the contract's holiday allowance for its annual estimate without pay access", async () => {
+  const { root, el, press, ready } = await show([
+    { ...original, terms: [{ ...first, differences: { holidayDays: 23 } }] },
+  ]);
+  await press("[data-add-rule]");
+  await ready();
+  change(root.querySelector("[name=rule]")!, "fullTimeYearMinutes");
+  await el.updateComplete;
+  const field = root.querySelector("[name=fullTimeYearMinutes]")!;
+  expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe("1,861");
+});
+
+it("adds a public holiday premium to the contract", async () => {
+  const { press, ready, root, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  const select =
+    root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=rule]")!;
+  expect(select.options.map((o) => o.value)).toContain("holidayExtraBasisPoints");
+  change(select, "holidayExtraBasisPoints");
+  await el.updateComplete;
+  root
+    .querySelector("wt-switch[name=holidayExtraBasisPoints]")!
+    .shadowRoot!.querySelector("input")!
+    .click();
+  await el.updateComplete;
+  expect(root.textContent).toContain("No extra pay");
+  const premium = root.querySelector("wt-price-input[name=holidayExtraBasisPoints]")!;
+  expect(premium.getAttribute("label")).toBe("Percentage");
+  expect(premium.hasAttribute("hide-label")).toBe(false);
+  change(premium, "74.99");
+  await el.updateComplete;
+  expect(root.textContent).toContain("The law asks for 75% more, or another day off.");
+  const note = [...root.querySelectorAll('[role="status"]')].find((node) =>
+    node.textContent?.includes("The law asks for 75% more"),
+  );
+  expect(note).toBeDefined();
+  expect(getComputedStyle(note!).fontSize).toBe("12px");
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Extra pay on public holidays: 74.99%");
 });
 
 it("offers notice in whole days and keeps the chosen minimum on this contract", async () => {

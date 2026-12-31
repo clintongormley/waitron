@@ -131,6 +131,7 @@ it.each([2250, 2265, 0, 10_080])("saves and reads %i minutes a week", async (min
   expect(await read()).toEqual({
     today: TODAY,
     dayCutover: "06:00",
+    countryCode: "ES",
     person: { personId: ana, name: "Ana", status: "active" },
     revision: 0,
     contracts: [],
@@ -415,22 +416,41 @@ it("never touches another person's contract or terms", async () => {
   });
 });
 
+it("keeps custom pay rules until the contract returns to the profile", async () => {
+  const { start, save, read } = await manager();
+  const differences = {
+    fullTimeYearMinutes: null,
+    holidayDays: 23,
+    extraHours: { kind: "time_off", backMinutesPerHour: 90, months: 4 },
+    night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 0 },
+    holidayExtraBasisPoints: null,
+  } as const;
+  const [saved] = await start([
+    { ...contract("2026-01-01"), terms: [terms("2026-01-01", { differences })] },
+  ]);
+  expect(saved!.terms[0]!.differences).toEqual(differences);
+  expect((await save(1, [{ ...saved, terms: [{ ...saved!.terms[0], differences: {} }] }])).ok).toBe(
+    true,
+  );
+  expect((await read()).contracts[0]!.terms[0]!.differences).toEqual({});
+});
+
 it("keeps the differing rules the window does not show yet", async () => {
   const { start, save, read } = await manager();
   const [saved] = await start([contract("2026-01-01")]);
   const first = saved!.terms[0]!;
   await suite.db
     .update(employmentTerms)
-    .set({ differences: { holidayDays: 35, minRestMinutes: 600 } })
+    .set({ differences: { yearToleranceBasisPoints: 35, minRestMinutes: 600 } })
     .where(eq(employmentTerms.id, first.id!));
   const rows = [
-    { ...first, differences: { maxDayMinutes: 480, holidayDays: 99 } },
+    { ...first, differences: { maxDayMinutes: 480, yearToleranceBasisPoints: 99 } },
     terms("2027-01-01", { differences: { maxWeekMinutes: null } }),
   ];
   expect((await save(1, [{ ...saved, terms: rows }])).status).toBe(200);
   expect((await read()).contracts[0]!.terms.map((row) => row.differences)).toEqual([
-    { holidayDays: 35, maxDayMinutes: 480 },
-    { holidayDays: 35, maxWeekMinutes: null },
+    { yearToleranceBasisPoints: 35, maxDayMinutes: 480 },
+    { yearToleranceBasisPoints: 35, maxWeekMinutes: null },
   ]);
 });
 

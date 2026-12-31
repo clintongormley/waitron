@@ -759,3 +759,20 @@ it("does not restore a refused change past the end of the shortened contract", a
     contracts: [{ endDate: "2026-01-31", terms: [first] }, { startDate: planned.startsOn }],
   });
 });
+
+it("prices the person's own year and uses their extra-hour arrangement", async () => {
+  const { root } = await showPaid([
+    {
+      ...first,
+      pay: { ...hourly, unit: "year", amountCents: 3600000, socialSecurityBasisPoints: 0 },
+      differences: {
+        fullTimeYearMinutes: 108000,
+        extraHours: { kind: "time_off", backMinutesPerHour: 60, months: 0 },
+      },
+    },
+  ]);
+  expect.soft(root.querySelector("wt-sum-lines")?.total).toBe("€20.00");
+  expect(root.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="extra"]')?.label).toBe(
+    "Extra hour, if paid",
+  );
+});

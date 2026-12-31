@@ -1,3 +1,4 @@
+import { formatDayLength } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { RuleFigures } from "@waitron/country";
@@ -51,6 +52,20 @@ function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
   return [
     limit(figures.maxWeekMinutes, "week", "perWeek"),
     limit(figures.minRestMinutes, "rest", "resting"),
+    a &&
+      b &&
+      fields.extraSummary(a.extraHours!) !== fields.extraSummary(b.extraHours!) &&
+      t("extraHoursLabel") + ": " + fields.extraSummary(figures.extraHours),
+    a?.holidayExtraBasisPoints !== b?.holidayExtraBasisPoints &&
+      t("holidayPay") + ": " + fields.premiumText(figures.holidayExtraBasisPoints),
+    a?.holidayDays !== b?.holidayDays &&
+      t("holidays") + ": " + fields.runLimit(figures.holidayDays),
+    a?.fullTimeYearMinutes !== b?.fullTimeYearMinutes &&
+      t("yearHours") +
+        ": " +
+        (figures.fullTimeYearMinutes === null
+          ? t("calculated")
+          : formatDayLength(figures.fullTimeYearMinutes, currentLocale())),
     a?.daysOff !== b?.daysOff && t("daysOff") + ": " + t(figures.daysOff ?? "off"),
     a?.maxDaysInRow !== b?.maxDaysInRow &&
       t("maxDaysInRow") + ": " + fields.runLimit(figures.maxDaysInRow),
@@ -59,7 +74,7 @@ function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
     a &&
       b &&
       fields.nightSummary(a.night!) !== fields.nightSummary(b.night!) &&
-      t("night") + ": " + fields.nightSummary(figures.night),
+      t("night") + ": " + fields.nightSummary(figures.night, true),
     a?.maxDayMinutes !== b?.maxDayMinutes && t("dayLimit") + ": " + duration(figures.maxDayMinutes),
     a?.maxExtraWeekMinutes !== b?.maxExtraWeekMinutes &&
       t("extraLimit") + ": " + duration(figures.maxExtraWeekMinutes),
@@ -106,6 +121,9 @@ export class RuleProfileWindow extends LitElement {
         padding-block: var(--wt-space-3);
         border-block-end: 1px solid var(--wt-color-border);
       }
+      .rule:has(wt-segmented-control) {
+        grid-template-columns: minmax(0, 1fr);
+      }
       .rule:first-of-type {
         padding-block-start: 0;
       }
@@ -142,6 +160,7 @@ export class RuleProfileWindow extends LitElement {
     `,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
+  @property({ attribute: false }) countryCode?: string;
   @property({ attribute: false }) start!: RuleFigures;
   @property({ attribute: false }) profile?: Profile;
   @property({ attribute: false }) today!: string;
@@ -377,13 +396,17 @@ export class RuleProfileWindow extends LitElement {
       html`<wt-card raised
         ><div class="fields">
           <h3 class="rule-heading">${title}</h3>
-          <div>${keys.map(field)}</div>
+          <div>
+            ${keys.map((key) => html`${field(key)}${key === "daysOff" ? fields.annualField("holidayDays", rules, edit, feedback, this.countryCode) : nothing}`)}
+            ${keys.includes("maxExtraWeekMinutes") ? html`${fields.annualField("fullTimeYearMinutes", rules, edit, feedback, this.countryCode)}${fields.extraFields(rules, edit, feedback)}` : nothing}
+          </div>
         </div></wt-card
       >`;
     return html`${card(t("hours"), "maxDayMinutes", "maxWeekMinutes", "maxExtraWeekMinutes")}${card(t("restTitle"), "minRestMinutes", "daysOff", "maxDaysInRow", "maxStretchMinutes")}${fields.splitCard(rules, edit, feedback)}
-      <wt-disclosure card heading=${t("nightTitle")} summary=${fields.nightSummary(rules.night)}>
+      <wt-disclosure card heading=${t("nightTitle")}>
+        ${fields.premiumSummary(rules, this.countryCode)}
         <div class="night-label">${t("night")}</div>
-        ${fields.nightFields(rules, edit, feedback)} </wt-disclosure
+        ${fields.nightFields(rules, edit, feedback, fields.premiumField("holidayExtraBasisPoints", rules, edit, feedback, this.countryCode))} </wt-disclosure
       >${fields.noticeCard(rules, edit, feedback)}`;
   }
   private openCorrection(row: Version) {

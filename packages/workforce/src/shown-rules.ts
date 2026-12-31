@@ -11,9 +11,19 @@ export const SHOWN_RULES: readonly RuleKey[] = [
   "split",
   "night",
   "noticeDays",
+  "fullTimeYearMinutes",
+  "holidayDays",
+  "extraHours",
+  "holidayExtraBasisPoints",
 ];
 
-export const NOT_SWITCHABLE: readonly RuleKey[] = ["split", "night"];
+export const NOT_SWITCHABLE: readonly RuleKey[] = [
+  "split",
+  "night",
+  "extraHours",
+  "holidayDays",
+  "fullTimeYearMinutes",
+];
 
 export function validNight({
   startMinute,

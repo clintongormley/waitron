@@ -1855,3 +1855,78 @@ test.each([
     check();
   },
 );
+
+test.each([
+  ["en-GB", "1,821", "1,900.5", "1900.5", ""],
+  ["en-GB", "1,821", "1,900.5", "1900.5", "hide-label"],
+  ["es-ES", "1821", "1900,5", "1900,5", ""],
+])(
+  "keeps the unit beside inherited hours and groups only for display in %s",
+  async (locale, inherited, override, editing, attributes) => {
+    const { el, input } = await mountPrice(
+      `<wt-price-input ${attributes} label="Annual hours" decimal-locale="${locale}" unit="h" fixed-unit help-text="Optional"></wt-price-input>`,
+    );
+    el.inherited = { value: "1821" };
+    await el.updateComplete;
+    expect(input.placeholder).toBe(inherited);
+    expect(input.value).toBe("");
+    const unit = document.createRange();
+    unit.selectNodeContents(el.shadowRoot!.querySelector("span.unit")!);
+    const gap = unit.getBoundingClientRect().left - typedTextBox(input, inherited).right;
+    expect(gap).toBeGreaterThan(0);
+    expect(gap).toBeLessThan(7);
+    await userEvent.fill(input, "1900.5");
+    input.blur();
+    await el.updateComplete;
+    expect(input.value).toBe(override);
+    expect(el.value).toBe("1900.5");
+    input.focus();
+    await el.updateComplete;
+    expect(input.value).toBe(editing);
+  },
+);
+
+test("the Basque percentage sign precedes the amount in an externally labelled field", async () => {
+  const { el, input } = await mountPrice(
+    '<wt-price-input hide-label label="Rate" unit="%" fixed-unit decimal-locale="eu-ES" value="40"></wt-price-input>',
+  );
+  const unit = el.shadowRoot!.querySelector("span.unit")!;
+  expect(parseFloat(getComputedStyle(unit).paddingInlineStart)).toBeGreaterThan(0);
+  expect(unit.getBoundingClientRect().right).toBeLessThanOrEqual(typedTextBox(input).left + 1);
+  expect(input.value).toBe("40");
+  el.value = "";
+  await el.updateComplete;
+  expect(parseFloat(getComputedStyle(unit).paddingInlineStart)).toBeGreaterThan(0);
+  expect
+    .soft(unit.getBoundingClientRect().right)
+    .toBeLessThanOrEqual(typedTextBox(input, "1").left + 1);
+  el.inherited = { value: "31" };
+  await el.updateComplete;
+  const sign = document.createRange();
+  sign.selectNodeContents(unit);
+  expect(
+    el.shadowRoot!.querySelector(".inherit-cue")!.getBoundingClientRect().right,
+  ).toBeLessThanOrEqual(sign.getBoundingClientRect().left);
+});
+
+test("uses the Spanish decimal mark for an agreed year below a thousand hours", async () => {
+  const { el, input } = await mountPrice(
+    '<wt-price-input label="Hours" unit="h" fixed-unit decimal-locale="es-ES" value="900.5"></wt-price-input>',
+  );
+  el.inherited = { value: "1821" };
+  await el.updateComplete;
+  expect(input.value).toBe("900,5");
+});
+
+test("an end-aligned Basque discount keeps the sign beside the typed percentage", async () => {
+  const { el, input } = await mountPrice(
+    '<wt-price-input label="Discount" unit="%" fixed-unit align-amount-end decimal-locale="eu-ES" value="15" style="width: 350px"></wt-price-input>',
+  );
+  const sign = el.shadowRoot!.querySelector("span.unit")!;
+  const end =
+    input.getBoundingClientRect().right - parseFloat(getComputedStyle(input).paddingRight);
+  const gap =
+    sign.getBoundingClientRect().left + parseFloat(getComputedStyle(sign).paddingLeft) - end;
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(12);
+});

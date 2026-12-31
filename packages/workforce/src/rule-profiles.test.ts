@@ -16,7 +16,7 @@ import { ruleProfileVersions } from "./schema/work-rules.js";
 
 it("takes the displayed rules and keeps the other figures by value", () => {
   const stored = structuredClone(NEUTRAL_WORK_RULES.profileStart);
-  stored.holidayDays = 24;
+  stored.yearToleranceBasisPoints = 24;
   stored.extraHours.months = 7;
   const split = { ...stored.split, minPartMinutes: 45 };
   const saved = profileFigures(stored, {
@@ -30,7 +30,11 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 2500 },
     noticeDays: 5,
     split,
-    holidayDays: 99,
+    yearToleranceBasisPoints: 99,
+    fullTimeYearMinutes: 108000,
+    holidayDays: 23,
+    extraHours: { ...stored.extraHours, kind: "either" },
+    holidayExtraBasisPoints: 0,
   });
   expect(saved).toEqual({
     ...stored,
@@ -44,6 +48,10 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 2500 },
     noticeDays: 5,
     split,
+    fullTimeYearMinutes: 108000,
+    holidayDays: 23,
+    extraHours: { ...stored.extraHours, kind: "either" },
+    holidayExtraBasisPoints: 0,
   });
   stored.extraHours.months = 8;
   split.minPartMinutes = 90;
@@ -70,9 +78,13 @@ const figures = {
   daysOff: null,
   maxDaysInRow: null,
   maxStretchMinutes: null,
-  night: NEUTRAL_WORK_RULES.profileStart.night,
   split: NEUTRAL_WORK_RULES.profileStart.split,
   noticeDays: null,
+  fullTimeYearMinutes: null,
+  holidayDays: 30,
+  extraHours: NEUTRAL_WORK_RULES.profileStart.extraHours,
+  night: { startMinute: 1320, endMinute: 360, warn: false, extraBasisPoints: null },
+  holidayExtraBasisPoints: null,
 };
 
 interface Profile {
@@ -120,6 +132,7 @@ it("starts from the venue pack and saves the manager's displayed figures", async
   const start = packs.getCountryPack("ES")!.work!.profileStart;
   const list = await read();
   expect(list.start).toEqual(start);
+  expect(list).toHaveProperty("countryCode", "ES");
   const first = profile.versions[0]!;
   expect(inForce(profile.versions, list.today)).toBe(first);
   WORKFORCE_CONFIGURATION_TRANSFER.validate({
@@ -138,16 +151,32 @@ it("starts from the venue pack and saves the manager's displayed figures", async
   });
 });
 
+it("applies a night premium from February without changing January", async () => {
+  const { profile, read, save } = await manager();
+  const night = { ...figures.night, extraBasisPoints: 2500 };
+  expect(
+    (
+      await save([
+        profile.versions[0],
+        { id: null, startsOn: "2027-02-01", figures: { ...figures, night } },
+      ])
+    ).ok,
+  ).toBe(true);
+  const versions = (await read()).profiles[0]!.versions;
+  expect(inForce(versions, "2027-01-31")!.figures.night.extraBasisPoints).toBeNull();
+  expect(inForce(versions, "2027-02-01")!.figures.night.extraBasisPoints).toBe(2500);
+});
+
 it("keeps the original hidden figures when the pack changes before an edit", async () => {
   const pack = packs.getCountryPack("ES")!;
-  const start = { ...pack.work!.profileStart, holidayDays: 47 };
+  const start = { ...pack.work!.profileStart, yearToleranceBasisPoints: 47 };
   const lookup = vi.spyOn(packs, "getCountryPack").mockReturnValue({
     ...pack,
     work: { ...pack.work!, profileStart: start },
   });
   const { profile, read, save } = await manager().finally(() => lookup.mockRestore());
-  expect(profile.versions[0]!.figures.holidayDays).toBe(47);
-  const edited = { ...figures, maxDayMinutes: 410, holidayDays: 99 };
+  expect(profile.versions[0]!.figures.yearToleranceBasisPoints).toBe(47);
+  const edited = { ...figures, maxDayMinutes: 410, yearToleranceBasisPoints: 99 };
   expect((await save([{ ...profile.versions[0], figures: edited }])).ok).toBe(true);
   expect((await read()).profiles[0]!.versions[0]!.figures).toEqual({
     ...start,
@@ -260,7 +289,10 @@ it("deletes an unused profile and reports its absence on a second delete", async
 
 it("ignores an invalid hidden figure from the client", () => {
   const start = NEUTRAL_WORK_RULES.profileStart;
-  expect(profileFigures(start, { ...figures, holidayDays: -1 })).toEqual({ ...start, ...figures });
+  expect(profileFigures(start, { ...figures, yearToleranceBasisPoints: -1 })).toEqual({
+    ...start,
+    ...figures,
+  });
 });
 
 it("refuses a new id on an existing date without losing the saved figures", async () => {

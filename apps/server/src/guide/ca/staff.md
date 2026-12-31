@@ -131,6 +131,8 @@ Posa 5 a **Màxim d’hores seguides**. Si assignes algú a la barra de 12:00 a 
 
 A **Nits i festius**, fixa l’**Horari nocturn** i activa **Avisa dels torns de nit**. Amb un horari nocturn de 22:00 a 06:00, un torn de 15:00 a 23:15 indica 1 h 15 min de nit.
 
+Si el conveni fixa les hores anuals a jornada completa, escriu aquesta xifra. Si deixes el camp en blanc, Waitron les calcula a partir dels dies de vacances. Si dones 90 minuts lliures per cada hora addicional, tria **Es fan festa** i escriu **1,5**. A **Nits i festius**, activa cada plus que paguis i indica’n el percentatge.
+
 Si assignes un torn fora de les dates del contracte, l’avís indica quan comença o acaba el contracte, fins i tot sense perfil de regles.
 
 ## Rols d’accés {#access-roles}

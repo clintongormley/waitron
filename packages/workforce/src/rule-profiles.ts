@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { AppError, businessDayAt } from "@waitron/shared";
-import { readCountryWork, WORKFORCE_SETTINGS } from "./pay-periods.js";
+import { readCountryWork, readWorkDefaults, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { employments } from "./schema/employments.js";
 import {
@@ -67,7 +67,7 @@ export async function readProfileVersions(tx: Transaction) {
 }
 
 export async function readRuleProfiles(tx: Transaction, canManagePay: boolean) {
-  const defaults = await readCountryWork(tx);
+  const { countryCode, work: defaults } = await readWorkDefaults(tx);
   const { revision, doc } = await readSettings(tx, WORKFORCE_SETTINGS);
   const profiles = await readProfileVersions(tx);
   const uses = await profileUses(tx);
@@ -83,6 +83,7 @@ export async function readRuleProfiles(tx: Transaction, canManagePay: boolean) {
           }
         : {}),
     },
+    countryCode,
     start: defaults.profileStart,
     profiles: profiles.map((profile) => ({
       ...profile,

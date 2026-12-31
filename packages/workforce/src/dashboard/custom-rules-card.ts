@@ -14,6 +14,9 @@ import type { RuleFigures } from "@waitron/country";
 import { NOT_SWITCHABLE } from "../shown-rules.js";
 import {
   noticeSummary,
+  annualField,
+  extraFields,
+  extraSummary,
   runLimit,
   ruleField,
   splitFields,
@@ -29,7 +32,14 @@ import { formatDayLength, keepTimesTogether } from "@waitron/shared";
 import type { RuleDifferences } from "../work-rules.js";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
-import { ruleDraft, splitSummary, nightFields, nightSummary } from "./rule-fields.js";
+import {
+  premiumField,
+  premiumText,
+  ruleDraft,
+  splitSummary,
+  nightFields,
+  nightSummary,
+} from "./rule-fields.js";
 const labels = {
   minRestMinutes: "rest",
   maxDayMinutes: "dayLimit",
@@ -41,6 +51,10 @@ const labels = {
   split: "splitTitle",
   night: "night",
   noticeDays: "noticeTitle",
+  holidayExtraBasisPoints: "holidayPay",
+  extraHours: "extraHoursLabel",
+  fullTimeYearMinutes: "yearHours",
+  holidayDays: "holidays",
 } as const;
 type Key = keyof typeof labels;
 const keys = (Object.keys(labels) as Key[]).filter((key) => SHOWN_RULES.includes(key));
@@ -50,7 +64,14 @@ function figure(key: Key, values: RuleDifferences) {
     const start = NEUTRAL_WORK_RULES.profileStart;
     return splitSummary(ruleDraft({ ...start, split: values.split! }, start));
   }
-  if (key === "night") return nightSummary(values.night!);
+  if (key === "holidayExtraBasisPoints") return premiumText(values.holidayExtraBasisPoints!);
+  if (key === "holidayDays") return runLimit(values.holidayDays);
+  if (key === "fullTimeYearMinutes")
+    return values.fullTimeYearMinutes == null
+      ? t("calculated")
+      : formatDayLength(values.fullTimeYearMinutes, currentLocale());
+  if (key === "extraHours") return extraSummary(values.extraHours!);
+  if (key === "night") return nightSummary(values.night!, true);
   if (key === "daysOff") return t(values.daysOff ?? "off");
   if (key === "maxDaysInRow") return runLimit(values.maxDaysInRow);
   const minutes = values[key];
@@ -98,6 +119,7 @@ export function initialLimit(
   };
 }
 export interface RuleEdit {
+  countryCode?: string | undefined;
   key: Key | LimitKind;
   limit?: LimitFields;
   dayCutover: string | null;
@@ -126,6 +148,7 @@ export function customRulesCard(
   const limits = personal ? visibleLimits(personal.limits, personal.today) : [];
   const rows = profile ? customRules(values) : [];
   const choices = profile ? keys.filter((key) => values[key] === undefined) : [];
+  const effective = { ...figures, ...values };
   const start = () =>
     add({
       dayCutover: personal ? personal.dayCutover : null,
@@ -139,9 +162,9 @@ export function customRulesCard(
           }
         : {}),
       profile,
-      figures,
+      figures: effective,
       choices,
-      draft: ruleDraft(figures, figures),
+      draft: ruleDraft(effective, effective),
       done: (patch) => void change({ ...values, ...patch }),
     });
   return html`<wt-card raised
@@ -312,7 +335,7 @@ export function ruleWindow(
       ></wt-combobox>
       ${
         profileKey
-          ? html`${profileKey === "night" ? nightFields(draft, edit, feedback) : profileKey === "split" ? splitFields(draft, edit, feedback) : ruleField(profileKey, draft, edit, feedback, NOT_SWITCHABLE.includes(profileKey) ? undefined : page("check"), page(key === "minRestMinutes" || key === "noticeDays" ? "minimum" : "maximum"))}
+          ? html`${profileKey === "holidayDays" || profileKey === "fullTimeYearMinutes" ? annualField(profileKey, draft, edit, feedback, state.countryCode, true) : profileKey === "extraHours" ? extraFields(draft, edit, feedback, true) : profileKey === "holidayExtraBasisPoints" ? premiumField(profileKey, draft, edit, feedback, state.countryCode, true) : profileKey === "night" ? nightFields(draft, edit, feedback) : profileKey === "split" ? splitFields(draft, edit, feedback) : ruleField(profileKey, draft, edit, feedback, NOT_SWITCHABLE.includes(profileKey) ? undefined : page("check"), page(key === "minRestMinutes" || key === "noticeDays" ? "minimum" : "maximum"))}
             ${settingsRows([{ label: profile, value: figure(profileKey, figures), dataTest: "profile" }])}`
           : limitFields(state.limit!, feedback.attempted ? limit!.errors : {}, (limit) =>
               update({ ...state, limit }),

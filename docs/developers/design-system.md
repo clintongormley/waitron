@@ -2702,10 +2702,14 @@ inside the number are refused beside the field rather than interpreted as groupi
 Use `wt-price-input` with `locale` for money. Add `align-amount-end` in table columns. For a percentage, use `wt-price-input` with `fixed-unit`,
 `unit="%"` and `decimal-locale=${currentLocale()}`. Keep the percent sign out of the label.
 When the field loses focus, it displays a valid value with `formatPercent` from `@waitron/shared`.
-The sign follows the number with the locale's usual spacing. In a left-aligned field, this also
-applies to an inherited percentage. The number displays up to two decimal
+In a left-aligned field the sign precedes the number in Basque and follows it in the other
+dashboard languages. This also applies to an inherited percentage. The number displays up to two decimal
 places. The field keeps the entered decimal string for submission and restores its full precision
 for editing. A field with an error keeps the entered digits visible for correction.
+For a quantity such as annual hours, set `fixed-unit`, `unit="h"`, `decimal-locale` and
+`inherited`. The unit sits beside the inherited number. The field groups thousands for display. A fixed inherited
+quantity without a currency or percent sign forwards the separators you enter. Your form
+can then distinguish a group of thousands from a decimal fraction.
 For another decimal without a currency sign, give
 `wt-input` or `wt-price-input` `decimal-locale=${currentLocale()}`. The controls forward a valid
 entry as an exact dot-decimal string in `wt-change.detail.value`; invalid text stays available to

@@ -712,7 +712,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 **Contracts and rota rules** (owner approved the [design](superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md) and its drawings, 30 December 2026). In this order; the first plan has the table of what each one needs. They replace A586 and SP16 below, which A2697 deletes.
 
 - **[A2692. The Contracts page and the Rota's two layouts](superpowers/plans/2026-12-30-a2692-contracts-page.md).** Give each person a contract and rules, and say whose rule a shift breaks.
-- **[A2695. Pay, the right to see it, and what the rota costs](superpowers/plans/2026-12-30-a2695-pay-and-cost.md).**
+- **[A2695. Pay, the right to see it, and what the rota costs](superpowers/plans/2026-12-30-a2695-pay-and-cost.md).** Show the week's cost on the Rota (part 5).
 - **[A2696. Hours owed, holidays left and the payroll download](superpowers/plans/2026-12-30-a2696-hours-owed.md).**
 - **[A2697. Add user leads to the contract; the guide and the demo](superpowers/plans/2026-12-30-a2697-add-user-guide-demo.md).**
 

@@ -1,4 +1,4 @@
-import { registerCodeMessages } from "@waitron/dashboard-kit";
+import { registerCodeMessages, setLocale } from "@waitron/dashboard-kit";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { host } from "@waitron/ui/src/test-helpers.js";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -14,6 +14,7 @@ it("starts from the venue figures and adds only the shown rules, keeping zero se
     "40",
     "0",
     "12",
+    "0",
   ]);
   expect(root.querySelector("wt-disclosure")?.open).toBe(false);
   const saved = vi.fn();
@@ -38,6 +39,10 @@ it("starts from the venue figures and adds only the shown rules, keeping zero se
       night: NEUTRAL_WORK_RULES.profileStart.night,
       split: NEUTRAL_WORK_RULES.profileStart.split,
       noticeDays: null,
+      fullTimeYearMinutes: null,
+      holidayDays: 0,
+      extraHours: NEUTRAL_WORK_RULES.profileStart.extraHours,
+      holidayExtraBasisPoints: null,
     },
   });
   expect(saved).toHaveBeenCalledOnce();
@@ -48,7 +53,7 @@ it("marks missing name and hours and keeps the draft after a duplicate name", as
   await type("minRestMinutes", "");
   await save();
   expect(root.querySelector("wt-input")!.error).toBe(EMPTY_REQUIRED);
-  expect([...root.querySelectorAll("wt-number-stepper")].at(-1)!.error).toBe(EMPTY_REQUIRED);
+  expect([...root.querySelectorAll("wt-number-stepper")].at(3)!.error).toBe(EMPTY_REQUIRED);
   expect(request).not.toHaveBeenCalled();
   expect(root.querySelector("wt-form-actions")!.error).toBe("2 fields are not valid.");
   expect(root.querySelector("wt-disclosure")!.open).toBe(false);
@@ -60,14 +65,14 @@ it("marks missing name and hours and keeps the draft after a duplicate name", as
   request.mockRejectedValueOnce({ code: "rule_profile.name_taken" });
   await save();
   expect(root.querySelector("wt-input")!.error).toBe("Another rule profile has this name.");
-  expect([...root.querySelectorAll("wt-number-stepper")].at(-1)!.value).toBe("11");
+  expect([...root.querySelectorAll("wt-number-stepper")].at(3)!.value).toBe("11");
 });
 
 it("refuses more hours than a day or a week holds, and saves exactly that many", async () => {
   const { root, request, type, save, button } = await show();
   await type("name", "Floor");
   const highest = [...root.querySelectorAll("wt-number-stepper")].map((field) => field.max);
-  expect(highest).toEqual([24, 168, null, 24]);
+  expect(highest).toEqual([24, 168, null, 24, null]);
   await type("maxDayMinutes", "24.001");
   await type("maxWeekMinutes", "168.001");
   await type("minRestMinutes", "99");
@@ -77,6 +82,7 @@ it("refuses more hours than a day or a week holds, and saves exactly that many",
     "Hours must be between 0 and 168.",
     "",
     "Hours must be between 0 and 24.",
+    "",
   ]);
   expect(root.querySelector("wt-form-actions")!.error).toBe("3 fields are not valid.");
   expect(button.disabled).toBe(true);
@@ -119,6 +125,10 @@ const limits = {
   night: NEUTRAL_WORK_RULES.profileStart.night,
   split: NEUTRAL_WORK_RULES.profileStart.split,
   noticeDays: null,
+  fullTimeYearMinutes: null,
+  holidayDays: 0,
+  extraHours: NEUTRAL_WORK_RULES.profileStart.extraHours,
+  holidayExtraBasisPoints: null,
 };
 const first = { id: "a", startsOn: "0001-01-01", figures: limits };
 const next = { id: "b", startsOn: "2027-01-01", figures: { ...limits, maxWeekMinutes: 1800 } };
@@ -645,7 +655,9 @@ it("shows night hours and the warning, refuses equal times and keeps night pay",
   const { root, el, type, save, request } = await show("light", undefined, profile);
   const card = root.querySelectorAll("wt-disclosure")[1];
   expect(card?.heading).toBe("Nights and public holidays");
-  expect(card!.summary).toBe("22:00–\u206006:00");
+  expect(card!.querySelector("[slot=summary]")!.textContent).toBe(
+    "22:00–\u206006:00 · 25% more at night",
+  );
   card!.open = true;
   await card!.updateComplete;
   await type("endMinute", "22:00");
@@ -660,7 +672,9 @@ it("shows night hours and the warning, refuses equal times and keeps night pay",
   await type("endMinute", "06:30");
   card!.querySelector("wt-switch[name=warn]")!.shadowRoot!.querySelector("input")!.click();
   await el.updateComplete;
-  expect(card!.summary).toBe("22:00–\u206006:30 · Warns about night shifts");
+  expect(card!.querySelector("[slot=summary]")!.textContent).toBe(
+    "22:00–\u206006:30 · Warns about night shifts · 25% more at night",
+  );
   await save();
   expect(root.querySelectorAll("wt-modal")[1]!.textContent).toContain(
     "Night hours: 22:00–\u206006:00",
@@ -776,4 +790,232 @@ it("shows the planned notice minimum before applying a change", async () => {
   expect(root.querySelectorAll("wt-modal")[1]!.textContent).toContain(
     "Notice of the rota: At least 7 days",
   );
+});
+
+it("saves the time returned per extra hour only after a valid amount is entered", async () => {
+  const { root, el, type, save, request } = await show();
+  await type("name", "Floor");
+  const kind = root.querySelector('wt-segmented-control[name="extraHours"]');
+  expect(kind).toBeTruthy();
+  const buttons = [...kind!.shadowRoot!.querySelectorAll("button")];
+  expect(buttons.map((b) => b.textContent!.trim())).toEqual(["Paid", "Time off", "Either"]);
+  expect(root.querySelector("[name=backMinutesPerHour]")).toBeNull();
+  buttons[2]!.click();
+  await el.updateComplete;
+  await type("backMinutesPerHour", "0");
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  await type("backMinutesPerHour", "0.5");
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  await type("backMinutesPerHour", "1.5");
+  await save();
+  expect(request).toHaveBeenCalledWith(
+    "/management-api/rule-profiles",
+    "POST",
+    expect.objectContaining({
+      figures: expect.objectContaining({
+        extraHours: { kind: "either", backMinutesPerHour: 90, months: 0 },
+      }),
+    }),
+  );
+});
+
+it("recalculates the full-time year from holidays without saving the estimate", async () => {
+  const { root, el, type, save, request } = await show();
+  el.countryCode = "ES";
+  await type("name", "Floor");
+  const year = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+    "[name=fullTimeYearMinutes]",
+  );
+  expect(year).toBeTruthy();
+  const input = year!.shadowRoot!.querySelector("input")!;
+  await type("holidayDays", "30");
+  expect(input.placeholder).toBe("1,821");
+  await type("holidayDays", "23");
+  expect(input.placeholder).toBe("1,861");
+  expect(input.value).toBe("");
+  await save();
+  expect(request).toHaveBeenCalledWith("/management-api/rule-profiles", "POST", {
+    name: "Floor",
+    figures: expect.objectContaining({ holidayDays: 23, fullTimeYearMinutes: null }),
+  });
+});
+
+it("keeps agreed annual hours as holidays change and refuses fractional days", async () => {
+  const { root, type, save, request } = await show();
+  await type("name", "Floor");
+  expect(root.querySelector("[name=holidayDays]")).toBeTruthy();
+  await type("fullTimeYearMinutes", "1800.5");
+  await type("holidayDays", "2.5");
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  await type("holidayDays", "0");
+  await save();
+  expect(request).toHaveBeenCalledWith("/management-api/rule-profiles", "POST", {
+    name: "Floor",
+    figures: expect.objectContaining({ holidayDays: 0, fullTimeYearMinutes: 108030 }),
+  });
+});
+
+it("warns about a short holiday premium without blocking save and distinguishes zero from off", async () => {
+  const { root, el, type, save, request } = await show();
+  el.countryCode = "ES";
+  await type("name", "Floor");
+  const card = root.querySelectorAll("wt-disclosure")[1]!;
+  const warning = "The law asks for 75% more, or another day off.";
+  expect(card.textContent).toContain(warning);
+  expect.soft(card.querySelector("[slot=summary]")!.textContent).not.toContain("0% more");
+  expect
+    .soft([...card.querySelectorAll("wt-switch")].map((s) => s.getAttribute("name")))
+    .toEqual(["extraBasisPoints", "holidayExtraBasisPoints", "warn"]);
+  expect
+    .soft(
+      root
+        .querySelector("[name=holidayDays]")!
+        .compareDocumentPosition(root.querySelector("[name=maxDaysInRow]")!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    .toBeTruthy();
+  card.open = true;
+  await card.updateComplete;
+  const toggle = async (key: string) => {
+    card
+      .querySelector("wt-switch[name=" + key + "]")!
+      .shadowRoot!.querySelector("input")!
+      .click();
+    await el.updateComplete;
+  };
+  await type("startMinute", "22:00");
+  await type("endMinute", "06:00");
+  await toggle("extraBasisPoints");
+  await type("extraBasisPoints", "25");
+  await toggle("holidayExtraBasisPoints");
+  await type("holidayExtraBasisPoints", "75");
+  expect(card.textContent).not.toContain(warning);
+  await type("holidayExtraBasisPoints", "40");
+  expect(card.textContent).toContain(warning);
+  expect(card.querySelector("[slot=summary]")!.textContent).toContain(
+    "22:00–\u206006:00 · 25% more at night · 40% more on public holidays, the law asks for 75%",
+  );
+  await toggle("extraBasisPoints");
+  await type("holidayExtraBasisPoints", "");
+  expect(card.querySelector("[slot=summary]")!.textContent).toContain(warning);
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  await type("holidayExtraBasisPoints", "0");
+  await save();
+  expect(request).toHaveBeenCalledWith(
+    "/management-api/rule-profiles",
+    "POST",
+    expect.objectContaining({
+      figures: expect.objectContaining({
+        night: expect.objectContaining({ extraBasisPoints: null }),
+        holidayExtraBasisPoints: 0,
+      }),
+    }),
+  );
+});
+
+it("groups the agreed annual hours when choosing a change date", async () => {
+  const profile = {
+    ...kitchen,
+    versions: kitchen.versions.map((row) => ({
+      ...row,
+      figures: { ...row.figures, fullTimeYearMinutes: 108000 },
+    })),
+  };
+  const { root, type, save } = await show("light", undefined, profile);
+  await type("fullTimeYearMinutes", "1750");
+  await save();
+  expect(root.querySelectorAll("wt-modal")[1]!.textContent).toContain(
+    "Full-time hours in a year: 1,800 h",
+  );
+});
+
+it("drops a trial time-off rate when returning to Paid", async () => {
+  const { root, el, type, button } = await show("light", undefined, kitchen);
+  const options = root.querySelector("[name=extraHours]")!.shadowRoot!.querySelectorAll("button");
+  options[1]!.click();
+  await el.updateComplete;
+  await type("backMinutesPerHour", "1.5");
+  options[0]!.click();
+  await el.updateComplete;
+  expect(button.disabled).toBe(true);
+});
+
+it("refuses an agreement of zero hours a year", async () => {
+  const { root, type, save, request } = await show();
+  await type("name", "Floor");
+  await type("fullTimeYearMinutes", "0");
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-price-input"]>("[name=fullTimeYearMinutes]")!
+      .error,
+  ).toBeTruthy();
+});
+
+it("saves a correction to today's rules without asking for a second date", async () => {
+  const { root, el, save, request } = await show("light", undefined, kitchen);
+  const dialog = await openChange(root, 1);
+  const input = dialog
+    .querySelectorAll("wt-number-stepper")[1]!
+    .shadowRoot!.querySelector("input")!;
+  input.value = "36";
+  input.dispatchEvent(new Event("input"));
+  await el.updateComplete;
+  dialog.querySelector<HTMLElement>("[data-done]")!.click();
+  await expect.poll(() => dialog.isConnected).toBe(false);
+  await save();
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    { versions: [{ ...first, figures: { ...limits, maxWeekMinutes: 2160 } }, next] },
+  ]);
+});
+
+it.each([
+  ["en", "1,821", "1.821"],
+  ["es", "1.821", "1,821"],
+] as const)(
+  "reads grouped annual hours and rejects ambiguous decimals in %s",
+  async (locale, good, bad) => {
+    const { el, root, type, save, request } = await show();
+    setLocale(locale);
+    el.requestUpdate();
+    await type("name", "Floor");
+    const input = root
+      .querySelector("[name=fullTimeYearMinutes]")!
+      .shadowRoot!.querySelector("input")!;
+    await type("fullTimeYearMinutes", bad);
+    await save();
+    expect.soft(request).not.toHaveBeenCalled();
+    if (request.mock.calls.length) return;
+    await userEvent.fill(input, "");
+    await userEvent.type(input, good);
+    await save();
+    expect(request.mock.calls[0]).toMatchObject([
+      "/management-api/rule-profiles",
+      "POST",
+      { figures: { fullTimeYearMinutes: 109260 } },
+    ]);
+  },
+);
+
+it.each([
+  ["en", "1,821.5"],
+  ["es", "1.821,5"],
+] as const)("reads a grouped year with a fraction in %s", async (locale, amount) => {
+  const { el, type, save, request } = await show();
+  setLocale(locale);
+  el.requestUpdate();
+  await type("name", "Floor");
+  await type("fullTimeYearMinutes", amount);
+  await save();
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles",
+    "POST",
+    { figures: { fullTimeYearMinutes: 109290 } },
+  ]);
 });

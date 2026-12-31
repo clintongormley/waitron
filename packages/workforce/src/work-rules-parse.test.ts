@@ -75,6 +75,13 @@ describe.each(parsers)("a rule profile's %s", (whole, parse) => {
       expect(() => parse(changed(key, bad))).toThrow(refusal(key));
   });
 
+  it("requires a positive count for agreed annual minutes", () => {
+    const key = "fullTimeYearMinutes";
+    expect(parse(changed(key, 1))).toEqual(changed(key, 1));
+    for (const bad of [0, -1, 1.5, "60", true, Number.NaN])
+      expect(() => parse(changed(key, bad))).toThrow(refusal(key));
+  });
+
   it("only accepts equal night times for the neutral country default", () => {
     const off = { startMinute: 0, endMinute: 0, extraBasisPoints: null, warn: false };
     const value = changed("night", off);
@@ -107,7 +114,10 @@ describe.each(parsers)("a rule profile's %s", (whole, parse) => {
   });
 
   it.each([
-    ...mayBeOff.filter((key) => key !== "maxDaysInRow" && key !== "maxStretchMinutes"),
+    ...mayBeOff.filter(
+      (key) =>
+        key !== "maxDaysInRow" && key !== "maxStretchMinutes" && key !== "fullTimeYearMinutes",
+    ),
     ...neverOff,
   ])("keeps %s at 0, and refuses what is no count", (path) => {
     expect(parse(changed(path, 0))).toEqual(changed(path, 0));
@@ -128,6 +138,7 @@ describe.each(parsers)("a rule profile's %s", (whole, parse) => {
     ["daysOff", "toString"],
     ["extraHours.kind", "gift"],
     ["extraHours.backMinutesPerHour", 0],
+    ["extraHours.backMinutesPerHour", 59],
     ["extraHours.backMinutesPerHour", 1.5],
     ["split.allowed", 1],
     ["night.warn", "false"],
