@@ -188,7 +188,7 @@ it("keeps the Spanish words for Late on one line in a narrow name column", async
   setLocale("es");
   const { row } = await list([booking({ contactName: "Lucia Ferrer", lateAt: at(-1) })], 918);
   const late = row("bk-1").querySelector('[part="booking-late"]')!;
-  expect(words(late)).toBe("Con retraso");
+  expect(words(late)).toBe(BOOKINGS_STRINGS.es["booking.late"]);
   expect(late.getClientRects()).toHaveLength(1);
 });
 

@@ -70,6 +70,7 @@ export class BookingGuestFields extends LitElement {
       .allergen-fieldset {
         margin-block-end: var(--wt-space-4);
       }
+      /* Not the switch's own invalid: focusFirstInvalid would stop there, before the buttons. */
       wt-switch[data-refused]::part(label) {
         color: var(--wt-color-danger);
       }

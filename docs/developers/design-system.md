@@ -1099,8 +1099,7 @@ unless the caller supplies an empty `icon`, as the text-only menu filter does. U
 for the group under a selected cereal or nut pill. Set `columns: 2` with `allergenGridStyles` and
 the `allergen-grid` class to put the kind group beneath the whole row. Use `allergen-fieldset` for
 the till's caps group label. The grid's off buttons use a pale fill and a transparent border. The
-labels wrap at whole words. Set `data-compact` on the fieldset at narrow widths to give the grid
-more of the guest card's width and let both marks wrap inside the button.
+labels wrap at whole words.
 The Dashboard keeps the product picker's field label and wrapping group. `allergenKindChoices`
 takes `gluten` or `nuts` and a callback for the options of each kind. Callers own labels,
 selections and what a press does.
@@ -1108,7 +1107,9 @@ selections and what a press does.
 `GuestAllergenGrid` from `@waitron/ui/src/guest-allergen-grid.js` draws those buttons for one guest.
 Give it your element and a function returning the locale. Draw its `measure()` once beside the grid,
 and set `data-single-column` on the grid while its `columns` is 1. Leave `toggleKind` out of
-`choices()` when you keep only the allergens. No kinds are then drawn.
+`choices()` when you keep only the allergens. No kinds are then drawn. With `toggleKind`, also draw
+a hidden element with the id `allergy-required` that says a choice is required. Each kind group uses
+it as its description.
 
 `choiceChip` and `choiceChipStyles` (`packages/ui/src/components/choice-chip.ts`): the host adopts
 `choiceChipStyles`. The chip lists its `choices` in a menu, or in a bottom sheet with `sheet`, and

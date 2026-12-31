@@ -379,6 +379,9 @@ and the box sends guests nothing, so the first layer is spoken):
 _English:_ "We keep your name and phone for the booking. If you tell us about an allergy we note
 it so we can prepare your food safely. There is more on our website."
 
+_31 December 2026: a booking can now also hold an email, language and allergies, so the help guide's
+notice names them ([A1013 plan, part 12](../plans/2026-12-30-a1013-2-guest-page.md))._
+
 **Second layer** (the venue's own web page, O3 (a), its address set in the dashboard by S1): the
 Article 13 items in R10 for each group, with the retention periods from §2 once A664's gates
 settle them, and the recipients from §2.4.
