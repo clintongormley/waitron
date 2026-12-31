@@ -6,7 +6,7 @@ import { send } from "./bill-venue.js";
 import { dayCloseReopenedSteps } from "./day-close-reopened-steps.js";
 import { pressClose, storeCash } from "./exactly-paid-fixture.js";
 import { madeFullInvoiceOf } from "./full-invoice-give-back.js";
-import { billRevisionOf, payInCash } from "./split-after-print-fixture.js";
+import { billRevisionOf, dishesOf, payInCash } from "./split-after-print-fixture.js";
 
 /** Something staff do to a bill. */
 export type Step = (box: AdvanceVenue, billId: string) => Promise<unknown>;
@@ -47,10 +47,16 @@ export const add =
       box.offerFor(dish),
       "fire",
     );
+/** Takes `dish` off the bill, as one not served yet. */
 export const takeOff =
   (dish: string): Step =>
-  (box, billId) =>
-    on(box).onAdvance.cancel(billId, dish);
+  async (box, billId) => {
+    const lines = (await dishesOf(box.venue, billId)).filter(({ name }) => name === dish);
+    box.venue.db.run(sql`update working_order_lines
+      set served_quantity = 0, served_at = null, last_served_at = null
+      where id in (select value from json_each(${JSON.stringify(lines.map(({ id }) => id))}))`);
+    return on(box).onAdvance.cancel(billId, dish);
+  };
 export const madeFull: Step = ({ venue }, billId) => madeFullInvoiceOf(venue, billId);
 
 /** The box can make full invoices. */
