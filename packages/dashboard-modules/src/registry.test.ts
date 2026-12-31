@@ -93,9 +93,17 @@ describe("CARD_PROVIDER_PANELS honesty", () => {
   });
 });
 
-it("contributes only Hours to Team with current correction authority", () => {
+it("contributes Hours and Contracts to Team with their separate permissions", () => {
   const workforce = DASHBOARD_MODULES.find((contribution) => contribution.module === "workforce");
-  expect(workforce?.moreScreens ?? []).toEqual([]);
+  expect(workforce?.moreScreens?.map(({ screen }) => screen)).toEqual([
+    {
+      id: "contracts",
+      navLabelKey: "nav.contracts",
+      group: "team",
+      order: 65,
+      requiresPermission: "schedule.manage",
+    },
+  ]);
   expect(workforce?.screen).toEqual({
     id: "hours",
     navLabelKey: "nav.hours",
