@@ -390,3 +390,14 @@ it("shows zero again when the last walk-in reserve is taken off", async () => {
   expect(box.value).toBe("0");
   expect(action(root, "Save").disabled).toBe(true);
 });
+
+it("offers only the parent link in place of editing actions for a viewer", async () => {
+  const root = await open();
+  const screen = root.host as import("./booking-profile-screen.js").BookingProfileScreen;
+  screen.disabled = true;
+  await screen.updateComplete;
+  expect(root.querySelector("wt-input")!.disabled).toBe(true);
+  expect(root.querySelector("wt-form-actions")).toBeNull();
+  action(root, "Online booking").click();
+  expect(host.closed).toEqual([false]);
+});

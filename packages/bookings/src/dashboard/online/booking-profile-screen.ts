@@ -1,3 +1,4 @@
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -57,9 +58,15 @@ export class BookingProfileScreen extends LitElement {
         max-width: var(--wt-form-max-width);
         grid-template-columns: minmax(0, 1fr);
       }
+      wt-button[variant="link"]::part(button) {
+        border-inline-width: 0;
+      }
       h2,
       h3 {
         margin: 0;
+      }
+      h2 {
+        margin-block-start: calc(-1 * var(--wt-space-3));
       }
       h3,
       small {
@@ -136,6 +143,9 @@ export class BookingProfileScreen extends LitElement {
   private readonly feedback = new FormFeedback(this);
   private readonly choices = rememberedColourChoices(calendarColourName);
 
+  protected override firstUpdated() {
+    focusAsHeading(this.renderRoot.querySelector("h2")!, { preventScroll: true });
+  }
   override willUpdate(changed: PropertyValues) {
     if (
       !this.draft ||
@@ -320,40 +330,44 @@ export class BookingProfileScreen extends LitElement {
       ${arrivalTimesSection(v.arrivals, locked, (arrivals) => this.edit({ arrivals }), feedback)}
       ${zoneSection(v, this.zones, this.capacity, locked, (limits) => this.edit(limits), feedback, this.remembered)}
       ${acceptSection(v.accept, locked, (accept) => this.edit({ accept }), feedback)}
-      <wt-form-actions
-        .error=${this.deleting ? "" : this.feedback.message({ request: error }, fields, invalidFieldsMessage)}
-      >
-        <wt-button slot="cancel" ?disabled=${this.busy} @click=${() => this.leave("cancel")}
-          >${t("action.cancel")}</wt-button
-        >
-        ${
-          this.profile && !this.disabled
-            ? html`<wt-button
-                slot="cancel"
-                ?disabled=${this.busy}
-                @click=${() => {
-                  this.deleting = true;
-                  const profile = this.profile!;
-                  this.refusal = profile.painted
-                    ? {
-                        code: "booking_profile.painted",
-                        params: { name: profile.name, ...profile.painted },
-                      }
-                    : undefined;
-                }}
-                >${format("venue.delete_dialog")}</wt-button
-              >`
-            : nothing
-        }
-        <wt-button
-          data-save
-          ?loading=${this.busy && !this.deleting}
-          variant=${save.variant}
-          ?disabled=${locked || save.unchanged || fields.size > 0}
-          @click=${() => this.write(false)}
-          >${t("action.save")}</wt-button
-        >
-      </wt-form-actions>
+      ${
+        this.disabled
+          ? nothing
+          : html`<wt-form-actions
+              .error=${this.deleting ? "" : this.feedback.message({ request: error }, fields, invalidFieldsMessage)}
+            >
+              <wt-button slot="cancel" ?disabled=${this.busy} @click=${() => this.leave("cancel")}
+                >${t("action.cancel")}</wt-button
+              >
+              ${
+                this.profile
+                  ? html`<wt-button
+                      slot="cancel"
+                      ?disabled=${this.busy}
+                      @click=${() => {
+                        this.deleting = true;
+                        const profile = this.profile!;
+                        this.refusal = profile.painted
+                          ? {
+                              code: "booking_profile.painted",
+                              params: { name: profile.name, ...profile.painted },
+                            }
+                          : undefined;
+                      }}
+                      >${format("venue.delete_dialog")}</wt-button
+                    >`
+                  : nothing
+              }
+              <wt-button
+                data-save
+                ?loading=${this.busy && !this.deleting}
+                variant=${save.variant}
+                ?disabled=${locked || save.unchanged || fields.size > 0}
+                @click=${() => this.write(false)}
+                >${t("action.save")}</wt-button
+              >
+            </wt-form-actions>`
+      }
       ${
         this.deleting && this.profile
           ? profileDeleteDialog(
