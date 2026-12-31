@@ -1,6 +1,13 @@
 import { it, expect } from "vitest";
 import { lineSeats } from "@waitron/shared";
-import { arrangeRoom, type RoomTable, type RoomBooking, type RoomLayout } from "./arrange-room.js";
+import {
+  arrangeRoom,
+  findsPlace,
+  roomFacts,
+  type RoomTable,
+  type RoomBooking,
+  type RoomLayout,
+} from "./arrange-room.js";
 import { seeded } from "../testing/seeded.js";
 
 function rooms() {
@@ -231,4 +238,21 @@ it("matches exhaustive placement in 300 small rooms, and in 1,500 with limits", 
   }
   // Rooms where a limit or a walk-in table changes the best arrangement, or leaves none.
   expect(decided).toBeGreaterThan(200);
+});
+
+it("says of the same rooms whether there is a place, also where the steps run out", () => {
+  const seen = { found: 0, full: 0, stopped: 0 };
+  for (const [index, { layout, bookings, walkInTables }] of rooms().entries()) {
+    const layouts = new Map([["day", layout]]);
+    const facts = roomFacts(layouts);
+    for (const steps of [1, 2, 4, 8, 100])
+      for (const { id: wanted } of bookings) {
+        const question = { layouts, bookings, busy: [], walkInTables, wanted, steps };
+        const { found, complete } = arrangeRoom(question);
+        const label = `room ${index}, booking ${wanted}, ${steps} steps`;
+        expect(findsPlace(question, facts), label).toBe(found);
+        seen[found ? "found" : complete ? "full" : "stopped"]++;
+      }
+  }
+  expect(Math.min(...Object.values(seen))).toBeGreaterThan(200);
 });

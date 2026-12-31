@@ -87,7 +87,7 @@ function evening(
 
 /** Table 1 in use from early in the evening. */
 const inUse = (until: string) => ({
-  busy: [{ tableIds: ["1"], from: at("19:30"), until: at(until) }],
+  busy: [{ tableIds: ["1"], from: at("19:30"), until: at(until), party: null }],
 });
 const off = { settings: { enabled: false, lastBookingMinutes: 60 } };
 const couple: GuestAsk = { party: 2, zoneId: null };
@@ -226,7 +226,9 @@ describe("a changed booking whose table a person chose", () => {
     ["Waitron chose it, though it is too late to move it", night(booking(ours, false, "waitron"))],
     [
       "it is taken for a part of the new stay",
-      night(booking(ours), { busy: [{ tableIds: ["2"], from: at("23:00"), until: at("23:30") }] }),
+      night(booking(ours), {
+        busy: [{ tableIds: ["2"], from: at("23:00"), until: at("23:30"), party: null }],
+      }),
     ],
     ["its area takes no such party", night(booking(ours), {}, 0)],
     ["one of its tables is in another area", night({ ...booking(ours), held: ["2", "3"] })],
@@ -326,6 +328,19 @@ it("offers nothing that the save's steps do not find, on 200 evenings", () => {
     }
   }
   expect(Math.min(offered, full)).toBeGreaterThan(200);
+});
+
+it("offers for a whole day what each of its arrivals is offered by itself", async () => {
+  const pick = seeded(6);
+  for (let evenings = 0; evenings < 50; evenings++) {
+    const [day, party] = [crowded(pick), 1 + pick(6)];
+    for (const changing of [undefined, String(pick(day.bookings.length))]) {
+      const ask = { party, zoneId: null, changing };
+      const alone = day.arrivals.map((arrival) => offerAt(day, ask, arrival));
+      const offered = alone.filter((answer) => typeof answer !== "string");
+      expect(await offerTimes(day, ask), `evening ${evenings}`).toEqual(offered);
+    }
+  }
 });
 
 it("the save searches at least as far as the offer", () => {

@@ -2,7 +2,8 @@ import { setImmediate } from "node:timers/promises";
 import type { BusinessDayClock } from "@waitron/shared";
 import { venueLocalMoment } from "@waitron/venue-service";
 import {
-  arrangeRoom,
+  findsPlace,
+  roomFacts,
   type RoomBooking,
   type RoomLayout,
   type RoomQuestion,
@@ -73,6 +74,7 @@ export function offerAt(
   ask: GuestAsk,
   arrival: Arrival | undefined,
   steps = OFFER_STEPS,
+  facts = roomFacts(day.layouts),
 ): OfferedTime | BookingRefusal {
   const { party, changing } = ask;
   const others = day.bookings.filter(({ id }) => id !== changing);
@@ -99,14 +101,17 @@ export function offerAt(
   const { tables, units } = day.layouts.get(layout)!;
   const places = [...tables.map(({ id, zoneId }) => ({ zoneId, tableIds: [id] })), ...units];
   const finds = (zoneId: string, mayMove: boolean) =>
-    arrangeRoom({
-      layouts: day.layouts,
-      busy: day.busy,
-      bookings: [...others, { ...wanted, zoneIds: [zoneId], mayMove }],
-      walkInTables,
-      wanted: wanted.id,
-      steps,
-    }).found;
+    findsPlace(
+      {
+        layouts: day.layouts,
+        busy: day.busy,
+        bookings: [...others, { ...wanted, zoneIds: [zoneId], mayMove }],
+        walkInTables,
+        wanted: wanted.id,
+        steps,
+      },
+      facts,
+    );
   // The save keeps tables a person chose while they serve, over any number that limits their area.
   const keepsChosen = (zoneId: string) =>
     changed?.chosenBy === "person" &&
@@ -134,9 +139,10 @@ export function offerAt(
 
 /** The day's answers in order; it gives way before each, so that a sale is not kept waiting. */
 async function* answers(day: BookingDay, ask: GuestAsk) {
+  const facts = roomFacts(day.layouts);
   for (const arrival of day.arrivals) {
     await setImmediate();
-    yield { arrival, answer: offerAt(day, ask, arrival) };
+    yield { arrival, answer: offerAt(day, ask, arrival, OFFER_STEPS, facts) };
   }
 }
 
