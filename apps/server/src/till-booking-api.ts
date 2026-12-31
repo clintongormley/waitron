@@ -73,9 +73,10 @@ export function mountTillBookingApi(
     const booking = (await seat?.find(tx, [id]))?.found.find((each) => each.id === id);
     if (seat === undefined || booking === undefined)
       throw new AppError("booking.not_found", { bookingId: id });
-    if (booking.tableId !== null) {
+    const subjects = booking.tables.flatMap(({ id }) => (id === null ? [] : [{ tableId: id }]));
+    if (subjects.length) {
       try {
-        await checkZones(tx, session, [{ tableId: booking.tableId }]);
+        await checkZones(tx, session, subjects);
       } catch (error) {
         if (!(error instanceof AppError && error.code === "service_zone.not_allowed")) throw error;
         throw new AppError("booking.not_found", { bookingId: id });
@@ -149,7 +150,7 @@ export function mountTillBookingApi(
         const { seat, booking } = await found(tx, session, id);
         const [paid] = await seat.withPayments(tx, [booking], core);
         const { bookingDate, bookingTime, partySize, contactName, contactPhone, notes } = booking;
-        const { tableId, tableName, status } = booking;
+        const { tables, status } = booking;
         return {
           booking: {
             id,
@@ -159,8 +160,7 @@ export function mountTillBookingApi(
             contactName,
             contactPhone,
             notes,
-            tableId,
-            tableName,
+            tables,
             status,
             payments: paid!.payments,
           },

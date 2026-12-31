@@ -1,6 +1,7 @@
 import type { BookingRoom } from "@waitron/module";
 import { departments, type Database, type Transaction } from "@waitron/db";
 import { eq } from "drizzle-orm";
+import { bookings, bookingTables } from "../schema/bookings.js";
 import { usualStay } from "../stay.js";
 
 export async function bookingSlot(
@@ -36,4 +37,13 @@ export async function bookingSlot(
     businessDay: arrival.businessDay,
     ...usualStay(arrival.instant),
   };
+}
+
+export type BookingSeed = typeof bookings.$inferInsert & { tableId?: string | null };
+
+export async function seedBooking(tx: Transaction, { tableId, ...values }: BookingSeed) {
+  const [row] = await tx.insert(bookings).values(values).returning({ id: bookings.id });
+  const bookingId = row!.id;
+  if (tableId) await tx.insert(bookingTables).values({ bookingId, tableId, position: 0 });
+  return bookingId;
 }

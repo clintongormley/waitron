@@ -146,7 +146,7 @@ describe("a booking on another page", () => {
   it("keeps a refused Seat when a new table list arrives", async () => {
     const liveData = new LiveData();
     const { view, items, el, request } = await results(
-      [{ ...BO, tableId: "removed" }],
+      [{ ...BO, tables: [{ id: "removed", name: "Terrace 5" }] }],
       {
         "POST /management-api/bookings/bk-bo/seat": () =>
           Promise.reject({ code: "booking.table_required" }),
@@ -339,7 +339,7 @@ describe("opening a booking by its id", () => {
   });
 
   it("leaves out the phone and the table of a booking without them", async () => {
-    const bare = { ...PAST, contactPhone: null, tableName: null, payments: [] };
+    const bare = { ...PAST, contactPhone: null, tables: [], payments: [] };
     const { view, facts, factsOpen } = await results([bare]);
     await view.open("bk-past");
     await expect.poll(factsOpen).toBe(true);

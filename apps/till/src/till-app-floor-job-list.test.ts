@@ -949,6 +949,23 @@ it("keeps a booked table name readable and leaves other choices available on ref
   expect(moveBooking).not.toHaveBeenCalled();
 });
 
+it("shows the moving booking's own free table without its reservation marker", async () => {
+  await phone({
+    getTablesState: vi.fn(async () => [
+      seated({ nextReservation: { time: "13:45", due: true } }),
+      { ...table9, nextReservation: { time: "13:45" } },
+    ]),
+    getMoveBooking: vi.fn(async () => ({
+      booking: { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 },
+      authorizers: [],
+      destinationBookings: [],
+      movingTableIds: [table9.id],
+    })),
+  });
+  await page.getByRole("button", { name: "Move the booking · 4", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "9 Free", exact: true })).toBeVisible();
+});
+
 it("marks a booked table that becomes free while choosing a destination", async () => {
   const source = seated({ nextReservation: { time: "13:45", due: true } });
   const target = { ...table9, label: "T1", shortName: "T1", nextReservation: { time: "14:00" } };

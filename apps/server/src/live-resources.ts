@@ -15,6 +15,8 @@ export function liveResourceTypes(
         ...(source.related ?? []).map((related) => related.type),
       ]),
       ...settingsModules.map(settingsChangeType),
+      // The till and Dashboard deletion dialogs subscribe even with bookings switched off.
+      "bookings",
       "pairing",
       "box_joins",
       "printer_discovery",

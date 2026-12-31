@@ -441,8 +441,7 @@ export interface DashboardCustomerBooking {
   contactName: string;
   contactPhone: string | null;
   notes: string | null;
-  tableId: string | null;
-  tableName: string | null;
+  tables: { id: string | null; name: string }[];
   tabId: string | null;
   status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
   payments: DashboardBookingPayment[];

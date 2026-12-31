@@ -779,21 +779,24 @@ describe("cash reservation without the optional payments module", () => {
 });
 
 it.each([
-  { scenario: "controlled", local: false, blocked: false },
-  { scenario: "emergency", local: true, blocked: false },
-  { scenario: "emergency", local: false, blocked: true },
+  { scenario: "controlled", local: false, state: "failed", blocked: false },
+  { scenario: "emergency", local: true, state: "failed", blocked: false },
+  { scenario: "emergency", local: false, state: "failed", blocked: false },
+  { scenario: "controlled", local: false, state: "completed", blocked: false },
+  { scenario: "emergency", local: true, state: "completed", blocked: false },
+  { scenario: "emergency", local: false, state: "completed", blocked: true },
 ] as const)(
-  "checks failed refunds after $scenario takeover (local $local)",
-  async ({ scenario, local, blocked }) => {
+  "checks $state refunds after $scenario takeover (local $local)",
+  async ({ scenario, local, state, blocked }) => {
     const target = await paid("card");
     const sourceNodeId = await seedNode(store.db);
     await prior(target, {
       nodeId: local ? cfg.nodeId : sourceNodeId,
-      state: "failed",
+      state,
       sentAt: AT,
       sendCount: 1,
-      failedAt: AT,
-      completedAt: null,
+      failedAt: state === "failed" ? AT : null,
+      completedAt: state === "completed" ? AT : null,
     });
     await store.db.insert(handoverActivations).values({
       operationId: randomUUID(),
@@ -870,13 +873,18 @@ describe("a refund the old box recorded before an emergency switch", () => {
     },
   );
 
-  it.each(ways)("is no obstacle when it failed without being sent: %j", async (way) => {
-    const target = await paid("card");
-    const source = await seedNode(store.db);
-    await switchFrom(source, SWITCHED);
-    await prior(target, { nodeId: source, ...DECLINED, ...NEVER_SENT });
-    await expect(reserve(target.saleId, request(target.tenderId, way))).resolves.toMatchObject({
-      refund: { state: "pending", appliedAmount: 200 },
+  describe.each([
+    ["failed without being sent", NEVER_SENT],
+    ["was refused outright, once", { providerStatus: null }],
+  ] as const)("is no obstacle when it %s", (_name, patch) => {
+    it.each(ways)("reserves %j", async (way) => {
+      const target = await paid("card");
+      const source = await seedNode(store.db);
+      await switchFrom(source, SWITCHED);
+      await prior(target, { nodeId: source, ...DECLINED, ...patch });
+      await expect(reserve(target.saleId, request(target.tenderId, way))).resolves.toMatchObject({
+        refund: { state: "pending", appliedAmount: 200 },
+      });
     });
   });
 
@@ -899,7 +907,11 @@ describe("a refund the old box recorded before an emergency switch", () => {
   it.each([
     ["still waits", { state: "pending", failedAt: null, providerStatus: null }],
     ["was completed", MADE],
-    ["ended with no answer", { providerStatus: null }],
+    [
+      "failed locally while the card company still showed it under way",
+      { providerStatus: "pending" },
+    ],
+    ["failed after two sends without confirmation", { providerStatus: null, sendCount: 2 }],
     ["was never sent, yet is listed as returned", { ...NEVER_SENT, providerStatus: "completed" }],
     ["is listed as returned", { providerStatus: "completed" }],
     ["was made, a manager says", { ...DENIED, ...MADE }],
@@ -948,6 +960,7 @@ describe("a refund the old box recorded before an emergency switch", () => {
     ["the card company declined", {}],
     ["a manager says was not made", DENIED],
     ["was never sent", NEVER_SENT],
+    ["was refused outright, once", { providerStatus: null }],
   ])("leaves a cancelled collection order's refund %s to its own rule", async (_by, patch) => {
     const target = await paid("card", {
       collection: true,

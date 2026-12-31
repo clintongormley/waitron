@@ -501,6 +501,7 @@ const ADDED_TABLES = [
   "bill_reopenings",
   "reopening_take_offs",
   "booking_advances",
+  "booking_tables",
   "password_reset_attempts",
   "advance_outcomes",
   "advance_places",
@@ -3910,6 +3911,15 @@ for (const locale of ["en", "es"] as const) {
         ),
       );
       diary.foreignKeys.push({ ...departmentKey(3), on_delete: "NO ACTION" });
+      diary.columns.splice(
+        diary.columns.findIndex((column) => column.name === "table_id"),
+        2,
+        { ...tipColumn("chosen_by", 0), dflt_value: "'person'" },
+        tipColumn("wanted_zone_id", 0, 0),
+      );
+      const wantedZone = diary.foreignKeys.find((key) => key.from === "table_id")!;
+      wantedZone.from = "wanted_zone_id";
+      wantedZone.table = "floor_zones";
       const types: CanonicalMadridSemantics["tables"][string] = {
         columns: [
           tipColumn("id", 1),

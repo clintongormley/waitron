@@ -1,6 +1,6 @@
 import { baseStyles, detailListStyles, detailRow } from "@waitron/ui";
 import { currentLocale, type DashboardModuleContext } from "@waitron/dashboard-kit";
-import { formatAbsoluteDate } from "@waitron/shared";
+import { bookingTableNames, formatAbsoluteDate } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -41,13 +41,14 @@ export class BookingFacts extends LitElement {
   }
 
   #facts(b: Booking): TemplateResult {
+    const table = bookingTableNames(b.tables);
     return html`<dl class="details">
         ${detailRow(t("booking.contact_name"), b.contactName)}
         ${b.contactPhone ? detailRow(t("booking.contact_phone"), b.contactPhone) : nothing}
         ${detailRow(t("booking.date"), formatAbsoluteDate(b.bookingDate, currentLocale()))}
         ${detailRow(t("booking.time"), b.bookingTime.slice(0, 5))}
         ${detailRow(t("booking.party_size"), b.partySize)}
-        ${b.tableName ? detailRow(t("booking.table"), b.tableName) : nothing}
+        ${table ? detailRow(t("booking.table"), table) : nothing}
         ${detailRow(t("booking.status"), bookingStatusName(b.status))}
       </dl>
       ${paymentLines(b, this.invoicePreviewHref)}`;

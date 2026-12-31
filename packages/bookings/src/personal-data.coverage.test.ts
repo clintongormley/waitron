@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { expect, it } from "vitest";
 import { bookingAdvances } from "./schema/booking-advances.js";
-import { bookings } from "./schema/bookings.js";
+import { bookingTables, bookings } from "./schema/bookings.js";
 
 const ACTOR_COLUMN =
   /(^|_)(person_id|person|by|operator_id|actor_id)$|^(credited_to|owner_id|editor_id)$/;
@@ -22,7 +22,11 @@ it("classifies every actor column of the Bookings migration schema", () => {
       .filter((column) => ACTOR_COLUMN.test(column.name))
       .map((column) => `${name}.${column.name}`),
   );
-  expect(actors.sort()).toEqual(["booking_advances.recorded_by", "bookings.created_by"]);
+  expect(actors.sort()).toEqual([
+    "booking_advances.recorded_by",
+    "bookings.chosen_by",
+    "bookings.created_by",
+  ]);
 });
 
 it("classifies every field of bookings", () => {
@@ -34,12 +38,12 @@ it("classifies every field of bookings", () => {
     "contact_name",
     "contact_phone",
     "notes",
-    "table_id",
-    "table_label",
     "department_id",
     "business_day",
     "arrives_at",
     "until_at",
+    "chosen_by",
+    "wanted_zone_id",
     "tab_id",
     "status",
   ];
@@ -52,4 +56,14 @@ it("classifies every field of booking_advances", () => {
   const excluded = ["advance_sale_id", "submission_id", "fingerprint"];
   const columns = getTableConfig(bookingAdvances).columns.map(({ name }) => name);
   expect(columns.sort()).toEqual([...included, ...excluded].sort());
+});
+
+it("keeps table assignments outside the staff download", () => {
+  expect(getTableConfig(bookingTables).columns.map(({ name }) => name)).toEqual([
+    "id",
+    "booking_id",
+    "table_id",
+    "table_label",
+    "position",
+  ]);
 });

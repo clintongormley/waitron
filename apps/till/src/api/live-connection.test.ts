@@ -191,6 +191,7 @@ it("keeps floor and kitchen live on today events without adding them to timed re
 it("subscribes the bill draft to dish line changes without requesting retired resources", () => {
   const { connection, reads } = setup();
   connection.addInterests("billDraft", TILL_LIVE_TYPES.billDraft!);
+  expect(reads.at(-1)!.types).toContain("bookings");
   expect(reads.at(-1)!.types).toContain("working_order_lines");
   expect(reads.at(-1)!.types).not.toContain("working_line_portions");
   expect(reads.at(-1)!.types).not.toContain("order_portions");

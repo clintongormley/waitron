@@ -14,8 +14,7 @@ const MARTA: Booking = {
   contactName: "Marta Ruiz",
   contactPhone: null,
   notes: null,
-  tableId: null,
-  tableName: null,
+  tables: [],
   tabId: null,
   status: "booked",
   payments: [],
@@ -79,11 +78,11 @@ async function onPage(api: Partial<BookingApi>, booking: Partial<Booking> = {}) 
   return { el, root, press };
 }
 
-it.each([
+it.each<[string, keyof BookingApi, Partial<Booking>]>([
   ["No-show", "markNoShow", {}],
-  ["Seat", "seatBooking", { tableId: "t-1" }],
+  ["Seat", "seatBooking", { tables: [{ id: TABLE.id, name: TABLE.label }] }],
   ["Complete", "completeBooking", { status: "seated" }],
-] as const)("tells its page once when a booking changed: %s", async (label, method, booking) => {
+])("tells its page once when a booking changed: %s", async (label, method, booking) => {
   let answer!: () => void;
   const write = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
   const { press } = await onPage({ [method]: write }, booking);

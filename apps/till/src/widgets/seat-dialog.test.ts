@@ -70,6 +70,17 @@ it.each(["ca-ES", "ca-ES-valencia"])("labels the optional party name in %s", asy
   expect(input.getAttribute("aria-label")).toBe("Nom (opcional)");
 });
 
+it("names both tables in one warning for a later party", async () => {
+  const el = await mountDialog();
+  el.warnings = [
+    { guestName: "Jones", time: "20:00", tableLabel: "5", tableLabels: ["Table 5", "Table 6"] },
+  ];
+  await el.updateComplete;
+  expect(el.renderRoot.querySelector("[data-table-warning-band]")?.textContent).toContain(
+    "Table\u00a05 and Table\u00a06",
+  );
+});
+
 it("keeps the saved table name in Spanish warnings", async () => {
   setLocale("es");
   const el = await mountDialog();

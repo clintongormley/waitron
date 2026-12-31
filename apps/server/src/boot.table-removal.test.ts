@@ -1,11 +1,11 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { bookings } from "@waitron/bookings";
+import { bookings, bookingTables } from "@waitron/bookings";
 import { diningTables, floorResetTables, stampDeployment, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons, startManagementSession } from "@waitron/identity";
@@ -88,18 +88,14 @@ for (const [mode, status] of [
           await resetZone(tx, [], zone.id, now, "due");
           let bookingId: string | undefined;
           if (installed) {
-            const [booking] = await tx
-              .insert(bookings)
-              .values({
-                tableId,
-                ...(await bookingSlot(tx, "2099-01-01", "20:00")),
-                partySize: 2,
-                contactName: "Ann",
-                createdBy: venue.personId,
-                status,
-              })
-              .returning({ id: bookings.id });
-            bookingId = booking!.id;
+            bookingId = await seedBooking(tx, {
+              tableId,
+              ...(await bookingSlot(tx, "2099-01-01", "20:00")),
+              partySize: 2,
+              contactName: "Ann",
+              createdBy: venue.personId,
+              status,
+            });
           }
           await saveLayout(tx, [], layout, { revision: 1, tables: [] }, now);
           if (!installed) {
@@ -184,12 +180,13 @@ for (const [mode, status] of [
             expect(
               await suite.db
                 .select({
-                  tableId: bookings.tableId,
-                  tableLabel: bookings.tableLabel,
+                  tableId: bookingTables.tableId,
+                  tableLabel: bookingTables.tableLabel,
                   status: bookings.status,
                   contactName: bookings.contactName,
                 })
                 .from(bookings)
+                .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
                 .where(eq(bookings.id, fixture.bookingId)),
             ).toEqual([
               {

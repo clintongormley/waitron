@@ -11,7 +11,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
-import { t } from "./strings.js";
+import { t, tf } from "./strings.js";
 import { bookingHref } from "./bookings-address.js";
 import "./booking-form.js";
 import "./booking-payment-dialog.js";
@@ -35,6 +35,10 @@ import type {
   BookingPayment,
   DashboardTable,
 } from "./client.js";
+
+function hasAssignedTable(b: Booking): boolean {
+  return b.tables.some((table) => table.id !== null);
+}
 
 export function canComplete(b: Booking): boolean {
   return b.status === "seated" && !b.payments.some((payment) => payment.usedOn?.countsOnOpenBill);
@@ -96,6 +100,7 @@ export class BookingActions {
   /** The department that had no free table when a booking of it was last asked about, else null. It
    * outlives the booking, which can leave the list while the message is up. */
   noTableIn: string | null | undefined = null;
+  #refusedTable?: string;
   @redrawsHost errorKey: string | null = null;
   @redrawsHost private closeNotice: NotSent | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
@@ -127,6 +132,14 @@ export class BookingActions {
 
   /** What the page says of the last action, or null. `seating` while `seatDialog` says it. */
   refusal(seating: boolean): string | null {
+    if (!seating && this.errorKey && this.#refusedTable) {
+      const table = this.#refusedTable;
+      if (this.errorKey === "tab.already_open") return tf("floor.back_group_occupied", { table });
+      if (this.errorKey === "table.needs_clearing")
+        return tf("floor.back_group_needs_clearing", { table });
+      if (this.errorKey === "table.needs_moving") return tf("floor.needs_moving_first", { table });
+      return `${table}: ${codeMessage(this.errorKey)}`;
+    }
     return (
       (!seating && this.errorKey ? codeMessage(this.errorKey) : null) ??
       (this.closeNotice && notSentText(this.closeNotice))
@@ -136,6 +149,7 @@ export class BookingActions {
   /** Takes away what `refusal` says. */
   clearRefusal(): void {
     this.noTableIn = null;
+    this.#refusedTable = undefined;
     this.errorKey = null;
     this.closeNotice = null;
   }
@@ -234,7 +248,7 @@ export class BookingActions {
    * `booking.table_required` is shown at once rather than after a round trip. */
   seat(b: Booking): void {
     this.#startAction();
-    if (b.tableId !== null) {
+    if (hasAssignedTable(b)) {
       void this.#seat(b.id);
       return;
     }
@@ -298,7 +312,13 @@ export class BookingActions {
     } catch (error) {
       // The box's own refusal can carry the same code, and a freed table does not answer it.
       this.noTableIn = null;
-      this.errorKey = codeOf(error);
+      const { code, params } = refusalOf(error);
+      this.errorKey = code;
+      if (params?.tableId !== undefined)
+        this.#refusedTable = this.page
+          .bookings()
+          .find((b) => b.id === id)
+          ?.tables.find((table) => table.id !== null && table.id === params?.tableId)?.name;
       this.#rereadIfBookingChanged(error);
     } finally {
       this.busy = false;
@@ -429,7 +449,7 @@ export class BookingActions {
                 icon="menu-clock-in"
                 data-test=${`seat-${b.id}`}
                 @click=${() => this.seat(b)}
-                >${t("booking.seat")}${b.tableId === null && this.#firstFree(b.departmentId) ? "…" : ""}</wt-button
+                >${t("booking.seat")}${!hasAssignedTable(b) && this.#firstFree(b.departmentId) ? "…" : ""}</wt-button
               >
               <wt-button icon="menu-cash" @click=${() => this.openPayment(b)}
                 >${t("payment.record")}…</wt-button

@@ -1,10 +1,14 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import {
+  bookingSlot,
+  seedBooking,
+  type BookingSeed,
+} from "@waitron/bookings/testing/booking-slot.js";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
-import { bookings } from "@waitron/bookings";
+import { bookings, bookingTables } from "@waitron/bookings";
 import { departments, sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -41,25 +45,24 @@ beforeEach(async () => {
 const table = async (label: string, zoneId: string) =>
   (await inTx(venue, (tx) => createTable(tx, { label, zoneId }))).id;
 
-const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
+const book = (values: Partial<BookingSeed> = {}) =>
   inTx(venue, async (tx) => {
-    const [booking] = await tx
-      .insert(bookings)
-      .values({
-        ...(await bookingSlot(tx, values.bookingDate ?? day, values.bookingTime ?? "21:00:00")),
-        partySize: 4,
-        contactName: "Marta Ruiz",
-        contactPhone: "612 345 678",
-        notes: "Window",
-        tableId: terrace,
-        createdBy: venue.adminId,
-        ...values,
-      })
-      .returning({ id: bookings.id });
-    return booking!.id;
+    return seedBooking(tx, {
+      ...(await bookingSlot(tx, values.bookingDate ?? day, values.bookingTime ?? "21:00:00")),
+      partySize: 4,
+      contactName: "Marta Ruiz",
+      contactPhone: "612 345 678",
+      notes: "Window",
+      tableId: terrace,
+      createdBy: venue.adminId,
+      ...values,
+    });
   });
-const stored = async (id: string) =>
-  (await suite.db.select().from(bookings).where(eq(bookings.id, id)))[0]!;
+const stored = async (id: string) => {
+  const [row] = await suite.db.select().from(bookings).where(eq(bookings.id, id));
+  const held = await suite.db.select().from(bookingTables).where(eq(bookingTables.bookingId, id));
+  return { ...row!, tableId: held[0]?.tableId ?? null };
+};
 
 const deposit = (bookingId: string) =>
   issueBookingPayment(
@@ -120,8 +123,7 @@ it("everybody reads name, phone and note, the payments, and who may approve a ch
       contactName: "Marta Ruiz",
       contactPhone: "612 345 678",
       notes: "Window",
-      tableId: terrace,
-      tableName: "Terrace 3",
+      tables: [{ id: terrace, name: "Terrace 3" }],
       status: "booked",
       payments: [
         expect.objectContaining({
@@ -210,6 +212,13 @@ it("hides another department's booking without a table on every till route", asy
   expect(await stored(id)).toMatchObject({ status: "booked", partySize: 4 });
 });
 
+it("hides a booking when only its second table is outside the profile", async () => {
+  const id = await book({ tableId: await table("Bar 1", venue.counterZone) });
+  await suite.db.insert(bookingTables).values({ bookingId: id, tableId: terrace, position: 1 });
+  await onlyCounter(venue);
+  expect(await read(id)).toEqual(refused(404, "booking.not_found", { bookingId: id }));
+});
+
 it("refuses a table outside the zones, now or chosen", async () => {
   const hidden = await book();
   const free = await book({ tableId: null });
@@ -236,7 +245,7 @@ it.each([
     "a booking moved to a hidden table",
     "booking.not_found",
     (tx: Transaction, id: string) =>
-      tx.update(bookings).set({ tableId: terrace }).where(eq(bookings.id, id)),
+      tx.insert(bookingTables).values({ bookingId: id, tableId: terrace, position: 0 }),
   ],
   [
     "a session that ended",

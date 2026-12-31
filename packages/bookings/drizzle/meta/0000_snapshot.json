@@ -1,9 +1,97 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "6f9b31e3-331c-416b-9369-9dcba726ff1c",
+  "id": "a904de56-1a8d-4de1-be84-8d0659677fb3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
+    "booking_tables": {
+      "name": "booking_tables",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "table_id": {
+          "name": "table_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "table_label": {
+          "name": "table_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "booking_tables_table_idx": {
+          "name": "booking_tables_table_idx",
+          "columns": [
+            "table_id"
+          ],
+          "isUnique": false
+        },
+        "booking_tables_booking_table_key": {
+          "name": "booking_tables_booking_table_key",
+          "columns": [
+            "booking_id",
+            "table_id"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "booking_tables_booking_fk": {
+          "name": "booking_tables_booking_fk",
+          "tableFrom": "booking_tables",
+          "tableTo": "bookings",
+          "columnsFrom": [
+            "booking_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "booking_tables_table_fk": {
+          "name": "booking_tables_table_fk",
+          "tableFrom": "booking_tables",
+          "tableTo": "dining_tables",
+          "columnsFrom": [
+            "table_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "bookings": {
       "name": "bookings",
       "columns": {
@@ -84,15 +172,16 @@
           "notNull": false,
           "autoincrement": false
         },
-        "table_id": {
-          "name": "table_id",
+        "chosen_by": {
+          "name": "chosen_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'person'"
         },
-        "table_label": {
-          "name": "table_label",
+        "wanted_zone_id": {
+          "name": "wanted_zone_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -138,10 +227,9 @@
           ],
           "isUnique": false
         },
-        "bookings_table_status_date_time_idx": {
-          "name": "bookings_table_status_date_time_idx",
+        "bookings_status_date_time_idx": {
+          "name": "bookings_status_date_time_idx",
           "columns": [
-            "table_id",
             "status",
             "booking_date",
             "booking_time"
@@ -176,12 +264,12 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "bookings_table_fk": {
-          "name": "bookings_table_fk",
+        "bookings_wanted_zone_fk": {
+          "name": "bookings_wanted_zone_fk",
           "tableFrom": "bookings",
-          "tableTo": "dining_tables",
+          "tableTo": "floor_zones",
           "columnsFrom": [
-            "table_id"
+            "wanted_zone_id"
           ],
           "columnsTo": [
             "id"
@@ -206,6 +294,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "bookings_chosen_by_ck": {
+          "name": "bookings_chosen_by_ck",
+          "value": "\"bookings\".\"chosen_by\" in ('person', 'waitron')"
+        },
         "bookings_party_size_ck": {
           "name": "bookings_party_size_ck",
           "value": "\"bookings\".\"party_size\" > 0"

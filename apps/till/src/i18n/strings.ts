@@ -1,3 +1,4 @@
+import { seatingWords } from "@waitron/ui/src/i18n/seating-strings.js";
 import { onlineLabel } from "@waitron/shared";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { basqueOrderEntry } from "./strings/order-eu.js";
@@ -1728,9 +1729,8 @@ export const en = {
   "floor.back_group_saved_missing": "{table} has no saved place.",
   "floor.back_group_check_plan": "{table} has no place to return to.",
   "floor.back_group_needs_moving": "{table} needs moving.",
-  "floor.back_group_needs_clearing": "{table} needs clearing.",
+  ...seatingWords.en,
   "floor.back_group_delivery_pending": "Food is on its way to {table}.",
-  "floor.back_group_occupied": "Guests are still at {table}.",
   "floor.zone_menu": "Today's plan",
   "floor.zone_menu_heading": "Today's plan · {zone}",
   "floor.add_spare": "Add a spare table",
@@ -1772,7 +1772,6 @@ export const en = {
   "floor.move_title": "{table} needs moving",
   "floor.move_body":
     "Mark it moved once it stands, is put away or is taken apart as the new layout has it.",
-  "floor.needs_moving_first": "{table} needs moving.",
   "floor.booked_at": "{table} has a booking at {time}.",
   "floor.booked_first": "{table} has a booking.",
   "floor.open_delivery_first": "{table} still has an open order.",
@@ -4948,9 +4947,8 @@ export const es: Record<StringKey, string> = {
   "floor.back_group_saved_missing": "{table} no tiene sitio guardado.",
   "floor.back_group_check_plan": "{table} no tiene un sitio al que volver.",
   "floor.back_group_needs_moving": "{table} está por mover.",
-  "floor.back_group_needs_clearing": "{table} está por recoger.",
+  ...seatingWords.es,
   "floor.back_group_delivery_pending": "{table} tiene comida en camino.",
-  "floor.back_group_occupied": "{table} todavía tiene clientes.",
   "floor.zone_menu": "Plano de hoy",
   "floor.zone_menu_heading": "Plano de hoy · {zone}",
   "floor.add_spare": "Añadir mesa de reserva",
@@ -4991,7 +4989,6 @@ export const es: Record<StringKey, string> = {
   "floor.move_title": "{table} está por mover",
   "floor.move_body":
     "Márcala como movida cuando esté colocada, guardada o separada como indica el plano nuevo.",
-  "floor.needs_moving_first": "{table} está por mover.",
   "floor.booked_at": "{table} tiene una reserva a las {time}.",
   "floor.booked_first": "{table} tiene una reserva.",
   "floor.open_delivery_first": "{table} todavía tiene un pedido abierto.",

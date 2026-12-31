@@ -382,8 +382,8 @@ The warning shows up to 20 entries and counts the rest when their IDs fit. It do
 who kept a tip or when. The tip total can be wrong if the bill history is missing.
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
-even if it failed. There are four exceptions.
-The first three (A2668, A2683) do not cover a cancelled collection order, and count whichever box recorded the answer,
+even if it failed. There are five exceptions.
+The first four exclude cancelled collection orders. The first three (A2668, A2683) count whichever box recorded the answer,
 before or after the last copy. First, the refund was sent and the card company's own record says it failed. Second,
 a manager recorded that the refund was not made, whether or not the copy shows it as sent. Third, the refund failed with
 no send recorded, unless the old box had recorded that the card company listed the whole payment as returned. The new box does not check for that when it asks about the refund.
@@ -402,7 +402,15 @@ filed where €25.00 is right, with the alert that the invoice was corrected twi
 copy shows as sent.
 Recording a manager's word does not ask the card company, with or without a switch: a mistaken "not made" lets the
 money go back twice, and a mistaken "made" stops it going back.
-The fourth exception is a declined SumUp refund at collection cancellation. Staff can try the card again on a recorded sale once every emergency source box with
+Fourth (A2690), the last copy shows the card company refused the only attempt outright, with no record of a full return.
+Staff can give the money back in cash, by card or outside Waitron without a manager recording “not made”.
+A refusal on a retry does not settle an unanswered first attempt.
+If the old box gave €5 back after its last copy, in cash, by card or outside Waitron, staff can pay the same €5
+again in cash or by card before the old records return. In the A2690 review, the guest paid €35 and got €10 back.
+When both boxes closed the bill, two −€5 corrections left €25 filed and Waitron raised `bill.corrected_twice`.
+When the old box had not closed the bill, €30 was filed and Waitron gave no double-payment alert.
+
+The fifth exception is a declined SumUp refund at collection cancellation. Staff can try the card again on a recorded sale once every emergency source box with
 a refund on that payment has returned its records, unless a payment difference or a full return
 blocks it. If the refund failed here but completed there,
 the accountant can compare the two outcomes in Payment differences when the invoice records match. The excess alert does not cover that difference.

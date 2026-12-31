@@ -1963,9 +1963,10 @@ async function bootServer(
   clockSetting = () => correction.unwrittenStep() === "setting";
   // A set with the host holds from its step on (`clockCorrection`'s `steps`).
   const clockHoldsBegun = () => startClock.waitsBegun() + correction.steps();
-  const tableRemovals = enabledTableRemovals(
-    ALL_MODULES.filter((module) => (appliedModuleVersions[migrationSetOf(module)] ?? 0) > 0),
+  const installedModules = ALL_MODULES.filter(
+    (module) => (appliedModuleVersions[migrationSetOf(module)] ?? 0) > 0,
   );
+  const tableRemovals = enabledTableRemovals(installedModules);
   const workforceEnabled =
     !fencedOrMirror && enabledAtStart.some((module) => module.name === "workforce");
   const timeRecordExporter = selectTimeRecordExport(enabledAtStart);
@@ -2478,6 +2479,7 @@ async function bootServer(
     {
       db,
       fiscal: enabledFiscal,
+      customerBookings: enabledCustomerBookings(installedModules),
       taxIdChange,
       venueLocale,
       contentLanguageRules,

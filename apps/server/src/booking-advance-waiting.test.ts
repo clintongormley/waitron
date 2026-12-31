@@ -5,7 +5,11 @@ import { listAdjustmentReasons } from "@waitron/adjustments";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { layoutA4Invoice } from "./invoice-layout.js";
-import { bookings, BOOKINGS_CUSTOMERS } from "@waitron/bookings";
+import {
+  bookingPaymentWaitsAtParty,
+  readWaitingBookingPayments,
+} from "./booking-advance-waiting.js";
+import { bookings, BOOKINGS_CUSTOMERS, BOOKINGS_PAYMENTS } from "@waitron/bookings";
 import { saleLines, sales, tenders, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -452,6 +456,40 @@ describe("Booking payments waiting on the bill balance", () => {
       { method: "booking_advance", ticket: { kind: "full" } },
     ]);
     expect((await balanceOf(tillBill)).payments).toMatchObject([{ ticket: { kind: "ticket" } }]);
+  });
+
+  it("matches the second table of a booking in Pay and on the party's bills", async () => {
+    const { billId, advanceSaleId, tableId } = await bookedParty(at, "Set dinner");
+    await inTx(venue(), async (tx) => {
+      const [bill] = await tx
+        .select({ partyId: workingOrders.partyId })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, billId));
+      const seats = [
+        {
+          ...BOOKINGS_PAYMENTS,
+          async waiting() {
+            return [
+              {
+                saleId: advanceSaleId,
+                tables: [
+                  { id: null, name: "Old table" },
+                  { id: tableId, name: "Window" },
+                ],
+                contactName: "Acme SL",
+                partySize: 40,
+                bookingDate: venueToday(),
+              },
+            ];
+          },
+        },
+      ];
+      const partyId = bill!.partyId!;
+      expect(await readWaitingBookingPayments(tx, seats, partyId, new Date())).toMatchObject([
+        { saleId: advanceSaleId, atThisTable: true },
+      ]);
+      expect(await bookingPaymentWaitsAtParty(tx, seats, partyId, new Date())).toBe(true);
+    });
   });
 
   it("the party's bills say a booking payment waits at its table, until it is taken off; another party's do not", async () => {

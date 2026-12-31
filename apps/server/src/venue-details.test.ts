@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { seedFinishedDrawer } from "./testing/drawer-history-fixture.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -34,7 +34,7 @@ import {
   kitchenStations,
   diningTables,
 } from "@waitron/db";
-import { BOOKINGS_FLOOR_ANNOTATIONS, bookings } from "@waitron/bookings";
+import { BOOKINGS_FLOOR_ANNOTATIONS } from "@waitron/bookings";
 import {
   saveMenuPeriod,
   replaceMenuWeek,
@@ -1082,27 +1082,26 @@ describe("venue detail consumer reads", () => {
       .set({ onFloor: true })
       .where(eq(diningTables.id, table!.id));
     const creator = await seedPerson(suite.db);
-    await suite.db.insert(bookings).values([
-      {
-        tableId: table!.id,
-        ...(await bookingSlot(suite.db, "2026-10-03", "01:00:00")),
-        partySize: 2,
-        contactName: "Saturday guest",
-        createdBy: creator,
-      },
-      {
-        tableId: table!.id,
-        ...(await bookingSlot(suite.db, "2026-10-02", "23:45:00")),
-        partySize: 2,
-        contactName: "Friday guest",
-        createdBy: creator,
-      },
-    ]);
+    await seedBooking(suite.db, {
+      tableId: table!.id,
+      ...(await bookingSlot(suite.db, "2026-10-03", "01:00:00")),
+      partySize: 2,
+      contactName: "Saturday guest",
+      createdBy: creator,
+    });
+    await seedBooking(suite.db, {
+      tableId: table!.id,
+      ...(await bookingSlot(suite.db, "2026-10-02", "23:45:00")),
+      partySize: 2,
+      contactName: "Friday guest",
+      createdBy: creator,
+    });
     const retained = () => ({
       overrides: suite.db.all(
         sql`select id, closed_on_day, closed_sends_to_station_id from kitchen_stations where closed_on_day is not null order by id`,
       ),
       bookings: suite.db.all(sql`select * from bookings order by id`),
+      tables: suite.db.all(sql`select * from booking_tables order by id`),
     });
     const before = retained();
     const readCurrent = () =>

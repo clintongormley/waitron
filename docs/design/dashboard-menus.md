@@ -155,6 +155,11 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     Table offers only that department's tables, and changing the department sets Table back to No
     table. With one department it is not drawn. When a zone moves to another department, its coming
     bookings with a table there take the new department, also a guest up to 30 minutes late.
+  - **Seat's list of tables (built):** the list has only the tables of the booking's department. A
+    table with a party says "In use" («Ocupada») in small grey text under its name. It is greyed and
+    cannot be chosen, and the list starts on the first free table. With none of them free, no list
+    opens and the page says "There is no table to seat this booking." On a wide screen the Table box
+    is as wide as the Date box; on a phone it fills the window.
 - **Online booking settings (not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
   `01-settings-*`, `01-settings-season-*`, `02-settings-open-*`, `02-dates-daily-1280` and
   `02-dates-weekly-1280` (the department's Online booking tab); `03-profile-quiet-*`,

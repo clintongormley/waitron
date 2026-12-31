@@ -4,7 +4,7 @@ import type { TableRemoval } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
 import { floorGraceStart } from "./floor.js";
-import { bookings } from "./schema/bookings.js";
+import { bookings, bookingTables } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
 export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
@@ -20,23 +20,35 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
     await tx
       .update(bookings)
       .set({ departmentId })
-      .where(and(coming, inArray(bookings.tableId, tables)));
+      .where(
+        and(
+          coming,
+          inArray(
+            bookings.id,
+            tx
+              .select({ id: bookingTables.bookingId })
+              .from(bookingTables)
+              .where(inArray(bookingTables.tableId, tables)),
+          ),
+        ),
+      );
   },
   async bookingsOnTables(tx, tableIds, fromDate, throughDate, includeSeated) {
     if (tableIds.length === 0) return [];
     const rows = await tx
       .select({
         id: bookings.id,
-        tableId: bookings.tableId,
+        tableId: bookingTables.tableId,
         guestName: bookings.contactName,
         partySize: bookings.partySize,
         date: bookings.bookingDate,
         time: bookings.bookingTime,
       })
       .from(bookings)
+      .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
       .where(
         and(
-          inArray(bookings.tableId, [...tableIds]),
+          inArray(bookingTables.tableId, [...tableIds]),
           includeSeated
             ? inArray(bookings.status, ["booked", "seated"])
             : eq(bookings.status, "booked"),
@@ -44,7 +56,12 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
           lte(bookings.bookingDate, throughDate),
         ),
       )
-      .orderBy(asc(bookings.bookingDate), asc(bookings.bookingTime), asc(bookings.id));
+      .orderBy(
+        asc(bookings.bookingDate),
+        asc(bookings.bookingTime),
+        asc(bookings.id),
+        asc(bookingTables.position),
+      );
     return rows.map((row) => ({ ...row, tableId: row.tableId!, time: row.time.slice(0, 5) }));
   },
   async deleteRefusals(tx, tableIds) {
@@ -52,15 +69,16 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
     const rows = await tx
       .select({
         id: bookings.id,
-        tableId: bookings.tableId,
+        tableId: bookingTables.tableId,
         contactName: bookings.contactName,
         date: bookings.bookingDate,
         time: bookings.bookingTime,
       })
       .from(bookings)
+      .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
       .where(
         and(
-          inArray(bookings.tableId, [...tableIds]),
+          inArray(bookingTables.tableId, [...tableIds]),
           inArray(bookings.status, ["booked", "seated"]),
         ),
       )
@@ -77,18 +95,19 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
     const { date: venueToday } = await venueWallClockAt(tx, now);
     const booked = await tx
       .select({
-        tableId: bookings.tableId,
+        tableId: bookingTables.tableId,
         earliest: sql<string>`min(${bookings.bookingDate} || ' ' || ${bookings.bookingTime})`,
       })
       .from(bookings)
+      .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
       .where(
         and(
-          inArray(bookings.tableId, [...tableIds]),
+          inArray(bookingTables.tableId, [...tableIds]),
           eq(bookings.status, "booked"),
           or(gte(bookings.bookingDate, venueToday), gte(bookings.arrivesAt, floorGraceStart(now))),
         ),
       )
-      .groupBy(bookings.tableId);
+      .groupBy(bookingTables.tableId);
     for (const row of booked) {
       const tableId = row.tableId!;
       const [date, time] = row.earliest.split(" ");
@@ -102,8 +121,8 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
 
   async release(tx, tableId, label) {
     await tx
-      .update(bookings)
+      .update(bookingTables)
       .set({ tableLabel: label, tableId: null })
-      .where(eq(bookings.tableId, tableId));
+      .where(eq(bookingTables.tableId, tableId));
   },
 };

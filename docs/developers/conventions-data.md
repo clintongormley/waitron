@@ -2772,6 +2772,8 @@ handle. The only trigger whose SQL names `dining_tables` is `parties_clear_table
 all `NO ACTION`. Merge membership alone no longer blocks a direct table deletion;
 `removeLiveTables` leaves the merge before deleting its live row.
 
+**2026-12-31:** A2630 part 5b moves the booking key to `booking_tables.table_id`. The table removal inventory still checks `NO ACTION`.
+
 > Added 2026-10-13 by A503 part 3: two more incoming keys, `floor_today_split_parts.joined_table_id`
 > and `.part_table_id`, both `no action`.
 

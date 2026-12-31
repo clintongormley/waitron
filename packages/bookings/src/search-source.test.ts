@@ -12,10 +12,11 @@ const columnsOf = (table: string) =>
     .map(({ name }) => name);
 
 it("its columns exist", () => {
-  const { table, words, phones, order, place, department, deposits } = BOOKINGS_SEARCH_SOURCE;
+  const { table, words, phones, order, places, department, deposits } = BOOKINGS_SEARCH_SOURCE;
   expect(columnsOf(table)).toEqual(
-    expect.arrayContaining(["id", ...words, ...phones, order, place, department]),
+    expect.arrayContaining(["id", ...words, ...phones, order, department]),
   );
+  expect(columnsOf(places.table)).toEqual(expect.arrayContaining([places.row, places.place]));
   expect(columnsOf(deposits.table)).toEqual(expect.arrayContaining([deposits.row, deposits.sale]));
 });
 

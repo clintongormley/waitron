@@ -104,13 +104,23 @@ export function mountFloorBookingMoveApi(
         const sourceIds = await sourceGroup(tx, sourceId, takeOff);
         if (targetId !== undefined) {
           await checkDestination(tx, sourceIds, targetId);
-          await relocation.checkDestination(tx, now, targetId, time);
+          await relocation.checkDestination(tx, now, targetId, time, booking.id);
         }
         const authorizers = await listActivePersonsWithPermission(tx, "booking.manage");
         if (targetId !== undefined) return { booking, authorizers };
         const choices = await freeDestinations(tx, current.device.deviceProfileId, sourceIds);
-        const destinationBookings = await relocation.destinationBookings(tx, now, choices);
-        return { booking, authorizers, destinationBookings };
+        const { destinationBookings, movingTableIds } = await relocation.destinationBookings(
+          tx,
+          now,
+          choices,
+          booking.id,
+        );
+        return {
+          booking,
+          authorizers,
+          destinationBookings,
+          ...(movingTableIds.length ? { movingTableIds } : {}),
+        };
       });
       return c.json(details);
     });

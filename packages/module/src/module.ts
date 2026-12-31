@@ -98,10 +98,15 @@ export type ActivityActor = {
  * Boot implements it with the venue's config bound in, so a verb never takes the config.
  */
 export interface CoreServices {
-  /** Seats a party at a free table: opens its party record, its first table and its tab. */
+  /** The first table opens the bill and the others join its party. */
   seatTable(
     tx: Transaction,
-    req: { tableId: string; guestCount: number | null; operatorId: string; name?: string | null },
+    req: {
+      tableIds: readonly string[];
+      guestCount: number | null;
+      operatorId: string;
+      name?: string | null;
+    },
   ): Promise<{ tabId: string; partyId: string }>;
   bookingRoom: import("./booking-room.js").BookingRoom;
   moveZoneBookings?(tx: Transaction, zoneId: string, departmentId: string): Promise<void>;

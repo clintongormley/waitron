@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
@@ -39,7 +39,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { addProductToMenu, createMenu, createProduct } from "@waitron/menu";
 import { ADJUSTMENT_ACTIONS } from "@waitron/adjustments";
-import { bookings } from "@waitron/bookings";
+import { bookingTables } from "@waitron/bookings";
 import { hashPin } from "@waitron/identity";
 import { CAPABILITY_FLAGS } from "@waitron/layouts";
 import { SimulatorPaymentProvider } from "@waitron/payments";
@@ -2023,34 +2023,31 @@ describe("a Restaurant profile on another department's zone", () => {
 
   it("refuses to read, change or cancel a booking at a table outside the profile's zones", async () => {
     const [near, far] = await inTx(v, async (tx) =>
-      tx
-        .insert(bookings)
-        .values(
-          await Promise.all(
-            [f.restFreeTable, f.deliTable].map(async (tableId) => ({
-              ...(await bookingSlot(tx, "2027-01-08", "21:00:00")),
-              partySize: 4,
-              contactName: "Marta Ruiz",
-              tableId,
-              createdBy: OPERATOR,
-            })),
-          ),
-        )
-        .returning({ id: bookings.id }),
+      Promise.all(
+        [f.restFreeTable, f.deliTable].map(async (tableId) =>
+          seedBooking(tx, {
+            ...(await bookingSlot(tx, "2027-01-08", "21:00:00")),
+            partySize: 4,
+            contactName: "Marta Ruiz",
+            tableId,
+            createdBy: OPERATOR,
+          }),
+        ),
+      ),
     );
     for (const [method, path, body] of [
-      ["GET", `/api/bookings/${far!.id}`],
-      ["PATCH", `/api/bookings/${far!.id}`, { partySize: 6 }],
-      ["POST", `/api/bookings/${far!.id}/cancel`, {}],
+      ["GET", `/api/bookings/${far!}`],
+      ["PATCH", `/api/bookings/${far!}`, { partySize: 6 }],
+      ["POST", `/api/bookings/${far!}/cancel`, {}],
     ] as const)
       expect(await send(restaurant, method, path, body)).toEqual({
         status: 404,
-        body: { error: { code: "booking.not_found", params: { bookingId: far!.id } } },
+        body: { error: { code: "booking.not_found", params: { bookingId: far! } } },
       });
     expect(
-      await send(restaurant, "PATCH", `/api/bookings/${near!.id}`, { tableId: f.deliTable }),
+      await send(restaurant, "PATCH", `/api/bookings/${near!}`, { tableId: f.deliTable }),
     ).toEqual(notAllowed(f.deliTables));
-    expect((await send(deli, "GET", `/api/bookings/${far!.id}`)).status).toBe(200);
+    expect((await send(deli, "GET", `/api/bookings/${far!}`)).status).toBe(200);
   });
 
   it.each(ROUTES)("refuses %s", async (_name, method, path, body, zone) => {
@@ -2409,17 +2406,13 @@ describe("a Restaurant profile in its own zones", () => {
       const old = await createTable(tx, { label: "Garden 1", zoneId });
       const { setId } = await defaultLayout(tx, zoneId);
       await tx.insert(floorPlans).values({ zoneId, setId, savedAt: new Date().toISOString() });
-      return tx
-        .insert(bookings)
-        .values({
-          ...(await bookingSlot(tx, "2025-01-08", "21:00:00")),
-          partySize: 2,
-          contactName: "Alex",
-          tableId: old.id,
-          createdBy: OPERATOR,
-        })
-        .returning({ id: bookings.id })
-        .get();
+      return seedBooking(tx, {
+        ...(await bookingSlot(tx, "2025-01-08", "21:00:00")),
+        partySize: 2,
+        contactName: "Alex",
+        tableId: old.id,
+        createdBy: OPERATOR,
+      });
     });
     expect(
       await send(restaurant, "POST", `/api/tables/${tableId}/guest-job/answer`, {
@@ -2435,7 +2428,7 @@ describe("a Restaurant profile in its own zones", () => {
         .get(),
     ).toMatchObject({ pending: null, reason: "visit.ended", sentAt: null });
     expect(
-      await suite.db.select().from(bookings).where(eq(bookings.id, past.id)).get(),
+      await suite.db.select().from(bookingTables).where(eq(bookingTables.bookingId, past)).get(),
     ).toMatchObject({ tableId: null, tableLabel: "Garden 1" });
   });
 

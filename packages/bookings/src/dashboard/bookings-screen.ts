@@ -43,7 +43,7 @@ import {
   phoneRowLayoutStyles,
 } from "@waitron/ui/src/phone-row-layout.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
-import { isCalendarDate } from "@waitron/shared";
+import { bookingTableNames, isCalendarDate } from "@waitron/shared";
 import { t, bookingStatusName, guestsText } from "./strings.js";
 import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
@@ -381,7 +381,7 @@ export class BookingsScreen extends LitElement {
       title: b.contactName,
       end: bookingStatusName(b.status),
       detail: html`${phoneRowJoined(
-        [b.bookingTime.slice(0, 5), guestsText(b), b.tableName ?? ""],
+        [b.bookingTime.slice(0, 5), guestsText(b), bookingTableNames(b.tables) ?? ""],
         " · ",
       )}${paymentLines(b, this.invoicePreviewHref)}`,
     });
@@ -400,7 +400,7 @@ export class BookingsScreen extends LitElement {
   }
 
   #renderRow(b: Booking): TemplateResult {
-    const table = b.tableName ?? "";
+    const table = bookingTableNames(b.tables) ?? "";
     return html`<wt-card data-test="row">
       <div class="row">
         <div class="details">

@@ -1,6 +1,6 @@
 import { endMeal } from "./meal-end.js";
 import { bookingRoom } from "./booking-room.js";
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import { readBillBalance } from "./bill-balance.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
@@ -1276,7 +1276,7 @@ it("checks a booking on a hand-joined table again before quoting and sending", a
   onTestFinished(() => view.close());
   const order = view.ordering!;
   expect(await order.tableOrder!(pass, start)).toMatchObject({ total: "22.00" });
-  await db.insert(bookings).values({
+  await seedBooking(db, {
     tableId: other.id,
     ...(await bookingSlot(db, "2026-12-23", "13:25", bookingRoom)),
     partySize: 2,
@@ -2794,20 +2794,16 @@ async function addBookingCredit(
   contactName: string,
 ) {
   const day = "2026-12-23";
-  const booking = await db
-    .insert(bookings)
-    .values({
-      tableId,
-      ...(await bookingSlot(db, day, "13:00", bookingRoom)),
-      partySize: 2,
-      contactName,
-      createdBy: ALEX,
-    })
-    .returning()
-    .get();
+  const bookingId = await seedBooking(db, {
+    tableId,
+    ...(await bookingSlot(db, day, "13:00", bookingRoom)),
+    partySize: 2,
+    contactName,
+    createdBy: ALEX,
+  });
   const advanceSaleId = await issueBookingPayment(
     { venue: { ...paymentDeps, adminId: ALEX } },
-    { bookingId: booking.id, tableId, day },
+    { bookingId, tableId, day },
     { invoice: "ticket", amount: centsToDecimal(cents) },
   );
   const payment = await db
@@ -2832,7 +2828,7 @@ async function addBookingCredit(
   await db
     .update(bookings)
     .set({ status: "seated", tabId: billId })
-    .where(eq(bookings.id, booking.id));
+    .where(eq(bookings.id, bookingId));
   return payment;
 }
 

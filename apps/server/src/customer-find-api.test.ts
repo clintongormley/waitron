@@ -1,10 +1,19 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import {
+  bookingSlot,
+  seedBooking,
+  type BookingSeed,
+} from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { BOOKINGS_CUSTOMERS, BOOKINGS_FLOOR_ANNOTATIONS, bookings } from "@waitron/bookings";
+import {
+  BOOKINGS_CUSTOMERS,
+  BOOKINGS_FLOOR_ANNOTATIONS,
+  bookings,
+  bookingTables,
+} from "@waitron/bookings";
 import { payments } from "@waitron/payments";
 import { taxpayer, workingOrders } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
@@ -81,24 +90,20 @@ async function finder() {
 }
 const idsOf = ({ rows }: FoundPage) => rows.map(({ id }) => id);
 
-const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
+const book = (values: Partial<BookingSeed> = {}) =>
   inTx(venue, async (tx) => {
-    const [booking] = await tx
-      .insert(bookings)
-      .values({
-        ...(await bookingSlot(
-          tx,
-          values.bookingDate ?? addDay(venueToday(), 1),
-          values.bookingTime ?? "21:00:00",
-        )),
-        partySize: 4,
-        contactName: "Marcy Reed",
-        contactPhone: PHONE,
-        createdBy: venue.adminId,
-        ...values,
-      })
-      .returning({ id: bookings.id });
-    return booking!.id;
+    return seedBooking(tx, {
+      ...(await bookingSlot(
+        tx,
+        values.bookingDate ?? addDay(venueToday(), 1),
+        values.bookingTime ?? "21:00:00",
+      )),
+      partySize: 4,
+      contactName: "Marcy Reed",
+      contactPhone: PHONE,
+      createdBy: venue.adminId,
+      ...values,
+    });
   });
 
 /** A finished order of long ago, or as `values` say. */
@@ -113,7 +118,7 @@ const oldOrder = (values: Partial<typeof workingOrders.$inferInsert> = {}) =>
 async function seatedOn(bookingId: string) {
   const party = await seatedWith(venue, TORTE);
   await inTx(venue, async (tx) => {
-    await tx.update(bookings).set({ tableId: party.tableId }).where(eq(bookings.id, bookingId));
+    await tx.insert(bookingTables).values({ bookingId, tableId: party.tableId, position: 0 });
     await BOOKINGS_FLOOR_ANNOTATIONS.seating!.open(
       tx,
       new Date(),

@@ -7,7 +7,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openBackupQuery } from "@waitron/store";
 import { validateBackupVerificationContribution } from "@waitron/module";
 import { BOOKINGS_MIGRATIONS } from "./migrations.js";
-import { bookings } from "./schema/bookings.js";
+import { bookingTables, bookings } from "./schema/bookings.js";
 import * as api from "./index.js";
 
 const original = useVenueDb({ migrations: [CORE_MIGRATIONS, BOOKINGS_MIGRATIONS] });
@@ -31,11 +31,13 @@ beforeEach(async () => {
       contactName: "Recorded guest",
       contactPhone: "0123456789",
       notes: "Archived note",
-      tableLabel: "Retired table",
       status: "cancelled",
       createdBy: "recorded-person",
       createdAt: "2026-10-20T07:59:00.000Z",
     });
+    await suite.db
+      .insert(bookingTables)
+      .values({ id: "seat", bookingId: "record", position: 0, tableLabel: "Retired table" });
   }
 });
 async function run(
@@ -85,7 +87,7 @@ it("declares exactly its real table and no private inputs or restore effects", (
   const owner = validateBackupVerificationContribution(api.BOOKINGS_BACKUP_VERIFICATION);
   expect(owner.data).toEqual({
     kind: "custom",
-    tables: ["bookings", "booking_advances"],
+    tables: ["bookings", "booking_tables", "booking_advances"],
     immutableTables: ["booking_advances"],
     checks: ["data"],
   });
@@ -103,16 +105,22 @@ it.each([
   "update bookings set contact_name = 'Changed guest'",
   "update bookings set contact_phone = null",
   "update bookings set notes = null",
-  "update bookings set table_label = null",
+  "update booking_tables set table_label = null",
   "update bookings set booking_date = '2026-10-26'",
   "update bookings set booking_time = '20:00:00'",
   "update bookings set status = 'booked'",
   "update bookings set created_by = 'different-person'",
   "update bookings set created_at = '2026-10-20T08:00:00.000Z'",
-  "update bookings set id = 'replacement'",
+  "update booking_tables set id = 'replacement'",
 ])("detects a retained value replaced: %s", async (change) => {
   expect(await run()).toEqual(passed);
   restored.db.run(sql.raw(change));
+  expect(await run()).toEqual(invalid);
+});
+it("detects a replacement booking id without assignments", async () => {
+  for (const suite of [original, restored]) suite.db.run(sql`delete from booking_tables`);
+  expect(await run()).toEqual(passed);
+  restored.db.run(sql`update bookings set id = 'replacement'`);
   expect(await run()).toEqual(invalid);
 });
 it("detects a deleted captured row", async () => {

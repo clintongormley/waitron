@@ -104,14 +104,13 @@ export const upcomingBooking = (patch: Partial<UpcomingBooking> = {}): UpcomingB
   bookingTime: "21:00:00",
   partySize: 4,
   contactName: "Marta Ruiz",
-  tableName: "Terrace 3",
+  tables: [{ id: "table-3", name: "Terrace 3" }],
   ...patch,
 });
 export const foundBooking = (patch: Partial<FoundBooking> = {}): FoundBooking => ({
   ...upcomingBooking(),
   contactPhone: "655 010 203",
   notes: "Birthday",
-  tableId: "table-3",
   status: "booked",
   payments: [],
   ...patch,

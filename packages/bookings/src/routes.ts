@@ -416,7 +416,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const ways = await gated(sessionId, async (tx) => {
           const booking = await getBooking(tx, id);
           if (booking === undefined) throw new AppError("booking.not_found", { bookingId: id });
-          return core.bookingAdvances.readBookingPaymentDelivery(tx, booking.tableId);
+          return core.bookingAdvances.readBookingPaymentDelivery(tx, booking.tables[0]?.id ?? null);
         });
         return c.json(ways);
       }),

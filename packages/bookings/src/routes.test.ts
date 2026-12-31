@@ -543,8 +543,7 @@ describe("Bookings API (routes, gates and request screens)", () => {
       status: "booked",
       contactPhone: null,
       notes: null,
-      tableId: null,
-      tableName: null,
+      tables: [],
     });
   });
 });
@@ -1501,6 +1500,6 @@ it("requires a department for an unassigned booking when two have tables", async
   });
   expect(edit.status).toBe(204);
   expect(await listOn(app, managerCookie, "2026-08-20")).toMatchObject([
-    { id, departmentId: dining.id, tableId: null },
+    { id, departmentId: dining.id, tables: [] },
   ]);
 });

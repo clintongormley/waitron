@@ -183,7 +183,11 @@ function namesInOrder(tables: readonly TableState[]): string {
 }
 
 export function seatGroupName(members: readonly TableState[]) {
-  return tablesTitle(members.map((table) => table.label.replaceAll(" ", "\u00a0")));
+  return seatTableNames(members.map((table) => table.label));
+}
+
+export function seatTableNames(names: readonly string[]) {
+  return tablesTitle(names.map((name) => name.replaceAll(" ", "\u00a0")));
 }
 
 /** The group's own name for today, else its tables as one list. */

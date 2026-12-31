@@ -462,13 +462,18 @@ it.each(["Zone", "Department"] as const)(
     connection.start();
     try {
       await vi.waitFor(() => expect(apply).toHaveBeenLastCalledWith(before));
-      expect(live.interests.some(({ type }) => type === "bookings")).toBe(false);
+      expect(live.interests).toContainEqual({ type: "bookings" });
       expect(live.interests).toContainEqual({ type: "dining_tables" });
       model = blocked;
       stream.dispatchEvent(
         new MessageEvent("change", { data: JSON.stringify([{ type: "dining_tables", id: "t1" }]) }),
       );
       await vi.waitFor(() => expect(apply).toHaveBeenLastCalledWith(blocked));
+      model = before;
+      stream.dispatchEvent(
+        new MessageEvent("change", { data: JSON.stringify([{ type: "bookings", id: "b1" }]) }),
+      );
+      await vi.waitFor(() => expect(apply).toHaveBeenLastCalledWith(before));
       fail = true;
       live.invalidate([{ type: "department_transfer_requests" }]);
       await vi.waitFor(() =>
@@ -482,7 +487,7 @@ it.each(["Zone", "Department"] as const)(
       await vi.waitFor(() => expect(recovered).toHaveBeenCalledOnce());
       expect(apply).toHaveBeenLastCalledWith(before);
       expect(active).not.toHaveBeenCalled();
-      expect(fetchImpl.mock.calls).toHaveLength(4);
+      expect(fetchImpl.mock.calls).toHaveLength(5);
       expect(open).toHaveBeenCalledOnce();
       expect(stream.close).not.toHaveBeenCalled();
     } finally {

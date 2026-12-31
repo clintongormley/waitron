@@ -1,3 +1,4 @@
+import type { CustomerBookings } from "@waitron/module";
 import { eq, sql } from "drizzle-orm";
 import {
   BUSINESS_DAY_SETTINGS,
@@ -185,6 +186,7 @@ export async function writeBusinessDayStart(
   input: unknown,
   at: Date,
   personId: string,
+  customerBookings?: CustomerBookings,
 ): Promise<{ changed: boolean; model: VenueDetailsModel }> {
   const proposal = proposalOf(input);
   const model = await readBusinessDayClockModel(tx, at);
@@ -219,6 +221,7 @@ export async function writeBusinessDayStart(
     expectedRevision: model.revision,
     personId,
   });
+  await customerBookings?.refreshBusinessDays(tx, at);
   return { changed: true, model: await readVenueDetails(tx, at) };
 }
 function sameChanges(left: BusinessDayClock, right: BusinessDayClock): boolean {

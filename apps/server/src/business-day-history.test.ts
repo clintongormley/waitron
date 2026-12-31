@@ -1,3 +1,7 @@
+import { bookings, BOOKINGS_CUSTOMERS, BOOKINGS_FLOOR_ANNOTATIONS } from "@waitron/bookings";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingRoom } from "./booking-room.js";
+import { createTable } from "./testing/live-table.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { seedFinishedDrawer } from "./testing/drawer-history-fixture.js";
 import { randomUUID } from "node:crypto";
@@ -59,6 +63,7 @@ beforeEach(async () => {
     {
       db: suite.db,
       now: () => new Date(),
+      customerBookings: BOOKINGS_CUSTOMERS,
       fiscal: venueFiscalSelection(ALL_MODULES, "ES-common").contribution!,
     },
     () => {},
@@ -113,6 +118,39 @@ async function schedule(cutover: string) {
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ changed: true });
 }
+
+async function reserve(time: string) {
+  return inTx(async (tx) => {
+    const { id: tableId } = await createTable(tx, { label: time, zoneId: venue.zoneId });
+    const id = await seedBooking(tx, {
+      ...(await bookingSlot(tx, "2026-11-04", time, bookingRoom)),
+      tableId,
+      contactName: "Guest",
+      partySize: 2,
+      createdBy: venue.adminId,
+    });
+    return { id, tableId };
+  });
+}
+
+const diary = (day: string) =>
+  suite.db
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(eq(bookings.businessDay, day))
+    .orderBy(bookings.arrivesAt);
+
+it("keeps a 04:00 booking on the floor and moves it to the new diary day", async () => {
+  const early = await reserve("04:00");
+  const later = await reserve("07:00");
+  expect(await diary("2026-11-03")).toEqual([{ id: early.id }]);
+  await schedule("03:00");
+  const floor = await inTx((tx) =>
+    BOOKINGS_FLOOR_ANNOTATIONS.annotate(tx, new Date("2026-11-04T03:00:00Z"), [early.tableId]),
+  );
+  expect(floor.get(early.tableId)).toEqual({ reservedTime: "04:00", reservationDue: true });
+  expect(await diary("2026-11-04")).toEqual([{ id: early.id }, { id: later.id }]);
+});
 
 async function frozen() {
   return inTx(async (tx) => {
@@ -353,6 +391,7 @@ describe("dated business-day reporting through real storage", () => {
 
 describe("recorded facts refuse retrospective boundary changes", () => {
   it("refuses future issuance without rewriting any sale, filing, number or close", async () => {
+    const early = await reserve("04:00");
     await billlessSale({
       ...venue,
       clock: {
@@ -375,6 +414,7 @@ describe("recorded facts refuse retrospective boundary changes", () => {
     expect(await response.json()).toEqual({
       error: { code: "venue.business_day_locked", params: { reason: "future_history" } },
     });
+    expect(await diary("2026-11-03")).toEqual([{ id: early.id }]);
     expect(await frozen()).toEqual(before);
   });
 });

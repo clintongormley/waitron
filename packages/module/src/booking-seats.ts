@@ -195,7 +195,7 @@ export interface BookingAdvanceServices {
 /** A booking's payment a bill could take off: its advance sale and the booking as it is now. */
 export interface WaitingBookingPayment {
   saleId: string;
-  tableId: string | null;
+  tables: { id: string | null; name: string }[];
   contactName: string;
   partySize: number;
   /** Venue-local `YYYY-MM-DD`. */
@@ -232,9 +232,7 @@ export interface CustomerBooking {
   contactName: string;
   contactPhone: string | null;
   notes: string | null;
-  tableId: string | null;
-  /** The table's current name, or a removed table's kept name. */
-  tableName: string | null;
+  tables: { id: string | null; name: string }[];
   /** The order its guests were seated on, null until then. */
   tabId: string | null;
   status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
@@ -243,6 +241,7 @@ export interface CustomerBooking {
 export type CustomerBookingPayment = DescribedAdvance;
 
 export interface CustomerBookings {
+  refreshBusinessDays(tx: Transaction, now: Date): Promise<void>;
   /**
    * The bookings whose guests were seated on exactly these orders, the earliest first. It checks no
    * permission and follows no link between orders.

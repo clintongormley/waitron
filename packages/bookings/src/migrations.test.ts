@@ -51,7 +51,18 @@ describe("the full manifest carries the bookings module's table and every FK", (
       { from: "created_by", table: "persons", to: "id", onDelete: "RESTRICT" },
       { from: "department_id", table: "departments", to: "id", onDelete: "NO ACTION" },
       { from: "tab_id", table: "working_orders", to: "id", onDelete: "NO ACTION" },
-      { from: "table_id", table: "dining_tables", to: "id", onDelete: "NO ACTION" },
+      { from: "wanted_zone_id", table: "floor_zones", to: "id", onDelete: "NO ACTION" },
+    ]);
+    const links = await suite.db.execute<ForeignKeyRow>(
+      sql`pragma foreign_key_list('booking_tables')`,
+    );
+    expect(
+      links.rows
+        .map(({ from, table, to, on_delete }) => ({ from, table, to, on_delete }))
+        .sort((a, b) => a.from.localeCompare(b.from)),
+    ).toEqual([
+      { from: "booking_id", table: "bookings", to: "id", on_delete: "CASCADE" },
+      { from: "table_id", table: "dining_tables", to: "id", on_delete: "NO ACTION" },
     ]);
   });
 
@@ -74,10 +85,7 @@ describe("the full manifest carries the bookings module's table and every FK", (
     }
     expect(withColumns).toEqual([
       ["bookings_date_idx", ["business_day", "arrives_at", "id"]],
-      [
-        "bookings_table_status_date_time_idx",
-        ["table_id", "status", "booking_date", "booking_time"],
-      ],
+      ["bookings_status_date_time_idx", ["status", "booking_date", "booking_time"]],
     ]);
   });
 });

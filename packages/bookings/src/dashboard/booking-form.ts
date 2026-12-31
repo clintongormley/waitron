@@ -197,7 +197,7 @@ export class BookingForm extends LitElement {
         contactPhone: b?.contactPhone ?? "",
         notes: b?.notes ?? "",
         departmentId: b?.departmentId ?? "",
-        tableId: b?.tableId ?? "",
+        tableId: b?.tables.find((table) => table.id !== null)?.id ?? "",
       });
       this.#feedback.reset();
     } else if (changed.has("tableRefusal")) {
@@ -354,7 +354,7 @@ export class BookingForm extends LitElement {
     if (!this.open || !listBookings) return "";
     const others = async () =>
       (await listBookings(date))
-        .filter((b) => b.tableId === tableId && b.id !== booking?.id)
+        .filter((b) => b.tables.some((table) => table.id === tableId) && b.id !== booking?.id)
         .filter((b) => b.status === "booked" || b.status === "seated")
         .map((b) => ({
           guestName: b.contactName,

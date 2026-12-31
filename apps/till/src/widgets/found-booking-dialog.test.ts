@@ -136,7 +136,7 @@ it("shows a booking's facts and payments, with no link and no line for a missing
   );
   expect(el.shadowRoot!.querySelector("a")).toBeNull();
   cleanupWidgets();
-  const bare = await opened({ contactPhone: null, tableId: null, tableName: null, notes: null });
+  const bare = await opened({ contactPhone: null, tables: [], notes: null });
   expect([...bare.el.shadowRoot!.querySelectorAll("dt")].map(words)).toEqual([
     "Name",
     "Date",
@@ -183,6 +183,17 @@ it("cancels a booking whose payments were used, kept or refunded", async () => {
   expect(box.writes).toEqual([
     { method: "POST", path: "/api/bookings/booking-1/cancel", body: {} },
   ]);
+});
+
+it("offers the table left after the first one was removed", async () => {
+  const { el } = await opened({
+    tables: [
+      { id: null, name: "Removed" },
+      { id: "table-3", name: "Terrace 3" },
+    ],
+  });
+  await changing(el);
+  expect(field(el, "wt-combobox", "tableId").value).toBe("table-3");
 });
 
 it("sends only what changed, the date with a new time, and offers this device's tables or none", async () => {

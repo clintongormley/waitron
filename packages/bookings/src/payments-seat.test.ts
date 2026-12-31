@@ -68,14 +68,14 @@ describe("BOOKINGS_PAYMENTS.waiting", () => {
     expect(waiting).toEqual([
       {
         saleId: today,
-        tableId: null,
+        tables: [],
         contactName: "Acme 2026-12-15 booked",
         partySize: 40,
         bookingDate: "2026-12-15",
       },
       {
         saleId: yesterday,
-        tableId: null,
+        tables: [],
         contactName: "Acme 2026-12-14 seated",
         partySize: 40,
         bookingDate: "2026-12-14",

@@ -1,3 +1,4 @@
+import type { CustomerBookings } from "@waitron/module";
 import type { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import {
@@ -232,6 +233,7 @@ export function mountVenueSettingsApi(
   deps: {
     db: Database;
     fiscal: FiscalContribution;
+    customerBookings?: CustomerBookings;
     taxIdChange?: TaxIdChangeAccess;
     addressLookup?: AddressLookupAccess;
     now?: () => Date;
@@ -398,7 +400,13 @@ export function mountVenueSettingsApi(
       const session = requireManagementSession(c);
       const body = await readJsonBody<unknown>(c);
       const result = await gated(session, (tx, personId) =>
-        writeBusinessDayStart(tx, body, (deps.now ?? (() => new Date()))(), personId),
+        writeBusinessDayStart(
+          tx,
+          body,
+          (deps.now ?? (() => new Date()))(),
+          personId,
+          deps.customerBookings,
+        ),
       );
       return c.json(result);
     }),
