@@ -51,7 +51,7 @@ export function arrivalTimesSection(
     ${
       a.kind === "any"
         ? html`<wt-segmented-control
-              .label=${t("booking.every")}
+              .label=${t("booking.times_every")}
               ?disabled=${disabled}
               .options=${[15, 30, 60].map((m) => ({ value: String(m), label: m + " min" }))}
               .value=${String(a.everyMinutes)}

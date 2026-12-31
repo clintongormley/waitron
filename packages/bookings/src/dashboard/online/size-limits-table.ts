@@ -198,7 +198,7 @@ export class SizeLimitsTable extends LitElement {
                     }}
                   >
                     <wt-icon name="chevron-down" size="sm"></wt-icon
-                    >${tf("booking.range", { first: String(first), last: String(last) })}
+                    >${tf("booking.party_range", { first: String(first), last: String(last) })}
                   </button>
                 </th>
                 ${this.zones.map((z) => html`<td>${expanded ? nothing : z.sizes[first - 1] === 0 ? t("booking.none") : t("booking.unlimited")}</td>`)}
