@@ -1,10 +1,12 @@
 import "./errors.js";
 import { correctionTargetFor } from "@waitron/core";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   advanceOutcomes,
   billAdvances,
   billPayments,
+  sales,
+  workingOrders,
   tenders,
   type Transaction,
 } from "@waitron/db";
@@ -174,24 +176,27 @@ export async function creditBookingAdvances(
   });
 }
 
-/**
- * Records in the booking's history the `amount`, in cents, that `correctiveSaleId` gave back from
- * the payment `saleId` after a bill took it off. Does nothing for any other sale.
- */
 export async function recordGivenBackOnBill(
   tx: Transaction,
   saleId: string,
+  refundId: string | null,
   given: { correctiveSaleId: string; amount: number; recordedBy: string },
 ): Promise<void> {
-  const [booked] = await tx
-    .select({ id: billPayments.id })
-    .from(billAdvances)
-    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-    .where(and(eq(billAdvances.advanceSaleId, saleId), eq(billPayments.method, "booking_advance")));
-  if (booked === undefined) return;
-  await tx
-    .insert(advanceOutcomes)
-    .values({ ...given, advanceSaleId: saleId, outcome: "given_back" });
+  const [advance] = await tx
+    .select({ bookingId: workingOrders.advanceBookingId, method: billPayments.method })
+    .from(sales)
+    .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
+    .leftJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .where(eq(sales.id, saleId));
+  const applied = advance?.method === "booking_advance";
+  if (!applied && !advance?.bookingId) return;
+  await tx.insert(advanceOutcomes).values({
+    ...given,
+    refundId: applied ? null : refundId,
+    advanceSaleId: saleId,
+    outcome: "given_back",
+  });
 }
 
 /**

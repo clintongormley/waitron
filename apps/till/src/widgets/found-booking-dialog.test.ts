@@ -1,8 +1,15 @@
+import { actionSheetPart, chooseOption, frames, slidIn } from "@waitron/ui/src/test-helpers.js";
+import {
+  devicesWith,
+  SECOND_READER,
+  twoReaderEquipment,
+} from "../../test/pay-equipment-fixtures.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deferred } from "../../test/clock-app.js";
+import { stalledRead } from "../../test/stalled-read.js";
 import { TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { foundBooking, json, waitingDeposit } from "../../test/find-bill-fixtures.js";
@@ -34,11 +41,17 @@ async function opened(
     booking: foundBooking(booking),
     reads: 0,
     down: false,
+    stallBill: false,
     tables: Promise.resolve(),
     writes: [] as Write[],
   };
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const path = new URL(String(url), location.origin).pathname;
+    if (path.startsWith("/api/sales/") && path.endsWith("/receipt"))
+      return json({ status: "done", printerName: "Bar" });
+    if (path.startsWith("/api/sales/") && path.endsWith("/deliveries"))
+      return json({ current: { medium: "email", status: "sent", designation: "original" } });
+    if (path === "/api/address-lookup") return json({ available: false });
     if (path === "/api/tables/state" && !box.down) {
       await box.tables;
       return json([
@@ -54,16 +67,30 @@ async function opened(
           : [],
       );
     }
+    if (path === "/api/working-orders/bill/payments")
+      return json({ payments: [{ submissionId: "attempt", state: "declined" }] });
+    const sent = box.writes[0]?.body?.submissionId;
+    if (path === `/api/working-orders/${sent}/payments`) {
+      if (box.stallBill) return stalledRead(init?.signal);
+      return json({
+        payments: box.booking.payments.map(() => ({ submissionId: sent, state: "received" })),
+      });
+    }
     if (init?.method === "GET") {
       box.reads++;
       if (box.down) return refuse("server.internal", 500);
-      return json({ booking: box.booking, authorizers });
+      return json({ booking: box.booking, authorizers, emailAvailable: true });
     }
-    box.writes.push({ method: init!.method!, path, body: JSON.parse(String(init!.body)) });
+    box.writes.push({
+      method: init!.method!,
+      path,
+      body: JSON.parse(String(init!.body ?? "null")),
+    });
     return (await answers.shift()?.()) ?? new Response(null, { status: 204 });
   });
   const { el } = await mountWidget<TillFoundBookingDialog>("till-found-booking-dialog", {
     api: new TillApi("", fetcher),
+    timeZone: "Europe/Madrid",
     bookingId: "booking-1",
   });
   const closed: boolean[] = [];
@@ -464,4 +491,505 @@ it.each([1180, 390])("draws its three buttons in their order at %i px", async (w
     expect(change.right).toBeCloseTo(row.right, 0);
     expect(change.left - cancel.right).toBeGreaterThan(48);
   }
+});
+
+const pendingAdvance = {
+  billId: "bill",
+  submissionId: "attempt",
+  amount: "10.00",
+  createdAt: "2026-12-26T23:10:00Z",
+};
+
+it("checks an unanswered advance instead of cancelling the booking or charging again", async () => {
+  const { el, box } = await opened(
+    {
+      pendingReaderPayment: pendingAdvance,
+    },
+    [() => json({ billId: "bill" })],
+  );
+  expect(button(el, "cancel").unavailable).toBe(true);
+  await press(el, "cancel");
+  expect(refusal(el)).toBe("The earlier card payment of €10.00 has no answer yet.");
+  expect(words(el.shadowRoot!.querySelector('[part="booking-payment-line"]'))).toContain(
+    "Advance payment: €10.00 · card · 27 Dec 2026",
+  );
+  expect(words(el.shadowRoot!.querySelector(".body"))).toContain("No answer yet");
+  box.booking = foundBooking();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await vi.waitFor(() => expect(button(el, "cancel").unavailable).toBe(false));
+  expect(refusal(el)).toBe(t("bill_pay.card_declined"));
+  expect(el.shadowRoot!.querySelector("wt-menu-row")).toBeNull();
+  expect(box.writes).toEqual([
+    { method: "POST", path: "/api/working-orders/bill/payments/attempt/check", body: null },
+  ]);
+});
+
+it("releases Check again when the reader check gets no reply", async () => {
+  const { el } = await opened({
+    pendingReaderPayment: pendingAdvance,
+  });
+  vi.spyOn(el.api, "checkBillReaderPayment").mockImplementation(
+    (_id, _submission, options) =>
+      new Promise((_, reject) =>
+        options?.signal?.addEventListener("abort", () =>
+          reject(new DOMException("", "AbortError")),
+        ),
+      ),
+  );
+  const row = el.shadowRoot!.querySelector("wt-menu-row")!;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    row.shadowRoot!.querySelector("button")!.click();
+    await el.updateComplete;
+    expect(row.disabled).toBe(true);
+    await vi.advanceTimersByTimeAsync(150_001);
+    expect(row.disabled).toBe(false);
+    expect(refusal(el)).toBe(t("deferred_close.unanswered"));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps Check again available when the refreshed booking cannot be read", async () => {
+  const { el, box } = await opened(
+    {
+      pendingReaderPayment: pendingAdvance,
+    },
+    [() => json({ outcome: "pending" })],
+  );
+  box.down = true;
+  await page.getByRole("button", { name: "Check again" }).click();
+  await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("server.internal")));
+  expect(button(el, "cancel").unavailable).toBe(true);
+  expect(el.shadowRoot!.querySelector("wt-menu-row")!.disabled).toBe(false);
+});
+
+it("reviews a booking advance without a meal total and keeps the amount on Back", async () => {
+  const { el, box } = await opened();
+  const root = el.shadowRoot!;
+  const take = () => root.querySelector("wt-menu-row");
+  expect(take()).toBeNull();
+  const active = vi.fn();
+  el.devices = { ...devicesWith(twoReaderEquipment(SECOND_READER)), active };
+  await el.updateComplete;
+  expect(take()).toBeNull();
+  el.devices = { ...el.devices, capabilities: ["integrated-card-payment", "print-receipt"] };
+  await el.updateComplete;
+  expect(take()?.label).toBe("Take card payment");
+  expect(take()?.chevron).toBe(true);
+  take()!.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  const pay = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-amount-continue]")!;
+  expect(root.querySelector("[data-amount-receipt], [data-amount-remainder]")).toBeNull();
+  expect(pay().disabled).toBe(false);
+  pay().shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  expect(pay().disabled).toBe(true);
+  send(root.querySelector("till-numeric-pad")!, "wt-change", { value: "10" });
+  await el.updateComplete;
+  expect(words(pay())).toBe("Pay €10.00");
+  pay().shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  expect(words(root.querySelector("[data-quiet-pay-amount]"))).toBe("€10.00");
+  const sheet = root.querySelector("till-device-sheet");
+  expect(sheet).not.toBeNull();
+  expect(active).toHaveBeenLastCalledWith("booking-1");
+  const picks: unknown[] = [];
+  el.addEventListener("pay-equipment-pick", (event) => picks.push((event as CustomEvent).detail));
+  await frames(2);
+  sheet!.show();
+  await sheet!.updateComplete;
+  await frames(2);
+  await slidIn(actionSheetPart(sheet!.shadowRoot!.querySelector("wt-row-actions")!.shadowRoot!));
+  await chooseOption(sheet!.shadowRoot!.querySelector('[name="cardReaderId"]')!, "r3");
+  expect(picks).toEqual([{ role: "card_terminal", id: "r3", takeOver: false }]);
+  sheet!.hide();
+  await vi.waitFor(() => expect(sheet!.shadowRoot!.querySelector("[data-open]")).toBeNull());
+  send(root.querySelector("wt-top-bar")!, "wt-back");
+  await el.updateComplete;
+  expect(active).toHaveBeenLastCalledWith(undefined);
+  expect(words(pay())).toBe("Pay €10.00");
+  send(root.querySelector("wt-top-bar")!, "wt-back");
+  await el.updateComplete;
+  expect(take()?.label).toBe("Take card payment");
+  expect(box.writes).toEqual([]);
+});
+
+async function reviewCard(...answers: (() => Response | Promise<Response>)[]) {
+  const { el, box } = await opened({}, answers);
+  el.devices = {
+    ...devicesWith(twoReaderEquipment(SECOND_READER)),
+    capabilities: ["integrated-card-payment", "print-receipt"],
+    active: vi.fn(),
+  };
+  await el.updateComplete;
+  await page.getByRole("button", { name: "Take card payment" }).click();
+  send(el.shadowRoot!.querySelector("till-numeric-pad")!, "wt-change", { value: "10" });
+  await page.getByRole("button", { name: "Pay €10.00" }).click();
+  await el.updateComplete;
+  pastEarlyPress();
+  return { el, box };
+}
+
+it("reports a refused charge even when the box returns 507", async () => {
+  const { el } = await reviewCard(() => refuse("storage.disk_full", 507));
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  await vi.waitFor(() => expect(refusal(el)).toBe(codeMessage("storage.disk_full")));
+});
+
+it.each([false, true])(
+  "reports a lost answer only for a charge not received (received %s)",
+  async (received) => {
+    const { el, box } = await reviewCard(() => {
+      throw new TypeError("disconnected");
+    });
+    if (received) box.booking = foundBooking({ payments: [waitingDeposit({ place: "card" })] });
+    await page.getByRole("button", { name: "Charge €10.00" }).click();
+    await vi.waitFor(() => {
+      expect(box.reads).toBe(2);
+      expect(el.shadowRoot!.querySelector("wt-menu-row")?.disabled).toBe(false);
+    });
+    expect(refusal(el)).toBe(received ? "" : t("deferred_close.unanswered"));
+    expect(box.writes).toHaveLength(1);
+  },
+);
+
+it("returns to the booking when the charge reply is lost and the bill read stalls", async () => {
+  const charge = deferred<Response>();
+  const { el, box } = await reviewCard(() => charge.promise);
+  box.stallBill = true;
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    charge.reject(new TypeError("disconnected"));
+    await vi.advanceTimersByTimeAsync(24_999);
+    expect(box.reads).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(box.reads).toBe(2);
+  } finally {
+    vi.useRealTimers();
+  }
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-menu-row")?.disabled).toBe(false));
+  expect(refusal(el)).toBe(t("deferred_close.unanswered"));
+  expect(box.writes).toHaveLength(1);
+});
+
+it("keeps waiting after a refused Stop and retains the booking amount on decline", async () => {
+  const reader = deferred<Response>();
+  const { el, box } = await reviewCard(
+    () => reader.promise,
+    () => json({ outcome: "refused" }),
+  );
+  const root = el.shadowRoot!;
+  expect(words(root.querySelector("[data-quiet-pay-card]"))).toBe("Charge €10.00");
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  const id = box.writes[0]!.body.submissionId;
+  expect(id).toEqual(expect.any(String));
+  expect(box.writes[0]).toEqual({
+    path: "/api/bookings/booking-1/payments",
+    method: "POST",
+    body: {
+      submissionId: id,
+      amount: "10.00",
+      readerId: "r2",
+      invoice: { kind: "ticket" },
+      delivery: { medium: "print", printerId: "p1" },
+    },
+  });
+  await page.getByRole("button", { name: "Cancel payment" }).click();
+  await vi.waitFor(() =>
+    expect(words(root.querySelector("[data-pay-stop-status]"))).toContain(
+      t("bill_pay.stop_refused"),
+    ),
+  );
+  expect(box.writes[1]?.path).toBe(`/api/working-orders/${id}/payments/${id}/cancel`);
+  expect(root.querySelector("till-card-waiting")?.reader).toBe("Lector 2");
+  reader.resolve(json({ outcome: "declined" }));
+  await vi.waitFor(() =>
+    expect(words(root.querySelector("[data-quiet-pay-amount]"))).toBe("€10.00"),
+  );
+  expect(root.querySelector("wt-form-actions")?.error).toBe(t("bill_pay.card_declined"));
+  expect(words(root.querySelector("[data-quiet-pay-card]"))).toBe(t("bill_pay.retry"));
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(refusal(el)).toBe(""));
+});
+
+it("asks a manager for the same charge and returns to Check again on timeout", async () => {
+  const { el, box } = await reviewCard(
+    () => refuse("authorization.not_permitted", 403),
+    () => json({ outcome: "timeout" }),
+  );
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  await vi.waitFor(() => expect(pinWindow(el)?.reason).toBe("Take card payment"));
+  const override = { personId: "m1", pin: "1234" };
+  const submissionId = String(box.writes[0]!.body.submissionId);
+  box.booking = foundBooking({
+    pendingReaderPayment: {
+      submissionId,
+      billId: submissionId,
+      amount: "10.00",
+      createdAt: "2026-12-29T21:00:00Z",
+    },
+  });
+  send(pinWindow(el)!, "override-confirm", override);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-menu-row")?.label).toBe("Check again"),
+  );
+  expect(box.writes[1]?.body).toEqual({ ...box.writes[0]!.body, override });
+  expect(pinWindow(el)).toBeNull();
+});
+
+it.each([false, true])("keeps Check again and any charge warning (charged %s)", async (charged) => {
+  const { el, box } = await reviewCard(() => {
+    if (charged) return refuse("sale.charged_not_recorded", 507);
+    throw new TypeError("disconnected");
+  });
+  box.booking = foundBooking({ pendingReaderPayment: pendingAdvance });
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("wt-menu-row")?.label).toBe("Check again"),
+  );
+  expect(box.writes).toHaveLength(1);
+  expect(refusal(el)).toBe(charged ? codeMessage("sale.charged_not_recorded") : "");
+});
+
+it("shows a failed print on the Paid error line after an unread status", async () => {
+  const { el } = await reviewCard(() =>
+    json({
+      outcome: "received",
+      payment: {
+        id: "p",
+        state: "received",
+        method: "card",
+        entry: "reader",
+        applied: "10.00",
+        tip: "0.00",
+      },
+      invoice: { invoiceNumber: "S/57", invoiceType: "F2" },
+    }),
+  );
+  const first = deferred<never>();
+  vi.spyOn(el.api, "getReceiptPrintStatus")
+    .mockReturnValueOnce(first.promise)
+    .mockResolvedValueOnce({ status: "failed", jobId: "job", canRetry: true });
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  const paid = el.shadowRoot!.querySelector("till-paid-screen")!;
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    first.reject(new TypeError("disconnected"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(paid.receiptLine).toBe(t("invoice.delivery_unknown"));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(paid.refusal).toBe(t("paid.receipt_failed"));
+    expect(paid.receiptLine).toBe("");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("shows the card amount actually taken and its receipt before returning to the booking", async () => {
+  const payment = {
+    state: "received",
+    method: "card",
+    entry: "reader",
+    applied: "9.00",
+    tip: "2.00",
+  };
+  const invoice = { invoiceNumber: "S/57", invoiceType: "F2" };
+  const { el, box } = await reviewCard(() => json({ outcome: "received", payment, invoice }));
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  const paid = el.shadowRoot!.querySelector("till-paid-screen");
+  expect(paid?.extraLine).toBeNull();
+  expect(paid?.label).toBe("Advance payment");
+  expect(paid?.next).toBe("Back to the booking");
+  await vi.waitFor(() => expect(paid?.receiptLine).toBe("Receipt printed on Bar"));
+  expect(words(paid!.shadowRoot!.querySelector("wt-full-screen-panel"))).toContain("€11.00");
+  expect(words(paid!.shadowRoot!.querySelector("wt-full-screen-panel"))).toContain("Lector 2");
+  send(paid!, "paid-next");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("dl")).not.toBeNull());
+  expect(box.reads).toBe(2);
+});
+
+it("reports a reader lost during review without charging", async () => {
+  const { el, box } = await reviewCard();
+  el.devices = { ...el.devices!, equipment: twoReaderEquipment(null) };
+  await el.updateComplete;
+  const charge =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-quiet-pay-card]")!;
+  expect(charge.unavailable).toBe(true);
+  charge.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  expect(refusal(el)).toBe(t("bill_pay.reader_not_shown"));
+  expect(box.writes).toEqual([]);
+});
+
+it("requires a receipt address before charging without printing", async () => {
+  const { el, box } = await reviewCard(() => json({ outcome: "declined" }));
+  el.devices = { ...el.devices!, capabilities: ["integrated-card-payment"] };
+  await el.updateComplete;
+  const charge = page.getByRole("button", { name: "Charge €10.00" });
+  await charge.click();
+  const email = el.shadowRoot!.querySelector('wt-input[name="email"]');
+  expect(email).not.toBeNull();
+  expect(field(el, "wt-input", "email").error).toBe(EMPTY_REQUIRED);
+  expect(box.writes).toEqual([]);
+  send(email!, "wt-change", { value: " guest@example.test " });
+  await charge.click();
+  expect(box.writes[0]?.body).toMatchObject({
+    invoice: { kind: "ticket" },
+    delivery: { medium: "email", recipient: "guest@example.test" },
+  });
+});
+
+it("keeps the full invoice and email on retry after a decline", async () => {
+  const decline = () => json({ outcome: "declined" });
+  const { el, box } = await reviewCard(
+    decline,
+    () => json({ outcome: "timeout" }),
+    () => json({ billId: "bill" }),
+    decline,
+  );
+  el.devices = { ...el.devices!, fullInvoices: true };
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect(root.querySelector("till-pay-invoice-line")).not.toBeNull();
+  await page.getByRole("button", { name: "Full invoice instead" }).click();
+  const recipient = {
+    taxId: "B12345674",
+    legalName: "Customer",
+    address: "2 Main Street, Paris",
+    countryCode: "FR",
+  };
+  const screen = root.querySelector("till-invoice-details-screen")!;
+  for (const [name, value] of Object.entries({
+    legalName: "Customer",
+    address: "2 Main Street",
+    locality: "Paris",
+    countryCode: "FR",
+    taxId: "B12345674",
+  })) {
+    send(screen.shadowRoot!.querySelector(`[name=${name}]`)!, "wt-change", { value });
+    await screen.updateComplete;
+  }
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
+  await el.updateComplete;
+  send(root.querySelector("wt-segmented-control")!, "wt-change", { value: "email" });
+  await el.updateComplete;
+  send(field(el, "wt-input", "email"), "wt-change", { value: "guest@example.test" });
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  await vi.waitFor(() => expect(refusal(el)).toBe(t("bill_pay.card_declined")));
+  box.booking = foundBooking({
+    pendingReaderPayment: pendingAdvance,
+  });
+  pastEarlyPress();
+  await page.getByRole("button", { name: t("bill_pay.retry") }).click();
+  await vi.waitFor(() => expect(root.querySelector("wt-menu-row")?.label).toBe("Check again"));
+  box.booking = foundBooking();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await page.getByRole("button", { name: "Take card payment" }).click();
+  send(root.querySelector("till-numeric-pad")!, "wt-change", { value: "10" });
+  await page.getByRole("button", { name: "Pay €10.00" }).click();
+  pastEarlyPress();
+  expect(words(root.querySelector("[data-quiet-pay-card]"))).toBe("Charge €10.00");
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  const charges = box.writes.filter((w) => w.path.endsWith("/payments"));
+  expect(charges).toHaveLength(3);
+  for (const { body } of charges)
+    expect(body).toMatchObject({
+      invoice: { kind: "full", recipient },
+      delivery: { medium: "email", recipient: "guest@example.test" },
+    });
+});
+
+it("keeps the payment entry with unselected readers and uses the demo without hardware", async () => {
+  const { el, box } = await opened({}, [() => json({ outcome: "declined" })]);
+  el.devices = {
+    ...devicesWith(twoReaderEquipment(null)),
+    capabilities: ["integrated-card-payment", "print-receipt"],
+    active: vi.fn(),
+  };
+  await el.updateComplete;
+  const row = () => el.shadowRoot!.querySelector("wt-menu-row");
+  expect(row()?.label).toBe("Take card payment");
+  el.devices = {
+    ...el.devices,
+    fixedReader: { name: "Demo" },
+    equipment: { roles: el.devices.equipment!.roles.filter((r) => r.role !== "card_terminal") },
+  };
+  await el.updateComplete;
+  await page.getByRole("button", { name: "Take card payment" }).click();
+  send(el.shadowRoot!.querySelector("till-numeric-pad")!, "wt-change", { value: "10" });
+  await page.getByRole("button", { name: "Pay €10.00" }).click();
+  pastEarlyPress();
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  expect(box.writes).toEqual([]);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-demo-reader-declined]")!.click();
+  await vi.waitFor(() => expect(box.writes[0]?.body.simulationOutcome).toBe("declined"));
+  expect(box.writes[0]?.body).not.toHaveProperty("readerId");
+});
+
+it("labels the advance and prints a receipt without asking for a delivery method", async () => {
+  const { el } = await reviewCard();
+  expect.soft(words(el.shadowRoot!.querySelector('[slot="label"]'))).toBe("Advance payment");
+  expect(el.shadowRoot!.querySelector("wt-segmented-control")).toBeNull();
+});
+
+it("asks before contacting the reader and keeps the manager after a wrong PIN", async () => {
+  const { el, box } = await reviewCard(
+    () => refuse("pin.invalid", 401),
+    () => json({ outcome: "declined", failureReason: "insufficient_funds" }),
+  );
+  el.devices = { ...el.devices!, canManage: false };
+  await el.updateComplete;
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  expect(box.writes).toEqual([]);
+  send(pinWindow(el)!, "override-confirm", { personId: "m1", pin: "0000" });
+  await vi.waitFor(() =>
+    expect(pinWindow(el)?.error).toEqual({ code: "pin.invalid", personId: "m1" }),
+  );
+  expect(pinWindow(el)!.shadowRoot!.querySelector("wt-combobox")?.value).toBe("m1");
+  send(pinWindow(el)!, "override-confirm", { personId: "m1", pin: "1234" });
+  await vi.waitFor(() => expect(refusal(el)).toBe("Card declined: not enough funds"));
+  expect(box.writes[1]?.body.submissionId).toBe(box.writes[0]?.body.submissionId);
+});
+
+it("reports an accepted cancellation without blaming the card", async () => {
+  const reply = deferred<Response>();
+  const { el, box } = await reviewCard(
+    () => reply.promise,
+    () => json({ outcome: "requested" }),
+  );
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  await page.getByRole("button", { name: "Cancel payment" }).click();
+  expect(box.writes).toHaveLength(2);
+  reply.resolve(json({ outcome: "declined" }));
+  await vi.waitFor(() => expect(refusal(el)).toBe("No payment was taken."));
+});
+
+it("shows the emailed receipt and slip and refreshes the booking on Escape", async () => {
+  const { el, box } = await reviewCard(() =>
+    json({
+      outcome: "received",
+      payment: {
+        id: "p",
+        state: "received",
+        method: "card",
+        entry: "reader",
+        applied: "10.00",
+        tip: "0.00",
+      },
+      invoice: { invoiceNumber: "S/58", invoiceType: "F2" },
+    }),
+  );
+  const slip = vi.fn(() => ({ print: vi.fn() }));
+  el.devices = { ...el.devices!, capabilities: ["integrated-card-payment"], paymentSlip: slip };
+  await el.updateComplete;
+  send(field(el, "wt-input", "email"), "wt-change", { value: "guest@example.test" });
+  await page.getByRole("button", { name: "Charge €10.00" }).click();
+  const paid = el.shadowRoot!.querySelector("till-paid-screen")!;
+  await vi.waitFor(() => expect(paid.receiptLine).toBe(t("paid.receipt_emailed")));
+  expect(slip).toHaveBeenCalledWith(box.writes[0]?.body.submissionId, "p");
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(box.reads).toBe(2));
 });

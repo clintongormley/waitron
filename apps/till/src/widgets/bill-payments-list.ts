@@ -390,7 +390,7 @@ function paymentRow(
         : nothing
     }
     ${
-      payment.canChoose && host.countPending
+      payment.canChoose && !payment.replaceOnly && host.countPending
         ? pendingCheck(
             () => host.countPending!(payment.submissionId),
             host.busy,

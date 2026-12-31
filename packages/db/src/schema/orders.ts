@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { check, foreignKey, index, primaryKey, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
   count,
+  day,
   enumCheck,
   enumType,
   flag,
@@ -82,6 +83,10 @@ export const workingOrders = table(
     // Nullable although `createOpenOrder` always sets it: a NULL node_id skips the FK check below,
     // leaving room for a future writer with no node to omit it.
     nodeId: id("node_id"),
+    advanceBookingId: id("advance_booking_id"),
+    advanceBookingDate: day("advance_booking_date"),
+    advancePartySize: count("advance_party_size"),
+    advanceTableId: id("advance_table_id"),
     // Unique within this copy of the venue; allocated above the highest stored bill.
     orderNumber: count("order_number").notNull(),
     // Optional operator label before issuance; filing freezes the table grouping here for receipts.
@@ -173,6 +178,9 @@ export const workingOrders = table(
       .where(
         sql`${t.collectedAt} is null and ${t.status} <> 'abandoned' and ${t.kitchenTicketed} = 1`,
       ),
+    index("working_orders_advance_booking_idx")
+      .on(t.advanceBookingId)
+      .where(sql`${t.advanceBookingId} is not null`),
     index("working_orders_status_idx").on(t.status),
     index("working_orders_opened_at_idx").on(t.openedAt),
     index("working_orders_trusted_opened_at_idx").on(t.trustedOpenedAt),

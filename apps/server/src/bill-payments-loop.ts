@@ -16,7 +16,7 @@ import {
 } from "./online-payment-result.js";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import { payments, type PolledPaymentProvider, findPaymentByBillPayment } from "@waitron/payments";
-import { AppError, jobOrigin } from "@waitron/shared";
+import { AppError, centsToDecimal, jobOrigin } from "@waitron/shared";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { completeBillPayment, failBillPayment } from "./bill-payment-settlement.js";
@@ -49,6 +49,36 @@ const PAYMENT_CHECK = jobOrigin("payment_check");
 /** The provider row's states that mean the card was charged. */
 export const CHARGED = new Set(["captured"]);
 
+async function bookingFor(tx: Transaction, orderId: string) {
+  const [order] = await tx
+    .select({ id: workingOrders.advanceBookingId })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, orderId));
+  return order?.id;
+}
+
+export async function failRecoveredPayment(
+  tx: Transaction,
+  deps: BillPaymentsLoopDeps,
+  billPaymentId: string,
+  now: Date,
+) {
+  const payment = await failBillPayment(tx, deps, deps.cfg, billPaymentId, now);
+  const bookingId = await bookingFor(tx, payment.workingOrderId);
+  if (bookingId)
+    await recordIncidentOnce(tx, {
+      origin: PAYMENT_CHECK,
+      workingOrderId: payment.workingOrderId,
+      error: new AppError("payment.booking_failed", {
+        bookingId,
+        billPaymentId,
+        amount: centsToDecimal(payment.applied),
+      }),
+      severity: "error",
+      detectedAt: now,
+    });
+}
+
 /** What {@link settleFromProviderRow} did; `left` names the provider row's state, or `pending` for a
  * payment no longer pending or live in this process; `copied` marks one with no provider row on a
  * bill from a copy. */
@@ -76,7 +106,7 @@ export async function settleFromProviderRow(
     return { settled: "left", providerState: "pending" };
   }
   const failed = async (): Promise<SettledFromRow> => {
-    await failBillPayment(tx, deps, deps.cfg, billPaymentId, now, undefined);
+    await failBillPayment(tx, deps, deps.cfg, billPaymentId, now);
     return { settled: "failed" };
   };
   const provided = await findPaymentByBillPayment(tx, billPaymentId);
@@ -103,7 +133,7 @@ export async function settleFromProviderRow(
     provided.resolutionOutcome === "failed" &&
     provided.resolvedBy === null
   ) {
-    const result = await failed();
+    await failRecoveredPayment(tx, deps, billPaymentId, now);
     if (payment.phoneId) {
       await releaseGuestReservations(tx, {
         cancelledBill: payment.workingOrderId,
@@ -112,7 +142,7 @@ export async function settleFromProviderRow(
           (await preparePaidGuestOrder(tx, deps.cfg, billPaymentId, now))?.change?.empty === true,
       });
     }
-    return result;
+    return { settled: "failed" };
   }
   // An unaudited failure can be an uncertain charge (SumUp's not-found checkout).
   if (provided.state === "initiated" && provided.externalRef === null)
@@ -247,14 +277,23 @@ async function raiseSettleFailed(
     if (payment?.state !== "pending" || provided === undefined || !CHARGED.has(provided.state)) {
       return;
     }
+    const bookingId = await bookingFor(tx, payment.workingOrderId);
     await recordIncidentOnce(tx, {
       origin: PAYMENT_CHECK,
-      error: new AppError("payment.bill_settle_failed", {
-        billPaymentId,
-        workingOrderId: payment.workingOrderId,
-        amount: provided.amount,
-        errorCode: codeOf(error),
-      }),
+      ...(bookingId && { workingOrderId: payment.workingOrderId }),
+      error: bookingId
+        ? new AppError("payment.booking_settle_failed", {
+            bookingId,
+            billPaymentId,
+            amount: provided.amount,
+            errorCode: codeOf(error),
+          })
+        : new AppError("payment.bill_settle_failed", {
+            billPaymentId,
+            workingOrderId: payment.workingOrderId,
+            amount: provided.amount,
+            errorCode: codeOf(error),
+          }),
       severity: "error",
       detectedAt: now,
     });

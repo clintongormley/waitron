@@ -36,6 +36,9 @@ import "./errors.js";
 /** The card bill payments at a reader in this process, by id: a pending payment missing here is
  * one no attempt is still driving. */
 const liveBillPaymentsOf = perDatabase(() => new Set<string>());
+export function claimReaderPayment(db: Database, id: string) {
+  return claimLive(liveBillPaymentsOf(db), id);
+}
 /** Whether a card for this bill payment is at a reader in this process. */
 export function billPaymentIsLive(db: Database, billPaymentId: string): boolean {
   return liveBillPaymentsOf(db).has(billPaymentId);
@@ -217,7 +220,7 @@ export async function beginReaderBillPayment(
     return { kind: "replay", result: await resultOf(tx, deps, cfg, payment, invoice, now) };
   }
   // Inside the transaction, so no loop pass runs between the insert and its registration.
-  hold.release = claimLive(liveBillPaymentsOf(deps.db), started.payment.id);
+  hold.release = claimReaderPayment(deps.db, started.payment.id);
   return { kind: "collect", workingOrderId, req, operator, payment: started.payment };
 }
 /**

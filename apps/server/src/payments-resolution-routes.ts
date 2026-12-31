@@ -38,7 +38,7 @@ import {
 import { or, and, inArray, isNotNull, isNull, ne, eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { ZERO, previewAllocation, MONEY } from "./bill-allocation.js";
-import { settleFromProviderRow, CHARGED } from "./bill-payments-loop.js";
+import { failRecoveredPayment, settleFromProviderRow, CHARGED } from "./bill-payments-loop.js";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { completeBillPayment, failBillPayment } from "./bill-payment-settlement.js";
 import { readBillBalance } from "./bill-balance.js";
@@ -180,6 +180,17 @@ export function mountPaymentsResolutionRoutes(
     if (compareDecimal(reserved, ZERO) > 0)
       throw new AppError("order.payment_in_flight", { workingOrderId: payment.workingOrderId });
     await refuseRefundInProgress(tx, [payment.workingOrderId]);
+    const [order] = await tx
+      .select({ advanceBookingId: workingOrders.advanceBookingId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, payment.workingOrderId));
+    if (order!.advanceBookingId)
+      return {
+        remaining: decimal(remaining),
+        applied: decimal(remaining),
+        tip: ZERO,
+        outstanding: ZERO,
+      };
     const preview = previewAllocation(
       {
         workingOrderId: payment.workingOrderId,
@@ -448,6 +459,7 @@ export function mountPaymentsResolutionRoutes(
             providerAmount: payments.amount,
             billPaymentId: billPayments.id,
             workingOrderId: billPayments.workingOrderId,
+            advanceBookingId: workingOrders.advanceBookingId,
             orderNumber: workingOrders.orderNumber,
             ...paymentOrderLabelFields,
             source: billPayments.source,
@@ -479,9 +491,10 @@ export function mountPaymentsResolutionRoutes(
           )
           .orderBy(billPayments.createdAt, sql`${billPayments}.rowid`);
         const result = [];
-        for (const { partial, providerPaymentId, providerAmount, ...row } of rows)
+        for (const { partial, providerPaymentId, providerAmount, advanceBookingId, ...row } of rows)
           result.push({
             ...row,
+            ...(advanceBookingId !== null ? { bookingPayment: true } : {}),
             ...(partial && providerPaymentId !== null && providerAmount !== null
               ? await partialView(tx, providerPaymentId, providerAmount)
               : {}),
@@ -554,7 +567,7 @@ export function mountPaymentsResolutionRoutes(
         // The provider's own record says nothing was charged, so the reservation is released.
         await gated(sessionId, async (tx) => {
           await requireStuckBillPayment(tx, id);
-          await failBillPayment(tx, fiscal, deps.cfg, id, now, undefined);
+          await failRecoveredPayment(tx, fiscal, id, now);
         });
         return c.json({ outcome: "not_charged" });
       }

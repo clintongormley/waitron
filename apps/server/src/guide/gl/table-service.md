@@ -465,8 +465,15 @@ Escolle **Cancela a reserva** para cancelala no momento. Se non tes **Xestiona r
 venda pide o PIN de alguén que teña ese permiso.
 Antes de gardar, revisa as outras reservas dese día que aparecen debaixo da mesa.
 
-Se **Cancela a reserva** está en gris, a reserva ten un pagamento pendente de usar. Cancélaa no panel de
-control, en **Reservas**, onde un responsable tamén pode decidir que facer cos cartos
+Para cobrar un pagamento a conta co datáfono, abre a reserva e preme **Cobra con tarxeta**.
+Introduce o importe. A caixa imprime o tícket. Para unha factura completa, escolle como entregala.
+Se non tes impresora, introduce o correo do cliente.
+
+Se un pagamento con tarxeta indica **Aínda sen resposta**, preme **Comproba de novo** antes de
+cancelar a reserva. Así consultas o pagamento orixinal sen volver cobralo.
+
+Se a reserva ten un pagamento pendente de usar, **Cancela a reserva** está en gris. Cancélaa en
+**Reservas** do panel de control, onde un responsable pode decidir que facer cos cartos
 ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
 
 ## Escoller un documento e unha impresora {#invoice-printer}

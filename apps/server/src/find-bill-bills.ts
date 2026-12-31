@@ -1,3 +1,4 @@
+import { staffBill } from "./sale-originals.js";
 import { tableBill } from "./working-order-edit-state.js";
 import { paymentDeadline } from "./collection-key.js";
 import { copiedCollection } from "./copied-bill-mark.js";
@@ -98,7 +99,7 @@ function findBillsRelation(
   const live = sql`wo.status in ('open', 'placed')`;
   const eligible =
     workingOrderId === undefined
-      ? sql`wo.id in (
+      ? sql`${staffBill(sql`wo.advance_booking_id`)} and wo.id in (
           select wo.id from working_orders wo where ${live}
           union all
           select wo.id from working_orders wo indexed by working_orders_uncollected_idx

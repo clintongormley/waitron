@@ -87,6 +87,12 @@ const CARD_FAILURE_MESSAGES = new Map<string, StringKey>([
   ["customer_canceled", "card.cancelled"],
 ]);
 
+export function cardDeclineReason(reason: string) {
+  if (KEEP_CARD_REASONS.has(reason)) return t("card.keep_card");
+  const key = CARD_FAILURE_MESSAGES.get(reason);
+  return key && t(key);
+}
+
 export class TenderPayCard {
   readonly #options: TenderPayCardOptions;
   readonly #demoReader: DemoReaderStep;
@@ -501,7 +507,6 @@ export class TenderPayCard {
         { submissionId: detail.submissionId, applied: detail.owed, tip: detail.tip ?? "0" },
         this.#options.requestCancel,
       );
-    const keepCard = KEEP_CARD_REASONS.has(reason ?? "");
     const message = host.cardOutcome?.noPaymentTaken
       ? t("bill_pay.no_payment_taken")
       : host.cardOutcome?.outcome === "timeout" && host.cardOutcome.pending
@@ -510,9 +515,7 @@ export class TenderPayCard {
             host.cardOutcome?.outcome === "network_unavailable" ||
             reason === "reader_unavailable"
           ? t("card.no_answer")
-          : keepCard
-            ? t("card.keep_card")
-            : t(CARD_FAILURE_MESSAGES.get(reason ?? "") ?? "card.declined");
+          : (cardDeclineReason(reason ?? "") ?? t("card.declined"));
     return html`
       <div class="summary card-outcome">
         <p class="prompt" role="status">${message}</p>
@@ -524,7 +527,7 @@ export class TenderPayCard {
       </div>
       <div class="actions">
         ${
-          keepCard
+          KEEP_CARD_REASONS.has(reason ?? "")
             ? nothing
             : html`<wt-button
                 class="retry"

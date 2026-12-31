@@ -1,17 +1,36 @@
+import { requireTaxpayerDomicile } from "@waitron/core";
+import { readReaderRequest, bookingAdvances } from "@waitron/bookings";
+import { findPaymentByBillPayment } from "@waitron/payments";
+import { eq } from "drizzle-orm";
+import { prepareIssueClock } from "@waitron/fiscal";
+import {
+  claimReaderPayment,
+  collectBegunReaderPayment,
+  type ReaderBillPaymentDeps,
+} from "./bill-reader-payment.js";
+import { diskFullBeforePayment, findSubmission, resultOf } from "./bill-payments.js";
+import { storeBillPayment } from "./bill-payment-rows.js";
+import { refuseForDiskStop } from "./disk-full-state.js";
+import { fingerprint } from "./parties.js";
+import { createOpenOrder } from "./working-order-open.js";
+import { assertProfileAction, assertTakesTender } from "./device-session.js";
+import { requestCfg } from "./request-config.js";
+import { requireEconomicWrite } from "./trading-admission.js";
 import type { Transaction } from "@waitron/db";
-import { withTransaction } from "@waitron/db";
+import { workingOrders, withTransaction } from "@waitron/db";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import type { CustomerBookings } from "@waitron/module";
 import {
+  requireBodyUuid,
   readJsonBody,
   requireNullableBodyUuid,
   requirePeriod,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
+import { decimal, AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
-import { bookingAdvanceServices } from "./booking-advance.js";
+import { bookingDocument, bookingAdvanceServices } from "./booking-advance.js";
 import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
@@ -22,9 +41,11 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import { run, runBodyIds } from "./till-api-errors.js";
 import { recheckFireSession } from "./till-order-commands.js";
 import { overridePinAttempts, parseOverrideField } from "./till-request-fields.js";
-import { requireSession } from "./till-session.js";
+import { assertRequestDevice, requireSession } from "./till-session.js";
 import { checkZones } from "./zone-access.js";
 
+type Session = Awaited<ReturnType<typeof requireSession>>;
+type Reader = { deps: ReaderBillPaymentDeps; done: () => void };
 type Body = Record<string, unknown>;
 type Change = Parameters<CustomerBookings["change"]>[2];
 
@@ -56,6 +77,15 @@ export function mountTillBookingApi(
   deps: TillApiDeps,
   log: Logger,
   pinThrottle: PinThrottle,
+  readerDeps: (
+    session: Session,
+    cfg: ReturnType<typeof requestCfg>,
+    key: string,
+    id: string | undefined,
+  ) => Promise<Reader>,
+  readSimulation: (
+    body: Body,
+  ) => import("./bill-payment-types.js").BillPaymentRequest["simulationOutcome"],
 ): void {
   const core = bookingAdvanceServices(deps.cfg, { ...deps, log });
 
@@ -87,21 +117,179 @@ export function mountTillBookingApi(
     const id = bookingId(c);
     const body = await readJsonBody<Body>(c);
     const change = parse(body);
+    await authorized(session, id, body, async (tx, { seat }, current) => {
+      if (change.tableId) await checkZones(tx, current, [{ tableId: change.tableId }]);
+      return write(tx, seat, id, change);
+    });
+    return c.body(null, 204);
+  }
+  async function authorized<T>(
+    session: Session,
+    id: string,
+    body: Body,
+    write: (
+      tx: Transaction,
+      target: Awaited<ReturnType<typeof found>>,
+      current: Session,
+    ) => Promise<T>,
+  ) {
     const override = parseOverrideField(body.override);
     const authz = { sessionId: session.sessionId, permission: "booking.manage" };
     const attempts = overridePinAttempts(pinThrottle, session.deviceId);
     const toCheck = await overrideToCheck(deps.db, authz, override);
-    await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
+    return withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
       withTransaction(deps.db, async (tx) => {
         const current = await recheckFireSession(tx, session);
-        const { seat } = await found(tx, current, id);
-        if (change.tableId) await checkZones(tx, current, [{ tableId: change.tableId }]);
+        const target = await found(tx, current, id);
         await authorize(tx, { ...authz, override: withCheck(override, checked) }, attempts);
-        await write(tx, seat, id, change);
+        return write(tx, target, current);
       }),
     );
-    return c.body(null, 204);
   }
+
+  app.post("/api/bookings/:id/payments", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { permission: "payment.take" });
+      await assertRequestDevice(deps, c, session);
+      assertTakesTender(session.device, "reader-card");
+      const id = bookingId(c);
+      const body = await readJsonBody<Body>(c);
+      const request = readReaderRequest(body);
+      const simulationOutcome = readSimulation(body);
+      if (simulationOutcome !== undefined && deps.cardProvider?.provider !== "simulator")
+        throw invalid("simulationOutcome");
+      const { submissionId: billId, amount, delivery } = request;
+      function checkDevice({ device }: Session) {
+        assertTakesTender(device, "reader-card");
+        if (delivery.medium === "print")
+          assertProfileAction(device, "print-receipt", "invoice_delivery");
+      }
+      checkDevice(session);
+      const readerId =
+        body.readerId === undefined
+          ? undefined
+          : requireBodyUuid(body.readerId, "readerId").toLowerCase();
+      const print = fingerprint({
+        bookingId: id,
+        ...request,
+        ...(simulationOutcome && { simulationOutcome }),
+        readerId: readerId ?? null,
+      });
+      const cfg = requestCfg(deps.cfg, session);
+      const operator = { personId: session.personId };
+      const existing = async (tx: Transaction | typeof deps.db) =>
+        (
+          await tx
+            .select({ id: workingOrders.id })
+            .from(workingOrders)
+            .where(eq(workingOrders.id, billId))
+        )[0];
+      const reader = (await existing(deps.db))
+        ? undefined
+        : await readerDeps(session, cfg, `${billId}/${billId}`, readerId);
+      let release: (() => void) | undefined;
+      try {
+        const full = await diskFullBeforePayment(deps);
+        const begun = await authorized(
+          session,
+          id,
+          body,
+          async (tx, { seat, booking }, current) => {
+            checkDevice(current);
+            await authorize(tx, { sessionId: session.sessionId, permission: "payment.take" });
+            if (await existing(tx)) {
+              const { payment } = await findSubmission(tx, billId, billId);
+              if (payment?.fingerprint !== print)
+                throw new AppError("submission.id_reused", { submissionId: billId });
+              const result = await resultOf(tx, deps, cfg, payment, null, null);
+              if (
+                payment.state === "failed" &&
+                (await findPaymentByBillPayment(tx, payment.id))?.state === "failed"
+              )
+                result.outcome = "declined";
+              return { kind: "replay" as const, result };
+            }
+            if (
+              !reader ||
+              (
+                await tx
+                  .select({ id: bookingAdvances.submissionId })
+                  .from(bookingAdvances)
+                  .where(eq(bookingAdvances.submissionId, billId))
+              ).length
+            )
+              throw new AppError("submission.id_reused", { submissionId: billId });
+            if (!reader.deps.readerId && reader.deps.provider.provider !== "simulator")
+              throw new AppError("reader.not_found", { id: readerId ?? "" });
+            if (booking.status !== "booked")
+              throw new AppError("booking.invalid_transition", { bookingId: id });
+            if (await seat.pendingReaderPayment(tx, id))
+              throw new AppError("booking.payments_changed", {});
+            if (full || deps.disk?.noted()) refuseForDiskStop(log, billId);
+            await requireEconomicWrite(tx, cfg, deps.admission);
+            const reading = (await prepareIssueClock(tx, cfg, deps.clock)).now();
+            await deps.backend.refuseUntilRecordable(tx, reading);
+            deps.backend.assertRecordableAt(reading);
+            const { printer, recipient } = await bookingDocument(tx, deps, cfg, {
+              ...request,
+              bookingId: id,
+              tableId: booking.tableId,
+            });
+            if (recipient) await requireTaxpayerDomicile(tx);
+            await createOpenOrder(tx, cfg, billId, [], null, {
+              existingService: true,
+              invoiceChoice: {
+                invoiceType: recipient ? "F1" : "F2",
+                recipient,
+                recipientNameMaxLength: deps.backend.recipientNameMaxLength,
+              },
+              bookingAdvance: {
+                advanceBookingId: id,
+                advanceBookingDate: booking.bookingDate,
+                advancePartySize: booking.partySize,
+                advanceTableId: booking.tableId,
+                invoiceDelivery:
+                  delivery.medium === "email"
+                    ? { ...delivery, ...operator }
+                    : printer?.kind === "receipt"
+                      ? { medium: "receipt", printerId: delivery.printerId }
+                      : { medium: "a4", pagePrinterId: delivery.printerId, ...operator },
+              },
+            });
+            const req = {
+              submissionId: billId,
+              kind: "contribution" as const,
+              method: "card" as const,
+              entry: "reader" as const,
+              ...(simulationOutcome && { simulationOutcome }),
+              amount,
+              applied: amount,
+              tip: decimal("0.00"),
+              expectedEdit: null,
+            };
+            const payment = await storeBillPayment(tx, req, req, {
+              workingOrderId: billId,
+              fingerprint: print,
+              requestedBy: session.personId,
+              state: "pending",
+              receivedAt: null,
+              ...cfg.origin,
+            });
+            release = claimReaderPayment(deps.db, payment.id);
+            return { kind: "collect" as const, workingOrderId: billId, req, operator, payment };
+          },
+        );
+        return c.json(
+          begun.kind === "replay"
+            ? begun.result
+            : await collectBegunReaderPayment(reader!.deps, cfg, begun),
+        );
+      } finally {
+        release?.();
+        reader?.done();
+      }
+    }),
+  );
 
   app.get("/api/bookings/:id/also-booked", (c) => {
     c.header("Cache-Control", "no-store");
@@ -133,6 +321,7 @@ export function mountTillBookingApi(
       const id = bookingId(c);
       const answer = await deps.db.withReadTransaction(async (tx) => {
         const { seat, booking } = await found(tx, session, id);
+        const pendingReaderPayment = await seat.pendingReaderPayment(tx, id);
         const [paid] = await seat.withPayments(tx, [booking], core);
         const { bookingDate, bookingTime, partySize, contactName, contactPhone, notes } = booking;
         const { tableId, tableName, status } = booking;
@@ -149,7 +338,9 @@ export function mountTillBookingApi(
             tableName,
             status,
             payments: paid!.payments,
+            ...(pendingReaderPayment && { pendingReaderPayment }),
           },
+          emailAvailable: (await core.readBookingPaymentDelivery(tx, tableId)).emailAvailable,
           authorizers: await listActivePersonsWithPermission(tx, "booking.manage"),
         };
       });

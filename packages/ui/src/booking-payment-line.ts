@@ -11,6 +11,7 @@ import { bookingPaymentWords, type BookingPaymentWords } from "./i18n/booking-pa
 export interface BookingPaymentFacts {
   note?: string;
   place:
+    | "card"
     | "outside_waitron"
     | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   kind: "ticket" | "full";
@@ -24,11 +25,18 @@ export interface BookingPaymentFacts {
         note?: string;
         on: string;
         place:
-          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+          | "card"
+          | "outside_waitron"
+          | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
       }
     | null;
-  /** What has gone back from it there: `refunded` in cash, `refundedOutside` outside Waitron. */
-  usedOn: { table: string | null; refunded?: string; refundedOutside?: string } | null;
+  /** The unqualified `refunded` amount is cash only. */
+  usedOn: {
+    table: string | null;
+    refunded?: string;
+    refundedCard?: string;
+    refundedOutside?: string;
+  } | null;
 }
 
 /** For a shadow root that draws {@link paymentLine} or {@link paymentLines} itself. */
@@ -61,6 +69,24 @@ function words(locale: string): BookingPaymentWords {
   return Object.hasOwn(bookingPaymentWords, language)
     ? bookingPaymentWords[language as keyof typeof bookingPaymentWords]
     : bookingPaymentWords.en;
+}
+
+export const advanceLabel = (locale: string) => words(locale)["payment.purpose_advance"];
+
+const paymentWord = (value: string | TemplateResult | undefined) =>
+  html`<span part="booking-payment-word">${value}</span>`;
+
+export function pendingCardLine(
+  amount: string,
+  createdAt: string,
+  locale: string,
+  timeZone: string,
+) {
+  return html`<span part="booking-payment-line"
+    >${words(locale)["payment.purpose_advance"]}: ${paymentWord(formatMoney(amount, locale))} ·
+    ${billMoneyWords(locale)["tender.card"].toLocaleLowerCase(locale)} ·
+    ${paymentWord(formatAbsoluteDate(createdAt, locale, timeZone))}</span
+  >`;
 }
 
 export type TableBooking = { time: string; guestName: string; partySize: number };
@@ -126,20 +152,22 @@ export function paymentLine(
       : payment.invoiceNumber,
     amount: formatMoney(payment.total, locale),
     place:
-      payment.place === "outside_waitron"
-        ? said["payment.place_outside"]
-        : billMoneyWords(locale)
-            ["give_back.drawer"].replace(/^./, (c) => c.toLocaleLowerCase(locale))
-            .replace("{printer}", () => printer),
+      payment.place === "card"
+        ? billMoneyWords(locale)["tender.card"].toLocaleLowerCase(locale)
+        : payment.place === "outside_waitron"
+          ? said["payment.place_outside"]
+          : billMoneyWords(locale)
+              ["give_back.drawer"].replace(/^./, (c) => c.toLocaleLowerCase(locale))
+              .replace("{printer}", () => printer),
     date: formatAbsoluteDate(payment.issuedOn, locale),
   };
   const pieces = said["payment.line"].split(/(\{\w+\})/);
   return html`${pieces.map((piece) => {
     const name = /^\{(\w+)\}$/.exec(piece)?.[1];
     if (name === undefined) return piece;
-    if (name === "purpose" || (name === "place" && payment.place !== "outside_waitron"))
+    if (name === "purpose" || (name === "place" && typeof payment.place === "object"))
       return parts[name];
-    return html`<span part="booking-payment-word">${parts[name]}</span>`;
+    return paymentWord(parts[name]);
   })}`;
 }
 
@@ -150,13 +178,14 @@ export function paymentState(
 ): string | TemplateResult | null {
   const said = words(locale);
   if (payment.usedOn !== null) {
-    const { table, refunded, refundedOutside } = payment.usedOn;
+    const { table, refunded, refundedCard, refundedOutside } = payment.usedOn;
     let used =
       table === null
         ? said["payment.state_on_bill"]
         : said["payment.state_on_table_bill"].replace("{table}", () => table);
     for (const [key, back] of [
       ["payment.state_refunded_cash", refunded],
+      ["payment.state_refunded_card", refundedCard],
       ["payment.state_refunded_outside", refundedOutside],
     ] as const)
       if (back !== undefined) used = fill(said[key], { used, amount: formatMoney(back, locale) });
@@ -168,7 +197,11 @@ export function paymentState(
   const date = formatAbsoluteDate(outcome.on, locale);
   const place = outcome.place;
   const pattern =
-    place === "outside_waitron" ? said["payment.state_outside"] : said["payment.state_drawer"];
+    place === "card"
+      ? `${billMoneyWords(locale)["find_page.history_card"]} · {date}`
+      : place === "outside_waitron"
+        ? said["payment.state_outside"]
+        : said["payment.state_drawer"];
   const [before, after] = pattern.split("{date}");
   const printer = typeof place === "object" ? place.name : "";
   return html`${before!.replace("{printer}", () => printer)}<span part="booking-payment-word"

@@ -106,61 +106,59 @@ interface AmountPaySource extends OwnReceiptView {
   confirmationLocked: boolean;
 }
 
+type BookingAmount = Pick<AmountPaySource, "busy" | "shadowRoot" | "billName"> & { booking: true };
+
 interface AmountPay {
   value: string;
-  ownReceipt: boolean | null;
+  ownReceipt?: boolean | null;
   decline: string;
   notices: TemplateResult;
   feedback: TemplateResult;
   back: () => void;
   type: (value: string) => void;
-  receipt: (own: boolean) => void;
+  receipt?: (own: boolean) => void;
   review: () => void;
 }
 
 export function amountPay(
-  source: AmountPaySource,
+  source: AmountPaySource | BookingAmount,
   feedback: AmountFeedback,
   screen: AmountPay,
 ): TemplateResult {
   // On a short phone the figures and keys may already fill the panel. Keep the
   // figures' space for this step if an earlier card's warning disappears.
+  const booking = "booking" in source;
   const figures = source.shadowRoot?.querySelector<HTMLElement>(".amount-pay-figures");
   const reserved =
-    (source.taken?.pending === undefined || screen.decline) &&
+    (booking || source.taken?.pending === undefined || screen.decline) &&
     figures?.querySelector("[data-pay-uncertain]")
       ? figures.offsetHeight + "px"
       : figures?.style.minBlockSize;
   const money = (amount: string) => formatMoney(amount, currentLocale());
   const amount = typedMoney(screen.value);
-  const outstanding = source.balance?.outstanding;
+  const outstanding = booking ? undefined : source.balance?.outstanding;
+  const canPay =
+    booking ||
+    (outstanding !== undefined && compareDecimal(decimal(outstanding), decimal("0")) > 0);
   const remainder =
     outstanding === undefined
       ? null
       : subtractDecimal(decimal(outstanding), amount ?? decimal("0"));
-  const payable =
-    amount !== null &&
-    compareDecimal(amount, decimal("0")) > 0 &&
-    outstanding !== undefined &&
-    compareDecimal(decimal(outstanding), decimal("0")) > 0;
+  const payable = amount !== null && compareDecimal(amount, decimal("0")) > 0 && canPay;
   const error = feedback.error(
     amount !== null && compareDecimal(amount, decimal("0")) > 0 ? "" : amountError(screen.value),
   );
-  const disabled = source.busy || source.confirmationLocked;
-  const blocked =
-    disabled ||
-    outstanding === undefined ||
-    compareDecimal(decimal(outstanding), decimal("0")) <= 0 ||
-    !!error;
+  const disabled = source.busy || (!booking && source.confirmationLocked);
+  const blocked = disabled || !canPay || !!error;
   const review = () => {
     if (blocked) return;
     if (!payable) return feedback.refuse(source.shadowRoot!);
     screen.review();
   };
-  const title = t("bill_pay.way_contribution");
-  const question = t("bill_pay.amount_question");
+  const title = t(booking ? "action.pay" : "bill_pay.way_contribution");
+  const question = t(booking ? "bill_pay.amount" : "bill_pay.amount_question");
   const applied = amount ?? "0";
-  const receipt = offersOwnReceipt(source, applied);
+  const receipt = !booking && offersOwnReceipt(source, applied);
   const ownInvoice = receipt ? ownInvoiceAt(source, applied) : null;
   const entry = amountEntry({
     name: "amount",
@@ -190,7 +188,7 @@ export function amountPay(
               amount: money(outstanding),
             })
       }
-      .backLabel=${t("action.pay")}
+      .backLabel=${t(booking ? "found_booking.title" : "action.pay")}
       .backDisabled=${disabled}
       @wt-back=${screen.back}
     ></wt-top-bar>
@@ -202,32 +200,36 @@ export function amountPay(
             style=${reserved ? `min-block-size:${reserved}` : nothing}
           >
             ${screen.notices} ${formMessage(screen.decline)} ${entry.label} ${entry.field}
-            ${amountRemainder(t("bill_pay.amount_remainder"), remainder, money)}
-            <div class="amount-pay-receipt" data-amount-receipt>
-              ${
-                receipt
-                  ? html`<wt-segmented-control
-                      name="ownReceipt"
-                      equal-width
-                      hide-label
-                      .label=${t("bill_pay.receipt_for_amount")}
-                      .options=${[
-                        { value: "part", label: t("bill_pay.amount_part_payment") },
-                        {
-                          value: "separate",
-                          label: separateDocumentLabel(source.savedInvoice, ownInvoice),
-                        },
-                      ]}
-                      .value=${screen.ownReceipt === true ? "separate" : "part"}
-                      .disabled=${disabled}
-                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                        event.stopPropagation();
-                        screen.receipt(event.detail.value === "separate");
-                      }}
-                    ></wt-segmented-control>`
-                  : nothing
-              }
-            </div>
+            ${
+              booking
+                ? nothing
+                : html`${amountRemainder(t("bill_pay.amount_remainder"), remainder, money)}
+                    <div class="amount-pay-receipt" data-amount-receipt>
+                      ${
+                        receipt
+                          ? html`<wt-segmented-control
+                              name="ownReceipt"
+                              equal-width
+                              hide-label
+                              .label=${t("bill_pay.receipt_for_amount")}
+                              .options=${[
+                                { value: "part", label: t("bill_pay.amount_part_payment") },
+                                {
+                                  value: "separate",
+                                  label: separateDocumentLabel(source.savedInvoice, ownInvoice),
+                                },
+                              ]}
+                              .value=${screen.ownReceipt === true ? "separate" : "part"}
+                              .disabled=${disabled}
+                              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                                event.stopPropagation();
+                                screen.receipt?.(event.detail.value === "separate");
+                              }}
+                            ></wt-segmented-control>`
+                          : nothing
+                      }
+                    </div>`
+            }
           </div>
           ${entry.pad}
         </div>

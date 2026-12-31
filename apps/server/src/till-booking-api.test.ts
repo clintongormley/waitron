@@ -1,9 +1,35 @@
+import { readBillEditState } from "./bill-editing.js";
+import { openStuckBills } from "./overpaid-bills.js";
+import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
+import { clockAt, deferredCloseKit, RECIPIENT } from "./testing/deferred-close-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { joinTables } from "./testing/table-action-fixture.js";
+import { moveBill } from "./testing/move-bill-fixture.js";
+import { mergeBills } from "./testing/bill-action-fixture.js";
+import { partyRevisionOfOrder } from "./parties.js";
+import { splitPartyBill, serveSent } from "./testing/serve-line.js";
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
+import { advanceBills } from "./testing/advance-bills.js";
+import { SimulatorPaymentProvider, insertAttempting, payments } from "@waitron/payments";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { sales, workingOrders, type Transaction } from "@waitron/db";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import {
+  advanceOutcomes,
+  billPayments,
+  invoiceDeliveries,
+  printers,
+  printJobs,
+  readVenueClock,
+  sales,
+  tenders,
+  taxpayer,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createPinThrottle,
@@ -12,14 +38,30 @@ import {
   tillSessions,
 } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { addDay } from "@waitron/shared";
+import {
+  addDay,
+  businessDayAt,
+  businessDayBounds,
+  centsToDecimal,
+  workingOrderId,
+} from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import * as pinCheck from "./pin-check-ahead.js";
-import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import {
+  refundAsManager,
+  capturedPendingPayment,
+  paymentRows,
+  strandedPending,
+  inTx,
+  seatedWith,
+  send,
+} from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { createTable } from "./testing/live-table.js";
 import { onlyCounter, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
 const suite = useVenueDb({
@@ -131,6 +173,7 @@ it("everybody reads name, phone and note, the payments, and who may approve a ch
         }),
       ],
     },
+    emailAvailable: false,
     authorizers: expect.arrayContaining([expect.objectContaining({ personId: venue.adminId })]),
   });
   expect(json).not.toHaveProperty("booking.payments.0.purpose");
@@ -326,3 +369,729 @@ it.each(["kept", "given_back"] as const)(
     expect((await stored(id)).status).toBe("cancelled");
   },
 );
+
+it("checks a pending booking charge twice through the bill and shows one advance", async () => {
+  const id = await book();
+  const order = await seedWorkingOrder(suite.db, {
+    source: "device",
+    deviceId: venue.deviceId,
+    nodeId: venue.cfg.nodeId,
+    advanceBookingId: id,
+    advanceBookingDate: day,
+    advancePartySize: 4,
+    advanceTableId: terrace,
+    invoiceDelivery: { medium: "receipt", printerId: venue.printerId },
+  });
+  const paymentId = await capturedPendingPayment(venue, order.id, 4000, venue);
+  const [payment] = await suite.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.id, paymentId));
+  const submissionId = payment!.submissionId;
+  expect.soft((await read(id)).json.booking).toHaveProperty("pendingReaderPayment", {
+    billId: order.id,
+    submissionId,
+    createdAt: payment!.createdAt,
+    amount: "40.00",
+  });
+  expect((await read(await book())).json.booking).not.toHaveProperty("pendingReaderPayment");
+  expect(await cancel(id)).toEqual(refused(409, "booking.payments_changed"));
+  const { tableId, tabId, partyId, revision } = await seatedWith(venue);
+  await suite.db
+    .update(bookings)
+    .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+    .where(eq(bookings.id, id));
+  const first = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+    submissionId: randomUUID(),
+    expectedPartyRevision: revision,
+    groups: [{ lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }], release: "fire" }],
+  });
+  expect(first.status, JSON.stringify(first.json)).toBe(200);
+  expect(await inTx(venue, (tx) => openStuckBills(tx, [order.id, tabId]))).toMatchObject([
+    { id: tabId },
+  ]);
+  expect(
+    (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${tabId}/payments`)).json,
+  ).toMatchObject({ reserved: "40.00", outstanding: "0.00", overpaid: "0.00" });
+  const url = `/api/working-orders/${order.id}/payments/${submissionId}/check`;
+  expect
+    .soft(
+      await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/payments/${submissionId}/check`,
+        {},
+      ),
+    )
+    .toMatchObject({
+      status: 200,
+      json: { outcome: "received", billId: order.id, sourceId: tabId },
+    });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    expect(await send(venue.app, venue.cookie, "POST", url, {})).toMatchObject({
+      status: 200,
+      json: { outcome: "received", billId: order.id },
+    });
+  }
+  const { booking } = (await read(id)).json;
+  expect(booking).not.toHaveProperty("pendingReaderPayment");
+  expect(booking).toMatchObject({ payments: [{ total: "40.00", waiting: true }] });
+  expect(await suite.db.select().from(sales)).toHaveLength(1);
+});
+
+async function readerBooking() {
+  const id = await book();
+  const submissionId = randomUUID();
+  const take = (extra: object = approve(), cookie = venue.cookie) =>
+    send(venue.app, cookie, "POST", `/api/bookings/${id}/payments`, {
+      submissionId,
+      amount: "40.00",
+      invoice: { kind: "ticket" },
+      delivery: { medium: "print", printerId: venue.printerId },
+      ...extra,
+    });
+  return { id, submissionId, take };
+}
+
+it("takes one advance and returns the same invoice on retry after the booking changes", async () => {
+  const { id, submissionId, take } = await readerBooking();
+  const first = await take();
+  expect(first).toMatchObject({
+    status: 200,
+    json: { outcome: "received", invoice: expect.any(Object) },
+  });
+  await suite.db.update(bookings).set({ status: "seated" }).where(eq(bookings.id, id));
+  expect(await take()).toMatchObject({
+    status: 200,
+    json: { outcome: "received", invoice: first.json.invoice },
+  });
+  expect((await take({ ...approve(), amount: "41.00" })).json.code).toBe("submission.id_reused");
+  expect((await take({ ...approve(), submissionId: randomUUID() })).json.code).toBe(
+    "booking.invalid_transition",
+  );
+  expect(venue.card.collectCalls).toMatchObject([
+    { amount: "40.00", workingOrderId: submissionId },
+  ]);
+  expect(await suite.db.select().from(sales)).toMatchObject([
+    { total: 4000, workingOrderId: submissionId },
+  ]);
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [{ total: "40.00", place: "card" }],
+  });
+});
+
+it("checks booking approval, card access, amount, document and zone before sending anything", async () => {
+  const { take } = await readerBooking();
+  expect((await take({})).json.code).toBe("authorization.not_permitted");
+  expect((await take(approve(), venue.cookieNoCard)).json.code).toBe("device.forbidden_action");
+  for (const bad of [{ amount: "0.00" }, { delivery: null }, { invoice: { kind: "full" } }])
+    expect((await take({ ...approve(), ...bad })).json.code).toBe("management.request_invalid");
+  expect(
+    (await take({ ...approve(), delivery: { medium: "print", printerId: randomUUID() } })).json
+      .code,
+  ).toBe("invoice_delivery.printer_invalid");
+  await onlyCounter(venue);
+  expect((await take()).status).toBe(403);
+  expect(venue.card.collectCalls).toEqual([]);
+  expect(await suite.db.select().from(workingOrders)).toEqual([]);
+});
+
+it("keeps a single reservation during collection, then releases a decline for a fresh attempt", async () => {
+  const { take, submissionId } = await readerBooking();
+  venue.card.failNextCollect();
+  const release = venue.card.holdNextCollect();
+  const stop = () =>
+    send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${submissionId}/payments/${submissionId}/cancel`,
+      {},
+    );
+  const taking = take();
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    venue.card.collectCalls[0]!.onReaderCheckout?.(async () => "requested");
+    expect((await stop()).json.outcome).toBe("requested");
+    expect((await take()).json.outcome).toBe("pending");
+    expect((await take({ ...approve(), submissionId: randomUUID() })).json.code).toBe(
+      "booking.payments_changed",
+    );
+  } finally {
+    release();
+  }
+  expect((await taking).json.outcome).toBe("declined");
+  expect((await stop()).json.outcome).toBe("unavailable");
+  expect
+    .soft(await suite.db.select().from(workingOrders))
+    .toMatchObject([{ id: submissionId, status: "abandoned" }]);
+  expect.soft((await take()).json.outcome).toBe("declined");
+  expect(await suite.db.select().from(sales)).toEqual([]);
+  expect((await take({ ...approve(), submissionId: randomUUID() })).json.outcome).toBe("received");
+  expect(venue.card.collectCalls).toHaveLength(2);
+});
+
+it("issues a late charge after seating and lists the receipt when its printer has gone", async () => {
+  const { id, take } = await readerBooking();
+  const release = venue.card.holdNextCollect();
+  const taking = take();
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    await suite.db.update(bookings).set({ status: "seated" }).where(eq(bookings.id, id));
+    await suite.db
+      .update(printers)
+      .set({ deletedAt: new Date().toISOString(), active: false })
+      .where(eq(printers.id, venue.printerId));
+  } finally {
+    release();
+  }
+  expect((await taking).json).toMatchObject({ outcome: "received" });
+  expect((await take()).json.outcome).toBe("received");
+  const issued = await suite.db.select().from(sales);
+  expect(issued).toHaveLength(1);
+  const saleId = issued[0]!.id;
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [{ saleId, total: "40.00", waiting: true }],
+  });
+  expect(await undeliveredSaleIds(venue)).toEqual([saleId]);
+  expect(await suite.db.select().from(invoiceDeliveries)).toMatchObject([
+    { saleId, medium: "receipt", status: "failed" },
+  ]);
+  expect(venue.card.collectCalls).toHaveLength(1);
+});
+
+it("waits for clock confirmation before reserving or charging a booking", async () => {
+  let waiting = true;
+  venue.app = venue.appWith({ backend: gateSeatOnStartClock(venue.backend, () => waiting) });
+  const { take } = await readerBooking();
+  expect(await take()).toEqual(refused(409, "clock.unconfirmed"));
+  expect(venue.card.collectCalls).toEqual([]);
+  expect(await suite.db.select().from(workingOrders)).toEqual([]);
+  waiting = false;
+  expect((await take()).json.outcome).toBe("received");
+});
+
+it("keeps a reader tip refundable without increasing the booking credit", async () => {
+  const { id, take } = await readerBooking();
+  const collect = venue.card.collect.bind(venue.card);
+  vi.spyOn(venue.card, "collect").mockImplementationOnce((params) =>
+    collect({ ...params, amount: centsToDecimal(1200) }),
+  );
+  expect((await take({ ...approve(), amount: "10.00" })).json.outcome).toBe("received");
+  const [capture] = await suite.db.select().from(payments);
+  const saleId = capture!.saleId!;
+  expect((await read(id)).json.booking).toMatchObject({ payments: [{ saleId, total: "10.00" }] });
+  expect(await suite.db.select().from(tenders)).toMatchObject([
+    { saleId, amount: 1200, tipAmount: 200 },
+  ]);
+  const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const body = await pressBody(saleId, "10.00", await tenderOf(saleId), { extra: "2.00" });
+  expect((await press(saleId, body)).status).toBe(200);
+  expect(venue.card.refundCalls).toMatchObject([
+    { amount: "2.00", processorRef: capture!.paymentRef },
+    { amount: "10.00", processorRef: capture!.paymentRef },
+  ]);
+});
+
+it("keeps the unrefunded part of an unused card advance available", async () => {
+  const { id, take } = await readerBooking();
+  expect((await take()).json.outcome).toBe("received");
+  const [sale] = await suite.db.select().from(sales);
+  const { pressBody, press, tenderOf } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const body = await pressBody(sale!.id, "10.00", await tenderOf(sale!.id));
+  expect((await press(sale!.id, body)).status).toBe(200);
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [{ waiting: true, left: "30.00", outcome: null }],
+  });
+});
+
+it.each(["before applying", "after applying", "after closing"])(
+  "original card refund %s",
+  async (when) => {
+    const { id, take } = await readerBooking();
+    expect((await take({ ...approve(), amount: "1.00" })).json.outcome).toBe("received");
+    const [capture] = await suite.db.select().from(payments);
+    const saleId = capture!.saleId!;
+    const { pressBody, press, tenderOf, cash } = advanceBills(() => ({
+      venue,
+      offerFor: venue.offerFor,
+    }));
+    let billId: string | undefined;
+    if (when !== "before applying") {
+      const { tableId, tabId } = await seatedWith(venue, TORTE);
+      await suite.db
+        .update(bookings)
+        .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+        .where(eq(bookings.id, id));
+      const taken = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/booking-payments`,
+        { submissionId: randomUUID(), advanceSaleId: saleId },
+      );
+      billId = tabId;
+      expect(taken, JSON.stringify(taken.json)).toMatchObject({ status: 200 });
+      expect((await read(id)).json.booking).toHaveProperty(
+        "payments.0.usedOn.countsOnOpenBill",
+        true,
+      );
+    }
+    const body = await pressBody(saleId, "1.00", await tenderOf(saleId));
+    if (when === "after closing") {
+      expect((await cash(billId!, "17.00")).status).toBe(200);
+      expect(await press(saleId, body)).toMatchObject({
+        status: 409,
+        json: { code: "advance.taken_off_final_invoice" },
+      });
+      expect(venue.card.refundCalls).toEqual([]);
+      expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
+      return;
+    }
+    const result = await press(saleId, body);
+    expect(result, JSON.stringify(result.json)).toMatchObject({ status: 200 });
+    expect((await press(saleId, body)).status).toBe(200);
+    expect(venue.card.refundCalls).toMatchObject([
+      { amount: "1.00", processorRef: capture!.paymentRef },
+    ]);
+    expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([
+      { advanceSaleId: saleId, amount: 100, outcome: "given_back" },
+    ]);
+    const booking = (await read(id)).json.booking;
+    if (when === "after applying")
+      expect(booking).not.toHaveProperty("payments.0.usedOn.countsOnOpenBill");
+    expect(booking).toMatchObject({
+      payments: [
+        {
+          waiting: false,
+          ...(when === "before applying"
+            ? { outcome: { kind: "given_back", place: "card" } }
+            : { usedOn: { refundedCard: "1.00" } }),
+        },
+      ],
+    });
+  },
+);
+
+it("flags a card advance confirmed after the meal was paid until it is refunded", async () => {
+  const { id, take } = await readerBooking();
+  const { cash, pressBody, tenderOf, press } = advanceBills(() => ({
+    venue,
+    offerFor: venue.offerFor,
+  }));
+  const alerts = () => inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
+  const release = venue.card.holdNextCollect();
+  const taking = take();
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    const { tableId, tabId } = await seatedWith(venue, TORTE);
+    expect((await cash(tabId, "18.00")).status).toBe(200);
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    expect(await alerts()).toEqual([]);
+  } finally {
+    release();
+  }
+  expect((await taking).json.outcome).toBe("received");
+  const [capture] = await suite.db.select().from(payments);
+  const saleId = capture!.saleId!;
+  expect(await alerts()).toMatchObject([
+    {
+      code: "bill.booking_refund_owed",
+      screen: "orders",
+      severity: "error",
+      params: { orderId: saleId, amount: "40.00" },
+    },
+  ]);
+  const body = await pressBody(saleId, "40.00", await tenderOf(saleId));
+  expect((await press(saleId, body)).status).toBe(200);
+  expect(await alerts()).toEqual([]);
+});
+
+it("reserves the unanswered booking charge on the seated bill", async () => {
+  const { id, take, submissionId } = await readerBooking();
+  const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const { tableId, tabId, partyId } = await seatedWith(venue, TORTE);
+  serveSent(venue, tabId);
+  venue.card.failNextCollect();
+  const release = venue.card.holdNextCollect();
+  const taking = take({ ...approve(), amount: "10.00" });
+  const balance = async () =>
+    (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${tabId}/payments`)).json;
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    const [payment] = await suite.db
+      .select()
+      .from(billPayments)
+      .where(eq(billPayments.submissionId, submissionId));
+    expect((await read(id)).json.booking).toHaveProperty("pendingReaderPayment", {
+      billId: submissionId,
+      createdAt: payment!.createdAt,
+      submissionId,
+      amount: "10.00",
+    });
+    expect.soft(await balance()).toMatchObject({
+      total: "18.00",
+      reserved: "10.00",
+      outstanding: "8.00",
+      payments: [{ submissionId, state: "pending" }],
+    });
+    venue.card.collectCalls[0]!.onReaderCheckout?.(async () => "requested");
+    const stop = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${tabId}/payments/${submissionId}/cancel`,
+      {},
+    );
+    expect(stop.json.outcome).toBe("requested");
+    const later = deferredCloseKit(venue, venue.zoneId);
+    await expect(
+      later.close(await later.requestFor(tabId, "18.00", partyId)),
+    ).rejects.toMatchObject({
+      code: "order.payment_in_flight",
+      params: { workingOrderId: tabId },
+    });
+    expect(await cash(tabId, "18.00")).toMatchObject({
+      status: 409,
+      json: { code: "bill.allocation_changed" },
+    });
+  } finally {
+    release();
+    await taking;
+  }
+  expect((await taking).json.outcome).toBe("declined");
+  expect(await balance()).toMatchObject({ reserved: "0.00", outstanding: "18.00", payments: [] });
+  expect((await cash(tabId, "18.00")).status).toBe(200);
+});
+
+it.each(["meal", "booking"])(
+  "allows replacement from the %s but refuses Count as paid on both bills",
+  async (source) => {
+    const id = await book();
+    const order = await seedWorkingOrder(suite.db, {
+      source: "device",
+      deviceId: venue.deviceId,
+      nodeId: venue.cfg.nodeId,
+      advanceBookingId: id,
+      advanceBookingDate: day,
+      advancePartySize: 4,
+      advanceTableId: terrace,
+      invoiceDelivery: { medium: "receipt", printerId: venue.printerId },
+    });
+
+    const billPaymentId = await strandedPending(venue, order.id, 1000);
+    await inTx(venue, (tx) =>
+      insertAttempting(tx, {
+        provider: "stripe",
+        readerDispatchedAt: new Date(venue.clock.now().instant.getTime() - 61000),
+        billPaymentId,
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        workingOrderId: workingOrderId(order.id),
+        amount: centsToDecimal(1000),
+        paymentRef: randomUUID(),
+      }),
+    );
+    const { tableId, tabId } = await seatedWith(venue, TORTE);
+    serveSent(venue, tabId);
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    const { submissionId } = (await paymentRows(venue, order.id))[0]!;
+    for (const billId of [tabId, order.id]) {
+      const url = `/api/working-orders/${billId}/payments`;
+      const { json } = await send(venue.app, venue.cookie, "GET", url);
+      expect(json.payments).toMatchObject([{ submissionId }]);
+      expect.soft(json.payments).toMatchObject([{ canChoose: true, replaceOnly: true }]);
+      expect
+        .soft(await send(venue.app, venue.cookie, "POST", `${url}/${submissionId}/count-paid`))
+        .toMatchObject({ status: 200, json: { outcome: "unavailable" } });
+    }
+    expect(await suite.db.select().from(sales)).toEqual([]);
+    const url = `/api/working-orders/${source === "meal" ? tabId : order.id}/payments`;
+    expect(
+      await send(venue.app, venue.cookie, "POST", `${url}/${submissionId}/replace`),
+    ).toMatchObject({ status: 200, json: { outcome: "replace" } });
+    expect(
+      (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${tabId}/payments`)).json,
+    ).toMatchObject({ reserved: "0.00", outstanding: "18.00" });
+    const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+    const paid = await cash(tabId, "18.00");
+    expect(paid.json.invoice).toMatchObject({ total: "18.00" });
+    const printed = await send(venue.app, venue.cookie, "POST", `/api/sales/${tabId}/receipt`, {});
+    expect(printed.status, JSON.stringify(printed.json)).toBeLessThan(300);
+    expect(
+      await suite.db.select().from(printJobs).where(eq(printJobs.kind, "document")),
+    ).toHaveLength(1);
+  },
+);
+
+async function closeDay(billId: string) {
+  const venueClock = await inTx(venue, readVenueClock);
+  const dayStartedAt = new Date(
+    businessDayBounds(venueClock, businessDayAt(venueClock, new Date())).endAt,
+  );
+  return inTx(venue, (tx) =>
+    issueBillAtClose(
+      tx,
+      {
+        admission: testTradingAdmission(),
+        db: venue.db,
+        backend: venue.backend,
+        clock: clockAt(dayStartedAt.getTime() + 60000),
+      },
+      closeOfDayConfig(venue.cfg),
+      billId,
+      { dayStartedAt, venueClock },
+    ),
+  );
+}
+
+it.each(["declined", "received"])(
+  "keeps the meal open after cash until the advance is %s",
+  async (outcome) => {
+    const { id, take } = await readerBooking();
+    const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+    const { tableId, tabId } = await seatedWith(venue, TORTE);
+    serveSent(venue, tabId);
+    if (outcome === "declined") venue.card.failNextCollect();
+    const release = venue.card.holdNextCollect();
+    const taking = take({ ...approve(), amount: "10.00" });
+    try {
+      await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+      await suite.db
+        .update(bookings)
+        .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+        .where(eq(bookings.id, id));
+      expect((await cash(tabId, "8.00")).status).toBe(200);
+      await expect(closeDay(tabId)).rejects.toMatchObject({
+        code: "order.payment_in_flight",
+        params: { workingOrderId: tabId },
+      });
+      expect(await suite.db.select().from(sales)).toEqual([]);
+    } finally {
+      release();
+      await taking;
+    }
+    expect((await taking).json.outcome).toBe(outcome);
+    if (outcome === "declined") {
+      expect((await cash(tabId, "10.00")).status).toBe(200);
+    } else {
+      const [advance] = await suite.db.select().from(sales);
+      const applied = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/booking-payments`,
+        { submissionId: randomUUID(), advanceSaleId: advance!.id },
+      );
+      expect(applied.status).toBe(200);
+      await closeDay(tabId);
+    }
+    expect(
+      (await suite.db.select().from(sales).where(eq(sales.workingOrderId, tabId))).map(
+        (s) => s.total,
+      ),
+    ).toEqual([outcome === "declined" ? 1800 : 800]);
+  },
+);
+
+it("shows only the cash owed back after a split while the booking charge waits", async () => {
+  const { id, take } = await readerBooking();
+  const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const { tableId, tabId } = await seatedWith(venue, TORTE, TORTE);
+  serveSent(venue);
+  expect((await cash(tabId, "30.00")).status).toBe(200);
+  const release = venue.card.holdNextCollect();
+  const taking = take({ ...approve(), amount: "10.00" });
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    await inTx(venue, (tx) => splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }]));
+    const bill = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      `/api/working-orders/${tabId}/payments`,
+    );
+    expect(bill.json).toMatchObject({
+      total: "18.00",
+      received: "30.00",
+      reserved: "10.00",
+      overpaid: "12.00",
+    });
+    const [cashRow] = await suite.db
+      .select()
+      .from(billPayments)
+      .where(eq(billPayments.workingOrderId, tabId));
+    const refund = await refundAsManager(venue, tabId, cashRow!.id, "22.00", { overpaid: true });
+    expect(refund.json).toMatchObject({
+      code: "bill.overpaid_changed",
+      params: { overpaid: "12.00" },
+    });
+    const kept = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${tabId}/overpaid/keep-as-tip`,
+      { submissionId: randomUUID(), overpaid: "12.00" },
+    );
+    expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+  } finally {
+    release();
+    await taking;
+  }
+});
+
+it.each([
+  { remaining: 0, expected: "completed" },
+  { remaining: 1, expected: "seated" },
+])(
+  "after a decline the booking is $expected (unused advances remaining: $remaining)",
+  async ({ remaining, expected }) => {
+    const { id, take } = await readerBooking();
+    const advanceSaleId = await deposit(id);
+    if (remaining) await deposit(id);
+    const { tableId, tabId } = await seatedWith(venue, TORTE, TORTE, TORTE);
+    venue.card.failNextCollect();
+    const release = venue.card.holdNextCollect();
+    const taking = take();
+    try {
+      await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+      await suite.db
+        .update(bookings)
+        .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+        .where(eq(bookings.id, id));
+      const applied = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/booking-payments`,
+        { submissionId: randomUUID(), advanceSaleId },
+      );
+      expect(applied.status).toBe(200);
+      expect((await stored(id)).status).toBe("seated");
+    } finally {
+      release();
+      await taking;
+    }
+    expect((await taking).json.outcome).toBe("declined");
+    expect((await stored(id)).status).toBe(expected);
+  },
+);
+
+it.each(["single", "split", "merged", "counter", "merged then joined", "split then counter"])(
+  "flags an unused booking advance only after the last invoice for a %s meal",
+  async (mode) => {
+    const { id, take } = await readerBooking();
+    expect((await take({ ...approve(), amount: "10.00" })).json.outcome).toBe("received");
+    const [advance] = await suite.db.select().from(sales);
+    const { tableId, tabId, partyId } = await seatedWith(venue, TORTE, TORTE);
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    const alerts = () =>
+      inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
+    let last = tabId;
+    if (mode === "split then counter")
+      last = (await inTx(venue, (tx) => splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }])))
+        .billId;
+    if (mode === "counter" || mode === "split then counter") {
+      await inTx(venue, async (tx) =>
+        moveBill(
+          tx,
+          venue.cfg,
+          tabId,
+          { counter: { zoneId: venue.counterZone } },
+          {
+            operatorId: venue.operatorId,
+            partyId,
+            expectedPartyRevision: (await partyRevisionOfOrder(tx, tabId))!.revision,
+          },
+        ),
+      );
+    } else if (mode !== "single") {
+      last = (await inTx(venue, (tx) => splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }])))
+        .billId;
+      if (mode !== "split") {
+        await inTx(venue, async (tx) =>
+          mergeBills(tx, venue.cfg, last, tabId, {
+            operatorId: venue.operatorId,
+            expectedPartyRevision: (await partyRevisionOfOrder(tx, tabId))!.revision,
+          }),
+        );
+      }
+    }
+    if (mode === "merged then joined") {
+      const other = await seatedWith(venue, TORTE);
+      serveSent(venue);
+      await inTx(venue, async (tx) =>
+        joinTables(tx, venue.cfg, other.partyId, tableId, {
+          operatorId: venue.operatorId,
+          otherPartyId: partyId,
+          expectedPartyRevision: (await partyRevisionOfOrder(tx, other.tabId))!.revision,
+          expectedOtherPartyRevision: (await partyRevisionOfOrder(tx, last))!.revision,
+        }),
+      );
+      expect(await closeDay(other.tabId)).toMatchObject({ kind: "issued" });
+    }
+    serveSent(venue);
+    expect(await alerts()).toEqual([]);
+    if (mode === "split then counter") {
+      const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+      expect((await cash(tabId, "18.00")).status).toBe(200);
+      expect(await alerts()).toEqual([]);
+    }
+    if (mode === "split") {
+      expect(await closeDay(tabId)).toMatchObject({ kind: "issued" });
+      expect(await alerts()).toEqual([]);
+    }
+    if (mode === "counter") {
+      const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+      expect((await cash(last, "36.00")).status).toBe(200);
+      expect(
+        await suite.db.select().from(sales).where(eq(sales.workingOrderId, last)),
+      ).toHaveLength(1);
+    } else expect(await closeDay(last)).toMatchObject({ kind: "issued" });
+    expect(await alerts()).toMatchObject([
+      { code: "bill.booking_refund_owed", params: { orderId: advance!.id, amount: "10.00" } },
+    ]);
+  },
+);
+
+it("keeps a simulated booking answer off a venue reader and honours it in practice", async () => {
+  const { take } = await readerBooking();
+  const body = { ...approve(), simulationOutcome: "declined" };
+  expect((await take(body)).json.params).toMatchObject({ field: "simulationOutcome" });
+  venue.app = venue.appWith({ cardProvider: new SimulatorPaymentProvider(suite.db) });
+  expect((await take(body)).json.outcome).toBe("declined");
+  expect(
+    (await take({ ...body, submissionId: randomUUID(), simulationOutcome: "captured" })).json
+      .outcome,
+  ).toBe("received");
+  expect(venue.card.collectCalls).toEqual([]);
+});
+
+it("refuses a full invoice without the venue address before charging the booking", async () => {
+  const { take } = await readerBooking();
+  await suite.db.update(taxpayer).set({ taxpayerDomicile: null });
+
+  expect(
+    await take({ ...approve(), invoice: { kind: "full", recipient: RECIPIENT } }),
+  ).toMatchObject({ status: 409, json: { code: "fiscal.taxpayer_domicile_missing" } });
+  expect(venue.card.collectCalls).toEqual([]);
+});

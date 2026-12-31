@@ -1,4 +1,47 @@
+import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
+import { deliveryEmailError } from "./delivery-email-error.js";
+import { renderPayInvoiceLine } from "./pay-invoice-line.js";
+import "./invoice-details-screen.js";
+import type { InvoiceRecipientDetail } from "./invoice-details-screen.js";
+import "./paid-screen.js";
+import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
+import { paidPayment } from "../state/paid-payment.js";
+import { takenOnReaderText } from "./payment-taken.js";
 import {
+  invoiceDeliveryLabels,
+  receiptDeliveryLabels,
+  needsReceiptChoice,
+} from "./pay-delivery.js";
+import {
+  DemoReaderStep,
+  type SimulationOutcome,
+  cardWaitingStyles,
+  cardWaitingView,
+  sentCard,
+  type SentCard,
+} from "./card-waiting.js";
+import { requestBillReaderStop, type BillReaderStop } from "../state/bill-reader-stop.js";
+import {
+  offerReaderChoice,
+  renderDeviceSheet,
+  type PayDeviceSheetInputs,
+} from "./pay-device-sheet.js";
+import { payReaderOf, readyPayReader, readerNotShown } from "../state/pay-equipment.js";
+import { stoppedOnReader } from "../till-app-helpers.js";
+import {
+  bookingPrinter,
+  bookingDeliveryStatus,
+  type PaidAdvance,
+} from "./found-booking-dialog-delivery.js";
+import { DELIVERY_REREAD_MS } from "../screens/ticket-delivery.js";
+import { cardDeclineReason } from "./tender-pay-card.js";
+import { refusalText } from "./pay-refusal.js";
+import { cardRefusal, typedMoney } from "../state/bill-payment.js";
+import { amountPay, amountPayStyles } from "./amount-pay.js";
+import { AmountFeedback } from "./till-amount-entry.js";
+import { quietPay, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
+import {
+  isValidEmail,
   addDecimal,
   decimal,
   formatMoney,
@@ -24,14 +67,15 @@ import "@waitron/ui/src/components/wt-count-row.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { wholeBillSendUnanswered, isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BookingChange, FoundBooking } from "../api/find-bill-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
-import { asRefusal } from "../state/draft-sync.js";
+import { asRefusal, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
@@ -82,7 +126,11 @@ const sameDraft = (a: Draft, b: Draft) =>
   (Object.keys(a) as (keyof Draft)[]).every((key) => a[key] === b[key]);
 
 /** Why a booking cannot be cancelled here, or "" when no payment on it waits. */
-function waitingText({ payments }: FoundBooking): string {
+function waitingText({ payments, pendingReaderPayment }: FoundBooking): string {
+  if (pendingReaderPayment)
+    return fill(t("bill_pay.earlier_pending"), {
+      amount: formatMoney(pendingReaderPayment.amount, currentLocale()),
+    });
   const waiting = payments.filter((payment) => payment.waiting);
   if (waiting.length === 0) return "";
   const amount = waiting.reduce(
@@ -98,6 +146,9 @@ function waitingText({ payments }: FoundBooking): string {
 export class TillFoundBookingDialog extends LitElement {
   static override styles = [
     baseStyles,
+    amountPayStyles,
+    quietPayStyles,
+    cardWaitingStyles,
     detailListStyles,
     bookingText.paymentLineStyles,
     bookingText.alsoBookedStyles,
@@ -123,6 +174,15 @@ export class TillFoundBookingDialog extends LitElement {
       .body > .first-read-notice.inline {
         margin-block-start: var(--wt-space-3);
       }
+      wt-menu-row {
+        margin-block-start: var(--wt-space-4);
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+      }
+      strong {
+        color: var(--wt-color-warning);
+        font-size: var(--wt-font-size-sm);
+      }
       [data-booking-cancel] {
         --wt-action-border-color: var(--wt-color-danger);
         --wt-action-text: var(--wt-color-danger);
@@ -134,7 +194,32 @@ export class TillFoundBookingDialog extends LitElement {
   ];
 
   @property({ attribute: false }) api!: TillApi;
+  @property({ attribute: false }) devices?: PayDeviceSheetInputs & {
+    active(id?: string): void;
+    equipmentBusy?: boolean;
+    withBookingReader?<T>(run: () => Promise<T>): Promise<T>;
+    fullInvoices?: boolean;
+    canTake?: boolean;
+    canManage?: boolean;
+    paymentSlip?(
+      id: string,
+      paymentId: string,
+    ): import("./pay-equipment.js").PaymentSlipAction | undefined;
+  };
+  @state() private payStep?: "amount" | "review";
+  @state() private amount = "";
+  @state() private waiting?: { card: SentCard; stop: BillReaderStop };
+  @state() private paid?: PaidAdvance;
+  @state() private recipient?: InvoiceRecipientDetail["recipient"];
+  @state() private editingInvoice = false;
+  @state() private byEmail = false;
+  @state() private email = "";
+  @state() private invalidEmail = false;
+  @state() private retry = false;
+  readonly #demoReader = new DemoReaderStep(this);
+  readonly #amountFeedback = new AmountFeedback(this);
   @property() bookingId = "";
+  @property() timeZone!: string;
 
   @state() private found?: Awaited<ReturnType<TillApi["getBooking"]>>;
   @state() private readError?: FailedReadView;
@@ -162,16 +247,26 @@ export class TillFoundBookingDialog extends LitElement {
     void this.#read();
   }
 
+  override updated(changed: Map<PropertyKey, unknown>): void {
+    if (changed.has("payStep") || changed.has("paid"))
+      this.devices?.active(this.payStep === "review" && !this.paid ? this.bookingId : undefined);
+  }
+
   override disconnectedCallback(): void {
+    if (this.payStep === "review") this.devices?.active();
     this.#endDraft();
     super.disconnectedCallback();
+  }
+
+  async #refresh() {
+    this.found = await this.api.getBooking(this.bookingId);
+    if (this.found.booking.status !== "booked") this.closed = this.#changed = true;
   }
 
   async #read(): Promise<void> {
     this.readError = undefined;
     try {
-      this.found = await this.api.getBooking(this.bookingId);
-      if (this.found.booking.status !== "booked") this.closed = this.#changed = true;
+      await this.#refresh();
     } catch (error) {
       const code = asRefusal(error)?.refused;
       if (this.found) return;
@@ -245,6 +340,10 @@ export class TillFoundBookingDialog extends LitElement {
 
   readonly #mayLeave = async (reason: LeaveReason): Promise<boolean> => {
     if (this.busy) return false;
+    if (this.#demoReader.open) {
+      this.#demoReader.cancel();
+      return false;
+    }
     if (!this.#leave) return true;
     const answer = await this.#leave.request({ scopes: [this], reason, proceed() {} });
     return answer === "proceeded";
@@ -261,7 +360,9 @@ export class TillFoundBookingDialog extends LitElement {
     this.busy = true;
     this.refusal = "";
     try {
+      const charging = this.payStep === "review";
       await write(override);
+      if (charging) return;
       if (!this.isConnected) return;
       this.#changed = true;
       this.#endDraft();
@@ -290,7 +391,37 @@ export class TillFoundBookingDialog extends LitElement {
     }
   }
 
+  #clearDocument() {
+    this.recipient = undefined;
+    this.email = "";
+    this.byEmail = false;
+  }
+
+  async #check({ billId, submissionId }: NonNullable<FoundBooking["pendingReaderPayment"]>) {
+    if (this.busy) return;
+    this.busy = true;
+    this.refusal = "";
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      const checked = await this.api.checkBillReaderPayment(billId, submissionId, {
+        signal: limit.signal,
+      });
+      if (checked?.outcome === "received") this.#clearDocument();
+      this.#changed = true;
+      await this.#refresh();
+      if (checked?.outcome === "declined" || checked?.outcome === "failed")
+        this.refusal = refusalText(cardRefusal(checked.outcome, false));
+    } catch (error) {
+      this.#refuse(asRefusal(error)?.refused ?? "server.internal");
+      if (isNetworkFailure(error)) this.refusal = t("deferred_close.unanswered");
+    } finally {
+      limit.done();
+      this.busy = false;
+    }
+  }
+
   #facts(booking: FoundBooking) {
+    const pending = booking.pendingReaderPayment;
     const row = (label: string, value: string | number | null) =>
       value === null || value === "" ? nothing : detailRow(label, value);
     return html`<dl class="details">
@@ -302,7 +433,325 @@ export class TillFoundBookingDialog extends LitElement {
         ${row(t("found_booking.table"), booking.tableName)}
         ${row(t("found_booking.notes"), booking.notes)}
       </dl>
-      ${bookingText.paymentLines(booking.payments, currentLocale())}`;
+      ${bookingText.paymentLines(booking.payments, currentLocale())}
+      ${
+        pending
+          ? html`${bookingText.pendingCardLine(pending.amount, pending.createdAt, currentLocale(), this.timeZone)}
+              <strong>${t("bill_pay.state_pending")}</strong>
+              <wt-menu-row
+                action
+                .label=${t("bill_pay.recheck")}
+                .busy=${this.busy}
+                .disabled=${this.busy}
+                @click=${() => void this.#check(pending)}
+              >
+                <wt-icon slot="leading" name="menu-retry" size="lg" aria-hidden="true"></wt-icon>
+              </wt-menu-row>`
+          : !this.closed &&
+              this.devices?.canTake !== false &&
+              this.devices?.capabilities.includes("integrated-card-payment") &&
+              (readyPayReader(this.devices.equipment, this.devices.fixedReader) ||
+                offerReaderChoice({ ...this.devices, takesReaderCard: true }))
+            ? html`<wt-menu-row
+                action
+                chevron
+                .label=${t("found_booking.take_card")}
+                .disabled=${this.busy}
+                @click=${() => {
+                  this.refusal = "";
+                  this.invalidEmail = this.editingInvoice = this.retry = false;
+                  this.#amountFeedback.attempted = false;
+                  this.payStep = "amount";
+                }}
+              >
+                <wt-icon slot="leading" name="pay-card" size="lg" aria-hidden="true"></wt-icon>
+              </wt-menu-row>`
+            : nothing
+      }`;
+  }
+
+  #document(billName: string) {
+    const recipient = this.recipient;
+    const printer = bookingPrinter(this.devices!);
+    const email = !printer || (!!recipient && this.byEmail);
+    const line = recipient
+      ? {
+          name: recipient.legalName,
+          delivery: null,
+          receiptAllowed: true,
+        }
+      : null;
+    return html`<div
+      class="receipt-way"
+      @pay-choose-invoice=${() => (this.editingInvoice = true)}
+      @pay-receipt-instead=${() => (this.recipient = undefined)}
+    >
+      ${renderPayInvoiceLine(!!this.devices?.fullInvoices, this.busy, line, null)}
+      ${
+        this.found?.emailAvailable &&
+        (recipient ||
+          needsReceiptChoice(
+            this.devices!.capabilities.includes("print-receipt"),
+            this.devices!.equipment,
+          ))
+          ? deliveryChoice({
+              labels: recipient ? invoiceDeliveryLabels() : receiptDeliveryLabels(),
+              medium: email ? "email" : "print",
+              showWays: !!printer,
+              email: this.email,
+              emailError: this.invalidEmail ? deliveryEmailError(this.email) : "",
+              onWay: ({ detail }) => {
+                this.byEmail = detail.value === "email";
+                this.invalidEmail = false;
+              },
+              onEmail: ({ detail }) => {
+                this.email = detail.value;
+                this.invalidEmail &&= !isValidEmail(this.email.trim());
+              },
+            })
+          : nothing
+      }
+      ${
+        this.editingInvoice
+          ? html`<till-invoice-details-screen
+              .billName=${billName}
+              .backLabel=${t("action.pay")}
+              .deliveryOnPay=${true}
+              .savedRecipient=${recipient}
+              .lookupAddress=${this.api.addressLookup.bind(this.api)}
+              @invoice-recipient-confirm=${({ detail }: CustomEvent<InvoiceRecipientDetail>) => {
+                this.recipient = detail.recipient;
+                this.editingInvoice = false;
+              }}
+              @invoice-recipient-cancel=${() => (this.editingInvoice = false)}
+            ></till-invoice-details-screen>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  #charge(billName: string, simulationOutcome?: SimulationOutcome) {
+    if (this.devices?.equipmentBusy) return;
+    const devices = this.devices!;
+    const reader = readyPayReader(devices.equipment, devices.fixedReader);
+    const printer = bookingPrinter(devices);
+    if (!reader) {
+      this.refusal = devices.readerReason ?? readerNotShown(false);
+      return;
+    }
+    const delivery =
+      printer && (!this.recipient || !this.byEmail)
+        ? { medium: "print" as const, printerId: printer.id }
+        : { medium: "email" as const, recipient: this.email.trim() };
+    if (delivery.medium === "email" && !this.found?.emailAvailable) {
+      this.refusal = t("give_back.corrective_email_unavailable");
+      return;
+    }
+    if (delivery.medium === "email" && !isValidEmail(delivery.recipient)) {
+      this.invalidEmail = true;
+      return;
+    }
+    const recipient = this.recipient;
+    const submissionId = crypto.randomUUID();
+    const amount = typedMoney(this.amount)!;
+    if (!reader.id && !simulationOutcome) {
+      this.#demoReader.show({
+        heading: t("action.pay"),
+        subtitle: billName,
+        amount,
+        returnFocus: "[data-quiet-pay-card]",
+        choose: (outcome) => {
+          if (this.devices?.fixedReader && this.payStep === "review")
+            this.#charge(billName, outcome);
+        },
+      });
+      return;
+    }
+    const hardware = payReaderOf(devices.equipment);
+    const reason = t("found_booking.take_card");
+    const write: Write = async (override) => {
+      this.approval = undefined;
+      const stop: BillReaderStop = { submissionId, status: "ready" };
+      this.waiting = { card: sentCard(reader, amount), stop };
+      this.retry = false;
+      const limit = limited(TABLE_REQUEST_LIMIT_MS);
+      try {
+        const take = () =>
+          this.api.takeBookingPayment(
+            this.bookingId,
+            {
+              submissionId,
+              ...(reader.id ? { readerId: reader.id } : { simulationOutcome }),
+              amount,
+              invoice: recipient ? { kind: "full", recipient } : { kind: "ticket" },
+              delivery,
+              override,
+            },
+            { signal: limit.signal },
+          );
+        const result = await (devices.withBookingReader?.(take) ?? take());
+        const { outcome, payment, invoice, failureReason } = result;
+        if (outcome === "received" && invoice) {
+          this.#clearDocument();
+          this.paid = {
+            amount: paidPayment(payment)!.amount,
+            reader: reader.name,
+            billId: submissionId,
+            paymentId: payment.id,
+            line: "",
+          };
+          void this.#deliveryStatus(
+            submissionId,
+            delivery.medium === "email",
+            invoice.invoiceType === "F1",
+          );
+          this.#changed = true;
+          return;
+        }
+        if (outcome === "declined" || outcome === "failed" || outcome === "network_unavailable") {
+          this.retry = true;
+          const cancelled = stoppedOnReader(
+            (await stop.answer) ?? stop.status,
+            hardware.kind === "ready" && hardware.provider === "stripe_terminal",
+            result,
+          );
+          this.refusal =
+            (!cancelled && outcome === "declined" && failureReason
+              ? cardDeclineReason(failureReason)
+              : undefined) ?? refusalText(cardRefusal(outcome, cancelled));
+          return;
+        }
+      } catch (error) {
+        if (!wholeBillSendUnanswered(error)) throw error;
+        const network = isNetworkFailure(error);
+        const bill = network
+          ? await this.api.getBillBalance(submissionId).catch(() => undefined)
+          : undefined;
+        const received = bill?.payments.some(
+          (p) => p.submissionId === submissionId && p.state === "received",
+        );
+        if (received) this.#clearDocument();
+        await this.#returnToBooking();
+        if (!network || (!received && !this.found?.booking.pendingReaderPayment)) throw error;
+        return;
+      } finally {
+        limit.done();
+        this.waiting = undefined;
+      }
+      await this.#returnToBooking();
+    };
+    if (devices.canManage === false && this.found!.authorizers.length)
+      this.approval = { reason, write, error: null };
+    else void this.#send(reason, write);
+  }
+
+  async #deliveryStatus(id: string, email: boolean, full: boolean) {
+    if (!this.isConnected || this.paid?.billId !== id) return;
+    const { line, pending, failed } = await bookingDeliveryStatus(this.api, id, email, full);
+    if (this.paid?.billId !== id) return;
+    this.paid = { ...this.paid, line, failed };
+    if (pending) setTimeout(() => void this.#deliveryStatus(id, email, full), DELIVERY_REREAD_MS);
+  }
+
+  async #returnToBooking() {
+    this.#changed = true;
+    this.paid = undefined;
+    this.amount = "";
+    this.payStep = undefined;
+    this.found = undefined;
+    await this.#read();
+  }
+
+  #pay(booking: FoundBooking) {
+    const billName = [
+      booking.contactName,
+      formatWeekdayDate(booking.bookingDate, currentLocale()),
+      countText(booking.partySize, "seat.booking_guests_many", "seat.booking_guests_one"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (this.#demoReader.open) return this.#demoReader.render();
+    if (this.paid) {
+      const { amount, reader } = this.paid;
+      const back = () => void this.#returnToBooking();
+      return html`<till-paid-screen
+        .heading=${paymentStatusText(currentLocale(), true)}
+        .subtitle=${billName}
+        .sentence=${takenOnReaderText(formatMoney(amount, currentLocale()), reader)}
+        .label=${bookingText.advanceLabel(currentLocale())}
+        .refusal=${this.paid.failed ? this.paid.line : nothing}
+        .receiptLine=${this.paid.failed ? "" : this.paid.line}
+        .slip=${this.devices?.paymentSlip?.(this.paid.billId, this.paid.paymentId) ?? null}
+        .backLabel=${t("found_booking.title")}
+        .next=${t("found_booking.back")}
+        @paid-back=${back}
+        @paid-next=${back}
+      ></till-paid-screen>`;
+    }
+    if (this.waiting) {
+      const { card, stop } = this.waiting;
+      return cardWaitingView(card, {
+        heading: t("action.pay"),
+        subtitle: billName,
+        checking: false,
+        notice: null,
+        stop: {
+          ...stop,
+          request: () =>
+            void requestBillReaderStop(this.api, stop.submissionId, stop, () =>
+              this.requestUpdate(),
+            ),
+        },
+      });
+    }
+    if (this.payStep === "review") {
+      const amount = formatMoney(typedMoney(this.amount)!, currentLocale());
+      return quietPay({
+        title: t("action.pay"),
+        subtitle: billName,
+        back: t("bill_pay.amount"),
+        wrapBack: false,
+        close: () => {
+          this.retry = false;
+          this.refusal = "";
+          this.payStep = "amount";
+        },
+        amountLabel: bookingText.advanceLabel(currentLocale()),
+        amount,
+        ...(this.devices && { equipment: renderDeviceSheet(this, this.devices, this.busy) }),
+        body: this.#document(billName),
+        actions: quietTenderActions(amount, this.busy, false, {
+          card: {
+            retry: this.retry,
+            disabled: this.devices?.equipmentBusy === true,
+            unavailable:
+              this.devices && !readyPayReader(this.devices.equipment, this.devices.fixedReader)
+                ? (this.devices.readerReason ?? readerNotShown(false))
+                : undefined,
+            run: () => this.#charge(billName),
+          },
+          message: html`<wt-form-actions slot="message" .error=${this.refusal}></wt-form-actions>`,
+        }),
+      });
+    }
+    return amountPay(
+      {
+        booking: true,
+        billName,
+        busy: this.busy,
+        shadowRoot: this.shadowRoot,
+      },
+      this.#amountFeedback,
+      {
+        value: this.amount,
+        decline: "",
+        notices: html``,
+        feedback: html``,
+        back: () => (this.payStep = undefined),
+        type: (value) => (this.amount = value),
+        review: () => (this.payStep = "review"),
+      },
+    );
   }
 
   #fields(draft: Draft) {
@@ -444,8 +893,27 @@ export class TillFoundBookingDialog extends LitElement {
   }
 
   override render() {
-    const { approval, draft } = this;
+    const { draft } = this;
     const booking = this.found?.booking;
+    if (booking && this.payStep)
+      return html`<wt-dialog
+          ${trackDialog()}
+          open
+          .beforeClose=${this.#mayLeave}
+          .fullScreen=${true}
+          .ariaLabel=${t("action.pay")}
+          @wt-close=${(event: Event) => {
+            if (event.target !== event.currentTarget) return;
+            event.stopPropagation();
+            if (this.paid) void this.#returnToBooking();
+            else {
+              this.refusal = "";
+              this.payStep = undefined;
+            }
+          }}
+        >
+          ${this.#pay(booking)}</wt-dialog
+        >${this.#pin()}`;
     const changing = booking !== undefined && draft !== undefined;
     return html`<wt-dialog
         ${trackDialog()}
@@ -479,23 +947,26 @@ export class TillFoundBookingDialog extends LitElement {
         </div>
         ${changing ? this.#changeActions(booking, draft) : this.#factActions(booking)}
       </wt-dialog>
-      ${
-        approval === undefined
-          ? nothing
-          : html`<till-supervisor-override-dialog
-              .authorizers=${this.found!.authorizers}
-              .error=${approval.error}
-              .reason=${approval.reason}
-              @override-cancel=${(event: Event) => {
-                event.stopPropagation();
-                if (!this.busy) this.approval = undefined;
-              }}
-              @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
-                event.stopPropagation();
-                void this.#send(approval.reason, approval.write, event.detail);
-              }}
-            ></till-supervisor-override-dialog>`
-      }`;
+      ${this.#pin()}`;
+  }
+
+  #pin() {
+    const approval = this.approval;
+    return approval === undefined
+      ? nothing
+      : html`<till-supervisor-override-dialog
+          .authorizers=${this.found!.authorizers}
+          .error=${approval.error}
+          .reason=${approval.reason}
+          @override-cancel=${(event: Event) => {
+            event.stopPropagation();
+            if (!this.busy) this.approval = undefined;
+          }}
+          @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
+            event.stopPropagation();
+            void this.#send(approval.reason, approval.write, event.detail);
+          }}
+        ></till-supervisor-override-dialog>`;
   }
 }
 

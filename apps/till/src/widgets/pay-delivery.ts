@@ -151,12 +151,7 @@ export class PayDelivery {
       ${ref(email === undefined ? undefined : revealDeliveryAddress)}
     >
       ${deliveryChoice({
-        labels: {
-          sendHeading: t("invoice.send_heading"),
-          sendPrint: t("payment.print_invoice"),
-          sendEmail: t("payment.email_invoice"),
-          email: t("payment.invoice_address"),
-        },
+        labels: invoiceDeliveryLabels(),
         medium: email === undefined ? "print" : "email",
         showWays: !this.#emailOnly,
         emailOptional: this.#emailOnly,
@@ -278,12 +273,7 @@ export class PayDelivery {
       ${ref(this.separate() && this.recipient !== undefined ? revealDeliveryAddress : undefined)}
     >
       ${deliveryChoice({
-        labels: {
-          sendHeading: t("document.receipt"),
-          sendPrint: t("action.print_receipt"),
-          sendEmail: t("payment.email_receipt"),
-          email: t("payment.receipt_address"),
-        },
+        labels: receiptDeliveryLabels(),
         medium: this.recipient === undefined ? "print" : "email",
         showWays: this.#mode === "both",
         email: this.#email,
@@ -303,3 +293,17 @@ export class PayDelivery {
     </div>`;
   }
 }
+
+export const invoiceDeliveryLabels = () => ({
+  sendHeading: t("invoice.send_heading"),
+  sendPrint: t("payment.print_invoice"),
+  sendEmail: t("payment.email_invoice"),
+  email: t("payment.invoice_address"),
+});
+
+export const receiptDeliveryLabels = () => ({
+  sendHeading: t("document.receipt"),
+  sendPrint: t("action.print_receipt"),
+  sendEmail: t("payment.email_receipt"),
+  email: t("payment.receipt_address"),
+});

@@ -121,6 +121,8 @@ export const galicianFindBill = {
   "find_page.found_one": "1 resultado",
   "find_page.coming_up": "Próximas",
   "find_page.past": "Anteriores",
+  "found_booking.take_card": "Cobra con tarxeta",
+  "found_booking.back": "Volve á reserva",
   "found_booking.title": "Reserva",
   "found_booking.date": "Data",
   "found_booking.time": "Hora",

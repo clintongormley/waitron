@@ -3,6 +3,12 @@ export const PAYMENTS_ALERTS = {
   events: [
     { prefix: "payment.", area: "payments", permission: "hardware.manage" },
     {
+      prefix: "payment.booking_settle_failed",
+      area: "payments",
+      permission: "hardware.manage",
+      screen: "check-card-payments",
+    },
+    {
       prefix: "payment.reconcile_held",
       area: "payments",
       permission: "hardware.manage",
