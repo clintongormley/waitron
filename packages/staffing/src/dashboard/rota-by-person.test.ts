@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
-import { rotaApi, rotaWeek } from "../testing/rota-fixture.js";
+import { barProfile, rotaApi, rotaWeek } from "../testing/rota-fixture.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import "./rota-view.js";
@@ -99,24 +99,34 @@ describe("the Rota by person", () => {
         personId: "ana",
         shiftId: "filled",
         previousShiftId: "past",
+        businessDay: "2026-12-01",
         restMinutes: 540,
         requiredMinutes: 720,
+        source: barProfile,
       },
       {
-        kind: "break_owed",
+        kind: "split_gap_too_long",
         personId: "ana",
+        businessDay: "2026-12-01",
         shiftId: "filled",
-        plannedMinutes: 480,
-        thresholdMinutes: 360,
-        minBreakMinutes: 15,
+        gapMinutes: 300,
+        maxMinutes: 240,
+        source: barProfile,
       },
-      { kind: "night_work", personId: "ana", shiftId: "filled", nightMinutes: 120 },
+      {
+        kind: "split_not_allowed",
+        personId: "ana",
+        businessDay: "2026-12-01",
+        shiftId: "filled",
+        source: barProfile,
+      },
       {
         kind: "exceeds_daily_max",
         personId: "ana",
-        workDate: "2026-12-01",
+        businessDay: "2026-12-01",
         plannedMinutes: 600,
         maxMinutes: 540,
+        source: barProfile,
       },
       {
         kind: "exceeds_weekly_max",
@@ -124,27 +134,20 @@ describe("the Rota by person", () => {
         weekStart: "2026-11-30",
         plannedMinutes: 2460,
         maxMinutes: 2400,
-      },
-      {
-        kind: "weekly_rest_insufficient",
-        personId: "joan",
-        weekStart: "2026-11-30",
-        longestRestMinutes: 1440,
-        requiredMinutes: 2160,
+        source: barProfile,
       },
     ];
     await grid.updateComplete;
     const shift = root.querySelector("[data-shift=filled]")!.textContent!;
     expect(shift).toContain("9 h rest");
-    expect(shift).toContain("15 min break owed");
-    expect(shift).toContain("2 h night work");
+    expect(shift).toContain("Split gap 300 min; maximum 240 min");
+    expect(shift).toContain("Split shift not allowed");
     expect(root.querySelector('[data-person=ana] [data-day="2026-12-01"]')!.textContent).toContain(
       "daily maximum 9 h",
     );
     expect(root.querySelector("[data-person=joan] th")!.textContent).toContain(
       "weekly maximum 40 h",
     );
-    expect(root.querySelector("[data-person=joan] th")!.textContent).toContain("24 h weekly rest");
     expect(root.querySelector("[data-person=marc]")!.textContent).not.toContain("9 h rest");
   });
   it("opens prefilled new shifts and existing shifts, preserving the view in week navigation", async () => {
@@ -239,9 +242,10 @@ it("shows a daily warning once on its calendar date when the shift starts before
     {
       kind: "exceeds_daily_max",
       personId: "ana",
-      workDate: "2026-12-01",
+      businessDay: "2026-12-01",
       plannedMinutes: 600,
       maxMinutes: 540,
+      source: barProfile,
     },
   ];
   await grid.updateComplete;
@@ -304,9 +308,19 @@ it("each card carries its staff role's colour, its time, its area and staff role
   );
   expect(root.querySelector("[data-shift=filled]")!.textContent).not.toContain("uncovered");
   expect(root.querySelector("[data-shift=unlinked] .swatch")).toBeNull();
-  grid.breaches = [{ kind: "night_work", personId: "ana", shiftId: "filled", nightMinutes: 120 }];
+  grid.breaches = [
+    {
+      kind: "split_not_allowed",
+      personId: "ana",
+      businessDay: "2026-12-01",
+      shiftId: "filled",
+      source: barProfile,
+    },
+  ];
   await grid.updateComplete;
-  expect(root.querySelector("[data-shift=filled]")!.textContent).toContain("2 h night work");
+  expect(root.querySelector("[data-shift=filled]")!.textContent).toContain(
+    "Split shift not allowed",
+  );
 });
 it("a card lists every uncovered time of its shift across the week in reading order, and is over when any day lists it over", async () => {
   const { root } = await mount(false, "1280px", (r) => {

@@ -109,7 +109,15 @@ const request = (async (path: string) => {
   if (path.endsWith("/staffing/special-days/sd1"))
     return { name: "Christmas dinners", dates: [], areas: [] };
   if (path.endsWith("/staffing/staff-roles")) return { staffRoles: [], areas: [] };
-  if (path.includes("/roster/breaches?")) return { breaches: [], ruleset: null };
+  if (path.includes("/roster/breaches?"))
+    return {
+      breaches: [],
+      rules: {
+        profiles: [],
+        contracts: [],
+        breakRule: { minutes: 0, overMinutes: 0, counts: false },
+      },
+    };
   if (path.endsWith("/special-days")) return [];
   if (path.endsWith("/special-days/sd1"))
     return {

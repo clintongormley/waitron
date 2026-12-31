@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { page } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
-import { rotaArea, rotaWeek } from "../testing/rota-fixture.js";
+import { barProfile, rotaArea, rotaWeek } from "../testing/rota-fixture.js";
 import type { RotaWeek } from "../staffing-types.js";
 import { areaKey } from "../slots.js";
 import type { Show } from "./rota-model.js";
@@ -190,16 +190,18 @@ describe("rota-day for Everyone", () => {
       {
         kind: "exceeds_daily_max",
         personId: "ana",
-        workDate: "2026-12-01",
+        businessDay: "2026-12-01",
         plannedMinutes: 600,
         maxMinutes: 540,
+        source: barProfile,
       },
       {
         kind: "exceeds_daily_max",
         personId: "ana",
-        workDate: "2026-12-02",
+        businessDay: "2026-12-02",
         plannedMinutes: 600,
         maxMinutes: 540,
+        source: barProfile,
       },
     ];
     await el.updateComplete;
@@ -217,15 +219,8 @@ describe("rota-day for Everyone", () => {
         weekStart: "2026-11-30",
         plannedMinutes: 2460,
         maxMinutes: 2400,
+        source: barProfile,
       },
-      {
-        kind: "weekly_rest_insufficient",
-        personId: "joan",
-        weekStart: "2026-11-30",
-        longestRestMinutes: 1440,
-        requiredMinutes: 2160,
-      },
-      { kind: "overtime_cap_exceeded", personId: "joan", overtimeMinutes: 120, capMinutes: 60 },
     ];
     await el.updateComplete;
     for (const day of ["2026-12-01", "2026-12-03"]) {
@@ -233,8 +228,6 @@ describe("rota-day for Everyone", () => {
       await el.updateComplete;
       const joan = text(root.querySelector("[data-person=joan]"));
       expect(joan).toContain("41 h planned; weekly maximum 40 h");
-      expect(joan).toContain("24 h weekly rest");
-      expect(joan).toContain("2 h overtime; cap 1 h");
       expect(joan.match(/weekly maximum 40 h/g)).toHaveLength(1);
       expect(text(root.querySelector("[data-person=ana]"))).not.toContain("weekly");
     }
@@ -272,9 +265,10 @@ describe("rota-day's cards keep the grids' notes", () => {
       {
         kind: "exceeds_daily_max",
         personId: "ana",
-        workDate: "2026-12-01",
+        businessDay: "2026-12-01",
         plannedMinutes: 600,
         maxMinutes: 540,
+        source: barProfile,
       },
     ];
     await el.updateComplete;

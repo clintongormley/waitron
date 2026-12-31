@@ -1145,12 +1145,12 @@ describe("DashboardApi — roster", () => {
   it("publishRoster POSTs and returns { breaches }", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       jsonResponse({
-        breaches: [{ kind: "night_work", personId: "p1", shiftId: "s1", nightMinutes: 120 }],
+        breaches: [{ kind: "split_not_allowed", personId: "p1", shiftId: "s1" }],
       }),
     );
     const api = new DashboardApi("", fetchImpl);
     const out = await api.publishRoster("v1");
-    expect(out.breaches[0]!.kind).toBe("night_work");
+    expect(out.breaches[0]!.kind).toBe("split_not_allowed");
     expect(fetchImpl).toHaveBeenCalledWith("/management-api/roster/v1/publish", {
       method: "POST",
       credentials: "include",

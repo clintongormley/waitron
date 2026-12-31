@@ -5,7 +5,7 @@ import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { render } from "lit";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import { staffingMonth } from "../testing/staffing-month-fixture.js";
-import { rotaWeek } from "../testing/rota-fixture.js";
+import { rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { seasonStaffing } from "../testing/season-staffing-fixture.js";
 import { specialDayStaffing } from "../testing/special-day-staffing-fixture.js";
 import { dashboardPermissions } from "../../test/dashboard-permissions.js";
@@ -46,7 +46,8 @@ async function mount(path: string, permissions = managers, weekRead = rotaWeek, 
     if (url.pathname.includes("/staffing/seasons/")) return seasonStaffing();
     if (url.pathname.includes("/staffing/special-days/")) return specialDayStaffing();
     if (url.pathname.endsWith("/staff-roles")) return { staffRoles: [] };
-    if (url.pathname.endsWith("/roster/breaches")) return { breaches: [], ruleset: null };
+    if (url.pathname.endsWith("/roster/breaches"))
+      return { breaches: [], rules: workRules(undefined, {}) };
     throw new Error(`Unexpected Rota read ${pathname}`);
   });
   const handle = STAFFING_DASHBOARD.moreScreens!.find(({ screen }) => screen.id === "rota")!.create(

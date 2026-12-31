@@ -115,13 +115,11 @@ export type RosterBreachKind =
   | "rest_too_short"
   | "exceeds_daily_max"
   | "exceeds_weekly_max"
-  | "overtime_cap_exceeded"
-  | "weekly_rest_insufficient"
-  | "break_owed"
-  | "night_work"
   | "split_segment_too_short"
   | "split_segment_too_long"
-  | "split_gap_too_short";
+  | "split_gap_too_short"
+  | "split_gap_too_long"
+  | "split_not_allowed";
 
 export interface RosterBreach {
   kind: RosterBreachKind;

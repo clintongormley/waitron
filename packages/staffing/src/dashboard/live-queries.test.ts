@@ -2,6 +2,26 @@ import { describe, expect, it } from "vitest";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 
 describe("QUERY_DEPENDENCIES", () => {
+  it("reads the labour warnings again when a shift, a contract, a rule, a person or the venue's day changes", () => {
+    expect(QUERY_DEPENDENCIES["rota-warnings"]).toEqual([
+      "shifts",
+      "roster_versions",
+      "persons",
+      "employments",
+      "employment_terms",
+      "rule_profiles",
+      "rule_profile_versions",
+      "taxpayer",
+      "settings.workforce",
+      "settings.business_day",
+      "settings.venue",
+      "day_cutover_changes",
+    ]);
+    expect(QUERY_DEPENDENCIES.rota).toEqual(
+      expect.arrayContaining([...QUERY_DEPENDENCIES["rota-warnings"]]),
+    );
+    expect(QUERY_DEPENDENCIES.rota).not.toContain("work_time_rules");
+  });
   it("refreshes the rota when contract terms or their profile change", () => {
     expect(QUERY_DEPENDENCIES.rota).toEqual(
       expect.arrayContaining([

@@ -82,14 +82,13 @@ export function warnings(breaches: RosterBreach[]) {
 /** A person's warnings about one business day. */
 export function dailyBreaches(breaches: RosterBreach[], personId: string, businessDay: string) {
   return breaches.filter(
-    (b) => b.kind === "exceeds_daily_max" && b.personId === personId && b.workDate === businessDay,
+    (b) =>
+      b.kind === "exceeds_daily_max" && b.personId === personId && b.businessDay === businessDay,
   );
 }
-/** A person's warnings about their week: those about neither a shift nor a day. */
+/** A person's warnings about their week. */
 export function weekBreaches(breaches: RosterBreach[], personId: string) {
-  return breaches.filter(
-    (b) => b.personId === personId && !("shiftId" in b) && b.kind !== "exceeds_daily_max",
-  );
+  return breaches.filter((b) => b.personId === personId && "weekStart" in b);
 }
 function areaNotes(host: CardHost, shiftId: string) {
   const shift = shiftOf(host.week, shiftId);

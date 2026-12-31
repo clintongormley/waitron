@@ -3,9 +3,10 @@ import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
-import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
+import type { RosterBreach } from "@waitron/workforce/roster-validation";
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import type { RotaWeek } from "../staffing-types.js";
-import { rotaWeek } from "../testing/rota-fixture.js";
+import { rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { StaffingApi } from "./client.js";
 import { RotaView } from "./rota-view.js";
 const A = "2026-11-30",
@@ -45,8 +46,8 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
-type Warnings = { breaches: RosterBreach[]; ruleset: WorkTimeRuleset | null };
-const quiet = (): Warnings => ({ breaches: [], ruleset: null });
+type Warnings = { breaches: RosterBreach[]; rules: WorkRulesData };
+const quiet = (): Warnings => ({ breaches: [], rules: workRules(undefined, {}) });
 async function mount(
   config: {
     read?: (week: string) => Promise<RotaWeek>;

@@ -1,10 +1,10 @@
 // Week shows shifts, staffing gaps and actions for managing the rota.
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
+import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
-import { rotaApi, rotaWeek } from "../testing/rota-fixture.js";
+import { barProfile, rotaApi, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import type { StaffingApi } from "./client.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { LitElement } from "lit";
@@ -514,36 +514,19 @@ const rest: RosterBreach = {
   personId: "ana",
   previousShiftId: "previous",
   shiftId: "filled",
+  businessDay: "2026-12-01",
   restMinutes: 540,
   requiredMinutes: 720,
-};
-const ruleset: WorkTimeRuleset = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual",
-  referencePeriodDays: null,
-  compensationWindowDays: null,
-  dailyTargetMinutes: null,
-  maxWeeklyMinutes: 2400,
-  minInterShiftRestMinutes: 720,
-  maxOrdinaryDailyMinutes: 540,
-  breakThresholdMinutes: 360,
-  minBreakMinutes: 15,
-  weeklyRestMinutes: 2160,
-  annualOvertimeCapHours: 80,
-  nightWindowStartMinute: 1320,
-  nightWindowEndMinute: 360,
-  nightPremiumPct: null,
-  splitShiftPremium: null,
-  breaksCountAsWorked: false,
+  source: barProfile,
 };
 function withWarnings(
   read: (week: string) => Promise<RotaWeek> = async (w) => rotaWeek(w),
-  rules: WorkTimeRuleset | null = ruleset,
+  rules = workRules(),
 ) {
   const client = rotaApi(read);
   const original = client.request.getMockImplementation()!;
   client.request.mockImplementation((async (path: string, method: string, body: unknown) => {
-    if (path.includes("/roster/breaches?")) return { breaches: [rest], ruleset: rules };
+    if (path.includes("/roster/breaches?")) return { breaches: [rest], rules };
     if (path.endsWith("/change-week"))
       return {
         versionId: "draft",
@@ -705,9 +688,9 @@ describe("the Rota's bar", () => {
     expect(normal(labour.textContent!)).toBe("⚠ 1 labour warning");
     expect(getComputedStyle(labour).color).toBe(tokenColour("--wt-color-danger"));
   });
-  it("shows only staffing counts without labour rules", async () => {
+  it("shows only staffing counts while nobody on the week has a contract", async () => {
     await useViewport(1280, 900);
-    const el = await mount(withWarnings(undefined, null).api);
+    const el = await mount(withWarnings(undefined, workRules(undefined, {})).api);
     await vi.waitFor(() => expect(counts(el)).toHaveLength(3));
     expect(q(el, "[data-test=labour-count]")).toBeNull();
     expect(normal(q(el, "[data-test=bar]")!.textContent!)).toContain(
@@ -717,19 +700,26 @@ describe("the Rota's bar", () => {
   });
   it("keeps Publish disabled until there is a shift in an unpublished week", async () => {
     for (const version of [null, { id: "draft", status: "draft", changedSincePublished: false }]) {
+      const client = withWarnings(async (w) => {
+        const r = noShifts(w);
+        r.version = version as RotaWeek["version"];
+        if (!version) r.days[4]!.areas[0]!.match.slots = rotaWeek(w).days[4]!.areas[0]!.match.slots;
+        return r;
+      });
       const el = await mount(
-        withWarnings(async (w) => {
-          const r = noShifts(w);
-          r.version = version as RotaWeek["version"];
-          if (!version)
-            r.days[4]!.areas[0]!.match.slots = rotaWeek(w).days[4]!.areas[0]!.match.slots;
-          return r;
-        }).api,
+        client.api,
         "1280px",
         {},
         version ? "[data-test=unpainted]" : "rota-by-role",
       );
-      await vi.waitFor(() => expect(q(el, "[data-test=labour-count]")).toBeTruthy());
+      await vi.waitFor(() =>
+        expect(client.request.mock.calls.map(([path]) => path)).toContain(
+          "/management-api/roster/breaches?period=2026-11-30",
+        ),
+      );
+      await new Promise((resolve) => setTimeout(resolve));
+      await el.updateComplete;
+      expect(q(el, "[data-test=labour-count]")).toBeNull();
       const publish = q<Button>(el, "[data-test=bar] [data-test=publish-week]")!;
       expect(publish.variant).toBe("secondary");
       expect(publish.disabled).toBe(true);
@@ -882,7 +872,7 @@ describe("the Rota's bar", () => {
   });
   it("a ' · ' in the bar sits on the line of the words after it, at every width, in English and Spanish", async () => {
     await useViewport(1280, 900);
-    const el = await mount(withWarnings(undefined, null).api);
+    const el = await mount(withWarnings(undefined, workRules(undefined, {})).api);
     await vi.waitFor(() => expect(counts(el)).toHaveLength(3));
     const frame = frames[0]!;
     const charBox = (node: Text, at: number) => {

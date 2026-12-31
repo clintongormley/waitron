@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { LitElement } from "lit";
-import { validateRoster, type WorkTimeRuleset } from "@waitron/workforce/roster-validation";
-import { clockChangeWeek, rotaWeek } from "../testing/rota-fixture.js";
+import { validateRoster } from "@waitron/workforce/roster-validation";
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
+import { clockChangeWeek, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { Slot } from "../slots.js";
 import { STAFFING_STRINGS, tf } from "./strings.js";
@@ -16,7 +17,13 @@ afterEach(() => {
   frames.splice(0).forEach((f) => f.remove());
   setLocale("en");
 });
-type Picker = LitElement & { week: RotaWeek; pickedSlot: Slot; busy: boolean; error: string };
+type Picker = LitElement & {
+  week: RotaWeek;
+  pickedSlot: Slot;
+  rules: WorkRulesData | null;
+  busy: boolean;
+  error: string;
+};
 async function mount() {
   const f = document.createElement("div");
   document.body.append(f);
@@ -29,25 +36,6 @@ async function mount() {
   await vi.waitFor(() => expect(el.shadowRoot?.querySelector("[data-person=marc]")).toBeTruthy());
   return el;
 }
-const rules: WorkTimeRuleset = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual",
-  referencePeriodDays: null,
-  compensationWindowDays: null,
-  dailyTargetMinutes: null,
-  maxWeeklyMinutes: 2400,
-  minInterShiftRestMinutes: 720,
-  maxOrdinaryDailyMinutes: 540,
-  breakThresholdMinutes: 360,
-  minBreakMinutes: 15,
-  weeklyRestMinutes: 2160,
-  annualOvertimeCapHours: 80,
-  nightWindowStartMinute: 1320,
-  nightWindowEndMinute: 360,
-  nightPremiumPct: null,
-  splitShiftPremium: null,
-  breaksCountAsWorked: false,
-};
 describe("the slot picker", () => {
   it("lists staff-role holders first with leave, overlapping work and week hours, then shows everyone else", async () => {
     const el = await mount();
@@ -75,19 +63,46 @@ describe("the slot picker", () => {
       startsAt: "2026-12-03T17:00:00Z",
       endsAt: "2026-12-03T23:00:00Z",
     };
-    el.week = { ...el.week, shifts: [late] };
-    (el as Picker & { ruleset: WorkTimeRuleset | null }).ruleset = rules;
+    const early = {
+      ...late,
+      shiftId: "early",
+      startsAt: "2026-12-03T09:00:00Z",
+      endsAt: "2026-12-03T12:00:00Z",
+    };
+    el.week = { ...el.week, shifts: [early, late] };
+    const split = {
+      allowed: false,
+      minPartMinutes: null,
+      maxPartMinutes: null,
+      minGapMinutes: null,
+      maxGapMinutes: null,
+    };
+    el.rules = workRules({ minRestMinutes: 720, split });
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=show-everyone]")!.click();
     await el.updateComplete;
     const person = (id: string) =>
       el.shadowRoot!.querySelector(`[data-person=${id}]`)!.textContent!;
     expect(person("marc")).toContain("9 h rest; minimum 12 h");
-    expect(person("marc")).not.toContain("night work");
+    expect(person("marc")).not.toContain("Split shift not allowed");
     for (const id of ["laia", "joan", "ana", "ibra"]) {
       expect(person(id)).not.toContain("rest; minimum");
-      expect(person(id)).not.toContain("night work");
+      expect(person(id)).not.toContain("Split shift not allowed");
     }
+  });
+  it("warns of one more shift than a contract asks for, and says nothing without a contract", async () => {
+    const el = await mount();
+    const tuesday = el.week.shifts[0]!;
+    el.week = {
+      ...el.week,
+      shifts: ["marc", "joan"].map((personId) => ({ ...tuesday, shiftId: personId, personId })),
+    };
+    el.rules = workRules(null, { marc: 480 });
+    await el.updateComplete;
+    const person = (id: string) =>
+      el.shadowRoot!.querySelector(`[data-person=${id}]`)!.textContent!;
+    expect(person("marc")).toContain("16 h planned; weekly maximum 8 h");
+    expect(person("joan")).not.toContain("planned;");
   });
   it("reports actual overlapping shifts, including another area's overnight shift", async () => {
     const el = await mount();
@@ -270,7 +285,7 @@ describe("the slot picker", () => {
   });
   it("checks the unchanged week once per redraw, then once for each person listed", async () => {
     const el = await mount();
-    (el as Picker & { ruleset: WorkTimeRuleset | null }).ruleset = rules;
+    el.rules = workRules();
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=show-everyone]")!.click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll("[data-person]")).toHaveLength(5);

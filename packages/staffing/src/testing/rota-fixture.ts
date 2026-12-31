@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import type { DashboardRequest, LiveData } from "@waitron/dashboard-kit";
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import { StaffingApi } from "../dashboard/client.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { Slot } from "../slots.js";
@@ -151,6 +152,73 @@ export function rotaWeek(week = "2026-11-30"): RotaWeek {
     ],
   };
 }
+type RuleFigures = WorkRulesData["profiles"][number]["versions"][number]["figures"];
+/** Contracts of the given weekly minutes, on the profile "Bar" with every rule off but `figures`;
+ *  `null` leaves the profile out. By default everybody in `rotaWeek` with contracted hours has one. */
+export function workRules(
+  figures: Partial<RuleFigures> | null = {
+    minRestMinutes: 720,
+    maxDayMinutes: 540,
+    maxWeekMinutes: 2400,
+  },
+  minutesPerWeek: Record<string, number> = { ana: 2400, marc: 2400, laia: 2400, joan: 2400 },
+): WorkRulesData {
+  const off: RuleFigures = {
+    maxDayMinutes: null,
+    maxWeekMinutes: null,
+    maxExtraWeekMinutes: null,
+    fullTimeYearMinutes: null,
+    minRestMinutes: null,
+    daysOff: null,
+    maxDaysInRow: null,
+    maxStretchMinutes: null,
+    split: {
+      allowed: true,
+      minPartMinutes: null,
+      maxPartMinutes: null,
+      minGapMinutes: null,
+      maxGapMinutes: null,
+    },
+    night: { startMinute: 1320, endMinute: 360, extraBasisPoints: null, warn: false },
+    holidayExtraBasisPoints: null,
+    noticeDays: null,
+    extraHours: { kind: "paid", backMinutesPerHour: 60, months: 0 },
+    makeUpMonths: null,
+    yearToleranceBasisPoints: null,
+    holidayDays: 30,
+    publicHolidaysUseLeave: true,
+  };
+  return {
+    profiles: figures
+      ? [
+          {
+            id: "bar",
+            name: "Bar",
+            versions: [{ startsOn: "2020-01-01", figures: { ...off, ...figures } }],
+          },
+        ]
+      : [],
+    contracts: Object.entries(minutesPerWeek).map(([personId, minutes]) => ({
+      personId,
+      employmentId: `${personId}-contract`,
+      startDate: "2020-01-01",
+      endDate: null,
+      terms: [
+        {
+          id: `${personId}-terms`,
+          startsOn: "2020-01-01",
+          fullTime: minutes === 2400,
+          minutesPerWeek: minutes,
+          profileId: figures && "bar",
+          differences: {},
+        },
+      ],
+    })),
+    breakRule: { minutes: 0, overMinutes: 0, counts: false },
+  };
+}
+/** Where a breach's limit comes from under `workRules`. */
+export const barProfile = { kind: "profile", name: "Bar" } as const;
 /** A week whose Saturday has one open Sous chef slot, 22:00–06:00, across the night Madrid's clocks
  *  change: back an hour in the autumn week, forward an hour in the spring week. */
 export function clockChangeWeek(change: "autumn" | "spring"): { week: RotaWeek; slot: Slot } {
@@ -177,7 +245,7 @@ export function rotaApi(
     if (method === "GET" && path.includes("/rota?"))
       return read(decodeURIComponent(path.split("week=")[1]!));
     if (method === "GET" && path.includes("/roster/breaches?"))
-      return { breaches: [], ruleset: null };
+      return { breaches: [], rules: workRules({}, {}) };
     if (method === "POST" && path.endsWith("/rota/shifts")) return { shiftId: "new" };
     throw new Error(`unexpected ${method} ${path} ${JSON.stringify(body)}`);
   });

@@ -3,7 +3,7 @@ import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
-import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
+import { anyoneUnderContract } from "./rota-warnings.js";
 import { publishIssues } from "./publish-dialog.js";
 import { assignmentQuestion, confirmAssignment, conflict } from "./rota-conflicts.js";
 import "./shift-edit-dialog.js";
@@ -40,7 +40,7 @@ import { layoutSwitch } from "./rota-choice.js";
 import { areaOptions } from "./area-options.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { OmittedShift, RotaWeek } from "../staffing-types.js";
-import type { StaffingApi } from "./client.js";
+import type { RotaWarnings, StaffingApi } from "./client.js";
 import {
   EVERYONE,
   attentionTargets,
@@ -79,7 +79,7 @@ type Grid = LitElement & { focusTarget(target: Target): boolean };
 const sameSlotFields = ["staffRoleId", "startsAt", "endsAt", "start", "end"] as const;
 /** Handed to the grids and the publication dialog until the warnings load: one array, so a
  *  redraw meanwhile does not hand them a changed property. */
-const NO_BREACHES: readonly RosterBreach[] = Object.freeze([]);
+const NO_BREACHES: Readonly<RotaWarnings["breaches"]> = Object.freeze([]);
 
 /** The venue's business day now. The read gives only its own week's changeovers, so a day just
  *  outside the week is taken to change over as its nearest day in the week does. */
@@ -296,7 +296,7 @@ export class RotaView extends LitElement {
     staffRoleId?: string;
   };
   @state() private busy = false;
-  @state() private warnings?: { breaches: RosterBreach[]; ruleset: WorkTimeRuleset | null };
+  @state() private warnings?: RotaWarnings;
   @state() private warningsError?: ReturnType<typeof readFailure>;
   @state() private copying = false;
   #awaitingCopyRead = false;
@@ -868,7 +868,7 @@ export class RotaView extends LitElement {
     if (grid.focusTarget(next)) this.#stepped[kind] = next;
   }
   #labour(read: RotaWeek, show: Show) {
-    if (!this.warnings?.ruleset) return nothing;
+    if (!this.warnings || !anyoneUnderContract(read, this.warnings.rules)) return nothing;
     const ids = new Set(peopleShown(read, show).map((p) => p.personId));
     const count =
       show.kind === "everyone"
@@ -1156,7 +1156,7 @@ export class RotaView extends LitElement {
                     ? html`<slot-picker
                         .week=${read}
                         .pickedSlot=${this.picked}
-                        .ruleset=${this.warnings?.ruleset ?? null}
+                        .rules=${this.warnings?.rules ?? null}
                         .busy=${this.busy}
                         .error=${this.actionError}
                         .showCancel=${this.narrow}
