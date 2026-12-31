@@ -111,8 +111,8 @@ async function switched(bill: {
   await bill.here?.(box, billId);
   const last = bill.onThird ? await takeOverOnCopy(box, "M") : box;
   await bill.onThird?.(last, billId);
-  await returnedTo(last, old);
-  return { box: last, billId, old };
+  const { length: batches } = await returnedTo(last, old);
+  return { box: last, billId, old, batches };
 }
 
 const isOpen = (box: AdvanceVenue, billId: string) => on(box).reopeningOf(billId).how === null;
@@ -196,11 +196,16 @@ it("closes a bill whose deposit is more than its dishes, whose rest can then be 
   expect(await money(box, billId)).toBe("settled 20.00, -5.00 owed, 5.00 over");
 });
 
-it.each<[string, Step[], number[], number]>([
-  ["nothing more sold", [], [], 2000],
-  ["a snack sold here", [add("Snack")], [400], 2400],
-])("counts once a late card refund both boxes find, %s", async (_, here, filed, total) => {
-  const { box, billId } = await switched({
+// 36 other sales put the old box's correction in a later batch than its refund.
+it.each<[string, Step[], number[], number, number, boolean?]>([
+  ["nothing more sold", [], [], 2000, 0],
+  ["a snack sold here", [add("Snack")], [400], 2400, 0],
+  ["nothing more sold, sent in parts", [], [], 2000, 36],
+  ["a snack sold here, sent in parts", [add("Snack")], [400], 2400, 36],
+  ["sent in parts, and again once found here", [], [], 2000, 36, true],
+])("counts once a late card refund both boxes find, %s", async (...row) => {
+  const [, here, filed, total, others, late] = row;
+  const { box, billId, old, batches } = await switched({
     deposit: "10.00",
     before: async (old, id) => {
       await steps(reopen, takeOff("Wine"))(old, id);
@@ -212,10 +217,19 @@ it.each<[string, Step[], number[], number]>([
     },
     there: async (old, id) => {
       await checkRefunds(old);
+      for (let sale = 0; sale < others; sale++) {
+        const other = await on(old).advances.seated("Snack");
+        await on(old).advances.payRest(other, "4.00");
+      }
       await print(old, id);
     },
-    here: checkRefunds,
+    here: late ? undefined : checkRefunds,
   });
+  expect(batches > 1).toBe(others > 0);
+  if (late) {
+    await checkRefunds(box);
+    await returnedTo(box, old);
+  }
   await answerNotPaid(box, billId);
   expect(await money(box, billId)).toBe("open 20.00, 0.00 owed, 0.00 over");
   await steps(...here, close)(box, billId);

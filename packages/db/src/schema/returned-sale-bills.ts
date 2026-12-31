@@ -29,7 +29,8 @@ export const returnedSaleBills = table(
 );
 
 /** A refund the old box gave and handed back, and the refund found at the card provider that is the
- * same money. The old box's own row is not stored here, so `returnedRefundId` names no row. */
+ * same money. The old box's own row is not stored here, so `returnedRefundId` names no row, unless both
+ * boxes completed the refund they held before the switch: then both ids are that refund's. */
 export const returnedRefundMatches = table(
   "returned_refund_matches",
   {

@@ -121,10 +121,18 @@ export function normalized(table: string, row: ReturnRow, pendingRefund = false)
   return row;
 }
 
-/** Ends as filed each correction open here whose refund is among `refunds`, completed on the box that
- * sent them, once that box's own correction for it is here: the refund counts once on its bill. */
+/** Ends as filed each correction open here whose refund the old box completed too, once another box's
+ * correction of the same invoice and amount is back; nothing else ties the two. `refunds` came in this
+ * batch, and one of them this box completed too is recorded for the batches after it. */
 export function endCorrectionsFiledThere(tx: Transaction, refunds: ReturnRow[], now: Date) {
   const completed = refunds.filter(({ state }) => state === "completed").map(({ id }) => id);
+  const came = sql`(select value from json_each(${JSON.stringify(completed)}))`;
+  tx.run(sql`insert into returned_refund_matches (returned_refund_id, node_id, refund_id)
+    select r.id, r.node_id, r.id from refunds r
+      join invoice_correction_refunds l on l.tender_refund_id = r.id
+      join invoice_corrections c on c.id = l.invoice_correction_id and c.state = 'open'
+    where r.id in ${came} and r.state = 'completed'
+    on conflict do nothing`);
   const theirs = sql`(select min(s.id) from sales s join returned_rows b on b.row_id = s.id
     where ${correctivesOf(sql`s`, sql`invoice_corrections.original_sale_id`)}
       and s.total = -invoice_corrections.gross
@@ -133,5 +141,6 @@ export function endCorrectionsFiledThere(tx: Transaction, refunds: ReturnRow[], 
     set state = 'filed', corrective_sale_id = ${theirs}, ended_at = ${now.toISOString()}
     where state = 'open' and ${theirs} is not null and exists (
       select 1 from invoice_correction_refunds l where l.invoice_correction_id = invoice_corrections.id
-        and l.tender_refund_id in (select value from json_each(${JSON.stringify(completed)})))`);
+        and (l.tender_refund_id in ${came} or l.tender_refund_id in (
+          select returned_refund_id from returned_refund_matches)))`);
 }
