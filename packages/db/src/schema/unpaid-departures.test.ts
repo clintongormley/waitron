@@ -1,5 +1,5 @@
 import { seedPerson } from "../testing/seed.js";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Transaction } from "../client.js";
 import { checkFailed, refusalOn, triggerRaised } from "../constraint-target.js";
@@ -10,10 +10,11 @@ import { withTransaction } from "../tenancy.js";
 import { captureError } from "../testing/errors.js";
 import { seedDevice, seedNode, seedVenue, seedWorkingOrder } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
+import { billReopenings } from "./bill-reopenings.js";
 import { parties } from "./parties.js";
 import { sales } from "./sales.js";
 import { invoiceSeries } from "./series.js";
-import { unpaidDepartures } from "./unpaid-departures.js";
+import { standingDeparture, unpaidDepartures } from "./unpaid-departures.js";
 
 /** An order opened from the dashboard, needing no device. */
 const DASHBOARD = { source: "dashboard", deviceId: null } as const;
@@ -273,5 +274,90 @@ describe("unpaid_departures", () => {
       tx.select().from(unpaidDepartures).where(eq(unpaidDepartures.id, id)),
     );
     expect(rows).toHaveLength(1);
+  });
+
+  describe("standingDeparture", () => {
+    type Bill = Awaited<ReturnType<typeof invoicedBill>>;
+
+    const leave = (bill: Bill, reopenings: number) =>
+      inTx((tx) => tx.insert(unpaidDepartures).values(departure(bill, { reopenings })));
+
+    /** The bill reopened by a person, or by the box itself, and closed again. */
+    const reopen = (bill: Bill, by: "person" | "box") =>
+      inTx(async (tx) => {
+        const [row] = await tx
+          .insert(billReopenings)
+          .values({
+            workingOrderId: bill.billId,
+            reopenedAt: AT,
+            reopenedBy: by === "person" ? STAFF : null,
+            reopenedByClose: by === "box",
+            statusBefore: "placed",
+            partyAtReopening: bill.partyId,
+            reopenedVersionId: bill.saleId,
+          })
+          .returning({ id: billReopenings.id });
+        await tx
+          .update(billReopenings)
+          .set({ closedAt: AT, closedHow: "day_close" })
+          .where(eq(billReopenings.id, row!.id));
+      });
+
+    /** The reopenings counted by each standing row, read each way the product reads them. */
+    const standing = (bill: Bill) =>
+      inTx(async (tx) => {
+        const built = await tx
+          .select({ reopenings: unpaidDepartures.reopenings })
+          .from(unpaidDepartures)
+          .where(
+            and(
+              eq(unpaidDepartures.workingOrderId, bill.billId),
+              standingDeparture(unpaidDepartures),
+            ),
+          );
+        const raw = tx.all<{ reopenings: number }>(
+          sql`select ud.reopenings from working_orders wo
+            join unpaid_departures ud on ud.working_order_id = wo.id
+              and ${standingDeparture(sql`ud`)}
+            where wo.id = ${bill.billId}`,
+        );
+        expect(raw).toEqual(built);
+        return built.map(({ reopenings }) => reopenings);
+      });
+
+    it("holds for a bill never reopened", async () => {
+      const bill = await invoicedBill();
+      await leave(bill, 0);
+      expect(await standing(bill)).toEqual([0]);
+    });
+
+    it("does not hold once a person has reopened the bill", async () => {
+      const bill = await invoicedBill();
+      await leave(bill, 0);
+      await reopen(bill, "person");
+      expect(await standing(bill)).toEqual([]);
+    });
+
+    it("still holds when the box itself reopened the bill", async () => {
+      const bill = await invoicedBill();
+      await leave(bill, 0);
+      await reopen(bill, "box");
+      expect(await standing(bill)).toEqual([0]);
+    });
+
+    it("holds for the last row alone of a bill left again after a reopening", async () => {
+      const bill = await invoicedBill();
+      await leave(bill, 0);
+      await reopen(bill, "person");
+      await leave(bill, 1);
+      expect(await standing(bill)).toEqual([1]);
+    });
+
+    it("does not count another bill's reopening", async () => {
+      const [bill, other] = [await invoicedBill(), await invoicedBill()];
+      await leave(bill, 0);
+      await reopen(other, "person");
+      expect(await standing(bill)).toEqual([0]);
+    });
   });
 });

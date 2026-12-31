@@ -73,3 +73,9 @@ export const unpaidDepartures = table(
 export const reopeningsByPerson = (billId: SQL | string): SQL<number> =>
   sql`(select count(*) from bill_reopenings br
     where br.working_order_id = ${billId} and br.reopened_by_close = 0)`;
+
+/** Whether the row of `departure`, the table or its alias in raw SQL, still leaves its bill unpaid:
+ * no person has reopened the bill since. At most one row of a bill does. Counted, never compared by
+ * time: a clock can step back. */
+export const standingDeparture = (departure: typeof unpaidDepartures | SQL): SQL =>
+  sql`${departure}.reopenings = ${reopeningsByPerson(sql`${departure}.working_order_id`)}`;
