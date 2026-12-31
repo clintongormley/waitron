@@ -22,6 +22,7 @@
     "./hours-owed": "./src/hours-owed.ts",
     "./hours-year": "./src/hours-year.ts",
     "./person-limits": "./src/person-limits.ts",
+    "./work-cost": "./src/work-cost.ts",
     "./projection": "./src/projection.ts",
     "./test/fixtures.js": "./test/fixtures.ts",
     "./dashboard/limit-text": "./src/dashboard/limit-text.ts",

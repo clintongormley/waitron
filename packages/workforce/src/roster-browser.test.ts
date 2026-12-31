@@ -117,6 +117,7 @@ it("keeps the browser files' runtime imports and re-exports inside the browser e
     "contract-hours.ts",
     "hours-owed.ts",
     "hours-year.ts",
+    "work-cost.ts",
     "errors.ts",
   ];
   for (const file of files) {
