@@ -1,6 +1,7 @@
 import { AppError, isCalendarColour, type CalendarColour } from "@waitron/shared";
 import { isRecord } from "@waitron/venue-service";
 import { passes, whole, wrongField, type Check, type Checks } from "./checks.js";
+import { resizeLimits } from "./size-rows.js";
 import "../errors.js";
 
 /** null: No limit, 0: None. */
@@ -94,8 +95,7 @@ export function upTo(
   sizes: readonly SizeLimit[],
 ): readonly SizeLimit[] {
   if (largestParty === null) return sizes;
-  const next = sizes.at(-1) === 0 ? 0 : null;
-  return Array.from({ length: largestParty }, (_, i) => (i < sizes.length ? sizes[i]! : next));
+  return resizeLimits(sizes, largestParty);
 }
 
 export function parseBookingProfile(value: unknown): BookingProfileInput {

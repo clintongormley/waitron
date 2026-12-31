@@ -1,3 +1,4 @@
+import { navigationGuardFor } from "@waitron/ui";
 import { page } from "vitest/browser";
 import { receiptModel } from "./testing/department-receipt-editor-fixture.js";
 import { afterEach, expect, it } from "vitest";
@@ -9,10 +10,12 @@ afterEach(() => {
   history.replaceState(null, "", "/");
 });
 
-async function openBooking(enabled = true, phone = "") {
+const bookingPath = "/venue-operations/department/bar/view/online-booking";
+async function openBooking(enabled = true, suffix = "", phone = "") {
   const writes: unknown[] = [];
+  let deleted = false;
   const { app } = await mountReceiptApp({
-    path: "/venue-operations/department/bar/view/online-booking",
+    path: bookingPath + suffix,
     zones: [
       {
         id: "z",
@@ -23,6 +26,10 @@ async function openBooking(enabled = true, phone = "") {
       },
     ],
     respond: (url, init) => {
+      if (init.method === "DELETE" && url.endsWith("/bar/profiles/p")) {
+        deleted = true;
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
       if (phone && init.method === "GET" && url.endsWith("/bar/receipt"))
         return Promise.resolve(
           Response.json({ ...receiptModel, receipt: { ...receiptModel.receipt, phone } }),
@@ -36,6 +43,17 @@ async function openBooking(enabled = true, phone = "") {
       }
       if (url === "/management-api/cloud/customer-menu?purpose=collection")
         return Promise.resolve(Response.json({ status: "ready", origin: "https://venue.example" }));
+      if (url === "/management-api/session/me/profile")
+        return Promise.resolve(
+          Response.json({
+            displayName: "Ada",
+            firstNames: "Ada",
+            lastNames: "Smith",
+            passkeys: [],
+            hasPassword: true,
+            locale: "en-GB",
+          }),
+        );
       if (url === "/management-api/session/me")
         return Promise.resolve(
           Response.json({
@@ -52,7 +70,31 @@ async function openBooking(enabled = true, phone = "") {
           }),
         );
       if (url === "/management-api/bookings/departments/bar/profiles")
-        return Promise.resolve(Response.json({ profiles: [] }));
+        return Promise.resolve(
+          Response.json({
+            mostGuests: 8,
+            profiles: deleted
+              ? []
+              : [
+                  {
+                    id: "p",
+                    departmentId: "bar",
+                    name: "Quiet",
+                    colour: "orange",
+                    arrivals: {
+                      kind: "any",
+                      everyMinutes: 30,
+                      keptMinutes: 120,
+                      guestsPerTime: null,
+                    },
+                    largestParty: null,
+                    zones: null,
+                    accept: { kind: "never" },
+                    painted: null,
+                  },
+                ],
+          }),
+        );
       if (url === "/management-api/bookings/departments/bar/settings")
         return Promise.resolve(
           Response.json({
@@ -72,8 +114,14 @@ async function openBooking(enabled = true, phone = "") {
   });
   const tab = () => deep(app.shadowRoot!, "online-booking-tab");
   await expect
-    .poll(() => tab()?.shadowRoot?.querySelector("wt-textarea")?.value)
-    .toBe("Welcome to Bar");
+    .poll(() =>
+      suffix === "/profile/p"
+        ? tab()
+            ?.shadowRoot?.querySelector("booking-profile-screen")
+            ?.shadowRoot?.querySelector("wt-input")?.value
+        : tab()?.shadowRoot?.querySelector("wt-textarea")?.value,
+    )
+    .toBe(suffix === "/profile/p" ? "Quiet" : "Welcome to Bar");
   const root = tab()!.shadowRoot!;
   const save = () =>
     deep(app.shadowRoot!, '[data-test="save"]') as HTMLElementTagNameMap["wt-button"];
@@ -169,9 +217,116 @@ it("asks before leaving a department with unsaved booking changes", async () => 
     .toBe("Discard unsaved changes?");
 });
 it("enables directly with an existing receipt phone", async () => {
-  const { root, save, writes } = await openBooking(false, "911111111");
+  const { root, save, writes } = await openBooking(false, "", "911111111");
   root.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!.click();
   await expect.poll(() => save().disabled).toBe(false);
   save().click();
   await expect.poll(() => writes).toEqual([true]);
+});
+
+it("opens Edit from the profile list and returns to Online booking before adding a profile", async () => {
+  const { root, app } = await openBooking();
+  const tab = location.pathname;
+  const editor = () => root.querySelector("booking-profile-screen")?.shadowRoot;
+  root.querySelector<HTMLAnchorElement>(".profiles wt-row-actions a")!.click();
+  await expect.poll(() => location.pathname).toBe(tab + "/profile/p");
+  await expect.poll(() => editor()?.querySelector("wt-input")?.value).toBe("Quiet");
+  editor()!.querySelector<HTMLElement>('wt-button[variant="link"]')!.click();
+  await expect.poll(() => location.pathname).toBe(tab);
+  await expect.poll(() => root.querySelector(".profiles strong")?.textContent).toBe("Quiet");
+  root
+    .querySelector<HTMLElementTagNameMap["wt-button"]>(".profiles wt-button")!
+    .shadowRoot!.querySelector("a")!
+    .click();
+  await expect.poll(() => editor()?.querySelector("wt-input")?.value).toBe("");
+  expect(location.pathname).toBe(tab + "/new");
+  editor()!
+    .querySelector("wt-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Dinner" } }));
+  history.back();
+  const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => question.open).toBe(true);
+  question.dispatchEvent(
+    new CustomEvent("wt-unsaved-choice", {
+      detail: { decision: "keep" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await expect.poll(() => question.open).toBe(false);
+  expect(editor()!.querySelector("wt-input")!.value).toBe("Dinner");
+});
+
+it("retains the edited profile underneath Account settings", async () => {
+  const { root, app } = await openBooking(true, "/profile/p");
+  const input = () =>
+    root.querySelector("booking-profile-screen")?.shadowRoot?.querySelector("wt-input");
+  input()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Dinner" } }));
+  await expect.poll(() => input()?.value).toBe("Dinner");
+  app.shadowRoot!.querySelector<HTMLElement>("[data-test=profile]")!.click();
+  await expect.poll(() => location.pathname.split("/")[1]).toBe("profile");
+  app.shadowRoot!.querySelector<HTMLElement>("[data-test=close-profile]")!.click();
+  await expect.poll(() => location.pathname).toBe(bookingPath + "/profile/p");
+  expect(input()?.value).toBe("Dinner");
+});
+
+it("focuses the profile heading and returns to the same menu and history position", async () => {
+  const { root } = await openBooking();
+  const before = navigationGuardFor(window)!.position;
+  root.querySelector<HTMLAnchorElement>(".profiles wt-row-actions a")!.click();
+  const editor = () => root.querySelector("booking-profile-screen")?.shadowRoot;
+  await expect.poll(() => editor()?.querySelector("wt-input")?.value).toBe("Quiet");
+  expect.soft(editor()?.activeElement?.localName).toBe("h2");
+  editor()!.querySelector<HTMLElement>('wt-button[variant="link"]')!.click();
+  await expect.poll(() => location.pathname).toBe(bookingPath);
+  expect.soft(navigationGuardFor(window)!.position).toEqual(before);
+  await expect.poll(() => root.activeElement?.localName).toBe("wt-row-actions");
+});
+
+it("omits the linked profile from the names against its colour", async () => {
+  const { root } = await openBooking(true, "/profile/p");
+  const editor = root.querySelector("booking-profile-screen")!.shadowRoot!;
+  expect(editor.querySelector("wt-colour-chooser")!.choices.flatMap((c) => c.usedBy)).not.toContain(
+    "Quiet",
+  );
+});
+
+it("returns a deleted profile link to the list with a floating refusal", async () => {
+  const { root } = await openBooking(true, "/profile/gone");
+  expect(location.pathname).toBe(bookingPath);
+  const banner = root.querySelector("wt-banner")!;
+  expect(banner.message).toContain("no longer exists");
+  const listTop = () => root.querySelector(".profiles ul")!.getBoundingClientRect().top;
+  const before = listTop();
+  expect.soft(banner.getBoundingClientRect().top).toBe(before);
+  banner.shadowRoot!.querySelector("wt-icon-button")!.click();
+  await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
+  expect(listTop()).toBe(before);
+});
+
+it("aligns the profile heading just below the Online booking link", async () => {
+  const { root } = await openBooking(true, "/profile/p");
+  const editor = root.querySelector("booking-profile-screen")!.shadowRoot!;
+  const link = editor.querySelector("wt-button")!.getBoundingClientRect();
+  const title = editor.querySelector("h2")!.getBoundingClientRect();
+  expect(title.top - link.bottom).toBeLessThanOrEqual(4);
+  expect(title.left).toBe(link.left);
+});
+
+it("returns to Add profile after deleting the open row", async () => {
+  const { root } = await openBooking();
+  root.querySelector<HTMLAnchorElement>(".profiles li > a")!.click();
+  const editor = () => root.querySelector("booking-profile-screen")?.shadowRoot;
+  await expect.poll(() => editor()?.querySelector("wt-input")?.value).toBe("Quiet");
+  [...editor()!.querySelectorAll("wt-button")]
+    .find((b) => b.textContent?.trim() === "Delete…")!
+    .click();
+  await expect.poll(() => editor()?.querySelector("wt-delete-dialog")?.open).toBe(true);
+  editor()!.querySelector("wt-delete-dialog")!.dispatchEvent(new CustomEvent("wt-delete-confirm"));
+  await expect
+    .poll(() => root.querySelector(".profiles wt-button")?.matches(":focus-within"))
+    .toBe(true);
+  expect(root.querySelector(".profiles li")).toBeNull();
+  expect(root.querySelector("wt-banner")).toBeNull();
+  expect(location.pathname).toBe(bookingPath);
 });

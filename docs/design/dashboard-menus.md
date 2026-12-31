@@ -189,6 +189,19 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   Calendar entries above stays, and "Calendar on a phone" replaces the grey sentences, the
   "Shaded: …" line and the phone layout of `05-paint-hours-*`, `91-es-paint-hours-*` and
   `94-dark-paint-hours-*`. Set aside: `first-round/`.
+  On a profile's page, Delete… stands beside Cancel; a new profile has no Delete…. When a profile
+  cannot be deleted because it is painted, Delete… opens a window that says only where, "Busy is
+  painted in Winter and on 24 Dec.", with Close. A date in another year has its year. "Zones guests
+  can book" is left out when the department has one zone and the profile already has it. When the
+  department has zones but the profile has none left, the field shows empty, with "Guests cannot
+  book any zone." under it. Largest party has no star and may be left empty; it then shows, muted,
+  the most guests any one table or join takes, up to 20. A new profile starts with the first colour
+  not in use.
+  A profile opens inside the department's Online booking tab, at its own address. The department's
+  name, the tabs and the menu stay. An "Online booking" link and the profile's name, or "New
+  profile", take the place of the switch, the list and the cards, and the profile's own Cancel,
+  Delete… and Save take the place of the tab's. The link, Cancel, Save and Delete all return to the
+  same tab. Opening a profile while the tab has unsaved changes asks first.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
 - **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
