@@ -897,16 +897,15 @@ export const en = {
   "cloud.replacement_warning":
     "Keep the previous box out of service. Cloud access and backups need separate checks after approval.",
   "cloud.recovery_title": "Recover a Cloud owner account",
-  "cloud.recovery_help": "Check the account and venue before deciding.",
+  "cloud.recovery_help": "Check the account before deciding.",
   "cloud.recovery_local":
     "Open this dashboard at the venue’s own box address to approve or refuse recovery. Remote staff access cannot approve recovery.",
   "cloud.recovery_account": "Cloud account",
-  "cloud.recovery_venue": "Venue ID",
   "cloud.recovery_expires": "Request expires",
   "cloud.recovery_approve": "Approve recovery",
   "cloud.recovery_refuse": "Refuse recovery",
   "cloud.recovery_approve_help":
-    "Approve lets this account recover access to this organisation. Finish on the same recovery page in Cloud and set up sign-in again. Cancel sends no decision.",
+    "Approve lets this account recover its access to Waitron Cloud. Finish on the same recovery page in Cloud and set up sign-in again. Cancel sends no decision.",
   "cloud.recovery_refuse_help":
     "Refuse ends this recovery request permanently. Cancel sends no decision.",
   "cloud.recovery_approved":
@@ -923,11 +922,9 @@ export const en = {
   "cloud.code": "If Cloud asks for a code, enter this one.",
   "cloud.check": "Check connection",
   "cloud.confirm": "Connect this venue",
-  "cloud.confirm_help": "Check the organisation and business before connecting this venue.",
+  "cloud.confirm_help": "Check the business before connecting this venue.",
   "cloud.switch_ends":
     "Connecting cuts the preparation box off from Cloud and stops the menu’s QR codes for a few minutes.",
-  "cloud.organisation": "Organisation",
-  "cloud.business": "Legal business",
   "cloud.menu_links_end":
     "{menu}: links and printed QR codes for addresses ending in /{address} will stop working when you connect.",
   "cloud.skipped_menu": "The switch to live sales did not put {menu} online.",
@@ -6566,16 +6563,15 @@ export const es: Record<StringKey, string> = {
   "cloud.replacement_warning":
     "Mantén el servidor anterior fuera de servicio. Comprueba por separado el acceso a Cloud y las copias después de la aprobación.",
   "cloud.recovery_title": "Recuperar una cuenta propietaria de Cloud",
-  "cloud.recovery_help": "Comprueba la cuenta y el local antes de decidir.",
+  "cloud.recovery_help": "Comprueba la cuenta antes de decidir.",
   "cloud.recovery_local":
     "Abre este panel en la dirección del servidor del local para aprobar o rechazar la recuperación. El acceso remoto del personal no permite aprobarla.",
   "cloud.recovery_account": "Cuenta de Cloud",
-  "cloud.recovery_venue": "ID del local",
   "cloud.recovery_expires": "La solicitud caduca",
   "cloud.recovery_approve": "Aprobar recuperación",
   "cloud.recovery_refuse": "Rechazar recuperación",
   "cloud.recovery_approve_help":
-    "Aprobar permite a esta cuenta recuperar el acceso a esta organización. Termina en la misma página de recuperación de Cloud y configura de nuevo el inicio de sesión. Cancelar no envía ninguna decisión.",
+    "Aprobar permite a esta cuenta recuperar su acceso a Waitron Cloud. Termina en la misma página de recuperación de Cloud y configura de nuevo el inicio de sesión. Cancelar no envía ninguna decisión.",
   "cloud.recovery_refuse_help":
     "Rechazar termina esta solicitud de recuperación de forma permanente. Cancelar no envía ninguna decisión.",
   "cloud.recovery_approved":
@@ -6593,11 +6589,9 @@ export const es: Record<StringKey, string> = {
   "cloud.code": "Si Cloud te pide un código, introduce este.",
   "cloud.check": "Comprobar conexión",
   "cloud.confirm": "Conectar este local",
-  "cloud.confirm_help": "Comprueba la organización y el negocio antes de conectar este local.",
+  "cloud.confirm_help": "Comprueba el negocio antes de conectar este local.",
   "cloud.switch_ends":
     "Al conectar, el servidor de preparación se queda sin Cloud y los códigos QR de la carta dejan de funcionar unos minutos.",
-  "cloud.organisation": "Organización",
-  "cloud.business": "Negocio legal",
   "cloud.menu_links_end":
     "{menu}: los enlaces y los códigos QR impresos de las direcciones que terminan en /{address} dejarán de funcionar al conectar.",
   "cloud.skipped_menu": "El paso a ventas reales no puso {menu} en línea.",

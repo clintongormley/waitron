@@ -5,7 +5,7 @@ export const basqueCloudServices = {
   "cloud.connecting": "Waitron Cloudera konektatzen",
   "cloud.sales_continue": "Saltzen jarrai dezakezu.",
   "cloud.billing_business_change":
-    "Jatetxe honen Waitron Cloudeko plana beste enpresa batena da oraindik.",
+    "Jatetxe honen Waitron Cloudeko plana beste negozio batena da oraindik.",
   "cloud.permission_denied": "Waitron Cloudeko kontu honek ez du jabe aktiborik.",
   "cloud.backup_settings_missing":
     "Waitron Cloudek ezin ditu gorde jatetxe honen segurtasun-kopiak.",
@@ -24,16 +24,15 @@ export const basqueCloudServices = {
   "cloud.replacement_warning":
     "Ez jarri aurreko Waitron zerbitzaria martxan. Onartu ondoren, Clouderako sarbidea eta segurtasun-kopiak bereizita egiaztatu behar dira.",
   "cloud.recovery_title": "Berreskuratu Cloudeko jabearen kontua",
-  "cloud.recovery_help": "Berrikusi kontua eta lokala erabakia hartu aurretik.",
+  "cloud.recovery_help": "Berrikusi kontua erabakia hartu aurretik.",
   "cloud.recovery_local":
     "Ireki kontrol-panela lokaleko Waitron zerbitzariaren helbidean berreskuratzea onartzeko edo baztertzeko. Langileen urruneko sarbideak ez du onartzeko aukerarik ematen.",
   "cloud.recovery_account": "Cloudeko kontua",
-  "cloud.recovery_venue": "Lokalaren identifikatzailea",
   "cloud.recovery_expires": "Eskaera noiz iraungiko den",
   "cloud.recovery_approve": "Onartu berreskuratzea",
   "cloud.recovery_refuse": "Baztertu berreskuratzea",
   "cloud.recovery_approve_help":
-    "Onartuz gero, kontu honek erakunderako sarbidea berreskuratuko du. Amaitu Cloudeko berreskuratze-orri berean eta konfiguratu berriro saio-hasiera. Utziz gero, ez da erabakirik bidaliko.",
+    "Onartuz gero, kontu honek Waitron Clouderako sarbidea berreskuratu ahal izango du. Amaitu Cloudeko berreskuratze-orri berean eta konfiguratu berriro saio-hasiera. Utziz gero, ez da erabakirik bidaliko.",
   "cloud.recovery_refuse_help":
     "Baztertuz gero, behin betiko itxiko da berreskuratze-eskaera hau. Utziz gero, ez da erabakirik bidaliko.",
   "cloud.recovery_approved":
@@ -51,11 +50,9 @@ export const basqueCloudServices = {
   "cloud.code": "Cloudek kodea eskatzen badizu, sartu hau.",
   "cloud.check": "Egiaztatu konexioa",
   "cloud.confirm": "Konektatu lokal hau",
-  "cloud.confirm_help": "Berrikusi erakundea eta enpresa lokal hau konektatu aurretik.",
+  "cloud.confirm_help": "Berrikusi negozioa lokal hau konektatu aurretik.",
   "cloud.switch_ends":
     "Konektatzean, prestaketako Waitron zerbitzaria Cloud gabe geratuko da eta kartaren QR kodeek ez dute funtzionatuko minutu batzuetan.",
-  "cloud.organisation": "Erakundea",
-  "cloud.business": "Enpresa titularra",
   "cloud.menu_links_end":
     "{menu} — Konektatzean, /{address} amaiera duten helbideetako estekek eta inprimatutako QR kodeek funtzionatzeari utziko diote.",
   "cloud.skipped_menu": "Benetako salmentetara igarotzean, {menu} ez da sarean jarri.",
@@ -73,7 +70,7 @@ export const basqueCloudServices = {
     "Clouden arabera, beste Waitron zerbitzari batek hartu du lekukoa. Zerbitzari honek ezin izan du egiaztatu.",
   "cloud.ended_help": "Konektatu berriro lokal hau Waitron Clouden lokal berri gisa gehitzeko.",
   "cloud.ended_help_live": "Konektatu berriro Waitron Clouden lokal bera erabiltzeko.",
-  "cloud.other_business": "Waitron Clouden, lokal hau hautatutakoa ez den beste enpresa batena da.",
+  "cloud.other_business": "Waitron Clouden, lokal hau hautatutakoa ez den beste negozio batena da.",
   "cloud.codes_lost": "Dagoeneko inprimatutako QR kodeek ez dute lokal berriaren karta irekiko.",
   "cloud.connect_new_venue": "Lokal berri gisa konektatu nahi duzu berriro?",
   "cloud.connect_again": "Konektatu berriro",

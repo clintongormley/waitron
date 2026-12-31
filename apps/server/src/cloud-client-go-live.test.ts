@@ -427,7 +427,9 @@ it("signs one start with both installations and checks status with Live alone", 
     sourceInstallationId: f.registration.installationId,
     tunnelPublicKey: f.tunnelPublicKey,
   });
-  expect(live.view).toEqual({ requestId: live.requestId, ...f.reply });
+  const { organisationName, ...kept } = f.reply;
+  expect(organisationName).toBe("Cafe");
+  expect(live.view).toEqual({ requestId: live.requestId, ...kept });
   expect(f.sent).toHaveLength(2);
   for (const [i, body] of f.sent.entries()) {
     const bytes = Buffer.from(body.payload, "base64url");

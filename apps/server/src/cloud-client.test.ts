@@ -1119,6 +1119,55 @@ it("refuses a list-valued pairing state on reply and reload without replacing sa
 });
 
 it.each([
+  { shared: "sent", patch: {} },
+  { shared: "missing", patch: { organisationName: undefined } },
+])("connects and keeps no shared name when it is $shared", async ({ patch }) => {
+  const f = await fixture();
+  try {
+    const client = createCloudConnection(f.options);
+    await client.start();
+    f.approve();
+    f.patchReply(patch);
+    const approved = await client.check();
+    expect(approved).toMatchObject({ state: "awaiting_local", legalBusinessName: "Sol SL" });
+    expect(approved).not.toHaveProperty("organisationName");
+    const path = join(f.stateDir, "cloud/connection.json");
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    expect(saved.view).not.toHaveProperty("organisationName");
+    saved.view.organisationName = "Old name";
+    await writeFile(path, JSON.stringify(saved));
+    const reopened = createCloudConnection(f.options);
+    expect(await reopened.status()).toMatchObject({ state: "awaiting_local" });
+    expect(await reopened.status()).not.toHaveProperty("organisationName");
+    const complete = await reopened.complete(
+      {
+        requestId: approved.requestId!,
+        organisationId: f.organisationId,
+        legalBusinessId: f.legalBusinessId,
+      },
+      async () => {},
+    );
+    expect(complete).toMatchObject({ state: "complete", legalBusinessName: "Sol SL" });
+    expect(await readFile(path, "utf8")).not.toContain("organisationName");
+  } finally {
+    await f.close();
+  }
+});
+
+it("refuses an approved pairing answer without a legal name", async () => {
+  const f = await fixture();
+  try {
+    const client = createCloudConnection(f.options);
+    await client.start();
+    f.approve();
+    f.patchReply({ legalBusinessName: undefined });
+    await expect(client.check()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  } finally {
+    await f.close();
+  }
+});
+
+it.each([
   { bytes: 16384, accepted: true },
   { bytes: 16385, accepted: false },
 ])("bounds valid pairing JSON at $bytes bytes", async ({ bytes, accepted }) => {

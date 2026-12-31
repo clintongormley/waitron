@@ -99,13 +99,12 @@ function readView(value: unknown, state: SavedCloudState): CloudPairingView {
     if (
       !uuid(value.organisationId) ||
       !uuid(value.legalBusinessId) ||
-      (!state.signedIn && (!name(value.organisationName) || !name(value.legalBusinessName)))
+      (!state.signedIn && !name(value.legalBusinessName))
     )
       throw new AppError("cloud.unavailable", {});
     Object.assign(view, {
       organisationId: value.organisationId,
       legalBusinessId: value.legalBusinessId,
-      ...(name(value.organisationName) ? { organisationName: value.organisationName } : {}),
       ...(name(value.legalBusinessName) ? { legalBusinessName: value.legalBusinessName } : {}),
     });
   }
@@ -666,7 +665,6 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       privateKey: string;
       publicKey: string;
       expiresAt: string;
-      organisationName: string;
       legalBusinessName: string;
       registration: CloudRegistration;
       stopped: boolean;
@@ -706,7 +704,6 @@ export function createCloudConnection(input: CloudConnectionOptions) {
             state: "complete",
             organisationId: input.registration.organisationId,
             legalBusinessId: input.registration.legalBusinessId,
-            organisationName: input.organisationName,
             legalBusinessName: input.legalBusinessName,
             registration: input.registration,
           },

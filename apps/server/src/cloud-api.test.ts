@@ -187,6 +187,24 @@ it("changes error reporting offline and reports the local choice", async () => {
   expect(await status.json()).toMatchObject({ errorReportsEnabled: true });
 });
 
+it("adds the venue's own name to the status, and leaves a blank one out", async () => {
+  const manager = await person("manager");
+  await seedTaxpayer(suite.db);
+  const app = new Hono();
+  mountCloudApi(
+    app,
+    { db: suite.db, managementOrigin: "https://venue.test", isPrimary: () => true },
+    () => {},
+  );
+  const readStatus = async () =>
+    (
+      await app.request("/management-api/cloud/status", { headers: { cookie: manager.cookie } })
+    ).json();
+  expect(await readStatus()).not.toHaveProperty("venueName");
+  await seedVenueSettings(suite.db, { name: "Bar Sol" });
+  expect(await readStatus()).toMatchObject({ venueName: "Bar Sol" });
+});
+
 it("adds an example error report to the status on a release build, and none otherwise", async () => {
   const manager = await person("manager");
   const app = new Hono();

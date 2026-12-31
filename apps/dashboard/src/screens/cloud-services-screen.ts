@@ -41,6 +41,7 @@ import { cloudRefusalAction } from "./cloud-refusal-action.js";
 import "../widgets/status-dot.js";
 import { copyRowStyles } from "./backup-copy-rows.js";
 import {
+  businessAndVenue,
   connectionCard,
   planRefusal,
   reportRow,
@@ -292,16 +293,10 @@ export class CloudServicesScreen extends LitElement {
     return html`<dl>
       <dt>${t("cloud.recovery_account")}</dt>
       <dd>${r.email}<br />${r.accountId}</dd>
-      <dt>${t("cloud.organisation")}</dt>
-      <dd>
-        ${this.status?.organisationName ? html`${this.status.organisationName}<br />` : nothing}${r.organisationId}
-      </dd>
-      <dt>${t("cloud.business")}</dt>
-      <dd>
-        ${this.status?.legalBusinessName ? html`${this.status.legalBusinessName}<br />` : nothing}${r.legalBusinessId}
-      </dd>
-      <dt>${t("cloud.recovery_venue")}</dt>
-      <dd>${r.venueId}</dd>
+      ${businessAndVenue(
+        [this.status?.legalBusinessName, r.legalBusinessId],
+        [this.status?.venueName, r.venueId],
+      )}
       <dt>${t("cloud.recovery_expires")}</dt>
       <dd>
         <time datetime=${r.expiresAt}>${formatRecentMinute(r.expiresAt, currentLocale())}</time>
@@ -1128,10 +1123,7 @@ export class CloudServicesScreen extends LitElement {
                 <dl>
                   <dt>${t("cloud.replacement_old")}</dt>
                   <dd>${replacement.oldInstallationId}</dd>
-                  <dt>${t("cloud.organisation")}</dt>
-                  <dd>${replacement.organisationName}</dd>
-                  <dt>${t("cloud.business")}</dt>
-                  <dd>${replacement.legalBusinessName}</dd>
+                  ${businessAndVenue([replacement.legalBusinessName], [s.venueName])}
                 </dl>
                 <p>${t("cloud.replacement_warning")}</p>
               `
@@ -1217,12 +1209,7 @@ export class CloudServicesScreen extends LitElement {
                               ${s.expiresAt ? html`<p>${t("cloud.expires")}: <time datetime=${s.expiresAt}>${formatRecentMinute(s.expiresAt, currentLocale())}</time></p>` : nothing}
                               ${s.openCloudUrl ? html`<a href=${s.openCloudUrl} target="_blank" rel="noopener noreferrer">${t("cloud.open")}</a>` : nothing}`
                           : html`<p>${t("cloud.confirm_help")}</p>
-                              <dl>
-                                <dt>${t("cloud.organisation")}</dt>
-                                <dd>${s.organisationName}</dd>
-                                <dt>${t("cloud.business")}</dt>
-                                <dd>${s.legalBusinessName}</dd>
-                              </dl>
+                              <dl>${businessAndVenue([s.legalBusinessName], [s.venueName])}</dl>
                               ${
                                 s.replacesPreparation && s.isPrimary
                                   ? html`<p>${t("cloud.switch_ends")}</p>

@@ -500,7 +500,7 @@ Fins que desis el local, pots tornar a començar l’inici de sessió si caduca 
 dispositiu. En un altre dispositiu, obre la configuració a la mateixa adreça i torna a introduir les
 dades de l’administrador. En tornar a començar, l’inici de sessió anterior deixa de funcionar.
 
-Si el compte de prova de Cloud té una sola empresa espanyola sense NIF ni locals, escriu el nom
+Si el compte de prova de Cloud té un sol negoci espanyol sense NIF ni locals, escriu el nom
 a **Nom del local** o el carrer i el número a la primera línia de l’adreça. Tria un suggeriment,
 comprova l’adreça i completa els camps que falten. Si el domicili fiscal és diferent, desmarca
 l’opció que indica que coincideix amb l’adreça del local i escriu també a la primera línia del
@@ -529,7 +529,7 @@ iniciar sessió a Waitron Cloud a la mateixa pestanya. Si l’has tancada i Wait
 que la sol·licitud anterior encara és activa, espera que caduqui abans de tornar-ho a provar.
 
 Si Waitron et demana revisar les dades de connexió, obre la configuració del local. Comprova el
-nom i l’adreça desats a **Local** i les dades fiscals a **Empresa**. Torna-ho a provar.
+nom i l’adreça desats a **Local** i les dades fiscals a **Negoci**. Torna-ho a provar.
 
 Inicia la prova gratuïta del local a **Facturació** per fer servir l’accés remot. **Serveis al núvol** indica quan cal
 la prova per accedir-hi a distància. Un cop iniciada, actualitza l’estat per comprovar
@@ -557,8 +557,8 @@ la pàgina ho indica, i **Torna a connectar** pregunta abans, perquè l’altre 
 Cloud quan aquest servidor quedi connectat. Quan aparegui l’opció de tornar a connectar al principal, aquesta opció
 demanarà a Waitron Cloud el mateix local. Tria **Obre Cloud** i demana al propietari de Cloud que hi aprovi la sol·licitud.
 De tornada al servidor, tria **Comprova la connexió** i després **Connecta aquest local**.
-Si la pàgina indica llavors que el local pertany a una empresa diferent de la triada, el propietari
-de Cloud pot tornar a obrir la mateixa sol·licitud i triar l’empresa correcta. En canvi,
+Si la pàgina indica llavors que el local pertany a un negoci diferent del triat, el propietari
+de Cloud pot tornar a obrir la mateixa sol·licitud i triar el negoci correcte. En canvi,
 **Torna a connectar** afegeix el local a Waitron Cloud com a local nou, i els codis QR ja impresos no
 obriran la seva carta. Si el codi ha caducat, tria abans **Torna a començar**. Si l’accés
 remot està desactivat, activa **Accés remot**. En un servidor de demostració o de preparació,
@@ -612,7 +612,7 @@ Verifica primer el correu a la pàgina de recuperació de Cloud. Al local, obre
 **Sistema → Serveis al núvol** al principal vinculat i tria **Més → Recupera un compte de titular de Cloud**.
 Cal tenir la sessió iniciada com a administrador del servidor. Si t’ho demana, inicia sessió com a administrador.
 
-Comprova el correu, el compte, l’organització i l’identificador del local. Si aproves
+Comprova el correu i el compte. Si aproves
 la recuperació, pots acabar a la mateixa pàgina de Cloud i tornar a configurar
 l’inici de sessió. Si rebutges la recuperació, la sol·licitud es tanca definitivament.
 Si cancel·les, no envies cap decisió. Quan consti l’aprovació, torna a la mateixa pàgina

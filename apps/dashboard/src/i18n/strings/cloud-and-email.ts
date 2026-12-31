@@ -6,7 +6,7 @@ export const catalanCloudAndEmail = {
   "cloud.connecting": "S’està connectant a Waitron Cloud",
   "cloud.sales_continue": "Pots continuar venent.",
   "cloud.billing_business_change":
-    "El pla d’aquest restaurant a Waitron Cloud encara pertany a una altra empresa.",
+    "El pla d’aquest restaurant a Waitron Cloud encara pertany a un altre negoci.",
   "cloud.permission_denied": "Aquest compte de Waitron Cloud no té cap propietari actiu.",
   "cloud.backup_settings_missing":
     "Waitron Cloud no pot desar les còpies de seguretat d’aquest restaurant.",
@@ -25,16 +25,15 @@ export const catalanCloudAndEmail = {
   "cloud.replacement_warning":
     "Mantén fora de servei el servidor anterior. Després de l’aprovació, cal comprovar per separat l’accés a Cloud i les còpies de seguretat.",
   "cloud.recovery_title": "Recupera un compte de titular de Cloud",
-  "cloud.recovery_help": "Comprova el compte i el local abans de decidir.",
+  "cloud.recovery_help": "Comprova el compte abans de decidir.",
   "cloud.recovery_local":
     "Per aprovar o rebutjar la recuperació, obre el tauler a l’adreça del servidor del local. L’accés remot del personal no permet aprovar-la.",
   "cloud.recovery_account": "Compte de Cloud",
-  "cloud.recovery_venue": "Identificador del local",
   "cloud.recovery_expires": "La sol·licitud caduca",
   "cloud.recovery_approve": "Aprova la recuperació",
   "cloud.recovery_refuse": "Rebutja la recuperació",
   "cloud.recovery_approve_help":
-    "Si ho aproves, aquest compte podrà recuperar l’accés a l’organització. Acaba el procés a la mateixa pàgina de recuperació de Cloud i torna a configurar l’inici de sessió. Si cancel·les, no s’envia cap decisió.",
+    "Si ho aproves, aquest compte podrà recuperar l’accés a Waitron Cloud. Acaba el procés a la mateixa pàgina de recuperació de Cloud i torna a configurar l’inici de sessió. Si cancel·les, no s’envia cap decisió.",
   "cloud.recovery_refuse_help":
     "Si la rebutges, la sol·licitud de recuperació es tancarà definitivament. Si cancel·les, no s’envia cap decisió.",
   "cloud.recovery_approved":
@@ -52,11 +51,9 @@ export const catalanCloudAndEmail = {
   "cloud.code": "Si Cloud et demana un codi, introdueix aquest.",
   "cloud.check": "Comprova la connexió",
   "cloud.confirm": "Connecta aquest local",
-  "cloud.confirm_help": "Comprova l’organització i l’empresa abans de connectar aquest local.",
+  "cloud.confirm_help": "Comprova el negoci abans de connectar aquest local.",
   "cloud.switch_ends":
     "En connectar, el servidor de preparació es queda sense Cloud i els codis QR de la carta deixen de funcionar uns minuts.",
-  "cloud.organisation": "Organització",
-  "cloud.business": "Empresa",
   "cloud.menu_links_end":
     "{menu}: els enllaços i els codis QR impresos de les adreces que acaben en /{address} deixaran de funcionar en connectar.",
   "cloud.skipped_menu": "El pas a les vendes reals no ha posat {menu} en línia.",
@@ -74,8 +71,7 @@ export const catalanCloudAndEmail = {
     "Cloud indica que un altre servidor ha assumit el control. Aquest servidor no ho ha pogut confirmar.",
   "cloud.ended_help": "Torna a connectar el local per afegir-lo a Waitron Cloud com a local nou.",
   "cloud.ended_help_live": "Torna a connectar per fer servir el mateix local de Waitron Cloud.",
-  "cloud.other_business":
-    "A Waitron Cloud, aquest local pertany a una empresa diferent de la triada.",
+  "cloud.other_business": "A Waitron Cloud, aquest local pertany a un negoci diferent del triat.",
   "cloud.codes_lost": "Els codis QR ja impresos no obriran la carta del local nou.",
   "cloud.connect_new_venue": "Vols tornar a connectar com a local nou?",
   "cloud.connect_again": "Torna a connectar",
@@ -309,13 +305,12 @@ export const catalanCloudAndEmail = {
 
 export const valencianCloudAndEmail = {
   "email.guest.insert": "Inserix",
-  "cloud.other_business":
-    "A Waitron Cloud, este local pertany a una empresa diferent de la triada.",
+  "cloud.other_business": "A Waitron Cloud, este local pertany a un negoci diferent del triat.",
   "cloud.access_disconnected": "Sense connexió amb Waitron Cloud",
   "cloud.connecting": "S’està connectant a Waitron Cloud",
   "cloud.sales_continue": "Pots continuar venent.",
   "cloud.billing_business_change":
-    "El pla d’este restaurant a Waitron Cloud encara pertany a una altra empresa.",
+    "El pla d’este restaurant a Waitron Cloud encara pertany a un altre negoci.",
   "cloud.permission_denied": "Este compte de Waitron Cloud no té cap propietari actiu.",
   "cloud.backup_settings_missing":
     "Waitron Cloud no pot guardar les còpies de seguretat d’este restaurant.",
@@ -329,14 +324,14 @@ export const valencianCloudAndEmail = {
   "cloud.replacement_waiting": "Esperant que el titular del compte de Cloud aprove la substitució.",
   "cloud.replacement_pending": "S’ha guardat la sol·licitud. Consulta’n el resultat a Cloud.",
   "cloud.recovery_approve_help":
-    "Si ho aproves, este compte podrà recuperar l’accés a l’organització. Acaba el procés a la mateixa pàgina de recuperació de Cloud i torna a configurar l’inici de sessió. Si cancel·les, no s’envia cap decisió.",
+    "Si ho aproves, este compte podrà recuperar l’accés a Waitron Cloud. Acaba el procés a la mateixa pàgina de recuperació de Cloud i torna a configurar l’inici de sessió. Si cancel·les, no s’envia cap decisió.",
   "cloud.recovery_refused":
     "Cloud ha registrat el rebuig. Esta sol·licitud ja no permet recuperar el compte.",
   "cloud.recovery_empty": "No hi ha cap sol·licitud de recuperació pendent per a este servidor.",
   "cloud.recovery_changed": "Esta sol·licitud de recuperació ja no està disponible.",
   "cloud.code": "Si Cloud et demana un codi, introduïx este.",
   "cloud.confirm": "Connecta este local",
-  "cloud.confirm_help": "Comprova l’organització i l’empresa abans de connectar este local.",
+  "cloud.confirm_help": "Comprova el negoci abans de connectar este local.",
   "cloud.demo_ended": "S’ha acabat l’accés a Cloud d’esta demostració.",
   "cloud.went_live":
     "Este restaurant ja ven en un altre servidor. S’ha acabat l’accés a Cloud d’este servidor.",

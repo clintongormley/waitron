@@ -671,6 +671,43 @@ it.each([
   },
 );
 
+it.each([
+  { connected: "a Dashboard sign-in", from: "dashboard" as const },
+  { connected: "a published setup sign-in", from: "prepare" as const },
+  { connected: "a published setup sign-in", from: "demo" as const },
+  { connected: "a lost completion reply", from: "prepare" as const, lost: true },
+  { connected: "a lost completion reply", from: "demo" as const, lost: true },
+])("keeps the business's legal name after $connected ($from)", async ({ from, lost }) => {
+  const setup = from !== "dashboard";
+  const f = await installedSignInFixture(setup, setup);
+  try {
+    const intent = from === "demo" ? from : undefined;
+    const binding = {
+      ...f.binding,
+      ...(setup && { kind: "setup" as const, setupIntent: intent }),
+    };
+    await signIn(f, f.client(), binding);
+    if (setup) {
+      await f.client().publishSetupSignIn(binding, f.nodeId);
+      const restarted = f.restartAsPublished(from);
+      if (lost) {
+        f.loseComplete();
+        await expect(restarted.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+      }
+      await restarted.refresh();
+    }
+    expect(f.requests.at(-1)?.[2]).toBe(lost ? "status" : "complete");
+    const reopened = setup ? f.restartAsPublished(from) : f.client();
+    expect(await reopened.status()).toMatchObject({
+      state: "complete",
+      legalBusinessId: f.legalBusinessId,
+      legalBusinessName: "Pepe SL",
+    });
+  } finally {
+    await f.close();
+  }
+});
+
 it("keeps an expired Demo on its saved sign-in when Cloud has no completed registration", async () => {
   const f = await installedSignInFixture(true);
   try {

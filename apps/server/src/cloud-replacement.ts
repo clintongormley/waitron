@@ -38,7 +38,6 @@ export interface ReplacementView {
   peerPublicKey: string;
   state: "awaiting_owner" | "complete";
   expiresAt: string;
-  organisationName: string;
   legalBusinessName: string;
   registration: CloudRegistration | null;
 }
@@ -131,7 +130,7 @@ export function createCloudReplacement(options: ReplacementOptions) {
       )
         throw Error();
       const saved = value as unknown as SavedReplacement;
-      if (saved.view !== undefined) validate(saved.view, saved);
+      if (saved.view !== undefined) saved.view = validate(saved.view, saved);
       return saved;
     } catch (error) {
       if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
@@ -205,9 +204,12 @@ export function createCloudReplacement(options: ReplacementOptions) {
     }
     return { saved, proof };
   }
-  function validate(value: unknown, state: SavedReplacement): ReplacementView {
+  function validate(input: unknown, state: SavedReplacement): ReplacementView {
+    if (!record(input)) unavailable();
+    // Cloud still sends the group's name, which this box neither shows nor keeps.
+    const value: Record<string, unknown> = { ...input };
+    delete value.organisationName;
     if (
-      !record(value) ||
       Object.keys(value).sort().join(",") !==
         [
           "requestId",
@@ -220,7 +222,6 @@ export function createCloudReplacement(options: ReplacementOptions) {
           "peerPublicKey",
           "state",
           "expiresAt",
-          "organisationName",
           "legalBusinessName",
           "registration",
         ]
@@ -237,7 +238,6 @@ export function createCloudReplacement(options: ReplacementOptions) {
       typeof value.state !== "string" ||
       !["awaiting_owner", "complete"].includes(value.state) ||
       !date(value.expiresAt) ||
-      !name(value.organisationName) ||
       !name(value.legalBusinessName)
     )
       unavailable();
@@ -257,7 +257,6 @@ export function createCloudReplacement(options: ReplacementOptions) {
       state.view &&
       (state.view.venueId !== value.venueId ||
         state.view.oldInstallationId !== value.oldInstallationId ||
-        state.view.organisationName !== value.organisationName ||
         state.view.legalBusinessName !== value.legalBusinessName ||
         (state.view.state === "complete" &&
           (value.state !== "complete" ||
@@ -357,7 +356,6 @@ export function createCloudReplacement(options: ReplacementOptions) {
       privateKey: saved.privateKey,
       publicKey: saved.publicKey,
       expiresAt: view.expiresAt,
-      organisationName: view.organisationName,
       legalBusinessName: view.legalBusinessName,
       registration: view.registration!,
       stopped: saved.stopped === true,
