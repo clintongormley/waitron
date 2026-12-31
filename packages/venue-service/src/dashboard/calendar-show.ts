@@ -1,3 +1,10 @@
+import {
+  readFailure,
+  type DashboardCalendarPainter,
+  type DashboardRequest,
+} from "@waitron/dashboard-kit";
+import { weekdayOf } from "../hours-rules.js";
+import type { MonthDepartment } from "./opening-hours-month.js";
 import { css, html, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
@@ -7,7 +14,7 @@ import { t } from "./strings.js";
 
 const ALL = "all";
 const STATION = "station:";
-export type CalendarShow = "" | "stations" | "all";
+export type CalendarShow = "" | "stations" | "all" | "online";
 
 export const calendarShowStyles = css`
   .head wt-combobox {
@@ -24,6 +31,7 @@ export function showPicker(options: {
   stations: readonly ShowStation[];
   stationId: string;
   onStation: (stationId: string) => void;
+  onlineLabel?: string;
   show?: CalendarShow;
   onShow?: (show: CalendarShow) => void;
 }): TemplateResult {
@@ -55,6 +63,9 @@ export function showPicker(options: {
       depth: 1,
       ...stationMark,
     })),
+    ...(options.onlineLabel
+      ? [{ value: "show:online", fixed: true, label: options.onlineLabel }]
+      : []),
   ];
   return html`<wt-combobox
     name="departmentId"
@@ -80,4 +91,87 @@ export function showPicker(options: {
       if (stationId || options.show || next !== chosen) onDepartment(next);
     }}
   ></wt-combobox>`;
+}
+
+export interface PaintedMonth {
+  emptyLabel?: string;
+  model: OpeningHoursMonth;
+  departments: MonthDepartment[];
+}
+
+export class CalendarPaint {
+  #source?: OpeningHoursMonth;
+  result?: PaintedMonth;
+  failure?: ReturnType<typeof readFailure>;
+  constructor(private readonly redraw: () => void) {}
+  follow(
+    source?: OpeningHoursMonth,
+    ctx?: { request: DashboardRequest; calendarPainter?: readonly DashboardCalendarPainter[] },
+    departments: readonly MonthDepartment[] = [],
+  ) {
+    if (source === this.#source) return;
+    this.#source = source;
+    this.result = undefined;
+    this.failure = undefined;
+    const painter = ctx?.calendarPainter?.find((p) => p.show);
+    const show = painter?.show;
+    if (!source || !show || !ctx) return;
+    const days = source.days.map((day) => ({ ...day, weekday: weekdayOf(day.date) }));
+    void Promise.all(
+      source.days[0]!.departments.map(async ({ departmentId }) => {
+        const department = departments.find((d) => d.id === departmentId)!;
+        const { periods, ranges } = await show(ctx.request, departmentId, days);
+        return {
+          department: { id: departmentId, name: department.name, zones: [], periods },
+          ranges,
+        };
+      }),
+    ).then(
+      (parts) => {
+        if (this.#source !== source) return;
+        this.result = {
+          get emptyLabel() {
+            return painter?.emptyLabel;
+          },
+          departments: parts.map((p) => p.department),
+          model: {
+            ...source,
+            days: source.days.map((day, i) => ({
+              ...day,
+              departments: parts.map(({ department, ranges }) => ({
+                departmentId: department.id,
+                ranges: ranges[i]!,
+                zones: [],
+              })),
+            })),
+          },
+        };
+        this.redraw();
+      },
+      (error) => {
+        if (this.#source !== source) return;
+        this.failure = readFailure(error);
+        this.redraw();
+      },
+    );
+  }
+}
+
+/** One month read followed at a time; `month` is the one followed, or "" for none. */
+export class MonthWatch {
+  month = "";
+  #detach?: () => void;
+  /** On a month other than the followed one, stops following that and calls `start`, which
+   *  returns the new read's detach, if it starts one. */
+  follow(month: string, start: (month: string) => (() => void) | undefined): void {
+    if (month === this.month) return;
+    this.stop();
+    this.month = month;
+    this.#detach = start(month);
+  }
+  stop(): void {
+    this.#detach?.();
+    this.#detach = undefined;
+    this.month = "";
+  }
 }

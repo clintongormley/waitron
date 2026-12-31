@@ -81,10 +81,11 @@ import type { PrepStation } from "./routing-client.js";
 import {
   activeStationsInOrder,
   monthWeeks,
+  composeStations,
   stationShowModel,
   type StationShow,
 } from "./station-show.js";
-import type { CalendarShow } from "./calendar-show.js";
+import { MonthWatch, CalendarPaint, type CalendarShow } from "./calendar-show.js";
 import type { StationServiceTimes, StationsServiceTimes } from "../station-service-times.js";
 
 const NO_STATIONS: readonly PrepStation[] = [];
@@ -106,25 +107,6 @@ export type CalendarViews = {
 };
 /** The module view an address names: its id and the `<key>/<value>` pairs after it. */
 type ModuleAddress = { id: string; params: Readonly<Record<string, string>> };
-
-/** One month read followed at a time; `month` is the one followed, or "" for none. */
-class MonthWatch {
-  month = "";
-  #detach?: () => void;
-  /** On a month other than the followed one, stops following that and calls `start`, which
-   *  returns the new read's detach, if it starts one. */
-  follow(month: string, start: (month: string) => (() => void) | undefined): void {
-    if (month === this.month) return;
-    this.stop();
-    this.month = month;
-    this.#detach = start(month);
-  }
-  stop(): void {
-    this.#detach?.();
-    this.#detach = undefined;
-    this.month = "";
-  }
-}
 
 @customElement("dashboard-opening-hours-screen")
 export class OpeningHoursScreen extends LitElement {
@@ -163,6 +145,11 @@ export class OpeningHoursScreen extends LitElement {
   private readonly now = new CalendarNow(this);
   private readonly selection = new CalendarSelectMode(this);
   @state() private stationId = "";
+  private paint = new CalendarPaint(() => this.requestUpdate());
+  private get onlineLabel() {
+    const painter = this.calendar?.ctx.calendarPainter?.find((p) => p.show);
+    return painter ? tKit(painter.labelKey) : undefined;
+  }
   @state() private show: CalendarShow = "";
   /** The venue's active stations, in Show's order; undefined until the list first answers. */
   @state() private stations?: readonly PrepStation[];
@@ -358,7 +345,7 @@ export class OpeningHoursScreen extends LitElement {
     this.departmentId = named.departmentId;
     this.stationId = this.url.read("station") ?? "";
     const show = this.url.read("show");
-    this.show = show === "all" || show === "stations" ? show : "";
+    this.show = show === "all" || show === "stations" || show === "online" ? show : "";
     this.pickedDate = isLocalDate(date) ? date : "";
     this.requestedYear = parseCalendarYear(this.url.read("year")) ?? 0;
     this.requestedMonth = month ?? "";
@@ -654,6 +641,11 @@ export class OpeningHoursScreen extends LitElement {
     this.watchMonth();
     this.watchStations();
     this.watchStationTimes();
+    this.paint.follow(
+      this.shownGroup() === "online" && !this.moduleView ? this.monthModel : undefined,
+      this.calendar?.ctx,
+      this.model.departments,
+    );
     this.watchHolidays();
     this.watchBoxMonth();
   }
@@ -787,6 +779,8 @@ export class OpeningHoursScreen extends LitElement {
     return this.stationId !== "" && this.stationsWanted() && this.stations === undefined;
   }
   private shownGroup(): CalendarShow {
+    if (this.show === "online")
+      return this.view !== "year" && this.onlineLabel && !this.stationId ? "online" : "";
     if (
       this.view === "year" ||
       !this.stationsWanted() ||
@@ -802,7 +796,11 @@ export class OpeningHoursScreen extends LitElement {
     const month = this.boxMonthNeeded() || this.readMonth();
     const target =
       station?.id ||
-      (group ? `show:${group}` : this.dayBox && this.stations?.length ? "box:stations" : "");
+      (group && group !== "online"
+        ? `show:${group}`
+        : this.dayBox && this.stations?.length
+          ? "box:stations"
+          : "");
     const key = target && month ? `${target} ${monthWeeks(month).join(" ")}` : "";
     this.stationTimesWatch.follow(key, () => {
       this.stationReadError = null;
@@ -842,6 +840,7 @@ export class OpeningHoursScreen extends LitElement {
   private stationShow(): StationShow | undefined {
     const station = this.shownStation();
     const group = this.shownGroup();
+    if (group === "online") return undefined;
     if (!station && !this.stationListPending() && !group) return undefined;
     const times =
       this.stationTimes?.key === this.stationTimesWatch.month ? this.stationTimes.value : undefined;
@@ -863,42 +862,17 @@ export class OpeningHoursScreen extends LitElement {
     const show: StationShow = station
       ? this.composeStation(station, times?.[station.id], meta)
       : group
-        ? this.composeStations(group, times, meta)
+        ? composeStations(
+            this.showStations(),
+            this.model!.departments,
+            this.readMonth(),
+            group,
+            times,
+            meta,
+          )
         : { id: this.stationId, state: "loading" };
     this.#stationShow = { inputs, show };
     return show;
-  }
-  private composeStations(
-    group: CalendarShow,
-    times: StationsServiceTimes | undefined,
-    meta: OpeningHoursMonth | undefined,
-  ): StationShow {
-    const loading: StationShow = { id: "", state: "loading" };
-    if (!times || meta?.month !== this.readMonth()) return loading;
-    const parts = this.showStations().map((station) => {
-      const read = times[station.id];
-      return read && stationShowModel(meta, read, station);
-    });
-    if (parts.some((part) => !part)) return loading;
-    return {
-      id: "",
-      state: "ready",
-      mixed: group === "all",
-      model: {
-        ...meta,
-        days: meta.days.map((day, index) => ({
-          ...day,
-          departments: [
-            ...(group === "all" ? day.departments : []),
-            ...parts.flatMap((part) => part!.model.days[index]!.departments),
-          ],
-        })),
-      },
-      departments: [
-        ...(group === "all" ? this.model!.departments : []),
-        ...parts.flatMap((part) => part!.departments),
-      ],
-    };
   }
   private composeStation(
     station: PrepStation,
@@ -1043,7 +1017,14 @@ export class OpeningHoursScreen extends LitElement {
       ? keepPainterOrigin(destination, new URL(this.baseHref))
       : destination;
   }
+  private onlineUrl(kind: "season" | "special-day", id: string) {
+    const painter = this.calendar!.ctx.calendarPainter!.find((p) => p.show)!;
+    return this.withCalendarOrigin(
+      this.calendarUrl(painter.path({ kind, id, month: this.readMonth() })),
+    );
+  }
   private seasonWeekUrl(seasonId: string) {
+    if (this.shownGroup() === "online") return this.onlineUrl("season", seasonId);
     const department = this.department();
     return this.withCalendarOrigin(
       this.painterUrl({
@@ -1387,6 +1368,12 @@ export class OpeningHoursScreen extends LitElement {
   private openDayBox(event: CustomEvent<CalendarDayOpen>) {
     event.stopPropagation();
     this.afterDayBox = undefined;
+    if (this.shownGroup() === "online") {
+      const day = this.monthModel?.days.find((d) => d.date === event.detail.date);
+      if (day?.specialDay) void this.writeAddress(this.onlineUrl("special-day", day.specialDay.id));
+      else if (day?.seasonId) void this.openPainter(day.seasonId);
+      return;
+    }
     this.pickedDate = event.detail.date;
     void this.url.write(
       {
@@ -1548,6 +1535,7 @@ export class OpeningHoursScreen extends LitElement {
       (this.view === "year"
         ? this.yearReadError
         : (this.monthReadError ??
+          (this.shownGroup() === "online" ? this.paint.failure : null) ??
           (!this.dayBox && (this.shownStation() || this.shownGroup())
             ? this.stationReadError
             : null)));
@@ -1632,6 +1620,8 @@ export class OpeningHoursScreen extends LitElement {
         .departments=${this.model!.departments}
         .stations=${this.showStations()}
         .station=${this.stationShow()}
+        .onlineLabel=${this.onlineLabel}
+        .painted=${this.paint.result}
         .show=${this.shownGroup()}
         .readOnly=${this.readOnly}
         .selection=${this.readOnly ? undefined : this.selection.ticks}
@@ -1674,6 +1664,8 @@ export class OpeningHoursScreen extends LitElement {
         .departments=${this.model!.departments}
         .stations=${this.showStations()}
         .station=${this.stationShow()}
+        .onlineLabel=${this.onlineLabel}
+        .painted=${this.paint.result}
         .show=${this.shownGroup()}
         .readOnly=${this.readOnly}
         .selection=${this.readOnly ? undefined : this.selection.ticks}

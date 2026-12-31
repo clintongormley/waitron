@@ -22,6 +22,7 @@ import {
   type Paint,
   type PaintColumn,
 } from "@waitron/venue-service/painter";
+import { t } from "../strings.js";
 import { bookingProfiles, bookingShow } from "./booking-show.js";
 import { bookingHours } from "./booking-paint.js";
 import { bookingProfilePath } from "./booking-profile-path.js";
@@ -121,6 +122,9 @@ export const bookingCalendar: DashboardCalendarView & DashboardCalendarPainter =
   id: "online",
   order: 20,
   show: bookingShow,
+  get emptyLabel() {
+    return t("booking.paint.none");
+  },
   labelKey: "booking.paint.online",
   painterOnly: true,
   requiresPermission: "venue.configure",

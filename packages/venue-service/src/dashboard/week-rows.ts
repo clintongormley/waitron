@@ -77,7 +77,12 @@ function departmentBlocks(
   });
 }
 
-export function weekRows(day: Day, chosen: string, names: MonthNames): WeekRow[] {
+export function weekRows(
+  day: Day,
+  chosen: string,
+  names: MonthNames,
+  emptyLabel?: string,
+): WeekRow[] {
   const one = chosenDepartment(day, chosen);
   const place = placeOnDay(day);
   return day.departments
@@ -89,10 +94,10 @@ export function weekRows(day: Day, chosen: string, names: MonthNames): WeekRow[]
         name,
         zone: false,
         blocks: departmentBlocks(read, place, names),
-        empty: read.ranges.length ? "" : t("week.closed_all_day"),
+        empty: read.ranges.length ? "" : (emptyLabel ?? t("week.closed_all_day")),
         words: read.ranges.length
           ? read.ranges.map((range) => serviceRangeText(range, names)).join(" · ")
-          : t("hours.closed"),
+          : (emptyLabel ?? t("hours.closed")),
       };
       const zones = read.zones.flatMap((zone): WeekRow[] => {
         const { ranges, closed } = zoneOwnHours(read.ranges, zone.closed, day);

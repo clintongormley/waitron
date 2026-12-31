@@ -25,7 +25,12 @@ import {
 } from "./calendar-selection.js";
 import { DayPicker } from "./day-picking.js";
 import { stationIcon } from "./station-icon.js";
-import { calendarShowStyles, showPicker, type CalendarShow } from "./calendar-show.js";
+import {
+  calendarShowStyles,
+  showPicker,
+  type CalendarShow,
+  type PaintedMonth,
+} from "./calendar-show.js";
 import { formatDayHeading, formatLongDate } from "./hours-view.js";
 import {
   chosenDepartment,
@@ -423,6 +428,8 @@ export class OpeningHoursWeekView extends LitElement {
   @property({ attribute: false }) stations: readonly ShowStation[] = [];
   /** The station Show shows, drawn in place of `model`'s departments; its rows read as orders. */
   @property({ attribute: false }) station?: StationShow;
+  @property() onlineLabel?: string;
+  @property({ attribute: false }) painted?: PaintedMonth;
   @property() show: CalendarShow = "";
   @property({ attribute: false }) civilToday: LocalDate = "";
   @property({ attribute: false }) mark?: NowMark;
@@ -540,9 +547,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn && !this.#phoneHeader.matches ? calendarKey("week") : nothing}
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.painted?.departments) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#week(body)) : nothing}
-      ${drawn && this.#phoneHeader.matches ? calendarKey("week") : nothing}`;
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.painted?.departments) : nothing}`;
   }
 
   #stepper(
@@ -590,9 +597,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn && !this.#phoneHeader.matches ? calendarKey("week") : nothing}
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.painted?.departments) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}
-      ${drawn && this.#phoneHeader.matches ? calendarKey("week") : nothing}`;
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.painted?.departments) : nothing}`;
   }
 
   #dayTitle(day: Day | undefined) {
@@ -615,6 +622,23 @@ export class OpeningHoursWeekView extends LitElement {
   }
 
   #body(drawn: Drawn, draw: (body: Body) => unknown) {
+    if (this.show === "online") {
+      if (!this.painted) return nothing;
+      const days = daysAt(
+        this.painted.model,
+        drawn.days.map((day) => day.date),
+      );
+      const names = monthNames(this.painted.departments);
+      return days
+        ? draw({
+            days,
+            names,
+            rows: (day) =>
+              weekRows(day, "", names, day.closedAllDay ? undefined : this.painted?.emptyLabel),
+            orders: false,
+          })
+        : nothing;
+    }
     const station = this.station;
     if (!station || (station.state === "loading" && this.show === "all")) {
       const { days, chosen, names } = drawn;
@@ -771,6 +795,7 @@ export class OpeningHoursWeekView extends LitElement {
       onDepartment: (departmentId) => this.#emit("week-department-change", { departmentId }),
       stations: this.stations,
       stationId: this.station?.id ?? "",
+      onlineLabel: this.onlineLabel,
       show: this.show,
       onShow: (show) => this.#emit("week-show-change", { show }),
       onStation: (stationId) => this.#emit("week-station-change", { stationId }),

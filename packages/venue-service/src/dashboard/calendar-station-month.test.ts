@@ -1,4 +1,4 @@
-import { render } from "lit";
+import { html, render } from "lit";
 import { showPicker } from "./calendar-show.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -800,3 +800,125 @@ it.each(["all", "stations"])(
       );
   },
 );
+
+function onlineCalendar(el: Calendar, failing = () => false) {
+  el.calendar = {
+    views: [
+      {
+        canWrite: true,
+        view: {
+          id: "online",
+          order: 20,
+          labelKey: "booking.paint.online",
+          painterOnly: true,
+          requiresPermission: "venue.configure",
+          create: () => ({ render: () => html`<p data-test="editor">Editor</p>` }),
+        },
+      },
+    ],
+    ctx: {
+      request: vi.fn(),
+      calendarPainter: [
+        {
+          id: "staffing",
+          order: 10,
+          labelKey: "staffing",
+          readPermission: "venue.view",
+          path: () => "/staffing",
+        },
+        {
+          id: "online",
+          order: 20,
+          labelKey: "booking.paint.online",
+          readPermission: "venue.view",
+          path: ({ kind, id }) => "/opening-hours/view/online/" + kind + "/" + id,
+          emptyLabel: "No bookings",
+          async show(_, department, days) {
+            if (failing()) throw new Error("hours unavailable");
+            const bar = department === "bar";
+            return {
+              periods: [
+                { id: department, name: bar ? "Quiet" : "Busy", colour: bar ? "blue" : "orange" },
+              ],
+              ranges: days.map((day) =>
+                day.weekday === 2
+                  ? [{ periodId: department, startsAt: "12:00", endsAt: "14:00" }]
+                  : [],
+              ),
+            };
+          },
+        },
+      ],
+    },
+  };
+}
+
+it.each(["month", "week"])(
+  "shows painted hours and their key in %s without prep stations",
+  async (view) => {
+    await page.viewport(1280, 920);
+    const { el, calls } = await mount({ show: "online", stations: [] });
+    onlineCalendar(el);
+    if (view === "week") {
+      history.replaceState(null, "", "/opening-hours/view/week/show/online/week/2026-12-08");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+    const root = () => el.shadowRoot!.querySelector("opening-hours-" + view)?.shadowRoot;
+    const show = () => root()?.querySelector("wt-combobox");
+    await expect.poll(() => show()?.value).toBe("show:online");
+    expect(show()!.options.map((o) => o.value)).toEqual(["all", "rest", "bar", "show:online"]);
+    await expect.poll(() => text(root()?.querySelector(".key"))).toContain("Quiet");
+    expect(text(root()?.querySelector(".key"))).toContain("Busy");
+    expect(text(root()?.querySelector('[data-date="2026-12-09"]'))).toContain("No bookings");
+    for (const colour of ["orange", "blue"]) {
+      expect(root()!.querySelector('.sample[data-colour="' + colour + '"]')).toBeTruthy();
+      expect(root()!.querySelectorAll('.track [data-colour="' + colour + '"]')).toHaveLength(
+        view === "week" ? 1 : 5,
+      );
+    }
+    expect(root()!.querySelector('.track [data-colour="green"]')).toBeNull();
+    expect(readsOf(calls, "service-times?")).toEqual([]);
+  },
+);
+
+it.each([
+  ["2026-12-01", "season/winter"],
+  ["2026-12-14", "special-day/company"],
+])("opens the online editor for %s and keeps the selected Calendar view", async (date, target) => {
+  const { el } = await mount({ show: "online" });
+  onlineCalendar(el);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  const origin = location.pathname;
+  cell(el, date)!.querySelector<HTMLElement>(".day")!.click();
+  await expect.poll(() => location.pathname).toBe("/opening-hours/view/online/" + target);
+  expect(new URL(location.href).searchParams.get("back")).toBe(origin);
+  expect(el.shadowRoot!.querySelector('[data-test="editor"]')).toBeTruthy();
+});
+
+it("links a season to online booking only while Show has it selected", async () => {
+  const { el } = await mount({ show: "online" });
+  onlineCalendar(el);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  const chips = el.shadowRoot!.querySelector("season-chips")!;
+  expect(new URL(chips.weekHref("winter")).pathname).toBe(
+    "/opening-hours/view/online/season/winter",
+  );
+  picker(el)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "all" } }));
+  await expect.poll(() => picker(el)?.value).toBe("all");
+  expect(new URL(chips.weekHref("winter")).pathname).toContain("/view/season/");
+  expect(text(monthRoot(el)?.querySelector(".key"))).not.toContain("Busy");
+});
+
+it("offers the booking layer only when its reader is available and recovers after a failed read", async () => {
+  const { el, api } = await mount({ show: "online" });
+  await drawn(el, "2026-12-01", "rest").not.toBeNull();
+  expect(picker(el)!.options.map((o) => o.value)).not.toContain("show:online");
+  let failed = true;
+  onlineCalendar(el, () => failed);
+  await expect.poll(() => alerts(el).length).toBe(1);
+  expect(cell(el, "2026-12-01")).toBeNull();
+  failed = false;
+  api.rereadWatches();
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  expect(alerts(el)).toEqual([]);
+});

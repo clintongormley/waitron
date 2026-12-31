@@ -38,7 +38,12 @@ import { dayNameWords, dayNameWordStyles } from "./day-name-words.js";
 import { SPECIAL_DAY_LINE, seasonTints, seasonTintStyles } from "./season-tint.js";
 import { t, VENUE_SERVICE_STRINGS } from "./strings.js";
 import { stationIcon } from "./station-icon.js";
-import { calendarShowStyles, showPicker, type CalendarShow } from "./calendar-show.js";
+import {
+  calendarShowStyles,
+  showPicker,
+  type CalendarShow,
+  type PaintedMonth,
+} from "./calendar-show.js";
 import { placedStationRanges, type ShowStation, type StationShow } from "./station-show.js";
 import { calendarKey, calendarKeyStyles } from "./calendar-key.js";
 
@@ -392,6 +397,8 @@ export class OpeningHoursMonthView extends LitElement {
   @property({ attribute: false }) stations: readonly ShowStation[] = [];
   /** The station Show shows, drawn in place of `model`'s departments; its rows read as orders. */
   @property({ attribute: false }) station?: StationShow;
+  @property() onlineLabel?: string;
+  @property({ attribute: false }) painted?: PaintedMonth;
   @property() show: CalendarShow = "";
   @state() private narrow = false;
   #layoutFrame = 0;
@@ -541,6 +548,8 @@ export class OpeningHoursMonthView extends LitElement {
     return rows.map((row) => {
       const label = row.station ? `${t("opening.prep_station")} ${row.name}` : row.name;
       if (row.station && !row.ranges.length) return `${label}: ${t("month.no_orders")}`;
+      if (!row.ranges.length && this.painted?.emptyLabel)
+        return `${label}: ${this.painted.emptyLabel}`;
       if (!row.ranges.length) return format("month.department_closed", { name: row.name });
       const ranges = row.station ? row.ranges : joinPlacedRanges(row.ranges);
       const parts = ranges.map(({ startsAt, endsAt }) => formatTimeRange(startsAt, endsAt));
@@ -684,9 +693,9 @@ export class OpeningHoursMonthView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${model && !this.#phoneHeader.matches ? calendarKey("month") : nothing}
+      ${model && !this.#phoneHeader.matches ? calendarKey("month", this.painted?.departments) : nothing}
       ${model ? this.#body(model, chosen, names) : nothing}
-      ${model && this.#phoneHeader.matches ? calendarKey("month") : nothing}
+      ${model && this.#phoneHeader.matches ? calendarKey("month", this.painted?.departments) : nothing}
       ${
         model && !this.readOnly && !this.selection && !this.station
           ? calendarSelection({
@@ -707,6 +716,10 @@ export class OpeningHoursMonthView extends LitElement {
   }
 
   #body(model: OpeningHoursMonth, chosen: string, names: MonthNames) {
+    if (this.show === "online")
+      return this.painted
+        ? this.#grid(this.painted.model, "", monthNames(this.painted.departments))
+        : nothing;
     const station = this.station;
     if (!station || (station.state === "loading" && this.show === "all"))
       return this.#grid(model, chosen, names);
@@ -730,6 +743,7 @@ export class OpeningHoursMonthView extends LitElement {
       onDepartment: (departmentId) => this.#emit("month-department-change", { departmentId }),
       stations: this.stations,
       stationId: this.station?.id ?? "",
+      onlineLabel: this.onlineLabel,
       show: this.show,
       onShow: (show) => this.#emit("month-show-change", { show }),
       onStation: (stationId) => this.#emit("month-station-change", { stationId }),

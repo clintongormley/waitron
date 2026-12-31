@@ -1,3 +1,4 @@
+import type { MonthDepartment } from "./opening-hours-month.js";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
@@ -72,6 +73,9 @@ export const calendarKeyStyles = css`
   .calendar-key[data-view="week"] .sample.special {
     border-width: 0 0 var(--wt-field-line-width-active);
   }
+  .key .sample[data-colour] {
+    background: var(--period-fill);
+  }
   .key .sample.closed {
     background: var(--wt-color-day-closed);
   }
@@ -94,7 +98,10 @@ export const calendarKeyStyles = css`
   }
 `;
 
-export function calendarKey(view: "year" | "month" | "week") {
+export function calendarKey(
+  view: "year" | "month" | "week",
+  departments?: readonly MonthDepartment[],
+) {
   const year = view === "year";
   const item = (kind: string, label: Parameters<typeof t>[0]) =>
     html`<li><span class="sample ${kind}" aria-hidden="true"></span>${t(label)}</li>`;
@@ -105,6 +112,7 @@ export function calendarKey(view: "year" | "month" | "week") {
       ${item("closed", year ? "year.closed_all_day" : "hours.closed")}
       ${item("today", "hours.today")}
       ${view === "week" ? item("zone-closed", "calendar.zone_closed") : nothing}
+      ${departments?.map((d) => d.periods.map((p) => html`<li><span class="sample" data-colour=${p.colour} aria-hidden="true"></span>${p.name}</li>`))}
       ${year ? html`<li>${t("year.day_colours")}</li>` : nothing}
     </ul>
     <wt-help-tooltip
