@@ -23,7 +23,7 @@ class OpeningLeaveApp extends LitElement {
           .split(",")
           .map((date) => ({ date, seasonId: null, dayCutover: "06:00", departments: [] })),
       };
-    if (path.endsWith("/special-days/own"))
+    if (path.split("?")[0]!.endsWith("/special-days/own"))
       return {
         id: "own",
         name: "Anniversary",
