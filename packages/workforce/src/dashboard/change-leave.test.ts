@@ -396,15 +396,19 @@ it.each([
   expect(root.querySelector("wt-modal")?.heading).toBe("Change " + label);
   input.value = "2027-08-09";
   input.dispatchEvent(new Event("input", { bubbles: true }));
+  const releasedLine = (scope: ParentNode) => {
+    const sum = scope.querySelector("wt-sum-lines");
+    return [sum?.lines.map(({ label, value }) => [label.replace(/\s/g, " "), value]), sum?.total];
+  };
   await expect
-    .poll(() => root.textContent?.replace(/\s/g, " "))
-    .toContain("No longer on leave: 10 Aug 2027 · 1 day");
+    .poll(() => releasedLine(root))
+    .toEqual([[["No longer on leave: 10 Aug 2027", "1 day"]], ""]);
   root.querySelector<HTMLElement>("[variant=danger]")!.click();
   await expect.poll(() => root.querySelectorAll("wt-modal").length).toBe(2);
   const question = root.querySelectorAll("wt-modal")[1]!;
   expect(question.heading).toBe("Cancel Ana's " + label + "?");
-  expect(question.textContent?.replace(/\s/g, " ")).toContain(
-    "No longer on leave: 1 – 10 Aug 2027 · 10 days",
-  );
-  expect(root.querySelector("wt-sum-lines")).toBeNull();
+  expect(releasedLine(question)).toEqual([
+    [["No longer on leave: 1 – 10 Aug 2027", "10 days"]],
+    "",
+  ]);
 });

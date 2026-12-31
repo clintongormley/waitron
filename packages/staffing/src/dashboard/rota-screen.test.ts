@@ -951,7 +951,7 @@ it("reopens sick leave by address and saves the shorter booking from the phone",
   const input = root()!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
   input.value = "2026-11-30";
   input.dispatchEvent(new Event("input", { bubbles: true }));
-  await expect.poll(() => root()?.textContent).toContain("3 days");
+  await expect.poll(() => root()?.querySelector("wt-sum-lines")?.lines[0]?.value).toBe("3 days");
   root()!.querySelector<HTMLElement>("[data-save]")!.click();
   await expect.poll(() => location.pathname).toBe(leaveUrl.split("/leave/")[0]);
   await expect

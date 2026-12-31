@@ -80,10 +80,13 @@ export class LeaveDraft {
     const { startsOn, endsOn, lastDay } = choice.edit;
     const from = lastDay ? nextDate(lastDay) : startsOn;
     const days = 1 + (Date.parse(endsOn) - Date.parse(from)) / 86_400_000;
-    return html`<span
-      >${hoursText(locale, "hours.leave_released", { dates: bookingDates(from, endsOn, locale) })} ·
-      ${holidayDaysText(locale, days)}</span
-    >`;
+    const label = hoursText(locale, "hours.leave_released", {
+      dates: bookingDates(from, endsOn, locale),
+    });
+    return html`<wt-sum-lines
+      .label=${hoursText(locale, `hours.change_${this.dates.kind}_title`)}
+      .lines=${[{ label, value: holidayDaysText(locale, days) }]}
+    ></wt-sum-lines>`;
   }
 
   get lastDay() {
