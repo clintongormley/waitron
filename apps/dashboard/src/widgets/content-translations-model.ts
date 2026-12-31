@@ -11,7 +11,7 @@ import {
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
 
 export type ReviewChoice = "keep" | "replace" | "discard";
-export type DraftOrigin = "personal" | "suggested" | "fix";
+export type DraftOrigin = "personal" | "suggested" | "fix" | "undone";
 export interface FieldFault {
   cell: TranslationCellRef;
   message: "review" | "capacity" | "name_bytes" | "batch_bytes";
@@ -54,9 +54,36 @@ export class TranslationDrafts {
   readonly #submitted = new WeakMap<Batch, ReadonlyMap<TranslationCellKey, Draft>>();
   #revision = 0;
 
-  constructor(config: ContentLanguages, cells: readonly TranslationCell[]) {
+  readonly #reviewing: boolean;
+
+  constructor(
+    config: ContentLanguages,
+    cells: readonly TranslationCell[],
+    offers?: readonly ContentSuggestionView[],
+  ) {
+    this.#reviewing = offers !== undefined;
     this.#config = structuredClone(config);
     for (const cell of cells) this.#current.set(translationCellKey(cell), structuredClone(cell));
+    if (offers) {
+      this.suggest(offers);
+      for (const offer of offers) {
+        const current =
+          offer.fix && offer.cell && this.#current.get(translationCellKey(offer.cell));
+        if (current) this.useFix(offer, current);
+      }
+    }
+  }
+  get hasTyping(): boolean {
+    return [...this.#drafts.values()].some((draft) => draft.origin === "personal");
+  }
+  undoSuggestion(cell: TranslationCellRef): void {
+    const key = translationCellKey(cell);
+    const draft = this.#drafts.get(key);
+    if (!draft?.suggestionId) return;
+    this.#inputs.delete(key);
+    draft.value = draft.base.text ?? "";
+    draft.origin = "undone";
+    draft.revision = ++this.#revision;
   }
   get defaultLanguage(): string {
     return this.#config.defaultLanguage;
@@ -131,12 +158,14 @@ export class TranslationDrafts {
       baseline: { text: base.text, owners: structuredClone(base.owners), expected: base.expected },
       config: structuredClone(previous?.config ?? this.#config),
     });
-    if (!different) this.#drafts.delete(key);
+    const suggestionId = this.#reviewing && previous?.suggestionId;
+    if (!different && !suggestionId) this.#drafts.delete(key);
     else
       this.#drafts.set(key, {
         base: structuredClone(base),
         config: structuredClone(previous?.config ?? this.#config),
         value: text,
+        ...(suggestionId ? { suggestionId } : {}),
         origin: "personal",
         revision,
       });
@@ -179,6 +208,7 @@ export class TranslationDrafts {
       next.set(key, structuredClone(cell));
     }
     this.#current = next;
+    if (this.#reviewing) return;
     for (const [key, draft] of this.#drafts) {
       if (draft.origin !== "suggested") continue;
       if (this.changed(draft.base) || normalized(this.#current.get(key)?.effectiveText ?? null))
@@ -311,7 +341,8 @@ export class TranslationDrafts {
         };
         input.config = structuredClone(this.#config);
       }
-      if (normalized(draft.value) === normalized(cell.text)) this.#drafts.delete(key);
+      if (draft.origin !== "undone" && normalized(draft.value) === normalized(cell.text))
+        this.#drafts.delete(key);
     }
   }
   unstage(cell: TranslationCellRef): void {
@@ -338,6 +369,11 @@ export class TranslationDrafts {
       ...reference(draft.base),
       expected: draft.base.expected,
       text: normalized(draft.value),
+      ...(this.#reviewing &&
+      draft.suggestionId &&
+      normalized(draft.value) === normalized(draft.base.text)
+        ? { suggestionId: draft.suggestionId }
+        : {}),
     }));
     const batch = { edits };
     this.#submitted.set(
@@ -360,7 +396,7 @@ export class TranslationDrafts {
     for (const [key, snapshot] of snapshots) {
       this.#drafts.set(key, {
         ...structuredClone(snapshot),
-        origin: "personal",
+        origin: this.#reviewing ? snapshot.origin : "personal",
         revision: ++this.#revision,
       });
     }

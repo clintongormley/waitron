@@ -911,3 +911,83 @@ it("gives the uncertain submitted batch priority over new untouched suggestions 
   expect(drafts.waitingCount).toBe(100);
   expect(drafts.submission().edits.every((edit) => !edit.id.startsWith("new-"))).toBe(true);
 });
+
+describe("one item under review", () => {
+  it("undoes typed suggestions back to blank or saved and submits only the shown decisions", () => {
+    const main = cell({ language: "en", text: "Cakee", effectiveText: "Cakee" });
+    const blank = cell();
+    const hidden = cell({ language: "fr" });
+    const drafts = new TranslationDrafts(
+      config,
+      [main, blank],
+      [
+        suggestion(main, {
+          id: "spelling",
+          text: null,
+          fix: { field: "en", wrong: "Cakee", right: "Cake" },
+        }),
+        suggestion(blank, { id: "fill", text: "Cake slice", offered: false }),
+        suggestion(hidden),
+      ],
+    );
+    expect(drafts.value(main)).toBe("Cake");
+    expect(drafts.value(blank)).toBe("Cake slice");
+    expect(drafts.hasTyping).toBe(false);
+    drafts.edit(blank, "Slice");
+    expect(drafts.origin(blank)).toBe("personal");
+    expect(drafts.hasTyping).toBe(true);
+    drafts.undoSuggestion(blank);
+    expect(drafts.value(blank)).toBe("");
+    expect(drafts.hasTyping).toBe(false);
+    expect(drafts.submission().edits).toContainEqual({
+      ...ref(main),
+      expected: "original",
+      text: "Cake",
+    });
+    drafts.undoSuggestion(main);
+    expect(drafts.value(main)).toBe("Cakee");
+    expect(drafts.hasTyping).toBe(false);
+    expect(drafts.submission().edits).toEqual(
+      expect.arrayContaining([
+        { ...ref(blank), expected: "original", text: null, suggestionId: "fill" },
+        { ...ref(main), expected: "original", text: "Cakee", suggestionId: "spelling" },
+      ]),
+    );
+    expect(drafts.submission().edits).toHaveLength(2);
+    drafts.edit(main, "Chocolate cake");
+    expect(drafts.hasTyping).toBe(true);
+    expect(drafts.submission().edits).toContainEqual({
+      ...ref(main),
+      expected: "original",
+      text: "Chocolate cake",
+    });
+  });
+});
+
+it("keeps an unconfirmed Undo for retry when the blank still stands, without treating it as typing", () => {
+  const blank = cell();
+  const drafts = new TranslationDrafts(
+    config,
+    [blank],
+    [suggestion(blank, { id: "original-offer" })],
+  );
+  drafts.undoSuggestion(blank);
+  const sent = drafts.submission();
+  drafts.beginReview(sent);
+  drafts.receive(page([blank]));
+  drafts.review([blank], new Map([[translationCellKey(blank), "keep"]]));
+  expect(drafts.submission().edits).toEqual([
+    { ...ref(blank), expected: "original", text: null, suggestionId: "original-offer" },
+  ]);
+  expect(drafts.hasTyping).toBe(false);
+});
+
+it("shows a conflict when another person filled a suggested blank during an uncertain save", () => {
+  const blank = cell();
+  const drafts = new TranslationDrafts(config, [blank], [suggestion(blank, { text: "Cake" })]);
+  drafts.beginReview(drafts.submission());
+  drafts.receive(page([cell({ text: "Pie", effectiveText: "Pie", expected: "new" })]));
+  expect(drafts.changed(blank)).toBe(true);
+  expect(drafts.value(blank)).toBe("Cake");
+  expect(drafts.hasTyping).toBe(false);
+});
