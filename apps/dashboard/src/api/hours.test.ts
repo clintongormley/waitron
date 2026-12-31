@@ -287,3 +287,47 @@ it("keeps the selected contract months and removes only the named payroll entry"
   expect(JSON.parse(String(calls[0]?.init.body))).toEqual(choice);
   expect(calls[1]?.init.body).toBeUndefined();
 });
+
+it("sends only changed or unknown years together and refreshes Totals after correcting", async () => {
+  const cache = new LiveData();
+  caches.push(cache);
+  const { api, calls } = await client(
+    (path) =>
+      path.endsWith("/corrections") ? new Response(null, { status: 204 }) : { people: [] },
+    cache,
+  );
+  const watch = cache.observe(api.totalsQuery("2027-01"), () => {});
+  try {
+    await expect.poll(() => watch.snapshot.value?.people).toEqual([]);
+    const edit = {
+      employmentId: crypto.randomUUID(),
+      reason: "Checked leave",
+      seen: { totalMinutes: 0, holidaysLeft: 33 },
+    };
+    const year = (holidayYear: number, to: number) => ({
+      id: crypto.randomUUID(),
+      side: "holidays" as const,
+      holidayYear,
+      to,
+    });
+    const unknown = year(2025, 2);
+    const changed = year(2027, 35);
+    await api.correctBalance("staff/a", {
+      ...edit,
+      corrections: [
+        { ...unknown, from: null },
+        { ...year(2026, 3), from: 3 },
+        { ...changed, from: 30 },
+      ],
+    });
+    expect(calls[1]?.path).toBe("/box/management-api/attendance/totals/staff%2Fa/corrections");
+    expect(calls[1]?.init.method).toBe("POST");
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual({
+      ...edit,
+      corrections: [unknown, changed],
+    });
+    await expect.poll(() => calls[2]?.path).toBe(calls[0]?.path);
+  } finally {
+    watch.unsubscribe();
+  }
+});
