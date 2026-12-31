@@ -363,8 +363,14 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(refusal(el)?.message).toBe(RAN_OUT_EN);
     expect(refusal(el)?.querySelector("[data-test=toast-admin-sign-in]")).toBeTruthy();
     const account = el.shadowRoot!.querySelector<HTMLElement>("[data-test=account-menu]")!;
+    const focusSignIn = async () => {
+      const button = () =>
+        refusal(el)?.querySelector<HTMLElement>("[data-test=toast-admin-sign-in]");
+      await expect.poll(() => button()?.checkVisibility()).toBe(true);
+      button()!.focus();
+    };
     account.focus();
-    refusal(el)!.querySelector<HTMLElement>("[data-test=toast-admin-sign-in]")!.focus();
+    await focusSignIn();
     expect(refusal(el)!.matches(":focus-within")).toBe(true);
     line.scrollIntoView({ block: "center" });
     await expect.poll(() => refusal(el)).toBeNull();
@@ -373,7 +379,7 @@ describe("the shell's notice for the tax office's month file", () => {
     below.tabIndex = 0;
     below.focus();
     await expect.poll(() => refusal(el)).not.toBeNull();
-    refusal(el)!.querySelector<HTMLElement>("[data-test=toast-admin-sign-in]")!.focus();
+    await focusSignIn();
     line.scrollIntoView({ block: "center" });
     await expect.poll(() => below.matches(":focus")).toBe(true);
     expect(reason.getBoundingClientRect().bottom).toBeGreaterThan(0);
