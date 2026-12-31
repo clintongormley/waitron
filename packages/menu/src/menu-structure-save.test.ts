@@ -246,6 +246,8 @@ it("recreates missing draft rows, uses draft translations on retained rows, and 
 
 it.each([
   ["include cycle", "menu_section.member_cycle", "rows.0"],
+  ["set menu cycle", "menu_section.member_cycle", "rows.0"],
+  ["crossed branches", "menu_section.member_cycle", "rows.1"],
   ["ancestor", "menu_section.member_cycle", "rows.0.rows.0.rows.0"],
   ["duplicate", "menu_section.member_duplicate", "rows.1"],
   ["folder color", "menu_section.invalid", "rows.0.rows.1.folder.color"],
@@ -259,6 +261,14 @@ it.each([
       await app((tx) => addMember(tx, f.dinnerRoot, section(f.lunchRoot)));
       draft.rows = [{ id: newId(), kind: "include", menuId: f.dinner, folder }];
       break;
+    case "set menu cycle":
+      draft.rows = [{ id: newId(), kind: "set_menu", menuId: f.lunch }];
+      break;
+    case "crossed branches": {
+      const b = newId();
+      draft.rows = [draftSection(a, [draftSection(b)]), draftSection(b, [draftSection(a)])];
+      break;
+    }
     case "ancestor":
       draft.rows = [draftSection(a, [draftSection(newId(), [draftSection(a)])])];
       break;

@@ -4,6 +4,8 @@
 
 A menu manager can save an ordinary menu’s whole working arrangement and prices in one request. A refusal rolls everything back. The last successful Save wins. The dashboard first uses the request in 2(d), after the variant-price change in 2(a). Set-menu editing, publishing and removal of old requests have their own pieces.
 
+31 December 2026. [A2734](../specs/2026-12-31-a2734-simpler-menu-save-design.md) replaces the flat request and the rules for names in switched-off languages.
+
 ## Request and answer
 
 Add `MenuStructureSaveInput` and `MenuStructureSaveResult` in `packages/shared/src/menu-document/menu-structure-save-types.ts`, exported from `packages/shared/src/index.ts`.

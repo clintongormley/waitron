@@ -168,13 +168,11 @@ export async function saveMenuStructure(
   const checkedSections = new Map<string, CheckedSection>();
   const checkedMembers: CheckedMember[] = [];
   const children = new Map<string, SectionMember[]>();
-  const ancestors = new Set<string>();
   async function visit(
     sectionId: string,
     rows: MenuStructureSaveInput["rows"],
     listPath: string,
   ): Promise<void> {
-    ancestors.add(sectionId);
     const seen = new Set<string>();
     const list: SectionMember[] = [];
     children.set(sectionId, list);
@@ -185,7 +183,7 @@ export async function saveMenuStructure(
       let storedRef: ShortcutRef;
       if (row.kind === "section") {
         const childSectionId = row.sectionId;
-        if (ancestors.has(childSectionId))
+        if (childSectionId === root || checkedSections.has(childSectionId))
           throw new AppError("menu_section.member_cycle", {
             sectionId,
             childSectionId,
@@ -207,7 +205,7 @@ export async function saveMenuStructure(
           dropped.push({ memberId: id, reason: "deleted" });
           continue;
         }
-        if (row.kind === "include" && wouldCreateCycle(before, root!, childSectionId))
+        if (wouldCreateCycle(before, root!, childSectionId))
           throw new AppError("menu_section.member_cycle", {
             sectionId,
             childSectionId,
@@ -235,7 +233,6 @@ export async function saveMenuStructure(
         });
       }
     }
-    ancestors.delete(sectionId);
   }
   await visit(root, input.rows, "rows");
 

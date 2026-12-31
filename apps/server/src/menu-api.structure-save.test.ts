@@ -96,6 +96,34 @@ it("an old tab cannot clear Lunch by sending the retired menu shape", async () =
   );
 });
 
+it("requires rows for sections and folders for included menus before replacing Lunch", async () => {
+  const f = await fixture();
+  const before = await (await f.send("GET", f.lunch.id)).json();
+  const id = crypto.randomUUID();
+  for (const [field, row] of [
+    [
+      "rows",
+      {
+        kind: "section",
+        sectionId: crypto.randomUUID(),
+        id,
+        internalName: "Starters",
+        names: {},
+        image: null,
+        color: null,
+      },
+    ],
+    ["folder", { kind: "include", menuId: crypto.randomUUID(), id }],
+  ] as const) {
+    const response = await f.send("PUT", f.lunch.id, { rows: [row], prices: [] });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "rows.0." + field } },
+    });
+  }
+  expect(await (await f.send("GET", f.lunch.id)).json()).toEqual(before);
+});
+
 it("returns the drops and advances the same revision used by the structure read", async () => {
   const f = await fixture();
   await withTransaction(suite.db, (tx) => deactivateProduct(tx, f.soup.id));
