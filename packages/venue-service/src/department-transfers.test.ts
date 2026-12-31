@@ -1143,6 +1143,20 @@ describe("departmental tab transfers", () => {
     },
   );
 
+  it("sends a paid bill with no table to a counter, and refuses when there is none", async () => {
+    const v = await pending();
+    await withTransaction(suite.db, async (tx) => {
+      const { id: zoneId } = await createServiceZone(tx, { name: "Room", departmentId: v.b });
+      const paid = { status: "settled", settledAt: new Date().toISOString() } as const;
+      await tx.update(workingOrders).set(paid).where(eq(workingOrders.id, v.tab));
+      const input = { checkPaid: async () => {}, tabRevision: 0, zoneId, tableId: null };
+      const send = () => service.acceptDepartmentTransfer(tx, v.request.id, receiver(v), input);
+      await expect(send()).rejects.toMatchObject({ code: "department_transfer.table_required" });
+      await tx.update(floorZones).set({ orderStart: "counter" }).where(eq(floorZones.id, v.bz));
+      expect(await send()).toMatchObject({ destinationZoneId: v.bz });
+    });
+  });
+
   it("refuses a destination table with no today's row", async () => {
     const v = await pending();
     const [table] = await suite.db

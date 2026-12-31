@@ -23,6 +23,7 @@ import {
   onApprovalEvents,
   personName,
   proposalCommand,
+  requestedTimes,
   settleCommand,
 } from "./hours-approval-queue.js";
 import { hoursText, type hoursViewSpanish } from "./strings.js";
@@ -1261,3 +1262,19 @@ it.each([true, false])(
     expect(dispute!.textContent).toContain("I closed the bar.");
   },
 );
+
+it("joins a retimed start and end as one range, and keeps a break's times apart", () => {
+  const added = { ...attendanceEntry().extension!, missingEntryKind: "in" as const };
+  const history = [
+    attendanceEntry({ entryId: "added-in", entryKind: "correction", extension: added }),
+    attendanceEntry({ entryId: "original-out" }),
+  ];
+  const shown = (...targets: CorrectionItem["changes"][number]["target"][]) => {
+    const changes = targets.map((target, i) => ({ ...times[i]!, target }));
+    return requestedTimes(attendanceItem({ date: "2026-10-12", history, changes }));
+  };
+  const range = "10:00 (+1)–17:00 (+1)";
+  expect(shown({ entryId: "added-in" }, { entryId: "original-out" })).toBe(range);
+  const pause = shown({ missingKind: "break_start" }, { missingKind: "break_end" });
+  expect(pause).toBe("10:00 (+1) · 17:00 (+1)");
+});

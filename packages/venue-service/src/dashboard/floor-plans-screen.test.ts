@@ -1356,3 +1356,17 @@ it("keeps a single retry when plans and types both fail and restores both", asyn
   await expect.poll(() => root.querySelector("[data-test=read-error]")).toBeNull();
   expect(table.readError).toBeUndefined();
 });
+
+it("Enter saves a new set, and Cancel closes the next one without saving", async () => {
+  const { screen, root, writes } = await mountScreen();
+  const add = () => root.querySelector<HTMLElement>("[data-test=add-set]")!.click();
+  const dialog = () => dialogOf(screen);
+  add();
+  await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Brunch");
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(dialog).toBeNull();
+  add();
+  await userEvent.click(page.getByRole("button", { name: "Cancel" }));
+  await expect.poll(dialog).toBeNull();
+  expect(writes).toMatchObject([{ method: "POST", body: { name: "Brunch" } }]);
+});

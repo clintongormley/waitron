@@ -2,7 +2,7 @@ import { CORE_MIGRATIONS, departments, withTransaction } from "@waitron/db";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { insertTimeEntry, seedFixtureVenue } from "../test/fixtures.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import {
@@ -10,8 +10,10 @@ import {
   tipOptions,
   saveTipChoice,
   readTipHistory,
+  joinTipLists,
   leaveTipLists,
 } from "./tip-options.js";
+import { tipMembers, tipRules } from "./schema/tip-sharing.js";
 import { tipChoiceOn } from "./tip-periods.js";
 
 const venue = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
@@ -163,4 +165,41 @@ it("moves the first rule and its whole list together until a later join", async 
     code: "management.request_invalid",
     params: { field: "from" },
   });
+});
+
+it("adds a person to every chosen list from today, or to none if one cannot take them", async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
+  const { db } = venue;
+  await seedTaxpayer(db);
+  await seedFixtureVenue(db);
+  const nodeId = await seedNode(db);
+  const [sam, alex] = await seedPersons(db, [{ displayName: "Sam" }, { displayName: "Alex" }]);
+  const [bar, deli, later, shut] = (
+    await db
+      .insert(departments)
+      .values(
+        [true, true, true, false].map((active, i) => ({ name: `D${i}`, tradingName: "", active })),
+      )
+      .returning()
+  ).map(({ id }) => id) as [string, string, string, string];
+  const from = "2026-12-10";
+  await db.insert(tipRules).values([
+    { departmentId: bar, from, method: "equal" },
+    { departmentId: deli, from, method: "equal" },
+    { departmentId: later, from: "2026-12-11", method: "equal" },
+    { departmentId: shut, from, method: "equal" },
+  ]);
+  const join = (...ids: string[]) => withTransaction(db, (tx) => joinTipLists(tx, sam!.id, ids));
+  const refused = { code: "management.request_invalid", params: { field: "tipDepartmentIds" } };
+  await expect(join(bar), "nobody has clocked in").rejects.toMatchObject(refused);
+  await insertTimeEntry(db, { nodeId, personId: alex!.id, entryKind: "in" });
+  await expect(join(bar, later), "starts tomorrow").rejects.toMatchObject(refused);
+  await expect(join(bar, shut), "switched off").rejects.toMatchObject(refused);
+  expect(await db.select().from(tipMembers)).toEqual([]);
+  await join(bar, deli, bar);
+  const joined = await db.select().from(tipMembers);
+  expect(joined).toHaveLength(2);
+  for (const departmentId of [bar, deli])
+    expect(joined).toContainEqual({ departmentId, personId: sam!.id, from, until: null });
 });

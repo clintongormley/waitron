@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { AGREEMENT_MS, measureDeviceReading } from "./index.js";
+import { AGREEMENT_MS, keptInstantMs, measureDeviceReading } from "./index.js";
 
 const issued = { wall: 1_000_000, monotonic: 500 };
 
@@ -57,4 +57,22 @@ it.each([
     result: "unavailable",
     reason: "challenge",
   });
+});
+
+const kept = { bootId: "boot-1", uptimeMs: 10_000, wallMs: 1_000_000 };
+const later = { bootId: "boot-1", uptimeMs: 70_000 };
+
+it("carries a kept time forward by the uptime while the wall clock is within a second", () => {
+  for (const wallMs of [1_059_000, 1_060_000, 1_061_000])
+    expect(keptInstantMs(kept, later, wallMs)).toBe(1_060_000);
+});
+
+it.each([
+  ["nothing was kept", undefined, 1_060_000],
+  ["the box has restarted", { ...kept, bootId: "boot-0" }, 1_060_000],
+  ["the kept uptime is negative", { ...kept, uptimeMs: -1 }, 1_070_001],
+  ["the wall clock was put back", kept, 1_058_999],
+  ["the wall clock was put forward", kept, 1_061_001],
+])("carries no time forward when %s", (_, before, wallMs) => {
+  expect(keptInstantMs(before, later, wallMs)).toBeUndefined();
 });

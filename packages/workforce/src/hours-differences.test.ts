@@ -245,3 +245,10 @@ it("keeps an early departure visible when the next clocking starts early", () =>
     shifts: [{ differences: [{ kind: "early", minutes: 120 }] }, { differences: [] }],
   });
 });
+
+it("calls a zero-minute shift before a rota shift unplanned", () => {
+  const input = { rota: [lunch], sessions: [session("11:00", "11:00")], now };
+  const shifts = hoursDifferences(input)[date]!.shifts;
+  const visit = shifts.find(({ startedAt }) => startedAt !== null)!;
+  expect(visit).toMatchObject({ clockedMinutes: 0, differences: [{ kind: "unplanned" }] });
+});

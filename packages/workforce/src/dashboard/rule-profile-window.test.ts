@@ -3,6 +3,7 @@ import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { host } from "@waitron/ui/src/test-helpers.js";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { show, ProfileHost } from "../../test/profile-window.js";
@@ -407,3 +408,74 @@ async function applyDate(root: ShadowRoot) {
   apply.click();
   await expect.poll(() => apply.isConnected).toBe(false);
 }
+
+it("Enter in the name saves, a failure keeps it, and Cancel leaves without saving", async () => {
+  const { el, root, request, type } = await show();
+  const closed = vi.fn();
+  el.addEventListener("wt-close", closed);
+  await type("name", "Floor");
+  request.mockRejectedValueOnce(new Error("offline"));
+  root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("{Enter}");
+  const actions = root.querySelector("wt-form-actions")!;
+  await expect.poll(() => actions.error).toBe("Request unsuccessful, please try again.");
+  expect(root.querySelector("wt-input")!.value).toBe("Floor");
+  actions.querySelector<HTMLElement>('[slot="cancel"]')!.click();
+  await expect.poll(() => closed.mock.calls.length).toBe(1);
+  expect(request).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["Save", "[data-save]", async (root: ShadowRoot) => root.querySelector("wt-modal")!],
+  ["Done", "[data-done]", (root: ShadowRoot) => openChange(root, 0)],
+] as const)("%s opens the split card when a limit inside has no hours", async (_, press, open) => {
+  const { el, root, request } = await show("light", undefined, kitchen);
+  const within = await open(root);
+  const card = within.querySelector("wt-disclosure")!;
+  const limit = within.querySelector('wt-switch[name="minGapMinutes"]')!;
+  limit.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  expect(card.open).toBe(false);
+  within.querySelector<HTMLElement>(press)!.click();
+  await expect.poll(() => card.open).toBe(true);
+  expect(within.isConnected).toBe(true);
+  expect(request).not.toHaveBeenCalled();
+});
+
+it("keeps the draft when Reload finds the profile gone, and reads again from the notice", async () => {
+  const { el, root, request, type, save } = await show("light", undefined, kitchen);
+  const press = (selector: string) => root.querySelector<HTMLElement>(selector)!.click();
+  const reply = { today: "2026-12-30", start: el.start };
+  await type("name", "Prep");
+  request.mockRejectedValueOnce({ code: "rule_profile.changed" });
+  await save();
+  request.mockResolvedValueOnce({ ...reply, profiles: [] });
+  await expect.poll(() => root.querySelector("[data-reload]")).toBeTruthy();
+  press("[data-reload]");
+  await expect.poll(() => root.querySelector("[data-first-read-retry]")).toBeTruthy();
+  expect(root.querySelector("wt-input")!.value).toBe("Prep");
+  request.mockResolvedValueOnce({ ...reply, profiles: [{ ...kitchen, name: "Pass" }] });
+  press("[data-first-read-retry]");
+  await expect.poll(() => root.querySelector("wt-input")!.value).toBe("Pass");
+});
+
+it("Cancel drops a correction to the planned week and Enter keeps one", async () => {
+  const { el, root } = await show("light", undefined, kitchen);
+  const week = (dialog: ParentNode) =>
+    dialog.querySelectorAll("wt-number-stepper")[1]!.shadowRoot!.querySelector("input")!;
+  for (const [before, enter] of [
+    ["30", false],
+    ["30", true],
+  ] as const) {
+    const dialog = await openChange(root, 0);
+    expect(week(dialog).value).toBe(before);
+    week(dialog).value = "32";
+    week(dialog).dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    week(dialog).focus();
+    if (enter) await userEvent.keyboard("{Enter}");
+    else dialog.querySelector<HTMLElement>('wt-button[slot="cancel"]')!.click();
+    await expect.poll(() => dialog.isConnected).toBe(false);
+  }
+  expect(week(await openChange(root, 0)).value).toBe("32");
+});

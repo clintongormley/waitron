@@ -27,6 +27,11 @@ describe("Fix my hours rota buttons", () => {
     expect(rotaButtons(day, rows).map(({ in: start, out }) => [start, out])).toEqual([[0, 1]]);
   });
 
+  it("offers no button while no shift has both a clock-in and a clock-out", () => {
+    const { day, rows } = opened([], rotaShift("2026-11-26T17:00", "2026-11-26T23:30"));
+    expect(rotaButtons(day, rows.slice(0, 1))).toEqual([]);
+  });
+
   it("leaves out a rota shift whose nearest recorded shift is closer to another", () => {
     const { day, rows } = opened(
       [

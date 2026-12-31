@@ -988,3 +988,29 @@ it("does not turn four long days a week into daily overtime", async () => {
     extraMinutes: 0,
   });
 });
+
+it("works out carried minutes again when an entry was added after they were prepared, and shows them to that worker only", async () => {
+  const target = await automatic();
+  await close();
+  const moveEnd = (correctsEntryId: string, at: string) =>
+    run(async (tx) => {
+      const change = { nodeId, correctsEntryId, at, offsetMinutes: 0, reason: "Late", origin };
+      const request = { ...change, actorPersonId: manager };
+      const correctionId = await backend.proposeCorrection(tx, request);
+      return backend.acceptCorrection(tx, { nodeId, correctionId, actorPersonId: worker, origin });
+    });
+  const moved = await moveEnd(target, "2026-10-05T18:00:00Z");
+  const november = { start: "2026-11-01", end: "2026-12-01" };
+  const carried = { personId: worker, sourcePeriodStart: "2026-10-01" };
+  const preparedAdjustments = await api.preparePayPeriodAdjustments(suite.db, november);
+  expect(preparedAdjustments.rows).toEqual([{ ...carried, workedMinutes: 60 }]);
+  await moveEnd(moved, "2026-10-05T19:00:00Z");
+  const now = "2026-12-01T05:00:00Z";
+  const { snapshot } = await close({ period: november, now, preparedAdjustments });
+  expect(snapshot.adjustments).toEqual([{ ...carried, workedMinutes: 120 }]);
+  const shownTo = async (personId: string) =>
+    (await run((tx) => backend.timeRecord(tx, { period: november, personId }))).closures[0]!
+      .snapshot.adjustments;
+  expect(await shownTo(worker)).toEqual(snapshot.adjustments);
+  expect(await shownTo(other)).toEqual([]);
+});
