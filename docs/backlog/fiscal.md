@@ -1506,8 +1506,7 @@ producer, whatever staff answered about it: after an emergency switch the old bo
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
 payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
 receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
-a refund, a full invoice, a change of customer, **Close without paying**, or **Close** on a changed reopened bill, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
-refused (`sale.correction_breakdown_invalid`, or for the bills of A2638 `sale.correction_history_unusable`)._
+a refund, a full invoice, a change of customer, **Close without paying**, or **Close** on a changed reopened bill, have no such check: before the old box's records are back they can file the correction a second time, and after they are back a bill nobody here changed files nothing, and a changed one files only what it says less what every box has filed for it (A2463 above, A2652)._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
   old box issued stays open although this box has since made it a full invoice: the check reads the ticket._
