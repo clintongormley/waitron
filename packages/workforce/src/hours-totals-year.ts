@@ -171,9 +171,10 @@ export function runYear(
   };
 }
 
-export type HolidayBalance =
+export type HolidayBalance = { contract?: Pick<CountedRun, "startsOn" | "ending"> } & (
   | { year: number; left: number; allowance?: number; carried?: { year: number; days: number }[] }
-  | { year: number; unknown: number };
+  | { year: number; unknown: number }
+);
 
 export function holidayBalances(
   venue: Venue,
@@ -181,7 +182,7 @@ export function holidayBalances(
   request: { startsOn: string; endsOn: string },
 ): HolidayBalance[] {
   const balances: HolidayBalance[] = [];
-  for (const run of person.runs) {
+  for (const run of [...person.runs].sort((a, b) => a.startsOn.localeCompare(b.startsOn))) {
     const start = latest(request.startsOn, run.startsOn);
     const end = earliest(request.endsOn, run.ending ?? request.endsOn);
     if (start > end) continue;
@@ -206,7 +207,12 @@ export function holidayBalances(
           carried,
         });
       }
+      balances.at(-1)!.contract = { startsOn: run.startsOn, ending: run.ending };
     }
   }
-  return balances.sort((a, b) => a.year - b.year);
+  balances.forEach((balance, i) => {
+    if (balances[i - 1]?.year !== balance.year && balances[i + 1]?.year !== balance.year)
+      delete balance.contract;
+  });
+  return balances;
 }

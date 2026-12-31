@@ -837,6 +837,18 @@ describe("holidays", () => {
     expect(preview(noContract)).toBeUndefined();
   });
 
+  it("identifies both balances by contract when a holiday spans a gap in one year", async () => {
+    const { personId } = await counted({ from: "2026-01-01", to: "2026-06-30" });
+    const employmentId = await hire(personId, { from: "2026-07-03", hours: "40" });
+    await suite.db.insert(api.beforeWaitron).values({ employmentId, countFrom: "2026-07-03" });
+    await insertAbsence(suite.db, { personId, startsOn: "2026-06-30", endsOn: "2026-07-05" });
+    const [row] = await run((tx) => api.listPendingAbsences(tx, at("2026-06-15")));
+    expect(row!.holidayBalances).toMatchObject([
+      { year: 2026, contract: { startsOn: "2026-01-01", ending: "2026-06-30" } },
+      { year: 2026, contract: { startsOn: "2026-07-03", ending: null } },
+    ]);
+  });
+
   it("go into the next year, and are used first", async () => {
     const { personId } = await counted({ from: "2026-01-01" });
     await holiday(personId, "2026-07-01", "2026-07-27");
