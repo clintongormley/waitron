@@ -168,6 +168,45 @@ async function refusal(res: Response): Promise<[number, string, unknown]> {
 }
 
 describe("mountWorkforceApi — roster read/create", () => {
+  it("shows only the time off and its dates to a rota manager", async () => {
+    const app = mountApp();
+    const url = "/management-api/roster/time-off?week=2026-12-28";
+    registerModulePermissions(ALL_MODULES.flatMap((m) => m.permissions ?? []));
+    const viewer = await sessionHolding(suite.db, ["venue.view"]);
+    expect((await send(app, "GET", url, { cookie: viewer.cookie })).status).toBe(403);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+      const { cookie, personId } = await sessionHolding(suite.db, ["schedule.manage"]);
+      const startsOn = "2026-12-01";
+      const [job] = await suite.db
+        .insert(workforce.employments)
+        .values({ personId, startDate: startsOn })
+        .returning();
+      const employmentId = job!.id;
+      await suite.db.insert(workforce.employmentTerms).values({
+        employmentId,
+        startsOn,
+        fullTime: true,
+        minutesPerWeek: 2400,
+      });
+      const by = "2027-01-15";
+      await suite.db.insert(workforce.beforeWaitron).values({
+        employmentId,
+        countFrom: startsOn,
+        owedMinutes: 240,
+        owedBy: by,
+      });
+      const res = await send(app, "GET", url, { cookie });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual([
+        { personId, totalMinutes: 240, owed: [{ minutes: 240, by }] },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("GET /management-api/roster returns { version: null, shifts: [] } for an empty week", async () => {
     const res = await send(mountApp(), "GET", `/management-api/roster?period=2026-03-02`);
     expect(res.status).toBe(200);

@@ -50,7 +50,7 @@ purchase-invoices/:id receipt-preview/paper-widths reports/categories reports/co
 reports/copied-bills/download reports/corrections reports/daily-close reports/drawer-closes
 reports/handover-intervals reports/handover-warning reports/modelo-303 reports/overdue-orders
 reports/overview reports/period reports/printers reports/returned-invoices reports/wrong-vat-rates
-roster roster/breaches roster/cost rule-profiles sections/:id sections/:id/members session/me session/me/profile staff
+roster roster/breaches roster/cost roster/time-off rule-profiles sections/:id sections/:id/members session/me session/me/profile staff
 staff-roster staff/:id/personal-data/export staff/page staffing/areas staffing/month staffing/rota
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles
 staffing/staff-roles/:staffRoleId/empty-devices stations stations/:id/delete-impact
