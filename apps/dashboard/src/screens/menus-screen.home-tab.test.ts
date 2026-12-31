@@ -210,12 +210,7 @@ function homeWith(...memberIds: string[]): MenuHome {
   };
 }
 
-const WRITES = [
-  "addSectionMember",
-  "removeSectionMember",
-  "moveSectionMember",
-  "saveMenuHome",
-] as const;
+const WRITES = ["saveMenuStructure", "removeSectionMember", "saveMenuHome"] as const;
 
 function api(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}) {
   const client = {
@@ -227,9 +222,8 @@ function api(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}) {
       .fn()
       .mockResolvedValue({ defaultLanguage: "es", languages: ["es", "en"] }),
     getMenuStructure: vi.fn(async (id: string) => structureOf(id)),
-    addSectionMember: vi.fn(),
+    saveMenuStructure: vi.fn(),
     removeSectionMember: vi.fn(),
-    moveSectionMember: vi.fn(),
     getMenuStatuses: vi.fn(async () => ({
       "menu-lunch": status("menu-lunch"),
       "menu-dinner": status("menu-dinner"),
