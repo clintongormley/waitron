@@ -1,3 +1,4 @@
+import { suggestionEvidence } from "@waitron/menu/test/suggestion-fixture.js";
 import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
@@ -66,6 +67,11 @@ let managerCookie: string;
 let managerId: string;
 let staffCookie: string;
 let http: Hono;
+const translationSettings = {
+  venueLocale: "es-ES",
+  contentLanguageRules: { required: ["es", "ca"], official: [] },
+  modules: ALL_MODULES,
+};
 beforeEach(async () => {
   await seedTaxpayer(suite.db);
   await seedVenueSettings(suite.db);
@@ -103,9 +109,7 @@ beforeEach(async () => {
       clock: systemClock(),
       clockUnconfirmed: () => false,
       db: suite.db,
-      venueLocale: "es-ES",
-      contentLanguageRules: { required: ["es", "ca"], official: [] },
-      modules: ALL_MODULES,
+      ...translationSettings,
     },
     () => {},
   );
@@ -1494,3 +1498,50 @@ it("uses the staff origin for remote translation saves and refuses another origi
     en: "CLIENT English unit",
   });
 });
+
+it.each([
+  [null, 4, ["unit"]],
+  ["Dessert", 201, ["unit", "es"]],
+  ["Dessert", 200, ["unit", "ca", "es"]],
+] as const)(
+  "offers only image names that can save alongside other names (%s, %i)",
+  async (main, size, offered) => {
+    const prepared = await samplePreparedImage({ width: 21 });
+    const { image } = await app((tx) =>
+      uploadImage(tx, { image: prepared, names: { es: "Dessert" } }),
+    );
+    await suite.db
+      .update(mediaImages)
+      .set({ names: { en: "Cake" } })
+      .where(eq(mediaImages.id, image.id));
+    const [unit] = await many(1);
+    const context = translationContextFor(translationSettings);
+    const [item] = (await page("?language=en&target=unit:" + unit!.id)).rows;
+    const [photo] = (await page("?language=ca&language=es&target=image:" + image.id)).rows;
+    const rows = [
+      item!.cells.find((c) => c.field === "name")!,
+      ...photo!.cells.filter((c) => main || c.language !== "es"),
+    ];
+    await suite.db.insert(contentSuggestions).values(
+      rows.map((cell) => ({
+        kind: cell.kind,
+        itemId: cell.id,
+        language: cell.language,
+        expected: suggestionEvidence(cell, "es"),
+        text: cell.kind === "unit" ? "Piece" : cell.language === "ca" ? "x".repeat(size) : main!,
+      })),
+    );
+    const { suggestions } = await app((tx) => listContentSuggestions(tx, {}, context));
+    expect(suggestions).toHaveLength(rows.length);
+    const edits = suggestions
+      .filter((s) => s.offered)
+      .map((s) => ({ ...s.cell!, expected: s.expected!, text: s.text! }));
+    expect(edits.map((e) => (e.kind === "unit" ? "unit" : e.language)).sort()).toEqual(
+      [...offered].sort(),
+    );
+    const response = await send("PUT", { edits });
+    expect(response.ok, await response.text()).toBe(true);
+    const [saved] = await suite.db.select().from(units).where(eq(units.id, unit!.id));
+    expect(saved!.name.en).toBe("Piece");
+  },
+);

@@ -71,8 +71,9 @@ it("continues after a lost reply only when the item and language values are conf
     sent.push(part.length);
     if (sent.length === 1) throw { code: "connection.timed_out" };
   };
+  edits[0]!.text = " Bread ";
   const result = await saveAcceptedNames(edits, save, async (refs) => ({
-    cells: [...refs].reverse(),
+    cells: [...refs].reverse().map((cell) => ({ ...cell, text: "Bread" })),
   }));
   expect(sent).toEqual([100, 1]);
   expect(result).toEqual({ accepted: 101 });

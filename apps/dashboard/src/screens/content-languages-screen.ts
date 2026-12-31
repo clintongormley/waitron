@@ -180,6 +180,7 @@ export class ContentLanguagesScreen extends LitElement {
   #suggestionReads = 0;
   #runReplacedAt = 0;
   #connection = 0;
+  #showingRemainder = false;
   readonly #suggestionQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -261,6 +262,8 @@ export class ContentLanguagesScreen extends LitElement {
           else if (this.nothingMissing && !sameFinishedRun(value.run ?? null, this.#nothingSaw))
             this.nothingMissing = false;
           if (!value.run?.waiting) {
+            if (this.#showingRemainder) this.suggestionActionError = "";
+            this.confirmationFailed = null;
             const bar = this.shadowRoot?.querySelector("dashboard-content-suggestions-bar");
             if (bar?.shadowRoot?.activeElement?.closest("wt-banner"))
               focusAsHeading(this.shadowRoot!.querySelector("h1")!);
@@ -278,6 +281,7 @@ export class ContentLanguagesScreen extends LitElement {
     if (this.accepting || !this.suggestions) return;
     const connection = this.#connection;
     this.accepting = true;
+    this.#showingRemainder = false;
     this.suggestionActionError = "";
     this.accepted = "";
     this.confirmationFailed = null;
@@ -331,6 +335,9 @@ export class ContentLanguagesScreen extends LitElement {
       );
     if ("error" in result) {
       const left = edits.length - result.accepted;
+      const cause = (result.error as { params?: { causeCode?: unknown } } | null)?.params
+        ?.causeCode;
+      this.#showingRemainder = !result.uncertain;
       this.suggestionActionError = result.uncertain
         ? t("translations.uncertain") +
           " " +
@@ -338,7 +345,7 @@ export class ContentLanguagesScreen extends LitElement {
           (left > result.unconfirmed
             ? " " + fill("suggestions.unsent", { count: format(left - result.unconfirmed) })
             : "")
-        : codeMessage(codeOf(result.error)) +
+        : codeMessage(typeof cause === "string" ? cause : codeOf(result.error)) +
           " " +
           fill(left === 1 ? "suggestions.left_one" : "suggestions.left", { count: format(left) });
     }
@@ -355,6 +362,7 @@ export class ContentLanguagesScreen extends LitElement {
       return;
     const connection = this.#connection;
     this.startingRun = true;
+    this.#showingRemainder = false;
     this.suggestionActionError = "";
     this.nothingMissing = false;
     try {
@@ -672,7 +680,7 @@ export class ContentLanguagesScreen extends LitElement {
       isUnreachableReadError(suggestionFailure?.error) ||
       isUnreachableReadError(this.suggestionReadError?.error);
     const retrySuggestions = async () => {
-      if (this.suggestionReadError) await this.#watchSuggestions();
+      await this.#watchSuggestions();
       if (failed && !this.suggestionReadError) await this.#confirmNames(failed.opener);
     };
     return html`<dashboard-content-suggestions-bar

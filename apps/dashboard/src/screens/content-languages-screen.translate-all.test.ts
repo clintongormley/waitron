@@ -577,19 +577,26 @@ it("confirms offered names across pages, leaving both kinds of correction for re
 
 it("reports confirmed names and the outstanding selection when the second save is refused", async () => {
   setLocale("en-GB");
-  const first = read({
+  const live = new LiveData();
+  let first = read({
     run: run({ state: "done", waiting: 102 }),
     suggestions: Array.from({ length: 100 }, (_, i) => offered(String(i))),
     next: "more",
   });
-  const { el } = await mount({
-    getContentSuggestions: async (query: { after?: string }) =>
-      query.after ? read({ suggestions: [offered("a"), offered("b")] }) : first,
-    saveContentTranslations: vi
-      .fn()
-      .mockResolvedValueOnce({})
-      .mockRejectedValueOnce({ code: "content.translation_stale" }),
-  });
+  const { el } = await mount(
+    {
+      getContentSuggestions: async (query: { after?: string }) =>
+        query.after ? read({ suggestions: [offered("a"), offered("b")] }) : first,
+      saveContentTranslations: vi
+        .fn()
+        .mockResolvedValueOnce({})
+        .mockRejectedValueOnce({
+          code: "content.translation_refused",
+          params: { causeCode: "content.translation_stale" },
+        }),
+    },
+    live,
+  );
   await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(102));
   await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
   const dialog = () => el.shadowRoot!.querySelector("dashboard-content-accept-dialog");
@@ -597,7 +604,13 @@ it("reports confirmed names and the outstanding selection when the second save i
   await userEvent.click(dialog()!.shadowRoot!.querySelector("wt-button:not([slot])")!);
   await vi.waitFor(() => expect(bar(el).shadowRoot!.textContent).toContain("2 suggestions left."));
   expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe("100 suggestions accepted.");
-  expect(bar(el).error).toBe("These names or their language settings changed. 2 suggestions left.");
+  expect
+    .soft(bar(el).error)
+    .toBe("These names or their language settings changed. 2 suggestions left.");
+  first = read();
+  live.invalidate([{ type: "content_suggestion_jobs" }]);
+  await vi.waitFor(() => expect(bar(el).run).toBeNull());
+  expect(bar(el).error).toBe("");
 });
 
 it.each([SENDING, run()])("says staff can leave the page while $state", async (active) => {
@@ -634,6 +647,7 @@ it("keeps keyboard focus on each working action and returns it to Accept all", a
   const confirm = root.querySelector("wt-button:not([slot])")!;
   await userEvent.click(confirm);
   expect.soft(confirm.hasAttribute("loading")).toBe(true);
+  expect.soft(root.querySelector("wt-modal")!.dismissible).toBe(false);
   expect.soft(root.activeElement).toBe(confirm);
   saved.resolve();
   await vi.waitFor(() => expect(dialog()).toBeNull());
@@ -664,7 +678,7 @@ it("returns focus to the heading when accepting the last name removes the banner
   await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
 });
 
-it.each(["connection.failed", "cloud.unavailable"])(
+it.each(["connection.failed", "cloud.unavailable", "content.translation_stale"])(
   "retries a failed confirmation read without saving (%s)",
   async (code) => {
     const first = read({ run: run({ waiting: 1, state: "done" }), next: "more" });
@@ -686,6 +700,7 @@ it.each(["connection.failed", "cloud.unavailable"])(
       expect(root.querySelector("dashboard-content-accept-dialog")).not.toBeNull(),
     );
     expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    expect(api.getContentSuggestions).toHaveBeenLastCalledWith({});
     expect(api.saveContentTranslations).not.toHaveBeenCalled();
   },
 );
@@ -693,6 +708,7 @@ it.each(["connection.failed", "cloud.unavailable"])(
 it.each([
   [102, "The save could not be confirmed. Names: 100. Not sent: 2."],
   [13, "The save could not be confirmed. Names: 13."],
+  [1, null],
 ] as const)(
   "distinguishes a lost reply from names never sent for %i names",
   async (count, message) => {
@@ -703,13 +719,30 @@ it.each([
           run: run({ state: "done", waiting: count }),
           suggestions: Array.from({ length: count }, (_, i) => offered(String(i))),
         }),
-      saveContentTranslations: vi.fn().mockRejectedValue({ code: "connection.timed_out" }),
+      saveContentTranslations: async () => {
+        if (message === null) el.remove();
+        throw { code: "connection.timed_out" };
+      },
       getContentTranslationCells: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(count));
     await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
     const dialog = el.shadowRoot!.querySelector("dashboard-content-accept-dialog")!;
     await userEvent.click(dialog.shadowRoot!.querySelector("wt-button:not([slot])")!);
-    await vi.waitFor(() => expect(bar(el).error).toBe(message));
+    if (message === null) {
+      expect(el.isConnected).toBe(false);
+      await el.updateComplete;
+      expect(bar(el).error).toBe("");
+    } else await vi.waitFor(() => expect(bar(el).error).toBe(message));
   },
 );
+
+it("refreshes the strip if no offered names remain when Accept all reads the list", async () => {
+  const first = read({ run: run({ state: "done", waiting: 1 }) });
+  const getContentSuggestions = vi.fn().mockResolvedValueOnce(first).mockResolvedValue(read());
+  const { el } = await mount({ getContentSuggestions });
+  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(1));
+  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+  await vi.waitFor(() => expect(bar(el).run).toBeNull());
+  expect(el.shadowRoot!.querySelector("dashboard-content-accept-dialog")).toBeNull();
+});

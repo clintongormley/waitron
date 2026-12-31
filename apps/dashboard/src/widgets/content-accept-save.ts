@@ -63,7 +63,9 @@ export async function saveAcceptedNames(
       }
       const page = await read(part).catch(() => null);
       const values = new Map(page?.cells.map((cell) => [translationCellKey(cell), cell.text]));
-      if (!part.every((edit) => values.get(translationCellKey(edit)) === edit.text)) {
+      if (
+        !part.every((edit) => values.get(translationCellKey(edit)) === (edit.text?.trim() ?? null))
+      ) {
         return { accepted, error, uncertain: true, unconfirmed: part.length };
       }
     }

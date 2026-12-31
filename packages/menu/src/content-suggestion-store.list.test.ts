@@ -34,6 +34,7 @@ import {
   runningJob,
   seedSuggestionVenue,
   suggestionRows,
+  suggestionEvidence,
   suggestionSuite,
   type SuggestionVenue,
 } from "../test/suggestion-fixture.js";
@@ -757,7 +758,7 @@ it("counts only offered names, including surviving earlier-run text", async () =
         itemId: cell.id,
         language: "en",
         text: index === 6 ? "   " : "CLIENT Name",
-        expected: index === 0 ? "{}" : cell.expected,
+        expected: index === 0 ? "{}" : suggestionEvidence(cell, "ca"),
         placeholder: index === 4,
         ...(index === 5 ? { fixField: "en", fixWrong: "Old", fixRight: "New" } : {}),
       })),
