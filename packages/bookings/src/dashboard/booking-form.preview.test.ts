@@ -522,10 +522,9 @@ it("keeps a booking's own department when it is all counter service", async () =
     tables: [...TABLES, { ...BAR, orderStart: "counter" }],
     booking: { ...BOOKING, departmentId: "bar", chosenBy: "person", tables: named(20) },
   });
+  expect(field(el, "booking-department").value).toBe("bar");
   await set(el, "contact-name", "Alba Nogues");
-  expect(await saved(el)).toMatchObject({
-    patch: { departmentId: "bar", contactName: "Alba Nogues" },
-  });
+  expect(await patched(el)).toStrictEqual({ contactName: "Alba Nogues" });
 });
 
 it.each([
@@ -744,7 +743,16 @@ it("compares the next save with the last one when the person kept typing", async
   expect(await patched(el)).toStrictEqual({ contactName: "Ana" });
   await set(el, "contact-name", "Ines Prats");
   await set(el, "booking-time", "21:00");
-  expect(await patched(el)).toStrictEqual({ ...SLOT, bookingTime: "21:00", until: "23:45" });
+  expect(await patched(el)).toStrictEqual({
+    ...SLOT,
+    bookingTime: "21:00",
+    until: "23:45",
+    untilFor: "20:30",
+  });
+  const moved = el.writeCompletion();
+  await set(el, "contact-name", "Ana");
+  expect(moved.succeeded()).toBe(false);
+  expect(await patched(el)).toStrictEqual({ contactName: "Ana" });
 });
 
 it("marks Time or Until for a time that does not exist, until it changes", async () => {

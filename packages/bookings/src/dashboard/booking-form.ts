@@ -329,6 +329,7 @@ export class BookingForm extends LitElement {
       delete patch.bookingDate;
       delete patch.bookingTime;
       delete patch.until;
+      delete patch.untilFor;
     }
     for (const field of [
       "partySize",
