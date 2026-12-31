@@ -127,8 +127,9 @@ export interface Draft {
 /**
  * The change between the reopened bill `billId` priced now, as `priceForIssuance` prices an unpaid
  * bill for issuing, and the bill as last closed: the invoice its reopening started from with every
- * correction of it but its give-backs, which stay given. Closing files exactly this, and "nothing
- * changed" is `changed` false. It is also nothing when another box's returned corrections stand
+ * correction of it but its give-backs, which stay given. Closing files exactly this, unless another
+ * box filed for the bill too (`changeToFile`), and "nothing changed" is `changed` false. It is also
+ * nothing when another box's returned corrections stand
  * ({@link readReturnedCorrections}) and the bill holds no advance; when all that differs is a cent that
  * correcting an advance moved between base and VAT at a rate, which stays unfiled; and when nobody changed the bill here and the
  * difference is exactly what those corrections, and any the invoice leaves out, come to.

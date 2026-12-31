@@ -387,6 +387,7 @@ const onThird = { there: madeFull, onThird: goodwill("5.00") };
 // Named by what the old box did, then what was given back here and done once its records were here.
 it.each<[string, Parameters<typeof switched>[0], Step, number[], Record<string, number>]>([
   ["side, full; 3.00", sideFull, steps(threeBack, add("Snack")), [-300, -200], { "10.00": 3100 }],
+  ["side, full; 3.00; side", sideFull, steps(threeBack, add("Side")), [-300], { "10.00": 3300 }],
   [
     "side, full; reopened before the news; snack",
     { ...sideFull, here: reopen },
@@ -425,7 +426,12 @@ it.each<[string, Parameters<typeof switched>[0], Step, number[], Record<string, 
   async (_, bill, here, filed, rates) => {
     const { box, billId } = await switched(bill);
     await here(box, billId);
+    const before = filedHere(box).length;
+    const { app, cookie } = box.venue;
+    const url = `/api/invoice-delivery-options?orderId=${billId}`;
+    const says = (await send(app, cookie, "GET", url)).json;
     await print(box, billId);
+    expect(says).toHaveProperty(filed.length > before ? "correctionDue" : "nothingToCorrect");
     expect(isOpen(box, billId)).toBe(false);
     expect(filedHere(box)).toEqual(filed);
     await standsFiled(box, billId, rates);

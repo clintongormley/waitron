@@ -6,7 +6,14 @@ import {
   storedFigures,
 } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { cameBackSql, correctivesOf, saleLines, sales, type Transaction } from "@waitron/db";
+import {
+  cameBackSql,
+  correctivesOf,
+  saleLines,
+  sales,
+  withRecoverableWrite,
+  type Transaction,
+} from "@waitron/db";
 import { splitGross } from "@waitron/menu";
 import {
   centsToDecimal,
@@ -77,7 +84,8 @@ export function anotherBoxFiled(tx: Transaction, billId: string): boolean {
   return returned !== undefined;
 }
 
-/** {@link changeSinceLastClose}, or {@link differenceFromFiled} when that {@link countsAgain}. */
+/** What a close of `billId` files, unless filing it is refused: {@link changeSinceLastClose}, or
+ * {@link differenceFromFiled} when that is refused ({@link putsRight}) or {@link countsAgain}. */
 export async function changeToFile(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
@@ -85,8 +93,15 @@ export async function changeToFile(
   billId: string,
   pricing: Pricing,
 ): Promise<ReopenedBillChange | BillDifference> {
-  const change = await changeSinceLastClose(tx, deps, cfg, billId, pricing);
-  if (!countsAgain(tx, billId, change)) return change;
+  const change = await withRecoverableWrite(
+    tx,
+    () => changeSinceLastClose(tx, deps, cfg, billId, pricing),
+    (error) => {
+      if (!putsRight(tx, billId, error)) throw error;
+      return null;
+    },
+  );
+  if (change !== null && !countsAgain(tx, billId, change)) return change;
   return differenceFromFiled(tx, deps, cfg, billId, pricing);
 }
 

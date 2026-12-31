@@ -119,16 +119,17 @@ export interface SourceClosing {
   unsent?: true;
   /** As `crystalliseBillDiscounts` reads it, for the bill itself; not passed to its source bills. */
   chosenCardAllowed?: true;
-  /** Closes only to correct the bill for a refund, so a refused change stays refused
-   * ({@link differenceFromFiled}). */
+  /** Closes only to correct the bill for a refund: it files {@link changeSinceLastClose} or is
+   * refused, never the {@link differenceFromFiled}. */
   forRefund?: true;
 }
 
 /**
  * Closes the open reopening of `billId`: files what changed since the bill was last closed as one
  * correction, authorised by the reopening, or on a bill another box corrected too, when that is
- * refused or counts again what is filed, the {@link differenceFromFiled}, and puts the bill back to the status it had before it
- * was reopened, `settled_at` as it was. A bill that was `placed` and now owes nothing settles.
+ * refused or counts again what is filed, the {@link differenceFromFiled}, and puts the bill back to
+ * the status it had before it was reopened, `settled_at` as it was. A bill that was `placed` and now
+ * owes nothing settles.
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
@@ -192,12 +193,8 @@ export async function closeReopenedBill(
     chosenCardAllowed: sources.chosenCardAllowed,
     closing: { reopenedAt: reopening.reopenedAt },
   };
-  const orDifference = (error: unknown): Promise<BillDifference> => {
-    if (sources.forRefund || !putsRight(tx, billId, error)) throw error;
-    return differenceFromFiled(tx, deps, cfg, billId, hasDish ? pricing : null);
-  };
   let change: ReopenedBillChange | BillDifference | null = hasDish
-    ? await withRecoverableWrite(tx, () => changeNow(tx, deps, cfg, billId, pricing), orDifference)
+    ? await changeNow(tx, deps, cfg, billId, pricing)
     : null;
   const customer = (await readWaitingCustomers(tx, [billId])).get(billId);
   const changed = change === null || change.changed || customer !== undefined;
@@ -218,7 +215,11 @@ export async function closeReopenedBill(
   const correctiveSaleId = await withRecoverableWrite(
     tx,
     () => file(change),
-    async (error) => file((change = await orDifference(error))),
+    async (error) => {
+      if (sources.forRefund || !putsRight(tx, billId, error)) throw error;
+      change = await differenceFromFiled(tx, deps, cfg, billId, hasDish ? pricing : null);
+      return file(change);
+    },
   ).catch((error: unknown) => {
     if (!isAppError(error) || !hasCode(error, "sale.correction_exceeds_total")) throw error;
     throw new AppError(error.code, { ...error.params, workingOrderId: billId });
