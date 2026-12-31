@@ -141,7 +141,18 @@ itself during these hours, but only when nobody has sold or paid for ten minutes
 open. If backups outside the box are set up, it first makes sure that one is up to date. If it
 cannot, it normally keeps its version and tries again the next night. If Waitron does not
 start and the box shows the recovery page, it still waits for these hours, but normally
-for neither open bills nor the backup. A box with a spare does not install new versions by itself yet.
+for neither open bills nor the backup.
+
+With a spare box, the spare installs the new version first. The main box keeps selling and follows
+at night, once the spare runs that version. If either box shows the recovery page, the repaired version is not
+installed by itself. If the spare box fails in the few minutes in which the
+main box changes version, the main box may still be waiting for it in the morning and sells nothing.
+After ten minutes the main box emails the managers and administrators, if the restaurant has its own mail server.
+For a real restaurant connected to Waitron Cloud, Cloud also emails the owner of the Cloud account, once at least two hours have
+passed since the box last contacted it.
+The main box starts selling by itself once the spare answers that it has not taken over. If the spare is switched off, the page on
+the main box lets an administrator choose
+[**Take over as the main box**](servers.md#carry-on).
 
 The bell warns managers and administrators when an upgrade did not finish and the box went
 back to the previous version, when an automatic upgrade installed a new version that did not start
@@ -163,6 +174,8 @@ Every till stops selling until the box has started again. The box then checks th
 If the row says that the disk was opened with the master key, shut the box down and switch it on again. Once it starts without asking for the master key, choose **Prepare update** again.
 
 Managers and Admins can prepare and install the update, and the bell tells them when there is one.
+
+With a spare box, the spare updates its own system by itself between 03:00 and 05:00, local time, even with automatic upgrades turned off. It does so only while both boxes are on. Only the spare restarts. Printers connected to it wait until it has started again. If its new system does not start properly, the spare goes back to the one it had before and tries again only once a new version of Waitron has been installed on it. The bell says when the spare box's own system is missing security fixes.
 
 ## Check the network {#network}
 
@@ -456,6 +469,10 @@ The box emails everyone who has **Manage backups, updates and certificates** and
 - its disk has about 2 GB free or less, after deleting any old backups it may;
 - its disk is full, so nothing can be saved;
 - its clock is set before 28 October 2024, so no sale can be recorded;
+- the main box has waited ten minutes at startup for an answer from the spare box, so it is not
+  selling ([why it waits](servers.md#waiting)). You need your own mail server for this warning. The box
+  tries again every minute until the email goes out or the wait ends. If it restarts while it waits, you
+  may get the warning again;
 - it set its own clock, or tried to and could not confirm the change took;
 - it deleted old backups to make room;
 - a backup was not made for lack of room;
@@ -478,13 +495,15 @@ not send it again. If the problem ends first, for example because the clock was
 set right, the box stops trying and sends nothing. For
 deleted backups, the box keeps trying while their alert is open in the bell, for up to a day. The
 full-disk email cannot be saved on a full disk, so the box sends it straight away and tries again
-each minute while the disk stays full; every other email waits until the disk has room again. A full disk that is only partly freed is still nearly out of space, so
+each minute while the disk stays full; the other emails, except the one about waiting for the
+spare box, wait until the disk has room again. A full disk that is only partly freed is still nearly out of space, so
 anyone the full-disk email did not reach is sent the nearly-out-of-space email instead. A
 restart while the disk or the clock stays in trouble, or while there is still no room for a backup,
 can send the same email again.
 A box connected to Cloud with no mail server of its own can send alerts about low space, backups,
 rolled-back upgrades and clock corrections. Add your own mail server in **System → Email** for alerts
-about invoices the tax agency may be missing, a full disk or an unusable clock.
+about invoices the tax agency may be missing, a full disk, an unusable clock or a main box that is
+waiting for its spare box.
 
 Each time the box sets its clock it sends its own email, even when it sets the clock again within a
 minute, which marks the first change's alert handled. Once a change's alert is handled, the box

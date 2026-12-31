@@ -178,6 +178,7 @@ export function partOfAlert(alert: Pick<AlertView, "area" | "code">): PartId | n
     alert.code === "job.failing"
   )
     return null;
+  if (alert.code === "spare.system_behind") return "spare";
   if (alert.area === "box") return "disk";
   return null;
 }

@@ -1084,6 +1084,17 @@ it.each(["keep", "no"])(
   },
 );
 
+it("asks in the words given to it", async () => {
+  const { PassThrough } = await import("node:stream");
+  const input = Object.assign(new PassThrough(), { isTTY: true });
+  let text = "";
+  const output = { write: (chunk) => (text += chunk) };
+  const choice = confirmUpgrade("No answer.", undefined, { stdin: input, stderr: output }, "Go? ");
+  input.end("upgrade\n");
+  expect(await choice).toBe(true);
+  expect(text).toBe("No answer.\nGo? ");
+});
+
 it("refuses a silent terminal after one minute", async () => {
   const { PassThrough } = await import("node:stream");
   const input = new PassThrough();

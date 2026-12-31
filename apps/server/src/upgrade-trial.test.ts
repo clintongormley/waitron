@@ -41,6 +41,10 @@ it("captures committed WAL rows beside an active writer", async () => {
   await writeFile(join(stateDir, "trading.env"), `WAITRON_NODE_ID=${venue.cfg.nodeId}\n`);
   await writeFile(join(stateDir, "backup.env"), "WAITRON_BACKUP_ENABLED=false\n");
   await writeFile(join(stateDir, "flows/setup/record.json"), "{}");
+  await mkdir(join(stateDir, "tls"));
+  const certificates = ["tls/ca.crt", "tls/server.pem"];
+  for (const name of [...certificates, "tls/ca.key", "tls/joined.json"])
+    await writeFile(join(stateDir, name), name);
   const config = loadConfig(
     { ...TEST_PRODUCER, WAITRON_STATE_DIR: stateDir, WAITRON_VENUE_DIR: venueDir },
     stateDir,
@@ -69,7 +73,16 @@ it("captures committed WAL rows beside an active writer", async () => {
       writer.prepare("select name from sqlite_master where name='trial_only'").get(),
     ).toBeUndefined();
     expect((await readdir(join(out, "venue"))).sort()).toEqual(["node.db", "venue.db"]);
-    for (const name of ["secrets.env", "trading.env", "backup.env", "flows/setup/record.json"])
+    expect((await readdir(join(out, "tls"))).map((name) => `tls/${name}`).sort()).toEqual(
+      certificates,
+    );
+    for (const name of [
+      "secrets.env",
+      "trading.env",
+      "backup.env",
+      "flows/setup/record.json",
+      ...certificates,
+    ])
       expect(await readFile(join(out, name), "utf8")).toBe(
         await readFile(join(stateDir, name), "utf8"),
       );

@@ -812,16 +812,20 @@ describe("dashboard-box-status-screen", () => {
     await expect.poll(line).toBe("On, between 23:00 and 02:00");
   });
 
-  it("shows why automatic upgrades are off with a spare and offers no change", async () => {
+  it("shows the night hours with a spare too, and lets them be changed", async () => {
     openTab("upgrades");
+    const hours = { version: 1, revision: 1, automatic: true, start: "03:00", end: "05:00" };
     const { el } = await mount(
-      stubApi({}, health({ shutdown: { phase: "idle", available: true, paired: true } })),
+      stubApi(
+        { getBoxUpgradeSettings: vi.fn().mockResolvedValue(hours) },
+        health({ shutdown: { phase: "idle", available: true, paired: true } }),
+      ),
     );
     el.canManageUpgrades = true;
-    await el.updateComplete;
-    const row = q(el, "[data-test=row-automatic]");
-    expect(text(row)).toContain("Off while there is a spare box");
-    expect(row?.querySelector(".dot, wt-button")).toBeNull();
+    const row = () => q(el, "[data-test=row-automatic]");
+    await expect.poll(() => text(row())).toContain("On, between 03:00 and 05:00");
+    expect(row()?.querySelector(".dot.ok")).toBeTruthy();
+    expect(text(q(el, "[data-test=automatic-upgrades]"))).toBe("Change");
   });
 
   it.each([

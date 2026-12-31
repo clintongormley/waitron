@@ -21,6 +21,7 @@ import {
   SHUTDOWN_UPLOAD_STALLED_EMAIL_WORDS,
   UNPLANNED_STOP_EMAIL_WORDS,
   UPGRADE_ROLLBACK_EMAIL_WORDS,
+  WAITING_FOR_SPARE_EMAIL_WORDS,
 } from "./i18n/box-emails.js";
 export type BoxEmailCode = keyof typeof BOX_EMAIL_WORDS;
 
@@ -50,7 +51,11 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_CODE = "venue.bank_account_changed";
 /** Queued by `queueBackupDownloadedMail`, for holders of `node.manage` only. */
 export const BACKUP_DOWNLOADED_EMAIL_CODE = "backup.downloaded";
 
+/** Sent by a start that waits, outside the duty and the mail queue. */
+export const WAITING_FOR_SPARE_EMAIL_CODE = "start.waiting_for_spare";
+
 export type BoxAlertCode =
+  | typeof WAITING_FOR_SPARE_EMAIL_CODE
   | "fiscal.filing_warning"
   | BoxEmailCode
   | IncidentEmailCode
@@ -68,6 +73,7 @@ const TIME_PLACEHOLDERS = {
   changedAt: "changedAtOffset",
   downloadedAt: "downloadedAtOffset",
   lastRunningAt: "lastRunningOffsetMinutes",
+  since: "sinceOffsetMinutes",
 } as const;
 
 /** A code's subject and text, with the slots only that code fills in `values`. */
@@ -86,6 +92,15 @@ function wordsFor(
   if (code === "start.unplanned_stop") return mailWords(UNPLANNED_STOP_EMAIL_WORDS, language);
   if (code === "start.selling_unconfirmed")
     return mailWords(SELLING_UNCONFIRMED_EMAIL_WORDS, language);
+  if (code === WAITING_FOR_SPARE_EMAIL_CODE)
+    return {
+      ...mailWords(WAITING_FOR_SPARE_EMAIL_WORDS, language),
+      values: {
+        main: String(params?.["main"]),
+        spare: String(params?.["spare"]),
+        action: String(params?.["action"]),
+      },
+    };
   if (code === "start.replaced") return mailWords(REPLACED_EMAIL_WORDS, language);
   if (code === "backup.archives_deleted") {
     const words = mailWords(BACKUP_DELETED_EMAIL_WORDS, language);

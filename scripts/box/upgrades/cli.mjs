@@ -16,6 +16,8 @@ import {
   releaseHeld,
   installedVenueTimeZone,
   recoverInstalledUpgrade,
+  mainBoxTurn,
+  spareNotReady,
   spareVersion,
 } from "./host.mjs";
 import {
@@ -213,8 +215,9 @@ function waitingReason(failure) {
   if (["automatic upgrades are paused", "automatic upgrade hours are cleared"].includes(failure))
     return "off";
   if (failure === noAnswer) return "cloud";
+  if (failure === spareNotReady) return "spare";
   if (/not enough room for the upgrade copy|no space left on device/i.test(failure)) return "space";
-  return failure?.startsWith("Online migration trial failed") ? "checks" : "other";
+  return /^Online migration (trial|sale) failed/.test(failure) ? "checks" : "other";
 }
 
 /** Remembers the offered version not yet installed; without a version, nothing waits. */
@@ -244,7 +247,7 @@ async function recordWaiting(
         : known &&
             failure !== "version-returned" &&
             !confirmed &&
-            (allowed || ["busy", "cloud", "other"].includes(reason))
+            (allowed || ["busy", "cloud", "spare", "other"].includes(reason))
           ? (bypassedAt ?? last.failedAt)
           : undefined;
     await writeFileDurable(path, {
@@ -381,14 +384,15 @@ async function checkUpgradeOffer(
     await recordWaiting(boxDirectory);
     return { status: "none" };
   }
-  let blocked, window, page;
+  let blocked, window, page, turn;
   if (offeredInstall && !named) {
     // `waitron.sh` leaves the file empty when the download failed.
     const staged = await fs.stat(stagedOffer).catch(() => null);
     if (staged?.size === 0) return deferred("offer-download-failed");
     try {
       window = await checkUpgradeWindow(boxDirectory, run, true);
-      page = await checkInstalledUpgradeQuiet(boxDirectory, run);
+      turn = await mainBoxTurn(boxDirectory, run);
+      page = await checkInstalledUpgradeQuiet(boxDirectory, run, Date.now(), turn !== undefined);
     } catch (error) {
       blocked = error.message;
     }
@@ -407,6 +411,9 @@ async function checkUpgradeOffer(
   const returned =
     selected.version && (await wentBack(boxDirectory, selected.version, window?.startMs));
   if (selected.version) blocked ??= returned ? "version-returned" : selected.reason;
+  // Until the spare is ready, another trial would show nothing new.
+  if (selected.version && turn?.named === selected.version && !turn.ready)
+    blocked ??= spareNotReady;
   if (selected.version && window !== undefined && !page) {
     const last = await readableJson(upgradeWaitingPath(boxDirectory));
     if (
@@ -529,7 +536,7 @@ export async function recheckOfferedUpgrade(
   return budget;
 }
 
-export async function confirmUpgrade(reason, word = "upgrade", io = process) {
+export async function confirmUpgrade(reason, word = "upgrade", io = process, prompt) {
   const { stdin: input, stderr: output } = io;
   output.write(reason + "\n");
   if (!input.isTTY) {
@@ -542,9 +549,10 @@ export async function confirmUpgrade(reason, word = "upgrade", io = process) {
   const lines = createInterface({ input, terminal: false });
   try {
     output.write(
-      word === "keep"
-        ? 'waitron.sh: type "keep" within 60 seconds to keep it: '
-        : 'If this box fails, sales not yet backed up outside it could be lost.\nwaitron.sh: type "upgrade" within 60 seconds to upgrade without an up-to-date backup: ',
+      prompt ??
+        (word === "keep"
+          ? 'waitron.sh: type "keep" within 60 seconds to keep it: '
+          : 'If this box fails, sales not yet backed up outside it could be lost.\nwaitron.sh: type "upgrade" within 60 seconds to upgrade without an up-to-date backup: '),
     );
     const confirmed = await new Promise((resolve) => {
       const finish = (answer) => {
@@ -642,6 +650,8 @@ export async function runUpgradeCli(
     if (prepare.length === 0) throw new Error("apply requires the candidate preparation command");
     const named = automatic ? await spareVersion(boxDirectory, run) : undefined;
     if (named !== undefined && named !== target) return deferred("offer-changed");
+    const main =
+      automatic && named === undefined && (await mainBoxTurn(boxDirectory, run)) !== undefined;
     let waits = target;
     let confirmed = false,
       bypassedAt;
@@ -667,7 +677,10 @@ export async function runUpgradeCli(
           }
         : undefined,
       confirmBackupRisk: automatic ? undefined : confirm,
+      // `waitron.sh` gives no `--release` when the box already runs this version.
+      manualVersion: manual ?? /^v(.+)$/.exec(prepare[prepare.indexOf("__candidate") + 1])?.[1],
       spareInstalls: named,
+      mainFollows: main ? target : undefined,
       beforeManualStop: manual
         ? async () => {
             if (await releaseHeld(boxDirectory, manual, run))

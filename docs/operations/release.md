@@ -133,7 +133,8 @@ cd ~/workspace/worktrees/waitron-release-0.1.0
 - The day in [`tested-date.mjs`](../../scripts/box/system/tested-date.mjs) is one to which the
   emulator has updated a box
   ([how to run it](../../bench/box-installer/README.md#update-a-copy-of-the-system-and-try-it)).
-  Boxes with this release offer Debian's fixes up to that day. Move it on in a pull request of its
+  Boxes with this release offer Debian's fixes up to that day, and a spare box installs them by
+  itself at night. Move it on in a pull request of its
   own, about once a month, to a day that is over. If that pull request also changes the box's
   Docker, follow the steps below.
 
@@ -457,10 +458,15 @@ sudo bash /opt/waitron-host/waitron.sh install v1.3.0-rc.1
 
 ## Offer a release to a group
 
-A box without a spare installs the version you offer it by itself at night, unless its **Allow
+A box installs the version you offer it by itself at night, unless its **Allow
 automatic installation** switch is off or the box cannot confirm that a backup configured
 outside the box is up to date. The switch is on by default. A box connected to Waitron Cloud
-also waits while it gets no answer about whether the release is paused.
+also waits while it gets no answer about whether the release is paused. With a spare box, the main box
+first tries the version on a copy, then its spare installs it, and the main box follows once the spare
+runs it, that night or a later one.
+
+From go-live, every version understands the one before it: a spare box runs the new version beside a
+main box on the old one for hours or days.
 
 Once a stable release includes the publication workflow and has a signed
 `waitron-release.json`, use that tag to publish an upgrade offer. First create the
@@ -548,5 +554,5 @@ version automatically. Keep refuses a change of producer.
 fails. The box keeps trying and takes no payment; press **Restart the box** on Box status. Nothing
 built repairs an installation history that contradicts itself.
 
-A venue with two boxes cannot change producer until paired upgrades are built (A950): the checked
-upgrade refuses a box that has a partner.
+A venue with two boxes cannot change producer: the checked upgrade refuses such a version on a box
+that has a partner.

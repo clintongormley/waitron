@@ -88,7 +88,6 @@ export const catalanBoxStatus = {
   "box_status.upgrades.on": "Activades, entre les {start} i les {end}",
   "box_status.upgrades.off": "Desactivades",
   "box_status.role.replaced": "Aquest servidor s’ha substituït. No ven.",
-  "box_status.upgrades.spare": "Desactivades mentre hi hagi un servidor de reserva",
   "box_status.upgrades.change": "Canvia",
   "box_status.upgrade_settings.title": "Actualitzacions automàtiques",
   "box_status.upgrade_settings.start": "Hora d’inici",
@@ -360,7 +359,6 @@ export const catalanBoxStatus = {
 
 export const valencianBoxStatus = {
   "box_status.role.replaced": "Este servidor s’ha substituït. No ven.",
-  "box_status.upgrades.spare": "Desactivades mentre hi haja un servidor de reserva",
   "box_status.readers.other": "Es cobra amb targeta en {name}",
   "box_status.upgrade.not_recorded":
     "No s’ha pogut registrar la teua sol·licitud i no s’ha canviat res.",

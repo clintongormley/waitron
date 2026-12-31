@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { isAppError } from "@waitron/shared";
 import {
   invoiceSeries,
@@ -23,10 +23,15 @@ import {
   type VenueDatabase,
 } from "@waitron/db";
 import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
+import * as deployment from "./deployment-holders.js";
+import * as handover from "./handover-gate.js";
+import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
+import { noBoxHostPath } from "./testing/fake-box-host.js";
+import { TESTED_SYSTEM_DATE } from "../../../scripts/box/system/tested-date.mjs";
 import type { MainAskResult } from "./main-silence-watch.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
 import type { createMainBoxAsk } from "./start-peer-check.js";
-import { readNodeMode, setNodeMode, writeMirrorLink } from "@waitron/node-db";
+import { readNodeMode, setNodeMode, writeMirrorLink, type PairLink } from "@waitron/node-db";
 import { deletePairLinkTx, loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import {
   persons,
@@ -76,6 +81,7 @@ const joinWiring = vi.hoisted(() => ({
   turns: undefined as unknown,
   streamApiTurns: undefined as unknown,
   readUpgrade: undefined as PeerStatusApiDeps["readUpgrade"],
+  readTurn: undefined as PeerStatusApiDeps["readTurn"],
   hearTurn: undefined as Parameters<typeof createMainBoxAsk>[3],
 }));
 vi.mock("./start-peer-check.js", async (importOriginal) => {
@@ -94,6 +100,7 @@ vi.mock("./peer-status-api.js", async (importOriginal) => {
     ...actual,
     mountPeerStatusApi: (...args: Parameters<typeof actual.mountPeerStatusApi>) => {
       joinWiring.readUpgrade = args[1].readUpgrade;
+      joinWiring.readTurn = args[1].readTurn;
       return actual.mountPeerStatusApi(...args);
     },
   };
@@ -213,12 +220,14 @@ async function fakeVersitygw(): Promise<{ bin: string; dir: string }> {
 }
 
 /** Gives `venue`'s node a pair link that serves its main box, for one case; returns its removal. */
-async function servePair(venue: VenueName): Promise<() => Promise<void>> {
+async function servePair(
+  venue: VenueName,
+  side: Pick<PairLink, "role" | "state"> = { role: "serves", state: "awaiting_copy" },
+): Promise<() => Promise<void>> {
   const ring = loadKeyRing(KEY_ENV);
   await withNodeTransaction(stores[venue].node, (tx) =>
     writePairLinkTx(tx, ring, TILL_ENV.WAITRON_NODE_ID, {
-      role: "serves",
-      state: "awaiting_copy",
+      ...side,
       peerNodeId: MIRROR_ORIGIN_NODE,
       peerPublicKey: "pub",
       storeUrl: "https://box-7777.waitron.local:7443",
@@ -1070,9 +1079,94 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
     }
   }, 60_000);
 
-  it("a started spare tells the installer the version its main box named, until it closes (control: neither a main box nor a removed spare opens such a line)", async () => {
+  it("a started spare restarts into its own update only while its main box answers, also when asked again just before, and only while it is the spare, and a silent host does not hold up the next question", async () => {
+    const roles = vi.spyOn(deployment, "createDeploymentHolders");
+    onTestFinished(() => roles.mockRestore());
+    const { main, seam } = scriptedMainBox();
+    main.result = "unreachable";
+    const reading = {
+      available: true,
+      date: "2026-01-31",
+      state: "ready",
+      target: TESTED_SYSTEM_DATE,
+      ...{ step: null, reason: null, wentBack: false, at: "2027-01-15T01:50:00.000Z" },
+    } as const;
+    const systemRead = vi.fn<NonNullable<BoxHostRequests["systemRead"]>>(async () => reading);
+    const systemRestart = vi.fn(async () => ({ available: true }) as const);
+    vi.useFakeTimers({ toFake: ["Date", "performance"], now: Date.parse("2027-01-15T02:00:00Z") });
+    onTestFinished(() => void vi.useRealTimers());
+    const removeChart = await holdMainBoxChart("mirror");
+    const server = await startServer(
+      {
+        ...KEY_ENV,
+        WAITRON_VENUE_DIR: venueDir.mirror,
+        WAITRON_HTTP_PORT: String(await freePort()),
+        WAITRON_MIGRATIONS_DIR: migrationsRoot,
+      },
+      {},
+      {
+        boxHost: {
+          ...synchronisedBoxHost(),
+          upgradeStatus: async () => ({ result: null, waiting: null }),
+        },
+        boxHostRequests: {
+          ...boxHostRequests({ socketPath: noBoxHostPath() }),
+          systemRead,
+          systemRestart,
+        },
+        builtRelease: { bundled: true, version: "1.2.3" },
+        ...seam,
+      },
+    );
+    const threeMoreAsks = async () => {
+      const { asks } = main;
+      await vi.waitFor(() => expect(main.asks).toBeGreaterThan(asks + 2));
+    };
+    const finished = () => joinWiring.readUpgrade!().finished;
+    try {
+      vi.advanceTimersByTime(10 * 60_000);
+      await threeMoreAsks();
+      expect(systemRead).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(finished()).toBe(true));
+      systemRead.mockImplementationOnce(async () => {
+        main.result = "unreachable";
+        return reading;
+      });
+      main.result = "answered";
+      await vi.waitFor(() => expect(systemRead).toHaveBeenCalledTimes(1));
+      await threeMoreAsks();
+      expect(systemRestart).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(10 * 60_000);
+      await vi.waitFor(() => expect(finished()).toBe(true));
+      main.result = "answered";
+      await vi.waitFor(() => expect(systemRestart).toHaveBeenCalledTimes(1));
+      expect(finished()).toBe(false);
+      const { mode } = roles.mock.results.at(-1)!.value;
+      mode.current = "primary";
+      vi.advanceTimersByTime(10 * 60_000);
+      await threeMoreAsks();
+      expect(systemRead).toHaveBeenCalledTimes(2);
+      mode.current = "mirror";
+      systemRead.mockReturnValue(new Promise(() => {}));
+      vi.advanceTimersByTime(10 * 60_000);
+      await vi.waitFor(() => expect(systemRead).toHaveBeenCalledTimes(3));
+      await threeMoreAsks();
+      expect(systemRestart).toHaveBeenCalledTimes(1);
+    } finally {
+      await server.close();
+      await removeChart();
+    }
+  }, 60_000);
+
+  it("a started spare tells the installer the version its main box named, and a main box names one to its spare for three hours, until each closes (control: neither opens the other's line, nor a removed spare either)", async () => {
     const dir = await mkdtemp(join(tmpdir(), "us-"));
     const upgradeSpareSocket = join(dir, "s");
+    const upgradeMainSocket = join(dir, "m");
+    const roles = vi.spyOn(deployment, "createDeploymentHolders");
+    const gates = vi.spyOn(handover, "createHandoverGate");
+    onTestFinished(() => [roles, gates].forEach((spy) => spy.mockRestore()));
+    const { main, seam } = scriptedMainBox();
+    const builtRelease = { bundled: true, version: "1.2.3" } as const;
     const start = async (venue: VenueName) =>
       startServer(
         {
@@ -1082,14 +1176,17 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
           WAITRON_MIGRATIONS_DIR: migrationsRoot,
         },
         {},
-        { upgradeSpareSocket },
+        { upgradeSpareSocket, upgradeMainSocket, builtRelease, ...seam },
       );
-    const ask = async () => {
+    const ask = async (path = upgradeSpareSocket, line = "") => {
+      const client = connectTcp(path);
+      client.write(line);
       let answer = "";
-      for await (const chunk of connectTcp(upgradeSpareSocket)) answer += String(chunk);
+      for await (const chunk of client) answer += String(chunk);
       return answer;
     };
     try {
+      const removeChart = await holdMainBoxChart("mirror");
       const spare = await start("mirror");
       // Linked only once it runs, so the start needs no store.
       const removePair = await servePair("mirror");
@@ -1097,9 +1194,23 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         expect(await ask()).toBe('{"spare":true,"version":null}\n');
         joinWiring.hearTurn!({ kind: "waitron", version: "1.2.3" });
         expect(await ask()).toBe('{"spare":true,"version":"1.2.3"}\n');
+        await expect(ask(upgradeMainSocket, "look\n")).rejects.toThrow();
+        const said = { spare: true, version: null, silent: true };
+        for (const [version, closing] of [["1.2.3", true], ["1.2.2"], [null]] as const) {
+          main.result = "answered";
+          joinWiring.hearTurn!(version && { kind: "waitron", version });
+          const asks = main.asks;
+          await vi.waitFor(() => expect(main.asks).toBeGreaterThan(asks + 1));
+          expect(await ask()).toBe(JSON.stringify({ spare: true, version }) + "\n");
+          main.result = "unreachable";
+          joinWiring.hearTurn!(null);
+          const heard = async () => expect(JSON.parse(await ask())).toEqual({ ...said, closing });
+          await vi.waitFor(heard);
+        }
       } finally {
         await removePair();
         await spare.close();
+        await removeChart();
       }
       await expect(ask()).rejects.toThrow();
       const evicted = {
@@ -1112,9 +1223,39 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         const other = await start(venue);
         try {
           await expect(ask()).rejects.toThrow();
+          if (venue === "primary") {
+            const removePair = await servePair(venue, { role: "streams", state: "streaming" });
+            try {
+              expect(joinWiring.readTurn!()).toBeNull();
+              const named = '{"main":true,"named":"1.2.3","ready":false}\n';
+              const from = performance.now();
+              const clock = vi.spyOn(performance, "now").mockReturnValue(from);
+              onTestFinished(() => clock.mockRestore());
+              expect(await ask(upgradeMainSocket, "name 1.2.3\n")).toBe(named);
+              clock.mockReturnValue(from + 3 * 3_600_000);
+              expect(await ask(upgradeMainSocket, "look\n")).toBe(named);
+              expect(joinWiring.readTurn!()).toEqual({ kind: "waitron", version: "1.2.3" });
+              clock.mockReturnValue(from + 3 * 3_600_000 + 1);
+              expect(joinWiring.readTurn!()).toBeNull();
+              expect(await ask(upgradeMainSocket, "look\n")).toBe(named.replace('"1.2.3"', "null"));
+              expect(await ask(upgradeMainSocket, "name 1.2.3\n")).toBe(named);
+              clock.mockRestore();
+              const { singletonRole } = roles.mock.results.at(-1)!.value;
+              singletonRole.current = "secondary";
+              expect(await ask(upgradeMainSocket, "look\n")).toBe('{"main":false}\n');
+              singletonRole.current = "primary";
+              expect(await ask(upgradeMainSocket, "look\n")).toContain('"main":true');
+              const gate = gates.mock.results.at(-1)!.value;
+              gate.close({ allowed: () => true });
+              expect(await ask(upgradeMainSocket, "look\n")).toBe('{"main":false}\n');
+            } finally {
+              await removePair();
+            }
+          }
         } finally {
           await other.close();
         }
+        await expect(ask(upgradeMainSocket, "look\n")).rejects.toThrow();
       }
     } finally {
       await db.mirror.execute(sql`delete from node_membership`);

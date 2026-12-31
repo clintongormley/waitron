@@ -88,6 +88,11 @@ export interface WaitingStartDeps {
   /** The peer routes, mounted on the waiting start's own app. */
   routes: ((app: Hono, hooks: WaitingHooks) => void)[];
   node: NodeDatabase;
+  /**
+   * Emails the managers while `silent` names boxes this one waits for; returns what drops the try
+   * under way.
+   */
+  emailManagers?: (silent: () => readonly string[], ended: AbortSignal) => () => void;
   /** The start check, asked again every `intervalMs` until it answers other than `wait`. */
   recheck: ((signal: AbortSignal) => Promise<StartPeerCheckOutcome>) | undefined;
   intervalMs: number;
@@ -362,6 +367,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
 
   const stepDownWhileWaiting = async (request: StepDownRequest): Promise<StepDownResult> => {
     steppingDown = true;
+    dropEmail?.();
     stepdownsInFlight += 1;
     try {
       return await stepDown(
@@ -369,8 +375,8 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
           node: deps.node,
           nodeId: deps.nodeId,
           gate,
-          // Nothing runs in the background while the box waits but the re-ask, which
-          // `steppingDown` stops.
+          // Nothing runs in the background while the box waits but the re-ask and the managers'
+          // email, both stopped by `steppingDown`.
           duties: { aborts: [], closers: [] },
           close: () => leave({ kind: "stopped" }),
           restart: deps.restart,
@@ -485,6 +491,10 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
 
   deps.health.takesNoSales = true;
   const listeners = deps.listen(app, gate.isClosed);
+  const dropEmail = deps.emailManagers?.(
+    () => (reply?.main || pauseSales || steppingDown ? [] : waitingOn),
+    abortAsk.signal,
+  );
   const timeOut = () => void leave({ kind: "timed-out" });
   if (deps.bucketDeadline?.aborted) timeOut();
   else {

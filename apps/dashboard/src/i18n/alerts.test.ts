@@ -1683,17 +1683,18 @@ describe("an upgrade that went back or keeps waiting", () => {
       space: "There was not enough free space on the disk.",
       checks: "The new version did not pass its checks.",
       cloud: "The box could not check with Waitron Cloud whether it could be installed.",
+      spare: "The spare box was not ready for the new version.",
       other: "It could not be installed.",
     };
     const inEvery = ["en", "es", "eu-ES", "gl-ES", "ca-ES"].flatMap((locale) =>
       Object.keys(reasons).map((reason) => alertMessage("upgrade.waiting", { reason }, locale)),
     );
-    expect(inEvery.slice(0, 6)).toEqual(
+    expect(inEvery.slice(0, 7)).toEqual(
       Object.values(reasons).map(
         (reason) => `A newer version of Waitron has been waiting for more than 14 days. ${reason}`,
       ),
     );
-    expect(new Set(inEvery).size).toBe(30);
+    expect(new Set(inEvery).size).toBe(35);
     expect(alertMessage("upgrade.waiting", { reason: "off" }, "ca-ES-valencia")).toBe(
       alertMessage("upgrade.waiting", { reason: "off" }, "ca-ES"),
     );
@@ -1714,6 +1715,20 @@ it("says in every language that a system update is there, and when it is over 14
     expect(available).not.toContain("14");
     expect(waiting).toContain("14");
   }
+});
+
+it("says in every language that the spare box's own system is behind", () => {
+  const told = ["en", "es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"].map((locale) =>
+    alertMessage("spare.system_behind", {}, locale),
+  );
+  expect(told).toEqual([
+    "The spare box's own system is missing security fixes.",
+    "Al sistema del servidor de reserva le faltan correcciones de seguridad.",
+    "Ordezko Waitron zerbitzariaren sistemari segurtasun-zuzenketak falta zaizkio.",
+    "Ao sistema do servidor de reserva fáltanlle correccións de seguridade.",
+    "Al sistema del servidor de reserva li falten correccions de seguretat.",
+    "Al sistema del servidor de reserva li falten correccions de seguretat.",
+  ]);
 });
 
 describe("the box waiting for its start's time", () => {

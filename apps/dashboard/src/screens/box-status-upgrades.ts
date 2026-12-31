@@ -19,14 +19,12 @@ export function automaticUpgrades(
       >${label}</wt-button
     >`;
   if (!health) return html`<div class="box-upgrades">${button(title)}</div>`;
-  const paired = health.spare != null || health.shutdown?.paired;
   const on =
-    !paired && settings?.automatic && settings.start && settings.end
+    settings?.automatic && settings.start && settings.end
       ? fill("box_status.upgrades.on", { start: settings.start, end: settings.end })
       : null;
-  const line = paired
-    ? t("box_status.upgrades.spare")
-    : settings === undefined
+  const line =
+    settings === undefined
       ? nothing
       : settings === null
         ? t("box_status.upgrade_settings.read_failed")
@@ -36,9 +34,9 @@ export function automaticUpgrades(
       ${on ? html`<span class="dot ok"><span class="state-words">${t("box_status.state.ok")}</span></span>` : nothing}
       <div class="name">${title}</div>
       <div class="words" role="status">
-        ${line}${stale && settings && !paired ? html`<p class="detail">${t("box_status.upgrade_settings.read_failed")}</p>` : nothing}
+        ${line}${stale && settings ? html`<p class="detail">${t("box_status.upgrade_settings.read_failed")}</p>` : nothing}
       </div>
-      ${paired || (health.shutdown && health.shutdown.phase !== "idle") ? nothing : html`<div class="actions">${button(t("box_status.upgrades.change"))}</div>`}
+      ${health.shutdown && health.shutdown.phase !== "idle" ? nothing : html`<div class="actions">${button(t("box_status.upgrades.change"))}</div>`}
     </li>
   </ul>`;
 }

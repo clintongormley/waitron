@@ -84,7 +84,6 @@ export const basqueBoxStatus = {
   "box_status.upgrades.on": "Aktibatuta, {start} eta {end} artean",
   "box_status.upgrades.off": "Desaktibatuta",
   "box_status.role.replaced": "Zerbitzari hau ordeztu egin da. Ez du saltzen.",
-  "box_status.upgrades.spare": "Desaktibatuta, ordezko zerbitzari bat dagoen bitartean",
   "box_status.upgrades.change": "Aldatu",
   "box_status.upgrade_settings.title": "Eguneratze automatikoak",
   "box_status.upgrade_settings.start": "Hasiera-ordua",

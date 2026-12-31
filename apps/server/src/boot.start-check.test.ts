@@ -12,12 +12,13 @@ import {
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
 import { once } from "node:events";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { eq, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   nodes,
   readNodeMembership,
@@ -78,6 +79,8 @@ import { listener } from "./testing/ephemeral-listener.js";
 import { pinMainBoxKey } from "./testing/pinned-main-box.js";
 import { distinctBoxNodeId } from "./testing/distinct-box-name.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
+import { saveSmtpForTest } from "./testing/saved-smtp.js";
+import { smtpRig } from "./testing/smtp-settings-fixture.js";
 
 vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
@@ -752,6 +755,20 @@ describe("the start check on a real start", () => {
     await expect.poll(node, { timeout: 30_000 }).toMatchObject({ acceptingSales: true });
     expect(await node()).not.toHaveProperty("waitingFor");
     expect(await changeSinceCopy(state, copy)).not.toBeNull();
+  }, 60_000);
+
+  it("emails the managers once after two failed tries while the counted spare is silent", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const rig = await smtpRig("accepted", false, { dropFirst: 2 });
+    onTestFinished(() => rig.close().finally(vi.useRealTimers));
+    await boot(suite, {
+      spareUrl: "http://127.0.0.1:1",
+      joined: true,
+      beforeStart: () => saveSmtpForTest(suite.db, loadKeyRing(KEY_ENV), rig.config),
+    });
+    for (let minute = 1; minute <= 15; minute++)
+      await vi.advanceTimersByTimeAsync(60_000).then(() => sleep(200));
+    expect([rig.connections, rig.messages.length]).toEqual([3, 1]);
   }, 60_000);
 
   describe("while it waits", () => {

@@ -874,6 +874,35 @@ describe("spare following", () => {
       release(null);
     }
   });
+  it("asks the spare now, and gives no earlier word when it does not answer", async () => {
+    const deps = await setup("streams");
+    const upgrade = { version: "1.2.3", finished: true, result: null };
+    let answer: { upgrade: typeof upgrade; follow?: typeof progress } | null = {
+      upgrade,
+      follow: progress,
+    };
+    const ask = vi.fn(async () => answer);
+    running = startSpareFollow({
+      ...deps,
+      intervalMs: 60_000,
+      mirror: false,
+      readStream: () => ({ state: "streaming" as const, generation }),
+      ask,
+    });
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+    expect(await running.askUpgrade()).toEqual({ upgrade, following: true });
+    expect(ask).toHaveBeenCalledTimes(2);
+    answer = { upgrade, follow: { ...progress, state: "rebuilding" } };
+    expect(await running.askUpgrade()).toEqual({ upgrade, following: false });
+    answer = null;
+    expect(await running.askUpgrade()).toEqual({ upgrade: null, following: false });
+    answer = { upgrade, follow: progress };
+    expect(await running.askUpgrade()).toEqual({ upgrade, following: true });
+    ask.mockRejectedValue(new Error("no answer"));
+    expect(await running.askUpgrade()).toBeNull();
+    await running.stop();
+    expect(await running.askUpgrade()).toBeNull();
+  });
   it("expires cached freshness while one signed ask remains pending", async () => {
     const deps = await setup("streams");
     let wall = new Date("2026-11-14T12:02:00.000Z");

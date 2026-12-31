@@ -154,7 +154,17 @@ configurades fora del servidor, primer comprova que n’hi haja una al dia. Si n
 normalment manté la versió i ho torna a intentar la nit següent. Si Waitron no arranca
 i el servidor mostra la pàgina de recuperació, continua esperant este horari,
 però normalment no espera que es tanquen els comptes ni que hi haja una còpia de seguretat al dia.
-Un servidor que en té un altre de reserva encara no instal·la versions noves a soles.
+
+Si hi ha un servidor de reserva, este instal·la primer la versió nova. El principal continua venent i
+la instal·la a la nit, quan el de reserva ja la té. Si un dels dos servidors mostra la
+pàgina de recuperació, la versió reparada no s’instal·la sola. Si el servidor de reserva falla en els pocs
+minuts en què el principal canvia de versió, pot ser que al matí el principal encara l’espere i no
+venga. Al cap de deu minuts, el servidor principal envia un correu als responsables i administradors, si el restaurant té el seu propi servidor de correu.
+Si és un restaurant real connectat a Waitron Cloud, Cloud també envia un correu al propietari del
+compte de Cloud quan han passat almenys dues hores des de l’últim contacte amb el servidor.
+El servidor principal torna a vendre a soles quan el de reserva respon que no ha pres el relleu. Si el de reserva està apagat, la
+pàgina del principal permet a un administrador triar
+[**Pren el relleu com a servidor principal**](servers.md#carry-on).
 
 La campana avisa els responsables i administradors quan una actualització no s’ha
 completat i el servidor ha tornat a la versió anterior, quan una actualització automàtica ha
@@ -179,6 +189,8 @@ Cap caixa pot vendre fins que el servidor torne a estar en marxa. Després, el s
 Si la fila indica que el disc es va obrir amb la clau mestra, apaga el servidor i torna’l a engegar. Quan arranque sense demanar la clau mestra, torna a triar **Prepara l’actualització**.
 
 Els responsables i els administradors poden preparar i instal·lar l’actualització, i la campana els avisa quan n’hi ha una.
+
+Si hi ha un servidor de reserva, este actualitza el seu propi sistema a soles entre les 03:00 i les 05:00, hora local, encara que les actualitzacions automàtiques estiguen desactivades. Només ho fa mentres els dos servidors estan encesos. Només es reinicia el de reserva. Les impressores que hi estan connectades esperen fins que torna a estar en marxa. Si el seu sistema nou no arrenca bé, el de reserva torna al que tenia abans i només ho torna a intentar quan s’hi ha instal·lat una versió nova de Waitron. La campana avisa quan al sistema del servidor de reserva li falten correccions de seguretat.
 
 ## Comprova la xarxa {#network}
 
@@ -492,6 +504,10 @@ estos casos.
 - Queden uns 2 GB lliures o menys després d’eliminar les còpies antigues que pot eliminar.
 - El disc està ple i no es pot guardar res.
 - El rellotge marca una data anterior al 28 d’octubre de 2024 i no es poden registrar vendes.
+- En arrancar, el servidor principal fa deu minuts que espera una resposta del servidor de reserva i
+  no fa vendes ([per què espera](servers.md#waiting)). Necessites un servidor de correu propi per a rebre
+  este avís. Ho torna a provar cada minut fins que el correu ix o s’acaba l’espera. Si es reinicia
+  mentres espera, pots tornar a rebre’l.
 - El servidor ha ajustat el rellotge o ho ha intentat sense poder confirmar el canvi.
 - Ha eliminat còpies antigues per a fer espai.
 - No s’ha fet una còpia per falta d’espai.
@@ -516,15 +532,16 @@ l’avís, per exemple si s’ajusta el rellotge, deixa de provar-ho. En el cas 
 eliminades, continua mentres l’avís estiga obert a la campana, com a màxim un dia.
 
 Amb el disc ple no es pot guardar el correu que n’avisa. El servidor l’envia de seguida i ho
-torna a provar cada minut mentres el disc està ple. Els altres correus esperen que hi haja espai.
+torna a provar cada minut mentres el disc està ple. Els altres correus, tret del de l’espera del
+servidor de reserva, esperen que hi haja espai.
 Si només n’alliberes una part i encara en queda poc, qui no haja rebut l’avís de disc ple
 rebrà el de poc espai. Si reinicies el servidor mentres persisteix el problema de disc
 o rellotge, o mentres encara no hi ha espai per a una còpia, pots tornar a rebre el mateix correu.
 
 Un servidor connectat a Cloud i sense servidor de correu propi pot enviar
 avisos de poc espai, còpies, actualitzacions que han tornat a la versió anterior i
-correccions de l’hora. Per a rebre els de factures que poden faltar a l’Agència Tributària, de disc ple
-o de rellotge inutilitzable, configura el teu servidor a **Sistema → Correu electrònic**.
+correccions de l’hora. Per a rebre els de factures que poden faltar a l’Agència Tributària, de disc ple,
+de rellotge inutilitzable o d’un servidor principal que espera el de reserva, configura el teu servidor a **Sistema → Correu electrònic**.
 
 Cada ajust del rellotge té el seu correu. Si se’n fa un altre en menys d’un minut, el primer
 avís queda resolt. Una vegada resolt, si el servidor de correu rebutja definitivament l’adreça

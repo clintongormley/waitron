@@ -72,6 +72,14 @@ import { mintSelfSignedServerCert } from "../../../apps/server/src/self-signed-c
 import { boxHostClient } from "../../../apps/server/src/box-host-client.js";
 import { readIdentityChangeNote } from "../../../apps/server/src/identity-change-note.js";
 
+const otherProducer = "A version from another software producer cannot be installed on two boxes.";
+const longWait = vi.hoisted(() => vi.fn());
+vi.mock("node:timers/promises", async (original) => {
+  const timers = await original();
+  const setTimeout = (ms, ...rest) => (ms < 60_000 ? timers.setTimeout(ms, ...rest) : longWait(ms));
+  return { ...timers, setTimeout };
+});
+
 async function mountVenue(suite, boxDirectory) {
   const path = join(boxDirectory, "state", "venue", "venue.db");
   await mkdir(dirname(path));
@@ -544,7 +552,7 @@ describe("upgrade admission against the current node schema", () => {
     await withNodeTransaction(suite.node, (tx) => setNodeModeTx(tx, "one", "mirror", "adopt"));
     const path = join(root, "venue", "node.db");
     await suite.node.archiveTo(path);
-    await expect(holdUpgradeState(root)).rejects.toThrow("paired upgrades are not available");
+    await expect(holdUpgradeState(root)).rejects.toThrow("the upgrade with the other box");
     const copy = new DatabaseSync(path);
     try {
       copy.exec("update box set mode='primary', singleton_role='primary'");
@@ -1103,7 +1111,7 @@ it("holds the existing state and venue lock files and refuses a paired venue bef
   const paired = new DatabaseSync(join(root, "venue", "venue.db"));
   paired.exec("insert into nodes values ('two')");
   paired.close();
-  await expect(holdUpgradeState(root)).rejects.toThrow("paired upgrades are not available");
+  await expect(holdUpgradeState(root)).rejects.toThrow("the upgrade with the other box");
   const history = new DatabaseSync(join(root, "venue", "venue.db"));
   history.exec("create table node_membership (id integer, document text)");
   history
@@ -1118,7 +1126,7 @@ it("holds the existing state and venue lock files and refuses a paired venue bef
     "create table box (node_id text, mode text, singleton_role text); insert into box values ('one', 'mirror', 'secondary')",
   );
   local.close();
-  await expect(holdUpgradeState(root)).rejects.toThrow("paired upgrades are not available");
+  await expect(holdUpgradeState(root)).rejects.toThrow("the upgrade with the other box");
   const released = new DatabaseSync(join(root, "recovery.lock"));
   try {
     expect(() => released.exec("begin immediate")).not.toThrow();
@@ -2706,6 +2714,8 @@ describe("a chosen version that does not open", () => {
         if (docker.down(args)) throw new Error("Cannot connect to the Docker daemon");
         return { stdout };
       }
+      if (args.at(-1).includes("/tmp/waitron-upgrade-main.sock"))
+        return { stdout: docker.main?.(args.at(-1)) ?? "" };
       if (docker.producer && args.at(-1) === "{{json .Config}}")
         return { stdout: docker.producer(args[2]) };
       if (args.at(-1).includes("/recovery-api/status")) return { stdout: docker.page?.() ?? "" };
@@ -2757,6 +2767,8 @@ describe("a chosen version that does not open", () => {
         return { stdout: "" };
       }
       if (args.at(-1) === "sale" && docker.refuseSale) throw new Error("sale refused");
+      if (args.at(-1) === "trial" && docker.refuseTrial) throw new Error("trial refused");
+      if (args.at(-1) === "sale" && args[0] === "run") await docker.trialSale?.(args);
       for (const check of ["readiness", "sale"])
         if (args.at(-1) === check) return { stdout: JSON.stringify([{ name: check, ok: true }]) };
       if (file === "du" && calls.filter((call) => call[0] === "-sk").length === 2) {
@@ -2793,11 +2805,10 @@ describe("a chosen version that does not open", () => {
             run,
           },
         ),
-      applyByHand: (confirmBackupRisk) =>
-        runUpgradeCli(["apply", root, "--release", "1.2.3", "--from", "1.2.2", "prepare-fixture"], {
-          run,
-          confirmBackupRisk,
-        }),
+      applyByHand: (
+        confirmBackupRisk,
+        prepare = ["--release", "1.2.3", "--from", "1.2.2", "prepare-fixture"],
+      ) => runUpgradeCli(["apply", root, ...prepare], { run, confirmBackupRisk }),
       waiting: () => saved(`${root}.upgrade-waiting.json`),
       hours: () => runUpgradeCli(["check-upgrade-window", root], { run }),
       check: async (installed = "1.2.2", staged = offer(1, "1.2.3")) => {
@@ -3125,7 +3136,7 @@ describe("a chosen version that does not open", () => {
   it("refuses a paired box before waiting for a backup", async () => {
     const box = await night();
     box.sql("create table nodes (id); insert into nodes values (1), (2)");
-    await expect(box.applyByHand()).rejects.toThrow("paired upgrades are not available");
+    await expect(box.applyByHand()).rejects.toThrow("the upgrade with the other box");
     expect(box.calls.some((args) => args.includes("exec") || args.includes("stop"))).toBe(false);
   });
 
@@ -3729,7 +3740,7 @@ describe("a chosen version that does not open", () => {
     );
     const before = box.data();
     await expect(box.recover("offline-recovery")).rejects.toThrow(
-      "paired upgrades are not available",
+      "Waitron could not check the upgrade with the other box.",
     );
     expect(isDeepStrictEqual(box.data(), before)).toBe(true);
   });
@@ -3778,7 +3789,7 @@ describe("a chosen version that does not open", () => {
 
   describe("on the spare of a pair", () => {
     const names = (version) => JSON.stringify({ spare: true, version }) + "\n";
-    const paired = "paired upgrades are not available";
+    const paired = "Waitron could not check the upgrade with the other box.";
     const isQuestion = (args) => args.at(-1).includes("/tmp/waitron-upgrade-spare.sock");
     const changed = { status: "deferred", reason: "offer-changed" };
 
@@ -3877,7 +3888,7 @@ describe("a chosen version that does not open", () => {
           Env: [`WAITRON_PRODUCER_TAX_ID=${image}`],
           Labels: { "org.opencontainers.image.ref.name": "v1.2.3" },
         });
-      expect(await box.apply()).toEqual({ status: "deferred", reason: paired });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: otherProducer });
       expect(box.calls.some((args) => args.includes("trial"))).toBe(false);
       await untouched(box);
     });
@@ -3965,11 +3976,51 @@ describe("a chosen version that does not open", () => {
       await untouched(box);
     });
 
-    it("is refused by hand, and is not asked", async () => {
-      const box = await spareBox(names("1.2.3"));
-      await expect(box.applyByHand(() => true)).rejects.toThrow(paired);
-      expect(box.questions()).toBe(0);
+    it.each([
+      ["answers", '{"spare":true,"version":null}', []],
+      [
+        "is silent",
+        '{"spare":true,"version":null,"silent":true}',
+        ["The main box does not answer."],
+      ],
+    ])(
+      "installs by hand at any time without a backup while its main box %s",
+      async (_, answer, reasons) => {
+        const box = await spareBox(answer);
+        const confirm = vi.fn(() => false);
+        if (reasons.length) await expect(box.applyByHand(confirm)).rejects.toThrow(reasons[0]);
+        await untouched(box);
+        confirm.mockClear().mockReturnValue(true);
+        expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate", spare: true });
+        expect(confirm.mock.calls.map(([reason]) => reason)).toEqual(reasons);
+        expect(box.docker.app).toMatchObject(opensAgain);
+        const asked = box.calls.filter((args) => args[0] === "compose" && args.includes("exec"));
+        expect(asked.every(isQuestion)).toBe(true);
+      },
+    );
+
+    it.each([
+      ["before the installer starts", true],
+      ["while the installer waits", false],
+    ])("is refused by hand when its main box closes for its own upgrade %s", async (_, early) => {
+      const box = await spareBox('{"spare":true,"version":null}');
+      const closing = '{"spare":true,"version":null,"silent":true,"closing":true}';
+      const seen = [];
+      longWait.mockImplementationOnce(async (ms) => {
+        seen.push(ms >= 100_000, (await box.attempts()).length);
+        box.docker.spare = () => closing;
+      });
+      if (early) box.docker.spare = () => closing;
+      const confirm = vi.fn(() => true);
+      const said = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+      await expect(box.applyByHand(confirm)).rejects.toThrow("The main box is being upgraded.");
+      const line = "Checking that the main box is not being upgraded. This takes 100 seconds.\n";
+      expect(said.mock.calls.flat().includes(line)).toBe(!early);
+      said.mockRestore();
+      expect(seen).toEqual(early ? [] : [true, 1]);
+      expect(confirm).not.toHaveBeenCalled();
       await untouched(box);
+      longWait.mockReset();
     });
 
     it("installs by day without a backup, a quiet hour or a test sale", async () => {
@@ -4109,8 +4160,8 @@ describe("a chosen version that does not open", () => {
       const box = await opensWith(answers, []);
       await box.recover();
       expect(box.docker.app).toMatchObject({ ...opensAgain, starts: 2 });
-      const saved = await result(box);
-      expect([saved.status, saved.reason]).toEqual(["upgraded", undefined]);
+      const { status, reason, notOpened } = await result(box);
+      expect([status, reason, notOpened]).toEqual(["upgraded", undefined, undefined]);
     });
 
     it("gives a server that hangs no extra minute to answer", async () => {
@@ -4136,7 +4187,7 @@ describe("a chosen version that does not open", () => {
       await box.recover();
       expect(box.docker.app).toMatchObject(opensAgain);
       expect(box.count("sales")).toBe(2);
-      expect(await result(box)).toMatchObject({ status: "upgraded" });
+      expect(await result(box)).toMatchObject({ status: "upgraded", notOpened: true });
     });
 
     it.each([
@@ -4208,6 +4259,398 @@ describe("a chosen version that does not open", () => {
       expect(await result(box)).toMatchObject({ status: "rolled-back", reason: "spare" });
       expect(await box.attempts()).toEqual([]);
       if (moment === "cleaning up") expect(box.calls.filter(asks)).toHaveLength(asked);
+    });
+  });
+
+  describe("on the main box of a pair, at night", () => {
+    const paired = "Waitron could not check the upgrade with the other box.";
+    const isQuestion = (args) => args.at(-1).includes("/tmp/waitron-upgrade-main.sock");
+    const isTrialSale = (args) => args[0] === "run" && args.at(-1) === "sale";
+    const waits = { status: "deferred", reason: "spare-not-ready" };
+    const offered = { status: "offered", version: "1.2.3" };
+    const chart = (serving, other) =>
+      JSON.stringify({
+        body: {
+          nodes: [
+            { nodeId: serving, standing: "serving-primary" },
+            { nodeId: other, standing: "serving-secondary" },
+          ],
+        },
+      });
+
+    /** At night, beside a spare. `turn` is what the running Waitron holds and hears of its spare. */
+    async function mainBox({ named = null, ready = false } = {}) {
+      const box = await night();
+      box.sql(`create table nodes (id); insert into nodes values ('one'), ('two');
+        create table node_membership (id, document);
+        insert into node_membership values (1, '${chart("one", "two")}')`);
+      const node = join(box.root, "state/venue/node.db");
+      box.sql("insert into box values ('one', 'primary', 'primary')", node);
+      const baseline = "../../../packages/node-db/drizzle/0000_baseline.sql";
+      const tables = readFileSync(new URL(baseline, import.meta.url), "utf8");
+      box.sql(tables.match(/CREATE TABLE `node_handover_operations`[^;]+;/)[0], node);
+      const operation = (state) => {
+        const row = `'one', '${state}', 'source', 'controlled', 'one', 'two', '{}', ''`;
+        box.sql(
+          `insert into node_handover_operations values (${row}, '${state}', '', '', '')`,
+          node,
+        );
+      };
+      REAL_CLOSED_STATES.forEach(operation);
+      const turn = { named, ready };
+      box.docker.main = (script) => {
+        turn.named = /name ([\d.]+)/.exec(script)?.[1] ?? turn.named;
+        return JSON.stringify({ main: true, ...turn }) + "\n";
+      };
+      box.docker.node = () => '{"acceptingSales":true}';
+      return { ...box, turn, node, operation, questions: () => box.calls.filter(isQuestion) };
+    }
+    const untouched = async (box) => {
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+      expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+      expect(await box.attempts()).toEqual([]);
+    };
+
+    it("tries the version with a test sale on a copy without a network, and only then names it", async () => {
+      const box = await mainBox();
+      let time = "";
+      box.docker.trialSale = async (args) => {
+        const clock = args.find((arg) => arg.includes("dst=/run/waitron-box"));
+        const client = createConnection(join(clock.match(/src=([^,]+)/)[1], "box.sock"));
+        client.write("clock.status\n");
+        for await (const chunk of client) time += chunk;
+      };
+      expect(await box.check()).toEqual(offered);
+      expect(box.turn.named).toBeNull();
+      expect(await box.apply()).toEqual(waits);
+      expect(box.turn.named).toBe("1.2.3");
+      await untouched(box);
+      const sale = box.calls.find(isTrialSale);
+      const copy = `${box.root}.upgrade-trial`;
+      expect(sale[sale.indexOf("--network") + 1]).toBe("none");
+      expect(sale.filter((arg) => arg === "--network")).toHaveLength(1);
+      expect(sale.filter((_, at) => sale[at - 1] === "--mount")).toEqual([
+        `type=bind,src=${copy}/state,dst=/var/lib/waitron/state`,
+        `type=bind,src=${copy}/clock,dst=/run/waitron-box,readonly`,
+      ]);
+      expect(sale.some((arg) => /^(-v|--volume|--volumes-from)/.test(arg))).toBe(false);
+      expect(sale.slice(-3)).toEqual(["sha256:app:new", "/app/upgrade-checks.js", "sale"]);
+      const naming = box.calls.findIndex((args) => isQuestion(args) && /name 1/.test(args.at(-1)));
+      expect(naming).toBeGreaterThan(box.calls.indexOf(sale));
+      expect(JSON.parse(time)).toMatchObject({ ok: true, synchronised: true });
+    });
+
+    it.each(["trial", "sale"])("names nothing after a failed %s, and stays open", async (check) => {
+      const box = await mainBox();
+      if (check === "sale") box.docker.refuseSale = true;
+      else box.docker.refuseTrial = true;
+      await expect(box.apply()).rejects.toThrow(`Online migration ${check} failed`);
+      expect(box.turn.named).toBeNull();
+      expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "checks" });
+      await untouched(box);
+    });
+
+    it("keeps the warning about an unconfirmed backup on a night when the spare is not ready", async () => {
+      const box = await mainBox({ named: "1.2.3" });
+      const at = new Date(start - 86_400_000).toISOString();
+      const version = "1.2.3";
+      const last = { installed: "1.2.2", version, since: at, reason: "backup", failedAt: at };
+      await writeFile(`${box.root}.upgrade-waiting.json`, JSON.stringify(last));
+      expect(await box.check()).toEqual(waits);
+      expect(await box.waiting()).toEqual(last);
+    });
+
+    it("tries nothing again while the spare is not ready, and goes on or starts over by itself", async () => {
+      const box = await mainBox({ named: "1.2.3" });
+      expect(await box.check()).toEqual(waits);
+      expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "spare" });
+      box.turn.ready = true;
+      expect(await box.check()).toEqual(offered);
+      Object.assign(box.turn, { named: null, ready: false }); // Lost at a restart, or too old.
+      expect(await box.check()).toEqual(offered);
+      box.turn.named = "1.2.2"; // The offer has moved on.
+      expect(await box.check()).toEqual(offered);
+      Object.assign(box.turn, { named: null, ready: true });
+      expect(await box.apply()).toEqual({ status: "upgraded" });
+    });
+
+    it("installs once its spare is ready, and asks it last of all before closing", async () => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      box.sql("delete from box", box.node); // A main box that never changed its role has none saved.
+      expect(await box.apply()).toEqual({ status: "upgraded" });
+      expect(box.docker.app).toMatchObject(opensAgain);
+      const last = box.calls.findLastIndex(isQuestion);
+      const held = box.calls.findIndex((args) => args[1] === "--restart=no");
+      const closing = box.calls.findIndex((args) => args[0] === "stop");
+      expect(last).toBeGreaterThan(held);
+      expect(closing).toBeGreaterThan(last);
+      const between = box.calls.slice(last + 1, closing);
+      expect(
+        between.every((args) => ["inspect", "logs"].includes(args[0]) || args.includes("ps")),
+      ).toBe(true);
+      expect(box.questions().at(-1).at(-1)).not.toContain("name ");
+      expect(box.calls.filter((args) => args.at(-1) === "sale")).toHaveLength(2);
+      const boot = new URL("../../../apps/server/src/boot.ts", import.meta.url);
+      const socket = readFileSync(boot, "utf8").match(/"([^"]+upgrade-main\.sock)"/)?.[1];
+      expect(box.questions()[0].at(-1)).toContain(JSON.stringify(socket));
+    });
+
+    it.each([
+      ["that the spare is not ready", '{"main":true,"named":"1.2.3","ready":false}'],
+      ["another version", '{"main":true,"named":"1.2.4","ready":true}'],
+    ])("stays open when the last answer before closing is %s", async (_, last) => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      const { main } = box.docker;
+      box.docker.main = (script) => (box.docker.app.rule === "no" ? last : main(script));
+      expect(await box.apply()).toEqual(waits);
+      await untouched(box);
+    });
+
+    it("names nothing when Waitron stopped before the trial", async () => {
+      const box = await mainBox();
+      const { main } = box.docker;
+      box.docker.main = (script) => {
+        box.docker.app.running = false;
+        return main(script);
+      };
+      expect(await box.apply()).toEqual({ status: "deferred", reason: "backup" });
+      expect(box.turn.named).toBeNull();
+    });
+
+    it("still needs its own backup, a quiet hour and the night", async () => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      box.docker.backup = () => "failed";
+      expect(await box.apply()).toEqual({ status: "deferred", reason: "backup" });
+      box.docker.backup = undefined;
+      await rm(`${box.root}.upgrade-waiting.json`);
+      box.sql("insert into working_orders values ('open', '2026-11-21T03:44:00.000Z', null)");
+      const busy = "venue has recent or unresolved trading activity";
+      expect(await box.check()).toEqual({ status: "deferred", reason: busy });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: busy });
+      const asked = box.questions().length;
+      vi.setSystemTime(start + 8 * 3_600_000);
+      expect((await box.check()).reason).toContain("outside");
+      expect(box.questions()).toHaveLength(asked);
+      await untouched(box);
+    });
+
+    const switches = [
+      [
+        "no longer the main box",
+        (box) => box.sql("update box set singleton_role = 'secondary'", box.node),
+      ],
+      [
+        "behind a chart that names the spare",
+        (box) => box.sql(`update node_membership set document = '${chart("two", "one")}'`),
+      ],
+      ["part way through a handover", (box) => box.operation("prepared")],
+    ];
+    it.each(switches)("is not closed once it is %s", async (_, act) => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      const { main } = box.docker;
+      box.docker.main = (script) => {
+        if (box.docker.app.rule === "no") act(box);
+        return main(script);
+      };
+      expect(await box.apply()).toEqual({ status: "deferred", reason: paired });
+      await untouched(box);
+      expect(await box.check()).toEqual({ status: "deferred", reason: paired });
+    });
+
+    it.each(switches)("opens again at once if, while closing, it is %s", async (_, act) => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      let saved;
+      box.docker.stopping = () => act(box);
+      box.docker.returning = () =>
+        (saved = readdirSync(`${box.root}.upgrades`, { recursive: true }).join());
+      expect(await box.apply()).toEqual({ status: "deferred-at-stop", reason: paired });
+      expect(saved).toContain("attempt.json");
+      expect(saved).not.toContain("copies");
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 1 });
+      expect(await box.attempts()).toEqual([]);
+    });
+
+    it("starts again when it had closed itself to restart", async () => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      const { main } = box.docker;
+      box.docker.main = (script) => {
+        if (box.docker.app.rule !== "no") return main(script);
+        box.docker.app.running = false;
+        return "";
+      };
+      expect(await box.apply()).toEqual(waits);
+      expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 1 });
+    });
+
+    it.each([
+      "",
+      "null",
+      '{"main":false,"named":"1.2.3","ready":true}',
+      '{"main":"yes","named":"1.2.3","ready":true}',
+      '{"main":true,"named":"1.2.3","ready":"yes"}',
+    ])("is refused as before after the answer %j", async (answer) => {
+      const box = await mainBox();
+      box.docker.main = () => answer;
+      expect(await box.check()).toEqual({ status: "deferred", reason: paired });
+      await expect(box.apply()).rejects.toThrow(paired);
+      expect(box.calls.some(isTrialSale)).toBe(false);
+      await untouched(box);
+    });
+
+    const byHand = (box, spare) => {
+      const state = { spare };
+      box.docker.main = (script) =>
+        script.includes('"spare\\n"') ? JSON.stringify({ main: true, spare: state.spare }) : "";
+      return state;
+    };
+    const runs = (version, finished = true) => ({ version, finished, result: null });
+    const older = "The spare box does not run this version yet.";
+    const unfinished = "The spare box has not finished updating.";
+    const silent =
+      "The spare box does not answer, so this box may wait for it before it sells again.";
+
+    it("installs by hand by day, as one box does, once its spare runs the version", async () => {
+      const box = await mainBox();
+      vi.setSystemTime(start + 8 * 3_600_000);
+      byHand(box, runs("1.2.3"));
+      box.docker.backup = () => "failed";
+      const confirm = vi.fn(() => true);
+      expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate", main: true });
+      expect(confirm.mock.calls).toEqual([[expect.stringContaining("up-to-date backup")]]);
+      expect(box.docker.app).toMatchObject(opensAgain);
+      expect(box.calls.some(isTrialSale)).toBe(false);
+      expect(box.questions().some((args) => args.at(-1).includes("name "))).toBe(false);
+      // `waitron.sh` gives no `--release` for the version that the box already runs.
+      const again = ["prepare-fixture", "waitron.sh", "__candidate", "v1.2.3"];
+      expect(await box.applyByHand(confirm, again)).toMatchObject({ target: "candidate" });
+      const main = [...again.slice(0, -1), "main"];
+      await expect(box.applyByHand(confirm, main)).rejects.toThrow(older);
+    });
+
+    it.each([
+      ["runs an older version", runs("1.2.2"), older],
+      ["runs the version but is not finished", runs("1.2.3", false), unfinished],
+    ])("is refused by hand while its spare %s, before or after download", async (_, spare, why) => {
+      const box = await mainBox();
+      const state = byHand(box, spare);
+      const confirm = vi.fn(() => true);
+      await expect(box.applyByHand(confirm)).rejects.toThrow(new Error(why));
+      expect(box.calls.some((args) => args.at(-1) === "trial")).toBe(false);
+      state.spare = runs("1.2.3");
+      box.docker.releaseCheck = () => (state.spare = spare);
+      await expect(box.applyByHand(confirm)).rejects.toThrow(new Error(why));
+      expect(confirm).not.toHaveBeenCalled();
+      await untouched(box);
+    });
+
+    it("asks the person once about a silent spare, then stays on the new version and says that it waits", async () => {
+      const box = await mainBox();
+      byHand(box, null);
+      await expect(box.applyByHand(() => false)).rejects.toThrow(silent);
+      await untouched(box);
+      box.docker.node = () => (
+        box.elapse(100_000),
+        '{"acceptingSales":false,"waitingFor":"spare"}'
+      );
+      const confirm = vi.fn(() => true);
+      const result = await box.applyByHand(confirm);
+      expect(result).toMatchObject({ target: "candidate", waitsForSpare: true });
+      expect(result).not.toHaveProperty("notOpened");
+      await expect(readFile(`${box.root}.upgrade-result.json`)).rejects.toThrow("ENOENT");
+      expect(confirm.mock.calls.map(([reason]) => reason)).toEqual([silent]);
+      expect(confirm.mock.calls[0][3]).toContain('type "upgrade"');
+      expect(confirm.mock.calls[0][3]).not.toContain("backup");
+      expect(box.docker.app).toMatchObject(opensAgain);
+    });
+
+    it("is refused by hand as before while its spare has not finished joining", async () => {
+      const box = await mainBox();
+      box.docker.main = () => '{"main":false}';
+      await expect(box.applyByHand(() => true)).rejects.toThrow(paired);
+      await untouched(box);
+    });
+
+    it("asks nothing by hand on one box", async () => {
+      const box = await mainBox();
+      box.sql(`delete from nodes where id = 'two'; update node_membership set document =
+        '{"body":{"nodes":[{"nodeId":"one","standing":"serving-primary"}]}}'`);
+      byHand(box, runs("1.2.2"));
+      const result = await box.applyByHand(() => false);
+      expect(result).toMatchObject({ target: "candidate" });
+      expect(result.main).toBeUndefined();
+      expect(box.questions()).toEqual([]);
+    });
+
+    const again = { status: "deferred", reason: "version-returned" };
+    const noSpare = '{"acceptingSales":false,"waitingFor":"spare"}';
+    const sells = '{"acceptingSales":true}';
+    it.each([
+      ["spare", "waits too", [noSpare], offered],
+      ["spare", "waits at first", [noSpare, sells], offered],
+      ["version", "sells", [sells], again],
+    ])(
+      "goes back when it cannot reach the spare; the reason is the %s if the old version %s",
+      async (reason, _, old, next) => {
+        const box = await mainBox({ named: "1.2.3", ready: true });
+        let saved;
+        let answers = [...old];
+        box.docker.node = (app) => {
+          box.elapse(100_000);
+          if (app.image === "sha256:app:new") {
+            const [attempt] = readdirSync(`${box.root}.upgrades`);
+            saved = readFileSync(join(`${box.root}.upgrades`, attempt, "attempt.json"), "utf8");
+          } else return answers.length > 1 ? answers.shift() : answers[0];
+          return noSpare;
+        };
+        expect(await box.apply()).toMatchObject({ status: "rolled-back" });
+        expect(JSON.parse(saved).main).toBe(true);
+        expect(box.docker.app).toMatchObject(oldAgain);
+        const result = JSON.parse(await readFile(`${box.root}.upgrade-result.json`, "utf8"));
+        expect(result.reason).toBe(reason);
+        expect(await box.check()).toEqual(again);
+        expect(await box.apply()).toEqual(again);
+        expect(box.docker.app.starts).toBe(1);
+        vi.setSystemTime(start + 86_400_000);
+        expect(await box.check()).toEqual(next);
+        if (next === again) return;
+        answers = [...old];
+        expect(await box.apply()).toMatchObject({ status: "rolled-back" });
+        expect(await box.check()).toEqual(again);
+      },
+    );
+
+    it("refuses a version from another producer, and names nothing", async () => {
+      const box = await mainBox();
+      box.docker.producer = (image) =>
+        JSON.stringify({
+          Env: [`WAITRON_PRODUCER_TAX_ID=${image}`],
+          Labels: { "org.opencontainers.image.ref.name": "v1.2.3" },
+        });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: otherProducer });
+      expect(box.turn.named).toBeNull();
+      await untouched(box);
+    });
+
+    it.each([
+      ["closing", "sha256:app:old"],
+      ["opening", "sha256:app:new"],
+    ])("recovers without asking after a power cut while %s", async (moment, image) => {
+      const box = await mainBox({ named: "1.2.3", ready: true });
+      const silent = () => (box.docker.down = () => true);
+      box.docker[moment === "opening" ? "opening" : "stopping"] = silent;
+      await expect(box.apply()).rejects.toThrow("Cannot connect to the Docker daemon");
+      for (const name of ["app", "print-agent"]) box.docker[name].running = false;
+      Object.assign(box.docker, { down: () => false, opening: () => {}, stopping: () => {} });
+      // The process a real cut ends lets go of these; this one still holds them.
+      for (const lock of ["recovery.lock", "venue/venue.lock"])
+        await rm(join(box.root, "state", lock), { force: true });
+      const asked = box.questions().length;
+      box.docker.main = () => "";
+      await box.recover("offline-recovery");
+      await box.recover();
+      expect(box.questions()).toHaveLength(asked);
+      expect(box.docker.app).toMatchObject({ image, running: true, rule: "unless-stopped" });
+      expect(await box.attempts()).toEqual([]);
     });
   });
 
@@ -4312,7 +4755,7 @@ describe("a chosen version that does not open", () => {
       ["the hours", () => vi.setSystemTime(start + 8 * 3_600_000), "outside the offered upgrade"],
       ["the switch", (box) => writeFileSync(`${box.root}.upgrade-settings.json`, paused), "paused"],
       ["Cloud's pause", ({ docker }) => (docker.held = true), "release-unavailable"],
-      ["a spare", (box) => box.sql(spare), "paired upgrades are not available"],
+      ["a spare", (box) => box.sql(spare), "the upgrade with the other box"],
       ["a missing table", (box) => box.sql("drop table working_orders"), "no such table"],
     ])("still waits for %s", async (_, act, why) => {
       const box = await pageBox();

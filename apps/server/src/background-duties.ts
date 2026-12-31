@@ -78,7 +78,8 @@ export function backgroundDuties(h: BackgroundDutyHandles): BackgroundDuties {
           {
             name: "mainSilence",
             close: () => h.mainSilence!.stop(),
-            reason: "only asks the main box whether it answers; it writes nothing in venue.db",
+            reason:
+              "asks the main box whether it answers; after an answer a box that is still the spare may ask its host to update its own system; it writes nothing in venue.db",
           },
         ]),
     {

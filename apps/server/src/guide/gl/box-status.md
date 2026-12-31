@@ -149,8 +149,18 @@ instala as versións novas por si só durante ese horario, pero só se ninguén 
 fóra do servidor, primeiro comproba que haxa unha actualizada. Se non o pode confirmar, normalmente mantén a
 súa versión e volve tentalo a noite seguinte. Se Waitron non
 arranca e o servidor amosa a páxina de recuperación, segue agardando a ese horario,
-pero normalmente non agarda a que se pechen as contas nin a que haxa unha copia de seguridade actualizada. Un servidor
-que ten outro de reserva aínda non instala versións novas por si só.
+pero normalmente non agarda a que se pechen as contas nin a que haxa unha copia de seguridade actualizada.
+
+Se hai un servidor de reserva, este instala primeiro a versión nova. O principal segue vendendo e
+instálaa pola noite, cando o de reserva xa a ten. Se un dos dous servidores amosa a
+páxina de recuperación, a versión reparada non se instala soa. Se o servidor de reserva falla nos poucos
+minutos en que o principal cambia de versión, pode que pola mañá o principal aínda agarde por el e non
+venda. Aos dez minutos, o servidor principal envía un correo aos responsables e administradores, se o restaurante ten o seu propio servidor de correo.
+Se é un restaurante real conectado a Waitron Cloud, Cloud tamén envía un correo á persoa propietaria da
+conta de Cloud cando pasaron polo menos dúas horas desde o último contacto co servidor.
+O servidor principal volve vender por si só cando o de reserva responde que non tomou o relevo. Se o de reserva está apagado, a
+páxina do principal permite que un administrador escolla
+[**Toma o relevo como servidor principal**](servers.md#carry-on).
 
 A campá avisa os responsables e administradores cando unha actualización non se completou
 e o servidor volveu á versión anterior, cando unha actualización automática instalou unha versión
@@ -172,6 +182,8 @@ Ningún punto de venda pode vender ata que o servidor volva arrancar. Despois, o
 Se a fila indica que o disco se abriu coa chave mestra, apaga o servidor e volve acendelo. Cando arranque sen pedir a chave mestra, escolle outra vez **Prepara a actualización**.
 
 Os responsables e os administradores poden preparar e instalar a actualización, e a campá avísaos cando hai unha.
+
+Se hai un servidor de reserva, este actualiza o seu propio sistema por si só entre as 03:00 e as 05:00, hora local, aínda que as actualizacións automáticas estean desactivadas. Só o fai mentres os dous servidores están acendidos. Só se reinicia o de reserva. As impresoras conectadas a el agardan ata que volve arrancar. Se o seu novo sistema non arranca ben, o de reserva volve ao que tiña antes e só o tenta de novo cando se instalou nel unha versión nova de Waitron. A campá avisa cando ao sistema do servidor de reserva lle faltan correccións de seguridade.
 
 ## Comproba a rede {#network}
 
@@ -457,6 +469,10 @@ O servidor envía un correo a quen ten **Xestiona as copias de seguridade, as ac
 - Quedan uns 2 GB libres ou menos despois de eliminar as copias antigas que pode eliminar.
 - O disco está cheo e non se pode gardar nada.
 - O reloxo marca unha data anterior ao 28 de outubro de 2024 e non se pode rexistrar ningunha venda.
+- Ao arrancar, o servidor principal leva dez minutos agardando unha resposta do servidor de reserva e
+  non fai vendas ([por que agarda](servers.md#waiting)). Precisas un servidor de correo propio para recibir
+  este aviso. Volve tentalo cada minuto ata que o correo sae ou remata a espera. Se se reinicia mentres
+  agarda, podes recibilo outra vez.
 - O servidor axustou o reloxo ou tentouno e non puido confirmar o cambio.
 - Eliminou copias antigas para facer sitio.
 - Non se fixo unha copia por falta de espazo.
@@ -479,14 +495,16 @@ Waitron non pode saber se saíu e non volve envialo.
 Se o problema se resolve antes, por exemplo ao corrixir o reloxo, o servidor deixa de tentalo e non
 envía nada. Para as copias eliminadas segue tentándoo mentres o aviso estea aberto na campá, ata un día.
 Co disco cheo non se pode gardar o propio correo de disco cheo. O servidor envíao decontado e volve
-tentalo cada minuto mentres siga cheo. Os demais correos agardan ata que haxa espazo. Se só se libera
+tentalo cada minuto mentres siga cheo. Os demais correos, agás o da espera polo
+servidor de reserva, agardan ata que haxa espazo. Se só se libera
 parte do espazo e segue quedando pouco, quen non recibiu o correo de disco cheo recibe o de pouco
 espazo. Se reinicias mentres persiste o problema co disco ou co reloxo, ou mentres segue sen
 haber espazo para unha copia, podes recibir o mesmo correo outra vez.
 
 Un servidor conectado a Cloud e sen servidor de correo propio pode enviar avisos de
 pouco espazo, copias de seguridade, actualizacións desfeitas e correccións do reloxo. Para recibir
-avisos de facturas que poden faltar na Axencia Tributaria, de disco cheo ou dun reloxo que impide vender,
+avisos de facturas que poden faltar na Axencia Tributaria, de disco cheo, dun reloxo que impide vender
+ou dun servidor principal que agarda polo de reserva,
 engade o teu servidor de correo en **Sistema → Correo electrónico**.
 
 Cada axuste do reloxo xera o seu propio correo, mesmo se hai outro axuste antes dun minuto, o que marca

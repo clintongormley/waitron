@@ -48,6 +48,12 @@ export interface SpareFollowFacts {
   phase: "upload" | "apply";
   clock: { boxAt: string; peerAt: string } | null;
 }
+/** What a spare answered to a question asked for an upgrade. */
+export interface SpareUpgradeAnswer {
+  upgrade: PeerUpgrade | null;
+  /** It follows the copy this box is sending now. */
+  following: boolean;
+}
 export function readableFollow(value: unknown): value is FollowProgress & { clockAt?: string } {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
   const v = value as Record<string, unknown>;
@@ -327,6 +333,17 @@ export function startSpareFollow(deps: SpareFollowDeps) {
   return {
     /** What the spare last said of its own upgrade; `null` when that is not known. */
     upgrade: async (): Promise<PeerUpgrade | null> => (await reading()).upgrade ?? null,
+    /** Asks the spare now; `null` when the question failed. */
+    async askUpgrade(): Promise<SpareUpgradeAnswer | null> {
+      try {
+        await turns(pass);
+      } catch {
+        return null;
+      }
+      if (stopped) return null;
+      const { upgrade, cached } = await reading();
+      return { upgrade: upgrade ?? null, following: cached?.progress.state === "following" };
+    },
     readDiskKeyId: () => readFollowed(diskKeyIdInCopy),
     readCloudVenueId: () => readFollowed(cloudVenueIdInCopy),
     async facts(): Promise<SpareFollowFacts | null> {
