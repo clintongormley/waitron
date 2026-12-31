@@ -137,4 +137,19 @@ it("fits Tip and both links in one row on a sideways phone in Basque", async () 
   const boxes = buttons.map((button) => button.getBoundingClientRect());
   const top = Math.min(...boxes.map((box) => box.top));
   expect(Math.max(...boxes.map((box) => box.bottom)) - top).toBe(52);
+  const links = [...root.querySelectorAll(".pay-links wt-button")];
+  expect(links).toHaveLength(2);
+  const words = links.map((link) => {
+    const range = document.createRange();
+    range.selectNodeContents(link);
+    const text = range.getBoundingClientRect();
+    const button = link.getBoundingClientRect();
+    expect(text.width).toBeGreaterThan(0);
+    expect(text.left).toBeGreaterThanOrEqual(button.left);
+    expect(text.right).toBeLessThanOrEqual(button.right);
+    expect(text.top).toBeGreaterThanOrEqual(button.top);
+    expect(text.bottom).toBeLessThanOrEqual(button.bottom);
+    return text;
+  });
+  expect(words[0]!.right).toBeLessThan(words[1]!.left);
 });

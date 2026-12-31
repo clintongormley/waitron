@@ -1581,6 +1581,29 @@ describe("the days a used tip counts on", () => {
     ]);
   });
 
+  it("keeps the card day when Tip pays for another Counter dish sent after midnight", async () => {
+    at("2027-03-31T21:50:00.000Z");
+    const id = await counterOrder();
+    await card(id, "16.00", "20.00");
+    at("2027-03-31T22:20:00.000Z");
+    const { venue } = box;
+    const placed = ok(
+      await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}/placed`),
+    );
+    ok(
+      await post(`/api/working-orders/${id}/rounds`, {
+        revision: placed.json.revision,
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
+        submissionId: randomUUID(),
+        lines: [{ menuItemId: venue.offerFor(TORTE), quantity: "1" }],
+      }),
+    );
+    ok(await ask("till", id, "20.00", "20.00"));
+    expect(filedOf(venue, id)).toMatchObject([
+      { total: 3600, operationDate: "2027-03-31", issueDate: "2027-04-01" },
+    ]);
+  });
+
   it("dates two bills whose tips were used under one request id each by its own card", async () => {
     const submissionId = randomUUID();
     const used = async (day: string) => {
