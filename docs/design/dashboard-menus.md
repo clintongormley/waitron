@@ -147,13 +147,28 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   decision). States with no picture, for all three entries: "States that are not drawn" in
   `design.md` beside the folder, except "Needs a type" and "Choose a department", which are not built,
   because no old data is converted (the spec's note, 30 Dec 2026).
-- **Bookings (not built, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
+- **Bookings (the list is built; Tables, the booking's window, requests and pausing are not, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
   `17-diary-any-time-*` (by period), `11-diary-tables-1280` (Tables, wide screens only),
   `12-edit-booking-*`, `13-table-taken-*`, `14-decline-*`, `15-pause-*`, `16-paused-*`, with
   `92-es-diary-*`, `93-dark-diary-tables-1280` and `95-dark-diary-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
   Stage 1 has no requests, no ⋮ beside the title, no Booked by and no guest's email, language or
   allergies; stage 2 adds them. The windows for a booking's money keep their own entry, "No-show,
   Cancel, Refund… and Record a payment" ([dashboard-money.md](dashboard-money.md)). `00-today-*` shows the page as it was, for comparison.
+  - **The list (built):** one group for each period, with its bookings and guests beside the name
+    ("Dinner 3 bookings, 15 guests"); cancelled bookings are not counted, a no-show is. A period open
+    twice in a day has two groups. Bookings outside every period come last, under "Other times"
+    («Otras horas»). With bookings in several departments, the department leads the name
+    ("Bar · Lunch"). The columns start at the same place in every group.
+  - **A row of the list (built):** on a phone the time stands before the name, in bold. An arrival
+    after midnight has its date before its time. The booking's note is grey, above its payments. For
+    a Booked booking, "No table" («Sin mesa») stands in amber where the tables stand; for a Booked or
+    Seated one, so does "Table 4 is booked twice" («Mesa 4 tiene dos reservas a la vez»). Both wrap
+    whole.
+  - **Its actions (built):** on a wide screen Seat, or Complete once seated, is the row's only button,
+    outlined, in the ⋮ column; on a phone it is first in ⋮. It reads "Seat…" when it asks for a table.
+    Seat shows only on the booking's own business day, also on Find a customer. The ⋮ has Record a
+    payment…, No-show, Edit…, each payment's Refund… and Email…, then Cancel booking last, in red
+    under a line.
   - **Department in the booking window (built):** when more than one department has tables, a required
     list, full width, directly above Table; no picture shows it. It starts empty on a new booking.
     Table offers only that department's tables, and changing the department sets Table back to No
@@ -162,8 +177,10 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   - **Seat's list of tables (built):** the list has only the tables of the booking's department. A
     table with a party says "In use" («Ocupada») in small grey text under its name. It is greyed and
     cannot be chosen, and the list starts on the first free table. With none of them free, no list
-    opens and the page says "There is no table to seat this booking." On a wide screen the Table box
-    is as wide as the Date box; on a phone it fills the window.
+    opens and the page says "There is no table to seat this booking." In the Bookings list on a
+    wide screen the Table box fills its cell, and a chosen name too long for it also stands in full
+    under it, in the table's ordinary text, wrapping if needed; on a phone, and on Find a customer,
+    the box fills Seat's window.
 - **Online booking tab (built):** `mockups/2026-12-29-online-booking/pictures/` `01-settings-*`,
   `01-settings-season-*`, `02-settings-open-*`, `02-dates-daily-1280`, `02-dates-weekly-1280` and the
   Spanish `90-*`. The tab shows only in a department with tables, and only when online booking is

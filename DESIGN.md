@@ -1312,7 +1312,7 @@ forms before release.
   names nothing: "Advance payment" / «Pago a cuenta», the same Spanish words being its filing
   description, and its receipt's header names no table or order, on paper and on its A4 copy; a
   booking payment keeps its date and guests. Everywhere else a single table is its long name exactly
-  as the venue saved it, with no word for table added in any language: the Bookings row ("13:30 · 4
+  as the venue saved it, with no word for table added in any language: the Bookings row ("4
   guests · Table 2"), the Bookings form ("Patio isn't on Dinner's floor plan."), the zone,
   department and payment refusals ("Table 12 is in use: Anna."), the floor plan editor's booking
   warnings and its Made of column, the till's late-change lines ("Your change to Burger on Table 2
