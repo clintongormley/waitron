@@ -4,6 +4,8 @@ import { t } from "@waitron/dashboard-kit";
 import "./t.js";
 
 it.each([
+  ["suggestions.left_one", "eu-ES", "Iradokizun bat geratzen da."],
+  ["suggestions.left", "eu-ES", "{count} iradokizun geratzen dira."],
   ["content_languages.remove_versions", "en", "Can't be removed with {languages} in use."],
   ["content_languages.remove_versions", "es", "No se puede eliminar con {languages} en uso."],
   ["content_languages.remove_versions", "gl-ES", "Non se pode retirar con {languages} en uso."],

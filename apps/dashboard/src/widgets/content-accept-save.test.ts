@@ -117,3 +117,16 @@ it("does not submit an oversized item or silently divide its languages", async (
   expect(sent).toEqual([]);
   expect(result).toEqual({ accepted: 0, error: { code: "content.translation_batch_invalid" } });
 });
+
+it("saves an inclusion before a menu name can invalidate its inherited value in a later part", async () => {
+  const edits = names(101);
+  edits[0]!.kind = "menu";
+  edits[100]!.kind = "included_menu";
+  const sent: TranslationCellEdit[][] = [];
+  await saveAcceptedNames(
+    edits,
+    async ({ edits }) => sent.push(edits),
+    async () => ({ cells: [] }),
+  );
+  expect(sent[0]).toContainEqual(edits[100]);
+});

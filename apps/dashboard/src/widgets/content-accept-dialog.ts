@@ -71,7 +71,7 @@ export class ContentAcceptDialog extends LitElement {
       ${
         counts.size
           ? html`<ul>
-              ${[...counts].map(([code, count]) => html`<li>${fill(count === 1 ? "suggestions.name_one" : "suggestions.names", { language: name(code), count: format(count) })}</li>`)}
+              ${[...counts].sort(([a], [b]) => name(a).localeCompare(name(b), locale)).map(([code, count]) => html`<li>${fill(count === 1 ? "suggestions.name_one" : "suggestions.names", { language: name(code), count: format(count) })}</li>`)}
             </ul>`
           : nothing
       }
@@ -110,7 +110,7 @@ export class ContentAcceptDialog extends LitElement {
           >${t("action.cancel")}</wt-button
         >
         <wt-button
-          variant="primary"
+          variant=${selected.length ? "primary" : "secondary"}
           ?loading=${this.busy}
           ?disabled=${!selected.length}
           @click=${() => this.dispatchEvent(new CustomEvent("accept-names", { detail: selected }))}

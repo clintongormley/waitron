@@ -472,7 +472,7 @@ describe("Translate all on the Translations page", () => {
     const { el } = await mount({ getContentSuggestions: vi.fn(async () => current) }, live);
     const strip = () => bar(el).shadowRoot!.querySelector('wt-banner[tone="suggestion"]');
     await vi.waitFor(() => expect(strip()).not.toBeNull());
-    expect(strip()!.textContent).toContain("3 items to review");
+    expect(strip()!.querySelector("[slot=message]")?.textContent?.trim()).toBe("3 items to review");
     expect(strip()!.querySelector("strong")?.textContent).toBe("3 items");
     const accept = strip()!.querySelector<HTMLElement>("[data-test=accept-all]")!;
     expect(strip()!.querySelector("[data-test=review-suggestions]")?.getAttribute("variant")).toBe(
@@ -597,6 +597,7 @@ it("reports confirmed names and the outstanding selection when the second save i
   await userEvent.click(dialog()!.shadowRoot!.querySelector("wt-button:not([slot])")!);
   await vi.waitFor(() => expect(bar(el).shadowRoot!.textContent).toContain("2 suggestions left."));
   expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe("100 suggestions accepted.");
+  expect(bar(el).error).toBe("These names or their language settings changed. 2 suggestions left.");
 });
 
 it.each([SENDING, run()])("says staff can leave the page while $state", async (active) => {
@@ -623,6 +624,9 @@ it("keeps keyboard focus on each working action and returns it to Accept all", a
   await userEvent.click(opener());
   expect.soft(opener().hasAttribute("loading")).toBe(true);
   expect.soft(strip.activeElement).toBe(opener());
+  expect
+    .soft(strip.querySelector("[data-test=review-suggestions]")?.getAttribute("variant"))
+    .toBe("secondary");
   more.resolve(read({ suggestions: [offered("bread")] }));
   const dialog = () => el.shadowRoot!.querySelector("dashboard-content-accept-dialog");
   await vi.waitFor(() => expect(dialog()).not.toBeNull());
@@ -686,20 +690,26 @@ it.each(["connection.failed", "cloud.unavailable"])(
   },
 );
 
-it("distinguishes a batch with a lost reply from names never sent", async () => {
-  setLocale("en-GB");
-  const { el } = await mount({
-    getContentSuggestions: async () =>
-      read({
-        run: run({ state: "done", waiting: 102 }),
-        suggestions: Array.from({ length: 102 }, (_, i) => offered(String(i))),
-      }),
-    saveContentTranslations: vi.fn().mockRejectedValue({ code: "connection.timed_out" }),
-    getContentTranslationCells: vi.fn().mockRejectedValue({ code: "connection.failed" }),
-  });
-  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(102));
-  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
-  const dialog = el.shadowRoot!.querySelector("dashboard-content-accept-dialog")!;
-  await userEvent.click(dialog.shadowRoot!.querySelector("wt-button:not([slot])")!);
-  await vi.waitFor(() => expect(bar(el).error).toBe("Unconfirmed suggestions: 100. Not sent: 2."));
-});
+it.each([
+  [102, "The save could not be confirmed. Names: 100. Not sent: 2."],
+  [13, "The save could not be confirmed. Names: 13."],
+] as const)(
+  "distinguishes a lost reply from names never sent for %i names",
+  async (count, message) => {
+    setLocale("en-GB");
+    const { el } = await mount({
+      getContentSuggestions: async () =>
+        read({
+          run: run({ state: "done", waiting: count }),
+          suggestions: Array.from({ length: count }, (_, i) => offered(String(i))),
+        }),
+      saveContentTranslations: vi.fn().mockRejectedValue({ code: "connection.timed_out" }),
+      getContentTranslationCells: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(count));
+    await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+    const dialog = el.shadowRoot!.querySelector("dashboard-content-accept-dialog")!;
+    await userEvent.click(dialog.shadowRoot!.querySelector("wt-button:not([slot])")!);
+    await vi.waitFor(() => expect(bar(el).error).toBe(message));
+  },
+);

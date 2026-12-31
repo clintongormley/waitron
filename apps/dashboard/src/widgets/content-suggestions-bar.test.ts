@@ -83,14 +83,14 @@ const STATES: {
   {
     name: "running",
     props: { run: RUNNING },
-    en: () => "Translating… 180 of 358",
-    es: () => "Traduciendo… 180 de 358",
+    en: () => "Translating… 180 of 358.",
+    es: () => "Traduciendo… 180 de 358.",
   },
   {
     name: "running after a press that found nothing",
     props: { run: RUNNING, nothing: true },
-    en: () => "Translating… 180 of 358",
-    es: () => "Traduciendo… 180 de 358",
+    en: () => "Translating… 180 of 358.",
+    es: () => "Traduciendo… 180 de 358.",
   },
   {
     name: "one suggestion waiting",

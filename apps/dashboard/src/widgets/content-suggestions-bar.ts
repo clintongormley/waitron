@@ -49,6 +49,9 @@ export class ContentSuggestionsBar extends LitElement {
         grid-column: 1 / -1;
         grid-row: 3;
       }
+      :host([page]) .fixes {
+        justify-self: start;
+      }
       :host([page]) .start {
         grid-column: 2;
         grid-row: 1;
@@ -117,7 +120,9 @@ export class ContentSuggestionsBar extends LitElement {
     const items = fill(one ? "suggestions.waiting_one_items" : "suggestions.waiting_items", {
       count: formatCount(run.waiting),
     });
-    return html`<p>${before}${this.page ? html`<strong>${items}</strong>` : items}${after}</p>`;
+    return html`<p>
+      ${before}${this.page ? html`<strong>${items}</strong>` : items}${this.page ? after?.replace(/\.$/, "") : after}
+    </p>`;
   }
 
   #refusal(run: SuggestionRunView, code: string) {
@@ -187,8 +192,9 @@ export class ContentSuggestionsBar extends LitElement {
       ${
         this.waitingFixes > 0
           ? html`<wt-button
+              class="fixes"
               data-test="review-fixes"
-              variant=${this.reviewDisabled ? "secondary" : "primary"}
+              variant=${this.page || this.reviewDisabled ? "secondary" : "primary"}
               ?disabled=${this.reviewDisabled}
               @click=${(event: MouseEvent) => {
                 event.stopPropagation();
@@ -230,7 +236,7 @@ export class ContentSuggestionsBar extends LitElement {
               <wt-button
                 slot="secondary"
                 data-test="review-suggestions"
-                variant="primary"
+                variant=${this.reviewDisabled ? "secondary" : "primary"}
                 ?disabled=${this.reviewDisabled}
                 @click=${() => this.dispatchEvent(new CustomEvent("review-suggestions", { bubbles: true, composed: true }))}
                 >${t("suggestions.review_suggestions")}</wt-button

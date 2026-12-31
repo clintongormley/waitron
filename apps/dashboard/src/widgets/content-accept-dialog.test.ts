@@ -49,8 +49,8 @@ it("offers blank names by language without switches when no saved names would ch
   expect(modal.size).toBe("compact");
   expect(modal.heading).toBe("Accept suggestions?");
   expect([...root.querySelectorAll("li")].map((row) => row.textContent?.trim())).toEqual([
-    "French: 2 names",
     "Catalan: 1 name",
+    "French: 2 names",
   ]);
   expect(root.querySelector("wt-switch")).toBeNull();
   await userEvent.click(accept);
@@ -80,8 +80,10 @@ it.each([
 it("requires a choice for corrections alone and drops it on Cancel", async () => {
   const { root, accept, sent, modal } = await show({ blanks: [], replacements: [] });
   expect(accept.disabled).toBe(true);
+  expect(accept.variant).toBe("secondary");
   await userEvent.click(root.querySelector("wt-switch")!);
   expect(accept.disabled).toBe(false);
+  expect(accept.variant).toBe("primary");
   const closed = new Promise((resolve) =>
     modal.addEventListener("wt-close", resolve, { once: true }),
   );

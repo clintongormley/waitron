@@ -332,10 +332,12 @@ export class ContentLanguagesScreen extends LitElement {
     if ("error" in result) {
       const left = edits.length - result.accepted;
       this.suggestionActionError = result.uncertain
-        ? fill("suggestions.unconfirmed", {
-            count: format(result.unconfirmed),
-            unsent: format(left - result.unconfirmed),
-          })
+        ? t("translations.uncertain") +
+          " " +
+          fill("suggestions.unconfirmed", { count: format(result.unconfirmed) }) +
+          (left > result.unconfirmed
+            ? " " + fill("suggestions.unsent", { count: format(left - result.unconfirmed) })
+            : "")
         : codeMessage(codeOf(result.error)) +
           " " +
           fill(left === 1 ? "suggestions.left_one" : "suggestions.left", { count: format(left) });

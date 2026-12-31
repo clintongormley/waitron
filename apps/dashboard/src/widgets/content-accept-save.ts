@@ -8,7 +8,11 @@ import {
 function* parts(edits: TranslationCellEdit[]) {
   // A main-name change can invalidate the saved baseline for its other languages.
   const items = new Map<string, TranslationCellEdit[]>();
-  for (const edit of edits) {
+  // An inclusion's baseline includes its menu's name, which a previous part could change.
+  for (const edit of [
+    ...edits.filter((e) => e.kind === "included_menu"),
+    ...edits.filter((e) => e.kind !== "included_menu"),
+  ]) {
     const key = JSON.stringify([edit.kind, edit.id]);
     const item = items.get(key);
     if (item) item.push(edit);

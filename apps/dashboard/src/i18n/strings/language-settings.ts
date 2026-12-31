@@ -187,7 +187,7 @@ export const catalanLanguageSettings = {
   "suggestions.off": "«Tradueix-ho tot» està desactivat per a aquest local a Waitron Cloud.",
   "suggestions.leave": "Pots sortir d’aquesta pàgina.",
   "suggestions.sending": "S’estan enviant els noms a Waitron Cloud…",
-  "suggestions.progress": "S’està traduint… {progress} de {total}",
+  "suggestions.progress": "S’està traduint… {progress} de {total}.",
   "suggestions.waiting": "Hi ha {items} pendents de revisar.",
   "suggestions.waiting_items": "{count} elements",
   "suggestions.accept_question": "Vols acceptar els suggeriments?",
@@ -195,7 +195,8 @@ export const catalanLanguageSettings = {
   "suggestions.accepted": "S’han acceptat {count} suggeriments.",
   "suggestions.left_one": "Queda 1 suggeriment.",
   "suggestions.left": "Queden {count} suggeriments.",
-  "suggestions.unconfirmed": "Suggeriments sense confirmar: {count}. Sense enviar: {unsent}.",
+  "suggestions.unconfirmed": "Noms: {count}.",
+  "suggestions.unsent": "Sense enviar: {count}.",
   "suggestions.accept": "Accepta",
   "suggestions.name_one": "{language}: 1 nom",
   "suggestions.names": "{language}: {count} noms",
@@ -212,6 +213,9 @@ export const catalanLanguageSettings = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianLanguageSettings = {
+  "suggestions.leave": "Pots eixir d’esta pàgina.",
+  "suggestions.replace": "Substituïx les traduccions que ja tens ({count})",
+  "suggestions.correct": "Corregix els noms en {language} ({count})",
   "venue_languages.receipt": "Els tiquets s’imprimixen en",
   "venue_languages.receipt_default": "s’imprimixen en {language} per defecte.",
   "venue_languages.use_receipt_language": "Usa {language}",
