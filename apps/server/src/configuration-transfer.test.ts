@@ -483,7 +483,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 82,
+  version: 83,
   contentLanguages: null,
   holidayArea: null,
   bankAccount: null,
@@ -666,7 +666,7 @@ describe("configuration transfer database path", () => {
     });
   });
 
-  it.each([79, 80, 81])(
+  it.each([79, 80, 81, 82])(
     "refuses a format %i file carrying the retired agreement table as outdated",
     (version) => {
       const older = {
@@ -6573,7 +6573,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(82);
+  expect(exported.version).toBe(83);
   for (const row of [...exported.tables.departments!, ...exported.tables.floor_zones!])
     expect(row).not.toHaveProperty("order_device_ids");
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
