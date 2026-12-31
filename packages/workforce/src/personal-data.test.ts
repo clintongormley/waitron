@@ -181,7 +181,13 @@ async function seedRota(db: Database, people: Awaited<ReturnType<typeof seedAll>
   });
   await db
     .update(shifts)
-    .set({ announcedAt: "2026-06-18T10:00:00.000Z" })
+    .set({
+      setupMinutes: 30,
+      setupNote: "Set tables",
+      cleanupMinutes: 45,
+      cleanupNote: "Fold chairs",
+      announcedAt: "2026-06-18T10:00:00.000Z",
+    })
     .where(eq(shifts.id, summer));
   const draft = await insertDraftShift(db, {
     personId: marta,
@@ -298,6 +304,10 @@ const MARTA_ROTA = {
     {
       startsAt: "2026-01-01T22:30:00-02:00",
       endsAt: "2026-01-02T06:30:00-02:00",
+      setupMinutes: 0,
+      setupNote: null,
+      cleanupMinutes: 0,
+      cleanupNote: null,
       rota: "draft",
       announcedAt: null,
       createdAt: "2026-01-01T08:40:00.000Z",
@@ -305,6 +315,10 @@ const MARTA_ROTA = {
     {
       startsAt: "2026-02-14T04:41:00+01:00",
       endsAt: "2026-02-14T12:41:00+01:00",
+      setupMinutes: 0,
+      setupNote: null,
+      cleanupMinutes: 0,
+      cleanupNote: null,
       rota: "draft",
       announcedAt: null,
       createdAt: "2025-12-15T08:20:00.000Z",
@@ -312,6 +326,10 @@ const MARTA_ROTA = {
     {
       startsAt: "2026-07-10T18:00:00+02:00",
       endsAt: "2026-07-11T00:00:00+02:00",
+      setupMinutes: 30,
+      setupNote: "Set tables",
+      cleanupMinutes: 45,
+      cleanupNote: "Fold chairs",
       rota: "published",
       announcedAt: "2026-06-18T10:00:00.000Z",
       createdAt: "2025-12-01T08:10:00.000Z",

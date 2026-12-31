@@ -194,7 +194,7 @@ describe("season staffing", () => {
     ]);
   });
 
-  it("stores times as HH:MM:00", async () => {
+  it("stores times as HH:MM:00 and leaves unspecified lengths inherited", async () => {
     const v = await venue();
     await inTx((tx) =>
       saveSeasonStaffing(tx, v.seasonId, [
@@ -203,12 +203,19 @@ describe("season staffing", () => {
     );
     const rows = await inTx((tx) =>
       tx
-        .select({ startsAt: staffingBlocks.startsAt, endsAt: staffingBlocks.endsAt })
+        .select({
+          startsAt: staffingBlocks.startsAt,
+          endsAt: staffingBlocks.endsAt,
+          setupMinutes: staffingBlocks.setupMinutes,
+          cleanupMinutes: staffingBlocks.cleanupMinutes,
+        })
         .from(staffingBlocks)
         .innerJoin(staffingDays, eq(staffingDays.id, staffingBlocks.dayId))
         .where(eq(staffingDays.departmentId, v.departmentId)),
     );
-    expect(rows).toEqual([{ startsAt: "12:00:00", endsAt: "16:45:00" }]);
+    expect(rows).toEqual([
+      { startsAt: "12:00:00", endsAt: "16:45:00", setupMinutes: null, cleanupMinutes: null },
+    ]);
   });
 
   it("replaces a weekday's blocks and deletes its row when saved empty", async () => {
