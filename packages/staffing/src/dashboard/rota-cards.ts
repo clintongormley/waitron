@@ -9,7 +9,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { areaKey, type Slot, type SlotStatus } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import { minuteTime, shiftTime } from "./rota-format.js";
-import { breachText, shiftBreaches } from "./rota-warnings.js";
+import { breachText, breachTone, rulesFirst, shiftBreaches } from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
 
 /** The element a card is drawn in and sends its events from. */
@@ -90,7 +90,12 @@ function cardWarning(breach: RosterBreach) {
     .map((part, i) => (i % 2 ? html`<span style="white-space: nowrap">${part}</span>` : part));
 }
 export function warnings(breaches: RosterBreach[]) {
-  return breaches.map((b) => html`<small class="danger">${cardWarning(b)}</small>`);
+  return rulesFirst(breaches).map(
+    (b) =>
+      html`<small class=${breachTone(b)}
+        >${b.kind === "limit" ? keepTimesTogether(breachText(b)) : cardWarning(b)}</small
+      >`,
+  );
 }
 /** A person's warnings about one business day. */
 export function dailyBreaches(breaches: RosterBreach[], personId: string, businessDay: string) {

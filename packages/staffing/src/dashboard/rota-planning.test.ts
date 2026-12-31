@@ -26,7 +26,11 @@ const rest = {
   requiredMinutes: 720,
   source: barProfile,
 };
-async function mount(rules = workRules(), week = rotaWeek(), around: typeof week.shifts = []) {
+async function mount(
+  { clock, ...rules } = workRules(),
+  week = rotaWeek(),
+  around: typeof week.shifts = [],
+) {
   const live = new LiveData();
   let breaches: RosterBreach[] = rules.contracts.length ? [rest] : [];
   let published = false;
@@ -41,7 +45,7 @@ async function mount(rules = workRules(), week = rotaWeek(), around: typeof week
           changedSincePublished: false,
         },
       };
-    if (path.includes("/roster/breaches?")) return { breaches, rules, around };
+    if (path.includes("/roster/breaches?")) return { breaches, rules, clock, around };
     if (path.endsWith("/change-week")) {
       changed = true;
       return { versionId: "draft", openSwaps: [{ swapId: "swap", fromShiftId: "filled" }] };
@@ -448,4 +452,65 @@ it("reads the warnings once per live rota change", async () => {
   await el.updateComplete;
   await Promise.resolve();
   expect(request.mock.calls.filter(([path]) => path.includes("/roster/breaches?"))).toHaveLength(1);
+});
+
+it("keeps the same Friday limit preview when the rota redraws without new rules", async () => {
+  const data = workRules(null, {});
+  data.limits = [
+    {
+      personId: "marc",
+      id: "day",
+      kind: "cannot",
+      weekdays: [5],
+      startsAt: null,
+      endsAt: null,
+      fromDate: null,
+      untilDate: null,
+    },
+  ];
+  const { el } = await mount(data);
+  click(el.shadowRoot!.querySelector("rota-by-role")!.shadowRoot!, "[data-slot=empty]");
+  await el.updateComplete;
+  const picker = el.shadowRoot!.querySelector<LitElement & { rules: WorkRulesData }>(
+    "slot-picker",
+  )!;
+  await picker.updateComplete;
+  const preview = () => picker.shadowRoot!.querySelector("[data-person=marc]")!.textContent;
+  expect(preview()).toContain("Cannot work on Fridays.");
+  const before = picker.rules;
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(picker.rules).toBe(before);
+  expect(preview()).toContain("Cannot work on Fridays.");
+});
+
+it("counts identical limits once per person without contracts", async () => {
+  const { el, setBreaches, live } = await mount(workRules(null, {}));
+  const breach = (personId: string, shiftId: string): RosterBreach => ({
+    kind: "limit",
+    source: { kind: "limit" },
+    personId,
+    shiftId,
+    businessDay: "2026-12-01",
+    preference: false,
+    limits: [
+      {
+        personId,
+        id: personId,
+        kind: "cannot",
+        weekdays: [2],
+        startsAt: null,
+        endsAt: null,
+        fromDate: null,
+        untilDate: null,
+      },
+    ],
+  });
+  setBreaches([breach("ana", "filled"), breach("ana", "second"), breach("joan", "part")]);
+  live.invalidate([{ type: "person_limits" }]);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-test=labour-count]")?.textContent).toContain(
+      "2 warnings",
+    ),
+  );
 });

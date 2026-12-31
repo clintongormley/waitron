@@ -39,7 +39,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import type { Logger } from "./logger.js";
 import { enqueuePartyNameChange } from "./kitchen-ticket-corrections.js";
 import { floorDeletionFor } from "./floor-delete.js";
-import { bookingTableOffLayout } from "./booking-floor-layout.js";
+import { bookingFloorFor } from "./booking-floor-layout.js";
 import { floorPlanSetsFor } from "./floor-plan-sets.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readOrderDinings, type DiningChoice } from "./order-dining.js";
@@ -253,7 +253,7 @@ export function moduleCoreServices(
       await refuseTakenOff(tx, [req.tableId]);
       return seated;
     },
-    bookingTableOffLayout,
+    ...bookingFloorFor(removals, now),
     floorDeletion: floorDeletionFor(removals),
     floorPlanSets: floorPlanSetsFor(),
   };

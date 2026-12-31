@@ -93,7 +93,9 @@ export class BookingActions {
   @redrawsHost private editingBooking: Booking | null = null;
   @redrawsHost seatingId: string | null = null;
   @redrawsHost private seatTableId = "";
-  noTablesOffered = false;
+  /** The department that had no free table when a booking of it was last asked about, else null. It
+   * outlives the booking, which can leave the list while the message is up. */
+  noTableIn: string | null | undefined = null;
   @redrawsHost errorKey: string | null = null;
   @redrawsHost private closeNotice: NotSent | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
@@ -133,7 +135,7 @@ export class BookingActions {
 
   /** Takes away what `refusal` says. */
   clearRefusal(): void {
-    this.noTablesOffered = false;
+    this.noTableIn = null;
     this.errorKey = null;
     this.closeNotice = null;
   }
@@ -156,7 +158,9 @@ export class BookingActions {
         code === "booking.table_off_layout" && typeof params?.layoutName === "string"
           ? { layoutName: params.layoutName }
           : code;
-    } else this.formRefusal = code;
+    } else
+      this.formRefusal =
+        code === "booking.invalid" && params?.field === "bookingTime" ? "bookingTime" : code;
   }
 
   #rereadIfBookingChanged(error: unknown): void {
@@ -226,33 +230,53 @@ export class BookingActions {
     }
   }
 
-  /** With no table assigned and none to offer, seating could only fail with
-   * `booking.table_required`, so that is shown at once rather than after a round trip. */
+  /** With no table assigned and none free in the booking's department, seating could only fail, so
+   * `booking.table_required` is shown at once rather than after a round trip. */
   seat(b: Booking): void {
     this.#startAction();
     if (b.tableId !== null) {
       void this.#seat(b.id);
       return;
     }
-    if (this.tables.length === 0) {
+    const first = this.#firstFree(b.departmentId);
+    if (first === undefined) {
       this.seatingId = null;
-      this.noTablesOffered = true;
+      this.noTableIn = b.departmentId;
       this.errorKey = "booking.table_required";
       return;
     }
     this.seatingId = b.id;
-    this.seatTableId = this.tables[0]!.id;
+    this.seatTableId = first.id;
   }
 
-  /** For the page to call when it has read its tables: an open picker never confirms a table no
-   * longer offered. */
-  keepSeatTableOffered(): void {
-    if (this.seatingId === null) return;
-    if (this.tables.some((table) => table.id === this.seatTableId)) return;
-    const [first] = this.tables;
-    if (first === undefined) {
+  #seatTables(departmentId: string | undefined): DashboardTable[] {
+    return this.tables.filter((table) => table.department?.id === departmentId);
+  }
+
+  #firstFree(departmentId: string | undefined): DashboardTable | undefined {
+    return this.#seatTables(departmentId).find((table) => !table.inUse);
+  }
+
+  /** For the page to call when it has read its tables: "no table" goes once the booking's own
+   * department has one free, and an open picker never confirms a table no longer offered. A chosen
+   * table where a party has since sat down stays, for the box to refuse. */
+  tablesRead(): void {
+    if (this.noTableIn !== null && this.#firstFree(this.noTableIn)) {
+      this.noTableIn = null;
+      // Another action's refusal may have replaced it.
+      if (this.errorKey === "booking.table_required") this.errorKey = null;
+    }
+    const seating = this.page.bookings().find(({ id }) => id === this.seatingId);
+    if (seating === undefined) {
       this.seatingId = null;
-      this.noTablesOffered = true;
+      return;
+    }
+    const { departmentId } = seating;
+    if (this.#seatTables(departmentId).some((table) => table.id === this.seatTableId)) return;
+    const first = this.#firstFree(departmentId);
+    if (first === undefined) {
+      this.noTableIn = departmentId;
+      this.seatingId = null;
       this.errorKey = "booking.table_required";
     } else this.seatTableId = first.id;
   }
@@ -272,6 +296,8 @@ export class BookingActions {
       this.seatingId = null;
       await this.page.changed();
     } catch (error) {
+      // The box's own refusal can carry the same code, and a freed table does not answer it.
+      this.noTableIn = null;
       this.errorKey = codeOf(error);
       this.#rereadIfBookingChanged(error);
     } finally {
@@ -403,7 +429,7 @@ export class BookingActions {
                 icon="menu-clock-in"
                 data-test=${`seat-${b.id}`}
                 @click=${() => this.seat(b)}
-                >${t("booking.seat")}${b.tableId === null && this.tables.length > 0 ? "…" : ""}</wt-button
+                >${t("booking.seat")}${b.tableId === null && this.#firstFree(b.departmentId) ? "…" : ""}</wt-button
               >
               <wt-button icon="menu-cash" @click=${() => this.openPayment(b)}
                 >${t("payment.record")}…</wt-button
@@ -413,7 +439,7 @@ export class BookingActions {
               >
               ${itemEditLink({
                 test: `phone-edit-${b.id}`,
-                href: bookingHref(b.bookingDate, b.id),
+                href: bookingHref(b.businessDay ?? b.bookingDate, b.id),
                 disabled: false,
                 content: `${t("action.edit")}…`,
                 open: (link) => {
@@ -444,7 +470,7 @@ export class BookingActions {
     </wt-row-actions>`;
   }
 
-  seatPicker(id: string): TemplateResult {
+  seatPicker({ id, departmentId }: Booking): TemplateResult {
     return html`<wt-combobox
       name="seat-table"
       data-test=${`seat-table-${id}`}
@@ -452,7 +478,11 @@ export class BookingActions {
       search="auto"
       searchPlaceholder=${t("booking.combobox_search")}
       noResultsLabel=${t("booking.combobox_no_results")}
-      .options=${this.tables.map((table) => ({ value: table.id, label: table.label }))}
+      .options=${this.#seatTables(departmentId).map((table) => ({
+        value: table.id,
+        label: table.label,
+        ...(table.inUse && { description: t("booking.table_in_use"), disabled: true }),
+      }))}
       .value=${this.seatTableId}
       @wt-change=${(e: CustomEvent<{ value: string }>) => {
         e.stopPropagation();
@@ -483,7 +513,7 @@ export class BookingActions {
         this.errorKey = null;
       }}
     >
-      ${this.seatPicker(booking.id)}
+      ${this.seatPicker(booking)}
       <wt-form-actions slot="footer" .error=${this.errorKey ? codeMessage(this.errorKey) : ""}>
         <wt-button
           slot="cancel"
@@ -518,11 +548,12 @@ export class BookingActions {
         .booking=${this.editingBooking}
         .tables=${this.tables}
         .dayBookings=${this.page.day() ? this.page.bookings() : undefined}
-        .listBookings=${(date: string) => this.api.listBookings(date)}
+        .listBookings=${(date: string) => this.api.listBookings(date, true)}
         .defaultDate=${this.page.day()}
         .busy=${this.busy}
         .tableRefusal=${this.tableRefusal}
-        .error=${this.formRefusal === null ? "" : codeMessage(this.formRefusal)}
+        .skippedTime=${this.formRefusal === "bookingTime"}
+        .error=${this.formRefusal === null || this.formRefusal === "bookingTime" ? "" : codeMessage(this.formRefusal)}
         @create-booking=${(e: CustomEvent<BookingInput>) => void this.#onCreate(e)}
         @update-booking=${(e: CustomEvent<UpdateBookingDetail>) => void this.#onUpdate(e)}
         @wt-close=${() => this.#closeForm()}

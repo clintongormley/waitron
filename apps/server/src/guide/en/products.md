@@ -67,7 +67,7 @@ day, choose **Change from…**; the change shows below the rate until it starts.
 publish the menu.
 
 If a rate was wrong, choose **Change from…** (or **Change takeaway VAT** in the list), the right
-rate and the earlier day it should have started from. Sales from today take the right rate; tickets
+rate and the earlier day it should have started from. Sales from today take the right rate; receipts
 already issued stay as they are and nothing is sent to AEAT. A recorded correction cannot be changed
 afterwards, so check the rate and the day before you save. If you can export reports, choose **Download the
 report** after saving and give it to your accountant; it is also in the corrections workbook on the

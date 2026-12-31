@@ -432,6 +432,7 @@ export interface DashboardBookingPayment {
 
 /** A booking as the server's search for a customer answers it. */
 export interface DashboardCustomerBooking {
+  businessDay?: string;
   id: string;
   /** The venue's own calendar day and wall-clock time. */
   bookingDate: string;

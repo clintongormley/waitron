@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -410,8 +411,7 @@ it.each([
         });
       if (code === "table.booked")
         await tx.insert(bookings).values({
-          bookingDate: "2026-01-01",
-          bookingTime: "20:00:00",
+          ...(await bookingSlot(tx, "2026-01-01", "20:00:00")),
           contactName: "Guest",
           partySize: 2,
           tableId: table!.id,

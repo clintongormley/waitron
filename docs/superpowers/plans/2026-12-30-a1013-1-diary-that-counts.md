@@ -53,6 +53,8 @@ Pictures in `~/waitron-campaign-shared/mockups/2026-12-29-online-booking/picture
 
 ## Order, and what waits for whom
 
+31 December 2026, watcher at 06:15 and 06:25 — Land 5a on main first, without lane J’s pending booking payments. Lane J then takes 5a into its branch.
+
 | | Pull request | Needs | Product | Tests |
 | --- | --- | --- | ---: | ---: |
 | 1 | Table types, stored and served | – | 330–600 | 350–700 |
@@ -293,7 +295,7 @@ The cost of an arrangement is added over all bookings and compared in this order
 **How it searches.** These choices are fixed here so that the answer never depends on the machine's speed:
 
 1. A booking's present tables are one of its places, also when they no longer fit it because a type changed. For `wanted` they count only if they seat the party. Tables gone from that day's plan never count, nor, when Waitron chose them, tables in a zone closed at the arrival.
-2. Joins are made one at a time, best first. Every combination looked at is a step, also one that seats too few. `steps` covers the whole question, so it limits rule 5 as well. A zone whose Moveable tables together cannot seat the party makes none.
+2. Joins are made one at a time, best first. A combination costs no step when the best tables still to come cannot bring enough seats (changed 2026-12-31). Every other combination looked at is a step, also one that seats too few or has a table to spare. `steps` covers the whole question, so it limits rule 5 as well. A zone whose Moveable tables together cannot seat the party makes none.
 3. Bookings that may not move, that have no table, or whose tables clash with another booking's keep what they hold. A clash or a missing table never makes the answer `found: false` for another booking.
 4. Bookings that may move and whose tables are in use by another party (`busy`) are placed again first, earliest arrival first. If nothing is free they stay, and the clash is shown.
 5. Give `wanted` the best place that is free now. That is the first answer.
@@ -354,6 +356,9 @@ files:
 ```
 
 ## 5b · A booking can hold several tables
+
+31 December 2026, watcher 06:25 — Keep upcoming bookings visible when the venue changes its day start. In the 5a route check, moving 05:00 to 03:00 returned 200 and the floor stopped showing a 04:00 booking.
+
 
 A change of storage that staff do not see. Afterwards each booking still holds one table or none.
 

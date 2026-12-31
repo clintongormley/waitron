@@ -213,8 +213,9 @@ los recibos que entregaste y los ajustes que guardaste por última vez.
 También verás cuándo creaste una clave maestra.
 Si decidiste sobre las ausencias, los cambios de turno o las respuestas de asistencia de otras
 personas, o publicaste un cuadrante, busca las referencias y las fechas en `workforce-decisions.json`.
-Si registraste condiciones de contrato para otras personas, o cifras de perfiles de reglas, ese
-archivo también da sus referencias y fechas.
+Si registraste condiciones de contrato para otras personas, los días y las horas en que no pueden
+trabajar o que prefieren, o cifras de perfiles de reglas, ese archivo también da sus referencias y
+fechas.
 
 Consulta `menu-publications.json` para ver las ediciones de carta que publicaste o programaste
 y las cancelaciones que constan a tu nombre. Si Reservas está activado, `bookings-created.json`

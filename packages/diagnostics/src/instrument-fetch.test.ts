@@ -6,6 +6,7 @@ describe("maskPath", () => {
   it.each([
     ["/management-api/contracts", "/management-api/contracts"],
     ["/management-api/contracts/private", "/management-api/contracts/:id"],
+    ["/management-api/contracts/private/limits", "/management-api/contracts/:id/limits"],
     ["/management-api/rule-profiles", "/management-api/rule-profiles"],
     ["/management-api/rule-profiles/venue-rules", "/management-api/rule-profiles/venue-rules"],
     ["/management-api/rule-profiles/private", "/management-api/rule-profiles/:id"],

@@ -748,6 +748,37 @@ describe("/management-api/tables", () => {
       expect(row).not.toHaveProperty(key);
   });
 
+  it("marks the tables a party sits at now, and no longer once it leaves", async () => {
+    const [taken, free] = await withTransaction(suite.db, async (tx) => {
+      const { id: zoneId } = await createTableZone(tx, { name: unique("Use zone") });
+      return [
+        await createTable(tx, { label: unique("taken"), zoneId }),
+        await createTable(tx, { label: unique("free"), zoneId }),
+      ];
+    });
+    const party = await withTransaction(suite.db, async (tx) => {
+      const [row] = await tx
+        .insert(parties)
+        .values({ openedBy: await seedPerson(tx, { displayName: "Table opener" }) })
+        .returning({ id: parties.id });
+      await tx.insert(partyTables).values({ partyId: row!.id, tableId: taken!.id });
+      return row!.id;
+    });
+    const read = async () => {
+      const response = await req("/tables", { method: "GET" }, managerCookie);
+      const rows = (await response.json()) as { id: string; inUse?: true }[];
+      return [taken, free].map((table) => rows.find(({ id }) => id === table!.id)!.inUse);
+    };
+    expect(await read()).toEqual([true, undefined]);
+    await withTransaction(suite.db, (tx) =>
+      tx
+        .update(partyTables)
+        .set({ leftAt: new Date().toISOString() })
+        .where(eq(partyTables.partyId, party)),
+    );
+    expect(await read()).toEqual([undefined, undefined]);
+  });
+
   describe("disabled tables: the includeDisabled list", () => {
     async function newTable(): Promise<string> {
       const { id } = await withTransaction(suite.db, async (tx) =>

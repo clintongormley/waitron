@@ -15,7 +15,8 @@ import {
   keptTipRelation,
   readFindTransactions,
 } from "./find-bill-transactions.js";
-import { salesFound } from "./find-bill-word-search.js";
+import { withBookingPayments } from "./find-bill-bookings.js";
+import { readNamedTable, salesFound } from "./find-bill-word-search.js";
 import { readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import type { FindBillOptions } from "./find-bill-types.js";
@@ -161,14 +162,27 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
         (query.dates.preset === "any" || query.dates.preset === "unchosen")
           ? amountSearchCents(query.q)?.cents
           : undefined;
-      const hits =
-        query.q === "" || isTimeSearch(query.q) || query.type === "overpaid"
-          ? undefined
-          : query.type === "payments" || directCents !== undefined
-            ? await deps.customerSearch?.find(query.q, seat && "own_ids_too", true)
-            : await deps.customerSearch?.find(query.q, seat && "own_ids_too");
+      const wordless = query.q === "" || isTimeSearch(query.q) || query.type === "overpaid";
+      const sees = wordless
+        ? undefined
+        : await VENUE_SERVICE.readProfileZones(deps.db, session.device.deviceProfileId);
+      const listed =
+        sees &&
+        (await deps.customerSearch?.find(
+          query.q,
+          seat && "own_ids_too",
+          query.type === "payments" || directCents !== undefined,
+          sees.allowedZoneIds && new Set(sees.allowedZoneIds),
+          sees.departmentId,
+        ));
       const result = await deps.db.withReadTransaction(async (tx) => {
         const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
+        const named = wordless ? undefined : await readNamedTable(tx, query.q, listed, inZones);
+        // The 5 of a table "Dining 5" is no order or invoice number typed in full.
+        const hits =
+          listed && named && /\s/.test(query.q.trim())
+            ? { ...listed, orderNumber: [], invoiceNumber: [] }
+            : listed;
         const matches =
           (query.type === "payments" || query.type === "all") && hits?.withoutCard
             ? { ...hits, withoutAmount: hits.withoutCard }
@@ -178,7 +192,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           directCents,
         };
         const now = deps.clock.now().instant;
-        const results =
+        const read =
           query.type === "refund" ||
           query.type === "payments" ||
           query.type === "open" ||
@@ -199,8 +213,19 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
                 matches && matches !== hits
                   ? await salesFound(tx, matches, query.q, inZones)
                   : found,
+                named,
               )
-            : await readFindTransactions(tx, query, inZones, found, now);
+            : await readFindTransactions(tx, query, inZones, found, now, named);
+        const results = {
+          ...read,
+          rows: await withBookingPayments(
+            tx,
+            read.rows,
+            deps.customerBookings,
+            session.device.deviceProfileId,
+            now,
+          ),
+        };
         if (query.page !== 0) return results;
         const { deviceProfileId } = session.device;
         const scope = await readZoneScope(tx, deviceProfileId);

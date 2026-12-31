@@ -5,7 +5,9 @@ import {
   attendanceDays,
   closePayPeriod,
   preparePayPeriodAdjustments,
+  prepareWorkedDays,
   processAttendanceDay,
+  recordPayrollMonth,
   type PaidBreakPolicy,
   readStaffActivityFacts,
   readPlannedAttendanceShifts,
@@ -101,6 +103,7 @@ export function attendanceJob(
       if (close === null) return { nextDueAt: attendanceAt };
       const closeAt = new Date(close.scheduledCloseAt);
       if (closeAt <= now) {
+        await prepareWorkedDays(deps.db);
         const preparedAdjustments = await preparePayPeriodAdjustments(deps.db, close.period);
         await withTransaction(deps.db, async (tx) => {
           if (!isPrimary() || deps.clockUnconfirmed()) return;
@@ -117,6 +120,7 @@ export function attendanceJob(
             paidBreakPolicy,
             preparedAdjustments,
             origin: jobOrigin("business_day_close"),
+            afterClose: recordPayrollMonth,
           });
         });
         return { nextDueAt: now };

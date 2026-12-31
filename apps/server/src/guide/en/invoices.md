@@ -56,7 +56,7 @@ quarter. Choose **Year**, **Period** and **Declaration type**, then **Download f
 sent to AEAT from here.
 
 The file's sales side counts the VAT that belongs to the period and was recorded by its last day,
-so a correction, a cancellation or a late ticket recorded after the period ended never changes its
+so a correction, a cancellation or a late receipt recorded after the period ended never changes its
 sales figures. It appears instead in the corrections of the period it was recorded in.
 
 Before you file, also choose **Download corrections (XLSX)** for the same period and give both to

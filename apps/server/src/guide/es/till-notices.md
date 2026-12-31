@@ -137,7 +137,7 @@ impresora aparece en los dispositivos TPV que imprimen en ella sus tickets, sus 
 o sus facturas completas. Revisa el papel, la corriente y el cable de la
 impresora. El aviso desaparece cuando la impresora imprime algo que se le envió después de ese
 trabajo. Si el servidor dejó de intentar enviar algún trabajo, esos dispositivos muestran
-**Impresora «Cocina» no pudo imprimir un ticket** en ámbar hasta que se
+**Impresora «Cocina» no pudo imprimir algo** en ámbar hasta que se
 imprima una reimpresión (una comanda desde la mesa, un ticket desde su venta) o un reenvío desde
 **Impresoras**. Un ticket original que no se imprimió también se vuelve a intentar por sí solo cada
 10 minutos aproximadamente durante un día después de la venta, así que para imprimirlo ya, abre su

@@ -40,6 +40,7 @@ import {
   dayCloseNote,
   deliveryRefusalLine,
   fullInvoiceLineNote,
+  nothingPrinted,
   outsidePaymentFacts,
   printStatusShown,
   receiptScreenStyles,
@@ -851,6 +852,7 @@ export class TillTicketView extends LitElement {
               ${
                 closingPrints ||
                 this.autoRefreshDelivery ||
+                nothingPrinted(this) ||
                 !statusShown ||
                 ((this.originalReceiptReadFailed || this.deliveriesReadFailed) &&
                   !this.#rereadsByItself)

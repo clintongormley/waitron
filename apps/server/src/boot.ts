@@ -2849,6 +2849,7 @@ async function bootServer(
       onboardingIntent: config.onboardingIntent,
       paused: paused?.read,
       safeModeFailure,
+      guestBooking: seams.guestBooking,
       simulatedCardPayments: cardSimulator !== undefined,
       changePosition: () => liveEvents.position,
       modules: running.map((m) => m.name),

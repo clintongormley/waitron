@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { createLeaveCoordinator } from "@waitron/ui-core/unsaved-changes";
 import { cleanupWidgets, mountWidget, openDisclosure } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type { GuestEmailForm } from "./guest-email-form.js";
 
@@ -50,6 +50,8 @@ it("keeps a failed save until discard and identifies invalid pasted text", async
   expect(field.error).toBe("Message contains a line break.");
   await userEvent.fill(input, "Bar\tnow");
   expect(field.error).not.toBe("");
+  await userEvent.fill(input, "Come {Order nmber}");
+  expect(field.error).toBe(fill("email.guest.unknown", { name: "{Order nmber}" }));
   await userEvent.fill(input, "Come {Order number}");
   expect(field.error).toBe("");
   await userEvent.click(actions.querySelector("wt-button")!.shadowRoot!.querySelector("button")!);

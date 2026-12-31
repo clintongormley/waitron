@@ -28,7 +28,7 @@ const OWNED = [
   "roster_versions",
   "shifts",
   "absences",
-  "availability",
+  "person_limits",
   "shift_templates",
   "shift_swaps",
   "attendance_days",

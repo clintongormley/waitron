@@ -13,6 +13,8 @@ export interface ReadmeFileWords {
 export interface ReadmeWords {
   readonly title: string;
   readonly prepared: string;
+  readonly employmentWithPay: string;
+  readonly employmentWithoutPay: string;
   readonly filesHeading: string;
   readonly files: Readonly<Record<string, ReadmeFileWords>>;
   readonly machineReadable: string;
@@ -35,6 +37,9 @@ const KEPT_BY_NOTHING = "Res del servidor Waitron del local no esborra";
 const HOURS_WORKED = "Es guarda com el registre del local de les hores que vas treballar.";
 
 const catalanReadme: ReadmeWords = {
+  employmentWithPay:
+    "Si hi ha un salari registrat, també hi consta des de cada data en què va canviar.",
+  employmentWithoutPay: "Aquesta còpia no inclou el teu salari.",
   title: "Les teves dades a {venue}",
   prepared: "Preparat per a {name} el {date}.",
   filesHeading: "Què conté cada fitxer",
@@ -69,17 +74,19 @@ const catalanReadme: ReadmeWords = {
         "les dates d’inici i de fi dels teus contractes, i les seves condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i, si se sap, qui va registrar les condicions; les teves dades d’abans de Waitron, cada vegada que es van desar: el dia des del qual compten les teves hores, les hores que havies treballat, les vacances que havies fet i el temps lliure que se’t devia, amb la data límit per gaudir-ne; les hores i les vacances afegides a mà a la nòmina, també les que es van retirar després; i les correccions del temps lliure que se’t deu, de les hores per recuperar o de les vacances que et queden, amb el motiu. D’aquestes dades, addicions i correccions també consta qui les va registrar, si se sap, i qui va retirar el que s’havia afegit a la nòmina.",
       use: "El local fa servir els teus minuts contractats per calcular les hores addicionals.",
       sentTo: [
-        `${CONFIG_EXPORT} els teus contractes i les teves dades d’abans de Waitron, també després que te’n vagis.`,
+        `${CONFIG_EXPORT} els teus contractes i les teves dades d’abans de Waitron, també després que te’n vagis. Només conté el teu salari si el seu accés ho permet.`,
       ],
       kept: ["Un contracte només es pot esborrar si la data d’inici encara no ha arribat."],
     },
     "rota.json": {
       holds:
-        "els teus torns (les seves hores i l’estat de l’horari en què és cadascun), la disponibilitat registrada per a tu i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
+        "els teus torns (les seves hores i l’estat de l’horari en què és cadascun), els dies i les hores en què no pots treballar o que prefereixes (dia de la setmana: 0 és diumenge i 6 és dissabte), amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
       use: "Serveix per planificar els torns.",
-      sentTo: [`${CONFIG_EXPORT} la teva disponibilitat, també després que te’n vagis.`],
+      sentTo: [
+        `${CONFIG_EXPORT} els dies i les hores en què no pots treballar o que prefereixes, també després que te’n vagis.`,
+      ],
       kept: [
-        "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’ofereixen; res del servidor Waitron del local no esborra la teva disponibilitat ni els teus altres canvis de torn.",
+        "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’ofereixen; res del servidor Waitron del local no esborra els teus altres canvis de torn. Mentre el teu compte estigui actiu, un encarregat o un administrador pot treure els dies i les hores en què no pots treballar o que prefereixes, fins que hagin passat.",
       ],
     },
     "absences.json": {
@@ -153,7 +160,7 @@ const catalanReadme: ReadmeWords = {
     },
     "workforce-decisions.json": {
       holds:
-        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores.",
+        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte i dels dies i les hores en què no poden treballar o tenen preferència que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores.",
       use: "Serveix per justificar les decisions sobre el personal del local.",
     },
     "handover-activations.json": {
@@ -227,6 +234,8 @@ const ca = catalanReadme.files;
 
 export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   en: {
+    employmentWithPay: "It also holds any pay recorded for you from each date it changed.",
+    employmentWithoutPay: "This copy leaves out your pay.",
     title: "Your data held by {venue}",
     prepared: "Prepared for {name} on {date}.",
     filesHeading: "What each file holds",
@@ -260,19 +269,19 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
           "the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and, if known, who recorded the terms; your figures from before Waitron, each time they were saved: the day your hours count from, the hours you had worked, the holiday you had taken and the time off owed to you, with the date to take it by; the hours and holidays added to payroll by hand, including any removed again; and corrections to your time off owed, hours to make up or holidays left, with their reason. For these figures, additions and corrections it also says who recorded them, if known, and who removed an addition.",
         use: "The venue uses your contracted minutes to calculate extra hours.",
         sentTo: [
-          "A manager or admin can download a configuration export that holds your employment contracts and your figures from before Waitron, including after you leave.",
+          "A manager or admin can download a configuration export that holds your employment contracts and your figures from before Waitron, including after you leave. It holds your pay only if their access includes it.",
         ],
         kept: ["An employment contract can be removed only while its start date is still to come."],
       },
       "rota.json": {
         holds:
-          "your shifts (their times and the state of the rota each is on), the availability recorded for you, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave.",
+          "your shifts (their times and the state of the rota each is on), the days and times you cannot work or prefer (weekday 0 is Sunday, 6 is Saturday), with who recorded them, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave.",
         use: "Used to plan the rota.",
         sentTo: [
-          "A manager or admin can download a configuration export that holds your availability, including after you leave.",
+          "A manager or admin can download a configuration export that holds the days and times you cannot work or prefer, including after you leave.",
         ],
         kept: [
-          "A shift can be deleted only while its rota is a draft or while it is on no rota, and deleting it deletes the swaps that offer it; nothing in the box deletes your availability or your other swaps.",
+          "A shift can be deleted only while its rota is a draft or while it is on no rota, and deleting it deletes the swaps that offer it; nothing in the box deletes your other swaps. While your account is active, a manager or admin can remove the days and times you cannot work or prefer, until they are over.",
         ],
       },
       "absences.json": {
@@ -346,7 +355,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when. For contract terms you recorded for other staff, and rule profile figures you recorded, it gives the record references and times.",
+          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when. For contract terms and days and times they cannot work or prefer that you recorded for other staff, and rule profile figures you recorded, it gives the record references and times.",
         use: "Used to account for workforce decisions at the venue.",
       },
       "handover-activations.json": {
@@ -418,6 +427,9 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   "gl-ES": galicianReadme,
   es: {
     title: "Tus datos en {venue}",
+    employmentWithPay:
+      "Si hay un salario registrado, también figura desde cada fecha en que cambió.",
+    employmentWithoutPay: "Esta copia no incluye tu salario.",
     prepared: "Preparado para {name} el {date}.",
     filesHeading: "Qué contiene cada archivo",
     files: {
@@ -450,19 +462,19 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
           "las fechas de inicio y fin de tus contratos, y sus condiciones desde cada fecha de efecto: jornada completa o parcial, minutos semanales, el perfil de reglas, las reglas distintas para ti y, si se sabe, quién registró las condiciones; tus datos de antes de Waitron, cada vez que se guardaron: el día desde el que cuentan tus horas, las horas que habías trabajado, las vacaciones que habías disfrutado y las horas que tenías pendientes de librar, con la fecha límite para librarlas; las horas y las vacaciones añadidas a mano a la nómina, también las que se quitaron después; y las correcciones de tus horas pendientes de librar, de las horas por recuperar o de las vacaciones que te quedan, con su motivo. De estos datos, añadidos y correcciones consta también quién los registró, si se sabe, y quién quitó lo añadido a la nómina.",
         use: "El local usa tus minutos contratados para calcular las horas adicionales.",
         sentTo: [
-          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos y tus datos de antes de Waitron, también después de que te vayas.",
+          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos y tus datos de antes de Waitron, también después de que te vayas. Solo contiene tu salario si su acceso lo permite.",
         ],
         kept: ["Un contrato solo se puede borrar si su fecha de inicio aún no ha llegado."],
       },
       "rota.json": {
         holds:
-          "tus turnos (sus horas y el estado del cuadrante en que está cada uno), la disponibilidad registrada para ti y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió. Si se rechazó un cambio, también se incluye el motivo si se indicó.",
+          "tus turnos (sus horas y el estado del cuadrante en que está cada uno), los días y las horas en que no puedes trabajar o que prefieres (día de la semana: 0 es domingo y 6 es sábado), con quién los registró, y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió. Si se rechazó un cambio, también se incluye el motivo si se indicó.",
         use: "Sirve para planificar el cuadrante.",
         sentTo: [
-          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tu disponibilidad, también después de que te vayas.",
+          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene los días y las horas en que no puedes trabajar o que prefieres, también después de que te vayas.",
         ],
         kept: [
-          "Un turno solo se puede borrar mientras su cuadrante es un borrador o mientras no está en ningún cuadrante, y al borrarlo se borran los cambios de turno que lo ofrecen; nada en el servidor Waitron del local borra tu disponibilidad ni tus demás cambios de turno.",
+          "Un turno solo se puede borrar mientras su cuadrante es un borrador o mientras no está en ningún cuadrante, y al borrarlo se borran los cambios de turno que lo ofrecen; nada en el servidor Waitron del local borra tus demás cambios de turno. Mientras tu cuenta esté activa, un encargado o un administrador puede quitar los días y las horas en que no puedes trabajar o que prefieres, hasta que hayan pasado.",
         ],
       },
       "absences.json": {
@@ -540,7 +552,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste. De las condiciones de contrato que registraste para otras personas, y de las cifras de perfiles de reglas que registraste, da las referencias de los registros y las fechas y horas.",
+          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste. De las condiciones de contrato y de los días y las horas en que no pueden trabajar o que prefieren que registraste para otras personas, y de las cifras de perfiles de reglas que registraste, da las referencias de los registros y las fechas y horas.",
         use: "Sirve para dar cuenta de las decisiones sobre el personal del local.",
       },
       "handover-activations.json": {
@@ -614,6 +626,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   "ca-ES": catalanReadme,
   "ca-ES-valencia": {
     ...catalanReadme,
+    employmentWithoutPay: "Esta còpia no inclou el teu salari.",
     title: "Les teues dades a {venue}",
     files: {
       ...ca,
@@ -648,16 +661,18 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
           "les dates d’inici i de fi dels teus contractes, i les seues condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i, si se sap, qui va registrar les condicions; les teues dades d’abans de Waitron, cada vegada que es van guardar: el dia des del qual compten les teues hores, les hores que havies treballat, les vacances que havies fet i el temps lliure que se’t devia, amb la data límit per a gaudir-ne; les hores i les vacances afegides a mà a la nòmina, també les que es van retirar després; i les correccions del temps lliure que se’t deu, de les hores per a recuperar o de les vacances que et queden, amb el motiu. D’estes dades, addicions i correccions també consta qui les va registrar, si se sap, i qui va retirar el que s’havia afegit a la nòmina.",
         use: "El local utilitza els teus minuts contractats per a calcular les hores addicionals.",
         sentTo: [
-          `${CONFIG_EXPORT} els teus contractes i les teues dades d’abans de Waitron, també després que te’n vages.`,
+          `${CONFIG_EXPORT} els teus contractes i les teues dades d’abans de Waitron, també després que te’n vages. Només conté el teu salari si el seu accés ho permet.`,
         ],
       },
       "rota.json": {
         holds:
-          "els teus torns (les seues hores i l’estat de l’horari en què és cada un), la disponibilitat registrada per a tu i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
+          "els teus torns (les seues hores i l’estat de l’horari en què és cada un), els dies i les hores en què no pots treballar o que preferixes (dia de la setmana: 0 és diumenge i 6 és dissabte), amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
         use: "Servix per a planificar els torns.",
-        sentTo: [`${CONFIG_EXPORT} la teua disponibilitat, també després que te’n vages.`],
+        sentTo: [
+          `${CONFIG_EXPORT} els dies i les hores en què no pots treballar o que preferixes, també després que te’n vages.`,
+        ],
         kept: [
-          "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’oferixen; res del servidor Waitron del local no esborra la teua disponibilitat ni els teus altres canvis de torn.",
+          "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’oferixen; res del servidor Waitron del local no esborra els teus altres canvis de torn. Mentres el teu compte estiga actiu, un encarregat o un administrador pot llevar els dies i les hores en què no pots treballar o que preferixes, fins que hagen passat.",
         ],
       },
       "absences.json": {

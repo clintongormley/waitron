@@ -1,0 +1,141 @@
+import { addDay } from "@waitron/shared";
+import { contractParts, earliest, latest } from "./contract-hours.js";
+import type { ContractPart } from "./contract-hours.js";
+import type { OwedMonth } from "./hours-owed.js";
+import type { CountedRun, Person, Venue } from "./hours-totals.js";
+import { earlierPart, holidayYear, sum, yearHours } from "./hours-year.js";
+import type { HolidayYear, YearHours } from "./hours-year.js";
+import type { Period } from "./projection.js";
+
+interface YearDays {
+  year: number;
+  days: number;
+}
+/** What came in, was corrected since and the year's own lines add up to `left`. */
+export interface RunHolidays extends HolidayYear {
+  /** Of each earlier year, as it stood without the corrections made since 1 January. */
+  cameIn: YearDays[];
+  /** What those corrections changed: less than their days where the year had too many taken. */
+  correctedSince: YearDays[];
+}
+
+const yearOf = (day: string) => Number(day.slice(0, 4));
+const january = (year: number) => `${year}-01-01`;
+
+/** `day`, or the day of the run, or of the contract, nearest to it. */
+export const dayInRun = (
+  { startsOn, ending }: Pick<CountedRun, "startsOn" | "ending">,
+  day: string,
+) => latest(startsOn, earliest(day, ending ?? day));
+
+export function runYear(
+  { data, country, publicHolidays, today }: Venue,
+  { personId, leave }: Person,
+  run: CountedRun,
+  input: {
+    /** The month on screen. */
+    asked: string;
+    /** From the month counting starts to the month under way. */
+    counted: readonly OwedMonth[];
+    /** Those and the whole of the year of `asked`. */
+    months: readonly OwedMonth[];
+    toleranceOn: (day: string) => number | null;
+  },
+): { year: YearHours; holidays: RunHolidays } {
+  const { contracts, countFrom, before } = run;
+  // A part has only one set of figures, so cut where any profile's change.
+  const partsIn = ({ start, end }: Period): ContractPart[] => {
+    const changes = data.profiles.flatMap(({ versions }) => versions.map((row) => row.startsOn));
+    const inside = changes.filter((day) => start < day && day < end).sort();
+    return [...new Set([...inside, end])].flatMap((end, index, ends) =>
+      contractParts({ ...data, contracts }, personId, { start: ends[index - 1] ?? start, end }),
+    );
+  };
+  const first = yearOf(countFrom);
+  const earlier = partsIn({ start: january(first), end: countFrom });
+  const holidayDays = before?.holidayDays ?? null;
+  const taken = leave.flatMap(({ date, kind }) => (kind === "holiday" ? date : []));
+  const ofHolidays = run.corrections.filter(({ side }) => side === "holidays");
+
+  /** With the days each earlier year brought to `last`: `null` where they are not known. */
+  const holidaysOf = (last: number, corrected = ofHolidays, isAlwaysKnown = false) => {
+    let brought: { year: number; days: number | null }[] = [];
+    for (let year = Math.min(first, last); ; year++) {
+      const own = corrected.filter((row) => row.holidayYear === year);
+      const result = holidayYear({
+        year,
+        today,
+        parts: year < first ? [] : partsIn({ start: january(year), end: january(year + 1) }),
+        holidays: taken,
+        publicHolidays,
+        before:
+          year === first && earlier.length > 0
+            ? { until: addDay(countFrom, -1), days: holidayDays }
+            : null,
+        earlier: brought,
+        payroll: sum(run.payroll, (row) =>
+          row.holidayYear === year && row.removedAt === null ? row.days! : 0,
+        ),
+        corrected: own.length > 0 ? sum(own, (row) => row.toAmount - row.fromAmount) : null,
+        country,
+      });
+      if (year === last) return { result, brought };
+      const isKnown = isAlwaysKnown || result.unknown !== year;
+      brought = [
+        ...brought.filter(({ days }) => days === null),
+        ...result.earlier,
+        { year, days: isKnown ? result.left - sum(result.earlier, ({ days }) => days) : null },
+      ];
+    }
+  };
+
+  const shown = yearOf(dayInRun(run, today));
+  const { result, brought } = holidaysOf(shown);
+  const early = ofHolidays.filter((row) => row.on < january(shown));
+  // One of the corrections since can be what made the first year known.
+  const { brought: stood } =
+    early.length === ofHolidays.length
+      ? { brought }
+      : holidaysOf(shown, early, result.unknown === null);
+  const daysOf = (list: typeof brought, year: number) =>
+    Math.max(0, list.find((row) => row.year === year)?.days ?? 0);
+  const years = [...new Set([...stood, ...brought].map(({ year }) => year))].sort();
+  const lines = (days: (year: number) => number) =>
+    years.map((year) => ({ year, days: days(year) })).filter((line) => line.days !== 0);
+
+  const { asked, counted, months, toleranceOn } = input;
+  const year = yearOf(asked);
+  const isOfYear = ({ month }: OwedMonth) => yearOf(month) === year;
+  return {
+    year: yearHours({
+      year,
+      until: asked,
+      before:
+        earlier.length > 0
+          ? {
+              workedMinutes: before?.workedMinutes ?? null,
+              contractMinutes: earlierPart({
+                parts: earlier,
+                publicHolidays,
+                country,
+                leave,
+                holidayDays,
+              }),
+            }
+          : null,
+      countFrom,
+      months: counted.filter(isOfYear),
+      later: months
+        .filter((month) => isOfYear(month) && !counted.includes(month))
+        .flatMap(({ parts }) => parts),
+      holidays: year === shown ? result : holidaysOf(year).result,
+      toleranceBasisPoints: toleranceOn(latest(january(year), earliest(today, `${year}-12-31`))),
+      country,
+    }),
+    holidays: {
+      ...result,
+      cameIn: lines((year) => daysOf(stood, year)),
+      correctedSince: lines((year) => daysOf(brought, year) - daysOf(stood, year)),
+    },
+  };
+}

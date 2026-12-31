@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { bookings } from "@waitron/bookings";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { mergeOf as mergeColumns } from "@waitron/db";
@@ -1715,8 +1716,7 @@ describe("Update layout", () => {
         .insert(bookings)
         .values({
           tableId,
-          bookingDate: date,
-          bookingTime: time,
+          ...(await bookingSlot(tx, date, time)),
           partySize: 2,
           contactName: "Taylor",
           createdBy: await seedPerson(tx, { displayName: randomUUID() }),

@@ -14,7 +14,7 @@ import type {
 
 export type BookingPayment = DashboardBookingPayment;
 
-export type Booking = DashboardCustomerBooking;
+export type Booking = DashboardCustomerBooking & { departmentId?: string };
 
 /** A waiting payment as a No-show, Cancel or Refund… confirmation named it. */
 export interface ConfirmedPayment {
@@ -78,6 +78,7 @@ export interface BookingInput {
   contactName: string;
   contactPhone?: string | null;
   notes?: string | null;
+  departmentId?: string;
   tableId?: string | null;
 }
 
@@ -88,6 +89,7 @@ export interface BookingPatch {
   contactName?: string;
   contactPhone?: string | null;
   notes?: string | null;
+  departmentId?: string;
   tableId?: string | null;
 }
 
@@ -95,8 +97,11 @@ export interface DashboardTable {
   id: string;
   label: string;
   zoneId: string;
+  department?: { id: string; name: string };
   planTableId: string | null;
   createdAt: string;
+  /** A party sits at it now. */
+  inUse?: true;
 }
 
 export type AddressLookup = NonNullable<WtInvoiceRecipientFields["lookupAddress"]>;
@@ -118,10 +123,15 @@ export class BookingApi {
     return new BookingApi(this.#request, this.liveData, true);
   }
 
-  listBookings(date: string): Promise<Booking[]> {
-    return this.#request<Booking[]>(`/management-api/bookings?date=${date}`, "GET", undefined, {
-      passive: this.passive,
-    });
+  listBookings(date: string, calendar = false): Promise<Booking[]> {
+    return this.#request<Booking[]>(
+      `/management-api/bookings?date=${date}${calendar ? "&calendar=true" : ""}`,
+      "GET",
+      undefined,
+      {
+        passive: this.passive,
+      },
+    );
   }
 
   readBooking(id: string): Promise<Booking> {

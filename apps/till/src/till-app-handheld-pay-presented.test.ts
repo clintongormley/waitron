@@ -26,6 +26,7 @@ import type { PresentedPayDetail } from "./widgets/presented-pay-dialog.js";
 import type { TillTenderPay } from "./widgets/tender-pay.js";
 import { READER_ID } from "../test/equipment-nfc.js";
 import { billOptions, billRow, json, listPage } from "../test/find-bill-fixtures.js";
+import { deferred } from "../test/clock-app.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { BillRow } from "./api/find-bill-types.js";
 import {
@@ -538,6 +539,26 @@ describe("a presented bill on a handheld", () => {
       { label: "Cash", value: money("75.00") },
       { label: "Card", value: money("48.00") },
     ]);
+  });
+
+  it("Paid names the reader as it was when the card was sent, not as renamed before the answer", async () => {
+    const payment = paymentOf({
+      applied: "120.00",
+      method: "card",
+      entry: "reader",
+      tendered: null,
+      change: null,
+    });
+    const answer = deferred<PayOutcome>();
+    const { el } = await openPresented({ pay: vi.fn().mockReturnValue(answer.promise) });
+    await payFromSheet(el, { method: "card", readerId: "r2" });
+    expect(api.pay).toHaveBeenCalledOnce();
+    (el as unknown as { deviceEquipment: DeviceEquipment }).deviceEquipment = equipmentWith(
+      equipmentItem("r2", "Renamed reader", { portable: true, provider: "sumup" }),
+    );
+    answer.resolve({ outcome: "captured", ticket: { ...ticket(), payment } });
+    await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
+    expect(documentChoice(el)!.paid).toMatchObject({ method: "card", reader: "Lector 2" });
   });
 
   it("a full invoice's presented bill paid on the reader names the invoice's customer", async () => {

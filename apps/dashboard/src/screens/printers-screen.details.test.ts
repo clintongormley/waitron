@@ -856,9 +856,9 @@ it("describes the named delivery failure and last success in sentences", async (
   expect(
     [...summary!.querySelectorAll("wt-relative-time")].map((time) => time.getAttribute("datetime")),
   ).toEqual([lastDeliveryFailureAt, lastPrintAt]);
-  expect(summary?.textContent).toContain("Hay 3 tickets en espera.");
+  expect(summary?.textContent).toContain("Hay 3 trabajos en espera.");
   expect(summary?.querySelector("[data-test=see-waiting-print-jobs]")?.textContent?.trim()).toBe(
-    "Hay 3 tickets en espera.",
+    "Hay 3 trabajos en espera.",
   );
 });
 

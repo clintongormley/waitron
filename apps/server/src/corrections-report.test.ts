@@ -403,7 +403,7 @@ describe("the Wrong VAT rates sheet", () => {
         "Charged 10%; should have been 21% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; the product&apos;s rate was set to 21% from 29 Nov.",
       ],
       [
-        "Rate too low: the VAT short is owed. Customers&apos; tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
+        "Rate too low: the VAT short is owed. Customers&apos; receipts stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
       ],
       [
         "Quarter",
@@ -512,7 +512,7 @@ describe("the Wrong VAT rates sheet", () => {
       "Charged 4% and 21%; should have been 10% from 15 Sep 2026. Recorded 29 Nov 2026 by Ana Garcia; the product&apos;s rate was set to 10% from 29 Nov.",
     );
     expect(rows[2]![0]).toBe(
-      "Rate too high: if the VAT overpaid was declared in a return already filed, your accountant decides whether to ask for that return to be corrected. Customers&apos; tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
+      "Rate too high: if the VAT overpaid was declared in a return already filed, your accountant decides whether to ask for that return to be corrected. Customers&apos; receipts stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
     );
     expect(rows[3]![10]).toBe("VAT overpaid");
   });

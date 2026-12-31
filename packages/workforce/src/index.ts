@@ -70,7 +70,7 @@ export { rosterVersions, rosterVersionStatus } from "./schema/roster-versions.js
 export { shifts } from "./schema/shifts.js";
 export { absences, absenceKind, absenceStatus } from "./schema/absences.js";
 export type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
-export { availability } from "./schema/availability.js";
+export { personLimits } from "./schema/person-limits.js";
 export { shiftTemplates } from "./schema/shift-templates.js";
 export { shiftSwaps, shiftSwapStatus } from "./schema/shift-swaps.js";
 export type { ShiftSwapStatus } from "./schema/shift-swaps.js";
@@ -119,8 +119,19 @@ export type { WorkTimeRuleset, PaidBreakPolicy } from "./ruleset.js";
 export { parseRuleDifferences, parseRuleFigures, rulesOn } from "./work-rules.js";
 export type { RuleDifferences, RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
 export { readWorkRules, readCountryWork } from "./work-rules-read.js";
-export { contractHours, contractParts, plannedMinutes } from "./contract-hours.js";
+export { contractHours, contractParts, plannedMinutes, stretchesOf } from "./contract-hours.js";
 export type { ContractHours, ContractPart } from "./contract-hours.js";
+export {
+  extraHour,
+  holidayDayPay,
+  hourCost,
+  hourlyWage,
+  hoursInYear,
+  ordinaryHour,
+  roundCents,
+  yearPay,
+} from "./work-cost.js";
+export type { CostLine, HourCost, PayRules, PayTerms } from "./work-cost.js";
 export { validateRoster } from "./roster-validation.js";
 export type {
   ExceedsDailyMaxBreach,
@@ -232,7 +243,13 @@ export type {
   OwedLine,
   OwedMonth,
   OwedRules,
+  PaidHours,
   PayrollHours,
 } from "./hours-owed.js";
 export { earlierPart, holidayYear, yearHours } from "./hours-year.js";
 export type { HolidayYear, YearHours } from "./hours-year.js";
+export { defaultCountFrom, readHoursTotals } from "./hours-totals.js";
+export { recordPayrollMonth } from "./payroll-months.js";
+export { prepareWorkedDays } from "./worked-days.js";
+export type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals.js";
+export type { RunHolidays } from "./hours-totals-year.js";

@@ -12,8 +12,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import type { ResourceChange } from "@waitron/shared";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
-import { createBooking, updateBooking, cancelBooking, completeBooking } from "./bookings.js";
-import { UNPAID_CLOSER } from "./testing/fake-core.js";
+import { updateBooking, cancelBooking, completeBooking } from "./bookings.js";
+import { createTestBooking as createBooking, UNPAID_CLOSER } from "./testing/fake-core.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 import { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
@@ -142,6 +142,7 @@ describe("booking change interests", () => {
   });
   it("a booking given an order, and changed after, names that order", async () => {
     await seedVenue(suite.db, { name: "Events", invoiceLocales: ["es"] });
+    await seedZone(suite.db, { name: "Dining room" });
     const personId = await seedPerson(suite.db);
     const { id: tabId } = await withTransaction(suite.db, (tx) => seedWorkingOrder(tx));
     const { id } = await withTransaction(suite.db, (tx) =>
@@ -179,6 +180,7 @@ describe("booking change interests", () => {
   });
   it("a booking payment recorded tells the Bookings screen", async () => {
     await seedVenue(suite.db, { name: "Events", invoiceLocales: ["es"] });
+    await seedZone(suite.db, { name: "Dining room" });
     const personId = await seedPerson(suite.db);
     const { id: bookingId } = await withTransaction(suite.db, (tx) =>
       createBooking(tx, {

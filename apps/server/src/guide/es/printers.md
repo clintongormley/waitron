@@ -72,7 +72,7 @@ Para abrir el editor en otra pestaña, haz Ctrl-clic (Cmd-clic en Mac) en **Edit
 Si es una impresora de recibos, también puedes hacer Ctrl-clic en **Calibrar impresora** en los detalles.
 
 El estado indica cuándo se envió el último trabajo y el fallo comunicado. Si hay trabajos
-en espera, elige el número de tickets en espera para abrir la **Cola de impresión** de esa impresora.
+en espera, elige el número de trabajos para abrir la **Cola de impresión** de esa impresora.
 En **Imprime**, busca el tipo de documento. Abre el enlace de un perfil, departamento o
 estación para consultar su asignación. En **Conexión**, consulta **Conectada por** para ver la
 dirección o el identificador guardado de la impresora de recibos.

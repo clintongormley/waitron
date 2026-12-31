@@ -65,14 +65,14 @@ function compare(a: number[], b: number[]) {
 function arrival(a: RoomBooking, b: RoomBooking) {
   return a.from - b.from || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
-function options(layout: RoomLayout, b: RoomBooking) {
+function options(layout: RoomLayout, alone: ReadonlyMap<RoomTable, Place>, b: RoomBooking) {
   const open = (t: { zoneId: string }) => !b.zoneIds || b.zoneIds.includes(t.zoneId);
   const separate = layout.tables.filter(
     (t) => !layout.units.some((u) => u.tableIds.includes(t.id)),
   );
   const tables = separate.filter(open);
   const singles: Place[] = [
-    ...tables.map((t) => line([t])),
+    ...tables.map((t) => alone.get(t)!),
     ...layout.units.filter(open).map((u) => ({ ...u, count: 1, carried: 0 })),
   ];
   if (!b.mayMove && b.held.length) {
@@ -112,7 +112,10 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
   const step = () => --left >= 0;
   const ordered = [...q.bookings].sort(arrival);
   const wanted = ordered.find((b) => b.id === q.wanted);
-  const available = new Map(ordered.map((b) => [b, options(q.layouts.get(b.layout)!, b)]));
+  const alone = new Map(
+    [...q.layouts.values()].flatMap(({ tables }) => tables.map((t) => [t, line([t])] as const)),
+  );
+  const available = new Map(ordered.map((b) => [b, options(q.layouts.get(b.layout)!, alone, b)]));
   const locked = wanted && !wanted.mayMove ? available.get(wanted)!.current : undefined;
   const assigned: Assignment = new Map();
   for (const [b, { current }] of available) {
@@ -133,7 +136,8 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     const keep = current && (b !== wanted || current.seats >= b.party) && fits(current);
     const usable = singles.filter((p) => p.seats >= b.party && fits(p));
     if (current && keep && !usable.includes(current)) usable.push(current);
-    for (const p of usable.sort((a, c) => compare(cost(b, a), cost(b, c)))) {
+    const ranked = usable.map((p) => ({ p, value: cost(b, p) }));
+    for (const { p } of ranked.sort((a, c) => compare(a.value, c.value))) {
       if (!step()) return;
       yield p;
     }

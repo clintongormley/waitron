@@ -148,6 +148,10 @@ are relative to this file.
   release, and the press is lost. Cost: #6727 and A2383. Nothing guards it.
 - **Observe navigation with spies on `history.pushState`/`replaceState`, never `history.length`.**
   Guard: `scripts/no-history-length.test.ts`, weaker than its name: reads test files as text.
+- **A till test that presses Back from a window or page just opened over an order first waits for its
+  history entry, for example with `pageEntry` or `settledAt` (`apps/till/test/window-back.ts`): the window is drawn before the
+  entry is added.** Cost: #7973 and #7943's CI. Nothing guards it.
+  [Receipt](../../docs/developers/testing-guide.md#back-pressed-before-a-window-has-its-history-entry).
 - **A test waits for a browser grant, such as a Web Lock, by tracking the request until it is
   answered — never by a fixed sleep.** Nothing guards it. Receipt:
   [testing-guide.md](../../docs/developers/testing-guide.md#a-test-waits-for-a-browser-grant-by-tracking-the-request-never-by-a-fixed-sleep).

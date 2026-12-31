@@ -17,7 +17,7 @@ import { jobOrigin } from "@waitron/shared";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { CORE_MIGRATIONS, readVenueClock, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { ALL_MODULES } from "./modules.js";
@@ -110,6 +110,7 @@ const figuresOf = (figures: Partial<RuleFigures>): RuleFigures => ({
   ...figures,
 });
 async function clearRules(): Promise<void> {
+  await suite.db.delete(workforce.personLimits);
   await suite.db.delete(employmentTerms);
   await suite.db.delete(employments);
   await suite.db.delete(ruleProfileVersions);
@@ -468,6 +469,46 @@ async function planned(
 
 describe("mountWorkforceApi — publish", () => {
   afterEach(clearRules);
+
+  it("keeps a worker's pay out of the roster, its warnings and publication", async () => {
+    const [worker] = await seedPersons(suite.db, {
+      displayName: "Marta",
+      pinHash: fixturePinHash("4321"),
+      role: "staff",
+    });
+    await seedRules({ maxDayMinutes: 540 }, [worker!.id]);
+    await suite.db.update(employmentTerms).set({
+      payUnit: "month",
+      payAmount: 158743,
+      paymentsPerYear: 14,
+      payToCheck: true,
+    });
+    const app = mountApp();
+    const root = "/management-api/roster";
+    const period = "2026-07-06";
+    const create = await send(app, "POST", root, { body: { period } });
+    const { versionId } = (await create.json()) as { versionId: string };
+    const shift = await send(app, "POST", root + "/" + versionId + "/shifts", {
+      body: {
+        personId: worker!.id,
+        startsAt: period + "T09:00:00Z",
+        startsOffsetMinutes: 0,
+        endsAt: period + "T14:00:00Z",
+        endsOffsetMinutes: 0,
+      },
+    });
+    expect(shift.ok).toBe(true);
+    for (const response of [
+      await send(app, "GET", root + "?period=" + period),
+      await send(app, "GET", root + "/breaches?period=" + period),
+      await send(app, "POST", root + "/" + versionId + "/publish"),
+    ]) {
+      expect(response.status).toBe(200);
+      expect(await response.text()).not.toMatch(
+        /"pay|extra_hour_pay|social_security_rate|socialSecurityBasisPoints|158743/i,
+      );
+    }
+  });
 
   it("publishes a draft and returns { breaches } (a clean roster → empty array)", async () => {
     await seedRules({ maxDayMinutes: 540 });
@@ -996,6 +1037,31 @@ describe("roster warnings while planning", () => {
     expect(response.status).toBe(200);
     return (await response.json()) as Body;
   }
+
+  it("warns about a stored limit without a contract only in the requested week and shares the venue clock", async () => {
+    const [row] = await suite.db
+      .insert(workforce.personLimits)
+      .values({ personId, kind: "cannot", weekdays: [2] })
+      .returning();
+    const shiftId = await planned("2026-03-03T11:00:00Z", "2026-03-03T13:00:00Z");
+    await planned("2026-03-10T11:00:00Z", "2026-03-10T13:00:00Z");
+    const result = await answer();
+    expect(result.breaches).toEqual([
+      {
+        kind: "limit",
+        source: { kind: "limit" },
+        personId,
+        shiftId,
+        businessDay: "2026-03-03",
+        preference: false,
+        limits: [expect.objectContaining({ id: row!.id })],
+      },
+    ]);
+    expect(result).toHaveProperty(
+      "clock",
+      await withTransaction(suite.db, (tx) => readVenueClock(tx)),
+    );
+  });
 
   it("keeps split warnings in the selected week and leaves adjacent weeks out", async () => {
     const { split } = figuresOf({});

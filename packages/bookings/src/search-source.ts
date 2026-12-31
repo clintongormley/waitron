@@ -6,5 +6,7 @@ export const BOOKINGS_SEARCH_SOURCE: ModuleSearchSource = {
   words: ["contact_name"],
   phones: ["contact_phone"],
   order: "tab_id",
+  place: "table_id",
+  department: "department_id",
   deposits: { table: "booking_advances", row: "booking_id", sale: "advance_sale_id" },
 };

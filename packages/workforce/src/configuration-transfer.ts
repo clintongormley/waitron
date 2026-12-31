@@ -2,7 +2,9 @@ import { readVenueClock, type Transaction } from "@waitron/db";
 import { AppError, businessDayAt, foldForUniqueness, isCalendarDate } from "@waitron/shared";
 import { notInArray } from "drizzle-orm";
 import { refuseOverlaps, type ContractDates } from "./contract-overlaps.js";
+import { parsePay } from "./contract-pay.js";
 import "./errors.js";
+import { parseLimit } from "./person-limits.js";
 import { employments } from "./schema/employments.js";
 import { beforeWaitron } from "./schema/hours-owed.js";
 import { tipMembers, tipRules } from "./schema/tip-sharing.js";
@@ -29,6 +31,10 @@ function checkRules(
     if (error instanceof SyntaxError) refuse(`${table}.${column}`);
     if (error instanceof AppError && error.code === "work_rules.invalid")
       refuse(`${table}.${error.params.field}`);
+    if (error instanceof AppError && error.code === "person_limit.invalid")
+      refuse(
+        `${table}.${error.params.field.replace(/[A-Z]/g, (at: string) => `_${at.toLowerCase()}`)}`,
+      );
     throw error;
   }
 }
@@ -49,6 +55,30 @@ function refuseRepeated(table: string, rows: readonly Row[], columns: readonly s
 
 function isWholeNumber(value: unknown, from: number, to: number): boolean {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= from && value <= to;
+}
+
+function checkPay(term: Row): void {
+  const pay = {
+    unit: term.pay_unit,
+    amountCents: term.pay_amount,
+    paymentsPerYear: term.payments_per_year,
+    extraHourCents: term.extra_hour_pay,
+    socialSecurityBasisPoints: term.social_security_rate,
+  };
+  if (Object.values(pay).some((value) => value !== null)) {
+    try {
+      parsePay(pay);
+    } catch (error) {
+      if (error instanceof AppError && error.code === "contract.invalid")
+        refuse("employment_terms.pay");
+      throw error;
+    }
+  }
+  if (
+    term.pay_to_check !== 0 &&
+    !(term.pay_to_check === 1 && (pay.unit === "month" || pay.unit === "year"))
+  )
+    refuse("employment_terms.pay_to_check");
 }
 
 function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): void {
@@ -101,6 +131,7 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
     if (term.profile_id !== null && !profileIds.has(term.profile_id))
       refuse("employment_terms.profile_id");
     checkRules("employment_terms", "differences", term.differences, parseRuleDifferences);
+    checkPay(term);
     const first = firstTerms.get(contract);
     if (first === undefined || startsOn < first) firstTerms.set(contract, startsOn);
   }
@@ -120,6 +151,24 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
   }
 }
 
+function validateLimits(rows: readonly Row[]): void {
+  for (const { weekdays: stored, ...row } of rows)
+    checkRules("person_limits", "weekdays", stored, (weekdays) => {
+      const limit = parseLimit(
+        {
+          kind: row.kind,
+          weekdays,
+          startsAt: row.starts_at,
+          endsAt: row.ends_at,
+          fromDate: row.from_date,
+          untilDate: row.until_date,
+        },
+        null,
+      );
+      if (JSON.stringify(limit.weekdays) !== stored) refuse("person_limits.weekdays");
+    });
+}
+
 export const WORKFORCE_CONFIGURATION_TRANSFER = {
   kind: "tables",
   tables: [
@@ -132,13 +181,30 @@ export const WORKFORCE_CONFIGURATION_TRANSFER = {
     { name: "employments" },
     { name: "rule_profiles" },
     { name: "rule_profile_versions", omit: ["created_by_person_id"] },
-    { name: "employment_terms", omit: ["created_by_person_id"] },
+    {
+      name: "employment_terms",
+      omit: ["created_by_person_id"],
+      restricted: {
+        permission: "staff_pay.manage",
+        values: {
+          pay_unit: null,
+          pay_amount: null,
+          payments_per_year: null,
+          extra_hour_pay: null,
+          social_security_rate: null,
+          pay_to_check: 0,
+        },
+      },
+    },
     { name: "before_waitron", omit: ["created_by_person_id"] },
-    { name: "availability" },
+    { name: "person_limits", omit: ["created_by_person_id"] },
     { name: "pay_period_settings" },
     { name: "shift_templates" },
   ],
-  validate: validateWorkRules,
+  validate(tables: Readonly<Record<string, readonly Row[]>>) {
+    validateWorkRules(tables);
+    validateLimits(tables.person_limits ?? []);
+  },
   async afterImport(tx: Transaction, now: Date) {
     // The import leaves out the exporting person's own contracts.
     const contracts = tx.select({ id: employments.id }).from(employments);

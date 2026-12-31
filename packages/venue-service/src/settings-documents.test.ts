@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { COLLECTION_SETTINGS } from "./collection-settings.js";
+import { COLLECTION_PAUSE, COLLECTION_SETTINGS } from "./collection-settings.js";
 import { GUEST_MAIL_SETTINGS, guestMessage } from "./guest-mail-settings.js";
 
 const mail = {
@@ -53,8 +53,18 @@ it.each([
   ["intervalMinutes", { ...pickup, intervalMinutes: 1441 }],
   ["limit", { ...pickup, limit: 1.5 }],
   ["colour", { ...pickup, colour: "red" }],
+  ["address", { ...pickup, address: 5 }],
 ])("refuses collection settings with a wrong %s", (field, value) => {
   expect(COLLECTION_SETTINGS.parse({ [department]: value })).toEqual({ ok: false, field });
+});
+
+it.each([
+  ["doc", COLLECTION_SETTINGS, null],
+  ["departmentId", COLLECTION_SETTINGS, { deli: pickup }],
+  ["doc", COLLECTION_PAUSE, { [department]: null }],
+  ["paused", COLLECTION_PAUSE, { [department]: { paused: "yes", until: null } }],
+])("refuses a saved collection document with a wrong %s", (field, document, value) => {
+  expect(document.parse(value)).toEqual({ ok: false, field });
 });
 
 it("turns collection off when an import brings its settings without their counter", () => {

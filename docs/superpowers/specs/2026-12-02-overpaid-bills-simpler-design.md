@@ -8,6 +8,8 @@
 
 > 27 December 2026 (A2397) · A closed bill the day close itself reopened, to take off a dish never sent, is listed at once, and its row says "Not decided, closed at the end of the day" until staff reopen it. Money closed as a deferred payment was never received, so it is not extra: what comes off the bill lowers the deferred part first. On a cancelled bill the day close also sets the card tip aside, unless the report of the day it was paid is already written.
 
+> 31 December 2026 (A2706) · In the Overpaid list a kept tip is now dated, and found, by the business day its bill was opened, like an overpaid bill, or closed when it was opened before the time was confirmed.
+
 Status: approved by the owner, 2 December 2026 ("Y", after reading it and the list of the writer's
 calls). It replaces parts of [the 24 November design](2026-11-24-overpaid-open-bills-design.md), as
 listed at the end of section 11. Where the two disagree, this one wins.

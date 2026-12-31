@@ -76,10 +76,14 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
   ]);
 }
 
+export const guestHoldAt = sql`(select min(created_at) from service_commands
+  where scope_kind = 'bill' and scope_id = wo.id
+  and kind = 'guest-unavailable')`;
+
 export function overpaidRelation(open: string) {
   return sql`
     select wo.id as bill, coalesce(wo.settled_at, case when exists(select 1 from bill_payments
-        where working_order_id = wo.id and held > 0) then br.settled_at_before end, wo.trusted_opened_at) as closed, s.source,
+        where working_order_id = wo.id and held > 0) then br.settled_at_before end, wo.trusted_opened_at, ${guestHoldAt}) as closed, s.source,
       case when wo.status = 'settled' then ${wholeOverpaidSql(sql`s.id`, sql`wo.id`)}
         else (select value ->> 'cents' from json_each(${open}) where value ->> 'id' = wo.id) end as cents
     from (select working_order_id from bill_payments where held > 0 and state = 'received'
@@ -88,10 +92,6 @@ export function overpaidRelation(open: string) {
     left join sales s on s.working_order_id = wo.id
     left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null`;
 }
-
-export const guestHoldAt = sql`(select min(created_at) from service_commands
-  where scope_kind = 'bill' and scope_id = wo.id
-  and kind = 'guest-unavailable')`;
 
 export { tableNames };
 

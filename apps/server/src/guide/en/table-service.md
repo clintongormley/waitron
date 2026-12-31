@@ -205,7 +205,7 @@ it, press **Print it again**. To send it somewhere else, choose **Invoice printe
 The window shows the latest print or email status as it changes.
 
 When **Send by email** is offered, you can send a receipt or full invoice as a PDF.
-For an original ticket, show the customer the note about email delivery and the option of a paper copy.
+For an original receipt, show the customer the note about email delivery and the option of a paper copy.
 Enter the customer's
 email address and press **Send** at the bottom of the window. Printing and email are separate actions. If the till says
 **It may already have been delivered**, ask the customer or look at the printer before sending
@@ -296,7 +296,7 @@ The issuing country belongs to the document, independently of where the customer
 Choose the address country and enter the street and number and city. A Spanish address also
 needs a valid five-digit postcode and province; those fields are optional for other countries.
 For example, a French address can be **2 Main Street**, **Paris**, **France**, without a postcode
-or province. Do not add the country name to the street. The printed invoice and till ticket name
+or province. Do not add the country name to the street. The printed invoice and receipt name
 it in the receipt language. Order details name it in your screen language.
 
 For a Spanish address, type in **Customer street and number**. If suggestions appear, choose
@@ -304,7 +304,7 @@ one and check the filled address before saving. You can also enter the whole add
 When suggestions are on, Waitron Cloud sends the street text it searches for and any suggestion
 you choose to Google Maps.
 
-At the Counter, choose **Full invoice** from **⋮** on the order ticket, or choose **Full invoice
+At the Counter, choose **Full invoice** from **⋮** on the order, or choose **Full invoice
 instead** in **Pay**. If the order is over the simplified-invoice limit, you see a message when you
 choose **Pay** or **Send**, or when you try to leave the order. Choose **Full invoice** there,
 enter the customer details and try again. Paying the order in full issues the invoice.
@@ -456,7 +456,7 @@ In the **Invoice printer** list, choose **Inherit** to follow the profile. Any o
 in **This device's hardware** on the till. After a failed save, choose **Retry**; choose **Try
 again** if the list could not load.
 
-On a sale's ticket that was not opened from **Bills**, choose **Print/Reprint**. For a full
+On a sale's receipt that was not opened from **Bills**, choose **Print/Reprint**. For a full
 invoice, choose **Receipt** or **Invoice**. Choose a printer from your device's list: **Inherit**
 follows the profile, and any other choice is saved for this device; if another
 device carries the receipt printer, Waitron asks before you take it over. Then press **Print on
@@ -1089,7 +1089,7 @@ chevron beside the row and open each portion separately. Use **Pay** as soon as 
 to pay, or **Send** to start preparation before payment. Open the sent order from
 **Waiting** to take payment. Use your browser’s Back button to close a separate
 **Pay** window and return to the order. Go back again to leave the order in **Waiting**. On a narrow
-screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
+screen, **Menu** opens the dishes and **Order** brings you back to the order.
 
 If **Pay** or **Send** asks for a **Name for collection**, enter the name you’ll call when the
 order is ready. Check **Eat here** or **Take away** if both are offered. If **Pay** or **Send** asks

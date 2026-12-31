@@ -688,6 +688,17 @@ it("✎ opens the period dialog with that period, and a refusal shows in it", as
   expect(painter.shadowRoot!.querySelector("period-dialog")).not.toBeNull();
 });
 
+it("closes the period being edited once that period is gone", async () => {
+  const { painter } = await mount();
+  chip(painter, "edit-p1")!.click();
+  const editor = () => painter.shadowRoot!.querySelector("period-dialog");
+  await expect.poll(() => editor()?.period?.id).toBe("p1");
+  const model = painterModel();
+  model.departments[0]!.periods = model.departments[0]!.periods.slice(1);
+  painter.model = model;
+  await expect.poll(editor).toBeNull();
+});
+
 it("opens the period editor for a selected paint chip without a Painted-in read", async () => {
   const { painter } = await mount();
   const reads: string[] = [];

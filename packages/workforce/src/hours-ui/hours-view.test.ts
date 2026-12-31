@@ -1168,3 +1168,16 @@ it("distinguishes a zero-minute shift from a day off or a shift still in progres
     ),
   ).toEqual(["Working now", "25 min late"]);
 });
+
+it.each([
+  ["hours-retry-response", "[data-retry-response]", { canRetry: true }],
+  ["hours-refresh", "[data-first-read-retry]", { view: null }],
+  ["hours-refresh", "[data-check-hours-response]", { actionFailure: true }],
+] as const)("sends %s once from %s", async (type, selector, props) => {
+  const { el } = await mount({ error: "Not sure that was saved.", ...props });
+  const sent: string[] = [];
+  for (const name of ["hours-retry-response", "hours-refresh"])
+    el.addEventListener(name, (event) => sent.push(event.type));
+  await userEvent.click(el.shadowRoot!.querySelector(selector)!);
+  expect(sent).toEqual([type]);
+});

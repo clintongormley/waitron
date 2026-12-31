@@ -28,6 +28,7 @@ it("offers the real roster validator and rules through its public browser subpat
         ],
       },
     ],
+    limits: [],
     breakRule: NEUTRAL_WORK_RULES.breakRule,
   };
   const breaches = api.validateRoster(
@@ -51,7 +52,11 @@ it("offers the real roster validator and rules through its public browser subpat
         endsOffsetMinutes: 0,
       },
     ],
-    { data, weeks: ["2026-03-02"] },
+    {
+      data,
+      clock: { timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] },
+      weeks: ["2026-03-02"],
+    },
   );
   expect(breaches).toEqual([
     {
@@ -94,20 +99,25 @@ it.each<[string, string[]]>([
   expect(runtimeImports(source)).toEqual(expected);
 });
 
-const PACKAGES = ["@waitron/shared", "@waitron/country"];
+const PACKAGES = ["@waitron/shared", "@waitron/country", "@waitron/venue-service/service-range"];
 /** `errors.ts` holds only this package's error types, and its own import is the shared package. */
 const SIDE_EFFECT_IMPORTS: Record<string, string[]> = {
+  "person-limits.ts": ["./errors.js"],
   "work-rules.ts": ["./errors.js"],
   "errors.ts": ["@waitron/shared"],
 };
 
 it("keeps the browser files' runtime imports and re-exports inside the browser entries", () => {
   const files = [
+    "limit-checks.ts",
+    "person-limits.ts",
+    "record-dates.ts",
     "roster-validation.ts",
     "work-rules.ts",
     "contract-hours.ts",
     "hours-owed.ts",
     "hours-year.ts",
+    "work-cost.ts",
     "errors.ts",
   ];
   for (const file of files) {

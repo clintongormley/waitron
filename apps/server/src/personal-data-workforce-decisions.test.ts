@@ -11,6 +11,7 @@ import {
   absences,
   employments,
   employmentTerms,
+  personLimits,
   rosterVersions,
   ruleProfiles,
   ruleProfileVersions,
@@ -160,6 +161,7 @@ it("exports only decisions made for other staff after the initial write turn", a
     attendance: [{ id: "answer", action: "approve", at: AT }],
     contractTerms: [],
     ruleProfileVersions: [],
+    personLimits: [],
   });
   await expect((await prepareWorkforceDecisions("dina"))()).resolves.toEqual([]);
 });
@@ -210,6 +212,13 @@ it("lists the contract terms a manager recorded for others and their rule profil
         createdByPersonId: "dina",
       },
     ]);
+    const limit = { ...recorded, kind: "cannot" as const, weekdays: [2] };
+    await tx.insert(personLimits).values([
+      { ...limit, id: "second-limit", personId: "bea" },
+      { ...limit, id: "first-limit", personId: "bea", createdAt: earlier },
+      { ...limit, id: "own-limit", personId: "ana" },
+      { ...limit, id: "other-limit", personId: "bea", createdByPersonId: "clara" },
+    ]);
   });
 
   const files = await (await prepareWorkforceDecisions("ana"))();
@@ -226,6 +235,10 @@ it("lists the contract terms a manager recorded for others and their rule profil
     ruleProfileVersions: [
       { id: "first-version", at: "2026-11-20T19:00:00.000Z" },
       { id: "second-version", at: AT },
+    ],
+    personLimits: [
+      { id: "first-limit", at: "2026-11-20T19:00:00.000Z" },
+      { id: "second-limit", at: AT },
     ],
   });
   await expect((await prepareWorkforceDecisions("dina"))()).resolves.toEqual([]);
@@ -322,7 +335,7 @@ it("names whoever last changed contract terms or a profile's figures, in both pe
     { minutesPerWeek: 2265, createdBy: "Ana", createdAt: AT },
     { minutesPerWeek: 999, createdBy: "Bob", createdAt: later },
   ]);
-  const nothingElse = { absences: [], swaps: [], rotas: [], attendance: [] };
+  const nothingElse = { absences: [], swaps: [], rotas: [], attendance: [], personLimits: [] };
   expect(await copy(ana.personId, FILE)).toEqual({
     ...nothingElse,
     contractTerms: [{ id: first!.id, at: AT }],

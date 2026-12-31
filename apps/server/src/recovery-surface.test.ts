@@ -610,22 +610,35 @@ it.each([
   ["a refused start", refusedAtStart, { refusedAtStart: true as const }],
 ])("keeps what only the report says off the page of %s", async (_name, fail, extra) => {
   const triggers = { missing: ["sales_append_only_update"], altered: ["payments_append_only"] };
+  const loggedAt = "2026-09-26T12:55:42.275Z";
+  const loggedYear = loggedAt.slice(0, 4);
   const app = recoveryApp({
     knownSecrets: NO_SECRETS,
     state: fail(FRESH, "append_only.triggers_changed", new Date(2031, 9, 11, 10, 0), triggers),
-    logDir: await logWith([line("server.boot_failed", { detail: "probe why" })]),
+    logDir: await logWith([line("server.boot_failed", { detail: "probe why" }, loggedAt)]),
     onRetry: vi.fn(),
     freeSpace: async () => 4_321,
     ...extra,
   });
   const names = fail === refusedWhileRunning ? [...triggers.missing, ...triggers.altered] : [];
-  const kept = ["append_only.triggers_changed", "2031", "2026", "4 kB", "probe why", "boot_failed"];
+  const kept = [
+    "append_only.triggers_changed",
+    "2031",
+    loggedYear,
+    "4 kB",
+    "probe why",
+    "boot_failed",
+  ];
   for (const [, language] of LOCALES) {
     const { page, report, details } = await reportAndPage(app, language);
     if (language === "en-GB") expect(details.includes("Failed starts")).toBe(fail === afterFailure);
+    // The start's random id can itself hold either year.
+    const startId = /<meta name="waitron-start" content="[0-9a-f-]{36}">/;
+    expect(page.body).toMatch(startId);
+    const body = page.body.replace(startId, "");
     for (const text of [...kept, ...names]) {
       expect(report).toContain(text);
-      expect(page.body).not.toContain(text);
+      expect(body).not.toContain(text);
     }
     expect(page.body).not.toMatch(/<pre|<dl|<h2/);
   }

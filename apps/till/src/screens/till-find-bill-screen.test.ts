@@ -1068,6 +1068,7 @@ it("Overpaid searches all dates for kept tips including bills without a receipt"
     amount: "4.00",
     amountMatch: "amount",
     staff: { id: "staff", name: "Ana" },
+    businessDay: "2026-11-30",
     issuedAt: "2026-12-01T21:41:00Z",
   });
   const { el, fetcher } = await mount(
@@ -1095,7 +1096,7 @@ it("Overpaid searches all dates for kept tips including bills without a receipt"
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Any date");
   const result = row(el, "tip:empty");
   expect(words(result.querySelector('[data-tag][tone="neutral"]'))).toBe("Tip");
-  expect(words(result.querySelector("[data-way]"))).toContain("Kept as tip by Ana");
+  expect(words(result.querySelector("[data-way]"))).toBe("Mon 30 Nov · Kept as tip by Ana");
   expect(words(result.querySelector("[data-amount]"))).toBe("€4.00");
   expect(words(result.querySelector("[data-amount] .hl"))).toBe("€4.00");
   await choose(el, "yesterday");
@@ -5252,6 +5253,32 @@ async function openOverpaidWords(facts: Partial<TransactionRow> = {}) {
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-tip] dl")).toBeTruthy());
   return { row: rowWords, window: words(line()) };
 }
+
+it("names a booking's payment not yet on a bill, and says how it was taken", async () => {
+  const booked = (transactionId: string, method: "cash" | "outside_waitron") =>
+    transactionRow({
+      transactionId,
+      type: "sale",
+      tableName: "Oriol",
+      guestName: "Oriol",
+      customerName: null,
+      methods: [{ method, last4: null }],
+      staff: null,
+    });
+  const { el } = await mount(
+    findBillApi(async () =>
+      json(listPage([booked("cash", "cash"), booked("outside", "outside_waitron")], 2)),
+    ),
+  );
+  await ready(el);
+  for (const [id, way] of [
+    ["cash", "Cash"],
+    ["outside", "Outside Waitron"],
+  ] as const) {
+    expect(words(row(el, id).querySelector("[data-place]"))).toBe("Oriol");
+    expect(words(row(el, id).querySelector("[data-way]"))).toBe(way);
+  }
+});
 
 it("says only Not decided, and names only the receipt, for an overpaid bill the day close did not issue", async () => {
   expect(await openOverpaidWords()).toEqual({

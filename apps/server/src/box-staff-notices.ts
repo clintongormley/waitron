@@ -267,7 +267,7 @@ export async function documentPrintersOf(
 
 /** A kitchen printer in trouble for any device; another only for a device in `documentPrinters`.
  * A stuck printer says it is not printing; one that has printed a later document since says so
- * only if it gave up on a ticket, asking for it to be reprinted: tickets still being tried show
+ * only if it gave up on a document, asking for it to be reprinted: documents still being tried show
  * nothing. */
 export function printerStaffNoticeSource(deps: {
   deviceId: string;

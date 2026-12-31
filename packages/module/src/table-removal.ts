@@ -3,6 +3,7 @@ import type { AppError, DeleteImpactRefusal } from "@waitron/shared";
 
 /** A module's part in warning about or removing tables. */
 export interface TableRemoval {
+  moveZoneBookings?(tx: Transaction, zone: string, department: string, at: Date): Promise<void>;
   bookingsOnTables?(
     tx: Transaction,
     tableIds: readonly string[],

@@ -2306,6 +2306,12 @@ puts both in foreign-key columns (read from `pragma_foreign_key_list`) and in th
 lists as `references`. At the declared `jsonReferences` paths it puts only the built-in role's; the
 exporting person's id there is refused. The export leaves out the columns a table lists in `omit`.
 
+A transfer table or settings document can declare `restricted`. If you call
+`buildConfigurationBundle` without its permission in `include`, the file gets the replacement
+values in `restricted.values`. Leaving out `include` grants no permissions. For example, without
+`staff_pay.manage`, the file keeps contract hours but clears dated pay and the venue contribution
+rate. The Go live copy passes all declared transfer permissions to keep those values on the box.
+
 Before writing anything, the import refuses (`setup.request_invalid`) an id that is not a lower-case
 UUID of any version, an id used twice in one table, the new administrator's id on an imported person,
 the id of one of the destination's built-in roles on a custom role, and a declared reference naming no row the file brings. After the last module has finished,
@@ -7690,7 +7696,8 @@ provider On/Off choices and practice switch. When the bundle lacks the payments 
 take their default.
 
 A document may hold the id of a row it chooses, such as a printer or zone; clear it when that row is
-deleted.
+deleted. Online booking's document instead drops a deleted department's entry at the next save of any
+department's settings: venue-service deletes departments and cannot import bookings, which imports it.
 A per-module database rule is a pair of triggers in `packages/db/triggers/core.sql`, named
 `settings_<module>_<rule>_insert` and `_update`: `before insert` and `before update of doc on settings`,
 with `when new.module = '<module>'`, raising the domain code through `raise(abort, '<code>')`.
@@ -8034,8 +8041,9 @@ deleted before the export, which the practice box's own till has to live with to
 The same-box copier (`apps/server/src/go-live-copy.ts`) copies a practice venue into the live one on
 the same box. It brings the tables and settings a file brings, and what each module adds in
 `boxTransfer`: sign-ins, paired tills, sealed logins, the rota from today on, who recorded each
-contract term, rule profile version and Before Waitron row, and the save count of each person's
-contracts. A settings field only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
+contract term, rule profile version, Before Waitron row and personal limit, and the save count of each
+person's contracts and limits. A settings field only this copy brings is listed as `box` in
+`scripts/transferred-fields.ts`.
 
 - A file made from a box holding people's sign-ins, paired devices and every kind of saved login
   contains none of their secrets, and turning the copy into a file is refused. Tests: "a file from

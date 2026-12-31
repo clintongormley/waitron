@@ -35,6 +35,7 @@ import { type ZonePlanSave, readLayout, saveLayout } from "./floor-plan.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { run, runBodyTables, runTableLabels } from "./management-api-errors.js";
 import { withVenueAuth } from "./management-request-fields.js";
+import { holdersOf } from "./parties.js";
 import { tableCodes } from "./guest-visit.js";
 import { TABLE_LABEL_NOTE } from "./i18n/table-label.js";
 import { drawTableLabels } from "./table-label.js";
@@ -345,11 +346,16 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
   app.get("/management-api/tables", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const tables = await withVenueAuth(deps, sessionId, (tx) =>
-        listTables(tx, new Date(), {
+      const tables = await withVenueAuth(deps, sessionId, async (tx) => {
+        const listed = await listTables(tx, new Date(), {
           includeDisabled: c.req.query("includeDisabled") === "true",
-        }),
-      );
+        });
+        const holders = await holdersOf(
+          tx,
+          listed.map(({ id }) => id),
+        );
+        return listed.map((table) => ({ ...table, ...(holders.has(table.id) && { inUse: true }) }));
+      });
       return c.json(tables);
     }),
   );

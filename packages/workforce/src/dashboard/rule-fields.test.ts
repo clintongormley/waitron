@@ -145,3 +145,18 @@ it.each([true, false])(
     );
   },
 );
+
+it("shows no summary while a split limit is unfinished", () => {
+  const draft = fields.ruleDraft(start, start);
+  draft.minGapMinutes = { on: true, value: "" };
+  expect(fields.splitSummary(draft)).toBe("");
+  draft.minGapMinutes = { on: false, value: "" };
+  draft.maxPartMinutes = { on: true, value: "-1" };
+  expect(fields.splitSummary(draft)).toBe("");
+});
+
+it("carries a changed split switch onto the planned rules", () => {
+  const base = fields.ruleDraft(start, start);
+  const edited = { ...base, allowed: !base.allowed };
+  expect(fields.carryEdits(base, edited, base).allowed).toBe(!base.allowed);
+});

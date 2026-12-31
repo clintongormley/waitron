@@ -77,7 +77,7 @@ e preme en **Edita…** no menú da fila ou en **Edita** na xanela de detalles.
 Nunha impresora de tíckets tamén podes facelo con **Calibra a impresora** na xanela de detalles.
 
 O estado da parte superior indica cando se enviou o último traballo e calquera fallo comunicado.
-Se hai traballos pendentes, escolle o número de tíckets pendentes para abrir a **Cola de impresión**
+Se hai traballos pendentes, escolle o número de traballos para abrir a **Cola de impresión**
 desta impresora. En **Imprime**, busca o tipo de documento que precisas. Abre a ligazón
 dun perfil, departamento ou estación para comprobar a asignación. En **Conexión**, consulta
 **Conectada por** para ver o enderezo ou identificador gardado da impresora de tíckets.

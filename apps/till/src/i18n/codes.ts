@@ -1670,7 +1670,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "tender.refund_of_advance": {
     "eu-ES":
       "Tiket edo faktura hau{invoiceNumber} aurrerakina da eta ezin da orain bertatik plateren dirua edo bestelako zenbatekorik itzuli. Gehiegi ordaindutakoa itzul daiteke oraindik.",
-    en: "This ticket or invoice{invoiceNumber} is an advance payment, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
+    en: "This receipt or invoice{invoiceNumber} is an advance payment, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
     es: "Este ticket o factura{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
     "ca-ES":
       "El tiquet o la factura{invoiceNumber} correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia. L’import pagat de més, si n’hi ha, sí que es pot retornar.",
@@ -1680,7 +1680,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "bill.refund_of_advance": {
     "eu-ES":
       "Aurrerakin honek bere tiketa edo faktura du{invoiceNumber} eta ez da kontutik itzultzen.",
-    en: "This advance payment has its own ticket or invoice{invoiceNumber}, so it is not refunded from the bill.",
+    en: "This advance payment has its own receipt or invoice{invoiceNumber}, so it is not refunded from the bill.",
     es: "Este pago se cobró a cuenta y tiene su propio ticket o factura{invoiceNumber}, así que no se devuelve desde la cuenta.",
     "ca-ES":
       "El pagament es va cobrar a compte i té el seu propi tiquet o factura{invoiceNumber}. No es pot retornar des del compte.",
@@ -1690,7 +1690,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
   "advance.taken_off_final_invoice": {
     "eu-ES":
       "Kontuaren agiria{invoiceNumber}: aurrerakina kontutik kendu da eta tiket edo faktura honetatik ezin da plateren dirua edo bestelako zenbatekorik itzuli.",
-    en: "This advance payment was taken off the bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    en: "This advance payment was taken off the bill{invoiceNumber}, so dishes or goodwill cannot be refunded from this receipt or invoice.",
     es: "Este pago a cuenta se descontó de la cuenta{invoiceNumber}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
     "ca-ES":
       "El pagament a compte s’ha descomptat del compte{invoiceNumber}. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",
@@ -2883,7 +2883,7 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
 const TAKEN_OFF_NOT_FULLY_PAID = {
   "eu-ES":
     "Kontuaren agiria{invoiceNumber}: aurrerakina kontutik kendu da eta kontua ez dago oraindik guztiz ordainduta. Tiket edo faktura honetatik ezin da plateren dirurik edo bestelako zenbatekorik itzuli.",
-  en: "This advance payment was taken off the bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+  en: "This advance payment was taken off the bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this receipt or invoice.",
   es: "Este pago a cuenta se descontó de la cuenta{invoiceNumber}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   "ca-ES":
     "El pagament a compte s’ha descomptat del compte{invoiceNumber}, que encara no s’ha pagat del tot. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia.",

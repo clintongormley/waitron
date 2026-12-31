@@ -2265,6 +2265,15 @@ describe("TillApi", () => {
     ]);
   });
 
+  it("refuses to show a card as this bill's receipt when other payments had settled it", async () => {
+    const balance = { status: "settled", total: "10.00", outstanding: "0.00", payments: [] };
+    const fetchStub = wholeBillReplies("placed", "10.00", { outcome: "settled", balance });
+    const paid = new TillApi("", fetchStub).pay({
+      ...{ id: "wo1", lines: [], expectedEdit: null, dining: "eat_in", shownInvoice: null },
+    });
+    await expect(paid).rejects.toEqual({ code: "bill.payments_received", workingOrderId: "wo1" });
+  });
+
   it("checks the first reader submission even when the bill now owes another amount", async () => {
     let balance = { status: "placed", total: "10.00", outstanding: "10.00", payments: [] };
     const fetchStub = vi.fn<typeof fetch>(async (_, init) =>

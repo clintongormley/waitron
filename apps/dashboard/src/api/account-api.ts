@@ -263,6 +263,7 @@ export class AccountApi extends VenueApi {
     safeModeParts?: string[];
     safeModeFailure?: { parts: string[]; stopped: boolean };
     stoppedModules?: string[];
+    guestBooking?: true;
     simulatedCardPayments?: boolean;
     changePosition?: string;
     sessionExpiresInSeconds?: number;
@@ -286,6 +287,7 @@ export class AccountApi extends VenueApi {
       safeModeParts?: string[];
       safeModeFailure?: { parts: string[]; stopped: boolean };
       stoppedModules?: string[];
+      guestBooking?: true;
       simulatedCardPayments?: boolean;
       changePosition?: string;
       sessionExpiresInSeconds?: number;

@@ -52,7 +52,7 @@ The answer of `GET /management-api/roster/breaches` gains `clock`. In `GET /mana
 2. **A shift that touches two business days** is compared on each of them.
 3. **Overlap.** For Cannot work and Prefers not to work, any part of the shift inside warns; only touching does not. For Works only, any part outside every entry in force that day warns, once, and the sentence names all entries. Entries whose dates do not cover the day do not count: with no other Works only, the day is free.
 4. **Prefers to work with times** warns only on a ticked day, and only when part of the shift is outside every such time of that day.
-5. **One warning for each limit and shift,** except Works only (point 3) and Prefers to work, which are read together. Two limits broken are two sentences.
+5. **One warning for each limit and shift,** except Works only (point 3) and Prefers to work, which are read together. Each shift card keeps its own sentences. In the warning list and its count, show an identical personal limit sentence only once per person, even across shifts (watcher, 31 December 2026, 01:23).
 6. **In the person's favour.** For a whole-day Prefers to work that covers the slot's day, the picker shows "Prefers to work on Saturdays." in grey, not amber. It is no warning, changes no count, and does not change the order of the people.
 7. **An expired limit** is in the server's answer, because a save sends the whole set, but no list or count shows it. It cannot be removed from the window; nothing on screen refers to it.
 8. **The two saves.** A limit added on the Rota raises the person's contract revision. So a contract window that was already open is refused on Save, and cannot wipe it.
@@ -60,7 +60,7 @@ The answer of `GET /management-api/roster/breaches` gains `clock`. In `GET /mana
 
 ## 1a. The table and its routes — full review (migration)
 
-`person_limits`: `id`, `person_id` (restrict), `kind`, `weekdays` (json), `starts_at` and `ends_at` (`timeOfDay`, null), `from_date` and `until_date` (null), `created_by_person_id`, `created_at`; index on `person_id`. Checks: both times or neither, times not equal, `until_date` not before `from_date`. `parseLimit` is the only way in, for the routes and for an imported file; it needs the changeover in force for point 1, 15-minute steps, and names the field.
+`person_limits`: `id`, `person_id` (restrict), `kind`, `weekdays` (json), `starts_at` and `ends_at` (`timeOfDay`, null), `from_date` and `until_date` (null), `created_by_person_id`, `created_at`; index on `person_id`. Checks: both times or neither, times not equal, `until_date` not before `from_date`. `parseLimit` is the only way in, for the routes and for an imported file; it needs 15-minute steps and names the field. The routes also give it the changeover in force, for point 1. An import does not: a venue can hold a limit that a later changeover crosses, and its own file must still load.
 
 Remove `availability` from `schema/`, `index.ts`, `classification.ts`, `configuration-transfer.ts`, `personal-data.ts`, `backup-verification.ts`, the readme words, `scripts/transferred-fields.ts`, `scripts/schema-constraints.test.ts` and the fixtures, and put `person_limits` there. The person's data copy has every limit, also those over.
 

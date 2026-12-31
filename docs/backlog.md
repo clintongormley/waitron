@@ -707,7 +707,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 - **[A2691. The tables, one lookup, the break and the monthly summary](superpowers/plans/2026-12-30-a2691-work-rules.md).** Contracts and rule profiles in the database; the Rota's checks read them.
 - **[A2692. The Contracts page and the Rota's two layouts](superpowers/plans/2026-12-30-a2692-contracts-page.md).** Give each person a contract and rules, and say whose rule a shift breaks.
-- **[A2693. What each person cannot do or prefers](superpowers/plans/2026-12-30-a2693-personal-limits.md).** Also for one week, from the Rota.
+- **[A2693. What each person cannot do or prefers](superpowers/plans/2026-12-30-a2693-personal-limits.md).** Let managers edit these rules in Contracts and on the Rota, including for a single week.
 - **[A2694. Days off, long stretches, nights, contract dates and notice](superpowers/plans/2026-12-30-a2694-rota-checks.md).**
 - **[A2695. Pay, the right to see it, and what the rota costs](superpowers/plans/2026-12-30-a2695-pay-and-cost.md).**
 - **[A2696. Hours owed, holidays left and the payroll download](superpowers/plans/2026-12-30-a2696-hours-owed.md).**
@@ -723,7 +723,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
   [Detail](backlog/workforce.md#advisor-review-of-the-working-time-export).
 
 - **Payroll export waits for the gestoría's import format.**
-  [Detail](backlog/workforce.md#payroll-export-and-unused-scheduling-tables).
+  [Detail](backlog/workforce.md#payroll-export-and-the-unused-shift-templates-table).
 
 - **Pay-period cadence changes need a rule after closure.**
   [Detail](backlog/workforce.md#pay-period-changes-after-closure).

@@ -16,8 +16,8 @@
     {
       "name": "workforce",
       "tag": "0000_baseline",
-      "when": 1798679230304,
-      "sha256": "6d41babd04f0774c02d5f6a9a57b5a67b39023c4e65993cf4566ddfd5af8f8c5"
+      "when": 1798692583931,
+      "sha256": "f5bc090b1ec793b53a9c391a1f67a73532b0151e7202e644b8ceb43e0c1fa247"
     },
     {
       "name": "workforce-es",
@@ -34,8 +34,8 @@
     {
       "name": "bookings",
       "tag": "0000_baseline",
-      "when": 1798550668642,
-      "sha256": "9ee7c90bb6173c61518ae71fe7cf6ef7264519100cb83187bab6e8ece75728c4"
+      "when": 1798694261718,
+      "sha256": "37835013d31baaa497aa8139f521b96bb90d6a80c3bbce5870dea5c28d776d11"
     },
     {
       "name": "fiscal-verifactu",

@@ -1,3 +1,4 @@
+import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { sql, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -45,11 +46,12 @@ async function insertBooking(fields: {
 }): Promise<string> {
   const personId = await seedPerson(db, { id: "booking-reader" });
   const id = newId();
+  const slot = await bookingSlot(db, fields.date, fields.time ?? "20:00:00");
   await db.execute(sql`
     insert into bookings
-      (id, created_at, table_id, booking_date, booking_time, party_size, contact_name, created_by, status)
+      (department_id, business_day, arrives_at, until_at, id, created_at, table_id, booking_date, booking_time, party_size, contact_name, created_by, status)
     values
-      (${id}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time ?? "20:00:00"}, 2, ${fields.contact ?? "Ana"}, ${personId}, ${fields.status ?? "booked"})`);
+      (${slot.departmentId}, ${slot.businessDay}, ${slot.arrivesAt}, ${slot.untilAt}, ${id}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time ?? "20:00:00"}, 2, ${fields.contact ?? "Ana"}, ${personId}, ${fields.status ?? "booked"})`);
   return id;
 }
 
@@ -78,6 +80,19 @@ describe("BOOKINGS_TABLE_REMOVAL.refuse", () => {
       expect(err).toBeInstanceOf(AppError);
       expect(err).toMatchObject({ code: "table.booked", params: { tableId } });
     }
+  });
+
+  it("keeps a table for a late guest after midnight through the floor grace period", async () => {
+    await setupVenue();
+    const id = await makeTable("Seven");
+    const booking = await insertBooking({ tableId: id, date: "2026-09-15", time: "23:50:00" });
+    await db.execute(
+      sql`update bookings set arrives_at='2026-09-15T21:50:00.000Z' where id=${booking}`,
+    );
+    const protectedAt = (now: string) =>
+      inTx((tx) => BOOKINGS_TABLE_REMOVAL.refuse(tx, [id], new Date(now)));
+    expect((await protectedAt("2026-09-15T22:20:00Z")).has(id)).toBe(true);
+    expect((await protectedAt("2026-09-15T22:21:00Z")).has(id)).toBe(false);
   });
 
   it("answers for several tables in one call, refusing only the booked ones", async () => {

@@ -15,7 +15,8 @@ departments/:id/table-types
 absences access-roles adjustments/reasons adjustments/reasons/:reasonId/delete-impact
 adjustments/report adjustments/report/entries adjustments/settings alerts alerts/handled approvals/count
 attendance/commands/:commandId attendance/day attendance/export attendance/hours
-attendance/lookups attendance/month-close attendance/queue bookings bookings/:id bookings/:id/payment-delivery categories
+attendance/lookups attendance/month-close attendance/queue bookings bookings/:id
+bookings/:id/payment-delivery bookings/departments/:departmentId/settings categories
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
 cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
 content-translations content-translations/cells contracts contracts/:personId
@@ -81,7 +82,7 @@ allow(
 departments/:id/table-types
 absences/:absenceId/decide access-roles account-actions/complete address-lookup
 adjustments/reasons alerts/incidents/:id/handled attendance/approve-days attendance/commands
-attendance/month-close bookings bookings/:id/cancel bookings/:id/complete bookings/:id/no-show
+contracts/:personId/limits attendance/month-close bookings bookings/:id/cancel bookings/:id/complete bookings/:id/no-show
 bookings/:id/payments bookings/:id/payments/:saleId/give-back
 bookings/:id/payments/:saleId/invoice-deliveries bookings/:id/seat categories cloud/check
 cloud/complete cloud/error-reports cloud/owner-recovery/approve cloud/owner-recovery/read
@@ -138,7 +139,8 @@ allow(
   "PUT",
   `
 access-roles/:id/name access-roles/:id/permissions adjustments/reason-order
-adjustments/reasons/:reasonId adjustments/settings content-translations contracts/:personId
+adjustments/reasons/:reasonId adjustments/settings bookings/departments/:departmentId/settings
+content-translations contracts/:personId
 courses/:id/position
 device-profiles/:id email/settings email/settings/daily-report email/settings/guest
 floor-plan-sets/:setId/zones/:zoneId/floor-plan menu-settings/default-color

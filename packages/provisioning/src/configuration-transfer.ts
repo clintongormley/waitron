@@ -13,6 +13,7 @@ import {
   checkImportedSettings,
   checkSettingsReferences,
   importSettingsDocuments,
+  transferredDocuments,
   type TransferredSettings,
 } from "./settings-transfer.js";
 import { requireCountryTimeZone, starterName } from "@waitron/country-packs";
@@ -113,6 +114,7 @@ export async function buildConfigurationBundle(
   modules: readonly WaitronModule[],
   now: Date,
   moduleVersions: Record<string, number>,
+  include?: ReadonlySet<string>,
 ): Promise<ConfigurationBundle> {
   const taxpayer = await db.execute<{
     country: string;
@@ -170,7 +172,7 @@ export async function buildConfigurationBundle(
   const businessDay = businessDayAt(clock, now);
   if (splitBusinessDayChanges(clock, businessDay).waiting.length > 0)
     throw new AppError("setup.request_invalid", { field: "businessDayStart" });
-  const transferred = await exportConfigurationTables(db, modules);
+  const transferred = await exportConfigurationTables(db, modules, include);
   return {
     version: CONFIGURATION_FORMAT,
     createdAt: now.toISOString(),
@@ -194,7 +196,7 @@ export async function buildConfigurationBundle(
         : { defaultLanguage: doc.defaultContentLanguage!, languages: doc.contentLanguages },
     holidayArea: doc.holidayArea,
     bankAccount: doc.bankAccount,
-    settings: await exportSettingsDocuments(db, modules, heldIn(transferred.tables)),
+    settings: await exportSettingsDocuments(db, modules, heldIn(transferred.tables), include),
     modules: Object.fromEntries(
       Object.entries(moduleVersions).filter(([name]) =>
         modulesWithSets(modules).some((module) => module.name === name),
@@ -204,7 +206,7 @@ export async function buildConfigurationBundle(
   };
 }
 
-const CONFIGURATION_FORMAT = 80;
+const CONFIGURATION_FORMAT = 82;
 
 export interface ConfigurationBundle {
   preparation?: PreparationSource;
@@ -225,6 +227,14 @@ export interface ConfigurationBundle {
   modules: Record<string, number>;
   tables: Record<string, Array<Record<string, unknown>>>;
   reconnect: string[];
+}
+
+export function restrictedPermissions(modules: readonly WaitronModule[]): Set<string> {
+  return new Set(
+    [...declarations(modules), ...transferredDocuments(modules)].flatMap(({ restricted }) =>
+      restricted ? [restricted.permission] : [],
+    ),
+  );
 }
 
 function declarations(modules: readonly WaitronModule[]): ConfigurationTransferTable[] {
@@ -301,6 +311,7 @@ function asciiLower(name: string): string {
 export async function exportConfigurationTables(
   db: Database | Transaction,
   modules: readonly WaitronModule[],
+  include?: ReadonlySet<string>,
 ): Promise<{ tables: ConfigurationBundle["tables"]; reconnect: string[] }> {
   const declared = declarations(modules);
   const { tracked, keys } = await reachedForeignKeys(db, declared);
@@ -382,6 +393,9 @@ export async function exportConfigurationTables(
         if (typeof id === "string" && !exportedIds.has(id))
           for (const column of columns) copy[column] = null;
       }
+      const { restricted } = declaration;
+      if (restricted && !include?.has(restricted.permission))
+        Object.assign(copy, restricted.values);
       for (const field of declaration.omit ?? []) delete copy[field];
       rewriteJsonReferences(copy, declaration, (id) => (exportedIds.has(id) ? id : undefined));
       for (const [field, value] of Object.entries(copy)) {

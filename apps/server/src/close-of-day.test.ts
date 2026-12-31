@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { billlessSale } from "./testing/order-venue.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
@@ -579,8 +580,7 @@ describe("issueBillAtClose", () => {
       id: bookingId,
       tableId,
       tabId,
-      bookingDate: day,
-      bookingTime: "21:00",
+      ...(await bookingSlot(venue.db, day, "21:00")),
       partySize: 2,
       contactName: "Mia",
       createdBy: venue.adminId,

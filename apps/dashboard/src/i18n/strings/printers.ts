@@ -72,8 +72,8 @@ export const catalanPrinters = {
   "printers.connection_network_short": "Xarxa",
   "printers.prints_no_tills": "Sense caixes",
   "printers.job_failed_details": "La impressió ha fallat a {printer}.",
-  "printers.summary_waiting_one": "Hi ha 1 tiquet en espera.",
-  "printers.summary_waiting": "Hi ha {count} tiquets en espera.",
+  "printers.summary_waiting_one": "Hi ha 1 treball en espera.",
+  "printers.summary_waiting": "Hi ha {count} treballs en espera.",
   "printers.details_drawer_none": "Cap",
   "printers.details_portable": "Portàtil",
   "printers.queue_help":

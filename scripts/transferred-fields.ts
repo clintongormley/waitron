@@ -7,9 +7,6 @@ const columns = (names: string): readonly string[] => names.trim().split(/\s+/);
 export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   adjustment_reasons: columns(`
     id name names kind actions max_percent max_amount note_required position created_at`),
-  availability: columns(`
-    id person_id weekday available_from_minute available_to_minute effective_from effective_to
-    created_at`),
   categories: columns(`id name created_at updated_at parent_id color`),
   convenio_config: columns(`
     id working_days_per_week overtime_model reference_period_days compensation_window_days
@@ -43,9 +40,12 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   rule_profiles: columns(`id name name_folded revision created_at`),
   rule_profile_versions: columns(`id profile_id starts_on figures created_at`),
   employment_terms: columns(`
-    id employment_id starts_on full_time minutes_per_week profile_id differences created_at`),
+    id employment_id starts_on full_time minutes_per_week profile_id differences created_at
+    pay_unit pay_amount payments_per_year extra_hour_pay social_security_rate pay_to_check`),
   before_waitron: columns(`
     id employment_id count_from worked_minutes holiday_days owed_minutes owed_by created_at`),
+  person_limits: columns(`
+    id person_id kind weekdays starts_at ends_at from_date until_date created_at`),
   extra_list_items: columns(`id list_id product_id sort max_quantity preselected price portion`),
   extra_lists: columns(`id name customer_name kitchen_name min_picks max_picks sort active`),
   floor_plan_placements: columns(`id plan_id plan_table_id x y width height shape rotation`),
@@ -204,6 +204,7 @@ export const BOX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   departments: columns(`order_device_ids`),
   employment_terms: columns(`created_by_person_id`),
   floor_zones: columns(`order_device_ids`),
+  person_limits: columns(`created_by_person_id`),
   persons: columns(`
     pin_hash password_hash totp_secret email_verified_at google_subject passkey_offered_at
     outside_passkey_offers outside_failures last_login_step`),
@@ -252,13 +253,22 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     zoneId: ["emptied", "zones keep their ids"],
     ...all("moves", "a choice", "preparationMinutes intervalMinutes limit"),
   },
+  online_booking: all(
+    "emptied",
+    "a department left behind takes its entry with it",
+    "enabled address opens lastBookingMinutes lastChangeMinutes lateMinutes message",
+  ),
   collection_pause: all("stays", "a pause is working state", "paused until"),
   menu: {
     ...all("moves", "a choice", "defaultTakeawayVatRate defaultColor"),
     starterUnitsCreated: ["moves", "the units move"],
   },
   adjustments: { maxBillComp: ["moves", "a choice"] },
-  workforce: { break: ["moves", "a choice"], closeGraceDays: ["moves", "a choice"] },
+  workforce: {
+    socialSecurityBasisPoints: ["moves", "restricted to pay holders"],
+    break: ["moves", "a choice"],
+    closeGraceDays: ["moves", "a choice"],
+  },
   payments: {
     providers: ["box", "card providers are connected again on a new box"],
     ...all("moves", "a choice", "tipsEnabled tipRates"),

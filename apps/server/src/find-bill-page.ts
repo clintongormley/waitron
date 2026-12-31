@@ -24,8 +24,8 @@ import {
   amountSearchCents,
   readMixedTransactions,
   reclosedTotal,
-  type FoundSales,
 } from "./find-bill-transactions.js";
+import { numberedSales, type FoundSales, type NamedTable } from "./find-bill-word-search.js";
 import type { CustomerSearchHits } from "./customer-search-list.js";
 import type { TransactionsQuery } from "./find-bill-types.js";
 import { readDraftPreview } from "./set-menu-draft-preview.js";
@@ -44,6 +44,7 @@ export async function readOpenPage(
   hits?: CustomerSearchHits,
   found?: FoundSales,
   chargeMatches = found,
+  named?: NamedTable,
 ) {
   const bills = await openCandidates(
     tx,
@@ -131,9 +132,24 @@ export async function readOpenPage(
     query.dates.preset === "unchosen" && (near || found)
       ? null
       : resolveFindBillDates(clock, query.dates, now);
+  const exactSales =
+    (query.type === "payments" || query.type === "all") && !found && query.q && !near
+      ? await numberedSales(tx, query.q, inZones)
+      : (chargeMatches?.exact ?? []);
   const { payments, limited } =
     query.type === "payments" || query.type === "all"
-      ? await paymentRows(tx, query, inZones, byBill, window, near, chargeMatches, [...visits])
+      ? await paymentRows(
+          tx,
+          query,
+          inZones,
+          byBill,
+          window,
+          near,
+          chargeMatches,
+          [...visits],
+          exactSales,
+          named,
+        )
       : { payments: [], limited: false };
   const parts = payments.filter(({ payment }) => {
     if (query.type !== "all" || payment.state !== "received" || payment.amount !== payment.total)
@@ -224,8 +240,15 @@ export async function readOpenPage(
         b.invoiceNumber === query.q ||
         hits?.invoiceNumber.includes(b.workingOrderId),
     );
+    const atTable = group.some((b) => named?.orders.has(b.workingOrderId));
     return [
-      { transactionId: "bill:" + key, issuedAt: bill.settledAt ?? bill.openedAt, bill, exact },
+      {
+        transactionId: "bill:" + key,
+        issuedAt: bill.settledAt ?? bill.openedAt,
+        bill,
+        exact,
+        ...(atTable && { atTable }),
+      },
     ];
   });
   const refunds = pending
@@ -268,6 +291,7 @@ export async function readOpenPage(
       now,
       candidates,
       query.type === "payments" && !window,
+      named,
     );
     return limited ? { ...result, more: true as const } : result;
   }
@@ -275,9 +299,11 @@ export async function readOpenPage(
   const rows = dates
     ? candidates.filter(({ issuedAt }) => issuedAt >= dates.startAt && issuedAt < dates.endAt)
     : candidates;
+  const first = (row: (typeof rows)[number]) =>
+    "exact" in row && row.exact ? 0 : "atTable" in row ? 1 : 2;
   rows.sort(
     (a, b) =>
-      Number("exact" in b && b.exact) - Number("exact" in a && a.exact) ||
+      first(a) - first(b) ||
       b.issuedAt.localeCompare(a.issuedAt) ||
       b.transactionId.localeCompare(a.transactionId),
   );

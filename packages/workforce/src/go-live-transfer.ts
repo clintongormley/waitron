@@ -10,9 +10,9 @@ const coming = (today: string) =>
 const PLACE = ["station_id", "department_id", "staff_role_id"] as const;
 
 /** What going live copies inside one box beyond `WORKFORCE_CONFIGURATION_TRANSFER`: the rota, leave
- * and open swaps from today on, who recorded each profile version, contract term and Before Waitron
- * row, and the save count of each person's contracts, so that a window left open cannot save over a
- * newer change. */
+ * and open swaps from today on, who recorded each profile version, contract term, Before Waitron row
+ * and personal limit, and the save count of each person's contracts and limits, so that a window
+ * left open cannot save over a newer change. */
 export const WORKFORCE_BOX_TRANSFER = {
   tables: [
     { name: "roster_versions", onlyWhere: ({ today }) => `period_end >= '${today}'` },
@@ -44,5 +44,6 @@ export const WORKFORCE_BOX_TRANSFER = {
     rule_profile_versions: { columns: ["created_by_person_id"] },
     employment_terms: { columns: ["created_by_person_id"] },
     before_waitron: { columns: ["created_by_person_id"] },
+    person_limits: { columns: ["created_by_person_id"] },
   },
 } as const satisfies BoxTransfer;

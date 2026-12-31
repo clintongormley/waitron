@@ -1,6 +1,6 @@
 import { setImmediate } from "node:timers/promises";
 import type { PaidBreakPolicy } from "./ruleset.js";
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { newId, type Database, type Transaction } from "@waitron/db";
 import {
   addDay,
@@ -23,9 +23,9 @@ import { automaticEntryIdsWithoutMarker } from "./effective-entries.js";
 import { type Period } from "./projection.js";
 import type { PayPeriodAdjustment, PayPeriodClosure } from "./record-types.js";
 import { payPeriodClosures } from "./schema/pay-period-closures.js";
-import { absences } from "./schema/absences.js";
 import { readCountryWork, readWorkRules } from "./work-rules-read.js";
-import { contractHours, contractParts, type LeaveDay } from "./contract-hours.js";
+import { readApprovedLeave } from "./approved-leave.js";
+import { contractHours, contractParts, stretchesOf } from "./contract-hours.js";
 import { timeEntries } from "./schema/time-entries.js";
 
 function validatePeriod(period: Period): void {
@@ -101,6 +101,8 @@ export async function closePayPeriod(
     paidBreakPolicy: PaidBreakPolicy | null;
     preparedAdjustments?: Awaited<ReturnType<typeof preparePayPeriodAdjustments>>;
     origin: JobOrigin;
+    /** Runs in the same transaction, and not when the period was already closed. */
+    afterClose?: (tx: Transaction, closure: PayPeriodClosure) => Promise<void>;
   },
 ): Promise<PayPeriodClosure> {
   validatePeriod(input.period);
@@ -170,16 +172,7 @@ export async function closePayPeriod(
   const data = await readWorkRules(tx);
   const country = await readCountryWork(tx);
   const publicHolidays = calendar.facts.map(({ date }) => date);
-  const approved = await tx
-    .select()
-    .from(absences)
-    .where(
-      and(
-        eq(absences.status, "approved"),
-        lt(absences.startsOn, input.period.end),
-        gte(absences.endsOn, input.period.start),
-      ),
-    );
+  const leaveOf = await readApprovedLeave(tx, input.period);
   const people = new Set(snapshot.entries.map((e) => e.entry.personId));
   for (const contract of data.contracts) {
     if (
@@ -194,13 +187,7 @@ export async function closePayPeriod(
       snapshot.summaries.push({ personId, summary: null, net: null });
       continue;
     }
-    const leave: LeaveDay[] = [];
-    for (const row of approved) {
-      if (row.personId !== personId) continue;
-      const start = row.startsOn < input.period.start ? input.period.start : row.startsOn;
-      for (let date = start; date <= row.endsOn && date < input.period.end; date = addDay(date, 1))
-        leave.push({ date, kind: row.kind });
-    }
+    const leave = leaveOf.get(personId) ?? [];
     const hours = contractHours({ parts, leave, publicHolidays, country });
     const sessions = record.sessions.filter((s) => s.personId === personId);
     const worked = (from: string, before: string) =>
@@ -225,24 +212,16 @@ export async function closePayPeriod(
     });
     // A profile change can alter deductions without starting a new weekly target.
     // Keep any excess on the earliest dated rows that earned it.
-    for (let start = 0; start < totals.length;) {
-      const first = parts[start]!;
-      let end = start;
-      let balance = 0;
-      while (
-        end < parts.length &&
-        parts[end]!.employmentId === first.employmentId &&
-        parts[end]!.minutesPerWeek === first.minutesPerWeek
-      ) {
-        const row = totals[end++]!;
-        balance += row.workedMinutes - row.contractedMinutes;
-      }
+    for (const stretch of stretchesOf(totals)) {
+      const balance = stretch.reduce(
+        (sum, row) => sum + row.workedMinutes - row.contractedMinutes,
+        0,
+      );
       let remaining = Math.max(0, balance);
-      for (const row of totals.slice(start, end)) {
+      for (const row of stretch) {
         row.extraMinutes = Math.min(row.extraMinutes, remaining);
         remaining -= row.extraMinutes;
       }
-      start = end;
     }
     snapshot.summaries.push({
       personId,
@@ -276,5 +255,6 @@ export async function closePayPeriod(
   await tx
     .insert(payPeriodClosures)
     .values({ ...closure, periodStart: input.period.start, periodEnd: input.period.end });
+  await input.afterClose?.(tx, closure);
   return closure;
 }

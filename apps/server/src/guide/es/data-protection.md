@@ -318,7 +318,7 @@ contrato, los turnos y las ausencias de cada persona.
 - Interesados: el personal, también el que ya no trabaja en el local.
 - Datos: jornada completa o parcial, horas semanales, fechas de inicio y fin,
   perfil de reglas, reglas que son distintas para la persona, quién registró las
-  condiciones del contrato, turnos, disponibilidad, cambios de turno, y ausencias con su tipo y una nota opcional. Si un responsable indica por qué rechaza un cambio de turno o una ausencia, Waitron también guarda el motivo. Una ausencia
+  condiciones del contrato, turnos, los días y las horas en que la persona no puede trabajar o que prefiere, con quién los registró, cambios de turno, y ausencias con su tipo y una nota opcional. Si un responsable indica por qué rechaza un cambio de turno o una ausencia, Waitron también guarda el motivo. Una ausencia
   marcada como baja por enfermedad puede ser un dato relativo a la salud, así que pregunta a tu
   asesor cómo tratarla.
 - Destinatarios: _cualquiera con quien los compartas, como tu asesor laboral_.
@@ -470,7 +470,7 @@ configuración para poner en marcha otro local.
   configuración.
 - Datos: la copia en directo, cada copia programada y cada copia que descargues contienen toda la base de datos. La exportación
   de la configuración contiene a cada persona de la lista del personal con su nombre, correo,
-  teléfono, rol y estado, y sus datos de contrato y su disponibilidad. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca
+  teléfono, rol y estado, y sus datos de contrato y los días y las horas en que no puede trabajar o que prefiere. La exportación solo incluye los salarios si quien la descargó tenía permiso para verlos. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca
   contiene un PIN, una contraseña, una llave de acceso, un secreto de verificación en dos pasos, un
   código de recuperación ni un vínculo con Google.
 - Destinatarios: tu proveedor de almacenamiento de copias de seguridad, el proveedor de cualquier
@@ -661,7 +661,7 @@ anterior sigue haciendo falta la antigua.
 
 **Una exportación de la configuración filtrada.** El archivo contiene a cada persona de tu lista del
 personal, también a quien ya no trabaja en el local, con su nombre, correo, teléfono, rol y estado,
-y sus datos de contrato y su disponibilidad. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca contiene un PIN, una
+y sus datos de contrato y los días y las horas en que no puede trabajar o que prefiere. La exportación solo incluye los salarios si quien la descargó tenía permiso para verlos. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca contiene un PIN, una
 contraseña, una llave de acceso, un secreto de verificación en dos pasos, un código de
 recuperación ni un vínculo con Google. Va cifrado con la
 frase de paso que se eligió al descargarlo, que tiene al menos 12 caracteres, así que lo expuestos

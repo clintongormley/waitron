@@ -362,6 +362,7 @@ export async function configureZone(
     orderStart?: OrderStart;
   },
   phonePaymentAvailable?: (tx: Transaction) => Promise<boolean>,
+  moveZoneBookings?: import("@waitron/module").CoreServices["moveZoneBookings"],
 ): Promise<void> {
   const [zone] = await tx
     .select({ id: floorZones.id, departmentId: floorZones.departmentId })
@@ -383,6 +384,7 @@ export async function configureZone(
       throw new AppError("zone.profile_in_use", { zoneId: zone.id, profileId: blocked.id });
     await clearZoneMenus(tx, [zone.id]);
     await moveTableTypes(tx, zone.id, input.departmentId);
+    await moveZoneBookings?.(tx, zone.id, input.departmentId);
   }
   await tx
     .update(floorZones)

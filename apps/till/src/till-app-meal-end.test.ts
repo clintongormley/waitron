@@ -610,7 +610,7 @@ describe("till-app: Print the bill", () => {
     "server.waiting_for_clock",
     "management.request_invalid",
     "some.refusal_the_till_has_no_words_for",
-  ])("says %s printed nothing and issued no ticket, sending nobody elsewhere", async (code) => {
+  ])("says %s printed nothing and issued no receipt, sending nobody elsewhere", async (code) => {
     const { el } = await openBill({
       endMeal: vi.fn().mockRejectedValue({ code, status: 409 }),
     });
@@ -643,7 +643,7 @@ describe("till-app: Print the bill", () => {
     },
   );
 
-  it("does not say no ticket was issued when a resend is refused after an earlier send got no answer", async () => {
+  it("does not say no receipt was issued when a resend is refused after an earlier send got no answer", async () => {
     const endMeal = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
@@ -976,7 +976,7 @@ describe("till-app: a refusal after a send that got no answer", () => {
     ["fiscal.foreign_recipient_unsupported", "meal_end.cannot_file"],
     ["sale.number_reused", "meal_end.refused"],
   ] as const)(
-    "does not say no ticket was issued when a resent press meets %s, and keeps its id",
+    "does not say no receipt was issued when a resent press meets %s, and keeps its id",
     async (code, words) => {
       const { el, endMeal } = await pressLeftUnanswered(refusal(code));
 

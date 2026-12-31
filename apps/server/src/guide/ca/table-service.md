@@ -304,7 +304,7 @@ un i comprova l’adreça que s’ha emplenat abans de desar-la. També pots int
 Quan els suggeriments estan activats, Waitron Cloud envia a Google Maps el text del carrer que cerca i qualsevol suggeriment
 que triïs.
 
-Al Taulell, tria **Factura completa** a **⋮**, al tiquet de la comanda, o tria **Fes una factura
+Al Taulell, tria **Factura completa** a **⋮**, a la comanda, o tria **Fes una factura
 completa** a **Cobra**. Si la comanda supera el límit de la factura simplificada, veuràs un missatge quan
 triïs **Cobra** o **Envia**, o quan intentis sortir de la comanda. Tria-hi **Factura completa**,
 introdueix les dades del client i torna-ho a provar. Quan cobres tota la comanda, s’emet la factura.
@@ -1087,7 +1087,7 @@ fletxa del costat de la fila i obre cada ració per separat. Fes servir **Cobra*
 pagar, o **Envia** per començar la preparació abans de cobrar. Obre la comanda enviada des d’**En
 espera** per cobrar-la. Fes servir el botó de tornar enrere del navegador per tancar una finestra **Cobra**
 separada i tornar a la comanda. Torna enrere un altre cop per deixar la comanda a **En espera**. En una pantalla
-estreta, **Carta** obre els plats i **Comanda** et torna al tiquet.
+estreta, **Carta** obre els plats i **Comanda** et torna a la comanda.
 
 Si **Cobra** o **Envia** et demana un **Nom per a la recollida**, introdueix el nom que diràs quan la
 comanda estigui a punt. Comprova **Per menjar aquí** o **Per emportar** si apareixen totes dues opcions. Si **Cobra** o **Envia** et demana

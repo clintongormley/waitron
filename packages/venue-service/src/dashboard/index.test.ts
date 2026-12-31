@@ -732,3 +732,26 @@ it("keeps department and zone setting searches for people who can configure the 
   expect(settings.length).toBeGreaterThan(0);
   for (const item of settings) expect(item.requiresPermission).toBe("venue.configure");
 });
+
+it("tells a supervisor what could not be read, tries again and returns to the list", async () => {
+  let failing = /./;
+  const request = (async (path: string) => {
+    if (failing.test(path)) throw { code: "server.error" };
+    if (path.endsWith("/opening-hours")) return painterModel();
+    return path.includes("/floor-plan-sets") ? { departments: [] } : [];
+  }) as never;
+  history.replaceState(null, "", "/venue-operations/department/d1");
+  const container = document.body.appendChild(document.createElement("div"));
+  containers.push(container);
+  render(VENUE_SERVICE_DASHBOARD.create({ request }).render(true), container);
+  const root = container.firstElementChild!.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain("Opening hours could not be loaded.");
+  failing = /floor-plan-sets$/;
+  root.querySelector<HTMLElement>("wt-button")!.click();
+  await expect.poll(() => root.textContent).toContain("Floor plans could not be loaded.");
+  failing = /^$/;
+  root.querySelector<HTMLElement>("wt-button")!.click();
+  await expect.poll(() => root.textContent).not.toContain("could not be loaded");
+  root.querySelector<HTMLElement>('a[href="/venue-operations"]')!.click();
+  await expect.poll(() => root.querySelector("departments-list")).not.toBeNull();
+});

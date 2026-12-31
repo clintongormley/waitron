@@ -535,6 +535,13 @@ describe("parseArchiveSettings", () => {
         schedule: { kind: "wall-clock", days: "daily", at: { hour: 24, minute: 0 } },
       }),
     ],
+    ["a folder with no name", (s) => ({ ...s, destinations: [{ ...local, id: "" }] })],
+    ["a bucket with no name", (s) => ({ ...s, destinations: [{ ...bucket, id: "" }] })],
+    ["Cloud neither on nor off", (s) => ({ ...s, cloud: "yes" })],
+    [
+      "a Cloud copy less than daily",
+      (s) => ({ ...s, cloud: true, schedule: { kind: "interval", ms: 86_400_001 } }),
+    ],
     ["a retention count of zero", (s) => ({ ...s, retention: { count: 0, days: 30 } })],
     ["a fractional retention", (s) => ({ ...s, retention: { count: 1.5, days: 30 } })],
     ["a timeout under 30 s", (s) => ({ ...s, destinationTimeoutMs: 29_999 })],

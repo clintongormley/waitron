@@ -103,6 +103,8 @@ export interface CoreServices {
     tx: Transaction,
     req: { tableId: string; guestCount: number | null; operatorId: string; name?: string | null },
   ): Promise<{ tabId: string; partyId: string }>;
+  bookingRoom: import("./booking-room.js").BookingRoom;
+  moveZoneBookings?(tx: Transaction, zoneId: string, departmentId: string): Promise<void>;
   bookingTableOffLayout: BookingTableOffLayout;
   floorDeletion: FloorDeletion;
   floorPlanSets: FloorPlanSets;
@@ -1246,6 +1248,10 @@ export interface ConfigurationTransferTable {
   /** Insert these rows before the named tables when a module adds a reference to its data. */
   readonly before?: readonly string[];
   readonly omit?: readonly string[];
+  readonly restricted?: {
+    readonly permission: string;
+    readonly values: Readonly<Record<string, unknown>>;
+  };
   /** Columns holding another row's id that the schema declares no foreign key for. An import
    * refuses one naming no row. */
   readonly references?: readonly string[];

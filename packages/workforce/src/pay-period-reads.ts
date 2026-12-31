@@ -1,7 +1,8 @@
-import { and, desc, gt, lt, lte } from "drizzle-orm";
+import { and, asc, desc, gt, inArray, lt, lte, sql } from "drizzle-orm";
 import type { Database, Transaction } from "@waitron/db";
 import type { Period } from "./projection.js";
 import type { PayPeriodClosure } from "./record-types.js";
+import type { PaidBreakPolicy } from "./ruleset.js";
 import { payPeriodClosures } from "./schema/pay-period-closures.js";
 
 export async function readClosures(
@@ -22,6 +23,36 @@ export async function readClosures(
   return rows.map(({ periodStart, periodEnd, ...row }) => ({
     ...row,
     period: { start: periodStart, end: periodEnd },
+  }));
+}
+
+/** Without the snapshots, which hold every clock entry of their month. */
+export async function readClosureDates(tx: Transaction) {
+  return tx
+    .select({
+      id: payPeriodClosures.id,
+      start: payPeriodClosures.periodStart,
+      end: payPeriodClosures.periodEnd,
+      closedAt: payPeriodClosures.closedAt,
+    })
+    .from(payPeriodClosures)
+    .orderBy(asc(payPeriodClosures.closedAt), asc(payPeriodClosures.id));
+}
+
+export async function readClosurePolicies(tx: Transaction, closureIds: string[]) {
+  const rows = await tx
+    .select({
+      id: payPeriodClosures.id,
+      start: payPeriodClosures.periodStart,
+      end: payPeriodClosures.periodEnd,
+      policy: sql<string | null>`json_extract(${payPeriodClosures.snapshot}, '$.paidBreakPolicy')`,
+    })
+    .from(payPeriodClosures)
+    .where(inArray(payPeriodClosures.id, closureIds));
+  return rows.map(({ id, start, end, policy }) => ({
+    id,
+    period: { start, end },
+    snapshot: policy === null ? {} : { paidBreakPolicy: JSON.parse(policy) as PaidBreakPolicy },
   }));
 }
 

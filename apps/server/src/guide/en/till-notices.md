@@ -121,13 +121,13 @@ and check **Set aside**.
 
 **Bar has no printer or station screen in use** appears in amber if a dish sent to Bar in the last 24 hours has no printed ticket. The notice clears when Bar has an active printer or a station screen. On a till, the station screen counts only if the till has connected to the box in the last 24 hours. If you add a printer, you must manually reprint the tickets for dishes already sent.
 
-**Printer “Kitchen” not printing · since 21:16** is amber. A ticket sent to that printer at 21:16
+**Printer “Kitchen” not printing · since 21:16** is amber. Something sent to that printer at 21:16
 has waited two minutes or more without printing, or the box has stopped trying to send it. A
 station printer's notice shows on every POS device. For any other printer, the notice shows on
 POS devices that print their receipts, payment slips or full invoices to it. Check the printer's
-paper, power and cable. The notice goes once the printer prints anything sent to it after that
-ticket. If the box stopped trying to send a ticket, those devices show **Printer “Kitchen”
-could not print a ticket** in amber until a reprint of it (a station ticket from the
+paper, power and cable. The notice goes once the printer prints anything sent to it later.
+If the box stopped trying to send something, those devices show **Printer “Kitchen”
+could not print something** in amber until a reprint of it (a station ticket from the
 table, a receipt from its sale) or a resend from **Printers** has printed. An original receipt that did
 not print is also tried again by itself about every 10 minutes for a day after the sale, so to print
 it now, open its sale in **Bills** and press **Print again** or, if that lists no receipt printer,

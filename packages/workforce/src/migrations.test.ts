@@ -11,7 +11,9 @@ import {
   isRefusal,
   newId,
   nowIso,
+  restrictRefused,
 } from "@waitron/db";
+import type { LimitValues } from "./person-limits.js";
 import { attendanceQuestions } from "./schema/attendance.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { hashPin } from "@waitron/identity";
@@ -20,7 +22,7 @@ import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   insertAbsence,
-  insertAvailability,
+  insertPersonLimit,
   insertDraftShift,
   insertRosterVersion,
   seedRosterWeek,
@@ -344,7 +346,7 @@ describe("the D2 scheduling tables (shifts + roster_versions)", () => {
   });
 });
 
-describe("the D2.2 planning tables (absences, availability, shift_templates, shift_swaps)", () => {
+describe("the D2.2 planning tables (absences, person_limits, shift_templates, shift_swaps)", () => {
   async function seedWorkforcePerson(): Promise<{ personId: string }> {
     const personId = await seedPerson(suite.db, `d22-${crypto.randomUUID()}`);
     await seedFixtureVenue(suite.db);
@@ -381,37 +383,27 @@ describe("the D2.2 planning tables (absences, availability, shift_templates, shi
     expect(engineErrorMessage(error)).toMatch(/absences_absence_kind_ck/);
   });
 
-  it("rejects an availability weekday outside 0–6", async () => {
+  it.each<[string, Partial<LimitValues>]>([
+    ["person_limits_kind_ck", { kind: "never" as LimitValues["kind"] }],
+    ["person_limits_times_ck", { startsAt: "19:00" }],
+    ["person_limits_times_ck", { endsAt: "19:00" }],
+    ["person_limits_times_ck", { startsAt: "19:00", endsAt: "19:00" }],
+    ["person_limits_dates_ck", { fromDate: "2027-01-10", untilDate: "2027-01-09" }],
+  ])("%s rejects the limit %o", async (name, values) => {
     const { personId } = await seedWorkforcePerson();
-    const error = await captureError(() => insertAvailability(suite.db, { personId, weekday: 7 }));
+    const error = await captureError(() => insertPersonLimit(suite.db, { personId, ...values }));
     expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(error)).toMatch(/availability_weekday_ck/);
+    expect(engineErrorMessage(error)).toMatch(name);
   });
 
-  it("rejects an availability window whose end is not after its start", async () => {
+  it("stores a limit for all day and one past midnight, and keeps the person they belong to", async () => {
     const { personId } = await seedWorkforcePerson();
+    await insertPersonLimit(suite.db, { personId });
+    await insertPersonLimit(suite.db, { personId, startsAt: "22:00", endsAt: "05:00" });
     const error = await captureError(() =>
-      insertAvailability(suite.db, {
-        personId,
-        availableFromMinute: 600,
-        availableToMinute: 600,
-      }),
+      suite.db.execute(sql`delete from persons where id = ${personId}`),
     );
-    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(error)).toMatch(/availability_window_ck/);
-  });
-
-  it("rejects an availability effective_to before its effective_from", async () => {
-    const { personId } = await seedWorkforcePerson();
-    const error = await captureError(() =>
-      insertAvailability(suite.db, {
-        personId,
-        effectiveFrom: "2026-06-01",
-        effectiveTo: "2026-01-01",
-      }),
-    );
-    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(error)).toMatch(/availability_effective_ck/);
+    expect(restrictRefused(error)).toBe(true);
   });
 
   it("rejects a shift_template with an empty label", async () => {
@@ -471,7 +463,7 @@ describe("the workforce set carries no taxpayer column", () => {
     "roster_versions",
     "shifts",
     "absences",
-    "availability",
+    "person_limits",
     "shift_templates",
     "shift_swaps",
   ];
@@ -533,7 +525,7 @@ describe("the workforce set carries no taxpayer column", () => {
       `WHERE "roster_versions"."status" = 'published'`,
     );
     expect(indexes["absences_person_idx"]!.columns).toBe("person_id, starts_on");
-    expect(indexes["availability_person_idx"]!.columns).toBe("person_id");
+    expect(indexes["person_limits_person_idx"]!.columns).toBe("person_id");
     expect(indexes["employments_person_idx"]!.columns).toBe("person_id");
     expect(indexes["shifts_person_starts_idx"]!.columns).toBe("person_id, starts_at");
     expect(indexes["shift_swaps_from_shift_idx"]!.columns).toBe("from_shift_id");

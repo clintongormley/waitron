@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -91,8 +92,7 @@ for (const [mode, status] of [
               .insert(bookings)
               .values({
                 tableId,
-                bookingDate: "2099-01-01",
-                bookingTime: "20:00",
+                ...(await bookingSlot(tx, "2099-01-01", "20:00")),
                 partySize: 2,
                 contactName: "Ann",
                 createdBy: venue.personId,

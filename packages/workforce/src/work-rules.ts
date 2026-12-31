@@ -1,3 +1,4 @@
+import type { PersonLimit } from "./person-limits.js";
 import type { CountryWorkRules, DaysOffPattern, RuleFigures, RuleKey } from "@waitron/country";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
@@ -7,8 +8,10 @@ export type RuleDifferences = Partial<RuleFigures>;
 export type RuleSource =
   | { kind: "profile"; name: string }
   | { kind: "person"; profileFigure: unknown; profileName: string | null }
+  | { kind: "limit" }
   | { kind: "contract" };
 export interface WorkRulesData {
+  limits: PersonLimit[];
   profiles: {
     id: string;
     name: string;

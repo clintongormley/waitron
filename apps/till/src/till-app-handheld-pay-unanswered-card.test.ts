@@ -71,6 +71,7 @@ import {
   mountApp,
   sent,
 } from "../test/handheld-pay-app.js";
+import { pageEntry, settledAt } from "../test/window-back.js";
 import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 
 describe("till-app: a counter till's simulated card outcome", () => {
@@ -260,10 +261,11 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     const sheet = await openDeviceSheet(el);
     const scanner = () => sheet.shadowRoot!.querySelector("till-equipment-scanner");
     await expect.poll(scanner).not.toBeNull();
+    const windowEntry = await pageEntry(/window\/1$/);
     expect(location.pathname).toBe(sharePath.replace(/share$/, "second-card/window/1"));
     history.back();
     await expect.poll(scanner).toBeNull();
-    expect(location.pathname).toBe(questionPath);
+    await settledAt(windowEntry.index - 1, questionPath);
     expect(inDialog(el, "[data-pay-card-ask]")).not.toBeNull();
 
     history.back();

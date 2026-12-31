@@ -135,8 +135,8 @@ leva polo menos dous minutos sen imprimirse ou o servidor deixou de tentar envia
 impresora dunha estación, o aviso aparece en todos os dispositivos do punto de venda. Para as demais,
 só aparece nos que imprimen nela tíckets de venda, xustificantes de pagamento ou facturas completas.
 Comproba o papel, a alimentación e o cable. O aviso desaparece cando a impresora imprime algo que
-se lle enviou despois dese tícket. Se o servidor deixou de tentar envialo, eses dispositivos amosan
-**A impresora «Cociña» non puido imprimir un tícket** en ámbar ata que se imprima de novo desde
+se lle enviou despois. Se o servidor deixou de tentar envialo, eses dispositivos amosan
+**A impresora «Cociña» non puido imprimir algo** en ámbar ata que se imprima de novo desde
 a mesa, se é dunha estación, ou desde a venda, se é un tícket de venda, ou se imprima tras reenvialo
 desde **Impresoras**. Se non se imprimiu o tícket de venda orixinal, durante un día tras a venda
 o servidor volve tentalo cada dez minutos aproximadamente. Para imprimilo agora, abre a venda en

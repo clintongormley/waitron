@@ -89,6 +89,7 @@ export {
   type IbanProblem,
 } from "./iban.js";
 export { formatDecimalNumber, moneySpacing, numberFormat } from "./number-format.js";
+export { skippedTimeText } from "./i18n/skipped-time.js";
 export { formatRelativeTime } from "./i18n/relative-time-format.js";
 export { formatPercent } from "./percent-format.js";
 export { guestTipAmount, guestTipOptions, type GuestTipOption } from "./guest-tip.js";

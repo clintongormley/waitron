@@ -818,3 +818,9 @@ it.each([
 ])("names the live backup in %s", (locale, name) => {
   expect(t("stream.status.state", locale)).toBe(name);
 });
+
+it("counts what waits on a printer as jobs, since a drawer opening counts too", () => {
+  setLocale("en-GB");
+  expect(t("printers.summary_waiting_one")).toBe("1 job is waiting.");
+  expect(fill("printers.summary_waiting", { count: "3" })).toBe("3 jobs are waiting.");
+});

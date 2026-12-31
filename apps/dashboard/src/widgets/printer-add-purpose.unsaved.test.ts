@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { LitElement, html } from "lit";
 import { page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { PagePrinterEntry } from "../api/printing-api.js";
 import {
@@ -224,4 +225,14 @@ it("focuses a missing name after Add and clears the messages for another discove
   await dialog.updateComplete;
   expect(field.error).toBe("");
   expect(footer.error).toBe("");
+});
+
+it("shows a refused name under the name", async () => {
+  const { app, dialog } = await mount();
+  const code = "management.request_invalid";
+  app.api.registerPagePrinter.mockRejectedValueOnce({ code, params: { field: "name" } });
+  await type(dialog, "Back office");
+  await add(dialog);
+  const name = dialog.shadowRoot!.querySelector("wt-input")!;
+  await expect.poll(() => name.error).toBe(codeMessage(code));
 });

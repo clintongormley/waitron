@@ -15,8 +15,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { bookings } from "./schema/bookings.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
-import { cancelBooking, createBooking } from "./bookings.js";
-import { UNPAID_CLOSER } from "./testing/fake-core.js";
+import { cancelBooking } from "./bookings.js";
+import { createTestBooking as createBooking, UNPAID_CLOSER } from "./testing/fake-core.js";
 import "./errors.js";
 
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS, timeoutMs: 60_000 });

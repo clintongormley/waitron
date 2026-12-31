@@ -1,5 +1,6 @@
 // Booking operations run on the caller's transaction. Route handlers own authorization.
 import "./errors.js";
+import { usualStay } from "./stay.js";
 import { createHash } from "node:crypto";
 import {
   and,
@@ -17,6 +18,8 @@ import {
   billPayments,
   tableInService,
   diningTables,
+  departments,
+  floorZones,
   type Transaction,
 } from "@waitron/db";
 import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
@@ -39,6 +42,7 @@ export type BookingPayment = DescribedAdvance;
 export type ListedBooking = Booking & { tableName: string | null; payments: BookingPayment[] };
 
 export interface CreateBookingInput {
+  departmentId?: string;
   bookingDate: string;
   bookingTime: string;
   partySize: number;
@@ -51,6 +55,7 @@ export interface CreateBookingInput {
 
 /** A field left `undefined` is untouched; `null` clears a nullable one. */
 export interface UpdateBookingPatch {
+  departmentId?: string;
   bookingDate?: string;
   bookingTime?: string;
   partySize?: number;
@@ -69,14 +74,44 @@ function storedTime(value: string): string {
   return value.length === 5 ? `${value}:00` : value;
 }
 
-async function requireActiveTable(tx: Transaction, tableId: string): Promise<void> {
-  const [table] = await tx
-    .select({ id: diningTables.id })
-    .from(diningTables)
-    .where(and(eq(diningTables.id, tableId), tableInService(diningTables.id)));
-  if (table === undefined) {
-    throw new AppError("table.not_found", { tableId });
+export async function bookingDepartment(tx: Transaction, departmentId?: string, tableId?: string) {
+  const active = eq(departments.active, true);
+  if (tableId !== undefined || departmentId === undefined) {
+    const choices = await tx
+      .selectDistinct({ id: departments.id })
+      .from(diningTables)
+      .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+      .innerJoin(departments, eq(departments.id, floorZones.departmentId))
+      .where(
+        and(
+          active,
+          tableInService(diningTables.id),
+          tableId === undefined ? undefined : eq(diningTables.id, tableId),
+        ),
+      )
+      .limit(2);
+    const chosen = choices[0]?.id;
+    if (
+      tableId !== undefined &&
+      (!chosen || (departmentId !== undefined && departmentId !== chosen))
+    )
+      throw new AppError("table.not_found", { tableId });
+    if (choices.length > 1) throw new AppError("booking.department_required", {});
+    if (chosen) return chosen;
   }
+  const [department] = await tx
+    .select({ id: departments.id })
+    .from(departments)
+    .where(
+      and(
+        active,
+        departmentId === undefined
+          ? eq(departments.isDefault, true)
+          : eq(departments.id, departmentId),
+      ),
+    );
+  if (!department) throw new AppError("booking.department_required", {});
+  return department.id;
 }
 
 function requireValidBooking(fields: { partySize?: number; contactName?: string }): void {
@@ -99,15 +134,28 @@ async function requireTableOnLayout(
   }
 }
 
+async function requireArrival(
+  tx: Transaction,
+  room: CoreServices["bookingRoom"],
+  date: string,
+  time: string,
+) {
+  const arrival = await room.arrival(tx, { date, time });
+  if (!arrival) throw new AppError("booking.invalid", { field: "bookingTime" });
+  return { businessDay: arrival.businessDay, ...usualStay(arrival.instant) };
+}
+
 export async function createBooking(
   tx: Transaction,
   input: CreateBookingInput,
-  checkLayout?: CoreServices["bookingTableOffLayout"],
+  checkLayout: CoreServices["bookingTableOffLayout"] | undefined,
+  room: CoreServices["bookingRoom"],
 ): Promise<{ id: string }> {
   requireValidBooking(input);
   const time = storedTime(input.bookingTime);
+  const stay = await requireArrival(tx, room, input.bookingDate, time);
+  const departmentId = await bookingDepartment(tx, input.departmentId, input.tableId);
   if (input.tableId !== undefined) {
-    await requireActiveTable(tx, input.tableId);
     await requireTableOnLayout(tx, checkLayout, {
       tableId: input.tableId,
       date: input.bookingDate,
@@ -117,6 +165,8 @@ export async function createBooking(
   const [row] = await tx
     .insert(bookings)
     .values({
+      ...stay,
+      departmentId,
       bookingDate: input.bookingDate,
       bookingTime: time,
       partySize: input.partySize,
@@ -140,11 +190,11 @@ export function bookingsWhere(tx: Transaction, which: SQL) {
     .from(bookings)
     .leftJoin(diningTables, eq(diningTables.id, bookings.tableId))
     .where(which)
-    .orderBy(asc(bookings.bookingDate), asc(bookings.bookingTime), asc(bookings.id));
+    .orderBy(asc(bookings.arrivesAt), asc(bookings.id));
 }
 
 export function bookingsOnDay(tx: Transaction, date: string) {
-  return bookingsWhere(tx, eq(bookings.bookingDate, date));
+  return bookingsWhere(tx, eq(bookings.businessDay, date));
 }
 
 /** `rows` in their order, each with its payments. */
@@ -185,10 +235,14 @@ export async function withPayments<T extends { id: string }>(
 
 export async function listBookings(
   tx: Transaction,
-  { date }: { date: string },
+  { date, calendar }: { date: string; calendar?: boolean },
   core: Pick<BookingAdvanceServices, "describeAdvances">,
 ): Promise<ListedBooking[]> {
-  return withPayments(tx, await bookingsOnDay(tx, date), core);
+  return withPayments(
+    tx,
+    await (calendar ? bookingsWhere(tx, eq(bookings.bookingDate, date)) : bookingsOnDay(tx, date)),
+    core,
+  );
 }
 
 /** One booking as {@link listBookings} gives it. */
@@ -335,18 +389,40 @@ export async function getBooking(tx: Transaction, id: string): Promise<Booking |
   return row;
 }
 
+export function updateBooking(
+  tx: Transaction,
+  id: string,
+  patch: UpdateBookingPatch & { bookingDate?: never; bookingTime?: never },
+  checkLayout?: CoreServices["bookingTableOffLayout"],
+): Promise<void>;
+export function updateBooking(
+  tx: Transaction,
+  id: string,
+  patch: UpdateBookingPatch,
+  checkLayout: CoreServices["bookingTableOffLayout"] | undefined,
+  room: CoreServices["bookingRoom"],
+): Promise<void>;
 export async function updateBooking(
   tx: Transaction,
   id: string,
   patch: UpdateBookingPatch,
   checkLayout?: CoreServices["bookingTableOffLayout"],
+  room?: CoreServices["bookingRoom"],
 ): Promise<void> {
   requireValidBooking(patch);
   const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
+  let stay: Awaited<ReturnType<typeof requireArrival>> | undefined;
+  let departmentId: string | undefined;
   let tableLabel: null | undefined;
-  if (patch.tableId !== undefined || patch.bookingDate !== undefined || time !== undefined) {
+  if (
+    patch.departmentId !== undefined ||
+    patch.tableId !== undefined ||
+    patch.bookingDate !== undefined ||
+    time !== undefined
+  ) {
     const [stored] = await tx
       .select({
+        departmentId: bookings.departmentId,
         bookingDate: bookings.bookingDate,
         bookingTime: bookings.bookingTime,
         tableId: bookings.tableId,
@@ -358,10 +434,21 @@ export async function updateBooking(
     const tableChanges = patch.tableId !== undefined && patch.tableId !== (stored?.tableId ?? null);
     const dateChanges =
       patch.bookingDate !== undefined && patch.bookingDate !== stored?.bookingDate;
-    if (tableId !== null && (tableChanges || dateChanges)) {
-      await requireActiveTable(tx, tableId);
+    if (
+      (patch.departmentId !== undefined && patch.departmentId !== stored?.departmentId) ||
+      (tableId !== null && (tableChanges || dateChanges))
+    ) {
+      departmentId = await bookingDepartment(tx, patch.departmentId, tableId ?? undefined);
     }
     const timeChanges = time !== undefined && time !== stored?.bookingTime;
+    if (room && stored?.status === "booked" && (dateChanges || timeChanges)) {
+      stay = await requireArrival(
+        tx,
+        room,
+        patch.bookingDate ?? stored.bookingDate,
+        time ?? stored.bookingTime,
+      );
+    }
     if (
       stored?.status === "booked" &&
       tableId !== null &&
@@ -381,6 +468,8 @@ export async function updateBooking(
     .update(bookings)
     .set({
       // Drizzle skips an `undefined` value, leaving that column untouched.
+      ...stay,
+      departmentId,
       bookingDate: patch.bookingDate,
       bookingTime: time,
       partySize: patch.partySize,
@@ -589,6 +678,7 @@ export async function seatBooking(
   if (tableId === null || tableId === undefined) {
     throw new AppError("booking.table_required", {});
   }
+  await bookingDepartment(tx, booking.departmentId, tableId);
   // A throw from or after `seatTable` relies on the caller's transaction to roll back what it
   // opened.
   const { tabId } = await core.seatTable(tx, {

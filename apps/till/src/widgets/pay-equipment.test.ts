@@ -207,10 +207,10 @@ describe("till-pay-equipment", () => {
         equipment: equipment(byDefault(TERRACE_PRINTER, [TERRACE_PRINTER]), chosen(L2, [L2])),
       });
       expect(q(el, "[data-pay-equipment-heading]")!.textContent!.trim()).toBe("Reader and printer");
-      expect(summary(el)).toBe("Reader 2 · ticket at Terrace");
+      expect(summary(el)).toBe("Reader 2 · receipt at Terrace");
       expect(q(el, "[data-pay-equipment-change]")!.textContent!.trim()).toBe("Change");
       const none = await mount({ equipment: equipment({}, {}) });
-      expect(summary(none)).toBe("no reader · no ticket");
+      expect(summary(none)).toBe("no reader · no receipt");
       const unset = await mount({ equipment: equipment({ choices: [TERRACE_PRINTER] }) });
       expect(summary(unset)).toBe("Reader 2 · no printer");
       const reading = await mount({ equipment: null });

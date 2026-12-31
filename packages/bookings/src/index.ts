@@ -15,3 +15,4 @@ export { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
 export { BOOKINGS_BACKUP_VERIFICATION } from "./backup-verification.js";
 export { BOOKINGS_PERSONAL_DATA } from "./personal-data.js";
 export { BOOKINGS_SEARCH_SOURCE } from "./search-source.js";
+export { ONLINE_BOOKING_SETTINGS } from "./online/settings.js";

@@ -41,7 +41,8 @@ export function confirmedPayment(
   const ready = app.handheldMode()
     ? readyPayReader(app.deviceEquipment(), app.fixedPayReader())
     : null;
-  const readerName = (ready?.id === readerId ? ready?.name : null) ?? app.readerName(readerId);
+  const readerName =
+    readerId !== undefined && ready?.id === readerId ? ready.name : app.readerName(readerId);
   const readerMakesSlip =
     asked.card?.entry === "reader" && app.readerMakesSlip(readerId ?? asked.card.readerId);
   const previous = app.unansweredPayments.get(key);

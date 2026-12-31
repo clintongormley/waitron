@@ -164,7 +164,7 @@ export class BookingsScreen extends LitElement {
       () => this.api,
       (tables) => {
         this.tables = tables;
-        this.#actions.keepSeatTableOffered();
+        this.#actions.tablesRead();
       },
     );
   }
@@ -291,12 +291,19 @@ export class BookingsScreen extends LitElement {
       this.#actions.openForm(found);
       return;
     }
-    await this.#history.writeStep(id, { date: found.bookingDate }, { start: true });
+    await this.#history.writeStep(
+      id,
+      { date: found.businessDay ?? found.bookingDate },
+      { start: true },
+    );
     this.#restoreAddress();
   }
 
   #ordered(): Booking[] {
-    return [...this.bookings].sort((a, b) => a.bookingTime.localeCompare(b.bookingTime));
+    return [...this.bookings].sort(
+      (a, b) =>
+        a.bookingDate.localeCompare(b.bookingDate) || a.bookingTime.localeCompare(b.bookingTime),
+    );
   }
 
   /** Offers only the moves the server accepts from `b.status`. */
@@ -335,7 +342,7 @@ export class BookingsScreen extends LitElement {
           size="sm"
           variant="ghost"
           data-test=${`edit-${b.id}`}
-          href=${bookingHref(b.bookingDate, b.id)}
+          href=${bookingHref(b.businessDay ?? b.bookingDate, b.id)}
           data-own-click
           @click=${(event: MouseEvent) => {
             if (leftToBrowser(event)) return;
@@ -385,7 +392,7 @@ export class BookingsScreen extends LitElement {
       .columns=${columns}
       .phoneRow=${phoneRow}
       .rowKey=${(b: Booking) => b.id}
-      .rowHref=${(b: Booking) => bookingHref(b.bookingDate, b.id)}
+      .rowHref=${(b: Booking) => bookingHref(b.businessDay ?? b.bookingDate, b.id)}
       .rowClick=${(b: Booking) => void this.#onEdit(b.id)}
       .rowClickLabel=${(b: Booking) => `${t("action.edit")}: ${b.contactName}`}
       .rowActivation=${(b: Booking) => (b.status === "booked" ? "click" : "none")}
@@ -408,7 +415,7 @@ export class BookingsScreen extends LitElement {
       ${
         this.#actions.seatingId === b.id
           ? html`<div class="seat-prompt">
-              ${this.#actions.seatPicker(b.id)}${this.#actions.seatButton(b.id, false)}
+              ${this.#actions.seatPicker(b)}${this.#actions.seatButton(b.id, false)}
             </div>`
           : nothing
       }

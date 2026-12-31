@@ -1,7 +1,7 @@
 import type { PlannedShift } from "@waitron/workforce/roster-validation";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { formatTimeRange } from "@waitron/shared";
-import type { WorkRulesData } from "@waitron/workforce/work-rules";
+import type { RotaRules } from "./rota-warnings.js";
 import { candidateWarnings, breachText, rosterBaseline } from "./rota-warnings.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -94,7 +94,7 @@ export class SlotPicker extends LitElement {
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) pickedSlot!: Slot;
   @property({ attribute: false }) around?: readonly PlannedShift[];
-  @property({ attribute: false }) rules: WorkRulesData | null = null;
+  @property({ attribute: false }) rules: RotaRules | null = null;
   @property({ type: Boolean }) busy = false;
   @property() error = "";
   @property({ type: Boolean, attribute: false }) showCancel = false;

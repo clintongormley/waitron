@@ -52,6 +52,10 @@ A reopened bill can come to less than an advance on it, and is then listed. Refu
 offers the advance when the other payments cannot cover the extra (`refundDestinations`,
 `apps/server/src/bill-balance.ts`). Keep as tip includes the guest’s advance and the booking payment.
 The day close closes such a bill (A2397), and Refund on the closed bill then covers the advance’s part too (A2546).
+A bill opened before the box's time was confirmed has no opening time. In Sales & takings, extra money
+not decided on it is dated 31 December 1969, and a tip kept from it is not listed (`overpaidReport`,
+`apps/server/src/overpaid-bills.ts`; A2706 review). While such a bill is open, its extra is not listed in Bills
+and gives no alert, unless money was set aside.
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
@@ -329,7 +333,7 @@ Build [the diary](../superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md) 
 an ordinary box can be reached through Cloud, Cloud passes on the booking addresses and sends the
 booking emails, and the basic service includes it (owner, 2026-12-29). While the box cannot be
 reached no booking is taken (Cloud's D88). Waiting list, advance payments online, saved cards and
-booking inside Google (A1514) are outlined there and need designs of their own. Nothing is built.
+booking inside Google (A1514) are outlined there and need designs of their own. Both plans are being built; guests cannot book online yet.
 
 A booking larger than any one table joins several small tables (owner, 2026-11-11: "when we do
 bookings, if somebody wants to book a table of 10 people then we need to join several small tables
@@ -367,8 +371,8 @@ Printer identity is separate from the till route inventory.
   customer's address instead of collected. Needs the internet, as A509 does, and comes after it.
   Backlog only, not queued to a lane.
   [Detail](till.md#a1012-delivery-for-online-orders)
-- **A1013. Online booking for customers (owner, 2026-10-22).** Needs remote access (A951). Backlog
-  only, not queued to a lane.
+- **A1013. Online booking for customers (owner, 2026-10-22).** Needs remote access (A951). Being
+  built; guests cannot book online yet.
   [Detail](till.md#a1013-online-booking-for-customers-owner-2026-10-22)
 
 ## Bundle: For the owner's redesign of the table screens and review of the device screens

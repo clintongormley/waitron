@@ -2,7 +2,7 @@ import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { seedAttendanceDay } from "@waitron/workforce/test/fixtures.js";
 import { seedRosterWeek } from "@waitron/workforce/test/fixtures.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { insertAttendanceMail } from "@waitron/workforce/test/fixtures.js";
 import { Hono } from "hono";
@@ -42,9 +42,10 @@ import {
   absences,
   staffActivity,
   attendanceQuestions,
-  availability,
   employments,
+  employmentTerms,
   localWallClock,
+  personLimits,
   rosterVersions,
   shiftSwaps,
   shifts,
@@ -102,7 +103,7 @@ const COLLEAGUE = {
   employmentCreatedAt: "2023-05-25T07:30:00.000Z",
   absenceNote: "Colleague moving house",
   shift: { startsAt: "2026-03-05T02:17:00Z", offsetMinutes: 60 },
-  availabilityCreatedAt: "2026-02-27T06:56:00.000Z",
+  limitCreatedAt: "2026-02-27T06:56:00.000Z",
   swapCreatedAt: "2026-04-04T04:04:00.000Z",
   questionCreatedAt: "2026-04-26T04:02:00.000Z",
   reminderRecipient: "ruiz.mail@example.test",
@@ -176,7 +177,7 @@ const COLLEAGUE_VALUES = [
   COLLEAGUE.employmentCreatedAt,
   COLLEAGUE.absenceNote,
   localWallClock(COLLEAGUE.shift.startsAt, COLLEAGUE.shift.offsetMinutes),
-  COLLEAGUE.availabilityCreatedAt,
+  COLLEAGUE.limitCreatedAt,
   COLLEAGUE.swapCreatedAt,
   COLLEAGUE.questionCreatedAt,
   COLLEAGUE.reminderRecipient,
@@ -200,7 +201,7 @@ const COLLEAGUE_VALUES = [
 
 const logger = vi.fn();
 let marthaId: string, colleagueId: string, managerId: string, cookie: string;
-let adminCookie: string;
+let adminCookie: string, managerCookie: string;
 
 beforeEach(async () => {
   await seedVenue(suite.db, {
@@ -321,24 +322,26 @@ beforeEach(async () => {
     ])
     .returning({ id: shifts.id });
 
-  await suite.db.insert(availability).values([
+  await suite.db.insert(personLimits).values([
     {
       personId: marthaId,
-      weekday: 2,
-      availableFromMinute: 1050,
-      availableToMinute: 1305,
-      effectiveFrom: "2026-02-01",
-      effectiveTo: "2026-06-30",
+      kind: "cannot",
+      weekdays: [2],
+      startsAt: "17:30",
+      endsAt: "21:45",
+      fromDate: "2026-02-01",
+      untilDate: "2026-06-30",
       createdAt: "2026-01-25T09:35:00.000Z",
     },
     {
       personId: colleagueId,
-      weekday: 3,
-      availableFromMinute: 370,
-      availableToMinute: 710,
-      effectiveFrom: "2026-03-03",
-      effectiveTo: "2026-09-09",
-      createdAt: COLLEAGUE.availabilityCreatedAt,
+      kind: "works_only",
+      weekdays: [3],
+      startsAt: "06:15",
+      endsAt: "11:45",
+      fromDate: "2026-03-03",
+      untilDate: "2026-09-09",
+      createdAt: COLLEAGUE.limitCreatedAt,
     },
   ]);
 
@@ -534,6 +537,7 @@ beforeEach(async () => {
     });
   cookie = await sessionCookie(marthaId);
   adminCookie = await sessionCookie(admin!.id);
+  managerCookie = await sessionCookie(managerId);
   await withTransaction(suite.db, (tx) =>
     recordActivity(tx, {
       kind: "dashboard.signed_in",
@@ -975,4 +979,64 @@ describe("a staff member's whole personal-data download", () => {
     expect(unzipSync(files["time-record.xlsx"]!)).toEqual(unzipSync(spanish));
     expect(unzipSync(spanish)).not.toEqual(unzipSync(await existingExport("en")));
   });
+});
+
+it("gives dated pay to the person and a pay holder, and explains its absence in another copy", async () => {
+  const [job] = await suite.db.select().from(employments).where(eq(employments.personId, marthaId));
+  const startsOn = "2025-03-01";
+  await suite.db.insert(employmentTerms).values({
+    employmentId: job!.id,
+    startsOn,
+    fullTime: false,
+    minutesPerWeek: 1200,
+    payUnit: "month",
+    payAmount: 150000,
+    paymentsPerYear: 14,
+    extraHourPay: 1800,
+    socialSecurityRate: 0,
+  });
+  const staffPath = `/management-api/staff/${marthaId}/personal-data/export`;
+  const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+  for (const files of [await download(), await download(staffPath, adminCookie)]) {
+    expect(JSON.parse(text(files["employment.json"]!))).toMatchObject({
+      employments: [
+        {
+          terms: [
+            {
+              startsOn,
+              pay: {
+                unit: "month",
+                amount: "1500.00",
+                paymentsPerYear: 14,
+                extraHour: "18.00",
+                socialSecurityPercent: "0.00",
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect
+      .soft(text(files["README.txt"]!))
+      .toContain("It also holds any pay recorded for you from each date it changed.");
+    expect(text(files["README.txt"]!)).not.toContain("This copy leaves out your pay.");
+  }
+  suite.db.run(
+    sql`update roles set permissions = json_insert(permissions, '$[#]', 'personal_data.export') where built_in_key='manager'`,
+  );
+  const limited = await download(staffPath, managerCookie);
+  expect(text(limited["employment.json"]!)).not.toMatch(/"pay|150000|1500\.00|socialSecurity/);
+  expect(text(limited["employment.json"]!)).toContain(startsOn);
+  const readme = text(limited["README.txt"]!);
+  const employment = readme.split("\n").find((line) => line.startsWith("- employment.json:"));
+  expect(employment).toContain(
+    "the rule profile, any rules that differ for you and, if known, who recorded the terms",
+  );
+  expect(employment).toContain(
+    "This copy leaves out your pay. The venue uses your contracted minutes to calculate extra hours",
+  );
+  expect(readme).not.toContain("It also holds any pay recorded for you");
+  await withTransaction(suite.db, (tx) => setBuiltInRoleForTest(tx, marthaId, "manager"));
+  const own = await download(staffPath, cookie);
+  expect(text(own["employment.json"]!)).toEqual(text((await download())["employment.json"]!));
 });

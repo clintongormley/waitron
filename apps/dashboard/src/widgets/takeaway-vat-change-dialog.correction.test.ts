@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 const PAST_NOTE =
-  "15 Sep 2026 is before today. Sales from today take 21%. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sep go on a report for your accountant.";
+  "15 Sep 2026 is before today. Sales from today take 21%. Receipts already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sep go on a report for your accountant.";
 const TODAY_REFUSED = "A scheduled change can't start today.";
 
 async function fixture(props: Partial<TakeawayVatChangeDialog> = {}) {
@@ -99,7 +99,7 @@ it("says until when a later change is already set", async () => {
   await chooseOption(rate(), "21");
   await setFrom(el, from(), "2026-09-15");
   expect(pastNote()!.message).toBe(
-    "15 Sep 2026 is before today. Sales from today take 21% until 1 Jan 2027. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sep go on a report for your accountant.",
+    "15 Sep 2026 is before today. Sales from today take 21% until 1 Jan 2027. Receipts already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since 15 Sep go on a report for your accountant.",
   );
 });
 

@@ -1,9 +1,11 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { sales, workingOrders, type Transaction } from "@waitron/db";
+import { departments, sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createPinThrottle,
@@ -44,8 +46,7 @@ const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
     const [booking] = await tx
       .insert(bookings)
       .values({
-        bookingDate: day,
-        bookingTime: "21:00:00",
+        ...(await bookingSlot(tx, values.bookingDate ?? day, values.bookingTime ?? "21:00:00")),
         partySize: 4,
         contactName: "Marta Ruiz",
         contactPhone: "612 345 678",
@@ -96,10 +97,10 @@ it("shows only the chosen table's live bookings that day, within the till's zone
     ],
   });
   await onlyCounter(venue);
-  expect((await list()).status).toBe(403);
+  expect(await list()).toEqual(refused(404, "booking.not_found", { bookingId: id }));
   const near = await table("Counter", venue.counterZone);
   const atCounter = (key: string) => read(`${key}/also-booked?tableId=${near}&date=${day}`);
-  expect((await atCounter(id)).status).toBe(403);
+  expect(await atCounter(id)).toEqual(refused(404, "booking.not_found", { bookingId: id }));
   expect((await atCounter(randomUUID())).status).toBe(404);
   expect(await atCounter(free)).toEqual({ status: 200, json: [] });
   expect((await read(`${free}/also-booked?tableId=${terrace}&date=${day}`)).status).toBe(403);
@@ -193,15 +194,32 @@ it("stops taking PINs after too many wrong ones", async () => {
   expect(await stored(id)).toMatchObject({ partySize: 4, status: "booked" });
 });
 
+it("hides another department's booking without a table on every till route", async () => {
+  const [other] = await suite.db
+    .insert(departments)
+    .values({ name: "Roof", tradingName: "Roof" })
+    .returning();
+  const id = await book({ departmentId: other!.id, tableId: null });
+  await onlyCounter(venue);
+  const missing = refused(404, "booking.not_found", { bookingId: id });
+  const near = await table("Counter", venue.counterZone);
+  expect(await read(id)).toEqual(missing);
+  expect(await read(`${id}/also-booked?tableId=${near}&date=${day}`)).toEqual(missing);
+  expect(await change(id, { partySize: 6, ...approve() })).toEqual(missing);
+  expect(await cancel(id)).toEqual(missing);
+  expect(await stored(id)).toMatchObject({ status: "booked", partySize: 4 });
+});
+
 it("refuses a table outside the zones, now or chosen", async () => {
   const hidden = await book();
   const free = await book({ tableId: null });
   await onlyCounter(venue);
   const outside = refused(403, "service_zone.not_allowed", { zoneId: venue.zoneId });
-  expect(await read(hidden)).toEqual(outside);
-  expect(await change(hidden, { partySize: 6, ...approve() })).toEqual(outside);
-  expect(await change(hidden, { tableId: null, ...approve() })).toEqual(outside);
-  expect(await cancel(hidden)).toEqual(outside);
+  const missing = refused(404, "booking.not_found", { bookingId: hidden });
+  expect(await read(hidden)).toEqual(missing);
+  expect(await change(hidden, { partySize: 6, ...approve() })).toEqual(missing);
+  expect(await change(hidden, { tableId: null, ...approve() })).toEqual(missing);
+  expect(await cancel(hidden)).toEqual(missing);
   expect(await change(free, { tableId: terrace, ...approve() })).toEqual(outside);
   expect(await stored(hidden)).toMatchObject({ partySize: 4, status: "booked", tableId: terrace });
   expect((await stored(free)).tableId).toBeNull();
@@ -216,7 +234,7 @@ it("refuses a table outside the zones, now or chosen", async () => {
 it.each([
   [
     "a booking moved to a hidden table",
-    "service_zone.not_allowed",
+    "booking.not_found",
     (tx: Transaction, id: string) =>
       tx.update(bookings).set({ tableId: terrace }).where(eq(bookings.id, id)),
   ],
@@ -243,18 +261,44 @@ it.each([
   expect((await stored(id)).status).toBe("booked");
 });
 
-it("changes only what was sent, a date and its time together", async () => {
+it("keeps the original booking when the new minute is skipped", async () => {
+  await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
   const id = await book();
   const before = await stored(id);
-  const later = addDay(day, 7);
+  expect(
+    await change(id, { bookingDate: "2027-03-28", bookingTime: "02:30", ...approve() }),
+  ).toEqual(refused(400, "booking.invalid", { field: "bookingTime" }));
+  expect(await stored(id)).toEqual(before);
+});
+
+it("changes only what was sent, a date and its time together", async () => {
+  await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
+  const first = "2026-12-23";
+  const later = "2026-12-30";
+  const id = await book({ bookingDate: first });
+  const before = await stored(id);
   const other = await table("Terrace 4", venue.zoneId);
   for (const [sent, written] of [
     [{ partySize: 6 }, { partySize: 6 }],
-    [{ bookingDate: later, bookingTime: "21:00" }, { bookingDate: later }],
+    [
+      { bookingDate: later, bookingTime: "21:00" },
+      {
+        bookingDate: later,
+        businessDay: later,
+        arrivesAt: "2026-12-30T20:00:00.000Z",
+        untilAt: "2026-12-30T22:00:00.000Z",
+      },
+    ],
     // Sent from a screen that still shows the first day.
     [
-      { bookingDate: day, bookingTime: "19:30" },
-      { bookingDate: day, bookingTime: "19:30:00" },
+      { bookingDate: first, bookingTime: "19:30" },
+      {
+        bookingDate: first,
+        bookingTime: "19:30:00",
+        businessDay: first,
+        arrivesAt: "2026-12-23T18:30:00.000Z",
+        untilAt: "2026-12-23T20:30:00.000Z",
+      },
     ],
     [{ tableId: other }, { tableId: other }],
     [{ tableId: null }, { tableId: null }],

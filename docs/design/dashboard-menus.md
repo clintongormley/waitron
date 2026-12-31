@@ -150,6 +150,11 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   Stage 1 has no requests, no ⋮ beside the title, no Booked by and no guest's email, language or
   allergies; stage 2 adds them. The windows for a booking's money keep their own entry, "No-show,
   Cancel, Refund… and Record a payment" ([dashboard-money.md](dashboard-money.md)). `00-today-*` shows the page as it was, for comparison.
+  - **Department in the booking window (built):** when more than one department has tables, a required
+    list, full width, directly above Table; no picture shows it. It starts empty on a new booking.
+    Table offers only that department's tables, and changing the department sets Table back to No
+    table. With one department it is not drawn. When a zone moves to another department, its coming
+    bookings with a table there take the new department, also a guest up to 30 minutes late.
 - **Online booking settings (not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
   `01-settings-*`, `01-settings-season-*`, `02-settings-open-*`, `02-dates-daily-1280` and
   `02-dates-weekly-1280` (the department's Online booking tab); `03-profile-quiet-*`,

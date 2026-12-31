@@ -18,6 +18,7 @@ export interface SettingsDocument<T extends object> {
   readonly defaults: () => T;
   readonly parse: (doc: unknown) => SettingsParse<T>;
   readonly transfers: boolean | readonly string[];
+  readonly restricted?: { readonly permission: string; readonly values: Partial<T> };
   /** The document with every choice naming a row `held` does not know cleared. A document that
    * transfers and names rows declares it, and asks `held` about each id it holds, in the table it
    * chooses from, for as long as `held` answers true. */

@@ -23,7 +23,7 @@ import { planningEveryStatement } from "../test/query-plans.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { staffActivity, attendanceQuestions } from "./schema/attendance.js";
 import { absences } from "./schema/absences.js";
-import { availability } from "./schema/availability.js";
+import { personLimits } from "./schema/person-limits.js";
 import { employments } from "./schema/employments.js";
 import { balanceCorrections, beforeWaitron, payrollAdditions } from "./schema/hours-owed.js";
 import { employmentTerms, ruleProfiles } from "./schema/work-rules.js";
@@ -43,6 +43,7 @@ const suite = useVenueDb({
 });
 
 const subject = (personId: string) => ({
+  includePay: true,
   personId,
   language: "en" as const,
   at: new Date("2026-10-24T10:00:00.000Z"),
@@ -142,7 +143,7 @@ async function seedAll(db: Database) {
 }
 
 /**
- * Marta's three shifts, two availability windows and three swaps, beside a colleague's own.
+ * Marta's three shifts, two limits and three swaps, beside a colleague's own.
  * Shift times are stored in the writer's whole-second `Z` spelling (`shiftInterval`, clocking.ts).
  */
 async function seedRota(db: Database, people: Awaited<ReturnType<typeof seedAll>>) {
@@ -216,33 +217,31 @@ async function seedRota(db: Database, people: Awaited<ReturnType<typeof seedAll>
     createdAt: "2026-04-22T06:57:00.000Z",
   });
 
-  // Recorded, and starting in the day, in the opposite order to their weekdays.
-  await db.insert(availability).values([
+  await db.insert(personLimits).values([
     {
       personId: marta,
-      weekday: 5,
-      availableFromMinute: 555,
-      availableToMinute: 1440,
-      effectiveFrom: "2025-11-01",
-      effectiveTo: null,
-      createdAt: "2025-10-20T09:05:00.000Z",
-    },
-    {
-      personId: marta,
-      weekday: 2,
-      availableFromMinute: 1050,
-      availableToMinute: 1305,
-      effectiveFrom: "2026-02-01",
-      effectiveTo: "2026-06-30",
+      kind: "prefers",
+      weekdays: [0, 5, 6],
       createdAt: "2026-01-25T09:35:00.000Z",
     },
     {
+      personId: marta,
+      kind: "cannot",
+      weekdays: [2],
+      startsAt: "17:30",
+      endsAt: "21:45",
+      fromDate: "2025-11-01",
+      untilDate: "2025-12-31",
+      createdAt: "2025-10-20T09:05:00.000Z",
+    },
+    {
       personId: colleague,
-      weekday: 3,
-      availableFromMinute: 370,
-      availableToMinute: 710,
-      effectiveFrom: "2026-03-03",
-      effectiveTo: "2026-09-09",
+      kind: "works_only",
+      weekdays: [3],
+      startsAt: "06:15",
+      endsAt: "11:45",
+      fromDate: "2026-03-03",
+      untilDate: "2026-09-09",
       createdAt: "2026-02-27T06:56:00.000Z",
     },
   ]);
@@ -305,22 +304,26 @@ const MARTA_ROTA = {
       createdAt: "2025-12-01T08:10:00.000Z",
     },
   ],
-  availability: [
+  limits: [
     {
-      weekday: 2,
-      from: "17:30",
-      to: "21:45",
-      effectiveFrom: "2026-02-01",
-      effectiveTo: "2026-06-30",
-      createdAt: "2026-01-25T09:35:00.000Z",
+      kind: "cannot",
+      weekdays: [2],
+      startsAt: "17:30",
+      endsAt: "21:45",
+      fromDate: "2025-11-01",
+      untilDate: "2025-12-31",
+      createdBy: null,
+      createdAt: "2025-10-20T09:05:00.000Z",
     },
     {
-      weekday: 5,
-      from: "09:15",
-      to: "24:00",
-      effectiveFrom: "2025-11-01",
-      effectiveTo: null,
-      createdAt: "2025-10-20T09:05:00.000Z",
+      kind: "prefers",
+      weekdays: [0, 5, 6],
+      startsAt: null,
+      endsAt: null,
+      fromDate: null,
+      untilDate: null,
+      createdBy: null,
+      createdAt: "2026-01-25T09:35:00.000Z",
     },
   ],
   swaps: [
@@ -354,7 +357,7 @@ const MARTA_ROTA = {
   ],
 };
 
-/** The colleague's shift and availability values as their own rota writes them. */
+/** The colleague's shift and limit values as their own rota writes them. */
 const COLLEAGUE_ROTA_VALUES = [
   "2026-03-05T03:17",
   "2026-03-05T10:17",
@@ -365,8 +368,8 @@ const COLLEAGUE_ROTA_VALUES = [
   "2026-02-20T06:59",
   "2026-03-21T06:58",
   "2026-04-22T06:57",
-  "06:10",
-  "11:50",
+  "06:15",
+  "11:45",
   "2026-03-03",
   "2026-09-09",
   "2026-02-27T06:56",
@@ -1037,35 +1040,25 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
     expect(theirs).toContain("2026-02-14T04:41:00+01:00");
   });
 
-  it("builds rota.json for availability alone, with the other two lists empty", async () => {
-    const person = await seedPerson(suite.db, "Available Only");
-    await suite.db.insert(availability).values({
+  it("builds rota.json for a limit alone, naming who recorded it", async () => {
+    const { manager } = await seedAll(suite.db);
+    const person = await seedPerson(suite.db, "Limit Only");
+    await suite.db.insert(personLimits).values({
       personId: person,
-      weekday: 0,
-      availableFromMinute: 0,
-      availableToMinute: 600,
-      effectiveFrom: "2026-09-01",
-      createdAt: "2026-08-20T09:00:00.000Z",
+      kind: "prefers_not",
+      weekdays: [0],
+      createdByPersonId: manager.id,
     });
     const files = await download(person);
     expect(files.map((f) => f.name)).toEqual(["rota.json"]);
-    expect(JSON.parse(files[0]!.text)).toEqual({
+    expect(JSON.parse(files[0]!.text)).toMatchObject({
       shifts: [],
-      availability: [
-        {
-          weekday: 0,
-          from: "00:00",
-          to: "10:00",
-          effectiveFrom: "2026-09-01",
-          effectiveTo: null,
-          createdAt: "2026-08-20T09:00:00.000Z",
-        },
-      ],
+      limits: [{ kind: "prefers_not", weekdays: [0], createdBy: "Luis Manager" }],
       swaps: [],
     });
   });
 
-  it("builds no rota.json for a person with no shift, availability or swap", async () => {
+  it("builds no rota.json for a person with no shift, limit or swap", async () => {
     const people = await seedAll(suite.db);
     await seedRota(suite.db, people);
     const nobody = await seedPerson(suite.db, "No Rota");
@@ -1309,7 +1302,7 @@ describe("prepare's reads", () => {
       "employments",
       "absences",
       "shifts",
-      "availability",
+      "person_limits",
       "shift_swaps",
       "attendance_questions",
       "attendance_answers",
