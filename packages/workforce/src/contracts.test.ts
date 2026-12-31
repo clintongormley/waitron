@@ -335,6 +335,16 @@ it.each<[string, number[]]>([
   expect(after[0]!.terms.map((row) => row.minutesPerWeek)).toEqual(hours);
 });
 
+it("refuses a planned change moved onto the contract's start", async () => {
+  const { start, refused } = await manager();
+  const rows = [terms("2026-01-01"), terms("2027-01-01", { minutesPerWeek: 2400 })];
+  const [saved] = await start([contract("2026-01-01", null, rows)]);
+  const [first, planned] = saved!.terms;
+  const startDate = "2025-12-01";
+  const moved = { ...saved, startDate, terms: [{ ...planned, startsOn: startDate }, first] };
+  expect(await refused(1, [moved])).toEqual(invalid("startsOn"));
+});
+
 it("ends a contract before terms that had started, and drops them", async () => {
   const { start, refused, save, read } = await manager();
   const [saved] = await start([three()]);
@@ -495,6 +505,20 @@ it.each<[string, string, string | null, string]>([
   const before = everything();
   const moved = { ...startingOn(saved!, to), endDate: endDate && "2026-12-31" };
   expect(await refusal(await save(1, [moved]))).toEqual({
+    status: 409,
+    code: "contract.start_closed",
+    params: {},
+  });
+  expect(everything()).toEqual(before);
+});
+
+it("refuses a later start over a closed month even when a new contract covers the days", async () => {
+  const { start, save, refusal } = await manager();
+  const [saved] = await start([contract("2026-11-01")]);
+  await closeNovember();
+  const before = everything();
+  const drafts = [contract("2026-11-01", "2026-11-30"), startingOn(saved!, "2026-12-01")];
+  expect(await refusal(await save(1, drafts))).toEqual({
     status: 409,
     code: "contract.start_closed",
     params: {},
