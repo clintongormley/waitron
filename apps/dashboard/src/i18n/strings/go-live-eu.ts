@@ -67,7 +67,7 @@ export const basqueGoLive = {
   "go_live.cloud_unfinished": "Waitron Cloudekiko konexioa ez [dago|dagoelako] amaituta.",
   "go_live.cloud_no_owner": "Waitron Cloudeko kontu honek ez [du|duelako] jabe aktiborik.",
   "go_live.cloud_other_plan":
-    "jatetxe honen Waitron Cloudeko plana oraindik beste enpresa batena [da|delako].",
+    "jatetxe honen Waitron Cloudeko plana oraindik beste negozio batena [da|delako].",
   "go_live.cloud_no_backups":
     "Waitron Cloudek ezin [ditu|dituelako] gorde jatetxe honen segurtasun-kopiak.",
   "go_live.free_space": "Egin lekua",

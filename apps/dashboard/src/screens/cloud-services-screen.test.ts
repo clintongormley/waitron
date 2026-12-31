@@ -345,7 +345,6 @@ it("offers restored server reconnection and a synchronous busy guard", async () 
       replacement: {
         state: "awaiting_owner",
         oldInstallationId: "old",
-        organisationName: "Test Org",
         legalBusinessName: "Test Business",
       },
     }),
@@ -372,7 +371,6 @@ it("reopens Cloud approval with the original code after the owner's tab is close
       replacement: {
         state: "awaiting_owner",
         oldInstallationId: "old-installation",
-        organisationName: "Org",
         legalBusinessName: "Business",
       },
     }),
@@ -466,7 +464,6 @@ it("shows owner approval when registration import is still pending", async () =>
       replacement: {
         state: "complete",
         oldInstallationId: "old-installation",
-        organisationName: "Org",
         legalBusinessName: "Business",
       },
     }),
@@ -535,7 +532,6 @@ it("offers a fresh reconnection request on the primary only when the saved reque
         replacement: {
           state: "awaiting_owner",
           oldInstallationId: "old",
-          organisationName: "Test Org",
           legalBusinessName: "Test Business",
         },
       });
@@ -590,7 +586,6 @@ it("shows Spanish replacement approval status and keeps a non-primary from check
       replacement: {
         state: "awaiting_owner",
         oldInstallationId: "old-installation",
-        organisationName: "Org",
         legalBusinessName: "Business",
       },
     }),
@@ -616,7 +611,6 @@ it("offers explicit start, check and final confirmation; uses the offered busine
     requestId,
     organisationId,
     legalBusinessId,
-    organisationName: "Sun Cafe",
     legalBusinessName: "Sun SL",
     openCloudUrl: `https://cloud.example/connect#request=${requestId}&code=12345678`,
     expiresAt: "2099-01-01T12:00:00Z",
@@ -988,7 +982,6 @@ it("draws each label at the normal weight, small and muted, and each value bold,
       replacement: {
         state: "complete",
         oldInstallationId: "old-installation",
-        organisationName: "Org",
         legalBusinessName: "Business",
       },
     }),
@@ -1195,7 +1188,6 @@ it("shows Connect to Cloud beside the refusal when Confirm finds no saved reques
             state: "awaiting_local",
             organisationId,
             legalBusinessId,
-            organisationName: "Sun Cafe",
             legalBusinessName: "Sun SL",
           }
         : { state: "not_connected", configured: true, isPrimary: true, code: "" },
@@ -1229,7 +1221,6 @@ it.each([
       state: "awaiting_local",
       organisationId,
       legalBusinessId,
-      organisationName: "Sun Cafe",
       legalBusinessName: "Sun SL",
     };
     const api = new DashboardApi("", async (url) => {
@@ -1286,7 +1277,6 @@ it("keeps the screen the person acted on while their action runs, whatever a bac
         state: "awaiting_local",
         organisationId,
         legalBusinessId,
-        organisationName: "Sun Cafe",
         legalBusinessName: "Sun SL",
       });
     }
@@ -1450,7 +1440,6 @@ it("keeps what the person's action showed when a status read started before it a
         state: "awaiting_local",
         organisationId,
         legalBusinessId,
-        organisationName: "Sun Cafe",
         legalBusinessName: "Sun SL",
       });
     if (++statusReads === 2) {
@@ -2036,7 +2025,6 @@ it("names the missing menu right and offers in-place sign-in at Cloud confirmati
           state: "awaiting_local",
           organisationId,
           legalBusinessId,
-          organisationName: "Sun Cafe",
           legalBusinessName: "Sun SL",
         }),
   );

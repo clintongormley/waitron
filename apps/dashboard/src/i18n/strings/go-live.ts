@@ -234,7 +234,7 @@ export const catalanGoLive = {
   "go_live.cloud_unfinished": "la connexió amb Waitron Cloud no està acabada.",
   "go_live.cloud_no_owner": "aquest compte de Waitron Cloud no té cap propietari actiu.",
   "go_live.cloud_other_plan":
-    "el pla d’aquest restaurant a Waitron Cloud encara pertany a una altra empresa.",
+    "el pla d’aquest restaurant a Waitron Cloud encara pertany a un altre negoci.",
   "go_live.cloud_no_backups":
     "Waitron Cloud no pot desar les còpies de seguretat d’aquest restaurant.",
   "go_live.free_space": "Allibera espai",
@@ -281,7 +281,7 @@ export const valencianGoLive = {
   "go_live.live_elsewhere": "este restaurant ja ven en un altre servidor.",
   "go_live.cloud_no_owner": "este compte de Waitron Cloud no té cap propietari actiu.",
   "go_live.cloud_other_plan":
-    "el pla d’este restaurant a Waitron Cloud encara pertany a una altra empresa.",
+    "el pla d’este restaurant a Waitron Cloud encara pertany a un altre negoci.",
   "go_live.cloud_no_backups":
     "Waitron Cloud no pot guardar les còpies de seguretat d’este restaurant.",
   "go_live.open_venue_settings": "Obri Ajustos del local",

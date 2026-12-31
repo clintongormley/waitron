@@ -508,7 +508,7 @@ Hasta que guardes el local, puedes volver a empezar el inicio de sesión si cadu
 dispositivo. En otro dispositivo, abre la configuración en la misma dirección e introduce de nuevo
 los datos del administrador. Al empezar de nuevo, el inicio de sesión anterior deja de funcionar.
 
-Si tu cuenta de pruebas de Cloud tiene una sola empresa española, sin NIF ni locales, escribe el
+Si tu cuenta de pruebas de Cloud tiene un solo negocio español, sin NIF ni locales, escribe el
 nombre en **Nombre del local** o la calle y el número en **Dirección (línea 1)**. Elige una sugerencia,
 revisa la dirección y completa los campos que falten. Si el domicilio fiscal es distinto, desactiva
 **Igual que la dirección del local** y escribe también en su campo **Dirección (línea 1)**. Waitron

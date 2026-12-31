@@ -46,11 +46,11 @@ async function open(status: object) {
 it("asks the person connecting to check the business and the venue", async () => {
   setLocale("en");
   const { root, rows, host } = await open({
-    ...connecting("Sol Hostelería SL"),
+    ...connecting("Sun Hospitality"),
     venueName: "Bar Sol",
   });
   expect(rows()).toEqual([
-    ["Business", "Sol Hostelería SL"],
+    ["Business", "Sun Hospitality"],
     ["Venue", "Bar Sol"],
   ]);
   expect(root.textContent).toContain("Check the business and venue before connecting.");
@@ -61,11 +61,11 @@ it("asks the person connecting to check the business and the venue", async () =>
 it("shows the business and the venue of a restored box waiting to reconnect", async () => {
   setLocale("es");
   const { root, rows } = await open({
-    ...reconnecting("Sol Hostelería SL"),
+    ...reconnecting("Sun Hospitality"),
     venueName: "Bar Sol",
   });
   expect(rows().slice(1)).toEqual([
-    ["Negocio", "Sol Hostelería SL"],
+    ["Negocio", "Sun Hospitality"],
     ["Local", "Bar Sol"],
   ]);
   expect(rows()[0]![1]).toBe("old-installation");
@@ -77,8 +77,8 @@ it.each([
   ["reconnecting", reconnecting, 1],
 ] as const)("leaves out a missing name while %s", async (_case, status, before) => {
   setLocale("en");
-  const noVenue = await open(status("Sol Hostelería SL"));
-  expect(noVenue.rows().slice(before)).toEqual([["Business", "Sol Hostelería SL"]]);
+  const noVenue = await open(status("Sun Hospitality"));
+  expect(noVenue.rows().slice(before)).toEqual([["Business", "Sun Hospitality"]]);
   cleanupWidgets();
   const noBusiness = await open({ ...status(), venueName: "Bar Sol" });
   expect(noBusiness.rows().slice(before)).toEqual([["Venue", "Bar Sol"]]);
