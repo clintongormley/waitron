@@ -77,6 +77,30 @@ const EDIT_BOOKING: Booking = {
 };
 
 describe("booking-form", () => {
+  it("offers a deleted table only on its last day, or when it is the booking's or chosen", async () => {
+    const tables = [TABLES[0]!, { ...TABLES[1]!, onlyOn: "2026-08-20" }];
+    const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps({ tables }));
+    const offered = () =>
+      el
+        .shadowRoot!.querySelector<TableField>("[data-test=booking-table]")!
+        .options.map(({ value }) => value);
+    expect(offered()).toEqual(["", "t-1", "t-2"]);
+    await setInput(el, "booking-date", "2026-08-21");
+    expect(offered()).toEqual(["", "t-1"]);
+    await setInput(el, "booking-date", "2026-08-20");
+    await setSelect(el, "booking-table", "t-2");
+    await setInput(el, "booking-date", "2026-08-21");
+    expect(offered()).toEqual(["", "t-1", "t-2"]);
+    expect(el.shadowRoot!.querySelector<TableField>("[data-test=booking-table]")!.value).toBe(
+      "t-2",
+    );
+    await setSelect(el, "booking-table", "t-1");
+    expect(offered()).toEqual(["", "t-1"]);
+    el.booking = EDIT_BOOKING;
+    await el.updateComplete;
+    expect(offered()).toEqual(["", "t-1", "t-2"]);
+  });
+
   it("shows other bookings on the chosen day and table, even hours apart", async () => {
     setLocale("en");
     const listBookings = async (date: string) =>

@@ -4,8 +4,10 @@ import type { TradingContext } from "./trading-context.js";
 import { createZone } from "./testing/service-zone.js";
 import {
   VENUE_SERVICE_ROUTES,
+  addFloorPlanSet,
   createDepartment,
   createServiceZone,
+  menuPeriods,
   readBusinessDayScheduleRevision,
   replaceMenuWeek,
 } from "@waitron/venue-service";
@@ -13,13 +15,13 @@ import {
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { floorZones, withTransaction } from "@waitron/db";
+import { diningTables, floorZones, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedBusinessDay, seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
-import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES } from "@waitron/bookings";
+import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookings } from "@waitron/bookings";
 import { jobOrigin, nodeId as brandNodeId } from "@waitron/shared";
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import { setNeedsClearingInEveryDepartment } from "./testing/needs-clearing.js";
@@ -52,6 +54,7 @@ beforeAll(() => {
 // permissions seat is folded into the ladder, which boot does via registerModulePermissions.
 registerModulePermissions(BOOKINGS_PERMISSIONS);
 
+const REMOVALS = enabledTableRemovals(ALL_MODULES);
 const LOCALE = "es-ES";
 const NOW = new Date("2026-08-20T12:00:00Z");
 const noopLog: Logger = () => {};
@@ -737,6 +740,102 @@ describe("booking writes check the floor plan due at the booked time", () => {
       tableId: floor.live("six"),
     });
     expect(response.status, await response.clone().text()).toBe(204);
+  });
+
+  async function deleteTableSix({
+    d,
+    live,
+  }: Awaited<ReturnType<typeof bookingInService>>["floor"]) {
+    const layout = { setId: d.standard, zoneId: d.zoneId };
+    await withTransaction(db, async (tx) => {
+      const { revision, tables } = await readLayout(tx, layout);
+      const kept = tables
+        .filter((t) => t.liveTableId !== live("six"))
+        .map((t) => ({ ...t, key: t.id, partKeys: t.partIds, shortName: undefined }));
+      await saveLayout(tx, REMOVALS, layout, { revision, tables: kept });
+    });
+  }
+
+  it("takes a deleted table only for the service it still stands in", async () => {
+    const { create, floor } = await bookingInService();
+    await floor.onto(floor.d.standard);
+    await deleteTableSix(floor);
+    const lunch = await create("13:00");
+    expect(lunch.status, await lunch.clone().text()).toBe(201);
+    await expectDinnerRefusal(await create("21:30"));
+    const tomorrow = await create("13:00", undefined, "2026-10-10");
+    expect(tomorrow.status, await tomorrow.clone().text()).toBe(400);
+    expect(await tomorrow.json()).toMatchObject({
+      error: { code: "booking.table_off_layout", params: { layoutName: "Standard" } },
+    });
+  });
+
+  const LUNCH = new Date("2026-10-09T11:00:00Z");
+  const DINNER = new Date("2026-10-09T19:30:00Z");
+
+  async function deletedDuringLunch() {
+    const service = await bookingInService();
+    const { floor } = service;
+    const standing = () =>
+      withTransaction(db, async (tx) => {
+        const [row] = await tx
+          .select({ onFloor: diningTables.onFloor })
+          .from(diningTables)
+          .where(eq(diningTables.id, floor.live("six")));
+        return row?.onFloor ?? false;
+      });
+    return {
+      ...service,
+      standing,
+      async startLunchAndDelete() {
+        await withTransaction(db, (tx) => resetZone(tx, REMOVALS, floor.d.zoneId, LUNCH, "due"));
+        await deleteTableSix(floor);
+        expect(await standing()).toBe(true);
+      },
+      startDinner: () => withTransaction(db, (tx) => ensureToday(tx, REMOVALS, DINNER)),
+    };
+  }
+
+  it("refuses a deleted table for Dinner when Dinner uses the same floor plan as Lunch", async () => {
+    const { create, floor, standing, startLunchAndDelete, startDinner } =
+      await deletedDuringLunch();
+    await withTransaction(db, (tx) =>
+      tx
+        .update(menuPeriods)
+        .set({ floorPlanSetId: floor.d.standard })
+        .where(eq(menuPeriods.id, floor.d.dinnerPeriod)),
+    );
+    await startLunchAndDelete();
+    const lunch = await create("13:00");
+    expect(lunch.status, await lunch.clone().text()).toBe(201);
+    const dinner = await create("21:30");
+    expect(dinner.status, await dinner.clone().text()).toBe(400);
+    expect(await dinner.json()).toMatchObject({
+      error: { code: "booking.table_off_layout", params: { layoutName: "Standard" } },
+    });
+    // A booking still to come would keep the table on the floor.
+    await withTransaction(db, (tx) => tx.update(bookings).set({ status: "completed" }));
+    await startDinner();
+    expect(await standing()).toBe(false);
+  });
+
+  it("takes a deleted table for Dinner when Dinner's floor plan has no layout for its zone", async () => {
+    const { create, floor, standing, startLunchAndDelete, startDinner } =
+      await deletedDuringLunch();
+    await startLunchAndDelete();
+    // Deleting a table writes the layouts its zone lacks, so the plan without one comes after.
+    await withTransaction(db, async (tx) => {
+      const { departmentId, dinnerPeriod } = floor.d;
+      const setId = await addFloorPlanSet(tx, { departmentId, name: "Party" });
+      await tx
+        .update(menuPeriods)
+        .set({ floorPlanSetId: setId })
+        .where(eq(menuPeriods.id, dinnerPeriod));
+    });
+    await startDinner();
+    expect(await standing()).toBe(true);
+    const dinner = await create("21:30");
+    expect(dinner.status, await dinner.clone().text()).toBe(201);
   });
 
   it("accepts a placed join member at Dinner", async () => {

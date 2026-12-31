@@ -2208,7 +2208,7 @@ reservas. Se o plano elimina unha mesa que escolleu Waitron, Waitron busca outra
 
 Para facer sitio, mantén premida unha mesa libre ou un grupo de mesas xuntas e arrástrao ata
 **Retira**. Tamén podes manter a mesa premida e soltala para escoller **Retira** no menú.
-Se ten unha reserva nese servizo, a mesa queda no plano. Para unha reserva de hoxe, escolle
+Se ten unha reserva no servizo para o que está preparado o plano, a mesa queda no plano. Para unha reserva de hoxe, escolle
 **Move a reserva** na mensaxe, escolle outra mesa e confirma o cambio. Despois podes probar de
 novo con **Retira**.
 

@@ -31,6 +31,7 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BookingChange, FoundBooking } from "../api/find-bill-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { hoursText } from "@waitron/workforce/hours-strings";
+import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
@@ -56,6 +57,7 @@ function savedChoice(booking: FoundBooking) {
 }
 
 type Draft = { bookingDate: string; bookingTime: string; partySize: number; tableId: string };
+type TableChoice = { value: string; label: string; fixed?: true; onlyOn?: string | undefined };
 type Write = (override?: OverrideConfirmDetail) => Promise<void>;
 
 const draftOf = (booking: FoundBooking): Draft => ({
@@ -131,6 +133,15 @@ export class TillFoundBookingDialog extends LitElement {
         gap: var(--wt-space-4);
         --wt-count-row-inset: 0px;
       }
+      .passed,
+      .end {
+        margin: var(--wt-space-1) 0 0;
+        color: var(--wt-color-warning);
+        font-size: var(--wt-font-size-sm);
+      }
+      .end {
+        color: var(--wt-color-text-muted);
+      }
       dl.details {
         margin-block: 0;
       }
@@ -150,11 +161,13 @@ export class TillFoundBookingDialog extends LitElement {
 
   @property({ attribute: false }) api!: TillApi;
   @property() bookingId = "";
+  /** The venue's. */
+  @property() timeZone?: string;
 
   @state() private found?: Awaited<ReturnType<TillApi["getBooking"]>>;
   @state() private readError?: FailedReadView;
   @state() private tableError?: FailedReadView;
-  @state() private tables: { value: string; label: string }[] = [];
+  @state() private tables: TableChoice[] = [];
   /** Set while Change booking is shown. */
   @state() private draft?: Draft;
   @state() private busy = false;
@@ -216,10 +229,9 @@ export class TillFoundBookingDialog extends LitElement {
     this.busy = true;
     this.refusal = "";
     try {
-      const tables = (await this.api.getTablesState()).map(({ id, label }) => ({
-        value: id,
-        label,
-      }));
+      const tables = (await this.api.getTablesState()).map(
+        ({ id, label, onlyOn }): TableChoice => ({ value: id, label, onlyOn }),
+      );
       if (!this.isConnected) return;
       const held = liveTables(booking);
       const value = savedChoice(booking);
@@ -227,9 +239,10 @@ export class TillFoundBookingDialog extends LitElement {
         const names = bookingTableNames(held)!;
         const label =
           booking.chosenBy === "waitron" ? fill(t("found_booking.chosen"), { names }) : names;
-        tables.unshift({ value, label });
+        tables.unshift({ value, label, ...(value === SAVED && { fixed: true as const }) });
       }
-      this.tables = [{ value: NO_TABLE, label: t("found_booking.choose") }, ...tables];
+      tables.unshift({ value: NO_TABLE, fixed: true, label: t("found_booking.choose") });
+      this.tables = tables;
       this.tableError = undefined;
       this.#feedback.reset();
       this.draft = draftOf(booking);
@@ -332,8 +345,19 @@ export class TillFoundBookingDialog extends LitElement {
       ${bookingText.paymentLines(booking.payments, currentLocale())}`;
   }
 
+  #isOver({ bookingDate, bookingTime }: Draft): boolean {
+    if (!this.timeZone || !bookingDate || !bookingTime) return false;
+    const [arrival] = localTimeOccurrences(bookingDate, bookingTime, this.timeZone);
+    return arrival !== undefined && arrival.getTime() < Math.floor(Date.now() / 60_000) * 60_000;
+  }
+
   #fields(booking: FoundBooking, draft: Draft) {
     const moved = changeOf(booking, draft).bookingTime !== undefined;
+    const passed = moved && this.#isOver(draft);
+    const end =
+      moved && draft.bookingDate && draft.bookingTime && booking.until
+        ? fill(t("found_booking.stay"), { until: booking.until })
+        : "";
     const input = (name: "bookingDate" | "bookingTime", type: "date" | "time", label: string) =>
       html`<wt-input
         name=${name}
@@ -342,12 +366,20 @@ export class TillFoundBookingDialog extends LitElement {
         required
         .label=${label}
         .value=${draft[name]}
-        .helpText=${type === "time" && moved && draft.bookingDate && draft.bookingTime && booking.until ? fill(t("found_booking.stay"), { until: booking.until }) : ""}
+        .helpText=${type === "time" && !passed ? end : ""}
         .error=${name === "bookingTime" && this.skippedTime ? hoursText(currentLocale(), "attendance.time_skipped") : this.#feedback.attempted && draft[name] === "" ? EMPTY_REQUIRED : ""}
         .disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) =>
           this.#edit({ [name]: event.detail.value })}
       ></wt-input>`;
+    const held = liveTables(booking);
+    const offered = this.tables.filter(
+      ({ value, onlyOn }) =>
+        !onlyOn ||
+        onlyOn === draft.bookingDate ||
+        value === draft.tableId ||
+        held.some(({ id }) => id === value),
+    );
     return html`<div class="fields">
       <wt-count-row
         name="partySize"
@@ -362,14 +394,20 @@ export class TillFoundBookingDialog extends LitElement {
           this.#edit({ partySize: event.detail.value ?? draft.partySize })}
       ></wt-count-row>
       ${input("bookingDate", "date", t("found_booking.date"))}
-      ${input("bookingTime", "time", t("found_booking.time"))}
+      <div>
+        ${input("bookingTime", "time", t("found_booking.time"))}
+        <div role="status">
+          ${passed ? html`<p class="passed" data-time-passed>${t("found_booking.time_passed")}</p>` : nothing}
+          ${passed && end ? html`<p class="end">${end}</p>` : nothing}
+        </div>
+      </div>
       <wt-combobox
         name="tableId"
         search="auto"
         .searchPlaceholder=${t("form.combobox_search")}
         .noResultsLabel=${t("form.combobox_no_results")}
         .label=${t("found_booking.table")}
-        .options=${this.tables}
+        .options=${offered}
         .value=${draft.tableId}
         .disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) =>
@@ -384,7 +422,7 @@ export class TillFoundBookingDialog extends LitElement {
               () =>
                 this.api.alsoBooked(
                   this.bookingId,
-                  draft.tableId === SAVED ? liveTables(booking)[0]!.id! : draft.tableId,
+                  draft.tableId === SAVED ? held[0]!.id! : draft.tableId,
                   draft.bookingDate,
                   draft.tableId !== SAVED,
                 ),

@@ -307,6 +307,8 @@ export interface TableState {
   /** The table's saved short name, else its full name. */
   shortName: string;
   zoneId: string | null;
+  /** The one day (`YYYY-MM-DD`) whose service the table stands in; absent when it stands every day. */
+  onlyOn?: string;
   state: "free" | "open-tab" | "delivery-pending";
   hasOpenTab: boolean;
   /** `held` while a party holds the table; `needs_clearing` after Finish table with the clearing

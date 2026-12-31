@@ -99,13 +99,14 @@ export async function readRoom(
 export async function settleRoom(
   tx: Transaction,
   room: BookingRoom,
-  ask: RoomDay & { wanted?: string; steps: number },
+  ask: RoomDay & { wanted?: string; steps: number; looked?: ReadonlySet<string> },
 ) {
   const { waiting, question } = await readRoom(tx, room, ask);
-  const { changes, found } = arrangeRoom({
+  const { changes, found, looked } = arrangeRoom({
     ...question,
     steps: ask.steps,
     wanted: ask.wanted ?? null,
+    looked: ask.looked,
   });
   for (const { id: bookingId, chosenBy, tables } of waiting) {
     const ids = changes.get(bookingId);
@@ -115,7 +116,7 @@ export async function settleRoom(
     await tx.delete(bookingTables).where(eq(bookingTables.bookingId, bookingId));
     await insertTables(tx, bookingId, ids);
   }
-  return { found, moved: [...changes.keys()] };
+  return { found, moved: [...changes.keys()], looked };
 }
 
 export const SAVE_STEPS = 100;
@@ -152,12 +153,16 @@ export async function settleBookingDays(
       )
       .orderBy(bookings.businessDay, bookings.departmentId);
   });
-  // Release the writer and give incoming sales a turn between days.
+  // Release the writer and give incoming sales a turn between passes.
   for (const day of days) {
-    if (signal.aborted) return;
-    await withTransaction(db, async (tx) => {
-      if (!signal.aborted) await settleRoom(tx, room, { ...day, now, steps: SAVE_STEPS });
-    });
-    await setImmediate();
+    let looked: ReadonlySet<string> | undefined;
+    do {
+      if (signal.aborted) return;
+      looked = await withTransaction(db, async (tx) => {
+        if (signal.aborted) return undefined;
+        return (await settleRoom(tx, room, { ...day, now, steps: SAVE_STEPS, looked })).looked;
+      });
+      await setImmediate();
+    } while (looked);
   }
 }

@@ -2069,8 +2069,8 @@ Before you update or reset the layout, check the booking times and assigned tabl
 If the layout removes a table Waitron chose, Waitron looks for another. The booking may be left without a table.
 
 To clear space, hold a free table or joined group and drag it to **Take off**. You can also
-hold and release to choose **Take off** from its menu. A booking in the service keeps the table
-on the plan. For a booking today, choose **Move the booking** in the message, pick another table,
+hold and release to choose **Take off** from its menu. A booking in the service
+the plan is laid out for keeps the table on the plan. For a booking today, choose **Move the booking** in the message, pick another table,
 and confirm the move. You can then try **Take off** again.
 
 Tap **More**, then **{zone} layout** and **Taken off** to see when each table or group came

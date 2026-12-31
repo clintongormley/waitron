@@ -115,6 +115,8 @@ export interface DashboardTable {
   department?: { id: string; name: string };
   planTableId: string | null;
   createdAt: string;
+  /** Deleted from the floor plan: it can be booked for this business day only. */
+  onlyOn?: string;
   /** A party sits at it now. */
   inUse?: true;
 }

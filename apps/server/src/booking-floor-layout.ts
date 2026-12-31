@@ -14,19 +14,27 @@ export const bookingTableOffLayout: CoreServices["bookingTableOffLayout"] = asyn
     .select({ zoneId: diningTables.zoneId, planTableId: diningTables.planTableId })
     .from(diningTables)
     .where(eq(diningTables.id, tableId));
-  if (table?.planTableId == null) return undefined;
+  if (table === undefined) return undefined;
   const arrival = await bookingRoom.arrival(tx, { date, time });
   if (!arrival) return undefined;
 
   const { zoneId, planTableId } = table;
-  const { rows, states } = await zoneLayoutsOn(tx, [zoneId], arrival.instant, null);
+  const day = planTableId === null ? arrival.businessDay : null;
+  const { rows, states } = await zoneLayoutsOn(tx, [zoneId], arrival.instant, day);
   const plan = rows.get(zoneId);
   if (plan === undefined) return undefined;
 
-  const tables = await layoutTables(tx, zoneId, plan.id);
-  const placements = new Map(tables.map((entry) => [entry.id, entry]));
-  if (placeOf(placements.get(planTableId), placements) !== undefined) return undefined;
-  return states.get(zoneId)?.due?.setName;
+  const { recorded, due } = states.get(zoneId)!;
+  if (planTableId === null) {
+    // Deleted from the plan: it stands only until its zone is laid out again.
+    const sameService = recorded?.occurrence == null || recorded.occurrence === due?.occurrence;
+    if (recorded?.setId === due?.setId && sameService) return undefined;
+  } else {
+    const tables = await layoutTables(tx, zoneId, plan.id);
+    const placements = new Map(tables.map((entry) => [entry.id, entry]));
+    if (placeOf(placements.get(planTableId), placements) !== undefined) return undefined;
+  }
+  return due?.setName;
 };
 
 export function bookingFloorFor(

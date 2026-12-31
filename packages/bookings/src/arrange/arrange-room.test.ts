@@ -569,3 +569,36 @@ describe("findsPlace", () => {
     expect(reads).toBeLessThan(100);
   });
 });
+
+it("answers which waiting bookings it looked at until none is left", () => {
+  const twos = Array.from({ length: 16 }, (_, i) => table(i + 1, 2));
+  const tables = [...twos, table(17), table(18)];
+  // The hundred steps run out on pairs of twos, which seat four.
+  const waiting = [booking("a", 2), booking("b", 6), booking("c", 100), booking("d", 3)];
+  const pass = (looked?: ReadonlySet<string>) =>
+    ask(tables, waiting, { wanted: null, steps: 100, looked });
+  const first = pass();
+  expect(first.changes).toEqual(new Map([["a", ["1"]]]));
+  expect(first.looked).toEqual(new Set(["a"]));
+  const second = pass(first.looked);
+  expect(second.changes).toEqual(new Map());
+  expect(second.looked).toEqual(new Set(["a", "b"]));
+  const third = pass(second.looked);
+  expect(third.changes).toEqual(new Map([["d", ["17"]]]));
+  expect(third.looked).toBeUndefined();
+});
+it("does not try a looked-at booking on a busy table again", () => {
+  const twos = Array.from({ length: 16 }, (_, i) => table(i + 1, 2));
+  const tables = [...twos, table(17), table(18), table(19, 8)];
+  const options = {
+    wanted: null,
+    steps: 100,
+    busy: [{ tableIds: ["19"], from: 10, until: 20, party: null }],
+  };
+  const bookings = [booking("a", 6, "19"), booking("b", 2)];
+  const first = ask(tables, bookings, options);
+  expect(first).toMatchObject({ changes: new Map(), looked: new Set(["a"]) });
+  const second = ask(tables, bookings, { ...options, looked: first.looked });
+  expect(second.changes).toEqual(new Map([["b", ["1"]]]));
+  expect(second.looked).toBeUndefined();
+});

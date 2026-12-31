@@ -39,6 +39,7 @@ import {
   tableSignals,
   type SeatedPartyFacts,
 } from "./table-signals.js";
+import { tableOnlyOn } from "./tables.js";
 import { parseUnservedLines } from "./working-order-station-queue.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 
@@ -114,6 +115,8 @@ export interface TableState {
   /** The table's saved short name, else its full name. */
   shortName: string;
   zoneId: string | null;
+  /** The one business day a table deleted from its zone's plan can still be booked for. */
+  onlyOn?: string;
   /** `open-tab` while a party holds the table, whether or not it has a bill still open. */
   state: "free" | "open-tab" | "delivery-pending";
   /** The party holding the table has an open bill. */
@@ -188,6 +191,7 @@ export async function listTablesWithState(
     movable_deliveries: string | null;
     needs_clearing_since: string | null;
     calling_at: string | null;
+    only_on: string | null;
   }>(sql`
     with recursive family(root, id) as (
       select party_id, party_id from party_tables where left_at is null
@@ -196,6 +200,7 @@ export async function listTablesWithState(
     )
     select
       dt.id, dt.label, dt.short_name, dt.zone_id, dt.needs_clearing_since, dt.calling_at,
+      ${tableOnlyOn(sql`dt.id`)} as only_on,
       cast(coalesce(tab.open_bills, 0) as int) as open_bills,
       cast(coalesce(tab.line_count, 0) as int) as tab_line_count,
       -- A count of whole cents read raw, cast to text and converted by rawCentsToDecimal in
@@ -315,6 +320,7 @@ export async function listTablesWithState(
       label: r.label,
       shortName: r.short_name ?? r.label,
       zoneId: r.zone_id,
+      ...(r.only_on !== null && { onlyOn: r.only_on }),
       state,
       hasOpenTab,
       condition: tableCondition({

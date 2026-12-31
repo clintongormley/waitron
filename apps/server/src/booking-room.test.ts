@@ -10,19 +10,24 @@ import { OPERATOR, seat, inTx, setupPartyVenue } from "./testing/party-venue.js"
 import { beside } from "./booking-room-beside.js";
 import {
   CORE_CHANGE_SOURCES,
+  billDepartures,
+  floorPlanTables,
   installChangeFeed,
   parties,
+  partyTables,
   diningTables,
   tableTypes,
+  workingOrders,
 } from "@waitron/db";
 import { eq } from "drizzle-orm";
+import { createTable } from "./testing/live-table.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { readLayout, saveLayout } from "./floor-plan.js";
 import { resetZone } from "./floor-today-store.js";
 import { takeOffToday } from "./floor-today-edits.js";
 import { writeMerge } from "./floor-today-merges.js";
-import { roomAt, roomDay } from "./booking-room.js";
-import { setsDepartment, standardAndDinner } from "./testing/floor-today-venue.js";
+import { bookingRoom, bookingRoomFor, roomAt, roomDay } from "./booking-room.js";
+import { plannedZone, setsDepartment, standardAndDinner } from "./testing/floor-today-venue.js";
 import {
   VENUE_SERVICE_CHANGE_SOURCES,
   replaceMenuWeek,
@@ -434,6 +439,68 @@ it("links each arrival to its layout and counts a seated booking once across its
   });
 });
 
+it("asks only about the department's own bills, one that came from another department included", async () => {
+  const { venue, departmentId, id } = await plannedRoom();
+  const other = await setsDepartment(venue, now);
+  const [roof1, roof2] = await inTx(venue, async (tx) => [
+    await createTable(tx, { label: "Roof 1", zoneId: other.zoneId }),
+    await createTable(tx, { label: "Roof 2", zoneId: other.zoneId }),
+  ]);
+  const inside = await seat(venue, id("A"), 2);
+  const moved = await seat(venue, roof1!.id, 2);
+  const roof = await seat(venue, roof2!.id, 2);
+  await inTx(venue, async (tx) => {
+    const booked = async (tabId: string, departmentId: string) => {
+      const [row] = await tx
+        .insert(bookings)
+        .values({
+          ...(await bookingSlot(tx, "2026-10-10", "13:00:00", bookingRoom)),
+          departmentId,
+          createdBy: OPERATOR,
+          partySize: 2,
+          contactName: "Lee",
+          tabId,
+          status: "seated",
+        })
+        .returning();
+      return row!.id;
+    };
+    const movedBooking = await booked(moved.tabId, other.departmentId);
+    const roofBooking = await booked(roof.tabId, other.departmentId);
+    await tx
+      .update(workingOrders)
+      .set({ partyId: inside.partyId, billNumber: 2 })
+      .where(eq(workingOrders.id, moved.tabId));
+    await tx.insert(billDepartures).values({ billId: moved.tabId, partyId: moved.partyId });
+
+    const asked = vi.fn(BOOKINGS_CUSTOMERS.read);
+    const room = bookingRoomFor(() => now, { ...BOOKINGS_CUSTOMERS, read: asked });
+    const inUse = async (of: string) => {
+      asked.mockClear();
+      const answer = await room.read(tx, { departmentId: of, now, arrivals: new Map() });
+      return {
+        bookings: answer.inUse.map((p) => p.bookingId).sort(),
+        bills: asked.mock.calls.flatMap(([, bills]) => [...bills]).sort(),
+      };
+    };
+    expect(await inUse(departmentId)).toEqual({ bookings: [null], bills: [inside.tabId] });
+    expect(await inUse(other.departmentId)).toEqual({
+      bookings: [movedBooking, roofBooking].sort(),
+      bills: [moved.tabId, roof.tabId].sort(),
+    });
+
+    await tx.delete(partyTables).where(eq(partyTables.partyId, moved.partyId));
+    expect(await inUse(departmentId)).toEqual({
+      bookings: [movedBooking],
+      bills: [inside.tabId, moved.tabId].sort(),
+    });
+    expect(await inUse(other.departmentId)).toEqual({
+      bookings: [roofBooking],
+      bills: [roof.tabId],
+    });
+  });
+});
+
 it("ends a late service at the spring jump and at the second autumn 02:30", async () => {
   const venue = await setupPartyVenue(suite.db);
   const painted = new Date("2026-03-01T10:00Z");
@@ -680,4 +747,69 @@ it("wakes for booking tables without revisiting later days and retries a real la
     await job.onStop!();
     await runner.stopJobs();
   }
+});
+
+it("finds another table for a staff choice whose zone closes, and leaves it there when the zone opens", async () => {
+  const { venue, zoneId, departmentId, id } = await plannedRoom();
+  const { table, master } = await plannedZone(venue, [{ key: "Inside" }], now);
+  await inTx(venue, async (tx) => {
+    const [type] = await tx.select().from(tableTypes);
+    await tx
+      .update(floorPlanTables)
+      .set({ typeId: type!.id })
+      .where(eq(floorPlanTables.id, master.Inside!));
+  });
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
+  const close = (ranges: { startsAt: string; endsAt: string }[]) =>
+    inTx(venue, (tx) =>
+      replaceZoneClosedWeek(
+        tx,
+        zoneId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, ranges })),
+        1,
+        now,
+      ),
+    );
+  const book = (contactName: string, time: string, tableId: string) =>
+    inTx(venue, async (tx) =>
+      seedBooking(tx, {
+        ...(await bookingSlot(tx, "2026-10-11", time, bookingRoom)),
+        departmentId,
+        createdBy: OPERATOR,
+        partySize: 2,
+        contactName,
+        chosenBy: "person",
+        tableId,
+      }),
+    );
+  const lee = await book("Lee", "19:30", id("B"));
+  const ana = await book("Ana", "19:45", id("C"));
+  const settled = async () => {
+    await settleBookingDays(suite.db, bookingRoom, now, true, new AbortController().signal);
+    const { found } = await inTx(venue, (tx) => BOOKINGS_CUSTOMERS.find(tx, [lee, ana]));
+    return new Map(found.map((b) => [b.contactName, [b.chosenBy, ...b.tables.map((t) => t.id)]]));
+  };
+
+  expect(await settled()).toEqual(
+    new Map([
+      ["Lee", ["person", id("B")]],
+      ["Ana", ["person", id("C")]],
+    ]),
+  );
+  await close([{ startsAt: "19:00", endsAt: "23:00" }]);
+  // One table is free elsewhere, and Lee arrives first.
+  expect(await settled()).toEqual(
+    new Map([
+      ["Lee", ["waitron", table.Inside]],
+      ["Ana", ["waitron"]],
+    ]),
+  );
+  await close([]);
+  // Waitron's own first choice in the zone is A.
+  expect(await settled()).toEqual(
+    new Map([
+      ["Lee", ["waitron", table.Inside]],
+      ["Ana", ["waitron", id("A")]],
+    ]),
+  );
 });

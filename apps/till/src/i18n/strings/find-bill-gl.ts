@@ -125,6 +125,7 @@ export const galicianFindBill = {
   "found_booking.title": "Reserva",
   "found_booking.date": "Data",
   "found_booking.time": "Hora",
+  "found_booking.time_passed": "Esta hora xa pasou.",
   "found_booking.choose": "Waitron escolle",
   "found_booking.chosen": "Waitron escolle: {names}",
   "found_booking.stay": "Waitron escollerá a hora de remate (antes, {until}).",

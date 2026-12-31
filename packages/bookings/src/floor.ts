@@ -168,7 +168,6 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
   seating: {
     async reseat(tx, billIds, tableIds, stillWaiting) {
       if (!(await tableExists(tx, "bookings"))) return;
-      // After a split the booking follows the party holding its original bill.
       const seated = await tx
         .select({ id: bookings.id })
         .from(bookings)

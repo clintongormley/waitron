@@ -2072,8 +2072,8 @@ Abans d’actualitzar o restaurar la distribució, comprova les hores de reserva
 Si la distribució elimina una taula que ha triat Waitron, Waitron en busca una altra. La reserva es pot quedar sense taula.
 
 Per fer espai, mantén premuda una taula lliure o un grup de taules ajuntades i arrossega’l a **Retira**. També pots
-mantenir-lo premut i deixar-lo anar per triar **Retira** al menú. Si té una reserva durant el servei, la taula continua
-al plànol. Per a una reserva d’avui, tria **Mou la reserva** al missatge, tria una altra taula
+mantenir-lo premut i deixar-lo anar per triar **Retira** al menú. Si té una reserva durant
+el servei per al qual està preparat el plànol, la taula continua al plànol. Per a una reserva d’avui, tria **Mou la reserva** al missatge, tria una altra taula
 i confirma el moviment. Llavors pots tornar a provar **Retira**.
 
 Toca **Més**, després **Distribució de {zone}** i **Retirades** per veure quan s’ha tret cada taula o grup

@@ -493,6 +493,12 @@ export class BookingForm extends LitElement {
                 .filter(
                   (table) => departments.size < 2 || table.department?.id === this.departmentId,
                 )
+                .filter(
+                  ({ id, onlyOn = this.date }) =>
+                    onlyOn === this.date ||
+                    id === this.tableId ||
+                    this.booking?.tables.some((held) => held.id === id),
+                )
                 .map((table) => ({ value: table.id, label: table.label })),
             ]}
             .value=${this.tableId}
