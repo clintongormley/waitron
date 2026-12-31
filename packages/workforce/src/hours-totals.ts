@@ -12,6 +12,8 @@ import {
   earliest,
   latest,
   plannedMinutes,
+  runsOf,
+  type Run as ContractRun,
 } from "./contract-hours.js";
 import type { ContractHours, LeaveDay } from "./contract-hours.js";
 import { hoursDifferences } from "./hours-differences.js";
@@ -42,11 +44,7 @@ import { rulesOn, type WorkRulesData } from "./work-rules.js";
 import { readWorkedDays, type WorkedDays } from "./worked-days.js";
 
 type Contract = WorkRulesData["contracts"][number];
-interface Run {
-  contracts: Contract[];
-  startsOn: string;
-  ending: string | null;
-}
+type Run = ContractRun<Contract>;
 interface DayMinutes {
   date: string;
   minutes: number;
@@ -115,20 +113,6 @@ export function hasToSettle(
   if (run.countFrom > run.ending!) return false;
   const { owed, holidays } = run;
   return owed.totalMinutes > 0 || holidays.left > 0 || holidays.unknown !== null;
-}
-
-/** `contracts` in the order they start. */
-function runsOf(contracts: readonly Contract[]): Run[] {
-  const runs: Run[] = [];
-  for (const contract of contracts) {
-    const { startDate: startsOn, endDate: ending } = contract;
-    const run = runs.at(-1);
-    if (run?.ending && startsOn <= addDay(run.ending, 1)) {
-      run.contracts.push(contract);
-      run.ending = ending;
-    } else runs.push({ contracts: [contract], startsOn, ending });
-  }
-  return runs;
 }
 
 function inOrder<T extends Run>(runs: readonly T[], today: string): T[] {

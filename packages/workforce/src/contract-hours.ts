@@ -260,3 +260,25 @@ export function plannedMinutes(
   }
   return minutes;
 }
+
+export interface Run<T> {
+  contracts: T[];
+  startsOn: string;
+  ending: string | null;
+}
+
+/** `contracts` in the order they start. */
+export function runsOf<T extends { startDate: string; endDate: string | null }>(
+  contracts: readonly T[],
+): Run<T>[] {
+  const runs: Run<T>[] = [];
+  for (const contract of contracts) {
+    const { startDate: startsOn, endDate: ending } = contract;
+    const run = runs.at(-1);
+    if (run?.ending && startsOn <= addDay(run.ending, 1)) {
+      run.contracts.push(contract);
+      run.ending = ending;
+    } else runs.push({ contracts: [contract], startsOn, ending });
+  }
+  return runs;
+}

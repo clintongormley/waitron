@@ -16,20 +16,35 @@ export const dayInRun = (
   day: string,
 ) => latest(startsOn, earliest(day, ending ?? day));
 
-function holidayCalculation(
-  { data, country, publicHolidays, today }: Venue,
+// A part has only one set of figures, so cut where any profile's change.
+export function yearParts(
+  data: Venue["data"],
+  personId: string,
+  { start, end }: Period,
+): ContractPart[] {
+  const changes = data.profiles.flatMap(({ versions }) => versions.map((row) => row.startsOn));
+  const inside = changes.filter((day) => start < day && day < end).sort();
+  return [...new Set([...inside, end])].flatMap((end, index, ends) =>
+    contractParts(data, personId, { start: ends[index - 1] ?? start, end }),
+  );
+}
+
+export function runYear(
+  { data, country, publicHolidays, today, rotaUntil }: Venue,
   { personId, leave }: Person,
   run: CountedRun,
-) {
+  input: {
+    /** The month on screen. */
+    asked: string;
+    /** From the month counting starts to the month under way. */
+    counted: readonly OwedMonth[];
+    /** Those and the whole of the year of `asked`. */
+    months: readonly RunMonth[];
+    toleranceOn: (day: string) => number | null;
+  },
+): Pick<RunTotals, "year" | "holidays" | "holidayCorrectionDays"> {
   const { contracts, countFrom, before } = run;
-  // A part has only one set of figures, so cut where any profile's change.
-  const partsIn = ({ start, end }: Period): ContractPart[] => {
-    const changes = data.profiles.flatMap(({ versions }) => versions.map((row) => row.startsOn));
-    const inside = changes.filter((day) => start < day && day < end).sort();
-    return [...new Set([...inside, end])].flatMap((end, index, ends) =>
-      contractParts({ ...data, contracts }, personId, { start: ends[index - 1] ?? start, end }),
-    );
-  };
+  const partsIn = (period: Period) => yearParts({ ...data, contracts }, personId, period);
   const first = yearOf(countFrom);
   const earlier = partsIn({ start: january(first), end: countFrom });
   const holidayDays = before?.holidayDays ?? null;
@@ -76,27 +91,6 @@ function holidayCalculation(
     }
   };
 
-  return { holidaysOf, earlier, holidayDays, ofHolidays };
-}
-
-export function runYear(
-  venue: Venue,
-  person: Person,
-  run: CountedRun,
-  input: {
-    /** The month on screen. */
-    asked: string;
-    /** From the month counting starts to the month under way. */
-    counted: readonly OwedMonth[];
-    /** Those and the whole of the year of `asked`. */
-    months: readonly RunMonth[];
-    toleranceOn: (day: string) => number | null;
-  },
-): Pick<RunTotals, "year" | "holidays" | "holidayCorrectionDays"> {
-  const { country, publicHolidays, today, rotaUntil } = venue;
-  const { leave } = person;
-  const { countFrom, before } = run;
-  const { holidaysOf, earlier, holidayDays, ofHolidays } = holidayCalculation(venue, person, run);
   const shown = yearOf(dayInRun(run, today));
   const { result, brought, holidayCorrectionDays } = holidaysOf(shown);
   const early = ofHolidays.filter((row) => row.on < january(shown));
@@ -169,57 +163,4 @@ export function runYear(
       correctedSince: lines((year) => daysOf(brought, year) - daysOf(stood, year)),
     },
   };
-}
-
-export type HolidayBalance = { contract?: Pick<CountedRun, "startsOn" | "ending"> } & (
-  | { year: number; left: number; allowance?: number; carried?: { year: number; days: number }[] }
-  | { year: number; unknown: number; countFrom: string; left?: number }
-);
-
-export function holidayBalances(
-  venue: Venue,
-  person: Person,
-  request: { startsOn: string; endsOn: string },
-): HolidayBalance[] {
-  const balances: HolidayBalance[] = [];
-  for (const run of [...person.runs].sort((a, b) => a.startsOn.localeCompare(b.startsOn))) {
-    const start = latest(request.startsOn, run.startsOn);
-    const end = earliest(request.endsOn, run.ending ?? request.endsOn);
-    if (start > end) continue;
-    const leave = [...person.leave];
-    for (let date = start; date <= end; date = addDay(date, 1)) {
-      leave.push({ date, kind: "holiday" });
-    }
-    const { holidaysOf } = holidayCalculation(venue, { ...person, leave }, run);
-    for (let year = yearOf(start); year <= yearOf(end); year++) {
-      const { result, brought } = holidaysOf(year);
-      const { left, forYear, corrected } = result;
-      const unknown = year < yearOf(run.countFrom) ? year : result.unknown;
-      if (unknown !== null) {
-        balances.push({
-          year,
-          unknown,
-          countFrom: run.countFrom,
-          ...(unknown < year && left >= 0 ? { left } : {}),
-        });
-      } else if (left >= 0) balances.push({ year, left });
-      else {
-        const carried = brought.flatMap(({ year, days }) =>
-          days !== null && days > 0 ? [{ year, days }] : [],
-        );
-        balances.push({
-          year,
-          left,
-          allowance: forYear + corrected + sum(carried, (row) => row.days),
-          carried,
-        });
-      }
-      balances.at(-1)!.contract = { startsOn: run.startsOn, ending: run.ending };
-    }
-  }
-  balances.forEach((balance, i) => {
-    if (balances[i - 1]?.year !== balance.year && balances[i + 1]?.year !== balance.year)
-      delete balance.contract;
-  });
-  return balances;
 }
