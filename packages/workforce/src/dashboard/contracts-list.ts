@@ -3,7 +3,7 @@ import { currentLocale, t as tableText, tableNoMatches } from "@waitron/dashboar
 import { formatAbsoluteDate, formatDayLength } from "@waitron/shared";
 import { rowLinkColumn, type DataTableColumn } from "@waitron/ui";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
-import type { ContractDraft } from "../contracts.js";
+import type { ContractDraft } from "../contract-draft.js";
 import { inForce } from "../dated-changes.js";
 import { contractFor } from "./contract-window-dates.js";
 import { contractHref } from "./contracts-address.js";

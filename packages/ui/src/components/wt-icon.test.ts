@@ -21,6 +21,7 @@ const ICONS = [
   "menu-add",
   "menu-invite",
   "menu-resend",
+  "menu-contract",
   "menu-reset-login",
   "menu-reset-pin",
   "menu-account",

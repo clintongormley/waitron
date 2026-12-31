@@ -193,6 +193,7 @@ export const galicianUsersAndAccessRoles = {
   "person.question_reactivate": "Activar a {name} e enviarlle unha invitación?",
   "person.question_resend-invitation": "Enviar unha invitación nova a {name}?",
   "person.reset_pin": "Restablece o PIN",
+  "person.open_contract": "Abrir contrato…",
   "person.reset_login": "Restablece o acceso",
   "person.disable": "Desactiva",
   "person.enable_and_invite": "Activa e envía unha invitación",

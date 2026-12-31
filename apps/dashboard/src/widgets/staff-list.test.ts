@@ -51,10 +51,30 @@ const people: PersonSummary[] = [
 async function editButton(el: StaffList, personId: string): Promise<HTMLElement> {
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
   await table.updateComplete;
-  return table.shadowRoot!.querySelector<HTMLElement>(`[data-test=edit-${personId}]`)!;
+  return table.shadowRoot!.querySelector<HTMLElement>(`[data-test="edit-${personId}"]`)!;
 }
 
 describe("staff-list", () => {
+  it("links to contracts under Edit only for current users when allowed", async () => {
+    const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
+      accessRoles: accessRoleChoices,
+      people: [...people, { ...people[0]!, personId: "p/3", displayName: "Cy", status: "pending" }],
+      canAdminister: true,
+      canOpenContracts: true,
+    });
+    const afterEdit = async (id: string) =>
+      (await editButton(el, id)).nextElementSibling?.getAttribute("href");
+    expect(await afterEdit("p1")).toBe("/contracts/person/p1");
+    expect(await afterEdit("p/3")).toBe("/contracts/person/p%2F3");
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const links = () => table.shadowRoot!.querySelectorAll('a[href^="/contracts/"]');
+    expect(links()).toHaveLength(2);
+    el.canOpenContracts = false;
+    await el.updateComplete;
+    await table.updateComplete;
+    expect(links()).toHaveLength(0);
+  });
+
   it("opens a row menu with edit, reset login, reset PIN and Disable", async () => {
     const { el } = await mountWidget<StaffList>("dashboard-staff-list", {
       accessRoles: accessRoleChoices,

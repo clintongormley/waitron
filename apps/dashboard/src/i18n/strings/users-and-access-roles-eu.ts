@@ -199,6 +199,7 @@ export const basqueUsersAndAccessRoles = {
   "person.question_reactivate": "{name} gaitu eta gonbidapena bidali?",
   "person.question_resend-invitation": "Gonbidapen berria bidali {name} erabiltzaileari?",
   "person.reset_pin": "Berrezarri PINa",
+  "person.open_contract": "Ireki kontratua…",
   "person.reset_login": "Berrezarri sarbidea",
   "person.disable": "Desgaitu",
   "person.enable_and_invite": "Gaitu eta bidali gonbidapena",

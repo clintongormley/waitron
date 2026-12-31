@@ -192,6 +192,7 @@ export const catalanUsersAndAccessRoles = {
   "person.question_reactivate": "Vols activar {name} i enviar-li una invitació?",
   "person.question_resend-invitation": "Vols enviar una invitació nova a {name}?",
   "person.reset_pin": "Restableix el PIN",
+  "person.open_contract": "Obre el contracte…",
   "person.reset_login": "Restableix l’accés",
   "person.disable": "Desactiva",
   "person.enable_and_invite": "Activa i envia una invitació",
@@ -307,6 +308,7 @@ export const valencianUsersAndAccessRoles = {
   "person.email_help_label": "Per a què s’usa el correu electrònic?",
   "person.save_role": "Guarda el rol",
   "person.reset_pin": "Restablix el PIN",
+  "person.open_contract": "Obri el contracte…",
   "person.reset_login": "Restablix l’accés",
   "person.set_password": "Definix la contrasenya",
   "person.confirm_reset_pin":

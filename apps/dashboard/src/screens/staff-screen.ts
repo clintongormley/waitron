@@ -106,7 +106,7 @@ export class StaffScreen extends LitElement {
   @property({ attribute: false }) viewerRoleIds: string[] = [];
   @state() private accessRoles: AccessRole[] = [];
   @state() private reusedEmail = false;
-  @property({ type: Boolean }) staffingEnabled = false;
+  @property({ attribute: false }) enabledModules: readonly string[] = [];
   @property({ type: Boolean }) canManageSchedule = false;
   @property({ type: Boolean }) canExportPersonalData = false;
   @state() private people: PersonSummary[] = [];
@@ -682,7 +682,8 @@ export class StaffScreen extends LitElement {
           : nothing
       }
       <dashboard-staff-list
-        .staffingEnabled=${this.staffingEnabled}
+        .canOpenContracts=${this.enabledModules.includes("workforce") && this.canManageSchedule}
+        .staffingEnabled=${this.enabledModules.includes("staffing")}
         .loading=${this.#shownQuery === undefined && !this.#readErrorShown}
         .readError=${
           !tableReadError || readError === null
