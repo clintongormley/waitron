@@ -1,3 +1,4 @@
+import { contractQuery } from "./contract-query.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
@@ -174,23 +175,9 @@ export class ContractsScreen extends LitElement {
 
   private async open(id: string) {
     try {
-      await this.queries.watch<ContractData>(
-        "person",
-        {
-          key: "workforce:contract:" + id,
-          dependencies: [],
-          read: () =>
-            this.request<ContractData>(
-              "/management-api/contracts/" + encodeURIComponent(id),
-              "GET",
-              undefined,
-              { passive: true },
-            ),
-        },
-        (data) => {
-          this.contract = data;
-        },
-      );
+      await this.queries.watch<ContractData>("person", contractQuery(this.request, id), (data) => {
+        this.contract = data;
+      });
     } catch (error) {
       if (codeOf(error) === "person.not_found" && this.person === id) {
         this.notice = t("unavailable");

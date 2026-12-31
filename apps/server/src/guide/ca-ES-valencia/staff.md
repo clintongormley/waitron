@@ -20,6 +20,8 @@ Quan afiges algú, activa **Participa en les propines** només si entra hui a la
 Si hi ha diversos departaments, tria en quins participa. Necessites permís per a canviar
 els ajustos del local i només apareixen els departaments on ja s’ha triat **Qui rep les propines**.
 
+Si gestiones els torns, en guardar un usuari nou se n’obri el contracte. Tria **Ara no** per a afegir-lo més avant.
+
 Com a responsable, selecciona la fila d’una persona, o tria **Edita…** al seu menú, per a canviar-ne els noms i el telèfon.
 Per a no perdre el lloc a la llista, obri la fila o el seu enllaç **Edita…** en una pestanya nova amb
 Ctrl-clic (Cmd-clic en un Mac). La pestanya obri **Usuaris** amb l’editor d’aquella persona. Tanca’l

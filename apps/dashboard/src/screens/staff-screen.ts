@@ -1,3 +1,5 @@
+import { StaffContractStep } from "./staff-contract-step.js";
+import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -72,6 +74,10 @@ export class StaffScreen extends LitElement {
         display: flex;
         align-items: center;
         gap: var(--wt-space-3);
+      }
+      [slot="toolbar-bottom"] .actions,
+      [slot="toolbar-bottom"] .first-read-notice[data-stage="waiting"] {
+        margin-block-end: var(--wt-space-3);
       }
       wt-banner {
         margin-bottom: var(--wt-space-4);
@@ -156,6 +162,10 @@ export class StaffScreen extends LitElement {
   #addressRead?: object;
   #opening?: { person: PersonSummary; opener: HTMLElement | null };
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  @property({ attribute: false }) request!: DashboardRequest;
+  readonly #contract = new StaffContractStep(this, this.#url, () => {
+    this.addressFailure = { code: "person.not_found" };
+  });
   @property({ attribute: false }) address = new StaffAddress(this.#url);
   // List refreshes do not advance the form’s committed locale.
   #localeBaseline: string | null = null;
@@ -245,6 +255,7 @@ export class StaffScreen extends LitElement {
     const action = event.detail.action;
     if (!person || !Object.hasOwn(rowLabels, action)) return;
     if (action === "disable" && person.personId === this.currentPersonId) return;
+    void this.#contract.drop();
     this.#closeEdit();
     this.formOpen = false;
     this.#showError(null);
@@ -388,6 +399,7 @@ export class StaffScreen extends LitElement {
     this.#showError(null);
     this.invitationStatus = null;
     this.#closeEdit(); // the two dialogs are mutually exclusive (both are modal)
+    void this.#contract.drop();
     this.tips = null;
     this.formOpen = true;
     const read = this.viewerPermissions.includes("venue.configure")
@@ -440,6 +452,7 @@ export class StaffScreen extends LitElement {
   }
 
   #restoreAddress(): void {
+    this.#contract.restore();
     const id = this.address.id;
     if (id === this.#addressId) return;
     this.#addressId = id;
@@ -487,6 +500,7 @@ export class StaffScreen extends LitElement {
   }
 
   async #openPerson(person: PersonSummary, opener: HTMLElement | null): Promise<void> {
+    if (this.#url.read("contract")) await this.#contract.drop();
     if (!this.address.onList || this.address.id === person.personId) {
       this.#addressRead = undefined;
       this.addressFailure = null;
@@ -585,10 +599,13 @@ export class StaffScreen extends LitElement {
     try {
       const result = await this.api.createPerson(event.detail);
       this.#showInvitation(result);
-      const closed = this.shadowRoot!.querySelector("dashboard-person-form")!.closeSaved(
-        event.detail,
-      );
-      if (closed) this.formOpen = false;
+      const form = this.shadowRoot!.querySelector("dashboard-person-form")!;
+      if (form.closeSaved(event.detail)) {
+        this.formOpen = false;
+        // Navigation checks the draft until the closed form releases it.
+        await form.updateComplete;
+        void this.#contract.open(result.id, event.detail.displayName);
+      }
       await this.#load();
     } catch (error) {
       const code = codeOf(error);
@@ -661,8 +678,13 @@ export class StaffScreen extends LitElement {
     const showPageError = !this.editOpen && !this.formOpen && this.rowAction === null;
     const denied = this.downloadFailure?.code === "authorization.not_permitted";
     const tableReadError = listFailed && (this.#shownQuery === undefined || showPageError);
+    const sharedFailure = this.readUnreachable && this.#contract.offline;
     const inlineReadError =
-      readError !== null && !tableReadError && !(sameReadFailure && retryAddress) && showPageError;
+      !sharedFailure &&
+      readError !== null &&
+      !tableReadError &&
+      !(sameReadFailure && retryAddress) &&
+      showPageError;
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("staff.title")}</h1>
@@ -682,11 +704,14 @@ export class StaffScreen extends LitElement {
           : nothing
       }
       <dashboard-staff-list
-        .canOpenContracts=${this.enabledModules.includes("workforce") && this.canManageSchedule}
+        .canOpenContracts=${this.#contract.allowed}
         .staffingEnabled=${this.enabledModules.includes("staffing")}
-        .loading=${this.#shownQuery === undefined && !this.#readErrorShown}
+        .loading=${firstLoad && (!this.#readErrorShown || sharedFailure)}
+        @click=${(event: Event) => {
+          if (event.target === event.currentTarget) void this.#contract.drop();
+        }}
         .readError=${
-          !tableReadError || readError === null
+          sharedFailure || !tableReadError || readError === null
             ? undefined
             : {
                 message: firstLoad
@@ -747,9 +772,11 @@ export class StaffScreen extends LitElement {
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             this.#listRefusals.clear();
+            void this.#contract.drop();
             this.search = event.detail.value;
           }}
         ></wt-input>
+        ${this.#contract.notice(this.people, sharedFailure ? retryList : undefined)}
         ${
           addressFailure && retryAddress && (!sameReadFailure || !tableReadError)
             ? html`<div slot="toolbar-bottom">
@@ -889,6 +916,7 @@ export class StaffScreen extends LitElement {
           >
         </wt-form-actions>
       </wt-dialog>
+      ${this.#contract.render()}
       <dashboard-person-form
         .scheduleApi=${this.canManageSchedule ? this.api : undefined}
         .tips=${this.tips}

@@ -1,3 +1,4 @@
+import { accessRoleChoices } from "./testing/access-role-fixture.js";
 import { phoneDefaults as phone } from "./screens/table-codes-page.test-helpers.js";
 // Dashboard search and navigation connect available modules to screens and browser history.
 import { deep, venueServiceModel } from "./testing/department-receipt-app-fixture.js";
@@ -196,6 +197,10 @@ async function mount(
   const liveData = new LiveData();
   const api = {
     getMe,
+    listStaffPage: async () => ({ rows: [], page: 0, pageSize: 50, total: 0, anyPeople: false }),
+    listAccessRoles: async () => accessRoleChoices,
+    createPerson: async () => ({ id: "cy", invitationSent: true }),
+    listJobRoles: async () => [],
     liveData,
     listMenus: async () => model.menus,
     listLibraryProducts: async () => [],
@@ -1691,3 +1696,61 @@ it("keeps Contracts and Rule profiles out of search without schedule management"
   await search(el, "rule profiles");
   expect(result(el, "contracts:profiles")).toBeNull();
 });
+
+it.each(["/contracts/person/cy", "/staff/contract/cy"])(
+  "uses the same fallback without schedule management at %s",
+  async (path) => {
+    const { el } = await mount({
+      path,
+      modules: ["venue-service", "workforce"],
+      permissions: ["venue.view", "person.admin", "person.manage"],
+      waitForScreen: "[data-test=nav-overview]",
+    });
+    expect(el.shadowRoot!.querySelector("dashboard-overview-screen")).toBeTruthy();
+  },
+);
+
+it.each(["/staff", "/staff/contract/cy"])(
+  "opens the contract from %s then Not now returns to Users in the Dashboard",
+  async (path) => {
+    const get = vi.fn().mockResolvedValue({
+      person: { personId: "cy", name: "Cy Young" },
+      today: "2026-12-31",
+      revision: 0,
+      contracts: [],
+      limits: [],
+      profiles: [],
+    });
+    const { el } = await mount({
+      path,
+      modules: ["venue-service", "workforce"],
+      permissions: ["venue.view", "person.admin", "person.manage", "schedule.manage"],
+      waitForScreen: "dashboard-staff-screen",
+      request: get,
+    });
+    const root = el.shadowRoot!.querySelector("dashboard-staff-screen")!.shadowRoot!;
+    if (path === "/staff") {
+      root.querySelector<HTMLElement>("[data-test=add]")!.click();
+      const form = root.querySelector("dashboard-person-form")!;
+      await vi.waitFor(() => expect(form.open).toBe(true));
+      for (const [key, value] of [
+        ["first-names", "Cy"],
+        ["last-names", "Young"],
+        ["email", "cy@example.com"],
+      ]) {
+        form
+          .shadowRoot!.querySelector("[data-test=" + key + "]")!
+          .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+      }
+      await form.updateComplete;
+      await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm]")!);
+    }
+    const modal = () => root.querySelector("wt-contract-window");
+    await vi.waitFor(() => expect(modal()?.shadowRoot?.querySelector("wt-modal")?.open).toBe(true));
+    expect(location.pathname).toBe("/staff/contract/cy");
+    await userEvent.click(modal()!.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
+    await vi.waitFor(() => expect(location.pathname).toBe("/staff"));
+    expect(modal()).toBeNull();
+    expect(root.activeElement).toBe(root.querySelector("[data-test=add]"));
+  },
+);
