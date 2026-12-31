@@ -293,6 +293,8 @@ decided meanwhile: twelve months for the 182 hours, four for extra hours given b
 >
 > **(h)** ¿Qué dice nuestro convenio de hostelería sobre las tres: otro porcentaje, otro plazo, otro preaviso,
 > un tope semanal o un recargo?
+>
+> **(i)** ¿Son correctos estos supuestos provisionales? En el mes en curso contamos los días trabajados o planificados (el borrador sustituye al cuadrante publicado), descontamos todas las vacaciones al calcular la base del 10 %, compensamos primero las horas de menos y prorrateamos las 80 horas por meses de contrato, incluida la parte proporcional de cada mes incompleto.
 
 **What we found on 2026-12-31.** Articles 34 and 35 were read in the
 [BOE's consolidated text](https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430).
