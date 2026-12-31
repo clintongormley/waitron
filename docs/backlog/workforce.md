@@ -16,10 +16,10 @@ representatives' version before go-live. The current representatives' default om
 ID numbers and free-form reasons, while keeping names, actor references and recorded decisions.
 The final policy and any additional required format remain the advisor's decision.
 
-## Payroll export and unused scheduling tables
+## Payroll export and the unused shift templates table
 
 Ask the gestoría which payroll package and import format it accepts before building a payroll export.
-Keep that separate from the working-time PDF and Excel exports. Build shift-template and availability features as separate scheduling work.
+Keep that separate from the working-time PDF and Excel exports. Build shift templates as separate scheduling work.
 
 ## Pay-period changes after closure
 

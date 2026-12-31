@@ -202,8 +202,8 @@ recorded activity, mail related to you, receipts you handed over and settings yo
 You also see when you created a master key.
 If you decided absences, swaps or attendance answers for other staff, or published a rota,
 look in `workforce-decisions.json` for the record references and dates.
-If you recorded contract terms for other staff, or rule profile figures, that file gives their
-record references and dates too.
+If you recorded contract terms for other staff, the days and times they cannot work or prefer, or
+rule profile figures, that file gives their record references and dates too.
 
 Look in `menu-publications.json` for the menu editions you published or scheduled and the
 cancellations recorded under your name. If Bookings is on, `bookings-created.json` lists the

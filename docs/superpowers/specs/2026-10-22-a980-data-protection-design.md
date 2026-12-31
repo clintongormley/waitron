@@ -134,6 +134,10 @@ _2026-12-31, A2696 part 2a: a contract (s8) also has what the person brought fro
 (`balance_corrections`), all in the person's own copy. Only `before_waitron` is in the configuration
 export, without who recorded it. `time_off_choices` and `payroll_months` are in neither._
 
+_2026-12-31, A2693 part 1a: `person_limits` replaces availability (s9): the days and times a person cannot
+work or prefers, and who recorded them. They are in the person's own copy and, without who recorded them,
+in the configuration export._
+
 - s1 `persons` (`packages/identity/src/schema/persons.ts:31-37`)
 - s2 `persons.ts:52-62`; `management_account_actions` (`packages/identity/src/schema/management-account-actions.ts:14-19`)
 - s3 `persons.ts:38`
