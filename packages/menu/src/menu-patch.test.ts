@@ -305,7 +305,7 @@ describe("applyMenuPatch", () => {
             applyMenuPatch(document, [{ target, field: "kitchenName", value: "X" }], languages)
               .skipped,
           ).toEqual([0]);
-          expect(patchFieldValue(document, target, "kitchenName", languages)).toBeUndefined();
+          expect(patchFieldValue(document, target, "kitchenName")).toBeUndefined();
         }
       }
       expect(holders.map((holder) => Object.hasOwn(holder, "kitchenName"))).toEqual([

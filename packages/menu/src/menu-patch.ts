@@ -1,6 +1,6 @@
 import { AppError, decimal, isAppError, toScale, type ContentLanguages } from "@waitron/shared";
 import "./errors.js";
-import type { DocumentMember, MenuDocument, IncludeFolderOverrides } from "@waitron/shared";
+import type { DocumentMember, MenuDocument } from "@waitron/shared";
 import { PATCH_FIELDS, type MenuPatchChange, type MenuPatchTarget } from "./menu-patch-types.js";
 import { isProductPrice } from "./price-limits.js";
 import {
@@ -117,9 +117,6 @@ export function parseMenuPatch(body: unknown): MenuPatchChange[] {
   });
 }
 
-const fixedOf = (copy: Copy): IncludeFolderOverrides =>
-  (copy.fixed as IncludeFolderOverrides | undefined) ?? {};
-
 function sectionCopies(members: readonly DocumentMember[], sectionId: string): Copy[] {
   return members.flatMap((member): Copy[] =>
     member.kind === "section"
@@ -217,34 +214,15 @@ function locate(
   return located.copies.length === 0 ? undefined : located;
 }
 
-const fixedNames = (copy: Copy): Record<string, string> => fixedOf(copy).names ?? {};
-
 export function patchFieldValue(
   document: MenuDocument,
   target: MenuPatchTarget,
   field: string,
-  _languages?: ContentLanguages,
 ): unknown {
   if (!PATCH_FIELDS[target.kind].includes(field)) return undefined;
   const located = locate(document, target, field);
   if (!located) return undefined;
   return located.copies[0]![field === "price" ? located.priceKey! : field];
-}
-
-/** The languages of a translated field that every copy of the target fixes: a patch changes none of
- * them, so the form draws them disabled and the review never lists them. */
-export function fixedLanguages(
-  document: MenuDocument,
-  target: MenuPatchTarget,
-  field: string,
-  languages: ContentLanguages,
-): string[] {
-  if (field !== "names") return [];
-  const located = locate(document, target, field);
-  if (located === undefined) return [];
-  return languages.languages.filter((language) =>
-    located.copies.every((copy) => Object.hasOwn(fixedNames(copy), language)),
-  );
 }
 
 /** A patched copy of `document`, which is never changed and may be deep-frozen. */

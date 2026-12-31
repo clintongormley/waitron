@@ -5,13 +5,10 @@ import { FirstListRead } from "./first-list-read.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
-  ContentLanguageController,
   currentContentLanguages,
   draftScopeFor,
   FormFeedback,
   saveActionState,
-  setContentLanguages,
-  subscribeContentLanguages,
   UrlStateController,
   type DraftScope,
   type LeaveCoordinator,
@@ -25,13 +22,13 @@ import {
   toScale,
   type AppError,
 } from "@waitron/shared";
-import { fixedLanguages, parseMenuPatch, patchFieldValue } from "@waitron/menu/src/menu-patch.js";
+import { parseMenuPatch, patchFieldValue } from "@waitron/menu/src/menu-patch.js";
 import type { MenuDocument } from "@waitron/shared";
 import { PATCH_FIELDS } from "@waitron/menu/src/menu-patch-types.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
-import { DashboardQueries } from "../api/query-controller.js";
+
 import type {
   DashboardApi,
   MenuPatchChange,
@@ -59,7 +56,6 @@ import {
   changeLines,
   itemNames,
   placeRefusal,
-  refusalWords,
   reviewNotes,
   type Refusal,
 } from "./menu-patch-review.js";
@@ -82,7 +78,6 @@ const INPUT_NAMES: Record<string, string> = {
 };
 
 interface Typed {
-  target: MenuPatchTarget;
   value: unknown;
   /** The form's own check's sentence, or a refused send's when `refused`; "" when neither. */
   error: string;
@@ -146,32 +141,12 @@ export class MenuPatchDialog extends LitElement {
   @state() private busy = false;
   /** A refusal that names no field the form shows. */
   @state() private refusal: Refusal | null = null;
-  /** Why the last Reload failed, shown beside the refusal that offered it. */
-  @state() private reloadFailure: { error: unknown } | null = null;
-  @state() private dropped = 0;
-  /** The `changeKey`s of the edited fields, staged or failing their own check, that have let go of
-   * text typed in a language removed since the dialog opened. */
-  @state() private trimmed = new Set<string>();
-  /** The `changeKey`s of the edited fields, staged or failing their own check, whose text typed in
-   * a name language gave way to the text a newer version's folders fix it to. */
-  @state() private refixed = new Set<string>();
   @state() private queued: MenuPublicationsAnswer["editions"] = [];
-  /** The newest live version delivered while the draft held work; the draft stays on `live` until
-   * Reload, or until a later delivery finds nothing staged and no field failing its check. */
-  @state() private newer: LiveMenu | null = null;
-
+  #languages = currentContentLanguages();
   #draft: MenuPatchDraft | null = null;
   readonly #feedback = new FormFeedback(this);
-  /** What each field shows, keyed `<target key>/<field>`, once the person has edited it, with its
-   * error and, for a translated field, the language the error belongs under. A refresh never
-   * replaces text the person typed; in a translated field, a language they left alone shows the
-   * stored text of the version shown, judged by the base the draft keeps for the field. A value failing its own
-   * check is not staged, and the draft keeps its base all the same (`MenuPatchDraft.hold`). */
   #typed = new Map<string, Typed>();
-  #watching: string | null = null;
-  /** A live version or language change that arrived while a patch was being sent. Applying it then
-   * could drop a change the answer's refusal still has to place, so it waits for the answer. */
-  #held: { answer?: LiveMenu | null; languages: boolean; reload?: boolean } | null = null;
+  #openedMenu: string | null = null;
   /** The `changeKey` of the change a bottom "no longer fits" refusal names. */
   #refusedKey: string | null = null;
   #scope: DraftScope<Edit[]> | undefined;
@@ -182,33 +157,9 @@ export class MenuPatchDialog extends LitElement {
   #session = {};
   #imageApi: { api: DashboardApi; uploader: ImageUploader } | null = null;
 
-  readonly #queries = new DashboardQueries(
-    this,
-    () => this.api,
-    (error) => {
-      this.readError = { error };
-    },
-    () => {
-      this.readError = null;
-    },
-  );
-
   constructor() {
     super();
     new LocaleChangeController(this);
-    new ContentLanguageController(this);
-    // The venue's content languages decide what a patch may hold, so the draft follows them.
-    let unsubscribe: (() => void) | undefined;
-    this.addController({
-      hostConnected: () => {
-        unsubscribe = subscribeContentLanguages(() => {
-          if (this.live === null) return;
-          if (this.busy) this.#held = { ...this.#held, languages: true };
-          else this.#revalidate();
-        });
-      },
-      hostDisconnected: () => unsubscribe!(),
-    });
   }
 
   /** Whether a patch is out, when the window must stay for the answer. */
@@ -221,7 +172,7 @@ export class MenuPatchDialog extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("open") || changed.has("menuId")) this.#follow();
+    if (changed.has("open") || changed.has("menuId")) this.#openMenu();
     this.#takeScope();
   }
 
@@ -238,7 +189,7 @@ export class MenuPatchDialog extends LitElement {
   /** Taken only while on the page: disposing the scope redraws the dialog, and a scope taken while
    * detached is not the page's to ask about. */
   #takeScope(): void {
-    if (this.#scope !== undefined || this.#watching === null || !this.isConnected) return;
+    if (this.#scope !== undefined || this.#openedMenu === null || !this.isConnected) return;
     const { coordinator, scope } = draftScopeFor<Edit[]>(this, {
       id: this,
       current: () => this.#current(),
@@ -252,12 +203,10 @@ export class MenuPatchDialog extends LitElement {
     this.#leave = coordinator;
   }
 
-  #follow(): void {
+  #openMenu(): void {
     const wanted = this.open && this.menuId !== "" ? this.menuId : null;
-    if (wanted === this.#watching) return;
-    this.#queries.release("getLiveMenu");
-    this.#queries.release("getMenuPublications");
-    this.#watching = wanted;
+    if (wanted === this.#openedMenu) return;
+    this.#openedMenu = wanted;
     this.#session = {};
     this.live = null;
     this.notPublished = false;
@@ -268,19 +217,16 @@ export class MenuPatchDialog extends LitElement {
     this.step = "edit";
     this.busy = false;
     this.refusal = null;
-    this.reloadFailure = null;
-    this.dropped = 0;
-    this.trimmed = new Set();
-    this.refixed = new Set();
     this.queued = [];
-    this.newer = null;
-    this.#held = null;
     this.#refusedKey = null;
     this.#draft = null;
     this.#feedback.reset();
     this.#typed = new Map();
     this.#releaseScope();
-    if (wanted !== null) void this.#load(wanted);
+    if (wanted !== null) {
+      this.#languages = currentContentLanguages();
+      void this.#load(wanted);
+    }
   }
 
   #releaseScope(): void {
@@ -300,7 +246,7 @@ export class MenuPatchDialog extends LitElement {
   /** The baseline is always no changes: the scope starts on an empty draft and the dialog closes
    * once it commits. */
   #discard(): void {
-    this.#draft = new MenuPatchDraft(this.live!.document, currentContentLanguages());
+    this.#draft = new MenuPatchDraft(this.live!.document);
     this.#feedback.reset();
     this.#typed = new Map();
     this.step = "edit";
@@ -309,120 +255,23 @@ export class MenuPatchDialog extends LitElement {
 
   async #load(menuId: string): Promise<void> {
     this.readError = null;
-    // Each query's error callback records its own failure.
-    await Promise.all([
-      this.#queries
-        .watch("getLiveMenu", [menuId], (answer) => this.#applyLive(answer))
-        .catch(() => undefined),
-      this.#queries
-        .watch("getMenuPublications", [menuId], (answer) => {
-          this.queued = answer.editions.filter((edition) => edition.state === "queued");
-        })
-        .catch(() => undefined),
-    ]);
-  }
-
-  /** Takes a live read from the subscription or, with `reload`, from Reload, which moves the draft
-   * even when it holds work. A later live version has a higher number (`nextNumber`,
-   * `refuseOvertaken` and `requeueAfter`, `packages/menu/src/menu-publication.ts`), so an
-   * answer numbered below the newest one known is a late read and is ignored. */
-  #applyLive(answer: LiveMenu | null, reload = false): void {
-    if (this.busy) {
-      const held = this.#held;
-      const late = answer !== null && held?.answer != null && answer.number < held.answer.number;
-      this.#held = {
-        languages: false,
-        ...held,
-        ...(late ? {} : { answer }),
-        reload: held?.reload === true || reload,
-      };
-      return;
-    }
-    if (answer === null) {
-      this.notPublished = true;
-      return;
-    }
-    this.notPublished = false;
-    if (this.#draft === null) {
-      this.#draft = new MenuPatchDraft(answer.document, currentContentLanguages());
-      this.live = answer;
-      this.#pickAddressed(answer.document);
-      return;
-    }
-    const offered =
-      this.refusal?.code === "menu_patch.base_changed"
-        ? (this.refusal.params.liveNumber as number)
-        : 0;
-    if (answer.number > Math.max(this.newer?.number ?? 0, this.live!.number, offered))
-      this.reloadFailure = null;
-    const newest = this.newer !== null && this.newer.number > answer.number ? this.newer : answer;
-    if (newest.number > this.live!.number) {
-      if (!reload && (this.changes.length > 0 || this.#hasErrors())) {
-        this.newer = newest;
+    const session = this.#session;
+    try {
+      const [answer, publications] = await Promise.all([
+        this.api.getLiveMenu(menuId),
+        this.api.getMenuPublications(menuId),
+      ]);
+      if (session !== this.#session) return;
+      if (answer === null) {
+        this.notPublished = true;
         return;
       }
-      // A failed Reload offered the version a refused send named, and the refusal still stands
-      // while the draft is short of it.
-      if (newest.number >= offered) {
-        this.reloadFailure = null;
-        if (this.refusal?.code === "menu_patch.base_changed") this.refusal = null;
-      }
-      this.newer = null;
-      this.live = newest;
-    } else if (!reload) return;
-    // Reload checks the draft again even on the version shown: the venue's languages may differ.
-    this.#revalidate(reload);
-  }
-
-  #revalidate(clearIfEmpty = false): void {
-    const { document } = this.live!;
-    const { dropped, trimmed, fixed } = this.#draft!.rebase(document, currentContentLanguages());
-    if (trimmed.length > 0) this.trimmed = new Set([...this.trimmed, ...trimmed]);
-    if (fixed.length > 0) this.refixed = new Set([...this.refixed, ...fixed]);
-    this.#typeSettled();
-    this.#followHeld();
-    const losses = dropped + this.#forgetSettled(document);
-    if (losses > 0 || clearIfEmpty) this.dropped = losses;
-    this.#retireRefusal();
-    this.#scope?.changed();
-    this.requestUpdate();
-    // A review left with nothing to put live goes back to the form, where the bottom message says
-    // what the languages took.
-    if (this.step === "review" && this.changes.length === 0)
-      void this.#toStep(
-        "edit",
-        this.#reviewBlocked() ? '[data-test="close"]' : '[data-test="review"]',
-      );
-  }
-
-  /** After a rebase a staged translated change can hold text the person did not type (stored text
-   * in a language they left alone, or a fixed name), so its field takes the change's text and shows
-   * what a send carries. */
-  #typeSettled(): void {
-    const languages = currentContentLanguages();
-    for (const change of this.#draft!.changes()) {
-      const typed = this.#typed.get(changeKey(change));
-      if (!TRANSLATED.has(change.field) || typed === undefined) continue;
-      const value = change.value as Record<string, string>;
-      typed.value = Object.fromEntries(
-        languages.languages.map((language) => [language, value[language] ?? ""]),
-      );
-    }
-  }
-
-  /** A translated field failing its own check follows the version shown as a staged change does. */
-  #followHeld(): void {
-    for (const [key, typed] of this.#failing()) {
-      const field = key.slice(key.lastIndexOf("/") + 1);
-      if (!TRANSLATED.has(field)) continue;
-      const { value, lost, fixed } = this.#draft!.follow(
-        typed.target,
-        field,
-        typed.value as Record<string, string>,
-      );
-      typed.value = value;
-      if (lost) this.trimmed = new Set([...this.trimmed, key]);
-      if (fixed) this.refixed = new Set([...this.refixed, key]);
+      this.queued = publications.editions.filter((edition) => edition.state === "queued");
+      this.#draft = new MenuPatchDraft(answer.document);
+      this.live = answer;
+      this.#pickAddressed(answer.document);
+    } catch (error) {
+      if (session === this.#session) this.readError = { error };
     }
   }
 
@@ -437,8 +286,6 @@ export class MenuPatchDialog extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    // The query controller released the watch when the dialog left the page; the draft stays.
-    if (this.#watching !== null) void this.#load(this.#watching);
     // Lit runs no update on reconnect, and the scope is taken in one.
     this.requestUpdate();
   }
@@ -449,54 +296,6 @@ export class MenuPatchDialog extends LitElement {
     this.#layout = null;
     this.#releaseScope();
     super.disconnectedCallback();
-  }
-
-  /** An unstaged field keeps its typed spelling while it still means the live value.
-   * A failing field whose failing language is removed, or now set by every folder, is checked again
-   * in the text `#followHeld` has left it, which counted what that took. A failing field the form
-   * can no longer draw is forgotten too, or nothing could clear it; returns how many of those there
-   * were. A refusal the form can no longer draw goes, and its change stays staged. */
-  #forgetSettled(document: MenuDocument): number {
-    const items = itemNames(document);
-    const languages = currentContentLanguages();
-    let lost = 0;
-    const forget = (key: string, typed: Typed, field: string) => {
-      this.#typed.delete(key);
-      this.#draft!.clear(typed.target, field);
-    };
-    for (const [key, held] of this.#typed) {
-      const field = key.slice(key.lastIndexOf("/") + 1);
-      const shown =
-        items.has(targetOf(key)) &&
-        patchFieldValue(document, held.target, field, languages) !== undefined;
-      const inLanguage = (typed: Typed) =>
-        typed.language === null || languages.languages.includes(typed.language);
-      const editable = (typed: Typed) =>
-        typed.language === null ||
-        (languages.languages.includes(typed.language) &&
-          !fixedLanguages(document, typed.target, field, languages).includes(typed.language));
-      if (shown && !held.refused && held.error !== "" && !editable(held))
-        this.#check(held.target, field, held.value);
-      const typed = this.#typed.get(key)!;
-      const drawn = shown && inLanguage(typed);
-      const staged = this.#draft!.changes().some((change) => changeKey(change) === key);
-      if (typed.refused) {
-        // A refused change is staged, so the rebase does any counting.
-        if (!staged) forget(key, typed, field);
-        else if (!shown || !editable(typed))
-          Object.assign(typed, { error: "", language: null, refused: false });
-        continue;
-      }
-      if (typed.error !== "" && !drawn) lost += 1;
-      if (
-        !staged &&
-        (!drawn ||
-          (typed.error === "" &&
-            !this.#draft!.isLive({ target: typed.target, field, value: typed.value })))
-      )
-        forget(key, typed, field);
-    }
-    return lost;
   }
 
   #shownError(key: string, typed: Typed | undefined): string {
@@ -563,7 +362,6 @@ export class MenuPatchDialog extends LitElement {
     const submitted = this.#current();
     this.busy = true;
     this.refusal = null;
-    this.reloadFailure = null;
     for (const typed of this.#typed.values())
       if (typed.refused) Object.assign(typed, { error: "", language: null, refused: false });
     const outcome = await this.api.patchLiveMenu(this.menuId, { changes: sent }).then(
@@ -573,14 +371,7 @@ export class MenuPatchDialog extends LitElement {
     if (session !== this.#session) return;
     this.busy = false;
     if ("error" in outcome) {
-      const onField = await this.#refused(outcome.error, sent);
-      const held = this.#held;
-      this.#held = null;
-      if (held?.reload && held.answer !== undefined) await this.#reloaded(held.answer, !onField);
-      else {
-        if (held?.languages) this.#revalidate();
-        if (held?.answer !== undefined) this.#applyLive(held.answer);
-      }
+      await this.#refused(outcome.error, sent);
       return;
     }
     this.#scope?.commit(submitted);
@@ -591,9 +382,7 @@ export class MenuPatchDialog extends LitElement {
     this.#close();
   }
 
-  /** Returns whether the refusal went under a field, which then has focus while the form is drawn.
-   * A failed read draws no form; the refusal stays under its field for when the read succeeds. */
-  async #refused(error: unknown, sent: readonly MenuPatchChange[]): Promise<boolean> {
+  async #refused(error: unknown, sent: readonly MenuPatchChange[]): Promise<void> {
     const placed = placeRefusal(error, sent);
     if ("change" in placed && TRANSLATED.has(placed.change.field)) {
       const { target, field, value } = placed.change;
@@ -606,7 +395,7 @@ export class MenuPatchDialog extends LitElement {
           params: (error as AppError<"menu_patch.invalid">).params,
         };
         this.#refusedKey = changeKey(placed.change);
-        return false;
+        return;
       }
     }
     if ("refusal" in placed) {
@@ -616,7 +405,7 @@ export class MenuPatchDialog extends LitElement {
         placed.refusal.code === "menu_patch.invalid" && named !== undefined
           ? changeKey(named)
           : null;
-      return false;
+      return;
     }
     const { change, message } = placed;
     // Every staged change was typed into its field.
@@ -633,52 +422,6 @@ export class MenuPatchDialog extends LitElement {
     await this.updateComplete;
     const form = this.renderRoot.querySelector('[data-test="form"]');
     if (form !== null) await this.#feedback.focus(form);
-    return true;
-  }
-
-  /** Moves the draft onto the newest live version known: the one read now, or a newer one the
-   * subscription delivered while the read was out. */
-  async #reload(): Promise<void> {
-    const session = this.#session;
-    const read = await Promise.all([
-      this.api.getLiveMenu(this.menuId),
-      this.api.getContentLanguages(),
-    ]).then(
-      ([answer, languages]) => ({ answer, languages }),
-      (error: unknown) => ({ error }),
-    );
-    if (session !== this.#session) return;
-    if ("error" in read) {
-      this.reloadFailure = read;
-      await this.updateComplete;
-      this.shadowRoot
-        ?.querySelector("[data-first-read-failed]")
-        ?.scrollIntoView({ block: "nearest" });
-      return;
-    }
-    setContentLanguages(read.languages);
-    // A read answered during a send waits for the send's answer, still as a Reload.
-    if (this.busy) this.#applyLive(read.answer, true);
-    else {
-      this.refusal = null;
-      await this.#reloaded(read.answer);
-    }
-  }
-
-  /** The Reload button is usually gone afterwards, so with `focus` focus moves to Review, or to
-   * Close while Review is unavailable. Without it, focus stays on the refused field unless the
-   * version moved onto removed that field. */
-  async #reloaded(answer: LiveMenu | null, focus = true): Promise<void> {
-    this.reloadFailure = null;
-    this.#applyLive(answer, true);
-    if (!focus) {
-      await this.updateComplete;
-      if ((this.renderRoot as ShadowRoot).activeElement !== null) return;
-    }
-    await this.#toStep(
-      "edit",
-      this.#reviewBlocked() ? '[data-test="close"]' : '[data-test="review"]',
-    );
   }
 
   /** A variant's price as putting the draft live would leave it. */
@@ -695,22 +438,12 @@ export class MenuPatchDialog extends LitElement {
   }
 
   #liveValue(target: MenuPatchTarget, field: string): unknown {
-    return patchFieldValue(this.live!.document, target, field, currentContentLanguages());
+    return patchFieldValue(this.live!.document, target, field);
   }
 
-  /** What the field shows: the person's own text, which every staged value has, else the live one;
-   * a name language every folder fixes always shows the live text, which no patch changes. */
   #shown(target: MenuPatchTarget, field: string): unknown {
     const typed = this.#typed.get(`${targetKey(target)}/${field}`);
-    if (typed === undefined) return this.#liveValue(target, field);
-    const languages = currentContentLanguages();
-    const fixed = fixedLanguages(this.live!.document, target, field, languages);
-    if (fixed.length === 0) return typed.value;
-    const live = (this.#liveValue(target, field) ?? {}) as Record<string, string>;
-    return {
-      ...(typed.value as Record<string, string>),
-      ...Object.fromEntries(fixed.map((language) => [language, live[language] ?? ""])),
-    };
+    return typed === undefined ? this.#liveValue(target, field) : typed.value;
   }
 
   #change(target: MenuPatchTarget, field: string, raw: unknown): void {
@@ -728,7 +461,7 @@ export class MenuPatchDialog extends LitElement {
     const draft = this.#draft!;
     const value = TRANSLATED.has(field)
       ? Object.fromEntries(
-          currentContentLanguages().languages.map((language) => [
+          this.#languages.languages.map((language) => [
             language,
             languageText(raw as Record<string, string>, language),
           ]),
@@ -745,11 +478,10 @@ export class MenuPatchDialog extends LitElement {
             ? toScale(decimal(checked!.value as string), MONEY_SCALE)
             : checked!.value,
       });
-      this.#typed.set(key, { target, value: raw, error: "", language: null, refused: false });
+      this.#typed.set(key, { value: raw, error: "", language: null, refused: false });
     } catch (error) {
-      draft.hold(target, field);
+      draft.clear(target, field);
       this.#typed.set(key, {
-        target,
         value: raw,
         error: refusalText(field, error, raw),
         language: TRANSLATED.has(field)
@@ -820,9 +552,7 @@ export class MenuPatchDialog extends LitElement {
         if (event.target !== event.currentTarget) return;
         this.#close();
       }}
-      >${this.#renderBody()}
-      ${this.reloadFailure ? dashboardReadNotice(this.reloadFailure.error, () => this.#reload(), t("menus.structure_error")) : nothing}
-      ${this.#renderFooter()}</wt-modal
+      >${this.#renderBody()} ${this.#renderFooter()}</wt-modal
     >`;
   }
 
@@ -835,26 +565,14 @@ export class MenuPatchDialog extends LitElement {
     const action = saveActionState(this.#scope);
     const toCorrect = this.#itemsToCorrect();
     const errors = toCorrect.length > 0;
-    const refusals = this.#refusals();
     const bottom = [
-      ...refusals.map(refusalWords),
+      this.refusal ? codeMessage(this.refusal.code) : "",
       ...(errors ? [fill("menu_patch.fix_items", { items: conjunctionList(toCorrect) })] : []),
-      ...this.#lostNotes(),
       ...(this.itemGone ? [t("menu_patch.item_unavailable")] : []),
-    ].join(" ");
+    ]
+      .filter(Boolean)
+      .join(" ");
     const count = this.#current().length;
-    const reload = refusals.some(
-      ({ code }) => code === "menu_patch.base_changed" || code === "menu_patch.invalid",
-    )
-      ? html`<wt-button
-          slot="secondary"
-          variant="secondary"
-          data-test="reload"
-          ?disabled=${this.busy}
-          @click=${() => void this.#reload()}
-          >${t("menu_patch.reload")}</wt-button
-        >`
-      : nothing;
     return html`<wt-form-actions slot="footer" .error=${bottom}>
       ${
         this.step === "edit"
@@ -864,7 +582,7 @@ export class MenuPatchDialog extends LitElement {
                 data-test="close"
                 @click=${() => void this.renderRoot.querySelector("wt-modal")!.requestClose("navigation")}
                 >${t("action.close")}</wt-button
-              >${reload}<wt-button
+              ><wt-button
                 variant=${action.variant}
                 data-test="review"
                 ?disabled=${this.#reviewBlocked()}
@@ -882,7 +600,7 @@ export class MenuPatchDialog extends LitElement {
                 ?disabled=${this.busy}
                 @click=${() => void this.#toStep("edit", '[data-test="review"]')}
                 >${t("menu_patch.keep_editing")}</wt-button
-              >${reload}<wt-button
+              ><wt-button
                 variant=${action.variant}
                 data-test="put-live"
                 .loading=${this.busy}
@@ -894,52 +612,8 @@ export class MenuPatchDialog extends LitElement {
     </wt-form-actions>`;
   }
 
-  /** The bottom refusals: the last save's, and a `menu_patch.base_changed` for a newer live version
-   * the subscription delivered, which takes the place of a refused save's own unless that names a
-   * later version. */
-  #refusals(): Refusal[] {
-    const newer: Refusal[] =
-      this.newer === null
-        ? []
-        : [{ code: "menu_patch.base_changed", params: { liveNumber: this.newer.number } }];
-    if (this.refusal === null) return newer;
-    if (this.refusal.code === "menu_patch.base_changed" && newer.length > 0)
-      return (this.refusal.params.liveNumber as number) > this.newer!.number
-        ? [this.refusal]
-        : newer;
-    return [this.refusal, ...newer];
-  }
-
-  /** What newer versions and removed languages took from the draft, said beside the buttons,
-   * where it is seen however far down the form the person is working. */
-  #lostNotes(): string[] {
-    return [
-      ...(this.dropped === 0
-        ? []
-        : [
-            this.dropped === 1
-              ? t("menu_patch.dropped_one")
-              : fill("menu_patch.dropped_many", { count: String(this.dropped) }),
-          ]),
-      ...(this.trimmed.size === 0
-        ? []
-        : [
-            this.trimmed.size === 1
-              ? t("menu_patch.trimmed_one")
-              : fill("menu_patch.trimmed_many", { count: String(this.trimmed.size) }),
-          ]),
-      ...(this.refixed.size === 0
-        ? []
-        : [
-            this.refixed.size === 1
-              ? t("menu_patch.refixed_one")
-              : fill("menu_patch.refixed_many", { count: String(this.refixed.size) }),
-          ]),
-    ];
-  }
-
   #renderReview(): TemplateResult {
-    const languages = currentContentLanguages();
+    const languages = this.#languages;
     const { document } = this.live!;
     return html`<div class="review" data-test="review-step">
       <h3 tabindex="-1">${t("menu_patch.review_heading")}</h3>
@@ -1019,7 +693,7 @@ export class MenuPatchDialog extends LitElement {
     const fieldKey = `${targetKey(target)}/${field}`;
     const typed = this.#typed.get(fieldKey);
     const error = this.#shownError(fieldKey, typed);
-    const languages = currentContentLanguages();
+    const languages = this.#languages;
     const name = INPUT_NAMES[field];
     const errorKey =
       typed === undefined || typed.language === null ? name : `${name}-${typed.language}`;
@@ -1045,7 +719,6 @@ export class MenuPatchDialog extends LitElement {
       case "customerName":
       case "names":
       case "description": {
-        const fixed = fixedLanguages(this.live!.document, target, field, languages);
         return html`${optionalTextFields(
           context,
           name!,
@@ -1060,7 +733,6 @@ export class MenuPatchDialog extends LitElement {
           change,
           field === "customerName" ? (this.#shown(target, "name") as string) : "",
           languages.defaultLanguage,
-          { locked: (locale) => (fixed.includes(locale) ? t("menu_patch.folder_fixed") : "") },
         )}`;
       }
       case "kitchenName":

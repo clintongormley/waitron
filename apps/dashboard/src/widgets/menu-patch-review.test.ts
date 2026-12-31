@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import type { FrozenExtraItem, FrozenOfferVariant, MenuDocument } from "@waitron/shared";
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale } from "../i18n/t.js";
-import { changeLines, placeRefusal, refusalWords, reviewNotes } from "./menu-patch-review.js";
+import { changeLines, placeRefusal, reviewNotes } from "./menu-patch-review.js";
 import { documentProduct, documentSection, menuDocument } from "./test-helpers.js";
 
 const languages = { defaultLanguage: "en", languages: ["en", "es"] };
@@ -137,7 +137,7 @@ it("words a translated field once per language whose text changed", () => {
   ]);
 });
 
-it("reads a content language a change holds no text in as blank", () => {
+it("leaves a language absent from the correction alone", () => {
   expect(
     changeLines(lunch(), [{ target: soup, field: "description", value: { en: "Hot" } }], languages),
   ).toEqual(["Soup: Description · English: (empty) → Hot"]);
@@ -145,13 +145,10 @@ it("reads a content language a change holds no text in as blank", () => {
   stored.offers["mi-soup"]!.description = { en: "Old", es: "Stale" };
   expect(
     changeLines(stored, [{ target: soup, field: "description", value: { en: "Hot" } }], languages),
-  ).toEqual([
-    "Soup: Description · English: Old → Hot",
-    "Soup: Description · Spanish: Stale → (empty)",
-  ]);
+  ).toEqual(["Soup: Description · English: Old → Hot"]);
 });
 
-it("never words a change to a name language every copy's folder fixes", () => {
+it("words a change to a name language every copy's folder fixes", () => {
   const document = lunch();
   const starters = document.root.members[0] as Extract<
     MenuDocument["root"]["members"][number],
@@ -171,7 +168,10 @@ it("never words a change to a name language every copy's folder fixes", () => {
       ],
       languages,
     ),
-  ).toEqual(["Starters: Customer-facing name · Spanish: First plates → To start"]);
+  ).toEqual([
+    "Starters: Customer-facing name · English: Fixed English → New English",
+    "Starters: Customer-facing name · Spanish: First plates → To start",
+  ]);
 });
 
 it("words a picture as added, replaced or removed", () => {
@@ -275,22 +275,10 @@ it("leaves at the bottom a refusal that names no change the form shows", () => {
     expect(placeRefusal(refused("menu_patch.invalid", params), [price])).toEqual({
       refusal: { code: "menu_patch.invalid", params },
     });
-  expect(placeRefusal(refused("menu_patch.unchanged", { menuId: "m" }), [price])).toEqual({
-    refusal: { code: "menu_patch.unchanged", params: { menuId: "m" } },
+  expect(placeRefusal(refused("menu.not_found", { menuId: "m" }), [price])).toEqual({
+    refusal: { code: "menu.not_found", params: { menuId: "m" } },
   });
   expect(placeRefusal(new Error("unreachable"), [price])).toEqual({
     refusal: { code: "server.internal", params: {} },
   });
-});
-
-it("words a bottom refusal, naming the version that went live and saying when a change no longer fits", () => {
-  expect(refusalWords({ code: "menu_patch.base_changed", params: { liveNumber: 4 } })).toBe(
-    "Version 4 went live while you were patching. Changes that still fit can be kept.",
-  );
-  expect(refusalWords({ code: "menu_patch.base_changed", params: {} })).toBe(
-    "Another version went live while you were patching. Changes that still fit can be kept.",
-  );
-  expect(refusalWords({ code: "menu_patch.invalid", params: { change: 0, field: "target" } })).toBe(
-    "One of these changes no longer fits the live menu, for example because the venue's languages changed while you were editing. Nothing was put live. Reload reads the live menu and languages again and checks each change: it drops each one that does not fit, says how many, and keeps the rest.",
-  );
 });

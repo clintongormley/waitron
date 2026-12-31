@@ -181,8 +181,7 @@ export function defaultLanguageHint(
 
 /**
  * A per-language placeholder supplies the whole fallback. A regional field otherwise tries its
- * main language before the venue default. Show the lock reason below the field because a filled
- * input's hint is available to screen readers but hidden visually.
+ * main language before the venue default.
  */
 export function optionalTextFields(
   context: FieldContext,
@@ -194,24 +193,21 @@ export function optionalTextFields(
   defaultLanguage?: string,
   options: {
     languageName?: (locale: string) => string;
-    locked?: (locale: string) => string;
     textarea?: { readValue: () => Record<string, string> };
   } = {},
 ) {
   return context.locales.map((locale) => {
-    const lockedHint = options.locked?.(locale) ?? "";
-    const fieldContext = { ...context, busy: context.busy || !!lockedHint, wrapLabel: true };
+    const fieldContext = { ...context, wrapLabel: true };
     const name = `${key}-${locale}`;
     const fieldLabel = `${label} · ${(options.languageName ?? formLanguageName)(locale)}`;
     const text = languageText(value, locale);
-    const fallback = lockedHint
-      ? ""
-      : typeof placeholder === "function"
+    const fallback =
+      typeof placeholder === "function"
         ? placeholder(locale)
         : defaultLanguageHint(value, locale, defaultLanguage) || placeholder;
     const edit = (next: string) =>
       change(withLanguageText(options.textarea?.readValue() ?? value, locale, next));
-    const input = options.textarea
+    return options.textarea
       ? html`<wt-textarea
           name=${name}
           label=${fieldLabel}
@@ -219,7 +215,6 @@ export function optionalTextFields(
           rows="2"
           autogrow
           .inherited=${inheritedValue(fallback)}
-          hint=${lockedHint}
           .value=${text}
           .disabled=${fieldContext.busy}
           .error=${fieldContext.error(name)}
@@ -228,13 +223,7 @@ export function optionalTextFields(
             edit(event.detail.value);
           }}
         ></wt-textarea>`
-      : textField(fieldContext, name, fieldLabel, text, edit, false, fallback, lockedHint);
-    return lockedHint === ""
-      ? input
-      : html`<div class="locked">
-          ${input}
-          <p class="locked-note" aria-hidden="true">${lockedHint}</p>
-        </div>`;
+      : textField(fieldContext, name, fieldLabel, text, edit, false, fallback);
   });
 }
 

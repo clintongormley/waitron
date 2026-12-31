@@ -1,5 +1,5 @@
 import { formatMoney, type ContentLanguages, type MenuDocument } from "@waitron/shared";
-import { fixedLanguages, patchFieldValue } from "@waitron/menu/src/menu-patch.js";
+import { patchFieldValue } from "@waitron/menu/src/menu-patch.js";
 import type { MenuPatchChange } from "@waitron/menu/src/menu-patch-types.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { conjunctionList } from "../i18n/list.js";
@@ -63,14 +63,6 @@ export function placeRefusal(
   };
 }
 
-/** A bottom refusal's sentence. */
-export function refusalWords({ code, params }: Refusal): string {
-  if (code === "menu_patch.invalid") return t("menu_patch.no_longer_fits");
-  if (code === "menu_patch.base_changed" && typeof params.liveNumber === "number")
-    return fill("menu_patch.base_changed_live", { liveNumber: String(params.liveNumber) });
-  return codeMessage(code);
-}
-
 function words(field: string, value: unknown, isNew: boolean): string {
   if (field === "price") return formatMoney(value as string, currentLocale());
   if (field === "image")
@@ -85,7 +77,7 @@ function words(field: string, value: unknown, isNew: boolean): string {
 }
 
 /** Each change as "{item}: {field} {old} → {new}"; a translated field once per language whose
- * text it changes, never in a language every copy's folder fixes, which the patch leaves alone. */
+ * text it changes. */
 export function changeLines(
   document: MenuDocument,
   changes: readonly MenuPatchChange[],
@@ -95,15 +87,14 @@ export function changeLines(
   return changes.flatMap(({ target, field, value }) => {
     const item = names.get(targetKey(target))!;
     const label = t(FIELD_LABELS[field]!);
-    const old = patchFieldValue(document, target, field, languages);
+    const old = patchFieldValue(document, target, field);
     if (field === "customerName" || field === "names" || field === "description") {
       const before = (old as Record<string, string> | null) ?? {};
       const after = value as Record<string, string>;
-      const fixed = fixedLanguages(document, target, field, languages);
       return languages.languages
         .filter(
           (language) =>
-            !fixed.includes(language) && (before[language] ?? "") !== (after[language] ?? ""),
+            Object.hasOwn(after, language) && (before[language] ?? "") !== after[language],
         )
         .map((language) =>
           fill("menu_patch.change_line", {
