@@ -156,6 +156,7 @@ export const basquePay = {
   "bill_pay.view_payments": "Ikusi ordainketak",
   "bill_pay.payment": "{n}. ordainketa: {method}",
   "bill_pay.state_received": "Jasota",
+  "refund_waiting.unsent": "Ez da {amount} bidali.",
   "refund_waiting.counted_title": "Itzulketa egin gabetzat emana",
   "refund_waiting.counted":
     "{amount} zenbatekoko itzulketa, egin gabetzat emana · {name}\u00a0·\u00a0{time}",

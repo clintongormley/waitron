@@ -205,6 +205,7 @@ export const galicianPay = {
   "bill_pay.sending": "Un pagamento desta conta segue á espera do servidor.",
   "bill_pay.sending_title": "Á espera do servidor",
   "bill_pay.share_back": "Divide en partes iguais",
+  "refund_waiting.unsent": "Non se enviaron {amount}.",
   "refund_waiting.counted_title": "Devolución dada por non feita",
   "refund_waiting.counted":
     "Devolución de {amount} dada por non feita por {name}\u00a0·\u00a0{time}",

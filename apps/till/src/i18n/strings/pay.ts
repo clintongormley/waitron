@@ -155,6 +155,7 @@ export const catalanPay = {
   "bill_pay.sending": "Hi ha un pagament del compte que encara espera resposta del servidor.",
   "bill_pay.sending_title": "Esperant el servidor",
   "bill_pay.share_back": "Divideix a parts iguals",
+  "refund_waiting.unsent": "No s’han enviat {amount}.",
   "refund_waiting.counted_title": "Devolució donada per no feta",
   "refund_waiting.counted":
     "Devolució de {amount} donada per no feta per {name}\u00a0·\u00a0{time}",

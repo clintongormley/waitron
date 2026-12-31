@@ -143,6 +143,7 @@ describe("A737 post-invoice refund integration", () => {
       "receipt counted",
       "receipt unrelated",
       "receipt sent counted",
+      "receipt sent split counted",
       "receipt reopened confirmed",
     ])(
       "checks the waiting SumUp bill refund from Refund and refreshes the choices when %s",
@@ -182,7 +183,9 @@ describe("A737 post-invoice refund integration", () => {
           parts: [{ kind: "refund", amount: "5.00", state: "pending", refundId: "r1" }],
           refusal: null,
           underWay: null,
-          rest: null,
+          rest: decision.includes("split")
+            ? { purpose: "goodwill", amount: "3.00", extra: "0.00", way: CARD.way }
+            : null,
         });
         const getTenderRefund = vi
           .fn()
@@ -250,7 +253,9 @@ describe("A737 post-invoice refund integration", () => {
         const locale = currentLocale();
         onTestFinished(() => setLocale(locale));
         setLocale("en");
-        let dialog = sent ? await pressGoodwill(el) : await openGiveBack(el);
+        let dialog = sent
+          ? await pressGoodwill(el, decision.includes("split") ? "8" : "5")
+          : await openGiveBack(el);
         if (decision.includes("reopened")) {
           await expect.poll(() => giveBackCall.mock.calls.length).toBe(1);
           emit(dialog, "give-back-close");
@@ -302,6 +307,9 @@ describe("A737 post-invoice refund integration", () => {
           expect(root.textContent).toContain(t("refund_waiting.risk"));
           if (sent) {
             expect(dialog.session.read("sale-1")).toBeNull();
+            if (decision.includes("split"))
+              expect(root.textContent).toContain("€3.00 was not sent.");
+            else expect(root.textContent).not.toContain("was not sent.");
             expect.soft(String(errors(el))).not.toContain(codeMessage("give_back.refund_failed"));
             expect.soft(root.textContent).not.toContain("Nothing was refunded");
             expect(root.querySelector("wt-dialog")?.getAttribute("aria-label")).toContain(
@@ -897,8 +905,8 @@ describe("A737 post-invoice refund integration", () => {
       );
     });
 
-    async function pressGoodwill(el: TillApp) {
-      const window = await goodwillMethod(el, "5");
+    async function pressGoodwill(el: TillApp, amount = "5") {
+      const window = await goodwillMethod(el, amount);
       pastEarlyPress();
       await userEvent.click(page.elementLocator(inWindow(el, "[data-submit]")!));
       await flush(el);

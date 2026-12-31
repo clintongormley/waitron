@@ -285,6 +285,7 @@ export type Step =
       kind: "done";
       waiting?: TemplateResult;
       decision?: RefundDecision;
+      unsent?: string;
       outcome: GiveBackOutcome;
       withApprover?: boolean;
       way: string;
@@ -292,14 +293,12 @@ export type Step =
       manualConfirmed?: boolean;
       retry?: GiveBackSent;
       terminal?: boolean;
-      /** Why the last Check again, or the rest it sent, failed, with the refusal when it was one. */
       notice: string | null;
       refused?: { code: string };
       /** The refunds on the receipt, read since the rest was refused as changed. */
       reread?: string[];
       unanswered?: true;
       before?: string;
-      /** The first receipt printer read once drawn; a later read leaves what was said. */
       printer?: RoleEquipment;
     };
 
@@ -614,6 +613,7 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     details: [
       ...(waiting ? refundedLines(given) : []),
       ...(step.decision ? [step.decision.line] : []),
+      ...(step.unsent ? [fill(t("refund_waiting.unsent"), { amount: money(step.unsent) })] : []),
       ...(outcome.underWay === null
         ? []
         : [html`<p data-under-way>${t("give_back.under_way")}</p>`]),
@@ -788,6 +788,7 @@ export function afterCheck(asked: Done, check: RestCheck, decision?: RefundDecis
   if (check.returned) return { ...step, outcome: { ...outcome, parts, rest: null, refusal } };
   return {
     ...step,
+    unsent: decision?.counted && outcome.rest ? restAmount(outcome) : undefined,
     notice: decision?.counted
       ? null
       : [
