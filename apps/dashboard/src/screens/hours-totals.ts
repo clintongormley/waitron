@@ -92,7 +92,7 @@ export function balanceFigures(
   }
   const total =
     totalMinutes < 0
-      ? fill("hours.make_up", { hours: length(totalMinutes) })
+      ? together(fill("hours.make_up", { hours: length(totalMinutes) }))
       : length(totalMinutes);
   return {
     timeOff: totalMinutes === 0 ? "—" : html`${total} ${dates}`,
@@ -165,7 +165,7 @@ export function totalsColumns(
   }
   amount("worked", t("hours.worked_column"), (r) => length(r.workedMinutes));
   amount("contract", t("hours.contract_column"), (r) =>
-    r.hasContract ? length(r.contractMinutes) : noContract(),
+    !r.hasContract ? noContract() : r.differenceMinutes === null ? "—" : length(r.contractMinutes),
   );
   amount("difference", difference, (r) =>
     r.differenceMinutes === null ? "—" : together(signedHours(r.differenceMinutes)),

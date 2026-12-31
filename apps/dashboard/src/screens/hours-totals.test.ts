@@ -229,11 +229,11 @@ it("shows work without inventing a contract, a difference or tips for a past mon
   ]);
 });
 
-it("shows a zero-hour contract without inventing a difference", () => {
+it("shows dashes for contract and difference before hours count", () => {
   const row = { ...person, contractMinutes: 0, differenceMinutes: null };
   const columns = totalsColumns("2026-12-20", "2026-12", false);
   expect(columns.slice(2, 4).map((c) => text(c.cell(row, { ancestorOnly: false })))).toEqual([
-    "0 min",
+    "—",
     "—",
   ]);
   expect(text(totalsPhoneRow("2026-12-20", "2026-12", row).end)).toBe("—");
@@ -325,6 +325,12 @@ it("keeps deadlines, carried days and contract status together beside the sideba
     },
     {
       ...person,
+      personId: "m",
+      name: "Marta García",
+      balance: { ...balance, totalMinutes: -360 },
+    },
+    {
+      ...person,
       personId: "q",
       name: "Alex Green",
       hasContract: false,
@@ -337,7 +343,15 @@ it("keeps deadlines, carried days and contract status together beside the sideba
   await table.updateComplete;
   const root = table.shadowRoot!;
   const body = root.querySelector("tbody")!;
-  for (const phrase of ["No contract", "31 Dec 2026", "15 Jan 2027", "3 from 2025"]) {
+  expect.soft(body.textContent).toContain("6\u00a0h\u00a0to\u00a0make\u00a0up");
+  expect.soft(body.textContent).toContain("by\u00a031\u00a0Dec\u00a02026");
+  for (const phrase of [
+    "No contract",
+    "6 h to make up",
+    "by 31 Dec 2026",
+    "by 15 Jan 2027",
+    "3 from 2025",
+  ]) {
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
