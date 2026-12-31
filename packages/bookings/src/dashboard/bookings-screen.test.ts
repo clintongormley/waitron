@@ -2476,6 +2476,22 @@ describe("the table picker of Seat", () => {
     await new Promise(requestAnimationFrame);
     expect(errors).toEqual([]);
     expect(prompt.scrollWidth).toBeLessThanOrEqual(prompt.clientWidth);
+    expect(
+      field
+        .shadowRoot!.querySelector("[aria-labelledby]")!
+        .getAttribute("aria-labelledby")!
+        .split(" "),
+    ).toContain(value.id);
+    expect
+      .soft(prompt.querySelector('[part="seat-name"]')!.getAttribute("aria-hidden"))
+      .toBe("true");
+    const root = document.documentElement.style;
+    const before = root.fontSize;
+    onTestFinished(() => {
+      root.fontSize = before;
+    });
+    root.fontSize = "125%";
+    expect(field.getBoundingClientRect().width).toBeGreaterThan(box.width);
   });
 
   it("is wide enough at 1280 px to read its label and value", async () => {

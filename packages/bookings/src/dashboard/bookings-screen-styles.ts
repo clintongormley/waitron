@@ -59,39 +59,42 @@ export const bookingsScreenStyles = css`
   wt-data-table::part(booking-payment-word) {
     white-space: nowrap;
   }
+  wt-data-table {
+    --booking-column-unit: calc(var(--wt-font-size-sm) * 4 / 3);
+  }
   wt-data-table::part(column-time) {
-    width: calc(var(--wt-space-4) * 7.5);
+    width: calc(var(--booking-column-unit) * 7.5);
   }
   wt-data-table::part(column-guests) {
-    width: calc(var(--wt-space-4) * 6.25);
+    width: calc(var(--booking-column-unit) * 6.25);
   }
   wt-data-table::part(column-table) {
-    width: calc(var(--wt-space-4) * 10.5);
+    width: calc(var(--booking-column-unit) * 10.5);
   }
   wt-data-table::part(column-status) {
-    width: calc(var(--wt-space-4) * 6.75);
+    width: calc(var(--booking-column-unit) * 6.75);
   }
   wt-data-table:lang(es)::part(column-table) {
-    width: calc(var(--wt-space-4) * 9.375);
+    width: calc(var(--booking-column-unit) * 9.375);
   }
   wt-data-table::part(column-actions) {
-    width: calc(var(--wt-space-4) * 10);
+    width: calc(var(--booking-column-unit) * 10);
   }
   wt-data-table:lang(es)::part(column-actions) {
-    width: calc(var(--wt-space-4) * 10.5);
+    width: calc(var(--booking-column-unit) * 10.5);
   }
   wt-data-table:lang(ca)::part(column-actions) {
-    width: calc(var(--wt-space-4) * 12.25);
+    width: calc(var(--booking-column-unit) * 12.25);
   }
   wt-data-table:lang(eu)::part(column-status) {
-    width: calc(var(--wt-space-4) * 7.25);
+    width: calc(var(--booking-column-unit) * 7.25);
   }
   wt-data-table:lang(es)::part(column-status) {
-    width: calc(var(--wt-space-4) * 8);
+    width: calc(var(--booking-column-unit) * 8);
   }
   wt-data-table:lang(ca)::part(column-status),
   wt-data-table:lang(gl)::part(column-status) {
-    width: calc(var(--wt-space-4) * 9.5);
+    width: calc(var(--booking-column-unit) * 9.5);
   }
   wt-data-table::part(booking-clashes) {
     display: inline-flex;
