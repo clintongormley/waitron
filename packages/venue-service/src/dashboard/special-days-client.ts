@@ -16,9 +16,13 @@ export class SpecialDaysApi {
   listSpecialDays(options?: { passive?: boolean }): Promise<SpecialDaySummary[]> {
     return this.request<SpecialDaySummary[]>(`${BASE}/special-days`, "GET", undefined, options);
   }
-  readSpecialDay(id: string, options?: { passive?: boolean }): Promise<SpecialDayDetail> {
+  readSpecialDay(
+    id: string,
+    options?: { passive?: boolean },
+    date?: string | null,
+  ): Promise<SpecialDayDetail> {
     return this.request<SpecialDayDetail>(
-      `${BASE}/special-days/${encodeURIComponent(id)}`,
+      `${BASE}/special-days/${encodeURIComponent(id)}${date ? "?date=" + encodeURIComponent(date) : ""}`,
       "GET",
       undefined,
       options,

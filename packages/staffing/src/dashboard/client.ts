@@ -257,8 +257,13 @@ export class StaffingApi {
     });
   }
 
-  readSpecialDay(specialDayId: string): Promise<SpecialDayStaffing> {
-    return this.request(specialDayPath(specialDayId), "GET", undefined, { passive: true });
+  readSpecialDay(specialDayId: string, date?: string): Promise<SpecialDayStaffing> {
+    return this.request(
+      specialDayPath(specialDayId) + (date ? "?date=" + encodeURIComponent(date) : ""),
+      "GET",
+      undefined,
+      { passive: true },
+    );
   }
 
   /** Replaces only the (area, date) pairs `edits` names; `blocks: null` follows the season. */

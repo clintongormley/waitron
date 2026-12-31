@@ -92,6 +92,7 @@ const NO_STATIONS: readonly PrepStation[] = [];
 /** What a painter address names, as written; `painterTarget` resolves it against the model. */
 type PainterAddress = { seasonId: string; departmentId: string; zoneId: string; paint?: string };
 type SpecialAddress = {
+  occurrence?: string;
   departmentId?: string;
   specialDayId: string | null;
   date: LocalDate | null;
@@ -191,9 +192,7 @@ export class OpeningHoursScreen extends LitElement {
   };
   private detach?: () => void;
   private generation = {};
-  /** Set while the address is the season painter's; the view underneath stays as it was. */
   @state() private painter?: PainterAddress;
-  /** Set while the address is the special-day painter's, over the view underneath as above. */
   @state() private special?: SpecialAddress;
   private sentHolidays?: { date: LocalDate; holidays: readonly HolidayFact[] };
   @state() private holidayRead?: { month: string; holidays: readonly HolidayFact[] };
@@ -293,6 +292,7 @@ export class OpeningHoursScreen extends LitElement {
       this.special = {
         departmentId: named.departmentId || undefined,
         specialDayId,
+        occurrence: this.url.read("occurrence") ?? undefined,
         date: dates !== undefined ? (dates[0] ?? null) : isLocalDate(date) ? date : null,
         dates,
         to:
@@ -400,6 +400,7 @@ export class OpeningHoursScreen extends LitElement {
       return this.writeAddress(
         this.specialUrl({
           specialDayId: params["special-day"],
+          occurrence: params.date,
           departmentId: params.department,
           date: null,
         }),
@@ -1116,7 +1117,6 @@ export class OpeningHoursScreen extends LitElement {
     )
       this.replaceAddress(this.painterUrl(target));
   }
-  /** A painter the screen has already let go of may still finish an update and announce it. */
   private currentPainter(event: Event) {
     return (
       this.isConnected &&
@@ -1147,6 +1147,7 @@ export class OpeningHoursScreen extends LitElement {
             kind,
             id,
             departmentId: special?.departmentId || departmentId,
+            date: this.special?.occurrence ?? this.moduleView?.params.date,
             month: this.painterMonth(kind) ?? this.moduleMonth(),
           });
           const current = new URL(navigationGuardFor(window)?.href ?? location.href);
@@ -1210,6 +1211,7 @@ export class OpeningHoursScreen extends LitElement {
       .departmentId=${address.departmentId ?? ""}
       .otherView=${this.otherPainter("special-day", specialDayId ?? "", address.departmentId)}
       .date=${specialDayId === null ? date : null}
+      .occurrence=${address.occurrence ?? ""}
       .lastDate=${specialDayId === null ? (address.to ?? null) : null}
       .initialDates=${specialDayId === null ? (address.dates ?? null) : null}
       .addDate=${specialDayId === null ? null : date}
@@ -1236,7 +1238,6 @@ export class OpeningHoursScreen extends LitElement {
           );
       }}
       @special-day-deleted=${(event: Event) => {
-        // The painter closes itself next, and its painter-close closes the address.
         event.stopPropagation();
       }}
       @painter-close=${(event: Event) => {

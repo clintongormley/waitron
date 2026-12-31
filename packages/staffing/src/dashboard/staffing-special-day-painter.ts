@@ -76,7 +76,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     return this.specialDayId;
   }
   protected readData(id: string) {
-    return this.api.readSpecialDay(id);
+    return this.api.readSpecialDay(id, this.date);
   }
   protected saveData(id: string, edits: SpecialDayStaffingEdit[]) {
     return this.api.saveSpecialDay(id, edits);

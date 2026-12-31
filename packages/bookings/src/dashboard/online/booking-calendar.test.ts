@@ -110,13 +110,18 @@ test("Calendar opens the requested department week, then shades the special date
   });
   const request = createRequest({
     fetchImpl: async (url) => {
+      if (String(url).endsWith("special-days/fair?date=2028-01-10"))
+        return Response.json({
+          ...(replies.get("venue-service/special-days/fair") as object),
+          shownDates: { [date]: "2028-01-08", [saturday]: "2028-01-10" },
+        });
       if (String(url).endsWith("month?month=2028-01"))
         return Response.json({
           days: [{ date: "2028-01-10", specialDay: { id: "fair", storedDate: saturday } }],
         });
-      if (String(url).endsWith("dates=2027-01-08%2C2028-01-10"))
+      if (String(url).endsWith("dates=2028-01-08%2C2028-01-10"))
         return Response.json({
-          days: [date, "2028-01-10"].map((date) => ({
+          days: ["2028-01-08", "2028-01-10"].map((date) => ({
             date,
             seasonId: "winter",
             dayCutover: "06:00",
@@ -250,6 +255,15 @@ test("Calendar opens the requested department week, then shades the special date
       timeout: 1000,
     })
     .toBe("6");
+  const phoneNext = () => rootOfEditor.querySelector<HTMLElement>('[data-test="next-season"]')!;
+  phoneNext().shadowRoot!.querySelector("button")!.focus();
+  host.params = { season: "winter", department: "hall", date };
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.model.initialDay).toBe("5");
+  expect.soft(rootOfEditor.activeElement === phoneNext()).toBe(true);
+  host.params = { season: "winter", department: "hall", date: saturday };
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.model.initialDay).toBe("6");
   host.params.department = "bar";
   rootOfEditor.querySelector<HTMLElement>('[data-test="next-season"]')!.click();
   expect
@@ -306,7 +320,16 @@ test("Calendar opens the requested department week, then shades the special date
   render(handle.render(true), root);
   await expect.poll(() => editor()?.model.initialDay, { timeout: 1000 }).toBe("sat");
   const yearly = editor()!.model;
+  expect.soft(yearly.source[0]).toMatchObject({ date: "2028-01-08", seasonBlocks: [] });
   expect(yearly.underlay.get("sat")).toEqual([]);
+  yearly.views!()!.find((v) => v.id === "hours")!.open!();
+  expect
+    .soft(host.open)
+    .toHaveBeenLastCalledWith(
+      "special-day",
+      { "special-day": "fair", department: "hall", date: "2028-01-10" },
+      { replace: true },
+    );
   const occurrence = { dateId: "sat", date: "2028-01-10", seasonBlocks: [block] };
   expect.soft(yearly.source[1]).toMatchObject(occurrence);
   expect
@@ -609,6 +632,11 @@ test("a yearly special day shades the early close and the full closure on their 
     fetchImpl: async (url) => {
       const key = String(url).replace("/management-api/", "");
       const dates = ["2028-01-08", "2028-01-09"];
+      if (key.endsWith("special-days/fair?date=2028-01-08"))
+        return Response.json({
+          ...(replies.get("venue-service/special-days/fair") as object),
+          shownDates: { [date]: dates[0], [saturday]: dates[1] },
+        });
       if (key.endsWith("month?month=2028-01"))
         return Response.json({
           days: dates.map((day, i) => ({

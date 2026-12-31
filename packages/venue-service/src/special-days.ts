@@ -170,16 +170,41 @@ export async function specialDaysOn(
   return found;
 }
 
+async function editorDates(
+  tx: Transaction,
+  dates: readonly { date: LocalDate; holidayName: string | null }[],
+  pressed?: LocalDate,
+) {
+  if (!isLocalDate(pressed) || !dates.length) return;
+  const rules = dates.map((d) => ({ ...d, repeats: true }));
+  const year = yearOf(pressed);
+  const holidays = await holidayDatesFor(tx, rules, [year, year]);
+  const anchor = specialDatesStandingIn(rules, year, holidays).get(pressed);
+  if (!anchor) return;
+  const shift = year - yearOf(anchor.date);
+  if (!shift) return;
+  const years = rules.map((r) => yearOf(r.date) + shift);
+  const calendar = years.every((y) => y === year)
+    ? holidays
+    : await holidayDatesFor(tx, rules, [Math.min(...years), Math.min(9999, Math.max(...years))]);
+  return Object.fromEntries(
+    rules.map((r, i) => [r.date, specialDateIn(r, years[i]!, calendar) ?? r.date]),
+  );
+}
+
 /** The venue's special day `specialDayId` and each of its dates' own occurrence, at its stored
  *  date, in date order: one read of the day with its dates, and one of the paint when it has dates.
  *  Null when the venue has no such special day. */
 export async function specialDayOccurrences(
   tx: Transaction,
   specialDayId: string,
-): Promise<{ name: string; occurrences: SpecialDayOccurrence[] } | null> {
+  pressed?: LocalDate,
+) {
   const rows = await tx
     .select({
       name: specialDays.name,
+      repeats: specialDays.repeatsYearly,
+      holidayName: specialDayDates.holidayName,
       dateId: specialDayDates.id,
       date: specialDayDates.date,
       closedAllDay: specialDayDates.closedAllDay,
@@ -190,17 +215,18 @@ export async function specialDayOccurrences(
     .orderBy(asc(specialDayDates.date), asc(specialDayDates.id));
   const [first] = rows;
   if (first === undefined) return null;
-  const dates = rows.flatMap(({ name, dateId, date, closedAllDay }) =>
+  const dates = rows.flatMap(({ name, dateId, date, closedAllDay, holidayName }) =>
     dateId === null
       ? []
-      : [{ specialDayId, name, dateId, date: date!, closedAllDay: closedAllDay! }],
+      : [{ specialDayId, name, dateId, holidayName, date: date!, closedAllDay: closedAllDay! }],
   );
-  if (dates.length === 0) return { name: first.name, occurrences: [] };
+  if (!dates.length) return { name: first.name, occurrences: [], shownDates: undefined };
   const occurrence = await occurrencesOf(
     tx,
     dates.map((d) => d.dateId),
   );
-  return { name: first.name, occurrences: dates.map(occurrence) };
+  const shownDates = first.repeats ? await editorDates(tx, dates, pressed) : undefined;
+  return { name: first.name, shownDates, occurrences: dates.map(occurrence) };
 }
 
 /** Each special-day date that stands on `from` or a later day, by id: its special day's name and the
@@ -300,6 +326,7 @@ export interface SpecialDaySummary {
 }
 
 export interface SpecialDayDetail {
+  shownDates?: Record<LocalDate, LocalDate>;
   id: string;
   name: string;
   repeatsYearly: boolean;
@@ -658,7 +685,11 @@ export async function listSpecialDays(tx: Transaction): Promise<SpecialDaySummar
     .orderBy(asc(specialDays.name), asc(specialDays.id));
 }
 
-export async function readSpecialDay(tx: Transaction, id: string): Promise<SpecialDayDetail> {
+export async function readSpecialDay(
+  tx: Transaction,
+  id: string,
+  pressed?: LocalDate,
+): Promise<SpecialDayDetail> {
   const day = await requireSpecialDay(tx, id);
   const dates = await tx
     .select({
@@ -680,6 +711,7 @@ export async function readSpecialDay(tx: Transaction, id: string): Promise<Speci
     zonePaint: [],
   };
   if (dates.length === 0) return detail;
+  if (day.repeatsYearly && pressed) detail.shownDates = await editorDates(tx, dates, pressed);
   const dateIds = [...dateOf.keys()];
   const paint = await tx
     .select({

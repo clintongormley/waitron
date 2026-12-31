@@ -281,7 +281,9 @@ export class SpecialDayPainter extends LitElement {
   @property({ type: Boolean }) open = false;
   /** The stored special day to paint, or `null` for a new one; a change starts again from it. */
   @property({ attribute: false }) specialDayId: string | null = null;
-  /** A new special day's first date. */
+  @property() occurrence = "";
+  private shown: Record<string, string> = {};
+  private shownDate = (date: string) => this.shown[date] ?? date;
   @property({ attribute: false }) date: LocalDate | null = null;
   /** A new special day's last date, when it opens on a run from {@link date}. */
   @property({ attribute: false }) lastDate: LocalDate | null = null;
@@ -494,17 +496,18 @@ export class SpecialDayPainter extends LitElement {
       ? this.initialDates === null
         ? `new:${this.date ?? ""}..${this.lastDate ?? ""}`
         : `new:${this.newDates().join(",")}`
-      : `${this.specialDayId}+${this.addDate ?? ""}`;
+      : `${this.specialDayId}+${this.occurrence}+${this.addDate ?? ""}`;
   }
   /** Reads the season of the draft's dates when they, or the model's seasons, change. */
   private readSeason() {
-    const dates = this.draft.dates.map(({ date }) => date);
+    const stored = this.draft.dates.map(({ date }) => date);
+    const dates = stored.map(this.shownDate);
     let signature = this.signatures.get(this.model);
     if (signature === undefined) {
       signature = seasonSignature(this.model);
       this.signatures.set(this.model, signature);
     }
-    const asked = `${dates.join(",")}|${signature}`;
+    const asked = `${stored.join(",")}:${dates.join(",")}|${signature}`;
     if (asked === this.seasonAsked) return;
     this.seasonAsked = asked;
     const token = (this.seasonToken = {});
@@ -518,7 +521,8 @@ export class SpecialDayPainter extends LitElement {
         if (token !== this.seasonToken) return;
         this.seasonPending = false;
         this.seasonFailed = null;
-        this.seasonDays = new Map(read.days.map((day) => [day.date, day]));
+        const byDate = new Map(read.days.map((day) => [day.date, day]));
+        this.seasonDays = new Map(stored.map((d, i) => [d, byDate.get(dates[i]!)!]));
       },
       (error) => {
         if (token !== this.seasonToken) return;
@@ -537,6 +541,7 @@ export class SpecialDayPainter extends LitElement {
   }
 
   private reseed(key: string) {
+    this.shown = {};
     this.selectedDate = undefined;
     this.generation = {};
     this.seedToken = {};
@@ -581,11 +586,15 @@ export class SpecialDayPainter extends LitElement {
     this.adopt(undefined, []);
     const generation = this.generation;
     this.unanswered = () => void this.read(id, addDates, announce);
-    return this.api.specialDays.readSpecialDay(id).then(
+    return this.api.specialDays.readSpecialDay(id, undefined, this.occurrence).then(
       (detail) => {
         if (generation !== this.generation) return;
         this.unanswered = undefined;
         this.loading = false;
+        this.shown = detail.shownDates ?? {};
+        this.selectedDate = detail.dates.find(
+          (d) => this.shownDate(d.date) === this.occurrence,
+        )?.date;
         this.adopt(detail, []);
         const held = new Set(this.draft.dates.map(({ date }) => date));
         const added = addDates.filter((date) => !held.has(date));
@@ -1492,6 +1501,7 @@ export class SpecialDayPainter extends LitElement {
     return html`<div class="day-choices">
         ${picker}${panel}${phoneDates({
           dates: this.draft.dates,
+          shownDate: this.shownDate,
           chosen,
           locked,
           invalid: this.refused?.column,
@@ -1554,7 +1564,7 @@ export class SpecialDayPainter extends LitElement {
       const changes = this.joinedDays(owner!).get(phoneDate) ?? [];
       const periods = zone ? this.zonePeriods(department) : this.periods.pots(department);
       return phoneHours({
-        date: phoneDate,
+        date: this.shownDate(phoneDate),
         closed:
           shut.has(phoneDate) || (!!zone && !this.closedWithin(department).get(phoneDate)?.length),
         invalidStart:
@@ -1703,11 +1713,15 @@ export class SpecialDayPainter extends LitElement {
   private dateColumns?: { key: string; columns: readonly PaintColumn[] };
   private columns(): readonly PaintColumn[] {
     const dates = this.draft.dates.map(({ date }) => [date, this.columnCutover(date)] as const);
-    const key = `${currentLocale()} ${dates.join(",")}`;
+    const key = `${currentLocale()} ${dates.join(",")} ${this.occurrence}`;
     if (this.dateColumns?.key !== key)
       this.dateColumns = {
         key,
-        columns: dates.map(([date, cutover]) => ({ key: date, label: columnLabel(date), cutover })),
+        columns: dates.map(([date, cutover]) => ({
+          key: date,
+          label: columnLabel(this.shownDate(date)),
+          cutover,
+        })),
       };
     return this.dateColumns.columns;
   }
@@ -1719,7 +1733,7 @@ export class SpecialDayPainter extends LitElement {
     const zone = this.zone(department);
     const owner = zone ? zoneKey(zone.id) : departmentKey(department.id);
     return edit.render(
-      columnLabel(edit.key),
+      columnLabel(this.shownDate(edit.key)),
       this.joinedDays(owner).get(edit.key) ?? [],
       zone ? [this.zonePeriods(department).at(-1)!] : this.periods.pots(department),
       !!zone,
@@ -1749,7 +1763,7 @@ export class SpecialDayPainter extends LitElement {
     const name = this.draft.name.trim();
     const missingName = !name && !nameError && dates.length > 0;
     const dateSummary = [
-      formatDateRuns(dates),
+      formatDateRuns(dates.map(this.shownDate)),
       this.draft.repeatsYearly ? t("special.repeats_summary") : "",
     ]
       .filter(Boolean)

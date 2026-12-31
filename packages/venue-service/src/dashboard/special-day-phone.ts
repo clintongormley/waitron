@@ -21,6 +21,7 @@ type DateFacts = { date: LocalDate; closedAllDay: boolean };
 export function phoneDates(options: {
   dates: readonly DateFacts[];
   chosen: DateFacts;
+  shownDate: (date: LocalDate) => LocalDate;
   locked: boolean;
   invalid?: string;
   shut: ReadonlySet<LocalDate>;
@@ -37,7 +38,7 @@ export function phoneDates(options: {
         : html`<painter-day-strip
             .selected=${chosen.date}
             .days=${dates.map(({ date }) => {
-              const title = formatShortDate(date, true);
+              const title = formatShortDate(options.shownDate(date), true);
               const day = options.day(date);
               const hours =
                 day && department
@@ -46,7 +47,7 @@ export function phoneDates(options: {
               return {
                 key: date,
                 invalid: options.invalid === date,
-                label: formatShortDate(date, false),
+                label: formatShortDate(options.shownDate(date), false),
                 name:
                   hours?.name ??
                   (options.shut.has(date) ? `${title}, ${t("hours.closed")}` : title),
@@ -63,7 +64,7 @@ export function phoneDates(options: {
         .checked=${chosen.closedAllDay}
         ?disabled=${options.locked}
         @change=${(event: Event) => options.close((event.target as HTMLInputElement).checked)}
-      />${format("hours.close_venue_date", { date: formatShortDate(chosen.date, false) })}
+      />${format("hours.close_venue_date", { date: formatShortDate(options.shownDate(chosen.date), false) })}
     </label>`;
 }
 

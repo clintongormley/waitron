@@ -48,11 +48,13 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
   const views = () => {
     const current = host.params[kind] ?? id;
     const department = currentDepartment().id;
+    const date = host.params.date;
+    const target = { [kind]: current, department, ...(date ? { date } : {}) };
     return host.otherPainter(kind, current, department)?.map((view) =>
       view.id === "hours"
         ? {
             ...view,
-            open: () => host.open(kind, { [kind]: current, department }, { replace: true }),
+            open: () => host.open(kind, target, { replace: true }),
           }
         : view,
     );
@@ -115,18 +117,14 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
     };
   }
   const dates = source.filter((day) => "dateId" in day);
-  const shown = new Map<string, string>();
-  if (isLocalDate(params.date) && !dates.some((d) => d.date === params.date)) {
-    const month = await api.readMonth(params.date.slice(0, 7));
-    for (const day of month.days)
-      if (day.specialDay?.id === id && day.specialDay.storedDate)
-        shown.set(day.specialDay.storedDate, day.date);
-  }
+  const pressed =
+    isLocalDate(params.date) && !dates.some((d) => d.date === params.date)
+      ? params.date
+      : undefined;
+  const special = await api.specialDays.readSpecialDay(id, undefined, pressed);
+  const shown = new Map(Object.entries(special.shownDates ?? {}));
   const read = paintReader(request, department.id);
-  const [special, season] = await Promise.all([
-    api.specialDays.readSpecialDay(id),
-    api.readSeasonDays(dates.map((d) => shown.get(d.date) ?? d.date)),
-  ]);
+  const season = await api.readSeasonDays(dates.map((d) => shown.get(d.date) ?? d.date));
   for (const entry of dates) {
     const { dateId, date: stored } = entry;
     const date = shown.get(stored) ?? stored;

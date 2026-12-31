@@ -42,6 +42,7 @@ afterEach(() => {
 });
 
 interface Options extends SpecialDayAnswers {
+  occurrence?: string;
   specialDayId?: string | null;
   date?: string | null;
   lastDate?: string | null;
@@ -65,6 +66,7 @@ async function mount(options: Options = {}) {
   painter.model = painterModel();
   painter.specialDayId = options.specialDayId === undefined ? "sd1" : options.specialDayId;
   painter.date = options.date ?? null;
+  painter.occurrence = options.occurrence ?? "";
   painter.lastDate = options.lastDate ?? null;
   painter.initialDates = options.initialDates ?? null;
   painter.addDate = options.addDate ?? null;
@@ -2492,4 +2494,46 @@ it("shows inherited hours around a saved closure only on its date on a read-only
   } finally {
     await page.viewport(...previous);
   }
+});
+
+it("reads the season across New Year for the pressed yearly occurrence", async () => {
+  const season = vi.fn(() => ({}));
+  const dates = ["2026-12-24", "2027-01-01", "2027-01-06"].map((date) => ({
+    date,
+    closedAllDay: false,
+  }));
+  const shownDates = {
+    "2026-12-24": "2027-12-24",
+    "2027-01-01": "2028-01-01",
+    "2027-01-06": "2028-01-06",
+  };
+  const { painter } = await mount({
+    occurrence: "2027-12-24",
+    days: { sd1: storedDay({ repeatsYearly: true, dates, shownDates }) },
+    season,
+  });
+  expect.soft(season.mock.calls.flat()).toEqual(Object.values(shownDates));
+  expect(grid(painter).columns.map(({ key, label }) => [key, label])).toEqual([
+    ["2026-12-24", "Fri 24 Dec"],
+    ["2027-01-01", "Sat 1 Jan"],
+    ["2027-01-06", "Thu 6 Jan"],
+  ]);
+});
+
+it("saves a closure on the original 6 January after pressing next year's 6 January", async () => {
+  const { painter, writes } = await mount({
+    occurrence: "2028-01-06",
+    days: {
+      sd1: storedDay({
+        repeatsYearly: true,
+        dates: [{ date: "2027-01-06", closedAllDay: false }],
+        shownDates: { "2027-01-06": "2028-01-06" },
+      }),
+    },
+  });
+  expect(grid(painter).columns[0]?.label).toBe("Thu 6 Jan");
+  tick(painter, "2027-01-06").click();
+  await settle(painter);
+  await save(painter, writes);
+  expect(writes[0]!.body).toMatchObject({ dates: [{ date: "2027-01-06", closedAllDay: true }] });
 });

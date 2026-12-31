@@ -10,6 +10,7 @@ export const rotaFields = {
   by: "by",
   shift: "shift",
   painter: "painter",
+  date: "date",
   season: "season",
   "special-day": "special-day",
 } as const;

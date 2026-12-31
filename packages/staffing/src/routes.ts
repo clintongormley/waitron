@@ -312,7 +312,11 @@ export const STAFFING_ROUTES: ModuleRoutes = {
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
         const id = normaliseUuid(c.req.param("specialDayId"), "SpecialDayId");
-        return c.json(await gatedBy(VIEW_VENUE, sessionId, (tx) => readSpecialDayStaffing(tx, id)));
+        return c.json(
+          await gatedBy(VIEW_VENUE, sessionId, (tx) =>
+            readSpecialDayStaffing(tx, id, c.req.query("date")),
+          ),
+        );
       }),
     );
 

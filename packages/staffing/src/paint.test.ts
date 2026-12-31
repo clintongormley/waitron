@@ -1122,3 +1122,20 @@ it("A724 a closed own date wins over a repeating open date with sending hours", 
   expect(read.guides[`department:${v.departmentId}`]![v.aug15]).toEqual([]);
   expect(read.guides[`station:${v.stationId}`]![v.aug15]).toEqual([]);
 });
+
+it("inherits Saturday staffing on a yearly date stored on Friday", async () => {
+  const v = await venue();
+  const saturday = block(v.cook);
+  const read = await inTx(async (tx) => {
+    await tx
+      .update(specialDays)
+      .set({ repeatsYearly: true })
+      .where(eq(specialDays.id, v.specialDayId));
+    await saveSeasonStaffing(tx, v.seasonId, [{ area: dept(v), weekday: 6, blocks: [saturday] }]);
+    return readSpecialDayStaffing(tx, v.specialDayId, "2027-08-14");
+  });
+  expect(read.areas.find(({ area }) => area.id === v.departmentId)?.dates).toMatchObject([
+    { dateId: v.aug14, date: "2027-08-14", seasonBlocks: [saturday] },
+    { dateId: v.aug15, date: "2027-08-15", seasonBlocks: [] },
+  ]);
+});
