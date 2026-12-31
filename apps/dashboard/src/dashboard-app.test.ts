@@ -11435,7 +11435,7 @@ describe("dashboard-app: remaining faces and shell controls", () => {
     expect(location.pathname).toMatch(new RegExp(`^/${screen}(/|$)`));
   });
 
-  it("returns to Cloud services after login at the configured name", async () => {
+  it("returns to Cloud services after login", async () => {
     history.replaceState(null, "", "/cloud");
     const api = faceApi();
     const getMe = vi.fn().mockRejectedValue({ code: "management_session.required" });

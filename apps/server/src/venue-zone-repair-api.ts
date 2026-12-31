@@ -1,5 +1,5 @@
 import { sentFromThisOrigin } from "./own-page.js";
-import { isRemoteStaffRequest, managementOriginFor } from "./request-from-box.js";
+import { managementOriginFor, wrongStaffOrigin } from "./request-from-box.js";
 import type { Hono } from "hono";
 import { withTransaction, type Database } from "@waitron/db";
 import type { IssueScope } from "@waitron/fiscal";
@@ -60,7 +60,7 @@ export function mountVenueZoneRepairApi(
   );
   app.post(path, (c) =>
     run(c, log, async () => {
-      if (isRemoteStaffRequest(c) && c.req.header("origin") !== new URL(c.req.url).origin)
+      if (wrongStaffOrigin(c))
         throw new AppError("authorization.not_permitted", { permission: "venue.configure" });
       const session = requireManagementSession(c);
       if (

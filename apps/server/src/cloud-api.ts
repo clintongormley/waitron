@@ -1,5 +1,5 @@
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
-import { isRemoteStaffRequest } from "./request-from-box.js";
+import { isRemoteStaffRequest, wrongStaffOrigin } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
@@ -102,8 +102,6 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       );
     return passive ? withPassiveManagementRead(check) : check();
   };
-  const wrongStaffOrigin = (c: Context) =>
-    isRemoteStaffRequest(c) && c.req.header("origin") !== new URL(c.req.url).origin;
   const closeOutside = (c: Context) => {
     deps.closeOutsideStreams?.();
     if (deps.closeOutsideListener)

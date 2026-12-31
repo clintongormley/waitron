@@ -2344,18 +2344,33 @@ it("uses the staff origin for remote Cloud controls and refuses another origin",
     const cookie = await outsideCookie(suite.db, manager.id);
     const staff = createStaffApp(local, async () => "https://staff.example.test");
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie, true, "passkey"));
-    const send = (path: string, origin: string) =>
+    const send = (path: string, origin?: string) =>
       staff.request("https://staff.example.test/management-api/cloud/" + path, {
         method: "POST",
-        headers: { cookie, origin, "content-type": "application/json" },
+        headers: { cookie, ...(origin ? { origin } : {}), "content-type": "application/json" },
         body: "{}",
       });
-    expect((await send("start", "https://venue.test")).status).toBe(403);
     expect((await send("start", "https://attacker.test")).status).toBe(403);
     expect((await send("start", "https://staff.example.test")).status).toBe(200);
     const replacement = await send("replacement/check", "https://staff.example.test");
     expect(replacement.status).toBe(409);
     expect(await replacement.json()).toMatchObject({ error: { code: "cloud.not_configured" } });
+    await setBuiltInRoleForTest(suite.db, manager.id, "admin");
+    for (const action of [
+      "start",
+      "replacement/check",
+      "error-reports",
+      "outside-dashboard",
+      "remote-access",
+    ]) {
+      for (const origin of ["https://venue.test", undefined]) {
+        const response = await send(action, origin);
+        expect.soft(response.status, action).toBe(403);
+        expect
+          .soft(await response.json(), action)
+          .toMatchObject({ error: { code: "authorization.not_permitted" } });
+      }
+    }
   } finally {
     await f.close();
   }
