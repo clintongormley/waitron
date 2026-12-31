@@ -499,3 +499,50 @@ it("returns to Save if a refresh clears the clash", async () => {
   expect(button("confirm")).toBeNull();
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(button("save"));
 });
+
+it("starts hand-added shifts at None without offering inheritance", async () => {
+  await mount(false);
+  for (const name of ["setupMinutes", "cleanupMinutes"]) {
+    expect(field(name)?.value).toBe("0");
+    const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      `[name=${name}]`,
+    )!;
+    expect(menu.options.some((option) => option.value === "")).toBe(false);
+  }
+});
+
+it("keeps a shift's own times and notes and can clear cleanup independently", async () => {
+  const api = await mount();
+  el.open = false;
+  await el.updateComplete;
+  Object.assign(
+    el.week.shifts.find((s) => s.shiftId === "filled")!,
+    {
+      setupMinutes: 30,
+      setupNote: "Open",
+      cleanupMinutes: 60,
+      cleanupNote: "Close",
+    },
+  );
+  el.open = true;
+  await el.updateComplete;
+  expect(field("cleanupMinutes")?.value).toBe("60");
+  expect(field("setupNote").value).toBe("Open");
+  await change("setupNote", "Set tables");
+  expect(button("save").disabled).toBe(false);
+  await change("setupNote", "Open");
+  expect(button("save").disabled).toBe(true);
+  await change("cleanupMinutes", "0");
+  await change("cleanupNote", "");
+  button("save").click();
+  await vi.waitFor(() => expect(el.open).toBe(false));
+  expect(api.updateRotaShift).toHaveBeenCalledWith(
+    "filled",
+    expect.objectContaining({
+      setupMinutes: 30,
+      setupNote: "Open",
+      cleanupMinutes: 0,
+      cleanupNote: "",
+    }),
+  );
+});

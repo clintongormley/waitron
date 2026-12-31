@@ -17,7 +17,7 @@ import {
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { areaOptions } from "./area-options.js";
-import { areaKey, blockSpan } from "../slots.js";
+import { areaKey, blockSpan, shiftWork, type ShiftWork } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import { wallTime } from "./rota-format.js";
@@ -29,7 +29,9 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 
-type Draft = {
+import { shiftWorkFields } from "./shift-work-fields.js";
+
+type Draft = ShiftWork & {
   personId: string;
   area: string;
   staffRoleId: string;
@@ -39,13 +41,23 @@ type Draft = {
 const fields = ["personId", "area", "staffRoleId", "startsAt", "endsAt"] as const;
 type Field = (typeof fields)[number];
 const copy = (draft: Draft): Draft => ({ ...draft });
-const same = (a: Draft, b: Draft) => fields.every((k) => a[k] === b[k]);
+const same = (a: Draft, b: Draft) =>
+  fields.every((k) => a[k] === b[k]) &&
+  (a.setupMinutes ?? 0) === (b.setupMinutes ?? 0) &&
+  (a.cleanupMinutes ?? 0) === (b.cleanupMinutes ?? 0) &&
+  (a.setupNote ?? "") === (b.setupNote ?? "") &&
+  (a.cleanupNote ?? "") === (b.cleanupNote ?? "");
 const empty = (): Draft => ({ personId: "", area: "", staffRoleId: "", startsAt: "", endsAt: "" });
 @customElement("rota-shift-dialog")
 export class ShiftEditDialog extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      .work-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--wt-space-2);
+      }
       .form {
         display: grid;
         gap: var(--wt-space-4);
@@ -106,6 +118,7 @@ export class ShiftEditDialog extends LitElement {
       const shift = this.week.shifts.find((s) => s.shiftId === this.shiftId);
       this.draft = shift
         ? {
+            ...shiftWork(shift),
             personId: shift.personId,
             area: shift.area ? areaKey(shift.area) : "",
             staffRoleId: shift.staffRoleId ?? "",
@@ -255,6 +268,7 @@ export class ShiftEditDialog extends LitElement {
       identity = this.identity;
     const area = this.week.areas.find((a) => areaKey(a.area) === submitted.area)!.area;
     const input = {
+      ...shiftWork(submitted),
       personId: submitted.personId,
       area,
       staffRoleId: submitted.staffRoleId,
@@ -415,6 +429,10 @@ export class ShiftEditDialog extends LitElement {
                   }}
                 ></wt-input>`,
             )}
+            ${shiftWorkFields(this.draft, this.busy || !!this.confirmation, (patch) => {
+              this.draft = { ...this.draft, ...patch };
+              this.scope?.changed();
+            })}
           </div>
           <wt-form-actions slot="footer" .error=${this.bottom()}>
             <wt-button
