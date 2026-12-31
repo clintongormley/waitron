@@ -180,6 +180,24 @@ describe("daily report settings", () => {
     });
   });
 
+  it("refuses to email sales figures to somebody who may not read them, or on a damaged choice", async () => {
+    const { manager } = await setupVenue();
+    const app = mount();
+    for (const [field, change] of [
+      ["recipientIds", { enabled: true, recipientIds: [crypto.randomUUID()] }],
+      ["enabled", { enabled: "yes" }],
+      ["revision", { revision: -1 }],
+    ] as const) {
+      const body = { enabled: false, recipientIds: [], revision: 0, ...change };
+      const refused = await put(app, manager, body);
+      expect(await refused.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field } },
+      });
+    }
+    const saved = await app.request(reportPath, { headers: { cookie: manager } });
+    expect(await saved.json()).toMatchObject({ enabled: false, recipientIds: [], revision: 0 });
+  });
+
   it("requires system management and report access to enable delivery", async () => {
     const { manager, staff } = await setupVenue();
     const app = mount();

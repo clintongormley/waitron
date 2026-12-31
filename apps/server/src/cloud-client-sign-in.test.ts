@@ -1543,6 +1543,34 @@ it("allows a fresh local session to start again after Cloud says the old attempt
   }
 });
 
+it("refuses a saved sign-in that was altered, sending Cloud nothing and leaving the file as it was", async () => {
+  const f = await installedSignInFixture(true, false, true);
+  try {
+    const binding = { ...f.binding, kind: "setup" } as const;
+    await f.client().startSignIn(binding, f.authorize, () => setupAdmin);
+    const path = join(f.stateDir, "cloud/connection.json");
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    const sent = f.requests.length;
+    const other = generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" });
+    for (const change of [
+      { origin: "https://other.example" },
+      { publicKey: other.toString("base64url") },
+      { setupOnly: "yes" },
+      { remoteAccessEnabled: true },
+    ]) {
+      const altered = JSON.stringify({ ...saved, ...change });
+      await writeFile(path, altered);
+      await expect(
+        f.client().startSignIn(binding, f.authorize, () => setupAdmin),
+      ).rejects.toMatchObject({ code: "cloud.state_invalid" });
+      expect(await readFile(path, "utf8")).toBe(altered);
+    }
+    expect(f.requests).toHaveLength(sent);
+  } finally {
+    await f.close();
+  }
+});
+
 it("refuses a Cloud login URL with a different challenge", async () => {
   const f = await installedSignInFixture();
   try {

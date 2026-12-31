@@ -477,3 +477,14 @@ it("prices separate cuts in selling units and reports a changed price", async ()
     await expect(quote(200)).resolves.toMatchObject({ quote: { total: "1998.00" } });
   });
 });
+
+it.each([
+  ["expectedTotal", { expectedTotal: "8" }],
+  ["key", { dishes: [{ key: "" }] }],
+  ["kind", { dishes: [{ key: "0", kind: "voucher" }] }],
+])("names %s when a phone sends its order with it wrong", (field, change) => {
+  const basket = { menuVersionId: crypto.randomUUID(), expectedTotal: "8.00", ...change };
+  expect(() => guestBasket(basket)).toThrow(
+    expect.objectContaining({ code: "management.request_invalid", params: { field } }),
+  );
+});

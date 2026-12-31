@@ -296,6 +296,9 @@ it("rejects malformed cached lifecycle state and changed lease bindings without 
       saved = JSON.parse(text);
     for (const change of [
       { lease: { payload: "bad", signature: "bad" } },
+      { lease: { ...saved.lifecycle.lease, payload: `${saved.lifecycle.lease.payload}=` } },
+      { lease: { ...saved.lifecycle.lease, payload: "W10" } },
+      { revoked: "yes" },
       { pending: { action: "renew", operationId: "bad", body: "{}", lease: "" } },
       { pending: { action: ["renew"], operationId: randomUUID(), body: "{}", lease: "" } },
       { view: { ...saved.lifecycle.view, venueId: randomUUID() } },

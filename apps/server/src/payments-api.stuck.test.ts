@@ -1906,7 +1906,7 @@ describe("provider-confirmed partial-refund release", () => {
       .select()
       .from(payments)
       .where(eq(payments.paymentRef, key.paymentRef));
-    return { v, orderId, bill, payment: payment!, lookup, evidence };
+    return { v, orderId, bill, payment: payment!, lookup, evidence, provider };
   }
 
   const retainPath = (id: string) => `/management-api/payments/partial-refunds/${id}/retain`;
@@ -2066,6 +2066,73 @@ describe("provider-confirmed partial-refund release", () => {
     ).toEqual([{ amount: 160, tip: 10 }]);
     expect(await orderOf(orderId)).toEqual({ status: "settled" });
   });
+
+  it.each(["unidentified", "changed"])(
+    "refuses to keep the remaining money of a partial refund that is %s, before asking the provider",
+    async (problem) => {
+      const unidentified = problem === "unidentified";
+      const { v, bill, payment, lookup } = await partial({ bill: "pending", unidentified });
+      const seen = unidentified ? allocation : { ...allocation, applied: "1.00", tip: "0.10" };
+      const refused = await post(v, retainPath(payment.id), seen);
+      expect(await errorOf(refused)).toMatchObject(
+        unidentified
+          ? { code: "payment.outcome_unknown", params: { reason: "refund_reference_missing" } }
+          : {
+              code: "bill.allocation_changed",
+              params: { preview: { applied: "1.10", tip: "0.00", charged: "1.10" } },
+            },
+      );
+      expect(lookup).not.toHaveBeenCalled();
+      expect((await billPaymentOf(bill!)).state).toBe("pending");
+    },
+  );
+
+  it("still lists a partly refunded payment, offering no amount to keep, while tips are off", async () => {
+    const { v, payment } = await partial({ amount: "2.00", bill: "pending" });
+    await setTipsForTest(suite.db, false);
+    const list = await send(v, "GET", "/management-api/payments/bill-payments");
+    const [row] = await list.json();
+    expect(row.partialRefund).toMatchObject({ paymentId: payment.id, remaining: "1.60" });
+    expect(row).not.toHaveProperty("retention");
+  });
+
+  it.each(["retain", "release"])(
+    "answers the later of two managers' presses to %s as the first, moving the money once",
+    async (press) => {
+      const { v, bill, payment, evidence, lookup } = await partial({ bill: "pending" });
+      if (press === "retain") evidence.refunds.pop();
+      const send = () =>
+        post(v, (press === "retain" ? retainPath : releasePath)(payment.id), allocation);
+      let first: Response | undefined;
+      lookup.mockImplementationOnce(async () => {
+        first = await send();
+        return evidence;
+      });
+      const later = await send();
+      expect(first!.status).toBe(200);
+      expect(later.status).toBe(200);
+      expect(await later.json()).toEqual(await first!.json());
+      const paid = await billPaymentOf(bill!);
+      expect(paid.state).toBe(press === "retain" ? "received" : "failed");
+      expect(await suite.db.$count(paymentRefunds, eq(paymentRefunds.paymentId, payment.id))).toBe(
+        press === "retain" ? 1 : 2,
+      );
+    },
+  );
+
+  it.each([
+    ["keep", retainPath],
+    ["release", releasePath],
+  ])(
+    "refuses to %s money whose provider cannot list its refunds, keeping the payment held",
+    async (_press, path) => {
+      const { v, bill, payment, provider } = await partial({ bill: "pending" });
+      Object.assign(provider, { lookupCompletedRefunds: undefined });
+      const refused = await post(v, path(payment.id), allocation);
+      expect((await errorOf(refused)).code).toBe("payment.resolve_unsupported");
+      expect((await billPaymentOf(bill!)).state).toBe("pending");
+    },
+  );
 
   it("lists a retention preview without reading the clock", async () => {
     const { v } = await partial({ bill: "pending" });
