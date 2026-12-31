@@ -13,6 +13,17 @@ const day = [...record, "shifts", "roster_versions"] as const;
 const hours = [...record, "pay_period_settings", "settings.workforce", "taxpayer"] as const;
 
 export const QUERY_DEPENDENCIES = {
+  "rule-profiles": [
+    "rule_profiles",
+    "rule_profile_versions",
+    "employment_terms",
+    "employments",
+    "settings.workforce",
+    "taxpayer",
+    "settings.business_day",
+    "settings.venue",
+    "day_cutover_changes",
+  ],
   lookups: ["persons"],
   queue: day,
   day,

@@ -37,3 +37,16 @@ describe("workforce correction contribution", () => {
     expect(value.create({ request }).render().values.slice(-2)).toEqual([request, undefined]);
   });
 });
+
+it("refreshes rule profiles when a contract, its terms, a version or the venue break changes", async () => {
+  const { QUERY_DEPENDENCIES } = await import("./live-queries.js");
+  expect(QUERY_DEPENDENCIES).toMatchObject({
+    "rule-profiles": expect.arrayContaining([
+      "rule_profiles",
+      "rule_profile_versions",
+      "employment_terms",
+      "employments",
+      "settings.workforce",
+    ]),
+  });
+});

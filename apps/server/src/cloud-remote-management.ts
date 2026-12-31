@@ -46,7 +46,7 @@ purchase-invoices/:id receipt-preview/paper-widths reports/categories reports/co
 reports/copied-bills/download reports/corrections reports/daily-close reports/drawer-closes
 reports/handover-intervals reports/handover-warning reports/modelo-303 reports/overdue-orders
 reports/overview reports/period reports/printers reports/returned-invoices reports/wrong-vat-rates
-roster roster/breaches sections/:id sections/:id/members session/me session/me/profile staff
+roster roster/breaches rule-profiles sections/:id sections/:id/members session/me session/me/profile staff
 staff-roster staff/:id/personal-data/export staff/page staffing/areas staffing/month staffing/rota
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles
 staffing/staff-roles/:staffRoleId/empty-devices stations stations/:id/delete-impact
@@ -120,7 +120,7 @@ sections/:id/sections sections/delete session session/me/fresh-sign-in
 session/me/fresh-sign-in/passkey-options session/me/passkey-offer session/me/profile/email/confirm
 session/me/recovery-codes session/me/totp/begin session/me/totp/finish staff staff/:id/deactivate
 staff/:id/invitation staff/:id/reactivate staff/:id/reset-login staff/:id/reset-pin
-staffing/rota/change-week staffing/rota/copy-previous-week staffing/rota/shifts staffing/staff-roles stations stations/:id/default
+rule-profiles staffing/rota/change-week staffing/rota/copy-previous-week staffing/rota/shifts staffing/staff-roles stations stations/:id/default
 stations/:sid/printers/:pid swaps/:swapId/decide table-codes/print table-codes/replace
 tax-office/invoices/:saleId/pdf tax-office/months/:month themes units units/:id/products/reassign
 venue-details/time-zone-repair
@@ -148,6 +148,7 @@ payments/settings payments/tip-sharing products/:id/course products/:id/editor
 products/availability products/takeaway-vat sections/:id/members/:memberId/folder
 sections/:id/members/:memberId/position session/me/locale session/me/password session/me/pin
 session/me/profile staff/:id
+rule-profiles/venue-rules rule-profiles/:id
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles/:staffRoleId
 staffing/staff-roles/:staffRoleId/holders still-to-do theme-in-use
 themes/:id venue-default-menu venue-defaults venue-details/bank-account
@@ -185,7 +186,7 @@ device-profiles/:id devices/:id email/settings images/:id modifiers/extras/:id
 modifiers/options/:id page-printers/:id payments/readers/:id printers/:id
 products/:id/takeaway-vat-changes/:from purchase-invoices/:id roster/shifts/:shiftId sections/:id
 sections/:id/members/:memberId session session/me/passkeys/:id session/me/totp
-staffing/rota/shifts/:shiftId staffing/staff-roles/:staffRoleId stations/:id
+rule-profiles/:id staffing/rota/shifts/:shiftId staffing/staff-roles/:staffRoleId stations/:id
 stations/:sid/printers/:pid themes/:id units/:id venue-service/departments/:departmentId
 venue-service/special-days/:id zones/:id
 `,

@@ -51,6 +51,7 @@ import {
 } from "@waitron/staffing";
 import {
   WORKFORCE_HANDOVER,
+  WORKFORCE_ROUTES,
   WORKFORCE_MIGRATIONS,
   WORKFORCE_PERSONAL_DATA,
 } from "@waitron/workforce";
@@ -94,6 +95,10 @@ it("declares merged permissions once and retains their default holders", () => {
   ] as const) {
     expect(roles.map((role) => roleHasPermission(role, permission))).toEqual(holders);
   }
+});
+
+it("mounts the workforce management routes", () => {
+  expect(ALL_MODULES.find((module) => module.name === "workforce")?.routes).toBe(WORKFORCE_ROUTES);
 });
 
 it("only workforce grants correction decisions to supervisors and higher", () => {
