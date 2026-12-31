@@ -764,3 +764,58 @@ it("refreshes the strip if no offered names remain when Accept all reads the lis
   await vi.waitFor(() => expect(bar(el).run).toBeNull());
   expect(el.shadowRoot!.querySelector("dashboard-content-accept-dialog")).toBeNull();
 });
+
+it("opens the last image name from its language even when Accept all excludes it", async () => {
+  const url = location.href;
+  const state = history.state;
+  history.replaceState(null, "", "/translations");
+  try {
+    const owners = { kind: "image" } as const;
+    const target = translations();
+    const photo = {
+      ...target.rows[0]!.cells[0]!,
+      kind: owners.kind,
+      owners,
+      staffText: "Cake",
+      defaultText: "Cake",
+      effectiveDefaultText: "Cake",
+    };
+    const text = "A".repeat(201);
+    const suggestion = {
+      ...offered(photo.id),
+      kind: owners.kind,
+      item: { name: "Cake" },
+      cell: { kind: owners.kind, id: photo.id, language: photo.language, field: photo.field },
+      expected: photo.expected,
+      offered: false,
+      text,
+    };
+    const { el } = await mount({
+      getContentTranslationTargets: async () => ({
+        ...target,
+        rows: [{ kind: owners.kind, id: photo.id, name: "Cake", owners, cells: [photo] }],
+      }),
+      getContentSuggestions: async () =>
+        read({ run: run({ state: "done" }), suggestions: [suggestion] }),
+    });
+    const root = el.shadowRoot!;
+    const missing = () =>
+      root
+        .querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector("[data-test=missing-translations-es]");
+    await vi.waitFor(() => expect(missing()).toBeInstanceOf(HTMLElement));
+    await userEvent.click(missing()!);
+    await vi.waitFor(() => {
+      const field = root
+        .querySelector("dashboard-content-translations-dialog")
+        ?.shadowRoot?.querySelector("dashboard-content-translation-window")
+        ?.shadowRoot?.querySelector('wt-input[lang="es"]')
+        ?.shadowRoot?.querySelector("input");
+      expect(field?.value).toBe(text);
+      expect(field).toBeEnabled();
+    });
+    expect(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")).toBeNull();
+  } finally {
+    history.replaceState(state, "", url);
+  }
+});
