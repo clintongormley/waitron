@@ -8,6 +8,9 @@ export interface RefundDecision {
   recordedBy?: string;
   recordedAt?: string;
   sentAt?: string;
+  boxTime?: string;
+  lastLookupAt?: string;
+  lastLookupAnswer?: "none" | "pending" | "ambiguous" | "unreachable" | null;
   provider?: string;
   returned?: string;
 }
@@ -91,4 +94,59 @@ export function refundOutcome(
       return { at: refund.createdAt, note, message: t("refund_waiting.not_refunded") };
   }
   return { note };
+}
+
+export function refundAvailableAt(refund: RefundDecision) {
+  const minute = Date.parse(refund.sentAt!) + 60000;
+  return refund.lastLookupAt && Date.parse(refund.lastLookupAt) >= minute ? 0 : minute;
+}
+
+export function refundLookup(
+  refund: RefundDecision,
+  checked: boolean,
+  locale: string,
+  timeZone?: string,
+) {
+  const words = billMoneyWords(locale);
+  const { provider, lastLookupAnswer, lastLookupAt } = refund;
+  const answer = lastLookupAnswer === undefined ? "unreachable" : lastLookupAnswer;
+  const title =
+    answer === "pending"
+      ? "refund_waiting.making"
+      : answer === "unreachable"
+        ? "refund_waiting.offline"
+        : answer === "none"
+          ? checked
+            ? "refund_waiting.still"
+            : "refund_waiting.missing"
+          : "refund_waiting.unclear";
+  const time = answer && lastLookupAt ? recentRefundTime(lastLookupAt, locale, timeZone) : "";
+  return {
+    answer,
+    title: fill(words[title], { provider: provider === "sumup" ? "SumUp" : (provider ?? "") }),
+    when: time
+      ? fill(
+          words[
+            answer === "unreachable" ? "refund_waiting.tried" : "bill_pay.last_checked"
+          ].replace(" {time}", "\u00a0{time}"),
+          { time: time.replaceAll(" ", "\u00a0") },
+        )
+      : "",
+  };
+}
+
+export function refundLookupNote(
+  refund: RefundDecision & { state: string },
+  locale: string,
+  timeZone?: string,
+  checked = true,
+) {
+  if (
+    !waitingForSumUp(refund) ||
+    !refund.lastLookupAnswer ||
+    refundAvailableAt(refund) > (refund.boxTime ? Date.parse(refund.boxTime) : Date.now())
+  )
+    return "";
+  const { title, when } = refundLookup(refund, checked, locale, timeZone);
+  return [title, when].filter(Boolean).join("\n");
 }

@@ -1,6 +1,6 @@
-import { EMPTY_REQUIRED } from "@waitron/ui";
+import { billHistoryStyles, EMPTY_REQUIRED } from "@waitron/ui";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
-import { render } from "lit";
+import { adoptStyles, render } from "lit";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { cardFields, history, orderPayments, refundFields } from "./order-money.js";
 import { setLocale } from "../i18n/t.js";
@@ -267,7 +267,26 @@ it("shows a refund's note in both of Orders' lists", () => {
 });
 
 it.each([
-  ["pending", {}, "Waiting for SumUp", ""],
+  [
+    "pending",
+    {
+      lastLookupAt: "2026-10-01T10:00:30Z",
+      lastLookupAnswer: "none",
+      boxTime: "2026-10-01T10:00:59Z",
+    },
+    "Waiting for SumUp",
+    "",
+  ],
+  [
+    "pending",
+    {
+      lastLookupAt: "2026-10-01T10:01:00Z",
+      lastLookupAnswer: "none",
+      boxTime: "2026-10-01T10:01:00Z",
+    },
+    "Waiting for SumUp",
+    "SumUp still does not show the refund.\nLast checked\u00a012:01.",
+  ],
   ["completed", {}, "", "Confirmed by SumUp"],
   ["failed", {}, "Not refunded, confirmed by SumUp", ""],
   [
@@ -317,6 +336,19 @@ it.each([
     document.body.append(root);
     await row.updateComplete;
     const description = row.shadowRoot!.textContent!;
+    if (state === "pending") {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const shadow = host.attachShadow({ mode: "open" });
+      adoptStyles(shadow, [billHistoryStyles]);
+      root.className = "payments";
+      shadow.append(root);
+      expect
+        .soft(getComputedStyle(root.querySelector("[data-waiting-refund] dd")!).marginInlineStart)
+        .toBe("0px");
+      host.remove();
+      if (!note) expect(description).not.toContain("Last checked");
+    }
     root.remove();
     const line = row.querySelector("[data-refund-state]")?.textContent ?? "";
     if (state === "pending")
@@ -349,7 +381,7 @@ it.each([
       expect(lineText.indexOf("Broken")).toBeLessThan(lineText.indexOf("It may still"));
     }
     if (message) expect(lineText).toContain(message);
-    if (note) expect(lineText).toContain(note);
+    if (note && state !== "pending") expect(lineText).toContain(note);
     if ("recordedBy" in decision) expect(lineText).toContain("21:30");
     expect(lineText).toContain("Broken · Note: TX1");
   },

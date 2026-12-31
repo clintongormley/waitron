@@ -9,7 +9,7 @@ import type { BillRefundView } from "../api/payments-api.js";
 import { definitelyRefused } from "../state/write-answer.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { codeMessage } from "../i18n/codes.js";
-import { refundLookup } from "./refund-lookup.js";
+import { refundLookup } from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import {
@@ -189,7 +189,7 @@ export class TillRefundWaiting extends LitElement {
       return nothing;
     }
     const { answer, title, when } = this.lastResult
-      ? refundLookup(this.lastResult, this.checks > 0, this.timeZone)
+      ? refundLookup(this.lastResult, this.checks > 0, currentLocale(), this.timeZone)
       : { answer: null, title: t("server.cover.checking"), when: "" };
     const canCount = this.canCount;
     return html`<div class=${this.inHistory ? "history" : "tone"} role="status">

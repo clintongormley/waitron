@@ -306,6 +306,7 @@ export const billHistoryStyles = css`
     margin-block-end: var(--wt-space-4);
   }
   :is(.payments, [data-tip]) .balance dd {
+    margin: 0;
     white-space: nowrap;
   }
   :is(.payments, [data-tip]) .balance div {

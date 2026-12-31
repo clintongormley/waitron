@@ -1,9 +1,9 @@
 import {
   refundOutcome,
+  refundLookupNote,
   waitingForSumUp,
   staffBillBalance,
 } from "@waitron/ui/src/bill-money/refund-outcome.js";
-import { refundLookup, refundAvailableAt } from "./refund-lookup.js";
 import { ref } from "lit/directives/ref.js";
 import type { BillPayEntry } from "./bill-pay-entry.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
@@ -601,19 +601,11 @@ export function paymentHistory(
 
 function refundHistoryNote(refund: BillRefundView, interactive: boolean, timeZone?: string) {
   const note = paymentNoteText(refund.note, currentLocale());
-  const lookup =
-    !interactive &&
-    refund.provider === "sumup" &&
-    refund.sentAt &&
-    refund.state === "pending" &&
-    refund.lastLookupAnswer &&
-    refundAvailableAt(refund) <= (refund.boxTime ? Date.parse(refund.boxTime) : Date.now())
-      ? refundLookup(refund, false, timeZone)
-      : undefined;
+  const lookup = !interactive && refundLookupNote(refund, currentLocale(), timeZone, false);
   return refundOutcome(
     refund,
     currentLocale(),
     timeZone,
-    [lookup?.title, lookup?.when, note].filter(Boolean).join("\n"),
+    [lookup, note].filter(Boolean).join("\n"),
   );
 }

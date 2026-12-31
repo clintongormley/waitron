@@ -1,5 +1,9 @@
 import { historyAttribution } from "@waitron/ui/src/bill-money/history.js";
-import { refundOutcome, staffBillBalance } from "@waitron/ui/src/bill-money/refund-outcome.js";
+import {
+  refundLookupNote,
+  refundOutcome,
+  staffBillBalance,
+} from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
@@ -454,6 +458,7 @@ export function history(balance: OrderMoney) {
             currentLocale(),
             balance.timeZone,
             [
+              refundLookupNote(refund, currentLocale(), balance.timeZone),
               !keptTipOnly &&
               reason &&
               reason !== en["sales.overpaid"] &&

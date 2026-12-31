@@ -19,7 +19,10 @@ import type { OverrideConfirmDetail } from "../widgets/supervisor-override-dialo
 import { withinLimit } from "../state/write-answer.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readRefundAuthorizers } from "./refund-outcome.js";
-import { refundAvailableAt, refundMayStillArrive } from "../widgets/refund-lookup.js";
+import {
+  refundAvailableAt,
+  refundMayStillArrive,
+} from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { recentTime, currentLocale, fill, t } from "../i18n/t.js";
 import { cancelledRefundAmount, moneyPlus } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf, refundableOverpaid } from "../state/bill-state.js";
