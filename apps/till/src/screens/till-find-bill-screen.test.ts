@@ -3931,6 +3931,7 @@ async function refundKeptTip(
         destinations: object[];
         payments: object[];
         noDrawer?: true;
+        ownDrawer?: true;
         tableName?: string;
       } = false,
 ) {
@@ -4007,6 +4008,7 @@ async function refundKeptTip(
       .mockResolvedValue([{ id: "side", name: "Side" }]);
   el.capabilities = ["take-cash", "integrated-card-payment"];
   if (given?.noDrawer) el.equipment = { roles: [], drawerPrinterId: null };
+  if (given?.ownDrawer) el.equipment = { roles: [], drawerPrinterId: "bar" };
   await ready(el);
   await userEvent.click(row(el, "tip:order"));
   const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]")!;
@@ -4687,6 +4689,93 @@ it("requires a drawer choice and sends a kept tip from two payments in one cash 
   } finally {
     localStorage.removeItem(key);
   }
+});
+
+it.each([
+  ["a kept tip", false, "tipAmount"],
+  ["an overpayment", true, "appliedAmount"],
+] as const)(
+  "sends %s from two payments as one request on a till's own drawer, and again as it was with the PIN",
+  async (_, overpaid, field) => {
+    const shares = [
+      { paymentId: "card", amount: "3.00" },
+      { paymentId: "cash", amount: "2.00" },
+    ];
+    let answers = 0;
+    const { sheet, fetcher, refund } = await refundKeptTip(
+      "cash",
+      shares,
+      () => {
+        if (++answers === 1) throw new TypeError("disconnected");
+        return json({ refund: { state: "completed" } });
+      },
+      overpaid,
+      null,
+      "",
+      {
+        ownDrawer: true,
+        payments: [{ refundNeeds: { inCash: "sale.refund" } }, {}],
+        destinations: [offer("cash", "5.00", { shares })],
+      },
+    );
+    const root = sheet().getRootNode() as ShadowRoot;
+    const approve = async () => {
+      const approval = () => root.querySelector("till-supervisor-override-dialog");
+      await vi.waitFor(() => expect(approval()).toBeTruthy());
+      approval()!.dispatchEvent(
+        new CustomEvent("override-confirm", { detail: { personId: "manager", pin: "1234" } }),
+      );
+    };
+    const sent = () => fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"));
+    pastEarlyPress();
+    refund().click();
+    await approve();
+    const again = () => sheet().querySelector<HTMLElement>("[data-send-again]");
+    await vi.waitFor(() => expect(again()).toBeTruthy());
+    pastEarlyPress();
+    again()!.click();
+    await approve();
+    await vi.waitFor(() => expect(words(sheet())).toContain("Give the customer €5.00 in cash."));
+    const bodies = sent().map(([, init]) => JSON.parse(String(init!.body)));
+    expect(sent().map(([url]) => String(url).split("/").at(-2))).toEqual(["cash", "cash"]);
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(bodies[0]).toMatchObject({
+      [field]: "5.00",
+      split: true,
+      override: { personId: "manager", pin: "1234" },
+    });
+    expect(bodies[0]).not.toHaveProperty("drawer");
+    expect(bodies[0]).not.toHaveProperty("cashInstead");
+  },
+);
+
+it.each([
+  ["one payment on a till's own drawer", { ownDrawer: true }, "2", ["2.00"]],
+  ["two payments on a device with no drawer", {}, "", ["2.00", "3.00"]],
+] as const)("sends a kept tip from %s as ordinary refunds", async (_, device, key, amounts) => {
+  const shares = [
+    { paymentId: "card", amount: "3.00" },
+    { paymentId: "cash", amount: "2.00" },
+  ];
+  const answer = () => json({ refund: { state: "completed" } });
+  const { sheet, fetcher } = await refundKeptTip("cash", shares, answer, false, null, "", {
+    ...device,
+    payments: [{}, {}],
+    destinations: [offer("cash", "5.00", { shares })],
+  });
+  pastEarlyPress();
+  if (key) {
+    const pad = sheet().querySelector("till-numeric-pad")!.shadowRoot!;
+    await userEvent.click(pad.querySelector<HTMLElement>(`[data-key="${key}"]`)!);
+  }
+  pastEarlyPress();
+  await userEvent.click(sheet().querySelector<HTMLElement>("[data-refund-continue]")!);
+  await vi.waitFor(() => expect(sheet().querySelector("[data-refund-continue]")).toBeNull());
+  const bodies = fetcher.mock.calls
+    .filter(([url]) => String(url).endsWith("/refunds"))
+    .map(([, init]) => JSON.parse(String(init!.body)));
+  expect(bodies.map(({ tipAmount }) => tipAmount)).toEqual(amounts);
+  for (const body of bodies) expect(body).not.toHaveProperty("split");
 });
 
 it("says what SumUp had already returned when a tip's card refund fails for that", async () => {

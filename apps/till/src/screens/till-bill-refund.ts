@@ -696,7 +696,7 @@ export class BillRefunds {
     open: BillRefunding,
     override?: { personId: string; pin: string },
   ): Promise<void> {
-    const parts = refundParts(open, "send");
+    const parts = refundParts(open, "send", !!this.app.equipment()?.drawerPrinterId);
     let returned = open.live?.cashReturned ?? "0.00";
     await this.app.holdingReload(async () => {
       for (const { part, submission } of refundSubmissions(

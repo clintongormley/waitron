@@ -121,7 +121,7 @@ function payouts(
   const cash = offer.method === "cash";
   const overpaid = row.type === "overpaid";
   const outside = offer.method === "outside_waitron";
-  // The box divides one request in offer order.
+  // The order the box divides one request in.
   const order = fromDrawer || outside ? "as-offered" : "cash-first";
   return payoutParts(balance.payments, offer, amount, order).map(({ payment, amount }) => ({
     cash,
@@ -248,6 +248,7 @@ export class TipRefund {
       ending?: RefundEnding,
       pending?: BillBalance,
     ) => Promise<void>,
+    private ownDrawer: () => boolean,
     public refusal?: string,
     public ending?: RefundEnding,
   ) {
@@ -446,12 +447,17 @@ export class TipRefund {
   async #pay(override?: OverrideConfirmDetail) {
     const need = this.#missing();
     if (!override && need) return this.#approve(need);
-    const source = this.#parts[0]?.cash ? this.drawer.request : {};
-    const split = (source.drawer || this.#parts[0]?.outside) && this.choice?.shares;
+    const first = this.#parts[0];
+    const source = first?.cash ? this.drawer.request : {};
+    // Joined already when this sends the same request again.
+    const joined = !!first && first.from.length > 1;
+    const several = joined || (first?.cash && this.#parts.length > 1 && this.ownDrawer());
+    const split = (source.drawer || first?.outside || several) && this.choice?.shares;
     if (split)
       this.#parts = [
         {
-          ...this.#parts[0]!,
+          ...first!,
+          right: need,
           amount: sumOf(this.#parts.map((p) => p.amount)),
           from: this.#parts.flatMap((p) => p.from),
         },

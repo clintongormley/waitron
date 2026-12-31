@@ -65,6 +65,7 @@ import { refundParentOf, type RefundParent } from "./refund-parent.js";
 import { asBillRefundRefusal } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
+import { refundSplitShares } from "./refund-split-shares.js";
 import { overrideToCheck, withCheck } from "./pin-check-ahead.js";
 import { withRefundPinCheck } from "./tender-refund-authorization.js";
 import { admitsOwnRepeat, refundNeedsOf, type RefundPermission } from "./refund-permission.js";
@@ -212,7 +213,7 @@ export function parseRefundSource(body: Record<string, unknown>, req: BillRefund
   if (body.split !== undefined) {
     if (
       body.split !== true ||
-      (!req.outside && (req.drawer === undefined || req.manualConfirmed)) ||
+      (!req.outside && req.manualConfirmed) ||
       (req.keptTip
         ? req.overpaid || Number(req.appliedAmount)
         : !req.overpaid || Number(req.tipAmount))
@@ -633,7 +634,7 @@ export async function refundPayment(
             },
             backedOutExcess,
             // A booking may have paid by any means, so as with a card this till's drawer never held it.
-            cashInstead || payment.method === "booking_advance",
+            cashInstead || !!req.split || payment.method === "booking_advance",
             correction,
           );
           const correctionId = guestAdvance || closedExcess ? correction?.correction.id : undefined;
@@ -764,7 +765,7 @@ export async function refundPayment(
                     viaOverride: approver!.viaOverride,
                   },
                   printers,
-                  cashInstead && req.drawer === undefined,
+                  (cashInstead || !!req.split) && req.drawer === undefined,
                 ),
         });
         if (refund.state === "completed") {
@@ -804,30 +805,13 @@ export async function refundPayment(
             appliedAmount: centsToDecimal(refund.appliedAmount),
             tipAmount: centsToDecimal(refund.tipAmount),
           });
-        const balance = await readBillBalance(tx, workingOrderId, {
-          now: deps.clock.now().instant,
-        });
-        const offer = balance.refundDestinations?.[req.keptTip ? "keptTip" : "overpaid"].find(
-          (choice) =>
-            choice.method === (req.outside ? "outside_waitron" : "cash") && choice.available,
-        );
-        if (
-          !offer?.shares ||
-          offer.shares[0]?.paymentId !== paymentId ||
-          total > decimalToCents(offer.maximum)
-        )
-          throw new AppError("bill.overpaid_changed", {
-            workingOrderId,
-            overpaid: money(refundableOverpaid(balance)),
-          });
-        let left = total;
-        let first: BillRefundResult | undefined;
-        for (const share of offer.shares) {
-          const amount = Math.min(left, decimalToCents(share.amount));
-          const payment = balance.payments.find((p) => p.id === share.paymentId)!;
-          const part = await processPayment(tx, share.paymentId, {
+        const now = deps.clock.now().instant;
+        const shares = await refundSplitShares(tx, workingOrderId, paymentId, req, total, now);
+        let done: BillRefundResult | undefined;
+        for (const { payment, amount } of shares) {
+          const part = await processPayment(tx, payment.id, {
             ...req,
-            ...(first
+            ...(done
               ? {
                   submissionId: randomUUID(),
                   skipOpening: true,
@@ -838,14 +822,11 @@ export async function refundPayment(
             tipAmount: centsToDecimal(req.keptTip ? amount : 0),
           });
           if (part.kind !== "done") throw invalid("split");
-          first ??= part.result;
-          if (first.receipt?.way !== "listed" && part.result.receipt?.way === "listed")
-            first.receipt = part.result.receipt;
-          left -= amount;
-          if (!left)
-            return { kind: "done" as const, result: { ...first, balance: part.result.balance } };
+          const { receipt, balance } = part.result;
+          done = { ...(done ?? part.result), balance };
+          if (done.receipt?.way !== "listed" && receipt?.way === "listed") done.receipt = receipt;
         }
-        throw invalid("split");
+        return { kind: "done" as const, result: done! };
       });
     };
     if (!req.outside && !(await findSubmission(deps.db, workingOrderId, req.submissionId)).refund) {

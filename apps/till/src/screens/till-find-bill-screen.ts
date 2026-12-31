@@ -375,6 +375,7 @@ export class TillFindBillScreen extends LitElement {
           }
           if ("type" in updated) await this.#openTip(updated, timeZone, refusal, ending);
         },
+        () => !!this.equipment?.drawerPrinterId,
         refusal,
         ending,
       );

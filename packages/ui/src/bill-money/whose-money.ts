@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from "lit";
 import {
   addDecimal,
+  byPayoutOrder,
   centsToDecimal,
   decimal,
   formatMoney,
@@ -22,9 +23,6 @@ interface Paid extends Payer {
   uncountedCash?: true;
 }
 
-/** Cash, then a guest's cards, then a booking's payments: the guests' own money goes back first. */
-const PAYOUT_ORDER = { cash: 0, card: 1, booking_advance: 2 };
-
 export function payoutParts<P extends Paid>(
   payments: readonly P[],
   offer: RefundOffer,
@@ -37,8 +35,7 @@ export function payoutParts<P extends Paid>(
     payment: payments.find((p) => p.id === share.paymentId)!,
     amount: share.amount,
   }));
-  if (order === "cash-first")
-    parts.sort((a, b) => PAYOUT_ORDER[a.payment.method] - PAYOUT_ORDER[b.payment.method]);
+  if (order === "cash-first") parts.sort((a, b) => byPayoutOrder(a.payment, b.payment));
   return parts.flatMap(({ payment, amount }) => {
     const cents = Math.min(left, stringToCents(amount));
     left -= cents;
@@ -104,7 +101,7 @@ export function whoseMoney(
 }
 
 /** Whether all the cash given back is money no drawer or float counted. The box takes the
- * payments of one request in the order offered. */
+ * payments of a request naming a drawer in the order offered. */
 export const uncountedCash = (
   payments: readonly Paid[],
   cash: RefundOffer,
