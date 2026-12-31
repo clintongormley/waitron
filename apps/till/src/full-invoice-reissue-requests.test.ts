@@ -19,6 +19,7 @@ describe("make a receipt a full invoice", () => {
     expect(fetcher).toHaveBeenCalledWith("/api/transactions/sale%2F1/full-invoice/preview", {
       method: "POST",
       credentials: "include",
+      signal: expect.any(AbortSignal),
       headers: { "content-type": "application/json" },
       body: "{}",
     });
@@ -47,6 +48,7 @@ describe("make a receipt a full invoice", () => {
     expect(fetcher).toHaveBeenCalledWith("/api/transactions/sale%2F1/full-invoice", {
       method: "POST",
       credentials: "include",
+      signal: expect.any(AbortSignal),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         recipient: {

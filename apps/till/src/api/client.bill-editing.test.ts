@@ -39,6 +39,7 @@ describe("bill editing over the till client", () => {
       expect(await new TillApi("", fetch).placeOrder("bill-2", expectedEdit)).toEqual(result);
       expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/working-orders/bill-2/place", {
         method: "POST",
+        signal: expect.any(AbortSignal),
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ expectedEdit }),
@@ -125,6 +126,7 @@ describe("split-table editing request", () => {
     await new TillApi("", fetch).splitTable("party", "table", selection, 4, expectedEdits, guests);
     expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/parties/party/split-table", {
       method: "POST",
+      signal: expect.any(AbortSignal),
       credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -150,6 +152,7 @@ describe("direct line editing observation", () => {
       ).toEqual(result);
       expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/working-orders/bill-2/lines/3", {
         method: "PUT",
+        signal: expect.any(AbortSignal),
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...patch, revision: 7, expectedEdit }),
@@ -168,12 +171,14 @@ describe("direct course and send editing observations", () => {
       await api.sendLines("bill-2", [3, 5], expectedEdit);
       expect(fetch).toHaveBeenNthCalledWith(1, "/api/working-orders/bill-2/lines/3/course", {
         method: "PATCH",
+        signal: expect.any(AbortSignal),
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ courseId: null, expectedEdit }),
       });
       expect(fetch).toHaveBeenNthCalledWith(2, "/api/working-orders/bill-2/lines/send", {
         method: "POST",
+        signal: expect.any(AbortSignal),
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ lineNos: [3, 5], expectedEdit }),
@@ -196,6 +201,7 @@ it("answers a copied bill's question with its revision and editing observation",
   });
   expect(fetch).toHaveBeenCalledExactlyOnceWith("/api/working-orders/bill-2/copied-bill-answer", {
     method: "POST",
+    signal: expect.any(AbortSignal),
     credentials: "include",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request),

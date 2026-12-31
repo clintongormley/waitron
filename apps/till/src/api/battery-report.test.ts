@@ -1,3 +1,4 @@
+import { stalledBox } from "../../test/stalled-read.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startBatteryReport, type BatteryLike } from "./battery-report.js";
 
@@ -319,6 +320,19 @@ describe("startBatteryReport when a send is never answered", () => {
   afterEach(() => {
     stopReporters();
     vi.useRealTimers();
+  });
+
+  it("gives a battery send the whole minute even when the box is silent", async () => {
+    const box = stalledBox();
+    start(
+      (report, signal) => box.api.reportBattery(report, { signal }),
+      async () => fakeBattery(1, true),
+    );
+    await settle();
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(box.aborted()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(box.aborted()).toBe(true);
   });
 
   it("still re-sends at the next interval", async () => {

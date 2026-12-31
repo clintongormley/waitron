@@ -343,7 +343,7 @@ describe("the staff notices an open till keeps", () => {
       const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
       const reply = deferred<Response>();
       let orders = [waiting];
-      const timeout = vi.spyOn(AbortSignal, "timeout");
+      const timeout = vi.spyOn(globalThis, "setTimeout");
       onTestFinished(() => {
         timeout.mockRestore();
       });
@@ -370,7 +370,7 @@ describe("the staff notices an open till keeps", () => {
       await userEvent.click(dialog.querySelector('[data-answer="accept"]')!);
       if (code === "order.changed") {
         expect(signal).toBeInstanceOf(AbortSignal);
-        expect(timeout).toHaveBeenCalledWith(TABLE_REQUEST_LIMIT_MS);
+        expect(timeout).toHaveBeenCalledWith(expect.any(Function), TABLE_REQUEST_LIMIT_MS);
         await userEvent.keyboard("{Escape}");
         await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
         dialog = await openReview();

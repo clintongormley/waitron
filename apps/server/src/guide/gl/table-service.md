@@ -39,6 +39,9 @@ riba deses límites. Se tocas **Cancela** cando se pide o PIN, volves ao paso an
 desconto. Por defecto, todo o persoal pode aplicar descontos dentro dos límites e os supervisores,
 responsables e administradores poden aprobalos.
 
+Se o servidor non responde ao comprobar un desconto ou unha anulación, toca **Téntao de novo**.
+Só se repite a comprobación. Se volven aparecer os motivos, toca o que está marcado para continuar.
+
 Se un desconto deixa a conta sen nada por pagar, a conta segue aberta ata que a [peches](table-service.md#close-paid-bill).
 
 Se cambias os extras ou a variante dun prato cun importe descontado, escolle **Mantén**, **Cambia o

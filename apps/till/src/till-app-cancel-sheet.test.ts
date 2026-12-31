@@ -1,3 +1,4 @@
+import { stalledBox } from "../test/stalled-read.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1192,6 +1193,88 @@ describe("a table's sent dish cancels in a step sheet", () => {
       expect(banner(el)?.textContent?.trim()).toBe(codeMessage("tab.cancel_context_changed"));
     },
   );
+
+  it("spins on retry, keeps it while no box takes sales and clears the old reason on another choice", async () => {
+    let reject!: (error: unknown) => void;
+    const wait = new Promise<never>((_, fail) => {
+      reject = fail;
+    });
+    const previewAdjustment = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError())
+      .mockReturnValueOnce(wait)
+      .mockResolvedValueOnce({ needsApproval: null, reduction: "5.00" })
+      .mockRejectedValue({ code: "order.not_open" });
+    const cancelItem = vi.fn();
+    const el = await tableWithSentWine({
+      previewAdjustment,
+      cancelItem,
+      listAdjustmentReasons: vi
+        .fn()
+        .mockResolvedValue([cancelReason, { ...cancelReason, id: "r-second", name: "Other" }]),
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
+    expect(cancelSheet(el)!.busy).toBe(false);
+    const root = cancelSheet(el)!.shadowRoot!;
+    await tapInSheet(el, "[data-first-read-retry]");
+    expect.soft(root.querySelector("[data-first-read-retry][loading]")).not.toBeNull();
+    reject({ code: "server.waiting_sales" });
+    await flush(el);
+    expect(
+      composedContains(root.querySelector("[data-first-read-retry]")!, deepActiveElement()),
+    ).toBe(true);
+    await tapInSheet(el, "[data-first-read-retry]");
+    expect(previewAdjustment).toHaveBeenCalledTimes(3);
+    const first = previewAdjustment.mock.calls[0]!;
+    expect(previewAdjustment.mock.calls.slice(1)).toEqual([first, first]);
+    expect(root.querySelector("[data-reason][current]")?.getAttribute("data-reason")).toBe(
+      first[1].reasonId,
+    );
+    expect(cancelItem).not.toHaveBeenCalled();
+    await tapInSheet(el, '[data-reason="r-second"]');
+    expect(root.querySelector(`[data-reason="${cancelReason.id}"][current]`)).toBeNull();
+    expect(previewAdjustment.mock.calls.at(-1)![1].reasonId).toBe("r-second");
+  });
+
+  it("releases Back after a silent box during the cancellation preview", async () => {
+    const box = stalledBox();
+    const cancelItem = vi.fn();
+    const el = await tableWithSentWine({
+      listAdjustmentReasons: vi
+        .fn()
+        .mockResolvedValue([cancelReason, { ...cancelReason, id: "second", name: "Other" }]),
+      previewAdjustment: vi
+        .fn()
+        .mockImplementationOnce(box.api.previewAdjustment.bind(box.api))
+        .mockReturnValueOnce(new Promise(() => {})),
+      cancelItem,
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    pastEarlyPress();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      cancelSheet(el)!.shadowRoot!.querySelector<HTMLElement>("[data-reason]")!.click();
+      await vi.advanceTimersByTimeAsync(25_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(box.aborted()).toBe(true);
+    await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
+    await expect
+      .poll(() => cancelSheet(el)!.shadowRoot!.querySelector("[data-answer]"))
+      .not.toBeNull();
+    el.requestUpdate();
+    await flush(el);
+    expect(cancelSheet(el)!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="second"]');
+    expect(cancelSheet(el)!.busy).toBe(true);
+    expect(cancelSheet(el)!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    expect(cancelItem).not.toHaveBeenCalled();
+  });
 
   it("closes, saying someone else changed the order, when the order changed and reading the dish again fails", async () => {
     const read = cancellationStubs().getCancellation;

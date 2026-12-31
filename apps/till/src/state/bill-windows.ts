@@ -61,6 +61,7 @@ export interface CancellingItem {
   visit: number;
   api: TillApi;
   consent: CancellationRead;
+  retryPreview?: (() => Promise<void>) | undefined;
   busy: boolean;
   refusal: string;
   reasons?: AdjustmentReason[];
@@ -120,6 +121,7 @@ export interface Adjusting {
   reasons: AdjustmentReason[];
   choice: AdjustmentChoice | null;
   preview: AdjustmentPreview | null;
+  retryPreview?: (() => Promise<void>) | undefined;
   refusal: string | null;
   /** The label of the bill `refusal` names, when that is not the one being adjusted. */
   refusalBill?: string | undefined;

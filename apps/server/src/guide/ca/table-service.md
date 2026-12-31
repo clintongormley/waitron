@@ -35,6 +35,9 @@ que l’introdueixi. Aquesta persona també pot aplicar descomptes propis per so
 et torna al pas anterior sense aplicar cap descompte. Per defecte, tot el personal pot aplicar descomptes dins dels límits, i
 els supervisors, els encarregats i els administradors els poden autoritzar.
 
+Si el servidor no respon en comprovar un descompte o una anul·lació, toca **Torna-ho a provar**.
+Només es repeteix la comprovació. Si tornen a aparèixer els motius, toca el que està marcat per continuar.
+
 Si un descompte deixa el compte sense res per pagar, el compte continua obert fins que el [tanquis](table-service.md#close-paid-bill).
 
 Si canvies els extres o la variant d’un plat amb un descompte d’import fix, tria **Conserva**, **Canvia l’import**

@@ -1,7 +1,7 @@
 import { nothing, type TemplateResult } from "lit";
 import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
 import { deepActiveElement, focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
@@ -161,7 +161,8 @@ export class TillAdjustments {
       showing: () => this.host.adjusting?.id === open.id,
       close: () => this.closeAdjust(),
       dismissed: () => this.#refocus(),
-      preview: (event) => void this.#onAdjustPreview(event),
+      preview: (event) =>
+        void this.#onAdjustPreview((event as CustomEvent<DiscountPreviewDetail>).detail),
       confirm: () => void this.#onAdjustConfirm(),
       approverConfirm: (event) => void this.#onAdjustApproverConfirm(event),
       approverCancel: (event) => {
@@ -451,6 +452,7 @@ export class TillAdjustments {
     this.host.adjusting = {
       ...open,
       busy: false,
+      retryPreview: undefined,
       refusal: "draft.out_of_date",
       refusalBill: undefined,
       preview: null,
@@ -458,8 +460,8 @@ export class TillAdjustments {
     return false;
   }
 
-  async #onAdjustPreview(event: Event): Promise<void> {
-    const { oneTap, ...choice } = (event as CustomEvent<DiscountPreviewDetail>).detail;
+  async #onAdjustPreview(detail: DiscountPreviewDetail, retry = false): Promise<void> {
+    const { oneTap, ...choice } = detail;
     const open = this.host.adjusting;
     if (
       open === null ||
@@ -468,7 +470,13 @@ export class TillAdjustments {
       !this.#adjustmentReady(open)
     )
       return;
-    this.host.adjusting = { ...open, choice, refusal: null, busy: true, stop: false };
+    this.host.adjusting = {
+      ...open,
+      choice,
+      refusal: null,
+      busy: true,
+      stop: false,
+    };
     const cancel = open.kind === "cancel" && oneTap === true;
     try {
       // A cancel always needs the box's figure for what the bill has taken, so it is read alongside
@@ -484,7 +492,8 @@ export class TillAdjustments {
       if (now === null) return;
       let taken = read;
       let atOnce: boolean;
-      if (cancel) {
+      if (retry) atOnce = false;
+      else if (cancel) {
         atOnce =
           taken !== undefined && !leavesNothingToPay(preview, this.#received({ ...now, taken }));
       } else {
@@ -502,6 +511,7 @@ export class TillAdjustments {
       }
       this.host.adjusting = {
         ...now,
+        retryPreview: undefined,
         preview,
         busy: false,
         stop: cancel && !atOnce,
@@ -509,7 +519,18 @@ export class TillAdjustments {
       };
       if (atOnce) await this.#onAdjustConfirm();
     } catch (error) {
-      if (this.#adjustingNow(open.id) !== null) await this.#onAdjustRefused(error, "preview");
+      const now = this.#adjustingNow(open.id);
+      if (now === null) return;
+      if (isBoxUnreachable(error) || isNetworkFailure(error)) {
+        this.host.adjusting = {
+          ...now,
+          busy: false,
+          retryPreview: () => this.#onAdjustPreview(detail, true),
+        };
+      } else {
+        this.host.adjusting = { ...now, retryPreview: undefined };
+        await this.#onAdjustRefused(error, "preview");
+      }
     }
   }
 

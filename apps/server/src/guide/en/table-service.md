@@ -35,6 +35,9 @@ them to enter it. They can also apply their own discounts past those limits. **C
 step returns to the step before, and no discount is applied. By default, all staff can apply discounts within the limits, and
 supervisors, managers and administrators can approve them.
 
+If the box doesn’t answer while checking a discount or cancellation, tap **Try again**.
+This only repeats the check. If the reasons appear again, tap the marked reason to continue.
+
 When a discount leaves nothing to pay, the bill stays open until you [close it](table-service.md#close-paid-bill).
 
 If you change the extras or variant of a dish with an amount off, choose **Keep**, **Change amount**

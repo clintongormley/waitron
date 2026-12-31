@@ -1,3 +1,5 @@
+import { limited } from "./till-request.js";
+
 export interface BatteryLike extends EventTarget {
   level: number;
   charging: boolean;
@@ -27,8 +29,7 @@ export function startBatteryReport(
       .then(getBattery)
       .then((battery) => {
         if (stopped) return;
-        let inFlight:
-          { request: AbortController; limit: ReturnType<typeof setTimeout> } | undefined;
+        let inFlight: { request: AbortController; limit: ReturnType<typeof limited> } | undefined;
         let pending = false;
         const report = (): void => {
           if (inFlight !== undefined) {
@@ -39,20 +40,18 @@ export function startBatteryReport(
           const request = new AbortController();
           const settled = (): void => {
             if (inFlight?.request !== request) return;
-            clearTimeout(inFlight.limit);
+            inFlight.limit.done();
             inFlight = undefined;
             if (pending) report();
           };
-          const limit = setTimeout(() => {
-            request.abort();
-            settled();
-          }, SEND_LIMIT_MS);
+          const limit = limited(SEND_LIMIT_MS, request.signal);
+          limit.signal.addEventListener("abort", settled, { once: true });
           inFlight = { request, limit };
           const value = { level: Math.round(battery.level * 100), charging: battery.charging };
           let answered: Promise<void>;
           // A `send` that throws rather than rejects would be an uncaught error from an event listener.
           try {
-            answered = send(value, request.signal).catch(() => undefined);
+            answered = send(value, limit.signal).catch(() => undefined);
           } catch {
             answered = Promise.resolve();
           }
@@ -66,9 +65,8 @@ export function startBatteryReport(
           battery.removeEventListener("chargingchange", report);
           clearInterval(resend);
           if (inFlight !== undefined) {
-            clearTimeout(inFlight.limit);
+            pending = false;
             inFlight.request.abort();
-            inFlight = undefined;
           }
         };
         report();

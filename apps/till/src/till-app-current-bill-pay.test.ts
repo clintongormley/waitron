@@ -887,11 +887,7 @@ it.each(["same", "less", "none", "other"])("cancels the phone hold (%s)", async 
   );
   inDialog(el, "[data-cancel-online]")!.click();
   await flush(el);
-  expect(cancelBillReaderPayment).toHaveBeenCalledWith(
-    "wo-9",
-    "checkout",
-    expect.objectContaining({ signal: expect.any(AbortSignal) }),
-  );
+  expect(cancelBillReaderPayment).toHaveBeenCalledWith("wo-9", "checkout", { signal: undefined });
   const cash = () =>
     dialog(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
       "[data-quiet-pay-cash]",

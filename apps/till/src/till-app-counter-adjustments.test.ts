@@ -5561,6 +5561,25 @@ describe("till-app: the Counter's discounts open the Discount sheet", () => {
     return { el, opener };
   }
 
+  it("names the Counter dish once after an unanswered How much preview", async () => {
+    const { el } = await opened('[data-comp-line="1"]', {
+      previewAdjustment: vi.fn().mockRejectedValue(new TypeError()),
+    });
+    await tapSheet(el, '[data-reason="r-complaint"]');
+    expect(inSheet(el, "[data-first-read-retry]")).not.toBeNull();
+    expect(inSheet(el, "[data-discount-title]")).toBeNull();
+  });
+
+  it("keeps the Counter dish above the inset retry while no box takes sales", async () => {
+    const { el } = await opened('[data-comp-line="1"]', {
+      previewAdjustment: vi.fn().mockRejectedValue({ code: "server.waiting_sales" }),
+    });
+    const name = inSheet(el, "[data-discount-title]")!.textContent;
+    await tapSheet(el, '[data-reason="r-house"]');
+    expect.soft(inSheet(el, "[data-discount-title]")?.textContent).toBe(name);
+    expect(inSheet(el, "[data-sheet-message] [data-first-read-retry]")).not.toBeNull();
+  });
+
   it("opens a dish's Discount… as a panel beside its basket row at 1280 × 800, with no Back, and Escape gives focus back", async () => {
     await page.viewport(1280, 800);
     try {
@@ -6214,6 +6233,27 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     await extraSheet(el)!.updateComplete;
     return { el, opener };
   }
+
+  it("retries only the lost extra preview even when the bill still has money due", async () => {
+    const wait = deferred<AdjustmentPreview>();
+    const previewAdjustment = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockReturnValueOnce(wait.promise);
+    const { el } = await opened({ previewAdjustment });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    expect(inExtra(el, "[data-first-read-retry]")).not.toBeNull();
+    await tapExtra(el, "[data-first-read-retry]");
+    expect(inExtra(el, "[data-first-read-retry][loading]")).not.toBeNull();
+    wait.resolve(leaves("8.50"));
+    await flush(el);
+    expect(previewAdjustment.mock.calls).toEqual([
+      ["wo-9", cancelAsk],
+      ["wo-9", cancelAsk],
+    ]);
+    expect(inExtra(el, "[data-cancel-confirm]")).not.toBeNull();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+  });
 
   it("opens the extra's Cancel sheet beside its basket row at 1280 × 800, boxing the row, with no Back, and Escape sends nothing and gives focus back", async () => {
     await page.viewport(1280, 800);

@@ -53,6 +53,7 @@ describe("kitchen note client", () => {
           : "/api/working-orders/order-1/kitchen-note";
       expect(fetcher).toHaveBeenCalledWith(path, {
         method: "PUT",
+        signal: expect.any(AbortSignal),
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(request),

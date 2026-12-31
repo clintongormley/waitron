@@ -52,6 +52,9 @@ fija un porcentaje máximo por artículo, un importe máximo por cuenta o ambos.
 En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan en **Siempre**.
 **Comida de personal** empieza con un límite del 50 % por artículo.
 
+Si el servidor no responde al comprobar un descuento o una anulación, toca **Reintentar**.
+Solo se repite la comprobación. Si vuelven a aparecer los motivos, toca el marcado para continuar.
+
 Si un descuento deja la cuenta sin nada por pagar, la cuenta sigue abierta hasta que la [cierres](table-service.md#close-paid-bill).
 
 Si cambias los extras o la variante de un plato con un importe descontado, elige **Mantener**,

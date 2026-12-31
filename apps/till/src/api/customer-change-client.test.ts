@@ -32,6 +32,7 @@ it("sends a change of customer as the box reads it", async () => {
   expect(await new TillApi("", fetcher).changeCustomer("sale/1", request)).toEqual(answer);
   expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/transactions/sale%2F1/customer-change", {
     method: "POST",
+    signal: expect.any(AbortSignal),
     credentials: "include",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({

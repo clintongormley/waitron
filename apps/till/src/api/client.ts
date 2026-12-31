@@ -7,7 +7,15 @@ import type { Dining } from "@waitron/shared";
 import { readEventStream } from "./transfer-events.js";
 import { NO_BOX_ANSWERING } from "./server-router.js";
 import { PERSON_HEADER, VENUE_MODE_HEADER, compareDecimal, decimal } from "@waitron/shared";
-import { readLimit, type TillRequest, type ReadOptions } from "./till-request.js";
+import {
+  TABLE_REQUEST_LIMIT_MS,
+  type RequestOptions,
+  requestExpired,
+  requestInit,
+  requestLimit,
+  type TillRequest,
+  type ReadOptions,
+} from "./till-request.js";
 import type { TillInfo } from "./device-session-api.js";
 import type {
   SaleLine,
@@ -876,6 +884,8 @@ export class TillApi extends FindBillApi {
         `/api/working-orders/${id}/payments`,
         "POST",
         this.paymentBody(request),
+        undefined,
+        request.entry === "reader" ? { limitMs: TABLE_REQUEST_LIMIT_MS } : undefined,
       );
       if (result.outcome === "pending" || result.outcome === "timeout")
         this.#unansweredWholeBills.set(id, sent);
@@ -931,20 +941,9 @@ export class TillApi extends FindBillApi {
     method: string,
     body?: unknown,
     signal?: AbortSignal,
-    {
-      headers,
-      namesPerson = true,
-    }: { headers?: Record<string, string>; namesPerson?: boolean } = {},
+    { headers, namesPerson = true, limitMs }: RequestOptions = {},
   ): Promise<T> {
-    const init: RequestInit =
-      body === undefined
-        ? { method, credentials: "include" }
-        : {
-            method,
-            credentials: "include",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(body),
-          };
+    const init = requestInit(method, body);
     const person = namesPerson ? (this.#personSource?.() ?? null) : null;
     const mode = this.#openedFor?.onboardingIntent;
     if (headers !== undefined || mode !== undefined)
@@ -954,16 +953,13 @@ export class TillApi extends FindBillApi {
         ...(mode && { [VENUE_MODE_HEADER]: mode }),
       };
     const madeHereSource = this.#madeHereSource?.();
-    const limit = method === "GET" ? readLimit(signal) : undefined;
-    if (limit) init.signal = limit.signal;
-    else if (signal !== undefined) init.signal = signal;
+    const limit = requestLimit(signal, limitMs);
+    init.signal = limit?.signal ?? signal;
     try {
       const res = await this.#fetchFor(person)(this.#baseUrl + path, init);
       if (!res.ok) {
-        // The body is untrusted: it may not be JSON, and the literal `null` is valid JSON, so the parsed
-        // value is checked for being an object before `.error` is read off it.
         const parsed: unknown = await res.json().catch(() => {
-          if (method === "GET") init.signal?.throwIfAborted();
+          init.signal?.throwIfAborted();
           return undefined;
         });
         const envelope = isRecord(parsed) && isRecord(parsed.error) ? parsed.error : undefined;
@@ -991,6 +987,12 @@ export class TillApi extends FindBillApi {
         this.#madeHereListener?.(answer.madeHere as MadeHereItem[], madeHereSource);
       rememberInvoiceEvidence(answer);
       return answer as T;
+    } catch (error) {
+      // A timed-out send may have reached the box. AbortError carries a numeric
+      // code that some forms would mistake for an answered refusal.
+      if (method !== "GET" && init.signal && requestExpired(init.signal))
+        throw new TypeError("No answer", { cause: error });
+      throw error;
     } finally {
       limit?.done();
     }

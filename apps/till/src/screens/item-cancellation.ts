@@ -8,7 +8,7 @@ import {
 } from "./cancel-selected.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
@@ -346,8 +346,20 @@ export class ItemCancellation {
       this.host.cancellingItem = { ...this.host.cancellingItem!, reasons, reasonsLoading: false };
   }
 
-  async #previewItemCancellation(open: CancellingItem, choice: CancelItemChoice): Promise<void> {
-    this.host.cancellingItem = { ...open, busy: true, refusal: "", refusalField: null };
+  async #previewItemCancellation(
+    open: CancellingItem,
+    choice: CancelItemChoice,
+    retry = false,
+  ): Promise<void> {
+    if (retry && !this.#cancellationReady(open)) return;
+    this.host.cancellingItem = {
+      ...open,
+      busy: true,
+      refusal: "",
+      refusalField: null,
+      retryPreview: this.host.cancellingItem?.retryPreview,
+    };
+    let readingPreview = true;
     try {
       const preview = await open.api.previewAdjustment(open.billId, {
         expectedEdit: open.counter?.expectedEdit ?? open.bill?.expectedEdits[0] ?? null,
@@ -359,7 +371,12 @@ export class ItemCancellation {
         reasonId: choice.reasonId!,
         note: choice.note ?? null,
       });
+      readingPreview = false;
       if (!this.#cancellationReady(open)) return;
+      if (retry) {
+        this.host.cancellingItem = { ...open, busy: false, refusal: "" };
+        return;
+      }
       if (preview.needsApproval === null) {
         await this.#sendItemCancellation(open, choice);
         return;
@@ -387,8 +404,15 @@ export class ItemCancellation {
         },
       };
     } catch (error) {
-      if (this.itemCancellationShown(open))
-        await this.#refuseItemCancellation(open, choice, error, "preview");
+      if (!this.itemCancellationShown(open)) return;
+      if (readingPreview && (isBoxUnreachable(error) || isNetworkFailure(error))) {
+        this.host.cancellingItem = {
+          ...open,
+          busy: false,
+          refusal: "",
+          retryPreview: () => this.#previewItemCancellation(open, choice, true),
+        };
+      } else await this.#refuseItemCancellation(open, choice, error, "preview");
     }
   }
 

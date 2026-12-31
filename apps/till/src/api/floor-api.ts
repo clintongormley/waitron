@@ -29,7 +29,7 @@ import type { EndMealRequest, EndedMeal } from "./meal-end-types.js";
 import type { ServiceZoneSummary, DiningChoice } from "./menu-api.js";
 import type { BillEditExpected, KitchenNoteSnapshot } from "./order-types.js";
 import type { TillSaleResult } from "./payments-api.js";
-import type { TillRequest, ReadOptions } from "./till-request.js";
+import { TABLE_REQUEST_LIMIT_MS, type TillRequest, type ReadOptions } from "./till-request.js";
 
 export interface SeatBookings {
   booking: (FloorSeatBooking & { tableLabel: string; tableLabels?: string[] }) | null;
@@ -607,6 +607,9 @@ export class FloorApi extends InvoiceDeliveryApi {
       "POST",
       job,
       options.signal,
+      job.kind === "accept" || job.kind === "decline"
+        ? { limitMs: TABLE_REQUEST_LIMIT_MS }
+        : undefined,
     );
   }
   snoozeTableWarning(

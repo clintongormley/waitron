@@ -1,4 +1,4 @@
-import { stalledRead } from "../../test/stalled-read.js";
+import { stalledBox, stalledRead } from "../../test/stalled-read.js";
 import { limited } from "../state/draft-request.js";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { PERSON_HEADER, type Dining } from "@waitron/shared";
@@ -137,6 +137,7 @@ describe("TillApi", () => {
     const expectedEdit = { billId: "wo-4", editorVersion: 8, draftId: null, draftRevision: null };
     await new TillApi("", fetchStub).abandonWorkingOrder("wo-4", expectedEdit);
     expect(fetchStub).toHaveBeenCalledWith("/api/working-orders/wo-4", {
+      signal: expect.any(AbortSignal),
       method: "DELETE",
       credentials: "include",
       headers: { "content-type": "application/json" },
@@ -315,6 +316,7 @@ describe("TillApi", () => {
     const api = new TillApi("", fetchStub);
     expect(await api.confirmReceiptHandover("order-1")).toEqual(status);
     expect(fetchStub).toHaveBeenCalledWith("/api/sales/order-1/receipt/handover", {
+      signal: expect.any(AbortSignal),
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
@@ -1345,6 +1347,7 @@ describe("TillApi", () => {
       revision: 4,
     });
     expect(fetchStub).toHaveBeenCalledExactlyOnceWith("/api/working-orders/wo1/label", {
+      signal: expect.any(AbortSignal),
       method: "PUT",
       credentials: "include",
       headers: { "content-type": "application/json" },
@@ -3007,31 +3010,147 @@ describe("TillApi", () => {
     },
   );
 
-  it("reports a lost connection when the refusal body never finishes", async () => {
+  it.each([
+    ["check", (api: TillApi) => api.checkBillReaderPayment("b", "s")],
+    ["stop", (api: TillApi) => api.cancelBillReaderPayment("b", "s")],
+    [
+      "transaction",
+      (api: TillApi) =>
+        api.refundTransaction("s", {
+          submissionId: "a",
+          tenderId: "t",
+          appliedAmount: "5.00",
+          tipAmount: "0.00",
+          reason: "Returned",
+          manualConfirmed: false,
+        }),
+    ],
+    [
+      "give back",
+      (api: TillApi) =>
+        api.giveBack("s", {
+          request: { purpose: "goodwill", amount: "5.00", extra: "0.00", way: "cash" },
+          reasonId: "r",
+          note: null,
+          expected: [],
+          refundsSeen: [],
+          submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
+        }),
+    ],
+    ["refund", (api: TillApi) => api.retryTenderRefund("r")],
+    ["guest", (api: TillApi) => api.answerGuestJob("t", { kind: "accept", submissionId: "s" })],
+    [
+      "guest decline",
+      (api: TillApi) => api.answerGuestJob("t", { kind: "decline", submissionId: "s" }),
+    ],
+    [
+      "Counter",
+      (api: TillApi) =>
+        api.pay(
+          {
+            id: "wo1",
+            lines: [{ menuItemId: "toast", quantity: "1" }],
+            expectedEdit: null,
+            shownInvoice: null,
+          },
+          { directCounter: true, owed: "10.00" },
+        ),
+    ],
+  ] as const)("gives %s the full 150 seconds", async (_, send) => {
     vi.useFakeTimers();
     try {
-      const api = new TillApi(
-        "",
-        async (_, init) =>
-          new Response(
-            new ReadableStream({
-              start(controller) {
-                controller.enqueue(new TextEncoder().encode("{"));
-                init?.signal?.addEventListener("abort", () =>
-                  controller.error(init.signal?.reason),
-                );
-              },
-            }),
-            { status: 409 },
-          ),
-      );
-      const read = api.getStationQueue("st-1").catch((error: unknown) => error);
-      await vi.advanceTimersByTimeAsync(25_000);
-      expect(await read).toMatchObject({ name: "AbortError" });
+      const failed = vi.fn();
+      const request = send(stalledBox().api).catch(failed);
+      await vi.advanceTimersByTimeAsync(149_999);
+      expect(failed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failed).toHaveBeenCalledWith(expect.any(TypeError));
+      await request;
     } finally {
       vi.useRealTimers();
     }
   });
+
+  it.each([3_000, 150_000])("ends a send once at its caller's %i ms limit", async (ms) => {
+    vi.useFakeTimers();
+    const limit = limited(ms);
+    try {
+      const send = vi.fn<typeof fetch>((_, init) => stalledRead(init?.signal));
+      const failed = vi.fn();
+      const request = new TillApi("", send)
+        .reportBattery({ level: 50, charging: true }, limit)
+        .catch(failed);
+      await vi.advanceTimersByTimeAsync(ms - 1);
+      expect(failed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failed).toHaveBeenCalledWith(expect.any(TypeError));
+      await request;
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      limit.done();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["native", "outer"])("reports a %s deadline as a lost reply", async (kind) => {
+    const outer = kind === "outer" ? limited(10) : undefined;
+    const source = outer?.signal ?? AbortSignal.timeout(10);
+    const inner = limited(1000, source);
+    try {
+      await expect(
+        stalledBox().api.reportBattery({ level: 50, charging: true }, inner),
+      ).rejects.toBeInstanceOf(TypeError);
+      expect(inner.signal.reason).toBe(source.reason);
+    } finally {
+      inner.done();
+      outer?.done();
+    }
+  });
+
+  it("preserves the caller's reason for cancelling a send", async () => {
+    const stop = new AbortController();
+    const request = stalledBox().api.reportBattery({ level: 50, charging: true }, stop);
+    stop.abort(new Error("left"));
+    await expect(request).rejects.toBe(stop.signal.reason);
+  });
+
+  it.each([
+    ["GET", 409],
+    ["PUT", 409],
+    ["PUT", 200],
+  ] as const)(
+    "reports a lost connection when the %s %i body never finishes",
+    async (method, httpStatus) => {
+      vi.useFakeTimers();
+      try {
+        const api = new TillApi(
+          "",
+          async (_, init) =>
+            new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(new TextEncoder().encode("{"));
+                  init?.signal?.addEventListener("abort", () =>
+                    controller.error(init.signal?.reason),
+                  );
+                },
+              }),
+              { status: httpStatus },
+            ),
+        );
+        const read = (
+          method === "GET"
+            ? api.getStationQueue("st-1")
+            : api.reportBattery({ level: 50, charging: true })
+        ).catch((error: unknown) => error);
+        await vi.advanceTimersByTimeAsync(25_000);
+        if (method === "GET") expect(await read).toMatchObject({ name: "AbortError" });
+        else expect(await read).toBeInstanceOf(TypeError);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("clears the read timer after success or failure", async () => {
     vi.useFakeTimers();
@@ -3187,7 +3306,7 @@ describe("TillApi", () => {
     const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
 
     await expect(new TillApi("", fetchStub).markCollected("wo1")).resolves.toBeUndefined();
-    expect(fetchStub.mock.calls[0]![1].signal).toBeUndefined();
+    expect(fetchStub.mock.calls[0]![1].signal).toBeInstanceOf(AbortSignal);
 
     expect(fetchStub).toHaveBeenCalledWith(
       "/api/orders/wo1/collect",
@@ -3228,10 +3347,12 @@ describe("TillApi", () => {
 
   it("markCollected with a submission id POSTs it, and hands a caller's abort signal to fetch", async () => {
     const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-    const signal = new AbortController().signal;
+    const caller = new AbortController();
+    const { signal } = caller;
 
     await new TillApi("", fetchStub).markCollected("wo1", "sub-1", { signal });
-    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
+    caller.abort();
+    expect(fetchStub.mock.calls[0]![1].signal?.reason).toBe(signal.reason);
 
     expect(fetchStub).toHaveBeenCalledWith(
       "/api/orders/wo1/collect",
@@ -3259,9 +3380,11 @@ describe("TillApi", () => {
 
   it("starts the chosen collection now with the caller's cancellation signal", async () => {
     const fetchStub = vi.fn().mockResolvedValue(new Response(null));
-    const signal = new AbortController().signal;
+    const caller = new AbortController();
+    const { signal } = caller;
     await new TillApi("", fetchStub).startCollectionNow("wo2", { signal });
-    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
+    caller.abort();
+    expect(fetchStub.mock.calls[0]![1].signal?.reason).toBe(signal.reason);
     expect(fetchStub).toHaveBeenCalledWith(
       "/api/orders/wo2/start-now",
       expect.objectContaining({ method: "POST", body: "{}", signal }),
@@ -3389,6 +3512,7 @@ describe("TillApi", () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ jobId: "retry-1" }));
     expect(await new TillApi("", fetchStub).retryReceipt("wo1")).toEqual({ jobId: "retry-1" });
     expect(fetchStub).toHaveBeenCalledWith("/api/sales/wo1/receipt/retry", {
+      signal: expect.any(AbortSignal),
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
@@ -3446,6 +3570,7 @@ describe("TillApi", () => {
       await new TillApi("", fetchStub).requestPrintDelivery("wo1", "pp-office", "key-1"),
     ).toEqual(attempt);
     expect(fetchStub).toHaveBeenCalledExactlyOnceWith("/api/sales/wo1/deliveries", {
+      signal: expect.any(AbortSignal),
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
@@ -3460,6 +3585,7 @@ describe("TillApi", () => {
       attempt,
     );
     expect(fetchStub).toHaveBeenCalledExactlyOnceWith("/api/sales/wo1/deliveries/d1/to-receipt", {
+      signal: expect.any(AbortSignal),
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
@@ -3474,6 +3600,7 @@ describe("TillApi", () => {
       await new TillApi("", fetchStub).requestEmailDelivery("wo1", "ana@example.com", "key-3"),
     ).toEqual(attempt);
     expect(fetchStub).toHaveBeenCalledExactlyOnceWith("/api/sales/wo1/deliveries", {
+      signal: expect.any(AbortSignal),
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
@@ -3488,6 +3615,7 @@ describe("TillApi", () => {
       attempt,
     );
     expect(fetchStub).toHaveBeenCalledExactlyOnceWith("/api/sales/wo1/deliveries/d3/retry", {
+      signal: expect.any(AbortSignal),
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
@@ -3536,7 +3664,8 @@ describe("TillApi", () => {
   });
 
   it("printReceipt and getInvoiceDeliveries end with the caller's signal, which is not sent", async () => {
-    const { signal } = new AbortController();
+    const caller = new AbortController();
+    const { signal } = caller;
     const fetchStub = vi.fn(async () => jsonResponse(null));
     const api = new TillApi("", fetchStub);
     const { signal: timed, done } = limited(1_000);
@@ -3547,7 +3676,8 @@ describe("TillApi", () => {
 
     const [[, print], [, read]] = fetchStub.mock.calls as unknown as [string, RequestInit][];
     expect(print).toMatchObject({ body: JSON.stringify({ ifOwed: true }) });
-    expect(print!.signal).toBe(signal);
+    caller.abort();
+    expect(print!.signal?.reason).toBe(signal.reason);
     expect(read!.signal).toBe(timed);
   });
 
@@ -3732,7 +3862,8 @@ describe("TillApi", () => {
 
   it("reopenBill sends the revision seen, and an approver only when one is given", async () => {
     const fetchStub = vi.fn().mockImplementation(async () => jsonResponse({ status: "open" }));
-    const { signal } = new AbortController();
+    const caller = new AbortController();
+    const { signal } = caller;
     const api = new TillApi("", fetchStub);
     const approver = { personId: "m1", pin: "2468" };
 
@@ -3745,12 +3876,14 @@ describe("TillApi", () => {
       ["/api/working-orders/wo1/reopen", "POST", { expectedRevision: 5 }],
       ["/api/working-orders/wo1/reopen", "POST", { expectedRevision: 5, approver }],
     ]);
-    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
+    caller.abort();
+    expect(fetchStub.mock.calls[0]![1].signal?.reason).toBe(signal.reason);
   });
 
   it("closeReopenedBill sends how, the revision and, for an email, the address and its key", async () => {
     const fetchStub = vi.fn().mockImplementation(async () => jsonResponse({ status: "placed" }));
-    const { signal } = new AbortController();
+    const caller = new AbortController();
+    const { signal } = caller;
     const api = new TillApi("", fetchStub);
     const email = { how: "email", recipient: "ana@example.com", requestKey: "k1" } as const;
 
@@ -3767,7 +3900,8 @@ describe("TillApi", () => {
         { how: "unchanged", expectedRevision: 7 },
       ].map((body) => ["/api/working-orders/wo1/close-reopened", "POST", body]),
     );
-    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
+    caller.abort();
+    expect(fetchStub.mock.calls[0]![1].signal?.reason).toBe(signal.reason);
   });
 
   it("putBack puts back one entry of what was taken off a reopened bill", async () => {
@@ -3809,7 +3943,8 @@ describe("TillApi", () => {
     const fetchStub = vi
       .fn()
       .mockImplementation(async () => jsonResponse({ billId: "wo2", correctiveNumber: "R/3" }));
-    const { signal } = new AbortController();
+    const caller = new AbortController();
+    const { signal } = caller;
     const api = new TillApi("", fetchStub);
 
     await expect(api.splitAfterPrint("wo1", { signal })).resolves.toEqual({
@@ -3820,21 +3955,24 @@ describe("TillApi", () => {
     expect(fetchStub.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
       ["/api/working-orders/wo1/split-after-print", "POST", "{}"],
     ]);
-    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
+    caller.abort();
+    expect(fetchStub.mock.calls[0]![1].signal?.reason).toBe(signal.reason);
   });
 
   it("splitAfterPrint asked to stop the unserved dishes sends that flag alone", async () => {
     const fetchStub = vi
       .fn()
       .mockImplementation(async () => jsonResponse({ billId: "wo2", correctiveNumber: "R/3" }));
-    const { signal } = new AbortController();
+    const caller = new AbortController();
+    const { signal } = caller;
 
     await new TillApi("", fetchStub).splitAfterPrint("wo1", { signal, stopUnserved: true });
 
     expect(fetchStub.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
       ["/api/working-orders/wo1/split-after-print", "POST", JSON.stringify({ stopUnserved: true })],
     ]);
-    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
+    caller.abort();
+    expect(fetchStub.mock.calls[0]![1].signal?.reason).toBe(signal.reason);
   });
 
   it("splitAfterPrint naming a table sends it as Move bill sends its own", async () => {
@@ -4377,6 +4515,23 @@ describe("TillApi", () => {
         "/api/adjustment-approvers?permission=adjustment.approve",
         expect.objectContaining({ method: "GET", credentials: "include" }),
       );
+    });
+
+    it("ends a silent adjustment preview after 25 seconds", async () => {
+      vi.useFakeTimers();
+      try {
+        const box = stalledBox();
+        const failed = vi.fn();
+        const preview = box.api.previewAdjustment("wo-1", ask).catch(failed);
+        await vi.advanceTimersByTimeAsync(24_999);
+        expect(failed).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(box.aborted()).toBe(true);
+        expect(failed).toHaveBeenCalledWith(expect.any(TypeError));
+        await preview;
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("previewAdjustment POSTs the ask to the bill's preview route", async () => {
@@ -6050,6 +6205,7 @@ describe("TillApi: a seated party", () => {
     await expect(new TillApi("", fetchStub).markTableCleared("t4")).resolves.toBeUndefined();
 
     expect(fetchStub).toHaveBeenCalledWith("/api/tables/t4/cleared", {
+      signal: expect.any(AbortSignal),
       method: "POST",
       credentials: "include",
     });
@@ -6930,11 +7086,13 @@ describe("TillApi: a party's drafts", () => {
 
   it("takeOverDraft hands a caller's abort signal to fetch", async () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse({ draft, edit }));
-    const signal = new AbortController().signal;
+    const caller = new AbortController();
+    const { signal } = caller;
 
     await new TillApi("", fetchStub).takeOverDraft("v1", "d1", takeover, { signal });
 
-    expect(fetchStub.mock.calls[0]![1]?.signal).toBe(signal);
+    caller.abort();
+    expect(fetchStub.mock.calls[0]![1]?.signal?.reason).toBe(signal.reason);
   });
 
   it("submitDraft POSTs the submission, both revisions and each group's line ids, and answers the groups and what is left", async () => {

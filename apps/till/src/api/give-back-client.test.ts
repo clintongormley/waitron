@@ -33,6 +33,7 @@ it("previews a give-back on the encoded receipt with the whole request", async (
   expect(await new TillApi("", fetcher).previewGiveBack("sale/1", request)).toEqual(answer);
   expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/transactions/sale%2F1/give-back/preview", {
     method: "POST",
+    signal: expect.any(AbortSignal),
     credentials: "include",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request),
@@ -54,6 +55,7 @@ it("sends a give-back on the encoded receipt with the request's fields at the to
   expect(await new TillApi("", fetcher).giveBack("sale/1", body)).toEqual(answer);
   expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/transactions/sale%2F1/give-back", {
     method: "POST",
+    signal: expect.any(AbortSignal),
     credentials: "include",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -132,6 +134,7 @@ it("sends only the request's own fields, never another property found on it", as
   await new TillApi("", fetcher).giveBack("sale/1", body);
   expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/transactions/sale%2F1/give-back", {
     method: "POST",
+    signal: expect.any(AbortSignal),
     credentials: "include",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
