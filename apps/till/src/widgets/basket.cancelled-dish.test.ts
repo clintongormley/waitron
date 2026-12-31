@@ -43,7 +43,12 @@ const sentLine = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabL
 
 const bacon = { listId: "extras", productId: "bacon", name: "Bacon", price: "1.50", quantity: 1 };
 const lines: OrderLine[] = [
-  { workingOrderLineId: "moved", product: product("moved", "Steak", "7.00"), quantity: "1" },
+  {
+    workingOrderLineId: "moved",
+    product: product("moved", "Steak", "7.00"),
+    quantity: "1",
+    extras: [bacon],
+  },
   {
     workingOrderLineId: "whole",
     product: product("whole", "Burger", "3.00"),
@@ -65,6 +70,7 @@ const lines: OrderLine[] = [
 const cancelledQuantity = "1.000";
 const listed: TabLine[] = [
   sentLine({ id: "moved", lineNo: 10, servedAt: "2026-12-30T12:05:00Z" }),
+  sentLine({ id: "side", productId: "bacon", lineNo: 11, parentLineNo: 10, listId: "extras" }),
   sentLine({ id: "whole", lineNo: 1, cancelledQuantity }),
   sentLine({ id: "bacon", lineNo: 2, parentLineNo: 1, listId: "extras", unitPriceGross: "1.50" }),
   sentLine({ id: "live", lineNo: 3, productId: "croq" }),
