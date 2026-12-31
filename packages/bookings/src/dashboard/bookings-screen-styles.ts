@@ -90,6 +90,7 @@ export const bookingsScreenStyles = css`
   wt-data-table:lang(ca)::part(column-actions) {
     width: calc(var(--booking-column-unit) * 13.5);
   }
+  wt-data-table:lang(eu)::part(column-status),
   wt-data-table:lang(es)::part(column-status) {
     width: calc(var(--booking-column-unit) * 8);
   }
