@@ -414,7 +414,6 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) billBalance: BillBalance | null = null;
   @property({ type: Boolean }) billBalanceFailed = false;
   @property({ type: Boolean }) tipsEnabled = false;
-  /** A Keep as tip of the bill on screen is unanswered. */
   @property({ type: Boolean }) overpaidBusy = false;
   @property({ attribute: false }) refundChecks?: import("./bill-money-notice.js").RefundChecks;
   @property({ attribute: false }) refundOutcome?: string;

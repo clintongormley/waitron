@@ -449,6 +449,24 @@ it.each(["locked", "sending"] as const)(
   },
 );
 
+it("replaces the Cancel failure with the latest Change refusal", async () => {
+  const { el, panel, recalls } = await openFlan();
+  el.addEventListener("cancel-item", (event) => {
+    const detail = (event as CustomEvent).detail;
+    detail.reading = Promise.resolve();
+    detail.dishError = "Cancel failed.";
+  });
+  await tap(el, panel, "[data-sent-line-void]");
+  const message = () => inSheet(panel, '[role="alert"]')?.textContent?.trim();
+  await expect.poll(message).toBe("Cancel failed.");
+  await tap(el, panel, "[data-sent-line-change]");
+  await answer(el, panel, recalls[0]!, {
+    refused: "bill.payments_received",
+    text: "Payment taken.",
+  });
+  expect(message()).toBe("Payment taken.");
+});
+
 it("says in the sheet why the dish did not go back, and offers it again", async () => {
   const { el, panel, recalls } = await openFlan(firedFlan());
   await tap(el, panel, "[data-sent-line-change]");

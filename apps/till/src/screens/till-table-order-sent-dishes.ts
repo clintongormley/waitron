@@ -199,6 +199,7 @@ export class TableOrderSentDishes {
     if (this.options.sentChangeOvertaken !== pending) this.options.sentChangeOvertaken = null;
   }
 
+  /** Run last in willUpdate so a change is checked against the current dish and bill. */
   follow(): void {
     this.#followSentPart();
     this.#followSentChange();
@@ -254,7 +255,6 @@ export class TableOrderSentDishes {
       );
   }
 
-  /** Run last in willUpdate so a change is checked against the current dish and bill. */
   #followSentChange(): void {
     const seed = this.#sentChangeSeed;
     if (this.options.sentChange === null && seed === undefined) return;
@@ -559,6 +559,7 @@ export class TableOrderSentDishes {
   }
 
   canMoveSent(slice: SentSlice): boolean {
+    if (this.#host.dishChangesDisabled) return false;
     const store = this.options.draftStore();
     const locked = store instanceof DraftStore ? store.compositionLocked : store?.editsLocked;
     const line = this.#host.lines.find((line) => line.id === slice.row.lineId);
@@ -595,10 +596,7 @@ export class TableOrderSentDishes {
     );
   }
 
-  /** What Discount… takes off the open sent dish and its extras, offering each one still charged;
-   * undefined when it may not be discounted or nothing on it still costs anything. A grouped
-   * cancelled row comps whole only, as the server takes part of a row from its portions not
-   * cancelled (`takenPortions`). */
+  /** A grouped cancelled row discounts whole because takenPortions uses uncancelled portions. */
   #sentCompTarget(members: readonly SentSlice[]): AdjustTarget | undefined {
     if (this.#host.dishChangesDisabled) return;
     const lines = members.map((member) => this.#sentOrderLine(member));
@@ -660,19 +658,13 @@ export class TableOrderSentDishes {
     const lineIds =
       members.length > 1 ? { lineIds: members.map((member) => member.row.lineId) } : {};
     if (action !== "station") {
-      const lineId = slice.row.lineId;
-      const preparation = started ? { preparationStarted: true as const } : {};
       const target = action === "comp" ? this.#sentCompTarget(members)! : undefined;
       const detail: DishRead & (AdjustDetail | CancelItemDetail) = target
         ? { kind: "comp", target, sentLineId: pending.info.lineId }
-        : { lineId, ...lineIds, ...preparation };
+        : { lineId: slice.row.lineId, ...lineIds, ...(started && { preparationStarted: true }) };
       this.options.dispatch(target ? "adjust" : "cancel-item", detail);
-      if (
-        !detail.reading ||
-        !sheet?.hasAttribute("data-open") ||
-        started ||
-        this.options.sentPart?.pending === pending
-      ) {
+      const direct = !started && this.options.sentPart?.pending !== pending;
+      if (!detail.reading || !direct || !sheet?.hasAttribute("data-open")) {
         this.options.sentLinePending = null;
         void this.#host.updateComplete.then(() => sheet?.hide());
         return;
@@ -681,7 +673,6 @@ export class TableOrderSentDishes {
         this.options.sentLinePending === pending && sheet.hasAttribute("data-open");
       const dismiss = detail.dismissRead;
       if (dismiss) sheet.addEventListener("wt-row-actions-toggle", dismiss);
-      pending.dishError = undefined;
       pending.reading = target ? "comp" : "void";
       this.#host.requestUpdate();
       void detail.reading.finally(() => {
@@ -793,12 +784,14 @@ export class TableOrderSentDishes {
       choices: [
         ...sentChoices(
           recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
-          (action) =>
-            action === "unserve"
+          (action) => {
+            pending.dishError = undefined;
+            return action === "unserve"
               ? this.#unserveFromSentLine(pending)
               : action === "change"
                 ? this.#change.change(pending, offers.change, offers)
-                : this.#actOnSentLine(pending, action),
+                : this.#actOnSentLine(pending, action);
+          },
           (action) => this.#askSentPart(pending, action),
         ),
         ...moveChoice,

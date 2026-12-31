@@ -254,7 +254,9 @@ export class ItemCancellation {
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
       if (!this.host.billCompositionUnchanged(opening.bill)) return;
       if (consent.billId !== opening.billId) {
-        this.host.errorKey = { code: "tab.cancel_context_changed" };
+        const code = "tab.cancel_context_changed";
+        if (event.detail.currentDish) event.detail.dishError = codeMessage(code);
+        else this.host.errorKey = { code };
         return;
       }
       this.host.cancellingItem = {

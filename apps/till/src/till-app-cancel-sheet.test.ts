@@ -853,7 +853,10 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(() => getCancellation.mock.calls.length).toBe(1);
     await flush(el);
     expect(cancelSheet(el)).toBeNull();
-    expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
+    expect(
+      panelOf(el).shadowRoot!.querySelector("li[data-open] [role=alert]")?.textContent,
+    ).toContain(codeMessage("tab.cancel_context_changed"));
+    expect(banner(el)).toBeNull();
   });
 
   it("shows no amount for a dish in a set menu", async () => {

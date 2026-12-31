@@ -609,7 +609,10 @@ it.each(["open", "placed", "settled"] as const)(
 it.each([false, true])(
   "offers changes on a reopened dish only with take-orders (%s)",
   async (takesOrders) => {
+    const orders = structuredClone(current());
+    orders.groups[2]!.rows[0]!.kitchen!.movable = true;
     const el = await openLine("held", {
+      currentOrders: orders,
       takesOrders,
       party: switcherParty,
       bills: [{ ...bill("open"), reopened: true }],
@@ -618,6 +621,7 @@ it.each([false, true])(
     await openMore(el);
     expect(!!s(el, "[data-sent-line-comp]")).toBe(takesOrders);
     expect(!!s(el, "[data-sent-line-void]")).toBe(takesOrders);
+    expect(!!s(el, "[data-sent-line-station]")).toBe(takesOrders);
     expect(!!panelOf(el).toggleSent).toBe(takesOrders);
   },
 );
