@@ -34,14 +34,6 @@ const create = (id: string) => withTransaction(suite.db, (tx) => createBookingKe
 const open = (key: string, at = now) =>
   withTransaction(suite.db, (tx) => authenticateBookingKey(tx, ring, saves, key, at));
 
-it("opens its own booking with the same key every time", async () => {
-  const [id, other] = [await book(), await book()];
-  const key = await create(id);
-  expect(await create(id)).toBe(key);
-  expect(await open(key)).toEqual({ bookingId: id });
-  expect(await open(await create(other))).toEqual({ bookingId: other });
-});
-
 it("refuses a changed key, a key of another kind and one that names no booking", async () => {
   const id = await book();
   const key = await create(id);

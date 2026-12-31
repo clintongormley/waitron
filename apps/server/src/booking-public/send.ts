@@ -140,10 +140,10 @@ export function placeBooking(deps: GuestBookingDeps, value: unknown) {
           return { bookingId: saved.id };
         },
       );
-      return {
-        key: await createBookingKey(tx, deps.ring, bookingId),
-        booking: await readOne(tx, deps, bookingId, now),
-      };
+      const key = await createBookingKey(tx, deps.ring, bookingId);
+      // A repeat can come after the link has ended.
+      await bookingOf(tx, deps, key, now);
+      return { key, booking: await readOne(tx, deps, bookingId, now) };
     });
   });
 }
@@ -168,12 +168,14 @@ export function changeBooking(deps: GuestBookingDeps, key: string, value: unknow
     const body = object(value, "body");
     only(body, ["party", "zone", "date", "time"]);
     const ask = readAsk(body);
-    const { db, saves, offer, room, log } = deps;
+    const { db, saves, offer, room, log, lastChangeMinutes } = deps;
     const { id, changed, booking } = await withTransaction(db, async (tx) => {
       refuseUnlessServing(deps);
       const now = deps.now();
       const id = await bookingOf(tx, deps, key, now);
-      const saved = await saves.change(tx, id, ask, deps, offer, room, now).catch(refuseZone);
+      const saved = await saves
+        .change(tx, id, ask, { lastChangeMinutes }, offer, room, now)
+        .catch(refuseZone);
       if (typeof saved === "string") refuse(409, `booking.${saved}`, {});
       return { id, changed: saved.changed, booking: await readOne(tx, deps, id, now) };
     });

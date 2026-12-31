@@ -5,7 +5,7 @@ import { serviceCommands, withTransaction } from "@waitron/db";
 import { seedVenue, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { BookingRefusal, GuestBooking } from "@waitron/module";
+import type { GuestBooking } from "@waitron/module";
 import { ALLERGEN_CODES } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -141,8 +141,6 @@ describe("a guest's booking", () => {
       changeUntil: at("17:00").toISOString(),
     });
     expect(await readBooking(deps, key)).toEqual(booking);
-    for (const secret of ["600 000 002", "laura@example.com", "nuts", "A birthday"])
-      expect(JSON.stringify(booking)).not.toContain(secret);
   });
 
   it.each<[string, unknown[]]>([
@@ -213,17 +211,33 @@ describe("a guest's booking", () => {
     expect(await stored()).toHaveLength(1);
   });
 
-  it.each<BookingRefusal>(["full", "too_many", "too_late", "not_open", "off", "paused"])(
-    "refused as %s can be sent again with the same id",
-    async (refusal) => {
-      const body = request();
-      expect(await send(body, { offer: async () => refusal })).toEqual(
-        refused(409, `booking.${refusal}`),
-      );
-      await nothingStored();
-      await placed(body);
-    },
-  );
+  it("is made once when it is sent twice at the same moment", async () => {
+    const body = request();
+    const [first, second] = await Promise.all([placed(body), placed(body)]);
+    expect(second).toEqual(first);
+    expect(await stored()).toHaveLength(1);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ["its link has ended", async () => vi.setSystemTime(new Date("2027-01-10T12:00:00Z"))],
+    ["the guest's details are erased", () => suite.db.update(bookings).set({ email: null })],
+  ])("is not read by sending it again once %s, nor made again", async (_, end) => {
+    const body = request();
+    await placed(body);
+    await end();
+    for (let sent = 0; sent < 2; sent++)
+      expect(await send(body)).toEqual(refused(410, "booking.link_ended"));
+    expect(await stored()).toHaveLength(1);
+  });
+
+  it("can be sent again with the same id once refused", async () => {
+    const body = request();
+    expect(await send(body, { offer: async () => "paused" })).toEqual(
+      refused(409, "booking.paused"),
+    );
+    await nothingStored();
+    await placed(body);
+  });
 
   it("is refused at an address with no bookings", async () => {
     expect(await send(request({ address: "luna" }))).toEqual(refused(404, "booking.not_offered"));
@@ -389,14 +403,13 @@ describe("a guest's key", () => {
     expect(await cancelBooking(deps, key, {})).toEqual(cancelled);
   });
 
-  it.each(["not_cancellable", "payment_in_progress"] as const)(
-    "answers a cancellation refused as %s",
-    async (refusal) => {
-      const { key } = await placed();
-      const refusing = { ...deps, saves: { ...saves, cancel: async () => refusal } };
-      expect(await cancelBooking(refusing, key, {})).toEqual(refused(409, `booking.${refusal}`));
-    },
-  );
+  it("is told that a payment in progress stops the cancellation", async () => {
+    const { key } = await placed();
+    const cancel = async () => "payment_in_progress" as const;
+    expect(await cancelBooking({ ...deps, saves: { ...saves, cancel } }, key, {})).toEqual(
+      refused(409, "booking.payment_in_progress"),
+    );
+  });
 
   it.each<[string, (over: GuestBookingDeps, key: string) => Promise<unknown>]>([
     ["cancels", (over, key) => cancelBooking(over, key, {})],

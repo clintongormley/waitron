@@ -32,7 +32,7 @@ function changeableUntil(
 
 const noTable = new Error("no table for the guest's booking");
 
-/** Undoes what `save` stored when it throws `noTable`, or meets a table no longer in service. */
+/** Undoes what `save` stored when it throws `noTable`, or meets a table that left service or the department. */
 const savedOrFull = <T>(tx: Transaction, save: () => Promise<T>) =>
   withRecoverableWrite(tx, save, (error) => {
     if (error === noTable || (error instanceof AppError && hasCode(error, "table.not_found")))
