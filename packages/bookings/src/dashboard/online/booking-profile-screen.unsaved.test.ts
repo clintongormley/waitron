@@ -147,13 +147,14 @@ it("marks an empty name on Save without sending it, then allows a correction", a
   await Promise.resolve();
   expect(action(root, "Save").disabled).toBe(false);
 });
-it("requires a time for a sitting and a condition for Sometimes", async () => {
+it("requires a time for a sitting and a profile name even with both conditions off", async () => {
   const root = await open();
   const choose = (value: string) =>
     [...root.querySelectorAll("wt-segmented-control")]
       .map((s) => s.shadowRoot!.querySelector<HTMLButtonElement>(`button[value="${value}"]`))
       .find(Boolean)!
       .click();
+  rename(root, "");
   choose("sittings");
   await Promise.resolve();
   choose("sometimes");
@@ -163,4 +164,23 @@ it("requires a time for a sitting and a condition for Sometimes", async () => {
   expect(root.querySelector("wt-form-actions")!.error).toBe("2 fields are not valid.");
   expect(root.querySelectorAll("wt-input")[1]!.error).toBeTruthy();
   expect(host.writes).toEqual([]);
+});
+it("keeps both Sometimes conditions off when the manager leaves both boxes empty", async () => {
+  const root = await open();
+  root
+    .querySelectorAll("wt-segmented-control")[2]!
+    .shadowRoot!.querySelector<HTMLButtonElement>('button[value="sometimes"]')!
+    .click();
+  await Promise.resolve();
+  action(root, "Save").click();
+  expect(host.writes).toMatchObject([
+    { body: { accept: { kind: "sometimes", partiesOver: null, lessThanHours: null } } },
+  ]);
+});
+it("can rename a profile whose last zone has gone without opening the replacement", async () => {
+  const root = await open({ ...saved, zones: [] });
+  rename(root, "Dinner");
+  await Promise.resolve();
+  action(root, "Save").click();
+  expect(host.writes).toMatchObject([{ body: { name: "Dinner", zones: [] } }]);
 });

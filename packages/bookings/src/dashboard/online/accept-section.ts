@@ -31,16 +31,10 @@ export function limitField(
   ></wt-number-stepper>`;
 }
 
-export function acceptSection(
-  a: Accept,
-  disabled: boolean,
-  set: (answer: Accept) => void,
-  error = "",
-) {
+export function acceptSection(a: Accept, disabled: boolean, set: (answer: Accept) => void) {
   return html`<h3>${t("booking.accept")}</h3>
     <wt-segmented-control
       hide-label
-      .error=${error}
       .label=${t("booking.accept")}
       ?disabled=${disabled}
       .options=${(["never", "sometimes", "always"] as const).map((value) => ({ value, label: t(`booking.${value}`) }))}

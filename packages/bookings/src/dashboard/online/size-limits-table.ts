@@ -38,6 +38,9 @@ export class SizeLimitsTable extends LitElement {
         overflow-wrap: anywhere;
         border-bottom: 1px solid var(--wt-color-border);
       }
+      tbody td:has(wt-combobox) {
+        padding-inline: 0.125rem;
+      }
       th:first-child {
         position: sticky;
         left: 0;

@@ -69,6 +69,12 @@ export class BookingProfileScreen extends LitElement {
         gap: 12px;
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
       }
+      wt-number-stepper {
+        --wt-stepper-field-width: 100%;
+      }
+      .pair:has(> wt-number-stepper:first-child) {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+      }
       .sitting {
         display: flex;
         align-items: center;
@@ -146,12 +152,10 @@ export class BookingProfileScreen extends LitElement {
     else this.close(false);
   }
   private errors() {
-    const { name, accept, arrivals, zones } = this.value;
+    const { name, arrivals, zones } = this.value;
     const errors: Record<string, string> = {};
     if (!name.trim()) errors.name = EMPTY_REQUIRED;
-    if (zones?.length === 0) errors.zones = EMPTY_REQUIRED;
-    if (accept.kind === "sometimes" && accept.partiesOver === null && accept.lessThanHours === null)
-      errors.accept = t("booking.condition");
+    if (zones?.length === 0 && this.profile?.zones?.length !== 0) errors.zones = EMPTY_REQUIRED;
     if (arrivals.kind === "sittings")
       arrivals.times.forEach((time, i) => {
         if (!time) errors[i] = EMPTY_REQUIRED;
@@ -237,7 +241,7 @@ export class BookingProfileScreen extends LitElement {
       </div>
       ${arrivalTimesSection(v.arrivals, locked, (arrivals) => this.edit({ arrivals }), errors)}
       ${zoneSection(v, this.zones, this.capacity, locked, (limits) => this.edit(limits), errors.zones)}
-      ${acceptSection(v.accept, locked, (accept) => this.edit({ accept }), errors.accept)}
+      ${acceptSection(v.accept, locked, (accept) => this.edit({ accept }))}
       <wt-form-actions
         .error=${this.deleting ? "" : this.feedback.message({ request: error }, fields, invalidFieldsMessage)}
       >

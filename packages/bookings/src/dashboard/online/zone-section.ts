@@ -34,7 +34,7 @@ export function zoneSection(
   return html`<h3>${t("booking.sizes")}</h3>
     <div class="pair">
       ${
-        available.length > 1
+        available.length > 1 || (available.length === 1 && !selected.length)
           ? html`<wt-combobox
               required
               multiple
