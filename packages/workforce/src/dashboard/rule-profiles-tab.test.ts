@@ -49,7 +49,12 @@ const profiles = [
 ];
 
 const standard = { minutes: 15, overMinutes: 360, counts: false };
-async function show(width: number, rows = profiles, rule = standard) {
+async function show(
+  width: number,
+  rows = profiles,
+  rule = standard,
+  socialSecurityBasisPoints?: number,
+) {
   await page.viewport(width, 800);
   setLocale("en");
   const host = document.createElement("div");
@@ -61,7 +66,11 @@ async function show(width: number, rows = profiles, rule = standard) {
   render(
     [
       addProfileAction(add),
-      ruleProfilesTab({ today, profiles: rows, venue: { break: rule } }, edit, open),
+      ruleProfilesTab(
+        { today, profiles: rows, venue: { break: rule, socialSecurityBasisPoints } },
+        edit,
+        open,
+      ),
     ],
     host,
   );
@@ -122,4 +131,12 @@ it("keeps a partial hour and says when a break counts as work", async () => {
   expect(host.querySelector("dd")?.textContent).toBe(
     "15 min in shifts of more than 6 h 30 min, counted as work",
   );
+});
+
+it("shows even a zero employer rate only when the venue answer includes it", async () => {
+  const hidden = await show(390);
+  expect(hidden.host.textContent).not.toContain("Employer’s social security");
+  const visible = await show(390, profiles, standard, 0);
+  expect(visible.host.textContent).toContain("Employer’s social security");
+  expect(visible.host.textContent).toContain("0%");
 });

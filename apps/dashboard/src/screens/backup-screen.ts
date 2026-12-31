@@ -294,6 +294,7 @@ export class BackupScreen extends LitElement {
 
   @state() private submitting = false;
   @property({ type: Boolean }) canManageMenus = false;
+  @property({ type: Boolean }) canManagePay = false;
 
   @state() private streamPermissionRefused = false;
   @state() private turnOffArmed = false;
@@ -965,6 +966,7 @@ export class BackupScreen extends LitElement {
       .api=${this.api}
       .venueName=${this.status?.venueName ?? ""}
       .canManageMenus=${this.canManageMenus}
+      .canManagePay=${this.canManagePay}
     ></dashboard-backup-configuration-export>`;
   }
 

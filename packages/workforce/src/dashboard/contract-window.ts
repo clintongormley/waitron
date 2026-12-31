@@ -1,4 +1,14 @@
 import type { LimitDraft } from "./limit-fields.js";
+import { payCard } from "./contract-pay-card.js";
+import {
+  normalizedRate,
+  rateError,
+  normalizedWage,
+  termsForSave,
+  wageFields,
+  editedPay,
+  wageErrors,
+} from "./contract-pay-fields.js";
 import {
   customRules,
   ruleWindowStyles,
@@ -7,7 +17,7 @@ import {
   editedRules,
   type RuleEdit,
 } from "./custom-rules-card.js";
-import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
+import { NEUTRAL_WORK_RULES, type CountryWorkRules, type RuleFigures } from "@waitron/country";
 import { ruleFigures } from "./rule-fields.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -45,10 +55,13 @@ import {
   changesCard,
 } from "./changes-card.js";
 import { contractFor, datedContract, withTerms, type Terms } from "./contract-window-dates.js";
+import { pageText, wageText } from "./i18n/strings/contracts-page.js";
 import { contractText as t } from "./i18n/strings/contract-window.js";
 import { contractsText as shared } from "./i18n/strings/contracts.js";
 
 export interface ContractData {
+  country?: CountryWorkRules;
+  socialSecurityBasisPoints?: number;
   today: string;
   dayCutover: string;
   person: { personId: string; name: string };
@@ -61,7 +74,10 @@ export interface ContractData {
     versions: { id: string; startsOn: string; figures: RuleFigures }[];
   }[];
 }
-type Fields = {
+type Fields = ReturnType<typeof wageFields> & {
+  clearedWage?: boolean;
+  changedUnit?: boolean;
+  keepPay?: true;
   full: string;
   hours: string;
   profile: string;
@@ -82,6 +98,7 @@ type Correction = { index: number; row: Terms; fields: Fields };
 
 function fields(row?: Terms): Fields {
   return {
+    ...wageFields(row?.pay),
     full: row ? (row.fullTime ? "full" : "part") : "",
     hours: row ? String(Number((row.minutesPerWeek / 60).toFixed(2))) : "",
     differences: row?.differences ?? {},
@@ -99,6 +116,11 @@ function values(input: Fields) {
 function fieldErrors(input: Fields) {
   const hours = Number(parseDecimalInput(input.hours) ?? NaN);
   return {
+    ...wageErrors(input),
+    ...(!input.wage && (input.changedUnit || input.extra || input.rate)
+      ? { wage: EMPTY_REQUIRED }
+      : {}),
+    rate: input.rate && rateError(input.rate),
     full: input.full ? "" : EMPTY_REQUIRED,
     hours: !input.hours ? EMPTY_REQUIRED : hours >= 0 && hours <= 168 ? "" : t("range"),
   };
@@ -154,6 +176,12 @@ function draftText(value: unknown) {
 }
 function sameFields(a: Fields, b: Fields) {
   return (
+    a.keepPay === b.keepPay &&
+    a.extra === b.extra &&
+    a.wage === b.wage &&
+    a.unit === b.unit &&
+    a.payments === b.payments &&
+    a.rate === b.rate &&
     a.starts === b.starts &&
     a.ends === b.ends &&
     draftText(a.differences) === draftText(b.differences) &&
@@ -167,6 +195,9 @@ function normalized(d: Draft) {
     ...d,
     fields: {
       ...d.fields,
+      extra: normalizedWage(d.fields.extra, true),
+      wage: normalizedWage(d.fields.wage),
+      rate: normalizedRate(d.fields.rate),
       hours:
         parseDecimalInput(d.fields.hours) === null
           ? d.fields.hours
@@ -188,6 +219,17 @@ export class ContractWindow extends LitElement {
       wt-modal.long {
         --wt-dialog-surface: var(--wt-color-bg);
       }
+      .changes wt-menu-row::part(label) {
+        white-space: pre-line;
+      }
+      .pay-warning {
+        color: var(--wt-color-warning);
+      }
+      .two.confirm-pay {
+        align-items: center;
+        grid-template-columns: 1fr auto;
+      }
+      [data-keep-pay],
       [data-add] {
         justify-self: start;
       }
@@ -207,6 +249,40 @@ export class ContractWindow extends LitElement {
       }
       .difference span {
         white-space: nowrap;
+      }
+      .rule small {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      .rule[aria-invalid="true"] small {
+        color: var(--wt-color-danger);
+      }
+      .rule {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
+      .form,
+      .fields {
+        display: grid;
+        gap: var(--wt-space-5);
+        --wt-form-max-width: 100%;
+        --wt-field-max-width: 100%;
+      }
+      .fields {
+        gap: var(--wt-space-4);
+        container-type: inline-size;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--wt-space-4);
+        align-items: start;
+      }
+      @container (max-width:26rem) {
+        .two,
+        .two.confirm-pay {
+          grid-template-columns: minmax(0, 1fr);
+        }
       }
       .rule wt-number-stepper {
         justify-self: start;
@@ -308,6 +384,19 @@ export class ContractWindow extends LitElement {
     this.trackRule();
   }
   private load(data: ContractData) {
+    if (data.socialSecurityBasisPoints === undefined) {
+      data = {
+        ...data,
+        contracts: data.contracts.map((contract) => ({
+          ...contract,
+          terms: contract.terms.map((row) => {
+            const terms = { ...row };
+            delete terms.pay;
+            return terms;
+          }),
+        })),
+      };
+    }
     this.loaded = data;
     this.baseline = this.draft = draftFor(
       data.contracts,
@@ -336,12 +425,30 @@ export class ContractWindow extends LitElement {
       datedContract(contracts[index], starts || contracts[index].startDate, ends || null)
     );
   }
+  private keepPay(row: Terms) {
+    const { contracts, index } = this.draft;
+    const contract = contracts[index]!;
+    const terms = contract.terms.map((term) =>
+      term.id === row.id && term.pay?.toCheck
+        ? { ...term, keepPay: true, pay: { ...term.pay, toCheck: false } }
+        : term,
+    );
+    const rows = contracts.slice();
+    rows[index] = { ...contract, terms };
+    this.edit({ ...this.draft, contracts: rows });
+  }
   private changedTerms() {
     const active = this.active;
+    if (!active) return false;
+    const before = fields(displayed(active, this.loaded.today));
+    const input = this.draft.fields;
     return (
-      !!active &&
-      draftText(values(this.draft.fields)) !==
-        draftText(values(fields(displayed(active, this.loaded.today))))
+      normalizedWage(input.extra, true) !== normalizedWage(before.extra, true) ||
+      input.unit !== before.unit ||
+      normalizedWage(input.wage) !== normalizedWage(before.wage) ||
+      input.payments !== before.payments ||
+      normalizedRate(input.rate) !== normalizedRate(before.rate) ||
+      draftText(values(input)) !== draftText(values(before))
     );
   }
   private changeDate(key: "starts" | "ends", value: string) {
@@ -361,7 +468,7 @@ export class ContractWindow extends LitElement {
       id: null,
       startDate: starts,
       endDate: ends || null,
-      terms: [{ id: null, startsOn: starts, ...values(fields) }],
+      terms: [{ id: null, startsOn: starts, ...values(fields), ...editedPay(fields) }],
     };
     return rows;
   }
@@ -419,6 +526,7 @@ export class ContractWindow extends LitElement {
       const target = inForce(contract.terms, day)!;
       const edit = values(fields);
       rows[index] = withTerms(contract, day, {
+        ...editedPay(fields, shown.pay, target.pay ?? null),
         differences: editedRules(target.differences, shown.differences, edit.differences),
         fullTime: edit.fullTime === shown.fullTime ? target.fullTime : edit.fullTime,
         minutesPerWeek:
@@ -450,7 +558,10 @@ export class ContractWindow extends LitElement {
       const detail = await this.request<{ revision: number }>(url, "PUT", {
         revision: this.loaded.revision,
         ...(this.limitsChanged() ? { limits: this.draft.limits } : {}),
-        contracts,
+        contracts: contracts.map((contract) => ({
+          ...contract,
+          terms: contract.terms.map(termsForSave),
+        })),
       });
       if (!this.isConnected) return;
       this.baseline = this.draft;
@@ -495,7 +606,11 @@ export class ContractWindow extends LitElement {
   }
   private describe(row: Terms, separator = " · ") {
     const profile = this.loaded.profiles.find((p) => p.id === row.profileId);
-    return [row.minutesPerWeek ? formatDayLength(row.minutesPerWeek) : t("noHours"), profile?.name]
+    return [
+      row.minutesPerWeek ? formatDayLength(row.minutesPerWeek) : t("noHours"),
+      profile?.name,
+      row.pay && wageText(row.pay),
+    ]
       .filter(Boolean)
       .join(separator);
   }
@@ -536,9 +651,9 @@ export class ContractWindow extends LitElement {
     }
     return errors;
   }
-  private custom(input: Fields, correction?: Correction) {
+  private profileAt(input: Fields, correction?: Correction) {
     const profile = this.loaded.profiles.find((p) => p.id === input.profile);
-    if (!profile && correction) return nothing;
+    if (!profile) return null;
     const day =
       correction?.row.startsOn ??
       (this.draft.starts > this.loaded.today
@@ -546,9 +661,12 @@ export class ContractWindow extends LitElement {
         : this.draft.ends && this.draft.ends < this.loaded.today
           ? this.draft.ends
           : this.loaded.today);
-    const figures = profile
-      ? inForce(profile.versions, day)!.figures
-      : NEUTRAL_WORK_RULES.profileStart;
+    return { name: profile.name, figures: inForce(profile.versions, day)!.figures };
+  }
+  private custom(input: Fields, correction?: Correction) {
+    const profile = this.profileAt(input, correction);
+    if (!profile && correction) return nothing;
+    const figures = profile?.figures ?? NEUTRAL_WORK_RULES.profileStart;
     return customRulesCard(
       profile?.name ?? "",
       figures,
@@ -583,14 +701,22 @@ export class ContractWindow extends LitElement {
     const errors = correction ? this.correctionErrors(input) : this.errors;
     const feedback = correction ? this.correctionFeedback : this.feedback;
     const check = feedback.attempted;
-    const change = (key: keyof Fields) => (e: CustomEvent<{ value: string }>) => {
-      e.stopPropagation();
-      if (key === "hours") feedback.editNumber("hours");
-      const fields = { ...input, [key]: e.detail.value };
+    const update = (fields: Fields) => {
       if (correction) {
         this.correcting = { ...this.correcting!, fields };
         this.correctionScope!.changed();
       } else this.edit({ ...this.draft, fields });
+    };
+    const change = (key: keyof Fields) => (e: CustomEvent<{ value: string }>) => {
+      e.stopPropagation();
+      if (["hours", "extra", "wage", "payments", "rate"].includes(key)) feedback.editNumber(key);
+      const fields = { ...input, [key]: e.detail.value };
+      if (key === "unit") {
+        fields.wage = "";
+        fields.changedUnit = !!shown?.pay || e.detail.value !== "hour" || undefined;
+      }
+      if (key === "wage") fields.clearedWage = !e.detail.value || undefined;
+      update(fields);
     };
     const date = (key: "starts" | "ends") =>
       html`<wt-input
@@ -606,51 +732,84 @@ export class ContractWindow extends LitElement {
           else this.changeDate(key, e.detail.value);
         }}
       ></wt-input>`;
+    const shown = correction
+      ? this.correcting!.row
+      : this.active && displayed(this.active, this.loaded.today);
+    const figures =
+      this.profileAt(input, correction ? (this.correcting ?? undefined) : undefined)?.figures ??
+      null;
     return html`<wt-card raised
-      ><div class="fields">
-        <h3 class="rule-heading">${t("contract")}</h3>
-        ${correction && input.starts === undefined ? nothing : html`<div class="two">${date("starts")}${date("ends")}</div>`}
-        <div class="two">
-          <wt-segmented-control
-            fill
-            equal-width
-            required
-            name="full"
-            label=${t("working")}
-            .value=${input.full}
-            .options=${["full", "part"].map((value) => ({ value, label: t(value === "full" ? "full" : "part") }))}
-            .error=${check ? errors.full : ""}
-            @wt-change=${change("full")}
-          ></wt-segmented-control>
-          <wt-number-stepper
-            required
-            name="hours"
-            unit="h"
-            label=${t("weekly")}
-            .step=${0.5}
-            .max=${168}
-            .decimalLocale=${currentLocale()}
-            .value=${input.hours}
-            .error=${(input.hours ? feedback.checksNumber("hours") : check) ? errors.hours : ""}
-            @focusout=${() => feedback.leaveNumber("hours")}
-            .decreaseLabel=${(name: string) => shared("decrease").replace("{label}", name)}
-            .increaseLabel=${(name: string) => shared("increase").replace("{label}", name)}
-            @wt-change=${change("hours")}
-          ></wt-number-stepper>
-        </div>
-        <wt-combobox
-          preserve-order
-          show-empty-option
-          name="profile"
-          search="auto"
-          label=${t("profile")}
-          .value=${input.profile}
-          .options=${[{ value: "", label: shared("none") }, ...this.loaded.profiles.map((p) => ({ value: p.id, label: p.name }))]}
-          @wt-change=${change("profile")}
-        ></wt-combobox>
-        ${!correction && this.draft.ends && !this.draft.contracts.some((c, i) => i !== this.draft.index && c.startDate >= this.draft.starts) ? html`<wt-button variant="secondary" data-add @click=${() => this.save(true)}>${t("add")}</wt-button>` : nothing}
-      </div></wt-card
-    >`;
+        ><div class="fields">
+          <h3 class="rule-heading">${t("contract")}</h3>
+          ${correction && input.starts === undefined ? nothing : html`<div class="two">${date("starts")}${date("ends")}</div>`}
+          <div class="two">
+            <wt-segmented-control
+              fill
+              equal-width
+              required
+              name="full"
+              label=${t("working")}
+              .value=${input.full}
+              .options=${["full", "part"].map((value) => ({ value, label: t(value === "full" ? "full" : "part") }))}
+              .error=${check ? errors.full : ""}
+              @wt-change=${change("full")}
+            ></wt-segmented-control>
+            <wt-number-stepper
+              required
+              name="hours"
+              unit="h"
+              label=${t("weekly")}
+              .step=${0.5}
+              .max=${168}
+              .decimalLocale=${currentLocale()}
+              .value=${input.hours}
+              .error=${(input.hours ? feedback.checksNumber("hours") : check) ? errors.hours : ""}
+              @focusout=${() => feedback.leaveNumber("hours")}
+              .decreaseLabel=${(name: string) => shared("decrease").replace("{label}", name)}
+              .increaseLabel=${(name: string) => shared("increase").replace("{label}", name)}
+              @wt-change=${change("hours")}
+            ></wt-number-stepper>
+          </div>
+          <wt-combobox
+            preserve-order
+            show-empty-option
+            name="profile"
+            search="auto"
+            label=${t("profile")}
+            .value=${input.profile}
+            .options=${[{ value: "", label: shared("none") }, ...this.loaded.profiles.map((p) => ({ value: p.id, label: p.name }))]}
+            @wt-change=${change("profile")}
+          ></wt-combobox>
+          ${!correction && this.draft.ends && !this.draft.contracts.some((c, i) => i !== this.draft.index && c.startDate >= this.draft.starts) ? html`<wt-button variant="secondary" data-add @click=${() => this.save(true)}>${t("add")}</wt-button>` : nothing}
+        </div></wt-card
+      >
+      ${
+        this.loaded.socialSecurityBasisPoints !== undefined
+          ? payCard(
+              input,
+              { ...values(input), figures },
+              this.loaded.country!,
+              this.loaded.socialSecurityBasisPoints,
+              feedback,
+              errors,
+              change,
+              () =>
+                update({
+                  ...input,
+                  ...wageFields(),
+                  unit: input.unit,
+                  clearedWage: undefined,
+                  changedUnit: undefined,
+                }),
+              shown?.pay?.toCheck && !input.keepPay && input.wage
+                ? () => {
+                    if (correction) update({ ...input, keepPay: true });
+                    else this.keepPay(shown);
+                  }
+                : undefined,
+            )
+          : nothing
+      }`;
   }
   private correction(c: Correction, title: string) {
     const rows = this.draft.contracts.slice();
@@ -706,7 +865,18 @@ export class ContractWindow extends LitElement {
       } else {
         const terms = remove
           ? original.terms.filter((row) => row !== source)
-          : original.terms.map((row) => (row === source ? { ...row, ...values(c.fields) } : row));
+          : original.terms.map((row) =>
+              row === source
+                ? {
+                    ...row,
+                    ...values(c.fields),
+                    ...(c.fields.keepPay && row.pay
+                      ? { keepPay: true, pay: { ...row.pay, toCheck: false } }
+                      : {}),
+                    ...editedPay(c.fields, row.pay),
+                  }
+                : row,
+            );
         const changed = { ...original, terms, startDate: terms[0]!.startsOn };
         rows[c.index] =
           !remove && c.fields.starts
@@ -760,10 +930,12 @@ export class ContractWindow extends LitElement {
     const count = this.feedback.attempted ? Object.values(this.errors).filter(Boolean).length : 0;
     const { today } = this.loaded;
     const contracts = this.active ? this.contracts() : this.draft.contracts;
+    const shown = contracts[this.draft.index] && displayed(contracts[this.draft.index]!, today);
     const rows = contracts
       .flatMap((c) => c.terms)
       .sort((a, b) => a.startsOn.localeCompare(b.startsOn));
     const active = this.active;
+
     return html`<wt-modal
         class="long"
         size="standard"
@@ -776,7 +948,7 @@ export class ContractWindow extends LitElement {
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-save]"))}
       >
         <div class="form" ?inert=${!!this.busy}>
-          ${this.card(this.draft.fields)}${this.custom(this.draft.fields)}
+          ${this.card(this.draft.fields)} ${this.custom(this.draft.fields)}
           ${
             rows.length
               ? changesCard(
@@ -784,7 +956,12 @@ export class ContractWindow extends LitElement {
                   contracts.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today))
                     ? today
                     : undefined,
-                  (row) => this.describe(row),
+                  (row) => {
+                    if (row === shown && !this.draft.fields.wage && !this.errors.wage)
+                      return this.describe({ ...row, pay: null });
+                    const summary = this.describe(row);
+                    return row.pay?.toCheck ? summary + "\n" + pageText("checkPay") : summary;
+                  },
                   (row) => {
                     this.correctionFeedback.reset();
                     const index = contracts.findIndex((c) => c.terms.includes(row));

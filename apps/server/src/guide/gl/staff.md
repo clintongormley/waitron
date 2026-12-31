@@ -81,6 +81,10 @@ En **Descansos e días libres**, escolle **2 días seguidos** se non abondan dou
 
 Se alguén non pode traballar os martes, no seu contrato, escolle **Regras propias → Engade unha regra** e selecciona **Non pode traballar**. Marca o martes. Se prefire librar os martes pero pode traballar se fai falta, escolle **Prefire non traballar**.
 
+Para ver ou cambiar o salario nun contrato, precisas **Xestiona o cadro de quendas** e **Consulta e cambia os salarios e o custo de persoal**. En **Roles de acceso**, dá o segundo permiso só a quen precise ver os salarios.
+
+Se ves **Cambiaron as horas, revisa o salario**, comproba o importe mensual ou anual. Por exemplo, se alguén pasa de 40 a 30 horas semanais, Waitron non reduce o salario automaticamente. Se o salario segue sendo correcto, escolle **Manter este salario** e despois **Garda**.
+
 ## Roles de acceso {#access-roles}
 
 Escolle os roles de acceso segundo o que precise facer cada persoa, con independencia do nome do seu posto. Os permisos súmanse. Quen teña os roles de acceso de camareiro e contable pode facer todo o que permita calquera dos dous. Os roles do persoal serven para figurar no cadro de quendas e nas pantallas de acceso dos dispositivos. Non outorgan permisos.

@@ -123,6 +123,10 @@ A **Descansos i dies lliures**, tria **2 dies seguits** si no n’hi ha prou amb
 
 Si algú no pot treballar els dimarts, al seu contracte, tria **Regles pròpies → Afegeix una regla** i selecciona **No pot treballar**. Marca el dimarts. Si prefereix tenir festa els dimarts però pot treballar si cal, tria **Prefereix no treballar**.
 
+Per veure o canviar el salari d’una persona al contracte, necessites **Gestiona els torns** i **Consulta i canvia els salaris i el cost de personal**. A **Rols d’accés**, dona el segon permís només a qui hagi de veure els salaris.
+
+Si veus **Han canviat les hores, revisa el salari**, comprova l’import mensual o anual. Per exemple, si la jornada passa de 40 a 30 hores setmanals, Waitron no redueix el salari automàticament. Si el salari continua sent correcte, tria **Mantén aquest salari** i després **Desa**.
+
 ## Rols d’accés {#access-roles}
 
 Tria els rols d’accés segons el que cada persona necessita fer, no segons el seu càrrec. Els

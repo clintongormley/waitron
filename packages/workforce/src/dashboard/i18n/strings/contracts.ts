@@ -332,6 +332,28 @@ const words = {
     "gl-ES": "O descanso conta como traballo",
     "eu-ES": "Atsedenaldia lan gisa zenbatzen da",
   },
+  socialSecurity: {
+    en: "Employer’s social security",
+    es: "Seguridad Social a cargo de la empresa",
+    "ca-ES": "Seguretat Social a càrrec de l’empresa",
+    "gl-ES": "Seguridade Social a cargo da empresa",
+    "eu-ES": "Enpresaren Gizarte Segurantza",
+  },
+  rateEffect: {
+    en: "A new percentage also changes the cost of past weeks.",
+    es: "Un porcentaje nuevo también cambia el coste de las semanas anteriores.",
+    "ca-ES": "Un percentatge nou també canvia el cost de les setmanes anteriors.",
+    "gl-ES": "Unha porcentaxe nova tamén cambia o custo das semanas anteriores.",
+    "eu-ES": "Ehuneko berriak aurreko asteetako kostua ere aldatzen du.",
+  },
+  rateRange: {
+    en: "The percentage must be between 0 and 100 with up to two decimal places.",
+    es: "El porcentaje debe estar entre 0 y 100 y tener como máximo dos decimales.",
+    "ca-ES": "El percentatge ha d’estar entre 0 i 100 i tenir com a màxim dos decimals.",
+    "ca-ES-valencia": "El percentatge ha d’estar entre 0 i 100 i tindre com a màxim dos decimals.",
+    "gl-ES": "A porcentaxe debe estar entre 0 e 100 e ter como máximo dous decimais.",
+    "eu-ES": "Ehunekoak 0 eta 100 artekoa izan behar du, gehienez bi hamartarrekin.",
+  },
   effect: {
     en: "A new break also changes the hours already worked in months you have not closed.",
     es: "Un descanso nuevo también cambia las horas ya trabajadas en los meses que no has cerrado.",

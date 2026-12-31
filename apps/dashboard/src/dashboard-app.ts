@@ -3491,8 +3491,7 @@ export class DashboardApp extends LitElement {
         }
         ${sections.map(({ group, current, pages }, index) => {
           if (pages === undefined) return nothing;
-          // A search shows its matches open without touching `collapsedGroups`, and its headers
-          // are plain labels rather than toggles.
+          // Search leaves the saved folds alone and shows matching groups open without toggles.
           const collapsed = !searching && this.collapsedGroups.has(group.id);
           const panelId = `nav-group-panel-${group.id}`;
           return html`
@@ -3895,6 +3894,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-cloud-services-screen>`;
       case "backup":
         return html`<dashboard-backup-screen
+          .canManagePay=${this.#sessionPermissions.includes("staff_pay.manage")}
           .safeMode=${this.offParts.includes("cloud")}
           .behind=${this.alerts.find((a) => a.kind === "ongoing" && a.area === "backup" && a.code === "backup.stream_behind")}
           .canManageMenus=${this.#sessionPermissions.includes("menu.manage")}

@@ -8,12 +8,13 @@ import { first, original, planned } from "../../test/contract-window.js";
 
 import type { PersonLimit } from "../person-limits.js";
 
-async function list(width = 1280, limits: PersonLimit[] = []) {
+async function list(width = 1280, limits: PersonLimit[] = [], allowed = false) {
   sessionStorage.removeItem("waitron.contracts.table");
   const previous = currentLocale();
   const host = document.createElement("div");
   onTestFinished(() => {
     host.remove();
+    sessionStorage.removeItem("waitron.contracts.table");
     setLocale(previous);
   });
   setLocale("en");
@@ -21,8 +22,17 @@ async function list(width = 1280, limits: PersonLimit[] = []) {
   document.body.append(host);
   applyTokens(host);
   const open = vi.fn();
-  const next = { ...planned, profileId: "kitchen" };
+  const yearly = {
+    unit: "year" as const,
+    amountCents: 2240000,
+    paymentsPerYear: null,
+    extraHourCents: null,
+    socialSecurityBasisPoints: null,
+    toCheck: true,
+  };
+  const next = { ...planned, profileId: "kitchen", pay: yearly };
   const data = {
+    ...(allowed && { socialSecurityBasisPoints: 0 }),
     today: "2026-01-10",
     profiles: [
       { id: "floor", name: "Floor" },
@@ -35,7 +45,37 @@ async function list(width = 1280, limits: PersonLimit[] = []) {
         contracts: [
           {
             ...original,
-            terms: [{ ...first, differences: { minRestMinutes: 600, maxDayMinutes: null } }, next],
+            terms: [
+              {
+                ...first,
+                pay: {
+                  unit: "month" as const,
+                  amountCents: 150000,
+                  paymentsPerYear: 14,
+                  extraHourCents: null,
+                  socialSecurityBasisPoints: null,
+                  toCheck: true,
+                },
+                differences: { minRestMinutes: 600, maxDayMinutes: null },
+              },
+              next,
+            ],
+          },
+        ],
+      },
+      {
+        personId: "eve",
+        name: "Eve",
+        contracts: [
+          {
+            ...original,
+            terms: [
+              {
+                ...first,
+                pay: { ...yearly, unit: "hour" as const, amountCents: 1200, toCheck: false },
+              },
+              next,
+            ],
           },
         ],
       },
@@ -161,4 +201,31 @@ it("keeps the time range together and names the week in the list", async () => {
     },
   ]);
   expect(row("ana")?.textContent).toMatch(/Tuesdays, 19:00–\u206023:00, 12.*18\sJan\s2026/);
+});
+
+it.each([1280, 390])(
+  "shows the wage and the hours warning only with pay access at %i",
+  async (width) => {
+    const hidden = await list(width);
+    expect(hidden.root.textContent).not.toMatch(/Pay|1,500|check the pay/);
+    const shown = await list(width, [], true);
+    expect(shown.row("ana")?.textContent).toContain("€1,500.00 a month");
+    expect(shown.row("ana")?.textContent).toContain("Hours changed, check the pay");
+    if (width === 1280) {
+      const header = [...shown.root.querySelectorAll("th")].find(
+        (cell) => cell.textContent.trim() === "Pay",
+      );
+      expect(header).toBeDefined();
+      expect(header!.querySelector("button")).toBeNull();
+    }
+  },
+);
+
+it("keeps the current wage but flags later terms, excluding ended contracts", async () => {
+  const { row } = await list(1280, [], true);
+  expect(row("eve")?.textContent).toContain("€12.00 an hour");
+  expect(row("eve")?.textContent).toContain("Hours changed, check the pay");
+  expect(row("cal")?.textContent).toContain("€22,400.00 a year");
+  expect(row("dee")?.textContent).toContain("Ended 20 Dec");
+  expect(row("dee")?.textContent).not.toContain("Hours changed, check the pay");
 });

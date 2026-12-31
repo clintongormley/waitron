@@ -14,9 +14,10 @@ import { limitSummary } from "./limit-text.js";
 import { customRules, visibleLimits } from "./custom-rules-card.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { contractsText as shared } from "./i18n/strings/contracts.js";
-import { pageText as t } from "./i18n/strings/contracts-page.js";
+import { pageText as t, wageText } from "./i18n/strings/contracts-page.js";
 
 export interface ContractsData {
+  socialSecurityBasisPoints?: number;
   today: string;
   profiles: { id: string; name: string }[];
   people: { personId: string; name: string; contracts: ContractDraft[]; limits: PersonLimit[] }[];
@@ -28,6 +29,7 @@ export function contractsList(
   error?: TableReadError,
 ) {
   const { today, profiles, people } = data ?? { today: "", profiles: [], people: [] };
+  const allowed = data?.socialSecurityBasisPoints !== undefined;
   const rows = people.map(({ personId: id, name, contracts, limits }) => {
     const contract = contracts[contractFor(contracts, today).index];
     const terms = contract && (inForce(contract.terms, today) ?? contract.terms[0]);
@@ -50,15 +52,24 @@ export function contractsList(
     const custom = first
       ? html`${first}${count > 1 ? html` <span part="muted">+${count - 1}</span>` : nothing}`
       : null;
-    const uses = contracts.flatMap((c) =>
+    const relevant = contracts.flatMap((c) =>
       c.endDate && c.endDate < today
         ? []
-        : c.terms.flatMap((term, i) => {
+        : c.terms.filter((_, i) => {
             const next = c.terms[i + 1];
-            return term.profileId && (!next || next.startsOn > today) ? [term.profileId] : [];
+            return !next || next.startsOn > today;
           }),
     );
-    return { id, name, hours, note, profile, custom, uses };
+    const uses = relevant.flatMap((term) => (term.profileId ? [term.profileId] : []));
+    const pay = allowed && terms?.pay;
+    const wage = pay ? wageText(pay) : "";
+    const check = (wide = false) =>
+      allowed && relevant.some((term) => term.pay?.toCheck)
+        ? wide
+          ? html`<small part="pay-warning wide-warning">${t("checkPay")}</small>`
+          : html`<span part="pay-warning">${t("checkPay")}</span>`
+        : nothing;
+    return { id, name, hours, note, profile, wage, check, custom, uses };
   });
   type Row = (typeof rows)[number];
   const columns: DataTableColumn<Row>[] = [
@@ -83,6 +94,17 @@ export function contractsList(
         options: profiles.map((p) => ({ value: p.id, label: p.name })),
       },
     },
+    ...(allowed
+      ? [
+          {
+            key: "pay",
+            label: t("pay"),
+            numeric: true,
+            choosable: "shown" as const,
+            cell: (r: Row) => html`${r.wage || "—"}${r.check(true)}`,
+          },
+        ]
+      : []),
     { key: "custom", label: t("custom"), choosable: "shown", cell: (r) => r.custom ?? "—" },
     rowLinkColumn<Row>(shared("open")),
   ];
@@ -116,6 +138,6 @@ export function contractsList(
     .rowClick=${(r: Row, opener: HTMLElement) => open(r.id, opener)}
     .rowHref=${(r: Row) => contractHref(r.id)}
     .rowClickLabel=${(r: Row) => r.name}
-    .phoneRow=${(r: Row) => ({ title: r.name, end: r.hours, detail: phoneRowJoined([r.note, r.profile ?? "", r.custom ?? ""], " · ") })}
+    .phoneRow=${(r: Row) => ({ title: r.name, end: r.hours, detail: phoneRowJoined([r.note, r.profile ?? "", r.wage, r.check(), r.custom ?? ""], " · ") })}
   ></wt-data-table>`;
 }

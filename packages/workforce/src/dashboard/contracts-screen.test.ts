@@ -316,3 +316,28 @@ it("returns focus to Ana on Back", async () => {
     )
     .toBe("/contracts/person/ana");
 });
+
+it.each([390, 1280])("keeps the warning inline only in the phone row at %i", async (width) => {
+  await page.viewport(width, 800);
+  const { el, show, fetchImpl } = mount();
+  const pay = { unit: "month", amountCents: 150000, toCheck: true };
+  const terms = [{ startsOn: today, minutesPerWeek: 2400, pay }];
+  const contracts = [{ startDate: today, endDate: null, terms }];
+  fetchImpl.mockResolvedValueOnce(
+    Response.json({
+      today,
+      profiles: [],
+      socialSecurityBasisPoints: 0,
+      people: [{ ...person, contracts }],
+    }),
+  );
+  show();
+  await expect.element(page.getByText("Hours changed, check the pay").first()).toBeVisible();
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  const warning = table.shadowRoot!.querySelector('[part~="pay-warning"]')!;
+  if (width === 390)
+    expect(getComputedStyle(warning).fontSize).toBe(
+      getComputedStyle(warning.parentElement!).fontSize,
+    );
+  expect(getComputedStyle(warning).display).toBe(width === 390 ? "inline" : "block");
+});

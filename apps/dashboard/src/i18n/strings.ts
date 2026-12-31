@@ -3154,6 +3154,8 @@ export const en = {
   "backup.status_load_error": "The backup status could not be loaded.",
   "backup.configuration.title": "Configuration export",
   "backup.configuration.explanation": "Sales are not included.",
+  "backup.configuration.no_pay":
+    "Staff pay is not in the file, because your access does not include it.",
   "backup.configuration.passphrase": "Export passphrase",
   "backup.configuration.confirm": "Confirm export passphrase",
   "backup.configuration.download": "Download configuration export",
@@ -8906,6 +8908,8 @@ export const es: Record<StringKey, string> = {
   "backup.status_load_error": "No se ha podido cargar el estado de las copias de seguridad.",
   "backup.configuration.title": "Exportar la configuración",
   "backup.configuration.explanation": "Las ventas no se incluyen.",
+  "backup.configuration.no_pay":
+    "El archivo no incluye los salarios porque no tienes permiso para verlos.",
   "backup.configuration.passphrase": "Contraseña de exportación",
   "backup.configuration.confirm": "Confirma la contraseña",
   "backup.configuration.download": "Descargar configuración",

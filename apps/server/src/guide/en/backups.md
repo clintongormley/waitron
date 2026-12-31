@@ -28,6 +28,8 @@ If the backup needs an older key, use the pack with the key shown in the message
 
 To reuse your setup for a new venue, open **More** in **Backups**, then **Configuration export**. Enter and confirm an export passphrase of at least 12 characters, then choose **Download configuration export**. Keep the downloaded file and its passphrase somewhere safe. To recover this venue from a backup instead, follow [Recover from backup](backup-recovery.md#source).
 
+If you don’t have permission to see staff pay, the configuration export leaves it out.
+
 When you import the configuration, the preview lists stations left without a printer or screen and names their previous printers.
 
 If you use Prepare with an active Cloud connection, you can export only when each published menu matches its draft. Open **Review and publish** to check the changes. You can publish them or edit the draft to match the live menu.

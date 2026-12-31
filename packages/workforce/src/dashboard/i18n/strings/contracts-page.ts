@@ -1,4 +1,6 @@
-import { pickLocale } from "@waitron/dashboard-kit";
+import { centsToDecimal, formatMoney } from "@waitron/shared";
+import type { PayTerms } from "../../../work-cost.js";
+import { currentLocale, pickLocale } from "@waitron/dashboard-kit";
 const words = {
   listFailed: {
     en: "The contracts could not be loaded.",
@@ -28,6 +30,143 @@ const words = {
     "ca-ES": "Cap",
     "gl-ES": "Ningunha",
     "eu-ES": "Bat ere ez",
+  },
+  paidBy: {
+    en: "Paid by",
+    es: "Se paga por",
+    "ca-ES": "Es paga per",
+    "gl-ES": "Págase por",
+    "eu-ES": "Ordainketa",
+  },
+  hourlyWage: {
+    en: "Hourly wage",
+    es: "Salario por hora",
+    "ca-ES": "Salari per hora",
+    "gl-ES": "Salario por hora",
+    "eu-ES": "Orduko soldata",
+  },
+  holidays: {
+    en: "Paid holidays",
+    es: "Vacaciones pagadas",
+    "ca-ES": "Vacances pagades",
+    "gl-ES": "Vacacións pagadas",
+    "eu-ES": "Ordaindutako oporrak",
+  },
+  social: {
+    en: "Social security",
+    es: "Seguridad Social",
+    "ca-ES": "Seguretat Social",
+    "gl-ES": "Seguridade Social",
+    "eu-ES": "Gizarte Segurantza",
+  },
+  hourCost: {
+    en: "One hour of work costs",
+    es: "Una hora de trabajo cuesta",
+    "ca-ES": "Una hora de feina costa",
+    "gl-ES": "Unha hora de traballo custa",
+    "eu-ES": "Lanordu baten kostua",
+  },
+  hourly: { en: "Hour", es: "Hora", "ca-ES": "Hora", "gl-ES": "Hora", "eu-ES": "Ordua" },
+  monthly: { en: "Month", es: "Mes", "ca-ES": "Mes", "gl-ES": "Mes", "eu-ES": "Hilabetea" },
+  yearly: { en: "Year", es: "Año", "ca-ES": "Any", "gl-ES": "Ano", "eu-ES": "Urtea" },
+  gross: {
+    en: "Gross wage",
+    es: "Salario bruto",
+    "ca-ES": "Salari brut",
+    "gl-ES": "Salario bruto",
+    "eu-ES": "Soldata gordina",
+  },
+  beforeHoliday: {
+    en: "Gross wage before holiday pay",
+    es: "Salario bruto sin la parte de vacaciones",
+    "ca-ES": "Salari brut sense la part de vacances",
+    "gl-ES": "Salario bruto sen a parte de vacacións",
+    "eu-ES": "Soldata gordina oporren ordainsaririk gabe",
+  },
+  payments: {
+    en: "Payments a year",
+    es: "Pagas al año",
+    "ca-ES": "Pagues a l’any",
+    "gl-ES": "Pagas ao ano",
+    "eu-ES": "Ordainsariak urtean",
+  },
+  extra: {
+    en: "Extra hour",
+    es: "Hora adicional",
+    "ca-ES": "Hora addicional",
+    "gl-ES": "Hora adicional",
+    "eu-ES": "Ordu gehigarria",
+  },
+  extraIfPaid: {
+    en: "Extra hour, if paid",
+    es: "Hora adicional, si se paga",
+    "ca-ES": "Hora addicional, si es paga",
+    "gl-ES": "Hora adicional, se se paga",
+    "eu-ES": "Ordu gehigarria, ordainduz gero",
+  },
+  extraRange: {
+    en: "The amount must be 0 or more, with up to two decimals and no thousands separator.",
+    es: "El importe debe ser 0 o más, con dos decimales como máximo y sin separador de miles.",
+    "ca-ES":
+      "L’import ha de ser 0 o més, amb dos decimals com a màxim i sense separador de milers.",
+    "gl-ES":
+      "O importe debe ser 0 ou máis, con dous decimais como máximo e sen separador de millares.",
+    "eu-ES":
+      "Zenbatekoak 0 edo handiagoa izan behar du, gehienez bi hamartarrekin eta milakoen bereizlerik gabe.",
+  },
+  positive: {
+    en: "The wage must be above 0, with up to two decimals and no thousands separator.",
+    es: "El salario debe ser mayor que 0, con dos decimales como máximo y sin separador de miles.",
+    "ca-ES":
+      "El salari ha de ser superior a 0, amb dos decimals com a màxim i sense separador de milers.",
+    "gl-ES":
+      "O salario debe ser maior que 0, con dous decimais como máximo e sen separador de millares.",
+    "eu-ES":
+      "Soldatak 0 baino handiagoa izan behar du, gehienez bi hamartarrekin eta milakoen bereizlerik gabe.",
+  },
+  paymentRange: {
+    en: "Payments must be between 12 and 16.",
+    es: "Debe haber entre 12 y 16 pagas.",
+    "ca-ES": "Hi ha d’haver entre 12 i 16 pagues.",
+    "gl-ES": "Debe haber entre 12 e 16 pagas.",
+    "eu-ES": "12 eta 16 ordainsari artean egon behar dira.",
+  },
+  pay: { en: "Pay", es: "Salario", "ca-ES": "Salari", "gl-ES": "Salario", "eu-ES": "Soldata" },
+  hour: {
+    en: "{amount} an hour",
+    es: "{amount} por hora",
+    "ca-ES": "{amount} per hora",
+    "gl-ES": "{amount} por hora",
+    "eu-ES": "{amount} orduko",
+  },
+  month: {
+    en: "{amount} a month",
+    es: "{amount} al mes",
+    "ca-ES": "{amount} al mes",
+    "gl-ES": "{amount} ao mes",
+    "eu-ES": "{amount} hilean",
+  },
+  year: {
+    en: "{amount} a year",
+    es: "{amount} al año",
+    "ca-ES": "{amount} a l’any",
+    "gl-ES": "{amount} ao ano",
+    "eu-ES": "{amount} urtean",
+  },
+  keepPay: {
+    en: "Keep this pay",
+    es: "Mantener este salario",
+    "ca-ES": "Mantén aquest salari",
+    "ca-ES-valencia": "Mantín este salari",
+    "gl-ES": "Manter este salario",
+    "eu-ES": "Mantendu soldata hau",
+  },
+  checkPay: {
+    en: "Hours changed, check the pay",
+    es: "Han cambiado las horas, revisa el salario",
+    "ca-ES": "Han canviat les hores, revisa el salari",
+    "gl-ES": "Cambiaron as horas, revisa o salario",
+    "eu-ES": "Orduak aldatu dira, egiaztatu soldata",
   },
   unavailable: {
     en: "This contract could not be opened.",
@@ -144,3 +283,10 @@ export function pageText(key: keyof typeof words) {
 }
 
 export const contractsLabel = words.contracts;
+
+export function wageText(pay: PayTerms) {
+  return pageText(pay.unit).replace(
+    "{amount}",
+    formatMoney(centsToDecimal(pay.amountCents), currentLocale()),
+  );
+}
