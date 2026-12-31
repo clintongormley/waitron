@@ -12,10 +12,6 @@ import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@wa
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import {
-  calendarViewPath,
-  keepPainterOrigin,
-} from "@waitron/venue-service/dashboard/opening-hours-paths";
 import type { OnlineBookingSettings } from "../../online/settings.js";
 import type { readProfileList } from "../../online/profiles.js";
 import { t } from "../strings.js";
@@ -235,17 +231,6 @@ export class OnlineBookingTab extends LitElement {
     const now = new Date();
     const disabled = this.readOnly || this.saving;
     const painted = this.profiles.flatMap((p) => p.painted?.seasons ?? []);
-    const paint = (season?: string) =>
-      keepPainterOrigin(
-        new URL(
-          calendarViewPath("online", {
-            ...(season ? { season } : {}),
-            department: this.departmentId,
-          }),
-          location.href,
-        ),
-        new URL(location.href),
-      ).href;
     const url =
       this.publicUrl && doc.address
         ? this.publicUrl + "/" + encodeURIComponent(doc.address)
@@ -264,8 +249,8 @@ export class OnlineBookingTab extends LitElement {
         true,
         t("booking.keep_existing"),
       )}
-      ${seasonWarnings(seasons, painted, doc.opens, now, clock, paint)}
-      ${profileList(this.departmentId, this.profiles, this.readOnly, paint(), !!painted.length)}
+      ${profileList(this.profiles, !!painted.length)}
+      ${seasonWarnings(seasons, painted, doc.opens, now, clock)}
       ${opensCard(doc.opens, now, clock, disabled, (opens, opening) => this.edit({ opens }, { opening }), opening)}
       ${timeLimitsCard(doc, disabled, (name, value) => this.edit({ [name]: Number(value) }, { limits: { ...limits, [name]: value } }), limits)}
       ${bookingPageCard(doc.message[this.language] ?? "", url, disabled, (value) => this.edit({ message: { ...doc.message, [this.language]: value } }))}`;

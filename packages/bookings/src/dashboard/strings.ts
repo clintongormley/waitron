@@ -32,10 +32,8 @@ const en = {
   "booking.profiles": "Booking profiles",
   "booking.sittings": "Sittings",
   "booking.every": "Every {n} min",
-  "booking.add_profile": "Add profile",
-  "booking.paint_hours": "Paint booking hours",
   "booking.no_hours": "No booking hours are painted yet.",
-  "booking.paint_season": "Paint {name}",
+  "booking.season_current": "{name} has no booking hours. Guests can't book its dates.",
   "booking.season_open": "{name} has no booking hours. Guests can't book from {from}.",
   "booking.season_later": "{name} has no booking hours. Its first dates open on {date} at {time}.",
   "booking.until_day": "Today customers can book until {date}.",
@@ -202,10 +200,9 @@ const es: Record<keyof typeof en, string> = {
   "booking.profiles": "Perfiles de reserva",
   "booking.sittings": "Turnos",
   "booking.every": "Cada {n} min",
-  "booking.add_profile": "Añadir perfil",
-  "booking.paint_hours": "Pintar horas de reserva",
   "booking.no_hours": "Aún no se han pintado horas de reserva.",
-  "booking.paint_season": "Pintar {name}",
+  "booking.season_current":
+    "{name} no tiene horario de reservas. Los clientes no pueden reservar para esas fechas.",
   "booking.season_open":
     "{name} no tiene horario de reservas. Los clientes no pueden reservar a partir del {from}.",
   "booking.season_later":
@@ -374,10 +371,9 @@ const gl: Record<keyof typeof en, string> = {
   "booking.profiles": "Perfís de reserva",
   "booking.sittings": "Quendas",
   "booking.every": "Cada {n} min",
-  "booking.add_profile": "Engadir perfil",
-  "booking.paint_hours": "Pintar horas de reserva",
   "booking.no_hours": "Aínda non se pintaron horas de reserva.",
-  "booking.paint_season": "Pintar {name}",
+  "booking.season_current":
+    "{name} non ten horario de reservas. Os clientes non poden reservar para esas datas.",
   "booking.season_open":
     "{name} non ten horario de reservas. Os clientes non poden reservar a partir do {from}.",
   "booking.season_later":
@@ -546,10 +542,9 @@ const eu: Record<keyof typeof en, string> = {
   "booking.profiles": "Erreserba-profilak",
   "booking.sittings": "Txandak",
   "booking.every": "{n} minutuan behin",
-  "booking.add_profile": "Gehitu profila",
-  "booking.paint_hours": "Margotu erreserba-orduak",
   "booking.no_hours": "Oraindik ez da erreserba-ordurik margotu.",
-  "booking.paint_season": "Margotu {name}",
+  "booking.season_current":
+    "{name} denboraldiak ez du erreserba-ordutegirik. Bezeroek ezin dute egun horietarako erreserbarik egin.",
   "booking.season_open":
     "{name} denboraldiak ez du erreserba-ordutegirik. Bezeroek ezin dute erreserbatu egun honetatik aurrera: {from}.",
   "booking.season_later":
@@ -722,10 +717,9 @@ const ca = {
   "booking.profiles": "Perfils de reserva",
   "booking.sittings": "Torns",
   "booking.every": "Cada {n} min",
-  "booking.add_profile": "Afegeix un perfil",
-  "booking.paint_hours": "Pinta les hores de reserva",
   "booking.no_hours": "Encara no s’han pintat hores de reserva.",
-  "booking.paint_season": "Pinta {name}",
+  "booking.season_current":
+    "{name} no té horari de reserves. Els clients no poden reservar per a aquestes dates.",
   "booking.season_open":
     "{name} no té horari de reserves. Els clients no poden reservar a partir del {from}.",
   "booking.season_later":
@@ -876,7 +870,6 @@ const ca = {
 
 const valencia = {
   "booking.no_phone": "Este departament no té número de telèfon.",
-  "booking.add_profile": "Afig un perfil",
   "booking.weeks": "Setmanes obertes, inclosa esta",
   "booking.decrease": "Reduïx {label}",
   "booking.hold_table": "Guardar la taula si tarden",

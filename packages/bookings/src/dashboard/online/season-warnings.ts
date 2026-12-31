@@ -19,7 +19,6 @@ export function seasonWarnings(
   opens: Opens,
   now: Date,
   clock: BusinessDayClock,
-  paintPath: (seasonId: string) => string,
 ) {
   if (!painted.length) return [];
   const today = businessDayAt(clock, now);
@@ -33,27 +32,28 @@ export function seasonWarnings(
     if (painted.includes(name)) return null;
     const year = Number(today.slice(0, 4));
     const thisYear = year + "-" + startsOn;
-    const start =
-      season === current
-        ? (thisYear > today ? year - 1 : year) + "-" + startsOn
-        : (thisYear <= today ? year + 1 : year) + "-" + startsOn;
+    const start = (thisYear <= today ? year + 1 : year) + "-" + startsOn;
     const at = opensAt(opens, start, clock);
     const message =
-      at <= now
-        ? tf("booking.season_open", {
-            name,
-            from: formatDayAndMonth(start, locale).replace(/\.$/, ""),
-          })
-        : tf("booking.season_later", {
-            name,
-            date: formatWeekdayDate(calendarDateKey(at, clock.timeZone), locale),
-            time: formatClockTime(at, clock.timeZone),
-          });
-    return html`<wt-banner
-      tone="warning"
-      action-label=${tf("booking.paint_season", { name })}
-      action-href=${paintPath(season.id)}
-      ><span slot="message">${message}</span></wt-banner
+      season === current
+        ? tf("booking.season_current", { name })
+        : at <= now
+          ? tf("booking.season_open", {
+              name,
+              from: formatDayAndMonth(start, locale).replaceAll(" ", "\u00a0").replace(/\.$/, ""),
+            })
+          : tf("booking.season_later", {
+              name,
+              date: formatWeekdayDate(calendarDateKey(at, clock.timeZone), locale).replaceAll(
+                " ",
+                "\u00a0",
+              ),
+              time: formatClockTime(at, clock.timeZone),
+            });
+    return html`<wt-banner tone="warning" style="border-radius: var(--wt-radius-md)"
+      ><span slot="message" style="font-weight: var(--wt-font-weight-normal)"
+        >${message}</span
+      ></wt-banner
     >`;
   });
 }

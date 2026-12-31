@@ -2,53 +2,26 @@ import { css, html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { isCalendarColour } from "@waitron/shared";
 import { CALENDAR_COLOUR_TOKENS } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-icon.js";
-import "@waitron/ui/src/components/wt-row-actions.js";
 import type { BookingProfile } from "../../online/profile.js";
 import { t, tf } from "../strings.js";
-import { bookingProfilePath } from "./booking-profile-path.js";
 
 export function profileList(
-  departmentId: string,
   profiles: readonly Pick<BookingProfile, "id" | "name" | "colour" | "arrivals">[],
-  readOnly: boolean,
-  paintPath: string,
   painted: boolean,
 ) {
   return html`<section class="profiles">
     <h3>${t("booking.profiles")}</h3>
     <ul>
-      ${profiles.map(({ id, name, colour, arrivals }) => {
-        const href = bookingProfilePath(departmentId, id);
+      ${profiles.map(({ name, colour, arrivals }) => {
         const background = CALENDAR_COLOUR_TOKENS[isCalendarColour(colour) ? colour : "grey"].fill;
         return html`<li>
-          <a href=${href}
-            ><strong><span style=${styleMap({ background })}></span>${name}</strong>
-            ${arrivals.kind === "sittings" ? t("booking.sittings") : tf("booking.every", { n: String(arrivals.everyMinutes) })}</a
-          >
-          ${
-            readOnly
-              ? nothing
-              : html`<wt-row-actions label=${t("action.edit") + ": " + name}>
-                  <a href=${href}><wt-icon name="menu-edit"></wt-icon>${t("action.edit")}</a>
-                </wt-row-actions>`
-          }
+          <div>
+            <strong><span style=${styleMap({ background })}></span>${name}</strong>
+            ${arrivals.kind === "sittings" ? t("booking.sittings") : tf("booking.every", { n: String(arrivals.everyMinutes) })}
+          </div>
         </li>`;
       })}
     </ul>
-    ${
-      readOnly
-        ? nothing
-        : html`<div>
-            <wt-button variant="secondary" icon="menu-add" href=${bookingProfilePath(departmentId)}
-              >${t("booking.add_profile")}</wt-button
-            >
-            <wt-button variant="secondary" icon="calendar" href=${paintPath}
-              >${t("booking.paint_hours")}</wt-button
-            >
-          </div>`
-    }
     ${painted ? nothing : t("booking.no_hours")}
   </section>`;
 }
@@ -80,12 +53,11 @@ export const profileListStyles = css`
   .profiles li + li {
     border-top: 1px solid var(--wt-color-border);
   }
-  .profiles li > a {
+  .profiles li > div {
     flex: 1;
     padding: var(--wt-space-3) var(--wt-space-4);
     overflow-wrap: anywhere;
     color: inherit;
-    text-decoration: none;
   }
   .profiles strong {
     display: block;
@@ -99,10 +71,5 @@ export const profileListStyles = css`
     vertical-align: middle;
     margin-inline-end: var(--wt-space-2);
     border-radius: var(--wt-radius-sm);
-  }
-  .profiles div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-3);
   }
 `;

@@ -30,7 +30,7 @@ async function mount(readOnly = false) {
       if (url === "/management-api/venue-service/opening-hours")
         return {
           businessDayClock: { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
-          seasons: [],
+          seasons: [{ id: "s", name: "Winter", startsOn: "01-01" }],
         };
       if (url === "/management-api/bookings/departments/d/profiles")
         return {
@@ -40,7 +40,7 @@ async function mount(readOnly = false) {
               name: "Quiet",
               colour: "orange",
               arrivals: { kind: "interval", everyMinutes: 15 },
-              painted: null,
+              painted: { seasons: ["Summer"] },
             },
           ],
         };
@@ -88,6 +88,10 @@ it("saves only edited booking settings with their revision and preserves the oth
 it("shows the profile and all cards without an editable field or Save for a reader", async () => {
   const { root, field, footer } = await mount(true);
   expect(root.textContent).toContain("Quiet");
+  expect(root.querySelector(".profiles ~ wt-banner")).not.toBeNull();
+  expect(
+    root.querySelector(".profiles a, .profiles wt-button, wt-row-actions, wt-banner[action-label]"),
+  ).toBeNull();
   expect(field.disabled).toBe(true);
   expect([...root.querySelectorAll("wt-number-stepper")].every((s) => s.disabled)).toBe(true);
   expect(footer.querySelector("wt-button")).toBeNull();

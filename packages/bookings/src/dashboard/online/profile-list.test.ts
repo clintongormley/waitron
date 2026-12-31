@@ -1,6 +1,7 @@
 import { render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
+import { bookingProfilePath } from "./booking-profile-path.js";
 import { profileList } from "./profile-list.js";
 
 const host = document.createElement("div");
@@ -9,12 +10,11 @@ afterEach(() => {
   host.remove();
 });
 
-function show(readOnly: boolean) {
+function show() {
   setLocale("en");
   document.body.append(host);
   render(
     profileList(
-      "d1",
       [
         {
           id: "busy",
@@ -29,8 +29,6 @@ function show(readOnly: boolean) {
           arrivals: { kind: "any", everyMinutes: 15, keptMinutes: 90, guestsPerTime: null },
         },
       ],
-      readOnly,
-      "/calendar?season=winter",
       false,
     ),
     host,
@@ -39,25 +37,16 @@ function show(readOnly: boolean) {
 
 const tab = "/venue-operations/department/d1/view/online-booking";
 
-it("links each arrival summary and its edit menu to the same department profile", () => {
-  show(false);
-  const links = host.querySelectorAll("li > a");
-  expect(links[0]?.textContent).toContain("Sittings");
-  expect(links[1]?.textContent).toContain("Every 15 min");
-  for (const [index, id] of ["busy", "quiet"].entries()) {
-    const href = tab + "/profile/" + id;
-    expect(links[index]?.getAttribute("href")).toBe(href);
-    expect(host.querySelectorAll("wt-row-actions a")[index]?.getAttribute("href")).toBe(href);
-  }
-  expect([...host.querySelectorAll("wt-button")].map((button) => button.href)).toEqual([
-    tab + "/new",
-    "/calendar?season=winter",
-  ]);
-  expect(host.textContent).toContain("No booking hours are painted yet.");
+it("keeps new and existing profile addresses under the department", () => {
+  expect(bookingProfilePath("d1")).toBe(tab + "/new");
+  expect(bookingProfilePath("d1", "busy")).toBe(tab + "/profile/busy");
 });
 
-it("keeps profiles readable without offering creation or edit menus", () => {
-  show(true);
-  expect(host.querySelector("li > a")?.getAttribute("href")).toBe(tab + "/profile/busy");
-  expect(host.querySelector("wt-row-actions, wt-button")).toBeNull();
+it("shows arrival summaries without links to unavailable editors", () => {
+  show();
+  const rows = host.querySelectorAll("li");
+  expect(rows[0]?.textContent).toContain("Sittings");
+  expect(rows[1]?.textContent).toContain("Every 15 min");
+  expect(host.querySelector("a, wt-row-actions, wt-button")).toBeNull();
+  expect(host.textContent).toContain("No booking hours are painted yet.");
 });
