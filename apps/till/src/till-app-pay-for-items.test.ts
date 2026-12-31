@@ -539,6 +539,29 @@ describe("till-app: Pay for items on a bill of their own", () => {
     },
   );
 
+  it("shows a confirmed refund above the buttons and refreshes Pay", async () => {
+    const bill = balanceOf({ outstanding: "5.00", received: "115.00", tips: "2.00" });
+    const tip = { tipAvailable: "2.00", tipToUse: "2.00" };
+    let confirmed = false;
+    const { el } = await mountApp({
+      getBillBalance: async () => (confirmed ? { ...bill, tips: "0.00" } : { ...bill, ...tip }),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
+      useTip: async () => {
+        confirmed = true;
+        const params = { provider: "sumup", money: "2.00" };
+        throw { code: "bill.refund_confirmed", status: 409, params, ...params };
+      },
+    });
+    await openTip(el);
+    pastEarlyPress();
+    await press(el, "[data-amount-continue]");
+    await expect
+      .poll(() => inDialog(el, "wt-form-actions")?.error)
+      .toBe("SumUp confirmed the refund of €2.00.");
+    expect(inDialog(el, "[data-amount-continue]")).toBeNull();
+    expect(inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
+  });
+
   it("Back from dish review and Items keeps the table bill and the staged picks", async () => {
     const { el } = await mountApp({
       smallScreen: true,

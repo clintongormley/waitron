@@ -1,6 +1,7 @@
 import type { Transaction } from "@waitron/db";
 import { holds, resolveManagementSession } from "@waitron/identity";
 import { AppError } from "@waitron/shared";
+import { requireDashboardPermission } from "./acting-person.js";
 import { listOrders, orderScope } from "./orders-list.js";
 import { resolveVenueClock } from "./report-api.js";
 
@@ -10,6 +11,7 @@ export async function visibleOrderPerson(
   tx: Transaction,
   sessionId: string,
   id: string,
+  permission?: "payment.take",
 ): Promise<string> {
   const { personId, authority } = await resolveManagementSession(tx, sessionId);
   if (!holds(authority, "report.view")) {
@@ -24,5 +26,6 @@ export async function visibleOrderPerson(
     });
     if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId: id });
   }
+  if (permission) requireDashboardPermission(authority, permission);
   return personId;
 }

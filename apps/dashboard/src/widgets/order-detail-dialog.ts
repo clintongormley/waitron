@@ -324,11 +324,8 @@ export class OrderDetailDialog extends LitElement {
           this.#balanceChanged("refund" in request);
           this.api.liveData.invalidate([{ type: "refunds" }]);
         }
-        this.refusal = codeMessage(
-          code,
-          undefined,
-          (error as { params?: Record<string, unknown> }).params,
-        );
+        const { params } = error as { params?: Record<string, unknown> };
+        this.refusal = codeMessage(code, undefined, params);
         return;
       }
       if (!(noAnswer && "submissionId" in request) && orderMoney.stale(request, this.balance))
@@ -978,6 +975,7 @@ export class OrderDetailDialog extends LitElement {
               this.balance,
               !!this.settling,
               this.refusal,
+              !!this.changedBalance,
               () => this.#closeTip(),
               (tip) => void this.#settle({ id: this.orderId!, tip }),
             )

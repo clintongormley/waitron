@@ -2,7 +2,7 @@ import { computeDailyClose } from "@waitron/reporting";
 import { businessDayAt } from "@waitron/shared";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { waitingLate } from "./late-deposit-refund.js";
-import { confineTo } from "./testing/session-holding.js";
+import { confineTo, sessionHolding } from "./testing/session-holding.js";
 import { markIncidentHandled } from "@waitron/core";
 import { tenderRefundIsLive } from "./tender-refund-sends.js";
 import type { RefundLookup } from "@waitron/payments";
@@ -865,7 +865,7 @@ it("stops automatic checks after a week", async () => {
   expect(s.reads).toEqual([]);
 });
 
-it("checks before keeping the difference from the Dashboard", async () => {
+it("checks before keeping the difference from the Dashboard, for a person who may take payments", async () => {
   const v = at.venue;
   const s = await counted();
   const app = new Hono();
@@ -890,13 +890,19 @@ it("checks before keeping the difference from the Dashboard", async () => {
     startManagementSession(tx, { method: "password", personId: v.adminId }),
   );
   s.show();
-  const answer = await send(
-    app,
-    `${MANAGEMENT_COOKIE}=${session.token}`,
-    "POST",
-    `/management-api/orders/${s.id}/overpaid/keep-as-tip`,
-    { submissionId: randomUUID(), overpaid: "10.00" },
-  );
+  s.reads.length = 0;
+  const keep = (cookie: string) =>
+    send(app, cookie, "POST", `/management-api/orders/${s.id}/overpaid/keep-as-tip`, {
+      submissionId: randomUUID(),
+      overpaid: "10.00",
+    });
+  expect(await keep((await sessionHolding(v.db, ["sale.refund"])).cookie)).toMatchObject({
+    status: 403,
+    json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+  });
+  expect(s.reads).toEqual([]);
+  expect(s.rows()[0]?.state).toBe("failed");
+  const answer = await keep(`${MANAGEMENT_COOKIE}=${session.token}`);
   expect(answer.status).toBe(409);
   expect(answer.json).toMatchObject({
     code: "bill.refund_confirmed",

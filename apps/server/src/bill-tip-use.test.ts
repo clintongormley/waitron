@@ -771,12 +771,16 @@ describe.each<From>(["till", "Dashboard"])("the request that uses a tip, from th
     }
   });
 
-  it("refuses a person who may refund but not take payments", async () => {
-    const { id } = await closedOwing();
+  it("refuses a person who may refund but not take payments, before asking the card company", async () => {
+    const id = await markedFailed("completed");
+    const { lookupCalls } = box.venue.card;
+    lookupCalls.length = 0;
     const cookie = await signedIn(from, "sale.refund");
     expect(await ask(from, id, "2.00", "2.00", { cookie })).toMatchObject(
       refusal(403, "authorization.not_permitted", { permission: "payment.take" }),
     );
+    expect(lookupCalls).toEqual([]);
+    expect(await offered(id)).toEqual({ outstanding: "2.00", tipToUse: "2.00" });
   });
 });
 

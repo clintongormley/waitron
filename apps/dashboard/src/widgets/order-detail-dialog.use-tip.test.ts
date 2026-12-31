@@ -247,3 +247,30 @@ it("recognises its own use before the reply arrives and stays done if that reply
   expect(root.querySelector("wt-form-actions")!.error).toBe("");
   expect(root.textContent).not.toContain("Check again");
 });
+
+it.each([
+  { params: { provider: "sumup", money: "2.00" }, code: "bill.refund_confirmed", stays: false },
+  { params: undefined, code: "bill.changed", stays: true },
+  { params: { permission: "payment.take" }, code: "authorization.not_permitted", stays: true },
+])("says why its tip has gone after $code", async ({ code, params, stays }) => {
+  const bill = await openBill(
+    vi.fn(async () => {
+      if (!stays) bill.update(undefined);
+      throw { code, params };
+    }),
+  );
+  const { root, step, button, update } = bill;
+  step()!.shadowRoot!.querySelector<HTMLElement>("wt-button[variant=primary]")!.click();
+  if (stays) {
+    const error = () => step()?.shadowRoot?.querySelector("wt-form-actions")?.error;
+    await expect.poll(error).toBeTruthy();
+    update(undefined);
+  }
+  const said = () =>
+    root.querySelector("wt-dialog:not(.details)")?.querySelector("wt-form-actions")?.error;
+  await expect
+    .poll(said)
+    .toBe(stays ? "Someone else changed this bill." : "SumUp confirmed the refund of €2.00.");
+  await expect.poll(step).toBeNull();
+  expect(button()).toBeNull();
+});

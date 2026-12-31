@@ -186,7 +186,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const overpaid = optionalMoney(body.overpaid, "overpaid");
       if (overpaid === undefined) throw invalid("overpaid");
       await withTransaction(deps.db, (tx) =>
-        visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
+        visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id, "payment.take"),
       );
       await checkBeforeRefund(
         { ...money, db: deps.db, backend: deps.backend, cfg: deps.tradingContext, log },
@@ -216,7 +216,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const { submissionId, ask } = parseTipUse(await readRawJsonBody<unknown>(c));
       const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
       await withTransaction(deps.db, (tx) =>
-        visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
+        visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id, "payment.take"),
       );
       if (!(await findSubmission(deps.db, id, submissionId)).payment)
         await checkBeforeRefund({ ...money, db: deps.db, backend: deps.backend, cfg, log }, id);

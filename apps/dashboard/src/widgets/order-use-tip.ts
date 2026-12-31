@@ -28,12 +28,13 @@ export function tipForm(
   balance: OrderMoney,
   busy: boolean,
   error: string | null,
+  confirmed: boolean,
   close: () => void,
   send: (tip: TipUseRequest) => void,
 ) {
   if (!balance.tipToUse && !busy)
     return changedRefund(
-      codeMessage("bill.changed"),
+      (confirmed && error) || codeMessage("bill.changed"),
       close,
       billMoneyWords(currentLocale())["use_tip.title"],
     );
