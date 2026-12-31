@@ -465,6 +465,7 @@ it.each([
   ["moves when another table is free", ["14"], "20:59", "moves"],
   ["stays when no other table is free", [], "20:59", "stays"],
   ["stays when it is exactly two hours away", ["14"], "20:00", "stays"],
+  ["stays when it is two hours and four minutes away", ["14"], "20:04", "stays"],
   ["moves when it is two hours and five minutes away", ["14"], "20:05", "moves"],
   ["is not reached when it arrives as the walk-in's time ends", ["14"], "21:00", null],
   ["is not reached when it is under two hours away", ["14"], "19:59", null],

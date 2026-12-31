@@ -79,7 +79,8 @@ export interface FloorAnnotator {
     ): Promise<(FloorSeatBooking & { tables?: CustomerBooking["tables"] }) | null>;
     /**
      * The bookings on `tableIds`, 2 hours away or more, that a walk-in seated there `now` would
-     * still be sitting for, and whether each moves to another table by itself. Read only.
+     * still be sitting for, and whether each would still move to another table by itself if they
+     * sat down 5 minutes later. Read only.
      */
     walkInReach(
       tx: Transaction,
