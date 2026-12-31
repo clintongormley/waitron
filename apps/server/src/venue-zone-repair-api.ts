@@ -1,4 +1,5 @@
-import { managementOriginFor } from "./request-from-box.js";
+import { sentFromThisOrigin } from "./own-page.js";
+import { managementOriginFor, wrongStaffOrigin } from "./request-from-box.js";
 import type { Hono } from "hono";
 import { withTransaction, type Database } from "@waitron/db";
 import type { IssueScope } from "@waitron/fiscal";
@@ -42,11 +43,11 @@ export function mountVenueZoneRepairApi(
       const origin = c.req.header("origin");
       const expectedOrigin = managementOriginFor(c, deps.managementOrigin);
       // A GET without Origin needs browser origin evidence; the dashboard suppresses referrers.
-      const sameOriginRead =
-        origin === undefined &&
-        c.req.header("sec-fetch-site") === "same-origin" &&
-        new URL(c.req.url).origin === expectedOrigin;
-      if (origin !== expectedOrigin && !sameOriginRead)
+      const allowed =
+        origin === undefined
+          ? c.req.header("sec-fetch-site") === "same-origin"
+          : origin === expectedOrigin || sentFromThisOrigin(c);
+      if (!allowed)
         throw new AppError("authorization.not_permitted", { permission: "venue.configure" });
       const session = requireManagementSession(c);
       if (Object.keys(c.req.query()).length > 0)
@@ -59,7 +60,7 @@ export function mountVenueZoneRepairApi(
   );
   app.post(path, (c) =>
     run(c, log, async () => {
-      if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
+      if (wrongStaffOrigin(c))
         throw new AppError("authorization.not_permitted", { permission: "venue.configure" });
       const session = requireManagementSession(c);
       if (

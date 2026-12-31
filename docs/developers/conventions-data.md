@@ -2046,9 +2046,16 @@ the cookie's presence decides, not a live session; `GET`, `HEAD` and `OPTIONS` p
 can still move a session's last-seen time, and the Google sign-in's return is a cross-site `GET` by
 design. Save and Translate all use the shared check so you can open the Dashboard by the box's
 name or number. The two `content-translations-api.test.ts` and `content-suggestions-api.test.ts`
-suites exercise both addresses and check refusal from an untrusted port. Cloud controls and
-time-zone repair still apply their own address checks. The allow-list trusts a page on another
-of the venue's servers,
+suites exercise both addresses and check refusal from an untrusted port.
+Local Cloud changes and time-zone repair use the shared check, including for a tool
+that sends neither header. Cloud sign-in still requires the configured origin for start and
+return. Through the staff entrance, Cloud changes and time-zone repair require the staff
+origin. Cloud sign-in and owner recovery stay local.
+A repair read accepts the configured origin locally or the staff origin
+remotely. It also accepts a matching page under `sentFromThisOrigin`. Without `Origin`, it
+requires `Sec-Fetch-Site: same-origin`. See `cloud-api.test.ts`, `cloud-api.owner-recovery.test.ts`,
+`venue-zone-repair-api.test.ts` and `boot.zone-admission.test.ts`.
+The allow-list trusts a page on another of the venue's servers,
 with a started-server Ready test sending one listed sibling and one unlisted sibling. That fixture
 starts without a running peer; it proves origin acceptance, not cookie delivery between two
 running servers. Cookie Domain/Strict attributes remain covered

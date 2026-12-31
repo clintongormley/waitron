@@ -3752,6 +3752,13 @@ behaviour `multi-root.test.ts` asserts. Check both before committing.
 
 ## Shared screen helpers
 
+### Address links
+
+`linkAddress(message, params, path?)` in [passkey-sign-in.ts](../../packages/ui/src/passkey-sign-in.ts)
+links the first occurrence of an HTTP or HTTPS address from `params.address`. Omit the path to
+link to the address as written. Cloud services passes `"/cloud"` to open the same page at the
+configured name and port. The link still shows the address alone.
+
 ### Zone tabs
 
 `buildZoneTabs(zones, closedLabel)` in [floor.ts](../../packages/ui/src/floor.ts) returns

@@ -52,6 +52,10 @@ export function isRemoteStaffRequest(c: Context): boolean {
   return c.env?.remoteStaff === true;
 }
 
+export function wrongStaffOrigin(c: Context): boolean {
+  return isRemoteStaffRequest(c) && c.req.header("origin") !== new URL(c.req.url).origin;
+}
+
 export function managementOriginFor(c: Context, localOrigin: string): string {
   return isRemoteStaffRequest(c) ? new URL(c.req.url).origin : localOrigin;
 }

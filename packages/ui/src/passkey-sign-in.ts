@@ -46,6 +46,7 @@ export function wrongAddressOr(error: unknown, rpId: unknown, origin: unknown): 
 export function linkAddress(
   message: string,
   params: { address?: unknown } | undefined,
+  path = "",
 ): string | TemplateResult {
   const address = params?.address;
   if (typeof address !== "string") return message;
@@ -53,5 +54,5 @@ export function linkAddress(
   const at = protocol === "https:" || protocol === "http:" ? message.indexOf(address) : -1;
   if (at < 0) return message;
   const end = at + address.length;
-  return html`${message.slice(0, at)}<a href=${address}>${address}</a>${message.slice(end)}`;
+  return html`${message.slice(0, at)}<a href=${address + path}>${address}</a>${message.slice(end)}`;
 }

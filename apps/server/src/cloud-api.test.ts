@@ -1,3 +1,4 @@
+import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { EventEmitter } from "node:events";
 import { LiveEvents, mountLiveApi } from "./live-api.js";
 import { loadKeyRing } from "@waitron/credentials";
@@ -62,6 +63,18 @@ import {
 import { restoredBox } from "../test/restored-cloud-box.js";
 import { publishFreshKey } from "./testing/tunnel-program.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+const boxByNumber = "https://192.0.2.10:8443";
+function managementApp() {
+  const app = new Hono();
+  app.use(
+    "*",
+    requireManagementChangeFromOwnPage(
+      async (origin) => origin === "https://venue.test",
+      () => {},
+    ),
+  );
+  return app;
+}
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60000,
@@ -150,9 +163,48 @@ it("shows only the public menu origin to a signed-in menu manager without touchi
   }
 });
 
+it.each(["replacement/check", "error-reports", "outside-dashboard", "remote-access", "start"])(
+  "checks the page independently of the box address for %s",
+  async (action) => {
+    const manager = await person("manager");
+    await setBuiltInRoleForTest(suite.db, manager.id, "admin");
+    const app = managementApp();
+    const setEnabled = vi.fn(async (enabled: boolean) => enabled);
+    mountCloudApi(
+      app,
+      {
+        db: suite.db,
+        managementOrigin: "https://venue.test",
+        isPrimary: () => true,
+        errorReports: { enabled: async () => false, setEnabled },
+      },
+      () => {},
+    );
+    const send = (headers: Record<string, string>) =>
+      app.request(boxByNumber + "/management-api/cloud/" + action, {
+        method: "POST",
+        headers: { cookie: manager.cookie, "content-type": "application/json", ...headers },
+        body: action === "start" || action === "replacement/check" ? "{}" : '{"enabled":false}',
+      });
+    const refused = await send({ origin: "https://192.0.2.10:8444" });
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).error.code).toBe("management.origin_refused");
+    expect(setEnabled).not.toHaveBeenCalled();
+    const pages: Record<string, string>[] = [
+      { origin: boxByNumber },
+      {},
+      { "sec-fetch-site": "same-origin" },
+    ];
+    for (const headers of pages) {
+      const answer = await send(headers);
+      if (action === "error-reports") expect(await answer.json()).toEqual({ enabled: false });
+      else expect(await answer.json()).toMatchObject({ error: { code: "cloud.not_configured" } });
+    }
+  },
+);
 it("changes error reporting offline and reports the local choice", async () => {
   const manager = await person("manager");
-  const app = new Hono();
+  const app = managementApp();
   let enabled = false;
   mountCloudApi(
     app,
@@ -237,7 +289,7 @@ it("adds an example error report to the status on a release build, and none othe
 
 it("refuses a malformed error reporting change, and answers one on a box without reporting", async () => {
   const manager = await person("manager");
-  const app = new Hono();
+  const app = managementApp();
   mountCloudApi(
     app,
     { db: suite.db, managementOrigin: "https://venue.test", isPrimary: () => true },
@@ -270,7 +322,7 @@ it("refuses a malformed error reporting change, and answers one on a box without
   });
   expect(foreign.status).toBe(403);
   expect(await foreign.json()).toEqual({
-    error: { code: "authorization.not_permitted", params: {} },
+    error: { code: "management.origin_refused", params: {} },
   });
 });
 
@@ -893,7 +945,7 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
     await connection.refresh();
     await connection.setRemoteAccess(true, async () => {});
     const who = await person("manager");
-    const app = new Hono();
+    const app = managementApp();
     const managementOrigin = "https://venue.test";
     const bus = new LiveEvents();
     mountLiveApi(app, { db: suite.db, bus, resourceTypes: ["printers"] }, () => {});
@@ -923,7 +975,7 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
     const url = "/management-api/cloud/outside-dashboard";
     const send = (enabled: unknown, origin = managementOrigin, cookie = who.cookie) =>
       (origin === "https://" + hostname ? createStaffApp(app, async () => origin) : app).request(
-        origin + url,
+        (origin === "https://" + hostname ? origin : managementOrigin) + url,
         {
           method: "POST",
           headers: { cookie, origin, "content-type": "application/json" },
@@ -1011,7 +1063,7 @@ it("lets a manager toggle only remote access, with the same origin and primary c
   try {
     const manager = await person("manager"),
       staff = await person("staff"),
-      app = new Hono();
+      app = managementApp();
     const connection = createCloudConnection(f.options);
     let primary = true;
     const closeStreams = vi.fn();
@@ -1036,7 +1088,7 @@ it("lets a manager toggle only remote access, with the same origin and primary c
     for (const [cookie, origin, code] of [
       ["", "https://venue.test", "management_session.required"],
       [staff.cookie, "https://venue.test", "authorization.not_permitted"],
-      [manager.cookie, "https://other.test", "authorization.not_permitted"],
+      [manager.cookie, "https://other.test", "management.origin_refused"],
     ]) {
       const reply = await send({ enabled: false }, cookie, origin);
       expect(reply.status).toBe(cookie === "" ? 401 : 403);
@@ -1399,7 +1451,7 @@ it("requires a live manager, correct Origin and serving primary; status reads ar
     const manager = await person("manager"),
       staff = await person("staff");
     let primary = true;
-    const app = new Hono();
+    const app = managementApp();
     mountCloudApi(
       app,
       {
@@ -1532,7 +1584,7 @@ it.each(["prepare", "reissue"] as const)(
       await authorize?.();
       return { state: "awaiting_owner" } as ReplacementView;
     });
-    const app = new Hono();
+    const app = managementApp();
     mountCloudApi(
       app,
       {
@@ -1787,14 +1839,14 @@ it("rejects malformed or extra browser inputs and reports an unconfigured server
   ).toBe(400);
 });
 
-it("refresh and revoke require a live manager and exact Origin; revoke rechecks after a pending exchange", async () => {
+it("refresh and revoke require a live manager and a trusted page; revoke rechecks after a pending exchange", async () => {
   const { installationFixture } = await import("../test/cloud-installation-fixture.js");
   const f = await installationFixture();
   try {
     const manager = await person("manager"),
       staff = await person("staff");
     let primary = true;
-    const app = new Hono();
+    const app = managementApp();
     mountCloudApi(
       app,
       {
@@ -2278,7 +2330,7 @@ it("uses the staff origin for remote Cloud controls and refuses another origin",
   const f = await cloudFixture();
   try {
     const manager = await person("manager");
-    const local = new Hono();
+    const local = managementApp();
     mountCloudApi(
       local,
       {
@@ -2292,10 +2344,10 @@ it("uses the staff origin for remote Cloud controls and refuses another origin",
     const cookie = await outsideCookie(suite.db, manager.id);
     const staff = createStaffApp(local, async () => "https://staff.example.test");
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, cookie, true, "passkey"));
-    const send = (path: string, origin: string) =>
+    const send = (path: string, origin?: string) =>
       staff.request("https://staff.example.test/management-api/cloud/" + path, {
         method: "POST",
-        headers: { cookie, origin, "content-type": "application/json" },
+        headers: { cookie, ...(origin ? { origin } : {}), "content-type": "application/json" },
         body: "{}",
       });
     expect((await send("start", "https://attacker.test")).status).toBe(403);
@@ -2303,6 +2355,22 @@ it("uses the staff origin for remote Cloud controls and refuses another origin",
     const replacement = await send("replacement/check", "https://staff.example.test");
     expect(replacement.status).toBe(409);
     expect(await replacement.json()).toMatchObject({ error: { code: "cloud.not_configured" } });
+    await setBuiltInRoleForTest(suite.db, manager.id, "admin");
+    for (const action of [
+      "start",
+      "replacement/check",
+      "error-reports",
+      "outside-dashboard",
+      "remote-access",
+    ]) {
+      for (const origin of ["https://venue.test", undefined]) {
+        const response = await send(action, origin);
+        expect.soft(response.status, action).toBe(403);
+        expect
+          .soft(await response.json(), action)
+          .toMatchObject({ error: { code: "authorization.not_permitted" } });
+      }
+    }
   } finally {
     await f.close();
   }

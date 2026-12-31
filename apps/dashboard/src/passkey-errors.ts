@@ -71,5 +71,9 @@ export function linkedCodeMessage(
   code: string,
   params: Parameters<typeof codeMessage>[2],
 ): string | TemplateResult {
-  return linkAddress(codeMessage(code, undefined, params), params);
+  return linkAddress(
+    codeMessage(code, undefined, params),
+    params,
+    code === "cloud.wrong_address" ? "/cloud" : undefined,
+  );
 }

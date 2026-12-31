@@ -11435,6 +11435,21 @@ describe("dashboard-app: remaining faces and shell controls", () => {
     expect(location.pathname).toMatch(new RegExp(`^/${screen}(/|$)`));
   });
 
+  it("returns to Cloud services after login", async () => {
+    history.replaceState(null, "", "/cloud");
+    const api = faceApi();
+    const getMe = vi.fn().mockRejectedValue({ code: "management_session.required" });
+    api.getMe = getMe;
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
+    await flush(el);
+    expect(login(el)).not.toBeNull();
+    getMe.mockResolvedValue(meResponse);
+    login(el)!.dispatchEvent(new CustomEvent("logged-in", { bubbles: true, composed: true }));
+    await flush(el);
+    expect(location.pathname).toBe("/cloud");
+    expect(el.shadowRoot!.querySelector("dashboard-cloud-services-screen")).not.toBeNull();
+  });
+
   it("passes box-management permission to the Cloud screen", async () => {
     history.replaceState(null, "", "/cloud");
     const api = faceApi();

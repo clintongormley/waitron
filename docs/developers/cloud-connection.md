@@ -261,7 +261,9 @@ any other. A test Cloud that lists one box's key accepts only the return address
 
 Setup offers sign-in only when it is opened at that origin. From another of the box's addresses,
 Prepare's email step names that origin as a link, and Cloud services refuses to start sign-in and
-links to it. To offer it in Demo setup as well,
+links to `/cloud` at that name and port. The device must be able to reach the name. If you have
+no session there, log in to the Dashboard there, then choose Cloud sign-in again.
+To offer it in Demo setup as well,
 set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
 
 A Prepare setup signed in to Cloud may leave the mail server blank; the box checks that sign-in before
@@ -323,8 +325,10 @@ fiscal/payment providers or create invoices. On a fixture directory's first star
 `WAITRON_DASHBOARD_APP_DIR` in the environment the fixture is launched with replaces the built
 dashboard; later starts reuse the saved value.
 
-The local Cloud write routes accept only the configured management origin. Open the
-screen at `WAITRON_MANAGEMENT_ORIGIN`; remote-access setup must configure its staff hostname consistently. An automatic status read leaves your
+Open Cloud services by the box’s name or number. Only Cloud sign-in needs
+`WAITRON_MANAGEMENT_ORIGIN` for both start and return. Other local changes use the
+[shared page check](conventions-data.md#a-change-carrying-the-dashboards-sign-in-cookie-is-checked-for-the-page-that-sent-it).
+Remote Cloud changes still require the staff address. Cloud sign-in and owner recovery stay local. An automatic status read leaves your
 session idle time unchanged. Clicking Check connection or Refresh status counts as your activity.
 
 The box signs each regular `configuration` request with a version-2 body that states its management

@@ -1,5 +1,5 @@
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
-import { isRemoteStaffRequest, managementOriginFor } from "./request-from-box.js";
+import { isRemoteStaffRequest, wrongStaffOrigin } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
@@ -186,10 +186,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
     app.post(`/management-api/cloud/owner-recovery/${action}`, (c) =>
       run(c, log, async () => {
         c.header("Cache-Control", "no-store");
-        if (
-          isRemoteStaffRequest(c) ||
-          c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin)
-        )
+        if (isRemoteStaffRequest(c))
           return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
         // Cloud waits stay outside the venue transaction; each check reads current authority.
         const authorizeRecovery = async (touch = false) => {
@@ -355,7 +352,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
   for (const action of ["prepare", "check", "reissue"] as const)
     app.post(`/management-api/cloud/replacement/${action}`, (c) =>
       run(c, log, async () => {
-        if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
+        if (wrongStaffOrigin(c))
           return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
         await authorize(c);
         const body = await readRawJsonBody<unknown>(c);
@@ -392,7 +389,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
     );
   app.post("/management-api/cloud/error-reports", (c) =>
     run(c, log, async () => {
-      if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
+      if (wrongStaffOrigin(c))
         return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
       const { authorizedBy } = await authorize(c);
       primary();
@@ -420,7 +417,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
   };
   app.post("/management-api/cloud/outside-dashboard", (c) =>
     run(c, log, async () => {
-      if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
+      if (wrongStaffOrigin(c))
         return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
       await withTransaction(deps.db, (tx) => administrator(tx, c, true));
       primary();
@@ -451,7 +448,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
   );
   app.post("/management-api/cloud/remote-access", (c) =>
     run(c, log, async () => {
-      if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
+      if (wrongStaffOrigin(c))
         return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
       await authorize(c);
       primary();
@@ -476,7 +473,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
   for (const action of ["start", "check", "complete", "refresh", "revoke"] as const)
     app.post(`/management-api/cloud/${action}`, (c) =>
       run(c, log, async () => {
-        if (c.req.header("origin") !== managementOriginFor(c, deps.managementOrigin))
+        if (wrongStaffOrigin(c))
           return c.json({ error: { code: "authorization.not_permitted", params: {} } }, 403);
         await authorize(c);
         const body = await readRawJsonBody<unknown>(c);

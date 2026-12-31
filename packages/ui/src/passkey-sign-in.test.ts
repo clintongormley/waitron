@@ -115,6 +115,14 @@ describe("linkAddress", () => {
     return host;
   };
 
+  it("keeps the address and port in the words when linking to a particular page", () => {
+    const host = document.createElement("div");
+    const address = "https://waitron.local:8443";
+    render(linkAddress(address, { address }, "/cloud"), host);
+    expect(host.textContent).toBe(address);
+    expect(host.querySelector("a")?.href).toBe("https://waitron.local:8443/cloud");
+  });
+
   it("draws a plain-http address as a link to it", () => {
     const host = drawn(
       "Passkeys for the box at http://waitron.local cannot be used at this address.",

@@ -211,12 +211,18 @@ async function boot(seams?: StartServerSeams) {
   url = `http://127.0.0.1:${(listener.current!.address() as AddressInfo).port}`;
   return server;
 }
-function request(path: string, method = "GET", body?: unknown, token = managerToken) {
+function request(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  token = managerToken,
+  origin = ORIGIN,
+) {
   return fetch(`${url}${path}`, {
     method,
     headers: {
       cookie: `waitron_management_session=${token}`,
-      origin: ORIGIN,
+      origin,
       "content-type": "application/json",
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -248,7 +254,17 @@ describe("startup zone admission", () => {
     const input = { timeZone: "Europe/Madrid", expectedClockRevision: 1, confirmed: true };
     await withMockedKill(async (kills) => {
       await boot();
-      const answer = await request(PATH, "POST", input);
+      await refusal(
+        await request(PATH, "POST", input, managerToken, "http://127.0.0.1:1"),
+        403,
+        "management.origin_refused",
+      );
+      expect(kills).toHaveLength(0);
+      expect(await (await request(PATH, "GET", undefined, managerToken, url)).json()).toMatchObject(
+        { eligible: true, clockRevision: 1 },
+      );
+      const answer = await request(PATH, "POST", input, managerToken, url);
+      expect(answer.status).toBe(200);
       await answer.body?.cancel();
       await vi.waitFor(() => expect(kills).toHaveLength(1));
       const status = await request(PATH);
