@@ -134,7 +134,7 @@ it("splits a May hire by day and uses the same hours only once across two roles"
 
 it("deducts booked days once and puts unbooked leave in the season with more spare hours", async () => {
   const v = await seedVenueWithStaff(suite.db);
-  const role = await withTransaction(suite.db, async (tx) => {
+  const { role, employmentId, profileId } = await withTransaction(suite.db, async (tx) => {
     await tx.insert(seasons).values({ name: "Winter", startsOn: "01-01" });
     const [chef] = await tx.insert(staffRoles).values({ name: "Chef" }).returning();
     const staffRoleId = chef!.id;
@@ -172,10 +172,20 @@ it("deducts booked days once and puts unbooked leave in the season with more spa
         blocks: [{ staffRoleId, headcount: 2, startsAt: "12:00", endsAt: "18:00" }],
       },
     ]);
-    return staffRoleId;
+    return { role: staffRoleId, employmentId: job!.id, profileId };
   });
   const result = await read(2027);
   expect(result.seasons.map((s) => s.contracted[role])).toEqual([141 * 240, 212 * 240]);
+
+  await suite.db.insert(employmentTerms).values({
+    employmentId,
+    profileId,
+    startsOn: "2027-06-01",
+    fullTime: false,
+    minutesPerWeek: 840,
+  });
+  const shorterSummer = await read(2027);
+  expect(shorterSummer.seasons.map((s) => s.contracted[role])).toEqual([141 * 240, 212 * 120]);
 });
 
 it("can move a shared cook to service when the other cook only doubles as a porter", async () => {

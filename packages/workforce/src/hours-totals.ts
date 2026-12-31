@@ -8,6 +8,7 @@ import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
 import { readApprovedLeave, type ApprovedDay } from "./approved-leave.js";
 import {
   contractHours,
+  calendarDays,
   unroundedMinutes,
   contractParts,
   defaultDay,
@@ -558,16 +559,18 @@ export async function readSeasonContracts(
       );
       if (!parts.length) return [];
       const hours = contractHours({ parts, country, publicHolidays, leave });
-      const minutes = periods.map(({ start, end }) =>
-        sum(hours.parts, (line) =>
-          line.part.from >= start && line.part.from <= end ? line.minutes : 0,
-        ),
-      );
       const { result } = holidayCalculation(venue, person, run).holidaysOf(year);
-      const unbooked = Math.round(
-        unroundedMinutes(parts.at(-1)!.minutesPerWeek, Math.max(0, result.left), 0, country),
-      );
-      return [{ personId, minutes, unbooked }];
+      const seasons = periods.map(({ start, end }) => {
+        const lines = hours.parts.filter(({ part }) => part.from >= start && part.from <= end);
+        // Until leave has dates, weight each contract by its days in this season.
+        const days = sum(lines, ({ part }) => calendarDays(part));
+        const weekly = sum(lines, ({ part }) => part.minutesPerWeek * calendarDays(part));
+        return {
+          minutes: sum(lines, (line) => line.minutes),
+          perDay: days ? unroundedMinutes(weekly / days, 1, 0, country) : 0,
+        };
+      });
+      return [{ personId, seasons, unbooked: Math.max(0, result.left) }];
     }),
   );
 }

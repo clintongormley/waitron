@@ -75,30 +75,33 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
   }
   const roles = await listStaffRoles(tx);
   const people = (await readSeasonContracts(tx, year, at, seasons))
-    .map(({ personId, minutes, unbooked }) => ({
-      minutes,
+    .map(({ personId, seasons: availability, unbooked }) => ({
+      availability,
       unbooked,
       ids: roles.filter((role) => role.holderIds.includes(personId)).map((role) => role.id),
     }))
     .filter((person) => person.ids.length);
   const spare = seasons.map(
     ({ required }, index) =>
-      people.reduce((sum, p) => sum + p.minutes[index]!, 0) -
+      people.reduce((sum, p) => sum + p.availability[index]!.minutes, 0) -
       Object.values(required).reduce((a, b) => a + b, 0),
   );
-  for (const { minutes, unbooked } of people) {
+  for (const { availability, unbooked } of people) {
     let remaining = unbooked;
-    for (const i of [...minutes.keys()].sort((a, b) => spare[b]! - spare[a]!)) {
-      const taken = Math.min(remaining, Math.max(0, minutes[i]!));
-      minutes[i] = minutes[i]! - taken;
+    for (const i of [...availability.keys()].sort((a, b) => spare[b]! - spare[a]!)) {
+      const season = availability[i]!;
+      if (!season.perDay) continue;
+      const days = Math.min(remaining, season.minutes / season.perDay);
+      const taken = Math.round(days * season.perDay);
+      season.minutes -= taken;
       spare[i] = spare[i]! - taken;
-      remaining -= taken;
+      remaining -= days;
     }
   }
   for (const [index, { required, contracted }] of seasons.entries()) {
-    const staff = people.map(({ minutes, ids }) => ({
+    const staff = people.map(({ availability, ids }) => ({
       ids,
-      left: minutes[index]!,
+      left: availability[index]!.minutes,
       used: new Map<string, number>(),
     }));
     // A holder already counted elsewhere can switch if another holder can cover those minutes.
