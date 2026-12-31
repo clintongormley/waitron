@@ -128,6 +128,14 @@ export class ContractWindow extends LitElement {
       wt-modal.long {
         --wt-dialog-surface: var(--wt-color-bg);
       }
+      wt-menu-row {
+        --wt-menu-row-padding-start: 0;
+        --wt-menu-row-padding-end: 0;
+        --wt-menu-row-label-size: var(--wt-font-size-md);
+      }
+      wt-menu-row::part(label) {
+        font-weight: var(--wt-font-weight-bold);
+      }
       h3 {
         margin: 0 0 var(--wt-space-4);
         font-size: var(--wt-font-size-md);

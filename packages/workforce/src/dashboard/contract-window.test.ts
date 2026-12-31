@@ -626,3 +626,11 @@ it("keeps a correction open when the earlier contract runs into the next", async
   await press("[data-done]");
   expect(root.querySelectorAll("wt-input")[3]?.error).toMatch(/1\sFeb.*31\sMar/);
 });
+it("aligns change dates with the contract card heading and uses its type size and weight", async () => {
+  const { root } = await show();
+  const title = root.querySelector("h3")!;
+  const label = root.querySelector("wt-menu-row")!.shadowRoot!.querySelector('[part="label"]')!;
+  expect(getComputedStyle(label).fontSize).toBe(getComputedStyle(title).fontSize);
+  expect(getComputedStyle(label).fontWeight).toBe(getComputedStyle(title).fontWeight);
+  expect(label.getBoundingClientRect().left).toBeCloseTo(title.getBoundingClientRect().left, 0);
+});
