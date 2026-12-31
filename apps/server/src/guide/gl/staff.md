@@ -298,7 +298,7 @@ Se xa enviaches unha hora para aprobar, enche só a que falta. Explica o motivo 
 
 ## Aproba as xornadas rematadas {#approve-hours}
 
-No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprobar**. O número indica cantas solicitudes, desacordos e xornadas rematadas podes atender desde o punto de venda. Para cambiar as horas, escolle **Edita** nunha solicitude ou abre unha fila en **Xornadas rematadas**.
+No punto de venda, abre **Máis** e escolle **Horas por aprobar** ou **Por aprobar**. O número indica cantas solicitudes, desacordos e xornadas rematadas podes atender desde o punto de venda. Para cambiar as horas, escolle **Edita** nunha solicitude ou abre unha fila en **Xornadas rematadas**. Se a xornada se abre para aprobala, escolle **Edita** para cambiar as horas.
 
 En **En desacordo**, compara o fichado coa proposta e coa resposta da persoa traballadora. Se falta a hora de saída, non podes manter a quenda sen rematar. Escolle **Deixa o fichado** ou, se non hai fichaxes, **Non contes ningunha hora**. Para aceptar as horas de Ana, escolle **Acepta as horas de Ana** se aparece. Para enviarlle outra proposta, escolle **Propón outras horas a Ana…**.
 
@@ -317,15 +317,17 @@ Volve descargar o ficheiro para a asesoría se a corrección afecta un mes que x
 No panel, abre **Equipo** e escolle **Aprobacións**. Mira o número a carón de **Equipo** para saber cantas decisións tes pendentes, incluídas as xornadas rematadas. Ao abrir **Equipo**, verás o número a carón de **Aprobacións**.
 Se tamén xestionas o cadro de quendas, verás os cambios de quenda e as ausencias. En **Horas**, escolle **Aproba** ou **Rexeita…** na solicitude. En caso de desacordo tes as mesmas opcións que no punto de venda.
 
-Para cambiar as horas, escolle **Edita** nunha solicitude ou abre unha fila en **Xornadas rematadas**. Ábrese o día enteiro. Cambia as horas, engade o motivo e revisa o novo total traballado. Escolle **Garda e envía a** seguido do nome da persoa. A persoa poderá aceptar ou expresar o seu desacordo a próxima vez que inicie sesión.
+Para cambiar as horas, escolle **Edita** nunha solicitude ou abre unha fila en **Xornadas rematadas**. Se a xornada se abre para aprobala, escolle **Edita** para cambiar as horas. Ábrese o día enteiro. Cambia as horas, engade o motivo e revisa o novo total traballado. Escolle **Garda e envía a** seguido do nome da persoa. A persoa poderá aceptar ou expresar o seu desacordo a próxima vez que inicie sesión.
 
 Se non se carga **Horas** ou **Aprobacións**, escolle **Téntao de novo**. Se aparece **Téntao de novo** nunha corrección despois de enviala, preme para comprobar se o servidor recibiu a proposta sen volver enviala.
 
-No panel, preme Ctrl e fai clic nunha fila de **Xornadas rematadas** (Cmd e un clic nun Mac) para abrir o día noutra lapela e conservar a posición na lista. O mesmo atallo funciona en **Edita** nunha solicitude, en **Propón outras horas** nun desacordo e en **Abre o día para propoñer un cambio** tras escoller unha persoa e unha data. Na nova lapela, o editor ábrese sobre **Aprobacións**.
+No panel, preme Ctrl e fai clic nunha fila de **Xornadas rematadas** (Cmd e un clic nun Mac) para abrir o día noutra lapela e conservar a posición na lista. O mesmo atallo funciona en **Edita** nunha solicitude, en **Propón outras horas** nun desacordo e en **Abre o día para propoñer un cambio** tras escoller unha persoa e unha data. Na nova lapela, a xornada ábrese sobre **Aprobacións**.
 
 Para cambiar un día polo que ninguén preguntou, escolle a **Persoa traballadora** e a **Data** debaixo das listas e preme **Abre o día para propoñer un cambio**. Se unha quenda comezou ese día e non se fichou a saída, **Saída** aparece en branco. Énchea para pechar a quenda ou déixaa en branco para non enviar ningunha saída. Se escolles o teu nome, cambia as túas horas en **As miñas horas**.
 
-Revisa os totais traballados en **Xornadas rematadas** e escolle **Apróbaas todas**. Se a lista cambia durante a revisión, comproba as horas actualizadas antes de volver aprobar. Abre **Horas** para ver os cambios pendentes de resposta da persoa traballadora.
+En **Xornadas rematadas** aparecen primeiro as xornadas sen horas ou cunha diferenza dunha hora ou máis respecto do cadro de quendas.
+Abre cada unha e escolle **Aproba**. Para cambiar as horas doutra persoa, escolle **Edita**.
+Para comparar unha quenda co cadro de quendas, conta desde a primeira entrada ata a última saída, incluídos os descansos. Se quedan outras tres xornadas, escolle **Aproba as outras 3** para aprobalas xuntas. Se a lista cambia durante a revisión, comproba as horas actualizadas antes de volver aprobar. Abre **Horas** para ver os cambios pendentes de resposta da persoa traballadora.
 
 Para comprobar o estado de cada día nunha exportación, busca **Aprobación da xornada** no PDF ou as filas **day-approvals** en Excel. O total inclúe as horas rexistradas aínda que estean pendentes de aprobación ou haxa un desacordo aberto.
 

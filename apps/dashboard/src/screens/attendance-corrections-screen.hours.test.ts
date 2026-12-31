@@ -967,7 +967,9 @@ it.each(["saved", "changed", "export failed", "refresh failed", "gl-ES"])(
     await expect.poll(() => m.reads.some((r) => r.path.includes("/day?"))).toBe(true);
     expect(m.reads.some((r) => r.path.includes("/hours?"))).toBe(true);
     expect(m.commands).toEqual([
-      { days: [{ personId: "worker", date: "2026-01-05", digest: "shown-times" }] },
+      {
+        days: [{ personId: "worker", date: "2026-01-05", digest: "shown-times", openedDay: true }],
+      },
     ]);
     if (result === "refresh failed") {
       await expect.poll(() => dialog()?.querySelector(".first-content-read")).toBeTruthy();

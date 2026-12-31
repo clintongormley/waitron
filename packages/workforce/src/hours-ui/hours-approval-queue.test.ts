@@ -119,6 +119,74 @@ it("interleaves disputed hours by date on Dashboard and keeps ineligible days ou
   expect([...root.querySelectorAll("wt-count-badge")].map((b) => b.count)).toEqual([2, 1]);
 });
 
+it.each([true, false])(
+  "keeps individual reviews first and outside the batch (dashboard %s)",
+  async (dashboard) => {
+    const ordinary = { ...other, date: "2026-10-10", times: [...times] };
+    const longer = { ...other, times: [...times], reviewDifferenceMinutes: 75 };
+    const shorter = {
+      ...other,
+      date: "2026-10-11",
+      times: [...times],
+      reviewDifferenceMinutes: -60,
+    };
+    const zero = { ...own, times: [], workedMinutes: 0, reviewDifferenceMinutes: 0 };
+    const reviews = [longer, zero, shorter];
+    const { el, root } = await mount(
+      { items: [], finishedDays: [ordinary, ...reviews] },
+      { dashboard },
+      true,
+    );
+    expect(
+      [...root.querySelectorAll<HTMLTimeElement>(".finished time")].map((t) => t.dateTime),
+    ).toEqual([shorter.date, zero.date, longer.date, ordinary.date]);
+    expect(
+      [...root.querySelectorAll('.finished wt-lozenge[tone="warning"]')].map((l) =>
+        l.textContent?.trim(),
+      ),
+    ).toEqual(["1 h shorter than the rota", "1 h 15 min longer than the rota"]);
+    expect(root.querySelector(".finished li:nth-child(2)")?.textContent).toContain("0 min");
+    if (dashboard)
+      expect(root.querySelector("#finished")?.getAttribute("aria-label")).toMatch(/, 4$/);
+    const batch = root.querySelector<HTMLElement>("[data-approve-all]")!;
+    expect(batch.textContent?.trim()).toBe("Approve the other one");
+    expect(batch.previousElementSibling?.querySelectorAll("li")).toHaveLength(3);
+    expect(batch.nextElementSibling?.querySelectorAll("li")).toHaveLength(1);
+    el.style.width = "960px";
+    const ordinaryRow = batch.nextElementSibling!;
+    const top = (selector: string) =>
+      ordinaryRow.querySelector(selector)!.getBoundingClientRect().top;
+    expect.soft(Math.abs(top("time") - top("[data-approval-name]"))).toBeLessThan(4);
+    expect
+      .soft(
+        Math.abs(
+          batch.getBoundingClientRect().right - batch.parentElement!.getBoundingClientRect().right,
+        ),
+      )
+      .toBeLessThan(2);
+    const approved = vi.fn();
+    el.addEventListener("hours-approval-approve-days", approved);
+    await userEvent.click(batch);
+    expect(approved.mock.calls[0]![0].detail.days).toEqual([ordinary]);
+    el.queue = {
+      items: [],
+      finishedDays: [...reviews, ordinary, { ...ordinary, date: "2026-10-09" }],
+    };
+    await el.updateComplete;
+    expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe(
+      "Approve the other 2",
+    );
+    expect(
+      [...root.querySelectorAll<HTMLTimeElement>(".finished time")]
+        .slice(-2)
+        .map((t) => t.dateTime),
+    ).toEqual(dashboard ? ["2026-10-09", ordinary.date] : [ordinary.date, "2026-10-09"]);
+    el.queue = { items: [], finishedDays: reviews };
+    await el.updateComplete;
+    expect(root.querySelector("[data-approve-all]")).toBeNull();
+  },
+);
+
 it("shows each finished day's worked total and offers only the eligible days to approve", async () => {
   const queue = {
     items: [],
@@ -135,7 +203,7 @@ it("shows each finished day's worked total and offers only the eligible days to 
   expect(worked.textContent).toContain("7 hours");
   await expect.element(page.getByRole("button", { name: /Edit.*Javier.*7 hours/ })).toBeVisible();
   expect(root.textContent).toContain("You don’t have permission to approve your own hours.");
-  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe("Approve all 1");
+  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe("Approve");
   expect(approvalCount("p1", lookups(), queue)).toBe(1);
 
   const approved = vi.fn();
@@ -776,9 +844,7 @@ it("speaks Spanish when the app's locale is Spanish", async () => {
       es("hours.take_worker_time", { name: "Javier", hours: "10:00–01:15 (+1)" }),
     ]),
   );
-  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe(
-    es("hours.approve_all", { count: "1" }),
-  );
+  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe(es("hours.approve"));
   expect(root.textContent).toContain(es("hours.dispute_worker_says", { name: "Javier" }));
   expect(root.textContent).toContain(es("hours.manager_proposed"));
   expect(root.textContent).toContain(es("hours.cannot_approve_own"));

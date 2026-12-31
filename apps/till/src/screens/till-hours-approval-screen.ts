@@ -17,6 +17,10 @@ import {
   onApprovalEvents,
   personName,
   proposalCommand,
+  approvalTargets,
+  reviewDay,
+  reviewManager,
+  reviewView,
   settleCommand,
   workerDate,
   type ApprovalDecision,
@@ -26,6 +30,8 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import "../widgets/attendance-correction-dialog.js";
+import "../widgets/till-attendance-day-dialog.js";
+import { hoursText } from "@waitron/workforce/hours-strings";
 import type { ManagerDay } from "@waitron/workforce/attendance-correction-dialog";
 import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -71,6 +77,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
   @property() backLabel = "";
 
   @state() private pending: AttendanceCommand | null = null;
+  @state() private review: AttendanceDayView | null = null;
   @state() private editor: ManagerDay | null = null;
   @state() private reasonRefusal = "";
   #lifetime = new AbortController();
@@ -100,6 +107,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
   override willUpdate(changed: PropertyValues<this>): void {
     this.locale = currentLocale();
     if (changed.has("api") || changed.has("personId")) {
+      this.#reviewOpener = undefined;
       this.#lifetime.abort();
       this.#lifetime = new AbortController();
       this.queue = this.lookups = this.pending = null;
@@ -107,7 +115,8 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       this.readError = this.actionError = "";
       this.reading = this.busy = false;
     }
-    if (!this.active) this.editor = null;
+    if (!this.active || changed.has("api") || changed.has("personId"))
+      this.editor = this.review = null;
     this.recovery = this.pending ? "retry" : null;
     if (this.active && (changed.has("active") || changed.has("api") || changed.has("personId")))
       void this.refresh();
@@ -115,6 +124,19 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    if (
+      this.active &&
+      !this.editor &&
+      !this.review &&
+      !this.busy &&
+      !this.reading &&
+      this.#reviewOpener
+    ) {
+      const row = this.#reviewOpener;
+      this.#reviewOpener = undefined;
+      if (row.isConnected) row.focus();
+      else this.renderRoot.querySelector<HTMLElement>("[data-heading]")?.focus();
+    }
     if (this.active && changed.has("active"))
       this.renderRoot.querySelector<HTMLElement>("[data-heading]")?.focus();
   }
@@ -128,6 +150,8 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       code === "session.person_not_signed_in"
     )
       this.#tell("hours-approval-session-ended");
+    if (refusal?.reason === "individual_review")
+      return hoursText(this.locale, "hours.individual_review");
     if (code === "attendance.state_changed" || code === "correction.not_pending")
       return t("hours.approvals_changed");
     if (
@@ -205,7 +229,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
         refusal?.code === "attendance.state_changed" ||
         refusal?.code === "correction.not_pending"
       ) {
-        this.editor = null;
+        this.editor = this.review = null;
         await this.refresh();
       }
     } finally {
@@ -225,8 +249,19 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
     return view;
   }
 
+  #reviewOpener?: HTMLElement;
+
   #editDay(selection: DaySelection, item?: CorrectionItem): void {
-    if (this.pending || this.editor || selection.personId === this.personId) return;
+    if (!this.review && !this.editor)
+      this.#reviewOpener = this.shadowRoot?.activeElement as HTMLElement | undefined;
+    const day = !item && reviewDay(this.queue, this.lookups, selection.personId, selection.date);
+    if (
+      this.pending ||
+      this.editor ||
+      this.review ||
+      (!day && selection.personId === this.personId)
+    )
+      return;
     void this.#perform(async (lifetime) => {
       const view = await this.#readDay(lifetime, selection);
       if (lifetime.aborted || !this.active) return;
@@ -242,6 +277,12 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       )
         throw { code: "attendance.state_changed" };
       if (lifetime.aborted || !this.active) return;
+      if (day) {
+        if (view.approval?.status !== "pending" || view.approval.digest !== day.digest)
+          throw { code: "attendance.state_changed" };
+        this.review = reviewView(view, day);
+        return;
+      }
       this.editor = {
         view,
         item: current,
@@ -274,16 +315,19 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
     });
   }
 
-  #approveDays(days: FinishedAttendanceDay[]): void {
+  #approveDays(
+    days: Pick<FinishedAttendanceDay, "personId" | "date" | "digest">[],
+    openedDay = false,
+  ): void {
     if (this.pending) return;
     void this.#perform(async (lifetime) => {
       await this.#call(lifetime, (options) =>
-        this.api.approveAttendanceDays(
-          days.map(({ personId, date, digest }) => ({ personId, date, digest })),
-          options,
-        ),
+        this.api.approveAttendanceDays(approvalTargets(days, openedDay), options),
       );
-      if (!lifetime.aborted) await this.refresh();
+      if (!lifetime.aborted) {
+        this.review = null;
+        await this.refresh();
+      }
     });
   }
 
@@ -311,6 +355,42 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
   };
 
   #renderEditor() {
+    const view = this.review;
+    if (view && this.lookups)
+      return html`<till-attendance-day-dialog
+        open
+        .view=${view}
+        .date=${view.date}
+        .locale=${this.locale}
+        .staff=${this.lookups.people}
+        .busy=${this.busy}
+        .manager=${reviewManager(
+          this.locale,
+          this.lookups,
+          view,
+          this.busy,
+          () => {
+            this.review = null;
+            this.actionError = "";
+            this.editor = {
+              view,
+              name: firstName(personName(view.personId, this.lookups?.people)),
+            };
+          },
+          () =>
+            this.#approveDays(
+              [{ personId: view.personId, date: view.date, digest: view.approval!.digest }],
+              true,
+            ),
+          reviewDay(this.queue, this.lookups, view.personId, view.date),
+          true,
+          this.actionError,
+        )}
+        @attendance-day-close=${() => {
+          this.review = null;
+          this.actionError = "";
+        }}
+      ></till-attendance-day-dialog>`;
     return this.editor
       ? html`<till-attendance-correction-dialog
           .open=${true}
@@ -335,7 +415,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
   }
 
   #refusal() {
-    if (this.editor || !this.actionError) return nothing;
+    if (this.editor || this.review || !this.actionError) return nothing;
     return localRefusals(
       refusalBox(
         {

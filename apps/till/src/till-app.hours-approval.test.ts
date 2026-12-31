@@ -1318,3 +1318,136 @@ it("Back closes the hours approval report and leaves the queue open", async () =
   expect(openDialogs()).toEqual([]);
   expect(screen(el)?.active).toBe(true);
 });
+
+it.each([own, other])(
+  "reviews a flagged day for $personId before approving just that day",
+  async (target) => {
+    const f = await manager(
+      {
+        items: [],
+        finishedDays: [
+          {
+            ...target,
+            times: [...times],
+            reviewDifferenceMinutes: -60,
+            reviewShifts: [
+              {
+                startedAt: times[0].at,
+                endedAt: times[1].at,
+                plannedMinutes: 480,
+                clockedMinutes: 420,
+                differences: [{ kind: "early", minutes: 60 }],
+              },
+            ],
+          },
+        ],
+      },
+      { canSelfApprove: true },
+    );
+    f.getAttendanceManagerDay.mockResolvedValue({
+      ...view,
+      personId: target.personId,
+      date: target.date,
+      items: [],
+      approval: { status: "pending", digest: target.digest },
+    });
+    await open(f.el, 1);
+    const root = screen(f.el)!.shadowRoot!;
+    const row = root.querySelector<HTMLElement>("[data-edit-day]");
+    expect(row).not.toBeNull();
+    await userEvent.click(row!);
+    const window = () => root.querySelector("till-attendance-day-dialog");
+    await vi.waitFor(() => expect(window()?.open).toBe(true));
+    const actions = window()!.shadowRoot!;
+    expect(actions.querySelector('.time-row wt-lozenge[tone="warning"]')?.textContent?.trim()).toBe(
+      "Left 1 h early",
+    );
+    expect(actions.querySelector("[data-edit-day]") !== null).toBe(target === other);
+    if (target === other) {
+      f.approveAttendanceDays.mockRejectedValueOnce(new TypeError("Connection lost"));
+      await userEvent.click(actions.querySelector<HTMLElement>("[data-approve-day]")!);
+      await vi.waitFor(() =>
+        expect(actions.textContent).toContain("Could not confirm the change."),
+      );
+      expect(actions.querySelector("[data-check-day-response]")).toBeNull();
+      f.approveAttendanceDays.mockClear();
+    }
+    f.getAttendanceManagerQueue.mockResolvedValue({ items: [], finishedDays: [] });
+    await userEvent.click(actions.querySelector<HTMLElement>("[data-approve-day]")!);
+    await vi.waitFor(() =>
+      expect(f.approveAttendanceDays).toHaveBeenCalledExactlyOnceWith(
+        [{ ...target, openedDay: true }],
+        expect.anything(),
+      ),
+    );
+    await vi.waitFor(() => expect(window()).toBeNull());
+    await expect.poll(() => root.activeElement === root.querySelector("[data-heading]")).toBe(true);
+  },
+);
+
+it("explains why a batch failed when the rota changed", async () => {
+  const day = { ...other, times: [...times] };
+  const f = await manager({ items: [], finishedDays: [day] });
+  await open(f.el, 1);
+  f.approveAttendanceDays.mockRejectedValue({
+    code: "attendance.state_changed",
+    reason: "individual_review",
+  });
+  f.getAttendanceManagerQueue.mockResolvedValue({
+    items: [],
+    finishedDays: [{ ...day, reviewDifferenceMinutes: 60 }],
+  });
+  const root = screen(f.el)!.shadowRoot!;
+  await userEvent.click(root.querySelector<HTMLElement>("[data-approve-all]")!);
+  await vi.waitFor(() => expect(alertText(f.el)).toBe("A day now needs individual approval."));
+  expect(root.querySelector("[data-approve-all]")).toBeNull();
+  expect(root.querySelector("[data-edit-day]")).not.toBeNull();
+});
+
+it.each(["cancel", "stale", "switch", "changed"])("flagged day window %s", async (action) => {
+  const f = await manager({
+    items: [],
+    finishedDays: [{ ...other, times: [...times], reviewDifferenceMinutes: -60 }],
+  });
+  f.getAttendanceManagerDay.mockResolvedValue({
+    ...view,
+    personId: other.personId,
+    date: other.date,
+    items: [],
+    approval: { status: "pending", digest: action === "stale" ? own.digest : other.digest },
+  });
+  await open(f.el, 1);
+  const root = screen(f.el)!.shadowRoot!;
+  const row = root.querySelector<HTMLElement>("[data-edit-day]")!;
+  await userEvent.click(row);
+  const edit = () =>
+    root
+      .querySelector("till-attendance-day-dialog")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-edit-day]");
+  if (action === "stale") {
+    await expect.poll(() => alertText(f.el)).toBe("These hours changed.");
+    expect(edit()).toBeFalsy();
+    return;
+  }
+  await expect.poll(edit).toBeTruthy();
+  if (action === "switch") {
+    screen(f.el)!.personId = "new";
+    await expect.poll(edit).toBeFalsy();
+    return;
+  }
+  if (action === "changed") {
+    f.approveAttendanceDays.mockRejectedValueOnce({ code: "attendance.state_changed" });
+    await userEvent.click(
+      root
+        .querySelector("till-attendance-day-dialog")!
+        .shadowRoot!.querySelector<HTMLElement>("[data-approve-day]")!,
+    );
+    await expect.poll(() => alertText(f.el)).toBe("These hours changed.");
+    expect(edit()).toBeFalsy();
+    return;
+  }
+  await userEvent.click(edit()!);
+  await expect.poll(() => root.querySelector("till-attendance-correction-dialog")?.open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => root.activeElement === row).toBe(true);
+});

@@ -219,11 +219,14 @@ export interface RotaShift {
   endsOffsetMinutes: number;
 }
 export interface AttendanceDayApprovalTarget {
+  openedDay?: true;
   personId: string;
   date: string;
   digest: string;
 }
 export interface FinishedAttendanceDay extends AttendanceDayApprovalTarget {
+  reviewDifferenceMinutes?: number;
+  reviewShifts?: import("./hours-differences.js").HoursComparison["shifts"];
   plannedMinutes?: number;
   workedMinutes?: number;
   breakMinutes?: number;

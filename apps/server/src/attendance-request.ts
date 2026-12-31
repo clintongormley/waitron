@@ -246,10 +246,19 @@ export function parseAttendanceDayApprovals(value: unknown): AttendanceDayApprov
   if (!Array.isArray(body.days) || body.days.length === 0) invalid("days");
   return body.days.map((raw: unknown) => {
     const day = object(raw, "days");
-    keys(day, ["personId", "date", "digest"], "days");
+    keys(
+      day,
+      ["personId", "date", "digest", ...(day.openedDay === true ? ["openedDay"] : [])],
+      "days",
+    );
     const personId = uuid(day.personId, "personId");
     const date = requirePeriod(day.date, "date");
     if (typeof day.digest !== "string" || !/^[0-9A-F]{64}$/.test(day.digest)) invalid("digest");
-    return { personId, date, digest: day.digest };
+    return {
+      personId,
+      date,
+      digest: day.digest,
+      ...(day.openedDay === true && { openedDay: true as const }),
+    };
   });
 }

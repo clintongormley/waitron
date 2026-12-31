@@ -258,6 +258,8 @@ export class HoursDayDialog extends LitElement {
     shifts: HoursComparison["shifts"];
     pendingLeave?: TemplateResult;
     history?: TemplateResult;
+    reviewTotal?: TemplateResult | typeof nothing;
+    zeroWorked?: boolean;
     refusal?: string;
     actions?: TemplateResult;
   };
@@ -530,8 +532,11 @@ export class HoursDayDialog extends LitElement {
   #marks(position: "total" | "in" | "out", at?: string) {
     const shifts = this.manager?.shifts;
     if (!shifts) return nothing;
+    if (this.manager?.zeroWorked && this.manager.reviewTotal !== nothing)
+      return position === "total" ? this.manager.reviewTotal : nothing;
     const single = shifts.filter((s) => s.startedAt !== null).length === 1;
-    return shifts.flatMap((shift) => {
+    let visible = false;
+    const marks = shifts.flatMap((shift) => {
       const { startedAt, endedAt, rota, adjoining } = shift;
       const place = (difference: HoursDifference) => {
         switch (difference.kind) {
@@ -554,6 +559,20 @@ export class HoursDayDialog extends LitElement {
               : "out";
         }
       };
+      if (position === "total" && this.manager?.reviewTotal && this.view) {
+        const entries = this.#entries(this.view);
+        visible ||= shift.differences.some((d) => {
+          const where = place(d);
+          const time = where === "in" ? startedAt : endedAt;
+          return (
+            where === null ||
+            (time &&
+              entries.some(
+                (e) => e.entryKind === where && Date.parse(e.eventAt) === Date.parse(time),
+              ))
+          );
+        });
+      }
       const time = position === "in" ? startedAt : endedAt;
       if (at && (!time || Date.parse(at) !== Date.parse(time))) return [];
       return shift.differences
@@ -565,6 +584,10 @@ export class HoursDayDialog extends LitElement {
             >`,
         );
     });
+    // A split shift can end on a different approval day, outside these time rows.
+    if (position === "total" && !marks.length && !visible && this.manager?.reviewTotal)
+      return this.manager.reviewTotal;
+    return marks;
   }
 
   #times(view: AttendanceDayView, waiting: readonly CorrectionItem[], questions: DayQuestions) {
@@ -896,17 +919,17 @@ export class HoursDayDialog extends LitElement {
                 <wt-top-bar
                   data-close
                   .heading=${title}
-                  .backLabel=${this.#t("hours.day_back")}
+                  .backLabel=${this.#t(this.manager ? "hours.approval" : "hours.day_back")}
                   .backDisabled=${this.busy}
                   @wt-back=${this.#cancel}
                 ></wt-top-bar>
               </section>
               ${content}
               ${
-                (this.error && !readFailure) || this.canRetry || fixable
+                (this.error && !readFailure) || this.canRetry || fixable || this.manager?.actions
                   ? html`<section slot="footer">
                       <wt-foot-button-bar
-                        >${readFailure ? nothing : formMessage(this.error, "message")}${actions}</wt-foot-button-bar
+                        >${readFailure ? nothing : formMessage(this.error || this.manager?.refusal || "", "message")}${actions}${this.manager?.actions}</wt-foot-button-bar
                       >
                     </section>`
                   : nothing

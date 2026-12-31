@@ -1,3 +1,5 @@
+import { detailListStyles } from "@waitron/ui/src/detail-list.js";
+import { managerFacts } from "./correction-versions.js";
 import {
   firstReadNotice,
   firstReadNoticeStyles,
@@ -110,6 +112,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     baseStyles,
     formMessageStyles,
     correctionDialogStyles,
+    detailListStyles,
     firstReadNoticeStyles,
     fixMyHoursStyles,
     rotaPillStyles,
@@ -817,6 +820,7 @@ export class AttendanceCorrectionDialog extends LitElement {
           ${
             manager
               ? html`
+                  ${managerFacts(this.#t.bind(this), manager)}
                   ${[...shifts].map(
                     ([shift, indices], i) =>
                       html`<fieldset class="shift" aria-labelledby=${`shift-title-${shift}`}>

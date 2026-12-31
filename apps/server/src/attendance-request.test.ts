@@ -415,9 +415,14 @@ it("worker mode refuses a well-formed manager proposal", () =>
   }));
 
 const approvalTarget = { personId, date: "2026-01-05", digest: "A".repeat(64) };
+it("preserves an explicit approval from the opened day", () => {
+  const days = [{ ...approvalTarget, openedDay: true }];
+  expect(request.parseAttendanceDayApprovals({ days })).toEqual(days);
+});
 it.each([
   { body: { days: [] }, field: "days" },
   { body: { days: [null] }, field: "days" },
+  { body: { days: [{ ...approvalTarget, openedDay: "true" }] }, field: "days" },
   { body: { days: [approvalTarget], actor: personId }, field: "days" },
   { body: { days: [{ ...approvalTarget, actor: personId }] }, field: "days" },
   { body: { days: [{ ...approvalTarget, personId: "worker" }] }, field: "personId" },

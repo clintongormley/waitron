@@ -1499,3 +1499,33 @@ it("drops a manager’s reverted finish and sends only the revised start", async
     { target: { entryId: "time-2" }, at: "2026-01-05T12:50:00.000Z", offsetMinutes: 60 },
   ]);
 });
+
+it.each([true, false])(
+  "shows the rota and only the employee's own words above the shifts (request %s)",
+  async (request) => {
+    const view = {
+      ...dayWithShifts(),
+      rotaShifts: [
+        {
+          startsAt: "2026-01-05T08:00:00Z",
+          endsAt: "2026-01-05T16:00:00Z",
+          startsOffsetMinutes: 120,
+          endsOffsetMinutes: 120,
+        },
+      ],
+    };
+    const item = dayRequest({ direction: "worker_request", reason: "I closed the bar." });
+    const { el } = await mount({ managerDay: { name: "Javier", view, ...(request && { item }) } });
+    const facts = el.shadowRoot!.querySelector("dl.details")!;
+    expect(facts).not.toBeNull();
+    expect(facts.textContent).toContain("Rota");
+    expect(facts.textContent).toContain("10:00–18:00");
+    expect(facts.textContent?.includes("Javier says")).toBe(request);
+    if (request) expect(facts.textContent).toContain("“I closed the bar.”");
+    expect(facts.textContent?.includes("I closed the bar.")).toBe(request);
+    expect(
+      facts.compareDocumentPosition(el.shadowRoot!.querySelector("fieldset.shift")!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  },
+);

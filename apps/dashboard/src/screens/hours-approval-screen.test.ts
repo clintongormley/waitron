@@ -41,6 +41,7 @@ async function mount(
     empty?: boolean;
     live?: boolean;
     lookupFailure?: boolean;
+    firstQueue?: Promise<void>;
     finishedDays?: FinishedAttendanceDay[];
     items?: CorrectionItem[];
   } = {},
@@ -72,8 +73,13 @@ async function mount(
   const request = createRequest({
     fetchImpl: async (path, init) => {
       if (path.endsWith("/approve-days")) {
+        if (held?.path === "approve") await held.promise;
         approvals.push(JSON.parse(init.body as string));
-        if (failWrite) return Response.json({ error: { code: failWrite } }, { status: 409 });
+        if (failWrite)
+          return Response.json(
+            { error: { code: failWrite, params: { reason: refusalField } } },
+            { status: 409 },
+          );
         data.finishedDays = data.finishedDays.filter(
           (row) => row.personId === data.lookups.viewer.personId,
         );
@@ -123,6 +129,7 @@ async function mount(
         if (lookupFailure) throw new Error("lookup offline");
         return Response.json(data.lookups);
       }
+      if (options.firstQueue && path.endsWith("/queue")) await options.firstQueue;
       if (path.endsWith("/queue"))
         return Response.json({
           finishedDays: data.finishedDays,
@@ -149,7 +156,7 @@ async function mount(
   const root = mounted.el.shadowRoot!;
   const queue = root.querySelector("workforce-hours-approval-queue")!;
   const view = queue.shadowRoot!;
-  if (!lookupFailure) await expect.poll(() => queue.queue).not.toBeNull();
+  if (!lookupFailure && !options.firstQueue) await expect.poll(() => queue.queue).not.toBeNull();
   return {
     ...mounted,
     root,
@@ -412,7 +419,7 @@ it.each(["current", "changed"] as const)(
     expect(section().textContent).toContain("Ana Worker");
     expect(section().textContent).toContain("Morgan Manager");
     expect(section().textContent).toContain("11:00");
-    expect(section().textContent).toContain("Approve all 1");
+    expect(section().querySelector("[data-approve-all]")?.textContent?.trim()).toBe("Approve");
     if (state === "changed") {
       m.refuse("attendance.state_changed");
       m.data.finishedDays[1] = {
@@ -1727,3 +1734,180 @@ it.each([true, false])("compares the disputed times including breaks (match %s)"
     await expect.poll(() => m.root.activeElement?.localName).toBe("h1");
   }
 });
+
+it.each([true, false])("reviews a flagged day before approval, own day %s", async (own) => {
+  atApprovalList();
+  const { personId, date, digest } = finishedDay;
+  const m = await mount({
+    own,
+    admin: true,
+    items: [],
+    finishedDays: [
+      {
+        ...finishedDay,
+        reviewDifferenceMinutes: 60,
+        reviewShifts: [
+          {
+            startedAt: finishedDay.times[0]!.at,
+            endedAt: finishedDay.times[1]!.at,
+            plannedMinutes: 420,
+            clockedMinutes: 480,
+            differences: [{ kind: "longer", minutes: 60 }],
+          },
+        ],
+      },
+    ],
+  });
+  m.data.day = { ...m.data.day, items: [], approval: { status: "pending", digest } };
+  await userEvent.click(m.view.querySelector<HTMLElement>("[data-edit-day]")!);
+  const review = () => m.root.querySelector("workforce-hours-day-dialog");
+  await expect.poll(() => review()?.open).toBe(true);
+  expect(location.pathname).toBe("/approvals/person/worker/day/2026-10-14");
+  const actions = review()!.shadowRoot!;
+  expect(actions.querySelector('.time-row wt-lozenge[tone="warning"]')?.textContent?.trim()).toBe(
+    "1 h longer than the rota",
+  );
+  expect(!!button(actions, "Edit")).toBe(!own);
+  await press(actions, "Approve");
+  await expect
+    .poll(() => m.approvals)
+    .toEqual([{ days: [{ personId, date, digest, openedDay: true }] }]);
+  await expect.poll(() => location.pathname).toBe("/approvals");
+  expect(review()).toBeNull();
+});
+
+it("explains why a batch failed when the rota changed", async () => {
+  const m = await mount({ items: [], finishedDays: [finishedDay] });
+  m.refuse("attendance.state_changed", "individual_review");
+  m.data.finishedDays = [{ ...finishedDay, reviewDifferenceMinutes: -60 }];
+  await userEvent.click(approveAll(m));
+  await expect.poll(() => rowMessage(m)).toBe("A day now needs individual approval.");
+  await expect.poll(() => approveAll(m)).toBeNull();
+  expect(m.view.querySelector("[data-edit-day]")).not.toBeNull();
+});
+
+it.each(["offline", "edit", "approve", "failure", "changed", "stale"])(
+  "individual review window: %s",
+  async (action) => {
+    atApprovalList();
+    const m = await mount({
+      live: true,
+      items: [],
+      finishedDays: [{ ...finishedDay, reviewDifferenceMinutes: 60 }],
+    });
+    m.data.day = {
+      ...m.data.day,
+      items: [],
+      approval: {
+        status: "pending",
+        digest: action === "stale" ? "C".repeat(64) : finishedDay.digest,
+      },
+    };
+    const row = m.view.querySelector<HTMLElement>("[data-edit-day]")!;
+    await userEvent.click(row);
+    const review = () => m.root.querySelector("workforce-hours-day-dialog");
+    if (action === "stale") {
+      await expect.poll(() => rowMessage(m)).toBeTruthy();
+      expect(review()).toBeNull();
+      return;
+    }
+    await expect.poll(() => review()?.open).toBe(true);
+    const actions = review()!.shadowRoot!;
+    if (action === "offline") {
+      m.failLookups();
+      m.liveData!.invalidate([{ type: "persons" }]);
+      await expect.poll(() => m.queue.readError).not.toBe("");
+      await expect.poll(() => button(actions, "Approve")?.disabled).toBe(true);
+    } else if (action === "edit") {
+      await press(actions, "Edit");
+      await expect
+        .poll(() => m.root.querySelector("workforce-attendance-correction-dialog")?.open)
+        .toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => m.view.activeElement).toBe(row);
+    } else if (action === "changed") {
+      m.refuse("attendance.state_changed");
+      await press(actions, "Approve");
+      await expect.poll(review).toBeNull();
+      await expect.poll(() => m.view.activeElement === row).toBe(true);
+    } else if (action === "failure") {
+      m.refuse("server.internal");
+      await press(actions, "Approve");
+      await expect
+        .poll(() => review()?.manager?.refusal)
+        .toBe("Request unsuccessful, please try again.");
+      expect.soft(rowMessage(m)).toBe("");
+      await press(actions, "Edit");
+      const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+      await expect.poll(() => editor.open).toBe(true);
+      expect(editor.error).toBe("");
+    } else {
+      const sent = deferred<unknown>();
+      m.hold("approve", sent.promise);
+      await press(actions, "Approve");
+      await expect
+        .poll(() => actions.querySelector("wt-button[data-approve-day]")?.hasAttribute("loading"))
+        .toBe(true);
+      sent.resolve(null);
+      await expect.poll(() => m.view.querySelector("[data-edit-day]")).toBeNull();
+      await expect.poll(() => m.root.activeElement?.localName).toBe("h1");
+    }
+  },
+);
+
+it.each([true, false])(
+  "shows the shortfall and matched rota on a saved flagged day, zero %s",
+  async (zero) => {
+    atApprovalList();
+    const rota = {
+      startsAt: "2026-10-15T00:00:00Z",
+      endsAt: "2026-10-15T08:00:00Z",
+      startsOffsetMinutes: 0,
+      endsOffsetMinutes: 0,
+    };
+    history.replaceState(null, "", "/approvals/person/worker/day/2026-10-14");
+    const list = deferred<void>();
+    const m = await mount({
+      firstQueue: list.promise,
+      own: zero,
+      admin: true,
+      items: [],
+      finishedDays: [
+        {
+          ...finishedDay,
+          workedMinutes: zero ? 0 : 120,
+          reviewDifferenceMinutes: zero ? -480 : -90,
+          reviewShifts: [
+            {
+              rota,
+              startedAt: finishedDay.times[0]!.at,
+              endedAt: "2026-10-15T06:30:00Z",
+              plannedMinutes: 480,
+              clockedMinutes: zero ? 480 : 390,
+              differences: zero ? [] : [{ kind: "early", minutes: 90 }],
+            },
+          ],
+        },
+      ],
+    });
+    m.data.day = {
+      ...m.data.day,
+      items: [],
+      rotaShifts: [],
+      approval: { status: "pending", digest: finishedDay.digest },
+    };
+    await expect.poll(() => m.queue.lookups).toBeTruthy();
+    expect(m.reads.some((r) => r.path.includes("/day?"))).toBe(false);
+    list.resolve();
+    const review = () => m.root.querySelector("workforce-hours-day-dialog");
+    await expect.poll(() => review()?.open).toBe(true);
+    const root = review()!.shadowRoot!;
+    expect
+      .soft(root.querySelector('[slot="breakdown"] wt-lozenge')?.textContent)
+      .toContain(zero ? "8 h shorter" : "1 h 30 min shorter");
+    expect.soft(review()!.view?.rotaShifts).toEqual([rota]);
+    history.pushState(null, "", "/approvals");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await expect.poll(review).toBeNull();
+  },
+);

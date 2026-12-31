@@ -499,7 +499,7 @@ envía un cambio, responde en **Comprueba tus horas** o **Mis horas** en el TPV,
 
 En tu caja, abre **Más** y elige **Horas por aprobar** o **Por aprobar**. El número indica las solicitudes, los
 desacuerdos y los días terminados que puedes atender desde la caja. Para cambiar las horas, pulsa
-**Editar** en una solicitud o abre una fila en **Días terminados**. Pulsa
+**Editar** en una solicitud o abre una fila en **Días terminados**. Si se abre el día para aprobarlo, pulsa **Editar** para cambiar las horas. Pulsa
 **Añadir un descanso** dentro de su turno o **Añadir un turno** debajo de la lista. Si un
 descanso no tiene fin antes de la salida de su turno, rellena su **Fin del descanso** vacío. Una
 hora con
@@ -522,7 +522,7 @@ En el panel, abre **Equipo** y elige **Aprobaciones**. El número junto al nombr
 Si también gestionas el cuadrante, verás los cambios de turno y las ausencias. Pulsa
 **Aprobar** o **Rechazar…** en una solicitud de **Horas**. En caso de desacuerdo tienes las mismas opciones que en la caja.
 Para cambiar las horas, pulsa **Editar** en una solicitud o abre una
-fila en **Días terminados**. Se abre toda la jornada: cambia las horas, indica el motivo, comprueba
+fila en **Días terminados**. Si se abre el día para aprobarlo, pulsa **Editar** para cambiar las horas. Se abre toda la jornada: cambia las horas, indica el motivo, comprueba
 el nuevo total y pulsa **Guardar y enviar a** la persona. Podrá aceptar el cambio o indicar su
 desacuerdo la próxima vez que inicie sesión.
 
@@ -540,7 +540,9 @@ pulsa **Abrir jornada para proponer un cambio**. Un turno que empezó ese día s
 hora de **Salida** vacía. Rellénala para cerrar el turno o déjala vacía para no enviar ninguna
 salida. Si eliges tu propio nombre, corrige tus horas en **Mis horas**.
 
-Comprueba los totales trabajados en **Días terminados** y pulsa **Aprobar todos**. Si la lista cambia mientras
+En **Días terminados** aparecen primero los días sin horas o con una diferencia de una hora o más respecto al cuadrante.
+Abre cada uno y pulsa **Aprobar**. Para cambiar las horas de otra persona, pulsa **Editar**.
+Para comparar un turno con el cuadrante, cuenta desde la primera entrada hasta la última salida, incluidos los descansos. Si quedan otros tres días, pulsa **Aprobar los otros 3** para aprobarlos juntos. Si la lista cambia mientras
 la revisas, comprueba las horas actualizadas antes de volver a aprobar. Abre **Horas** para ver los
 cambios pendientes de respuesta.
 

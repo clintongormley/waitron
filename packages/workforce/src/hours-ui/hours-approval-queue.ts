@@ -37,7 +37,7 @@ import type {
   FinishedAttendanceDay,
 } from "../attendance-contract.js";
 import { approvalLines, disputeReply, firstName } from "./correction-versions.js";
-import { hoursText, type hoursViewEnglish } from "./strings.js";
+import { hoursDifferenceText, hoursText, type hoursViewEnglish } from "./strings.js";
 import {
   approvalChoiceHours,
   approvalChoiceLabel,
@@ -263,6 +263,53 @@ export async function finishedDayCurrent(
   );
 }
 
+export { approvalTargets, reviewDay, reviewView } from "./review-day.js";
+
+function reviewMark(locale: string, difference?: number) {
+  return difference
+    ? html`<wt-lozenge tone="warning" wrap
+        >${hoursDifferenceText(locale, { kind: difference < 0 ? "shorter" : "longer", minutes: Math.abs(difference) })}</wt-lozenge
+      >`
+    : nothing;
+}
+
+export function reviewManager(
+  locale: string,
+  lookups: AttendanceLookups,
+  view: AttendanceDayView,
+  busy: boolean,
+  edit: () => void,
+  approve: () => void,
+  day: FinishedAttendanceDay | undefined,
+  till: boolean,
+  refusal: string,
+  approving = false,
+) {
+  const viewerId = lookups.viewer.personId;
+  return {
+    viewerId,
+    name: till
+      ? firstName(personName(view.personId, lookups.people))
+      : personName(view.personId, lookups.people),
+    shifts: day?.reviewShifts ?? [],
+    reviewTotal: reviewMark(locale, day?.reviewDifferenceMinutes),
+    zeroWorked: day?.workedMinutes === 0,
+    refusal,
+
+    actions: html`
+      ${view.personId === viewerId ? nothing : html`<wt-button data-edit-day variant="secondary" .disabled=${busy} @click=${edit}>${hoursText(locale, "hours.edit")}</wt-button>`}
+      <wt-button
+        data-approve-day
+        .loading=${approving}
+        variant="primary"
+        .disabled=${busy}
+        @click=${approve}
+        >${hoursText(locale, "hours.approve")}</wt-button
+      >
+    `,
+  };
+}
+
 export interface ApprovalHandlers {
   retryRead(): void;
   retryCommand(): void;
@@ -435,6 +482,7 @@ export class HoursApprovalQueue extends LitElement {
         display: grid;
         grid-template-columns: var(--name-width) minmax(0, 1fr) auto var(--chevron);
         align-items: center;
+        align-content: center;
         gap: var(--wt-space-2);
         min-block-size: var(--wt-dropdown-row-height);
         padding: var(--wt-space-1) var(--wt-space-3) var(--wt-space-1) var(--wt-space-4);
@@ -470,6 +518,26 @@ export class HoursApprovalQueue extends LitElement {
       }
       .time-range {
         display: inline-block;
+      }
+      .day-facts wt-lozenge {
+        display: block;
+        width: fit-content;
+        margin-block-start: var(--wt-space-1);
+      }
+      .day-facts > span,
+      .day-facts [data-approval-name] {
+        align-self: baseline;
+      }
+      [data-finished-days] > [data-approve-all] {
+        justify-self: end;
+        margin-block: var(--wt-space-2);
+      }
+      :host([dashboard]) [data-finished-days] > [data-approve-all] {
+        margin-block: calc(-1 * var(--wt-space-2));
+      }
+      .day-facts:not([data-edit-day]):has(wt-lozenge),
+      [data-edit-day]:has(wt-lozenge)::part(button) {
+        padding-block: var(--wt-space-3);
       }
       .day-facts small {
         display: block;
@@ -682,6 +750,7 @@ export class HoursApprovalQueue extends LitElement {
       .filter(Boolean)
       .join(" · ");
     const minutes = day.workedMinutes;
+    const difference = day.reviewDifferenceMinutes;
     const facts = html`
       <strong data-approval-name tabindex=${this.dashboard ? "-1" : nothing}
         >${this.#name(day.personId)}</strong
@@ -693,6 +762,7 @@ export class HoursApprovalQueue extends LitElement {
               <span class="time-range">${formatTimeRange(clock(start), clock(ends[i]!))}</span>`,
         )}
         ${notes ? html`<small class="muted">${notes}</small>` : nothing}
+        ${reviewMark(this.locale, difference)}
       </span>
       ${
         minutes === undefined
@@ -708,7 +778,8 @@ export class HoursApprovalQueue extends LitElement {
     const href = this.finishedDayHref?.(day);
     return html`<li data-approval=${"day-" + day.personId + "-" + day.date}>
       ${
-        day.personId === this.personId
+        day.personId === this.personId &&
+        (difference === undefined || !canApproveDay(this.personId, this.lookups, day.personId))
           ? html`<div class="day-facts">${facts}</div>`
           : html`<wt-button
               class="day-facts"
@@ -725,7 +796,9 @@ export class HoursApprovalQueue extends LitElement {
                   date: day.date,
                 } satisfies ApprovalEdit);
               }}
-              ><span class="spoken-duration">${this.#t("hours.edit")}</span>${facts}${
+              ><span class="spoken-duration"
+                >${difference === undefined ? this.#t("hours.edit") : nothing}</span
+              >${facts}${
                 this.dashboard
                   ? rowLinkChevron()
                   : html`<wt-icon name="chevron-right" aria-hidden="true"></wt-icon>`
@@ -782,9 +855,14 @@ export class HoursApprovalQueue extends LitElement {
       this.lookups?.people.map(({ personId, displayName }) => [personId, displayName]),
     );
     const { items = [], finishedDays: days = [] } = this.queue ?? {};
-    const finishedDays = this.dashboard
-      ? [...days].sort((a, b) => a.date.localeCompare(b.date))
-      : days;
+    const finishedDays = [...days].sort(
+      (a, b) =>
+        Number(a.reviewDifferenceMinutes === undefined) -
+          Number(b.reviewDifferenceMinutes === undefined) ||
+        (this.dashboard || a.reviewDifferenceMinutes !== undefined
+          ? a.date.localeCompare(b.date)
+          : 0),
+    );
     const asked = items.filter((item) => item.status === "waiting-manager");
     const disputed = items.filter((item) => item.status === "disputed");
     if (this.dashboard) {
@@ -794,7 +872,36 @@ export class HoursApprovalQueue extends LitElement {
     const eligible = finishedDays.filter((day) =>
       canApproveDay(this.personId, this.lookups, day.personId),
     );
+    const batch = eligible.filter((day) => day.reviewDifferenceMinutes === undefined);
+    const batchLabel =
+      batch.length === eligible.length
+        ? batch.length === 1
+          ? "hours.approve"
+          : "hours.approve_all"
+        : batch.length === 1
+          ? "hours.approve_other_one"
+          : "hours.approve_others";
     const blocked = this.busy || this.reading || this.recovery !== null;
+    const flagged = finishedDays.filter((day) => day.reviewDifferenceMinutes !== undefined);
+    const mixed = flagged.length > 0 && batch.length > 0;
+    const approve = batch.length
+      ? html`<wt-button
+          .loading=${this.decision?.action === "all"}
+          data-approve-all
+          variant="ghost"
+          .disabled=${blocked || this.readError !== ""}
+          @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: batch })}
+          >${this.#t(batchLabel, { count: String(batch.length) })}</wt-button
+        >`
+      : nothing;
+    const list = (group: FinishedAttendanceDay[]) =>
+      html`<ul class="finished" role="list">
+        ${repeat(
+          group,
+          (day) => day.personId + "-" + day.date,
+          (day) => this.#finishedDay(day, blocked),
+        )}
+      </ul>`;
     const empty = !asked.length && !disputed.length && !finishedDays.length;
     const atHours = this.refusalTarget === "hours" && asked.length > 0;
     const atFinished = this.refusalTarget === "finished" && finishedDays.length > 0;
@@ -860,17 +967,11 @@ export class HoursApprovalQueue extends LitElement {
           ? html`<section data-finished-days aria-labelledby="finished">
               <header>
                 ${this.dashboard ? approvalHeading("finished", this.#t("hours.finished"), eligible.length) : html`<h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>`}
-                ${atFinished ? rowRefusal : nothing}
-                ${eligible.length ? html`<wt-button .loading=${this.decision?.action === "all"} data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
+                ${atFinished ? rowRefusal : nothing} ${mixed ? nothing : approve}
               </header>
               ${empty ? emptyReadMessage(this.#t("hours.no_approvals")) : nothing}
-              <ul class="finished" role="list">
-                ${repeat(
-                  finishedDays,
-                  (day) => day.personId + "-" + day.date,
-                  (day) => this.#finishedDay(day, blocked),
-                )}
-              </ul>
+              ${list(mixed ? flagged : finishedDays)}
+              ${mixed ? html`${approve}${list(finishedDays.slice(flagged.length))}` : nothing}
             </section>`
           : nothing
       }

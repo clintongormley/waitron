@@ -482,7 +482,7 @@ hores** o a **Les meues hores** a la caixa, o a **Les meues hores** del tauler.
 
 A la caixa, obri **Més** i tria **Hores per aprovar** o **Per aprovar**. El número indica quantes sol·licituds, desacords
 i jornades acabades pots gestionar des de la caixa. Per a canviar hores, tria **Edita** en una sol·licitud o obri una fila a
-**Jornades acabades**. Usa **Afig un descans** dins del torn o **Afig un torn** sota la llista. Si un
+**Jornades acabades**. Si s’obri la jornada per a aprovar-la, tria **Edita** per a canviar les hores. Usa **Afig un descans** dins del torn o **Afig un torn** sota la llista. Si un
 descans no té final abans de l’eixida del torn, omple el seu **Final del descans** buit. Una hora
 marcada amb **(+1)** és de l’endemà. Pots canviar-ne la data a la mateixa fila. Comprova el total nou,
 escriu el **Motiu** i després tria **Guarda i envia a** la persona treballadora.
@@ -502,7 +502,7 @@ Torna a baixar el fitxer per a la gestoria si la correcció afecta un mes que ja
 Al tauler, obri **Equip** i tria **Aprovacions**. Mira el número al costat d’**Equip** per a saber quantes decisions tens pendents, incloses les jornades acabades. Quan obris **Equip**, veuràs el número al costat d’**Aprovacions**.
 Si també gestiones el quadrant, hi veuràs els canvis de torn i les absències.
 Tria **Aprova** o **Rebutja…** en una sol·licitud a **Hores**. En cas de desacord tens les mateixes opcions que a la caixa.
-Per a canviar les hores, tria **Edita** en una sol·licitud o obri una fila a **Jornades acabades**. S’obre tota la jornada: canvia les hores, afig un motiu
+Per a canviar les hores, tria **Edita** en una sol·licitud o obri una fila a **Jornades acabades**. Si s’obri la jornada per a aprovar-la, tria **Edita** per a canviar les hores. S’obre tota la jornada: canvia les hores, afig un motiu
 i comprova el nou total treballat; després tria **Guarda i envia a** la persona treballadora. La persona pot acceptar-ho
 o indicar-ne el desacord el pròxim cop que inicie la sessió.
 
@@ -513,14 +513,16 @@ la teua proposta sense tornar-la a enviar.
 Al tauler, fes Ctrl-clic en una fila de **Jornades acabades** (Cmd-clic en un Mac) per a obrir la jornada
 en una altra pestanya i no perdre el lloc a la llista. La mateixa drecera funciona a **Edita** en una sol·licitud
 i a **Proposa altres hores** en un desacord, i a **Obri la jornada per a proposar un canvi** després de triar una persona treballadora i una data. A la pestanya
-nova, l’editor s’obre sobre **Aprovacions**.
+nova, la jornada s’obre sobre **Aprovacions**.
 
 Per a canviar un dia sobre el qual ningú no ha preguntat, tria la **Persona treballadora** i la **Data** davall de les llistes i després
 **Obri la jornada per a proposar un canvi**. Un torn que va començar aquell dia sense eixida mostra buida
 l’hora de **Eixida**. Omple-la per a tancar el torn, o deixa-la buida per a no enviar cap eixida. Si
 tries el teu propi nom, canvia les teues hores a **Les meues hores**.
 
-Comprova els totals treballats a **Jornades acabades** i després tria **Aprova-les totes**. Si la llista canvia
+A **Jornades acabades** veuràs primer les jornades sense hores o amb una diferència d’una hora o més respecte del quadrant.
+Obri cada jornada i tria **Aprova**. Per a canviar les hores d’una altra persona, tria **Edita**.
+Per a comparar un torn amb el quadrant, compta des de la primera entrada fins a l’última eixida, inclosos els descansos. Si queden tres jornades més, tria **Aprova les altres 3** per a aprovar-les alhora. Si la llista canvia
 mentre la revises, comprova les hores actualitzades abans de tornar a aprovar. Obri **Hores** per a vore els canvis
 que esperen la resposta d’una persona treballadora.
 
