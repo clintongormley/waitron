@@ -16,6 +16,30 @@ export const countedOpen = (r: typeof refunds.$inferSelect) =>
   r.sentAt !== null &&
   (r.providerStatus === null || r.providerStatus === "pending");
 
+export const awaitingNumber = (r: Row) =>
+  r.state === "completed" &&
+  r.reviewedBy !== null &&
+  (r.providerStatus === null || r.providerStatus === "pending");
+
+export async function addProviderNumber(tx: Transaction, id: string, providerRef: string) {
+  return (
+    await tx
+      .update(refunds)
+      .set({ providerRefundRef: providerRef, providerStatus: "completed", nextRetryAt: null })
+      .where(eq(refunds.id, id))
+      .returning()
+  )[0]!;
+}
+
+export function canReview(r: Row, now: Date) {
+  return (
+    r.counted &&
+    r.reviewedBy === null &&
+    countedOpen(r) &&
+    now.getTime() - Date.parse(r.sentAt!) < week
+  );
+}
+
 /** Whether a counted refund of a deposit came through and is stored as a refund of its own. */
 export const arrivedLate = (
   rows: readonly { lateRefundOf: string | null }[],
@@ -122,10 +146,10 @@ export async function shareEqual(
     (r) =>
       r.sentAt &&
       !r.providerRefundRef &&
-      (r.state === "pending" || (countedOpen(r) && !arrivedLate(rows, r))) &&
+      (r.state === "pending" || awaitingNumber(r) || (countedOpen(r) && !arrivedLate(rows, r))) &&
       r.tipAmount + r.appliedAmount === row.tipAmount + row.appliedAmount,
   );
-  if (!equal.some(countedOpen)) return answer;
+  if (!equal.some((r) => countedOpen(r) || awaitingNumber(r))) return answer;
   const free = matches.filter(
     (m) => !rows.some((r) => r.providerRefundRef === m.providerRefundRef),
   );

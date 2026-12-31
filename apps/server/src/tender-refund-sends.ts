@@ -1,5 +1,12 @@
 import { fileLate, LateRefundInsertFailed, storeLateDepositRefund } from "./late-deposit-refund.js";
-import { countedOpen, shareEqual, alertLateRefund } from "./counted-refunds.js";
+import {
+  addProviderNumber,
+  awaitingNumber,
+  canReview,
+  countedOpen,
+  shareEqual,
+  alertLateRefund,
+} from "./counted-refunds.js";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import { IssuanceRefusedError, type TrustedReading } from "@waitron/fiscal";
@@ -98,13 +105,7 @@ export type RefundEvidence = { returned?: true } & (
   | { kind: "attested"; outcome: "completed" | "failed" }
 );
 
-/**
- * Design §6b's evidence table, shared by the send, a retry, the loop and the manager, so none
- * concludes more than another. An outcome is recorded only on the provider's own record of the
- * refund, on a manager's confirmed outcome, or on a refusal the provider documents as no refund
- * made that answered the ONLY send: after a resend, a refusal answers that send alone and the
- * earlier one is still unknown.
- */
+// A refusal after a resend leaves the earlier attempt unknown.
 export function refundOutcome(evidence: RefundEvidence): RefundOutcome {
   switch (evidence.kind) {
     case "never_sent":
@@ -124,14 +125,7 @@ export function refundOutcome(evidence: RefundEvidence): RefundOutcome {
   }
 }
 
-/**
- * Whether a refund's send or outcome, dated by `reading` in `tx`, is held: while the start clock
- * gate holds, or while the seat would refuse a record at `reading` (`clock.unusable`, before
- * 28-10-2024). Judged again here because a provider wait since the request's own check can end
- * after the clock moves or the gate starts holding; the refund is then left pending for a later
- * pass. A manager's confirmed outcome (`evidence` attested) is refused instead, by the seat's
- * `refuseUntilRecordable`, as their route refuses it.
- */
+// The clock may have changed during the provider call.
 export async function clockStopsRefund(
   tx: Transaction,
   deps: Pick<TenderRefundDeps, "backend" | "clockUnconfirmed">,
@@ -350,9 +344,12 @@ async function recordOutcomeIn(
         : null;
   const providerTime =
     evidence.kind === "lookup" && evidence.lookup.kind === "match" ? evidence.lookup.at : undefined;
-  const late = countedOpen(refund) && evidence.kind === "lookup";
-  if (late && !providerRef) return refund;
-  if (refund.state !== "pending" && !late) {
+  const review = refund.counted && attestation && "note" in attestation ? attestation : undefined;
+  const late = countedOpen(refund) && (evidence.kind === "lookup" || review !== undefined);
+  const numberOnly = awaitingNumber(refund) && evidence.kind === "lookup";
+  if (numberOnly && (outcome !== "completed" || !providerRef)) return refund;
+  if (late && !review && !providerRef) return refund;
+  if (refund.state !== "pending" && !late && !numberOnly) {
     if (outcome !== "pending" && outcome !== refund.state)
       await raiseConflict(tx, refund, providerRef, reading.instant, raisedBy);
     return refund;
@@ -367,6 +364,7 @@ async function recordOutcomeIn(
   }
   if (outcome !== "pending" && (await clockStopsRefund(tx, deps, evidence, reading))) return refund;
   const now = reading.instant.toISOString();
+  if (numberOnly) return addProviderNumber(tx, id, providerRef!);
   const update = tx
     .update(refunds)
     .set({
@@ -376,7 +374,11 @@ async function recordOutcomeIn(
       !(refund.lastLookupAnswer === "ambiguous" && evidence.lookup.kind === "unreachable")
         ? { lastLookupAnswer: evidence.lookup.kind === "match" ? outcome : evidence.lookup.kind }
         : {}),
-      ...(attestation && "counted" in attestation ? attestation : attestationColumns(attestation)),
+      ...(review
+        ? { reviewedBy: review.attestedBy, reviewedAt: now, reviewNote: review.note }
+        : attestation && "counted" in attestation
+          ? attestation
+          : attestationColumns(attestation)),
       ...(outcome === "pending" ? {} : { nextRetryAt: null }),
       ...(providerRef === null ? {} : { providerRefundRef: providerRef, providerStatus: outcome }),
       ...(evidence.kind === "never_sent" && evidence.foundRefs
@@ -389,7 +391,7 @@ async function recordOutcomeIn(
     .where(eq(refunds.id, id))
     .returning();
   const arrived =
-    late && outcome === "completed"
+    late && providerRef && outcome === "completed"
       ? await storeLateDepositRefund(tx, refund, providerRef!, now)
       : undefined;
   const [saved] = arrived ?? (await update);
@@ -449,14 +451,11 @@ async function issueAfterBillRefund(tx: Transaction, deps: TenderRefundDeps, ref
       { unattended: true, datedByLatestAcceptance: true, refundCompletedAt: refund.completedAt! },
     );
   } catch (error) {
-    // Thrown before the issuing writes anything.
     if (isAppError(error) && error.code === "advance.correction_open") return;
     throw error;
   }
 }
 
-/** A completed refund through the tender a payment of a reopened bill became runs that bill's
- * settle check, under the device and person that asked for it. */
 async function settleAfterTenderRefund(tx: Transaction, deps: TenderRefundDeps, refund: RefundRow) {
   const [paid] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })
@@ -487,9 +486,9 @@ function boxReplaced(
   return switches.length > 0;
 }
 
-function canResolve(db: Database, refund: RefundRow, silentLookup = false): boolean {
+function canResolve(db: Database, refund: RefundRow, silentLookup = false, reviewAt?: Date) {
   return (
-    refund.state === "pending" &&
+    (refund.state === "pending" || (reviewAt && canReview(refund, reviewAt))) &&
     refund.method === "card" &&
     !refund.manual &&
     (silentLookup || !tenderRefundIsLive(db, refund.id)) &&
@@ -588,7 +587,8 @@ export async function attestBillCardRefundIn(
 ) {
   await requireEconomicWrite(tx, deps.cfg, deps.admission);
   const refund = await readBillRefund(tx, refundId);
-  if (!canResolve(deps.db, refund)) throw new AppError("bill.refund_not_stuck", { refundId });
+  if (!canResolve(deps.db, refund, false, deps.clock.now().instant))
+    throw new AppError("bill.refund_not_stuck", { refundId });
   return attestRefundIn(tx, deps, refund, outcome, attestation);
 }
 
@@ -913,7 +913,7 @@ function claimPendingRefund(
     const release =
       canResolve(deps.db, refund) ||
       (readRefund === read &&
-        countedOpen(refund) &&
+        (countedOpen(refund) || awaitingNumber(refund)) &&
         !tenderRefundIsLive(deps.db, refundId) &&
         !resolversOf(deps.db).stopping)
         ? claimTenderRefund(deps.db, refundId)

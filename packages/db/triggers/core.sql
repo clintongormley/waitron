@@ -561,6 +561,12 @@ BEGIN
   );
 END;
 --> statement-breakpoint
+CREATE TRIGGER refunds_review_insert BEFORE INSERT ON refunds
+WHEN new.reviewed_by IS NOT NULL
+BEGIN
+  SELECT raise(abort, 'only a counted refund can be reviewed');
+END;
+--> statement-breakpoint
 CREATE TRIGGER refunds_guard_update
 BEFORE UPDATE ON refunds
 FOR EACH ROW
@@ -591,6 +597,13 @@ BEGIN
     AND new.provider IS old.provider
     AND new.provider_payment_ref IS old.provider_payment_ref
     AND new.created_at IS old.created_at
+    AND ((new.reviewed_by IS old.reviewed_by AND new.reviewed_at IS old.reviewed_at
+          AND new.review_note IS old.review_note)
+      OR (old.reviewed_by IS NULL AND new.reviewed_by IS NOT NULL AND old.counted = 1
+          AND old.state = 'failed' AND coalesce(old.provider_status,'pending') = 'pending'
+          AND new.provider_status IS old.provider_status AND new.provider_refund_ref IS old.provider_refund_ref
+          AND new.last_lookup_at IS old.last_lookup_at AND new.last_lookup_answer IS old.last_lookup_answer
+          AND (new.state = 'failed' OR new.completed_at IS new.reviewed_at)))
     AND (new.drawer_opened_at IS old.drawer_opened_at
       OR (old.drawer_opened_at IS NULL AND new.drawer_opened_at IS NOT NULL
         AND old.state = 'completed' AND old.method = 'cash'))
@@ -599,12 +612,16 @@ BEGIN
         AND new.sent_at IS old.sent_at
         AND new.send_count IS old.send_count
         AND new.refs_before_send IS old.refs_before_send
-        AND new.provider_refund_ref IS old.provider_refund_ref
-        AND new.provider_status IS old.provider_status
+        AND ((new.provider_refund_ref IS old.provider_refund_ref AND new.provider_status IS old.provider_status)
+          OR (old.reviewed_by IS NOT NULL AND old.state = 'completed'
+            AND coalesce(old.provider_status,'pending') = 'pending' AND new.provider_status IS 'completed'
+            AND (old.provider_refund_ref IS NULL OR new.provider_refund_ref IS old.provider_refund_ref)
+            AND coalesce(length(trim(new.provider_refund_ref)),0) > 0))
         AND new.counted IS old.counted
         AND new.last_lookup_answer IS old.last_lookup_answer
         AND new.last_lookup_at IS old.last_lookup_at
-        AND new.next_retry_at IS old.next_retry_at
+        AND (new.next_retry_at IS old.next_retry_at OR (old.reviewed_by IS NOT NULL
+          AND old.state = 'completed' AND coalesce(old.provider_status,'pending') = 'pending'))
         AND new.attested_by IS old.attested_by
         AND new.attestation_note IS old.attestation_note
         AND new.completed_at IS old.completed_at
@@ -617,7 +634,8 @@ BEGIN
         AND new.sent_at IS old.sent_at AND new.send_count IS old.send_count
         AND new.refs_before_send IS old.refs_before_send
         AND (old.provider_refund_ref IS NULL OR new.provider_refund_ref IS old.provider_refund_ref)
-        AND ((new.state = 'failed' AND new.provider_status IS old.provider_status
+        AND ((old.reviewed_by IS NULL AND new.reviewed_by IS NOT NULL AND new.state = 'completed')
+          OR (new.state = 'failed' AND new.provider_status IS old.provider_status
              AND new.provider_refund_ref IS old.provider_refund_ref)
           OR (((new.provider_status IS new.state AND new.state IN ('failed', 'completed'))
                OR (new.state = 'failed' AND new.provider_status IS 'pending'))

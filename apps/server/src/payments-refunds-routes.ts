@@ -19,7 +19,7 @@ import {
 } from "@waitron/server-kit";
 import { centsToDecimal, AppError } from "@waitron/shared";
 import { countedSql, week } from "./counted-refunds.js";
-import { eq, sql, and, or, gt } from "drizzle-orm";
+import { eq, sql, and, or, gt, isNull } from "drizzle-orm";
 import type { Hono } from "hono";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { paymentOrderLabelFields, withPaymentOrderLabels } from "./current-order-label.js";
@@ -104,7 +104,12 @@ export function mountPaymentsRefundRoutes(
             .where(
               or(
                 eq(refundRows.state, "pending"),
-                and(countedSql, eq(refundRows.counted, true), gt(refundRows.sentAt, cutoff)),
+                and(
+                  countedSql,
+                  eq(refundRows.counted, true),
+                  isNull(refundRows.reviewedBy),
+                  gt(refundRows.sentAt, cutoff),
+                ),
               ),
             )
             .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);

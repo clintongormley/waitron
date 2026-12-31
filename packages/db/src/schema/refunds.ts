@@ -43,6 +43,9 @@ export const refunds = table(
     authorizedBy: id("authorized_by"),
     requestedBy: id("requested_by"),
     attestedBy: id("attested_by"),
+    reviewedBy: id("reviewed_by").references(() => persons.id, { onDelete: "restrict" }),
+    reviewedAt: tsString("reviewed_at"),
+    reviewNote: label("review_note"),
     attestationNote: label("attestation_note"),
     source: refundSourceColumn("source").notNull(),
     deviceId: id("device_id"),
@@ -162,8 +165,15 @@ export const refunds = table(
       "refunds_failed_at_ck",
       sql`(${t.state} = 'failed' or
       (${t.state} = 'completed' and ${t.attestedBy} is not null and ${t.sentAt} is not null
-       and ${t.providerStatus} is 'completed' and ${t.providerRefundRef} is not null and ${t.failedAt} is not null))
+       and ((${t.providerStatus} is 'completed' and ${t.providerRefundRef} is not null)
+         or ${t.reviewedBy} is not null) and ${t.failedAt} is not null))
        = (${t.failedAt} is not null)`,
+    ),
+    check(
+      "refunds_review_ck",
+      sql`(${t.reviewedBy} is null and ${t.reviewedAt} is null and ${t.reviewNote} is null) or
+        (${t.counted} = 1 and ${t.billPaymentId} is not null and ${t.reviewedBy} is not null
+         and ${t.reviewedAt} is not null and coalesce(length(trim(${t.reviewNote})),0) > 0)`,
     ),
     check(
       "refunds_counted_ck",

@@ -3596,6 +3596,26 @@ describe("design §8 test 22: the manager needs a confirmed outcome", () => {
     return { refundId, at, countedAt };
   }
 
+  it.each(["completed", "failed"])(
+    "records a manager's %s decision after Count only once",
+    async (outcome) => {
+      const { refundId, at } = await countedOnTill();
+      const record = (age: number) =>
+        attest(refundId, { outcome, note: NOTE, pin: "1234" }, at(age));
+      expect((await record(168 * HOUR)).json.code).toBe("bill.refund_not_stuck");
+      expect((await record(HOUR)).json).toEqual({ outcome });
+      expect((await record(HOUR)).json.code).toBe("bill.refund_not_stuck");
+      const list = await send(
+        managerApp(at(HOUR)),
+        managerCookie,
+        "GET",
+        "/management-api/payments/bill-refunds",
+      );
+      expect(list.status).toBe(200);
+      expect(list.json).not.toContainEqual(expect.objectContaining({ refundId }));
+    },
+  );
+
   it("lists a till count for one week from sending the refund", async () => {
     const { refundId, at, countedAt } = await countedOnTill();
     const managed = await pendingRefund();

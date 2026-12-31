@@ -1,5 +1,5 @@
 import { fileLate, waitingLate } from "./late-deposit-refund.js";
-import { countedOpen, countedSql, week } from "./counted-refunds.js";
+import { awaitingNumber, countedOpen, countedSql, week } from "./counted-refunds.js";
 import { and, eq, or, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { refunds, withTransaction } from "@waitron/db";
@@ -34,7 +34,11 @@ export async function recoverTenderRefunds(
     or(
       eq(refunds.state, "pending"),
       and(
-        countedSql,
+        or(
+          countedSql,
+          sql`${refunds.state} = 'completed' and ${refunds.reviewedBy} is not null
+          and coalesce(${refunds.providerStatus},'pending') = 'pending'`,
+        ),
         or(
           sql`${refunds.sentAt} > ${new Date(now.getTime() - week).toISOString()}`,
           sql`${refunds.providerStatus} = 'pending' and ${refunds.providerRefundRef} is not null`,
@@ -94,10 +98,13 @@ export async function recoverTenderRefunds(
       const work = await withTransaction(deps.db, async (tx) => {
         await requireEconomicWrite(tx, deps.cfg, deps.admission);
         const [row] = await tx.select().from(refunds).where(eq(refunds.id, id));
-        if (!row || (row.state !== "pending" && !countedOpen(row))) return false;
+        if (!row || (row.state !== "pending" && !countedOpen(row) && !awaitingNumber(row)))
+          return false;
         const live = tenderRefundIsLive(deps.db, id);
         const daily =
-          countedOpen(row) && row.sentAt !== null && now.getTime() - Date.parse(row.sentAt) >= week;
+          (countedOpen(row) || awaitingNumber(row)) &&
+          row.sentAt !== null &&
+          now.getTime() - Date.parse(row.sentAt) >= week;
         const gap = daily
           ? 86400000
           : row.sentAt === null

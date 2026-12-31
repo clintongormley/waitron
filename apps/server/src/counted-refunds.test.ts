@@ -129,7 +129,7 @@ function provider() {
     });
     return instant.toISOString();
   }
-  return { reads, events, down, missing, posts, count, recover };
+  return { deps, reads, events, down, missing, posts, count, recover };
 }
 
 async function partialRefund() {
@@ -165,6 +165,87 @@ async function waitingToCount() {
     );
   return { ...s, row, countAt, when };
 }
+
+it("requires a counted bill, manager, time and note and preserves both decisions", async () => {
+  const s = await waitingToCount();
+  const v = at.venue;
+  const decision = { reviewedBy: v.adminId, reviewedAt: s.when(90000), reviewNote: "Seen" };
+  const write = (change: Partial<typeof refunds.$inferInsert>) =>
+    v.db.update(refunds).set(change).where(eq(refunds.id, s.row.id)).run();
+  expect(() => write(decision)).toThrow();
+  expect((await s.countAt(60000)).status).toBe(200);
+  const copy = {
+    ...v.db.select().from(refunds).get()!,
+    id: randomUUID(),
+    submissionId: randomUUID(),
+  };
+  expect(() =>
+    v.db
+      .insert(refunds)
+      .values({ ...copy, ...decision })
+      .run(),
+  ).toThrow("only a counted refund can be reviewed");
+  v.db.insert(refunds).values(copy).run();
+  const completed = { ...decision, state: "completed" as const, completedAt: decision.reviewedAt };
+  for (const change of [
+    { reviewedBy: null },
+    { reviewNote: " " },
+    { reviewNote: null },
+    { reviewedAt: null },
+    { counted: false },
+    { failedAt: decision.reviewedAt },
+    { attestedBy: null },
+    { completedAt: s.when(180000) },
+    { providerRefundRef: "invented" },
+  ])
+    expect(() => write({ ...completed, ...change })).toThrow();
+  write(completed);
+  expect(() => write({ reviewNote: "Changed" })).toThrow();
+  expect(() => write({ state: "failed", completedAt: null })).toThrow();
+});
+
+it.each(["completed", "failed", "provider"] as const)(
+  "records the money once with %s first after Count",
+  async (first) => {
+    const s = await waitingToCount();
+    const v = at.venue;
+    expect((await s.countAt(60000)).status).toBe(200);
+    const record = () =>
+      attestBillCardRefund(
+        { ...s.deps, clock: clockAtIso(s.when(90000)) },
+        s.row.id,
+        first === "failed" ? "failed" : "completed",
+        { attestedBy: v.adminId, note: "Checked with provider" },
+      );
+    if (first !== "provider") {
+      expect(await record()).toMatchObject({
+        state: first,
+        failedAt: s.when(60000),
+        attestedBy: v.adminId,
+        attestationNote: null,
+        reviewedBy: v.adminId,
+        reviewedAt: s.when(90000),
+        reviewNote: "Checked with provider",
+      });
+      expect(v.db.select().from(paymentRefunds).all()).toHaveLength(first === "failed" ? 0 : 1);
+    }
+    s.show();
+    await s.recover();
+    if (first === "provider")
+      await expect(record()).rejects.toMatchObject({ code: "bill.refund_not_stuck" });
+    await s.recover(240000);
+    expect(v.db.select().from(refunds).all()).toMatchObject([
+      {
+        state: "completed",
+        providerRefundRef: "first",
+        failedAt: s.when(60000),
+        reviewedBy: first === "provider" ? null : v.adminId,
+        ...(first === "completed" && { completedAt: s.when(90000) }),
+      },
+    ]);
+    expect(v.db.select().from(paymentRefunds).all()).toMatchObject([{ amount: 500 }]);
+  },
+);
 
 it("a till count requires refund authority, waits one minute and keeps the first decision", async () => {
   const s = await waitingToCount();
