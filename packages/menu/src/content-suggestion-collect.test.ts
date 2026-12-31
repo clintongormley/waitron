@@ -29,7 +29,7 @@ import {
 } from "./content-translation-targets.js";
 import type { TranslationRef } from "./content-translation-types.js";
 import type { SuggestionItem } from "./content-suggestion-types.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { saveMenuStructure } from "./menu-structure-save.js";
 import { addMember } from "./sections.js";
 import {
   buildSuggestionJob,
@@ -160,6 +160,30 @@ async function extraList(
     .values({ name: `STAFF ${name}`, kitchenName: `KITCHEN ${name}`, customerName })
     .returning({ id: extraLists.id });
   return row!.id;
+}
+
+async function includeDrinks(
+  tx: Transaction,
+  menuId: string,
+  drinksId: string,
+  color: "teal" | null,
+) {
+  const id = crypto.randomUUID();
+  await saveMenuStructure(tx, menuId, {
+    rows: [
+      {
+        id,
+        kind: "include",
+        menuId: drinksId,
+        folder: {
+          showAsFolder: false,
+          overrides: { names: { ca: "CLIENT-CA House drinks" }, color, image: null },
+        },
+      },
+    ],
+    prices: [],
+  });
+  return { id };
 }
 
 async function section(
@@ -356,17 +380,7 @@ describe("the gaps a run starts from", () => {
         names: { ca: "CLIENT-CA Drinks", es: "CLIENT-ES Drinks" },
       });
       const drinksRoot = await rootOf(tx, drinks.id);
-      const include = await addMember(tx, lunch.rootId, { kind: "section", sectionId: drinksRoot });
-      await setIncludeFolder(
-        tx,
-        lunch.rootId,
-        include.id,
-        {
-          showAsFolder: false,
-          overrides: { names: { ca: "CLIENT-CA House drinks" }, color: null, image: null },
-        },
-        "ca",
-      );
+      const include = await includeDrinks(tx, lunch.menuId, drinks.id, null);
       const mains = await section(tx, lunch.menuId, "Dishes", {});
 
       expect(await missingByRef(tx)).toEqual({
@@ -507,22 +521,8 @@ describe("collecting what is missing", () => {
         names: { ca: "CLIENT-CA Drinks", es: "CLIENT-ES Drinks" },
       });
       const drinksRoot = await rootOf(tx, drinks.id);
+      const include = await includeDrinks(tx, lunch.menuId, drinks.id, "teal");
       const dishes = await section(tx, lunch.menuId, "Dishes", { ca: "CLIENT-CA Dishes" });
-      const include = await addMember(tx, lunch.rootId, { kind: "section", sectionId: drinksRoot });
-      await setIncludeFolder(
-        tx,
-        lunch.rootId,
-        include.id,
-        {
-          showAsFolder: false,
-          overrides: {
-            names: { ca: "CLIENT-CA House drinks" },
-            color: "teal",
-            image: null,
-          },
-        },
-        "ca",
-      );
       const [racio] = await tx
         .insert(units)
         .values({
