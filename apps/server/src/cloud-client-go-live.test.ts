@@ -114,6 +114,7 @@ it.each([true, "placement_conflict"] as const)(
 );
 
 it.each([
+  ["transfer_pending", "cloud.binding_conflict"],
   ["billing_business_change", "cloud.binding_conflict"],
   ["permission_denied", "cloud.binding_conflict"],
   ["backup_settings_missing", "cloud.binding_conflict"],
@@ -126,7 +127,13 @@ it.each([
     .mockImplementation((url, init) =>
       String(url).endsWith("/complete")
         ? Promise.resolve(
-            Response.json({ error }, { status: error === "permission_denied" ? 403 : 400 }),
+            Response.json(
+              { error },
+              {
+                status:
+                  error === "transfer_pending" ? 409 : error === "permission_denied" ? 403 : 400,
+              },
+            ),
           )
         : send(url, init),
     );
@@ -729,12 +736,15 @@ it("reports an outage if refresh fails while preparing Live", async () => {
 });
 
 it.each([
+  ["transfer_pending", true],
   ["billing_business_change", true],
   ["permission_denied", true],
   ["backup_settings_missing", false],
 ])("passes %s to the Go live page, with the account's address: %s", async (reason, account) => {
   const f = await connectedStart();
-  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ error: reason }, { status: 400 }));
+  vi.mocked(fetch).mockResolvedValueOnce(
+    Response.json({ error: reason }, { status: reason === "transfer_pending" ? 409 : 400 }),
+  );
   const refusal: unknown = await f.start().catch((error: unknown) => error);
   expect(refusal).toMatchObject({ code: "cloud.binding_conflict" });
   expect((refusal as { params: object }).params).toEqual({

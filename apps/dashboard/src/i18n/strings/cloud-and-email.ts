@@ -5,6 +5,7 @@ export const catalanCloudAndEmail = {
   "cloud.access_disconnected": "Sense connexió amb Waitron Cloud",
   "cloud.connecting": "S’està connectant a Waitron Cloud",
   "cloud.sales_continue": "Pots continuar venent.",
+  "cloud.transfer_pending": "Aquest negoci té una oferta de traspàs pendent.",
   "cloud.billing_business_change":
     "El pla d’aquest restaurant a Waitron Cloud encara pertany a un altre negoci.",
   "cloud.permission_denied": "Aquest compte de Waitron Cloud no té cap propietari actiu.",
@@ -309,6 +310,7 @@ export const valencianCloudAndEmail = {
   "cloud.access_disconnected": "Sense connexió amb Waitron Cloud",
   "cloud.connecting": "S’està connectant a Waitron Cloud",
   "cloud.sales_continue": "Pots continuar venent.",
+  "cloud.transfer_pending": "Este negoci té una oferta de traspàs pendent.",
   "cloud.billing_business_change":
     "El pla d’este restaurant a Waitron Cloud encara pertany a un altre negoci.",
   "cloud.permission_denied": "Este compte de Waitron Cloud no té cap propietari actiu.",

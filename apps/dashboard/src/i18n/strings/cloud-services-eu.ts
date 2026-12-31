@@ -4,6 +4,7 @@ export const basqueCloudServices = {
   "cloud.access_disconnected": "Waitron Cloudera konektatu gabe",
   "cloud.connecting": "Waitron Cloudera konektatzen",
   "cloud.sales_continue": "Saltzen jarrai dezakezu.",
+  "cloud.transfer_pending": "Negozio honek eskualdatze-eskaintza bat du zain.",
   "cloud.billing_business_change":
     "Jatetxe honen Waitron Cloudeko plana beste negozio batena da oraindik.",
   "cloud.permission_denied": "Waitron Cloudeko kontu honek ez du jabe aktiborik.",

@@ -59,6 +59,7 @@ export const galicianGoLive = {
   "go_live.live_elsewhere": "este restaurante xa vende noutro servidor.",
   "go_live.cloud_unfinished": "a conexión con Waitron Cloud non está rematada.",
   "go_live.cloud_no_owner": "esta conta de Waitron Cloud non ten ningún propietario activo.",
+  "go_live.cloud_transfer_pending": "este negocio ten unha oferta de traspaso pendente.",
   "go_live.cloud_other_plan":
     "o plan deste restaurante en Waitron Cloud aínda pertence a outro negocio.",
   "go_live.cloud_no_backups":

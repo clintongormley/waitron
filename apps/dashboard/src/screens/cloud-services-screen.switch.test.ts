@@ -371,13 +371,22 @@ it("shows progress during automatic Go live and Start again only on refusal", as
   expect(f.el.shadowRoot?.textContent).not.toContain(t("cloud.access_disconnected"));
 });
 
-it.each(["billing_business_change", "permission_denied", "backup_settings_missing"] as const)(
+it.each([
+  "transfer_pending",
+  "billing_business_change",
+  "permission_denied",
+  "backup_settings_missing",
+] as const)(
   "keeps sales open and retries %s without changing business",
   async (automaticGoLive) => {
     const f = await fixture();
     const accountUrl = "https://cloud.example.test/account";
     f.show({ automaticGoLive, accountUrl });
-    await expect.poll(() => f.el.shadowRoot?.textContent).toContain(t(`cloud.${automaticGoLive}`));
+    const message =
+      automaticGoLive === "transfer_pending"
+        ? "This business has a pending transfer offer."
+        : t(`cloud.${automaticGoLive}`);
+    await expect.poll(() => f.el.shadowRoot?.textContent).toContain(message);
     const account = f.find("#cloud-account");
     if (automaticGoLive === "backup_settings_missing") {
       expect(account).toBeNull();

@@ -379,6 +379,7 @@ export async function requestPairing<T>(
 
 function retryableRefusal(reason: unknown) {
   return (
+    reason === "transfer_pending" ||
     reason === "billing_business_change" ||
     reason === "permission_denied" ||
     reason === "backup_settings_missing"

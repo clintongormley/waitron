@@ -66,6 +66,7 @@ export const basqueGoLive = {
     "jatetxe honek dagoeneko beste Waitron zerbitzari batean saltzen [du|duelako].",
   "go_live.cloud_unfinished": "Waitron Cloudekiko konexioa ez [dago|dagoelako] amaituta.",
   "go_live.cloud_no_owner": "Waitron Cloudeko kontu honek ez [du|duelako] jabe aktiborik.",
+  "go_live.cloud_transfer_pending": "negozio honek eskualdatze-eskaintza bat [du|duelako] zain.",
   "go_live.cloud_other_plan":
     "jatetxe honen Waitron Cloudeko plana oraindik beste negozio batena [da|delako].",
   "go_live.cloud_no_backups":

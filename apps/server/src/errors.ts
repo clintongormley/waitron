@@ -138,7 +138,11 @@ declare module "@waitron/shared" {
     "cloud.emergency_spare_copy_unavailable": Record<string, never>;
     "cloud.menu_changed": { menuId: string; menu: string };
     "cloud.binding_conflict": {
-      reason?: "billing_business_change" | "permission_denied" | "backup_settings_missing";
+      reason?:
+        | "transfer_pending"
+        | "billing_business_change"
+        | "permission_denied"
+        | "backup_settings_missing";
       /** The Cloud account's public address, for the two reasons that are settled there. */
       accountUrl?: string;
     };
