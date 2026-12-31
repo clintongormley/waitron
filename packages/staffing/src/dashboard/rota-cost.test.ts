@@ -380,5 +380,8 @@ it("shows hours to make up without an invented deadline or cost", async () => {
   await panel.updateComplete;
   expect(panel.shadowRoot!.textContent).toContain("6\u00a0h\u00a015\u00a0min to make up");
   expect(panel.shadowRoot!.textContent).not.toContain("To be taken by");
-  expect(panel.shadowRoot!.querySelector("wt-sum-lines")).toBeNull();
+  const lists = panel.shadowRoot!.querySelectorAll("wt-sum-lines");
+  expect(lists).toHaveLength(1);
+  expect(lists[0]!.label).toBe("Hours");
+  expect(panel.shadowRoot!.querySelector("wt-sum-lines[total]")).toBeNull();
 });
