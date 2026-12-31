@@ -1,3 +1,4 @@
+import { coffee } from "../test/till-app-fixture.js";
 import { chooseCounterDining } from "../test/bill-pay-app.js";
 import { sentCurrent, sentDish, sentGroup } from "../test/sent-row-fixtures.js";
 import { heldMenu } from "./till-app-discounts.test-helpers.js";
@@ -48,6 +49,8 @@ import {
   SECOND_READER,
   stubApi,
   takenOf,
+  tipPayment,
+  payWithTip,
   tableOrder,
   tarta,
   text,
@@ -275,6 +278,64 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await openDialog(el, "rest");
     await press(el, "[data-quiet-pay-use-tip]");
   }
+
+  it("refuses Tip if a dish is added after opening Pay on a till without Cash", async () => {
+    const useTip = vi.fn();
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt"] }),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          tips: "5.00",
+          tipAvailable: "5.00",
+          tipToUse: "5.00",
+        }),
+      ),
+      useTip,
+    });
+    const order = await openTable(el);
+    await openDialog(el, "rest");
+    await press(el, "[data-quiet-pay-use-tip]");
+    order.draftStore!.addProduct(coffee, "1");
+    await flush(el);
+    pastEarlyPress();
+    await press(el, "[data-amount-continue]");
+    expect(formError(el)).toBe("This bill cannot be paid while it has unsent dishes.");
+    expect(useTip).not.toHaveBeenCalled();
+  });
+
+  it("Mia pays the last five euros from the tip on a till without Cash and gets one receipt", async () => {
+    const deposit = paymentOf({
+      method: "booking_advance",
+      applied: "5.00",
+      tip: "5.00",
+      tendered: null,
+      change: null,
+    });
+    const tip = tipPayment(
+      balanceOf({ total: "10.00", received: "5.00", outstanding: "5.00", payments: [deposit] }),
+      "10.00",
+      "0.00",
+      "5.00",
+    );
+    const { useTip } = tip.api;
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt"] }),
+      ...tip.api,
+    });
+    await openTable(el);
+    await openDialog(el, "rest");
+    await payWithTip(el);
+    expect(api.previewBillPayment).toHaveBeenCalledBefore(useTip);
+    expect(useTip.mock.calls.map(([, request]) => request)).toEqual([
+      expect.objectContaining({ amount: "5.00", shownInvoice: null, expectedEdit: wo4Edit }),
+    ]);
+    const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+    const paid = ticket.shadowRoot!.querySelector("till-paid-screen")!;
+    expect(paid.sentence).toBe("€10.00");
+    emit(paid, "paid-next");
+    await flush(el);
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
+  });
 
   it("Leo uses two euros from the tip and sees three left on the bill", async () => {
     const bill = balanceOf({

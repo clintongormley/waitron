@@ -2436,10 +2436,9 @@ Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige
 Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
 Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
 
-Si reabres una cuenta o devuelves dinero y aún queda algo por pagar, puedes cubrirlo con la propina.
-Elige **Usar la propina** en la cuenta.
-Verás el máximo que puedes usar. Si quieres usar menos, escribe el importe. Comprueba la cantidad
-que aparece en el botón antes de pulsarlo. Si ya no queda nada por pagar y la cuenta sigue abierta, ciérrala.
+Para pagar con la propina, elige **Propina** en **Cobrar**. Aparece el máximo que puedes usar.
+Si quieres usar menos, escribe el importe. Comprueba la cantidad del botón antes de pulsarlo.
+Si cubres toda la cuenta, se cierra. Si no, elige **Cobrar el resto**.
 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
 factura, **Cobrar** muestra **Pago parcial** seleccionado. Si el cliente quiere su propio ticket

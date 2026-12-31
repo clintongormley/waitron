@@ -421,8 +421,9 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 <a id="a2604-using-the-tip"></a>
 
 - **Using the tip to pay a bill (A2604, 29 December 2026).**
-  - Staff choose how much of the tip to use. It moves no money and leaves closing the bill to staff.
-  - On an open or printed bill the till offers it after reopening or a refund. A deposit's own tip is
+  - Staff choose **Tip** in **Pay** and can reduce the suggested amount. A last payment closes
+    the bill. Using the tip moves no money.
+  - On an open bill the till can offer Tip even before a refund or reopening. A deposit's own tip is
     never offered; what Keep as tip took from a booking's payment is, also after another box gave that
     payment back, since using it pays no money out. There is no undo.
   - It is neither offered nor taken while a card payment or refund is under way, while a

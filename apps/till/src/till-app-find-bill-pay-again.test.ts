@@ -11,6 +11,8 @@ import {
   balanceOf,
   cardPaymentOf,
   cash,
+  payWithTip,
+  tipPayment,
   choosePayMethod,
   choosePayWay,
   dialog,
@@ -196,6 +198,15 @@ async function openPay(el: TillApp) {
   await flush(el);
   return dialog(el)!;
 }
+
+it("takes Tip from Pay on a receipt in Bills", async () => {
+  const tip = tipPayment(owing, "4.20", "24.70");
+  const { el } = await openReceipt(undefined, { balance: tip.balance, ...tip.api });
+  await openPay(el);
+  await payWithTip(el);
+  expect(tip.api.useTip.mock.calls.map(([id]) => id)).toEqual(["wo-52"]);
+  expect(partPaid(el)?.next).toContain("€24.70");
+});
 
 const received = (payment: ReturnType<typeof paymentOf>) => () => ({
   outcome: "received",

@@ -864,9 +864,11 @@ Done go in the foot, and the stepper goes beside the dish name and price in a ri
 wraps and a figure never does. To change the lines, assign a new array. It always draws the total
 and its line, so do not use it for rows without a total.
 
-Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** in
+Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** and **Tip** in
 Table and Counter Pay. Include `amountPayStyles`. Pass the current balance, entered amount and
-payer’s receipt choice. The keypad matches the field’s width when it sits below it, and the
+payer’s receipt choice. For **Tip**, pass the most staff can use as `tipLimit` and set `ownReceipt`
+to `null`. Set `padValue` to an empty string until the first key replaces the suggested amount.
+The keypad matches the field’s width when it sits below it, and the
 notice about a reader taking less than requested is centred above the amount question. Keep
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.

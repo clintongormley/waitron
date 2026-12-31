@@ -24,6 +24,9 @@ import { liveReadFixture } from "../test/live-connection.js";
 import { takeCash } from "../test/cash-pay.js";
 import {
   cash,
+  paidScreen,
+  payWithTip,
+  tipPayment,
   cardPaymentOf,
   equipmentWith,
   discardUnsavedLeave,
@@ -76,6 +79,16 @@ const cashTill = () => ({
   getTill: vi
     .fn()
     .mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-cash", "take-orders"] }),
+});
+
+it("takes Tip on a reopened bill", async () => {
+  const tip = tipPayment({ ...balance, ...box.balance }, "53.00", "7.00");
+  box.balance = tip.balance;
+  const { el } = await openFromBills({ ...cashTill(), ...tip.api });
+  press(el, '[data-foot="pay"]');
+  await payWithTip(el);
+  expect(tip.api.useTip.mock.calls.map(([id]) => id)).toEqual([ID]);
+  expect(paidScreen(el)?.next).toContain("€7.00");
 });
 
 it("distinguishes a failed Pay read from a box that did not answer", async () => {

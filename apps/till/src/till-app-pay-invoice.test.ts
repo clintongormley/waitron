@@ -13,6 +13,8 @@ import {
   receivedCash,
   billOf,
   cash,
+  payWithTip,
+  tipPayment,
   dialog,
   discardUnsavedLeave,
   emit,
@@ -155,6 +157,24 @@ function counterPayApi() {
     ),
   };
 }
+
+it("takes Tip on a retrieved Counter order", async () => {
+  const tip = tipPayment(
+    balanceOf({ workingOrderId: "wo-1", total: "30.00", received: "10.00", outstanding: "20.00" }),
+    "12.00",
+    "18.00",
+  );
+  const { el } = await retrievedCounterOrder(null, { ...counterPayApi(), ...tip.api });
+  await openCounterPay(el);
+  const screen = await openPayInvoice(el);
+  await fill(screen, SPANISH_CUSTOMER);
+  await useFullInvoice(el, screen);
+  await expect.poll(() => payInvoiceLine(el)?.invoice?.name).toBe(recipient.legalName);
+  await payWithTip(el);
+  expect(tip.api.useTip.mock.calls[0]?.[1].shownInvoice).toEqual({ taxId: recipient.taxId });
+  expect(tip.api.useTip.mock.calls.map(([id]) => id)).toEqual(["wo-1"]);
+  expect(paidScreen(el)?.next).toContain("€18.00");
+});
 
 describe("Pay placement", () => {
   it.each(["table", "Counter"] as const)(

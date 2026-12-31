@@ -1,5 +1,5 @@
-import { pastFootChange } from "../src/widgets/early-press.test-helpers.js";
-import { expect, vi } from "vitest";
+import { pastEarlyPress, pastFootChange } from "../src/widgets/early-press.test-helpers.js";
+import { expect, vi, type Mock } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import type { WtShareList, WtStepper } from "@waitron/ui";
@@ -336,6 +336,78 @@ export const cash = (applied: string, change: string, tip = "0.00"): AllocationP
   change,
   charged: null,
 });
+
+export function tipPayment(
+  before: BillBalance,
+  received: string,
+  outstanding: string,
+  amount = "2.00",
+): {
+  balance: BillBalance;
+  api: Pick<TillApi, "getBillBalance" | "previewBillPayment"> & { useTip: Mock<TillApi["useTip"]> };
+} {
+  const deposit =
+    before.payments.find((p) => p.tip === amount) ??
+    cardPaymentOf({ applied: before.received, tip: amount });
+  const balance = {
+    ...before,
+    payments: [deposit],
+    tips: amount,
+    tipAvailable: amount,
+    tipToUse: amount,
+  };
+  const useTip = vi.fn<TillApi["useTip"]>(async (_, request) => {
+    const payment = paymentOf({
+      fromTip: true,
+      id: "tip",
+      submissionId: request.submissionId,
+      applied: amount,
+      tendered: null,
+      change: null,
+    });
+    const used: BillRefundView = {
+      id: "tip-transfer",
+      submissionId: "tip-transfer",
+      paymentId: deposit.id,
+      appliedAmount: "0.00",
+      tipAmount: amount,
+      forBill: true,
+      reason: "Tip used",
+      state: "completed",
+      createdAt: payment.createdAt,
+      completedAt: payment.createdAt,
+    };
+    const final = outstanding === "0.00";
+    return takenOf(
+      payment,
+      {
+        ...before,
+        received,
+        outstanding,
+        tips: "0.00",
+        status: final ? "settled" : before.status,
+        payments: [{ ...deposit, refunds: [...deposit.refunds, used] }, payment],
+        tipsUsed: [{ id: payment.submissionId, at: payment.createdAt, by: "Alex", amount }],
+      },
+      final ? invoiceOf(before.total) : undefined,
+    );
+  });
+  return {
+    balance,
+    api: {
+      getBillBalance: vi.fn().mockResolvedValue(balance),
+      previewBillPayment: vi.fn().mockResolvedValue(cash(amount, "0.00")),
+      useTip,
+    },
+  };
+}
+
+export async function payWithTip(el: TillApp) {
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-use-tip]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-use-tip]");
+  pastEarlyPress();
+  await press(el, "[data-amount-continue]");
+}
 
 export const wholeCard: AllocationPreview = {
   kind: "allocated",
