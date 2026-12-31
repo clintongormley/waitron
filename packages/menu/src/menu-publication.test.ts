@@ -52,8 +52,8 @@ import { saveMenuDefaultColor } from "./settings.js";
 import { moveProductItems } from "./product-items.js";
 import { createExtraList, getExtraList, updateExtraList } from "./extras.js";
 import { createUnit, updateUnit, assignProductUnit } from "./units.js";
-import { setIncludeFolder } from "./include-folder.js";
-import { addMember, moveMember, removeMember, updateSection, deleteSection } from "./sections.js";
+import { draftSection, editStructure, saveFolder } from "../test/menu-structure-fixture.js";
+import { addMember, removeMember } from "./sections.js";
 import { listProductVariants, setProductVariants, setMenuVariants } from "./variants.js";
 import { writeContentLanguages } from "./content-languages.js";
 import { resolveTranslationCells } from "./content-translation-cells.js";
@@ -921,7 +921,11 @@ describe("a live version published before the Device Home Page", () => {
     await publish(f.drinksMenu);
     await publish(f.lunch);
     await liveInFormat2(f.dinner);
-    await app((tx) => updateSection(tx, f.beer, { internalName: "Beers" }));
+    await app((tx) =>
+      editStructure(tx, f.drinksMenu, (rows) => {
+        draftSection(rows, f.beer).internalName = "Beers";
+      }),
+    );
     const preview = await app((tx) => previewMenu(tx, f.drinksMenu));
     expect(preview.status.state).toBe("changed");
     expect(preview.changes).toContainEqual(
@@ -1193,7 +1197,11 @@ describe("menuStatus", () => {
 
     it("flags both for a renamed nested section, and publishing one clears only that one", async () => {
       const f = await published();
-      await app((tx) => updateSection(tx, f.beer, { internalName: "Beers" }));
+      await app((tx) =>
+        editStructure(tx, f.drinksMenu, (rows) => {
+          draftSection(rows, f.beer).internalName = "Beers";
+        }),
+      );
       expect(await states(f)).toEqual({ lunch: "changed", dinner: "changed" });
       await publish(f.lunch);
       expect(await states(f)).toEqual({ lunch: "current", dinner: "changed" });
@@ -1214,7 +1222,7 @@ describe("menuStatus", () => {
             eq(sectionMembers.childSectionId, f.drinks),
           ),
         );
-      await app((tx) => setIncludeFolder(tx, f.lunchRoot, include!.id, { showAsFolder: false }));
+      await app((tx) => saveFolder(tx, f.lunch, include!.id, { showAsFolder: false }));
       const status = await app((tx) => menuStatus(tx, [f.lunch, f.dinner, f.drinksMenu]));
       expect(status.get(f.lunch)!.state).toBe("changed");
       expect(status.get(f.dinner)!.state).toBe("current");
@@ -1253,8 +1261,10 @@ describe("menuStatus", () => {
           (change) => change.kind === "section_changed" && change.sectionId === f.drinks,
         );
       await app(async (tx) => {
-        await updateSection(tx, f.beer, { internalName: "Beers" });
-        await setIncludeFolder(tx, f.lunchRoot, lunchInclude, {
+        await editStructure(tx, f.drinksMenu, (rows) => {
+          draftSection(rows, f.beer).internalName = "Beers";
+        });
+        await saveFolder(tx, f.lunch, lunchInclude, {
           showAsFolder: false,
         });
       });
@@ -1266,15 +1276,15 @@ describe("menuStatus", () => {
         source: "this_menu",
       };
       expect(await drinksChange()).toEqual([switched]);
-      await app((tx) => setIncludeFolder(tx, dinnerRoot, dinnerInclude, { showAsFolder: false }));
+      await app((tx) => saveFolder(tx, f.dinner, dinnerInclude, { showAsFolder: false }));
       expect(await drinksChange()).toEqual([switched]);
       const bar = {
         showAsFolder: true,
         overrides: { names: { en: "Bar" }, color: "blue" },
       } as const;
       await app(async (tx) => {
-        await setIncludeFolder(tx, f.lunchRoot, lunchInclude, bar);
-        await setIncludeFolder(tx, dinnerRoot, dinnerInclude, bar);
+        await saveFolder(tx, f.lunch, lunchInclude, bar);
+        await saveFolder(tx, f.dinner, dinnerInclude, bar);
       });
       expect(await drinksChange()).toEqual([{ ...switched, fields: ["names", "color"] }]);
     });
@@ -1702,7 +1712,11 @@ describe("previewMenu", () => {
       await removeMember(tx, f.drinks, await memberOf(f.drinks, f.lemonade));
     });
     await publish(f.lunch);
-    await app((tx) => addMember(tx, f.drinks, product(f.lemonade), 0));
+    await app((tx) =>
+      editStructure(tx, f.drinksMenu, (rows) =>
+        rows.unshift({ id: crypto.randomUUID(), ...product(f.lemonade) }),
+      ),
+    );
     expect(changeBodies((await app((tx) => previewMenu(tx, f.lunch))).changes)).toEqual([
       {
         kind: "product_added",
@@ -2070,7 +2084,9 @@ describe("previewMenu", () => {
     await publish(f.lunch);
     await publish(f.dinner);
     const wine = await app(async (tx) => {
-      await deleteSection(tx, f.beer);
+      await editStructure(tx, f.drinksMenu, (rows) => {
+        rows.pop();
+      });
       const created = await createSection(tx, {
         internalName: "Wine",
         names: { en: "By the glass" },
@@ -2112,7 +2128,7 @@ describe("previewMenu", () => {
     ]);
     await publish(f.lunch);
     await publish(f.dinner);
-    await app(async (tx) => moveMember(tx, f.drinks, await memberOf(f.drinks, f.lemonade), 5));
+    await app(async (tx) => editStructure(tx, f.drinksMenu, (rows) => rows.push(rows.shift()!)));
     expect(changeBodies((await app((tx) => previewMenu(tx, f.lunch))).changes)).toEqual([
       { kind: "order_changed", listSectionId: f.drinks, list: ["Drinks"], ...also },
     ]);
@@ -2198,7 +2214,7 @@ describe("previewMenu", () => {
     const f = await menusFixture(fx.db);
     await publish(f.lunch);
     await publish(f.dinner);
-    await app(async (tx) => moveMember(tx, f.lunchRoot, await memberOf(f.lunchRoot, f.soup), 0));
+    await app(async (tx) => editStructure(tx, f.lunch, (rows) => rows.reverse()));
     const diffs = vi.spyOn(menuDocument, "diffEntries");
     expect(changeBodies((await app((tx) => previewMenu(tx, f.lunch))).changes)).toEqual([
       { kind: "order_changed", listSectionId: null, list: [], source: "this_menu" },
@@ -2210,7 +2226,7 @@ describe("previewMenu", () => {
     const f = await menusFixture(fx.db);
     await publish(f.lunch);
     await publish(f.dinner);
-    await app(async (tx) => moveMember(tx, f.lunchRoot, await memberOf(f.lunchRoot, f.soup), 0));
+    await app(async (tx) => editStructure(tx, f.lunch, (rows) => rows.reverse()));
     const offers = vi.spyOn(operations, "listMenuOffers");
     await app((tx) => previewMenu(tx, f.lunch));
     expect(offers.mock.calls.map(([, menuIds]) => menuIds)).toEqual([[f.lunch, f.drinksMenu]]);
@@ -2239,7 +2255,7 @@ describe("previewMenu", () => {
     await publish(f.dinner);
     await app(async (tx) => {
       await updateMenuDetails(tx, f.drinksMenu, { name: "Refreshments" });
-      await moveMember(tx, f.drinks, await memberOf(f.drinks, f.lemonade), 5);
+      await editStructure(tx, f.drinksMenu, (rows) => rows.push(rows.shift()!));
     });
     const preview = await app((tx) => previewMenu(tx, f.lunch));
     expect(preview.changes.map((change) => change.alsoOn)).toEqual([
@@ -2286,7 +2302,7 @@ describe("previewMenu", () => {
   it("names a reorder of Lunch's top level as this menu's change", async () => {
     const f = await menusFixture(fx.db);
     await publish(f.lunch);
-    await app(async (tx) => moveMember(tx, f.lunchRoot, await memberOf(f.lunchRoot, f.soup), 0));
+    await app(async (tx) => editStructure(tx, f.lunch, (rows) => rows.reverse()));
     expect(changeBodies((await app((tx) => previewMenu(tx, f.lunch))).changes)).toEqual([
       { kind: "order_changed", listSectionId: null, list: [], source: "this_menu" },
     ]);

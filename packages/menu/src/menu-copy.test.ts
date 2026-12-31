@@ -21,8 +21,8 @@ import { createMenu, createProduct, deactivateMenu, updateMenuItem } from "./ope
 import { readMenuHome } from "./menu-home.js";
 import { readMenuStructure, requireMenuRoot } from "./menu-structure.js";
 import { menuStatus, previewMenu, publishMenu } from "./menu-publication.js";
-import { setIncludeFolder } from "./include-folder.js";
-import { addMember, createSectionIn, deleteSection, removeMember } from "./sections.js";
+import { editStructure, saveFolder } from "../test/menu-structure-fixture.js";
+import { addMember, createSectionIn, removeMember } from "./sections.js";
 import { membersOf } from "./section-members.js";
 import { DEFAULT_CUSTOMER_MENU_PRINT, type MemberRef, type TileRef } from "@waitron/shared";
 import { setMenuVariants, setProductVariants } from "./variants.js";
@@ -108,7 +108,7 @@ async function fixture(): Promise<Fixture> {
     await addMember(tx, cold, { kind: "product", productId: water });
     await addMember(tx, lunchRoot, { kind: "product", productId: burger });
     const include = await addMember(tx, lunchRoot, { kind: "section", sectionId: dessertsRoot });
-    await setIncludeFolder(tx, lunchRoot, include.id, {
+    await saveFolder(tx, lunch, include.id, {
       showAsFolder: false,
       overrides: { names: { en: "Sweets" }, color: "teal" },
     });
@@ -119,7 +119,9 @@ async function fixture(): Promise<Fixture> {
     await addShortcut(tx, lunch, { kind: "section", sectionId: cakes });
     const temporary = (await createSectionIn(tx, lunchRoot, { internalName: "Specials" })).id;
     await addShortcut(tx, lunch, { kind: "section", sectionId: temporary });
-    await deleteSection(tx, temporary);
+    await editStructure(tx, lunch, (rows) => {
+      rows.pop();
+    });
 
     await editMenuHome(tx, lunch, (draft) => {
       draft.order = "menu_first";

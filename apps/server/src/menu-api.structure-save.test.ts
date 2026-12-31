@@ -100,6 +100,7 @@ it("requires rows for sections and folders for included menus before replacing L
   const f = await fixture();
   const before = await (await f.send("GET", f.lunch.id)).json();
   const id = crypto.randomUUID();
+  const include = { kind: "include", menuId: crypto.randomUUID(), id };
   for (const [field, row] of [
     [
       "rows",
@@ -113,7 +114,15 @@ it("requires rows for sections and folders for included menus before replacing L
         color: null,
       },
     ],
-    ["folder", { kind: "include", menuId: crypto.randomUUID(), id }],
+    ["folder", include],
+    ...["no", 0, null, undefined].map(
+      (showAsFolder) =>
+        ["folder.showAsFolder", { ...include, folder: { showAsFolder, overrides: {} } }] as const,
+    ),
+    ...[[], null, "Bar", undefined].map(
+      (overrides) =>
+        ["folder.overrides", { ...include, folder: { showAsFolder: true, overrides } }] as const,
+    ),
   ] as const) {
     const response = await f.send("PUT", f.lunch.id, { rows: [row], prices: [] });
     expect(response.status).toBe(400);

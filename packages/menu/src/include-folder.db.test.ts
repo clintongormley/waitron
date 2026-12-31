@@ -11,8 +11,8 @@ import {
 import { useMenuDb } from "../test/fixtures.js";
 import { menusFixture, type MenusFixture } from "../test/menus-fixture.js";
 import { writeContentLanguages } from "./content-languages.js";
-import { setIncludeFolder, overridesFromRow } from "./include-folder.js";
-import { readMenuHome } from "./menu-home.js";
+import { saveFolder } from "../test/menu-structure-fixture.js";
+import { overridesFromRow } from "./include-folder.js";
 import { readMenuStructure } from "./menu-structure.js";
 import type { IncludeFolderInput } from "@waitron/shared";
 import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
@@ -49,7 +49,13 @@ const storedRow = async (memberId: string) => {
   return row && { showAsFolder: row.showAsFolder, overrides: overridesFromRow(row) };
 };
 
-describe("setIncludeFolder", () => {
+async function save(tx: Transaction, menuId: string, memberId: string, input: IncludeFolderInput) {
+  await saveFolder(tx, menuId, memberId, input);
+  return (await readMenuStructure(tx, menuId)).nodes.find((node) => node.memberId === memberId)!
+    .folder;
+}
+
+describe("included folders in Save", () => {
   it("keeps fixed-none apart from follow in the dedicated folder columns", async () => {
     const f = await fixture();
     await app((tx) =>
@@ -87,9 +93,7 @@ describe("setIncludeFolder", () => {
         },
       ],
     ] as const) {
-      await app((tx) =>
-        setIncludeFolder(tx, f.lunchRoot, f.include, { showAsFolder: true, overrides }),
-      );
+      await app((tx) => save(tx, f.lunch, f.include, { showAsFolder: true, overrides }));
       expect(
         (
           await fx.db
@@ -108,7 +112,7 @@ describe("setIncludeFolder", () => {
   it("stores the switch and the overrides, and readMenuStructure answers them on the include", async () => {
     const f = await fixture();
     const folder = { showAsFolder: false, overrides: { names: { en: "Bar" } } };
-    expect(await app((tx) => setIncludeFolder(tx, f.lunchRoot, f.include, folder))).toEqual(folder);
+    expect(await app((tx) => save(tx, f.lunch, f.include, folder))).toEqual(folder);
     expect(await storedRow(f.include)).toEqual(folder);
     const { nodes } = await app((tx) => readMenuStructure(tx, f.lunch));
     const drinks = nodes.find((node) => node.memberId === f.include)!;
@@ -137,7 +141,7 @@ describe("setIncludeFolder", () => {
     );
     expect(
       await app((tx) =>
-        setIncludeFolder(tx, f.lunchRoot, f.include, {
+        save(tx, f.lunch, f.include, {
           showAsFolder: true,
           overrides: { names: { en: " Bar ", es: "  " }, color: "blue" },
         }),
@@ -148,7 +152,7 @@ describe("setIncludeFolder", () => {
     });
     expect(
       await app((tx) =>
-        setIncludeFolder(tx, f.lunchRoot, f.include, {
+        save(tx, f.lunch, f.include, {
           showAsFolder: true,
           overrides: { names: {}, image: null },
         }),
@@ -157,63 +161,15 @@ describe("setIncludeFolder", () => {
     expect(await storedRow(f.include)).toEqual({ showAsFolder: true, overrides: { image: null } });
   });
 
-  it("leaves the stored overrides alone when none are sent", async () => {
+  it("keeps the fixed name and colour when switching off the folder", async () => {
     const f = await fixture();
     const overrides = { names: { en: "Bar" }, color: "blue" } as const;
-    await app((tx) =>
-      setIncludeFolder(tx, f.lunchRoot, f.include, { showAsFolder: true, overrides }),
-    );
-    expect(
-      await app((tx) => setIncludeFolder(tx, f.lunchRoot, f.include, { showAsFolder: false })),
-    ).toEqual({ showAsFolder: false, overrides });
+    await app((tx) => save(tx, f.lunch, f.include, { showAsFolder: true, overrides }));
+    expect(await app((tx) => save(tx, f.lunch, f.include, { showAsFolder: false }))).toEqual({
+      showAsFolder: false,
+      overrides,
+    });
     expect(await storedRow(f.include)).toEqual({ showAsFolder: false, overrides });
-  });
-
-  it("refuses a member that is not an include", async () => {
-    const f = await fixture();
-    const off: IncludeFolderInput = { showAsFolder: false };
-    const unknown = crypto.randomUUID();
-    const { homeSectionId } = await app((tx) => readMenuHome(tx, f.lunch));
-    const mainsMember = (await app((tx) => readMenuStructure(tx, f.dinner))).nodes.find(
-      (node) => node.ref.kind === "section" && node.includedMenuId === undefined,
-    )!.memberId;
-    expect(
-      await refusalOf(() => app((tx) => setIncludeFolder(tx, f.lunchRoot, f.soupMember, off))),
-    ).toEqual({
-      code: "menu_section.membership_invalid",
-      params: {},
-    });
-    expect(
-      await refusalOf(() => app((tx) => setIncludeFolder(tx, f.dinnerRoot, mainsMember, off))),
-    ).toEqual({
-      code: "menu_section.wrong_role",
-      params: { sectionId: f.mains, role: "section" },
-    });
-    expect(
-      await refusalOf(() => app((tx) => setIncludeFolder(tx, f.lunchRoot, unknown, off))),
-    ).toEqual({
-      code: "menu_section.not_found",
-      params: { sectionId: f.lunchRoot, memberId: unknown },
-    });
-    expect(
-      await refusalOf(() => app((tx) => setIncludeFolder(tx, f.dinnerRoot, f.include, off))),
-    ).toEqual({
-      code: "menu_section.not_found",
-      params: { sectionId: f.dinnerRoot, memberId: f.include },
-    });
-    expect(
-      await refusalOf(() => app((tx) => setIncludeFolder(tx, unknown, f.include, off))),
-    ).toEqual({
-      code: "menu_section.not_found",
-      params: { sectionId: unknown },
-    });
-    expect(
-      await refusalOf(() => app((tx) => setIncludeFolder(tx, homeSectionId, f.include, off))),
-    ).toEqual({
-      code: "menu_section.wrong_role",
-      params: { sectionId: homeSectionId, role: "home_layout" },
-    });
-    expect(await storedRow(f.include)).toEqual({ showAsFolder: true, overrides: {} });
   });
 
   it("saves partial overrides and reveals inherited default text after a clear", async () => {
@@ -224,22 +180,20 @@ describe("setIncludeFolder", () => {
     const accepted = { showAsFolder: true, overrides: { names: { es: "Bebidas" } } };
     expect(
       await app((tx) =>
-        setIncludeFolder(tx, f.lunchRoot, f.include, {
+        save(tx, f.lunch, f.include, {
           showAsFolder: true,
           overrides: { names: { en: "", es: "Bebidas" } },
         }),
       ),
     ).toEqual(accepted);
     expect(await storedRow(f.include)).toEqual(accepted);
-    expect(await app((tx) => setIncludeFolder(tx, f.lunchRoot, f.include, accepted))).toEqual(
-      accepted,
-    );
+    expect(await app((tx) => save(tx, f.lunch, f.include, accepted))).toEqual(accepted);
   });
 
   it("clearing every fixed name reveals the included menu's names", async () => {
     const f = await fixture();
     const blank = { showAsFolder: true, overrides: { names: { en: "" } } };
-    expect(await app((tx) => setIncludeFolder(tx, f.lunchRoot, f.include, blank))).toEqual({
+    expect(await app((tx) => save(tx, f.lunch, f.include, blank))).toEqual({
       showAsFolder: true,
       overrides: {},
     });
@@ -274,24 +228,14 @@ describe("setIncludeFolder", () => {
       expect(
         await refusalOf(() =>
           app((tx) =>
-            setIncludeFolder(tx, f.lunchRoot, f.include, {
+            save(tx, f.lunch, f.include, {
               showAsFolder: true,
               overrides,
             } as IncludeFolderInput),
           ),
         ),
         JSON.stringify(overrides),
-      ).toEqual({ code: "menu_section.invalid", params: { field } });
-    for (const showAsFolder of ["no", 0, null, undefined])
-      expect(
-        await refusalOf(() =>
-          app((tx) =>
-            setIncludeFolder(tx, f.lunchRoot, f.include, {
-              showAsFolder,
-            } as unknown as IncludeFolderInput),
-          ),
-        ),
-      ).toEqual({ code: "menu_section.invalid", params: { field: "showAsFolder" } });
+      ).toEqual({ code: "menu_section.invalid", params: { field: "rows.0.folder." + field } });
     expect(await storedRow(f.include)).toEqual({ showAsFolder: true, overrides: {} });
   });
 
@@ -302,7 +246,7 @@ describe("setIncludeFolder", () => {
     const drinksBefore = await app((tx) => readMenuStructure(tx, f.drinksMenu));
     const offersBefore = await offers();
     await app((tx) =>
-      setIncludeFolder(tx, f.lunchRoot, f.include, {
+      save(tx, f.lunch, f.include, {
         showAsFolder: false,
         overrides: { names: { en: "Bar" }, image: null, color: "blue" },
       }),
