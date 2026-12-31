@@ -275,6 +275,8 @@ export class ShiftEditDialog extends LitElement {
     const area = this.week.areas.find((a) => areaKey(a.area) === submitted.area)!.area;
     const input = {
       ...shiftWork(submitted),
+      ...(submitted.setupMinutes === 0 && { setupNote: "" }),
+      ...(submitted.cleanupMinutes === 0 && { cleanupNote: "" }),
       personId: submitted.personId,
       area,
       staffRoleId: submitted.staffRoleId,

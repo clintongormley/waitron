@@ -198,8 +198,8 @@ describe("my-schedule-screen", () => {
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain("lun 4 may 22:00–02:00 (+1)");
     const row = el.shadowRoot!.querySelector("[data-test=shift-s1]")!;
-    expect(row.textContent).toContain("Montaje 22:00–22:30 · Set tables");
-    expect(row.textContent).toContain("Limpieza 23:45–02:00 · Close terrace");
+    expect(row.textContent).toContain("Montaje 22:00–\u206022:30 · Set tables");
+    expect(row.textContent).toContain("Limpieza 23:45–\u206002:00 · Close terrace");
   });
 
   it("shows decline reasons for both directions and leave without offering Accept", async () => {

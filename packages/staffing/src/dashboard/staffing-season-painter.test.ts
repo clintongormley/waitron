@@ -1523,10 +1523,12 @@ it("closes an edit when a refresh reorders the saved blocks or editing ends", as
   expect(byTest(painter, "delete-hours")).toBeNull();
 });
 
-it("shows the full inherited cleanup duration on a phone", async () => {
+it.each([360, 390])("shows the full inherited cleanup duration at %i px", async (width) => {
   const size = [innerWidth, innerHeight] as const;
+  const font = document.body.style.font;
   try {
-    await page.viewport(390, 844);
+    document.body.style.font = "14px system-ui";
+    await page.viewport(width, 844);
     setLocale("es-ES");
     const read = seasonStaffing();
     read.areas[0]!.weekdays[2]![0]!.endsAt = "17:30";
@@ -1538,9 +1540,11 @@ it("shows the full inherited cleanup duration on a phone", async () => {
     await settle(painter);
     const field = root(painter).querySelector("wt-combobox[name=cleanupMinutes]")!;
     const value = field.shadowRoot!.querySelector<HTMLElement>(".value")!;
+    await document.fonts.ready;
     expect(value.textContent).toContain("1 h 30 min");
     expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
   } finally {
+    document.body.style.font = font;
     await page.viewport(...size);
   }
 });

@@ -169,8 +169,8 @@ describe("till-schedule-screen", () => {
     const { el } = await mount(api);
     expect(root(el).textContent).toContain("Mon 4 May 22:00–02:00 (+1)");
     const row = el.shadowRoot!.querySelector(".shift")!;
-    expect(row.textContent).toContain("Setup time 22:00–22:30 · Set tables");
-    expect(row.textContent).toContain("Cleanup time 23:45–02:00 · Close terrace");
+    expect(row.textContent).toContain("Setup time 22:00–\u206022:30 · Set tables");
+    expect(row.textContent).toContain("Cleanup time 23:45–\u206002:00 · Close terrace");
   });
 
   it("renders a shift with no description without a trailing separator", async () => {

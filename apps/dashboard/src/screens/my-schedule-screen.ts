@@ -4,7 +4,7 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { formatDateRange } from "@waitron/shared";
+import { formatDateRange, keepTimesTogether } from "@waitron/shared";
 import {
   formatScheduledShift,
   shiftWorkLines,
@@ -531,7 +531,7 @@ export class MyScheduleScreen extends LitElement {
                     html`<li data-test=${`shift-${shift.id}`}>
                       <div>
                         ${this.#shiftLabel(shift)}
-                        ${shiftWorkLines(shift, currentLocale(), shift.timeZone).map((line) => html`<div class="meta">${line}</div>`)}
+                        ${shiftWorkLines(shift, currentLocale(), shift.timeZone).map((line) => html`<div class="meta">${keepTimesTogether(line)}</div>`)}
                       </div>
                     </li>`,
                 )}

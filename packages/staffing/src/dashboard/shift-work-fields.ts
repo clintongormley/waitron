@@ -1,3 +1,4 @@
+import { hoursText } from "@waitron/workforce/hours-strings";
 import { format } from "@waitron/venue-service/dashboard/hours-view";
 import { css, html } from "lit";
 import { formatDayLength } from "@waitron/shared";
@@ -31,15 +32,18 @@ export function shiftWorkFields(
         : t("staffing.work.none"),
     }));
     const fallback = inherited && options[inherited[length] / 15]?.label;
-    return html`<div class="work-row">
+    const label = hoursText(currentLocale(), `hours.${part}`);
+    const hasTime = (work[length] ?? inherited?.[length] ?? 0) > 0;
+    return html`<div class="work-row" role="group" aria-label=${label}>
       <wt-combobox
         preserve-order
         name=${length}
-        label=${t(`staffing.work.${part}`)}
+        label=${label}
         .value=${String(work[length] ?? (inherited ? "" : 0))}
         .options=${fallback ? [{ value: "", label: format("inherit.value", { value: fallback }), valueLabel: fallback, inherited: true }, ...options] : options}
         inherited-suffix=${format("period.inherited")}
-        .error=${tooLong ? t("staffing.work.too_long") : ""}
+        ?invalid=${tooLong}
+        .error=${tooLong && part === "cleanup" ? t("staffing.work.too_long") : ""}
         ?disabled=${disabled}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
@@ -49,8 +53,8 @@ export function shiftWorkFields(
       <wt-input
         name=${note}
         label=${t("staffing.work.note")}
-        .value=${work[note] ?? ""}
-        ?disabled=${disabled}
+        .value=${hasTime ? (work[note] ?? "") : ""}
+        ?disabled=${disabled || !hasTime}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
           change({ [note]: event.detail.value });

@@ -98,7 +98,7 @@ export function blockFields(
         (patch) => {
           Object.assign(draft, patch);
           for (const key of ["setupNote", "cleanupNote"] as const)
-            if (draft[key] === "") delete draft[key];
+            if (draft[key] === "") draft[key] = undefined;
           update();
         },
         inherited,
@@ -106,7 +106,10 @@ export function blockFields(
       )}
     </div>
     ${hoursActions(adding, disabled, (remove) => {
-      if (remove || !disabled) submit(remove);
+      if (!remove && disabled) return;
+      if (!(draft.setupMinutes ?? inherited.setupMinutes)) draft.setupNote = undefined;
+      if (!(draft.cleanupMinutes ?? inherited.cleanupMinutes)) draft.cleanupNote = undefined;
+      submit(remove);
     })}
   `;
 }

@@ -403,13 +403,23 @@ it("saves a note alone, overrides cleanup with None and restores the lunch closi
   expect(await save()).toEqual([noted]);
 
   await openEditor(painter);
+  await change("cleanupNote", "");
+  expect(await save()).toEqual([headChef]);
+  await openEditor(painter);
+  await change("cleanupNote", "Wash pans");
+  expect(await save()).toEqual([noted]);
+
+  await openEditor(painter);
   await change("cleanupMinutes", "0");
-  expect(await save()).toEqual([{ ...noted, cleanupMinutes: 0 }]);
+  expect(field("cleanupNote").disabled).toBe(true);
+  expect(await save()).toEqual([{ ...headChef, cleanupMinutes: 0 }]);
 
   await openEditor(painter);
   expect(field("cleanupMinutes").value).toBe("0");
   await change("cleanupMinutes", "");
-  expect(await save()).toEqual([noted]);
+  expect(field("cleanupNote").disabled).toBe(false);
+  expect(field("cleanupNote").value).toBe("");
+  expect(await save()).toEqual([headChef]);
 });
 
 it("keeps a block open when the two lengths together exceed its hours", async () => {

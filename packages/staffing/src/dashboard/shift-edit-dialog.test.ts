@@ -533,7 +533,8 @@ it("keeps a shift's own times and notes and can clear cleanup independently", as
   await change("setupNote", "Open");
   expect(button("save").disabled).toBe(true);
   await change("cleanupMinutes", "0");
-  await change("cleanupNote", "");
+  expect(field("cleanupNote").hasAttribute("disabled")).toBe(true);
+  expect(field("cleanupNote").value).toBe("");
   button("save").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.updateRotaShift).toHaveBeenCalledWith(
@@ -555,7 +556,8 @@ it("marks both lengths when setup and cleanup exceed the shift", async () => {
   await el.updateComplete;
   expect(api.updateRotaShift).not.toHaveBeenCalled();
   expect(field("cleanupMinutes").error).toBe("Setup and cleanup exceed the shift length.");
-  expect(field("setupMinutes").error).toBe(field("cleanupMinutes").error);
+  expect(field("setupMinutes").hasAttribute("invalid")).toBe(true);
+  expect(field("setupMinutes").error).toBe("");
   await change("setupMinutes", "240");
   expect(field("cleanupMinutes").error).toBe("");
   expect(button("save").disabled).toBe(false);
