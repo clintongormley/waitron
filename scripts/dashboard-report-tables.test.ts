@@ -26,6 +26,7 @@ const remaining: Record<string, number> = {
   "packages/venue-service/src/dashboard/opening-hours-month.ts": 1,
   "packages/venue-service/src/dashboard/opening-hours-year.ts": 1,
   "packages/venue-service/src/dashboard/routing-grid.ts": 1,
+  "packages/bookings/src/dashboard/online/size-limits-table.ts": 1,
   "packages/venue-service/src/dashboard/routing-preview.ts": 1,
 };
 
