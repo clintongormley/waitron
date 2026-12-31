@@ -14,7 +14,13 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import * as workforce from "@waitron/workforce";
 import { WorkforceBackend } from "@waitron/workforce";
 import { jobOrigin } from "@waitron/shared";
-import { seedKitchenStation, seedNode } from "@waitron/db/testing/seed.js";
+import { eq } from "drizzle-orm";
+import {
+  ensureFixtureJobRole,
+  seedVenueSettings,
+  seedKitchenStation,
+  seedNode,
+} from "@waitron/db/testing/seed.js";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, readVenueClock, withTransaction } from "@waitron/db";
@@ -1082,6 +1088,97 @@ describe("roster warnings while planning", () => {
       expect((await cost(cookie, "&area=unknown")).status).toBe(400);
     } finally {
       await rate(null);
+    }
+  });
+
+  it("prices a holiday night in one area after a shift with an unpaid break elsewhere", async () => {
+    registerModulePermissions(ALL_MODULES.flatMap((m) => m.permissions ?? []));
+    const { cookie } = await sessionHolding(suite.db, ["schedule.manage", "staff_pay.manage"]);
+    await seedRules({
+      night: { startMinute: 1320, endMinute: 360, warn: false, extraBasisPoints: 2500 },
+      holidayExtraBasisPoints: 7500,
+    });
+    await suite.db.update(employmentTerms).set({
+      fullTime: false,
+      minutesPerWeek: 480,
+      payUnit: "hour",
+      payAmount: 1200,
+      extraHourPay: 1500,
+    });
+    const draft = await version("2026-03-30", "draft");
+    await planned("2026-04-01T07:00:00Z", "2026-04-01T15:15:00Z", draft, 120);
+    const friday = await planned("2026-04-03T18:00:00Z", "2026-04-03T22:00:00Z", draft, 120);
+    const stationId = await seedKitchenStation(suite.db, { name: "Oven", isDefault: false });
+    await suite.db
+      .update(shifts)
+      .set({ stationId, staffRoleId: await ensureFixtureJobRole(suite.db) })
+      .where(eq(shifts.id, friday));
+    await seedVenueSettings(suite.db, { city: "Madrid", province: "Madrid" });
+    try {
+      await withTransaction(suite.db, (tx) =>
+        setBreakRule(tx, { minutes: 15, overMinutes: 360, counts: false }, personId, 0),
+      );
+      const response = await send(
+        mountApp(),
+        "GET",
+        "/management-api/roster/cost?period=2026-03-30&area=station:" + stationId,
+        { cookie },
+      );
+      expect(response.status).toBe(200);
+      const result = (await response.json()) as {
+        week: workforce.Cost;
+        people: Record<string, workforce.Cost>;
+      };
+      expect(result.week.totalCents).toBe(10200);
+      expect(result.week.lines).toMatchObject([
+        { kind: "extra_paid", minutes: 240, cents: 6000 },
+        { kind: "night", minutes: 120, cents: 600 },
+        { kind: "public_holiday", minutes: 240, cents: 3600 },
+      ]);
+      expect(result.people[personId]!.lines[0]).toMatchObject({
+        kind: "normal",
+        minutes: 480,
+        cents: 9600,
+      });
+      expect(
+        result.people[personId]!.lines.find((line) => line.kind === "extra_paid")?.minutes,
+      ).toBe(240);
+    } finally {
+      await withTransaction(suite.db, (tx) => setBreakRule(tx, null, personId, null));
+      await seedVenueSettings(suite.db, { city: null, province: null });
+    }
+  });
+
+  it("prices the actual holiday when the Rota shows a shift on the last day of the week", async () => {
+    registerModulePermissions(ALL_MODULES.flatMap((m) => m.permissions ?? []));
+    const { cookie } = await sessionHolding(suite.db, ["schedule.manage", "staff_pay.manage"]);
+    await seedRules({ holidayExtraBasisPoints: 7500 });
+    await suite.db.update(employmentTerms).set({ payUnit: "hour", payAmount: 1200 });
+    await planned(
+      "2026-10-12T08:00:00Z",
+      "2026-10-12T10:00:00Z",
+      await version("2026-10-05", "draft"),
+      120,
+    );
+    await seedVenueSettings(suite.db, { city: "Madrid", province: "Madrid" });
+    try {
+      const response = await send(
+        mountApp(),
+        "GET",
+        "/management-api/roster/cost?period=2026-10-05",
+        { cookie },
+      );
+      expect(response.status).toBe(200);
+      const { week, days } = (await response.json()) as {
+        week: workforce.Cost;
+        days: Record<string, workforce.Cost>;
+      };
+      expect
+        .soft(week.lines)
+        .toContainEqual(expect.objectContaining({ kind: "public_holiday", cents: 1800 }));
+      expect(days).toEqual({ "2026-10-11": week });
+    } finally {
+      await seedVenueSettings(suite.db, { city: null, province: null });
     }
   });
 

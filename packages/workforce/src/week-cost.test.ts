@@ -92,6 +92,7 @@ function cost(
     socialSecurityBasisPoints: 3223,
     contractMinutes: new Map(contracts.map((c) => [c.personId, c.terms[0]!.minutesPerWeek])),
     rules: {
+      limits: [],
       contracts,
       breakRule: country.breakRule,
       profiles: [{ id: "p", name: "Team", versions }],
@@ -137,14 +138,11 @@ it("adds the public holiday premium even on extra hours", () => {
 it("uses the ordinary cost for extra hours without an extra price or profile", () => {
   const c = contract();
   c.terms[0]!.profileId = null;
-  amounts(
-    cost(ana, [c], new Map([["ana", { ...hourly, extraHourCents: null }]]), [sunday]).week,
-    61794,
-    36000,
-    5234,
-    5498,
-    15062,
-  );
+  const { week } = cost(ana, [c], new Map([["ana", { ...hourly, extraHourCents: null }]]), [
+    sunday,
+  ]);
+  expect(week.lines.find((line) => line.kind === "extra_paid")).toMatchObject({ hourCents: 1374 });
+  amounts(week, 61794, 36000, 5234, 5498, 15062);
 });
 it.each([
   [60, 77162, 7611, 18809],
@@ -256,8 +254,14 @@ it("uses the starting business day on both sides of a midnight holiday boundary"
 });
 it("names every missing price once and gives an empty total", () => {
   const { week } = cost(
-    [shift(monday, 5), shift(tuesday, 5), shift(monday, 5, "ben"), shift(monday, 5, "cam")],
-    [contract("ben"), contract("cam", 0)],
+    [
+      shift(monday, 5),
+      shift(tuesday, 5),
+      shift(monday, 5, "ben"),
+      shift(tuesday, 5, "ben"),
+      shift(monday, 5, "cam"),
+    ],
+    [{ ...contract("ben"), endDate: monday }, contract("cam", 0)],
     new Map([["cam", month]]),
   );
   amounts(week, 0);

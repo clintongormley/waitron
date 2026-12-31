@@ -6,7 +6,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { and, eq, sql } from "drizzle-orm";
 import { areaKey, listStaffingAreas, placeShift, readRotaRows } from "@waitron/staffing";
 import { readHolidayFacts } from "@waitron/venue-service";
-import { contractedWeekMinutes } from "@waitron/workforce/contract-hours";
+import { contractedWeekMinutes, earliest, latest } from "@waitron/workforce/contract-hours";
 import { cutoverForBusinessDay, addDay, AppError, businessDayAt } from "@waitron/shared";
 import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
 import {
@@ -182,15 +182,19 @@ async function readRosterCost(tx: Transaction, start: string, area: string | nul
     placeShift(row, (day) => cutoverForBusinessDay(clock, day)),
   );
   const personIds = [...new Set(shifts.map((s) => s.personId))];
-  const rules = await readWorkRules(tx, { personIds });
+  const rules = await readWorkRules(tx, { personIds, includeLimits: false });
   const minutes = plannedMinutes(shifts, rules.breakRule);
   const period = { start, end: addDay(start, 7) };
-  const holidays = await readHolidayFacts(tx, start, addDay(start, 6));
+  const last = addDay(start, 6);
+  const days = shifts.map((shift) => shift.businessDay);
+  const holidays = await readHolidayFacts(tx, earliest(start, ...days), latest(last, ...days));
   return weekCost({
     shifts: shifts.map((shift) => {
       const night = rulesOn(rules, shift.personId, shift.businessDay)?.figures?.night;
       return {
         ...shift,
+        // The Rota shows overflow on the nearest day, but pay follows the actual business day.
+        rotaDay: latest(start, earliest(last, shift.businessDay)),
         area: shift.area && areaKey(shift.area),
         plannedMinutes: minutes.get(shift.shiftId)!,
         nightMinutes: night?.extraBasisPoints ? nightMinutes(shift, night, clock) : 0,

@@ -30,6 +30,7 @@ export interface CostShift {
   personId: string;
   area: string | null;
   businessDay: string;
+  rotaDay?: string;
   startsAt: string;
   plannedMinutes: number;
   nightMinutes: number;
@@ -207,7 +208,7 @@ export function weekCost(input: WeekInput) {
     sumFor(people, personId).add(personId, parts);
     if (input.area === null || input.area === shift.area) {
       week.add(personId, parts);
-      sumFor(days, businessDay).add(personId, parts);
+      sumFor(days, shift.rotaDay ?? businessDay).add(personId, parts);
     }
   }
   return { week: week.cost(), days: costs(days), people: costs(people) };
