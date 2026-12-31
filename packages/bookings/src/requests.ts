@@ -1,5 +1,5 @@
 import { and, eq, gt, lte } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { persons, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { bookingsWhere } from "./booking-rows.js";
 import "./errors.js";
@@ -19,26 +19,50 @@ async function answerRequest(
   departmentId: string,
   id: string,
   now: Date,
+  answeredBy: string,
   status: "booked" | "declined",
 ) {
   const target = and(eq(bookings.id, id), eq(bookings.departmentId, departmentId));
   const [answered] = await tx
     .update(bookings)
-    .set({ status })
+    .set({ status, answeredBy })
     .where(and(target, eq(bookings.status, "requested"), gt(bookings.arrivesAt, now.toISOString())))
     .returning({ id: bookings.id });
   if (answered) return;
-  const row = await tx.select({ status: bookings.status }).from(bookings).where(target).get();
+  const row = await tx
+    .select({ status: bookings.status, displayName: persons.displayName })
+    .from(bookings)
+    .leftJoin(persons, eq(persons.id, bookings.answeredBy))
+    .where(target)
+    .get();
   if (!row) throw new AppError("booking.not_found", { bookingId: id });
+  if (row.displayName !== null) {
+    throw new AppError("booking.already_answered", {
+      by: { displayName: row.displayName },
+      answer: row.status === "declined" ? "declined" : "accepted",
+    });
+  }
   throw new AppError("booking.invalid_transition", { bookingId: id });
 }
 
-export function acceptRequest(tx: Transaction, departmentId: string, id: string, now: Date) {
-  return answerRequest(tx, departmentId, id, now, "booked");
+export function acceptRequest(
+  tx: Transaction,
+  departmentId: string,
+  id: string,
+  now: Date,
+  answeredBy: string,
+) {
+  return answerRequest(tx, departmentId, id, now, answeredBy, "booked");
 }
 
-export function declineRequest(tx: Transaction, departmentId: string, id: string, now: Date) {
-  return answerRequest(tx, departmentId, id, now, "declined");
+export function declineRequest(
+  tx: Transaction,
+  departmentId: string,
+  id: string,
+  now: Date,
+  answeredBy: string,
+) {
+  return answerRequest(tx, departmentId, id, now, answeredBy, "declined");
 }
 
 export function waitingRequests(tx: Transaction, departmentId: string) {

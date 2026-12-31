@@ -7,6 +7,7 @@ declare module "@waitron/shared" {
     "booking.not_found": { bookingId: string };
     "booking.invalid":
       { partySize: number } | { field: "contactName" | "bookingTime" | "until" | "zoneId" };
+    "booking.already_answered": { by: { displayName: string }; answer: "accepted" | "declined" };
     /** A lifecycle move the reservation's status does not allow. */
     "booking.invalid_transition": { bookingId: string };
     /** The waiting payments a No-show or Cancel credits, or the one Refund… gives back, are not as its
