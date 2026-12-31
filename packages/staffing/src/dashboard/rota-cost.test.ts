@@ -231,6 +231,33 @@ it("opens the whole week's breakdown from the person's figure and returns focus 
   expect(grid.shadowRoot!.textContent).not.toContain("€711.85");
 });
 
+it("names both exclusions on the phone even when part of Ana's week counts", async () => {
+  setLocale("en");
+  const figure = new RotaFigure();
+  figure.week = rotaWeek();
+  figure.show = { kind: "everyone" };
+  figure.phone = true;
+  figure.cost = {
+    ...ana,
+    leftOut: [
+      { personId: "ana", reason: "no_contract" },
+      { personId: "marc", reason: "no_pay" },
+    ],
+  };
+  document.body.append(figure);
+  onTestFinished(() => figure.remove());
+  await figure.updateComplete;
+  const root = figure.shadowRoot!;
+  expect(root.querySelector("button")?.textContent?.trim()).toBe("€711.85");
+  expect(Array.from(root.querySelectorAll("small"), (row) => row.textContent)).toEqual([
+    "Without Ana: no contract",
+    "Without Marc: no pay",
+  ]);
+  figure.cost = ana;
+  await figure.updateComplete;
+  expect(root.querySelector("small")).toBeNull();
+});
+
 it("keeps only the phone exclusion when nobody contributes to the week's cost", async () => {
   setLocale("en");
   const figure = new RotaFigure();
