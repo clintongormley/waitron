@@ -37,18 +37,18 @@ function chooser() {
     );
   };
   draw();
-  const buttons = () => [...root.querySelectorAll("button")];
+  const buttons = () => [...root.querySelectorAll<HTMLElement>("button,wt-choice-tile")];
   const press = (label: string) =>
     buttons()
-      .find((b) => b.textContent.trim() === label)!
+      .find((b) => (b.getAttribute("label") ?? b.textContent.trim()) === label)!
       .click();
   return { root, buttons, press, choose };
 }
 
-it("offers seven available days, skipping Monday, then returns from the month with the later choice visible", () => {
+it("offers seven available days, skipping Monday, then returns from the month with the later choice visible", async () => {
   const { root, buttons, press, choose } = chooser();
-  expect(buttons()[0]?.getAttribute("aria-label")).toContain("Today");
-  expect(buttons().map((b) => b.textContent.trim())).toEqual([
+  expect(buttons()[0]?.getAttribute("accessible-name")).toContain("Today");
+  expect(buttons().map((b) => b.getAttribute("label") ?? b.textContent.trim())).toEqual([
     "Today",
     "Sun 10",
     "Tue 12",
@@ -58,15 +58,16 @@ it("offers seven available days, skipping Monday, then returns from the month wi
     "Sat 16",
     "More…",
   ]);
-  expect(root.querySelector("[aria-pressed=true]")?.textContent.trim()).toBe("Tue 12");
+  expect(root.querySelector("[selected]")?.getAttribute("label")).toBe("Tue 12");
   press("More…");
   expect(root.textContent).toContain("January 2027");
-  press("11");
+  await Promise.resolve();
+  root.querySelector('[label="11"]')!.shadowRoot!.querySelector("button")!.click();
   expect(choose).not.toHaveBeenCalled();
   press("17");
   expect(choose).toHaveBeenCalledWith("2027-01-17");
   expect(buttons()).toHaveLength(8);
-  expect(root.querySelector("[aria-pressed=true]")?.textContent.trim()).toBe("Sun 17");
+  expect(root.querySelector("[selected]")?.getAttribute("label")).toBe("Sun 17");
 });
 
 it("limits navigation to the available months and lets a guest return to today", () => {

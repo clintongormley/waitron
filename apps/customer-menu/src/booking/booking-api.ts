@@ -3,6 +3,7 @@ import { addDay } from "@waitron/shared";
 export type Department = {
   name: string;
   address: string;
+  today: string;
   nextForTwo: { date: string; time: string } | null;
 };
 export type Place = {

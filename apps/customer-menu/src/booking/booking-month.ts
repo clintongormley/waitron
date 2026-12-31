@@ -5,6 +5,7 @@ import {
   formatSpokenDate,
   formatWeekday,
 } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-choice-tile.js";
 import { html } from "lit";
 
 export function bookingDays(options: {
@@ -19,15 +20,15 @@ export function bookingDays(options: {
 }) {
   const { today, selected, available, locale, words, month, show, choose } = options;
   function dayButton(day: string, label: string) {
-    return html`<button
-      type="button"
-      aria-label=${(day === today ? words.today + ", " : "") + formatSpokenDate(day, locale)}
-      aria-pressed=${day === selected}
+    return html`<wt-choice-tile
+      centered
+      check-position="hidden"
+      label=${label}
+      accessible-name=${(day === today ? words.today + ", " : "") + formatSpokenDate(day, locale)}
+      ?selected=${day === selected}
       ?disabled=${!available.includes(day)}
       @click=${() => choose(day)}
-    >
-      ${label}
-    </button>`;
+    ></wt-choice-tile>`;
   }
   if (!month) {
     const days = available.slice(0, 7);

@@ -6,6 +6,7 @@ import { mountCustomerMenu } from "../main.js";
 const restaurant = {
   name: "Restaurant",
   address: "sol",
+  today: "2027-01-09",
   nextForTwo: { date: "2027-01-09", time: "20:30" },
 };
 const front = {
@@ -59,7 +60,9 @@ const time = {
   period: "Dinner",
 };
 function press(root: HTMLElement, name: string) {
-  const button = [...root.querySelectorAll("button")].find((b) => b.textContent.trim() === name);
+  const button = [...root.querySelectorAll<HTMLElement>("button,wt-choice-tile")].find(
+    (b) => (b.getAttribute("label") ?? b.textContent.trim()) === name,
+  );
   expect(button).toBeDefined();
   button!.click();
 }
@@ -68,13 +71,16 @@ it("lists departments before menus with the next table for two", () => {
     front: {
       ...front,
       menus: [{ address: "food", name: "Food" }],
-      bookingDepartments: [restaurant, { name: "Bar", address: "bar", nextForTwo: null }],
+      bookingDepartments: [
+        restaurant,
+        { name: "Bar", address: "bar", today: restaurant.today, nextForTwo: null },
+      ],
     },
   });
   expect(root.querySelector("h2")?.textContent.trim()).toBe("Book a table");
   const rows = root.querySelectorAll("wt-menu-row");
   expect(rows[0]?.getAttribute("label")).toBe("Restaurant");
-  expect(rows[0]?.getAttribute("description")).toContain("20:30");
+  expect(rows[0]?.getAttribute("description")).toBe("Next table for 2: today 20:30");
   expect(rows[1]?.getAttribute("label")).toBe("Bar");
   expect(rows[2]?.getAttribute("label")).toBe("Food");
 });
@@ -91,9 +97,14 @@ it("opens the only department, keeps late times under their evening and shows wh
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
   expect(root.textContent).toContain("Dogs welcome");
+  for (const group of [".booking-days", ".book-areas", ".book-times"])
+    expect(
+      root.querySelector(group + " wt-choice-tile")?.shadowRoot?.querySelector("button")?.tabIndex,
+    ).toBe(0);
   expect(root.textContent).toContain("Sun 10 Jan");
   expect(root.textContent).toContain("Table for the rest of the evening");
   press(root, "21:00");
+  expect(root.querySelector("wt-foot-button-bar wt-button[disabled]")).toBeTruthy();
   expect(root.textContent).toContain("The table is yours until 23:00.");
   press(root, "More…");
   expect(root.textContent).toContain("March opens for booking on Mon 1 Feb at 10:00.");
@@ -122,7 +133,7 @@ it("offers the other area before the nearest day when the terrace fills", async 
       },
     ];
   });
-  await expect.poll(() => root.textContent).toContain("Terrace");
+  await expect.poll(() => root.querySelector('.book-areas [label="Terrace"]')).toBeTruthy();
   press(root, "Terrace");
   await expect.poll(() => root.textContent).toContain("no availability");
   const rows = root.querySelectorAll("wt-menu-row");
@@ -156,7 +167,7 @@ it("removes the previous party's times when there are no tables and keeps the si
     .toContain("There is no availability for 9 or more guests on Sun 10 Jan.");
   size(6);
   await expect.poll(() => root.textContent).toContain("no availability for 6");
-  expect(root.textContent).not.toContain("21:00");
+  expect(root.querySelector('.book-times [label="21:00"]')).toBeNull();
   expect(root.querySelector("wt-menu-row")).toBeNull();
   expect(root.textContent).toContain("There is no availability for 6 guests on Sun 10 Jan.");
 });
@@ -198,7 +209,11 @@ it.each(["dark", "light"] as const)(
           : [time],
     );
     await expect.poll(() => root.textContent).toContain("Dinner");
-    const style = getComputedStyle(root.querySelector("button[aria-pressed=true]")!);
+    const style = getComputedStyle(
+      root
+        .querySelector(".booking-days [selected]")!
+        .shadowRoot!.querySelector("button[aria-pressed=true]")!,
+    );
     const ctx = document.createElement("canvas").getContext("2d")!;
     function hex(color: string) {
       ctx.fillStyle = color;
@@ -220,6 +235,9 @@ it("keeps Call at the bottom of a short phone page when online booking is off", 
   const root = open({ front }, () => ({ ...place, state: "off" }));
   await expect.poll(() => root.textContent).toContain("No online bookings");
   expect(root.querySelector("footer")!.getBoundingClientRect().bottom).toBeCloseTo(innerHeight, 0);
+  await page.viewport(1280, 900);
+  const heading = root.querySelector("h1")!.getBoundingClientRect();
+  expect(heading.left).toBeGreaterThan(400);
 });
 it("distinguishes a smaller Saturday limit from the last tile for the whole venue", async () => {
   const root = open({ front }, (url) => {
@@ -284,7 +302,7 @@ it("names one guest when the terrace is full", async () => {
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
   root.querySelector<HTMLElement>("wt-choice-tile")!.click();
-  await expect.poll(() => root.textContent).toContain("Terrace");
+  await expect.poll(() => root.querySelector('.book-areas [label="Terrace"]')).toBeTruthy();
   press(root, "Terrace");
   await expect
     .poll(() => root.textContent)
@@ -306,11 +324,12 @@ it("keeps the choices while loading and ignores a late reply for the previous pa
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
   press(root, "21:00");
+  expect(root.querySelector("wt-foot-button-bar wt-button[disabled]")).toBeTruthy();
   const tiles = root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile");
   tiles[2]!.click();
   expect(tiles[2]!.isConnected).toBe(true);
-  expect(root.textContent).toContain("Terrace");
-  expect(root.textContent).not.toContain("21:00");
+  expect(root.querySelector('.book-areas [label="Terrace"]')).toBeTruthy();
+  expect(root.querySelector('.book-times [label="21:00"]')).toBeNull();
   tiles[3]!.click();
   await expect.poll(() => root.textContent).toContain("4 guests");
   finish({ "2027-01-09": "full" });
@@ -332,7 +351,9 @@ it("keeps the selected day marked when that day fills despite other free days", 
   await expect.poll(() => root.textContent).toContain("Dinner");
   root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile")[2]!.click();
   await expect.poll(() => root.textContent).toContain("3 guests on Sun 10 Jan.");
-  expect(root.querySelector(".booking-days [aria-pressed=true]")?.textContent).toContain("Sun 10");
+  expect(root.querySelector(".booking-days [selected][disabled]")?.getAttribute("label")).toContain(
+    "Sun 10",
+  );
 });
 it("keeps choices and shows an alert when reading new times fails", async () => {
   const root = open({ front }, (url) => {
@@ -344,6 +365,10 @@ it("keeps choices and shows an alert when reading new times fails", async () => 
   await expect.poll(() => root.textContent).toContain("Dinner");
   root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile")[2]!.click();
   await expect.poll(() => root.querySelector("[role=alert]")).toBeTruthy();
+  const alert = root.querySelector<HTMLElement>("[role=alert]")!;
+  const sample = alert.appendChild(document.createElement("span"));
+  sample.style.color = "var(--wt-color-danger)";
+  expect(getComputedStyle(alert).color).toBe(getComputedStyle(sample).color);
   expect(root.querySelector(".party-count")).toBeTruthy();
 });
 
@@ -361,8 +386,32 @@ it("opens the month beside times on a wide screen and keeps it after a choice", 
   expect(root.querySelector("article")?.lang).toBe("en");
   press(root, "10");
   await expect.poll(() => root.textContent).toContain("Dinner");
-  expect(root.querySelector(".booking-calendar button[aria-pressed=true]")?.textContent).toContain(
-    "10",
-  );
+  expect(root.querySelector(".booking-calendar [selected]")?.getAttribute("label")).toContain("10");
   expect(root.querySelectorAll('[role="group"][aria-labelledby]')).toHaveLength(4);
+});
+
+it("keeps the day, area and time inside each tile at double text size", async () => {
+  const original = [innerWidth, innerHeight] as const;
+  const style = document.documentElement.style;
+  const size = style.fontSize;
+  onTestFinished(() => {
+    style.fontSize = size;
+    return page.viewport(...original);
+  });
+  await page.viewport(390, 844);
+  style.fontSize = "200%";
+  const root = open({ front }, (url) =>
+    url.pathname.includes("/place/")
+      ? place
+      : url.pathname.includes("/days/")
+        ? { "2027-01-09": "open" }
+        : [time],
+  );
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  for (const tile of root.querySelectorAll(
+    ".book-times wt-choice-tile,.booking-days wt-choice-tile,.book-areas wt-choice-tile",
+  )) {
+    const button = tile.shadowRoot!.querySelector("button")!;
+    expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+  }
 });

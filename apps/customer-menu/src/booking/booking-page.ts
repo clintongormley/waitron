@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { watchFirstRead } from "@waitron/ui/src/first-read.js";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import {
@@ -172,7 +173,13 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
         : nothing;
   }
   function choices() {
-    const call = html`<footer>${callRestaurant(place.venue.phone, t.callRestaurant!)}</footer>`;
+    const call = place.venue.phone
+      ? html`<footer>
+          <wt-foot-button-bar
+            >${callRestaurant(place.venue.phone, t.callRestaurant!)}</wt-foot-button-bar
+          >
+        </footer>`
+      : nothing;
     if (place.state === "off") return html`${t.bookOff}${call}`;
     const calendar =
       month ?? (matchMedia("(min-width: 840px)").matches ? day.slice(0, 7) : undefined);
@@ -239,7 +246,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
             areas.length > 1
               ? html`<h3 id="book-areas">${t.whereBook}</h3>
                   <div class="book-areas" role="group" aria-labelledby="book-areas">
-                    ${[{ id: "", name: t.anywhere }, ...areas].map((a) => html`<button aria-pressed=${zone === a.id} @click=${() => pick(day, a.id)}>${a.name}</button>`)}
+                    ${[{ id: "", name: t.anywhere }, ...areas].map((a) => html`<wt-choice-tile centered check-position="hidden" label=${a.name} ?selected=${zone === a.id} @click=${() => pick(day, a.id)}></wt-choice-tile>`)}
                   </div>`
               : nothing
           }
@@ -266,16 +273,19 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                           <div class="book-times" role="group" aria-labelledby=${"period-" + index}>
                             ${items.map(
                               (i) =>
-                                html`<button
+                                html`<wt-choice-tile
+                                  check-position="hidden"
+                                  ?centered=${!i.sitting}
+                                  label=${i.time}
                                   class=${i.sitting ? "sitting" : ""}
-                                  aria-pressed=${selected === i}
+                                  ?selected=${selected === i}
                                   @click=${() => {
                                     selected = i;
                                     draw();
                                   }}
                                 >
-                                  ${i.time}${i.date !== day ? html`<small>${date(i.date)}</small>` : nothing}${i.sitting ? html`<small>${end(i)}</small>` : nothing}
-                                </button>`,
+                                  ${i.date !== day ? html`<small slot="detail">${date(i.date)}</small>` : nothing}${i.sitting ? html`<small slot="detail">${end(i)}</small>` : nothing}
+                                </wt-choice-tile>`,
                             )}
                           </div>`,
                     )}
@@ -283,12 +293,12 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                       selected
                         ? html`${!selected.sitting && selected.until ? html`<p>${t.yoursUntil!.replace("{time}", selected.until)}</p>` : nothing}
                             <footer>
-                              ${date(selected.date)} ${selected.time} ·
-                              ${guests}${area ? " · " + area.name : ""}<wt-button
-                                variant="primary"
-                                disabled
-                                >${t.continue}</wt-button
-                              >
+                              <wt-foot-button-bar
+                                ><span slot="message">
+                                  ${date(selected.date)} ${selected.time} ·
+                                  ${guests}${area ? " · " + area.name : ""}</span
+                                ><wt-button variant="primary" disabled>${t.continue}</wt-button>
+                              </wt-foot-button-bar>
                             </footer>`
                         : nothing
                     }
