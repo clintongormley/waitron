@@ -177,7 +177,7 @@ export function painterZonePicker(options: {
   zoneId: string | undefined;
   disabled: boolean;
   pick: (value: string) => void;
-  zoneDays: (zoneId: string) => readonly ZoneDay[] | undefined;
+  zoneDays?: (zoneId: string) => readonly ZoneDay[] | undefined;
 }) {
   const { departments, department, zoneId, disabled, pick, zoneDays } = options;
   const scroll = (event: Event) => markOwnerOverflow(event.currentTarget as HTMLElement);
@@ -196,13 +196,16 @@ export function painterZonePicker(options: {
           ?disabled=${disabled}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
+            if (!zoneDays)
+              (event.currentTarget as HTMLElementTagNameMap["wt-segmented-control"]).value =
+                department.id;
             pick(event.detail.value);
           }}
         ></wt-segmented-control>
       </div>
     </div>
     ${
-      department.zones.length
+      zoneDays && department.zones.length
         ? html`<div class="owner-row">
             <span class="owner-label" aria-hidden="true">${t("painter.zone")}</span>
             <div class="owner-strip" role="group" aria-label=${t("painter.zone")} @scroll=${scroll}>

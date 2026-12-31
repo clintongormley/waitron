@@ -82,6 +82,7 @@ export class HoursEdit {
     periods: readonly PaintPot[],
     zone: boolean,
     season: readonly Paint[],
+    empty: string,
   ) {
     const span = (p: Paint) => stepSpan(p, this.cutover);
     const [start, end] = span(this.draft);
@@ -99,7 +100,7 @@ export class HoursEdit {
         b <= start
       )
         continue;
-      const name = periods.find((p) => p.id === block.periodId)?.name ?? t("hours.closed");
+      const name = periods.find((p) => p.id === block.periodId)?.name ?? empty;
       const text = format("paint.replaces", {
         names: `${name} ${time(Math.max(start, a), Math.min(end, b))}`,
       });
@@ -111,7 +112,7 @@ export class HoursEdit {
           if (zone && block.periodId !== null) continue;
           const [a, b] = span(block);
           if (a < right && b > left)
-            changes.push(`${t("hours.closed")} ${time(Math.max(a, left), Math.min(b, right))}`);
+            changes.push(`${empty} ${time(Math.max(a, left), Math.min(b, right))}`);
         }
       };
       if (start > from) warnClosed(from, Math.min(start, to));
@@ -125,11 +126,13 @@ export class HoursEdit {
     day: readonly Paint[],
     periods: readonly PaintPot[],
     zone: boolean,
-    addPeriod: () => void,
+    choice: (() => void) | { label: string; empty: string },
     apply: (next: Paint[]) => void,
     season: readonly Paint[] = [],
     previewPeriods = periods,
   ) {
+    const addPeriod = typeof choice === "function" ? choice : undefined;
+    const empty = typeof choice === "function" ? t("hours.closed") : choice.empty;
     const selected = periods.find((p) => p.id === this.draft.periodId);
     const index = day.findIndex((p) => samePaint([p], [this.original]));
     const [start, end] = stepSpan(this.draft, this.cutover);
@@ -187,8 +190,8 @@ export class HoursEdit {
           : html`<div class="hours-period">
               <wt-combobox
                 name="period"
-                label=${t("paint.add_period")}
-                .options=${[...periods.map((p) => ({ value: p.id, label: p.name })), { value: "", label: t("hours.closed") }, ...(zone ? [] : [{ value: "add", label: t("painter.new_period") + "…", action: true }])]}
+                label=${typeof choice === "function" ? t("paint.add_period") : choice.label}
+                .options=${[...periods.map((p) => ({ value: p.id, label: p.name })), { value: "", label: empty }, ...(zone || !addPeriod ? [] : [{ value: "add", label: t("painter.new_period") + "…", action: true }])]}
                 .value=${this.draft.periodId ?? ""}
                 search="never"
                 show-empty-option
@@ -201,7 +204,7 @@ export class HoursEdit {
             </div>`
       }
       ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
-      ${error ? nothing : html`<strong>${this.preview(visible, previewPeriods, zone, season)}</strong>`}
+      ${error ? nothing : html`<strong>${this.preview(visible, previewPeriods, zone, season, empty)}</strong>`}
       ${hoursActions(this.adding, disabled, submit, zone && index < 0)}
     </wt-modal>`;
   }

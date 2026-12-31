@@ -3068,6 +3068,14 @@ follows it too (A762 plan, Decision 10). Nothing guards it across screens. A sec
 directly before that line, or let the row take the full width while it has a message. The sign-in screens put their own way in outside `wt-form-actions`; see
 "Dashboard authentication".
 
+Use `painterSeasonChip(seasons, seasonId, busy, step)` from `@waitron/venue-service/dashboard/painter-parts`.
+Include `seasonStepperStyles` and `seasonTintStyles`. The previous button calls `step(-1)` and the next calls `step(1)`.
+For a department choice, use `painterZonePicker` with `painterZonePickerStyles` and `watchPainterZoneStrips(this)`.
+Omit `zoneDays` and set `zoneId` to `undefined` to show only departments. The selection then stays on the current department until you update the model.
+
+Import `HoursEdit` and `addHoursStyles` from `@waitron/venue-service/painter`. Give the window the parent draft’s scope id and the day’s cutover time.
+In `render`, pass the callback to add a period as the fifth argument. For a fixed list of profiles, pass `{ label, empty }` there instead. The empty choice removes booking hours. Dispose of the window’s scope when you close it.
+
 Use `painterViewSwitch(views, side, busy)` from `@waitron/venue-service/dashboard/painter-parts`.
 Give each choice an `id`, a translated `label` and an `open` callback for switching editors.
 Pass the current editor’s id as `side` and omit its callback. Set `busy` while saving.

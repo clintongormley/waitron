@@ -11,15 +11,21 @@ const replies = new Map<string, unknown>([
     "venue-service/opening-hours",
     {
       dayCutover: "05:00",
-      seasons: [{ id: "winter", name: "Winter" }],
+      seasons: [
+        { id: "winter", name: "Winter", startsOn: "01-01", colour: "blue" },
+        { id: "spring", name: "Spring", startsOn: "03-01", colour: "green" },
+      ],
       departments: [
         {
           active: true,
           id: "hall",
           name: "Hall",
+          zones: [{ id: "front", name: "Front" }],
           periods: [{ id: "lunch", name: "Lunch", colour: "blue" }],
           seasonWeeks: [{ seasonId: "winter", week: [{ weekday: 1, slots: [slot] }] }],
         },
+        { active: true, id: "bar", name: "Bar" },
+        { active: false, id: "old", name: "Old" },
       ],
     },
   ],
@@ -98,6 +104,25 @@ test("Calendar opens the requested department week, then shades the special date
       .shadowRoot!.querySelector("paint-grid")!
       .shadowRoot!.querySelector(".block:not(.underlay)")!.textContent,
   ).toContain("Quiet");
+  const rootOfEditor = editor()!.shadowRoot!;
+  const department =
+    rootOfEditor.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      '[name="department"]',
+    );
+  expect(department?.options.map((o) => o.value)).toEqual(["hall", "bar"]);
+  expect(rootOfEditor.querySelector(".zone-choice")).toBeNull();
+  department!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  expect(host.open).toHaveBeenLastCalledWith(
+    "online",
+    { season: "winter", department: "bar" },
+    { replace: true },
+  );
+  rootOfEditor.querySelector<HTMLElement>('[data-test="next-season"]')?.click();
+  expect(host.open).toHaveBeenLastCalledWith(
+    "online",
+    { season: "spring", department: "hall" },
+    { replace: true },
+  );
   const control = editor()!.shadowRoot!.querySelector<
     HTMLElementTagNameMap["wt-segmented-control"]
   >('wt-segmented-control[name="calendarView"]');
@@ -112,6 +137,15 @@ test("Calendar opens the requested department week, then shades the special date
   host.params = { "special-day": "fair" };
   render(handle.render(true), root);
   await expect.poll(() => editor()?.model.heading).toBe("Fair");
+  expect(editor()!.shadowRoot!.querySelector('[data-test="next-season"]')).toBeNull();
+  editor()!
+    .shadowRoot!.querySelector('[name="department"]')
+    ?.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  expect(host.open).toHaveBeenLastCalledWith(
+    "online",
+    { "special-day": "fair", department: "bar" },
+    { replace: true },
+  );
   expect(editor()!.model.columns).toMatchObject([{ key: "fri", cutover: "06:00" }]);
   expect(editor()!.model.underlay.get("fri")).toEqual([{ ...slot, endsAt: "15:00" }]);
   expect(editor()!.shadowRoot!.querySelector("paint-grid")!.following.has("fri")).toBe(true);

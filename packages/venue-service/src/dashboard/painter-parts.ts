@@ -1,5 +1,14 @@
-import { css, html } from "lit";
+import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-segmented-control.js";
+import type { OpeningHoursModel } from "../menu-timetable-types.js";
+import { seasonLastDay } from "../season-rules.js";
+import { format, formatMonthDay } from "./hours-view.js";
+import { seasonTints } from "./season-tint.js";
+export {
+  painterZonePicker,
+  painterZonePickerStyles,
+  watchPainterZoneStrips,
+} from "./painter-zone-picker.js";
 import { t } from "./strings.js";
 
 export { RetryFocus } from "./retry-focus.js";
@@ -83,4 +92,27 @@ export function painterViewSwitch(views: PainterAlternate, side: string, busy: b
       selected?.open?.();
     }}
   ></wt-segmented-control>`;
+}
+
+export function painterSeasonChip(
+  seasons: OpeningHoursModel["seasons"],
+  seasonId: string,
+  busy: boolean,
+  step: (by: number) => void,
+) {
+  const season = seasons.find(({ id }) => id === seasonId);
+  if (!season) return nothing;
+  const single = seasons.length < 2;
+  return seasonStepper({
+    label: format("season.chip", {
+      name: season.name,
+      from: formatMonthDay(season.startsOn),
+      to: formatMonthDay(seasonLastDay(seasons, season.startsOn)),
+    }),
+    tint: seasonTints(seasons).get(season.id) ?? "",
+    previousLabel: t("painter.previous_season"),
+    nextLabel: t("painter.next_season"),
+    disabled: single || busy,
+    step,
+  });
 }

@@ -28,7 +28,7 @@ export { formatDateRuns } from "./date-runs.js";
 export { PainterDayStrip, type PainterDay } from "./painter-day-strip.js";
 export { PainterDayList, type PainterDayRow } from "./painter-day-list.js";
 export { hoursFields, addHoursStyles } from "./paint-grid-add-hours.js";
-export { hoursActions } from "./paint-hours-dialog.js";
+export { hoursActions, HoursEdit } from "./paint-hours-dialog.js";
 export { joinPlacedRanges } from "../zone-own-hours.js";
 export { guideHref } from "./help-guide.js";
 export { stepSpan } from "../day-paint.js";

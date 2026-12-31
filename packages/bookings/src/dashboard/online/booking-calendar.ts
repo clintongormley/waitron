@@ -10,6 +10,10 @@ import {
   type DashboardRequest,
   type CalendarViewHost,
 } from "@waitron/dashboard-kit";
+import {
+  painterSeasonChip,
+  painterZonePicker,
+} from "@waitron/venue-service/dashboard/painter-parts";
 import { OpeningHoursApi } from "@waitron/venue-service/dashboard/opening-hours-client";
 import { calendarViewPath } from "@waitron/venue-service/dashboard/opening-hours-paths";
 import { formatDayHeading } from "@waitron/venue-service/dashboard/hours-view";
@@ -54,6 +58,24 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
   );
   const base = {
     views,
+    pickers: (disabled: boolean) => [
+      kind === "season"
+        ? painterSeasonChip(model.seasons, id, disabled, (by) => {
+            const seasons = model.seasons;
+            const at = seasons.findIndex((s) => s.id === id);
+            const next = seasons[(at + by + seasons.length) % seasons.length]!;
+            host.open("online", { season: next.id, department: department.id }, { replace: true });
+          })
+        : null,
+      painterZonePicker({
+        departments: active,
+        department,
+        slot: "row",
+        zoneId: undefined,
+        disabled,
+        pick: (value) => host.open("online", { [kind]: id, department: value }, { replace: true }),
+      }),
+    ],
     source,
     hours,
     profiles,

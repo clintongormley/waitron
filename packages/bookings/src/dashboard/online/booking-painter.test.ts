@@ -98,3 +98,30 @@ test("viewers see hours without brushes, date actions or Save", async ({ onTestF
   expect(editor.shadowRoot!.querySelector(".paint")).toBeNull();
   expect(frame.shadowRoot!.querySelector('[data-test="save"]')).toBeNull();
 });
+
+test("shortening inherited hours shows the gap as no bookings and changes only the draft", async ({
+  onTestFinished,
+}) => {
+  const { editor, grid, frame, writes } = await mount();
+  onTestFinished(() => editor.remove());
+  grid.shadowRoot!.querySelector<HTMLElement>(".block")!.click();
+  await editor.updateComplete;
+  const dialog = editor.shadowRoot!.querySelector("wt-modal");
+  expect(dialog?.heading).toBe("Change hours on Friday");
+  const field = dialog!.querySelector<HTMLElementTagNameMap["wt-combobox"]>('[name="period"]')!;
+  expect(field.label).toBe("Profile");
+  expect(field.options.map((o) => o.label)).toEqual(["Quiet", "No bookings"]);
+  dialog!
+    .querySelector('[name="to"]')!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "15:00" } }));
+  await editor.updateComplete;
+  expect(dialog!.querySelector("strong")?.textContent).toContain("No bookings");
+  dialog!.querySelector<HTMLElement>('[data-test="apply-hours"]')!.click();
+  await editor.updateComplete;
+  expect(grid.days.get("first")).toEqual([
+    { periodId: "quiet", startsAt: "13:00", endsAt: "15:00" },
+  ]);
+  expect(grid.following.has("first")).toBe(false);
+  expect(frame.dirty).toBe(true);
+  expect(writes).toEqual([]);
+});
