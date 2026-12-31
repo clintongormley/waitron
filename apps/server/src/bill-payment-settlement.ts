@@ -332,9 +332,6 @@ export async function readyToIssue(
 export { partPaymentTenders, settlingPayments };
 export { settleEmptyBill } from "./settle-empty-bill.js";
 
-/** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them.
- * `datedByLatestAcceptance` is for a bill completed after its payments were taken: the meal ended by the moment the last of those still holding
- * money was accepted, or by `mealEndedBy` if earlier. */
 async function issueOrSettleWhenFullyPaid(
   tx: Transaction,
   deps: TillSaleDeps,
