@@ -1108,7 +1108,10 @@ export class PaymentsScreen extends LitElement {
     this.#clearBillRefusal();
     const press = (this.refreshing = {});
     await this.#loadBillRecovery(false);
-    if (this.refreshing === press) this.refreshing = null;
+    if (this.refreshing !== press) return;
+    const focused = this.shadowRoot?.activeElement?.matches("[data-test=refresh-bill-recovery]");
+    this.refreshing = null;
+    if (focused) this.#focusPageIfNoChecks();
   }
 
   #billList({ kind }: BillTarget) {
@@ -1606,11 +1609,15 @@ export class PaymentsScreen extends LitElement {
 
   readonly #checkRefusals = new ListRefusalActions(this, "[data-test=bill-recovery]", () => {
     this.billResult = null;
+    this.#focusPageIfNoChecks();
+  });
+
+  #focusPageIfNoChecks(): void {
     void this.updateComplete.then(() => {
       if (!this.renderRoot.querySelector("[data-test=bill-recovery]"))
         this.renderRoot.querySelector("h1")?.focus({ preventScroll: true });
     });
-  });
+  }
 
   #renderBillRecovery(): TemplateResult | typeof nothing {
     const lists = this.#billLists;
@@ -1621,6 +1628,7 @@ export class PaymentsScreen extends LitElement {
     if (
       !pending &&
       !this.billResult &&
+      this.refreshing === null &&
       !lists.some(({ failure }) => failure) &&
       this.canManageHardware
     )

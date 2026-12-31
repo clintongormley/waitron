@@ -2194,15 +2194,27 @@ describe("a failed read of one of the lists on Check card payments", () => {
     expect(q(el, "wt-dialog")).not.toBeNull();
   });
 
-  it("clears a refusal's box at once when Refresh is pressed, and keeps it away once the lists answer", async () => {
-    const el = await refused();
+  it.each([
+    [
+      "keeps it away, with Refresh focused, once the lists answer",
+      [PAYMENT],
+      "[data-test=refresh-bill-recovery]",
+    ],
+    ["moves focus to the page's heading once nothing is left to check", [], "h1"],
+  ] as const)("clears a refusal's box at once on Refresh, and %s", async (_name, rows, focused) => {
+    const el = await refused([...rows]);
     const read = hold(el.api, "listStuckBillPayments");
+    refresh(el).focus();
     refresh(el).click();
     await flush(el);
-    expect(refresh(el).loading).toBe(true);
     expect(refusalBox(el)).toBeNull();
-    read.answer([PAYMENT]);
-    await vi.waitFor(() => expect(refresh(el).loading).toBe(false));
+    expect(refresh(el)?.loading).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(refresh(el));
+    read.answer(rows);
+    await vi.waitFor(() => expect(refresh(el)?.loading ?? false).toBe(false));
+    await flush(el);
     expect(refusalBox(el)).toBeNull();
+    expect(q(el, "[data-test=bill-recovery]") === null).toBe(rows.length === 0);
+    expect(el.shadowRoot!.activeElement).toBe(q(el, focused));
   });
 });
