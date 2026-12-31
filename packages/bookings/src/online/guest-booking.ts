@@ -3,11 +3,11 @@ import type { BookingGuestSaves, OfferedBookingTime } from "@waitron/module";
 import { AppError, hasCode } from "@waitron/shared";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import "../errors.js";
+import { readListedBooking } from "../booking-list.js";
 import {
   advanceStatus,
   createBooking,
   getBooking,
-  readListedBooking,
   updateBooking,
   type Booking,
 } from "../bookings.js";
