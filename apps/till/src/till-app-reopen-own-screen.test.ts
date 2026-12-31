@@ -1217,13 +1217,25 @@ describe("SumUp refund on the reopened bill", () => {
     sentAt: string,
     permissions = ["payment.take", "sale.refund"],
     reader = true,
+    boxTime?: string,
   ) {
     const payment = { ...card, method: "card", entry: "reader" } as const;
     box.balance = {
       total: "52.00",
       outstanding: "-8.00",
       overpaid: "8.00",
-      payments: [{ ...payment, refunds: [{ ...refund, sentAt }] }],
+      payments: [
+        {
+          ...payment,
+          refunds: [
+            {
+              ...refund,
+              sentAt,
+              ...(boxTime ? { boxTime, lastLookupAt: undefined, lastLookupAnswer: undefined } : {}),
+            },
+          ],
+        },
+      ],
     };
     return openFromBills(
       {
@@ -1275,14 +1287,39 @@ describe("SumUp refund on the reopened bill", () => {
     });
     notice()!.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
     await flush(el);
+    expect(notice()!.textContent).toContain("You can then refund the €8.50 again.");
+    expect(notice()!.textContent).not.toContain("keep it as a tip");
     notice()!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
     await expect.poll(() => inOwn(el, "[data-foot=refund]")).not.toBeNull();
     expect(api.countBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, undefined, {
       signal: expect.any(AbortSignal),
     });
     expect(notice()).toBeUndefined();
+    expect(own(el)!.shadowRoot!.activeElement).toBe(inOwn(el, "[data-view-payments]"));
     expect(own(el)!.shadowRoot!.textContent).toContain("€8.50 counted as not refunded by Ana");
     expect(own(el)!.shadowRoot!.textContent).toContain("The first refund may still go through.");
+  });
+
+  it("offers to keep the whole refund when all of it is extra", async () => {
+    const { el } = await waiting(refund.sentAt);
+    const screen = own(el)!;
+    screen.bill = {
+      ...screen.bill!,
+      balance: {
+        ...screen.bill!.balance,
+        overpaid: "8.50",
+        outstanding: "-8.50",
+        total: "51.50",
+        payments: [{ ...card, refunds: [{ ...refund, appliedAmount: "8.50", tipAmount: "0.00" }] }],
+      },
+    };
+    await screen.updateComplete;
+    const notice = inOwn(el, "till-refund-waiting")!.shadowRoot!;
+    notice.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
+    await flush(el);
+    expect(notice.textContent).toContain(
+      "You can then refund the €8.50 again or keep it as a tip.",
+    );
   });
 
   it("offers only Check again on a till without reader payments", async () => {
@@ -1311,6 +1348,17 @@ describe("SumUp refund on the reopened bill", () => {
         [ID, refund.id, { personId: "r1", pin: "2468" }, { signal: expect.any(AbortSignal) }],
       ]);
   });
+
+  it.each(["09:50", "10:10"])(
+    "waits for the box minute without a lookup on a till at %s",
+    async (time) => {
+      vi.setSystemTime(new Date("2026-10-17T" + time + ":00Z"));
+      const { el } = await waiting(refund.sentAt, undefined, true, "2026-10-17T09:59:59Z");
+      const button = () => inOwn(el, "till-refund-waiting")?.shadowRoot?.querySelector("wt-button");
+      expect(button()).toBeFalsy();
+      await expect.poll(button, { timeout: 2500 }).toBeTruthy();
+    },
+  );
 
   it("uses the last check on the box clock if the till is behind", async () => {
     vi.setSystemTime(new Date("2026-10-17T09:50:00Z"));

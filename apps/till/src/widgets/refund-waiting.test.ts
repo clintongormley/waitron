@@ -64,6 +64,7 @@ it("warns about the full amount twice before recording the named refund, and Can
   button("Cancel")!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("wt-step-sheet")).toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(button("Count as not refunded"));
   expect(count).not.toHaveBeenCalled();
   button("Count as not refunded")!.click();
   await el.updateComplete;
@@ -218,4 +219,26 @@ it("does not claim SumUp is offline during an unanswered lookup", async () => {
   const { el } = await show({ lastLookupAnswer: null });
   expect(el.shadowRoot!.textContent).not.toContain("cannot be reached");
   expect(el.shadowRoot!.textContent).toContain("Check again");
+});
+
+it("pairs the check time with its label", async () => {
+  const { el } = await show();
+  expect(el.shadowRoot!.textContent).toContain("Last checked\u00a0");
+});
+
+it("asks the PIN step before dismissing it", async () => {
+  const { el, button } = await show();
+  el.approval = { authorizers: [], error: null };
+  button("Count as not refunded")!.click();
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
+  await el.updateComplete;
+  const pin = el.shadowRoot!.querySelector("till-supervisor-override-dialog")!;
+  const leave = vi.spyOn(pin, "requestLeave").mockImplementation(() => {});
+  el.shadowRoot!.querySelector("wt-step-sheet")!.dispatchEvent(
+    new CustomEvent("wt-step-sheet-dismiss", { detail: { reason: "escape" } }),
+  );
+  await el.updateComplete;
+  expect(leave).toHaveBeenCalledWith("escape", expect.any(Function));
+  expect(pin.isConnected).toBe(true);
 });

@@ -85,6 +85,7 @@ export interface BillRefundView {
   recordedBy?: string;
   recordedAt?: string;
   sentAt?: string;
+  boxTime?: string;
   provider?: string;
   lastLookupAt?: string;
   lastLookupAnswer?: RefundRow["lastLookupAnswer"];
@@ -553,6 +554,10 @@ function toView(
           recordedBy: choices.names.get(refund.attestedBy)!,
           recordedAt: (refund.failedAt ?? refund.completedAt)!,
         }),
+      ...(refund.state === "pending" &&
+        refund.sentAt &&
+        refund.provider &&
+        choices.now && { boxTime: choices.now.toISOString() }),
       ...(refund.sentAt && refund.provider && { sentAt: refund.sentAt, provider: refund.provider }),
       ...(refund.state === "pending" &&
         refund.lastLookupAt !== null && {

@@ -157,7 +157,8 @@ export const catalanPay = {
   "bill_pay.share_back": "Divideix a parts iguals",
   "bill_pay.last_checked": "Última comprovació: {time}.",
   "refund_waiting.row": "Devolució pendent de {provider}",
-  "refund_waiting.counted": "Devolució de {amount} donada per no feta per {name} · {time}",
+  "refund_waiting.counted":
+    "Devolució de {amount} donada per no feta per {name}\u00a0·\u00a0{time}",
   "refund_waiting.risk": "La primera devolució encara pot arribar.",
   "refund_waiting.missing": "{provider} encara no mostra la devolució.",
   "refund_waiting.still": "{provider} continua sense mostrar la devolució.",
@@ -169,6 +170,7 @@ export const catalanPay = {
   "refund_waiting.making": "{provider} encara està fent la devolució.",
   "refund_waiting.count": "Dona per no feta",
   "refund_waiting.title": "Donar per no feta la devolució de {amount}?",
+  "refund_waiting.again_only": "Després pots tornar a retornar els {amount}.",
   "refund_waiting.again":
     "Després pots tornar a retornar els {amount} o conservar-los com a propina.",
   "refund_waiting.twice":

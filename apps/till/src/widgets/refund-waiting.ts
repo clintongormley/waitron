@@ -9,7 +9,13 @@ import { definitelyRefused } from "../state/write-answer.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { codeMessage } from "../i18n/codes.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
-import { approvalStep, approvalStepStyles, type ApprovalAsked } from "./approval-step.js";
+import { leavingSheet } from "./leaving-sheet.js";
+import {
+  leaveApproval,
+  approvalStep,
+  approvalStepStyles,
+  type ApprovalAsked,
+} from "./approval-step.js";
 import {
   approverRefusal,
   type ApproverRefusal,
@@ -23,7 +29,13 @@ import { trackDialog } from "./track-dialog.js";
 
 type WaitingRefund = Pick<
   BillRefundView,
-  "id" | "appliedAmount" | "tipAmount" | "provider" | "lastLookupAnswer" | "lastLookupAt"
+  | "id"
+  | "boxTime"
+  | "appliedAmount"
+  | "tipAmount"
+  | "provider"
+  | "lastLookupAnswer"
+  | "lastLookupAt"
 >;
 
 @customElement("till-refund-waiting")
@@ -52,6 +64,8 @@ export class TillRefundWaiting extends LitElement {
   @property({ attribute: false }) refund!: WaitingRefund;
   @property({ attribute: false }) approval: ApprovalAsked | null = null;
   @property({ attribute: false }) availableAt = 0;
+  @property({ attribute: false }) mayKeep = false;
+  private deadline = 0;
   private timer?: ReturnType<typeof setTimeout>;
   override disconnectedCallback() {
     clearTimeout(this.timer);
@@ -77,6 +91,11 @@ export class TillRefundWaiting extends LitElement {
   }
   override willUpdate(changed: PropertyValues<this>) {
     const prior = changed.get("refund");
+    if (changed.has("refund") || changed.has("availableAt")) {
+      const { boxTime } = this.refund;
+      this.deadline =
+        performance.now() + this.availableAt - (boxTime ? Date.parse(boxTime) : Date.now());
+    }
     if (prior && prior.id !== this.refund.id) {
       this.step = null;
       this.checked = false;
@@ -90,6 +109,9 @@ export class TillRefundWaiting extends LitElement {
     this.step = null;
     this.refused = null;
     this.error = "";
+    void this.updateComplete.then(() =>
+      this.renderRoot.querySelector<HTMLElement>(".ask-actions wt-button:last-child")?.focus(),
+    );
   }
   private async submit(action: "check" | "count", proof?: OverrideConfirmDetail) {
     if (this.busy) return;
@@ -109,7 +131,9 @@ export class TillRefundWaiting extends LitElement {
         await this.check(id);
         this.checked = id === this.refund.id;
       } else {
+        const totals = this.parentElement;
         await this.count(id, proof);
+        totals?.querySelector<HTMLElement>("[data-view-payments]")?.focus();
         this.step = null;
       }
     } catch (error) {
@@ -132,7 +156,7 @@ export class TillRefundWaiting extends LitElement {
 
   override render() {
     clearTimeout(this.timer);
-    const remaining = this.availableAt - Date.now();
+    const remaining = this.deadline - performance.now();
     if (remaining > 0) {
       this.timer = setTimeout(() => this.requestUpdate(), remaining);
       return nothing;
@@ -158,7 +182,7 @@ export class TillRefundWaiting extends LitElement {
         <div class="tone-body">
           ${answer === "none" ? t("refund_waiting.late") : nothing}
           ${answer === "unreachable" ? t("refund_waiting.possible") : nothing}
-          ${time ? fill(t(answer === "unreachable" ? "refund_waiting.tried" : "bill_pay.last_checked"), { time }) : nothing}
+          ${time ? fill(t(answer === "unreachable" ? "refund_waiting.tried" : "bill_pay.last_checked").replace(" {time}", "\u00a0{time}"), { time }) : nothing}
         </div>
         ${this.step === null ? formMessage(this.error) : nothing}
         <div class="ask-actions">
@@ -182,7 +206,7 @@ export class TillRefundWaiting extends LitElement {
           }
         </div>
       </div>
-      ${canCount && this.step ? this.window() : nothing}`;
+      ${leavingSheet(canCount && this.step ? this.window() : nothing)}`;
   }
 
   private window() {
@@ -203,7 +227,7 @@ export class TillRefundWaiting extends LitElement {
       .busy=${this.busy}
       .ariaLabel=${heading}
       .closeLabel=${t("bill_refund.close")}
-      @wt-step-sheet-dismiss=${this.close}
+      @wt-step-sheet-dismiss=${(e: CustomEvent) => leaveApproval(this.renderRoot, e.detail.reason, () => this.close())}
       @override-cancel=${this.close}
       @override-confirm=${(e: CustomEvent<OverrideConfirmDetail>) => {
         e.stopPropagation();
@@ -218,7 +242,9 @@ export class TillRefundWaiting extends LitElement {
               what: fill(t("refund_waiting.approval"), { amount }),
               busy: this.busy,
             })
-          : html` <p>${fill(t("refund_waiting.again"), { amount })}</p>
+          : html` <p>
+                ${fill(t(this.mayKeep ? "refund_waiting.again" : "refund_waiting.again_only"), { amount })}
+              </p>
               <p>${fill(t("refund_waiting.twice"), { amount })}</p>
               ${refundFooter(
                 html`<wt-form-actions .error=${this.error}>

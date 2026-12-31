@@ -207,7 +207,8 @@ export const galicianPay = {
   "bill_pay.share_back": "Divide en partes iguais",
   "bill_pay.last_checked": "Última comprobación: {time}.",
   "refund_waiting.row": "Devolución á espera de {provider}",
-  "refund_waiting.counted": "Devolución de {amount} dada por non feita por {name} · {time}",
+  "refund_waiting.counted":
+    "Devolución de {amount} dada por non feita por {name}\u00a0·\u00a0{time}",
   "refund_waiting.risk": "A primeira devolución aínda pode chegar.",
   "refund_waiting.missing": "{provider} aínda non mostra a devolución.",
   "refund_waiting.still": "{provider} segue sen mostrar a devolución.",
@@ -219,6 +220,7 @@ export const galicianPay = {
   "refund_waiting.making": "{provider} aínda está facendo a devolución.",
   "refund_waiting.count": "Dar por non feita",
   "refund_waiting.title": "Dar por non feita a devolución de {amount}?",
+  "refund_waiting.again_only": "Despois podes devolver os {amount} outra vez.",
   "refund_waiting.again": "Despois podes devolver os {amount} outra vez ou deixalos de propina.",
   "refund_waiting.twice":
     "Se os devolves outra vez e a primeira devolución tamén se fai, o cliente recibirá {amount} dúas veces.",

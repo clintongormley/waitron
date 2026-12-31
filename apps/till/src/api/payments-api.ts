@@ -401,6 +401,7 @@ export interface BillRefundView {
   recordedBy?: string;
   recordedAt?: string;
   sentAt?: string;
+  boxTime?: string;
   provider?: string;
   lastLookupAt?: string;
   lastLookupAnswer?: "none" | "pending" | "ambiguous" | "unreachable" | null;

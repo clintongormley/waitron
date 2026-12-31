@@ -158,7 +158,8 @@ export const basquePay = {
   "bill_pay.state_received": "Jasota",
   "bill_pay.last_checked": "Azken egiaztapena: {time}.",
   "refund_waiting.row": "Itzulketa {provider} zerbitzuaren zain",
-  "refund_waiting.counted": "{amount} zenbatekoko itzulketa, egin gabetzat emana · {name} · {time}",
+  "refund_waiting.counted":
+    "{amount} zenbatekoko itzulketa, egin gabetzat emana · {name}\u00a0·\u00a0{time}",
   "refund_waiting.risk": "Lehen itzulketa oraindik irits daiteke.",
   "refund_waiting.missing": "{provider} zerbitzuak ez du itzulketa erakusten oraindik.",
   "refund_waiting.still": "{provider} zerbitzuak oraindik ere ez du itzulketa erakusten.",
@@ -170,6 +171,7 @@ export const basquePay = {
   "refund_waiting.making": "{provider} zerbitzua itzulketa egiten ari da oraindik.",
   "refund_waiting.count": "Eman egin gabetzat",
   "refund_waiting.title": "{amount} zenbatekoko itzulketa egin gabetzat eman?",
+  "refund_waiting.again_only": "Gero, {amount} berriro itzul ditzakezu.",
   "refund_waiting.again": "Gero, {amount} berriro itzul ditzakezu, edo eskupeko gisa utzi.",
   "refund_waiting.twice":
     "Berriro itzultzen badituzu eta lehen itzulketa ere egiten bada, bezeroak {amount} bi aldiz jasoko ditu.",

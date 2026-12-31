@@ -307,11 +307,18 @@ it("shows the last SumUp check on the pending refund in the bill", async () => {
   const v = at.venue;
   const s = await partialRefund();
   const checkedAt = await s.recover();
-  expect((await balanceOf(v, s.tabId)).json).toMatchObject({
+  const before = v.clock.now().instant.getTime();
+  const balance = (await balanceOf(v, s.tabId)).json;
+  expect(balance).toMatchObject({
     payments: [
       { refunds: [{ state: "pending", lastLookupAt: checkedAt, lastLookupAnswer: "none" }] },
     ],
   });
+  const boxTime = Date.parse(
+    (balance.payments as { refunds: { boxTime: string }[] }[])[0]!.refunds[0]!.boxTime,
+  );
+  expect(boxTime).toBeGreaterThanOrEqual(before);
+  expect(boxTime).toBeLessThanOrEqual(v.clock.now().instant.getTime());
 });
 
 it("offers Pay on a finished table when a counted refund goes through late", async () => {

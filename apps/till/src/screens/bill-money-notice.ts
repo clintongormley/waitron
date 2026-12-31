@@ -187,7 +187,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const reason = refundPending
     ? codeMessage("bill.refund_in_progress")
     : overpaidChoiceReason(balance, payments);
-  const keep = notice.takesPayment && !refundPending && !pending ? keepableOverpaid(balance) : null;
+  const keepable = keepableOverpaid(balance);
+  const keep = notice.takesPayment && !refundPending && !pending ? keepable : null;
   return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
@@ -220,6 +221,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
             (r) =>
               html`<till-refund-waiting
                 .availableAt=${r.lastLookupAt && Date.parse(r.lastLookupAt) >= Date.parse(r.sentAt!) + 60000 ? 0 : Date.parse(r.sentAt!) + 60000}
+                .mayKeep=${checks.permissions.includes("payment.take") && keepable !== null && compareDecimal(decimal(keepable), moneyPlus(r.appliedAmount, r.tipAmount)) === 0}
                 .refund=${r}
                 .timeZone=${balance.timeZone}
                 .allowCount=${checks.capabilities.includes("integrated-card-payment")}

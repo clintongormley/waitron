@@ -2914,7 +2914,7 @@ export const en = {
   "bill_pay.state_received": "Received",
   "bill_pay.last_checked": "Last checked {time}.",
   "refund_waiting.row": "Refund waiting for {provider}",
-  "refund_waiting.counted": "{amount} counted as not refunded by {name} · {time}",
+  "refund_waiting.counted": "{amount} counted as not refunded by {name}\u00a0·\u00a0{time}",
   "refund_waiting.risk": "The first refund may still go through.",
   "refund_waiting.missing": "{provider} does not show the refund yet.",
   "refund_waiting.still": "{provider} still does not show the refund.",
@@ -2926,6 +2926,7 @@ export const en = {
   "refund_waiting.making": "{provider} is still making the refund.",
   "refund_waiting.count": "Count as not refunded",
   "refund_waiting.title": "Count {amount} as not refunded?",
+  "refund_waiting.again_only": "You can then refund the {amount} again.",
   "refund_waiting.again": "You can then refund the {amount} again or keep it as a tip.",
   "refund_waiting.twice":
     "If you refund it again and the first refund also goes through, the guest gets {amount} twice.",
@@ -6145,7 +6146,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.state_received": "Cobrado",
   "bill_pay.last_checked": "Última comprobación: {time}.",
   "refund_waiting.row": "Devolución esperando a {provider}",
-  "refund_waiting.counted": "Devolución de {amount} dada por no hecha por {name} · {time}",
+  "refund_waiting.counted":
+    "Devolución de {amount} dada por no hecha por {name}\u00a0·\u00a0{time}",
   "refund_waiting.risk": "La primera devolución aún puede llegar.",
   "refund_waiting.missing": "{provider} todavía no muestra la devolución.",
   "refund_waiting.still": "{provider} sigue sin mostrar la devolución.",
@@ -6157,6 +6159,7 @@ export const es: Record<StringKey, string> = {
   "refund_waiting.making": "{provider} aún está haciendo la devolución.",
   "refund_waiting.count": "Dar por no hecha",
   "refund_waiting.title": "¿Dar por no hecha la devolución de {amount}?",
+  "refund_waiting.again_only": "Después puedes devolver los {amount} otra vez.",
   "refund_waiting.again": "Después puedes devolver los {amount} otra vez o dejarlos de propina.",
   "refund_waiting.twice":
     "Si los devuelves otra vez y la primera devolución también se hace, el cliente recibirá {amount} dos veces.",
