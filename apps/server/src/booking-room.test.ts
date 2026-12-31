@@ -836,18 +836,12 @@ it("combines released and rearranged bookings, then clears the warning when none
     await job.pass({ now: at, signal: new AbortController().signal });
     return (await suite.db.select().from(incidents)).filter((r) => r.acknowledgedAt === null);
   };
+  const guest = { createdBy: OPERATOR, contactName: "Lee", chosenBy: "waitron" } as const;
   const book = (date: string, tableId?: string, partySize = 100) =>
-    inTx(venue, async (tx) =>
-      seedBooking(tx, {
-        ...(await bookingSlot(tx, date, "19:00", bookingRoom)),
-        departmentId,
-        createdBy: OPERATOR,
-        contactName: "Lee",
-        partySize,
-        chosenBy: "waitron",
-        tableId,
-      }),
-    );
+    inTx(venue, async (tx) => {
+      const slot = await bookingSlot(tx, date, "19:00", bookingRoom);
+      return seedBooking(tx, { ...slot, ...guest, departmentId, partySize, tableId });
+    });
   try {
     await book("2026-10-10");
     const moved = await book("2026-10-11", id("A"), 2);

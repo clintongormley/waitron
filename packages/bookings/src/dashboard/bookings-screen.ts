@@ -301,6 +301,7 @@ export class BookingsScreen extends LitElement {
   #refuseAddress(reason: BookingLinkRefusal): void {
     this.#editAddress = null;
     this.#actions.formOpen = false;
+    this.#beforeAlert = null;
     this.linkRefusal = reason;
     void this.#url.write({ date: null, booking: null }, true);
     this.#focusHeading();

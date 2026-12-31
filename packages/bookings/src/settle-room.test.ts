@@ -416,8 +416,12 @@ it("places only the edited automatic arrival again inside two hours", async () =
 
 const edits = [{ bookingTime: "21:00" }, { bookingDate: "2027-01-09" }, { partySize: 5 }];
 it.each(edits)("reports a lost table after %j and checks a staff choice", async (edit) => {
-  const changed = vi.fn();
-  onTestFinished(subscribeToChanges(changed));
+  const released: unknown[] = [];
+  onTestFinished(
+    subscribeToChanges(({ resources }) => {
+      for (const r of resources) if (r.type === "bookings.released") released.push(r.id);
+    }),
+  );
   const id = await withTransaction(suite.db, async (tx) => {
     const { room, book, ask, id, units } = await oneTable(tx);
     const key = await book("19:00");
@@ -429,9 +433,13 @@ it.each(edits)("reports a lost table after %j and checks a staff choice", async 
     await expect(updateBooking(tx, key, { tableId: id }, dinner, room)).rejects.toMatchObject({
       code: "booking.table_off_layout",
     });
+    const other = await book("16:00");
+    await updateBooking(tx, other, { bookingTime: "17:00" }, dinner, room);
+    await tx.insert(bookingTables).values({ bookingId: other, tableId: id, position: 0 });
+    await updateBooking(tx, other, { tableId: null }, dinner, room);
     return key;
   });
-  expect(changed).toHaveBeenCalledWith({ resources: [{ type: "bookings.released", id }] });
+  expect(released).toEqual([id]);
 });
 
 it.each([

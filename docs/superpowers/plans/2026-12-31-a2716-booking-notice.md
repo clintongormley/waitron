@@ -22,7 +22,7 @@ Lane E · `~/waitron-campaign-e/queue.md` A2716 · One PR on `feat/e-a2716-booki
 
 ## Build and prove
 
-Watcher clearance in Lane E’s questions.md, 31 Dec 2026 at 11:00 and 11:07. No migration or till change.
+Watcher clearance in Lane E’s questions.md, 31 Dec 2026 at 11:00 and 11:07. At 14:54 the watcher included automatic date and time moves and revised the size estimates below. Leave deliberate table removals silent. No migration or till change.
 
 - Use the existing booking.room job. Retry released IDs after a failed pass. Include losses the arranger finds, including calendar and service changes. Stopping or handing over the box before the alert is recorded can lose pending IDs.
 - At the end, recheck those IDs and the IDs in the open alert’s params. Keep only booked parties from today on without a live table. Record or update one Dashboard warning with count and first business day. Clear it when none remain. Staff with booking.manage can mark it handled.
@@ -30,8 +30,8 @@ Watcher clearance in Lane E’s questions.md, 31 Dec 2026 at 11:00 and 11:07. No
 
 ```text
 Land-check:
-product: 100-120
-tests: 100-160
+product: 100-150
+tests: 100-120
 files:
 - docs/superpowers/plans/2026-12-31-a2716-booking-notice.md
 - packages/bookings/src/*.ts
@@ -43,5 +43,6 @@ files:
 - apps/dashboard/src/widgets/alert-format.ts
 - apps/dashboard/src/widgets/alert-row.test.ts
 - apps/dashboard/src/i18n/alert-messages.ts
+- packages/db/src/schema/incidents.ts
 - scripts/alert-codes.test.ts
 ```

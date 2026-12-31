@@ -329,20 +329,12 @@ it.each([
   [2, "2 bookings have no table."],
 ] as const)("opens the first affected booking day for %i", async (count, message) => {
   const params = { count, businessDay: "2027-01-03" };
-  const alert = {
-    ...event,
-    code: "booking.no_table",
-    area: "bookings",
-    screen: "bookings",
-    params,
-  };
+  const screen = "bookings";
+  const alert = { ...event, code: "booking.no_table", area: screen, screen, params };
   const { el } = await mountRow({ alert, canOpen: () => true });
   expect(q(el, "[data-test=alert-item]")!.textContent).toContain(message);
   const goTo = vi.fn();
   el.addEventListener("wt-alert-go-to", goTo);
   await userEvent.click(q(el, "[data-test=alert-go-to]")!);
-  expect(goTo.mock.calls[0]![0].detail).toEqual({
-    screen: "bookings",
-    path: "/bookings/date/2027-01-03",
-  });
+  expect(goTo.mock.calls[0]![0].detail).toEqual({ screen, path: "/bookings/date/2027-01-03" });
 });
