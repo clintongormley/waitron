@@ -109,6 +109,8 @@ Choose **Cancel** to leave the action undone. If the disk is full, open **Box st
 
 In **Users**, open the menu beside a name and choose **Open contract…** to enter the start date and weekly hours.
 
+You can also open a contract from **Rota**. Choose **Person**, open the menu beside the name and choose **Open contract…**.
+
 If several people follow the same rules, create a profile in **Contracts → Rule profiles**. Choose it on each contract. For example, if one person needs a longer rest between working days, use **Custom rules** on their contract. Remove that rule to use the profile's rest period again.
 
 ## Access roles {#access-roles}

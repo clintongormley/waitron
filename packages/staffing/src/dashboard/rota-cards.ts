@@ -105,7 +105,11 @@ export function dailyBreaches(breaches: RosterBreach[], personId: string, busine
   );
 }
 /** A person's warnings about their week. */
-export function weekHours(label: string, breaches: RosterBreach[], personId: string) {
+export function weekHours(
+  label: string | TemplateResult,
+  breaches: RosterBreach[],
+  personId: string,
+) {
   const weekly = breaches.filter((b) => b.personId === personId && "weekStart" in b);
   return html`<small class="hours"
     >${label}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(b)}</span>`)}</small

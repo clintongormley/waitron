@@ -114,6 +114,8 @@ servidor** y usa **Liberar** para dejar espacio antes de confirmar. Consulta
 
 En **Usuarios**, abre el menú junto al nombre y elige **Abrir contrato…** para indicar la fecha de inicio y las horas semanales.
 
+También puedes abrir un contrato desde **Turnos**. Elige **Persona**, abre el menú junto al nombre y elige **Abrir contrato…**.
+
 Si varias personas siguen las mismas reglas, crea un perfil en **Contratos → Perfiles de reglas**. Elígelo en cada contrato. Por ejemplo, si una persona necesita más descanso entre jornadas, usa **Reglas propias** en su contrato. Quita esa regla para volver a usar el descanso del perfil.
 
 ## Roles de acceso {#access-roles}

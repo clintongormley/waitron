@@ -406,3 +406,23 @@ it("shows a paid break on the long shift, not on one exactly at the threshold", 
   expect(text(root.querySelector("[data-slot=filled]"))).toContain("15 min break");
   expect(text(root.querySelector("[data-slot=part]"))).not.toContain("break");
 });
+
+it("keeps the contract menu separate from the phone's add-shift target", async () => {
+  const { el, root } = await mount(everyone, "2026-11-30");
+  Object.assign(el, { canManage: true });
+  await el.updateComplete;
+  const opens = heard(el, "open-day");
+  const row = root.querySelector("[data-person=ibra]")!;
+  const menu = row.querySelector("wt-row-actions");
+  expect(menu).toBeTruthy();
+  expect(row.querySelector(".add")!.getBoundingClientRect().width).toBe(
+    row.getBoundingClientRect().width,
+  );
+  expect(row.querySelector(".hours")?.textContent).toContain("this week · No contract");
+  menu!.shadowRoot!.querySelector("button")!.click();
+  await menu!.updateComplete;
+  expect(menu!.querySelector("a")?.getAttribute("href")).toBe("/contracts/person/ibra");
+  expect(opens).toHaveLength(0);
+  row.querySelector<HTMLButtonElement>("[data-test=person]")!.click();
+  expect(opens.map((e) => e.detail.personId)).toEqual(["ibra"]);
+});

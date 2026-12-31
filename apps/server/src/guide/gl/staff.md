@@ -71,6 +71,8 @@ Usa o contrasinal ou a clave de acceso e, se a túa conta o require, un código 
 
 En **Usuarios**, abre o menú a carón do nome e escolle **Abre o contrato…** para indicar a data de inicio e as horas semanais.
 
+Tamén podes abrir un contrato desde **Cadro de quendas**. Escolle **Persoa**, abre o menú a carón do nome e escolle **Abre o contrato…**.
+
 Se varias persoas seguen as mesmas regras, crea un perfil en **Contratos → Perfís de regras**. Escólleo en cada contrato. Por exemplo, se unha persoa precisa máis descanso entre xornadas, usa **Regras propias** no seu contrato. Retira esa regra para volver aplicar o descanso do perfil.
 
 ## Roles de acceso {#access-roles}

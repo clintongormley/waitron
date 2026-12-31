@@ -1,3 +1,4 @@
+import { contractHours, personMenu } from "./rota-person-menu.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -58,7 +59,21 @@ export class RotaDay extends LitElement {
         color: var(--wt-color-text-muted);
         margin-block: var(--wt-space-3) 0;
       }
+      .person-row {
+        position: relative;
+      }
+      .person-row wt-row-actions {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-end: 0;
+      }
+      .person-row:has(wt-row-actions) .person-label {
+        display: block;
+        padding-inline-end: var(--wt-tap-min);
+      }
       .person {
+        min-width: 0;
+        overflow-wrap: anywhere;
         display: block;
         width: 100%;
         min-height: var(--wt-tap-min);
@@ -89,6 +104,7 @@ export class RotaDay extends LitElement {
   @property() layout?: Layout;
   @property() businessDay = "";
   @property({ attribute: false }) breaches: RosterBreach[] = [];
+  @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) editable = false;
   /** False when the venue has no active area, since a shift needs one. */
   @property({ attribute: false }) canAdd = true;
@@ -127,30 +143,40 @@ export class RotaDay extends LitElement {
     const working = rows.filter((r) => r.shifts.length);
     const off = rows.filter((r) => !r.shifts.length);
     const row = ({ p, shifts }: (typeof rows)[number]) => {
-      const label = html`${p.name}${weekHours(tf("staffing.rota.this_week", { hours: hours(p) }), this.breaches, p.personId)}`;
+      const time = contractHours(
+        p,
+        tf("staffing.rota.this_week", { hours: hours(p) }),
+        this.canManage,
+      );
+      const label = html`<span class="person-label"
+        >${p.name}${weekHours(time, this.breaches, p.personId)}</span
+      >`;
       return html`<section data-person=${p.personId}>
-        ${
-          this.editable && this.canAdd
-            ? html`<button
-                class="person"
-                data-test="person"
-                @click=${(e: Event) =>
-                  this.dispatchEvent(
-                    new CustomEvent("open-day", {
-                      detail: {
-                        personId: p.personId,
-                        businessDay: day.businessDay,
-                        anchor: e.currentTarget,
-                      },
-                      bubbles: true,
-                      composed: true,
-                    }),
-                  )}
-              >
-                ${label}<small class="add">${t("staffing.rota.add_here")}</small>
-              </button>`
-            : html`<div class="person" data-test="person-name">${label}</div>`
-        }
+        <div class="person-row">
+          ${
+            this.editable && this.canAdd
+              ? html`<button
+                  class="person"
+                  data-test="person"
+                  @click=${(e: Event) =>
+                    this.dispatchEvent(
+                      new CustomEvent("open-day", {
+                        detail: {
+                          personId: p.personId,
+                          businessDay: day.businessDay,
+                          anchor: e.currentTarget,
+                        },
+                        bubbles: true,
+                        composed: true,
+                      }),
+                    )}
+                >
+                  ${label}<small class="add">${t("staffing.rota.add_here")}</small>
+                </button>`
+              : html`<div class="person" data-test="person-name">${label}</div>`
+          }
+          ${this.canManage ? personMenu(p) : nothing}
+        </div>
         ${shifts.map((s) => personShiftCard(this, s))}
         ${warnings(dailyBreaches(this.breaches, p.personId, day.businessDay))}
       </section>`;
