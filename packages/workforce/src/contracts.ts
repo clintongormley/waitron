@@ -210,10 +210,11 @@ function parseTerms(
       invalid("minutesPerWeek");
     if (profileId !== null && !profileIds.has(profileId)) invalid("profileId");
     const source = existing ?? inForce(stored, startsOn) ?? stored[0];
+    const newDay = !existing && i > 0 && source?.startsOn !== startsOn;
     const pay = savedPay(
       fields,
       canManagePay,
-      !existing && i > 0 && canManagePay ? precedingPay : (source?.pay ?? null),
+      newDay && canManagePay ? precedingPay : (source?.pay ?? null),
       source?.minutesPerWeek !== minutesPerWeek,
     );
     if (fields.keepPay === true && pay) confirmed.push({ ...pay, toCheck: false });
@@ -301,6 +302,7 @@ async function refuseClosedStartLeftOut(
 
 // Pay can change only where terms begin. Only days in both the stored and the saved contract count.
 function refuseChangedPay(stored: readonly StoredContract[], drafts: readonly ContractDraft[]) {
+  const changed: string[] = [];
   for (const old of stored) {
     for (const draft of drafts) {
       const starts = [...old.terms, ...draft.terms].map((row) => row.startsOn);
@@ -320,10 +322,12 @@ function refuseChangedPay(stored: readonly StoredContract[], drafts: readonly Co
             after ? { ...after, toCheck: false } : null,
           )
         )
-          throw new AppError("contract.pay_change", { startsOn: day });
+          changed.push(day);
       }
     }
   }
+  const [startsOn] = changed.sort();
+  if (startsOn) throw new AppError("contract.pay_change", { startsOn });
 }
 
 async function changeoverInForce(tx: Transaction): Promise<string> {

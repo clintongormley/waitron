@@ -800,6 +800,37 @@ it("copies the revised pay to new terms in the same save", async () => {
   expect(await read()).toMatchObject({ contracts: [{ terms: [{ pay }, { pay }] }] });
 });
 
+it("keeps the pay of planned terms replaced on their own day, and copies it to later new ones", async () => {
+  const { limited, read, save, initial, first } = await payAccess();
+  const raise = { ...salary, amountCents: 170000 };
+  const march = terms("2027-03-01");
+  const rows = [
+    { ...first, pay: salary },
+    { ...march, pay: raise },
+  ];
+  expect((await save(0, { ...initial, terms: rows })).status).toBe(200);
+  const [stored] = (await limited.read()).contracts;
+  const replaced = [
+    stored!.terms[0],
+    terms("2027-02-01"),
+    { ...march, minutesPerWeek: 900 },
+    terms("2027-04-01", { minutesPerWeek: 900 }),
+  ];
+  expect((await save(1, { ...stored, terms: replaced })).status).toBe(200);
+  expect(await read()).toMatchObject({
+    contracts: [
+      {
+        terms: [
+          { startsOn: "2026-01-01", pay: salary },
+          { startsOn: "2027-02-01", pay: salary },
+          { startsOn: "2027-03-01", minutesPerWeek: 900, pay: raise },
+          { startsOn: "2027-04-01", pay: raise },
+        ],
+      },
+    ],
+  });
+});
+
 it.each([150000, 170000])(
   "removes planned terms without pay access only if pay is unchanged (%i)",
   async (amountCents) => {
@@ -842,6 +873,26 @@ it("does not lose pay when a future contract is sent back as new without pay acc
     params: { startsOn: first.startsOn },
   });
   expect(await read()).toMatchObject({ revision: 1, contracts: [{ terms: [{ pay: salary }] }] });
+});
+
+it.each([
+  ["one new contract", [contract("2027-02-01")]],
+  [
+    "two new contracts sent latest first",
+    [contract("2027-04-01"), contract("2027-02-01", "2027-03-31")],
+  ],
+])("names the first day whose pay would change: %s", async (_, drafts) => {
+  const { limited, save } = await payAccess();
+  const rows = [
+    { ...terms("2027-01-01"), pay: salary },
+    { ...terms("2027-03-01"), pay: { ...salary, amountCents: 170000 } },
+  ];
+  expect((await save(0, { ...contract("2027-01-01"), terms: rows })).status).toBe(200);
+  expect(await limited.refused(1, drafts)).toEqual({
+    status: 409,
+    code: "contract.pay_change",
+    params: { startsOn: "2027-02-01" },
+  });
 });
 
 it.each(["end", "start", "cancel", "replace terms"])(
