@@ -252,6 +252,11 @@ for (const outcome of [...OUTCOMES, "half"] as const)
       expect(box.venue.db.all(sql`select id from bill_reopenings`)).toHaveLength(1);
       const sources = await on(box).correctionsOf(billId);
       expect(sources.map(({ source }) => source)).toEqual(["business_day_close"]);
+      const { app, cookie } = box.venue;
+      const url = `/api/transactions/${sources[0]!.id}/receipt`;
+      const receipt = (await send(app, cookie, "GET", url)).json;
+      expect(receipt).toMatchObject({ billId });
+      expect(receipt).not.toHaveProperty("closedByBox");
       await paidAndFiled(box, billId, due);
     },
   );
