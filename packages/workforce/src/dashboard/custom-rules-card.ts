@@ -1,5 +1,6 @@
-import { isExpired, type LimitValues } from "../person-limits.js";
-import { compareLimits } from "./limit-text.js";
+import { checkedLimit, limitFields, type LimitFields, type LimitDraft } from "./limit-fields.js";
+import { LIMIT_KINDS, type LimitKind, isExpired, type LimitValues } from "../person-limits.js";
+import { limitKindText, limitSentence, limitWhenText, compareLimits } from "./limit-text.js";
 import { html, nothing } from "lit";
 import { type FormFeedback, type LeaveReason, settingsRows, submitOnEnter } from "@waitron/ui";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -11,7 +12,7 @@ import { contractText } from "./i18n/strings/contract-window.js";
 import { hoursText } from "../hours-ui/strings.js";
 
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
-import { formatDayLength } from "@waitron/shared";
+import { formatDayLength, formatTimeRange } from "@waitron/shared";
 import type { RuleDifferences } from "../work-rules.js";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
@@ -41,6 +42,14 @@ export function visibleLimits<T extends LimitValues>(limits: readonly T[], today
   return limits.filter((limit) => !isExpired(limit, today)).sort(compareLimits);
 }
 
+function limitDetails(limit: LimitValues) {
+  const text = limitWhenText(limit);
+  if (!limit.startsAt || !limit.endsAt) return text;
+  const time = formatTimeRange(limit.startsAt, limit.endsAt);
+  const [before, after] = text.split(time);
+  return html`${before}<span>${time}</span>${after}`;
+}
+
 export function customRules(values: RuleDifferences) {
   return keys
     .filter((key) => values[key] !== undefined)
@@ -61,7 +70,9 @@ export function editedRules(
 }
 
 export interface RuleEdit {
-  key: Key;
+  key: Key | LimitKind;
+  limit?: LimitFields;
+  addLimit?: (value: LimitValues) => void;
   draft: RuleDraft;
   profile: string;
   figures: RuleFigures;
@@ -75,12 +86,33 @@ export function customRulesCard(
   values: RuleDifferences,
   change: (rules: RuleDifferences) => Promise<boolean>,
   add: (edit: RuleEdit) => void,
+  personal?: {
+    limits: LimitDraft[];
+    today: string;
+    change: (limits: LimitDraft[]) => Promise<boolean>;
+  },
 ) {
-  const rows = customRules(values);
-  const choices = keys.filter((key) => values[key] === undefined);
-  const start = (key: Key) =>
+  const limits = personal ? visibleLimits(personal.limits, personal.today) : [];
+  const rows = profile ? customRules(values) : [];
+  const choices = profile ? keys.filter((key) => values[key] === undefined) : [];
+  const start = () =>
     add({
-      key,
+      key: personal ? "cannot" : choices[0]!,
+      ...(personal
+        ? {
+            limit: {
+              kind: "cannot" as const,
+              weekdays: [],
+              allDay: true,
+              startsAt: null,
+              endsAt: null,
+              fromDate: null,
+              untilDate: null,
+            },
+            addLimit: (value: LimitValues) =>
+              void personal.change([...personal.limits, { ...value, id: null }]),
+          }
+        : {}),
       profile,
       figures,
       choices,
@@ -91,8 +123,27 @@ export function customRulesCard(
     ><div class="fields">
       <h3 class="rule-heading">${page("custom")}</h3>
       ${
-        rows.length
+        limits.length || rows.length
           ? html`<div>
+              ${limits.map(
+                (limit) =>
+                  html`<div class="difference">
+                    <div>
+                      <strong>${limitKindText(limit.kind)}</strong
+                      ><small>${limitDetails(limit)}</small>
+                    </div>
+                    <wt-button
+                      variant="secondary"
+                      aria-label=${page("remove") + ": " + limitSentence([limit]).replace(/\.$/, "")}
+                      @click=${async (event: Event) => {
+                        const card = (event.currentTarget as HTMLElement).closest("wt-card")!;
+                        await personal!.change(personal!.limits.filter((item) => item !== limit));
+                        card.querySelector<HTMLElement>("[data-add-rule]")?.focus();
+                      }}
+                      >${page("remove")}</wt-button
+                    >
+                  </div>`,
+              )}
               ${rows.map(
                 ({ key, text }) =>
                   html`<div class="difference">
@@ -118,7 +169,7 @@ export function customRulesCard(
             </div>`
           : page("noRules")
       }
-      ${choices.length ? html`<div class="add-rule"><wt-button variant="secondary" data-add-rule @click=${() => start(choices[0]!)}>${page("add")}</wt-button></div>` : nothing}
+      ${personal || choices.length ? html`<div class="add-rule"><wt-button variant="secondary" data-add-rule @click=${start}>${page("add")}</wt-button></div>` : nothing}
     </div></wt-card
   >`;
 }
@@ -135,10 +186,13 @@ export function ruleWindow(
     e.stopPropagation();
     update();
   };
-  const value = ruleFigures(draft)?.[key];
+  const profileKey = key in labels ? (key as Key) : undefined;
+  const limit = !profileKey && state.limit ? checkedLimit(state.limit) : undefined;
+  const value = profileKey ? ruleFigures(draft)?.[profileKey] : limit?.value;
   const finish = (event: Event) => {
     if (value !== undefined) {
-      state.done({ [key]: value });
+      if (limit?.value) state.addLimit!(limit.value);
+      else state.done({ [key]: value });
       update();
     } else {
       feedback.press();
@@ -161,14 +215,28 @@ export function ruleWindow(
         search="auto"
         label=${page("rule")}
         .value=${key}
-        .options=${choices.map((value) => ({ value, label: t(labels[value]) }))}
-        @wt-change=${(event: CustomEvent<{ value: Key }>) => {
+        .options=${[...(state.limit ? LIMIT_KINDS.map((value) => ({ value, label: limitKindText(value) })) : []), ...choices.map((value) => ({ value, label: t(labels[value]) }))]}
+        @wt-change=${(event: CustomEvent<{ value: Key | LimitKind }>) => {
           event.stopPropagation();
-          update({ ...state, key: event.detail.value, draft: ruleDraft(figures, figures) });
+          const key = event.detail.value;
+          update({
+            ...state,
+            key,
+            ...(state.limit && !(key in labels)
+              ? { limit: { ...state.limit, kind: key as LimitKind } }
+              : {}),
+            draft: ruleDraft(figures, figures),
+          });
         }}
       ></wt-combobox>
-      ${key === "split" ? splitFields(draft, edit, feedback) : hourRule(key, draft, edit, feedback, NOT_SWITCHABLE.includes(key) ? undefined : page("check"), page(key === "minRestMinutes" ? "minimum" : "maximum"))}
-      ${settingsRows([{ label: profile, value: figure(key, figures), dataTest: "profile" }])}
+      ${
+        profileKey
+          ? html`${profileKey === "split" ? splitFields(draft, edit, feedback) : hourRule(profileKey, draft, edit, feedback, NOT_SWITCHABLE.includes(profileKey) ? undefined : page("check"), page(key === "minRestMinutes" ? "minimum" : "maximum"))}
+            ${settingsRows([{ label: profile, value: figure(profileKey, figures), dataTest: "profile" }])}`
+          : limitFields(state.limit!, feedback.attempted ? limit!.errors : {}, (limit) =>
+              update({ ...state, limit }),
+            )
+      }
     </div>
     <wt-form-actions slot="footer"
       ><wt-button

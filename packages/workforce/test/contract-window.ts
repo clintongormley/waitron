@@ -1,3 +1,4 @@
+import type { PersonLimit } from "../src/person-limits.js";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import "../src/dashboard/contract-window.js";
 import { expect, onTestFinished, vi } from "vitest";
@@ -31,6 +32,7 @@ export async function show(
   contracts: ContractDraft[] = [original],
   theme: "light" | "dark" = "light",
   wrapper?: HTMLElement,
+  limits: PersonLimit[] = [],
 ) {
   const locale = currentLocale();
   onTestFinished(() => {
@@ -46,6 +48,7 @@ export async function show(
     person: { personId: "ana", name: "Ana" },
     revision: 1,
     contracts,
+    limits,
     profiles: ["Floor", "Kitchen"].map((name, i) => ({
       id: name.toLowerCase(),
       name,

@@ -28,7 +28,14 @@ function mount(address = "/contracts") {
           profiles: [],
         });
       case "/management-api/contracts/ana":
-        return Response.json({ today, person, revision: 1, contracts: [], profiles: [] });
+        return Response.json({
+          today,
+          person,
+          revision: 1,
+          limits: [],
+          contracts: [],
+          profiles: [],
+        });
       case "/management-api/rule-profiles":
         return Response.json({
           today,
