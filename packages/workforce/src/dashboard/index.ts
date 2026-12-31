@@ -44,6 +44,7 @@ export const WORKFORCE_DASHBOARD: DashboardContribution & DashboardFurtherScreen
     group: "team",
     order: 30,
     requiresPermission: "workforce.correct",
+    readPermission: "schedule.manage",
   },
   create(ctx) {
     const screen = createRef<
@@ -53,9 +54,10 @@ export const WORKFORCE_DASHBOARD: DashboardContribution & DashboardFurtherScreen
     >();
     return {
       navigationScopes: (destination) => screen.value?.navigationScopes(destination),
-      render: () =>
+      render: (readOnly = false) =>
         html`<dashboard-attendance-corrections-screen
           ${ref(screen)}
+          .totalsOnly=${readOnly}
           .request=${ctx.request}
           .liveData=${ctx.liveData}
         ></dashboard-attendance-corrections-screen>`,

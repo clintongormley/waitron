@@ -17,6 +17,14 @@ export const attendanceCorrectionsStyles = css`
     gap: var(--wt-space-4);
     grid-template-columns: minmax(0, 1fr);
   }
+  .screen[data-totals] {
+    max-inline-size: none;
+  }
+  .hours-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--wt-space-4);
+  }
   .screen[inert] {
     visibility: hidden;
   }

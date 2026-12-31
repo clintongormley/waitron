@@ -252,3 +252,33 @@ it("opens the matching person after a name search and hides withheld tips", asyn
     .toContain("136 h 20 min worked, 16 h on the rota");
   expect(root.querySelector("tbody")!.textContent).not.toContain("€0.00");
 });
+
+it("passes the selected person, month and opener to the person window without filtering Days", async ({
+  onTestFinished,
+}) => {
+  const { createRequest } = await import("@waitron/dashboard-kit");
+  await import("./attendance-corrections-screen.js");
+  const prior = location.href;
+  history.replaceState(null, "", "/hours/tab/totals/month/2026-12");
+  const screen = document.createElement("dashboard-attendance-corrections-screen");
+  onTestFinished(() => {
+    screen.remove();
+    history.replaceState(null, "", prior);
+  });
+  screen.request = createRequest({
+    fetchImpl: async () => Response.json({ today: "2026-12-20", people: [person] }),
+  });
+  const opened: unknown[] = [];
+  screen.addEventListener("hours-open-totals", (event) =>
+    opened.push((event as CustomEvent).detail),
+  );
+  document.body.append(screen);
+  const row = () =>
+    screen.shadowRoot
+      ?.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector<HTMLElement>(".row-activate");
+  await expect.poll(row).toBeTruthy();
+  row()!.click();
+  expect(opened).toEqual([{ personId: "p", month: "2026-12", opener: expect.any(HTMLElement) }]);
+  expect(location.pathname).toBe("/hours/tab/totals/month/2026-12");
+});

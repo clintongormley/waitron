@@ -26,6 +26,7 @@ export const basqueHours = {
   "hours.pending_holiday": "Oporrak onartzeko zain",
   "hours.go_to_approvals": "Joan Onarpenak orrira",
   "hours.tab": "Orduak",
+  "hours.days_tab": "Egunak",
   "hours.totals": "Guztizkoak",
   "hours.search_names": "Bilatu izenak",
   "hours.empty_totals": "Ez dago ordurik edo kontraturik hilabete honetan.",

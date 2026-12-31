@@ -145,6 +145,7 @@ async function mount(
         if (lookupFailure) throw new Error("lookup offline");
         return Response.json(await (options.heldLookups ?? data.lookups));
       }
+      if (path.includes("/totals?")) return Response.json({ today: "2026-10-16", people: [] });
       if (path.includes("/hours?")) {
         const period = { start: "2026-10-01", end: "2026-11-01" };
         return Response.json({
@@ -1041,4 +1042,52 @@ it("Try again reads a lookups read that failed after the page loaded", async () 
   m.allowReads();
   await click(m.root, "[data-read-error] [data-first-read-retry]");
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
+});
+
+it("opens only Totals for a rota manager even at a Days address", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours/month/2026-12");
+  const reads: string[] = [];
+  const request = createRequest({
+    fetchImpl: async (path) => {
+      reads.push(path);
+      if (!path.includes("/totals?")) return new Response("", { status: 403 });
+      return Response.json({ today: "2026-12-30", people: [] });
+    },
+  });
+  const { el } = await mountWidget<Screen & { totalsOnly: boolean }>(
+    "dashboard-attendance-corrections-screen",
+    { request, totalsOnly: true },
+  );
+  await expect.poll(() => reads).toEqual(["/management-api/attendance/totals?month=2026-12"]);
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
+  expect(root.querySelector("wt-tabs, [data-export], workforce-hours-view")).toBeNull();
+});
+
+it("takes the month from Days to Totals and back after stepping", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours");
+  const { root, reads } = await mount();
+  const tab = (name: string) =>
+    Array.from(
+      root
+        .querySelector("wt-tabs")
+        ?.shadowRoot?.querySelectorAll<HTMLButtonElement>("[role=tab]") ?? [],
+    ).find((button) => button.textContent.includes(name));
+  expect(tab("Totals")).toBeTruthy();
+  tab("Totals")!.click();
+  await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
+  expect(location.pathname).toBe("/hours/tab/totals/month/2026-10");
+  expect(root.querySelector("[data-export], workforce-hours-view")).toBeNull();
+  root.querySelector<HTMLElement>("[data-step=previous]")!.click();
+  await expect
+    .poll(() => reads.some((read) => read.path.endsWith("/totals?month=2026-09")))
+    .toBe(true);
+  tab("Days")!.click();
+  await expect.poll(() => root.querySelector("workforce-hours-view")).toBeTruthy();
+  expect(location.pathname).toBe("/hours/month/2026-09");
+  expect(reads.some((read) => read.path.includes("date=2026-09-01"))).toBe(true);
 });

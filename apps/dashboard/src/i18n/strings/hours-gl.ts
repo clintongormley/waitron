@@ -27,6 +27,7 @@ export const galicianHours = {
   "hours.pending_holiday": "Vacacións pendentes de aprobación",
   "hours.go_to_approvals": "Ir a Aprobacións",
   "hours.tab": "Horas",
+  "hours.days_tab": "Días",
   "hours.totals": "Totais",
   "hours.search_names": "Buscar nomes",
   "hours.empty_totals": "Non hai horas nin contratos este mes.",

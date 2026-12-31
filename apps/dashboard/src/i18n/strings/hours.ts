@@ -26,6 +26,7 @@ export const catalanHours = {
   "hours.pending_holiday": "Vacances pendents d’aprovació",
   "hours.go_to_approvals": "Ves a Aprovacions",
   "hours.tab": "Hores",
+  "hours.days_tab": "Dies",
   "hours.totals": "Totals",
   "hours.search_names": "Cerca noms",
   "hours.empty_totals": "No hi ha hores ni contractes aquest mes.",
