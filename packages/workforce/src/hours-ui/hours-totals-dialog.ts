@@ -19,7 +19,7 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-sum-lines.js";
 import type { SumLine } from "@waitron/ui/src/components/wt-sum-lines.js";
-import { holidayDaysText, hoursText } from "./strings.js";
+import { bookingDates, holidayDaysText, hoursText } from "./strings.js";
 
 export const totalsStyles = css`
   wt-modal[data-person-totals] {
@@ -94,12 +94,6 @@ function unknownDays(h: RunHolidays, countFrom: string, locale: string) {
 
 function correctionDetail(row: NonNullable<Run["corrections"]>[number]) {
   return [row.reason, row.by].filter(Boolean).join(" · ");
-}
-
-export function bookingDates(from: string, through: string, locale: string) {
-  return formatDateRange(from, through, locale)
-    .replace("– ", "–\u00a0")
-    .replace(/–(?=\d)/, "–\u2060");
 }
 
 export function holidayPreview(

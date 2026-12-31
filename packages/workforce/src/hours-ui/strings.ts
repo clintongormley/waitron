@@ -2,6 +2,7 @@ import type { HoursDifference } from "../hours-differences.js";
 import {
   catalanPrefix,
   skippedTimeText,
+  formatDateRange,
   formatDayLength,
   staffCatalogueText,
 } from "@waitron/shared";
@@ -1856,6 +1857,12 @@ const attendanceStatuses = {
 
 export function attendanceStatusKey(status: CorrectionItem["status"]) {
   return attendanceStatuses[status];
+}
+
+export function bookingDates(from: string, through: string, locale: string) {
+  return formatDateRange(from, through, locale)
+    .replace("– ", "–\u00a0")
+    .replace(/–(?=\d)/, "–\u2060");
 }
 
 export function hoursText(

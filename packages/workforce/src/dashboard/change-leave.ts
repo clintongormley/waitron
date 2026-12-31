@@ -10,8 +10,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import { css, html, LitElement } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
 import { contractsText } from "./i18n/strings/contracts.js";
-import { hoursText } from "../hours-ui/strings.js";
-import { bookingDates, holidayPreview } from "../hours-ui/hours-totals-dialog.js";
+import { bookingDates, hoursText } from "../hours-ui/strings.js";
+import { holidayPreview } from "../hours-ui/hours-totals-dialog.js";
 
 type Dates = { startsOn: string; endsOn: string };
 type Preview = Parameters<typeof holidayPreview>[0];

@@ -320,6 +320,7 @@ describe("till-schedule-screen", () => {
     expect(text("a1")).toContain("1 – 8 Aug 2027");
     expect(text("a1")).toContain("Before the change: 1 – 10 Aug 2027");
     expect(text("a2")).toContain("Cancelled");
+    expect(el.shadowRoot!.querySelector("[data-absence=a2]")!.textContent).not.toContain("– ");
     expect(text("a2")).not.toContain("Before the change");
   });
 
@@ -363,7 +364,7 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
     expect(root(el).textContent).toContain(t("schedule.kind.holiday"));
     expect(root(el).querySelector('[data-absence="a1"]')?.textContent).toContain(
-      "28\u00a0Dec\u00a02026\u00a0– 3\u00a0Jan\u00a02027",
+      "28\u00a0Dec\u00a02026\u00a0–\u00a03\u00a0Jan\u00a02027",
     );
     expect(root(el).querySelector('[data-absence="a1"] .meta')?.textContent).toBe("Requested");
   });

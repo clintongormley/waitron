@@ -176,7 +176,7 @@ describe("my-schedule-screen", () => {
     expect(text).toContain("Vacaciones"); // absence kind, es
     expect(text).toContain("Solicitada"); // absence status, es
     expect(el.shadowRoot!.querySelector("[data-test=absence-a1]")?.textContent).toContain(
-      "1–3\u00a0jun\u00a02026",
+      "1–\u20603\u00a0jun\u00a02026",
     );
   });
 
@@ -221,6 +221,7 @@ describe("my-schedule-screen", () => {
     expect(text("a1")).toContain("1 – 8 Aug 2027");
     expect(text("a1")).toContain("Before the change: 1 – 10 Aug 2027");
     expect(text("a2")).toContain("Cancelled");
+    expect(el.shadowRoot!.querySelector("[data-test=absence-a2]")!.textContent).not.toContain("– ");
     expect(text("a2")).not.toContain("Before the change");
   });
 

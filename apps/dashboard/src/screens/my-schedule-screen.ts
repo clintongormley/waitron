@@ -1,10 +1,10 @@
-import { hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { bookingDates, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { formatDateRange, keepTimesTogether } from "@waitron/shared";
+import { keepTimesTogether } from "@waitron/shared";
 import {
   formatScheduledShift,
   shiftWorkLines,
@@ -701,7 +701,7 @@ export class MyScheduleScreen extends LitElement {
                     html`<li data-test=${`absence-${absence.id}`}>
                       <span
                         >${absenceKindName(absence.kind)} ·
-                        ${formatDateRange(absence.startsOn, absence.endsOn, currentLocale())}</span
+                        ${bookingDates(absence.startsOn, absence.endsOn, currentLocale())}</span
                       >
                       <span class="meta"
                         >${absence.status === "cancelled" ? hoursText(currentLocale(), "hours.cancelled_leave") : absenceStatusName(absence.status)}</span
@@ -710,7 +710,7 @@ export class MyScheduleScreen extends LitElement {
                         absence.previousEndsOn
                           ? html`<span class="reason meta"
                               >${hoursText(currentLocale(), "hours.leave_before", {
-                                dates: formatDateRange(
+                                dates: bookingDates(
                                   absence.startsOn,
                                   absence.previousEndsOn,
                                   currentLocale(),
