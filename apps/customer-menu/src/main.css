@@ -343,12 +343,9 @@ body {
 .booking .paused-call {
   margin-top: var(--wt-space-3);
 }
-.booking .party-limit,
 .booking .book-loading {
   display: block;
   margin-top: var(--wt-space-6);
-}
-.booking .book-loading {
   position: relative;
 }
 .booking .book-loading .book-times {
@@ -413,6 +410,9 @@ body {
 .booking .sitting {
   grid-column: 1/-1;
 }
+.booking .sitting::part(label) {
+  white-space: nowrap;
+}
 .booking small {
   text-align: center;
   color: var(--wt-color-text-muted);
@@ -428,6 +428,10 @@ body {
   text-align: center;
 }
 @media (min-width: 840px) {
+  .booking .party-limit {
+    display: block;
+    margin-top: var(--wt-space-6);
+  }
   .booking wt-foot-button-bar::part(footer) {
     display: flex;
     align-items: center;
@@ -456,6 +460,7 @@ body {
     flex-direction: column;
     flex: 1;
   }
+  .booking .paused-call,
   .booking .booking-days {
     margin-bottom: var(--wt-space-3);
   }

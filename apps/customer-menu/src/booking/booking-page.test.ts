@@ -420,7 +420,10 @@ it("opens the month beside times on a wide screen and keeps it after a choice", 
   expect(root.querySelectorAll('[role="group"][aria-labelledby]')).toHaveLength(4);
 });
 
-it("keeps the day, area and time inside each tile at double text size", async () => {
+it.each([
+  [320, "100%"],
+  [390, "200%"],
+] as const)("fits choices and keeps times whole at %i px, %s", async (width, font) => {
   const original = [innerWidth, innerHeight] as const;
   const style = document.documentElement.style;
   const size = style.fontSize;
@@ -428,16 +431,20 @@ it("keeps the day, area and time inside each tile at double text size", async ()
     style.fontSize = size;
     return page.viewport(...original);
   });
-  await page.viewport(390, 844);
-  style.fontSize = "200%";
+  await page.viewport(width, 844);
+  style.fontSize = font;
   const root = open({ front }, (url) =>
     url.pathname.includes("/place/")
       ? place
       : url.pathname.includes("/days/")
         ? { "2027-01-09": "open" }
-        : [time],
+        : [time, { ...time, sitting: true, time: "15:30", until: null, part: "afternoon" }],
   );
   await expect.poll(() => root.textContent).toContain("Dinner");
+  const label = root.querySelector(".sitting")!.shadowRoot!.querySelector("[part=label]")!;
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  expect(range.getClientRects()).toHaveLength(1);
   for (const tile of root.querySelectorAll(
     ".book-times wt-choice-tile,.booking-days wt-choice-tile,.book-areas wt-choice-tile",
   )) {
