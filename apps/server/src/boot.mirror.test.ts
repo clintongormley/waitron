@@ -25,6 +25,9 @@ import {
 import { MDNS_TTL_SECONDS, type MdnsQuerySocket } from "./box-lookup.js";
 import * as deployment from "./deployment-holders.js";
 import * as handover from "./handover-gate.js";
+import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
+import { noBoxHostPath } from "./testing/fake-box-host.js";
+import { TESTED_SYSTEM_DATE } from "../../../scripts/box/system/tested-date.mjs";
 import type { MainAskResult } from "./main-silence-watch.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
 import type { createMainBoxAsk } from "./start-peer-check.js";
@@ -1073,6 +1076,77 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
       );
     } finally {
       await server.close();
+    }
+  }, 60_000);
+
+  it("a started spare restarts into its own update only after its main box answered and only while it is the spare, and a silent host does not hold up the next question", async () => {
+    const roles = vi.spyOn(deployment, "createDeploymentHolders");
+    onTestFinished(() => roles.mockRestore());
+    const { main, seam } = scriptedMainBox();
+    main.result = "unreachable";
+    const systemRead = vi.fn<NonNullable<BoxHostRequests["systemRead"]>>(async () => ({
+      available: true,
+      date: "2026-01-31",
+      state: "ready",
+      step: null,
+      target: TESTED_SYSTEM_DATE,
+      reason: null,
+      wentBack: false,
+      at: "2027-01-15T01:50:00.000Z",
+    }));
+    const systemRestart = vi.fn(async () => ({ available: true }) as const);
+    vi.useFakeTimers({ toFake: ["Date", "performance"], now: Date.parse("2027-01-15T02:00:00Z") });
+    onTestFinished(() => void vi.useRealTimers());
+    const removeChart = await holdMainBoxChart("mirror");
+    const server = await startServer(
+      {
+        ...KEY_ENV,
+        WAITRON_VENUE_DIR: venueDir.mirror,
+        WAITRON_HTTP_PORT: String(await freePort()),
+        WAITRON_MIGRATIONS_DIR: migrationsRoot,
+      },
+      {},
+      {
+        boxHost: {
+          ...synchronisedBoxHost(),
+          upgradeStatus: async () => ({ result: null, waiting: null }),
+        },
+        boxHostRequests: {
+          ...boxHostRequests({ socketPath: noBoxHostPath() }),
+          systemRead,
+          systemRestart,
+        },
+        builtRelease: { bundled: true, version: "1.2.3" },
+        ...seam,
+      },
+    );
+    const threeMoreAsks = async () => {
+      const { asks } = main;
+      await vi.waitFor(() => expect(main.asks).toBeGreaterThan(asks + 2));
+    };
+    const finished = () => joinWiring.readUpgrade!().finished;
+    try {
+      vi.advanceTimersByTime(10 * 60_000);
+      await threeMoreAsks();
+      expect(systemRead).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(finished()).toBe(true));
+      main.result = "answered";
+      await vi.waitFor(() => expect(systemRestart).toHaveBeenCalledTimes(1));
+      expect(finished()).toBe(false);
+      const { mode } = roles.mock.results.at(-1)!.value;
+      mode.current = "primary";
+      vi.advanceTimersByTime(10 * 60_000);
+      await threeMoreAsks();
+      expect(systemRead).toHaveBeenCalledTimes(1);
+      mode.current = "mirror";
+      systemRead.mockReturnValue(new Promise(() => {}));
+      vi.advanceTimersByTime(10 * 60_000);
+      await vi.waitFor(() => expect(systemRead).toHaveBeenCalledTimes(2));
+      await threeMoreAsks();
+      expect(systemRestart).toHaveBeenCalledTimes(1);
+    } finally {
+      await server.close();
+      await removeChart();
     }
   }, 60_000);
 

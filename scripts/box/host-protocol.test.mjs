@@ -267,11 +267,9 @@ const ACCEPTED_WITH_FIELDS = [
     server,
   ],
   ["tag.write", `{"tag":null,"actor":${SERVER}}`, { tag: null }, server],
-  ...["system.prepare", "system.restart"].map((verb) => [
-    verb,
-    `{"date":"2026-12-25","actor":${PERSON}}`,
-    { date: "2026-12-25" },
-    person,
+  ...["system.prepare", "system.restart"].flatMap((verb) => [
+    [verb, `{"date":"2026-12-25","actor":${PERSON}}`, { date: "2026-12-25" }, person],
+    [verb, `{"date":"2026-12-25","actor":${SERVER}}`, { date: "2026-12-25" }, server],
   ]),
 ];
 
@@ -2259,11 +2257,10 @@ describe("storage requests", () => {
 describe("system requests", () => {
   const recorded = { target: "2026-12-25", at: "2026-12-26T21:00:00.000Z" };
 
-  it("only a person may prepare or restart, and only to a real day", () => {
+  it("prepares or restarts only to a real day", () => {
     for (const verb of ["system.prepare", "system.restart"]) {
       const asked = (date, actor) =>
         parseHostRequest(line(verb, `{"date":${JSON.stringify(date)},"actor":${actor}}`));
-      expect(asked("2026-12-25", SERVER)).toEqual({ ok: false, reason: "actor_invalid" });
       for (const date of ["2026-02-30", "2026-12-25T00", "+002026-12-25", "", null, 20261225])
         expect(asked(date, PERSON), String(date)).toEqual({ ok: false, reason: "fields_invalid" });
     }

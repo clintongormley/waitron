@@ -14,8 +14,8 @@ export interface PeerUpgrade {
   /** The release the spare runs, or `null` for a build that is not one. */
   version: string | null;
   /**
-   * Its host was read lately and has no attempt open, whatever version it runs; `false` also when
-   * that is not known or `version` is `null`.
+   * Its host was read lately and has no attempt open, whatever version it runs, and it is not
+   * about to restart; `false` also when that is not known or `version` is `null`.
    */
   finished: boolean;
   /** The last upgrade its host reports; `null` also when that is not known. */
@@ -29,6 +29,7 @@ export interface PeerUpgrade {
 export function createUpgradeAnswer(
   host: Pick<BoxHostClient, "upgradeStatus">,
   version: string | null,
+  restarting: () => boolean = () => false,
 ): () => PeerUpgrade {
   let last: { at: number; status: UpgradeStatus } | null = null;
   let startedAt = -Infinity;
@@ -46,7 +47,7 @@ export function createUpgradeAnswer(
     const status = last !== null && now - last.at <= HOST_STALE_MS ? last.status : null;
     return {
       version,
-      finished: version !== null && status !== null && status.installing !== true,
+      finished: version !== null && status !== null && status.installing !== true && !restarting(),
       result: status?.result ?? null,
     };
   };

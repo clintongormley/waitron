@@ -53,6 +53,17 @@ describe("what a spare says of its own upgrade", () => {
     expect(await after(Promise.reject(new Error("no socket")))).toEqual(unread);
   });
 
+  it("is not finished while it restarts into its own system", async () => {
+    let restarting = false;
+    const host = { upgradeStatus: async () => nothing };
+    const read = createUpgradeAnswer(host, "1.2.3", () => restarting);
+    read();
+    await settled();
+    expect(read().finished).toBe(true);
+    restarting = true;
+    expect(read().finished).toBe(false);
+  });
+
   it("is not finished on a build that is no release", async () => {
     const read = createUpgradeAnswer({ upgradeStatus: async () => nothing }, null);
     read();

@@ -483,6 +483,7 @@ import {
   type MainSilenceWatch,
 } from "./main-silence-watch.js";
 import { readSelectedCopy, readStagedCopy } from "./handover-copy-selection.js";
+import { createSpareSystem } from "./spare-system.js";
 import { servingPrimaryNodeId, standingOf } from "@waitron/membership";
 import { readFilingModule } from "./node-config.js";
 import { offeredOperationDescriptionDefault } from "./operation-description-default.js";
@@ -1461,11 +1462,22 @@ async function bootServer(
   }
   await endMirrorViewer(db);
   const release = seams.builtRelease ?? builtRelease();
+  const ownVersion = release.bundled ? release.version : null;
   // Named at night: a spare that is plugged in later must not close for it in the middle of a day.
   const ownTurn = createTurnMemory(3 * 3_600_000);
   const mainTurn = createTurnMemory(2 * MAIN_ASK_INTERVAL_MS);
   const turnBeforeSilence = createTurnMemory(3_600_000);
   const askMainBox = createMainBoxAsk(peerDeps, config, seams.boxLookup, mainTurn.set);
+  const spareSystem = createSpareSystem({
+    ...peerDeps,
+    stateDir: config.stateDir,
+    host: localHost.requests,
+    isMirror: () => holders.mode.current === "mirror" && !fenced,
+    turn: mainTurn.current,
+    synchronised: timeServiceSynchronised,
+    now,
+    log,
+  });
   const mainNodeId =
     isMirror && heldMembership !== null ? servingPrimaryNodeId(heldMembership) : undefined;
   // Set once the trading responder starts, which announces a silence found before then.
@@ -1476,7 +1488,10 @@ async function bootServer(
       : startMainSilenceWatch({
           ask: async () => {
             const result = await (seams.mainSilence?.ask ?? askMainBox)(mainNodeId);
-            if (result === "answered") turnBeforeSilence.set(mainTurn.current());
+            if (result === "answered") {
+              turnBeforeSilence.set(mainTurn.current());
+              void spareSystem.answered();
+            }
             return result;
           },
           now: Date.now,
@@ -2112,7 +2127,7 @@ async function bootServer(
       readFollow: () => spareFollow?.progress() ?? null,
       readTurn: ownTurn.current,
       ...(isMirror
-        ? { readUpgrade: createUpgradeAnswer(hostClient, release.bundled ? release.version : null) }
+        ? { readUpgrade: createUpgradeAnswer(hostClient, ownVersion, spareSystem.restarting) }
         : {}),
       readEmergencySpare: emergencySpareReader(
         peerDeps,

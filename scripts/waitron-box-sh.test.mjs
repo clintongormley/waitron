@@ -286,6 +286,15 @@ it("uses the configured retained driver and takes a separate lock only for saves
   writeFileSync(join(attempt, "attempt.json"), "{}");
   expect(answer(sb, "upgrade.status")).toMatchObject({ installing: true });
   renameSync(attempt, sb.env.WAITRON_DIR + ".finished-night");
+  const system = sb.env.WAITRON_DIR + ".system-update.json";
+  for (const [state, open] of [
+    ["ready", undefined],
+    ["trial", true],
+    ["updated", undefined],
+  ]) {
+    writeFileSync(system, JSON.stringify({ state }));
+    expect(answer(sb, "upgrade.status").installing, state).toBe(open);
+  }
   const file = sb.env.WAITRON_DIR + ".upgrade-permission.json";
   writeFileSync(file, readFileSync(file, "utf8") + " ".repeat(600));
   expect(answer(sb, "upgrade.status")).toEqual({ ok: true, waiting, result: null });

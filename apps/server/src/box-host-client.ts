@@ -571,11 +571,11 @@ export interface BoxHostRequests {
   /** Answers once the step has started, not when it has finished; so does `systemRestart`. */
   systemPrepare?(
     day: { date: string },
-    actor: PersonActor,
+    actor: HostActor,
   ): Promise<HostAnswer<Record<never, never>, SystemPrepareRefusal>>;
   systemRestart?(
     day: { date: string },
-    actor: PersonActor,
+    actor: HostActor,
   ): Promise<HostAnswer<Record<never, never>, SystemRestartRefusal>>;
 }
 

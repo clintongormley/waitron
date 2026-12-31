@@ -190,6 +190,8 @@ Si la fila indica que el disco se abrió con la clave maestra, apaga el servidor
 
 Los encargados y administradores pueden preparar e instalar la actualización, y la campana les avisa cuando hay una.
 
+Si hay un servidor de reserva, este actualiza su propio sistema por sí solo entre las 03:00 y las 05:00, hora local, aunque las actualizaciones automáticas estén desactivadas. Solo lo hace mientras los dos servidores están encendidos. El de reserva se reinicia mientras el principal sigue vendiendo. Las impresoras conectadas al de reserva esperan hasta que vuelve a arrancar. Si la actualización no funciona, el de reserva vuelve al sistema que tenía antes y solo lo intenta de nuevo cuando se ha instalado en él una versión nueva de Waitron.
+
 ## Consultar la red {#network}
 
 Cuando tu servidor puede informar de su red, **Red** muestra la conexión por cable y su dirección,
