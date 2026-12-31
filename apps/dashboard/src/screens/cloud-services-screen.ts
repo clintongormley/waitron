@@ -1016,8 +1016,10 @@ export class CloudServicesScreen extends LitElement {
   #errorLine(code: string | null | undefined) {
     if (!code) return nothing;
     const permission = this.actionFailure ? refusedPermission(this.actionFailure) : undefined;
+    const params = paramsOf(this.actionFailure);
+    const pending = code === "cloud.binding_conflict" && params?.reason === "transfer_pending";
     return html`<div tabindex="-1" data-test="cloud-error">
-        ${formMessage(code === "cloud.connection_closed" ? t(code) : code === "cloud.tunnel_plan_required" ? planRefusal(this.status?.accountUrl) : permission === "menu.manage" ? t("cloud.menu_permission") : linkedCodeMessage(code, paramsOf(this.actionFailure)))}
+        ${formMessage(code === "cloud.connection_closed" ? t(code) : code === "cloud.tunnel_plan_required" ? planRefusal(this.status?.accountUrl) : permission === "menu.manage" ? t("cloud.menu_permission") : pending ? t("cloud.transfer_pending") : linkedCodeMessage(code, params))}
       </div>
       ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }

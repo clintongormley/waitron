@@ -52,7 +52,7 @@ on the box and completion with a test Cloud service.
 
 With `goLive.automatic` set, the primary asks for signed status before it
 confirms the saved organisation and business. If Cloud already registered the box, the
-job uses that reply. The box accepts a different business only in the completed automatic
+job uses that reply. During Go live, the box accepts a different business only in the completed automatic
 registration. The organisation can change with the business. A browser-approved import has no automatic flag.
 
 On the main box, **Cloud services** shows **Connecting to Waitron Cloud** while
@@ -300,6 +300,12 @@ box drops it with the held administrator details once the venue is saved, or ear
 development Live setup is claimed. A Prepare save connects that account only when the page sends
 `prepareCloudSignIn`. After the restart, `GET /setup-api/cloud/result` tells setup's last page
 whether a Demo or Prepare box connected.
+
+When setup finishes or the box asks again after a lost reply, Cloud can match a Prepare
+venue to an existing business. The box accepts a change of business and organisation
+together. The venue and installation must stay the same. In Demo all four must match.
+If a transfer offer blocks the connection, retrying from **Cloud services** shows the
+reason. The last setup page shows only whether the box connected.
 
 An installed Prepare box with no Cloud connection makes a key when someone chooses **Sign in to
 Waitron Cloud**. If its database already names a Cloud venue but its connection file is gone, it

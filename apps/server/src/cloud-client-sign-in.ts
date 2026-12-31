@@ -504,6 +504,12 @@ export function createCloudClientSignIn({
               }
             }
           } catch (error) {
+            if (
+              error instanceof AppError &&
+              error.code === "cloud.binding_conflict" &&
+              error.reason === "transfer_pending"
+            )
+              throw new AppError(error.code, { reason: error.reason });
             if (!(error instanceof AppError) || error.code !== "cloud.request_unavailable")
               throw error;
           }

@@ -18,6 +18,7 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
   let joinExisting = false;
   let loseComplete = false;
   let refuseComplete = false;
+  let pending = false;
   let loseRedeem = false;
   let expiredRequest: unknown;
   let wrongLogin = false;
@@ -73,6 +74,11 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
         return;
       }
     } else if (action === "complete") {
+      if (pending) {
+        res.writeHead(409);
+        res.end(JSON.stringify({ error: "transfer_pending" }));
+        return;
+      }
       if (refuseComplete) {
         res.writeHead(503);
         res.end("{}");
@@ -152,6 +158,9 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
     },
     loseComplete: () => {
       loseComplete = true;
+    },
+    transferPending: (value: boolean) => {
+      pending = value;
     },
     refuseComplete: () => {
       refuseComplete = true;
@@ -676,6 +685,31 @@ it.each([
     }
   },
 );
+
+it("names a pending offer on Dashboard retry and connects the saved setup after it ends", async () => {
+  const f = await installedSignInFixture(true, true);
+  try {
+    f.joinExistingBusiness();
+    f.transferPending(true);
+    const binding = { ...f.binding, kind: "setup" as const };
+    await signIn(f, f.client(), binding);
+    await f.client().publishSetupSignIn(binding, f.nodeId);
+    const box = f.restartAsPublished("prepare");
+    await expect(box.refresh()).rejects.toMatchObject({ reason: "transfer_pending" });
+    await expect(box.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+      params: { reason: "transfer_pending" },
+    });
+    f.transferPending(false);
+    await expect(box.startSignIn(f.binding, f.authorize)).resolves.toEqual({});
+    expect((await box.status()).registration).toMatchObject({
+      venueId: f.venueId,
+      legalBusinessId: f.legalBusinessId,
+    });
+  } finally {
+    await f.close();
+  }
+});
 
 it.each([false, true])(
   "saves the matching business and group after setup (lost reply: %s)",
@@ -1327,6 +1361,7 @@ it.each([
 ])("uses a fresh dashboard sign-in after setup $failure", async ({ provisional, beforeSave }) => {
   const f = await installedSignInFixture(true, provisional);
   try {
+    if (provisional) f.joinExistingBusiness();
     const setup = f.client();
     const setupBinding = { ...f.binding, kind: "setup" as const };
     const original = new URL((await setup.startSignIn(setupBinding, f.authorize)).authorizationUrl!)
