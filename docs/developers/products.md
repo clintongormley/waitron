@@ -486,7 +486,9 @@ language fields through `GET /management-api/content-translations`. Retained edi
 `GET /management-api/content-translations/cells`. These reads replace the old language-in-the-path
 routes. One `PUT /management-api/content-translations` submits the selected fields together, each
 with its item, language, field and saved baseline. Clearing a saved value sends `text: null`;
-unchanged fields are omitted. This keeps a deliberate Save together across languages.
+the editor omits unchanged fields. The route also accepts a name with its unchanged value and
+a `suggestionId` to dismiss that suggestion alongside other edits. A retry with that ID leaves
+a replacement suggestion in the same language waiting.
 
 The editor mounts at most 50 rows and the visible language window; Jump to language changes that
 window without dropping a personal draft. Show, Kind and search select rows separately from

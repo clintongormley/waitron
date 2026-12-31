@@ -57,8 +57,15 @@ function checkedCells(batch: { edits: TranslationCellEdit[] }): TranslationCellE
   if (Buffer.byteLength(serialized, "utf8") > 262144) invalid();
   const seen = new Set<string>();
   return batch.edits.map((value: unknown) => {
+    const fields = ["kind", "id", "language", "field", "expected", "text"];
+    if (value && typeof value === "object" && Object.hasOwn(value, "suggestionId"))
+      fields.push("suggestionId");
     if (
-      !keys(value, ["kind", "id", "language", "field", "expected", "text"]) ||
+      !keys(value, fields) ||
+      ("suggestionId" in value &&
+        (value.field !== "name" ||
+          typeof value.suggestionId !== "string" ||
+          !value.suggestionId.trim())) ||
       typeof value.kind !== "string" ||
       !TRANSLATION_GAP_KINDS.includes(value.kind as TranslationCellEdit["kind"]) ||
       typeof value.id !== "string" ||
@@ -78,6 +85,7 @@ function checkedCells(batch: { edits: TranslationCellEdit[] }): TranslationCellE
       language: value.language,
       field: value.field,
       expected: value.expected,
+      ...(typeof value.suggestionId === "string" ? { suggestionId: value.suggestionId } : {}),
       text: value.text === null ? null : (value.text as string).trim(),
     };
     const key = translationCellKey(edit);

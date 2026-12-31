@@ -41,7 +41,6 @@ import {
 } from "./content-translation-targets.js";
 import {
   TRANSLATION_NAME_BYTES,
-  type TranslationCellRef,
   type TranslationRef,
   type TranslationCellEdit,
 } from "./content-translation-types.js";
@@ -601,9 +600,24 @@ export async function advanceCorrectionSources(
 
 export async function deleteSavedCellSuggestions(
   tx: Transaction,
-  cells: readonly TranslationCellRef[],
+  cells: readonly TranslationCellEdit[],
 ): Promise<void> {
-  const names = cells.filter((cell) => cell.field === "name");
+  const names = cells.filter((cell) => cell.field === "name" && !cell.suggestionId);
+  // A retry can arrive after another run has filled the same cell.
+  const s = contentSuggestions;
+  for (const cell of cells) {
+    if (!cell.suggestionId) continue;
+    await tx
+      .delete(s)
+      .where(
+        and(
+          eq(s.id, cell.suggestionId),
+          eq(s.kind, cell.kind),
+          eq(s.itemId, cell.id),
+          eq(s.language, cell.language),
+        ),
+      );
+  }
   if (!names.length) return;
   await tx
     .delete(contentSuggestions)

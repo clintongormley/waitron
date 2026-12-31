@@ -396,6 +396,58 @@ describe("atomic multilingual cell saves", () => {
     });
     expect(await snapshot()).toEqual(before);
   });
+  it("undoes only the named suggestion, including after a lost reply and a replacement", async () => {
+    const { product } = await fixture();
+    const [cell] = await edits([ref("product", product, "ca")], null);
+    const offer = {
+      kind: "product" as const,
+      itemId: product,
+      language: "ca",
+      text: "Bread",
+      expected: cell!.expected,
+    };
+    await suite.db.insert(contentSuggestions).values({ ...offer, id: "original" });
+    const undo = { edits: [{ ...cell!, suggestionId: "original" }] };
+    const before = await snapshot();
+    const [english] = await edits([ref("product", product)], "CLIENT bread");
+    const wrongLanguage = { edits: [{ ...english!, suggestionId: "original" }] };
+    await save(wrongLanguage);
+    expect(await snapshot()).toEqual(before);
+    const result = await save(undo);
+    expect(await snapshot()).toEqual({ ...before, suggestions: [] });
+    await suite.db.insert(contentSuggestions).values({ ...offer, id: "replacement" });
+    const replaced = await snapshot();
+    expect(await save(undo)).toEqual(result);
+    expect(await snapshot()).toEqual(replaced);
+  });
+
+  it("refuses a stale Undo together with the other language edit", async () => {
+    const { product } = await fixture();
+    const [english, catalan] = await edits([
+      ref("product", product),
+      ref("product", product, "ca"),
+    ]);
+    await suite.db.insert(contentSuggestions).values({
+      id: "old",
+      kind: "product",
+      itemId: product,
+      language: "ca",
+      text: "Bread",
+      expected: catalan!.expected,
+    });
+    await suite.db
+      .update(products)
+      .set({ customerName: { es: "CLIENT ES bread", en: "CLIENT bread", ca: "Another name" } })
+      .where(eq(products.id, product));
+    const before = await snapshot();
+    const input = { edits: [english!, { ...catalan!, text: null, suggestionId: "old" }] };
+    await expect(save(input)).rejects.toMatchObject({
+      code: "content.translation_stale",
+      params: ref("product", product, "ca"),
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+
   it("cleans only exact saved name suggestions including fixes, preserving abbreviation names, notes and other languages", async () => {
     const ids = await fixture();
     const batch = {

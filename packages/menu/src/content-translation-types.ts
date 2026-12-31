@@ -77,6 +77,8 @@ export type TranslationOwners =
       includedRootId: string;
     };
 export interface TranslationCellEdit extends TranslationCellRef {
+  /** An unchanged name with this ID dismisses only that suggestion. */
+  suggestionId?: string;
   expected: string;
   text: string | null;
 }
