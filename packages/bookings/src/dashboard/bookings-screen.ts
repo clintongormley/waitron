@@ -118,6 +118,7 @@ export class BookingsScreen extends LitElement {
   @state() private date = today();
   @state() private linkRefusal: BookingLinkRefusal | null = null;
   #editAddress: { id: string; date: string | null; pending: boolean } | null = null;
+  #beforeAlert: string | null = null;
   #started = false;
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), bookingsPath);
   readonly #history = new DialogEntryHistory(this.#url, "booking");
@@ -230,6 +231,7 @@ export class BookingsScreen extends LitElement {
   #onDateChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     this.#listRefusal.clear();
+    this.#beforeAlert = null;
     if (this.#editAddress?.pending || this.#url.read("date") !== null) {
       this.#editAddress = null;
       void this.#url.write({ date: null, booking: null }, true);
@@ -259,8 +261,12 @@ export class BookingsScreen extends LitElement {
         this.#editAddress = null;
         this.#actions.formOpen = false;
       }
-      if (date && isCalendarDate(date) && date !== this.date) {
-        this.date = date;
+      const day = date ?? this.#beforeAlert;
+      if (date && this.linkRefusal) this.#listRefusal.clear();
+      if (date === null) this.#beforeAlert = null;
+      if (day && isCalendarDate(day) && day !== this.date) {
+        if (date) this.#beforeAlert ??= this.date;
+        this.date = day;
         if (this.#started) void this.#load();
       }
       return;

@@ -122,7 +122,7 @@ export async function settleRoom(
       await tx.update(bookings).set({ chosenBy: "waitron" }).where(eq(bookings.id, bookingId));
     await tx.delete(bookingTables).where(eq(bookingTables.bookingId, bookingId));
     await insertTables(tx, bookingId, ids);
-    if (!ids.length && tables.some((t) => t.id !== null)) {
+    if (!ids.length) {
       if (losses) losses.add(bookingId);
       else await noteChange(tx, { resources: [{ type: "bookings.released", id: bookingId }] });
     }

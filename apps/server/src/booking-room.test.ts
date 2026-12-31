@@ -832,8 +832,8 @@ it("combines released and rearranged bookings, then clears the warning when none
   const add = vi.spyOn(runner, "add").mockImplementation(() => {});
   registerBookingRoom(runner, suite.db, bookingRoom, () => true);
   const job = add.mock.calls[0]![0];
-  const pass = async () => {
-    await job.pass({ now, signal: new AbortController().signal });
+  const pass = async (at = now) => {
+    await job.pass({ now: at, signal: new AbortController().signal });
     return (await suite.db.select().from(incidents)).filter((r) => r.acknowledgedAt === null);
   };
   const book = (date: string, tableId?: string, partySize = 100) =>
@@ -855,6 +855,8 @@ it("combines released and rearranged bookings, then clears the warning when none
     await inTx(venue, async (tx) => {
       for (const key of ["A", "B"]) await BOOKINGS_TABLE_REMOVAL.release(tx, id(key), key);
     });
+    vi.spyOn(bookingRoom, "read").mockRejectedValueOnce(new Error("layout unavailable"));
+    await expect(pass()).rejects.toThrow("layout unavailable");
     const first = await pass();
     expect(first).toMatchObject([
       {
@@ -880,6 +882,9 @@ it("combines released and rearranged bookings, then clears the warning when none
       tx.insert(bookingTables).values({ bookingId: later, tableId: id("C"), position: 0 }),
     );
     expect(await pass()).toEqual([]);
+    await inTx(venue, (tx) => BOOKINGS_TABLE_REMOVAL.release(tx, id("C"), "C"));
+    expect(await pass()).toMatchObject([{ params: first[0]!.params }]);
+    expect(await pass(new Date("2026-10-12T12:00:00Z"))).toEqual([]);
   } finally {
     await job.onStop!();
     await runner.stopJobs();
