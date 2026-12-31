@@ -243,6 +243,37 @@ describe("StaffingApi", () => {
 });
 
 describe("the rota client", () => {
+  it("reads weekly cost passively, switches area and refreshes the selected area on pay changes", async () => {
+    const cost = (totalCents: number) => ({
+      week: { totalCents, lines: [], leftOut: [] },
+      days: {},
+      people: {},
+    });
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(cost(6000)))
+      .mockResolvedValueOnce(jsonResponse(cost(4000)))
+      .mockResolvedValueOnce(jsonResponse(cost(4200)));
+    const live = new LiveData();
+    const client = api(fetchImpl, live);
+    const queries = new QueryController(host(), () => live, vi.fn());
+    const apply = vi.fn();
+    try {
+      await client.watchRotaCost(queries, "2026-11-30", null, apply);
+      const path = "/management-api/roster/cost?period=2026-11-30";
+      expect(sent(fetchImpl)).toMatchObject({ path, method: "GET", live: "1" });
+      expect(apply).toHaveBeenLastCalledWith(cost(6000));
+      await client.watchRotaCost(queries, "2026-11-30", "station:kitchen", apply);
+      const selected = { path: path + "&area=station%3Akitchen", method: "GET", live: "1" };
+      expect(sent(fetchImpl, 1)).toMatchObject(selected);
+      expect(apply).toHaveBeenLastCalledWith(cost(4000));
+      live.invalidate([{ type: "employment_terms" }]);
+      await vi.waitFor(() => expect(apply).toHaveBeenLastCalledWith(cost(4200)));
+      expect(sent(fetchImpl, 2)).toMatchObject(selected);
+    } finally {
+      queries.hostDisconnected();
+    }
+  });
   it("watches its real response passively and re-reads after a shift assignment changes", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ week: "2026-11-30", shifts: [] }));
     const live = new LiveData();
