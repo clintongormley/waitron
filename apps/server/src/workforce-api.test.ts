@@ -5,7 +5,6 @@ import {
   insertDraftShift,
   seedEmployment,
   seedRosterWeek,
-  seedEmployment,
 } from "@waitron/workforce/test/fixtures.js";
 import type { RuleFigures } from "@waitron/country";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
@@ -471,18 +470,13 @@ describe("mountWorkforceApi — publish", () => {
   afterEach(clearRules);
 
   it("keeps a worker's pay out of the roster, its warnings and publication", async () => {
-    await seedAgreement();
     const [worker] = await seedPersons(suite.db, {
       displayName: "Marta",
       pinHash: fixturePinHash("4321"),
       role: "staff",
     });
-    const employmentId = await seedEmployment(suite.db, { personId: worker!.id });
-    await suite.db.insert(workforce.employmentTerms).values({
-      employmentId,
-      startsOn: "2026-01-01",
-      fullTime: true,
-      minutesPerWeek: 2400,
+    await seedRules({ maxDayMinutes: 540 }, [worker!.id]);
+    await suite.db.update(employmentTerms).set({
       payUnit: "month",
       payAmount: 158743,
       paymentsPerYear: 14,
