@@ -157,3 +157,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     - **For a full invoice** it says "Full invoice not delivered." («Factura completa no entregada.»), and for a corrected invoice "Invoice correction not delivered." («Corrección de factura no entregada.»), then its reason; when receipts failed too, they and their reason come first and the invoice's sentence stands alone.
     - **If the table stays open,** the same words are the red line on its order.
     - **A receipt or invoice the box itself refuses to print, or does not answer for,** has its bill's name instead and no reason: "4: Receipts could not print.", as in the Refusal line entry.
+
+## Patterns
+
+### Couldn't load
+
+- **Bills** — In Bills it takes the list's place when no bill has loaded or the filters cannot load, and sits under the heading of the unpaid bills and counter orders when those cannot load; in the bills still open sheet it takes Show more's place.

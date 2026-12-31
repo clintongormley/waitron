@@ -279,3 +279,122 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Cancellations and discounts:** `mockups/2026-11-29-cancellations-and-comps/` `c1`–`c6`. Spec:
   `2026-11-29-cancellations-and-discounts-design.md` §3. Approved 29 Nov. Set aside: the approval
   choice's round buttons in `c4` and `c5` (Patterns, "Choosing one").
+
+## Patterns
+
+### Couldn't load
+
+- **Floor plan** — In the floor plan editor a failed read is the panel under the heading row. Zones and layout each have their own, 12 px apart, unless neither can reach the box, when one panel speaks for both; either Try again repeats every failed read and never saves. When a newer copy exists, its red line and Reload stay with the panel. A deleted zone is a red line with no Try again.
+- **Units** — Units shows one panel for the units list, the content languages and a Products window's list of products, whatever the reason. When the list's own read failed it is the table's panel; otherwise it sits under the page description, 12 px above the search, and the rows under it stay ungreyed and usable. It says "Can't reach the box." when any of those reads could not reach it, otherwise it names the first that failed, in that order ("Units could not be loaded.", "Languages could not be loaded.", "Products could not be loaded."). Its Try again repeats only the failed reads; after a Products window failed to open, it opens that window with focus on Close and adds no Back step. Save, Delete and Move keep their own messages.
+- **Special day hours** — In a special day's hours editor, a failed read of the season's hours ("The season's hours could not be loaded." «No se ha podido cargar el horario de la temporada.») shows the panel at the top of the hours column, above the Paint row. Painting carries on while it shows, and Try again brings the season back behind the painted hours without saving them.
+- **Departments** — Departments shows one panel for its two reads (the departments and the opening hours). It says "Can't reach the box." when either cannot reach it; otherwise it names the first that failed, in that order ("Opening hours could not be loaded."). Its Try again repeats only the reads that failed. Now keeps its last values under it, or stays blank when the hours have not been read.
+- **Periods** — Periods shows one panel for its three reads (the periods, the seasons and special days they are open in, and the floor plans), whatever the reason, and its Try again repeats all three. It says "Can't reach the box." when any of them cannot reach it; otherwise it names the first that failed, in that order. It stands in the table when the periods' own read failed and there are no rows, at the top of a period's page while one is open, where it also speaks for that period's Last orders, and otherwise under the introduction, above the table's toolbar and any kept rows, also over the grey shapes and over the empty sentence. While the Delete window shows its own failed load, the page's panel is not drawn.
+- **Department tabs** — In a department, the page and its open tab never both show a panel for a failed read. While the page's panel is showing, the tab draws none, and the page's Try again also reads the tab's lists again. On Floor plans, the plans' panel also speaks for the table types, and its Try again reads both; when only the types fail, their own list shows the panel. A tab whose list has not been read yet stays empty under that panel, without the list's frame or "No periods"; Add period is greyed until the periods have been read. A department with no periods whose refresh fails shows the one panel and no list, and Add period still works. For a person who may only look, the panel stands between the department's name and the tabs.
+- **Delete season** — In Delete [season], a failed read of the effects shows the panel under the window's title, 12 px above the sentences, and Delete stays available. It says "Which departments lose hours could not be read."; in an outage that sentence stays below "Can't reach the box." Its Try again only reads and never deletes. Every delete window that keeps its content under this panel leaves the same 12 px.
+- **Names** — While the department and zone names have not arrived, still loading or failed, the Where it serves tab draws nothing (on a phone its section opens empty) and a pass screen's zone list is not drawn, unless the person has already changed them there; a Where check that fails on Save meanwhile is said in the form's message at the bottom.
+- **Special day editor** — In opening hours' special day editor, a failed read of the day shows the panel in the header, 16 px under the top bar and as wide as the editor. Name, Every year, Paint and Save are greyed; Department, Zone and Cancel stay. Its Try again reads the day again, keeps a date being added and never saves.
+- **Calendar** — The Calendar shows one panel for its reads, under its heading. It also speaks for the "Now" line's hours and for a ticked date that could not be checked. The date's failure is always named ("Could not check the selected date."), under "Can't reach the box." in an outage. The page scrolls just far enough to show the panel, and the selection bar keeps the date and its buttons. Try again checks the date again and opens the special day editor when that succeeds. While the day window shows a failed read of the same month, the "Now" line adds no panel to the page.
+- **Day window** — While the Calendar's day window is open, a failed read of the station times shows at the top of the window instead of on the page. In the Year, so does a failed read of that day's month; in Month and Week that read stays the page's. There is one retry for station times, in the day window while it is open and on the page otherwise. When the page's read and the window's both cannot reach the box, only the window shows "Can't reach the box."; the page's panel comes back when the window closes. The period editor opened from a painter shows a failed Last orders read inside its Last orders section.
+- **Menus** — Menus shows one panel for its publication and periods checks, under the page heading, 12 px above the search, with the rows at full strength; it says "Can't reach the box." when either could not reach it, otherwise it names the publication check first, and only a failed read of the menus themselves is the table's own panel. While the publication check has failed and the Status filter is on, the list's "Nothing matches your search or filters." is left out.
+- **Menu editor** — In the menu editor, one lost connection shows one panel inside the open tab, and its Try again repeats every failed read; a publication check that fails while the tab's own content loads sits above the tabs. On Customer menu that panel stays in the tab, in the same place, until the settings and publication retries have both finished.
+- **Translations** — Translations shows failed suggestions, and missing names that could not be loaded, under the introduction, 16 px above the languages, naming what failed first and then the reason, the suggestions' panel first and 12 px between the two when both show; after 5 s the slow notice for the missing names stands in the same place; while the missing names could not be loaded, the languages show no count; when the box cannot be reached, one panel there speaks for the languages, the missing names and the suggestions.
+- **Unit checks** — In the unit form and the product editor, a failed check of what uses a unit shows its panel 12 px under the field or switch it belongs to, and Save stays available. When both of the unit form's checks cannot reach the box, one panel under Sold by weight or volume speaks for both and keeps the warning about extras under "Can't reach the box.".
+- **Extras** — In an Extras list, a product that could not be opened or read shows the panel under the Product field at every width. After a new product was saved, it says "The product was saved, but it could not be loaded.", under "Can't reach the box." in an outage. Its Try again reads the list and never saves again, and the page behind shows no second panel.
+- **Conflicts** — When someone else changed a menu version or photo being edited, the conflict stays on the red line and Reload stays. Only a reload that then fails adds the panel, at the end of the window's content, 12 px from what is above it. A photo that no longer exists is the red line "This photo is no longer available.", with no Reload and no Try again, and Save is disabled.
+- **Calendar controls** — On the Calendar the panel sits under the heading and its Year, Month and Week switch, 16 px above the date controls, in all three views, and the date controls and the season buttons stay at full strength.
+- **Bookings and Departments** — On Bookings the panel sits under the Date field, 12 px above the kept bookings; a refused row action's floating red box sits 12 px under the panel, at the top of the list, where it may cover the first booking. On Departments the panel sits under the page heading and Add department, 12 px above the kept list, at every width.
+- **Prep stations** — On Prep stations it sits under the tabs and Add a station, 12 px above the open tab's content, on both tabs; on Routes the search, the colour key and the grid stay at full strength. A failed check of which passes cover the stations shows its own panel in the same place, above the stations' own panel and 12 px from it. When both cannot reach the box, one panel speaks for both and its Try again repeats both. Before the stations have loaded, the panels sit under the page heading, 12 px apart and 12 px above any grey shapes.
+
+### List rows
+
+- **On a phone, Products and Floor plans:** a product's row has no Available switch; turning a product off or on is in its ⋮ menu. Floor plans is one row per set, with its periods; its zone count, such as "2 zones", opens the zones in place under it, one row per zone with its table count. A zone the person can edit ends in › and opens its plan.
+- **Products' Tree on a phone:** one row per category, product and variant, each level starting 12 px further in. The count under the name ("2 variants") is the only thing that opens a branch; an empty category's count is plain grey text. The price sits beside the name, or below it at the right where a narrow list would squeeze the name. The photo or colour square sits before ⋮.
+- **Owner decision:** the Available switch in ⋮ and zones through the set, 7 Dec 2026; zones opening in place, 11 Dec 2026; the Tree, 8 Dec 2026, and its build, 10 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
+- **Periods on a phone:** a running period's **Now** sits at the end of its row, in the status place,
+  never after the name; the list holds one department's periods, so it has no department row. A
+  department with none shows **No periods** in the list's frame. **Closed now** is on the
+  Departments list.
+  The menus are one grey line joined by " · ": the customer menu, then each zone that has its own
+  ("Terrace: Terrace menu"), then "Staff-only menus:" and their names. The wide table puts the
+  zones' menus after the customer menu, in the same column (lane P's read, not an owner decision;
+  A1523).
+- **Owner decision:** Now at the row's end, 11 Dec 2026; one department's periods in its own tab, 27 Dec 2026 (A2523, round 7), which replaces §1–§2 of `2026-12-01-periods-headings-and-now.md` for Closed now and No periods ([receipts](../developers/design-decisions.md#list-rows)).
+- **The Departments list:** one row for each department, with Name, Zones (by name, joined by commas)
+  and Now ("Lunch until 16:00" or "Closed now"). A department with no zones says "No zones yet." On
+  a phone, the name in bold, then any setup note, the zones and Now, each on its own line, with ⋮ at
+  the right. Zones are not rows here and nothing is dragged. Owner, 27 Dec 2026 (A2523, round 7);
+  "No zones yet.", muted in the wide table, is lane P's drawing, not an owner decision.
+- **A department's page:** a "Departments" link on its own line, the department's name, then tabs in
+  one row at every width, phones included; they do not become sections as on Device profiles. Where
+  the tabs do not fit, the row slides and fades at its edges, and the chosen tab is kept in view. The
+  page itself scrolls, with the tabs held at its top and Cancel and Save at its bottom; nothing on
+  the page is drawn over them. The bottom row's background and line run across the page; Cancel and
+  Save stay at the form's width. Changing tabs asks nothing; leaving the department with unsaved
+  changes asks first.
+  The department's zones are rows on Details: the zone's name, its Service (Table service or Counter
+  service) and a bin at the right edge. The names, the Service buttons and the right edge line up in
+  every row; on a phone, Service stands under the name. A refusal wraps under its own field and moves
+  nothing else in the row. Add zone adds an empty row with neither service chosen; both the name and
+  the service are required. A zone never takes its service from the department, and the department
+  has no such choice. Rows are saved with the page. An unsaved row has a Remove button, which takes
+  it away at once and offers Undo above Cancel and Save. A saved zone's bin asks, then deletes at once
+  and keeps everything else as typed. Table service shows only when the department has a saved table
+  zone, and Counter service only when it has a saved counter; Online collection follows the same rule,
+  once guests can order. Online table orders follows Table service, under the same condition, and stays hidden until guests can order. With two or more counters, Counter
+  service ends with By zone: each folded section says "Same as the department" or names what differs.
+  A counter can still take when customers pay and the numbered ticket from its department. The Service
+  buttons on Details say «De mesa | En mostrador» in Spanish and «De mesa | De mostrador» in Galician;
+  the tabs keep their full names. Owner, 27 Dec 2026 (A2523, round 7); Undo, tabs following the saved
+  zones, how the rows line up and the short button words are lane P's drawings and reads, not owner
+  decisions (#7664); what is held in view, lane P's reads 1 to 3, not an owner decision
+  (#7600).
+- **Periods and Floor plans in a department:** two of its tabs, no longer pages in the sidebar;
+  Search pages finds both. Floor plans shows only when the department has a table zone. Add period
+  and Add set stand beside the tab's sentence, at the right when wide and under it on a phone, not
+  at the end of the tab row, because the row is full (owner, 27 Dec 2026 21:31, "both fine"). With
+  help switched on, the "?" follows the sentence. An opened period stands under the tabs: a
+  "Periods" link, its name at 18 px, its fields, and its own Cancel and Save at the form's width.
+  Changing tabs keeps it open as typed. Its Periods link, its Cancel, Cancel on any other tab of the
+  department and leaving the department ask first when it has unsaved changes, an exception to
+  Cancel's rule under "Unsaved changes". After a new period is saved, Calendar opens so its hours
+  can be set; when the department has unsaved changes, the list of periods opens instead and those
+  changes are kept. A floating red box over either list never covers the tabs, and is never drawn
+  over by them where it stops below them; on the wide Floor plans table it scrolls away with the
+  list. Owner, 27 Dec 2026 21:29, round 7; what asks first is the drawing's proposal, and Cancel on
+  the other tabs, where a saved period leads and the red box's place are lane P's reads, not owner
+  decisions. A person who may only look has these two tabs alone, with no Add, no ⋮ and rows that do
+  not open; each row of their Departments list ends with a › under a blank heading (lane P's
+  drawing, not an owner decision) (A2523).
+  Under the plans, Table types is a second list with its own small heading: rows at a form's width
+  (36rem) at every screen size, each with the name, its seats under it, how many tables use it at
+  the end, and ⋮. Add table type stands under the list. Its window shows three joined tables with
+  their chairs, and how many guests two and three seat (owner, 30 Dec 2026; A2630, #7878). On a wide
+  screen Seats and Seats lost per joined side share a line, with Seats the narrower so that the
+  longer label fits in every language; on a phone they stack. While a number is wrong, the picture
+  is blank and keeps its space. (The narrower box and the blank picture are as built, not owner
+  decisions.)
+- **Setup notes on Departments, at every width:** a department's notes stand under its name in the
+  list, a zone's under its row on the department's Details; an amber dot, then a sentence with a teal
+  link to the fix. "Set up the tax-agency description" is the one note that is a link as a whole,
+  level with its dot and about 25 px tall: a plain click opens the department at its description,
+  and a new tab opens the department's Details (A2221, #6733; the
+  watcher, 21 Dec 2026 22:59; inside the owner's real-links decision of 4 Dec 2026).
+- **Owner decision:** 12 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
+- **Extras and Options on a phone:** the list's name, with Active or Disabled at the end, then grey
+  details joined by " · ": the products or options it offers, then "Used by:" and the product count,
+  or "Not used". An extras list with no products starts at its use. The count is a small teal
+  underlined link that opens the window listing those products. It stays on one line with its label
+  and can be pressed over about 27 px, from 4 px above its words to 8 px below, one of the small
+  targets listed in `docs/developers/design-system.md`.
+- **Decision, Extras and Options:** the owner's phone rows of 7 Dec 2026 ([DESIGN.md](../../DESIGN.md#list-rows), "List rows"); the count's size, the watcher, 12 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
+- **Menus and Set menus on a phone:** a menu is its name, with its state at the end, then grey
+  details joined by " · ": when it was published, "Main menu:" and "Staff menus:" with their periods,
+  and "Online:" with its address. "Unpublished changes" (amber dot) and the price clashes (red dot)
+  are links on a line below, side by side where they fit, about 31 px tall. A set menu is its name,
+  with its price at the end, then "Offered on:" and its menus, or "Not on any menu". The period,
+  online and menu links are as tall as their text. Both sizes are listed in
+  `docs/developers/design-system.md`.
+- **Owner decision:** 12 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
+- **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
+- **Decision:** the watcher, 7 Dec 2026, inside the owner's ask of 4 Dec 2026 (`2026-12-04-items-open-as-links-design.md` §1) ([receipts](../developers/design-decisions.md#list-rows)).
+- **Prep stations on a phone:** the Stations tab's rows are in "Staff roles, Access roles and Prep stations on a phone" in [dashboard.md](dashboard.md#list-rows).
