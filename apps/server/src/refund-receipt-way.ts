@@ -10,7 +10,7 @@ import {
   sales,
   type Transaction,
 } from "@waitron/db";
-import { isValidEmail } from "@waitron/shared";
+import { isValidEmail, saleId as brandSaleId } from "@waitron/shared";
 import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { readCorrectionRow } from "./invoice-correction-legs.js";
@@ -98,9 +98,9 @@ export async function readClosingCorrection(
   return reopening && closingCorrectionOf(tx, reopening);
 }
 
-/** The document a screen opens for `billId`, whose own newest one is `newest`: what
- * {@link readClosingCorrection} named for the last close that filed something, unless the bill's own
- * was corrected since. */
+/** The document a screen opens for `billId`, whose own newest one is `newest`: the
+ * newest for the invoice corrected by what {@link readClosingCorrection} named for the last close
+ * that filed something, unless the bill's own was corrected since. */
 export async function documentToOpen(
   tx: Transaction,
   billId: string,
@@ -115,7 +115,10 @@ export async function documentToOpen(
     const own = await closingDocument(tx, reopening);
     if (own !== undefined && own !== newest) return newest;
     const named = await closingCorrectionOf(tx, reopening);
-    if (named) return named.saleId;
+    if (!named) continue;
+    const [sale] = await tx.select().from(sales).where(eq(sales.id, named.saleId));
+    const invoice = brandSaleId(sale!.correctsSaleId ?? sale!.id);
+    return (await newestDocumentsOf(tx, [invoice])).get(invoice)!.newest;
   }
   return newest;
 }

@@ -9,7 +9,7 @@ import { saleId as brandSaleId } from "@waitron/shared";
 import { provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf, takeContribution } from "./testing/bill-venue.js";
 import { ACME, bookedParty } from "./testing/booked-party.js";
-import { correctCustomer } from "./testing/customer-fix.js";
+import { correctCustomer, repeatRefused } from "./testing/customer-fix.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { chooseFullInvoice, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
@@ -570,6 +570,17 @@ describe("the paper a reopened bill's own screen opens", () => {
     expect(await opens(billId)).toEqual(correction(given.id));
     expect((await pressClose(venue(), cookie, billId)).status).toBe(200);
     expect(await opens(billId)).toEqual(correction(given.id));
+  });
+
+  it("is the booking's issued again, once the tax agency refused the one the close filed", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    await close(billId, PRINT);
+    const refused = correctionOf(advanceSaleId).id;
+    expect(await opens(billId)).toEqual(correction(refused));
+    const again = await repeatRefused(venue(), refused);
+    expect(again).not.toBe(refused);
+    expect(await opens(billId)).toEqual(correction(again));
   });
 
   it("is the booking's, emailed to the address typed, after Email on the bill's own Close", async () => {
