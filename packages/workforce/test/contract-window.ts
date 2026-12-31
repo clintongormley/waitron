@@ -45,6 +45,7 @@ export async function show(
   const request = vi.fn<() => Promise<unknown>>().mockResolvedValue({ revision: 2 });
   const data = {
     today: "2026-01-10",
+    dayCutover: "05:00",
     person: { personId: "ana", name: "Ana" },
     revision: 1,
     contracts,

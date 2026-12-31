@@ -1,31 +1,39 @@
 import { html, nothing } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { addDay, capitaliseFirst, formatWeekday, AppError } from "@waitron/shared";
-import { EMPTY_REQUIRED, togglePill } from "@waitron/ui";
+import { hoursText } from "../hours-ui/strings.js";
+import { requiredMarker, togglePill } from "@waitron/ui";
 import { parseLimit, type LimitValues } from "../person-limits.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { limitField } from "./i18n/strings/limit-fields.js";
 
 export type LimitDraft = LimitValues & { id: string | null };
 export type LimitFields = LimitValues & { allDay: boolean };
-export function checkedLimit(input: LimitFields) {
+export function checkedLimit(input: LimitFields, dayCutover: string, today?: string) {
   const { allDay, ...values } = input;
   const errors: Partial<Record<keyof LimitValues, string>> = {};
-  if (!values.weekdays.length) errors.weekdays = EMPTY_REQUIRED;
+  if (!values.weekdays.length) errors.weekdays = limitField("missing");
   if (allDay) values.startsAt = values.endsAt = null;
   else {
-    if (!values.startsAt) errors.startsAt = EMPTY_REQUIRED;
-    if (!values.endsAt) errors.endsAt = EMPTY_REQUIRED;
+    if (!values.startsAt) errors.startsAt = hoursText(currentLocale(), "attendance.time_required");
+    if (!values.endsAt) errors.endsAt = hoursText(currentLocale(), "attendance.time_required");
   }
   if (values.fromDate && values.untilDate && values.fromDate > values.untilDate)
     errors.untilDate = contractText("order");
+  else if (today && values.untilDate && values.untilDate < today)
+    errors.untilDate = limitField("past");
   if (Object.keys(errors).length) return { errors };
   try {
-    return { value: parseLimit(values, null), errors };
+    return { value: parseLimit(values, dayCutover), errors };
   } catch (error) {
     if (!(error instanceof AppError) || error.code !== "person_limit.invalid") throw error;
     const { field } = error.params as { field: keyof LimitValues };
-    errors[field] = limitField("invalid");
+    if (field === "fromDate" || field === "untilDate")
+      errors[field] = hoursText(currentLocale(), "attendance.date_required");
+    else if (field === "startsAt" || Number(values.endsAt?.slice(3)) % 15)
+      errors[field] = limitField("step");
+    else if (values.startsAt === values.endsAt) errors[field] = limitField("sameTime");
+    else errors[field] = limitField("crossing").replace("{time}", dayCutover);
     return { errors };
   }
 }
@@ -58,9 +66,7 @@ export function limitFields(
       aria-labelledby="limit-days"
       aria-invalid=${errors.weekdays ? "true" : "false"}
     >
-      <small id="limit-days"
-        >${limitField("weekdays")} <span class="required" aria-hidden="true">*</span></small
-      >
+      <small id="limit-days">${limitField("weekdays")}${requiredMarker(true)}</small>
       <div class="toggle-pills">
         ${[1, 2, 3, 4, 5, 6, 0].map((day) => {
           const pressed = weekdays.includes(day);
@@ -71,7 +77,7 @@ export function limitFields(
             ),
             name: "weekdays",
             pressed,
-            errorId: errors.weekdays ? "limit-days" : undefined,
+            errorId: errors.weekdays ? "limit-days-error" : undefined,
             onClick: () =>
               change({
                 ...input,
@@ -80,6 +86,7 @@ export function limitFields(
           });
         })}
       </div>
+      ${errors.weekdays ? html`<p class="error" id="limit-days-error">${errors.weekdays}</p>` : nothing}
     </div>
     <wt-switch
       name="allDay"

@@ -139,6 +139,26 @@ it("counts current and future limits before profile changes, including people wi
     limit,
     { ...limit, id: "ana-tue", personId: "ana" },
   ]);
-  expect(row("bob")?.textContent).toMatch(/No contract.*Cannot work on Tuesdays\s*\+2/s);
-  expect(row("ana")?.textContent).toMatch(/Cannot work on Tuesdays\s*\+2/);
+  expect(row("bob")?.textContent).toMatch(
+    /No contract.*Cannot work on Tuesdays, until 10\u00a0Jan\u00a02026\s*\+2/s,
+  );
+  expect(row("ana")?.textContent).toMatch(
+    /Cannot work on Tuesdays, until 10\u00a0Jan\u00a02026\s*\+2/,
+  );
+});
+
+it("keeps the time range together and names the week in the list", async () => {
+  const { row } = await list(390, [
+    {
+      id: "week",
+      personId: "ana",
+      kind: "cannot",
+      weekdays: [2],
+      startsAt: "19:00",
+      endsAt: "23:00",
+      fromDate: "2026-01-12",
+      untilDate: "2026-01-18",
+    },
+  ]);
+  expect(row("ana")?.textContent).toMatch(/Tuesdays, 19:00–\u206023:00, 12.*18\sJan\s2026/);
 });

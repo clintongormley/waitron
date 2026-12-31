@@ -14,6 +14,7 @@ import {
 import { addDay, formatAbsoluteDate, formatDateRange, formatDayLength } from "@waitron/shared";
 import {
   togglePillStyles,
+  fieldFeedbackStyles,
   baseStyles,
   draftScopeFor,
   EMPTY_REQUIRED,
@@ -42,6 +43,7 @@ import { contractsText as shared } from "./i18n/strings/contracts.js";
 
 export interface ContractData {
   today: string;
+  dayCutover: string;
   person: { personId: string; name: string };
   revision: number;
   limits: LimitDraft[];
@@ -171,6 +173,7 @@ export class ContractWindow extends LitElement {
   static override styles = [
     togglePillStyles,
     baseStyles,
+    fieldFeedbackStyles,
     settingsCardStyles,
     changesCardStyles,
     css`
@@ -201,7 +204,6 @@ export class ContractWindow extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      .rule .required,
       .rule[aria-invalid="true"] small {
         color: var(--wt-color-danger);
       }
@@ -607,6 +609,7 @@ export class ContractWindow extends LitElement {
         : {
             limits: this.draft.limits,
             today: this.loaded.today,
+            dayCutover: this.loaded.dayCutover,
             change: (limits) => {
               this.edit({ ...this.draft, limits });
               return this.updateComplete;

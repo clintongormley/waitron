@@ -64,6 +64,10 @@ export function limitWhenText(limit: LimitValues, options = { dates: true }): st
   return when(limit, false, options.dates);
 }
 
+export function limitSummary(limit: LimitValues) {
+  return [limitSentence([limit]).replace(/\.$/, ""), dates(limit)].filter(Boolean).join(", ");
+}
+
 export function compareLimits(a: LimitValues, b: LimitValues) {
   const day = (l: LimitValues) => Math.min(...l.weekdays.map((d) => d || 7));
   return day(a) - day(b) || (a.startsAt ?? "").localeCompare(b.startsAt ?? "");

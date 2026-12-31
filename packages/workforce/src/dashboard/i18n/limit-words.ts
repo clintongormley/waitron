@@ -35,8 +35,8 @@ const ca = {
   any: "cap dia",
   allDay: "tot el dia",
   on: "els ",
-  from: "des del ",
-  until: "fins al ",
+  from: "des del dia ",
+  until: "fins al dia ",
   days: "diumenges dilluns dimarts dimecres dijous divendres dissabtes",
   range: es.range,
 };

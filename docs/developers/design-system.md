@@ -2670,6 +2670,8 @@ with `class="error"` on the message below the control. A host whose stylesheet i
 including through a bundle such as `cashPayStyles`, reserves that class for field messages.
 `fieldStyles` includes these rules and also styles the editable control itself.
 
+For a group you label yourself, place `requiredMarker(required)` from `@waitron/ui` after the label text. It draws the star when required. Give the group an accessible label and link its error with `groupError`.
+
 For a mandatory `wt-switch` confirmation, set `required` to show the shared red star on its label
 and expose the required state to assistive technology. Set `invalid` after a failed press to mark the
 native input invalid and turn the visible label red. Clear it when the person confirms.

@@ -1,6 +1,5 @@
 import { formatWeekday } from "@waitron/shared";
 import { setLocale } from "@waitron/dashboard-kit";
-import { limitField } from "./i18n/strings/limit-fields.js";
 import { it, expect } from "vitest";
 import { show, original, first } from "../../test/contract-window.js";
 
@@ -27,6 +26,8 @@ it("saves a limit without a contract and keeps times and dates across kinds", as
   ]);
   await press("[data-rule-done]");
   expect(root.querySelector("[aria-invalid=true]")).toBeTruthy();
+  const description = root.querySelector(".toggle-pill")!.getAttribute("aria-describedby")!;
+  expect(root.getElementById(description)?.textContent?.trim()).toBe("No day chosen.");
   const pills = [...root.querySelectorAll<HTMLButtonElement>(".toggle-pill")];
   expect(pills.map((p) => p.textContent!.trim())).toEqual([
     "Mon",
@@ -51,7 +52,7 @@ it("saves a limit without a contract and keeps times and dates across kinds", as
   await type("endsAt", "00:00");
   await type("fromDate", "2026-01-12");
   await type("untilDate", "2026-01-11");
-  expect(time("untilDate").error).toBeTruthy();
+  expect(time("untilDate").error).toBe("The end date is before the start date.");
   await type("untilDate", "2026-01-18");
   select.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "prefers" } }));
   await el.updateComplete;
@@ -127,11 +128,80 @@ it("capitalises Spanish weekday labels and flags off-step and equal times", asyn
   await press(".toggle-pill");
   root.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!.click();
   await el.updateComplete;
+  setLocale("en");
   await type("startsAt", "19:05");
   await type("endsAt", "00:00");
   await press("[data-rule-done]");
-  expect(input("startsAt").error).toBe(limitField("invalid"));
+  expect(input("startsAt").error).toBe("Times go in 15-minute steps.");
   await type("startsAt", "19:00");
   await type("endsAt", "19:00");
-  expect(input("endsAt").error).toBe(limitField("invalid"));
+  expect(input("endsAt").error).toBe("Start and end times must differ.");
+});
+
+it("marks a changeover crossing and a past last day before adding the rule", async () => {
+  const { root, el, press, ready, type } = await show([]);
+  await press("[data-add-rule]");
+  await ready();
+  await press(".toggle-pill");
+  root.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  await type("startsAt", "22:00");
+  await type("endsAt", "08:00");
+  await press("[data-rule-done]");
+  const error = (key: string) =>
+    root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="' + key + '"]')?.error;
+  expect(root.querySelector("[data-rule-done]")).toBeTruthy();
+  expect(error("endsAt")).toContain("05:00");
+  await type("endsAt", "04:45");
+  await type("untilDate", "2026-01-09");
+  expect(error("untilDate")).toBe("This date has passed.");
+  await type("untilDate", "20270-01-01");
+  expect(error("untilDate")).toBe("Enter a valid date.");
+  await type("untilDate", "2026-01-10");
+  await press("[data-rule-done]");
+  expect(root.querySelector(".difference small")?.textContent).toContain(
+    "until 10\u00a0Jan\u00a02026",
+  );
+});
+
+it("keeps a new limit while adding a contract and removing a future one", async () => {
+  const future = {
+    ...original,
+    startDate: "2026-02-01",
+    endDate: "2026-02-28",
+    terms: [{ ...first, startsOn: "2026-02-01" }],
+  };
+  const { press, ready, request, save, root } = await show([future]);
+  await press("[data-add-rule]");
+  await ready();
+  await press(".toggle-pill");
+  await press("[data-rule-done]");
+  await press("[data-add]");
+  expect(root.querySelector(".difference small")?.textContent).toContain("Mondays");
+  await press("wt-menu-row");
+  await ready();
+  await press("[data-remove]");
+  await save();
+  expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
+    revision: 1,
+    contracts: [],
+    limits: [limit],
+  });
+});
+
+it("reloads the other manager's limit after a refused Save", async () => {
+  const { press, ready, request, data, save, root, button } = await show([]);
+  await press("[data-add-rule]");
+  await ready();
+  await press(".toggle-pill");
+  await press("[data-rule-done]");
+  request.mockRejectedValueOnce({ code: "contract.changed" }).mockResolvedValueOnce({
+    ...data,
+    revision: 2,
+    limits: [{ ...limit, id: "new", personId: "ana", weekdays: [2] }],
+  });
+  await save();
+  await press("[data-reload]");
+  expect(root.querySelector(".difference small")?.textContent).toBe("Tuesdays");
+  expect(button.disabled).toBe(true);
 });

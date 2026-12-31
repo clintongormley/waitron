@@ -1,6 +1,6 @@
 import { checkedLimit, limitFields, type LimitFields, type LimitDraft } from "./limit-fields.js";
 import { LIMIT_KINDS, type LimitKind, isExpired, type LimitValues } from "../person-limits.js";
-import { limitKindText, limitSentence, limitWhenText, compareLimits } from "./limit-text.js";
+import { limitKindText, limitSummary, limitWhenText, compareLimits } from "./limit-text.js";
 import { html, nothing } from "lit";
 import { type FormFeedback, type LeaveReason, settingsRows, submitOnEnter } from "@waitron/ui";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -12,7 +12,7 @@ import { contractText } from "./i18n/strings/contract-window.js";
 import { hoursText } from "../hours-ui/strings.js";
 
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
-import { formatDayLength, formatTimeRange } from "@waitron/shared";
+import { formatDayLength, keepTimesTogether } from "@waitron/shared";
 import type { RuleDifferences } from "../work-rules.js";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
@@ -42,14 +42,6 @@ export function visibleLimits<T extends LimitValues>(limits: readonly T[], today
   return limits.filter((limit) => !isExpired(limit, today)).sort(compareLimits);
 }
 
-function limitDetails(limit: LimitValues) {
-  const text = limitWhenText(limit);
-  if (!limit.startsAt || !limit.endsAt) return text;
-  const time = formatTimeRange(limit.startsAt, limit.endsAt);
-  const [before, after] = text.split(time);
-  return html`${before}<span>${time}</span>${after}`;
-}
-
 export function customRules(values: RuleDifferences) {
   return keys
     .filter((key) => values[key] !== undefined)
@@ -72,6 +64,8 @@ export function editedRules(
 export interface RuleEdit {
   key: Key | LimitKind;
   limit?: LimitFields;
+  dayCutover?: string;
+  today?: string;
   addLimit?: (value: LimitValues) => void;
   draft: RuleDraft;
   profile: string;
@@ -89,6 +83,7 @@ export function customRulesCard(
   personal?: {
     limits: LimitDraft[];
     today: string;
+    dayCutover: string;
     change: (limits: LimitDraft[]) => Promise<boolean>;
   },
 ) {
@@ -100,6 +95,8 @@ export function customRulesCard(
       key: personal ? "cannot" : choices[0]!,
       ...(personal
         ? {
+            today: personal.today,
+            dayCutover: personal.dayCutover,
             limit: {
               kind: "cannot" as const,
               weekdays: [],
@@ -130,11 +127,11 @@ export function customRulesCard(
                   html`<div class="difference">
                     <div>
                       <strong>${limitKindText(limit.kind)}</strong
-                      ><small>${limitDetails(limit)}</small>
+                      ><small>${keepTimesTogether(limitWhenText(limit))}</small>
                     </div>
                     <wt-button
                       variant="secondary"
-                      aria-label=${page("remove") + ": " + limitSentence([limit]).replace(/\.$/, "")}
+                      aria-label=${page("remove") + ": " + limitSummary(limit)}
                       @click=${async (event: Event) => {
                         const card = (event.currentTarget as HTMLElement).closest("wt-card")!;
                         await personal!.change(personal!.limits.filter((item) => item !== limit));
@@ -187,7 +184,10 @@ export function ruleWindow(
     update();
   };
   const profileKey = key in labels ? (key as Key) : undefined;
-  const limit = !profileKey && state.limit ? checkedLimit(state.limit) : undefined;
+  const limit =
+    !profileKey && state.limit
+      ? checkedLimit(state.limit, state.dayCutover!, state.today)
+      : undefined;
   const value = profileKey ? ruleFigures(draft)?.[profileKey] : limit?.value;
   const finish = (event: Event) => {
     if (value !== undefined) {

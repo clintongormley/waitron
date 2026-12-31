@@ -1,7 +1,7 @@
 import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import { html, nothing } from "lit";
 import { currentLocale, t as tableText, tableNoMatches } from "@waitron/dashboard-kit";
-import { formatAbsoluteDate, formatDayLength } from "@waitron/shared";
+import { formatAbsoluteDate, formatDayLength, keepTimesTogether } from "@waitron/shared";
 import { rowLinkColumn, type DataTableColumn } from "@waitron/ui";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import type { ContractDraft } from "../contract-draft.js";
@@ -10,7 +10,7 @@ import { contractFor } from "./contract-window-dates.js";
 import { contractHref } from "./contracts-address.js";
 import { changeLabel } from "./changes-card.js";
 import type { PersonLimit } from "../person-limits.js";
-import { limitSentence } from "./limit-text.js";
+import { limitSummary } from "./limit-text.js";
 import { customRules, visibleLimits } from "./custom-rules-card.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { contractsText as shared } from "./i18n/strings/contracts.js";
@@ -46,7 +46,7 @@ export function contractsList(
     const rules = terms?.profileId ? customRules(terms.differences) : [];
     const active = visibleLimits(limits, today);
     const count = active.length + rules.length;
-    const first = active.length ? limitSentence([active[0]!]).replace(/\.$/, "") : rules[0]?.text;
+    const first = active.length ? keepTimesTogether(limitSummary(active[0]!)) : rules[0]?.text;
     const custom = first
       ? html`${first}${count > 1 ? html` <span part="muted">+${count - 1}</span>` : nothing}`
       : null;

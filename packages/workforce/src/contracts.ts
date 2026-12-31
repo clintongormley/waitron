@@ -120,8 +120,11 @@ async function requirePerson(tx: Transaction, personId: string, withPay = false)
 }
 
 export async function readPersonContracts(tx: Transaction, personId: string, withPay = false) {
+  const clock = await readVenueClock(tx);
+  const today = businessDayAt(clock, new Date());
   return {
-    today: await venueToday(tx),
+    today,
+    dayCutover: cutoverForBusinessDay(clock, today),
     ...(withPay && { socialSecurityBasisPoints: await readSocialSecurity(tx) }),
     ...(await requirePerson(tx, personId, withPay)),
     profiles: await readProfileVersions(tx),

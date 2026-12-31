@@ -219,7 +219,11 @@ it("orders limits before profile rules and preserves hidden expired limits on re
     "Rest between working days: 10 h",
   ]);
   expect(root.querySelector(".difference small")!.textContent).toContain("Tuesdays");
-  await press('[aria-label="Remove: Cannot work on Tuesdays"]');
+  expect(root.querySelector(".difference wt-button")?.getAttribute("aria-label")).toBe(
+    "Remove: Cannot work on Tuesdays, until 10\u00a0Jan\u00a02026",
+  );
+  await press('[aria-label="Remove: Cannot work on Tuesdays, until 10\u00a0Jan\u00a02026"]');
+  expect(root.activeElement).toBe(root.querySelector("[data-add-rule]"));
   await save();
   expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
     revision: 1,

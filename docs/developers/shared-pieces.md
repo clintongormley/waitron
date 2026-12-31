@@ -58,6 +58,7 @@ Use the existing hint for the name of the guest who already has the dish.
   an existing control without its own `error` property, add `fieldFeedbackStyles` to the host styles and
   place a paragraph with `class="error"` directly under the control or group. Any stylesheet that
   includes these rules, such as `cashPayStyles`, uses that class for field messages in its shadow root. [Source](../../packages/ui-core/src/field-styles.ts)
+- Use `requiredMarker(true)` from `@waitron/ui` for the star beside a required group label. Include `fieldFeedbackStyles` on the host.
 - Use `groupError` on a group of choices to link its error paragraph and let the first failed group take focus. [Forms](design-system.md#forms)
 - Pass `EMPTY_REQUIRED` from `@waitron/ui` as the `error` on `wt-input`, `wt-textarea`, `wt-combobox`, `wt-number-stepper`, `wt-count-row` or `wt-file-input` when a required value is missing. The field stays marked and keeps its hint without adding a sentence. [Forms](design-system.md#forms)
 - `wt-input` takes a single line of text. For dates and times, supply `badInputMessage` for a typed value the form treats as missing. See **Weight (kg)** and **Password** in **Ticket**. Use `label-above` on `wt-input` for a separate label above a compact field. The required star stays with the label. Use the `end` slot for your own password button. Keep its label short.
