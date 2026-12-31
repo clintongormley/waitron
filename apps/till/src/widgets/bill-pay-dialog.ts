@@ -800,7 +800,6 @@ export class TillBillPayDialog extends LitElement {
     this.#shareLost();
   }
 
-  // Keep the count if the waiter is editing it.
   #shareLost(): void {
     const onSharePay = this.#onSharePay;
     if ((this.nextOffered || this.splitShown !== null || onSharePay) && this.#dropLoweredCount()) {

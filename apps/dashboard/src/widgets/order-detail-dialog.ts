@@ -53,7 +53,7 @@ import type {
   OrderRowDto,
 } from "../api/orders-api.js";
 import { allergenLabel } from "../i18n/domain.js";
-import { deliveryWords, attemptLine } from "./order-detail-dialog-delivery.js";
+import { deliveryWords, attemptLine, emailLabel } from "./order-detail-dialog-delivery.js";
 import { invoiceLines, invoiceNumber } from "./order-detail-dialog-invoices.js";
 import { itemLabel, takenOffSections } from "./order-detail-dialog-taken-off.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -136,15 +136,6 @@ function historyLines(
   ]
     .sort((a, b) => b.at - a.at)
     .map((entry) => entry.line);
-}
-
-function emailLabel(status: OrderDeliveries): StringKey {
-  // Not from the resend offer, which the server withholds after `mail.address_refused`.
-  const ended = status.current?.status === "failed" || status.current?.status === "unknown";
-  if (!status.originalCompleted && status.current?.medium === "email" && ended) {
-    return "orders.email_other";
-  }
-  return status.actions.email?.designation === "duplicate" ? "orders.email_copy" : "orders.email";
 }
 
 /** The name the server's `invoicePdfFileName` gives the file (`apps/server/src/orders-invoice-pdf.ts`). */

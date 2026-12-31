@@ -5,7 +5,6 @@ import {
   isTipUsed,
   type Transaction,
   billPayments,
-  drawerEntries,
   workingOrders,
   saleReissues,
   readVenueClock,
@@ -29,7 +28,7 @@ import {
   addDecimal,
   compareDecimal,
 } from "@waitron/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
@@ -44,6 +43,7 @@ import {
   type PaymentRow,
   type RefundRow,
   type PaymentMoney,
+  uncountedCash,
   readPaymentRows,
   advancesPaidBy,
   moneyOf,
@@ -951,19 +951,6 @@ export function ownOverpaid(balance: Pick<BillBalance, "overpaid" | "overpaidInA
 export function refundableOverpaid(balance: BillBalance): Decimal {
   const offer = balance.overpaidInAdvances && balance.refundDestinations?.overpaid[0];
   return offer ? offer.maximum : ownOverpaid(balance);
-}
-
-async function uncountedCash(tx: Transaction, rows: readonly PaymentRow[]): Promise<Set<string>> {
-  const ids = rows
-    .filter((row) => row.method === "cash" && !row.waiterFloatId && !isTipUsed(row))
-    .map((row) => row.id);
-  if (ids.length === 0) return new Set();
-  const counted = await tx
-    .select({ id: drawerEntries.billPaymentId })
-    .from(drawerEntries)
-    .where(inArray(drawerEntries.billPaymentId, ids));
-  const held = new Set(counted.map(({ id }) => id));
-  return new Set(ids.filter((id) => !held.has(id)));
 }
 
 async function itemsBeingPaidOn(

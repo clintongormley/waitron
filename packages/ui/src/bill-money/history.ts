@@ -166,9 +166,9 @@ export function paymentHistory<P extends DisplayPayment>(
     );
     const index = balance.payments.findIndex((p) => p.fromTip && p.submissionId === use.id);
     const row =
-      host && index >= 0
+      host?.payment && index >= 0
         ? host.payment(balance.payments[index], index + 1, summary)
-        : host
+        : host?.payment
           ? html`<li>${summary}</li>`
           : summary;
     events.push({ at: use.at, row });

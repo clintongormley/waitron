@@ -438,6 +438,10 @@ it("matches each tip use to its payment for Refund and keeps later cash refunds 
   expect(list[2].description).toContain("11:00 · by Alex");
   expect(list[2].closest("li")?.dataset.id).toBe("cash-payment");
   expect(list[3].closest("li")?.dataset.id).toBe("other");
+  const refundOnly = rows(
+    ui.paymentHistory(balance, "en-GB", "UTC", { refund: (_, __, row) => row }),
+  );
+  expect(refundOnly.map((row) => row.label)).toEqual(list.map((row) => row.label));
   expect(rows(ui.paymentHistory(balance, "en-GB", "UTC")).map((row) => row.label)).toEqual(
     list.map((row) => row.label),
   );

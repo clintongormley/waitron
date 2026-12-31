@@ -891,7 +891,6 @@ export function diskFullBeforePayment(
   return deps.disk !== undefined && deps.disk.since() !== null && deps.disk.full();
 }
 
-/** What {@link takeBillPaymentIn} may be told besides the request. */
 export interface TakeBillPaymentOptions {
   /** The full-disk refusal {@link takeBillPayment} reads before it opens its transaction. */
   preRead?: boolean;
