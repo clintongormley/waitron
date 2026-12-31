@@ -58,6 +58,41 @@ it("marks missing name and hours and keeps the draft after a duplicate name", as
   expect([...root.querySelectorAll("wt-number-stepper")].at(-1)!.value).toBe("11");
 });
 
+it("refuses more hours than a day or a week holds, and saves exactly that many", async () => {
+  const { root, request, type, save, button } = await show();
+  await type("name", "Floor");
+  const highest = [...root.querySelectorAll("wt-number-stepper")].map((field) => field.max);
+  expect(highest).toEqual([24, 168, null, 24]);
+  await type("maxDayMinutes", "24.5");
+  await type("maxWeekMinutes", "168.5");
+  await type("minRestMinutes", "99");
+  await save();
+  expect([...root.querySelectorAll("wt-number-stepper")].map((field) => field.error)).toEqual([
+    "Hours must be between 0 and 24.",
+    "Hours must be between 0 and 168.",
+    "",
+    "Hours must be between 0 and 24.",
+  ]);
+  expect(root.querySelector("wt-form-actions")!.error).toBe("3 fields are not valid.");
+  expect(button.disabled).toBe(true);
+  expect(request).not.toHaveBeenCalled();
+  await type("maxDayMinutes", "24");
+  await type("maxWeekMinutes", "168");
+  await type("minRestMinutes", "24");
+  await save();
+  expect(request).toHaveBeenCalledWith(
+    "/management-api/rule-profiles",
+    "POST",
+    expect.objectContaining({
+      figures: expect.objectContaining({
+        maxDayMinutes: 1440,
+        maxWeekMinutes: 10080,
+        minRestMinutes: 1440,
+      }),
+    }),
+  );
+});
+
 it("can retry the same name after a server refusal", async () => {
   const { request, type, save, button } = await show();
   await type("name", "Floor");

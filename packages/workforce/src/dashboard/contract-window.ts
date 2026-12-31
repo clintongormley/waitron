@@ -93,7 +93,11 @@ function fieldErrors(input: Fields) {
   const hours = Number(parseDecimalInput(input.hours) ?? NaN);
   return {
     full: input.full ? "" : EMPTY_REQUIRED,
-    hours: !input.hours ? EMPTY_REQUIRED : hours >= 0 && hours <= 168 ? "" : t("range"),
+    hours: !input.hours
+      ? EMPTY_REQUIRED
+      : hours >= 0 && hours <= 168
+        ? ""
+        : t("range").replace("{max}", "168"),
   };
 }
 function displayed(contract: ContractDraft, today: string) {

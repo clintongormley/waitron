@@ -4,6 +4,7 @@ import type { RuleFigures } from "@waitron/country";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED, parseDecimalInput, type FormFeedback } from "@waitron/ui";
 import { SHOWN_RULES } from "../shown-rules.js";
+import { contractText } from "./i18n/strings/contract-window.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
 const labels = {
@@ -17,6 +18,11 @@ const labels = {
   maxGapMinutes: "longGap",
 } as const;
 type HourKey = keyof typeof labels;
+const mostHours: Partial<Record<HourKey, number>> = {
+  maxDayMinutes: 24,
+  maxWeekMinutes: 168,
+  minRestMinutes: 24,
+};
 type Hour = { on: boolean; value: string };
 export type RuleDraft = Record<HourKey, Hour> & { allowed: boolean };
 
@@ -34,11 +40,12 @@ export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
   return { ...draft, allowed: figures.split.allowed };
 }
 
-function minutes({ on, value }: Hour) {
+function minutes({ on, value }: Hour, key?: HourKey) {
   if (!on) return null;
   const hours = Number(parseDecimalInput(value) ?? NaN);
   const result = Math.round(hours * 60);
-  return hours >= 0 && Number.isSafeInteger(result) ? result : undefined;
+  const most = ((key && mostHours[key]) ?? Infinity) * 60;
+  return hours >= 0 && result <= most && Number.isSafeInteger(result) ? result : undefined;
 }
 
 export function ruleFigures(draft: RuleDraft) {
@@ -52,7 +59,7 @@ export function ruleFigures(draft: RuleDraft) {
   const figures: Partial<RuleFigures> & { split: RuleFigures["split"] } = { split };
   for (const key of Object.keys(labels) as HourKey[]) {
     if (isSplitLimit(key) && !draft.allowed) continue;
-    const value = minutes(draft[key]);
+    const value = minutes(draft[key], key);
     if (value === undefined) return undefined;
     if (isSplitLimit(key)) split[key] = value;
     else if (SHOWN_RULES.includes(key)) figures[key] = value;
@@ -62,7 +69,7 @@ export function ruleFigures(draft: RuleDraft) {
 
 export function invalidHours(draft: RuleDraft) {
   return (Object.keys(labels) as HourKey[]).filter(
-    (key) => (draft.allowed || !isSplitLimit(key)) && minutes(draft[key]) === undefined,
+    (key) => (draft.allowed || !isSplitLimit(key)) && minutes(draft[key], key) === undefined,
   );
 }
 
@@ -76,6 +83,8 @@ export function hourRule(
 ) {
   const field = draft[key];
   const label = t(labels[key]);
+  const most = mostHours[key];
+  const refusal = most ? contractText("range").replace("{max}", String(most)) : t("positiveHours");
   const change = (patch: Partial<Hour>) => edit({ ...draft, [key]: { ...field, ...patch } });
   return html`<div class="rule">
     <wt-switch
@@ -90,7 +99,7 @@ export function hourRule(
     ${
       field.on
         ? html`<wt-number-stepper
-            .error=${(field.value ? feedback?.checksNumber(key) : feedback?.attempted) && minutes(field) === undefined ? (field.value ? t("positiveHours") : EMPTY_REQUIRED) : ""}
+            .error=${(field.value ? feedback?.checksNumber(key) : feedback?.attempted) && minutes(field, key) === undefined ? (field.value ? refusal : EMPTY_REQUIRED) : ""}
             @focusout=${() => feedback?.leaveNumber(key)}
             required
             ?hide-label=${!switchLabel}
@@ -98,6 +107,7 @@ export function hourRule(
             label=${fieldLabel ?? label}
             unit="h"
             .step=${0.5}
+            .max=${most ?? null}
             .decimalLocale=${currentLocale()}
             .value=${field.value}
             .decreaseLabel=${(name: string) => t("decrease").replace("{label}", name)}

@@ -106,6 +106,16 @@ describe.each(parsers)("a rule profile's %s", (whole, parse) => {
     expect(() => parse(changed(path, value))).toThrow(refusal(path));
   });
 
+  it.each([
+    ["minRestMinutes", 1440, 5940],
+    ["maxDayMinutes", 1440, 1441],
+    ["maxWeekMinutes", 10080, 10081],
+  ])("takes %s up to %i minutes, and refuses more", (path, most, over) => {
+    expect(parse(changed(path, most))).toEqual(changed(path, most));
+    for (const bad of [most + 1, over])
+      expect(() => parse(changed(path, bad))).toThrow(refusal(path));
+  });
+
   it("takes the end of the day as a minute", () => {
     const value = changed("night.endMinute", 1440);
     expect(parse(value)).toEqual(value);
