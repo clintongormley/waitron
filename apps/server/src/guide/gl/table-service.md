@@ -2204,7 +2204,7 @@ cando apareza o seguinte plano e coloca as mesas para ese servizo. A distribuci�
 cando comeza o servizo.
 
 Antes de actualizar ou restaurar o plano, revisa as horas e as mesas asignadas nos avisos de
-reservas. Se o plano elimina unha mesa que escolleu Waitron, Waitron busca outra. Se quedan reservas sen mesa, o aviso do panel de control indica cantas. Ábreo para ver o primeiro día afectado en **Reservas**.
+reservas. Se o plano elimina unha mesa que escolleu Waitron, Waitron busca outra. Se quedan reservas sen mesa, **Avisos** do panel de control di cantas. Escolle alí **Vai a Reservas** para ver o primeiro día afectado.
 
 Para facer sitio, mantén premida unha mesa libre ou un grupo de mesas xuntas e arrástrao ata
 **Retira**. Tamén podes manter a mesa premida e soltala para escoller **Retira** no menú.

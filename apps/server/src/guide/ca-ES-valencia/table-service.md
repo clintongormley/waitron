@@ -2179,7 +2179,7 @@ servei. La preparació que faces abans es manté quan comença el servei.
 
 Abans d’actualitzar o restaurar la distribució, comprova les hores de les reserves i les taules
 assignades en els avisos que apareguen.
-Si la distribució elimina una taula que ha triat Waitron, Waitron en busca una altra. Si queden reserves sense taula, l’avís del tauler indica quantes. Obri’l per a veure el primer dia afectat en **Reserves**.
+Si la distribució elimina una taula que ha triat Waitron, Waitron en busca una altra. Si queden reserves sense taula, **Avisos** del tauler diu quantes. Tria-hi **Ves a Reserves** per a vore el primer dia afectat.
 
 Per a fer espai, mantín premuda una taula lliure o un grup de taules unides i arrossega’l fins a
 **Retira**. També pots mantindre-la premuda i soltar-la per a triar **Retira** en el seu menú. Una
