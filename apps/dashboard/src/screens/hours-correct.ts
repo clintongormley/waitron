@@ -181,20 +181,28 @@ export class BalanceWindow {
       minutes = false,
       year?: number,
       optional = false,
-    ) =>
-      html`<wt-number-stepper
+    ) => {
+      const currentYear = year === holidays.year;
+      const invalid = minutes ? !minutesOK : !((optional && !value) || valid(value, year));
+      const message = minutes
+        ? "hours.whole_minutes"
+        : currentYear
+          ? "hours.whole_number"
+          : "hours.whole_nonnegative";
+      return html`<wt-number-stepper
         .label=${label}
         .value=${value}
-        .min=${year === holidays.year ? Number.MIN_SAFE_INTEGER : 0}
+        .min=${currentYear ? Number.MIN_SAFE_INTEGER : 0}
         .max=${minutes ? 59 : null}
         unit=${this.days ? text("hours.calendar_days") : minutes ? "min" : "h"}
         ?required=${!minutes && !optional}
         .disabled=${busy}
         .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
         .increaseLabel=${(label: string) => fill("action.increase", { label })}
-        .error=${show && !(minutes ? minutesOK : (optional && !value) || valid(value, year)) ? (value ? t("extras.picks_invalid") : EMPTY_REQUIRED) : ""}
+        .error=${show && invalid ? (value ? text(message) : EMPTY_REQUIRED) : ""}
         @wt-change=${change(set)}
       ></wt-number-stepper>`;
+    };
     return html`<wt-modal
       data-balance
       open
@@ -217,7 +225,7 @@ export class BalanceWindow {
               </div>`
             : html`<div>
                 <div class="muted">${text("hours.holiday_left")}</div>
-                ${holidays.unknown === null ? days(holidays.left) : "—"}
+                ${holidays.unknown !== holidays.year ? days(holidays.left) : "—"}
               </div>`
         }
         ${readFailure}

@@ -2002,7 +2002,7 @@ it("explains invalid minutes and focuses the first error", async () => {
   await new Promise(requestAnimationFrame);
   save();
   await new Promise(requestAnimationFrame);
-  expect(minutes.error).toBe(t("extras.picks_invalid"));
+  expect(minutes.error).toBe("Enter a whole number from 0 to 59.");
   await expect.poll(() => minutes.matches(":focus-within")).toBe(true);
 });
 
@@ -2015,6 +2015,15 @@ it("includes the correction draft when going Back from a person's totals", async
   expect(host.navigationScopes(new URL("/hours/tab/totals/", location.href))).toContainEqual(
     expect.any(BalanceWindow),
   );
+});
+
+it("asks for whole days without a lower limit for this year", async () => {
+  const { panel, change, save } = await openBalance({}, "holidays");
+  const field = panel.querySelector("wt-number-stepper")!;
+  change(field, "1.5");
+  await new Promise(requestAnimationFrame);
+  save();
+  await expect.poll(() => field.error).toBe("Enter a whole number.");
 });
 
 it("names the remaining days even for one year and shows a signed reduction", async () => {
@@ -2055,6 +2064,7 @@ it("corrects carried and current holidays together for a leaver", async () => {
 it("leaves an unknown previous year empty and sends only the year confirmed", async () => {
   const { edits, panel, change, save } = await openBalance({ unknownYear: 2025 }, "holidays");
   const fields = panel.querySelectorAll("wt-number-stepper");
+  expect(panel.textContent).toMatch(/Left\s*5 days/);
   expect(Array.from(fields, (field) => field.value)).toEqual(["", "5"]);
   change(fields[0]!, "0");
   change(panel.querySelector("wt-input[data-reason]")!, "All taken");
@@ -2120,7 +2130,7 @@ it("does not save a reason alone or take more than the days carried", async () =
   change(field, "-1");
   await new Promise(requestAnimationFrame);
   save();
-  await expect.poll(() => field.error).toBe(t("extras.picks_invalid"));
+  await expect.poll(() => field.error).toBe("Enter a whole number, 0 or more.");
 });
 
 it("keeps the typed total and reason when the box refreshes a changed balance", async () => {

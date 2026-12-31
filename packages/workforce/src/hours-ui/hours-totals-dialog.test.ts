@@ -84,6 +84,53 @@ it("keeps January's opening days in the sum but warns only about days still left
   expect(used.notes).not.toContain("Of which");
 });
 
+it("adds Ana's correction to this year's seven days once, with its date, reason and author", async () => {
+  const { figures, notes } = await holidays(
+    {
+      year: 2026,
+      cameIn: [],
+      earlier: [],
+      taken: 23,
+      corrected: 2,
+      correctionChanges: [{ id: "ana", days: 2 }],
+      left: 9,
+      by: "2026-12-31",
+    },
+    "en-GB",
+    "2026-10-16",
+    false,
+    [
+      {
+        id: "ana",
+        side: "holidays",
+        holidayYear: 2026,
+        on: "2026-10-15",
+        by: "Marc Vidal",
+        reason: "Two days worked",
+        fromAmount: 7,
+        toAmount: 9,
+      },
+    ],
+  );
+  expect(figures).toEqual([
+    "For 2026",
+    "30 days",
+    "Taken",
+    "−23 days",
+    "Corrected 15 Oct 2026 · Days left of 2026 Two days worked · Marc Vidal",
+    "+2 days",
+    "Left",
+    "9 days",
+  ]);
+  expect(notes).not.toContain("Two days worked");
+});
+
+it("puts the Basque correction label before the already formatted date", () => {
+  expect(hoursText("eu-ES", "hours.corrected_on", { date: "15" })).toBe(
+    hoursText("eu-ES", "attendance.corrected") + ": 15",
+  );
+});
+
 it("keeps holiday history separate from the days still counted, even after a replacement", async () => {
   const row = {
     id: "a",
