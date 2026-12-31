@@ -30,6 +30,18 @@ describe("@waitron/venue-service/painter", () => {
   it("exposes the painter frame and the helpers another module's painter draws with", () => {
     expect({ ...painter }).toEqual({
       PainterFrame,
+      HoursEdit: expect.any(Function),
+      PaintGrid: expect.any(Function),
+      copyDayRefusal: expect.any(Function),
+      dateChooser: expect.any(Function),
+      layerPaint: expect.any(Function),
+      paintRow: expect.any(Function),
+      phoneArea: expect.any(Function),
+      phoneDay: expect.any(Function),
+      samePaint: expect.any(Function),
+      stepSpan: expect.any(Function),
+      stripWeekday: expect.any(Function),
+      weekdayLabel: expect.any(Function),
       guideHref: expect.any(Function),
       PainterDayStrip,
       watchPainterPhone: expect.any(Function),

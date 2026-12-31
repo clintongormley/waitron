@@ -137,6 +137,7 @@ test("Calendar opens the requested department week, then shades the special date
   const help = editor()!.shadowRoot!.querySelector("wt-help-tooltip")?.textContent;
   expect.soft(help).toContain("Guests can book to arrive during these hours.");
   expect.soft(help).not.toContain("special date");
+  expect.soft(help).toContain("repeat each week of the season except on special days");
   const keep = vi.fn(async () => "kept" as const);
   const guard = new NavigationGuard(window, { isDirty: () => true, request: keep });
   const write = vi.spyOn(guard, "write");

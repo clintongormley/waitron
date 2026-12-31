@@ -91,6 +91,7 @@ const NO_STATIONS: readonly PrepStation[] = [];
 /** What a painter address names, as written; `painterTarget` resolves it against the model. */
 type PainterAddress = { seasonId: string; departmentId: string; zoneId: string; paint?: string };
 type SpecialAddress = {
+  departmentId?: string;
   specialDayId: string | null;
   date: LocalDate | null;
   to?: LocalDate | null;
@@ -300,6 +301,7 @@ export class OpeningHoursScreen extends LitElement {
             : [];
       this.painter = undefined;
       this.special = {
+        departmentId: named.departmentId || undefined,
         specialDayId,
         date: dates !== undefined ? (dates[0] ?? null) : isLocalDate(date) ? date : null,
         dates,
@@ -406,7 +408,11 @@ export class OpeningHoursScreen extends LitElement {
       );
     if (view === "special-day" && params["special-day"])
       return this.writeAddress(
-        this.specialUrl({ specialDayId: params["special-day"], date: null }),
+        this.specialUrl({
+          specialDayId: params["special-day"],
+          departmentId: params.department,
+          date: null,
+        }),
         replace,
       );
     if (!this.calendarView(view)) return;
@@ -1056,17 +1062,10 @@ export class OpeningHoursScreen extends LitElement {
   private overlaid() {
     return this.painter !== undefined || this.special !== undefined;
   }
-  private specialUrl({ specialDayId, date, to, dates }: SpecialAddress) {
-    const url = new URL(navigationGuardFor(window)?.href ?? location.href);
-    url.pathname = specialDayPainterPath({
-      specialDayId,
-      date,
-      to,
-      dates,
-      month: this.painterMonth("special-day"),
-    });
-    url.searchParams.delete("station");
-    return url;
+  private specialUrl(address: SpecialAddress) {
+    return this.calendarUrl(
+      specialDayPainterPath({ ...address, month: this.painterMonth("special-day") }),
+    );
   }
   private async openSpecialPainter(address: SpecialAddress, holidays: readonly HolidayFact[] = []) {
     if (!this.isConnected || this.readOnly || this.overlaid()) return;
@@ -1223,7 +1222,8 @@ export class OpeningHoursScreen extends LitElement {
       .api=${this.api}
       .model=${this.model}
       .specialDayId=${specialDayId}
-      .otherView=${this.otherPainter("special-day", specialDayId ?? "")}
+      .departmentId=${address.departmentId ?? ""}
+      .otherView=${this.otherPainter("special-day", specialDayId ?? "", address.departmentId)}
       .date=${specialDayId === null ? date : null}
       .lastDate=${specialDayId === null ? (address.to ?? null) : null}
       .initialDates=${specialDayId === null ? (address.dates ?? null) : null}

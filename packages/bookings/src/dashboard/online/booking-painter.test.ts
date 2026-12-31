@@ -30,6 +30,7 @@ async function mount(readOnly = false) {
     source: [day],
     hours,
     target: "festival",
+    departmentName: "Bar",
     cutover: "06:00",
     columns: [{ key: "first", label: "Friday" }],
     periods: [],
@@ -275,6 +276,9 @@ test("the later profile owns a shared sitting and stays selected for Add hours o
   root.querySelector<HTMLElement>('[data-test="paint-busy"]')!.click();
   await page.viewport(390, 844);
   await vi.waitFor(() => expect(root.querySelector('[data-test="add-hours"]')).toBeTruthy());
+  expect(
+    root.querySelector("painter-day-list")!.rows.find((row) => row.startsAt === "12:00")?.times,
+  ).toBe("No sittings in these hours");
   root.querySelector<HTMLElement>('[data-test="add-hours"]')!.click();
   await editor.updateComplete;
   expect(root.querySelector<HTMLElementTagNameMap["wt-combobox"]>('[name="period"]')!.value).toBe(
@@ -290,7 +294,12 @@ test("Clear can opt out of an empty season day before the season gets hours", as
     editor.remove();
     await page.viewport(1280, 900);
   });
-  editor.model = { ...editor.model, target: "empty", source: [{ ...day, seasonBlocks: [] }] };
+  editor.model = {
+    ...editor.model,
+    target: "empty",
+    cutover: "05:07",
+    source: [{ ...day, seasonBlocks: [] }],
+  };
   await editor.updateComplete;
   await grid.updateComplete;
   const action = (name: string) =>
@@ -307,6 +316,11 @@ test("Clear can opt out of an empty season day before the season gets hours", as
   expect(editor.shadowRoot!.querySelector("painter-day-list")!.rows[0]!.name).toBe(
     "Follows the season",
   );
+  editor.shadowRoot!.querySelector<HTMLElement>('[data-test="add-hours"]')!.click();
+  await editor.updateComplete;
+  expect(
+    editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>('[name="to"]')!.value,
+  ).toBe("05:30");
 });
 
 test("one save covers both departments and retries only the refused one", async ({
@@ -316,7 +330,12 @@ test("one save covers both departments and retries only the refused one", async 
   onTestFinished(() => editor.remove());
   const bar = editor.model;
   const hallSave = vi.fn(async () => [{ ...day, blocks: [] }]);
-  const hall = { ...bar, target: "hall", hours: { ...bar.hours, save: hallSave } };
+  const hall = {
+    ...bar,
+    departmentName: "Hall",
+    target: "hall",
+    hours: { ...bar.hours, save: hallSave },
+  };
   const clear = async () => {
     grid.dispatchEvent(new CustomEvent("paint-change", { detail: { key: "first", day: [] } }));
     await editor.updateComplete;
@@ -333,10 +352,32 @@ test("one save covers both departments and retries only the refused one", async 
   expect(grid.days.get("first")).toEqual([]);
   const save = frame.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!;
   save.click();
-  await expect.poll(() => frame.refusal).toBe("Request unsuccessful, please try again.");
+  await expect
+    .poll(() => frame.refusal)
+    .toBe("Bar: Request unsuccessful, please try again. Hall is saved.");
   expect(hallSave).toHaveBeenCalledWith([day], new Map([["first", []]]));
   save.click();
   await expect.poll(() => frame.dirty).toBe(false);
   expect(hallSave).toHaveBeenCalledOnce();
   expect(writes).toEqual(Array(2).fill({ days: [{ dateId: "first", blocks: [] }] }));
+});
+
+test("Enter offers clock quarters even when the business day starts between them", async ({
+  onTestFinished,
+}) => {
+  const { editor, grid } = await mount();
+  onTestFinished(() => editor.remove());
+  editor.model = { ...editor.model, cutover: "05:07" };
+  await editor.updateComplete;
+  await grid.updateComplete;
+  const root = grid.shadowRoot!;
+  root
+    .querySelector(".day")!
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await grid.updateComplete;
+  await editor.updateComplete;
+  const from =
+    editor.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>('[name="from"]')!;
+  expect.soft(from.value).toBe("05:15");
+  expect(from.options.map((o) => o.value)).not.toContain("05:07");
 });

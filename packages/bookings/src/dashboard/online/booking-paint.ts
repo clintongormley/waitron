@@ -12,9 +12,9 @@ import {
   type PaintPeriod,
 } from "@waitron/venue-service/painter";
 import type { BookingProfile } from "../../online/profile.js";
-import type { BookingBlock, readSeasonPaint, readSpecialDayPaint } from "../../online/paint.js";
+import type { BookingBlock, SeasonPaintDay, SpecialPaintDay } from "../../online/paint-types.js";
 
-type Day = Awaited<ReturnType<typeof readSeasonPaint | typeof readSpecialDayPaint>>["days"][number];
+type Day = SeasonPaintDay | SpecialPaintDay;
 export type BookingChanges = ReadonlyMap<string, readonly Paint[] | null>;
 
 const keyOf = (day: Day) => ("weekday" in day ? String(day.weekday) : day.dateId);
@@ -92,6 +92,7 @@ export function bookingGrid(
 ) {
   const { profiles } = options;
   return html`<paint-grid
+    .quartersOnly=${true}
     opening-hours-behind
     .target=${options.target}
     .columns=${options.columns}

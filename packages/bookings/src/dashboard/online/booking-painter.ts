@@ -54,6 +54,7 @@ type Model = Pick<
   "target" | "cutover" | "columns" | "profiles" | "periods" | "underlay"
 > & {
   heading: string;
+  departmentName: string;
   addProfile?: string;
   band?: HTMLElementTagNameMap["painter-frame"]["band"];
   pickers?: (disabled: boolean, phone?: boolean) => unknown;
@@ -62,7 +63,8 @@ type Model = Pick<
   hours: Hours;
 };
 
-type Drafts = ReadonlyMap<string, { hours: Hours; source: Source; changes: BookingChanges }>;
+type Draft = { name: string; hours: Hours; source: Source; changes: BookingChanges };
+type Drafts = ReadonlyMap<string, Draft>;
 
 @customElement("booking-painter")
 export class BookingPainter extends LitElement {
@@ -134,6 +136,8 @@ export class BookingPainter extends LitElement {
       this.model.columns.find((c) => c.key === key)?.cutover ?? this.model.cutover,
       () => this.closeHours(),
       !!addition,
+      false,
+      true,
     );
   };
   private source: Source = [];
@@ -184,6 +188,7 @@ export class BookingPainter extends LitElement {
     const drafts = new Map(this.drafts);
     if (next.size)
       drafts.set(this.model.target, {
+        name: this.model.departmentName,
         hours: this.model.hours,
         source: this.source,
         changes: next,
@@ -197,21 +202,26 @@ export class BookingPainter extends LitElement {
   private async save() {
     if (this.readOnly || this.busy || !this.drafts.size) return;
     const { model, leave } = this;
+    const multiple = this.drafts.size > 1;
+    const savedNames: string[] = [];
+    let prefix = "";
     this.busy = true;
     this.refusal = "";
     try {
       for (const [target, draft] of this.drafts) {
+        prefix = multiple || target !== model.target ? draft.name + ": " : "";
         const saved = await draft.hours.save(draft.source, draft.changes);
         if (model.target !== this.model.target || leave !== this.leave) return;
         if (target === model.target) this.source = saved;
         const remaining = new Map(this.drafts);
         remaining.delete(target);
+        savedNames.push(format("period.saved_in_week", { name: draft.name }));
         this.drafts = remaining;
       }
       leave!.scope.commit(this.drafts);
     } catch (error) {
       if (model.target === this.model.target && leave === this.leave)
-        this.refusal = codeMessage(codeOf(error));
+        this.refusal = [prefix + codeMessage(codeOf(error)), ...savedNames].join(" ");
     } finally {
       if (model.target === this.model.target) this.busy = false;
     }
@@ -232,7 +242,7 @@ export class BookingPainter extends LitElement {
       aria-label=${format("painter.help")}
       guide-href=${guidePageHref({ page: "opening-hours" }, currentLocale())}
       guide-label=${format("painter.guide")}
-      >${t("booking.paint.help")}${this.source.some((day) => "dateId" in day) ? " " + t("booking.paint.special") : ""}</wt-help-tooltip
+      >${t("booking.paint.help")}${this.source.some((day) => "dateId" in day) ? " " + t("booking.paint.special") : " " + t("booking.paint.repeat")}</wt-help-tooltip
     >`;
   }
 
@@ -279,7 +289,11 @@ export class BookingPainter extends LitElement {
             block &&
             arrivals?.kind === "sittings" &&
             blockDetail(block, start ?? cutover, arrivals, ranges, false);
-          return { ...row, times: sittings || row.times, inherited: following.has(key) };
+          return {
+            ...row,
+            times: sittings === "" ? t("booking.paint.no_sittings") : sittings || row.times,
+            inherited: following.has(key),
+          };
         }),
       };
     });

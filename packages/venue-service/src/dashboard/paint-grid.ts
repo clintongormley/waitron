@@ -209,6 +209,7 @@ export class PaintGrid extends LitElement {
     cutover: string,
     day: readonly Paint[],
   ) => string;
+  @property({ type: Boolean }) quartersOnly = false;
   @property() cutover = "06:00";
   @property({ attribute: false }) copyRefusal?: (
     paint: readonly Paint[],
@@ -259,6 +260,7 @@ export class PaintGrid extends LitElement {
     if (this.#stroke.start(event, key, anchor, held)) this.#resizing = block;
   }
   readonly #stroke = new ColumnStroke(this, {
+    includeChangeover: () => !this.quartersOnly,
     cutover: (key) => this.#cutover(key),
     opensHours: () => !!this.changeHours,
     canStart: (key) => !this.readOnly && this.chosen !== undefined && !this.closedAllDay.has(key),
@@ -494,7 +496,7 @@ export class PaintGrid extends LitElement {
     if (!block) return;
     const cutover = this.#cutover(key);
     const [start, end] = stepSpan(block, cutover);
-    const steps = quarterSteps(cutover);
+    const steps = quarterSteps(cutover, this.quartersOnly);
     const next = later
       ? steps.find((step) => step > end)
       : steps.reverse().find((step) => step < end);

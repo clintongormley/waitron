@@ -4,7 +4,7 @@ import { draftScopeFor, type LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-modal.js";
 import { clockAt, stepSpan } from "../day-paint.js";
 import { paintStretch, deleteBlock, samePaint, type Paint } from "../paint-model.js";
-import { hoursDay, hoursFields } from "./paint-grid-add-hours.js";
+import { hoursDay, hoursFields, quarterSteps } from "./paint-grid-add-hours.js";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 import { periodPencil, type PaintPot } from "./paint-row.js";
@@ -24,8 +24,18 @@ export class HoursEdit {
     private close: () => void,
     readonly adding = false,
     private special = false,
+    private quartersOnly = false,
   ) {
-    this.draft = { ...original };
+    const steps = adding && quartersOnly ? quarterSteps(cutover, true) : [];
+    if (steps[0] && (original.startsAt === cutover || original.endsAt === cutover)) {
+      const at = original.startsAt === cutover ? 0 : steps.length - 2;
+      this.original = {
+        ...original,
+        startsAt: clockAt(steps[at]!, cutover),
+        endsAt: clockAt(steps[at + 1]!, cutover),
+      };
+    }
+    this.draft = { ...this.original };
     this.leave = draftScopeFor(host, {
       id: {},
       parent,
@@ -37,7 +47,7 @@ export class HoursEdit {
         host.requestUpdate();
       },
     });
-    this.leave.scope.commit(original);
+    this.leave.scope.commit(this.original);
   }
 
   private readonly beforeClose = async (reason: LeaveReason) => {
@@ -203,7 +213,7 @@ export class HoursEdit {
               >${selected?.edit ? periodPencil(selected, selected.edit, false) : nothing}
             </div>`
       }
-      ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }))}
+      ${hoursFields(this.draft, this.cutover, error, (edge, value) => this.change({ [edge]: value }), { quartersOnly: this.quartersOnly })}
       ${error ? nothing : html`<strong>${this.preview(visible, previewPeriods, zone, season, empty)}</strong>`}
       ${hoursActions(this.adding, disabled, submit, zone && index < 0)}
     </wt-modal>`;

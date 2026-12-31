@@ -62,6 +62,7 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
     pick: host.pickDepartment,
   };
   const base = {
+    departmentName: department.name,
     addProfile: bookingProfilePath(department.id),
     views,
     pickers: (disabled: boolean, phone = false) => [

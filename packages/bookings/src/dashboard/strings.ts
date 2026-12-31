@@ -96,6 +96,8 @@ const en = {
   "booking.paint.online": "Online booking",
   "booking.paint.follows": "Follows the season",
   "booking.paint.add": "Add profile",
+  "booking.paint.repeat": "These hours repeat each week of the season except on special days.",
+  "booking.paint.no_sittings": "No sittings in these hours",
   "booking.paint.help": "Guests can book to arrive during these hours.",
   "booking.paint.special":
     "Changing a special date replaces the season’s hours for that date only.",
@@ -322,6 +324,9 @@ const es: Record<keyof typeof en, string> = {
   "booking.paint.online": "Reservas en línea",
   "booking.paint.follows": "Sigue la temporada",
   "booking.paint.add": "Añadir perfil",
+  "booking.paint.repeat":
+    "Este horario se repite cada semana de la temporada, excepto los días especiales.",
+  "booking.paint.no_sittings": "No hay turnos en este horario",
   "booking.paint.help": "Los clientes pueden reservar para llegar durante estas horas.",
   "booking.paint.special":
     "Si cambias una fecha especial, sustituyes el horario de la temporada solo para esa fecha.",
@@ -548,6 +553,8 @@ const gl: Record<keyof typeof en, string> = {
   "booking.paint.online": "Reservas en liña",
   "booking.paint.follows": "Segue a tempada",
   "booking.paint.add": "Engade un perfil",
+  "booking.paint.repeat": "Este horario repítese cada semana da temporada, agás os días especiais.",
+  "booking.paint.no_sittings": "Non hai quendas neste horario",
   "booking.paint.help": "Os clientes poden reservar para chegar durante estas horas.",
   "booking.paint.special":
     "Se cambias unha data especial, substitúes o horario da temporada só para esa data.",
@@ -776,6 +783,9 @@ const eu: Record<keyof typeof en, string> = {
   "booking.paint.online": "Lineako erreserbak",
   "booking.paint.follows": "Denboraldiari jarraitzen dio",
   "booking.paint.add": "Gehitu profila",
+  "booking.paint.repeat":
+    "Ordutegi hau denboraldiko aste guztietan errepikatzen da, egun berezietan izan ezik.",
+  "booking.paint.no_sittings": "Ez dago txandarik ordutegi honetan",
   "booking.paint.help": "Bezeroek ordu horietan iristeko erreserba egin dezakete.",
   "booking.paint.special":
     "Data berezi bat aldatzen baduzu, denboraldiko ordutegia data horretarako bakarrik ordeztuko duzu.",
@@ -1004,6 +1014,9 @@ const ca = {
   "booking.paint.online": "Reserves en línia",
   "booking.paint.follows": "Segueix la temporada",
   "booking.paint.add": "Afegeix un perfil",
+  "booking.paint.repeat":
+    "Aquest horari es repeteix cada setmana de la temporada, excepte els dies especials.",
+  "booking.paint.no_sittings": "No hi ha torns en aquest horari",
   "booking.paint.help": "Els clients poden reservar per arribar durant aquestes hores.",
   "booking.paint.special":
     "Si canvies una data especial, substitueixes l’horari de la temporada només per a aquella data.",
@@ -1160,6 +1173,9 @@ const valencia = {
   "booking.hold_table": "Guardar la taula si tarden",
   "booking.paint.follows": "Seguix la temporada",
   "booking.paint.add": "Afig un perfil",
+  "booking.paint.repeat":
+    "Este horari es repetix cada setmana de la temporada, excepte els dies especials.",
+  "booking.paint.no_sittings": "No hi ha torns en este horari",
   "booking.paint.help": "Els clients poden reservar per a arribar durant estes hores.",
   "booking.paint.special":
     "Si canvies una data especial, substituïxes l’horari de la temporada només per a eixa data.",

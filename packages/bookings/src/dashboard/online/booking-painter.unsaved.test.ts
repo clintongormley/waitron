@@ -30,6 +30,7 @@ test("leaving a changed week asks first, keeps the edit on Stay and restores sav
   const editor = document.createElement("booking-painter");
   editor.model = {
     heading: "Winter",
+    departmentName: "Hall",
     target: "winter",
     cutover: "05:00",
     hours: bookingHours(createRequest({}), "hall", "season", "winter"),

@@ -1716,3 +1716,21 @@ test.each([false, true])(
     );
   },
 );
+
+test("quarter-only paint stops at clock quarters inside the business day", async () => {
+  const el = await grid({ mon: [] });
+  el.cutover = "05:07";
+  el.quartersOnly = true;
+  await el.updateComplete;
+  const seen = changes(el);
+  await drag(el, "mon", 0, 1440);
+  expect
+    .soft(seen[0]?.day)
+    .toEqual([{ periodId: "afternoon", startsAt: "05:15", endsAt: "05:00" }]);
+  el.days = new Map([["mon", [{ periodId: "afternoon", startsAt: "04:00", endsAt: "05:00" }]]]);
+  await el.updateComplete;
+  block(el, "mon").dispatchEvent(
+    new KeyboardEvent("keydown", { key: "ArrowDown", shiftKey: true, bubbles: true }),
+  );
+  expect(seen).toHaveLength(1);
+});

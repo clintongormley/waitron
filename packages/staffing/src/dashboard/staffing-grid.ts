@@ -98,7 +98,7 @@ export class StaffingGrid extends LitElement {
   readonly #fade = new OverflowFade(this);
   readonly #guideResize = new ResizeObserver(() => this.#hideCoveredGuideLabels());
   readonly #stroke = new ColumnStroke(this, {
-    includeChangeover: false,
+    includeChangeover: () => false,
     opensHours: () => !!this.editBlock,
     cutover: (key) => this.#cutover(key),
     canStart: () => !this.readOnly,

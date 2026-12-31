@@ -257,7 +257,15 @@ describe("the special-day painter's address", () => {
               order: 10,
               labelKey: "online",
               requiresPermission: "venue.configure",
-              create: () => ({ render: () => html`<p data-test="online">Online booking</p>` }),
+              create: (_, host) => ({
+                render: () =>
+                  html`<button
+                    data-test="online"
+                    @click=${() => host.open("special-day", { "special-day": "sd1", department: "d2" }, { replace: true })}
+                  >
+                    Opening hours
+                  </button>`,
+              }),
             },
           },
         ],
@@ -274,6 +282,11 @@ describe("the special-day painter's address", () => {
     await expect
       .poll(() => location.pathname + location.search)
       .toBe("/opening-hours/view/online/month/2026-11/special-day/sd1?back=%2Fperiods");
+    await expect.poll(() => el.shadowRoot!.querySelector('[data-test="online"]')).toBeTruthy();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="online"]')!.click();
+    const returned = await shownPainter(el);
+    expect.soft(returned.departmentId).toBe("d2");
+    expect(location.pathname).toContain("/department/d2");
   });
 
   it.each([true, false])(
