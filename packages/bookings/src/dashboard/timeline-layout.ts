@@ -1,4 +1,5 @@
 import type { BookingRoom } from "@waitron/module";
+import { shownTables } from "./booking-tables-field.js";
 import type { Booking } from "./client.js";
 
 type Zones = Awaited<ReturnType<BookingRoom["day"]>>["zones"];
@@ -37,7 +38,7 @@ export function timelineLayout(period: Period, zones: Zones, bookings: readonly 
       const places = rows.filter(({ table }) =>
         booking.tables.some((t) => t.id && table!.ids.includes(t.id)),
       );
-      for (const { id, name } of booking.tables) {
+      for (const { id, name } of shownTables(booking)) {
         if (id && places.some((p) => p.table!.ids.includes(id))) continue;
         const key = JSON.stringify([id, id ? null : name]);
         const row = missing.get(key) ?? {

@@ -1,7 +1,7 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { bookingStatusName, BOOKINGS_STRINGS } from "./strings.js";
@@ -34,14 +34,18 @@ async function setSelect(el: BookingForm, testId: string, value: string): Promis
 type TableField = HTMLElement & {
   name: string;
   label: string;
-  value: string;
-  placeholder: string;
+  values: string[];
   search: string;
   required: boolean;
   searchPlaceholder: string;
   noResultsLabel: string;
   options: { value: string; label: string }[];
 };
+
+async function setTables(el: BookingForm, ...ids: string[]): Promise<void> {
+  await chooseOptions(el.shadowRoot!.querySelector("[data-test=booking-table]")!, ids);
+  await el.updateComplete;
+}
 
 async function click(el: BookingForm, testId: string): Promise<void> {
   el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${testId}]`)!.click();
@@ -88,55 +92,17 @@ describe("booking-form", () => {
     await setInput(el, "booking-date", "2026-08-21");
     expect(offered()).toEqual(["", "t-1"]);
     await setInput(el, "booking-date", "2026-08-20");
-    await setSelect(el, "booking-table", "t-2");
+    await setTables(el, "t-2");
     await setInput(el, "booking-date", "2026-08-21");
     expect(offered()).toEqual(["", "t-1", "t-2"]);
-    expect(el.shadowRoot!.querySelector<TableField>("[data-test=booking-table]")!.value).toBe(
+    expect(el.shadowRoot!.querySelector<TableField>("[data-test=booking-table]")!.values).toEqual([
       "t-2",
-    );
-    await setSelect(el, "booking-table", "t-1");
+    ]);
+    await setTables(el, "t-1");
     expect(offered()).toEqual(["", "t-1"]);
     el.booking = EDIT_BOOKING;
     await el.updateComplete;
     expect(offered()).toEqual(["", "t-1", "t-2"]);
-  });
-
-  it("shows other bookings on the chosen day and table, even hours apart", async () => {
-    setLocale("en");
-    const listBookings = async (date: string) =>
-      date === EDIT_BOOKING.bookingDate
-        ? [
-            EDIT_BOOKING,
-            {
-              ...EDIT_BOOKING,
-              id: "other",
-              contactName: "Ron",
-              bookingTime: "21:00:00",
-              partySize: 6,
-            },
-            { ...EDIT_BOOKING, id: "sat", contactName: "Eve", status: "seated" as const },
-            { ...EDIT_BOOKING, id: "gone", contactName: "Jo", status: "cancelled" as const },
-          ]
-        : [];
-    const { el } = await mountWidget<BookingForm>(
-      "dashboard-booking-form",
-      baseProps({ booking: EDIT_BOOKING, listBookings }),
-    );
-    const hint = () =>
-      [...el.shadowRoot!.querySelectorAll("[part=also-booked]")].map((row) =>
-        row.textContent?.replace(/\s+/g, " ").trim(),
-      );
-    await vi.waitFor(() =>
-      expect(hint()).toEqual(["Also booked: 21:00 Ron, 6 guests · 13:30 Eve, 2 guests"]),
-    );
-    await setSelect(el, "booking-table", "t-1");
-    await vi.waitFor(() => expect(hint()).toEqual([]));
-    await setSelect(el, "booking-table", "t-2");
-    await vi.waitFor(() =>
-      expect(hint()).toEqual(["Also booked: 21:00 Ron, 6 guests · 13:30 Eve, 2 guests"]),
-    );
-    await setInput(el, "booking-date", "2026-07-02");
-    await vi.waitFor(() => expect(hint()).toEqual([]));
   });
 
   it("opens Edit at the standard desktop width", async () => {
@@ -176,13 +142,13 @@ describe("booking-form", () => {
     expect(time.value).toBe("");
   });
 
-  it("offers a table picker with a no-table option plus every loaded table, keeping ids", async () => {
+  it("offers a table picker with Waitron's choice plus every loaded table, keeping ids", async () => {
     const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps());
     const { options } = el.shadowRoot!.querySelector<TableField>("[data-test=booking-table]")!;
     expect(options.map((o) => o.value)).toEqual(["", "t-1", "t-2"]);
   });
 
-  it("lists the tables in number order after 'no table', whatever order they arrive in", async () => {
+  it("lists the tables in number order after Waitron's choice, whatever order they arrive in", async () => {
     const tables: DashboardTable[] = ["t-10", "t-2", "t-1"].map((id) => ({
       id,
       label: `Table ${id.slice(2)}`,
@@ -201,7 +167,7 @@ describe("booking-form", () => {
       [...field.shadowRoot!.querySelectorAll('[role="option"]')].map((row) =>
         row.textContent!.trim(),
       ),
-    ).toEqual([BOOKINGS_STRINGS.es["booking.table_none"], "Table 1", "Table 2", "Table 10"]);
+    ).toEqual([BOOKINGS_STRINGS.es["booking.table_waitron"], "Table 1", "Table 2", "Table 10"]);
     expect(tables.map((table) => table.id)).toEqual(["t-10", "t-2", "t-1"]);
   });
 
@@ -209,28 +175,28 @@ describe("booking-form", () => {
     [
       "en",
       BOOKINGS_STRINGS.en["booking.table"],
-      BOOKINGS_STRINGS.en["booking.table_none"],
+      BOOKINGS_STRINGS.en["booking.table_waitron"],
       BOOKINGS_STRINGS.en["booking.combobox_search"],
       BOOKINGS_STRINGS.en["booking.combobox_no_results"],
     ],
     [
       "es",
       BOOKINGS_STRINGS.es["booking.table"],
-      BOOKINGS_STRINGS.es["booking.table_none"],
+      BOOKINGS_STRINGS.es["booking.table_waitron"],
       BOOKINGS_STRINGS.es["booking.combobox_search"],
       BOOKINGS_STRINGS.es["booking.combobox_no_results"],
     ],
-    ["eu-ES", "Mahaia", "Mahairik gabe", "Bilatu", "Ez dago emaitzarik"],
+    ["eu-ES", "Mahaia", "Waitronek aukeratzen du", "Bilatu", "Ez dago emaitzarik"],
     [
       "gl-ES",
       BOOKINGS_STRINGS["gl-ES"]["booking.table"],
-      BOOKINGS_STRINGS["gl-ES"]["booking.table_none"],
+      BOOKINGS_STRINGS["gl-ES"]["booking.table_waitron"],
       BOOKINGS_STRINGS["gl-ES"]["booking.combobox_search"],
       BOOKINGS_STRINGS["gl-ES"]["booking.combobox_no_results"],
     ],
   ] as const)(
-    "draws the table as the shared dropdown, 'no table' its placeholder and first row (%s)",
-    async (locale, label, none, search, noResults) => {
+    "draws the table as the shared dropdown, Waitron's choice its first row (%s)",
+    async (locale, label, waitron, search, noResults) => {
       const before = currentLocale();
       setLocale(locale);
       try {
@@ -238,9 +204,8 @@ describe("booking-form", () => {
         const table = el.shadowRoot!.querySelector<TableField>("wt-combobox[name=table]")!;
         expect(table).not.toBeNull();
         expect(table.label).toBe(label);
-        expect(table.placeholder).toBe(none);
-        expect(table.options.map((o) => o.label)).toEqual([none, "Table 1", "Table 2"]);
-        expect(table.value).toBe("");
+        expect(table.options.map((o) => o.label)).toEqual([waitron, "Table 1", "Table 2"]);
+        expect(table.values).toEqual([]);
         expect(table.required).toBe(false);
         expect(table.search).toBe("auto");
         expect(table.searchPlaceholder).toBe(search);
@@ -256,21 +221,21 @@ describe("booking-form", () => {
     const heard = vi.fn();
     document.addEventListener("wt-change", heard);
     try {
-      await setSelect(el, "booking-table", "t-1");
+      await setTables(el, "t-1");
     } finally {
       document.removeEventListener("wt-change", heard);
     }
     expect(heard).not.toHaveBeenCalled();
   });
 
-  it("sends no table once a chosen table is changed back to no table", async () => {
+  it("sends no table once a chosen table is given back to Waitron", async () => {
     const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps());
     const done = nextEvent<BookingInput>(el, "create-booking");
     await fillValid(el);
-    await setSelect(el, "booking-table", "t-2");
-    await setSelect(el, "booking-table", "");
+    await setTables(el, "t-2");
+    await setTables(el);
     await click(el, "confirm");
-    expect((await done).detail.tableId).toBeNull();
+    expect((await done).detail).not.toHaveProperty("tables");
   });
 
   it("keeps the chosen department without a table and drops another department's table", async () => {
@@ -286,14 +251,16 @@ describe("booking-form", () => {
     expect(field()?.search).toBe("auto");
     await fillValid(el);
     await setSelect(el, "booking-department", "room");
-    await setSelect(el, "booking-table", "t-2");
+    await setTables(el, "t-2");
     await setSelect(el, "booking-department", "bar");
     const table = el.shadowRoot!.querySelector<TableField>("[data-test=booking-table]")!;
     expect(table.options.map(({ value }) => value)).toEqual(["", "third"]);
-    expect(table.value).toBe("");
+    expect(table.values).toEqual([]);
     const done = nextEvent<BookingInput>(el, "create-booking");
     await click(el, "confirm");
-    expect((await done).detail).toMatchObject({ departmentId: "bar", tableId: null });
+    const { detail } = await done;
+    expect(detail).toMatchObject({ departmentId: "bar" });
+    expect(detail).not.toHaveProperty("tables");
   });
 
   it("submits plain local date+time, not a UTC instant", async () => {
@@ -319,13 +286,13 @@ describe("booking-form", () => {
     await fillValid(el);
     await setInput(el, "contact-phone", "600100200");
     await setInput(el, "notes", "Birthday");
-    await setSelect(el, "booking-table", "t-1");
+    await setTables(el, "t-1");
     await click(el, "confirm");
     const { detail } = await done;
     expect(detail).toMatchObject({
       contactPhone: "600100200",
       notes: "Birthday",
-      tableId: "t-1",
+      tables: ["t-1"],
     });
   });
 
@@ -337,7 +304,7 @@ describe("booking-form", () => {
     const { detail } = await done;
     expect(detail.contactPhone).toBeNull();
     expect(detail.notes).toBeNull();
-    expect(detail.tableId).toBeNull();
+    expect(detail).not.toHaveProperty("tables");
   });
 
   it("pre-fills an edit and shows the time as HH:MM (not HH:MM:SS)", async () => {
@@ -351,9 +318,9 @@ describe("booking-form", () => {
     expect(value("booking-time")).toBe("13:30"); // sliced from 13:30:00
     expect(value("party-size")).toBe("2");
     expect(value("contact-name")).toBe("Taylor");
-    expect(
-      el.shadowRoot!.querySelector<HTMLSelectElement>("[data-test=booking-table]")!.value,
-    ).toBe("t-2");
+    expect(el.shadowRoot!.querySelector<TableField>("[data-test=booking-table]")!.values).toEqual([
+      "t-2",
+    ]);
   });
 
   it("keeps the surviving table when editing a phone number", async () => {
@@ -365,7 +332,210 @@ describe("booking-form", () => {
     const done = nextEvent<{ patch: Record<string, unknown> }>(el, "update-booking");
     await setInput(el, "contact-phone", "600100201");
     await click(el, "confirm");
-    expect((await done).detail.patch).toMatchObject({ contactPhone: "600100201", tableId: "t-2" });
+    const { patch } = (await done).detail;
+    expect(patch).toMatchObject({ contactPhone: "600100201" });
+    expect(patch).not.toHaveProperty("tables");
+    expect(patch).not.toHaveProperty("tableId");
+  });
+
+  describe("a booking whose own table is gone", () => {
+    const SET_ASIDE: Booking = {
+      ...EDIT_BOOKING,
+      chosenBy: "person",
+      tables: [{ id: null, name: "Removed" }],
+    };
+    const TWO_DEPARTMENTS = {
+      booking: { ...SET_ASIDE, departmentId: "room" },
+      tables: ["room", "bar"].map((id, i) => ({ ...TABLES[i]!, department: { id, name: id } })),
+    };
+    const NONE = BOOKINGS_STRINGS.es["booking.table_none"];
+    const WAITRON = BOOKINGS_STRINGS.es["booking.table_waitron"];
+
+    async function openField(overrides: Partial<BookingForm> = {}) {
+      const { el } = await mountWidget<BookingForm>(
+        "dashboard-booking-form",
+        baseProps({ booking: SET_ASIDE, ...overrides }),
+      );
+      const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+        "[data-test=booking-table]",
+      )!;
+      await field.updateComplete;
+      const shown = () =>
+        field.shadowRoot!.querySelector("[part=value]")!.textContent!.replace(/\s+/g, " ").trim();
+      const press = async (label: string) => {
+        if (!field.shadowRoot!.querySelector(":popover-open"))
+          field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+        await field.updateComplete;
+        [...field.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')]
+          .find((row) => row.textContent!.trim() === label)!
+          .click();
+        await el.updateComplete;
+        await field.updateComplete;
+      };
+      const patch = async () => {
+        const done = nextEvent<{ patch: Record<string, unknown> }>(el, "update-booking");
+        await click(el, "confirm");
+        return (await done).detail.patch;
+      };
+      return { el, field, shown, press, patch };
+    }
+
+    it.each([[SET_ASIDE.tables], [[]]])("says No table and keeps it (%j)", async (tables) => {
+      const preview = vi.fn<NonNullable<BookingForm["preview"]>>().mockResolvedValue({
+        tables: [],
+        until: "15:30",
+        problem: null,
+        alsoBooked: [{ guestName: "Nora", time: "15:30", partySize: 3 }],
+        closedTables: [],
+        lostUntil: null,
+        evening: null,
+        past: false,
+      });
+      const { el, field, shown, patch } = await openField({
+        booking: { ...SET_ASIDE, tables },
+        preview,
+      });
+      expect(shown()).toBe(NONE);
+      expect(field.options.map(({ label }) => label)).toEqual([
+        NONE,
+        WAITRON,
+        "Table 1",
+        "Table 2",
+      ]);
+      const until = el.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+        "[data-test=booking-until]",
+      )!;
+      await expect.poll(() => until.value).toBe("15:30");
+      expect(el.shadowRoot!.querySelector("[part=also-booked]")).toBeNull();
+      await setInput(el, "contact-phone", "600100201");
+      const sent = await patch();
+      expect(sent).toMatchObject({ contactPhone: "600100201" });
+      for (const body of [sent, preview.mock.lastCall![0]]) {
+        expect(body).not.toHaveProperty("tables");
+        expect(body).not.toHaveProperty("zoneId");
+      }
+    });
+
+    it("names the table saving would let Waitron give it, while there is one", async () => {
+      const answer = {
+        tables: [],
+        until: "15:30",
+        problem: null,
+        alsoBooked: [],
+        closedTables: [],
+        lostUntil: null,
+        evening: null,
+        past: false,
+      };
+      const preview = vi.fn<NonNullable<BookingForm["preview"]>>().mockResolvedValue(answer);
+      const { el, shown, patch } = await openField({ preview });
+      preview.mockResolvedValue({
+        ...answer,
+        tables: [{ id: "t-12", name: "12" }],
+        alsoBooked: [{ guestName: "Nora", time: "15:30", partySize: 3 }],
+      });
+      await setInput(el, "party-size", "3");
+      await expect.poll(shown).toBe(`${WAITRON}: 12`);
+      expect(el.shadowRoot!.querySelector("[part=also-booked]")).toBeNull();
+      preview.mockResolvedValue(answer);
+      await setInput(el, "party-size", "9");
+      await expect.poll(shown).toBe(NONE);
+      preview.mockResolvedValue({ ...answer, tables: [{ id: "t-12", name: "12" }] });
+      await setInput(el, "party-size", "4");
+      await expect.poll(shown).toBe(`${WAITRON}: 12`);
+      const sent = await patch();
+      expect(sent).toMatchObject({ partySize: 4 });
+      expect(sent).not.toHaveProperty("tables");
+      expect(sent).not.toHaveProperty("zoneId");
+    });
+
+    it("can be given to Waitron or a table instead", async () => {
+      const { field, shown, press, patch } = await openField();
+      await press("Table 1");
+      expect(field.values).toEqual(["t-1"]);
+      await press(NONE);
+      expect(shown()).toBe(NONE);
+      await press(WAITRON);
+      expect(shown()).toBe(WAITRON);
+      expect(await patch()).toMatchObject({ tables: null, zoneId: null });
+    });
+
+    it("is never sent as a table after a save that did not finish the edit", async () => {
+      const { el, field, press, patch } = await openField();
+      await press(WAITRON);
+      await patch();
+      const completion = el.writeCompletion();
+      await setInput(el, "contact-name", "Morgan");
+      expect(completion.succeeded()).toBe(false);
+      await el.updateComplete;
+      expect(field.options.map(({ label }) => label)).not.toContain(NONE);
+      const sent = await patch();
+      expect(sent).toMatchObject({ contactName: "Morgan" });
+      expect(sent).not.toHaveProperty("tables");
+    });
+
+    it.each([
+      ["the accepted table", [], ["t-1"]],
+      ["Waitron, when that table is in another department", ["bar", "room"], []],
+    ])("gives way to %s when pressed during the save", async (_, [first, back], values) => {
+      const { el, field, press, patch } = await openField(first ? TWO_DEPARTMENTS : {});
+      if (first) await setSelect(el, "booking-department", first);
+      await press(first ? "Table 2" : "Table 1");
+      await patch();
+      const completion = el.writeCompletion();
+      if (back) await setSelect(el, "booking-department", back);
+      await press(NONE);
+      await setInput(el, "contact-name", "Morgan");
+      expect(completion.succeeded()).toBe(false);
+      await el.updateComplete;
+      expect(field.values).toEqual(values);
+      expect(field.options.map(({ label }) => label)).not.toContain(NONE);
+    });
+
+    it("keeps the window open when pressing it is the only edit made during the save", async () => {
+      const { el, field, press, patch } = await openField();
+      await press("Table 1");
+      await patch();
+      const completion = el.writeCompletion();
+      await press(NONE);
+      expect(completion.succeeded()).toBe(false);
+      await el.updateComplete;
+      expect(el.open).toBe(true);
+      expect(field.values).toEqual(["t-1"]);
+    });
+
+    it("leaves Waitron's tables named when it gives way after the save", async () => {
+      const preview = vi.fn<NonNullable<BookingForm["preview"]>>().mockResolvedValue({
+        tables: [{ id: "t-12", name: "12" }],
+        until: "15:30",
+        problem: null,
+        alsoBooked: [],
+        closedTables: [],
+        lostUntil: null,
+        evening: null,
+        past: false,
+      });
+      const { el, field, shown, press, patch } = await openField({ preview });
+      await press(WAITRON);
+      await patch();
+      const completion = el.writeCompletion();
+      await press(NONE);
+      await expect.poll(shown).toBe(`${WAITRON}: 12`);
+      await setInput(el, "contact-name", "Morgan");
+      expect(completion.succeeded()).toBe(false);
+      await el.updateComplete;
+      expect(field.values).toEqual([]);
+      await expect.poll(shown).toBe(`${WAITRON}: 12`);
+    });
+
+    it("is left to Waitron in another department", async () => {
+      const { el, field, shown, patch } = await openField(TWO_DEPARTMENTS);
+      await setSelect(el, "booking-department", "bar");
+      await field.updateComplete;
+      expect(shown()).toBe(WAITRON);
+      expect(field.options.map(({ label }) => label)).toEqual([WAITRON, "Table 2"]);
+      expect(await patch()).toMatchObject({ departmentId: "bar", tables: null, zoneId: null });
+    });
   });
 
   it("emits update-booking { id, patch } for an edit", async () => {
@@ -450,26 +620,8 @@ describe("booking-form", () => {
     expect(field.error).toBe(codeMessage("table.not_found"));
     await setInput(el, "booking-time", "21:45");
     expect(field.error).toBe(codeMessage("table.not_found"));
-    await setSelect(el, "booking-table", "t-2");
+    await setTables(el, "t-2");
     expect(field.error).toBe("");
-  });
-
-  it("names no table in a layout refusal for a table the picker no longer lists", async () => {
-    const before = currentLocale();
-    setLocale("en");
-    try {
-      const { el } = await mountWidget<BookingForm>(
-        "dashboard-booking-form",
-        baseProps({ booking: { ...EDIT_BOOKING, tables: [{ id: "t-gone", name: "Table 2" }] } }),
-      );
-      el.tableRefusal = { layoutName: "Dinner" };
-      await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
-        "That table isn't on Dinner's floor plan.",
-      );
-    } finally {
-      setLocale(before);
-    }
   });
 
   it.each(["en", "es"] as const)(
@@ -487,7 +639,7 @@ describe("booking-form", () => {
         expect(await formMessageOf(row)).toBeNull();
         const table = el.shadowRoot!.querySelector("wt-combobox")!;
         expect(table.error).toBe(codeMessage("table.not_found"));
-        await setSelect(el, "booking-table", "t-2");
+        await setTables(el, "t-2");
         expect(table.error).toBe("");
         await row.updateComplete;
         expect(await formMessageOf(row)).toBeNull();
@@ -521,7 +673,6 @@ describe("booking-form", () => {
         contactName: "Morgan",
         contactPhone: null,
         notes: null,
-        tableId: null,
       },
     ]);
   });

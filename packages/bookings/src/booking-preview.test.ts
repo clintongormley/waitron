@@ -26,7 +26,7 @@ type Unit =
   Read["layouts"] extends ReadonlyMap<string, { units: readonly (infer U)[] }> ? U : never;
 const DAY = "2030-01-05";
 const PATH = "/management-api/bookings";
-const ahead = { lostUntil: null, evening: null, past: false };
+const ahead = { closedTables: [], lostUntil: null, evening: null, past: false };
 const none = { problem: null, alsoBooked: [], ...ahead };
 
 let app: Hono;
@@ -717,6 +717,38 @@ it("refuses a chosen table in a zone closed at that time, but not an edit of som
   const notes = { notes: "Window", contactName: "Outside" };
   expect((await send("PATCH", `${PATH}/${bookingId}`, slot(notes))).status).toBe(204);
   expect(await savedTables(bookingId)).toEqual([tables.T1]);
+});
+
+it("names what is closed at the arrival, in the department named or the only one with tables", async () => {
+  const [other] = await suite.db
+    .insert(departments)
+    .values({ name: "Bar", tradingName: "Bar" })
+    .returning();
+  const bar = await seedZone(suite.db, { name: "Bar", departmentId: other!.id });
+  const closed: Record<string, { id: string; name: string }> = {
+    [dining.departmentId]: { id: terrace.id, name: "Terrace" },
+    [bar.departmentId]: { id: bar.id, name: "Bar" },
+  };
+  core.bookingRoom.closedZones = async (_tx, { departmentId, at }) =>
+    at.toISOString() === `${DAY}T19:00:00.000Z` ? [closed[departmentId]!] : [];
+  const table = async (label: string, zoneId: string, onFloor: boolean) =>
+    (await suite.db.insert(diningTables).values({ label, zoneId, onFloor }).returning())[0]!.id;
+  const away = await table("T2", terrace.id, false);
+  const terraceShut = {
+    closedTables: expect.arrayContaining([tables.T1.id, away]),
+  };
+  const open = { closedTables: [] };
+  const ask = { departmentId: dining.departmentId };
+  expect(await answer(ask)).toMatchObject(terraceShut);
+  expect(await answer({ ...ask, bookingTime: "13:00" })).toMatchObject(open);
+  const slotOnly = (more?: Body) => answer({ partySize: undefined, ...more });
+  expect(await slotOnly()).toMatchObject(terraceShut);
+  expect(await slotOnly({ bookingTime: "13:00" })).toMatchObject(open);
+  const stool = await table("B1", bar.id, true);
+  expect(await slotOnly()).toMatchObject({ until: "22:00", evening: null, past: false, ...open });
+  expect(await slotOnly({ departmentId: bar.departmentId })).toMatchObject({
+    closedTables: [stool],
+  });
 });
 
 it("lists the chosen table's other booked and seated bookings of the business day", async () => {

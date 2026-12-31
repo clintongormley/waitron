@@ -1940,7 +1940,20 @@ it("keeps or discards a booking draft on Back and returns focus to Edit", async 
         modules: ["bookings"],
       }),
     },
-    async <T>(url: string) => (url.startsWith("/management-api/bookings?") ? [booking] : []) as T,
+    async <T>(url: string) =>
+      (url.startsWith("/management-api/bookings?")
+        ? [booking]
+        : url === "/management-api/bookings/preview"
+          ? {
+              tables: [],
+              until: "22:00",
+              problem: null,
+              alsoBooked: [],
+              lostUntil: null,
+              evening: null,
+              past: false,
+            }
+          : []) as T,
   );
   await navigationGuardFor(window)!.write("/bookings");
   const root = m.app.shadowRoot!.querySelector("dashboard-bookings-screen")!.shadowRoot!;

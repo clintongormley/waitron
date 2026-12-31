@@ -450,6 +450,19 @@ Si **Cancelar reserva** está en gris, la reserva tiene un pago pendiente de usa
 en **Reservas**, donde un encargado también puede decidir qué hacer con el dinero
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
+## Añadir o cambiar una reserva en el panel {#dashboard-booking}
+
+En **Reservas**, elige **Añadir reserva**, o **Editar…** en una reserva.
+
+Con **Waitron elige** en **Mesa**, Waitron escoge las mesas y más tarde puede pasar la reserva a
+otras. Si el cliente pide una zona, elige **Waitron elige en** esa zona. Para que una reserva no se
+mueva, elige tú sus mesas.
+
+Cambia **Hasta** si el grupo se va a quedar más o menos tiempo de lo habitual.
+
+Si una mesa está ocupada, un cuadro ámbar dice quién la tiene. Pulsa la mesa libre que te ofrece, o
+**Guardar de todos modos** para dejar las dos reservas en esa mesa.
+
 ## Configurar las reservas en línea {#online-booking}
 
 Por ahora las reservas en línea están desactivadas. Cuando estén disponibles, abre **Departamentos**
@@ -1357,8 +1370,8 @@ dará, y deja escribirlos cuando eliges nombres personalizados; **Añadir mesa u
 Si **Guardar** avisa de una reserva, consulta la mesa asignada en **Reservas**. Si la reserva es
 para una de las mesas de una mesa unida, separa las mesas antes de que empiece.
 
-Si **Reservas** indica que una mesa no está en el plano a la hora de la reserva, elige otra mesa o
-cambia la fecha o la hora. Si eliges **Sin mesa**, Waitron busca una mesa al guardar.
+Si **Reservas** indica que una mesa no está en el plano o que su zona está cerrada a la hora de la
+reserva, elige otra mesa o **Waitron elige**, o cambia la fecha o la hora.
 
 En **Reservas**, busca la reserva en el servicio de llegada o en **Otras horas**.
 Si el estado es **Reservada**, **Sin mesa** indica que falta asignar una. Si una mesa tiene dos reservas a la vez,

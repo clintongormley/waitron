@@ -123,6 +123,8 @@ export function arrangeRoom(question: RoomQuestion): RoomAnswer;
 export interface BookingRoom {
   /** Null when the local time does not exist that night. The first of two when it comes twice. */
   arrival(tx: Transaction, at: { date: string; time: string }): Promise<{ instant: Date; businessDay: string } | null>;
+  /** The department's zones that `read` leaves out at `at` because they are closed then. */
+  closedZones(tx: Transaction, ask: { departmentId: string; at: Date }): Promise<readonly { id: string; name: string }[]>;
   read(tx: Transaction, ask: { departmentId: string; now: Date; arrivals: ReadonlyMap<string, Date> }): Promise<{
     layoutOf: ReadonlyMap<string, string>;
     layouts: ReadonlyMap<string, RoomLayoutRead>;   // the same shape as RoomLayout
@@ -546,31 +548,64 @@ files:
 
 Pictures 12, 13. **Files.** `packages/bookings/src/dashboard/booking-form.ts`, new `booking-tables-field.ts` and `booking-room-notice.ts`, `client.ts`, `strings.ts`; server route `POST /management-api/bookings/preview`.
 
-The preview reads and arranges as `settleRoom` does, in a read transaction, and writes nothing. It answers `{ tables: {id, name}[], until, problem: null | { kind: "taken"; tableName; from; until; guestName; free: {id, name}[] } | { kind: "none"; party; time }, alsoBooked }`. The window asks for it when the date, time, party, until or tables change. Saving always saves. If the room changed in between, the row says "No table" or "Table 4 is booked twice" at once, in amber.
+The preview reads and arranges as `settleRoom` does, in a read transaction, and writes nothing. It answers `{ tables: {id, name}[], until, lostUntil, evening, past, closedTables: string[], problem: null | { kind: "taken"; tableName; from; until: string | null; guestName: string | null; free: {id, name}[] } | { kind: "none"; party; time; zones: string[] | null }, alsoBooked }`. The window asks for it when the date, time, party, until, department or tables change, and when somebody else changes the day. Saving always saves. If the room changed in between, the row says "No table" or "Table 4 is booked twice" at once, in amber.
 
-**Pieces used.** The form's `wt-form-actions`, `wt-banner` in amber, and the shared list with several choices. Search `packages/ui-core/src/components` for it first; the list offers "Waitron chooses", one line for each zone, then the tables with their seats.
+**Pieces used.** The form's `wt-form-actions`, `wt-banner` in amber, and the shared list with several choices. Search `packages/ui-core/src/components` for it first; the list offers "Waitron chooses", one line for each zone, then the tables with their seats. A zone closed at the booking's time and its tables are left out, except what is already chosen and the zone the booking was saved with.
 
 - [ ] Until follows the time until somebody changes it, and is sent only then.
 - [ ] "Waitron chooses: Table 5, Table 6" once chosen. Pressing those tables keeps them (`chosen_by` person). "Waitron chooses" gives them back.
 - [ ] Taken: the amber box reads as picture 13, "Table 4 is booked 20:30–22:30" with the name, and offers a free table when there is one. Save reads **Save anyway**. Both rows then say "Table 4 is booked twice".
-- [ ] None: "No table is free for 6 at 20:30." without a button. Save works.
-- [ ] "Also booked: …" stays, for that table's other bookings of the day that are Booked or Seated.
+- [ ] None: "No table is free for 6 at 20:30." without a button. Save works. Where the painted hours leave out a zone with tables, it names the zones Waitron looked in: "No table is free in Dining and Terrace for 6 at 20:30."
+- [ ] "Also booked: …" stays when a person chose the table, for its other bookings of the day that are Booked or Seated.
+- [ ] A booking whose table staff chose, but which holds none now, says "No table", or "Waitron chooses: 12" when saving would give it table 12. Leaving it so sends neither tables nor zone.
+- [ ] Where saving gives none of the tables staff chose but others, because their zone has closed since, the list says "Waitron chooses: 12", without "Also booked".
+- [ ] A table deleted from the floor plan is offered only for the last evening it can be booked for, also after midnight, unless it is the booking's own or already chosen. The till offers it by the same rule.
+- [ ] An end somebody set stays when the date, time or party changes. When the party would arrive at it or later, the booking gets its usual length, and the window and the till say "Waitron will choose the end time (was 23:30)." A saved end equal to the usual length moves with the booking (the watcher, 31 December 2026, 13:48). So does an end of two hours, which a booking made before the hours were painted has. On the night the clocks go forward, a date-only move can lose an end that does not exist that night. The window says so; the till does not.
+- [ ] A table staff choose in a zone closed at that time is refused under Table: "Terrace is closed at that time."
+- [ ] One line under Date and Time: "Night of Wed 30 Dec", or "This time has passed." On the till "This time has passed." shows alone, without the line about the end.
 - [ ] Changing the department clears the tables.
 - [ ] Five people can be put at a table for 4 by choosing it, with no warning (A429).
 - [ ] The preview for a time that does not exist marks the time field.
 
+One pull request with two commits, the box's preview and then the window. The watcher cleared its size on 31 December 2026, last at 14:02: up to 1,450 product and 2,150 test lines. At 17:51 the watcher accepted it at 1,524 product and 2,407 test lines. Joined with #8106, #8082, #8118, #8126 and #8102 after that, it adds about 1,710 product, 2,750 test and 80 guide lines, about 130 of the product lines moved from `bookings.ts`.
+
 ```
 Land-check:
-product: 330-500
-tests: 340-540
+product: 1000-1750
+tests: 1200-2750
 files:
 - packages/bookings/src/dashboard/*
 - packages/bookings/src/booking-preview*
+- packages/bookings/src/booking-department*
+- packages/bookings/src/booking-rows*
 - packages/bookings/src/bookings*
 - packages/bookings/src/routes*
+- packages/bookings/src/settle-room*
 - packages/bookings/src/errors*
+- packages/module/src/booking-*
+- packages/module/src/testing/*
+- apps/server/src/booking-*
+- apps/server/src/tables*
+- apps/server/src/till-booking-api*
+- apps/server/src/till-api-errors*
+- apps/server/src/cloud-remote*
 - apps/server/src/guide/*/table-service.md
-- packages/dashboard-kit/src/*
+- apps/dashboard/src/dashboard-app*
+- apps/till/src/i18n/*
+- apps/till/src/widgets/found-booking-dialog*
+- apps/till/src/api/find-bill-types.ts
+- apps/till/test/find-bill-fixtures.ts
+- apps/server/src/floor-today-seat-api*
+- packages/shared/src/booking-end*
+- packages/shared/src/index.ts
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
+- docs/backlog/till.md
+- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
+- packages/bookings/src/booking-list.ts
+- packages/bookings/src/customer-bookings.ts
+- packages/bookings/src/customer-bookings.test.ts
+- packages/bookings/src/index.ts
 ```
 
 ## 9 · The list

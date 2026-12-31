@@ -338,6 +338,11 @@ booking inside Google (A1514) are outlined there and need designs of their own.
 On a wide Dashboard screen, choose **Tables** in **Bookings** to see when each table is booked
 for a service. Guests cannot book online yet.
 
+One gap in the diary, found while reviewing the Dashboard's booking window (31 December 2026):
+
+- A booking not yet seated that runs past the start of the next business day is not counted at its
+  table on that next day, so nothing warns when another booking takes the table.
+
 A booking larger than any one table joins several small tables (owner, 2026-11-11: "when we do
 bookings, if somebody wants to book a table of 10 people then we need to join several small tables
 for that purpose"). A joined table is an ordinary group of its tables (owner's answer to R1's

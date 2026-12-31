@@ -50,6 +50,16 @@ async function mount(
   let reads = 0;
   const api = new BookingApi(
     async <T>(path: string, method = "GET", body?: unknown): Promise<T> => {
+      if (path.endsWith("/preview"))
+        return {
+          tables: [],
+          until: "22:00",
+          problem: null,
+          alsoBooked: [],
+          lostUntil: null,
+          evening: null,
+          past: false,
+        } as T;
       if (method !== "GET") {
         writes.push({ path, method, body });
         await options.write;
@@ -188,7 +198,7 @@ it("compares table selection and restores no table after discard", async () => {
   const { screen } = await mount();
   const form = await open(screen);
   const table = form.shadowRoot!.querySelector("wt-combobox")!;
-  table.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "table-one" } }));
+  table.dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["table-one"] } }));
   await form.updateComplete;
   expect(unload()).toBe(true);
   const closing = dialog(form).requestClose("escape");
@@ -196,7 +206,7 @@ it("compares table selection and restores no table after discard", async () => {
   expect(await closing).toBe(true);
   await expect.poll(() => form.open).toBe(false);
   await open(screen);
-  expect(form.shadowRoot!.querySelector("wt-combobox")!.value).toBe("");
+  expect(form.shadowRoot!.querySelector("wt-combobox")!.values).toEqual([]);
 });
 
 it("closes clean or normalized reverted edits without asking", async () => {
@@ -264,7 +274,6 @@ it.each([false, true])("commits accepted %s writes before a refused list refresh
         contactName: "Ortega",
         contactPhone: null,
         notes: null,
-        tableId: null,
       },
     },
   ]);
@@ -313,7 +322,6 @@ it("commits only the submitted snapshot when newer input arrives during a write"
     contactName: "Morgan",
     contactPhone: null,
     notes: "Submitted note",
-    tableId: null,
   });
   expect(unload()).toBe(true);
   await field(form, "notes", "Submitted note");
@@ -393,7 +401,6 @@ it("an earlier successful write cannot close a replacement booking editor", asyn
         contactName: "Morgan",
         contactPhone: null,
         notes: "First booking submitted",
-        tableId: null,
       },
     },
   ]);

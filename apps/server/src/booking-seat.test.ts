@@ -150,10 +150,6 @@ it("stores the department and two elapsed hours on both clock changes", async ()
   expect(await evening.json()).toMatchObject([
     { id, diary: { timeZone: "Europe/Madrid" }, seatDay: { startAt: expect.any(String) } },
   ]);
-  const calendar = await app.request(url + "?date=2026-03-29&calendar=true", {
-    headers: { cookie: v.managerCookie },
-  });
-  expect(await calendar.json()).toMatchObject([{ id, businessDay: "2026-03-28" }]);
   const edited = await app.request(`${url}/${id}`, {
     method: "PATCH",
     headers: { cookie: v.managerCookie, "content-type": "application/json" },

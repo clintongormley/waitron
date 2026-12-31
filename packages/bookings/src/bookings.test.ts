@@ -1,3 +1,4 @@
+import { bookingsOnDay, listBookings } from "./booking-list.js";
 import { bookingSlot, keptFor, paintDay } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { bookingTableNames, decimal } from "@waitron/shared";
@@ -38,9 +39,7 @@ import { BOOKINGS_TABLE_REMOVAL } from "./table-removal.js";
 import {
   cancelBooking,
   completeBooking,
-  bookingsOnDay,
   getBooking,
-  listBookings,
   markNoShow,
   recordBookingAdvance,
   seatBooking,

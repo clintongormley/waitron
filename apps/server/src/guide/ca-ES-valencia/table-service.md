@@ -428,6 +428,19 @@ Si **Cancel·la la reserva** està en gris, la reserva té un pagament pendent d
 en el tauler, en **Reserves**, on un encarregat també pot decidir què fer amb els diners
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 
+## Afig o canvia una reserva en el tauler {#dashboard-booking}
+
+En **Reserves**, tria **Afig una reserva**, o **Edita…** en una reserva.
+
+Amb **Waitron tria** en **Taula**, Waitron escull les taules i més tard pot passar la reserva a unes
+altres. Si el client demana una zona, tria **Waitron tria en** eixa zona. Perquè una reserva no es
+moga, tria’n tu les taules.
+
+Canvia **Fins a** si el grup s’hi estarà més o menys temps de l’habitual.
+
+Si una taula està ocupada, un quadre ambre diu qui la té. Prem la taula lliure que t’oferix, o
+**Guarda igualment** per a deixar les dos reserves en eixa taula.
+
 ## Configura les reserves en línia {#online-booking}
 
 De moment, les reserves en línia estan desactivades. Quan estiguen disponibles, obri **Departaments**
@@ -1355,8 +1368,8 @@ demana un.
 Si **Guarda** avisa d’una reserva, busca la taula assignada en **Reserves**. Per a una reserva en una
 de les taules d’una taula unida, separa les taules abans que comence la reserva.
 
-Si **Reserves** diu que una taula no és en el plànol de sala a l’hora de la reserva, tria una altra
-taula o canvia la data o l’hora. Si tries **Sense taula**, Waitron busca una taula quan guardes la reserva.
+Si **Reserves** diu que una taula no és en el plànol de sala o que la seua zona està tancada a l’hora
+de la reserva, tria una altra taula o **Waitron tria**, o canvia la data o l’hora.
 
 En **Reserves**, busca la reserva en el servici d’arribada o en **Altres hores**.
 Si l’estat és **Reservada**, **Sense taula** vol dir que encara n’has d’assignar una. Si una taula té dues reserves

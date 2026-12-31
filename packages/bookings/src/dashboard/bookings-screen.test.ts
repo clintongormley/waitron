@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { bookingRows, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
-import { BOOKINGS_STRINGS, bookingStatusName, t } from "./strings.js";
+import { BOOKINGS_STRINGS, bookingStatusName, t, tf } from "./strings.js";
 import { today } from "./date-utils.js";
 import type { Booking, BookingApi, DashboardTable } from "./client.js";
 import type { BookingForm } from "./booking-form.js";
@@ -1014,15 +1014,18 @@ describe("bookings-screen", () => {
 
   it("shows another party on the same table in the edit window", async () => {
     const liveData = new LiveData();
-    const listBookings = vi
-      .fn()
-      .mockResolvedValue([
-        ...BOOKINGS,
-        booking({ id: "bk-ron", tables: [{ id: "t-2", name: "Table 2" }], contactName: "Ron" }),
-      ]);
-    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
-      api: Object.assign(stubApi({ listBookings }), { liveData }),
-    });
+    const answer = {
+      tables: [{ id: "t-2", name: "Table 2" }],
+      until: "15:30",
+      problem: null,
+      alsoBooked: [{ guestName: "Ron", time: "20:00", partySize: 2 }],
+      lostUntil: null,
+      evening: null,
+      past: false,
+    };
+    const previewBooking = vi.fn().mockResolvedValue(answer);
+    const api = Object.assign(stubApi({ previewBooking }), { liveData });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     await click(el, "edit-bk-early");
     await vi.waitFor(() =>
@@ -1030,11 +1033,52 @@ describe("bookings-screen", () => {
         "20:00 Ron",
       ),
     );
-    expect(listBookings.mock.calls).toEqual([[today()], ["2026-08-20", true]]);
-    listBookings.mockResolvedValue([...BOOKINGS]);
+    expect(vi.mocked(api.listBookings).mock.calls).toEqual([[today()]]);
+    previewBooking.mockResolvedValue({ ...answer, alsoBooked: [] });
+    vi.mocked(api.listBookings).mockResolvedValue([...BOOKINGS]);
     liveData.refresh();
     await expect.poll(() => form(el).shadowRoot!.querySelector("[part=also-booked]")).toBeNull();
     expect(form(el).open).toBe(true);
+  });
+
+  it.each([
+    ["bookingTime", "booking-time"],
+    ["until", "booking-until"],
+  ])("marks the time a save was refused for: %s", async (field, id) => {
+    const api = stubApi({
+      updateBooking: vi.fn().mockRejectedValue({ code: "booking.invalid", params: { field } }),
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "edit-bk-early");
+    emitFromChild(form(el), "update-booking", { id: "bk-early", patch: {} });
+    await flush(el);
+    const time = form(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      `[data-test=${id}]`,
+    )!;
+    expect(time.error).toBe(t("booking.time_skipped"));
+    await expect.poll(() => form(el).shadowRoot!.activeElement).toBe(time);
+    expect(await formMessageOf(form(el).shadowRoot!.querySelector("wt-form-actions")!)).toBeNull();
+    emitFromChild(time, "wt-change", { value: "14:00" });
+    await form(el).updateComplete;
+    expect(time.error).toBe("");
+  });
+
+  it("names both tables when a save is refused for their zones", async () => {
+    const params = { field: "tableId", firstTable: "Table 5", secondTable: "Terrace 2" };
+    const api = stubApi({
+      createBooking: vi
+        .fn()
+        .mockRejectedValue({ code: "booking.tables_in_different_zones", params }),
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "add-booking");
+    emitFromChild(form(el), "create-booking", {});
+    await flush(el);
+    expect(form(el).shadowRoot!.querySelector("wt-combobox")!.error).toBe(
+      tf("booking.tables_in_different_zones", { first: "Table 5", second: "Terrace 2" }),
+    );
   });
 
   it("opens the form pre-filled to edit a booking, then updates", async () => {
@@ -1048,11 +1092,7 @@ describe("bookings-screen", () => {
     await flush(el);
     expect(api.updateBooking).toHaveBeenCalledWith("bk-early", { partySize: 6 });
     expect(form(el).open).toBe(false);
-    expect(vi.mocked(api.listBookings).mock.calls).toEqual([
-      [today()],
-      ["2026-08-20", true],
-      [today()],
-    ]);
+    expect(vi.mocked(api.listBookings).mock.calls).toEqual([[today()], [today()]]);
   });
 
   it("seats a booking that already has a table without prompting", async () => {
@@ -1451,7 +1491,7 @@ describe("bookings-screen", () => {
       setLocale(locale);
       const refusal = {
         code: "booking.table_off_layout",
-        params: { field: "tableId", layoutName },
+        params: { field: "tableId", layoutName, tableName: "2" },
       };
       const updateBooking = vi
         .fn()
@@ -1512,12 +1552,9 @@ describe("bookings-screen", () => {
       await flush(el);
       expect(updateBooking).toHaveBeenLastCalledWith(
         "bk-early",
-        expect.objectContaining({
-          bookingTime: "13:30",
-          contactName: "Taylor Morgan",
-          tableId: "t-2",
-        }),
+        expect.objectContaining({ bookingTime: "13:30", contactName: "Taylor Morgan" }),
       );
+      expect(updateBooking.mock.lastCall![1]).not.toHaveProperty("tables");
       expect(editor.open).toBe(false);
     },
   );
@@ -1678,7 +1715,7 @@ describe("bookings-screen", () => {
     await flush(el);
     await flush(el);
     expect(form(el).open).toBe(true);
-    expect(vi.mocked(api.listBookings).mock.calls).toEqual([[today()], ["2026-08-20", true]]);
+    expect(vi.mocked(api.listBookings).mock.calls).toEqual([[today()]]);
   });
 
   it("single-flights the create: a second create while one is in flight is dropped", async () => {
@@ -2154,6 +2191,16 @@ describe("the table each booking row shows", () => {
       booking({ id: "bk-a", contactName: "Ana", tables: [] }),
     ]);
     expect(shown).toEqual({ Ana: "No table" });
+  });
+
+  it("warns when a waiting booking's only table was removed, and names it once they have come", async () => {
+    const removed = { id: null, name: "Window" };
+    const shown = await rowTables("en-GB", [
+      booking({ id: "bk-a", contactName: "Ana", tables: [removed] }),
+      booking({ id: "bk-b", contactName: "Bea", tables: [removed, { id: "t-1", name: "Patio" }] }),
+      booking({ id: "bk-c", contactName: "Cai", status: "completed", tables: [removed] }),
+    ]);
+    expect(shown).toEqual({ Ana: "No table", Bea: "Window, Patio", Cai: "Window" });
   });
 
   it("shows no table when the table's name is empty", async () => {
@@ -2752,6 +2799,14 @@ describe("Bookings by table", () => {
       expect(timeline()!.textContent).toContain("Dinner · " + message);
     },
   );
+
+  it("counts a waiting booking whose only table was removed in the other service's line", async () => {
+    const removed = { ...guest, tables: [{ id: null, name: "Old" }] };
+    const { timeline } = await show("/bookings/view/tables", { ...day, bookings: [removed] });
+    await expect.poll(() => timeline()?.querySelector("wt-segmented-control")).toBeTruthy();
+    timeline()!.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!.click();
+    await expect.poll(() => timeline()?.textContent).toContain("1 booking has no table");
+  });
 
   it("lists services by time in the open dropdown and distinguishes repeated names", async () => {
     const data = structuredClone(day);

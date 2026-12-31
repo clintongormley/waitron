@@ -432,6 +432,19 @@ If **Cancel booking** is grey, a payment is waiting on the booking. Cancel it on
 **Bookings**, where a manager can also deal with the money
 ([Record a booking's payment](modules.md#booking-payment-record)).
 
+## Add or change a booking on the dashboard {#dashboard-booking}
+
+In **Bookings**, choose **Add booking**, or **Edit…** on a booking.
+
+With **Waitron chooses** under **Table**, Waitron picks the tables and may move the booking to others
+later. If the guest asks for a zone, choose **Waitron chooses in** that zone. To keep a booking where
+you want it, choose its tables yourself.
+
+Change **Until** when a party will stay longer or leave sooner than usual.
+
+If a table is taken, an amber box says who has it. Press the free table it offers, or **Save anyway**
+to keep both bookings on that table.
+
 ## Set up online booking {#online-booking}
 
 Online booking is off for now. When it’s available, open **Departments** on the dashboard and choose
@@ -1309,8 +1322,8 @@ for one.
 If **Save** warns about a booking, find its assigned table in **Bookings**. For a booking on one
 table of a joined table, separate the tables before the booking starts.
 
-If **Bookings** says a table is off the floor plan for your booking time, choose another table or
-change the date or time. If you choose **No table**, Waitron looks for a table when you save.
+If **Bookings** says a table is off the floor plan or its zone is closed at your booking time, choose
+another table or **Waitron chooses**, or change the date or time.
 
 In **Bookings**, look under the service the guest arrives in or under **Other times**.
 On a **Booked** reservation, **No table** means you still need to assign one. If a table is booked twice, the bookings

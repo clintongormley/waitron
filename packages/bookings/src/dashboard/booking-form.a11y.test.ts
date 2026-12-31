@@ -48,6 +48,59 @@ describe.each(["light", "dark"] as const)("booking Save accessibility (%s)", (th
       await expectNoA11yViolations(host);
     },
   );
+  it.each(["taken", "none"] as const)("keeps the amber box accessible (%s)", async (kind) => {
+    setLocale("en");
+    const el = (await mountThemed(
+      "<dashboard-booking-form></dashboard-booking-form>",
+      theme,
+    )) as BookingForm;
+    el.preview = async () => ({
+      tables: [],
+      until: "22:30",
+      closedTables: [],
+      lostUntil: null,
+      alsoBooked: [{ guestName: "Nora Castro", time: "22:30", partySize: 3 }],
+      evening: kind === "taken" ? "2026-10-08" : null,
+      past: kind === "none",
+      problem:
+        kind === "none"
+          ? { kind, party: 4, time: "20:30", zones: null }
+          : {
+              kind,
+              tableName: "Table 4",
+              from: "20:30",
+              until: "22:30",
+              guestName: "Hugo Martin",
+              free: [{ id: "t-7", name: "Table 7" }],
+            },
+    });
+    el.tables = [
+      { id: "t-4", label: "Table 4", zoneId: "z", seats: 4, planTableId: null, createdAt: "" },
+    ];
+    el.booking = {
+      id: "booking",
+      bookingDate: "2027-01-09",
+      bookingTime: "20:30:00",
+      partySize: 4,
+      contactName: "Morgan",
+      contactPhone: null,
+      notes: null,
+      tables: kind === "taken" ? [{ id: "t-4", name: "Table 4" }] : [],
+      chosenBy: kind === "taken" ? "person" : "waitron",
+      tabId: null,
+      status: "booked",
+      payments: [],
+    };
+    el.open = true;
+    const banner = () => el.shadowRoot!.querySelector("wt-banner");
+    await expect.poll(() => banner()?.shadowRoot!.querySelector("slot[name=message]")).toBeTruthy();
+    expect(banner()!.getAttribute("role")).toBe("status");
+    await expectNoA11yViolations(host);
+    const table = el.shadowRoot!.querySelector("wt-combobox")!;
+    table.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
+    await table.updateComplete;
+    await expectNoA11yViolations(host);
+  });
   it("keeps local field errors and a Table refusal accessible together", async () => {
     setLocale("en");
     const el = (await mountThemed(

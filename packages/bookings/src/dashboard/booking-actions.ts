@@ -14,7 +14,13 @@ import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-e
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { t, tf } from "./strings.js";
 import { bookingHref } from "./bookings-address.js";
-import "./booking-form.js";
+import {
+  refusedField,
+  type TableRefusal,
+  type TimeField,
+  type UpdateBookingDetail,
+} from "./booking-form.js";
+import { hasAssignedTable } from "./booking-tables-field.js";
 import "./booking-payment-dialog.js";
 import { emailHeading, paymentMenuItems, type PaymentHandlers } from "./booking-payment-row.js";
 import {
@@ -28,18 +34,14 @@ import {
   type ClosingBooking,
 } from "./booking-payment-actions.js";
 import type { PaymentRefusal, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
-import type { TableRefusal, UpdateBookingDetail } from "./booking-form.js";
 import type {
   Booking,
   BookingInput,
   BookingApi,
   BookingPayment,
+  BookingPreviewInput,
   DashboardTable,
 } from "./client.js";
-
-function hasAssignedTable(b: Booking): boolean {
-  return b.tables.some((table) => table.id !== null);
-}
 
 export function onBookingDay({ seatDay }: Booking): boolean {
   const now = Date.now();
@@ -109,8 +111,9 @@ export class BookingActions {
   #refusedTable?: string;
   @redrawsHost errorKey: string | null = null;
   @redrawsHost private closeNotice: NotSent | null = null;
-  /** A save's refusal naming the table, which the form shows under its Table field. */
+  /** A save's refusal naming the table or a time, which the form shows beside that field. */
   @redrawsHost private tableRefusal: TableRefusal | null = null;
+  @redrawsHost private timeRefusal: TimeField | null = null;
   @redrawsHost private formRefusal: string | null = null;
   @redrawsHost private paymentBooking: Booking | null = null;
   @redrawsHost private closing: ClosingBooking | null = null;
@@ -190,21 +193,11 @@ export class BookingActions {
   }
 
   #showSaveRefusal(error: unknown): void {
-    const code = codeOf(error);
-    const params = (
-      error as { params?: { field?: unknown; tableId?: unknown; layoutName?: unknown } } | null
-    )?.params;
-    if (
-      params?.field === "tableId" ||
-      (code === "table.not_found" && typeof params?.tableId === "string")
-    ) {
-      this.tableRefusal =
-        code === "booking.table_off_layout" && typeof params?.layoutName === "string"
-          ? { layoutName: params.layoutName }
-          : code;
-    } else
-      this.formRefusal =
-        code === "booking.invalid" && params?.field === "bookingTime" ? "bookingTime" : code;
+    const field = refusedField(error);
+    if (field) {
+      this.tableRefusal = field.table ?? null;
+      this.timeRefusal = field.time ?? null;
+    } else this.formRefusal = codeOf(error);
   }
 
   #rereadIfBookingChanged(error: unknown): void {
@@ -221,9 +214,12 @@ export class BookingActions {
     if (deepActiveElement() === document.body) this.page.focusLost();
   }
 
+  readonly #preview = async (input: BookingPreviewInput) => this.api.previewBooking(input);
+
   openForm(booking: Booking | null = null): void {
     this.#startAction();
     this.tableRefusal = null;
+    this.timeRefusal = null;
     this.formRefusal = null;
     this.editingBooking = booking;
     this.formOpen = true;
@@ -242,6 +238,7 @@ export class BookingActions {
     this.busy = true;
     this.errorKey = null;
     this.tableRefusal = null;
+    this.timeRefusal = null;
     this.formRefusal = null;
     try {
       await this.api.createBooking(event.detail);
@@ -261,6 +258,7 @@ export class BookingActions {
     this.busy = true;
     this.errorKey = null;
     this.tableRefusal = null;
+    this.timeRefusal = null;
     this.formRefusal = null;
     try {
       await this.api.updateBooking(event.detail.id, event.detail.patch);
@@ -622,12 +620,12 @@ export class BookingActions {
         .booking=${this.editingBooking}
         .tables=${this.tables}
         .dayBookings=${this.page.day() ? this.page.bookings() : undefined}
-        .listBookings=${(date: string) => this.api.listBookings(date, true)}
+        .preview=${this.#preview}
         .defaultDate=${this.page.day()}
         .busy=${this.busy}
         .tableRefusal=${this.tableRefusal}
-        .skippedTime=${this.formRefusal === "bookingTime"}
-        .error=${this.formRefusal === null || this.formRefusal === "bookingTime" ? "" : codeMessage(this.formRefusal)}
+        .timeRefusal=${this.timeRefusal}
+        .error=${this.formRefusal === null ? "" : codeMessage(this.formRefusal)}
         @create-booking=${(e: CustomEvent<BookingInput>) => void this.#onCreate(e)}
         @update-booking=${(e: CustomEvent<UpdateBookingDetail>) => void this.#onUpdate(e)}
         @wt-close=${() => this.#closeForm()}

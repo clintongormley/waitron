@@ -81,7 +81,18 @@ const arrivalNotes = (
   past: new Date(stay.arrivesAt) < now,
 });
 
-/** The end and what the date and time mean, for a booking whose party or department is still missing. */
+async function tablesClosedAt(tx: Transaction, core: Core, departmentId: string, at: string) {
+  const zones = await core.bookingRoom.closedZones(tx, { departmentId, at: new Date(at) });
+  const zoneIds = zones.map(({ id }) => id);
+  const tables = await tx
+    .select({ id: diningTables.id })
+    .from(diningTables)
+    .where(inArray(diningTables.zoneId, zoneIds));
+  return tables.map(({ id }) => id);
+}
+
+/** What can be told while the party or department is missing: nothing is closed until one department
+ * is named or is the only choice. */
 export async function previewEnd(
   tx: Transaction,
   slot: Pick<
@@ -93,8 +104,10 @@ export async function previewEnd(
   const stay = await planStay(tx, slot, core.bookingRoom);
   const until = (await venueWallClockAt(tx, new Date(stay.untilAt))).time;
   const notes = arrivalNotes(stay, slot, new Date());
-  const { lostUntil } = stay;
-  return { tables: [], until, lostUntil, problem: null, alsoBooked: [], ...notes };
+  const { lostUntil, departmentId } = stay;
+  const closedTables =
+    departmentId === null ? [] : await tablesClosedAt(tx, core, departmentId, stay.arrivesAt);
+  return { tables: [], until, lostUntil, problem: null, alsoBooked: [], closedTables, ...notes };
 }
 
 /** What saving `input` would give, arranged as the save arranges it. Writes nothing. */
@@ -238,6 +251,7 @@ export async function previewBooking(tx: Transaction, input: PreviewBookingInput
         time: b.bookingTime.slice(0, 5),
         partySize: b.partySize,
       })),
+    closedTables: await tablesClosedAt(tx, core, departmentId, rest.arrivesAt),
     ...arrivalNotes({ businessDay, arrivesAt: rest.arrivesAt }, input, now),
   };
 }

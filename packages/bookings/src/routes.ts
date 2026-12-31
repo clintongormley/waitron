@@ -1,4 +1,5 @@
 import "./errors.js";
+import { bookingsDiary, readListedBooking } from "./booking-list.js";
 import { settleRoom } from "./settle-room.js";
 import { previewBooking, previewEnd } from "./booking-preview.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -22,10 +23,7 @@ import {
   createBooking,
   getBooking,
   isBookingAdvance,
-  bookingsDiary,
-  listBookings,
   markNoShow,
-  readListedBooking,
   recordBookingAdvance,
   refundBookingPayment,
   seatBooking,
@@ -366,12 +364,6 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
         const date = requirePeriod(c.req.query("date"), "date");
-        if (c.req.query("calendar") === "true")
-          return c.json(
-            await gated(sessionId, (tx) =>
-              listBookings(tx, { date, calendar: true }, core.bookingAdvances),
-            ),
-          );
         const tables = c.req.query("view") === "tables";
         const day = await gated(sessionId, (tx) => bookingsDiary(tx, date, core, tables));
         return c.json(tables ? day : day.bookings);

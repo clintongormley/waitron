@@ -1465,7 +1465,7 @@ What each element sends, and what its code does not show at a glance:
   `{ value }` or `{ values }`; `wt-combobox-add` — `{ text }`.
 - `wt-address-lookup`: pass a `provider` in the `@waitron/country` shape. Each mounted street field
   can ask five times. Typing sends `wt-change` before asking. `wt-address-chosen` — `{ address }`.
-- Use `alsoBooked` from `@waitron/ui/src/booking-payment-line.js` under the booking’s table picker. Pass the date, table and current booking ID together, the locale, a read of the other parties, the guest count formatter and the words for a failed read. Include the current day’s list as the fourth key when the page supplies it. Use `alsoBookedStyles` and `firstReadNoticeStyles` in the host.
+- Use `alsoBooked` from `@waitron/ui/src/booking-payment-line.js` under the booking’s table picker. Pass the date, table and current booking ID together, the locale, a read of the other parties, the guest count formatter and the words for a failed read. Include the current day’s list, or the rows when the page already has them, as the fourth key. Use `alsoBookedStyles` and `firstReadNoticeStyles` in the host.
 - `wt-invoice-email-dialog` accepts `refusal.link` with `href` and `label` for a setting the person can change. It shows `labels.note` below the email address when you supply it.
   The till uses it to explain delivery for an original receipt. Omit it for a copy.
   Set `stackOnPhone` to stack its buttons on an upright phone, Cancel on top. The till sets it when
