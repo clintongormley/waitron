@@ -367,6 +367,11 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 ### Menus and the menu
 
+- **A2739. A simpler Patch live menu (owner, 2026-12-31).** Correct allergens only from the product, with a
+  strip while a live menu shows the old ones; let the last correction win; drop the checks the window
+  can't trigger; correct any name shown. After A2734 and A2735.
+  [Design](superpowers/specs/2026-12-31-a2739-simpler-live-menu-design.md)
+
 - **A2734. A simpler menu Save (owner, 2026-12-31).** Send the menu as a tree, drop the checks the
   screen can never trigger, and let the open draft's names win.
   [Design](superpowers/specs/2026-12-31-a2734-simpler-menu-save-design.md)
