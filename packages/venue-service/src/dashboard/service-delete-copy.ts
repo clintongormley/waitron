@@ -115,7 +115,11 @@ export function serviceDeleteCopy(kind: "zone" | "department", name: string): De
         : line;
     },
     refusal(item) {
-      const keys = refusalKeys[item.code as keyof typeof refusalKeys];
+      const code =
+        kind === "department" && item.code === "zone.order_in_progress"
+          ? "department.order_in_progress"
+          : item.code;
+      const keys = refusalKeys[code as keyof typeof refusalKeys];
       if (!keys) return t("venue.delete_action_error");
       const [many, one, unnamed] = typeof keys === "string" ? [keys, keys, keys] : keys;
       const savedOrders =

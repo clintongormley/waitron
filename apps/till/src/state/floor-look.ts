@@ -204,9 +204,10 @@ export function compareReservations(a: TableState, b: TableState) {
     Number(!!first.nextDay) - Number(!!second.nextDay) || first.time.localeCompare(second.time)
   );
 }
-function soonestBooking(members: readonly TableState[]): string {
-  return members.filter((m) => m.nextReservation).sort(compareReservations)[0]!.nextReservation!
-    .time;
+export function soonestBooking(members: readonly TableState[]): TableState["nextReservation"] {
+  return (
+    members.filter((m) => m.nextReservation).sort(compareReservations)[0]?.nextReservation ?? null
+  );
 }
 
 function unavailableDishes(members: readonly TableState[]): string {
@@ -249,7 +250,7 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
       return heldChip(member.signals, dueAt, now)!.text;
     }
     default:
-      return `${t("floor.reserved")} ${soonestBooking(members)}`;
+      return `${t("floor.reserved")} ${soonestBooking(members)!.time}`;
   }
 }
 
@@ -290,7 +291,7 @@ export function kindCue(
     case "nothing-needed":
       return { icon: "floor-check", text: "" };
     case "reserved":
-      return { icon: null, text: soonestBooking(members) };
+      return { icon: null, text: soonestBooking(members)!.time };
     default:
       return null;
   }
@@ -464,7 +465,7 @@ export function floorJob(
           };
     }
     case "reserved": {
-      const time = soonestBooking(members);
+      const time = soonestBooking(members)!.time;
       return { text: t("floor.reserved"), time, compact: time };
     }
     case "moving":

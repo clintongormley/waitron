@@ -1225,6 +1225,38 @@ describe("till-floor-screen: today's names", () => {
     expect(await drawnTargets(el)).toEqual([["tb", "Alpha and Zed"]]);
   });
 
+  it.each([
+    ["its first table is booked", { time: "18:15" }, null, "Booked for 18:15"],
+    ["its second table is booked", null, { time: "18:15" }, "Booked for 18:15"],
+    ["both are booked", { time: "21:00" }, { time: "18:15" }, "Booked for 18:15"],
+    [
+      "both are booked, one past midnight",
+      { time: "00:05", nextDay: true as const },
+      { time: "23:30" },
+      "Booked for 23:30",
+    ],
+    ["neither is booked", null, null, "Free"],
+  ])("Join with… says when a joined group is booked: %s", async (_, first, second, words) => {
+    const el = await mount(
+      [
+        counter4({ nextReservation: first }, inGroup(null)),
+        { ...counter5(inGroup(null)), nextReservation: second },
+        { ...planned("t6", 30), nextReservation: { time: "13:00" } },
+        bar(),
+      ],
+      stubApi(),
+    );
+    await press(el, "tb", "join-with");
+    await drawnTargets(el);
+    const dialog = el.shadowRoot!.querySelector("till-join-with-dialog")!;
+    const hint = (id: string) =>
+      dialog
+        .shadowRoot!.querySelector(`wt-choice-tile[data-target="${id}"]`)!
+        .shadowRoot!.querySelector("[part=hint]")!.textContent;
+    expect(hint("t4")).toBe(words);
+    expect(hint("t6")).toBe("Booked for 13:00");
+  });
+
   const splitWindow = (el: TillFloorScreen) =>
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-split-joined-dialog"]>(
       "till-split-joined-dialog",

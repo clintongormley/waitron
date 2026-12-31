@@ -265,6 +265,39 @@ it("permanent delete ignores a departed read and not-found closes only that targ
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
 });
 
+it.each([
+  ["department", "An order is still open or placed in this department."],
+  ["zone", "An order is still open or placed in this zone."],
+] as const)("a %s with two open orders says so once", async (kind, words) => {
+  const refusals = ["o1", "o2"].flatMap((workingOrderId) => [
+    { code: "zone.order_in_progress", params: { zoneId: "z1", workingOrderId }, targets: [] },
+    ...(kind === "zone"
+      ? []
+      : [
+          {
+            code: "department.order_in_progress",
+            params: { departmentId: "d1", workingOrderId },
+            targets: [],
+          },
+        ]),
+  ]);
+  const target = kind === "zone" ? { id: "z1", name: "Patio" } : allowedImpact.target;
+  const read = vi.fn().mockResolvedValue({ ...allowedImpact, target, refusals });
+  const { screen } = await mountDelete(
+    { getDepartmentDeleteImpact: read, getZoneDeleteImpact: read },
+    "light",
+    kind,
+  );
+  const dialog = await openDelete(screen, kind);
+  await expect.poll(() => dialog.loading).toBe(false);
+  await dialog.updateComplete;
+  expect(
+    [...dialog.shadowRoot!.querySelectorAll('[data-group="refusals"] li')].map(
+      (li) => li.textContent,
+    ),
+  ).toEqual([words]);
+  expect(button(dialog).disabled).toBe(true);
+});
 it("a blocked zone shows the reason alone and keeps Delete disabled", async () => {
   const impact: DeleteImpact = {
     ...allowedImpact,

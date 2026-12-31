@@ -3846,7 +3846,7 @@ muted text (`printerDetail`) uses a switched-off printer's one status word
 `wt-delete-confirm` listener, reads again on `wt-delete-retry`, and closes the dialog itself after a
 delete succeeds. A failed preview goes in `readError`. Use `readUnreachable` with the shared
 connection wording when the box did not answer. The panel in the dialog body retries the
-preview. When the impact stays visible, the panel leaves 12 px above it. Put a refused delete in `actionError` in the footer. That message alone leaves Delete usable. When a known refusal prevents deletion, put the reason in the impact,
+preview. When the impact stays visible, the panel leaves 12 px above it. Put a refused delete in `actionError` in the footer. That message alone leaves Delete usable. When a known refusal prevents deletion, put the reason in the impact (reasons with the same words are listed once),
 or set `confirmDisabled` and use the body for the reason and links. The optional
 `copy.refused(impact)` is asked while the impact has refusals; when it returns `{ heading, lines }`,
 the dialog shows them instead of the refusal list, with Cancel and a `primary` `copy.retry` button
@@ -4055,7 +4055,7 @@ party's tables read as theirs. `pick` is never called for a table that needs cle
 `counter: { closed, pick }` draws The counter above the tables, and above the empty sentence when
 there are none, through `counterTarget(closed, pick)`, which a list drawing its own table rows
 (Move this bill) calls directly. Each tile names a table by its own name alone ("2", "B1"), with
-no word in front; a table held by another party with no name of its own reads "Seated". Tests:
+no word in front; a table held by another party with no name of its own reads "Seated", and a free table with a booking "Booked for 21:00". Tests:
 `table-picker.test.ts`.
 
 ### Other card machine (till)

@@ -199,13 +199,13 @@ describe("tableTarget", () => {
   const hosts: HTMLElement[] = [];
   afterEach(() => hosts.splice(0).forEach((host) => host.remove()));
 
-  async function drawn(table: TableState) {
+  async function drawn(table: TableState, zoneClosed = false) {
     const host = document.createElement("div");
     document.body.append(host);
     hosts.push(host);
     const picked: string[] = [];
     render(
-      tableTarget(table, undefined, (each) => picked.push(each.id)),
+      tableTarget(table, undefined, (each) => picked.push(each.id), zoneClosed),
       host,
     );
     const row = host.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
@@ -237,6 +237,30 @@ describe("tableTarget", () => {
     expect(row.shadowRoot!.querySelector("[part=hint]")!.textContent).toBe(t("floor.free"));
     row.click();
     expect(picked).toEqual(["t9"]);
+  });
+
+  const nextReservation = { time: "21:00" };
+
+  it.each([
+    ["an open zone", false, "Booked for 21:00"],
+    ["a closed zone", true, "Booked for 21:00 · Closed"],
+  ])("says when a free table in %s is booked, and still picks it", async (_, closed, words) => {
+    const { row, picked } = await drawn(tableRow("t9", "Table 9", { nextReservation }), closed);
+
+    expect(row.disabled).toBe(false);
+    expect(row.shadowRoot!.querySelector("[part=hint]")!.textContent).toBe(words);
+    row.click();
+    expect(picked).toEqual(["t9"]);
+  });
+
+  it.each([
+    ["needs clearing", tables[1]!, "Needs clearing"],
+    ["needs moving", tableRow("t5", "Table 5", { today }), "Needs moving"],
+    ["is seated", tables[0]!, "Seated: Luis"],
+  ])("keeps the state of a booked table that %s", async (_, table, words) => {
+    const { row } = await drawn({ ...table, nextReservation });
+
+    expect(row.shadowRoot!.querySelector("[part=hint]")!.textContent).toBe(words);
   });
 
   it("names a blocked tile to a screen reader by its table, then its state, kept apart", async () => {

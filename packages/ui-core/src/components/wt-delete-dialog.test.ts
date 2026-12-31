@@ -200,6 +200,19 @@ test("lists refusals, then work that ends, then settings removed, then the irrev
   expect(modalOf(el).size).toBe("compact");
 });
 
+test("says each reason once, in the order first given", async () => {
+  const refusal = (code: string) => ({ code, params: {}, targets: [] });
+  const el = await openDialog({
+    impact: {
+      ...readyImpact(),
+      refusals: ["zone.order", "department.order", "zone.order"].map(refusal),
+    },
+  });
+  expect(
+    [...el.shadowRoot!.querySelectorAll('[data-group="refusals"] li')].map((li) => li.textContent),
+  ).toEqual(["zone.order: ", "department.order: "]);
+});
+
 test("keeps space at both edges of a phone", async () => {
   const viewport = [innerWidth, innerHeight] as const;
   try {

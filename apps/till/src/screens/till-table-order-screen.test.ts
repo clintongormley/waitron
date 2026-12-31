@@ -4212,6 +4212,29 @@ describe("till-table-order-screen", () => {
       expect(billChoice(el)).toBeNull();
     });
 
+    it("Move guests says when a free table is booked", async () => {
+      const floor = partyTables();
+      const { el } = await mount({
+        lines: [pendingLine],
+        orderId: "wo-4",
+        ...floor,
+        tables: floor.tables.map((table) =>
+          table.id === "t9" ? { ...table, nextReservation: { time: "21:00" } } : table,
+        ),
+      });
+      await toMenu(el);
+      click(el, '[data-action="move"]');
+      await el.updateComplete;
+
+      await expect
+        .element(
+          page.elementLocator(target(el, "t9")!).getByRole("button", {
+            name: "Table 9 Booked for 21:00",
+          }),
+        )
+        .toBeEnabled();
+    });
+
     it("Move guests heads its list with the same small-capitals line in Spanish", async () => {
       const locale = currentLocale();
       setLocale("es");

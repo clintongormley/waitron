@@ -40,6 +40,7 @@ import {
   spareSpot,
   type CarriedRevision,
 } from "../state/floor-today.js";
+import { soonestBooking } from "../state/floor-look.js";
 import { drawnGroupKey, seatsFor, totalSeats } from "../state/floor-map.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { Renaming, RenameShown } from "./till-floor-table-dialogs.js";
@@ -534,10 +535,11 @@ export class FloorLayoutEdits {
     const seats = seatsGuests(this.options.host.zones.find((zone) => zone.id === table.zoneId));
     const seen = new Set<string>();
     const targets: TableState[] = [];
-    for (const each of [...zoneTables].sort((a, b) => inNumberOrder(a.label, b.label))) {
-      if (!onTodaysPlan(each)) continue;
+    const drawn = zoneTables.filter(onTodaysPlan);
+    const groupOf = (each: TableState) => drawnGroupKey(each, this.options.linkOf(each));
+    for (const each of [...drawn].sort((a, b) => inNumberOrder(a.label, b.label))) {
       const linkId = this.options.linkOf(each);
-      const group = drawnGroupKey(each, linkId);
+      const group = groupOf(each);
       if (seen.has(group)) continue;
       seen.add(group);
       const drop = { tableId: table.id, x: from.x, y: from.y, targetId: each.id };
@@ -554,6 +556,7 @@ export class FloorLayoutEdits {
         ...each,
         label: label ?? shownName(each),
         today: { ...each.today!, name: null },
+        nextReservation: soonestBooking(drawn.filter((member) => groupOf(member) === group)),
       });
     }
     return targets.sort((a, b) => inNumberOrder(a.label, b.label));
