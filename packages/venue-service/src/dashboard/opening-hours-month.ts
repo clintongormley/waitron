@@ -1,3 +1,4 @@
+import { serviceRangeText } from "./week-rows.js";
 import { watchPainterPhone } from "./painter-frame.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import {
@@ -511,7 +512,7 @@ export class OpeningHoursMonthView extends LitElement {
     const { name } = names;
     const place = placeOnDay(day);
     const placed = (ranges: readonly ServiceRange[]) =>
-      ranges.map((range) => ({ ...place(range), periodId: range.periodId }));
+      ranges.map((range) => ({ ...range, ...place(range) }));
     const departments = chosen
       ? day.departments.filter(({ departmentId }) => departmentId === chosen)
       : day.departments;
@@ -542,15 +543,17 @@ export class OpeningHoursMonthView extends LitElement {
     return !this.show && this.#orders && rows.every((row) => !row.ranges.length);
   }
 
-  #describe(day: Day, rows: readonly Row[]): string[] {
+  #describe(day: Day, rows: readonly Row[], names: MonthNames): string[] {
     if (day.closedAllDay) return [];
     if (this.#noOrders(rows)) return [t("month.no_orders")];
     return rows.map((row) => {
       const label = row.station ? `${t("opening.prep_station")} ${row.name}` : row.name;
       if (row.station && !row.ranges.length) return `${label}: ${t("month.no_orders")}`;
-      if (!row.ranges.length && this.painted?.emptyLabel)
-        return `${label}: ${this.painted.emptyLabel}`;
+      const empty = this.painted?.emptyLabel(day.date, row.key);
+      if (!row.ranges.length && empty) return `${label}: ${empty}`;
       if (!row.ranges.length) return format("month.department_closed", { name: row.name });
+      if (this.painted)
+        return `${label}: ${row.ranges.map((r) => serviceRangeText(r, names)).join(", ")}`;
       const ranges = row.station ? row.ranges : joinPlacedRanges(row.ranges);
       const parts = ranges.map(({ startsAt, endsAt }) => formatTimeRange(startsAt, endsAt));
       return `${label}: ${parts.join(", ")}`;
@@ -576,7 +579,7 @@ export class OpeningHoursMonthView extends LitElement {
         ? { ...lines[0], name: format("hours.calendar.special_closed", { name: lines[0].name }) }
         : { name: t("hours.closed"), kind: "" };
     const separator = html`<span class="visually-hidden">, </span>`;
-    const unseen = this.#describe(day, rows).join(", ");
+    const unseen = this.#describe(day, rows, names).join(", ");
     const nameLines = lines.map(
       (line, index) =>
         html`${index || isToday ? separator : nothing}<span
@@ -614,7 +617,7 @@ export class OpeningHoursMonthView extends LitElement {
           return html`<span
             class="segment"
             data-colour=${period.colour ?? nothing}
-            title=${formatTimeRange(range.startsAt, range.endsAt)}
+            title=${this.painted ? serviceRangeText(range, names) : formatTimeRange(range.startsAt, range.endsAt)}
             style=${place(range)}
           ></span>`;
         })}
@@ -693,9 +696,9 @@ export class OpeningHoursMonthView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${model && !this.#phoneHeader.matches ? calendarKey("month", this.painted?.departments) : nothing}
+      ${model && !this.#phoneHeader.matches ? calendarKey("month", this.painted) : nothing}
       ${model ? this.#body(model, chosen, names) : nothing}
-      ${model && this.#phoneHeader.matches ? calendarKey("month", this.painted?.departments) : nothing}
+      ${model && this.#phoneHeader.matches ? calendarKey("month", this.painted) : nothing}
       ${
         model && !this.readOnly && !this.selection && !this.station
           ? calendarSelection({

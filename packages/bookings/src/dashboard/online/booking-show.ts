@@ -1,7 +1,7 @@
 import type { DashboardCalendarPainter, DashboardRequest } from "@waitron/dashboard-kit";
 import type { PaintPeriod } from "@waitron/venue-service/painter";
 import type { BookingProfile } from "../../online/profile.js";
-import { bookingHours, savedPaint, type BookingPaintDay } from "./booking-paint.js";
+import { blockDetail, bookingHours, savedPaint, type BookingPaintDay } from "./booking-paint.js";
 
 export function bookingProfiles(request: DashboardRequest, departmentId: string) {
   return request<{ profiles: (PaintPeriod & Pick<BookingProfile, "arrivals">)[] }>(
@@ -36,5 +36,15 @@ export const bookingShow: NonNullable<DashboardCalendarPainter["show"]> = async 
       }),
     ),
   ]);
-  return { periods: profiles, ranges };
+  return {
+    periods: profiles,
+    ranges: ranges.map((blocks, i) =>
+      blocks.map((block) => {
+        const arrivals = profiles.find((p) => p.id === block.periodId)?.arrivals;
+        return arrivals?.kind === "sittings"
+          ? { ...block, detail: blockDetail(block, days[i]!.dayCutover, arrivals, blocks, false) }
+          : block;
+      }),
+    ),
+  };
 };

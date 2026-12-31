@@ -331,15 +331,41 @@ test("Calendar shows the season, inherited, cleared and replaced dates in the pr
       return Response.json(replies.get(key));
     },
   });
-  const result = await show!(request, "hall", [
-    { date: "2027-01-04", weekday: 1, seasonId: "winter", specialDay: null },
-    { date: "2027-01-05", weekday: 2, seasonId: "winter", specialDay: null },
-    { date, weekday: 5, seasonId: "winter", specialDay },
-    { date: "2027-01-09", weekday: 6, seasonId: "winter", specialDay },
-    { date: "2027-01-10", weekday: 0, seasonId: "winter", specialDay },
-  ]);
+  const result = await show!(
+    request,
+    "hall",
+    [
+      { date: "2027-01-04", weekday: 1, seasonId: "winter", specialDay: null },
+      { date: "2027-01-05", weekday: 2, seasonId: "winter", specialDay: null },
+      { date, weekday: 5, seasonId: "winter", specialDay },
+      { date: "2027-01-09", weekday: 6, seasonId: "winter", specialDay },
+      { date: "2027-01-10", weekday: 0, seasonId: "winter", specialDay },
+    ].map((day) => ({ ...day, dayCutover: "05:00" })),
+  );
   expect(activity).not.toHaveBeenCalled();
   expect(result.periods).toMatchObject([{ id: "quiet", name: "Quiet", colour: "green" }]);
   const quiet = { periodId: "quiet", startsAt: "13:00", endsAt: "15:00" };
   expect(result.ranges).toEqual([[quiet], [], [quiet], [], [{ ...quiet, startsAt: "14:00" }]]);
+});
+
+test("Calendar only lists sittings inside the painted block", async () => {
+  const request = createRequest({
+    fetchImpl: async (url) =>
+      String(url).endsWith("/profiles")
+        ? Response.json({
+            profiles: [
+              {
+                id: "quiet",
+                name: "Quiet",
+                colour: "green",
+                arrivals: { kind: "sittings", times: ["12:00", "13:30", "14:30"] },
+              },
+            ],
+          })
+        : Response.json(replies.get(String(url).replace("/management-api/", ""))),
+  });
+  const result = await BOOKINGS_DASHBOARD.calendarPainter![0]!.show!(request, "hall", [
+    { date: "2027-01-04", weekday: 1, seasonId: "winter", specialDay: null, dayCutover: "05:00" },
+  ]);
+  expect(result.ranges[0]).toMatchObject([{ detail: "13:30, 14:30" }]);
 });

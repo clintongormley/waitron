@@ -100,6 +100,7 @@ export interface DashboardCalendarPainter {
     days: readonly {
       date: string;
       weekday: number;
+      dayCutover: string;
       seasonId: string | null;
       specialDay: { id: string } | null;
     }[],
@@ -109,7 +110,12 @@ export interface DashboardCalendarPainter {
       name: string;
       colour: import("@waitron/shared").CalendarColour;
     }[];
-    ranges: readonly (readonly { periodId: string; startsAt: string; endsAt: string }[])[];
+    ranges: readonly (readonly {
+      periodId: string;
+      startsAt: string;
+      endsAt: string;
+      detail?: string;
+    }[])[];
   }>;
   order: number;
   id: string;

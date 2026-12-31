@@ -1,4 +1,4 @@
-import type { MonthDepartment } from "./opening-hours-month.js";
+import type { PaintedMonth } from "./calendar-show.js";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
@@ -100,9 +100,20 @@ export const calendarKeyStyles = css`
 
 export function calendarKey(
   view: "year" | "month" | "week",
-  departments?: readonly MonthDepartment[],
+  painted?: PaintedMonth,
+  visible = painted?.model.days,
 ) {
-  const bookingWeek = view === "week" && departments;
+  const bookingWeek = view === "week" && painted;
+  const dates = new Set(visible?.map((d) => d.date));
+  const used = new Set(
+    painted?.model.days
+      .filter((d) => dates.has(d.date))
+      .flatMap((d) => d.departments.flatMap((dept) => dept.ranges.map((r) => r.periodId))),
+  );
+  const profiles =
+    painted?.departments.flatMap((d) =>
+      d.periods.filter((p) => used.has(p.id)).map((p) => ({ ...p, department: d.name })),
+    ) ?? [];
   const year = view === "year";
   const item = (kind: string, label: Parameters<typeof t>[0]) =>
     html`<li><span class="sample ${kind}" aria-hidden="true"></span>${t(label)}</li>`;
@@ -113,16 +124,24 @@ export function calendarKey(
       ${item("closed", bookingWeek ? "calendar.no_booking_hours" : year ? "year.closed_all_day" : "hours.closed")}
       ${item("today", "hours.today")}
       ${view === "week" && !bookingWeek ? item("zone-closed", "calendar.zone_closed") : nothing}
-      ${departments?.map((d) => d.periods.map((p) => html`<li><span class="sample" data-colour=${p.colour} aria-hidden="true"></span>${p.name}</li>`))}
+      ${profiles.map((p) => {
+        const ambiguous = profiles.some(
+          (other) => other !== p && (other.name === p.name || other.colour === p.colour),
+        );
+        return html`<li>
+          <span class="sample" data-colour=${p.colour} aria-hidden="true"></span
+          >${p.name}${ambiguous ? " (" + p.department + ")" : ""}
+        </li>`;
+      })}
       ${year ? html`<li>${t("year.day_colours")}</li>` : nothing}
     </ul>
     <wt-help-tooltip
       mode="help-mode"
       placement="inline"
       aria-label=${t("calendar.key_label")}
-      guide-href=${guideHref(departments ? "booking-hours" : "calendar-marks")}
+      guide-href=${guideHref(painted ? "booking-hours" : "calendar-marks")}
       guide-label=${t("calendar.key_guide")}
-      >${t(departments ? "calendar.booking_help" : "calendar.key_help")}</wt-help-tooltip
+      >${t(painted ? "calendar.booking_help" : "calendar.key_help")}</wt-help-tooltip
     >
   </div>`;
 }

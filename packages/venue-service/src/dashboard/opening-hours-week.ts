@@ -547,9 +547,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.painted?.departments) : nothing}
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.painted, drawn.days) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#week(body)) : nothing}
-      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.painted?.departments) : nothing}`;
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.painted, drawn.days) : nothing}`;
   }
 
   #stepper(
@@ -597,9 +597,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.painted?.departments) : nothing}
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.painted, drawn.days) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}
-      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.painted?.departments) : nothing}`;
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.painted, drawn.days) : nothing}`;
   }
 
   #dayTitle(day: Day | undefined) {
@@ -633,8 +633,7 @@ export class OpeningHoursWeekView extends LitElement {
         ? draw({
             days,
             names,
-            rows: (day) =>
-              weekRows(day, "", names, day.closedAllDay ? undefined : this.painted?.emptyLabel),
+            rows: (day) => weekRows(day, "", names, this.painted?.emptyLabel),
             orders: false,
           })
         : nothing;
@@ -777,7 +776,7 @@ export class OpeningHoursWeekView extends LitElement {
                 ? html`<span class="text"
                     >${row.station ? nothing : html`<span class="period-name">${names.period(block.periodId).name}</span> `}<span
                       class="period-time"
-                      >${formatTimeRange(block.startsAt, block.endsAt)}</span
+                      >${block.detail ?? formatTimeRange(block.startsAt, block.endsAt)}</span
                     ></span
                   >`
                 : nothing

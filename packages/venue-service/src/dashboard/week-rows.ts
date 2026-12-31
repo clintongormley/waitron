@@ -1,7 +1,7 @@
 import { formatTimeRange } from "@waitron/shared";
 import type { LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
-import type { ServiceRange } from "../service-day.js";
+import type { ClosedRange } from "../service-day.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import { joinPlacedRanges, placeOnDay, zoneOwnHours, type Placed } from "../zone-own-hours.js";
 import { FIRST_MONTH, LAST_MONTH, mondayOf } from "./calendar-grid.js";
@@ -42,6 +42,7 @@ export function weekDays(model: OpeningHoursMonth, date: LocalDate): Day[] | und
 }
 
 export interface WeekBlock extends Placed {
+  detail?: string;
   periodId: string;
   startsAt: string;
   endsAt: string;
@@ -70,7 +71,7 @@ function departmentBlocks(
   return read.ranges.map((range) => {
     const text = serviceRangeText(range, names);
     return {
-      periodId: range.periodId,
+      ...range,
       ...place(range),
       text,
     };
@@ -81,7 +82,7 @@ export function weekRows(
   day: Day,
   chosen: string,
   names: MonthNames,
-  emptyLabel?: string,
+  emptyFor?: (date: string, id: string) => string | undefined,
 ): WeekRow[] {
   const one = chosenDepartment(day, chosen);
   const place = placeOnDay(day);
@@ -89,6 +90,7 @@ export function weekRows(
     .filter((read) => !one || read.departmentId === one)
     .flatMap((read): WeekRow[] => {
       const name = names.name(read.departmentId);
+      const emptyLabel = emptyFor?.(day.date, read.departmentId);
       const department: WeekRow = {
         key: read.departmentId,
         name,
@@ -148,9 +150,12 @@ export function weekStationRows(day: Day, names: MonthNames): WeekRow[] {
   });
 }
 
-function serviceRangeText(range: ServiceRange, names: MonthNames): string {
+export function serviceRangeText(
+  range: ClosedRange & { periodId?: string; detail?: string },
+  names: MonthNames,
+): string {
   return format("month.range", {
-    name: names.period(range.periodId).name,
-    range: formatTimeRange(range.startsAt, range.endsAt),
+    name: names.period(range.periodId ?? "").name,
+    range: range.detail ?? formatTimeRange(range.startsAt, range.endsAt),
   }).trim();
 }

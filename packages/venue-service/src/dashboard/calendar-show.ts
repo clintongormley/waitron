@@ -94,7 +94,7 @@ export function showPicker(options: {
 }
 
 export interface PaintedMonth {
-  emptyLabel?: string;
+  emptyLabel(date: string, id: string): string | undefined;
   model: OpeningHoursMonth;
   departments: MonthDepartment[];
 }
@@ -132,9 +132,16 @@ export class CalendarPaint {
     ).then(
       (parts) => {
         if (this.#source !== source) return;
+        const open = new Set(
+          source.days.flatMap((day) =>
+            day.departments
+              .filter((d) => !day.closedAllDay && d.ranges.length)
+              .map((d) => day.date + d.departmentId),
+          ),
+        );
         this.result = {
-          get emptyLabel() {
-            return t("calendar.no_booking_hours");
+          emptyLabel(date, id) {
+            return open.has(date + id) ? t("calendar.no_booking_hours") : undefined;
           },
           departments: parts.map((p) => p.department),
           model: {
@@ -143,7 +150,7 @@ export class CalendarPaint {
               ...day,
               departments: parts.map(({ department, ranges }) => ({
                 departmentId: department.id,
-                ranges: ranges[i]!,
+                ranges: open.has(day.date + department.id) ? ranges[i]! : [],
                 zones: [],
               })),
             })),

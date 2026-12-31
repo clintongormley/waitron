@@ -838,12 +838,30 @@ function onlineCalendar(el: Calendar, failing: () => boolean | Promise<boolean> 
             return {
               periods: [
                 { id: department, name: bar ? "Quiet" : "Busy", colour: bar ? "blue" : "orange" },
+                { id: department + "early", name: "Standard", colour: "purple" },
+                { id: department + "unused", name: "Unused", colour: "red" },
               ],
-              ranges: days.map((day) =>
-                day.weekday === 2
-                  ? [{ periodId: department, startsAt: "12:00", endsAt: "14:00" }]
-                  : [],
-              ),
+              ranges: days.map(({ date, weekday }) => {
+                const ranges = [];
+                if (
+                  date === "2026-12-01" ||
+                  date === "2026-12-25" ||
+                  (date === "2026-12-13" && !bar)
+                )
+                  ranges.push({
+                    periodId: department + "early",
+                    startsAt: "10:00",
+                    endsAt: "12:00",
+                  });
+                if (weekday === 2)
+                  ranges.push({
+                    detail: "12:15, 13:30",
+                    periodId: department,
+                    startsAt: "12:00",
+                    endsAt: "14:00",
+                  });
+                return ranges;
+              }),
             };
           },
         },
@@ -873,6 +891,35 @@ it.each(["month", "week"])(
       .soft(text(key.querySelector(".closed")?.parentElement))
       .toBe(view === "week" ? "No booking hours" : "Closed");
     expect.soft(key.querySelector(".zone-closed")).toBeNull();
+    expect
+      .soft(
+        Array.from(key.querySelectorAll(".sample[data-colour]"), (mark) =>
+          text(mark.parentElement),
+        ),
+      )
+      .toEqual(
+        view === "week"
+          ? ["Busy", "Quiet"]
+          : ["Busy", "Standard (Restaurant)", "Quiet", "Standard (Bar)"],
+      );
+    expect
+      .soft(root()!.querySelectorAll('.track [data-colour="purple"]'))
+      .toHaveLength(view === "week" ? 0 : 2);
+    expect
+      .soft(text(root()?.querySelector('[data-date="2026-12-13"]')))
+      .toContain(view === "week" ? "Closed all day" : "Restaurant closed");
+    const tuesday = root()!.querySelector('[data-date="2026-12-08"]')!;
+    expect.soft(text(tuesday)).toContain("Restaurant: Busy 12:15, 13:30");
+    if (view === "week") {
+      expect.soft(text(tuesday.querySelector(".period-time"))).toBe("12:15, 13:30");
+    } else {
+      expect
+        .soft(tuesday.querySelector(".segment")?.getAttribute("title"))
+        .toBe("Busy 12:15, 13:30");
+      expect
+        .soft(text(cell(el, "2026-12-01")))
+        .toContain("Standard 10:00–12:00, Busy 12:15, 13:30");
+    }
     const help = key.querySelector("wt-help-tooltip");
     expect.soft(text(help)).toContain("Guests can book to arrive during these hours.");
     expect.soft(help?.getAttribute("guide-href")).toBe("/help/en/opening-hours#booking-hours");
