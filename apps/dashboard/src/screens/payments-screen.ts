@@ -89,8 +89,9 @@ import {
   checkRowId,
   pressedCheck,
   withPressedRow,
+  type CheckRow,
   type PressedCheck,
-} from "./payments-screen.check-rows.js";
+} from "./check-list-rows.js";
 import { paymentsScreenStyles } from "./payments-screen.styles.js";
 import { takeStatusSlot } from "./reader-status-slots.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
@@ -1104,6 +1105,7 @@ export class PaymentsScreen extends LitElement {
   }
 
   async #refresh(): Promise<void> {
+    this.#clearBillRefusal();
     const press = (this.refreshing = {});
     await this.#loadBillRecovery(false);
     if (this.refreshing === press) this.refreshing = null;
@@ -1117,7 +1119,7 @@ export class PaymentsScreen extends LitElement {
     }[kind];
   }
 
-  /** The list's rows as drawn: a row whose Check has no answer yet stays. */
+  /** The list's rows as drawn: the pressed row stays until its Check is answered or given up. */
   #shownRows<R>(list: { name: CheckListRead["name"]; rows: readonly R[] | null }) {
     return withPressedRow(list, this.billResult ? null : this.pressedCheck);
   }
@@ -1175,7 +1177,9 @@ export class PaymentsScreen extends LitElement {
   async #checkBill(): Promise<void> {
     const action = this.billAction;
     if (action === null || this.billBusy) return;
-    this.renderRoot.querySelector<WtDialog>("[data-test=bill-check-dialog]")?.closeAfter("saved");
+    this.renderRoot
+      .querySelector<WtDialog>("[data-test=bill-check-dialog]")
+      ?.closeAfter("security");
     this.billAction = null;
     this.billBusy = true;
     this.billResult = null;
@@ -1582,7 +1586,7 @@ export class PaymentsScreen extends LitElement {
     const content = rows?.length
       ? html`${drawn.intro}
           <ul class="stuck-list">
-            ${repeat(rows, (row, index) => (list.name === "listAbandonedRefunds" ? index : checkRowId(row as BillTarget["row"])), drawn.row)}
+            ${repeat(rows, (row, index) => (list.name === "listAbandonedRefunds" ? index : checkRowId(row as CheckRow)), drawn.row)}
           </ul>`
       : list.rows && !list.failure
         ? (drawn.empty ?? nothing)

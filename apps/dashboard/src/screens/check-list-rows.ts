@@ -8,7 +8,8 @@ import type {
 import { codeOf } from "../i18n/codes.js";
 import type { CheckListRead } from "./check-list-read.js";
 
-type CheckRow = StuckBillPaymentRow | StuckBillRefundRow | StuckTenderRefundRow | HeldPaymentRow;
+export type CheckRow =
+  StuckBillPaymentRow | StuckBillRefundRow | StuckTenderRefundRow | HeldPaymentRow;
 
 /** A bill refund also names the bill payment it refunds. */
 export function checkRowId(row: CheckRow): string {

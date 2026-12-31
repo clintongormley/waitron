@@ -2193,4 +2193,16 @@ describe("a failed read of one of the lists on Check card payments", () => {
     expect(refusalBox(el)).toBeNull();
     expect(q(el, "wt-dialog")).not.toBeNull();
   });
+
+  it("clears a refusal's box at once when Refresh is pressed, and keeps it away once the lists answer", async () => {
+    const el = await refused();
+    const read = hold(el.api, "listStuckBillPayments");
+    refresh(el).click();
+    await flush(el);
+    expect(refresh(el).loading).toBe(true);
+    expect(refusalBox(el)).toBeNull();
+    read.answer([PAYMENT]);
+    await vi.waitFor(() => expect(refresh(el).loading).toBe(false));
+    expect(refusalBox(el)).toBeNull();
+  });
 });
