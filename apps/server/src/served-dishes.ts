@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   lineServiceCancellations,
   unpaidDepartures,
@@ -16,6 +16,12 @@ export interface ServedBillDish {
   quantity: string;
 }
 
+/** The bill's first departure, which stamped `collected_at`: compared with a later one, every dish
+ * would count as served. */
+const FIRST_DEPARTURE = sql`${unpaidDepartures}.reopenings = (select min(earliest.reopenings)
+  from unpaid_departures earliest
+  where earliest.working_order_id = ${unpaidDepartures}.working_order_id)`;
+
 /**
  * Whether the bill was handed over. Leaving a bill unpaid (`leaveUnpaid`) also stamps
  * `collected_at`, at or after its `recorded_at`, to stop kitchen work: that stamp is no handover.
@@ -24,7 +30,10 @@ export async function handedOver(tx: Transaction, billId: string): Promise<boole
   const [bill] = await tx
     .select({ collectedAt: workingOrders.collectedAt, departedAt: unpaidDepartures.recordedAt })
     .from(workingOrders)
-    .leftJoin(unpaidDepartures, eq(unpaidDepartures.workingOrderId, workingOrders.id))
+    .leftJoin(
+      unpaidDepartures,
+      and(eq(unpaidDepartures.workingOrderId, workingOrders.id), FIRST_DEPARTURE),
+    )
     .where(eq(workingOrders.id, billId));
   if (bill === undefined || bill.collectedAt === null) return false;
   return bill.departedAt === null || bill.collectedAt < bill.departedAt;
@@ -49,7 +58,7 @@ export async function servedOrCharged(tx: Transaction, billId: string): Promise<
     .leftJoin(lineServiceCancellations, eq(lineServiceCancellations.lineId, workingOrderLines.id))
     .leftJoin(
       unpaidDepartures,
-      eq(unpaidDepartures.workingOrderId, workingOrderLines.workingOrderId),
+      and(eq(unpaidDepartures.workingOrderId, workingOrderLines.workingOrderId), FIRST_DEPARTURE),
     )
     .where(eq(workingOrderLines.workingOrderId, billId))
     .orderBy(workingOrderLines.lineNo);

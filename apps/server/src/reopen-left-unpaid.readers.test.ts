@@ -16,6 +16,7 @@ import { readOrderDetail } from "./orders-detail.js";
 import { listOrders } from "./orders-list.js";
 import { readBillsOfParties } from "./parties.js";
 import { readFamilyBills } from "./party-close.js";
+import { handedOver, servedOrCharged } from "./served-dishes.js";
 import {
   closeBillHelpers,
   setupCloseVenue,
@@ -24,9 +25,9 @@ import {
 } from "./testing/close-without-paying-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
-import { commandFor, counterOrder, inTx } from "./testing/party-venue.js";
+import { commandFor, counterOrder, inTx, nextMillisecond } from "./testing/party-venue.js";
 import { specDeps } from "./testing/set-menu-spec-fixture.js";
-import { insertDeparture } from "./unpaid-departure.js";
+import { insertDeparture, stopDepartureKitchen } from "./unpaid-departure.js";
 import { listCounterWaiting } from "./working-order-counter.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 
@@ -39,7 +40,7 @@ useVenueDb({
     at = await setupCloseVenue(db);
   },
 });
-const { print, rowNamed, seated, sendDishes } = closeBillHelpers(() => at);
+const { print, rowNamed, seated, sendDishes, serve } = closeBillHelpers(() => at);
 const run = <T>(fn: Parameters<typeof inTx<T>>[1]) => inTx(at.spec.venue, fn);
 
 /** What happens to the printed bill `billId` once its guests have gone. */
@@ -349,4 +350,28 @@ it("shows a reopened bill at its table as not left, and one left twice once", as
   await bill.closeAgain();
   await bill.leave("second");
   expect(await shown()).toEqual([{ leftUnpaid: true, lines: 1 }]);
+});
+
+it("counts only the dish served on a bill left twice, once", async () => {
+  const { venue } = at.spec;
+  const bill = await tableBill("fire", [{ name: "Burger" }, { name: "Red wine bottle" }]);
+  await serve(bill, "Burger");
+  const served = () =>
+    run(async (tx) => (await servedOrCharged(tx, bill.billId)).map(({ dishName }) => dishName));
+  await bill.leave("first");
+  await run(async (tx) => {
+    await stopDepartureKitchen(tx, venue.cfg, [bill.billId], venue.operator.personId, true);
+    await tx
+      .update(workingOrders)
+      .set({ collectedAt: new Date().toISOString() })
+      .where(eq(workingOrders.id, bill.billId));
+  });
+  expect(await served()).toEqual(["Burger"]);
+  await bill.reopen();
+  expect(await served()).toEqual(["Burger"]);
+  await bill.closeAgain();
+  await nextMillisecond();
+  await bill.leave("second");
+  expect(await run((tx) => handedOver(tx, bill.billId))).toBe(false);
+  expect(await served()).toEqual(["Burger"]);
 });
