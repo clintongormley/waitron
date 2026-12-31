@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { billReopenings, products, sales, taxpayer, units, type Transaction } from "@waitron/db";
@@ -22,6 +23,7 @@ import {
   compSpecLine,
   discountSpecLine,
   specLineId,
+  specRows,
 } from "./testing/set-menu-spec-fixture.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import "./errors.js";
@@ -632,6 +634,8 @@ describe.each([["receipt"], ["full invoice", "full" as const]])(
       if (full !== undefined) await steps.chooseFullInvoice(bill);
       await steps.print(bill);
       const correction = await correctedBy(bill, async () => {
+        const rows = await specRows(corrected.spec, bill.tabId);
+        seedUnserved(corrected.venue, bill.tabId, rows.find(({ id }) => id === cake)!.lineNo);
         await cancelSpecLineKeepingCharge(corrected.spec, bill.tabId, cake);
         await cancel(bill, "Olives");
       });

@@ -306,7 +306,7 @@ export class TillSentOrders extends LitElement {
       this.#releaseHeading();
     const model = this.#model();
     const sections = model === null ? null : (this.#pressedModel ?? model).sections;
-    this.courseCompletion.update(opening, sections, this.sentPicks);
+    this.courseCompletion.update(opening, sections);
     const rows = this.#rowsOfModel();
     const unfolded = this.#unfoldedRows();
     const oldBox = this.renderRoot.querySelector("li[data-open]");

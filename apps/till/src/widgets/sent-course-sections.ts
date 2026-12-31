@@ -28,12 +28,7 @@ export class CourseCompletion {
   done: { section: SentSection; servedAt: number }[] = [];
   next = Infinity;
 
-  update(
-    opening: string,
-    sections: readonly SentSection[] | null,
-    picks?: ReadonlySet<string>,
-  ): void {
-    const previous = opening === this.#opening ? this.active : [];
+  update(opening: string, sections: readonly SentSection[] | null): void {
     this.active = [];
     this.done = [];
     this.next = Infinity;
@@ -55,9 +50,7 @@ export class CourseCompletion {
         this.#readyAt?.get(key) ?? (this.#readyAt === undefined ? now : now + UNDO_MS);
       deadlines.set(key, readyAt);
       if (readyAt <= now) {
-        if (coursePicked(section, picks) && previous.some((old) => courseKey(old) === key))
-          this.active.push(section);
-        else this.done.push({ section, servedAt: at });
+        this.done.push({ section, servedAt: at });
       } else {
         this.active.push(section);
         this.next = Math.min(this.next, readyAt);

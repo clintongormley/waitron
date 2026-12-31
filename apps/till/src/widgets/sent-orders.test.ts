@@ -2245,7 +2245,7 @@ it("offers keyboard selection for a sent dish and a mixed course", async () => {
   expect(beer.checkVisibility()).toBe(true);
 });
 
-it("keeps a ticked course out of Done past the undo window until unticked", async () => {
+it("moves a fully served course to Done after the undo window even with a stale tick", async () => {
   const steady = vi.spyOn(performance, "now").mockReturnValue(0);
   onTestFinished(() => {
     steady.mockRestore();
@@ -2266,13 +2266,11 @@ it("keeps a ticked course out of Done past the undo window until unticked", asyn
     ),
   };
   await el.updateComplete;
+  expect(find(el, "[data-done]")).toBeNull();
   steady.mockReturnValue(10001);
   el.now++;
   await el.updateComplete;
-  expect(find(el, "[data-done]")).toBeNull();
-  el.sentPicks = new Set();
-  await el.updateComplete;
-  expect(find(el, "[data-done]")).not.toBeNull();
+  expect(find(el, "[data-done] [data-served-line=Beer]")).not.toBeNull();
 });
 
 it.each([true, false])("keeps capitals and end ticks (selecting %s)", async (selecting) => {

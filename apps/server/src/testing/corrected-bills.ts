@@ -1,3 +1,4 @@
+import { seedUnserved } from "./kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -318,6 +319,7 @@ export function correctedBills(current: () => CorrectedBillVenue) {
       const { spec, venue } = current();
       return inTx(venue, async (tx) => {
         const line = (await specRows(spec, bill.tabId)).find(({ id }) => id === lineId)!;
+        seedUnserved(venue, bill.tabId, line.lineNo);
         const by = venue.operator.personId;
         await cancelItemForTest(tx, venue.cfg, bill.tabId, line.lineNo, undefined, by);
       });
