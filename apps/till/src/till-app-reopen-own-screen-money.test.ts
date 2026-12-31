@@ -6,7 +6,6 @@ import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { BillPaymentView, BillRefundResult, BillRefundView } from "./api/payments-api.js";
-import { READ_LIMIT_MS } from "./api/till-request.js";
 import type { TillApp } from "./till-app.js";
 import {
   CLOSE,
@@ -384,7 +383,7 @@ describe("Refund on a finished table's reopened bill", () => {
 
   describe.each<[string, () => Promise<never>, number]>([
     ["fails", () => Promise.reject(new TypeError("Failed to fetch")), 0],
-    ["never answers", () => new Promise<never>(() => {}), READ_LIMIT_MS],
+    ["never answers", () => new Promise<never>(() => {}), 2_000],
   ])("when the read of what is still overpaid after Close %s", (_name, lost, wait) => {
     async function closeWithNoAmount(over: Record<string, unknown> = {}) {
       overpaid();
@@ -399,13 +398,13 @@ describe("Refund on a finished table's reopened bill", () => {
       await closeChanged(el);
       await expect.poll(() => getBillBalance.mock.calls.length).toBeGreaterThan(reads);
       if (wait) {
-        await vi.advanceTimersByTimeAsync(wait - 5_000);
+        await vi.advanceTimersByTimeAsync(wait - 1_500);
         await flush(el);
         expect(receipt(el)).toBeNull();
         expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
         // Nothing is sent twice while the till waits.
         expect(inOwn(el, '[data-foot="reopened-close"]')!.hasAttribute("disabled")).toBe(true);
-        await vi.advanceTimersByTimeAsync(5_000);
+        await vi.advanceTimersByTimeAsync(1_500);
       }
       expect(api.closeReopenedBill!).toHaveBeenCalledOnce();
       return el;

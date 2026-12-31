@@ -4,7 +4,6 @@ import { isNetworkFailure } from "../api/client.js";
 import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { ClosingCorrection, TransactionReceipt } from "../api/payments-api.js";
-import { READ_LIMIT_MS } from "../api/till-request.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { reopenedBillKind, reopenedBillOf } from "../navigation.js";
 import { moneyMoves, overpaidOf } from "../state/bill-state.js";
@@ -24,6 +23,9 @@ import type { TillApp } from "../till-app.js";
 import type { RefundDid } from "./refund-outcome.js";
 import { changeBillCustomer, closePageStep, tablePaidBillTill } from "./table-paid-bill.js";
 import { reopenedBillName, reopenedBillPlace } from "./till-reopened-bill-screen.js";
+
+/** How long the receipt waits, after Close, for what is still overpaid; it opens without it then. */
+const OVERPAID_AFTER_CLOSE_MS = 2_000;
 
 /** Where the corrected document goes. */
 function documentWords({ way, fullInvoice, recipient }: Omit<ClosingCorrection, "saleId">): string {
@@ -305,7 +307,7 @@ export class ReopenedBillNavigation {
         if (session?.billId !== billId) return;
         // Another till's refund leaves the revision as it was, so the balance on screen can be old.
         const read = (signal: AbortSignal) => session.api.getBillBalance(billId, { signal });
-        const balance = await withinLimit(read, READ_LIMIT_MS).catch(() => undefined);
+        const balance = await withinLimit(read, OVERPAID_AFTER_CLOSE_MS).catch(() => undefined);
         if (this.session !== session) return;
         const over = overpaidOf({ overpaid: balance?.overpaid ?? "0.00" });
         const amount = over && formatMoney(decimal(over), currentLocale());
