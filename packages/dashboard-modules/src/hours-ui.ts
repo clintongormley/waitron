@@ -7,6 +7,8 @@ export {
   canSettle,
   currentItem,
   finishedDayCurrent,
+  reviewDay,
+  reviewManager,
   firstName,
   onApprovalEvents,
   personName,

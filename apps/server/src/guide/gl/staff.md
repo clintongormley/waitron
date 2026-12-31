@@ -315,11 +315,13 @@ Para cambiar as horas, escolle **Edita** nunha solicitude ou abre unha fila en *
 
 Se non se carga **Horas** ou **Aprobacións**, escolle **Téntao de novo**. Se aparece **Téntao de novo** nunha corrección despois de enviala, preme para comprobar se o servidor recibiu a proposta sen volver enviala.
 
-No panel, preme Ctrl e fai clic nunha fila de **Xornadas rematadas** (Cmd e un clic nun Mac) para abrir o día noutra lapela e conservar a posición na lista. O mesmo atallo funciona en **Edita** nunha solicitude, en **Propón outras horas** nun desacordo e en **Abre o día para propoñer un cambio** tras escoller unha persoa e unha data. Na nova lapela, o editor ábrese sobre **Aprobacións**.
+No panel, preme Ctrl e fai clic nunha fila de **Xornadas rematadas** (Cmd e un clic nun Mac) para abrir o día noutra lapela e conservar a posición na lista. O mesmo atallo funciona en **Edita** nunha solicitude, en **Propón outras horas** nun desacordo e en **Abre o día para propoñer un cambio** tras escoller unha persoa e unha data. Na nova lapela, a xornada ábrese sobre **Aprobacións**.
 
 Para cambiar un día polo que ninguén preguntou, escolle a **Persoa traballadora** e a **Data** debaixo das listas e preme **Abre o día para propoñer un cambio**. Se unha quenda comezou ese día e non se fichou a saída, **Saída** aparece en branco. Énchea para pechar a quenda ou déixaa en branco para non enviar ningunha saída. Se escolles o teu nome, cambia as túas horas en **As miñas horas**.
 
-Revisa os totais traballados en **Xornadas rematadas** e escolle **Apróbaas todas**. Se a lista cambia durante a revisión, comproba as horas actualizadas antes de volver aprobar. Abre **Horas** para ver os cambios pendentes de resposta da persoa traballadora.
+En **Xornadas rematadas** aparecen primeiro as xornadas sen horas ou cunha diferenza dunha hora ou máis respecto do cadro de quendas.
+Abre cada unha e escolle **Aproba**. Para cambiar as horas doutra persoa, escolle **Edita**.
+Podes aprobar as demais xornadas xuntas. Se a lista cambia durante a revisión, comproba as horas actualizadas antes de volver aprobar. Abre **Horas** para ver os cambios pendentes de resposta da persoa traballadora.
 
 Para comprobar o estado de cada día nunha exportación, busca **Aprobación da xornada** no PDF ou as filas **day-approvals** en Excel. O total inclúe as horas rexistradas aínda que estean pendentes de aprobación ou haxa un desacordo aberto.
 

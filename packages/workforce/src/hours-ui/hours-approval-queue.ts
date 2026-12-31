@@ -263,6 +263,44 @@ export async function finishedDayCurrent(
   );
 }
 
+export function reviewDay(
+  queue: AttendanceManagerQueue | null,
+  lookups: AttendanceLookups | null,
+  personId: string,
+  date: string,
+) {
+  return lookups && canApproveDay(lookups.viewer.personId, lookups, personId)
+    ? queue?.finishedDays.find(
+        (day) =>
+          day.personId === personId &&
+          day.date === date &&
+          day.reviewDifferenceMinutes !== undefined,
+      )
+    : undefined;
+}
+
+export function reviewManager(
+  locale: string,
+  lookups: AttendanceLookups,
+  view: AttendanceDayView,
+  busy: boolean,
+  edit: () => void,
+  approve: () => void,
+) {
+  const viewerId = lookups.viewer.personId;
+  return {
+    viewerId,
+    name: personName(view.personId, lookups.people),
+    shifts: [],
+    actions: html`
+      ${view.personId === viewerId ? nothing : html`<wt-button data-edit-day variant="secondary" .disabled=${busy} @click=${edit}>${hoursText(locale, "hours.edit")}</wt-button>`}
+      <wt-button data-approve-day variant="primary" .disabled=${busy} @click=${approve}
+        >${hoursText(locale, "hours.approve")}</wt-button
+      >
+    `,
+  };
+}
+
 export interface ApprovalHandlers {
   retryRead(): void;
   retryCommand(): void;
@@ -719,7 +757,8 @@ export class HoursApprovalQueue extends LitElement {
     const href = this.finishedDayHref?.(day);
     return html`<li data-approval=${"day-" + day.personId + "-" + day.date}>
       ${
-        day.personId === this.personId
+        day.personId === this.personId &&
+        (difference === undefined || !canApproveDay(this.personId, this.lookups, day.personId))
           ? html`<div class="day-facts">${facts}</div>`
           : html`<wt-button
               class="day-facts"
@@ -736,7 +775,9 @@ export class HoursApprovalQueue extends LitElement {
                   date: day.date,
                 } satisfies ApprovalEdit);
               }}
-              ><span class="spoken-duration">${this.#t("hours.edit")}</span>${facts}${
+              ><span class="spoken-duration"
+                >${difference === undefined ? this.#t("hours.edit") : this.#t("hours.finished")}</span
+              >${facts}${
                 this.dashboard
                   ? rowLinkChevron()
                   : html`<wt-icon name="chevron-right" aria-hidden="true"></wt-icon>`

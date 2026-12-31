@@ -534,7 +534,9 @@ pulsa **Abrir jornada para proponer un cambio**. Un turno que empezó ese día s
 hora de **Salida** vacía. Rellénala para cerrar el turno o déjala vacía para no enviar ninguna
 salida. Si eliges tu propio nombre, corrige tus horas en **Mis horas**.
 
-Comprueba los totales trabajados en **Días terminados** y pulsa **Aprobar todos**. Si la lista cambia mientras
+En **Días terminados** aparecen primero los días sin horas o con una diferencia de una hora o más respecto al cuadrante.
+Abre cada uno y pulsa **Aprobar**. Para cambiar las horas de otra persona, pulsa **Editar**.
+Puedes aprobar los demás días juntos. Si la lista cambia mientras
 la revisas, comprueba las horas actualizadas antes de volver a aprobar. Abre **Horas** para ver los
 cambios pendientes de respuesta.
 

@@ -896,17 +896,17 @@ export class HoursDayDialog extends LitElement {
                 <wt-top-bar
                   data-close
                   .heading=${title}
-                  .backLabel=${this.#t("hours.day_back")}
+                  .backLabel=${this.#t(this.manager ? "hours.approval" : "hours.day_back")}
                   .backDisabled=${this.busy}
                   @wt-back=${this.#cancel}
                 ></wt-top-bar>
               </section>
               ${content}
               ${
-                (this.error && !readFailure) || this.canRetry || fixable
+                (this.error && !readFailure) || this.canRetry || fixable || this.manager?.actions
                   ? html`<section slot="footer">
                       <wt-foot-button-bar
-                        >${readFailure ? nothing : formMessage(this.error, "message")}${actions}</wt-foot-button-bar
+                        >${readFailure ? nothing : formMessage(this.error, "message")}${actions}${this.manager?.actions}</wt-foot-button-bar
                       >
                     </section>`
                   : nothing

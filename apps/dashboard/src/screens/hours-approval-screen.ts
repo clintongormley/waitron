@@ -33,7 +33,7 @@ import {
 } from "@waitron/ui";
 import { AttendanceApi } from "../api/attendance.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { ManagerDayEditor } from "../state/manager-day-editor.js";
 import {
@@ -53,6 +53,8 @@ import {
   canSettle,
   currentItem,
   finishedDayCurrent,
+  reviewDay,
+  reviewManager,
   firstName,
   hoursText,
   onApprovalEvents,
@@ -167,6 +169,7 @@ export class HoursApprovalScreen extends LitElement {
   @state() private queue: AttendanceManagerQueue | null = null;
   @state() private personId = "";
   @state() private date = "";
+  @state() private review?: FinishedAttendanceDay;
   @state() private view: AttendanceDayView | null = null;
   @state() private failedEdit?: { error: unknown; retry: () => Promise<void> };
   #finishedRefusal = false;
@@ -215,13 +218,15 @@ export class HoursApprovalScreen extends LitElement {
       this.#decline.resolved();
       this.message = this.#pendingMessage;
     },
-    closed: () => {
-      this.#dayQueries.release("day");
-      const day = this.#linkedDay;
-      this.#linkedDay = undefined;
-      if (day && this.#atDay(day)) void this.#dayEntry.close(day.personId, dayAddressFields);
-    },
+    closed: () => this.#closeDay(),
   });
+  #closeDay() {
+    this.review = undefined;
+    this.#dayQueries.release("day");
+    const day = this.#linkedDay;
+    this.#linkedDay = undefined;
+    if (day && this.#atDay(day)) void this.#dayEntry.close(day.personId, dayAddressFields);
+  }
   readonly #commands = this.#editor.commands;
   readonly #queries = new QueryController(
     this,
@@ -260,6 +265,7 @@ export class HoursApprovalScreen extends LitElement {
     this.#api = new AttendanceApi(this.request, this.liveData);
     this.lookups = this.queue = this.view = null;
     this.#linkedDay = undefined;
+    this.review = undefined;
     this.#editor.reset();
     this.personId = "";
     await this.#watchAll();
@@ -272,7 +278,7 @@ export class HoursApprovalScreen extends LitElement {
       const first = !this.lookups;
       this.lookups = value;
       if (!value.people.some((person) => person.personId === this.personId)) this.personId = "";
-      if (first) void this.#restoreDay();
+      if (first && this.queue) void this.#restoreDay();
     });
   }
   #retryEditor(): Promise<void> {
@@ -324,7 +330,9 @@ export class HoursApprovalScreen extends LitElement {
   }
   #watchQueue(): Promise<void> {
     return this.#queries.watch("queue", this.#api!.queueQuery(), (value) => {
+      const first = !this.queue;
       this.queue = value;
+      if (first && this.lookups) void this.#restoreDay();
     });
   }
   get #blocked(): boolean {
@@ -364,6 +372,7 @@ export class HoursApprovalScreen extends LitElement {
     if (this.#linkedDay) {
       if (this.#atDay(this.#linkedDay)) return;
       this.#linkedDay = undefined;
+      if (this.review) this.#closeDay();
       this.#editor.close();
       await this.updateComplete;
       if (!this.#atDay(day) || !this.lookups) return;
@@ -372,7 +381,13 @@ export class HoursApprovalScreen extends LitElement {
     const ownDay = ownDayRefusal(personId, this.lookups.viewer.personId);
     if (this.#blocked || this.#editor.open) {
       this.#clearDay(day);
-    } else if (ownDay) {
+    } else if (
+      ownDay &&
+      (requestId !== null ||
+        !personId ||
+        !date ||
+        !reviewDay(this.queue, this.lookups, personId, date))
+    ) {
       this.#refuseAddress(day, ownDay);
     } else {
       const refusal = dayAddressRefusal(personId, date, this.lookups.people);
@@ -389,16 +404,20 @@ export class HoursApprovalScreen extends LitElement {
     item?: CorrectionItem,
     requestId = item?.id ?? null,
   ): Promise<void> {
+    const review =
+      requestId === null &&
+      source !== "picker" &&
+      reviewDay(this.queue, this.lookups, personId, date);
     if (
       !this.isConnected ||
       this.#blocked ||
       this.#editor.open ||
       !this.lookups ||
-      personId === this.lookups.viewer.personId ||
+      (!review && personId === this.lookups.viewer.personId) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(date)
     )
       return;
-    const finished = source === "finished";
+    const finished = source === "finished" || !!review;
     const generation = this.#generation;
     const opening = ++this.#opening;
     const opener = this.#opener();
@@ -440,6 +459,12 @@ export class HoursApprovalScreen extends LitElement {
     let current = item
       ? read?.items.find(({ id, status }) => id === item.id && status === item.status)
       : undefined;
+    if (
+      read &&
+      review &&
+      (read.approval?.status !== "pending" || read.approval.digest !== review.digest)
+    )
+      refusal = "attendance.state_changed";
     if (read && item && !current) refusal = "attendance.state_changed";
     if (read && (source === "address" || source === "retry-address") && requestId !== null) {
       const result = dayAddressRequest(read.items, requestId, viewerId);
@@ -466,14 +491,16 @@ export class HoursApprovalScreen extends LitElement {
     if (source === "address") this.#linkedDay = day;
     this.message = "";
     this.#pendingMessage = fill("approvals.change_sent", this.#dayWords(personId, date));
-    this.#editor.show(
-      {
-        view: structuredClone(read),
-        ...(current && { item: structuredClone(current) }),
-        name: firstName(personName(personId, this.lookups.people)),
-      },
-      opener,
-    );
+    if (review) this.review = review;
+    else
+      this.#editor.show(
+        {
+          view: structuredClone(read),
+          ...(current && { item: structuredClone(current) }),
+          name: firstName(personName(personId, this.lookups.people)),
+        },
+        opener,
+      );
     if (source !== "address" && this.#atDay({ personId: null, date: null, requestId: null })) {
       this.#linkedDay = day;
       await this.#dayEntry.writeStep(personId, { day: date, request: requestId }, { start: true });
@@ -636,7 +663,7 @@ export class HoursApprovalScreen extends LitElement {
   async #refresh(): Promise<void> {
     await this.#watchQueue().catch(() => undefined);
   }
-  async #approveDays(days: FinishedAttendanceDay[]): Promise<void> {
+  async #approveDays(days: FinishedAttendanceDay[], openedDay = false): Promise<void> {
     if (
       !this.isConnected ||
       this.#blocked ||
@@ -657,7 +684,12 @@ export class HoursApprovalScreen extends LitElement {
     let approved = false;
     try {
       await api.approveDays(
-        days.map(({ personId, date, digest }) => ({ personId, date, digest })),
+        days.map(({ personId, date, digest }) => ({
+          personId,
+          date,
+          digest,
+          ...(openedDay && { openedDay }),
+        })),
         this.#commands.writeOptions,
       );
       approved = true;
@@ -666,14 +698,49 @@ export class HoursApprovalScreen extends LitElement {
       const code = codeOf(error);
       this.#finishedRefusal = true;
       this.#commands.actionError =
-        code === "attendance.state_changed"
-          ? t("attendance.finished_days_changed")
-          : codeMessage(code);
+        paramsOf(error)?.reason === "individual_review"
+          ? hoursText(currentLocale(), "hours.individual_review")
+          : code === "attendance.state_changed"
+            ? t("attendance.finished_days_changed")
+            : codeMessage(code);
     }
     if (generation !== this.#generation) return;
+    if (openedDay) this.#closeDay();
     if (approved) this.message = message;
     await (approved ? this.#commands.reread() : this.#refresh());
     if (generation === this.#generation) this.#commands.busy = false;
+  }
+  #renderReview() {
+    const day = this.review;
+    const view = this.view;
+    if (!day || !view || !this.lookups) return nothing;
+    return html`<workforce-hours-day-dialog
+      dashboard
+      open
+      .view=${view}
+      .date=${view.date}
+      .locale=${currentLocale()}
+      .staff=${this.lookups.people}
+      .busy=${this.#commands.busy}
+      .manager=${reviewManager(
+        currentLocale(),
+        this.lookups,
+        view,
+        this.#blocked,
+        () => {
+          this.review = undefined;
+          this.#editor.show(
+            {
+              view: structuredClone(view),
+              name: firstName(personName(view.personId, this.lookups!.people)),
+            },
+            this.#opener(),
+          );
+        },
+        () => void this.#approveDays([day], true),
+      )}
+      @attendance-day-close=${this.#closeDay}
+    ></workforce-hours-day-dialog>`;
   }
   override render() {
     const commands = this.#commands;
@@ -748,7 +815,7 @@ export class HoursApprovalScreen extends LitElement {
         })}
       </div>
     </div>`;
-    return html`${screen} ${this.#decline.render()}
+    return html`${screen} ${this.#renderReview()} ${this.#decline.render()}
     ${pageToast(!!this.message, this.message, () => {
       this.message = "";
     })}

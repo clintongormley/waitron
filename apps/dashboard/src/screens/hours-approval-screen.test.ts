@@ -73,7 +73,11 @@ async function mount(
     fetchImpl: async (path, init) => {
       if (path.endsWith("/approve-days")) {
         approvals.push(JSON.parse(init.body as string));
-        if (failWrite) return Response.json({ error: { code: failWrite } }, { status: 409 });
+        if (failWrite)
+          return Response.json(
+            { error: { code: failWrite, params: { reason: refusalField } } },
+            { status: 409 },
+          );
         data.finishedDays = data.finishedDays.filter(
           (row) => row.personId === data.lookups.viewer.personId,
         );
@@ -1726,4 +1730,38 @@ it.each([true, false])("compares the disputed times including breaks (match %s)"
     await expect.poll(() => rowMessage(m)).toContain("Marta Ruiz");
     await expect.poll(() => m.root.activeElement?.localName).toBe("h1");
   }
+});
+
+it.each([true, false])("reviews a flagged day before approval, own day %s", async (own) => {
+  atApprovalList();
+  const { personId, date, digest } = finishedDay;
+  const m = await mount({
+    own,
+    admin: true,
+    items: [],
+    finishedDays: [{ ...finishedDay, reviewDifferenceMinutes: 60 }],
+  });
+  m.data.day = { ...m.data.day, items: [], approval: { status: "pending", digest } };
+  await userEvent.click(m.view.querySelector<HTMLElement>("[data-edit-day]")!);
+  const review = () => m.root.querySelector("workforce-hours-day-dialog");
+  await expect.poll(() => review()?.open).toBe(true);
+  expect(location.pathname).toBe("/approvals/person/worker/day/2026-10-14");
+  const actions = review()!.shadowRoot!;
+  expect(!!button(actions, "Edit")).toBe(!own);
+  await press(actions, "Approve");
+  await expect
+    .poll(() => m.approvals)
+    .toEqual([{ days: [{ personId, date, digest, openedDay: true }] }]);
+  await expect.poll(() => location.pathname).toBe("/approvals");
+  expect(review()).toBeNull();
+});
+
+it("explains why a batch failed when the rota changed", async () => {
+  const m = await mount({ items: [], finishedDays: [finishedDay] });
+  m.refuse("attendance.state_changed", "individual_review");
+  m.data.finishedDays = [{ ...finishedDay, reviewDifferenceMinutes: -60 }];
+  await userEvent.click(approveAll(m));
+  await expect.poll(() => rowMessage(m)).toBe("A day now needs individual approval.");
+  await expect.poll(() => approveAll(m)).toBeNull();
+  expect(m.view.querySelector("[data-edit-day]")).not.toBeNull();
 });

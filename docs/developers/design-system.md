@@ -650,6 +650,10 @@ and `tabindex="-1"` so it can take focus when the previous card leaves.
 Set `dashboardEmpty` to an empty string while a schedule list is loading, has requests or has
 failed. Otherwise pass the translated empty message. The till supplies its own message.
 
+Pass `reviewDifferenceMinutes` on a finished day that needs individual approval, including zero
+for a day without hours or a rota. Use `reviewDay` to check the selected row and `reviewManager`
+for the day dialog’s actions. Send `openedDay: true` only from that window.
+
 Pass the hours approval queue each request’s `comparison` from the box. Its `minutes` values
 follow the completed shifts in time order and include the venue’s paid break allowance.
 The dashboard marks a dispute with a warning lozenge. The till uses its section heading.

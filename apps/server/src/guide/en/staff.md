@@ -498,14 +498,16 @@ your proposal without sending it again.
 In the dashboard, Ctrl-click a row under **Finished days** (Cmd-click on a Mac) to open the day
 in another tab and keep your place in the list. The same shortcut works on **Edit** on a request
 and **Propose other hours** on a dispute, and on **Open day to propose a change** after you choose a worker and date. In the new
-tab, the editor opens over **Approvals**.
+tab, the day opens over **Approvals**.
 
 To change a day nobody asked about, choose the **Worker** and the **Date** below the lists, then
 **Open day to propose a change**. A shift that started that day with no clock-out shows an empty
 **Clocked out** time. Fill it to close the shift, or leave it empty to send no clock-out. If you
 choose your own name, change your hours in **My hours** instead.
 
-Check the worked totals under **Finished days**, then choose **Approve all**. If the list changes
+Under **Finished days**, days with no hours or at least an hour more or less than the rota come first.
+Open each one and choose **Approve**. To change another person’s times, choose **Edit**.
+You can approve the remaining days together. If the list changes
 while you review it, check the refreshed times before approving again. Open **Hours** to see changes
 that are waiting for a worker’s reply.
 
