@@ -19,6 +19,8 @@
     "./shift-for": "./src/shift-for.ts",
     "./contract-hours": "./src/contract-hours.ts",
     "./work-rules": "./src/work-rules.ts",
+    "./hours-owed": "./src/hours-owed.ts",
+    "./hours-year": "./src/hours-year.ts",
     "./projection": "./src/projection.ts",
     "./test/fixtures.js": "./test/fixtures.ts",
     "./dashboard": "./src/dashboard/index.ts",

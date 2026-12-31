@@ -221,3 +221,15 @@ export { approveAttendanceDays, readAttendanceManagerQueue } from "./attendance-
 export type { DayApproval } from "./attendance-contract.js";
 export { maySelfApproveAttendance } from "./corrections.js";
 export { tipOpenings, tipAssignments } from "./schema/tip-sharing.js";
+export { hoursOwed } from "./hours-owed.js";
+export type {
+  HoursOwed,
+  HoursOwedInput,
+  MonthPart,
+  OwedLine,
+  OwedMonth,
+  OwedRules,
+  PayrollHours,
+} from "./hours-owed.js";
+export { earlierPart, holidayYear, yearHours } from "./hours-year.js";
+export type { HolidayYear, YearHours } from "./hours-year.js";
