@@ -75,7 +75,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 
 **Assertions that gain the longer limit as a last argument** (14, every existing value unchanged): Stripe's `stripe-add-reader.test.ts` and `stripe-connect-form.test.ts`, SumUp's `sumup-add-reader.test.ts` and `sumup-connect-form.test.ts`.
 
-**File sizes** (`scripts/product-file-size.test.ts`; 1,000 unless a cap is given): `payments-screen.ts` 2,721 of 2,750; `order-detail-dialog.ts` 1,000 of 1,000; `servers-screen.ts` 1,444 of 1,500; `servers-api.ts` 635; `orders-api.ts` 475; `backup-api.ts` 448; `payments-api.ts` 420; `cloud-api.ts` 337; `stream-api.ts` 332; `email-theme-api.ts` 229; `request.ts` 210; `image-upload-results.ts` 188; `recovery-pack.ts` 153; SumUp client 102; `replacement-pack.ts` 59; Stripe client 45. No cap rises.
+**File sizes** (`scripts/product-file-size.test.ts`; 1,000 unless a cap is given): `payments-screen.ts` 2,729 of 2,750; `order-detail-dialog.ts` 1,000 of 1,000; `servers-screen.ts` 1,444 of 1,500; `servers-api.ts` 635; `orders-api.ts` 475; `backup-api.ts` 448; `payments-api.ts` 420; `cloud-api.ts` 337; `stream-api.ts` 332; `email-theme-api.ts` 229; `request.ts` 210; `image-upload-results.ts` 188; `recovery-pack.ts` 153; SumUp client 102; `replacement-pack.ts` 59; Stripe client 45. No cap rises.
 
 **Staff guides.** None describes a spinner, a refusal's place, Enter or a lost reply on this page (English read, `table-service.md:1688–1703`, `card-readers.md:35`), so none of the five changes.
 
@@ -120,8 +120,8 @@ files:
 ## Pull request 2: Check card payments
 
 Land-check:
-product: 110-170
-tests: 330-450
+product: 110-180
+tests: 330-460
 files:
 - docs/superpowers/plans/2026-12-31-a2732-dashboard-timeouts.md
 - apps/dashboard/src/screens/payments-screen*.ts
