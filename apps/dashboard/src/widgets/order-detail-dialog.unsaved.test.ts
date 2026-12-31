@@ -27,6 +27,13 @@ async function openCardRefund(entry = "reader", split = false, kept = false, cas
     Object.assign(balance, { overpaid: "8.00", overpaidInAdvances: "3.00", payments });
     Object.assign(balance.refundDestinations, { overpaid: [offer, outside] });
   }
+  if (entry === "reader-booking") {
+    const own = { paymentId: "p", available: true, maximum: "5.00" };
+    const ways = ["cash", "card", "outside_waitron"].map((method) => ({ ...own, method }));
+    const paid = { method: "booking_advance", entry: "reader", cardLast4: "4242" };
+    Object.assign(balance.payments[0]!, paid);
+    Object.assign(balance.refundDestinations, { overpaid: ways });
+  }
   if (kept) {
     balance.overpaid = "0.00";
     balance.tips = "7.00";
@@ -909,6 +916,26 @@ it.each([
     .poll(() => opened.refundOrderOverpayment.mock.calls)
     .toEqual([["bill-1", id, request]]);
   expect(signIn).toHaveBeenCalledTimes(signIns);
+});
+
+it.each([
+  ["card", undefined, {}],
+  ["cash", "cash", { balanceSeen: "5.00", drawer: "none", cashInstead: true }],
+])("refunds a booking paid on the card reader to its %s", async (_, press, how) => {
+  const { root, el, signIn, ...opened } = await openCardRefund("reader-booking");
+  const chosen = () =>
+    [...root.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>("[data-way]")]
+      .filter(({ selected }) => selected)
+      .map(({ label }) => label);
+  expect(chosen()).toEqual(["Card ending 4242"]);
+  if (press) root.querySelector<HTMLElement>(`[data-way=${press}]`)!.click();
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  const request = { submissionId: expect.any(String), reason: "Overpaid", appliedAmount: "5.00" };
+  await expect
+    .poll(() => opened.refundOrderOverpayment.mock.calls)
+    .toEqual([["bill-1", "p", { ...request, ...how }]]);
+  expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "sale.refund" }));
 });
 
 it("keeps as a tip only what a booking's payment does not hold", async () => {

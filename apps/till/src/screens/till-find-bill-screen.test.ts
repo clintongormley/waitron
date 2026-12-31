@@ -4422,8 +4422,19 @@ it.each([
     ["Cash 5 Paid by Acme SL", "*Outside Waitron 5 Paid by Acme SL"],
     "Acme SL · Terrace 4",
   ],
+  [
+    "opens on the card a booking was paid with",
+    [{}, { ...booking, entry: "reader", cardLast4: "4242" }],
+    ["cash", "card", "outside_waitron"].map((method) => offer(method, "5.00", byCard)),
+    [
+      "Cash 5 Paid by Acme SL",
+      "*Card ending 4242 5 Paid by Acme SL",
+      "Outside Waitron 5 Paid by Acme SL",
+    ],
+    "Acme SL · Terrace 4",
+  ],
 ])("the Refund method step %s", async (_, payments, destinations, expected, tableName?: string) => {
-  const noDrawer = expected.length === 3 || undefined;
+  const noDrawer = expected[0]!.startsWith("-") || undefined;
   const { sheet } = await refundKeptTip("cash", both, () => json({}), true, null, "", {
     ...{ payments, destinations, noDrawer, tableName },
   });
@@ -4438,6 +4449,36 @@ it.each([
   );
   for (const line of sheet().querySelectorAll("[slot=detail]"))
     expect(getComputedStyle(line).fontSize).toBe("14px");
+});
+
+it.each([
+  ["a kept tip", false],
+  ["an overpayment", true],
+])("sends %s back in cash from a booking paid on the card reader", async (_, overpaid) => {
+  const answer = () => json({ refund: { state: "completed" } });
+  const { sheet, fetcher, refund } = await refundKeptTip("cash", both, answer, overpaid, null, "", {
+    payments: [{}, { ...booking, entry: "reader", cardLast4: "4242", refundNeeds: undefined }],
+    destinations: ["cash", "card"].map((method) => offer(method, "5.00", byCard)),
+  });
+  sheet().querySelector<HTMLElement>('[data-way="cash"]')!.click();
+  await vi.waitFor(() =>
+    expect(sheet().querySelector('[data-way="cash"]')).toHaveProperty("selected", true),
+  );
+  pastEarlyPress();
+  await userEvent.click(refund());
+  const root = sheet().getRootNode() as ShadowRoot;
+  await vi.waitFor(() =>
+    expect(root.querySelector("till-supervisor-override-dialog")).toBeTruthy(),
+  );
+  root
+    .querySelector("till-supervisor-override-dialog")!
+    .dispatchEvent(
+      new CustomEvent("override-confirm", { detail: { personId: "manager", pin: "1234" } }),
+    );
+  const sends = () => fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"));
+  await vi.waitFor(() => expect(sends()).toHaveLength(1));
+  expect(String(sends()[0]![0])).toContain("/payments/card/");
+  expect(JSON.parse(String(sends()[0]![1]!.body))).toMatchObject({ cashInstead: true });
 });
 
 const lateWays = (from: object, cards: object[]) => [

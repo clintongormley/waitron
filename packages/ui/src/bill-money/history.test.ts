@@ -314,6 +314,13 @@ it.each([
   expect(draw([booking])).toEqual([""]);
 });
 
+it("names a booking paid on the card reader as a booking, and its refund's card", () => {
+  const booking = { ...card, method: "booking_advance", entry: "reader", tip: "0.00" } as const;
+  const list = rows(ui.paymentHistory({ payments: [booking] }, "en-GB", "UTC"));
+  expect(list.map(({ label }) => label)).toEqual(["Booking payment", "Refunded to card 1234"]);
+  expect(list[0]!.querySelector("wt-icon")?.getAttribute("name")).toBe("calendar");
+});
+
 it("words a pending online payment apart from a pending card, in the screen's words when it has them", () => {
   const pending = { ...card, state: "pending", refunds: [] } as const;
   const payments = [

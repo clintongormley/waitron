@@ -1,5 +1,5 @@
 import { keyed } from "lit/directives/keyed.js";
-import { EMPTY_REQUIRED, refundLines, terminalNotice } from "@waitron/ui";
+import { EMPTY_REQUIRED, paymentName, refundLines, terminalNotice } from "@waitron/ui";
 import { paymentTakenStyles, refundNotice, type RefundNotice } from "./payment-taken.js";
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import {
@@ -819,11 +819,7 @@ export class TillBillRefundDialog extends LitElement {
         .current=${current}
         .disabled=${this.busy || this.terminal}
         .paymentIcon=${payment.method === "booking_advance" ? "calendar" : payment.method}
-        .label=${
-          payment.cardLast4
-            ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-            : t(payment.fromTip ? "bill_pay.tip" : PAYMENT_METHODS[payment.method])
-        }
+        .label=${paymentName(payment, currentLocale())}
         .description=${[this.#paid(payment), ...refundLines([this.recordedPayments?.find((p) => p.id === payment.id) ?? payment], currentLocale(), this.timeZone)].join("\n")}
         @click=${() => {
           if (!current) this.#emit("bill-refund-payment", payment);

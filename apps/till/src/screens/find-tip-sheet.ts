@@ -20,6 +20,7 @@ import {
   EMPTY_REQUIRED,
   formMessage,
   outsideNote,
+  paidByCard,
   payerAmounts,
   payoutParts,
   keepableOverpaid,
@@ -131,7 +132,7 @@ function payouts(
     paymentId: payment.id,
     amount,
     from: [{ payment, amount }],
-    cashInstead: cash && payment.method === "card",
+    cashInstead: cash && paidByCard(payment),
     manual: offer.method === "card" && payment.entry === "manual",
   }));
 }

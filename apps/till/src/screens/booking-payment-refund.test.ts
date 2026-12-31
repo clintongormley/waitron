@@ -68,6 +68,7 @@ async function openRefund(
     takesCash = true,
     drawer,
     outside,
+    cards = [],
     bookingCorrections,
   }: {
     bookingCorrections?: Record<
@@ -81,6 +82,8 @@ async function openRefund(
     drawer?: { drawerPrinterId: string | null; mayOpen?: true };
     /** What the box offers Outside Waitron, beside Cash. */
     outside?: { paymentId: string; amount: string }[];
+    /** What the box offers each card, between the two. */
+    cards?: { paymentId: string; amount: string }[];
   } = {},
 ) {
   const refunds: BillRefundView[] = [];
@@ -122,7 +125,16 @@ async function openRefund(
       })),
       ...(over && {
         refundDestinations: {
-          overpaid: [cash, ...recorded],
+          overpaid: [
+            cash,
+            ...cards.map(({ paymentId, amount: maximum }) => ({
+              ...offer,
+              method: "card" as const,
+              paymentId,
+              maximum,
+            })),
+            ...recorded,
+          ],
           keptTip: [],
         },
       }),
@@ -145,7 +157,11 @@ async function openRefund(
         state: "completed",
         createdAt: "2026-09-30T20:10:00.000Z",
         completedAt: "2026-09-30T20:10:00.000Z",
-        method: request.outside ? "outside_waitron" : "cash",
+        method: request.outside
+          ? "outside_waitron"
+          : cards.length && !request.cashInstead
+            ? "card"
+            : "cash",
       });
       // The box answers a split press with its first payment's own share.
       const made = request.split
@@ -403,6 +419,109 @@ it("keeps a booking's name once the guest's part has gone back", async () => {
   await pressRefund(el);
   await expect.poll(sent).toHaveLength(2);
   expect(sheet(el)!.overpaid!.payments.map(({ payer }) => payer)).toEqual(["Ana"]);
+});
+
+describe("a booking paid on the card reader", () => {
+  const onReader = booked({ entry: "reader", cardLast4: "4242", payer: "Acme SL" });
+  const extra = [{ paymentId: "booking", amount: "4.00" }];
+  const tiles = (el: TillApp) => [
+    ...sheet(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+      "wt-choice-tile[data-way]",
+    ),
+  ];
+  const chosen = (el: TillApp) => tiles(el).find(({ selected }) => selected)?.dataset.way;
+  const choose = async (el: TillApp, way: string) => {
+    tiles(el)
+      .find((tile) => tile.dataset.way === way)!
+      .click();
+    await flush(el);
+  };
+
+  it("opens on the card, sends it the extra in one press and keeps its name in the payments", async () => {
+    const { el, refundBillPayment } = await openRefund([onReader], extra, {
+      cards: extra,
+      outside: extra,
+    });
+    expect(tiles(el).map(({ label }) => label)).toEqual([
+      "Cash",
+      "Card ending 4242",
+      "Outside Waitron",
+    ]);
+    expect(chosen(el)).toBe("booking");
+    await pressRefund(el);
+    await expect.poll(() => refundBillPayment.mock.calls.length).toBe(1);
+    const [, paymentId, request] = refundBillPayment.mock.calls[0]!;
+    expect(paymentId).toBe("booking");
+    expect(request).toMatchObject({ appliedAmount: "4.00", overpaid: true });
+    expect(request).not.toHaveProperty("cashInstead");
+    expect(request).not.toHaveProperty("outside");
+    await expectRefundRows(el, [["Refunded to card 4242", "−€4.00"]]);
+    const paid =
+      dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("[data-history]");
+    expect(paid!.label).toBe("Booking payment");
+  });
+
+  it("says Cash is to be given in cash", async () => {
+    const { el, sent } = await openRefund([onReader], extra, { cards: extra, outside: extra });
+    await choose(el, "cash");
+    await pressRefund(el);
+    await expect.poll(sent).toEqual([["booking", "4.00", true]]);
+  });
+
+  it("says so of the booking's part when Cash covers a guest's cash too", async () => {
+    const shares = [{ paymentId: "guest", amount: "2.00" }, ...extra];
+    const { el, sent } = await openRefund([onReader, guestCash], shares, {
+      cards: extra,
+      outside: shares,
+    });
+    expect(chosen(el)).toBe("cash");
+    await pressRefund(el);
+    await expect.poll(sent).toEqual([
+      ["guest", "2.00", undefined],
+      ["booking", "4.00", true],
+    ]);
+  });
+
+  it("needs Give cash refunds to send it to the card", async () => {
+    const { el, sent } = await openRefund([onReader], extra, {
+      cards: extra,
+      outside: extra,
+      permissions: ["payment.take"],
+    });
+    await pressRefund(el);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-supervisor-override-dialog"))
+      .not.toBeNull();
+    expect(sent()).toEqual([]);
+  });
+
+  it("opens again on the card an unanswered refund was sent to", async () => {
+    const shares = [{ paymentId: "guest", amount: "2.00" }, ...extra];
+    const { el, refundBillPayment } = await openRefund([onReader, guestCash], shares, {
+      cards: extra,
+      outside: shares,
+    });
+    refundBillPayment.mockRejectedValue(new TypeError("Failed to fetch"));
+    await choose(el, "booking");
+    await pressRefund(el);
+    await expect.poll(() => sheet(el)?.refusal?.code, { timeout: 5_000 }).toBe("network");
+    const footer = () => sheet(el)!.shadowRoot!.querySelector("wt-form-actions")!.error;
+    await expect.poll(footer).toBe("The refund got no answer, so it may have succeeded.");
+    sheet(el)!.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]")!.click();
+    await expect.poll(() => sheet(el)).toBeNull();
+    tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    await flush(el);
+    expect(chosen(el)).toBe("booking");
+  });
+
+  it("opens one the reader did not take on Outside Waitron, as before", async () => {
+    const { el, sent } = await openRefund([booked()], extra, { outside: extra });
+    expect(chosen(el)).toBe("outside_waitron");
+    await choose(el, "cash");
+    await pressRefund(el);
+    await expect.poll(sent).toEqual([["booking", "4.00", undefined]]);
+  });
 });
 
 describe("outside Waitron", () => {

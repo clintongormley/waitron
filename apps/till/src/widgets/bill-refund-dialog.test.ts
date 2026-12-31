@@ -479,6 +479,26 @@ describe("a booking's payment", () => {
     expect(seen[0]).not.toHaveProperty("cashInstead");
   });
 
+  it("opens on the card that paid it, and says when the money goes back in cash instead", async () => {
+    const paid = { ...booking, entry: "reader" as const, cardLast4: "4242" };
+    const el = await mount({ payment: paid, takesCash: true });
+    const ways = [
+      ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>("[data-way]"),
+    ];
+    expect(ways.map(({ label, selected }) => [label, selected])).toEqual([
+      ["Cash", false],
+      ["Card ending 4242", true],
+      ["Outside Waitron", false],
+    ]);
+    const seen = capture<RefundAsk>(el, "bill-refund-continue");
+    await choose(el, "wrong");
+    await click(el, "[data-refund-continue]");
+    await click(el, '[data-way="cash"]');
+    await click(el, "[data-refund-continue]");
+    expect(seen.map(({ cashInstead }) => cashInstead)).toEqual([undefined, true]);
+    expect((await listed(paid)).map(({ label }) => label)[0]).toBe("Booking payment");
+  });
+
   const ticket = {
     invoiceNumber: "A/7",
     kind: "ticket" as const,

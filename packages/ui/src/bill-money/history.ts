@@ -23,6 +23,17 @@ export const PAYMENT_METHODS = {
   booking_advance: "bill_pay.method_booking",
 } as const;
 
+/** A booking's payment keeps its name, also when a card paid it. */
+export function paymentName(
+  { method, cardLast4, fromTip }: Pick<HistoryPayment, "method" | "cardLast4" | "fromTip">,
+  locale: string,
+) {
+  const words = billMoneyWords(locale);
+  return cardLast4 && method === "card"
+    ? fill(words["bill_refund.card_digits"], { last4: cardLast4 })
+    : words[fromTip ? "bill_pay.tip" : PAYMENT_METHODS[method]];
+}
+
 interface HistoryRefund extends RefundDecision {
   superseded?: boolean;
   forBill?: true;
@@ -121,9 +132,7 @@ export function paymentHistory<P extends DisplayPayment>(
     if (payment.fromTip) continue;
     const at = payment.receivedAt ?? payment.createdAt;
     if (payment.state !== "received" && !host?.payment) continue;
-    const label = payment.cardLast4
-      ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-      : t(PAYMENT_METHODS[payment.method]);
+    const label = paymentName(payment, locale);
     const originalTip = subtractDecimal(decimal(payment.tip), decimal(payment.keptTip ?? "0.00"));
     const summary = entry(
       at,

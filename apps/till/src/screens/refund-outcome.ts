@@ -26,7 +26,7 @@ import {
   type RepaidPart,
 } from "../widgets/payment-taken.js";
 import { missingRefundRight } from "../widgets/refund-payout.js";
-import { payoutParts } from "@waitron/ui";
+import { paidByCard, payoutParts } from "@waitron/ui";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./bill-refund-host.js";
 
@@ -315,7 +315,7 @@ export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
     return [{ paymentId: payment.id, payment, request }];
   }
   const cash = offers?.find(({ method }) => method === "cash");
-  if (!cash || (open.payment.method === "card" && !request.cashInstead))
+  if (!cash || (paidByCard(open.payment) && !request.cashInstead))
     return [{ paymentId: open.payment.id, payment: open.payment, request }];
   const split = request.drawer && cash.shares;
   const parts = payoutParts(
@@ -331,7 +331,7 @@ export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
     const share = whole
       ? { ...request, split: true as const }
       : { ...request, appliedAmount: amount };
-    if (payment.method === "card") share.cashInstead = true;
+    if (paidByCard(payment)) share.cashInstead = true;
     else delete share.cashInstead;
     return { paymentId: payment.id, payment, request: share };
   });

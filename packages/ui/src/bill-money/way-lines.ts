@@ -1,6 +1,6 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import { moneyPlus } from "./balance.js";
-import type { DisplayPayment } from "./history.js";
+import type { DisplayPayment, HistoryPayment } from "./history.js";
 import { compareDecimal, decimal, formatMoney, formatRecentMinute } from "@waitron/shared";
 import "../components/wt-choice-tile.js";
 import { dotPartStyles } from "../dot-parts.js";
@@ -45,6 +45,20 @@ export interface RefundOffer {
   available: boolean;
   reason?: { code: string } | null;
 }
+
+/** Whether a refund of this payment goes to its card unless the request says otherwise. A booking's
+ * payment has an entry only when a card reader took it. */
+export const paidByCard = ({ method, entry }: Pick<HistoryPayment, "method" | "entry">) =>
+  method === "card" || (method === "booking_advance" && entry === "reader");
+
+/** The card of a booking's `payment`, where a refund of it opens. */
+export const bookingCard = <T extends RefundOffer>(
+  offers: readonly T[],
+  payment?: { id: string; method: HistoryPayment["method"] },
+) =>
+  payment?.method === "booking_advance"
+    ? offers.find((o) => o.method === "card" && o.available && o.paymentId === payment.id)
+    : undefined;
 
 type RefundedPayment = Pick<DisplayPayment, "method" | "cardLast4" | "refunds"> & { id: string };
 

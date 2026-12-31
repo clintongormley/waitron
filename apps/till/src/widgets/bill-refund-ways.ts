@@ -3,7 +3,9 @@ import { html, type LitElement, type TemplateResult } from "lit";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
 import type { RefundAsk, RefundSubmission } from "../state/bill-payment.js";
 import {
+  bookingCard,
   outsideNote,
+  paidByCard,
   refundChoices as sharedChoices,
   uncountedCash,
   whoseMoney,
@@ -14,7 +16,10 @@ import { sumOf } from "./give-back-result.js";
 import { cashPayoutRefusal } from "./refund-payout.js";
 
 type Way = RefundDestination["method"];
-type Paid = Pick<BillPaymentView, "id" | "method" | "cardLast4" | "payer" | "uncountedCash">;
+type Paid = Pick<
+  BillPaymentView,
+  "id" | "method" | "entry" | "cardLast4" | "payer" | "uncountedCash"
+>;
 
 /** The ways on a device whose cash back for money that was not paid in cash the box refuses
  * (`drawer.no_printer`): Cash gives back only what was paid in cash. */
@@ -41,12 +46,12 @@ export const maybeRefunded = (sent?: object) => (sent ? t("bill_refund.unconfirm
 /** The card an unanswered refund was sent back to. */
 export function refundedCard(payments: readonly Paid[], sent?: RefundSubmission | null) {
   if (!sent?.unconfirmed || sent.request.outside || sent.request.cashInstead) return undefined;
-  const own = ({ id, method }: Paid) => method === "card" && id === JSON.parse(sent.key)[1];
+  const own = (paid: Paid) => paidByCard(paid) && paid.id === JSON.parse(sent.key)[1];
   return payments.find(own)?.id;
 }
 
-/** The way a refund opens on: the way of one that has no answer yet, or outside Waitron when a
- * booking's payment, which no till took, goes back first. */
+/** The way a refund opens on: the way of one that has no answer yet, or, when a booking's
+ * payment goes back first, the card that paid it, else outside Waitron. */
 export function openingWay(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],
@@ -64,7 +69,7 @@ export function openingWay(
   const outside =
     first?.method === "booking_advance" &&
     offers.find(({ method }) => method === "outside_waitron");
-  return outside || offers.find(({ available }) => available);
+  return bookingCard(offers, first) || outside || offers.find(({ available }) => available);
 }
 
 export function refundChoices(
@@ -169,7 +174,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     const here = { maximum: most, available: true, reason: null, paymentId: payment.id };
     const own: Way[] = [
       "cash",
-      ...(payment.method === "card" ? (["card"] as const) : []),
+      ...(paidByCard(payment) ? (["card"] as const) : []),
       "outside_waitron",
     ];
     const offers = (overpaid?.destinations ?? own.map((method) => ({ ...here, method }))).filter(
@@ -201,7 +206,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
   }
 
   cashPayout(): boolean {
-    return this.way === "cash" && this.host.payment.method === "card";
+    return this.way === "cash" && paidByCard(this.host.payment);
   }
 
   /** What the request says of the chosen way. */

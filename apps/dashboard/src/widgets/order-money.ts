@@ -202,7 +202,7 @@ export function refundFields(
       }));
   return {
     ...fields,
-    needsRefund: !!(outside || needsRefund),
+    needsRefund: !!(outside || needsRefund || payment?.method === "booking_advance"),
     target: selected,
     title: (bill: string) =>
       label(tip ? "orders.detail.tip_title" : "orders.detail.overpaid_title", {
@@ -220,7 +220,7 @@ export function refundFields(
             balanceSeen: selected.amount,
             drawer: fields.drawer,
             ...(cash.shares ? { split: true as const } : {}),
-            ...(payment?.method === "card" ? { cashInstead: true as const } : {}),
+            ...(payment && ui.paidByCard(payment) ? { cashInstead: true as const } : {}),
           }
         : {}),
       ...(outside
@@ -276,9 +276,12 @@ export function cardFields(
   const locale = currentLocale();
   const words = billMoneyWords(locale);
   const key = (o: ui.RefundOffer) => (o.method === "card" ? o.paymentId! : o.method);
+  const byCash = offers.find((o) => o.method === "cash");
+  const firstId = byCash?.paymentId ?? byCash?.shares?.[0]?.paymentId;
+  const first = payments.find((p) => p.id === firstId);
   const selected = draft
     ? offers.find((o) => key(o) === draft.paymentId)
-    : offers.find((o) => o.available);
+    : (ui.bookingCard(offers, first) ?? offers.find((o) => o.available));
   const cash = selected?.method === "cash" ? selected : undefined;
   const outside = selected?.method === "outside_waitron" ? selected : undefined;
   const value = draft ?? {
