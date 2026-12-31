@@ -16,6 +16,7 @@ const bookings = [
   "advance_outcomes",
   "sale_reissues",
   "refunds",
+  "outgoing_mail",
   "print_jobs",
   "settings.venue_printers",
   "printers",

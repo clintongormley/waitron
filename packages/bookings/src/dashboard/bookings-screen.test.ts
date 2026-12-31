@@ -537,6 +537,39 @@ describe("bookings-screen", () => {
     expect(detail).not.toContain("·");
   });
 
+  it.each(["en-GB", "es-ES"])(
+    "says an email was not delivered on its own line under the name at both widths, in %s",
+    async (locale) => {
+      const previous = currentLocale();
+      onTestFinished(() => setLocale(previous));
+      setLocale(locale);
+      const words =
+        locale === "en-GB" ? "Email not delivered" : BOOKINGS_STRINGS.es["booking.email_failed"];
+      const guests = [
+        booking({ status: "declined", notes: "Pushchair", emailFailed: true }),
+        booking({ id: "bk-2", contactName: "Taylor" }),
+      ];
+      const api = stubApi({ listBookings: vi.fn().mockResolvedValue(guests) });
+      const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      const warnings = () =>
+        [...bookingRows(el).querySelectorAll<HTMLElement>('[part="booking-email"]')].map((line) => [
+          line.closest("tr")!.textContent!.includes("Morgan"),
+          line.querySelector('wt-lozenge[tone="warning"]')?.textContent,
+          getComputedStyle(line).display,
+        ]);
+      await flush(el);
+      expect(warnings()).toEqual([[true, words, "block"]]);
+      expect(
+        bookingRows(el).querySelector('[data-test="row-name"] ~ [part="booking-email"]'),
+      ).toBeTruthy();
+      host.style.inlineSize = "390px";
+      await expect
+        .poll(() => bookingRows(el).querySelector('[part="phone-row-detail"]'))
+        .toBeTruthy();
+      expect(warnings()).toEqual([[true, words, "block"]]);
+    },
+  );
+
   it("keeps keyboard focus and seats a guest from the phone dialog", async () => {
     const bookings = [
       ...BOOKINGS,
@@ -1954,8 +1987,9 @@ it.each([
   "sale_reissues",
   "refunds",
   "print_jobs",
+  "outgoing_mail",
 ])(
-  "re-reads the day's bookings when a booking payment's %s change, so its payments follow",
+  "re-reads the day's bookings when a booking payment's or email's %s change, so its row follows",
   async (type) => {
     const liveData = new LiveData();
     const api = Object.assign(stubApi(), { liveData });

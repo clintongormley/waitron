@@ -27,6 +27,7 @@ export type Booking = DashboardCustomerBooking & {
   arrivesAt?: string;
   untilAt?: string;
   seatDay?: BusinessDayBounds;
+  emailFailed?: true;
   diary?: {
     department: string;
     period: string | null;

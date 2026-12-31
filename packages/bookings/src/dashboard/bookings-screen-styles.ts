@@ -130,6 +130,9 @@ export const bookingsScreenStyles = css`
     gap: var(--wt-space-2);
     padding-top: var(--wt-space-2);
   }
+  wt-data-table::part(booking-email) {
+    display: block;
+  }
   wt-data-table::part(booking-note),
   wt-data-table::part(booking-payment-line) {
     display: block;
