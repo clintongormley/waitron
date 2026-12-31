@@ -12,6 +12,7 @@ import {
   PHONE_FONT,
   placeGlyphsFractionally,
   resetPage,
+  tokenLength,
   segmentedButton,
   textRects,
   tokenColour,
@@ -26,7 +27,11 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import { valencianCorrections } from "../i18n/strings/corrections.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
+import type {
+  InvoiceDeliveryAttempt,
+  InvoiceDeliveryStatus,
+  OriginalReceiptPrint,
+} from "../api/invoice-delivery-api.js";
 import type { RoleEquipment } from "../api/device-session-api.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { COUNTER_PAID_PANES } from "../../test/counter-paid-pane.js";
@@ -1454,6 +1459,37 @@ describe("delivery after payment", () => {
     lateSuccess: false,
   };
 
+  const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+  const emailed = { ...original, medium: "email" as const, status: "sent" as const };
+  const actions = { retryOriginal: null, print: null, receiptInstead: null, email: null };
+  const emailedAlone: InvoiceDeliveryStatus = {
+    current: emailed,
+    history: [emailed],
+    originalCompleted: true,
+    originalPrinterId: null,
+    actions,
+  };
+  const unsent = {
+    result: { ...invoiceOf("30.00"), invoiceType: "F2" as const },
+    paid: { amount: "30.00", method: "cash" as const, change: null, tip: "0.00" },
+    canPrintReceipt: true,
+    invoicePrintersEnabled: true,
+    originalReceiptAvailable: true,
+    originalReceiptPrint: { status: "not_queued" as const },
+    receiptEquipment: roleOf("receipt", bar, [bar]),
+    deliveries: {
+      current: null,
+      history: [],
+      originalCompleted: false,
+      originalPrinterId: null,
+      actions: { ...actions, email: { designation: "original" as const } },
+    } satisfies InvoiceDeliveryStatus,
+  };
+  const openReceiptOptions = async (el: TillSettlementDocumentDialog) => {
+    el.shadowRoot!.querySelector<HTMLElement>("[data-paid-delivery]")!.click();
+    await el.updateComplete;
+  };
+
   async function mountPaid(
     current: InvoiceDeliveryAttempt,
     history: InvoiceDeliveryAttempt[] = [],
@@ -1487,6 +1523,43 @@ describe("delivery after payment", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector(".receipt-status")?.textContent?.trim()).toBe(words);
   });
+  it("offers no Check print status in the receipt options once the receipt went by email alone", async () => {
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      unsent,
+    );
+    await openReceiptOptions(el);
+    el.deliveries = emailedAlone;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".paid-delivery")!.textContent).toContain(
+      "Receipt sent by email.",
+    );
+    await expect
+      .element(page.getByRole("button", { name: "Check print status" }))
+      .not.toBeInTheDocument();
+  });
+
+  it.each([1180, 390])(
+    "keeps a token's space between the receipt options' printer row and its buttons at %i px",
+    async (width) => {
+      await pageAt(width, 844);
+      onTestFinished(resetPage);
+      const { el } = await mountWidget<TillSettlementDocumentDialog>(
+        "till-settlement-document-dialog",
+        unsent,
+      );
+      await openReceiptOptions(el);
+      const box = el.shadowRoot!.querySelector<HTMLElement>(".paid-delivery")!;
+      const space = tokenLength(box, "--wt-space-2");
+      expect(space).toBeGreaterThan(0);
+      const row = box.querySelector(".invoice-printer")!.getBoundingClientRect();
+      for (const name of ["print-receipt", "email-invoice"])
+        expect(
+          box.querySelector(`[data-test=${name}]`)!.getBoundingClientRect().top - row.bottom,
+        ).toBeGreaterThanOrEqual(space);
+    },
+  );
+
   it("shows a refused receipt email ahead of a missing printer", async () => {
     const { el } = await mountWidget<TillSettlementDocumentDialog>(
       "till-settlement-document-dialog",

@@ -1620,6 +1620,39 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     },
   );
 
+  it.each([
+    ["only an email was sent", { status: "not_queued" }, [], false],
+    [
+      "a print is queued beside the email",
+      { status: "queued", jobId: "original", canRetry: false },
+      [],
+      true,
+    ],
+    [
+      "a print and an email were both sent",
+      { status: "done", jobId: "original", canRetry: false },
+      [],
+      true,
+    ],
+    [
+      "an office print went before the email",
+      { status: "not_queued" },
+      [attempt({ id: "d0", status: "sent" })],
+      true,
+    ],
+  ] as const)(
+    "offers Check print status only for a print, when %s",
+    async (_name, print, before, offered) => {
+      const email = attempt({ medium: "email", status: "sent" });
+      const { el } = await mountF1({
+        deliveries: { ...statusOf(email), history: [email, ...before] },
+        originalReceiptPrint: print,
+      });
+      expect(button(el, "original-delivery")).not.toBeNull();
+      expect(button(el, "refresh-receipt") !== null).toBe(offered);
+    },
+  );
+
   it("holds the receipt's own buttons while a delivery request is out", async () => {
     const { el } = await mountF1({
       deliveries: statusOf(attempt({ status: "failed" })),
@@ -2468,7 +2501,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
         { invoiceType: "F2" },
       );
       const note = page.getByText(
-        "We'll email your ticket to this address. You can ask for a paper copy at any time.",
+        "We'll email your receipt to this address. You can ask for a paper copy at any time.",
       );
       await expect.element(note).toBeVisible();
       el.deliveries = statusOf(attempt({ status: "sent" }), {

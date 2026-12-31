@@ -256,7 +256,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         [data-settlement-choice],
         [data-print-undelivered],
         .document-actions > .delivery > :is(.invoice-printer, wt-button),
-        wt-dialog[form-width] > .invoice-printer,
+        :is(.paid-delivery, wt-dialog[form-width]) > .invoice-printer,
         wt-dialog[form-width] > .invoice-printer + [data-test="print-invoice"]
       ) {
         margin-block-end: var(--wt-space-2);

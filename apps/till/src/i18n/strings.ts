@@ -833,7 +833,7 @@ export const en = {
   "invoice.receipt_instead": "Print on the receipt printer instead",
   "invoice.email_send": "Send by email",
   "invoice.email_note":
-    "We'll email your ticket to this address. You can ask for a paper copy at any time.",
+    "We'll email your receipt to this address. You can ask for a paper copy at any time.",
   "invoice.email_copy": "Send a copy by email",
   "invoice.email_other": "Send to another address",
   "invoice.email_again": "Send the email again",
