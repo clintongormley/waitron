@@ -55,6 +55,7 @@ import { reasonNameIn, voidTargetOf } from "./adjustments-apply.js";
 import { approverOf } from "./approver-pin.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
+import { paidBy } from "./closed-bill-money.js";
 import { readHeld, stillOwedOf, stillOwedOnIssuedBill, tipsHeld } from "./bill-payment-rows.js";
 import { latestHeldAcceptance } from "./bill-payment-settlement.js";
 import { cancelPermission, readOrderInvoice } from "./cancel-credit.js";
@@ -407,7 +408,7 @@ export async function prepareCloseWithoutPaying(
   const figures = {
     ...worked.figures,
     held: { ...held, dishes: [...held.dishes, ...saved] },
-    payments: money.kept.map(({ row, netApplied }) => ({ method: row.method, amount: netApplied })),
+    payments: money.kept.map((p) => ({ method: paidBy(tx, p.row), amount: p.netApplied })),
     paid: centsToDecimal(money.paid),
     tips: centsToDecimal(money.tips),
   } satisfies Omit<CloseWithoutPayingView, "needs" | "shown">;

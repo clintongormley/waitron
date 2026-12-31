@@ -573,6 +573,22 @@ export class BillPaymentChecks {
     return out !== undefined && out.dialogId !== dialogId;
   }
 
+  onOrderTip(event: Event, counterId: string | undefined) {
+    const { id, balance, code } = (
+      event as CustomEvent<{
+        id: string;
+        balance?: BillBalance;
+        code?: string;
+      }>
+    ).detail;
+    const { activeTabId, orderVisit, operatorSession } = this.actions;
+    if (id !== activeTabId && id !== counterId) return;
+    if (code) this.actions.errorKey = code === "use_tip.unconfirmed" ? code : { code };
+    if (!balance) return;
+    if (id === activeTabId) void this.actions.rereadAmounts(id, orderVisit, balance);
+    else void this.host.placement.reloadCounterOrder(id, operatorSession);
+  }
+
   async onBillPay(event: Event): Promise<void> {
     const { way, lines, amount } = (event as CustomEvent<BillPayDetail>).detail;
     const visit = this.actions.orderVisit;

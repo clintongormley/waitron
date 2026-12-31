@@ -2331,6 +2331,11 @@ If the guests paid €5.00 too much and want to leave it as a tip, choose **Keep
 This keeps all €5.00, whether they paid in cash, by card or both. You can do this even when
 the venue has turned off tips at payment.
 
+If you reopen a bill or refund a payment and there’s still money to pay, you can use the tip.
+Choose **Use the tip** on the bill.
+The till shows the most you can use. Enter less if needed and check the amount on the button
+before you press it. If that clears the balance on an open bill, close it yourself.
+
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
 Pay starts on **Part payment**. If the guest wants their own document, choose the option beside
 it. It reads **Separate invoice** when the payment has full invoice details and **Separate

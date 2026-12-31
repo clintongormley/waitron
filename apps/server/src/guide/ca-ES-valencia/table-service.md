@@ -2478,6 +2478,11 @@ Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de les dos maneres.
 Pots fer-ho encara que el local haja desactivat les propines en cobrar.
 
+Si reobris un compte o tornes diners i encara queda alguna cosa per pagar, ho pots cobrir
+amb la propina. Tria **Fes servir la propina** en el compte.
+Veuràs el màxim que pots usar. Si en vols usar menys, escriu l’import. Comprova l’import del botó
+abans de prémer-lo. Si ja no queda res per pagar i el compte continua obert, tanca’l.
+
 **Un tiquet o una factura propis.** Quan un client paga part d’un compte que encara no té factura,
 **Cobra** comença en **Pagament parcial**. Si el client vol el seu propi document, tria l’opció del
 costat. Diu **Factura separada** quan el pagament té dades de factura completa i **Tiquet separat** en

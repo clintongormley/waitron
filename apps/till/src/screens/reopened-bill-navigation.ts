@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { decimal, formatMoney } from "@waitron/shared";
+import { TillUseTip } from "./till-use-tip.js";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -65,6 +66,7 @@ export class ReopenedBillNavigation {
   #found?: Extract<BillReopening, { reopened: false }> | undefined;
   /** A refund has saved, and its document may still be on its way. */
   #refunded = false;
+  #tip?: TillUseTip;
   readonly #close: PaidBillClose;
 
   constructor(private readonly app: TillApp["viewOptions"]) {
@@ -126,6 +128,15 @@ export class ReopenedBillNavigation {
       },
     });
     this.session = opened;
+    this.#tip = new TillUseTip(
+      opened.api,
+      () => app.app.requestUpdate(),
+      () => void opened.read(),
+      (code) => {
+        if (this.session === opened)
+          app.bill.errorKey = code === "use_tip.unconfirmed" ? code : { code };
+      },
+    );
   }
 
   /** Neither its failure nor its receipt is said; after a failure Bills still lists it as Reopened. */
@@ -393,6 +404,7 @@ export class ReopenedBillNavigation {
       .keeping=${this.#keeping === session}
       .refundChecks=${{ api: session.api, permissions: app.bill.permissions, capabilities: app.bill.capabilities, refresh: () => session.read() }}
       .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
+      .tip=${app.bill.permissions.includes("payment.take") ? this.#tip : undefined}
       .keep=${app.bill.permissions.includes("payment.take") ? (amount: string) => void this.#keep(session, amount) : undefined}
       .retry=${() => session.read()}
       .reread=${() => session.read(true)}

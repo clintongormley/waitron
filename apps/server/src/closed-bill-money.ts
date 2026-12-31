@@ -10,11 +10,12 @@ import {
   invoiceCorrections,
   refunds as refundRows,
   tenders,
+  tipUsedSql,
   type Transaction,
 } from "@waitron/db";
 import { centsToDecimal } from "@waitron/shared";
 import { listedWithoutOrder } from "./sale-originals.js";
-import type { RefundRow } from "./bill-payment-rows.js";
+import type { PaymentRow, RefundRow } from "./bill-payment-rows.js";
 import { tendersOfPayments } from "./bill-payment-tenders.js";
 
 // Direct refunds can predate the close. The tender freezes the meal share,
@@ -603,6 +604,22 @@ export async function refundsOfPayments(
     }));
 }
 
+/** Where `payment` is the id of one made with a tip, the payments whose tips its bill used. */
+export const tipSourcesSql = (payment: SQL) => sql`(select b.id from bill_payments made
+  join bill_payments b on b.working_order_id = made.working_order_id
+  left join bill_advances ba on ba.bill_payment_id = b.id
+  left join tenders bt on bt.bill_payment_id = b.id
+  join refunds r on r.bill_payment_id = b.id or (r.sale_id = bt.sale_id and r.tender_id = bt.id)
+    or r.sale_id = ba.advance_sale_id
+  where made.id = ${payment} and ${tipUsedSql(sql`made`)} and not ${tipUsedSql(sql`b`)}
+    and ${tipUsedSql(sql`r`)})`;
+
+/** How a payment was paid; one made with a tip, as the payment the tip came from. */
+export function paidBy(tx: Transaction, row: PaymentRow): PaymentRow["method"] {
+  const from = sql`select method from bill_payments where id in ${tipSourcesSql(sql`${row.id}`)}`;
+  return (tx.get<PaymentRow>(from) ?? row).method;
+}
+
 /** Those of these bill payments a tender names: money a settled sale holds. */
 export async function tenderedPayments(
   tx: Transaction,
@@ -637,6 +654,7 @@ export function paymentMove(payment: {
 // Two boxes can also give one tip back twice within the payment. A box taken over may have kept, and
 // given back, tips never heard of here: its kept-tip refunds beyond the tips kept by the time it was
 // taken over count as more tip on the payment, unless the tender's own tip is higher still.
+// A booking's tip used to pay its bill gave no money back.
 // Leaves out a payment whose alert, open or handled, already names at least this much.
 export function excessRefunds(tx: Transaction) {
   const knownToRefunder = (at: SQL) => sql`not exists (select 1 from handover_activations h
@@ -654,7 +672,7 @@ export function excessRefunds(tx: Transaction) {
     select coalesce(p.id,t.id) as paymentId, s.id as filed, i.code, s.invoice_number as number,
       case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId,
       s.counterparty_tax_id is null as receipt,
-      max(sum(r.applied_amount + r.tip_amount) - coalesce(${receivedBeforeTip(sql`p`)} + p.tip, t.amount)
+      max(sum(r.applied_amount + iif(p.id is null and ${tipUsedSql(sql`r`)}, 0, r.tip_amount)) - coalesce(${receivedBeforeTip(sql`p`)} + p.tip, t.amount)
         + coalesce((select sum(b.applied_amount + b.tip_amount) from refunds b
           where b.bill_payment_id = p.id and b.state = 'completed'), 0),
         sum(r.tip_amount) + coalesce((select sum(b.tip_amount) from refunds b

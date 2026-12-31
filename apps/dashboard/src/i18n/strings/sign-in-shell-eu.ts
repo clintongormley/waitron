@@ -238,6 +238,7 @@ export const basqueSignInAndShell = {
   "permission_sign_in.save": "aldaketa hau gordetzeko",
   "permission_sign_in.end_safe_mode": "zer aktibatu aukeratzeko",
   "permission_sign_in.open_page": "orri hau irekitzeko",
+  "permission_sign_in.use_tip": "eskupekoa erabiltzeko",
   "permission_sign_in.keep_tip": "hau eskupeko gisa uzteko",
   "permission_sign_in.refund": "ordainketa hau itzultzeko",
   "permission_sign_in.delete_menu": "karta hau ezabatzeko",

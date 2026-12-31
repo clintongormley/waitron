@@ -1,7 +1,13 @@
 import type { BillPaymentAsk } from "./bill-payment-types.js";
 import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 import type { SettleSaleTender } from "@waitron/core";
-import { billPayments, refunds as refundRows, type Transaction, billAdvances } from "@waitron/db";
+import {
+  billPayments,
+  refunds as refundRows,
+  type Transaction,
+  billAdvances,
+  isTipUsed,
+} from "@waitron/db";
 import { findPaymentsByBillPayments, associatePaymentWithSale } from "@waitron/payments";
 import {
   type Decimal,
@@ -623,7 +629,7 @@ export async function heldBillPayments(tx: Transaction, workingOrderId: string) 
   // Rows come in creation order (createdAt, then rowid), so of two received in the same
   // millisecond the later-created one wins.
   const completing = rows
-    .filter((row) => row.state === "received" && !advanced.has(row.id))
+    .filter((row) => row.state === "received" && !advanced.has(row.id) && !isTipUsed(row))
     .reduce<PaymentRow | undefined>(
       (latest, row) =>
         latest === undefined || row.receivedAt! >= latest.receivedAt! ? row : latest,

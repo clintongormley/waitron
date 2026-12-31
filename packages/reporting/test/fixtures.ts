@@ -528,6 +528,7 @@ export async function seedBillPayment(
     at?: string;
     /** When it was asked for; now by default. */
     askedAt?: string;
+    fingerprint?: string;
   },
 ): Promise<string> {
   const tip = opts.tip ?? "0.00";
@@ -538,7 +539,7 @@ export async function seedBillPayment(
     .values({
       workingOrderId: ref.workingOrderId,
       submissionId: randomUUID(),
-      fingerprint: "fixture",
+      fingerprint: opts.fingerprint ?? "fixture",
       kind: "contribution",
       method: opts.method,
       applied: stringToCents(opts.applied),
@@ -566,6 +567,7 @@ export async function seedBillRefund(
     payout?: "cash" | "card";
     state: "pending" | "completed" | "failed";
     at?: string;
+    fingerprint?: string;
   },
 ): Promise<string> {
   const [payment] = await db
@@ -583,7 +585,7 @@ export async function seedBillRefund(
       method,
       manual: method === "card",
       submissionId: randomUUID(),
-      fingerprint: "fixture",
+      fingerprint: opts.fingerprint ?? "fixture",
       appliedAmount: stringToCents(opts.applied),
       tipAmount: stringToCents(opts.tip ?? "0.00"),
       reason: "fixture",

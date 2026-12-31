@@ -9,6 +9,7 @@ import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   billAdvances,
   receivedBeforeTip,
+  isTipUsed,
   refunds,
   billPayments,
   saleSettlements,
@@ -153,8 +154,12 @@ async function bookingPaymentRefundable(
 export async function readRefundableTenders(
   tx: Transaction,
   saleId: string,
-  /** Whether to list a booking's payment once the bill that took it off is closed. */
-  { closedBooking = true } = {},
+  {
+    /** Whether to list a booking's payment once the bill that took it off is closed. */
+    closedBooking = true,
+    /** Whether a tip is to pay its bill: no money goes out, so another box's refund holds none back. */
+    tipUsed = false,
+  } = {},
 ): Promise<RefundableTender[]> {
   await resolveTransactionScope(tx, saleId);
   const [settlement] = await tx
@@ -228,6 +233,7 @@ export async function readRefundableTenders(
             held: billPayments.held,
             workingOrderId: billPayments.workingOrderId,
             tip: billPayments.tip,
+            fingerprint: billPayments.fingerprint,
           })
           .from(billPayments)
           .where(inArray(billPayments.id, billIds));
@@ -249,8 +255,12 @@ export async function readRefundableTenders(
             )
         ).map((row) => ({ ...row, amount: centsToDecimal(row.amount) }));
 
+  // A tip used for the bill goes back after the money guests paid.
+  const tipsUsed = new Set(originalBills.filter(isTipUsed).map(({ id }) => id));
+  const last = (row: (typeof rows)[number]) => Number(tipsUsed.has(row.billPaymentId ?? ""));
+  rows.sort((a, b) => last(a) - last(b));
   const used = usedByPayment(tx, originalBills);
-  const blocked = emergencyRefundTenders(tx, [saleId]);
+  const blocked = tipUsed ? new Set<string>() : emergencyRefundTenders(tx, [saleId]);
   const result: RefundableTender[] = [];
   for (const row of rows) {
     // A booking's tender names no bill payment: its kept tip is found through the bill that took it off.

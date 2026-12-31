@@ -1,5 +1,5 @@
-import { eq, inArray } from "drizzle-orm";
-import { billPayments, readVenueClock, tenders, type Transaction } from "@waitron/db";
+import { eq, inArray, sql } from "drizzle-orm";
+import { billPayments, readVenueClock, tenders, tipUsedSql, type Transaction } from "@waitron/db";
 import { beforeCurrentBusinessDay, earlierBusinessDayCheck } from "@waitron/shared";
 
 export async function receivedOnEarlierDay(
@@ -20,6 +20,7 @@ export async function laterPaymentFacts(
   return tx
     .select({
       id: billPayments.id,
+      tipUsed: tipUsedSql(sql`${billPayments}`),
       method: billPayments.method,
       receivedAt: billPayments.receivedAt,
     })
@@ -27,22 +28,32 @@ export async function laterPaymentFacts(
     .where(inArray(billPayments.id, missing));
 }
 
-/** Whether any of `tenderIds` was received before the current trading day: its bill payment's
- * `received_at`, or for a tender with no bill payment its own `settled_at`. */
-export async function anyReceivedOnEarlierDay(
+/** What the refund rule asks of `tenderIds`: whether any was received before the current trading
+ * day, by its bill payment's `received_at`, or for a tender with no bill payment its own
+ * `settled_at`; and whether the refund takes from a tip, or gives a payment made with one back. */
+export async function refundedTenderFacts(
   tx: Transaction,
   tenderIds: readonly string[],
   now: Date,
-): Promise<boolean> {
-  if (tenderIds.length === 0) return false;
+  includesTip: boolean,
+): Promise<{ receivedOnEarlierDay: boolean; includesTip: boolean }> {
+  if (tenderIds.length === 0) return { receivedOnEarlierDay: false, includesTip };
   const rows = await tx
-    .select({ id: tenders.id, settledAt: tenders.settledAt, receivedAt: billPayments.receivedAt })
+    .select({
+      id: tenders.id,
+      settledAt: tenders.settledAt,
+      receivedAt: billPayments.receivedAt,
+      tipUsed: tipUsedSql(sql`${billPayments}`),
+    })
     .from(tenders)
     .leftJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
     .where(inArray(tenders.id, [...tenderIds]));
   const earlier = earlierBusinessDayCheck(await readVenueClock(tx), now);
-  if (rows.some((row) => earlier(row.receivedAt ?? row.settledAt))) return true;
-  return (await laterPaymentFacts(tx, tenderIds, rows)).some(
-    (row) => row.receivedAt !== null && earlier(row.receivedAt),
-  );
+  const later = await laterPaymentFacts(tx, tenderIds, rows);
+  return {
+    receivedOnEarlierDay:
+      rows.some((row) => earlier(row.receivedAt ?? row.settledAt)) ||
+      later.some((row) => row.receivedAt !== null && earlier(row.receivedAt)),
+    includesTip: includesTip || rows.some((row) => row.tipUsed) || later.some((row) => row.tipUsed),
+  };
 }

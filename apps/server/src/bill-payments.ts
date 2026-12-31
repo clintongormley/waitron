@@ -161,7 +161,10 @@ interface PayableBill {
   owed?: number;
 }
 
-async function requirePayableBill(tx: Transaction, workingOrderId: string): Promise<PayableBill> {
+export async function requirePayableBill(
+  tx: Transaction,
+  workingOrderId: string,
+): Promise<PayableBill> {
   const [row] = await tx
     .select({
       status: workingOrders.status,

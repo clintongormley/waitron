@@ -12,6 +12,10 @@ Under **Cash from**, check which drawer you’ll take the money from. The select
 
 If you kept the extra as a tip by mistake, open the bill in **Orders** and choose **Refund** under the payments.
 
+If a closed bill still has a balance, you can use its tip to cover some or all of it.
+Open the bill in **Orders** and choose **Use the tip** under the payments. Check the amount,
+enter less if needed and confirm. Don’t charge the guest again for the amount you used.
+
 When you count the drawer, **Cash** already includes the deduction for **Cash refunds for card payments**. Subtracting it again would leave you short.
 
 To see who an order was for, open it in **Orders**: the details name who collects an online order and, if you have the **Manage bookings** permission, who booked the table.

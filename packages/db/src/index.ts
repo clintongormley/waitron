@@ -230,6 +230,9 @@ export type {
 export {
   billKeptTips,
   receivedBeforeTip,
+  isTipUsed,
+  tipUsedPrint,
+  tipUsedSql,
   billPaymentKind,
   billPaymentMethod,
   billPayments,

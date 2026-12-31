@@ -4,7 +4,9 @@ import { sameCustomer } from "@waitron/country-packs";
 import type { RecipientIdentifierType } from "@waitron/country";
 import type { CustomerBookings } from "@waitron/module";
 import {
+  isTipUsed,
   receivedBeforeTip,
+  tipUsedSql,
   type Transaction,
   persons,
   printers,
@@ -39,7 +41,7 @@ import {
   type PendingDiscountView,
 } from "@waitron/shared";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
-import { inArray, eq, desc, asc, sql, or, and } from "drizzle-orm";
+import { inArray, eq, desc, asc, sql, or, and, not } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   type InvoiceDeliveryAttempt,
@@ -727,15 +729,17 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
       method: tenders.method,
       amount: tenders.amount,
       tip: tenders.tipAmount,
+      tipUsed: tipUsedSql(sql`${billPayments}`),
     })
     .from(tenders)
+    .leftJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
     .where(eq(tenders.saleId, saleId))
     .orderBy(tenders.settledAt, sql`${tenders}.rowid`);
   if (rows.length === 0) return [];
   const refunds = await tx
     .select()
     .from(refundRows)
-    .where(eq(refundRows.saleId, saleId))
+    .where(and(eq(refundRows.saleId, saleId), not(tipUsedSql(sql`${refundRows}`))))
     .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
   const orderRefundOf = await orderRefundMapper(tx, refunds);
   return rows.map((tender) => {
@@ -746,7 +750,8 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
       method: tender.method,
       amount: centsToDecimal(tender.amount),
       tip: centsToDecimal(tender.tip),
-      ...(own.length === 0 ? {} : { refunds: own }),
+      // What was given back from a tip used is listed with the payment the tip came from.
+      ...(own.length === 0 || tender.tipUsed ? {} : { refunds: own }),
     };
   });
 }
@@ -772,6 +777,9 @@ async function orderRefundMapper(tx: Transaction, refunds: RefundRow[]) {
   };
 }
 
+/** The bill's payments. A tip used for the bill counts as bill money of the payment it came from:
+ * the payment made with it is left out, and what was given back from that is listed on the first of
+ * those. */
 async function readBillPayments(
   tx: Transaction,
   billId: string,
@@ -781,6 +789,7 @@ async function readBillPayments(
     .select({
       id: billPayments.id,
       note: advancePlaces.note,
+      fingerprint: billPayments.fingerprint,
       method: billPayments.method,
       state: billPayments.state,
       applied: billPayments.applied,
@@ -798,23 +807,33 @@ async function readBillPayments(
     payments.map((payment) => payment.id),
   );
   const orderRefundOf = await orderRefundMapper(tx, refunds);
-  return payments.map((payment) => ({
-    ...(payment.note && { note: payment.note }),
-    method: payment.method,
-    state: payment.state,
-    applied: centsToDecimal(receivedBeforeTip(payment)),
-    tip: centsToDecimal(payment.tip),
-    createdAt: payment.createdAt,
-    refunds: refunds
-      // A refund on `saleId` is listed under that sale's tender.
-      .filter(
-        (refund) =>
-          refund.paymentId === payment.id &&
-          (refund.saleId === null || refund.saleId !== saleId) &&
-          !arrivedLate(refunds, refund),
-      )
-      .map(orderRefundOf),
-  }));
+  // With no refund of the tip to name its payment, the payment made with it is listed as stored.
+  const first = refunds.find(isTipUsed)?.paymentId;
+  const made = first === undefined ? [] : payments.filter(isTipUsed);
+  return payments.flatMap((payment) => {
+    if (made.includes(payment)) return [];
+    const from = payment.id === first ? [payment, ...made] : [payment];
+    const own = refunds.filter((refund) => from.some(({ id }) => id === refund.paymentId));
+    const all = from.reduce((sum, row) => sum + row.tip, 0);
+    const tip = own.reduce((sum, row) => (isTipUsed(row) ? sum - row.tipAmount : sum), all);
+    return {
+      ...(payment.note && { note: payment.note }),
+      method: payment.method,
+      state: payment.state,
+      applied: centsToDecimal(receivedBeforeTip(payment) + payment.tip - tip),
+      tip: centsToDecimal(tip),
+      createdAt: payment.createdAt,
+      refunds: own
+        // A refund on `saleId` is listed under that sale's tender, but one of `made` here.
+        .filter(
+          (refund) =>
+            !isTipUsed(refund) &&
+            !arrivedLate(refunds, refund) &&
+            (refund.saleId === null || refund.saleId !== saleId || refund.paymentId !== payment.id),
+        )
+        .map(orderRefundOf),
+    };
+  });
 }
 
 async function readParty(

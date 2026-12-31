@@ -52,6 +52,7 @@ export async function completedRefundsOf(
       appliedAmount: refundRows.appliedAmount,
       tipAmount: refundRows.tipAmount,
       keptTipAmount: refundRows.keptTipAmount,
+      fingerprint: refundRows.fingerprint,
       state: refundRows.state,
     })
     .from(refundRows)

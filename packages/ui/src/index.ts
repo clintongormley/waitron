@@ -403,3 +403,4 @@ export {
   billHistoryStyles,
 } from "./bill-money/history.js";
 export * from "./settings-card.js";
+export { ignoreEarlyPress, EARLY_PRESS_MS } from "./ignore-early-press.js";

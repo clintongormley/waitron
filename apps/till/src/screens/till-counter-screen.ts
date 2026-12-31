@@ -1,3 +1,4 @@
+import { OrderTip } from "./till-use-tip.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { orderPreviewStyles } from "../widgets/order-preview.js";
 import { counterAddition } from "../state/counter-round.js";
@@ -94,6 +95,7 @@ import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placeme
 
 @customElement("till-counter-screen")
 export class TillCounterScreen extends LitElement {
+  readonly #tip = new OrderTip();
   constructor() {
     super();
     new LocaleChangeController(this);
@@ -112,7 +114,6 @@ export class TillCounterScreen extends LitElement {
       coversAbove: true,
     });
   }
-
   readonly #paidOrder = new CounterPaidOrder(this);
   readonly #band: KeyboardBand;
   readonly #refusals: RefusalFoot;
@@ -247,7 +248,6 @@ export class TillCounterScreen extends LitElement {
       !this.orderInFlight &&
       !store.sending &&
       !store.editsLocked,
-    // Counter dishes have no courses. The bin is the only drop target.
     layout: () => [],
     groups: () => "",
     heldGroup: () => false,
@@ -737,6 +737,7 @@ export class TillCounterScreen extends LitElement {
       takesPayment: this.keepsTips,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
+      useTip: (bill, busy) => this.#tip.render(this, bill, busy),
       onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
     });
     const narrow = !this.wide;

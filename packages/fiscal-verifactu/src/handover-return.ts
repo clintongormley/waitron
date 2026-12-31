@@ -8,6 +8,7 @@ import {
   allocateOrderNumber,
   COVERAGE_REFUSAL,
   foldForUniqueness,
+  isTipUsed,
   liveBackupQuery,
   POST_SETTLEMENT_REFUSAL,
   refusalOn,
@@ -369,7 +370,16 @@ async function storeBatch(
   if (!returnBatchFits(returned))
     throw new AppError("fiscal.return_invalid", { reason: "batch exceeds bounds" });
   returned = unpackPayments(returned);
-  const { counted, refunds, unfiled } = found.splitRefunds(returned.refunds);
+  const { counted, refunds: split, unfiled } = found.splitRefunds(returned.refunds);
+  // The payment a used tip made does not come back with its refund, so on a receipt of this box's own
+  // bill, or of a payment taken off one, only this box's own use of the tip counts. A receipt that
+  // came back names no bill, whenever it arrived.
+  const refunds = split.filter(
+    (row) =>
+      !isTipUsed({ fingerprint: String(row.fingerprint) }) ||
+      held(tx, "refunds", row.id) ||
+      (!held(tx, "sales", row.sale_id)?.working_order_id && !row.kept_tip_amount),
+  );
   returned = { ...returned, refunds };
   if (
     returned.refunds.some((row) => row.state !== "completed" && row.state !== "pending") ||

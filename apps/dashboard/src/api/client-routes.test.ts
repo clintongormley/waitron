@@ -3317,6 +3317,16 @@ it("reads and saves the venue's printers at their own address", async () => {
   ]);
 });
 
+it("uses the tip for the edited amount against the displayed debt", async () => {
+  const balance = { outstanding: "1.75" };
+  const fetchImpl = vi.fn().mockResolvedValueOnce(jsonResponse(balance));
+  const request = { submissionId: "key-1", amount: "1.25", outstanding: "3.00" };
+  expect(await new DashboardApi("", fetchImpl).useTip("bill/1", request)).toEqual(balance);
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/management-api/orders/bill%2F1/use-tip", "POST", request],
+  ]);
+});
+
 it("reads the bill passively and keeps only the overpayment the person saw", async () => {
   const balance = { overpaid: "5.00" };
   const kept = { overpaid: "0.00", tips: "5.00" };

@@ -220,6 +220,11 @@ export interface ActivityKindData {
     readonly amount: string;
     readonly payments: readonly { readonly billPaymentId: string; readonly amount: string }[];
   };
+  /** Who used `amount` of the tip to pay what the bill still owed, and which payments it came from. */
+  readonly "bill.tip_used": {
+    readonly amount: string;
+    readonly payments: readonly { readonly billPaymentId: string; readonly amount: string }[];
+  };
 }
 export type ActivityKind = keyof ActivityKindData;
 export interface ActivityKindRule {
@@ -275,6 +280,7 @@ export const ACTIVITY_KINDS = {
   "accountant_export.downloaded": { subject: "report" },
   "tax_office.month_requested": { subject: "report" },
   "bill.overpaid_kept_as_tip": { subject: "working_order" },
+  "bill.tip_used": { subject: "working_order" },
   "order.custom_item_added": { subject: "working_order" },
   "discount.given": { subject: "working_order" },
   "discount.removed": { subject: "working_order" },
