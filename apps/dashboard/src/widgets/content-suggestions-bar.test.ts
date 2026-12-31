@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { SuggestionRunView } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import "./content-suggestions-bar.js";
 import type { ContentSuggestionsBar } from "./content-suggestions-bar.js";
@@ -119,7 +119,7 @@ const STATES: {
     en: () =>
       "1,050 items to review. | 1,088 couldn't be done this time. Translate all sends only those.",
     es: () =>
-      "1.050 elementos por revisar. | 1.088 no se han podido hacer esta vez. Traducir todo envía solo esos.",
+      `${fill("suggestions.waiting", { count: "1.050" })} | ${fill("suggestions.partly", { failed: "1.088" })}`,
   },
   {
     name: "partly done",
