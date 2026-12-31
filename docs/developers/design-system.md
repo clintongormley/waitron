@@ -489,13 +489,6 @@ Use `aria-invalid="true"` on each missing input and `autofocus` on the first. On
 to an error paragraph when you have a sentence, such as the explanation for a wrong password.
 Carry on handles its own checks because either code can satisfy its sign-in prompt.
 
-### Showing a sum with `wt-sum-lines`
-
-Give the list a `label` and pass `lines` with a `label` and formatted `value` for each row.
-Use `detail` for a note below the label. For a row action, pass a Lit template in `action`
-with a link-style `wt-button` whose spoken name identifies the row. Supply `totalLabel` and
-the formatted `total` for the last line.
-
 ### Navigation with `wt-button`
 
 Set `href` to draw a button-styled native link. Both modes expose the `button` CSS part.
@@ -865,11 +858,13 @@ Done go in the foot, and the stepper goes beside the dish name and price in a ri
 `wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional
 `breakdown`.
 
-`wt-sum-lines` takes `lines` (a property only: `{ label, value, detail? }[]`), `total-label`,
+`wt-sum-lines` takes `lines` (a property only: `{ label, value, detail?, action? }[]`), `total-label`,
 `total` and `label`, the list's name for screen readers. Pass every figure already formatted
 (`formatMoney`, `formatDayLength`) and the total already added up. It fires no events. A long label
 wraps and a figure never does. To change the lines, assign a new array. It always draws the total
-and its line, so do not use it for rows without a total.
+and its line, so do not use it for rows without a total. Use `detail` for a note below the label.
+For a row action, pass a Lit template in `action` with a link-style `wt-button` whose spoken name
+identifies the row.
 
 Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** in
 Table and Counter Pay. Include `amountPayStyles`. Pass the current balance, entered amount and

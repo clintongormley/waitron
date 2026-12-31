@@ -323,7 +323,10 @@ export class HoursTabs {
                     this.#payroll = undefined;
                     this.#choice = { busy: false };
                     this.host.requestUpdate();
-                    void this.host.updateComplete.then(() => opener.focus());
+                    void this.host.updateComplete.then(() => {
+                      if (opener.isConnected) opener.focus();
+                      else this.#focusPayroll(run.employmentIds.at(-1)!);
+                    });
                   },
                   (body) =>
                     void this.#save(

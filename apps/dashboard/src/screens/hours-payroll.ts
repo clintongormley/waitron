@@ -71,15 +71,19 @@ export class PayrollWindow {
   refresh(data: PersonHoursTotals) {
     if (this.stale !== "changed" || data.payroll?.month !== this.period.month) return;
     const run = data.runs.find((r) => r.employmentIds.at(-1) === this.run.employmentIds.at(-1));
-    if (!run || (this.answersQuestion && !run.owed.question)) return;
+    if (!run) return;
     this.run = run;
+    if (!run.owed.forPayroll.mostMinutes) this.hours = this.minutes = "0";
+    if (this.answersQuestion && !run.owed.question) return;
     this.id = crypto.randomUUID();
     this.stale = undefined;
   }
 
   dispose() {
     const modal =
-      this.host.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-modal"]>("[data-payroll]");
+      this.host.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-modal"]>(
+        "wt-modal[data-payroll]",
+      );
     if (modal) modal.open = false;
     this.draft.scope.dispose();
   }
@@ -97,7 +101,7 @@ export class PayrollWindow {
       this.days === undefined ||
       (this.days !== "" &&
         Number.isSafeInteger(holidayDays) &&
-        holidayDays >= 0 &&
+        holidayDays >= (max > 0 ? 0 : 1) &&
         holidayDays <= Math.max(0, holidays.left));
     const wholeHours =
       this.hours !== "" && Number.isSafeInteger(Number(this.hours)) && Number(this.hours) >= 0;
@@ -123,13 +127,15 @@ export class PayrollWindow {
     const dayLimit = Math.max(0, holidays.left);
     const dayError = validDays
       ? ""
-      : this.days === ""
-        ? EMPTY_REQUIRED
-        : text("hours.pay_day_limit", {
-            days: text(dayLimit === 1 ? "hours.one_day" : "hours.many_days", {
-              n: String(dayLimit),
-            }),
-          });
+      : max === 0 && holidayDays === 0 && this.days !== ""
+        ? text("hours.pay_min_day")
+        : this.days === ""
+          ? EMPTY_REQUIRED
+          : text("hours.pay_day_limit", {
+              days: text(dayLimit === 1 ? "hours.one_day" : "hours.many_days", {
+                n: String(dayLimit),
+              }),
+            });
     const field = (key: "hours" | "minutes" | "days") =>
       html`<wt-number-stepper
         .label=${text(key === "days" ? "hours.pay_days" : key === "hours" ? "hours.pay_hours" : "hours.pay_minutes")}
