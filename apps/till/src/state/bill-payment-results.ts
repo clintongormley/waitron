@@ -761,7 +761,7 @@ export class BillPaymentResults {
       const ticket = await api.getFiledTicket(billId);
       if (current())
         await this.showPaidTicket(open, ticket, payment, {
-          slipPaymentId: entry?.readerMakesSlip ? undefined : payment.id,
+          slipPaymentId: payment.fromTip || entry?.readerMakesSlip ? undefined : payment.id,
           reader: entry?.readerName,
         });
     } catch {

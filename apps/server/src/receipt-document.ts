@@ -391,7 +391,8 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
   if (payments !== undefined && payments.length > 0) {
     for (const payment of payments) {
       if (payment.method === "cash") {
-        row(label.cash, formatMoney(payment.tendered, locale));
+        if (payment.fromTip) row(label.fromTip, formatMoney(payment.amount, locale));
+        else row(label.cash, formatMoney(payment.tendered, locale));
         if (payment.change !== "0.00") row(label.change, formatMoney(payment.change, locale));
       } else {
         const charged = payment.refunds.reduce(

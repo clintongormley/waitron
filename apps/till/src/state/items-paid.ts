@@ -39,7 +39,7 @@ export function paymentTaken(
 ): PayTaken {
   const common = {
     paymentId: payment.id,
-    slipPaymentId: readerMakesSlip ? undefined : payment.id,
+    slipPaymentId: payment.fromTip || readerMakesSlip ? undefined : payment.id,
     ...(paidOn === undefined
       ? {}
       : { slipBillId: paidOn, items: { amount: payment.applied, dishes, tip: payment.tip } }),

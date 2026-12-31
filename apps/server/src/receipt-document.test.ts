@@ -49,6 +49,43 @@ describe("format-neutral invoice content", () => {
   );
 
   it.each(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "names the part paid from a tip on the ticket and A4 invoice in %s",
+    (invoiceLocale) => {
+      const input = {
+        ...FULL_INVOICE_FIXTURE,
+        invoiceLocale,
+        result: {
+          ...FULL_INVOICE_FIXTURE.result,
+          payments: [
+            {
+              method: "cash" as const,
+              fromTip: true as const,
+              amount: "5.00",
+              tendered: "5.00",
+              tip: "0.00",
+              change: "0.00",
+              refunds: [],
+            },
+          ],
+        },
+      };
+      const labels = receiptLabelsFor(invoiceLocale);
+      const ticket = printedLines(formatReceipt(input)).join(" ");
+      const page = layoutA4Invoice(input)
+        .flatMap(({ elements }) => elements.flatMap((e) => (e.kind === "text" ? [e.text] : [])))
+        .join(" ");
+      for (const text of [ticket, page]) {
+        expect.soft(text).not.toContain(labels.cash);
+        expect
+          .soft(text.replace(/\s+/g, " "))
+          .toContain(
+            `${labels.fromTip} ${formatMoney("5.00", invoiceLocale)}`.replace(/\s+/g, " "),
+          );
+      }
+    },
+  );
+
+  it.each(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
     "prints cash with no change line when the change is nothing, in %s",
     (locale) => {
       const { cash, change } = receiptLabelsFor(locale);

@@ -138,10 +138,11 @@ const outsideCorrection = (tx: Transaction) =>
   );
 
 /** The lines of `held`, and of the bill's other payments where a tip was used, that hold money. A
- * payment made with a tip took none: it is listed on the payments the tip came from, and what was
- * given back from it whole on the first of those, whose amount can then go below nothing. */
+ * payment from a booking tip has its own line. Other tips stay on the original payments,
+ * with any refund on the first of those, whose amount can then go below zero. */
 async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<BillTenderLine[]> {
   const rows = [...held];
+  const bookingTips: BillTenderLine[] = [];
   const bills = held
     .filter(({ row, given }) => [row, ...given].some(isTipUsed))
     .map(({ row }) => row.workingOrderId);
@@ -160,11 +161,29 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     }>(sql`select r.fingerprint as print, r.tip_amount as tip from refunds r
       join bill_advances a on a.advance_sale_id = r.sale_id join bill_payments b on b.id = a.bill_payment_id
       where b.method = 'booking_advance' and b.working_order_id in (select value from json_each(${JSON.stringify(bills)}))`);
+    const bookingShare = (row: BillTenderRow) =>
+      fromBooking.reduce((sum, { print, tip }) => (print === row.fingerprint ? sum + tip : sum), 0);
     const made = rows.filter(
-      ({ row }) =>
-        tips.some((tip) => tip.fingerprint === row.fingerprint) ||
-        fromBooking.some(({ print }) => print === row.fingerprint),
+      ({ row }) => tips.some((tip) => tip.fingerprint === row.fingerprint) || bookingShare(row) > 0,
     );
+    // A booking has its own receipt. Only its share of a tip payment is missing
+    // from this bill’s original payment lines, and refunds use that share first.
+    for (const { row, given } of held) {
+      if (!isTipUsed(row)) continue;
+      const used = bookingShare(row);
+      const returned = given.reduce((sum, r) => sum + r.appliedAmount + r.tipAmount, 0);
+      if (used <= returned) continue;
+      const amount = centsToDecimal(used - returned);
+      bookingTips.push({
+        method: "cash",
+        fromTip: true,
+        amount,
+        tendered: amount,
+        change: "0.00",
+        tip: "0.00",
+        refunds: [],
+      });
+    }
     // A closed bill that neither the used tip nor its cards paid prints as if no tip was used.
     const onTender = ({ row }: HeldPayment) => row.tenderId !== undefined;
     const source = from.find(({ row }) => !isTipUsed(row));
@@ -194,11 +213,8 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
         }
         source.row.tip += row.tip;
         row.amount = 0;
-        // What a booking's tip paid is not listed, so neither is what went back of it.
-        let booked = fromBooking.reduce(
-          (sum, { print, tip }) => (print === row.fingerprint ? sum + tip : sum),
-          0,
-        );
+        // The booking share already accounts for its refunds.
+        let booked = bookingShare(row);
         for (const refund of given.filter((one) => !isTipUsed(one))) {
           const whole = refund.appliedAmount + refund.tipAmount;
           const appliedAmount = Math.max(0, whole - booked);
@@ -213,9 +229,11 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
       }
     }
   }
-  return rows.flatMap(({ row, given, explains }) =>
-    row.amount > 0 || explains ? [billTenderLineOf(row, given)] : [],
-  );
+  return rows
+    .flatMap(({ row, given, explains }) =>
+      row.amount > 0 || explains ? [billTenderLineOf(row, given)] : [],
+    )
+    .concat(bookingTips);
 }
 
 /** The completed refunds of the sales `ids`' tenders that no correction names, oldest first, the

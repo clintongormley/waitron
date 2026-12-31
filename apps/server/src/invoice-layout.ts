@@ -505,7 +505,9 @@ function paymentLines(facts: ReceiptFacts): Line[] {
     }));
     if (payment.method === "cash") {
       paid.push([
-        `${labels.cash} ${money(payment.tendered)}`,
+        payment.fromTip
+          ? `${labels.fromTip} ${money(payment.amount)}`
+          : `${labels.cash} ${money(payment.tendered)}`,
         ...amountPart(labels.change, payment.change),
         ...amountPart(labels.tip, payment.tip),
       ]);

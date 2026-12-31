@@ -29,7 +29,8 @@ import { readFindTransactions } from "./find-bill-transactions.js";
 import { worksheetRows } from "./testing/xlsx-rows.js";
 import { unzipSync, strFromU8 } from "fflate";
 import { addDish } from "./testing/added-dish.js";
-import type { AdvanceVenue } from "./testing/advance-bills.js";
+import { receiptLabelsFor } from "@waitron/country-packs";
+import { printed, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, refundAsManager, send } from "./testing/bill-venue.js";
 import { bookedParty, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
@@ -89,7 +90,7 @@ async function useTip(
 }
 
 async function payTip(box: AdvanceVenue, billId: string, amount: string) {
-  await post(box, `/api/working-orders/${billId}/use-tip`, {
+  return post(box, `/api/working-orders/${billId}/use-tip`, {
     amount,
     outstanding: (await balance(box, billId)).outstanding,
     expectedEdit: await inTx(box.venue, (tx) => readBillEditState(tx, billId)),
@@ -101,6 +102,7 @@ async function post({ venue }: AdvanceVenue, path: string, body: object) {
   const sent = { submissionId: randomUUID(), ...body };
   const { status, json } = await send(venue.app, venue.cookie, "POST", path, sent);
   expect(status, JSON.stringify(json)).toBe(200);
+  return json;
 }
 
 const close = async ({ venue }: AdvanceVenue, billId: string) => {
@@ -238,7 +240,9 @@ describe("a tip kept from a booking payment, on one box", () => {
     await add(box, billId, "Small plate");
     await payTip(box, billId, "5.00");
     const { restId, readTicket } = on(box).advances;
-    expect((await readTicket(await restId(billId))).payments ?? []).toEqual([]);
+    expect((await readTicket(await restId(billId))).payments).toMatchObject([
+      { fromTip: true, amount: "5.00", refunds: [] },
+    ]);
     const from = venueToday();
     const data = await inTx(box.venue, async (tx) => {
       const query = parseTransactionsQuery(
@@ -286,6 +290,12 @@ describe("a tip kept from a booking payment, on one box", () => {
       agency: "10.00",
       report: ["13.00", "3.00"],
     });
+    const { restId, readTicket } = on(box).advances;
+    const ticket = await readTicket(await restId(billId));
+    const labels = receiptLabelsFor(ticket.locale);
+    expect(printed(ticket)).toEqual(
+      expect.arrayContaining([`${labels.cash} 3,00 €`, `${labels.fromTip} 2,00 €`]),
+    );
   });
 
   it("refunds only the unused part of a booking tip", async () => {
@@ -321,7 +331,16 @@ describe("a tip kept from a booking payment, on one box", () => {
       await takeOffAndKeep(box);
       await add(box, billId, "Small plate");
       vi.setSystemTime(new Date("2027-03-31T22:10:00Z"));
-      await payTip(box, billId, "5.00");
+      const { invoice } = await payTip(box, billId, "5.00");
+      const { restId, readTicket } = on(box).advances;
+      const again = await readTicket(await restId(billId));
+      const labels = receiptLabelsFor(again.locale);
+      for (const ticket of [invoice as typeof again, again]) {
+        expect(ticket.payments).toMatchObject([{ fromTip: true, amount: ticket.total }]);
+        const lines = printed(ticket, ticket === again);
+        expect(lines).toContain(`${labels.fromTip} 5,00 €`);
+        expect(lines.join(" ")).not.toContain(labels.cash);
+      }
       expect(filedOf(box.venue, billId).at(-1)).toMatchObject({
         issueDate: "2027-04-01",
         operationDate: null,

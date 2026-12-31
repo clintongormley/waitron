@@ -326,6 +326,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
     );
     const { useTip } = tip.api;
     const { el } = await mountApp({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
+      }),
       getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt"] }),
       ...tip.api,
     });
@@ -339,6 +342,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
     const paid = ticket.shadowRoot!.querySelector("till-paid-screen")!;
     expect(paid.sentence).toBe("€10.00");
+    expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
     emit(paid, "paid-next");
     await flush(el);
     expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
@@ -375,6 +379,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
       });
     });
     const { el } = await mountApp({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
+      }),
       getBillBalance: vi.fn().mockResolvedValue(bill),
       previewBillPayment: vi.fn<TillApi["previewBillPayment"]>(async (_, ask) =>
         cash(ask.amount ?? (useTip.mock.calls.length ? "3.00" : "5.00"), "0.00"),
@@ -402,6 +409,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(paid.sentence).toBe("€2.00 from the tip");
     expect(paid.next).toContain("€3.00");
     expect(paid.querySelectorAll(".part-paid-deduction dt")[1]?.textContent).toBe("An amount, tip");
+    expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
     emit(paid, "paid-next");
     await expect
       .poll(() => inDialog(el, "[data-quiet-pay-use-tip]")?.textContent)
@@ -438,6 +446,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
       });
     });
     const { el } = await mountApp({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
+      }),
       getBillBalance: vi.fn().mockResolvedValue(bill),
       previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
       useTip,
@@ -479,6 +490,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
     );
     expect(api.takeBillPayment).not.toHaveBeenCalled();
     await expect.poll(() => inDialog(el, "[data-part-paid]")).toBeTruthy();
+    const paid = dialog(el)!.shadowRoot!.querySelector("till-paid-screen")!;
+    expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
   });
 
   it.each([true, false])(
