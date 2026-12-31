@@ -249,7 +249,12 @@ export type {
 } from "./hours-owed.js";
 export { earlierPart, holidayYear, yearHours } from "./hours-year.js";
 export type { HolidayYear, YearHours } from "./hours-year.js";
-export { defaultCountFrom, hasToSettle, readHoursTotals } from "./hours-totals.js";
+export {
+  defaultCountFrom,
+  hasToSettle,
+  readHoursHistory,
+  readHoursTotals,
+} from "./hours-totals.js";
 export { recordPayrollMonth } from "./payroll-months.js";
 export { prepareWorkedDays } from "./worked-days.js";
 export type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals.js";

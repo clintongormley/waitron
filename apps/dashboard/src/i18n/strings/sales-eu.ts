@@ -92,6 +92,7 @@ export const basqueSales = {
   "sales.print_categories": "Inprimatu salmentak kategoriaka",
   "sales.export_accountant": "Deskargatu kontabilitaterako (XLSX)",
   "sales.export_daily_report": "Deskargatu eguneko txostena",
+  "sales.payroll_months": "Nominek hilabete osoak hartzen dituzte.",
   "sales.accountant_dates":
     "Tarteak bi datak barne hartzen ditu. Ordainketa geroratuak kontua itxi zen negozio-egunean zenbatzen dira. Fakturek, erosketek, terminalek eta itzulketek egutegiko datak erabiltzen dituzte. Geroago jaulkitako fakturak salmentaren datan agertzen dira.",
   "sales.drawer_history": "Tiradera-itxieren historia",

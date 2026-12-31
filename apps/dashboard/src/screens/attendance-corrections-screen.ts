@@ -30,6 +30,7 @@ import type {
 } from "@waitron/dashboard-modules";
 import {
   baseStyles,
+  formMessageStyles,
   ChangeObserver,
   pageTitleStyles,
   periodStepper,
@@ -91,6 +92,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   static override styles = [
     baseStyles,
+    formMessageStyles,
     pageTitleStyles,
     periodStepperStyles,
     attendanceCorrectionsStyles,
@@ -909,6 +911,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
               : nothing
         }
       </div>
+      ${this.#tabs.downloadRefusal()}
       ${this.#tabs.render(
         this.periodFrom,
         this.totalsOnly,

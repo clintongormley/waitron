@@ -86,6 +86,8 @@ Choose **From / To** and enter the first and last dates of the month. Select
 The **Tips** sheet shows each person’s share by department and any tips left unshared.
 If you correct clock times, download the file again to include the changes.
 
+If you can see **Totals** in **Hours**, the **Payroll** sheet covers each whole month in your range up to the current month. An open month shows the date you downloaded it.
+
 ## Find and reprint a drawer close {#drawer-close-history}
 
 On the dashboard, open **Sales & takings**. The date filter starts on **This business day**.

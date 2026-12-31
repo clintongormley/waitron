@@ -79,6 +79,7 @@ import type { Logger } from "./logger.js";
  * mirror's own id. Per-node reports use it; venue-wide reports read every node.
  */
 export interface ReportApiDeps {
+  now?: () => Date;
   workforceEnabled?: boolean;
   hasReturnedInvoices?: FiscalBackend["hasReturnedInvoices"];
   returnedInvoices?: FiscalBackend["returnedInvoices"];
@@ -598,20 +599,22 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const { from, to } = requireRange(c.req.query("from"), c.req.query("to"));
-      const data = await withTransaction(deps.db, async (tx) => {
+      const { data, payroll } = await withTransaction(deps.db, async (tx) => {
         const { authorizedBy, authority } = await authorizeManager(tx, {
           managementSessionId: sessionId,
           permission: REPORT_EXPORT_PERMISSION,
         });
         const data = await listAccountantExport(tx, { from, to });
+        let payroll;
         if (deps.workforceEnabled) {
           const { nodeIds, clock } = await buildReportContext(tx);
-          data.payroll = await accountantPayroll(
+          payroll = await accountantPayroll(
             tx,
             authority,
             from,
             to,
             outputLanguage(deps.venueLocale),
+            deps.now?.() ?? new Date(),
           );
           data.tips = await accountantTips(
             tx,
@@ -626,8 +629,9 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
           personId: authorizedBy,
           data: { from, to, invoices: data.invoices.length, purchases: data.purchases.length },
         });
-        return data;
+        return { data, payroll };
       });
+      data.payroll = await payroll?.();
       return c.body(
         await renderAccountantWorkbook(data, outputLanguage(deps.venueLocale)),
         200,

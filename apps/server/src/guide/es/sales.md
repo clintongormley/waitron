@@ -89,6 +89,8 @@ Elige **Desde / Hasta** e introduce el primer y el último día del mes. Pulsa
 La hoja **Propinas** muestra el reparto por persona y departamento y las propinas sin
 repartir. Si corriges fichajes, vuelve a descargar el archivo para incluir los cambios.
 
+Si ves **Totales** en **Horas**, la hoja **Nóminas** abarca los meses completos del intervalo hasta el mes actual. Si el mes sigue abierto, verás la fecha de descarga.
+
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 
 En el panel, abre **Ventas y recaudación**. **Días de negocio** muestra **Este día de negocio**

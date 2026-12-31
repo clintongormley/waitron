@@ -102,6 +102,7 @@ export const galicianSales = {
   "sales.print_categories": "Imprime as vendas por categoría",
   "sales.export_accountant": "Descarga para a asesoría (XLSX)",
   "sales.export_daily_report": "Descarga o informe diario",
+  "sales.payroll_months": "As nóminas abranguen meses completos.",
   "sales.accountant_dates":
     "O intervalo inclúe ambas as datas. Os pagamentos aprazados usan a xornada na que se pechou a conta. As facturas, as compras, os terminais e as devolucións usan datas do calendario. As facturas emitidas máis tarde figuran na data da venda.",
   "sales.drawer_history": "Historial de peches de caixón",

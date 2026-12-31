@@ -94,6 +94,8 @@ Tria **Des de / Fins a** i introdueix el primer i l’últim dia del mes. Prem
 El full **Propines** mostra el repartiment per persona i departament i les propines sense
 repartir. Si corregeixes fitxatges, torna a descarregar el fitxer per incloure els canvis.
 
+Si veus **Totals** a **Hores**, el full **Nòmines** inclou els mesos sencers de l’interval fins al mes actual. Si el mes és obert, hi veuràs la data de descàrrega.
+
 ## Busca un tancament de calaix i torna’l a imprimir {#drawer-close-history}
 
 Al tauler, obre **Vendes i cobraments**. D’entrada, el filtre de dates mostra **Aquesta jornada**.

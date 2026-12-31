@@ -77,6 +77,7 @@ it("refuses a reports-only session and rejects multiple months", async () => {
   const reports = await sessionHolding(suite.db, ["report.view", "report.export"]);
   expect((await download(reports.cookie)).status).toBe(403);
   const manager = await sessionHolding(suite.db, ["workforce.correct"]);
+  expect((await download(manager.cookie, "2027-01")).status).toBe(400);
   expect((await download(manager.cookie, "2026-12&month=2026-11")).status).toBe(400);
 });
 
@@ -136,13 +137,31 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
     expect(rows).toHaveLength(4);
     expect(rows.flat().join(" ")).not.toMatch(/€|17[.,]39|1739/);
     expect(rows[1]).toHaveLength(15);
+    if (date === "2026-12-30")
+      expect(rows[1]).toEqual([
+        "Nombre",
+        "Horas trabajadas",
+        "Horas de contrato",
+        "Diferencia a fin de mes, con el cuadrante",
+        "Diferencia anual",
+        "Horas complementarias",
+        "Horas extraordinarias",
+        "Cambios de meses anteriores · Horas complementarias",
+        "Cambios de meses anteriores · Horas extraordinarias",
+        "Días de vacaciones en nómina",
+        "Horas pendientes de librar · 30 dic 2026",
+        "Vacaciones pendientes · 30 dic 2026",
+        "Horas nocturnas",
+        "Horas en festivos",
+        "Propinas (EUR)",
+      ]);
     const title = rows[0]![0]!;
     expect(title).toContain("2026");
     if (date === "2027-01-06") expect(title).not.toContain("2027");
     else expect(title).toContain(date.endsWith("30") ? "30" : "2027");
     expect(rows[2]![1]).toBe("8.00");
     expect(rows[2]![14]).toBe("0.00");
-    expect(rows[3]!.slice(0, 4)).toEqual(["Anna", "", "", ""]);
+    expect(rows[3]!.slice(0, 4)).toEqual(["Anna · contrato terminado el 10 dic 2026", "", "", ""]);
     expect(rows[3]!.slice(5, 10)).toEqual(["2.50", "0.00", "0.00", "0.00", "3.00"]);
     expect(rows[3]![14]).toBeFalsy();
   }
@@ -151,14 +170,15 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
 it("includes each month touched by the accountant range only for a Totals reader", async () => {
   mountReportApi(
     app,
-    { db: suite.db, cfg: venue.cfg, venueLocale: "en-GB", workforceEnabled: true },
+    { db: suite.db, cfg: venue.cfg, venueLocale: "en-GB", workforceEnabled: true, now: () => now },
     () => {},
   );
-  await suite.db.insert(employments).values({ personId: venue.personId, startDate: "2025-10-01" });
+  await suite.db.insert(employments).values({ personId: venue.personId, startDate: "2026-10-01" });
+  await shift(venue.personId, "2026-12-09", "16:00");
   async function accountant(permissions: string[]) {
     const { cookie } = await sessionHolding(suite.db, ["report.export", ...permissions]);
     const response = await app.request(
-      "/management-api/reports/accountant-export?from=2025-10-31&to=2025-12-01",
+      "/management-api/reports/accountant-export?from=2016-10-31&to=2027-02-01",
       { method: "POST", headers: { cookie } },
     );
     expect(response.status).toBe(200);
@@ -169,10 +189,13 @@ it("includes each month touched by the accountant range only for a Totals reader
   expect(sheet).toBeDefined();
   const rows = worksheetRows(sheet!);
   expect(rows[0]).toHaveLength(15);
+  expect(rows[0]![4]).toBe("Difference at month end, with the rota");
+  expect(rows[1]!.slice(2, 5)).toEqual(["0.00", "", ""]);
+  expect(rows[3]![2]).toBe("8.00");
   expect(rows.slice(1).map((row) => row.slice(0, 2))).toEqual([
-    ["October 2025", "Anna"],
-    ["November 2025", "Anna"],
-    ["December 2025", "Anna"],
+    ["October 2026, still open on 30 Dec 2026", "Anna"],
+    ["November 2026, still open on 30 Dec 2026", "Anna"],
+    ["December 2026, still open on 30 Dec 2026", "Anna"],
   ]);
 });
 
@@ -239,7 +262,7 @@ it("keeps the paid part-time hours in November and puts the correction on Decemb
 });
 
 it("separates part-time and full-time hours even on one person's row", async () => {
-  const [other] = await seedPersons(suite.db, { displayName: "Sam" });
+  const [other] = await seedPersons(suite.db, { displayName: "Aaron" });
   const day = "2026-12-09",
     second = "2026-12-10";
   const [both, full] = await suite.db
@@ -262,5 +285,6 @@ it("separates part-time and full-time hours even on one person's row", async () 
   expect(response.status).toBe(200);
   const rows = worksheetRows(worksheetText(new Uint8Array(await response.arrayBuffer())));
   expect(rows.find((r) => r[0] === "Anna")?.slice(5, 7)).toEqual(["4.00", "1.00"]);
-  expect(rows.find((r) => r[0] === "Sam")?.slice(5, 7)).toEqual(["0.00", "4.00"]);
+  expect(rows.slice(2).map((row) => row[0])).toEqual(["Aaron", "Anna"]);
+  expect(rows.find((r) => r[0] === "Aaron")?.slice(5, 7)).toEqual(["0.00", "4.00"]);
 });

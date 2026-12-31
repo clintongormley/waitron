@@ -1079,7 +1079,10 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   const request = createRequest({
     fetchImpl: async (path) => {
       reads.push(path);
-      if (path.includes("totals.xlsx")) return new Response("payroll");
+      if (path.includes("totals.xlsx"))
+        return path.endsWith("2026-11")
+          ? new Response("", { status: 500 })
+          : new Response("payroll");
       if (path.endsWith("month=2026-11")) return november.promise;
       if (!path.includes("/totals?")) return new Response("", { status: 403 });
       return Response.json({
@@ -1121,7 +1124,8 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   expect(root.querySelector("[data-month-close]")).toBeNull();
   expect(root.querySelector("[data-step=today]")?.hasAttribute("disabled")).toBe(false);
   expect(root.querySelector("[data-step=next]")?.hasAttribute("disabled")).toBe(false);
-  expect(payroll()).toBeNull();
+  expect(payroll()?.textContent?.trim()).toBe("Download for payroll so far (XLSX)");
+  expect(payroll()).toHaveProperty("disabled", true);
   november.resolve(
     Response.json({
       today: "2026-12-30",
@@ -1130,6 +1134,10 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
     }),
   );
   await expect.poll(() => payroll()?.textContent?.trim()).toBe("Download for payroll (XLSX)");
+  await click(root, "[data-payroll]");
+  await expect
+    .poll(() => root.querySelector('[role="alert"]')?.textContent)
+    .toContain("Request unsuccessful, please try again.");
   await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
 });
 

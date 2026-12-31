@@ -664,10 +664,12 @@ export class SalesScreen extends LitElement {
   }
 
   #renderExport(): TemplateResult {
+    const dates =
+      t("sales.accountant_dates") + (this.canViewHours ? " " + t("sales.payroll_months") : "");
     const daily = this.#exportsDailyReport();
     return html`
       <div class="export">
-        ${daily ? nothing : html`<p class="muted">${t("sales.accountant_dates")}</p>`}
+        ${daily ? nothing : html`<p class="muted">${dates}</p>`}
         ${
           this.accountantErrorKey
             ? html`<div data-test="accountant-error">
@@ -678,7 +680,7 @@ export class SalesScreen extends LitElement {
         <wt-button
           variant=${this.#exportBlocked() ? "secondary" : "primary"}
           data-test=${daily ? "export-daily-report" : "export-accountant"}
-          aria-description=${daily ? nothing : t("sales.accountant_dates")}
+          aria-description=${daily ? nothing : dates}
           ?disabled=${this.#exportBlocked()}
           ?loading=${this.accountantExporting}
           @click=${() => void this.#exportReport()}

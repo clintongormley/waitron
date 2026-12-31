@@ -1,7 +1,14 @@
+import { setImmediate as nextTurn } from "node:timers/promises";
+import { holds } from "@waitron/identity";
+import { readVenueClock } from "@waitron/db";
+import { readDailyTips } from "./tip-shares.js";
 import type { PersonAuthority } from "@waitron/identity";
 import { recordActivity, type Transaction } from "@waitron/db";
 import {
   centsToDecimal,
+  AppError,
+  businessDayAt,
+  addDay,
   decimal,
   divideDecimal,
   formatAbsoluteDate,
@@ -9,11 +16,18 @@ import {
   outputLanguage,
   type OutputLanguage,
 } from "@waitron/shared";
-import { hasToSettle, resolvePayPeriod } from "@waitron/workforce";
+import {
+  hasToSettle,
+  resolvePayPeriod,
+  readHoursHistory,
+  readPaidBreakPolicy,
+} from "@waitron/workforce";
 import {
   canReadTotals,
   monthlyTotals,
   netContractMinutes,
+  totalsNames,
+  totalsTips,
   totalsRequest,
 } from "./hours-totals-api.js";
 import { tipSheetWords } from "./i18n/accountant-export-tips.js";
@@ -26,9 +40,9 @@ function hours(minutes: number | null): Cell {
     : numeric(divideDecimal(decimal(String(minutes)), decimal("60"), 2));
 }
 
-type Totals = Awaited<ReturnType<typeof monthlyTotals>>;
+type Totals = Omit<Awaited<ReturnType<typeof monthlyTotals>>, "monthClose">;
 
-function payrollRows(data: Totals, language: OutputLanguage) {
+function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) {
   const { today, showTips, names, tips } = data;
   const w = payrollWords[language];
   const day = formatAbsoluteDate(today, language);
@@ -36,7 +50,7 @@ function payrollRows(data: Totals, language: OutputLanguage) {
     w.name,
     w.worked,
     w.contract,
-    w.difference,
+    forecast ? w.forecast : w.difference,
     w.year,
     w.part,
     w.full,
@@ -50,15 +64,20 @@ function payrollRows(data: Totals, language: OutputLanguage) {
     ...(showTips ? [tipSheetWords[language].amount] : []),
   ];
   const rows: Cell[][] = [];
-  for (const { personId, month: figures, runs, hasContract } of data.rows) {
+  const collator = new Intl.Collator(language);
+  for (const { personId, month: figures, runs } of data.rows.sort((a, b) =>
+    collator.compare(names.get(a.personId)!, names.get(b.personId)!),
+  )) {
     const [current, ...previous] = runs;
     for (const run of [current, ...previous.filter((r) => hasToSettle(r, today))]) {
       const first = run === current;
       const payroll = run?.payroll;
       rows.push([
-        names.get(personId),
+        !first && run?.ending
+          ? names.get(personId) + " · " + w.ended + " " + formatAbsoluteDate(run.ending, language)
+          : names.get(personId),
         first ? hours(figures.workedMinutes) : null,
-        first && hasContract ? hours(netContractMinutes(figures)) : null,
+        first && figures.differenceMinutes !== null ? hours(netContractMinutes(figures)) : null,
         first ? hours(figures.differenceMinutes) : null,
         run ? hours(run.year.differenceMinutes) : null,
         payroll ? hours(payroll.extra.partTimeMinutes) : null,
@@ -87,8 +106,10 @@ export async function payrollDownload(
   const { authority, personId, month } = await totalsRequest(tx, token, query);
   const language = outputLanguage(locale);
   const w = payrollWords[language];
+  if (month > businessDayAt(await readVenueClock(tx), now).slice(0, 7))
+    throw new AppError("management.request_invalid", { field: "month" });
   const data = await monthlyTotals(tx, authority, month, now);
-  const { heading, rows, day } = payrollRows(data, language);
+  const { heading, rows, day } = payrollRows(data, language, month === data.today.slice(0, 7));
   const title =
     formatMonthTitle(month, language) + (data.monthClose.closedAt ? "" : ", " + w.open + " " + day);
   const sheet: WorkbookSheet = { name: w.title, rows: [[title], heading, ...rows] };
@@ -107,21 +128,54 @@ export async function accountantPayroll(
   from: string,
   to: string,
   language: OutputLanguage,
-): Promise<WorkbookSheet | undefined> {
+  now: Date,
+) {
   if (!canReadTotals(authority)) return;
-  const now = new Date();
-  const w = payrollWords[language];
-  const rows: Cell[][] = [];
-  let start = from.slice(0, 7) + "-01";
-  while (start <= to) {
-    const month = start.slice(0, 7);
-    const data = await monthlyTotals(tx, authority, month, now);
-    const part = payrollRows(data, language);
-    if (!rows.length) rows.push([w.month, ...part.heading]);
-    const title = formatMonthTitle(month, language);
-    for (const row of part.rows) rows.push([title, ...row]);
-    if (month === to.slice(0, 7)) break;
-    start = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, start).end;
-  }
-  return { name: w.title, rows };
+  const clock = await readVenueClock(tx);
+  const current = businessDayAt(clock, now).slice(0, 7);
+  const last = to.slice(0, 7) < current ? to.slice(0, 7) : current;
+  if (from.slice(0, 7) > last) return;
+  const policy = await readPaidBreakPolicy(tx);
+  const history = await readHoursHistory(tx, {
+    month: last,
+    fromMonth: from.slice(0, 7),
+    now,
+    policy,
+  });
+  const names = await totalsNames(tx, [...history.everybody]);
+  const showTips = holds(authority, "report.view");
+  const period = { frequency: "monthly", anchorDate: null } as const;
+  const end = resolvePayPeriod(period, last + "-01").end;
+  const daily = showTips
+    ? await readDailyTips(
+        tx,
+        { ...clock, businessDay: history.firstMonth + "-01" },
+        policy,
+        addDay(end, -1),
+      )
+    : [];
+  return async (): Promise<WorkbookSheet> => {
+    const w = payrollWords[language];
+    const rows: Cell[][] = [];
+    for (
+      let start = history.firstMonth + "-01";
+      start < end;
+      start = resolvePayPeriod(period, start).end
+    ) {
+      await nextTurn();
+      const month = start.slice(0, 7);
+      const tips = totalsTips(daily.filter((row) => row.businessDay.startsWith(month)));
+      const part = payrollRows(
+        { rows: history.totals(month), today: history.today, names, tips, showTips },
+        language,
+        last === current,
+      );
+      if (!rows.length) rows.push([w.month, ...part.heading]);
+      const title =
+        formatMonthTitle(month, language) +
+        (history.closedAt.has(month) ? "" : ", " + w.open + " " + part.day);
+      for (const row of part.rows) rows.push([title, ...row]);
+    }
+    return { name: w.title, rows };
+  };
 }

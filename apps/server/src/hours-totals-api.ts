@@ -102,33 +102,17 @@ export async function monthlyTotals(
   const clock = await readVenueClock(tx);
   const policy = await readPaidBreakPolicy(tx);
   const rows = await readHoursTotals(tx, { month, now, policy });
-  const names = new Map(
-    (
-      await tx
-        .select({ id: persons.id, name: persons.displayName })
-        .from(persons)
-        .where(
-          inArray(
-            persons.id,
-            rows.map((row) => row.personId),
-          ),
-        )
-    ).map((row) => [row.id, row.name]),
+  const names = await totalsNames(
+    tx,
+    rows.map((row) => row.personId),
   );
   const showTips = holds(authority, "report.view");
-  const tips = new Map<string, number>();
   const period = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
-  if (showTips) {
-    const daily = await readDailyTips(
-      tx,
-      { ...clock, businessDay },
-      policy,
-      addDay(period.end, -1),
-    );
-    for (const { personId, cents } of tipTotals(daily)) {
-      if (personId !== null) tips.set(personId, (tips.get(personId) ?? 0) + cents);
-    }
-  }
+  const tips = totalsTips(
+    showTips
+      ? await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(period.end, -1))
+      : [],
+  );
   return {
     today: businessDayAt(clock, now),
     monthClose: await hoursMonthClose(
@@ -171,4 +155,23 @@ export async function hoursMonthClose(
     closedAt: closed?.closedAt ?? null,
     timeZone: closed?.clock.timeZone ?? clock.timeZone,
   };
+}
+
+export async function totalsNames(tx: Transaction, ids: string[]) {
+  return new Map(
+    (
+      await tx
+        .select({ id: persons.id, name: persons.displayName })
+        .from(persons)
+        .where(inArray(persons.id, ids))
+    ).map((row) => [row.id, row.name]),
+  );
+}
+
+export function totalsTips(daily: Awaited<ReturnType<typeof readDailyTips>>) {
+  const tips = new Map<string, number>();
+  for (const { personId, cents } of tipTotals(daily)) {
+    if (personId !== null) tips.set(personId, (tips.get(personId) ?? 0) + cents);
+  }
+  return tips;
 }
