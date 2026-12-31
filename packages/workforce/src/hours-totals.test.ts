@@ -918,6 +918,14 @@ describe("holidays", () => {
         ).holidayPreview,
     );
 
+  it("previews a cancellation on a contract starting next year", async () => {
+    const { personId } = await counted({ from: "2027-01-01" });
+    const dates = await booking(personId, "2027-01-11", "2027-01-13");
+    expect(await preview(personId, dates, null)).toMatchObject([
+      { year: 2027, days: 3, before: 27, after: 30 },
+    ]);
+  });
+
   it("previews a shorter holiday across New Year and a separate January cancellation on 31 December", async () => {
     const { personId } = await counted({
       from: "2026-01-01",

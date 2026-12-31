@@ -709,3 +709,23 @@ it("splits future holiday days by year and gives only rota managers the full boo
     { ...later, from: "2027-01-11", through: "2027-01-12", days: 2 },
   ]);
 });
+
+it("shows a later contract's booked holiday on its own card in today's totals", async () => {
+  const { personId } = await counted({ from: "2026-01-01", to: "2026-12-31" });
+  await hire(personId, { from: "2027-01-11", hours: "40" });
+  const dates = { startsOn: "2027-01-18", endsOn: "2027-01-20" };
+  await suite.db
+    .insert(absences)
+    .values({ ...dates, personId, kind: "holiday", status: "approved" });
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  const response = await app.request(
+    "/management-api/attendance/totals/" + personId + "?month=2026-12",
+    { headers: { cookie } },
+  );
+  expect(await response.json()).toMatchObject({
+    runs: [
+      { holidays: { bookings: [] } },
+      { startsOn: "2027-01-11", holidays: { year: 2027, bookings: [{ ...dates, days: 3 }] } },
+    ],
+  });
+});

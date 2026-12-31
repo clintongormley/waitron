@@ -97,6 +97,7 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             (run) =>
               (run.startsOn <= today && (run.ending === null || run.ending >= today)) ||
               (run.startsOn < end && (run.ending === null || run.ending >= businessDay)) ||
+              run.holidays.bookings?.length ||
               run.removable ||
               hasToSettle(run, today),
           );

@@ -528,6 +528,13 @@ export async function readHoursHistory(
   return (await totalsData(tx, input)).history;
 }
 
+function hasBooking(run: Run, bookings?: readonly HolidayBooking[]) {
+  return bookings?.some(
+    ({ startsOn, endsOn }) =>
+      endsOn >= run.startsOn && (run.ending === null || startsOn <= run.ending),
+  );
+}
+
 async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHistory>[1]) {
   const { month, personIds, now, policy } = input;
   const clock = await readVenueClock(tx);
@@ -576,7 +583,12 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     const first = firstOf(personId);
     const days = worked.get(personId);
     const runs = runsOf(contracts.get(personId) ?? [])
-      .filter(({ startsOn }) => startsOn <= today || startsOn < asked.end)
+      .filter(
+        (run) =>
+          run.startsOn <= today ||
+          run.startsOn < asked.end ||
+          hasBooking(run, input.holidayChange ? [input.holidayChange] : input.bookings),
+      )
       .map((run) => {
         const ids = new Set(run.contracts.map(({ employmentId }) => employmentId));
         const isOwn = (row: { employmentId: string }) => ids.has(row.employmentId);
@@ -685,7 +697,10 @@ function totalsForMonth(
   const year = Number(month.slice(0, 4));
   const people = persons.map((person): PersonTotals => {
     const runs = person.runs
-      .filter(({ startsOn }) => startsOn <= today || startsOn < asked.end)
+      .filter(
+        (run) =>
+          run.startsOn <= today || run.startsOn < asked.end || hasBooking(run, input.bookings),
+      )
       .map((run) => {
         const result = runTotals(venue, person, run, month);
         if (input.omitFutureRenewals)
