@@ -177,9 +177,13 @@ export class OpeningHoursScreen extends LitElement {
   private dayBoxPlaced?: CalendarDayOpen;
   private afterDayBox?: () => unknown;
   @state() private readError: ReturnType<typeof readFailure> | null = null;
-  readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {
-    locale: currentLocale,
-  });
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => !this.readError && (!this.model || (this.paint.pending && !this.monthReadError)),
+    {
+      locale: currentLocale,
+    },
+  );
   @state() private seasonDialog?: SeasonDialog;
   @state() private seasonActionError = "";
   readonly #seasonRefusals = new ListRefusalActions(this, ".title", () => {
@@ -1730,6 +1734,7 @@ export class OpeningHoursScreen extends LitElement {
                 ? this.month()
                 : nothing
     }
+    ${this.model && !this.readError && this.paint.pending && !this.monthReadError ? this.#firstRead.render("calendar-loading") : nothing}
     ${this.readOnly || this.moduleView ? nothing : this.selection.bar(this.openTicks)}
     ${this.dayBoxTemplate()} ${this.seasonPainter()} ${this.specialPainter()}
     ${seasonDialogTemplate(this.seasonDialog, this.model, this.api, this.closeSeasonDialog)}`;

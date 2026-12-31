@@ -103,6 +103,9 @@ export class CalendarPaint {
   #source?: OpeningHoursMonth;
   result?: PaintedMonth;
   failure?: ReturnType<typeof readFailure>;
+  get pending() {
+    return !!this.#source && !this.result && !this.failure;
+  }
   constructor(private readonly redraw: () => void) {}
   follow(
     source?: OpeningHoursMonth,
@@ -111,7 +114,7 @@ export class CalendarPaint {
   ) {
     if (source === this.#source) return;
     this.#source = source;
-    this.result = undefined;
+    if (this.result?.model.month !== source?.month) this.result = undefined;
     this.failure = undefined;
     const painter = ctx?.calendarPainter?.find((p) => p.show);
     const show = painter?.show;

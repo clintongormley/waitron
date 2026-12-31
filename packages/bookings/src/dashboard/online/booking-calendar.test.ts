@@ -310,7 +310,9 @@ test("Calendar shows the season, inherited, cleared and replaced dates in the pr
   const specialDay = { id: "fair", name: "Fair" };
   const show = BOOKINGS_DASHBOARD.calendarPainter?.find((p) => p.id === "online")?.show;
   expect(show).toBeTypeOf("function");
+  const activity = vi.fn();
   const request = createRequest({
+    onSuccess: activity,
     fetchImpl: async (url) => {
       const key = String(url).replace("/management-api/", "");
       if (key === "bookings/departments/hall/paint/special-days/fair")
@@ -336,6 +338,7 @@ test("Calendar shows the season, inherited, cleared and replaced dates in the pr
     { date: "2027-01-09", weekday: 6, seasonId: "winter", specialDay },
     { date: "2027-01-10", weekday: 0, seasonId: "winter", specialDay },
   ]);
+  expect(activity).not.toHaveBeenCalled();
   expect(result.periods).toMatchObject([{ id: "quiet", name: "Quiet", colour: "green" }]);
   const quiet = { periodId: "quiet", startsAt: "13:00", endsAt: "15:00" };
   expect(result.ranges).toEqual([[quiet], [], [quiet], [], [{ ...quiet, startsAt: "14:00" }]]);

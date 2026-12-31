@@ -134,7 +134,8 @@ export function bookingHours(
   const route = kind === "season" ? "seasons" : "special-days";
   const url = `/management-api/bookings/departments/${encodeURIComponent(departmentId)}/paint/${route}/${encodeURIComponent(id)}`;
   return {
-    read: async () => (await request<{ days: BookingPaintDay[] }>(url, "GET")).days,
+    read: async () =>
+      (await request<{ days: BookingPaintDay[] }>(url, "GET", undefined, { passive: true })).days,
     save: async (source: readonly BookingPaintDay[], changes: BookingChanges) =>
       (
         await request<{ days: BookingPaintDay[] }>(url, "PUT", {

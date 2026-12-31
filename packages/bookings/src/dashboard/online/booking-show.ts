@@ -7,6 +7,8 @@ export function bookingProfiles(request: DashboardRequest, departmentId: string)
   return request<{ profiles: (PaintPeriod & Pick<BookingProfile, "arrivals">)[] }>(
     `/management-api/bookings/departments/${encodeURIComponent(departmentId)}/profiles`,
     "GET",
+    undefined,
+    { passive: true },
   );
 }
 

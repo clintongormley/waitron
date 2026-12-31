@@ -801,7 +801,7 @@ it.each(["all", "stations"])(
   },
 );
 
-function onlineCalendar(el: Calendar, failing = () => false) {
+function onlineCalendar(el: Calendar, failing: () => boolean | Promise<boolean> = () => false) {
   el.calendar = {
     views: [
       {
@@ -834,7 +834,7 @@ function onlineCalendar(el: Calendar, failing = () => false) {
           path: ({ kind, id }) => "/opening-hours/view/online/" + kind + "/" + id,
           emptyLabel: "No bookings",
           async show(_, department, days) {
-            if (failing()) throw new Error("hours unavailable");
+            if (await failing()) throw new Error("hours unavailable");
             const bar = department === "bar";
             return {
               periods: [
@@ -921,4 +921,31 @@ it("offers the booking layer only when its reader is available and recovers afte
   api.rereadWatches();
   await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
   expect(alerts(el)).toEqual([]);
+});
+
+it("keeps the same painted day on screen when a background refresh fails", async () => {
+  const { el, api } = await mount({ show: "online" });
+  let failed = false;
+  onlineCalendar(el, () => failed);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  const day = cell(el, "2026-12-01")!;
+  expect(day.querySelector('.track [data-colour="orange"]')).toBeTruthy();
+  failed = true;
+  api.rereadWatches();
+  await expect.poll(() => alerts(el).length).toBe(1);
+  expect(cell(el, "2026-12-01")).toBe(day);
+  expect(day.querySelector('.track [data-colour="orange"]')).toBeTruthy();
+});
+
+it("shows loading shapes only until the first booking hours arrive", async () => {
+  const { el } = await mount({ show: "online" });
+  let release!: (failed: boolean) => void;
+  const held = new Promise<boolean>((resolve) => (release = resolve));
+  onlineCalendar(el, () => held);
+  const shape = () => el.shadowRoot!.querySelector("[data-test=calendar-loading] wt-placeholder");
+  await expect.poll(shape).not.toBeNull();
+  expect(shape()!.getBoundingClientRect().height).toBeGreaterThan(0);
+  release(false);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  expect(shape()).toBeNull();
 });
