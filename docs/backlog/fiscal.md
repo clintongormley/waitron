@@ -2167,8 +2167,7 @@ unchanged; a line whose amounts also changed is refused with `fiscal.remedy_amou
 
 The Fiscal filing page offers a correction record only for a record AEAT refused with code `1100`,
 and the server refuses a new issuer name through it with `fiscal.remedy_issuer_changed` (owner's
-picker answer, 2026-11-13 22:09, "Yes to both", recorded in the campaign's
-`desk/done/20261113-2205-L-q37-fix-remedy.md`). The watcher narrowed the offer to a refusal whose
+picker answer, 2026-11-13 22:09, "Yes to both"). The watcher narrowed the offer to a refusal whose
 AEAT message names `DescripcionOperacion`, and had the server also refuse a changed invoice type,
 recipients, correction type, corrected invoice or replaced invoice with
 `fiscal.remedy_printed_fact_changed` (campaign `questions.md`, 2026-11-14 00:01 and 00:27).
@@ -2191,8 +2190,8 @@ code, one press sends them all (owner, 28 December 13:14 and 14:09), each as a r
 step of its own. "Refused" in Sending progress counts only invoices still refused (owner, 14:09)._
 
 A simplified invoice AEAT refused for a future date is put right by a replacement corrective
-invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09, same
-`desk/done` file). (2026-11-28, A1619 PR 2: also once the receipt has a corrective, which money
+invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09).
+(2026-11-28, A1619 PR 2: also once the receipt has a corrective, which money
 given back or a credit files at once; the replacement carries the receipt's whole amount and the
 corrective keeps counting.) (2026-11-30, full invoice for a receipt, PR 3b: not offered for the credit that
 cancelled a receipt made a full invoice, plan N10; the remedy route refuses it with

@@ -6384,7 +6384,7 @@ by `since` even when it missed the run that cleared it.
 **The emails that a backup has stopped and is back** (A2365, `createBackupWatch`,
 `apps/server/src/backup-stopped-email.ts`). The owner answered "Yes, one each way (Recommended)" to the proposal
 including "none while the box is switched off for holidays"
-(24 December 2026 10:47, `~/waitron-campaign-shared/desk/done/20261224-0158-b-email-overdue-backups.md`) and
+(24 December 2026 10:47, desk note `20261224-0158-b-email-overdue-backups.md`) and
 "Yes, whatever the cause (Recommended)" (28 December 18:22, Lane H questions, watcher 18:23 and 19:34).
 
 The minute check queues `backup.overdue` once the last successful backup in a scheduled place started more than

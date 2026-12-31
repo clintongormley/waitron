@@ -91,7 +91,7 @@ their full text.
   03, 12 and 46. The Spain pack offers Valencian and suggests Spanish there. It keeps saved
   Spanish choices and Catalonia’s fixed Catalan receipt default.
 - In the same picker the owner chose “Catalan+Valencian first (Recommended)” for staff interfaces.
-  Both answers are recorded in `20261130-1922-K-c125-rollout.md` and were relayed to Lane K at 19:28.
+  Both answers were relayed to Lane K at 19:28.
 - A Valencian receipt uses the venue’s main content language for recorded dish names, regardless
   of the language picked for the receipt’s headings. Valencian invoice emails use the shared
   Catalan opening. The email’s privacy paragraph stays Spanish until the broader wording slice.
