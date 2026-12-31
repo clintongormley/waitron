@@ -232,11 +232,7 @@ export function monthCard(
     true,
   );
   for (const item of m.leave) {
-    const label =
-      item.kind === "holiday" && item.days === 1
-        ? t("hours.month_holiday_one")
-        : t(`hours.month_${item.kind}`, { days: days(item.days) });
-    add(label, item.minutes, true);
+    add(t(`hours.month_${item.kind}`, { days: days(item.days) }), item.minutes, true);
   }
   return html`<wt-card raised>
     <div slot="header">${title}</div>

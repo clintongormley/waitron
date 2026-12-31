@@ -292,9 +292,13 @@ async function month(changes: Partial<PersonMonth>, locale = "en-GB", tips?: num
   };
 }
 
-it("uses the singular for one day of holiday taken in Spanish", async () => {
+it("uses the singular for one day of holiday in Spanish", async () => {
   const { figures } = await month({ leave: [{ kind: "holiday", days: 1, minutes: 343 }] }, "es-ES");
-  expect(figures).toContain(hoursText("es-ES", "hours.month_holiday_one"));
+  expect(figures).toContain(
+    hoursText("es-ES", "hours.pay_holiday", {
+      days: hoursText("es-ES", "hours.one_day", { n: "1" }),
+    }),
+  );
 });
 
 it("shows Diego's month with leave and tips and Marta's without leave", async () => {
@@ -308,7 +312,7 @@ it("shows Diego's month with leave and tips and Marta's without leave", async ()
     "−177 h 9 min",
     "3 public holidays",
     "+20 h",
-    "3 days of holiday taken",
+    "3 days of holiday",
     "+17 h 9 min",
     "Difference at month end",
     "+12 h 20 min",
@@ -355,7 +359,7 @@ it("shows excluded shifts only under the total, before payroll", async () => {
     "−177 h 9 min",
     "3 public holidays",
     "+20 h",
-    "3 days of holiday taken",
+    "3 days of holiday",
     "+17 h 9 min",
     "Difference at month end",
     "−3 h 40 min",
