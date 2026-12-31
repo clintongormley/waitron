@@ -18,6 +18,7 @@ import type { StreamHostDeps } from "./stream-host.js";
 
 /** Test seams; production leaves them unset. */
 export interface StartServerSeams {
+  guestBooking?: true;
   guestOrder?: Parameters<typeof createPublicMenuView>[2];
   timings?: Parameters<typeof resolveDutyTimings>[0];
   stream?: Pick<StreamHostDeps, "walLimitBytes" | "spawn" | "store" | "mainCheckIntervalMs"> & {
