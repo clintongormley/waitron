@@ -685,6 +685,8 @@ tests: 1300-1450
 files:
 - apps/dashboard/src/api/live-queries.test.ts
 - apps/dashboard/src/api/live-queries.ts
+- apps/dashboard/src/dashboard-app.test.ts
+- apps/dashboard/src/dashboard-app.unsaved-changes.test.ts
 - apps/dashboard/src/testing/find-customer-fixture.ts
 - apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
 - apps/server/src/backup-verification-target.test.ts
@@ -786,6 +788,7 @@ files:
 - packages/bookings/src/dashboard/bookings-screen.payments.test.ts
 - packages/bookings/src/dashboard/bookings-screen.test.ts
 - packages/bookings/src/dashboard/bookings-screen.ts
+- packages/bookings/src/dashboard/client.test.ts
 - packages/bookings/src/dashboard/customer-bookings-view.test.ts
 - packages/bookings/src/dashboard/strings.ts
 - packages/bookings/src/floor.test.ts
