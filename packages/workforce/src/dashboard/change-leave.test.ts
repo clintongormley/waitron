@@ -290,6 +290,7 @@ it("retries the same last day after a failed preview", async () => {
   const { editor, root, input } = await openEditor({
     read: async (day) => {
       if (day !== "2027-08-08" || !attempt++) return current;
+      if (attempt === 2) throw { code: "connection.failed" };
       return { ...dates, preview: [released] };
     },
   });
@@ -301,9 +302,10 @@ it("retries the same last day after a failed preview", async () => {
   const waiting = save.loading;
   rejectRead(new Error());
   const panel = () => root.querySelector("[data-first-read-failed]");
-  await expect
-    .poll(() => panel()?.querySelector('[role="alert"]')?.textContent?.trim())
-    .toBe("Request unsuccessful, please try again.");
+  const reason = () => panel()?.querySelector('[role="alert"]')?.textContent?.trim();
+  await expect.poll(reason).toBe("The holiday figures could not be loaded.");
+  panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(reason).toBe("Can't reach the box.");
   expect(input.value).toBe("2027-08-08");
   expect(save.disabled).toBe(true);
   panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();

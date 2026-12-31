@@ -9,7 +9,7 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import { codeMessage, codeOf } from "@waitron/dashboard-kit";
+import { codeMessage, codeOf, readFailure } from "@waitron/dashboard-kit";
 import { customElement, property, state } from "lit/decorators.js";
 import { css, html, LitElement } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
@@ -25,7 +25,7 @@ type Selection = {
   preview?: Preview;
   conflict?: boolean;
   reading?: "pending" | "failed";
-  failure?: string;
+  failure?: { error: unknown };
 };
 
 export class LeaveDraft {
@@ -44,6 +44,9 @@ export class LeaveDraft {
     const { startsOn, endsOn } = this.dates;
     if (startsOn === endsOn) return null;
     const dates = bookingDates(startsOn, endsOn, locale);
+    const failure =
+      this.shortening.failure &&
+      readFailure(this.shortening.failure.error, hoursText(locale, "hours.leave_load_failed"));
     const error =
       !this.attempted || !this.invalid
         ? ""
@@ -63,7 +66,7 @@ export class LeaveDraft {
           select(event.detail.value);
         }}
       ></wt-input>
-      ${this.shortening.failure ? firstReadNotice({ failed: codeMessage(this.shortening.failure, locale) }, readStateCopy(locale), () => select(this.lastDay!), true) : null}
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(locale), () => select(this.lastDay!), true) : null}
       ${holidayPreview(this.shortening.preview ?? [], cardYear, locale, todayLabel)}`;
   }
 
@@ -119,7 +122,7 @@ export class LeaveDraft {
       if (lastDay !== null && selection !== this.shortening) return;
       if (codeOf(error) !== "absence.not_found") {
         selection.reading = "failed";
-        selection.failure = codeOf(error);
+        selection.failure = { error };
         throw error;
       }
       selection.conflict = true;
