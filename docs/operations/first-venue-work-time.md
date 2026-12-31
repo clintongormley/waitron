@@ -1,5 +1,9 @@
 # First venue: working-time configuration
 
+> **31 December 2026 (A2691 part 4a):** the Rota does not read the agreement row this page fills; its
+> warnings come from each person's contract and rule profile. The monthly closing still reads the row
+> for its daily and period targets, and the break set here is used. Part 4b replaces this page.
+
 For the first venue's agreement, add its rest, break and split-shift rules to the prepared
 configuration before importing it during setup. The command adds an agreement row if the export has none. The
 [labour research](../compliance/research/2026-11-06-adviser-labour.md#limits-to-load-into-the-configuration-l23-to-l26-answered)
@@ -63,20 +67,12 @@ other fields on an existing agreement row unchanged. For a new row, the other ru
 their database defaults when imported. The import maps the location reference to the new venue;
 the generated location reference above is only a placeholder for that mapping.
 
-Import the new encrypted copy during setup. Rota warnings request a 20-minute break for a shift
-longer than five hours. A shift lasting exactly five hours does not raise that break warning.
-Weekly-rest warnings compare against 48 hours only for a person with shifts in both an earlier
-and a later week; a one-week rota alone does not get this check. You can still publish a rota
-with warnings.
+Import the new encrypted copy during setup.
 
 For each completed shift longer than five hours, up to 20 minutes of recorded pauses count
 as work. A shift of exactly five hours gets no credit. A two-hour gap recorded as a pause
 in an eight-hour shift gives six hours and 20 minutes of work. The full two-hour pause
 stays visible beside the worked total.
-
-For a person with split stretches on the same local start day, the rota warns about stretches
-shorter than 180 or longer than 300 minutes, or gaps shorter than 90 minutes. Touching assignments
-form one continuous stretch. These warnings do not prevent publishing a rota.
 
 **31 December 2026.** In your working-time export, **Above contract (minutes)** shows the total
 for the month and a breakdown by date. A new weekly target starts a separate calculation.

@@ -151,8 +151,8 @@ i les comprovacions anteriors. Per a tornar a afegir lectors, activa Pagaments, 
 i activa el proveïdor.
 
 Amb les normes laborals espanyoles desactivades, encara pots planificar torns i registrar la jornada.
-Les comprovacions de la normativa espanyola i l’exportació del registre horari per a Espanya
-no estan disponibles fins que actives el mòdul i reinicies el servidor. La descàrrega de dades
+L’exportació del registre horari per a Espanya
+no està disponible fins que actives el mòdul i reinicies el servidor. La descàrrega de dades
 personals conserva els fitxatges a `clock-entries.json`. Mentre el mòdul està desactivat,
 no inclou els fitxers en format espanyol `time-record.pdf` i `time-record.xlsx`.
 
