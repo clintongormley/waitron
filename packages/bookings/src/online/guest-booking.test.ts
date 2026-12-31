@@ -1,11 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { departments, diningTables, withTransaction, type Transaction } from "@waitron/db";
+import {
+  departments,
+  diningTables,
+  subscribeToChanges,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { CheckOffer, GuestTimeAsk, OfferedBookingTime } from "@waitron/module";
 import { decimal } from "@waitron/shared";
 import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { getBooking, recordBookingAdvance } from "../bookings.js";
 import { bookings, bookingTables } from "../schema/bookings.js";
 import { fakeCore } from "../testing/fake-core.js";
@@ -501,3 +507,50 @@ it("links a staff booking that has an email, and one without is erased", () =>
     expect(await saves.link(tx, id)).toEqual({ businessDay });
     expect(await saves.link(tx, randomUUID())).toBeNull();
   }));
+
+function lostTables() {
+  const lost: unknown[] = [];
+  onTestFinished(
+    subscribeToChanges(({ resources }) => {
+      for (const { type, id } of resources) if (type === "bookings.released") lost.push(id);
+    }),
+  );
+  return lost;
+}
+
+it("reports no lost table when a change finds none and the booking keeps its own", async () => {
+  const lost = lostTables();
+  await inVenue(async ({ save, change, id: tableId }, tx) => {
+    const id = idOf(await save());
+    expect(await change(id, { party: 5 })).toBe("full");
+    expect((await getBooking(tx, id))?.tables).toMatchObject([{ id: tableId }]);
+  });
+  expect(lost).toEqual([]);
+});
+
+it.each(["book", "change", "cancel"] as const)(
+  "reports another party's lost table when a guest's %s puts the room in order",
+  async (act) => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    onTestFinished(() => void vi.useRealTimers());
+    const lost = lostTables();
+    const { other, id, room } = await withTransaction(suite.db, async (tx) => {
+      const { save, set, change, book, addTable, units, room } = await venue(tx);
+      const id = act === "book" ? undefined : idOf(await save());
+      await addTable("14", 6);
+      const other = await book("19:00", "requested");
+      await set(other, { partySize: 6 });
+      const tableId = units.pop()!.tableIds[0]!;
+      await tx.insert(bookingTables).values({ bookingId: other, tableId, position: 0 });
+      if (act === "book") idOf(await save());
+      else if (act === "change") expect(await change(id!, { party: 3 })).toEqual({ changed: true });
+      else expect(await saves.cancel(tx, id!, now)).toEqual({ freed: true });
+      return { other, id, room };
+    });
+    if (act === "cancel") {
+      expect(lost).toEqual([]);
+      await saves.arrange(suite.db, room, id!, vi.fn());
+    }
+    expect(lost).toEqual([other]);
+  },
+);
