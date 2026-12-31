@@ -751,3 +751,38 @@ it("withdraws the extra hour preview while weekly hours are blank with yearly ho
   await type("hours", "");
   expect(extra.inherited).toBeUndefined();
 });
+
+it("keeps a personal percentage for a date with a wage after refusing a date without one", async () => {
+  const terms = [
+    { ...first, pay: hourly },
+    { ...planned, pay: null },
+  ];
+  const { root, type, ready, apply, request, save } = await show(
+    [{ ...original, terms }],
+    "light",
+    undefined,
+    [],
+    true,
+  );
+  await type("rate", "10");
+  await save();
+  await ready();
+  await type("applies", "2026-02-10");
+  const date = root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="applies"]')!;
+  expect(date.error).toBe("There is no wage on this date.");
+  expect(root.querySelector("[data-apply]")!.hasAttribute("disabled")).toBe(true);
+  await type("applies", "2026-01-20");
+  expect(date.error).toBe("");
+  await apply();
+  expect(Array.from(request.mock.calls[0] ?? [])[2]).toMatchObject({
+    contracts: [
+      {
+        terms: [
+          expect.anything(),
+          { startsOn: "2026-01-20", pay: { socialSecurityBasisPoints: 1000 } },
+          { startsOn: planned.startsOn, pay: null },
+        ],
+      },
+    ],
+  });
+});

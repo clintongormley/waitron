@@ -161,6 +161,14 @@ const words = {
     "gl-ES": "Manter este salario",
     "eu-ES": "Mantendu soldata hau",
   },
+  noWageOnDate: {
+    en: "There is no wage on this date.",
+    es: "No hay salario en esta fecha.",
+    "ca-ES": "No hi ha salari en aquesta data.",
+    "ca-ES-valencia": "No hi ha salari en esta data.",
+    "gl-ES": "Non hai salario nesta data.",
+    "eu-ES": "Ez dago soldatarik data honetan.",
+  },
   checkPay: {
     en: "Hours changed, check the pay",
     es: "Han cambiado las horas, revisa el salario",

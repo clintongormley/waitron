@@ -943,6 +943,13 @@ export class ContractWindow extends LitElement {
         this.day !== undefined && active
           ? changeDateWindow({
               day: this.day,
+              dateError:
+                shown?.pay &&
+                !inForce(active.terms, this.day)?.pay &&
+                editedPay(this.draft.fields, shown.pay).pay &&
+                !editedPay(this.draft.fields, shown.pay, null).pay
+                  ? pageText("noWageOnDate")
+                  : "",
               ...(this.addAfterChange ? { saveLabel: t("done") } : {}),
               min: active.startDate,
               max: active.endDate,

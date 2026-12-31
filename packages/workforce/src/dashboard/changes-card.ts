@@ -78,6 +78,7 @@ export function changeDetails<T extends Dated>(
 
 export function changeDateWindow({
   day,
+  dateError = "",
   min,
   max,
   details,
@@ -87,6 +88,7 @@ export function changeDateWindow({
   cancel,
 }: {
   day: string;
+  dateError?: string;
   min?: string;
   max?: string | null;
   details: TemplateResult;
@@ -99,7 +101,7 @@ export function changeDateWindow({
     ? EMPTY_REQUIRED
     : (min && day < min) || (max && day > max)
       ? t("outside")
-      : "";
+      : dateError;
   return html`<wt-modal
     open
     size="compact"
