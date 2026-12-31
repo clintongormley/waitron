@@ -23,7 +23,7 @@ export class SizeLimitsTable extends LitElement {
       div {
         overflow-x: auto;
         border: 1px solid var(--wt-color-border);
-        border-radius: 1rem;
+        border-radius: var(--wt-radius-lg);
         background: var(--wt-color-surface);
       }
       table {
@@ -33,26 +33,26 @@ export class SizeLimitsTable extends LitElement {
       }
       th,
       td {
-        padding: 0.25rem;
+        padding: var(--wt-space-1);
         text-align: start;
         overflow-wrap: anywhere;
         border-bottom: 1px solid var(--wt-color-border);
       }
       tbody td:has(wt-combobox) {
-        padding-inline: 0.125rem;
+        padding-inline: calc(var(--wt-space-1) / 2);
       }
       th:first-child {
         position: sticky;
         left: 0;
         background: var(--wt-color-surface);
         z-index: 1;
-        padding-inline: 0.5rem;
+        padding-inline: var(--wt-space-2);
       }
       thead th {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
         vertical-align: bottom;
-        padding-block: 0.75rem;
+        padding-block: var(--wt-space-3);
       }
       tbody th,
       tfoot th {
@@ -65,7 +65,7 @@ export class SizeLimitsTable extends LitElement {
       button {
         display: flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: var(--wt-space-1);
         min-height: 44px;
         background: none;
         border: 0;
@@ -80,10 +80,10 @@ export class SizeLimitsTable extends LitElement {
       }
       span {
         display: block;
-        padding-inline-start: 1rem;
+        padding-inline-start: var(--wt-space-4);
       }
       .child {
-        padding-inline-start: 2rem;
+        padding-inline-start: var(--wt-space-6);
       }
       wt-number-stepper {
         --wt-stepper-field-width: 100%;
@@ -137,7 +137,7 @@ export class SizeLimitsTable extends LitElement {
       </tr>`;
     };
     return html`<div>
-      <table style=${"min-width:" + (this.zones.length + 1) * 7.5 + "rem"}>
+      <table style=${"min-width:" + (this.zones.length + 1) * 120 + "px"}>
         <thead>
           <tr>
             <th scope="col">${t("booking.simultaneous")}</th>
