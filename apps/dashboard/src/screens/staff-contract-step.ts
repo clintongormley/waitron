@@ -28,7 +28,7 @@ export class StaffContractStep {
     this.queries = new QueryController(
       host,
       () => host.api.liveData,
-      () => host.requestUpdate(),
+      () => {},
     );
     this.pending = new FirstListRead(
       host,
@@ -66,11 +66,9 @@ export class StaffContractStep {
     if (id) void this.load(id);
     if (closing)
       void this.host.updateComplete.then(() => {
-        if (this.host.isConnected && !this.person)
-          (
-            this.host.shadowRoot?.querySelector<HTMLElement>("[data-test=add]") ??
-            this.host.shadowRoot?.querySelector("h1")
-          )?.focus();
+        const root = this.host.shadowRoot;
+        if (!this.host.isConnected || this.person) return;
+        (root?.querySelector<HTMLElement>("[data-test=add]") ?? root?.querySelector("h1"))?.focus();
       });
   }
 
@@ -78,7 +76,9 @@ export class StaffContractStep {
     if (!this.person || this.data) return;
     const id = this.person;
     this.queries.release("contract");
+    this.person = null;
     await this.address.clear(id);
+    this.host.requestUpdate();
     this.restore();
   }
 
@@ -115,18 +115,20 @@ export class StaffContractStep {
         ? "unreachable"
         : { failed: contractUnavailable() }
       : this.pending.view;
+    if (view === "quiet" || view === "placeholder") return nothing;
     return html`<div slot="toolbar-bottom">
-      <strong>${contractTitle(name)}</strong>
-      <wt-button variant="secondary" @click=${this.close}
-        >${t("live_declarations.not_now")}</wt-button
-      >
+      <div class="actions">
+        <strong>${contractTitle(name)}</strong>
+        <wt-button variant="secondary" @click=${this.close}
+          >${t("live_declarations.not_now")}</wt-button
+        >
+      </div>
       ${firstReadNotice(view, readStateCopy(currentLocale()), () => Promise.all([this.load(id), retryList?.()]), true)}
     </div>`;
   }
 
   render() {
-    if (!this.allowed) return nothing;
-    return this.data
+    return this.allowed && this.data
       ? html`<wt-contract-window
           .data=${this.data}
           .request=${this.host.request}

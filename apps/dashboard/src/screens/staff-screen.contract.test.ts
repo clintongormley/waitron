@@ -37,6 +37,7 @@ async function mount(
   canManageSchedule = true,
   enabledModules = ["workforce"],
   canAdminister = true,
+  offline = false,
 ) {
   history.replaceState(null, "", route);
   const person = {
@@ -67,6 +68,10 @@ async function mount(
     contracts: [],
     profiles: [],
   });
+  if (offline) {
+    for (const read of [listStaff, request])
+      read.mockRejectedValueOnce({ code: "connection.failed" });
+  }
   const props = {
     api,
     request,
@@ -258,10 +263,15 @@ it("shows a wait and a named failure above Users, then retries the same contract
   request.mockReturnValueOnce(hold.promise);
   await add();
   await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+  expect(root.querySelector("[slot=toolbar-bottom] strong")).toBeNull();
   const notice = () => root.querySelector('[slot="toolbar-bottom"] .first-read-notice');
   await expect
     .poll(() => notice()?.textContent, { timeout: 6500 })
     .toContain("Still waiting for the box");
+  const button = root.querySelector("[slot=toolbar-bottom] wt-button")!;
+  expect(notice()!.getBoundingClientRect().top - button.getBoundingClientRect().bottom).toBeCloseTo(
+    12,
+  );
   hold.reject({ code: "server.internal" });
   await vi.waitFor(() =>
     expect(notice()?.textContent).toContain("This contract could not be opened."),
@@ -306,27 +316,56 @@ it("returns focus to Users after Escape without Add user", async () => {
   expect(root.activeElement).toBe(root.querySelector("h1"));
 });
 
-it("drops a slow contract when Add user starts again", async () => {
-  const { add, request, root, contract } = await mount();
-  const hold = deferred<unknown>();
-  request.mockReturnValueOnce(hold.promise);
-  await add();
-  await vi.waitFor(() =>
-    expect(root.querySelector("[slot=toolbar-bottom]")?.textContent).toContain(
-      "Contract for Cy Young",
-    ),
-  );
-  root.querySelector<HTMLElement>("[data-test=add]")!.click();
-  await vi.waitFor(() => expect(location.pathname).toBe("/staff"));
-  hold.resolve({
-    person: { personId: "cy", name: "Cy Young" },
-    today: "2026-12-31",
-    revision: 0,
-    contracts: [],
-    profiles: [],
-  });
-  await hold.promise;
-  await new Promise((resolve) => requestAnimationFrame(resolve));
-  expect(root.querySelector("dashboard-person-form")!.open).toBe(true);
-  expect(contract()).toBeFalsy();
+it.each(["add", "edit", "search", "skip"])(
+  "drops a slow contract on %s",
+  async (action) => {
+    const { add, request, root, contract } = await mount();
+    const hold = deferred<unknown>();
+    request.mockReturnValueOnce(hold.promise);
+    await add();
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+    if (action === "skip" || action === "add")
+      await expect
+        .poll(() => root.querySelector("[slot=toolbar-bottom]")?.textContent, { timeout: 6500 })
+        .toContain("Contract for Cy Young");
+    if (action === "add") root.querySelector<HTMLElement>("[data-test=add]")!.click();
+    if (action === "edit")
+      root
+        .querySelector("dashboard-staff-list")!
+        .dispatchEvent(new CustomEvent("edit-person", { detail: { personId: "cy" } }));
+    if (action === "search")
+      await userEvent.fill(
+        root.querySelector("[data-test=search]")!.shadowRoot!.querySelector("input")!,
+        "Cy",
+      );
+    if (action === "skip")
+      await userEvent.click(root.querySelector<HTMLElement>("[slot=toolbar-bottom] wt-button")!);
+    await vi.waitFor(() =>
+      expect(location.pathname).toBe(action === "edit" ? "/staff/person/cy" : "/staff"),
+    );
+    hold.resolve({
+      person: { personId: "cy", name: "Cy Young" },
+      today: "2026-12-31",
+      revision: 0,
+      contracts: [],
+      profiles: [],
+    });
+    await hold.promise;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (action === "add") expect(root.querySelector("dashboard-person-form")!.open).toBe(true);
+    if (action === "edit") expect(root.querySelector("dashboard-person-edit")!.open).toBe(true);
+    expect(contract()).toBeFalsy();
+  },
+  10000,
+);
+
+it("does not claim there are no matches when Users and the contract both fail on reload", async () => {
+  const { root, opened } = await mount(address, true, ["workforce"], true, true);
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect.element(retry).toBeVisible();
+  const list = root.querySelector("dashboard-staff-list")!;
+  expect(list.loading).toBe(true);
+  await retry.click();
+  await opened();
+  await vi.waitFor(() => expect(list.loading).toBe(false));
 });

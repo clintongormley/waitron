@@ -75,6 +75,10 @@ export class StaffScreen extends LitElement {
         align-items: center;
         gap: var(--wt-space-3);
       }
+      [slot="toolbar-bottom"] .actions,
+      [slot="toolbar-bottom"] .first-read-notice[data-stage="waiting"] {
+        margin-block-end: var(--wt-space-3);
+      }
       wt-banner {
         margin-bottom: var(--wt-space-4);
         border-radius: var(--wt-radius-md);
@@ -496,7 +500,7 @@ export class StaffScreen extends LitElement {
   }
 
   async #openPerson(person: PersonSummary, opener: HTMLElement | null): Promise<void> {
-    await this.#contract.drop();
+    if (this.#url.read("contract")) await this.#contract.drop();
     if (!this.address.onList || this.address.id === person.personId) {
       this.#addressRead = undefined;
       this.addressFailure = null;
@@ -702,7 +706,10 @@ export class StaffScreen extends LitElement {
       <dashboard-staff-list
         .canOpenContracts=${this.#contract.allowed}
         .staffingEnabled=${this.enabledModules.includes("staffing")}
-        .loading=${this.#shownQuery === undefined && !this.#readErrorShown}
+        .loading=${firstLoad && (!this.#readErrorShown || sharedFailure)}
+        @click=${(event: Event) => {
+          if (event.target === event.currentTarget) void this.#contract.drop();
+        }}
         .readError=${
           sharedFailure || !tableReadError || readError === null
             ? undefined
@@ -765,6 +772,7 @@ export class StaffScreen extends LitElement {
           .value=${this.search}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             this.#listRefusals.clear();
+            void this.#contract.drop();
             this.search = event.detail.value;
           }}
         ></wt-input>
