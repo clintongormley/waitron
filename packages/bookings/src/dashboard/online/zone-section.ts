@@ -15,6 +15,7 @@ export function zoneSection(
   capacity: number | null,
   disabled: boolean,
   set: (next: Limits) => void,
+  error = "",
 ) {
   const names = new Map(available.map((z) => [z.id, z.name]));
   const selected =
@@ -37,6 +38,7 @@ export function zoneSection(
           ? html`<wt-combobox
               required
               multiple
+              .error=${error}
               .label=${t("booking.bookable")}
               .values=${selected}
               .options=${available.map(({ id, name }) => ({ value: id, label: name }))}

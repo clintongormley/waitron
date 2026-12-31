@@ -20,7 +20,12 @@ const stays = Array.from({ length: 9 }, (_, i) => 60 + i * 15).map((m) => ({
   label: formatDayLength(m),
 }));
 
-export function arrivalTimesSection(a: Arrival, disabled: boolean, set: (answer: Arrival) => void) {
+export function arrivalTimesSection(
+  a: Arrival,
+  disabled: boolean,
+  set: (answer: Arrival) => void,
+  errors: Record<string, string> = {},
+) {
   return html`<h3>${t("booking.arrivals")}</h3>
     <wt-segmented-control
       hide-label
@@ -59,6 +64,7 @@ export function arrivalTimesSection(a: Arrival, disabled: boolean, set: (answer:
                       required
                       type="time"
                       step="900"
+                      .error=${errors[i] ?? ""}
                       .label=${t("booking.arrive")}
                       .value=${time}
                       ?disabled=${disabled}
