@@ -119,8 +119,7 @@ antes de incorporar la corrección al editor. Una corrección desactualizada no 
 cambio tuyo. Una corrección del nombre del personal te lleva a su editor. Usa **Todos los nombres**
 para encontrar correcciones de elementos sin traducciones pendientes. Cuando Traducir todo termina,
 aunque sea a medias, la campana de avisos indica cuántos elementos te quedan por revisar.
-Un plato cuenta una sola vez aunque tenga sugerencias en tres idiomas. Al abrir el editor,
-el aviso sigue ahí.
+Un plato cuenta una sola vez aunque tenga sugerencias en tres idiomas.
 
 Elige **Eliminar** junto a un idioma en la ventana de idiomas para dejar de ofrecerlo. Sus nombres
 quedan guardados y podrás volver a usarlos si lo añades de nuevo. Para eliminar el idioma

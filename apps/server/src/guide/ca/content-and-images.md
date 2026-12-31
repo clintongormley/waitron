@@ -113,8 +113,7 @@ l’esborrany, l’editor comprova l’últim nom desat. Una correcció desfasad
 el teu canvi. Si afecta el nom del personal, s’obre l’editor corresponent. A **Tots els noms**
 també trobaràs les correccions d’elements amb totes les traduccions. Quan s’atura **Tradueix-ho
 tot**, encara que sigui a mig fer, la campana d’avisos indica quants elements et queden per revisar.
-Un plat compta una sola vegada encara que tingui suggeriments en tres idiomes. Quan obres
-l’editor, l’avís es manté.
+Un plat compta una sola vegada encara que tingui suggeriments en tres idiomes.
 
 Tria **Treu** al costat d’un idioma a la finestra Idiomes per deixar d’oferir-lo. Els noms es
 conserven per quan el tornis a afegir. Per treure l’idioma principal, tria’n primer un altre

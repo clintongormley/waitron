@@ -638,46 +638,68 @@ it("carries the current staff name and parent editor for notes outside the trans
   });
 });
 
-it("stops showing a corrected staff typo in the notes, count and filtered editor before pruning", async () => {
-  const { bread, cheese } = await storedVenue();
-  const filtered = async () =>
-    (
-      await app((tx) =>
-        listTranslationItems(
-          tx,
-          {
-            languages: ["en"],
-            missing: { mode: "all" },
-            waitingFixes: true,
-          },
-          context,
-        ),
-      )
-    ).rows.map((row) => row.id);
-  await app((tx) =>
-    tx
-      .update(contentSuggestions)
-      .set({ fixWrong: "Bre", fixRight: "Bread" })
-      .where(eq(contentSuggestions.fixField, "internal")),
-  );
-  await app((tx) =>
-    tx.update(products).set({ name: "STAFF Bread Bre" }).where(eq(products.id, bread)),
-  );
-  expect(await filtered()).toContain(bread);
-  await app((tx) => tx.update(products).set({ name: "STAFF Bread" }).where(eq(products.id, bread)));
-  const notes = await page({ fixesOnly: true });
-  expect.soft(notes.waitingFixes).toBe(1);
-  expect.soft(notes.suggestions.map((row) => row.itemId)).toEqual([cheese]);
-  expect.soft(await filtered()).toEqual([cheese]);
-  expect.soft((await page()).suggestions.some((row) => row.fix?.field === "internal")).toBe(false);
-  expect
-    .soft((await page()).suggestions)
-    .not.toContainEqual(expect.objectContaining({ itemId: bread, language: null }));
-  await app((tx) => pruneSuggestions(tx, context));
-  expect(await app(suggestionRows)).not.toContainEqual(
-    expect.objectContaining({ itemId: bread, language: null }),
-  );
-});
+it.each([
+  ["Bre", "Bread"],
+  ["Bread", "Bred"],
+])(
+  "stops showing a corrected staff typo (%s to %s) in the notes, count and filtered editor before pruning",
+  async (fixWrong, fixRight) => {
+    const { bread, cheese } = await storedVenue();
+    const filtered = async () =>
+      (
+        await app((tx) =>
+          listTranslationItems(
+            tx,
+            {
+              languages: ["en"],
+              missing: { mode: "all" },
+              waitingFixes: true,
+            },
+            context,
+          ),
+        )
+      ).rows.map((row) => row.id);
+    await app((tx) =>
+      tx
+        .update(contentSuggestions)
+        .set({ fixWrong, fixRight })
+        .where(eq(contentSuggestions.fixField, "internal")),
+    );
+    await app((tx) =>
+      tx
+        .update(products)
+        .set({ name: `STAFF ${fixRight} ${fixWrong}` })
+        .where(eq(products.id, bread)),
+    );
+    expect(await filtered()).toContain(bread);
+    expect((await page({ fixesOnly: true })).suggestions).toContainEqual(
+      expect.objectContaining({
+        itemId: bread,
+        fix: { field: "internal", wrong: fixWrong, right: fixRight },
+      }),
+    );
+    await app((tx) =>
+      tx
+        .update(products)
+        .set({ name: `STAFF ${fixRight}` })
+        .where(eq(products.id, bread)),
+    );
+    const notes = await page({ fixesOnly: true });
+    expect.soft(notes.waitingFixes).toBe(1);
+    expect.soft(notes.suggestions.map((row) => row.itemId)).toEqual([cheese]);
+    expect.soft(await filtered()).toEqual([cheese]);
+    expect
+      .soft((await page()).suggestions.some((row) => row.fix?.field === "internal"))
+      .toBe(false);
+    expect
+      .soft((await page()).suggestions)
+      .not.toContainEqual(expect.objectContaining({ itemId: bread, language: null }));
+    await app((tx) => pruneSuggestions(tx, context));
+    expect(await app(suggestionRows)).not.toContainEqual(
+      expect.objectContaining({ itemId: bread, language: null }),
+    );
+  },
+);
 
 it("prunes an unrelated typo without dropping a current placeholder on the same row", async () => {
   const { bread } = await storedVenue();
