@@ -442,7 +442,7 @@ visitas anteriores. Pulsa la reserva para ver sus datos.
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
 **Guardar**. Elige **Cancelar reserva** para cancelarla al momento. Si no tienes **Gestionar
 reservas**, la caja pide el PIN de alguien que lo tenga.
-Si cambias la fecha o la hora, Waitron elige la hora de fin, aunque hayas fijado otra.
+Si cambias la fecha o la hora, se mantiene la hora de fin que alguien haya fijado. Si el grupo llegara a esa hora o más tarde, Waitron elige la hora de fin.
 Si Waitron eligió la mesa, puede elegir otra para la nueva hora de llegada.
 Antes de guardar, revisa las otras reservas de ese día que aparecen debajo de la mesa.
 

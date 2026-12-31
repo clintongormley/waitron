@@ -19,7 +19,9 @@ declare module "@waitron/shared" {
       secondTable: string;
     };
     "booking.table_required": Record<string, never>;
-    "booking.table_off_layout": { field: "tableId"; layoutName: string };
+    "booking.table_off_layout": { field: "tableId"; layoutName: string; tableName: string };
+    /** A table a person chose is in a zone that is closed when the booking arrives. */
+    "booking.zone_closed": { field: "tableId"; closedZoneName: string };
     /** A table cannot be removed while a booking from the venue's today on is booked at it; `date`
      *  (`YYYY-MM-DD`) and `time` (`HH:MM`) are the earliest such booking's. */
     "table.booked": { tableId: string; date?: string; time?: string; moveBookingId?: string };

@@ -20,7 +20,7 @@ export function bookingsWhere(tx: Transaction, which: SQL) {
     .orderBy(asc(bookings.arrivesAt), asc(bookings.id));
 }
 
-export async function insertTables(tx: Transaction, bookingId: string, ids: readonly string[]) {
+export async function requireOneZone(tx: Transaction, ids: readonly string[]) {
   if (ids.length > 1) {
     const rows = await tx
       .select({ id: diningTables.id, zone: diningTables.zoneId, label: diningTables.label })
@@ -38,6 +38,10 @@ export async function insertTables(tx: Transaction, bookingId: string, ids: read
         });
     }
   }
+}
+
+export async function insertTables(tx: Transaction, bookingId: string, ids: readonly string[]) {
+  await requireOneZone(tx, ids);
   if (ids.length)
     await tx
       .insert(bookingTables)

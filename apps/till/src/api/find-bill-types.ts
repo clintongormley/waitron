@@ -185,6 +185,8 @@ export type FoundBookingPayment = BookingPaymentFacts & { waiting: boolean; left
 export interface FoundBooking extends UpcomingBooking {
   chosenBy: "person" | "waitron";
   until?: string;
+  /** When the booking's day starts. */
+  dayStart: string;
   contactPhone: string | null;
   notes: string | null;
   status: string;

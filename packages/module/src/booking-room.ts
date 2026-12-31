@@ -6,6 +6,11 @@ export interface BookingRoom {
     tx: Transaction,
     at: { date: string; time: string },
   ): Promise<{ instant: Date; businessDay: string } | null>;
+  /** The department's zones that `read` leaves out at `at` because they are closed then. */
+  closedZones(
+    tx: Transaction,
+    ask: { departmentId: string; at: Date },
+  ): Promise<readonly { id: string; name: string }[]>;
   read(
     tx: Transaction,
     ask: { departmentId: string; now: Date; arrivals: ReadonlyMap<string, Date> },

@@ -171,6 +171,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.invalid": 400,
   "booking.invalid_transition": 409,
   "booking.table_off_layout": 409,
+  "booking.zone_closed": 409,
   "table.booked": 409,
   "table.not_found": 404,
   "table.inactive": 409,

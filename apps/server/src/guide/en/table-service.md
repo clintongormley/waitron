@@ -424,7 +424,7 @@ Press the booking to see its details.
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
 booking** to cancel it at once. If you don't have **Manage bookings**, the till asks for the PIN of
 someone who has it.
-If you change the date or time, Waitron chooses the end time, even if you had set a different one.
+If you change the date or time, an end time someone set stays the same. If the party would now arrive at that time or later, Waitron chooses the end time.
 If Waitron chose the table, it may choose a different one for the new arrival time.
 Before you save, check the other bookings listed under the table for that day.
 

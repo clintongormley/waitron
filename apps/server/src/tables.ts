@@ -19,6 +19,10 @@ export interface DiningTable {
   id: string;
   label: string;
   zoneId: string;
+  zone: string;
+  orderStart: "table" | "counter";
+  /** Seats on today's floor, or null when it is not on it. */
+  seats: number | null;
   department: { id: string; name: string };
   planTableId: string | null;
   createdAt: string;
@@ -47,6 +51,9 @@ export async function listTables(
       department: { id: departments.id, name: departments.name },
       label: diningTables.label,
       zoneId: sql<string>`${diningTables.zoneId}`,
+      zone: floorZones.name,
+      orderStart: floorZones.orderStart,
+      seats: diningTables.todaySeats,
       planTableId: diningTables.planTableId,
       createdAt: diningTables.createdAt,
       onlyOn: tableOnlyOn(diningTables.id),

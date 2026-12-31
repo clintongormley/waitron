@@ -10,18 +10,19 @@ import {
   menuPeriods,
   readBusinessDayScheduleRevision,
   replaceMenuWeek,
+  replaceZoneClosedWeek,
 } from "@waitron/venue-service";
 
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { diningTables, floorZones, withTransaction } from "@waitron/db";
+import { diningTables, floorZones, tableTypes, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedBusinessDay, seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
-import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookings } from "@waitron/bookings";
+import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookings, bookingTables } from "@waitron/bookings";
 import { jobOrigin, nodeId as brandNodeId } from "@waitron/shared";
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import { setNeedsClearingInEveryDepartment } from "./testing/needs-clearing.js";
@@ -654,7 +655,13 @@ describe("booking writes check the floor plan due at the booked time", () => {
       floor,
       create: (bookingTime: string, tableId = draft.tableId, bookingDate = draft.bookingDate) =>
         post(app, endpoint, v.managerCookie, { ...draft, bookingTime, tableId, bookingDate }),
-      edit: (id: string, patch: Record<string, string>) =>
+      preview: (body: Record<string, unknown>) =>
+        post(app, `${endpoint}/preview`, v.managerCookie, {
+          bookingDate: draft.bookingDate,
+          partySize: draft.partySize,
+          ...body,
+        }),
+      edit: (id: string, patch: Record<string, unknown>) =>
         app.request(`${endpoint}/${id}`, {
           method: "PATCH",
           headers: { cookie: v.managerCookie, "content-type": "application/json" },
@@ -769,6 +776,104 @@ describe("booking writes check the floor plan due at the booked time", () => {
       error: { code: "booking.table_off_layout", params: { layoutName: "Standard" } },
     });
   });
+
+  const heldTables = async (id: string) => {
+    const rows = await db.select().from(bookingTables).where(eq(bookingTables.bookingId, id));
+    return rows.map(({ tableId }) => tableId);
+  };
+
+  it.each([
+    ["2026-10-09", "21:30", true, "on its last evening"],
+    ["2026-10-10", "00:30", true, "after midnight on its last evening"],
+    ["2026-10-09", "00:30", false, "after midnight the evening before"],
+    ["2026-10-10", "21:30", false, "the evening after"],
+  ])("previews a deleted table at %s %s as the save takes it (%s), %s", async (...row) => {
+    const [bookingDate, bookingTime, taken] = row;
+    const { preview, create, edit, floor } = await bookingInService();
+    await withTransaction(db, async (tx) =>
+      replaceMenuWeek(
+        tx,
+        floor.d.departmentId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, slots: [] })),
+        new Date("2026-10-09T06:00:00Z"),
+        await readBusinessDayScheduleRevision(tx),
+      ),
+    );
+    await floor.onto(floor.d.standard);
+    await deleteTableSix(floor);
+    const six = floor.live("six");
+    const slot = { bookingDate, bookingTime, tables: [six] };
+    const other = await create("13:00", floor.live("seven"));
+    const { id: bookingId } = (await other.json()) as { id: string };
+    const shown = [await preview(slot), await preview({ bookingId, ...slot })];
+    const saved = [await create(bookingTime, six, bookingDate), await edit(bookingId, slot)];
+    if (!taken) {
+      const refusal = { error: { code: "booking.table_off_layout" } };
+      for (const answer of [...shown, ...saved]) {
+        expect(answer.status).toBe(400);
+        expect(await answer.json()).toMatchObject(refusal);
+      }
+      return;
+    }
+    for (const answer of shown)
+      expect(await answer.json()).toMatchObject({ tables: [{ id: six }], problem: null });
+    expect(saved.map(({ status }) => status)).toEqual([201, 204]);
+    const { id: created } = (await saved[0]!.json()) as { id: string };
+    expect([await heldTables(created), await heldTables(bookingId)]).toEqual([[six], [six]]);
+  });
+
+  it.each([true, false])(
+    "previews a staff-chosen table in a zone closed since as the save gives it, another free: %s",
+    async (another) => {
+      const { preview, create, edit, floor } = await bookingInService();
+      const saved = await create("13:00", floor.live("seven"));
+      const { id: bookingId } = (await saved.json()) as { id: string };
+      const terrace = await withTransaction(db, async (tx) => {
+        const { departmentId, standard: setId } = floor.d;
+        const [type] = await tx
+          .insert(tableTypes)
+          .values({ departmentId, name: "Six places", seats: 6, lostPerSide: 2 })
+          .returning();
+        const { id } = await createServiceZone(tx, { departmentId, name: "Terrace" });
+        const layout = { setId, zoneId: id };
+        const nine = {
+          key: "nine",
+          label: "Table 9",
+          seats: null,
+          typeId: type!.id,
+          fixed: false,
+          partKeys: [],
+          placement: { x: 0, y: 0, width: 8, height: 8, shape: "rect" as const, rotation: 0 },
+        };
+        const { revision } = await readLayout(tx, layout);
+        await saveLayout(tx, REMOVALS, layout, { revision, tables: [nine] });
+        return (await readLayout(tx, layout)).tables[0]!.liveTableId!;
+      });
+      const lunch = await create("10:00", terrace);
+      expect(lunch.status, await lunch.clone().text()).toBe(201);
+      if (!another) expect((await create("13:00", terrace)).status).toBe(201);
+      const ranges = [{ startsAt: "12:30", endsAt: "14:30" }];
+      const week = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, ranges }));
+      await withTransaction(db, (tx) =>
+        replaceZoneClosedWeek(tx, floor.d.zoneId, week, 1, new Date("2026-10-09T09:00:00Z")),
+      );
+      expect(await heldTables(bookingId)).toEqual([floor.live("seven")]);
+
+      const change = { partySize: 5 };
+      const shown = await (await preview({ bookingId, bookingTime: "13:00", ...change })).json();
+      const free = another ? [terrace] : [];
+      expect(shown).toMatchObject({
+        tables: free.map((id) => ({ id })),
+        problem: another ? null : { kind: "none" },
+        // Waitron's own choice is not listed with the table's other bookings.
+        alsoBooked: [],
+      });
+      expect((await edit(bookingId, change)).status).toBe(204);
+      expect(await heldTables(bookingId)).toEqual(free);
+      const [row] = await db.select().from(bookings).where(eq(bookings.id, bookingId));
+      expect(row!.chosenBy).toBe("waitron");
+    },
+  );
 
   const LUNCH = new Date("2026-10-09T11:00:00Z");
   const DINNER = new Date("2026-10-09T19:30:00Z");

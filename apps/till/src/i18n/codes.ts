@@ -509,6 +509,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Esta taula no és al plànol a l’hora de la reserva.",
     "gl-ES": "Esa mesa non está no plano á hora da reserva.",
   },
+  "booking.zone_closed": {
+    "eu-ES": "Mahai horren eremua itxita dago erreserbaren orduan.",
+    en: "That table's zone is closed at the time of the booking.",
+    es: "La zona de esa mesa está cerrada a la hora de la reserva.",
+    "ca-ES": "La zona d’aquesta taula està tancada a l’hora de la reserva.",
+    "ca-ES-valencia": "La zona d’esta taula està tancada a l’hora de la reserva.",
+    "gl-ES": "A zona desa mesa está pechada á hora da reserva.",
+  },
   "booking.invalid_transition": {
     "eu-ES": "Erreserba hori ez dago jada erabilgarri mahai honetan.",
     en: "This booking is no longer available at this table.",

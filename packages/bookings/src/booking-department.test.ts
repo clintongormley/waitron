@@ -1,6 +1,7 @@
-import { departments, diningTables, withTransaction } from "@waitron/db";
+import { departments, diningTables, floorZones, withTransaction } from "@waitron/db";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { bookingDepartment } from "./bookings.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
@@ -35,4 +36,26 @@ it("uses the default only without tables and asks when two departments have tabl
     code: "table.not_found",
   });
   await expect(choose("unknown")).rejects.toMatchObject({ code: "booking.department_required" });
+});
+
+it("leaves a department with only counter tables out of its own choice", async () => {
+  const db = suite.db;
+  const dining = await seedZone(db, { name: "Dining" });
+  const [other] = await db
+    .insert(departments)
+    .values({ name: "Bar", tradingName: "Bar" })
+    .returning();
+  const bar = await seedZone(db, { name: "Bar", departmentId: other!.id });
+  await db.update(floorZones).set({ orderStart: "counter" }).where(eq(floorZones.id, bar.id));
+  const [, stool] = await db
+    .insert(diningTables)
+    .values([
+      { zoneId: dining.id, label: "1", onFloor: true },
+      { zoneId: bar.id, label: "B1", onFloor: true },
+    ])
+    .returning();
+  const choose = (tableId?: string) =>
+    withTransaction(db, (tx) => bookingDepartment(tx, undefined, tableId));
+  expect(await choose(stool!.id)).toBe(bar.departmentId);
+  expect(await choose()).toBe(dining.departmentId);
 });
