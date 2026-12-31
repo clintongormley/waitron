@@ -13,7 +13,12 @@ import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import { PAYMENT_METHODS, paymentHistory as drawHistory } from "@waitron/ui";
 import { paymentNoteText } from "@waitron/ui/src/booking-payment-line.js";
 export { PAYMENT_METHODS };
-import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
+import type {
+  AdvanceTicket,
+  BillBalance,
+  BillPaymentView,
+  BillRefundView,
+} from "../api/payments-api.js";
 import {
   PAYMENT_STATES,
   allLeft,
@@ -475,6 +480,7 @@ export function closedBillHistory(
     }
     if (bill === undefined) return fieldLoading(stage);
     if (!bill.payments.length) return html``;
+    const { timeZone } = bill;
     return html`<section class="payments closed-history">
       ${billPayBalance(bill)}
       <h3>${t("bill_pay.payments")}</h3>
@@ -486,6 +492,7 @@ export function closedBillHistory(
                 currentLocale(),
                 bill.timeZone,
                 {
+                  refundNote: (refund) => refundHistoryNote(refund, timeZone),
                   payment: (p, _number, summary) =>
                     p.id === paymentId
                       ? html`<li data-found-payment aria-current="true" ${ref(show)}>
@@ -561,6 +568,41 @@ export function paymentHistory(
         }
       : undefined,
     true,
-    ({ note }) => paymentNoteText(note, currentLocale()),
+    (refund) => refundHistoryNote(refund, timeZone),
   );
+}
+
+function refundHistoryNote(refund: BillRefundView, timeZone?: string) {
+  const note = paymentNoteText(refund.note, currentLocale());
+  if (refund.countedBy && refund.countedAt) {
+    return {
+      counted: true,
+      message: fill(t("refund_waiting.history_counted"), {
+        name: refund.countedBy,
+        time: clockTime(Date.parse(refund.countedAt), timeZone),
+      }),
+      note: [t("refund_waiting.history_risk"), note].filter(Boolean).join("\n"),
+    };
+  }
+  if (refund.recordedBy && refund.recordedAt) {
+    return {
+      at: refund.createdAt,
+      note: [
+        fill(t("refund_waiting.recorded"), {
+          name: refund.recordedBy,
+          time: clockTime(Date.parse(refund.recordedAt), timeZone),
+        }),
+        note,
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    };
+  }
+  if (refund.provider === "sumup" && refund.sentAt) {
+    if (refund.state === "completed")
+      return [t("refund_waiting.confirmed"), note].filter(Boolean).join("\n");
+    if (refund.state === "failed" && !refund.returned)
+      return { note, message: t("refund_waiting.not_refunded") };
+  }
+  return note;
 }

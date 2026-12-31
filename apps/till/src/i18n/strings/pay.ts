@@ -159,6 +159,11 @@ export const catalanPay = {
   "refund_waiting.row": "Devolució pendent de {provider}",
   "refund_waiting.counted":
     "Devolució de {amount} donada per no feta per {name}\u00a0·\u00a0{time}",
+  "refund_waiting.history_counted": "Donada per no feta per {name}\u00a0·\u00a0{time}",
+  "refund_waiting.history_risk": "Encara pot arribar.",
+  "refund_waiting.recorded": "Registrat per {name}\u00a0·\u00a0{time}",
+  "refund_waiting.confirmed": "Confirmat per SumUp",
+  "refund_waiting.not_refunded": "No retornat, confirmat per SumUp",
   "refund_waiting.risk": "La primera devolució encara pot arribar.",
   "refund_waiting.missing": "{provider} encara no mostra la devolució.",
   "refund_waiting.still": "{provider} continua sense mostrar la devolució.",

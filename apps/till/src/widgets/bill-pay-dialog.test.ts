@@ -3068,6 +3068,82 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(row(el, "pay-3").querySelector("[data-payment-refund]")).toBeNull();
   });
 
+  it("distinguishes a count from a manager's record and keeps the original refund time", async () => {
+    const sent = {
+      ...refundOf("8.00", "failed"),
+      tipAmount: "0.50",
+      provider: "sumup",
+      by: "Alex",
+      createdAt: "2026-09-30T19:14:00.000Z",
+      sentAt: "2026-09-30T19:14:00.000Z",
+    };
+    const recorded = { recordedBy: "Jo", recordedAt: "2026-09-30T19:30:00.000Z" };
+    const el = await mount({
+      balance: balanceOf({
+        timeZone: "Europe/Madrid",
+        payments: [
+          {
+            ...cardPaid,
+            refunds: [
+              { ...sent, countedBy: "Sam", countedAt: "2026-09-30T19:18:00.000Z" },
+              { ...sent, ...recorded, id: "manager-no" },
+              {
+                ...sent,
+                ...recorded,
+                id: "manager-yes",
+                state: "completed",
+                completedAt: recorded.recordedAt,
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    const [count, no, yes] = root(el).querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
+      "[data-payment-refunded] wt-menu-row",
+    );
+    expect(text(count!)).toBe("Counted as not refunded by Sam · 21:18");
+    expect(count!.label).toContain(money("8.50"));
+    expect(text(count!.shadowRoot)).toContain("It may still go through.");
+    expect(text(no!.shadowRoot)).toContain("Recorded by Jo · 21:30");
+    expect(text(no!)).toContain("Did not go through");
+    expect(yes!.value).toBe("−" + money("8.50"));
+    expect(text(yes!.shadowRoot)).toContain("Recorded by Jo · 21:30");
+    expect(text(yes!.shadowRoot)).toContain("21:14 · by Alex");
+  });
+
+  it("names SumUp on sent refunds but never attributes an unsent failure to it", async () => {
+    const sent = { provider: "sumup", sentAt: "2026-09-30T20:10:00.000Z" };
+    const el = await mount({
+      balance: balanceOf({
+        payments: [
+          {
+            ...cardPaid,
+            refunds: [
+              { ...refundOf("1.00", "failed"), ...sent },
+              {
+                ...refundOf("2.00", "completed"),
+                ...sent,
+                completedAt: "2026-09-30T20:12:00.000Z",
+              },
+              {
+                ...refundOf("3.00", "failed"),
+                id: "unsent",
+                createdAt: "2026-09-30T20:15:00.000Z",
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    const [failed, completed, unsent] = root(el).querySelectorAll(
+      "[data-payment-refunded] wt-menu-row",
+    );
+    expect(text(failed!)).toBe("Not refunded, confirmed by SumUp");
+    expect(text(completed!.shadowRoot)).toContain("Confirmed by SumUp");
+    expect(text(unsent!)).toBe("Did not go through");
+  });
+
   it("shows each refund of a payment: given back, waiting for the card provider, or failed", async () => {
     const el = await mount({
       balance: balanceOf({

@@ -66,7 +66,10 @@ export function paymentHistory<P extends DisplayPayment>(
     onlineStatus?: (payment: P) => string;
     payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
     paymentNote?: (payment: P) => string;
-    refundNote?: (refund: P["refunds"][number], keptTipOnly: boolean) => string;
+    refundNote?: (
+      refund: P["refunds"][number],
+      keptTipOnly: boolean,
+    ) => string | { note: string; message?: string; counted?: boolean; at?: string };
     refund: (payment: P, refund: P["refunds"][number], row: TemplateResult) => TemplateResult;
   },
   /** False on a page guests see, which never says who paid. */
@@ -84,7 +87,7 @@ export function paymentHistory<P extends DisplayPayment>(
     label: string,
     value = "",
     note = "",
-    state?: "pending" | "failed" | "declined" | "drawer",
+    state?: "counted" | "pending" | "failed" | "declined" | "drawer",
     message?: string,
   ) {
     const when = formatRecentMinute(at, locale, { timeZone });
@@ -170,15 +173,17 @@ export function paymentHistory<P extends DisplayPayment>(
             : t(kept ? "find_page.tip_card" : "find_page.history_card");
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
+      const detail = refundNote?.(refund, Boolean(kept));
+      const info = typeof detail === "object" ? detail : undefined;
       const note = [
         namesPayers && bookingPayment(balance.payments, payment, locale),
-        refundNote?.(refund, Boolean(kept)),
+        typeof detail === "object" ? detail.note : detail,
       ]
         .filter(Boolean)
         .join("\n");
       const summary = completed
         ? entry(
-            at,
+            info?.at ?? at,
             refund.by,
             "undo",
             destination,
@@ -203,7 +208,8 @@ export function paymentHistory<P extends DisplayPayment>(
             ),
             "",
             note,
-            waiting ? "pending" : "failed",
+            waiting ? "pending" : info?.counted ? "counted" : "failed",
+            info?.message,
           );
       events.push({
         at,
@@ -259,6 +265,7 @@ export const billHistoryStyles = css`
     display: block;
     color: var(--wt-color-danger);
   }
+  [data-refund-state="counted"],
   [data-refund-state="pending"],
   [data-refund-state="drawer"] {
     color: var(--wt-color-warning);
