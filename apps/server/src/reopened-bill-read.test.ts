@@ -233,10 +233,10 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
     expect(ok(await reopening(zero.tabId))).toMatchObject({ mayReopen: false });
   });
 
-  it("does not offer a bill left unpaid", async () => {
+  it("offers a bill left unpaid", async () => {
     const party = await seatedWith(venue, TORTE);
     ok(await steps.leaveUnpaid(party.partyId, party.tabId));
-    expect(ok(await reopening(party.tabId))).toMatchObject({ mayReopen: false });
+    expect(ok(await reopening(party.tabId))).toMatchObject({ mayReopen: true });
   });
 
   it.each(["paid", "refused"])(
