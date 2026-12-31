@@ -1,3 +1,4 @@
+import { readPendingBillPayment } from "./bill-payment-pending.js";
 import { abandonBookingCard, settleBookingCard } from "./booking-advance.js";
 import { reconcileOldReceipt } from "./copied-bill-return.js";
 import {
@@ -721,17 +722,7 @@ export async function completeBillPayment(
 ): Promise<{ payment: PaymentRow; invoice: TillSaleResult | null; meal?: Decimal }> {
   const { attestation, guestCount, confirmedNet, datedByLatestAcceptance } = options;
   await requireEconomicWrite(tx, cfg, deps.admission);
-  const [pending] = await tx
-    .select({
-      applied: billPayments.applied,
-      tip: billPayments.tip,
-      workingOrderId: billPayments.workingOrderId,
-      method: billPayments.method,
-      advanceBookingId: workingOrders.advanceBookingId,
-    })
-    .from(billPayments)
-    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
-    .where(eq(billPayments.id, billPaymentId));
+  const pending = await readPendingBillPayment(tx, billPaymentId);
   const provided = await findPaymentByBillPayment(tx, billPaymentId);
   const contradicted = () =>
     new AppError("bill.attestation_contradicted", { id: billPaymentId, evidence: "captured" });
@@ -760,22 +751,22 @@ export async function completeBillPayment(
     ? decimalToCents(confirmedNet.applied)
     : actual === undefined
       ? undefined
-      : Math.min(pending!.applied, actual);
+      : Math.min(pending.applied, actual);
   let remainingAfter: number | undefined;
   let alreadyPaid = 0;
-  if (pending!.advanceBookingId) remainingAfter = 0;
-  else if (pending!.method === "card") {
-    const { held, advances } = await readHeld(tx, [pending!.workingOrderId]);
+  if (pending.advanceBookingId) remainingAfter = 0;
+  else if (pending.method === "card") {
+    const { held, advances } = await readHeld(tx, [pending.workingOrderId]);
     const funds = fundsOf(
-      pending!.workingOrderId,
-      await billPaymentTotal(tx, pending!.workingOrderId, advances),
+      pending.workingOrderId,
+      await billPaymentTotal(tx, pending.workingOrderId, advances),
       held,
     );
     alreadyPaid = decimalToCents(funds.received);
     remainingAfter = decimalToCents(
       subtractDecimal(
         subtractDecimal(funds.total, funds.received),
-        centsToDecimal(applied ?? pending!.applied),
+        centsToDecimal(applied ?? pending.applied),
       ),
     );
   }
@@ -786,7 +777,7 @@ export async function completeBillPayment(
     .update(billPayments)
     .set({
       remainingAfter,
-      applied: change?.empty ? (actual ?? pending!.applied + pending!.tip) : applied,
+      applied: change?.empty ? (actual ?? pending.applied + pending.tip) : applied,
       tip: change?.empty ? 0 : actual === undefined ? undefined : actual - applied!,
       state: "received",
       receivedAt: await reportedAt(tx, movedAt, deps.clock.now().instant),
@@ -833,7 +824,7 @@ export async function completeBillPayment(
   const takenAt = { ...cfg, origin: storedDeviceOrigin(payment!) };
   const printers = printerLookup(tx, takenAt.origin);
   await recordBillDrawerPayment(tx, takenAt, payment!, printers);
-  if (pending!.advanceBookingId && (await settleBookingCard(tx, deps, takenAt, payment!, provided)))
+  if (pending.advanceBookingId && (await settleBookingCard(tx, deps, takenAt, payment!, provided)))
     return { payment: payment!, invoice: null };
   // Before the bill's invoice: money received while this card waited may have paid the rest, and
   // that invoice then takes this card's advance off instead of filing its money.
