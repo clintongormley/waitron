@@ -1013,6 +1013,29 @@ async function payForTorte(bill: Changed, method: "cash" | "card", lineNo = 1): 
 describe("a change by staff that leaves nothing to pay on a bill saved by Pay and send", () => {
   // Pay and send saves an unsent order here, so sending one has its own case below.
   const changes = Object.keys(CHANGES).filter((name) => name !== "sending an unsent order");
+  it("sends the paid dish when staff add a custom item and keeps the new item in the basket", () =>
+    withTablePayFirst(venue, async () => {
+      const { tabId, partyId } = await savedByPayAndSend(TORTE);
+      await storeCash(venue, tabId, "18.00");
+      expect(await dishesInKitchen(tabId)).toBe(0);
+      const answer = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/parties/${partyId}/drafts/custom-item`,
+        {
+          billId: tabId,
+          expectedEdit: await editOf(tabId),
+          submissionId: randomUUID(),
+          customItemApproval: { override: { personId: venue.adminId, pin: "1234" } },
+          custom: { name: "Flowers", unitPriceGross: "5.00", takeawayRateBp: null },
+        },
+      );
+      await expectStillOpen(venue, tabId, answer);
+      expect(answer.json.draft).toMatchObject({ lines: [{ custom: { name: "Flowers" } }] });
+      expect(await dishesInKitchen(tabId)).toBe(1);
+    }));
+
   it.each(changes)("sends its dishes once and leaves the bill open after %s", (name) =>
     withTablePayFirst(venue, async () => {
       const { held, before, change } = CHANGES[name]!;

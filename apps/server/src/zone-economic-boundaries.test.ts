@@ -787,6 +787,21 @@ it("refuses draft-save admission before attempting its first insert", async () =
     sql`create trigger zone_admission_write_witness before insert on order_drafts begin select raise(abort, 'admission-write-witness'); end`,
   );
   try {
+    const custom = await app.request(`/api/parties/${party.partyId}/drafts/custom-item`, {
+      method: "POST",
+      headers: { cookie: venue.cookie, "content-type": "application/json" },
+      body: JSON.stringify({
+        billId: party.tabId,
+        submissionId: randomUUID(),
+        expectedEdit,
+        customItemApproval: { override: { personId: venue.adminId, pin: "1234" } },
+        custom: { name: "Flowers", unitPriceGross: "5.00", takeawayRateBp: null },
+      }),
+    });
+    expect({ status: custom.status, body: await custom.json() }).toEqual({
+      status: 409,
+      body: { error: { code: "venue.time_zone_not_ready", params: { reason: "invalid" } } },
+    });
     const response = await app.request(`/api/parties/${party.partyId}/drafts`, {
       method: "PUT",
       headers: { cookie: venue.cookie, "content-type": "application/json" },

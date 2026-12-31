@@ -409,6 +409,20 @@ describe("a new dish on a reopened bill whose receipt is from an earlier day", (
     await expectRefused(bill, () => save(bill, [newDish()]));
   });
 
+  it("refuses a custom item before changing the earlier receipt's basket", async () => {
+    const bill = await reopenedToday();
+    const expectedEdit = await editOf(bill.tabId);
+    await expectRefused(bill, () =>
+      send(venue().app, venue().cookie, "POST", `/api/parties/${bill.partyId}/drafts/custom-item`, {
+        billId: bill.tabId,
+        expectedEdit,
+        submissionId: randomUUID(),
+        customItemApproval: { override: settled.ADMIN_PIN() },
+        custom: { name: "Flowers", unitPriceGross: "5.00", takeawayRateBp: null },
+      }),
+    );
+  });
+
   it("is refused when it is sent, now or on hold", async () => {
     const bill = await reopenedToday();
     await expectRefused(bill, () => order(bill, "fire"));
