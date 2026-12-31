@@ -350,6 +350,20 @@ it("offers Close rather than Stop once a lost request may already have started h
   );
 });
 
+it("says only that progress could not be read after a handover start times out", async () => {
+  const { el, start, status } = await mount();
+  start.mockRejectedValue({ code: "connection.timed_out" });
+  status.mockRejectedValue({ code: "connection.timed_out" });
+  await open(el);
+  q(el, "[data-test=confirm-handover]").click();
+  await vi.waitFor(() =>
+    expect(q(el, "[data-test=confirm-handover]").textContent).toContain("Check handover progress"),
+  );
+  expect((q(el, "[data-test=handover-actions]") as HTMLElement & { error: string }).error).toBe(
+    "Could not read handover progress.",
+  );
+});
+
 it("keeps an early refusal through a lost status read and retries only after unknown operation is confirmed", async () => {
   const { el, start, status } = await mount();
   const refusal = { code: "handover.destination_unreachable", status: 409 };

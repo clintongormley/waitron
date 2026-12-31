@@ -583,6 +583,7 @@ it("appends files to the running batch and Stop lets only the current upload fin
 
 it.each([
   [{ code: "connection.failed" }, "the connection dropped"],
+  [{ code: "connection.timed_out" }, "the connection dropped"],
   [{ code: "server.internal", status: 502 }, "Not uploaded:"],
 ])("retries the same file after %j and clears the row after success", async (refusal, reason) => {
   const api = await mount();

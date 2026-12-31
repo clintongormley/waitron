@@ -8,7 +8,7 @@ import { guideHref } from "../help-guide.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, tableNoMatches } from "@waitron/dashboard-kit";
 import { subscribeLocalDay, groupedJoinCode } from "@waitron/shared";
 import {
   ChangeObserver,
@@ -844,7 +844,7 @@ export class ServersScreen extends LitElement {
         }
       }
       this.handoverError =
-        this.#startRefusal && codeOf(this.#startRefusal) !== "connection.failed"
+        this.#startRefusal && !isUnreachableReadError(this.#startRefusal)
           ? `${codeMessage(codeOf(this.#startRefusal))} ${t("servers.handover_reconnect")}`
           : t("servers.handover_reconnect");
     } finally {
