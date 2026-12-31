@@ -495,6 +495,8 @@ it("contracts and rules still name who recorded them, and a person's save count 
       payUnit: "month" as const,
       payAmount: 150000,
       paymentsPerYear: 14,
+      extraHourPay: 1800,
+      socialSecurityRate: 3150,
       payToCheck: true,
     };
     const terms = { ...recorded, ...hours, ...pay, employmentId: contract!.id, profileId };
