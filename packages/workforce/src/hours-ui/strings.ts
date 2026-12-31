@@ -555,7 +555,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.leave_cancelled": "Vacaciones canceladas: {name}, {dates}.",
   "hours.leave_back": "Volver",
   "hours.leave_last": "Último día",
-  "hours.leave_outside": "No está entre el {from} y el {to}.",
+  "hours.leave_outside": "No está entre el {dates}.",
   "hours.leave_released": "Ya no está ausente: {dates}",
   "hours.holiday_earlier": "De ellas, {days} de {year}",
   "hours.holiday_by": "Para coger hasta el {date}",
@@ -893,7 +893,7 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.leave_title": "Canvia les vacances",
   "hours.leave_changed": "Vacances canviades: {name}, {dates}.",
   "hours.leave_cancelled": "Vacances cancel·lades: {name}, {dates}.",
-  "hours.leave_back": "Torna",
+  "hours.leave_back": "Enrere",
   "hours.leave_last": "Últim dia",
   "hours.leave_outside": "Fora del període {dates}.",
   "hours.leave_released": "Ja no és absent: {dates}",
@@ -1065,6 +1065,7 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
   "hours.change_clock_out": "Canvia l’eixida",
   "hours.add_separate_shift": "Afig un torn a part",
   "hours.fix_back": "Arrere",
+  "hours.leave_back": "Arrere",
   "clock.out": "Fitxa l’eixida",
   "attendance.time_skipped": skippedTimeText.valencian,
   "attendance.time_required": "Introduïx una hora vàlida.",
@@ -1329,7 +1330,7 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "hours.leave_title": "Cambiar vacacións",
   "hours.leave_changed": "Vacacións cambiadas: {name}, {dates}.",
   "hours.leave_cancelled": "Vacacións canceladas: {name}, {dates}.",
-  "hours.leave_back": "Volver",
+  "hours.leave_back": "Atrás",
   "hours.leave_last": "Último día",
   "hours.leave_outside": "Fóra do período {dates}.",
   "hours.leave_released": "Xa non está ausente: {dates}",
@@ -1694,7 +1695,7 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.holiday_corrected": "Zuzenketa",
   "hours.holiday_adjustment": "{year}(e)ko zuzenketa",
   "hours.holiday_left": "Geratzen direnak",
-  "hours.holidays_left": "Geratzen diren oporrak",
+  "hours.holidays_left": "Hartzeko dauden oporrak",
   "hours.leave_one": "Eguna bertan behera utzi",
   "hours.leave_all": "{n} egunak bertan behera utzi",
   "hours.leave_question": "{person}: oporrak bertan behera utzi?",
@@ -1873,6 +1874,8 @@ export function hoursText(
   let text =
     staffCatalogueText(locale, (tag) => regionalHoursText[tag]?.[key]) ??
     (locale.startsWith("es") ? hoursViewSpanish : hoursViewEnglish)[key];
+  if (key === "hours.leave_outside" && locale.startsWith("es") && values?.dates)
+    return text.replace("{dates}", values.dates.replace(/–\u2060?/, " y el "));
   const month = values?.month ?? values?.months;
   if (locale.startsWith("ca") && month) {
     text = text.replace(/\bde (?=\{months?\})/, catalanPrefix("de", month));

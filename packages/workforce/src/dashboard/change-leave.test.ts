@@ -102,6 +102,7 @@ it("previews the days released by Last day and clears the sum for an invalid day
     "+2 days",
     "12 days",
   ]);
+  draft.attempted = true;
   await enter("2027-08-11");
   expect(root.querySelector("wt-sum-lines")).toBeNull();
   expect(field.error.replace(/\s/g, " ")).toBe("Outside 1 – 10 Aug 2027.");
@@ -110,7 +111,7 @@ it("previews the days released by Last day and clears the sum for an invalid day
     root,
   );
   expect(field.error.replace(/\s/g, " ")).toBe(
-    hoursText("es-ES", "hours.leave_outside", { from: "1", to: "10 ago 2027" }),
+    hoursText("es-ES", "hours.leave_outside", { dates: "1–10 ago 2027" }),
   );
   draw();
   await enter("");
@@ -118,29 +119,17 @@ it("previews the days released by Last day and clears the sum for an invalid day
 });
 
 it("asks once about the whole holiday, then returns to the edited date on Back", async () => {
-  const parent = await mount("<div></div>");
-  const editor = document.createElement("wt-change-leave");
   const edits: unknown[] = [];
-  Object.assign(editor, {
-    save: async (edit: unknown) => {
+  const { root, input, field } = await openEditor({
+    save: async (edit) => {
       edits.push(edit);
     },
-    booking: { ...dates, displayName: "Ana Vega" },
-    locale: "en-GB",
-    cardYear: 2027,
-    todayLabel: "Holidays left today",
-    read: async (day: string | null) => ({
+    read: async (day) => ({
       ...dates,
       preview:
         day === null ? [{ ...released, from: dates.startsOn, days: 10, after: 20 }] : [released],
     }),
   });
-  parent.append(editor);
-  await editor.updateComplete;
-  const root = editor.shadowRoot!;
-  const field = root.querySelector("wt-input")!;
-  await field.updateComplete;
-  const input = field.shadowRoot!.querySelector("input")!;
   expect(
     root.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-save]")?.disabled,
   ).toBe(true);
@@ -219,7 +208,7 @@ async function openEditor(actions: Pick<Editor, "read"> & Partial<Pick<Editor, "
   const field = root.querySelector("wt-input")!;
   await field.updateComplete;
   const input = field.shadowRoot!.querySelector("input")!;
-  return { editor, root, input };
+  return { editor, root, input, field };
 }
 
 it("keeps a refused edit until Reload and closes if the booking has since gone", async () => {
@@ -337,7 +326,14 @@ it("keeps the other date segments while replacing one part of Last day", async (
   input.focus();
   await userEvent.keyboard("{Backspace}");
   expect(input.validity.badInput).toBe(true);
-  expect(root.querySelector("[data-save]")?.hasAttribute("disabled")).toBe(true);
+  const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save]")!;
+  expect(save.disabled).toBe(false);
+  expect(save.variant).toBe("primary");
+  expect(root.querySelector("wt-input")?.error).toBe("");
+  save.click();
+  await expect.poll(() => save.disabled).toBe(true);
+  expect(root.querySelector("wt-input")?.error).toBe("Enter a valid date.");
+  expect(input.matches(":focus")).toBe(true);
 });
 
 it("saves a valid shortening with Enter and shows the pending save", async () => {
@@ -359,8 +355,23 @@ it("saves a valid shortening with Enter and shows the pending save", async () =>
   await expect.poll(() => save.disabled).toBe(false);
   input.focus();
   await userEvent.keyboard("{Enter}");
-  const loading = save.loading;
+  const loading = save.loading && !save.disabled;
   finish();
   expect(edits).toEqual([{ ...dates, lastDay: "2027-08-08", changeId: expect.any(String) }]);
   expect(loading).toBe(true);
+});
+
+it("keeps a visible gap above January in the cancellation question", async () => {
+  const { root, editor } = await openEditor({
+    read: async () => ({ ...dates, preview: [released, { ...released, year: 2028 }] }),
+  });
+  const cancel = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[variant=danger]")!;
+  cancel.click();
+  await editor.updateComplete;
+  expect.soft(cancel.loading && !cancel.disabled).toBe(true);
+  await expect.poll(() => root.querySelectorAll("wt-sum-lines").length).toBe(2);
+  const [a, b] = Array.from(root.querySelectorAll("wt-sum-lines"), (x) =>
+    x.getBoundingClientRect(),
+  );
+  expect(b!.top - a!.bottom).toBeGreaterThan(0);
 });

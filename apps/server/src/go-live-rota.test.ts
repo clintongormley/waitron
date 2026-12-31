@@ -6,7 +6,12 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addRotaShift, createStaffRole } from "@waitron/staffing";
 import { createDepartment, deleteDepartment } from "@waitron/venue-service";
-import { readTipHistory, attendanceAnswers, payPeriodClosures } from "@waitron/workforce";
+import {
+  saveLeaveChange,
+  readTipHistory,
+  attendanceAnswers,
+  payPeriodClosures,
+} from "@waitron/workforce";
 import {
   insertAbsence,
   insertShiftSwap,
@@ -96,9 +101,13 @@ it("holidays ending today come, and those ended yesterday stay", async () => {
   const { ann: personId } = await practiceRota();
   const startsOn = "2026-12-20";
   await insertAbsence(source.db, { personId, startsOn, endsOn: "2026-12-25" });
-  const comes = await insertAbsence(source.db, { personId, startsOn, endsOn: today });
+  const endsOn = "2026-12-27";
+  const comes = await insertAbsence(source.db, { personId, startsOn, endsOn, status: "approved" });
+  const edit = { startsOn, endsOn, lastDay: today, changeId: newId(), changedByPersonId: personId };
+  await inPractice((tx) => saveLeaveChange(tx, comes, edit));
   await goLive(source, target, personId, { today });
   expect(liveIds("absences")).toEqual([comes]);
+  expect(JSON.parse(String(rowsIn(target.db, "absences")[0]!.changes))).toMatchObject([edit]);
 });
 
 it("an open swap comes only when both its shifts do", async () => {

@@ -871,6 +871,15 @@ it("shows only the card year's balance when cancelling across New Year", async (
   ]);
 });
 
+it("adds the days carried from December inside the January sum", async () => {
+  const root = await mount("<div></div>");
+  const parts = [winter[0]!, { ...winter[1]!, before: 30, after: 40 }];
+  render(holidayPreview(parts, 2028, "en-GB", "Holidays left today"), root);
+  const sum = Array.from(root.querySelectorAll("wt-sum-lines")).find((x) => x.total === "40 days")!;
+  await sum.updateComplete;
+  expect(sum.lines).toContainEqual({ label: "From 2027", value: "+5 days" });
+});
+
 it("shows the day released even when the remaining holiday is unknown", async () => {
   const root = await mount("<div></div>");
   render(

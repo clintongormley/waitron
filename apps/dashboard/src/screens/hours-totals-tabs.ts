@@ -11,15 +11,10 @@ import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { QueryController, type LiveData } from "@waitron/dashboard-kit";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { totalsContent, hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { bookingDates, totalsContent, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { contractHref } from "@waitron/dashboard-modules";
 import type { HoursTotals, ManagerHours, PersonHoursTotals } from "@waitron/dashboard-modules";
-import {
-  formatDateRange,
-  formatMonthTitle,
-  calendarDateKey,
-  isCalendarDate,
-} from "@waitron/shared";
+import { formatMonthTitle, calendarDateKey, isCalendarDate } from "@waitron/shared";
 import {
   formMessage,
   saveFile,
@@ -73,7 +68,7 @@ export class HoursTabs {
   }
   #payroll?: PayrollWindow | BalanceWindow;
   #leaveEntry: DialogEntryHistory;
-  #leaveOpener?: HTMLElement;
+  #leaveOpener?: { button: HTMLElement; year: number };
   #leave?: { id: string; year: number; booking?: Awaited<ReturnType<HoursApi["readLeave"]>> };
   #notice = "";
   navigationScopes(): object[] {
@@ -252,7 +247,7 @@ export class HoursTabs {
     if (!id) {
       if (this.#leave) {
         this.#choice.busy = false;
-        const opener = this.#leaveOpener;
+        const opener = this.#leaveOpener?.button;
         this.#leaveOpener = undefined;
         if (opener) void this.host.updateComplete.then(() => opener.focus());
       }
@@ -266,7 +261,7 @@ export class HoursTabs {
       this.#closeLeave(id);
       return;
     }
-    const leave = (this.#leave = { id, year: run.holidays.year });
+    const leave = (this.#leave = { id, year: this.#leaveOpener?.year ?? run.holidays.year });
     this.#choice = { busy: true };
     void this.#api!.readLeave(id)
       .then((booking) => {
@@ -306,13 +301,15 @@ export class HoursTabs {
           detail.lastDay ? "hours.leave_changed" : "hours.leave_cancelled",
           {
             name: booking.displayName,
-            dates: formatDateRange(
-              detail.startsOn,
-              detail.lastDay ?? detail.endsOn,
-              currentLocale(),
-            ),
+            dates: bookingDates(detail.startsOn, detail.lastDay ?? detail.endsOn, currentLocale()),
           },
         );
+        if (!detail.lastDay && this.#leaveOpener) {
+          const close = this.host.shadowRoot?.querySelector<HTMLElement>(
+            "[data-person-totals] wt-form-actions > [slot=cancel]",
+          );
+          if (close) this.#leaveOpener.button = close;
+        }
         this.#closeLeave(id);
         if (!this.host.liveData) {
           void this.#readPerson(this.#personMonth(), booking.personId);
@@ -410,8 +407,8 @@ export class HoursTabs {
           ? totalsContent(data, currentLocale(), t("hours.total_difference"), false, {
               busy: this.#choice.busy,
               openingLeave: this.#leave?.booking ? undefined : this.#leave?.id,
-              changeLeave: (absenceId, opener) => {
-                this.#leaveOpener = opener;
+              changeLeave: (absenceId, button, year) => {
+                this.#leaveOpener = { button, year };
                 this.#notice = "";
                 void this.#leaveEntry.push(absenceId).then(() => {
                   if (!navigationGuardFor(window)) this.restore();

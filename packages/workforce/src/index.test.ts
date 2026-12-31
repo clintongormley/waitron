@@ -113,6 +113,7 @@ describe("the public surface", () => {
         "staffingDays",
         "createAbsence",
         "createRuleProfile",
+        "saveLeaveChange",
         "setAbsenceStatus",
         "listPendingAbsences",
         "requestSwap",

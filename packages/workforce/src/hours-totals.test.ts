@@ -948,6 +948,17 @@ describe("holidays", () => {
     expect((await holidaysOf(personId, at("2027-01-01"))).left).toBe(56);
   });
 
+  it("returns only days after the opening count", async () => {
+    const { personId } = await counted(
+      { from: "2026-01-01" },
+      { countFrom: "2026-08-05", holidayDays: 4 },
+    );
+    const dates = await booking(personId, "2026-08-01", "2026-08-10");
+    expect(await preview(personId, dates, null)).toMatchObject([
+      { before: 20, days: 6, after: 26 },
+    ]);
+  });
+
   it("returns no extra day for a public holiday that used no leave", async () => {
     const { personId } = await counted({
       from: "2026-01-01",

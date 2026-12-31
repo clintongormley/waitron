@@ -127,11 +127,15 @@ export function previewHoliday(venue: Venue, people: Person[], change: HolidayCh
       const after = holidayCalculation(venue, { ...person, leave: remaining }, run);
       return before.byYear(dates).map((part) => {
         const year = yearOf(part.from);
-        const balance = (figures: typeof before) => {
-          const { result } = figures.holidaysOf(year);
-          return result.unknown === year ? null : result.left;
+        const start = before.holidaysOf(year).result;
+        const end = after.holidaysOf(year).result;
+        return {
+          year,
+          ...part,
+          days: start.taken + start.booked - end.taken - end.booked,
+          before: start.unknown === year ? null : start.left,
+          after: end.unknown === year ? null : end.left,
         };
-        return { year, ...part, before: balance(before), after: balance(after) };
       });
     });
   });

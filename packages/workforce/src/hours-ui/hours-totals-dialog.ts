@@ -119,6 +119,14 @@ export function holidayPreview(
     });
     const lines: SumLine[] = [];
     if (counted) lines.push({ label: todayLabel, value: balance(part.before) });
+    if (counted && part.before !== null && part.after !== null) {
+      const carried = part.after - part.before - part.days;
+      if (carried > 0)
+        lines.push({
+          label: hoursText(locale, "hours.holiday_from", { year: String(part.year - 1) }),
+          value: days(carried, true),
+        });
+    }
     lines.push({ label, value: days(part.days, counted) });
     return html`<wt-sum-lines
       .label=${hoursText(locale, "hours.holiday_title", { year: String(part.year) })}

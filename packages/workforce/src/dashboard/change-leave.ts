@@ -1,6 +1,7 @@
 import { isCalendarDate } from "@waitron/shared";
 import {
   draftScopeFor,
+  saveActionState,
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
@@ -25,6 +26,7 @@ type Selection = {
 };
 
 export class LeaveDraft {
+  attempted = false;
   private shortening: Selection;
   private cancellation?: Selection;
 
@@ -39,12 +41,12 @@ export class LeaveDraft {
     const { startsOn, endsOn } = this.dates;
     if (startsOn === endsOn) return null;
     const dates = bookingDates(startsOn, endsOn, locale);
-    const [from, to] = dates.split(/\s*–[\s\u2060]*/);
-    const error = !this.invalid
-      ? ""
-      : this.lastDay && isCalendarDate(this.lastDay)
-        ? hoursText(locale, "hours.leave_outside", { dates, from: from!, to: to! })
-        : hoursText(locale, "attendance.date_required");
+    const error =
+      !this.attempted || !this.invalid
+        ? ""
+        : this.lastDay && isCalendarDate(this.lastDay)
+          ? hoursText(locale, "hours.leave_outside", { dates })
+          : hoursText(locale, "attendance.date_required");
     return html`<wt-input
         type="date"
         name="lastDay"
@@ -223,6 +225,13 @@ export class ChangeLeave extends LitElement {
   }
 
   private async submit() {
+    if (!this.asking && this.draft.invalid) {
+      this.draft.attempted = true;
+      this.requestUpdate();
+      await this.updateComplete;
+      this.renderRoot.querySelector("wt-input")?.focus();
+      return;
+    }
     const edit = this.draft.edit;
     if (!edit || this.busy) return;
     this.busy = "save";
@@ -253,11 +262,14 @@ export class ChangeLeave extends LitElement {
           data-reload
           slot="cancel"
           variant="secondary"
-          ?disabled=${this.busy}
+          ?loading=${this.busy === "reload"}
+          ?disabled=${this.busy && this.busy !== "reload"}
           @click=${this.reload}
           >${contractsText("reload")}</wt-button
         >`
       : null;
+    const action = saveActionState(this.scope);
+    const saving = this.busy === "save" && !this.asking;
     const back = hoursText(this.locale, "hours.leave_back");
     const close = (e: Event) =>
       (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("navigation");
@@ -295,11 +307,12 @@ export class ChangeLeave extends LitElement {
           <wt-button
             slot="cancel"
             variant="danger"
-            ?disabled=${this.busy}
+            ?loading=${this.busy === "cancel"}
+            ?disabled=${this.busy && this.busy !== "cancel"}
             @click=${() => this.select(null)}
             >${cancel}…</wt-button
           >
-          ${n === 1 ? null : html`<wt-button data-save ?loading=${this.draft.reading === "pending" || (this.busy === "save" && !this.asking)} variant=${this.draft.edit ? "primary" : "secondary"} ?disabled=${this.busy || !this.draft.edit} @click=${this.submit}>${hoursText(this.locale, "attendance.save")}</wt-button>`}
+          ${n === 1 ? null : html`<wt-button data-save ?loading=${this.draft.reading === "pending" || saving} variant=${action.variant} ?disabled=${(this.busy && !saving) || action.unchanged || this.draft.reading === "failed" || (this.draft.invalid && this.draft.attempted)} @click=${this.submit}>${hoursText(this.locale, "attendance.save")}</wt-button>`}
         </wt-form-actions>
       </wt-modal>
       ${
@@ -316,7 +329,9 @@ export class ChangeLeave extends LitElement {
                 this.error = "";
               }}
             >
-              ${holidayPreview(this.draft.preview ?? [], this.cardYear, this.locale, this.todayLabel)}
+              <div>
+                ${holidayPreview(this.draft.preview ?? [], this.cardYear, this.locale, this.todayLabel)}
+              </div>
               <wt-form-actions slot="footer" .error=${refusal}>
                 <wt-button slot="cancel" variant="secondary" ?disabled=${this.busy} @click=${close}
                   >${back}</wt-button
@@ -324,7 +339,7 @@ export class ChangeLeave extends LitElement {
                 ${reload}
                 <wt-button
                   variant="danger"
-                  ?disabled=${this.busy || !this.draft.edit}
+                  ?disabled=${this.busy === "reload" || !this.draft.edit}
                   ?loading=${this.busy === "save"}
                   @click=${this.submit}
                   >${cancel}</wt-button

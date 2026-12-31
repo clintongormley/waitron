@@ -130,7 +130,9 @@ async function mount(
     fetchImpl: async (path, init) => {
       if (options.booking && path.startsWith("/management-api/absences/trip/change")) {
         if (init.method === "POST") {
-          options.booking.endsOn = JSON.parse(init.body as string).lastDay;
+          const { lastDay } = JSON.parse(init.body as string);
+          if (lastDay) options.booking.endsOn = lastDay;
+          else delete options.booking;
           return new Response(null, { status: 204 });
         }
         if (held && path.includes(held.path)) return Response.json(await held.promise);
@@ -2230,6 +2232,13 @@ it("changes a booked holiday and returns to the refreshed person totals", async 
   expect(link()!.matches(":focus-within")).toBe(true);
   const toast = root.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast[open]");
   expect(toast?.message.replace(/\s/g, " ")).toBe("Holiday changed: Ana Worker, 1 – 8 Dec 2026.");
+  link()!.click();
+  await expect.poll(editor).toBeTruthy();
+  await click(editor()!, "[variant=danger]");
+  await expect.poll(() => editor()?.querySelectorAll("wt-modal").length).toBe(2);
+  await click(editor()!, "wt-modal:last-of-type [variant=danger]");
+  await expect.poll(link).toBeFalsy();
+  expect(root.querySelector("[data-person-totals] [slot=cancel]:focus-within")).toBeTruthy();
 });
 
 it("allows another change after Back while the holiday is loading", async () => {
