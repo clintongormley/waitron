@@ -1,3 +1,4 @@
+import { BookingDetails } from "./booking-details.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -61,6 +62,13 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     month = undefined;
     draw();
   };
+  const details = new BookingDetails();
+  let editing = false;
+  function showDetails(value: boolean) {
+    editing = value;
+    draw();
+    main.querySelector("h2")?.focus();
+  }
   let revision = 0;
   let running: Promise<void> | undefined;
   let pending: FirstReadStage | undefined;
@@ -438,7 +446,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                                 ><span slot="message">
                                   ${date(selected.date)} ${selected.time} ·
                                   ${guests}${area ? " · " + area.name : ""}</span
-                                ><wt-button variant="primary" disabled>${t.continue}</wt-button>
+                                ><wt-button variant="primary" @click=${() => showDetails(true)}
+                                  >${t.continue}</wt-button
+                                >
                               </wt-foot-button-bar>
                             </footer>`
                         : nothing
@@ -461,8 +471,29 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
           <h1>${front.name}</h1>
           ${languages}
         </header>
-        <h2>${t.bookTable}</h2>
-        ${place && (day || place.state === "off") ? choices() : notice()}
+        ${editing ? nothing : html`<h2 tabindex="-1">${t.bookTable}</h2>`}
+        ${
+          editing && selected
+            ? details.form(
+                address,
+                (slot, id) => {
+                  selected = slot;
+                  zone = id;
+                  draw();
+                },
+                language,
+                t,
+                place,
+                selected,
+                party,
+                zone,
+                () => showDetails(false),
+                draw,
+              )
+            : place && (day || place.state === "off")
+              ? choices()
+              : notice()
+        }
       </article>`,
       main,
     );

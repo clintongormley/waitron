@@ -21,4 +21,37 @@ bookOff|No online bookings right now.|Ahora no se aceptan reservas en línea.|Ar
 bookPaused|No online bookings today.|Hoy no se aceptan reservas en línea.|Avui no s’accepten reserves en línia.|Hoxe non se aceptan reservas en liña.
 guestOne|1 guest|1 comensal|1 comensal|1 comensal
 guestCount|{n} guests|{n} comensales|{n} comensals|{n} comensais
+yourDetails|Your details|Tus datos|Les teves dades|Os teus datos
+bookPhone|Phone|Teléfono|Telèfon|Teléfono
+bookEmail|Email|Correo electrónico|Correu electrònic|Correo electrónico
+bookNote|Note|Nota|Nota|Nota
+privacyNotice|Privacy notice|Aviso de privacidad|Avís de privacitat|Aviso de privacidade
+bookNow|Book table|Reservar mesa|Reservar taula|Reservar mesa
+sendRequest|Send request|Enviar solicitud|Envia la sol·licitud|Enviar solicitude
+askAlways|Bookings|Las reservas|Les reserves|As reservas
+askParty|Bookings for more than {n} guests|Las reservas para más de {n} comensales|Les reserves per a més de {n} comensals|As reservas para máis de {n} comensais
+askNotice|Bookings with less than {n} hours' notice|Las reservas con menos de {n} horas de antelación|Les reserves amb menys de {n} hores d’antelació|As reservas con menos de {n} horas de antelación
+askStaff|{bookings} must be confirmed by our staff. We will get back to you as soon as possible.|{bookings} requieren confirmación de nuestro personal. Te responderemos lo antes posible.|{bookings} requereixen confirmació del nostre personal. Et respondrem tan aviat com puguem.|{bookings} precisan a confirmación do noso persoal. Responderémosche canto antes.
+nowFull|{time} is now full|Ya no hay mesa a las {time}|Ja no hi ha taula a les {time}|Xa non hai mesa ás {time}
+otherTimes|You don’t have a table yet. Free for {guests} on {date}:|Aún no tienes mesa. Disponible para {guests} el {date}:|Encara no tens taula. Disponible per a {guests} el {date}:|Aínda non tes mesa. Dispoñible para {guests} o {date}:
+anotherDay|Choose another day|Elegir otro día|Tria un altre dia|Escoller outro día
+bookOffline|No connection. Trying again sends the same booking.|Sin conexión. Al reintentar se envía la misma reserva.|Sense connexió. Si ho tornes a provar, s’envia la mateixa reserva.|Sen conexión. Ao tentalo de novo envíase a mesma reserva.
+tableBooked|Your table is booked|Tu mesa está reservada|La teva taula està reservada|A túa mesa está reservada
+requestSent|Request sent|Solicitud enviada|Sol·licitud enviada|Solicitude enviada
+bookWhen|When|Cuándo|Quan|Cando
+bookGuests|Guests|Comensales|Comensals|Comensais
+bookArea|Area|Zona|Zona|Zona
+waitStaff|We have received your request but it has not been confirmed yet. We will get back to you as soon as possible.|Hemos recibido tu solicitud, pero aún no está confirmada. Te responderemos lo antes posible.|Hem rebut la teva sol·licitud, però encara no està confirmada. Et respondrem tan aviat com puguem.|Recibimos a túa solicitude, pero aínda non está confirmada. Responderémosche canto antes.
+bookConfirmation|You will receive confirmation by email at {email}.|Recibirás la confirmación en {email}.|Rebràs la confirmació a {email}.|Recibirás a confirmación en {email}.
+bookHold|If you're late, we hold your table for {n} minutes.|Si llegas tarde, guardamos tu mesa durante {n} minutos.|Si arribes tard, et guardem la taula durant {n} minuts.|Se chegas tarde, gardámosche a mesa durante {n} minutos.
+bookDeadline|You can change this booking until {time} on {date}.|Puedes cambiar esta reserva hasta las {time} del {date}.|Pots canviar aquesta reserva fins a les {time} del {date}.|Podes cambiar esta reserva ata as {time} do {date}.
+bookLocked|This booking can no longer be changed online.|Ya no se puede cambiar esta reserva en línea.|Ja no es pot canviar aquesta reserva en línia.|Xa non se pode cambiar esta reserva en liña.
+bookCalendar|Add to calendar|Añadir al calendario|Afegeix al calendari|Engadir ao calendario
+changeBooking|Change booking|Cambiar reserva|Canvia la reserva|Cambiar reserva
+cancelBooking|Cancel booking|Cancelar reserva|Cancel·la la reserva|Cancelar reserva
+withdrawBooking|Withdraw request|Retirar solicitud|Retira la sol·licitud|Retirar solicitude
+booking.too_late|It’s too late to book this time.|Ya es tarde para reservar a esta hora.|Ja és tard per reservar a aquesta hora.|Xa é tarde para reservar a esta hora.
+booking.not_open|This time is not open for booking.|No se puede reservar a esta hora.|No es pot reservar a aquesta hora.|Non se pode reservar a esta hora.
+bookBadPhone|Invalid phone number.|Número de teléfono no válido.|Número de telèfon no vàlid.|Número de teléfono non válido.
+limit.reached|Too many requests.|Demasiadas solicitudes.|Massa sol·licituds.|Demasiadas solicitudes.
 `;

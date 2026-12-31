@@ -1,9 +1,7 @@
-import { guestTiles } from "./guest-tiles.js";
+import { GuestAllergies, guestTiles } from "./guest-tiles.js";
 import { awaitingChoice } from "./guest-first-order.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import { MAX_GUEST_COUNT, type AllergenCode } from "@waitron/shared";
-import { allergenChoices } from "@waitron/ui/src/allergen-choices.js";
-import { guestAllergyQuestion } from "@waitron/ui/src/guest-allergy-question.js";
+import { MAX_GUEST_COUNT } from "@waitron/shared";
 import { html, nothing, type TemplateResult } from "lit";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { callButton, type GuestTable } from "./guest-table.js";
@@ -88,9 +86,7 @@ export class TableParty {
   }
 
   #count?: number;
-  #answer?: "none" | "allergies";
-  #codes = new Set<AllergenCode>();
-
+  #allergies = new GuestAllergies();
   #pass?: string;
   resume(pass: string) {
     if (this.#pass === pass) return;
@@ -104,15 +100,13 @@ export class TableParty {
     const { table } = JSON.parse(body) as { table: { party: ReturnType<TableParty["answers"]> } };
     if (!table.party) return;
     this.#count = table.party.guests;
-    this.#answer = table.party.allergies.length ? "allergies" : "none";
-    this.#codes = new Set(table.party.allergies);
+    this.#allergies.restore(table.party.allergies);
   }
 
   answers(table?: GuestTable) {
     const guests = table?.guests ?? this.#count;
-    if (!guests || !this.#answer || (this.#answer === "allergies" && !this.#codes.size))
-      return null;
-    return { guests, allergies: this.#answer === "none" ? [] : [...this.#codes] };
+    const allergies = this.#allergies.values;
+    return guests && allergies ? { guests, allergies } : null;
   }
 
   questions(
@@ -132,43 +126,15 @@ export class TableParty {
       this.#count = n;
       refresh();
     };
-    const answer = (value: "none" | "allergies") => {
-      this.#answer = value;
-      refresh();
-    };
     return html` ${
-        table.guests
-          ? nothing
-          : html`<h3 class="section-title" id="party-count">${text.partyCount}</h3>
-              <div class="party-count" role="group" aria-labelledby="party-count">
-                ${guestTiles(this.#count, count)}
-              </div>
-              ${this.#count && this.#count >= 10 ? stepper("guests", text.partyGuests!, this.#count, count, 10, MAX_GUEST_COUNT) : nothing}`
-      }
-      <h3 class="section-title" id="party-allergies">${text.anyAllergies}</h3>
-      <div role="group" aria-labelledby="party-allergies">
-        ${guestAllergyQuestion({
-          none: text.partyNo!,
-          allergies: text.partyYes!,
-          answer: this.#answer,
-          no: () => answer("none"),
-          yes: () => answer("allergies"),
-        })}
-      </div>
-      ${
-        this.#answer === "allergies"
-          ? html`<h3 class="section-title" id="allergic-to">${text.allergicTo}</h3>
-              <div class="allergen-grid" role="group" aria-labelledby="allergic-to">
-                ${allergenChoices((code) => ({
-                  label: text[code]!,
-                  pressed: this.#codes.has(code),
-                  onClick: () => {
-                    if (!this.#codes.delete(code)) this.#codes.add(code);
-                    refresh();
-                  },
-                }))}
-              </div>`
-          : nothing
-      }`;
+      table.guests
+        ? nothing
+        : html`<h3 class="section-title" id="party-count">${text.partyCount}</h3>
+            <div class="party-count" role="group" aria-labelledby="party-count">
+              ${guestTiles(this.#count, count)}
+            </div>
+            ${this.#count && this.#count >= 10 ? stepper("guests", text.partyGuests!, this.#count, count, 10, MAX_GUEST_COUNT) : nothing}`
+    }
+    ${this.#allergies.questions(text, refresh)}`;
   }
 }

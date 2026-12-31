@@ -65,8 +65,11 @@ function viewport(width: number, height: number) {
   return page.viewport(width, height);
 }
 function press(root: HTMLElement, name: string) {
-  const button = [...root.querySelectorAll<HTMLElement>("button,wt-choice-tile")].find(
-    (b) => (b.getAttribute("label") ?? b.textContent.trim()) === name,
+  const button = [...root.querySelectorAll<HTMLElement>("button,wt-choice-tile,wt-button")].find(
+    (b) =>
+      (b.getAttribute("label") ??
+        (b as HTMLElement & { label?: string }).label ??
+        b.textContent.trim()) === name,
   );
   expect(button).toBeDefined();
   button!.click();
@@ -111,7 +114,7 @@ it("opens the only department, keeps late times under their evening and shows wh
     "Table for the rest of the evening",
   );
   press(root, "21:00");
-  expect(root.querySelector("wt-foot-button-bar wt-button[disabled]")).toBeTruthy();
+  expect(root.querySelector("wt-foot-button-bar wt-button:not([disabled])")).toBeTruthy();
   expect(root.textContent).toContain("The table is yours until 23:00.");
   press(root, "More…");
   expect(root.textContent).toContain("March opens for booking on Mon 1 Feb at 10:00.");
@@ -282,6 +285,21 @@ it.each(["dark", "light"] as const)(
       );
     }
     expect(contrastRatio(hex(style.color), hex(style.backgroundColor))).toBeGreaterThanOrEqual(4.5);
+    press(root, "21:00");
+    press(root, "Continue");
+    press(root, "Yes");
+    for (const choice of ["Nuts", "Eggs"]) {
+      const pill = [...root.querySelectorAll(".toggle-pill")].find(
+        (el) => el.textContent.trim() === choice,
+      )!;
+      if (choice === "Nuts") press(root, choice);
+      const paint = getComputedStyle(pill);
+      expect(contrastRatio(hex(paint.color), hex(paint.backgroundColor))).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+    press(root, "Change");
+    await expect.poll(() => root.textContent).toContain("Continue");
     vi.stubGlobal("fetch", async () => Response.error());
     root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile")[3]!.click();
     await expect.poll(() => root.querySelector(".form-message")).toBeTruthy();
@@ -388,7 +406,7 @@ it("keeps the choices while loading and ignores a late reply for the previous pa
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
   press(root, "21:00");
-  expect(root.querySelector("wt-foot-button-bar wt-button[disabled]")).toBeTruthy();
+  expect(root.querySelector("wt-foot-button-bar wt-button:not([disabled])")).toBeTruthy();
   const tiles = root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile");
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
@@ -824,4 +842,202 @@ it("waits for the running read and serves the last of three quick party changes"
   release();
   await expect.poll(() => root.textContent).toContain("Dinner for 5");
   expect(peak).toBe(1);
+});
+
+async function details(slot = {}, privacyNoticeUrl?: string) {
+  const root = open({ booking: "sol", front }, (url) => {
+    if (url.pathname.includes("/place/")) return { ...place, privacyNoticeUrl };
+    if (url.pathname.includes("/days/")) return { "2027-01-09": "open" };
+    return [{ ...time, ...slot }];
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "21:00");
+  press(root, "Continue");
+  await expect.poll(() => root.textContent).toContain("Your details");
+  return root;
+}
+
+it("keeps contact details and allergy choices when changing the time", async () => {
+  const root = await details({}, "https://example.com/privacy");
+  expect(root.querySelector("a[href='https://example.com/privacy']")).toBeTruthy();
+  expect(root.textContent).not.toContain("Dogs welcome");
+  expect(root.textContent).toContain("Sat 9 Jan 21:00");
+  const input = fill(root);
+  press(root, "Yes");
+  expect(root.querySelector("footer wt-button[disabled]")).toBeTruthy();
+  press(root, "Nuts");
+  expect(root.querySelector("footer wt-button:not([disabled])")?.textContent.trim()).toBe(
+    "Book table",
+  );
+  press(root, "Change");
+  press(root, "Continue");
+  await expect.poll(() => input("note").value).toBe("Birthday");
+  expect(input("email").value).toBe("laura@example.com");
+  expect(root.querySelector("[aria-pressed=true]")?.textContent).toContain("Nuts");
+});
+
+it.each([
+  ["always", null, "Bookings must"],
+  ["partySize", 6, "Bookings for more than 6 guests must"],
+  ["notice", 2, "Bookings with less than 2 hours' notice must"],
+])("explains %s before the guest sends a request", async (asks, asksLimit, reason) => {
+  const root = await details({ asks, asksLimit });
+  expect(root.textContent).toContain(
+    reason + " be confirmed by our staff. We will get back to you as soon as possible.",
+  );
+  expect(root.querySelector("footer wt-button")?.textContent.trim()).toBe("Send request");
+  expect(root.textContent).not.toContain("Privacy notice");
+});
+
+function fill(root: HTMLElement) {
+  const input = (field: string) =>
+    root.querySelector('wt-input[name="' + field + '"]')!.shadowRoot!.querySelector("input")!;
+  for (const [field, value] of Object.entries({
+    name: "Laura",
+    phone: "+34600000002",
+    email: "laura@example.com",
+    note: "Birthday",
+  })) {
+    input(field).value = value;
+    input(field).dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  return input;
+}
+const booked = {
+  key: "private",
+  booking: {
+    status: "booked",
+    name: "Laura",
+    party: 2,
+    zone: null,
+    date: time.date,
+    time: time.time,
+    until: "23:00",
+    arrivesAt: "2027-01-09T20:00:00Z",
+    untilAt: "2027-01-09T22:00:00Z",
+    changeUntil: "2027-01-09T18:00:00Z",
+    canCancel: true,
+    lateMinutes: 15,
+    venue: { ...place.venue, address: "1 Main Street" },
+  },
+};
+
+it("retries the same booking after losing the answer and downloads the confirmed time", async () => {
+  const root = await details();
+  fill(root);
+  press(root, "Yes");
+  press(root, "Nuts");
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce(new TypeError("offline"))
+    .mockResolvedValueOnce(Response.json(booked, { status: 201 }));
+  vi.stubGlobal("fetch", send);
+  press(root, "Book table");
+  await expect.poll(() => root.textContent).toContain("No connection");
+  press(root, "Try again");
+  await expect.poll(() => root.textContent).toContain("Your table is booked");
+  const [url, init] = send.mock.calls[0]!;
+  expect(url).toBe("/_book/api/bookings");
+  expect(init).toMatchObject({ method: "POST", credentials: "omit" });
+  expect(JSON.parse(init.body)).toEqual({
+    submissionId: expect.stringMatching(/^[\da-f-]{36}$/),
+    address: "sol",
+    party: 2,
+    date: "2027-01-09",
+    time: "21:00",
+    name: "Laura",
+    phone: "+34600000002",
+    email: "laura@example.com",
+    note: "Birthday",
+    allergens: ["nuts"],
+    language: "en",
+  });
+  expect(send.mock.calls[1]![1].body).toBe(init.body);
+  expect(root.textContent).toContain("laura@example.com");
+  expect(root.textContent).toContain("Nuts");
+  expect(root.textContent).toContain("If you're late, we hold your table for 15 minutes.");
+  expect(root.textContent).toContain("You can change this booking until 19:00 on Sat 9 Jan.");
+  expect(root.querySelector("[href^='tel:']")).toBeTruthy();
+  expect(root.querySelector("[href*='maps']")?.getAttribute("href")).toContain("1%20Main%20Street");
+  const calendar = root.querySelector("[download]")!.getAttribute("href")!;
+  expect(decodeURIComponent(calendar)).toContain("DTSTART:20270109T200000Z");
+  expect(root.textContent).toContain("Change booking");
+  expect(root.textContent).toContain("Cancel booking");
+});
+
+it("keeps details after now full and uses the box's decision when a new time needs staff", async () => {
+  const root = await details();
+  const input = fill(root);
+  press(root, "No");
+  const send = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json(
+        {
+          error: {
+            code: "booking.full",
+            params: { times: [{ ...time, time: "20:45" }], zones: place.zones },
+          },
+        },
+        { status: 409 },
+      ),
+    )
+    .mockResolvedValueOnce(
+      Response.json(
+        { ...booked, booking: { ...booked.booking, status: "requested", time: "20:45" } },
+        { status: 201 },
+      ),
+    );
+  vi.stubGlobal("fetch", send);
+  press(root, "Book table");
+  await expect.poll(() => root.textContent).toContain("21:00 is now full");
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  await page.viewport(390, 844);
+  await document.fonts.ready;
+  const label = root
+    .querySelector(".book-times wt-choice-tile")!
+    .shadowRoot!.querySelector('[part="label"]')!;
+  const range = document.createRange();
+  range.selectNodeContents(label);
+  expect(range.getClientRects().length).toBe(1);
+  press(root, "20:45");
+  await expect.poll(() => input("name").value).toBe("Laura");
+  press(root, "Book table");
+  await expect.poll(() => root.textContent).toContain("Request sent");
+  const bodies = send.mock.calls.map((call) => JSON.parse(call[1].body));
+  expect(bodies[1]).toEqual({
+    ...bodies[0],
+    time: "20:45",
+    allergens: [],
+    submissionId: expect.any(String),
+  });
+  expect(bodies[1].submissionId).not.toBe(bodies[0].submissionId);
+  expect(root.textContent).toContain(
+    "We have received your request but it has not been confirmed yet.",
+  );
+  expect(root.textContent).toContain("Withdraw request");
+  expect(root.textContent).not.toContain("hold your table");
+  expect(root.querySelector("[download]")).toBeNull();
+});
+
+it.each([
+  ["booking.off", "No online bookings right now."],
+  ["booking.paused", "No online bookings today."],
+  ["booking.too_late", "It’s too late to book this time."],
+  ["booking.not_open", "This time is not open for booking."],
+  ["booking.too_many", "There is no availability for 2 guests on Sat 9 Jan."],
+  ["request.invalid", "Invalid phone number."],
+  ["limit.reached", "Too many requests."],
+])("explains %s without losing the guest's choices", async (code, message) => {
+  const root = await details();
+  const input = fill(root);
+  press(root, "No");
+  vi.stubGlobal("fetch", async () =>
+    Response.json({ error: { code, params: { field: "phone" } } }, { status: 409 }),
+  );
+  press(root, "Book table");
+  await expect.poll(() => root.textContent).toContain(message);
+  expect(input("phone").value).toBe("+34600000002");
+  expect(root.textContent).toContain("Change");
 });
