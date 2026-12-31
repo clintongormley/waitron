@@ -3,6 +3,7 @@ import { mayHaveSaved } from "./state/bill-payment.js";
 import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
+import { refundActions } from "./screens/bill-money-notice.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
@@ -382,6 +383,28 @@ export class TillPayViews {
         .paymentSlip=${this.paymentSlip(open.taken?.slipBillId ?? open.billId, open.taken?.pending === undefined ? open.taken?.slipPaymentId : undefined)}
         .refunded=${open.refunded}
         .showsRefundAcknowledgment=${this.options.billRefundAcknowledgment() !== null}
+        .refundActions=${
+          open.paymentsOnly && open.balance
+            ? (refund: import("./api/payments-api.js").BillRefundView) =>
+                refundActions(
+                  open.balance!,
+                  refund,
+                  {
+                    api: this.options.app.api,
+                    permissions: this.options.bill.permissions,
+                    capabilities: this.options.bill.capabilities,
+                    refresh: (balance) =>
+                      results.showBillPayingBalance(
+                        open.id,
+                        open.billId,
+                        balance,
+                        results.nextTick(),
+                      ),
+                  },
+                  true,
+                )
+            : undefined
+        }
         .paymentsOnly=${open.paymentsOnly === true}
         .busy=${open.busy}
         .confirmationLocked=${this.options.paymentChecks().billPayLocked(open)}

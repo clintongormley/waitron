@@ -38,6 +38,7 @@ import {
   ID,
   PAID_AT,
   back,
+  balance as openBalance,
   billRowOf,
   bills,
   billsShown,
@@ -1244,7 +1245,7 @@ describe("SumUp refund on the reopened bill", () => {
           capabilities: reader ? ["integrated-card-payment", "print-receipt"] : ["print-receipt"],
         }),
         listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "r1", displayName: "Rosa" }]),
-        checkBillRefund: vi.fn(async () => box.balance),
+        checkBillRefund: vi.fn(async () => ({ ...openBalance, ...box.balance })),
         countBillRefund: vi.fn(async () => {
           box.balance.payments = [
             {
@@ -1254,7 +1255,7 @@ describe("SumUp refund on the reopened bill", () => {
               ],
             },
           ];
-          return box.balance;
+          return { ...openBalance, ...box.balance };
         }),
       },
       permissions,
@@ -1272,6 +1273,30 @@ describe("SumUp refund on the reopened bill", () => {
     expect(actions()).toBeFalsy();
     vi.setSystemTime(new Date("2026-10-17T10:00:01Z"));
     await expect.poll(actions, { timeout: 2500 }).toBeTruthy();
+  });
+
+  it("checks and counts the waiting refund from View payments without leaving the list", async () => {
+    const { el, api } = await waiting(refund.sentAt);
+    press(el, "[data-view-payments]");
+    const list = () => el.shadowRoot!.querySelector("till-bill-pay-dialog")?.shadowRoot;
+    const actions = () =>
+      list()?.querySelector("[data-payment-refunded] till-refund-waiting")?.shadowRoot;
+    await expect.poll(() => actions()?.textContent).toContain("Count as not refunded");
+    actions()!.querySelector<HTMLElement>(".ask-actions wt-button")!.click();
+    await expect
+      .poll(() => api.checkBillRefund!.mock.calls)
+      .toEqual([[ID, refund.id, { signal: expect.any(AbortSignal) }]]);
+    await flush(el);
+    actions()!.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
+    await expect
+      .poll(() => actions()?.textContent)
+      .toContain("You can then refund the €8.50 again.");
+    actions()!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
+    await expect.poll(() => list()?.textContent).toContain("Counted as not refunded by Ana");
+    expect(api.countBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, undefined, {
+      signal: expect.any(AbortSignal),
+    });
+    expect(actions()).toBeUndefined();
   });
 
   it("checks the named refund, then restores Refund with the box's warning after Count", async () => {

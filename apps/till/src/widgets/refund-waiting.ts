@@ -8,7 +8,8 @@ import type { BillRefundView } from "../api/payments-api.js";
 import { definitelyRefused } from "../state/write-answer.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { codeMessage } from "../i18n/codes.js";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { refundLookup } from "./refund-lookup.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import {
   leaveApproval,
@@ -50,6 +51,12 @@ export class TillRefundWaiting extends LitElement {
       :host {
         display: block;
       }
+      .history {
+        padding: 0 var(--wt-space-2) var(--wt-space-2);
+      }
+      .history .ask-actions {
+        margin: 0;
+      }
       .ask-actions > wt-button {
         flex-grow: 1;
       }
@@ -64,6 +71,7 @@ export class TillRefundWaiting extends LitElement {
   @property({ attribute: false }) refund!: WaitingRefund;
   @property({ attribute: false }) approval: ApprovalAsked | null = null;
   @property({ attribute: false }) availableAt = 0;
+  @property({ attribute: false }) inHistory = false;
   @property({ attribute: false }) mayKeep = false;
   private deadline = 0;
   private timer?: ReturnType<typeof setTimeout>;
@@ -165,29 +173,20 @@ export class TillRefundWaiting extends LitElement {
       return nothing;
     }
     if (!this.lastResult) return nothing;
-    const { provider, lastLookupAnswer, lastLookupAt } = this.lastResult;
-    const answer = lastLookupAnswer === undefined ? "unreachable" : lastLookupAnswer;
-    const title =
-      answer === "pending"
-        ? "refund_waiting.making"
-        : answer === "unreachable"
-          ? "refund_waiting.offline"
-          : answer === "none"
-            ? this.checked
-              ? "refund_waiting.still"
-              : "refund_waiting.missing"
-            : "refund_waiting.unclear";
-    const time = answer && lastLookupAt ? clockTime(Date.parse(lastLookupAt), this.timeZone) : "";
+    const { answer, title, when } = refundLookup(this.lastResult, this.checked, this.timeZone);
     const canCount = this.canCount;
-    return html`<div class="tone" role="status">
-        <div class="tone-title">
-          ${fill(t(title), { provider: provider === "sumup" ? "SumUp" : (provider ?? "") })}
-        </div>
-        <div class="tone-body">
-          ${answer === "none" ? t("refund_waiting.late") : nothing}
-          ${answer === "unreachable" ? t("refund_waiting.possible") : nothing}
-          ${time ? fill(t(answer === "unreachable" ? "refund_waiting.tried" : "bill_pay.last_checked").replace(" {time}", "\u00a0{time}"), { time }) : nothing}
-        </div>
+    return html`<div class=${this.inHistory ? "history" : "tone"} role="status">
+        ${
+          this.inHistory
+            ? nothing
+            : html`
+                <div class="tone-title">${title}</div>
+                <div class="tone-body">
+                  ${answer === "none" ? t("refund_waiting.late") : nothing}
+                  ${answer === "unreachable" ? t("refund_waiting.possible") : nothing} ${when}
+                </div>
+              `
+        }
         ${this.step === null ? formMessage(this.error) : nothing}
         <div class="ask-actions">
           ${pendingCheck(() => this.submit("check"), this.busy, undefined, "refund-check")}

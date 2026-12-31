@@ -213,6 +213,7 @@ export const galicianPay = {
   "refund_waiting.history_risk": "Aínda pode chegar.",
   "refund_waiting.recorded": "Rexistrado por {name}\u00a0·\u00a0{time}",
   "refund_waiting.confirmed": "Confirmado por SumUp",
+  "refund_waiting.history_waiting": "Á espera de {provider}",
   "refund_waiting.not_refunded": "Non devolto, confirmado por SumUp",
   "refund_waiting.risk": "A primeira devolución aínda pode chegar.",
   "refund_waiting.missing": "{provider} aínda non mostra a devolución.",

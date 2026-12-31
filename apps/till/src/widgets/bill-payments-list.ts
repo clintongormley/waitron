@@ -1,3 +1,4 @@
+import { refundLookup } from "./refund-lookup.js";
 import { ref } from "lit/directives/ref.js";
 import type { BillPayEntry } from "./bill-pay-entry.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
@@ -47,6 +48,7 @@ import {
 import { payLine, type SheetView } from "./pay-equipment.js";
 
 export interface PaymentsListHost {
+  readonly refundActions?: ((refund: BillRefundView) => TemplateResult) | undefined;
   readonly checkedElsewhere?: string;
   readonly balance: BillBalance | null;
   readonly busy: boolean;
@@ -552,6 +554,7 @@ export function paymentHistory(
           refund: (payment, refund, summary) =>
             html`<li data-payment-refunded=${payment.id}>
               ${summary}
+              ${refund.state === "pending" && refund.provider === "sumup" && refund.sentAt ? host.refundActions?.(refund) : nothing}
               ${
                 refund.state === "completed"
                   ? html`<wt-button
@@ -599,6 +602,13 @@ function refundHistoryNote(refund: BillRefundView, timeZone?: string) {
     };
   }
   if (refund.provider === "sumup" && refund.sentAt) {
+    if (refund.state === "pending") {
+      const lookup = refund.lastLookupAnswer ? refundLookup(refund, true, timeZone) : undefined;
+      return {
+        message: fill(t("refund_waiting.history_waiting"), { provider: "SumUp" }),
+        note: [lookup?.title, lookup?.when, note].filter(Boolean).join("\n"),
+      };
+    }
     if (refund.state === "completed")
       return [t("refund_waiting.confirmed"), note].filter(Boolean).join("\n");
     if (refund.state === "failed" && !refund.returned)

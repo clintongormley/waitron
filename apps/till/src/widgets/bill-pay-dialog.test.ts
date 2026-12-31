@@ -3068,6 +3068,36 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(row(el, "pay-3").querySelector("[data-payment-refund]")).toBeNull();
   });
 
+  it.each([
+    ["none", "SumUp still does not show the refund.", "Last checked 21:16."],
+    ["unreachable", "SumUp cannot be reached.", "Last tried 21:16."],
+  ] as const)(
+    "shows the last SumUp lookup in View payments (%s)",
+    async (lastLookupAnswer, reply, when) => {
+      const refund = {
+        ...refundOf("8.00", "pending"),
+        tipAmount: "0.50",
+        provider: "sumup",
+        createdAt: "2026-09-30T19:14:00.000Z",
+        sentAt: "2026-09-30T19:14:00.000Z",
+        lastLookupAt: "2026-09-30T19:16:00.000Z",
+        lastLookupAnswer,
+      };
+      const el = await mount({
+        paymentsOnly: true,
+        balance: balanceOf({
+          timeZone: "Europe/Madrid",
+          payments: [{ ...cardPaid, refunds: [refund] }],
+        }),
+      });
+      const row = root(el).querySelector("[data-payment-refunded] wt-menu-row")!;
+      expect(text(row)).toBe("Waiting for SumUp");
+      expect(text(row.shadowRoot)).toContain(reply);
+      expect(text(row.shadowRoot)).toContain(when);
+      expect(text(row.shadowRoot)).toContain("21:14");
+    },
+  );
+
   it("distinguishes a count from a manager's record and keeps the original refund time", async () => {
     const sent = {
       ...refundOf("8.00", "failed"),

@@ -164,6 +164,7 @@ export const basquePay = {
   "refund_waiting.history_risk": "Oraindik irits daiteke.",
   "refund_waiting.recorded": "Erregistratzailea: {name}\u00a0·\u00a0{time}",
   "refund_waiting.confirmed": "SumUp-ek baieztatuta",
+  "refund_waiting.history_waiting": "{provider} zerbitzuaren zain",
   "refund_waiting.not_refunded": "Ez da itzuli, SumUp-ek baieztatuta",
   "refund_waiting.risk": "Lehen itzulketa oraindik irits daiteke.",
   "refund_waiting.missing": "{provider} zerbitzuak ez du itzulketa erakusten oraindik.",

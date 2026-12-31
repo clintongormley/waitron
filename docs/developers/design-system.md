@@ -881,6 +881,7 @@ In Pay, pass the submission ID in `host.checkedElsewhere` when the card button a
 `paymentsList(host)` keeps payment numbers tied to the original payments and sends the
 completed refund’s ID with `bill-refund-acknowledgment`.
 Use the same list in **View payments** on a reopened bill so staff can refund a specific payment.
+Pass `refundActions` in **View payments** to put the bill’s check and count controls under the waiting SumUp refund.
 
 Pass the balance, `busy` and `checkPending` to [`pendingRows()`](../../apps/till/src/widgets/bill-payments-list.ts).
 For a pending payment with `entry: "online"`, both the short list and the till’s payment history show **Being paid online**.

@@ -9,7 +9,7 @@ import {
   isZeroDecimal,
   subtractDecimal,
 } from "@waitron/shared";
-import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView, BillRefundView } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import "../widgets/refund-waiting.js";
 import type { TillApi } from "../api/client.js";
@@ -67,6 +67,40 @@ export function bookingPaymentNotice(balance: BillBalance | null): TemplateResul
         })}
       </p>`,
   )}`;
+}
+
+export function refundActions(
+  balance: BillBalance,
+  r: BillRefundView,
+  checks: RefundChecks,
+  inHistory = false,
+) {
+  const keepable = keepableOverpaid(balance);
+  const id = balance.workingOrderId;
+  async function submit(request: (signal: AbortSignal) => Promise<BillBalance>) {
+    const answer = await withinLimit(request, TABLE_REQUEST_LIMIT_MS);
+    if (!answer) throw new Error();
+    await checks.refresh(answer);
+  }
+  return html`<till-refund-waiting
+    .inHistory=${inHistory}
+    .availableAt=${r.lastLookupAt && Date.parse(r.lastLookupAt) >= Date.parse(r.sentAt!) + 60000 ? 0 : Date.parse(r.sentAt!) + 60000}
+    .mayKeep=${checks.permissions.includes("payment.take") && keepable !== null && compareDecimal(decimal(keepable), moneyPlus(r.appliedAmount, r.tipAmount)) === 0}
+    .refund=${r}
+    .timeZone=${balance.timeZone}
+    .allowCount=${checks.capabilities.includes("integrated-card-payment")}
+    .askApproval=${
+      checks.permissions.includes("sale.refund")
+        ? undefined
+        : async () => {
+            const authorizers = await readRefundAuthorizers(checks.api, undefined);
+            if (!authorizers) throw new Error();
+            return { authorizers, error: null };
+          }
+    }
+    .check=${(refundId: string) => submit((signal) => checks.api.checkBillRefund(id, refundId, { signal }))}
+    .count=${(refundId: string, proof?: OverrideConfirmDetail) => submit((signal) => checks.api.countBillRefund(id, refundId, proof, { signal }))}
+  ></till-refund-waiting>`;
 }
 
 export interface RefundChecks {
@@ -181,12 +215,6 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
         ) &&
           !balance.keeps?.some((keep) => keep.at > r.countedAt!))),
   );
-  const id = balance.workingOrderId;
-  async function submit(request: (signal: AbortSignal) => Promise<BillBalance>) {
-    const answer = await withinLimit(request, TABLE_REQUEST_LIMIT_MS);
-    if (!answer) throw new Error();
-    await checks!.refresh(answer);
-  }
   const payments = liveRefundPayments(balance, refundPending);
   const first = payments[0];
   const reason = refundPending
@@ -222,27 +250,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     ${counted.map((r) => html`<div data-counted-refund>${fill(t("refund_waiting.counted"), { amount: formatMoney(moneyPlus(r.appliedAmount, r.tipAmount), currentLocale()), name: r.countedBy!, time: clockTime(Date.parse(r.countedAt!), balance.timeZone) })}<br />${t("refund_waiting.risk")}</div>`)}
     ${
       waiting.length && checks
-        ? waiting.map(
-            (r) =>
-              html`<till-refund-waiting
-                .availableAt=${r.lastLookupAt && Date.parse(r.lastLookupAt) >= Date.parse(r.sentAt!) + 60000 ? 0 : Date.parse(r.sentAt!) + 60000}
-                .mayKeep=${checks.permissions.includes("payment.take") && keepable !== null && compareDecimal(decimal(keepable), moneyPlus(r.appliedAmount, r.tipAmount)) === 0}
-                .refund=${r}
-                .timeZone=${balance.timeZone}
-                .allowCount=${checks.capabilities.includes("integrated-card-payment")}
-                .askApproval=${
-                  checks.permissions.includes("sale.refund")
-                    ? undefined
-                    : async () => {
-                        const authorizers = await readRefundAuthorizers(checks.api, undefined);
-                        if (!authorizers) throw new Error();
-                        return { authorizers, error: null };
-                      }
-                }
-                .check=${(refundId: string) => submit((signal) => checks.api.checkBillRefund(id, refundId, { signal }))}
-                .count=${(refundId: string, proof?: OverrideConfirmDetail) => submit((signal) => checks.api.countBillRefund(id, refundId, proof, { signal }))}
-              ></till-refund-waiting>`,
-          )
+        ? waiting.map((r) => refundActions(balance, r, checks))
         : notice.balance && !held && (back !== null || keep !== null) && draftTotal === undefined
           ? html`${
               !keep && !first
