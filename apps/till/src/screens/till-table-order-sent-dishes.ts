@@ -80,6 +80,7 @@ interface SentDishesOptions {
     | "changeRefusal"
     | "currentOrders"
     | "currentOrdersUnread"
+    | "dishChangesDisabled"
     | "groupCommandBusy"
     | "groups"
     | "isConnected"
@@ -587,6 +588,7 @@ export class TableOrderSentDishes {
   }
 
   #canVoidSent(slice: SentSlice): boolean {
+    if (this.#host.dishChangesDisabled) return false;
     const store = this.options.draftStore();
     const locked = store instanceof DraftStore ? store.compositionLocked : store?.editsLocked;
     const bill = this.#host.bills.find((bill) => bill.workingOrderId === slice.row.workingOrderId);
@@ -605,6 +607,7 @@ export class TableOrderSentDishes {
    * cancelled row comps whole only, as the server takes part of a row from its portions not
    * cancelled (`takenPortions`). */
   #sentCompTarget(members: readonly SentSlice[]): AdjustTarget | undefined {
+    if (this.#host.dishChangesDisabled) return;
     const lines = members.map((member) => this.#sentOrderLine(member));
     const line = lines[0];
     if (line === undefined || lines.some((one) => one === undefined)) return;

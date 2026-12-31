@@ -85,7 +85,7 @@ const fixed = (
   { readOnly, removable, moneyMoves }: BillDiscountsView,
   { id }: PendingDiscountView,
   removed?: TakenOff,
-) => (removed ? moneyMoves : readOnly || removable?.includes(id) === false) === true;
+) => readOnly === true || (removed ? moneyMoves === true : removable?.includes(id) === false);
 
 /** The discounts held, then those taken off. */
 const drawnDiscounts = ({

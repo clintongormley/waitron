@@ -371,6 +371,7 @@ export class ReopenedBillNavigation {
     const { app } = this;
     const navigation = app.navigation();
     const { billId } = session;
+    const takesOrders = app.bill.capabilities.includes("take-orders");
     return html`<till-reopened-bill-screen
       slot="drill"
       .billId=${billId}
@@ -383,9 +384,7 @@ export class ReopenedBillNavigation {
       .pageInset=${this.#pageInset()}
       .customerBusy=${this.#close.busy(billId)}
       .changeCustomer=${
-        session.bill &&
-        app.placement.fullInvoices() &&
-        app.bill.capabilities.includes("take-orders")
+        session.bill && app.placement.fullInvoices() && takesOrders
           ? () => this.#changeCustomer(session)
           : undefined
       }
@@ -396,8 +395,9 @@ export class ReopenedBillNavigation {
       .keep=${app.bill.permissions.includes("payment.take") ? (amount: string) => void this.#keep(session, amount) : undefined}
       .retry=${() => session.read()}
       .reread=${() => session.read(true)}
-      .discount=${(detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail }))}
-      .takeOff=${(detail: CancelItemDetail) => void app.itemCancellation().onCancelItem(new CustomEvent("cancel-item", { detail }))}
+      .discount=${takesOrders ? (detail: AdjustDetail) => void app.tillAdjustments().onAdjust(new CustomEvent("adjust", { detail })) : undefined}
+      .takeOff=${takesOrders ? (detail: CancelItemDetail) => void app.itemCancellation().onCancelItem(new CustomEvent("cancel-item", { detail })) : undefined}
+      .dishChangesDisabled=${!takesOrders}
       .removing=${app.placement.billDiscounts.removing}
       .refund=${(excess: string) => this.#refund(session, excess)}
       .viewPayments=${() => this.#refund(session, null)}

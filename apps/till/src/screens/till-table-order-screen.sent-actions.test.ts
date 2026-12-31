@@ -606,6 +606,20 @@ it.each(["open", "placed", "settled"] as const)(
   },
 );
 
+it.each([false, true])(
+  "offers changes on a reopened dish only with take-orders (%s)",
+  async (takesOrders) => {
+    const el = await openLine("held", {
+      takesOrders,
+      bills: [{ ...bill("open"), reopened: true }],
+      lines: [heldLine()],
+    });
+    await openMore(el);
+    expect(!!s(el, "[data-sent-line-comp]")).toBe(takesOrders);
+    expect(!!s(el, "[data-sent-line-void]")).toBe(takesOrders);
+  },
+);
+
 it("keeps Discount and Undo without Cancel on a served dish", async () => {
   const el = await openLine("served", {
     bills: [bill("open")],

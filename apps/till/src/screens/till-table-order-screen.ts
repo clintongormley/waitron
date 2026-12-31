@@ -241,9 +241,7 @@ export interface AdjustDetail {
   /** Pressed in the counter's basket, on the stored order it holds, rather than on the table's
    * open bill. */
   counter?: true;
-  /** The pending discount the one saved takes the place of. */
   replacesDiscountId?: string;
-  /** The sent row whose ⋮ opened this, so Back can reopen it. */
   sentLineId?: string;
   /** Gives focus back to what opened this once a dismissal closes it; absent, to what held the
    * focus as it opened, while that is still on the page. */
@@ -263,7 +261,6 @@ export interface ChangeLineDetail {
   lineName: string;
   patch: OrderLinePatch;
   revision: number;
-  /** The complete edited dish for a station check after a routing refusal. */
   saleLine?: SaleLine;
 }
 
@@ -371,7 +368,6 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   @state() savingForRoom = false;
   @property({ type: Boolean }) sendPending = false;
-  /** The allergy question for the shown draft's send is open. */
   @property({ type: Boolean }) allergyAsking = false;
   @property({ type: Boolean }) loading = false;
   @property({ attribute: false }) openingTable?: TableState;
@@ -404,10 +400,8 @@ export class TillTableOrderScreen extends LitElement {
   /** The area Move this bill's counter destination puts the bill in; empty when the till has none
    * or has not read it. */
   @property() counterZoneId = "";
-  /** The party seated at this table, or null for a tab that belongs to none. */
   @property({ attribute: false }) party: TableParty | null = null;
   @property({ attribute: false }) bills: PartyBill[] = [];
-  /** The way the bill on screen sells, whatever its department now says. */
   @property({ attribute: false }) dining: Dining = "eat_in";
   /** Whether the server still lets the bill on screen switch its way; null while it is unsaved,
    * `"unread"` for a saved bill the party's bills do not list. */
@@ -1326,10 +1320,16 @@ export class TillTableOrderScreen extends LitElement {
     this.#draftDishes.answerDeadEnds(sent, answer, checkId);
   }
 
+  get dishChangesDisabled(): boolean {
+    return this.#shownBill?.reopened === true && !this.takesOrders;
+  }
+
   /** A bill with no party is adjusted from the counter's basket, not from this screen. */
   #adjustable(): boolean {
     return (
-      this.party !== null && (this.#shownBill === undefined || this.#shownBill.status === "open")
+      !this.dishChangesDisabled &&
+      this.party !== null &&
+      (this.#shownBill === undefined || this.#shownBill.status === "open")
     );
   }
 
@@ -1462,13 +1462,14 @@ export class TillTableOrderScreen extends LitElement {
 
   readonly #discountsView = billDiscountsViews();
   #discounts() {
-    return this.#discountsView(
+    const view = this.#discountsView(
       this.#shownBill,
       this.lines,
       this.discountRemoving,
       this.#pay.payQuoteOut(this.#draftStore) ? null : this.#setMenu.quotedDiscounts,
       moneyMoves(this.#pay.balanceShown()),
     );
+    return this.dishChangesDisabled ? { ...view, readOnly: true } : view;
   }
 
   get historyPane(): "order" | "menu" {
