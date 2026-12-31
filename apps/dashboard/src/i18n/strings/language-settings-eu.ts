@@ -209,8 +209,8 @@ export const basqueLanguageSettings = {
   "suggestions.off": "«Itzuli dena» desaktibatuta dago lokal honetarako Waitron Cloud zerbitzuan.",
   "suggestions.sending": "Izenak Waitron Cloud zerbitzura bidaltzen…",
   "suggestions.progress": "Itzultzen… {progress} / {total}",
-  "suggestions.waiting": "{count} iradokizun daude berrikusteko.",
-  "suggestions.waiting_one": "Iradokizun bat dago berrikusteko.",
+  "suggestions.waiting": "{count} elementu daude berrikusteko.",
+  "suggestions.waiting_one": "Elementu bat dago berrikusteko.",
   "suggestions.load_error": "Ezin izan dira itzulpen-iradokizunak kargatu.",
   "suggestions.partly":
     "Oraingoan itzuli ezin izan direnak: {failed}. «Itzuli dena» aukerak itzuli gabekoak bakarrik bidaltzen ditu.",

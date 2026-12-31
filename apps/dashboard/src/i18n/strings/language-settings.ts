@@ -186,8 +186,8 @@ export const catalanLanguageSettings = {
   "suggestions.off": "«Tradueix-ho tot» està desactivat per a aquest local a Waitron Cloud.",
   "suggestions.sending": "S’estan enviant els noms a Waitron Cloud…",
   "suggestions.progress": "S’està traduint… {progress} de {total}",
-  "suggestions.waiting": "Hi ha {count} suggeriments pendents de revisar.",
-  "suggestions.waiting_one": "Hi ha 1 suggeriment pendent de revisar.",
+  "suggestions.waiting": "Hi ha {count} elements pendents de revisar.",
+  "suggestions.waiting_one": "Hi ha 1 element pendent de revisar.",
   "suggestions.load_error": "No s’han pogut carregar els suggeriments de traducció.",
   "suggestions.partly":
     "Aquesta vegada no s’han pogut traduir {failed} noms. «Tradueix-ho tot» envia només els noms pendents.",

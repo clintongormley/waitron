@@ -95,28 +95,28 @@ const STATES: {
   {
     name: "one suggestion waiting",
     props: { run: run({ total: 1, progress: 1, done: 1, waiting: 1 }) },
-    en: () => "1 suggestion is waiting for review.",
-    es: () => "1 sugerencia pendiente de revisar.",
+    en: () => "1 item to review.",
+    es: () => "1 elemento por revisar.",
   },
   {
     name: "done",
     props: { run: run() },
-    en: () => "358 suggestions are waiting for review.",
-    es: () => "358 sugerencias pendientes de revisar.",
+    en: () => "358 items to review.",
+    es: () => "358 elementos por revisar.",
   },
   {
     name: "partly done",
     props: { run: PARTLY },
     en: () =>
-      "270 suggestions are waiting for review. | 88 couldn't be done this time. Translate all sends only those.",
+      "270 items to review. | 88 couldn't be done this time. Translate all sends only those.",
     es: () =>
-      "270 sugerencias pendientes de revisar. | 88 no se han podido hacer esta vez. Traducir todo envía solo esas.",
+      "270 elementos por revisar. | 88 no se han podido hacer esta vez. Traducir todo envía solo esos.",
   },
   {
     name: "partly done at the spending cap",
     props: { run: { ...PARTLY, code: LIMIT, fits: 0 } },
-    en: () => `270 suggestions are waiting for review. | ${codeMessage(LIMIT)}`,
-    es: () => `270 sugerencias pendientes de revisar. | ${codeMessage(LIMIT)}`,
+    en: () => `270 items to review. | ${codeMessage(LIMIT)}`,
+    es: () => `270 elementos por revisar. | ${codeMessage(LIMIT)}`,
   },
   {
     name: "refused at the cap with room left",
