@@ -204,7 +204,7 @@ it("writes money in the screen language", () => {
 it("notes open orders and the products for a price, and names each queued version by its date", () => {
   const openOrders = "Lines already on open orders keep their old price.";
   const products =
-    "The next normal publish from the products puts the old values back unless you fix the products too.";
+    "These corrections only change the live menu. The next publish uses the saved menu and product details.";
   expect(reviewNotes([price], [])).toEqual([openOrders, products]);
   expect(reviewNotes([price], ["3 Nov 2026, 08:00"])).toEqual([
     openOrders,

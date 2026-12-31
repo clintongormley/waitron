@@ -5102,7 +5102,7 @@ export const en = {
   "menu_patch.needs_correcting": "Needs correcting",
   "menu_patch.fix_items": "Invalid fields in {items}.",
   "menu_patch.products_note":
-    "The next normal publish from the products puts the old values back unless you fix the products too.",
+    "These corrections only change the live menu. The next publish uses the saved menu and product details.",
   "menu_patch.keep_editing": "Keep editing",
   "menu_patch.put_live": "Put live now",
   "menu_publications.version": "Version {number}",
@@ -10927,7 +10927,7 @@ export const es: Record<StringKey, string> = {
   "menu_patch.needs_correcting": "Necesita corrección",
   "menu_patch.fix_items": "Hay campos no válidos en {items}.",
   "menu_patch.products_note":
-    "La próxima publicación normal desde los productos vuelve a poner los valores anteriores, salvo que corrijas también los productos.",
+    "Estas correcciones solo cambian la carta publicada. La próxima publicación usará los datos guardados de la carta y de los productos.",
   "menu_patch.keep_editing": "Seguir editando",
   "menu_patch.put_live": "Publicar la corrección",
   "menu_publications.version": "Versión {number}",

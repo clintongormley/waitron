@@ -79,7 +79,7 @@ export const galicianMenuPublishing = {
   "menu_patch.needs_correcting": "Pendente de corrixir",
   "menu_patch.fix_items": "Campos non válidos en {items}.",
   "menu_patch.products_note":
-    "Se os produtos seguen igual, a próxima publicación recuperará os valores anteriores.",
+    "Estas correccións só cambian a carta publicada. A próxima publicación usará os datos gardados da carta e dos produtos.",
   "menu_patch.keep_editing": "Segue editando",
   "menu_patch.put_live": "Publica agora",
   "live_declarations.live_title": "Queres actualizar agora as cartas publicadas?",

@@ -1184,7 +1184,7 @@ it("reviews each change as old → new with the notes that always apply, then go
   expect(reviewLines(el)).toEqual(["Soup: Price €3.00 → €3.50"]);
   expect(reviewNotes(el)).toEqual([
     "Lines already on open orders keep their old price.",
-    "The next normal publish from the products puts the old values back unless you fix the products too.",
+    "These corrections only change the live menu. The next publish uses the saved menu and product details.",
   ]);
   expect(form(el)).toBeNull();
   expect(footerButton(el, "put-live")!.textContent!.trim()).toBe("Put live now");

@@ -81,7 +81,7 @@ export const basqueMenuPublishing = {
   "menu_patch.needs_correcting": "Zuzentzeko",
   "menu_patch.fix_items": "Eremu baliogabeak elementu hauetan: {items}.",
   "menu_patch.products_note":
-    "Produktuak bere horretan utziz gero, hurrengo argitalpenak aurreko balioak berreskuratuko ditu.",
+    "Zuzenketa hauek argitaratutako karta bakarrik aldatzen dute. Hurrengo argitalpenak kartaren eta produktuen gordetako datuak erabiliko ditu.",
   "menu_patch.keep_editing": "Jarraitu editatzen",
   "menu_patch.put_live": "Argitaratu orain",
   "live_declarations.live_title": "Argitaratutako kartak orain eguneratu nahi dituzu?",

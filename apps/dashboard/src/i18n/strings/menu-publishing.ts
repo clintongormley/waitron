@@ -82,7 +82,7 @@ export const catalanMenuPublishing = {
   "menu_patch.needs_correcting": "Pendent de corregir",
   "menu_patch.fix_items": "Camps no vàlids a {items}.",
   "menu_patch.products_note":
-    "Si els productes segueixen igual, la propera publicació recuperarà els valors anteriors.",
+    "Aquestes correccions només canvien la carta publicada. La pròxima publicació farà servir les dades desades de la carta i dels productes.",
   "menu_patch.keep_editing": "Continua editant",
   "menu_patch.put_live": "Publica ara",
 
@@ -138,7 +138,7 @@ export const valencianMenuPublishing = {
   "menu_patch.queued_note_many":
     "Les versions que es publiquen els dies {dates} no incorporen estos canvis.",
   "menu_patch.products_note":
-    "Si els productes seguixen igual, la pròxima publicació recuperarà els valors anteriors.",
+    "Estes correccions només canvien la carta publicada. La pròxima publicació usarà les dades guardades de la carta i dels productes.",
 
   "live_declarations.editor_refused": "Estes cartes no s’han actualitzat: {menus}.",
   "live_declarations.live_menus":
