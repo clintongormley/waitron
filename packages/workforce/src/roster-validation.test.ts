@@ -762,3 +762,33 @@ it("warns on Sunday's shift when it crosses into a forbidden Monday", () => {
   data.limits[0]!.weekdays = [0];
   expect(warnings(["2026-01-12"])).toEqual([]);
 });
+
+it("reserves Sunday and Monday for the previous week but reports only this week's missing pair and run", () => {
+  const shifts = daysOf(
+    "p1",
+    ["05", "06", "07", "08", "09", "10", "13", "14", "15", "16", "17", "18"].map(
+      (d) => "2026-01-" + d,
+    ),
+    240,
+  );
+  expect(
+    check(shifts.reverse(), rules({ daysOff: "two_together", maxDaysInRow: 5 }), ["2026-01-12"]),
+  ).toEqual([
+    {
+      kind: "days_off",
+      personId: "p1",
+      weekStart: "2026-01-12",
+      pattern: "two_together",
+      source: BAR,
+    },
+    {
+      kind: "days_in_row",
+      personId: "p1",
+      shiftId: "p1-2026-01-18",
+      businessDay: "2026-01-18",
+      days: 6,
+      mostDays: 5,
+      source: BAR,
+    },
+  ]);
+});

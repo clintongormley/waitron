@@ -1,7 +1,13 @@
 import type { LimitDraft } from "./limit-fields.js";
-import { customRulesCard, ruleWindow, editedRules, type RuleEdit } from "./custom-rules-card.js";
+import {
+  customRules,
+  customRulesCard,
+  ruleWindow,
+  editedRules,
+  type RuleEdit,
+} from "./custom-rules-card.js";
 import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
-import { ruleDraft, ruleFigures, splitSummary } from "./rule-fields.js";
+import { ruleFigures } from "./rule-fields.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -530,26 +536,12 @@ export class ContractWindow extends LitElement {
   }
   private details(row: Terms) {
     const parts = [this.describe(row, ", ")];
-    for (const [key, label] of [
-      ["minRestMinutes", "rest"],
-      ["maxDayMinutes", "dayLimit"],
-      ["maxWeekMinutes", "week"],
-      ["maxExtraWeekMinutes", "extraLimit"],
-    ] as const) {
-      const n = row.differences[key];
-      if (n !== undefined)
-        parts.push(
-          n !== null && key === "minRestMinutes"
-            ? t("restBetween").replace("{time}", formatDayLength(n))
-            : shared(label) + ": " + (n === null ? shared("off") : formatDayLength(n)),
-        );
-    }
-    if (row.differences.split) {
-      const start = NEUTRAL_WORK_RULES.profileStart;
+    for (const { key, text } of customRules(row.differences)) {
+      const rest = row.differences.minRestMinutes;
       parts.push(
-        shared("splitTitle") +
-          ": " +
-          splitSummary(ruleDraft({ ...start, split: row.differences.split }, start)),
+        key === "minRestMinutes" && rest != null
+          ? t("restBetween").replace("{time}", formatDayLength(rest))
+          : text,
       );
     }
     return parts.join(", ");

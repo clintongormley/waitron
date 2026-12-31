@@ -1,54 +1,69 @@
 import { formatDayLength } from "@waitron/shared";
 import { html, nothing } from "lit";
-import type { RuleFigures } from "@waitron/country";
+import type { DaysOffPattern, RuleFigures } from "@waitron/country";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED, parseDecimalInput, type FormFeedback } from "@waitron/ui";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
+const patterns: DaysOffPattern[] = ["two_together", "day_and_half", "two_days", "day_and_half_day"];
 const labels = {
   maxDayMinutes: "dayLimit",
   maxWeekMinutes: "week",
   maxExtraWeekMinutes: "extraLimit",
   minRestMinutes: "rest",
+  maxDaysInRow: "maxDaysInRow",
   minPartMinutes: "shortPart",
   maxPartMinutes: "longPart",
   minGapMinutes: "shortGap",
   maxGapMinutes: "longGap",
 } as const;
-type HourKey = keyof typeof labels;
-const mostHours: Partial<Record<HourKey, number>> = {
+type NumberKey = keyof typeof labels;
+const mostHours: Partial<Record<NumberKey, number>> = {
   maxDayMinutes: 24,
   maxWeekMinutes: 168,
   minRestMinutes: 24,
 };
-type Hour = { on: boolean; value: string };
-export type RuleDraft = Record<HourKey, Hour> & { allowed: boolean };
+type NumericField = { on: boolean; value: string };
+export type RuleDraft = Record<NumberKey, NumericField> & {
+  allowed: boolean;
+  daysOff: { on: boolean; value: DaysOffPattern | null };
+};
 
 export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
   const values = { ...figures, ...figures.split };
   const defaults = { ...start, ...start.split };
-  const draft = {} as Record<HourKey, Hour>;
-  for (const key of Object.keys(labels) as HourKey[]) {
-    const minutes = values[key] ?? defaults[key];
+  const draft = {} as Record<NumberKey, NumericField>;
+  for (const key of Object.keys(labels) as NumberKey[]) {
+    const amount = values[key] ?? defaults[key];
     draft[key] = {
       on: values[key] !== null,
-      value: minutes === null ? "" : String(Number((minutes / 60).toFixed(2))),
+      value:
+        amount === null
+          ? ""
+          : String(key === "maxDaysInRow" ? amount : Number((amount / 60).toFixed(2))),
     };
   }
-  return { ...draft, allowed: figures.split.allowed };
+  return {
+    ...draft,
+    allowed: figures.split.allowed,
+    daysOff: { on: figures.daysOff !== null, value: figures.daysOff ?? start.daysOff },
+  };
 }
 
-function minutes({ on, value }: Hour, key?: HourKey) {
+function numberValue({ on, value }: NumericField, key?: NumberKey) {
   if (!on) return null;
   const hours = Number(parseDecimalInput(value) ?? NaN);
+  if (key === "maxDaysInRow")
+    return Number.isInteger(hours) && hours >= 1 && hours <= 14 ? hours : undefined;
   const result = Math.round(hours * 60);
   const most = (key && mostHours[key]) ?? Infinity;
   return hours >= 0 && hours <= most && Number.isSafeInteger(result) ? result : undefined;
 }
 
 export function ruleFigures(draft: RuleDraft) {
+  if (draft.daysOff.on && !draft.daysOff.value) return undefined;
   const split: RuleFigures["split"] = {
     allowed: draft.allowed,
     minPartMinutes: null,
@@ -56,10 +71,13 @@ export function ruleFigures(draft: RuleDraft) {
     minGapMinutes: null,
     maxGapMinutes: null,
   };
-  const figures: Partial<RuleFigures> & { split: RuleFigures["split"] } = { split };
-  for (const key of Object.keys(labels) as HourKey[]) {
+  const figures: Partial<RuleFigures> & { split: RuleFigures["split"] } = {
+    split,
+    daysOff: draft.daysOff.on ? draft.daysOff.value : null,
+  };
+  for (const key of Object.keys(labels) as NumberKey[]) {
     if (isSplitLimit(key) && !draft.allowed) continue;
-    const value = minutes(draft[key], key);
+    const value = numberValue(draft[key], key);
     if (value === undefined) return undefined;
     if (isSplitLimit(key)) split[key] = value;
     else if (SHOWN_RULES.includes(key)) figures[key] = value;
@@ -67,14 +85,24 @@ export function ruleFigures(draft: RuleDraft) {
   return figures;
 }
 
-export function invalidHours(draft: RuleDraft) {
-  return (Object.keys(labels) as HourKey[]).filter(
-    (key) => (draft.allowed || !isSplitLimit(key)) && minutes(draft[key], key) === undefined,
+export function invalidFields(draft: RuleDraft) {
+  const invalid: string[] = (Object.keys(labels) as NumberKey[]).filter(
+    (key) => (draft.allowed || !isSplitLimit(key)) && numberValue(draft[key], key) === undefined,
   );
+  if (draft.daysOff.on && !draft.daysOff.value) invalid.push("daysOff");
+  return invalid;
 }
 
-export function hourRule(
-  key: HourKey,
+function dayUnit(days: number) {
+  return t(days === 1 ? "day" : "days");
+}
+
+export function runLimit(days: number | null | undefined) {
+  return days == null ? t("off") : String(days) + " " + dayUnit(days);
+}
+
+export function ruleField(
+  key: NumberKey | "daysOff",
   draft: RuleDraft,
   edit: (next: RuleDraft) => void,
   feedback?: FormFeedback,
@@ -82,10 +110,14 @@ export function hourRule(
   fieldLabel?: string,
 ) {
   const field = draft[key];
-  const label = t(labels[key]);
-  const most = mostHours[key];
-  const refusal = most ? contractText("range").replace("{max}", String(most)) : t("positiveHours");
-  const change = (patch: Partial<Hour>) => edit({ ...draft, [key]: { ...field, ...patch } });
+  const label = t(key === "daysOff" ? key : labels[key]);
+  const days = key === "maxDaysInRow";
+  const most = key === "daysOff" ? undefined : mostHours[key];
+  const refusal = most
+    ? contractText("range").replace("{max}", String(most))
+    : t(days ? "dayRange" : "positiveHours");
+  const change = (patch: { on: boolean } | { value: string }) =>
+    edit({ ...draft, [key]: { ...field, ...patch } });
   return html`<div class="rule">
     <wt-switch
       name=${key}
@@ -98,26 +130,43 @@ export function hourRule(
     ></wt-switch>
     ${
       field.on
-        ? html`<wt-number-stepper
-            .error=${(field.value ? feedback?.checksNumber(key) : feedback?.attempted) && minutes(field, key) === undefined ? (field.value ? refusal : EMPTY_REQUIRED) : ""}
-            @focusout=${() => feedback?.leaveNumber(key)}
-            required
-            ?hide-label=${!switchLabel}
-            name=${key}
-            label=${fieldLabel ?? label}
-            unit="h"
-            .step=${0.5}
-            .max=${most ?? null}
-            .decimalLocale=${currentLocale()}
-            .value=${field.value}
-            .decreaseLabel=${(name: string) => t("decrease").replace("{label}", name)}
-            .increaseLabel=${(name: string) => t("increase").replace("{label}", name)}
-            @wt-change=${(event: CustomEvent<{ value: string }>) => {
-              event.stopPropagation();
-              feedback?.editNumber(key);
-              change({ value: event.detail.value });
-            }}
-          ></wt-number-stepper>`
+        ? key === "daysOff"
+          ? html`<wt-combobox
+              required
+              preserve-order
+              search="never"
+              name="daysOff"
+              label=${label}
+              ?hide-label=${!switchLabel}
+              .options=${patterns.map((value) => ({ value, label: t(value) }))}
+              .value=${field.value ?? ""}
+              .error=${feedback?.attempted && !field.value ? EMPTY_REQUIRED : ""}
+              @wt-change=${(event: CustomEvent<{ value: DaysOffPattern }>) => {
+                event.stopPropagation();
+                change({ value: event.detail.value });
+              }}
+            ></wt-combobox>`
+          : html`<wt-number-stepper
+              .error=${(field.value ? feedback?.checksNumber(key) : feedback?.attempted) && numberValue(draft[key], key) === undefined ? (field.value ? refusal : EMPTY_REQUIRED) : ""}
+              @focusout=${() => feedback?.leaveNumber(key)}
+              required
+              ?hide-label=${!switchLabel}
+              name=${key}
+              label=${fieldLabel ?? label}
+              unit=${days ? dayUnit(Number(field.value)) : "h"}
+              .min=${days ? 1 : 0}
+              .max=${days ? 14 : (most ?? null)}
+              .step=${days ? 1 : 0.5}
+              .decimalLocale=${currentLocale()}
+              .value=${field.value}
+              .decreaseLabel=${(name: string) => t("decrease").replace("{label}", name)}
+              .increaseLabel=${(name: string) => t("increase").replace("{label}", name)}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                event.stopPropagation();
+                feedback?.editNumber(key);
+                change({ value: event.detail.value });
+              }}
+            ></wt-number-stepper>`
         : nothing
     }
   </div>`;
@@ -125,13 +174,13 @@ export function hourRule(
 
 const splitKeys = ["minPartMinutes", "maxPartMinutes", "minGapMinutes", "maxGapMinutes"] as const;
 
-function isSplitLimit(key: HourKey): key is (typeof splitKeys)[number] {
+function isSplitLimit(key: NumberKey): key is (typeof splitKeys)[number] {
   return splitKeys.some((limit) => limit === key);
 }
 
-function range(low: Hour, high: Hour) {
-  const min = minutes(low);
-  const max = minutes(high);
+function range(low: NumericField, high: NumericField) {
+  const min = numberValue(low);
+  const max = numberValue(high);
   if (min === undefined || max === undefined) return undefined;
   if (min === null && max === null) return "";
   return t(min === null ? "upperBound" : max === null ? "lowerBound" : "bothBounds")
@@ -174,17 +223,22 @@ export function splitFields(
         }}
       ></wt-switch>
     </div>
-    ${draft.allowed ? splitKeys.map((key) => hourRule(key, draft, edit, feedback)) : nothing}
+    ${draft.allowed ? splitKeys.map((key) => ruleField(key, draft, edit, feedback)) : nothing}
   `;
 }
 
 // A change of date carries edits onto the rules already in force there.
 export function carryEdits(base: RuleDraft, edited: RuleDraft, target: RuleDraft) {
   const result = { ...target };
+  if (
+    (edited.daysOff.on ? edited.daysOff.value : null) !==
+    (base.daysOff.on ? base.daysOff.value : null)
+  )
+    result.daysOff = edited.daysOff;
   if (base.allowed !== edited.allowed) result.allowed = edited.allowed;
-  for (const key of Object.keys(labels) as HourKey[]) {
+  for (const key of Object.keys(labels) as NumberKey[]) {
     if (isSplitLimit(key) && !edited.allowed) continue;
-    if (minutes(edited[key]) !== minutes(base[key])) result[key] = edited[key];
+    if (numberValue(edited[key], key) !== numberValue(base[key], key)) result[key] = edited[key];
   }
   return result;
 }

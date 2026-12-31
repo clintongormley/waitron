@@ -453,3 +453,58 @@ describe("the slot picker before and during a fill", () => {
     expect(choose).not.toHaveBeenCalled();
   });
 });
+
+it("names both weeks when Sunday costs both weeks their 36 hours", async () => {
+  const picker = await mount();
+  const week = rotaWeek();
+  const slot = {
+    ...picker.pickedSlot,
+    staffRoleId: "head",
+    businessDay: "2026-12-06",
+    startsAt: "20:00",
+    endsAt: "04:00",
+    start: 840,
+    end: 1320,
+  };
+  const dates = [
+    "2026-11-29",
+    "2026-11-30",
+    ...Array.from({ length: 14 }, (_, i) => "2026-12-" + String(i + 1).padStart(2, "0")),
+  ];
+  const shifts = dates
+    .filter((day) => day !== "2026-12-06" && day !== "2026-12-07")
+    .map((day) => ({
+      ...rotaWeek().shifts[0]!,
+      personId: "ana",
+      businessDay: day,
+      shiftId: day,
+      startsAt: day + (day === "2026-12-08" ? "T14:00:00Z" : "T09:00:00Z"),
+      endsAt: day + (day === "2026-12-05" ? "T14:00:00Z" : "T17:00:00Z"),
+    }));
+  week.shifts = shifts.slice(1, 7);
+  const around = [shifts[0]!, ...shifts.slice(7)];
+
+  Object.assign(picker, {
+    week,
+    pickedSlot: slot,
+    around,
+    rules: workRules({ daysOff: "day_and_half" }),
+  });
+  await picker.updateComplete;
+  const lines = () =>
+    [...picker.shadowRoot!.querySelectorAll("[data-person=ana] small")]
+      .map((el) => el.textContent?.replaceAll("\u00a0", " "))
+      .filter((line) => line?.includes("days off"));
+  expect(lines()).toEqual([
+    "30 Nov – 6 Dec 2026 · No 1½ days off together. Bar.",
+    "7 – 13 Dec 2026 · No 1½ days off together. Bar.",
+  ]);
+
+  picker.week = { ...week, shifts: week.shifts.filter((s) => s.businessDay !== "2026-12-02") };
+  await picker.updateComplete;
+  expect(lines()).toEqual(["7 – 13 Dec 2026 · No 1½ days off together. Bar."]);
+  picker.week = week;
+  Object.assign(picker, { around: around.filter((s) => s.businessDay !== "2026-12-10") });
+  await picker.updateComplete;
+  expect(lines()).toEqual(["No 1½ days off together. Bar."]);
+});

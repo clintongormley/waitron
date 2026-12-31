@@ -69,15 +69,25 @@ const neverOff = ["night.startMinute", "night.endMinute", "extraHours.months", "
 describe.each(parsers)("a rule profile's %s", (whole, parse) => {
   it("keeps every figure of a full value", () => expect(parse(figures)).toEqual(figures));
 
+  it("accepts only whole runs of one to fourteen working days", () => {
+    const key = "maxDaysInRow";
+    for (const days of [1, 14]) expect(parse(changed(key, days))).toEqual(changed(key, days));
+    for (const bad of [0, 15, -1, 1.5, "6", true, Number.NaN])
+      expect(() => parse(changed(key, bad))).toThrow(refusal(key));
+  });
+
   it.each([...mayBeOff, "daysOff"])("keeps %s switched off", (path) => {
     expect(parse(changed(path, null))).toEqual(changed(path, null));
   });
 
-  it.each([...mayBeOff, ...neverOff])("keeps %s at 0, and refuses what is no count", (path) => {
-    expect(parse(changed(path, 0))).toEqual(changed(path, 0));
-    for (const bad of [-1, 1.5, "60", true, Number.NaN])
-      expect(() => parse(changed(path, bad))).toThrow(refusal(path));
-  });
+  it.each([...mayBeOff.filter((key) => key !== "maxDaysInRow"), ...neverOff])(
+    "keeps %s at 0, and refuses what is no count",
+    (path) => {
+      expect(parse(changed(path, 0))).toEqual(changed(path, 0));
+      for (const bad of [-1, 1.5, "60", true, Number.NaN])
+        expect(() => parse(changed(path, bad))).toThrow(refusal(path));
+    },
+  );
 
   it.each([
     ...neverOff,

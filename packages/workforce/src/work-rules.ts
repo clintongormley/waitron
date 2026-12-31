@@ -159,7 +159,9 @@ const FIGURES: Fields<RuleFigures> = {
       day_and_half_day: true,
     }),
   ),
-  maxDaysInRow: orOff(count),
+  maxDaysInRow: orOff((value, field) =>
+    countFromOne(value, field) <= 14 ? Number(value) : invalid(field),
+  ),
   maxStretchMinutes: orOff(count),
   split: group({
     allowed: flag,

@@ -32,6 +32,8 @@ it("starts from the venue figures and adds only the shown rules, keeping zero se
       maxWeekMinutes: 2400,
       maxExtraWeekMinutes: 0,
       minRestMinutes: 720,
+      daysOff: null,
+      maxDaysInRow: null,
       split: NEUTRAL_WORK_RULES.profileStart.split,
     },
   });
@@ -108,6 +110,8 @@ const limits = {
   maxWeekMinutes: 2100,
   maxExtraWeekMinutes: 0,
   minRestMinutes: 720,
+  daysOff: null,
+  maxDaysInRow: null,
   split: NEUTRAL_WORK_RULES.profileStart.split,
 };
 const first = { id: "a", startsOn: "0001-01-01", figures: limits };
@@ -513,4 +517,83 @@ it("Cancel drops a correction to the planned week and Enter keeps one", async ()
     await expect.poll(() => dialog.isConnected).toBe(false);
   }
   expect(week(await openChange(root, 0)).value).toBe("32");
+});
+
+it("offers the four rest patterns and requires a whole limit of 1 to 14 days when on", async () => {
+  const { root, el, type, save, request } = await show();
+  await type("name", "Floor");
+  for (const key of ["daysOff", "maxDaysInRow"]) {
+    const toggle = root.querySelector('wt-switch[name="' + key + '"]');
+    expect(toggle).toBeTruthy();
+    toggle!.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+  }
+  const pattern = root.querySelector("wt-combobox")!;
+  expect(pattern.options.map((o) => o.label)).toEqual([
+    "2 days together",
+    "1½ days together",
+    "1 day and another day",
+    "1 day and half a day",
+  ]);
+  pattern.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "two_days" } }));
+  await el.updateComplete;
+  const limit = root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+    "wt-number-stepper[name=maxDaysInRow]",
+  )!;
+  expect(limit.value).toBe("");
+  for (const bad of ["", "0", "15", "1.5"]) {
+    await type("maxDaysInRow", bad);
+    await save();
+    expect(limit.error).toBeTruthy();
+    expect(request).not.toHaveBeenCalled();
+  }
+  await type("maxDaysInRow", "1");
+  expect([limit.unit, limit.min, limit.max]).toEqual(["day", 1, 14]);
+  await type("maxDaysInRow", "14");
+  expect(limit.unit).toBe("days");
+  await save();
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles",
+    "POST",
+    { figures: { daysOff: "two_days", maxDaysInRow: 14 } },
+  ]);
+});
+
+it("requires a rest pattern and carries both limits to a planned date", async () => {
+  const { root, el, type, save, request } = await show("light", undefined, kitchen);
+  for (const key of ["daysOff", "maxDaysInRow"]) {
+    root
+      .querySelector("wt-switch[name=" + key + "]")!
+      .shadowRoot!.querySelector("input")!
+      .click();
+    await el.updateComplete;
+  }
+  await type("maxDaysInRow", "5");
+  await save();
+  const box = root.querySelector("wt-combobox")!;
+  expect(box.error).toBe(EMPTY_REQUIRED);
+  expect(root.querySelector("wt-form-actions")!.error).toBe("1 field is not valid.");
+  expect(root.querySelector("[data-apply]")).toBeNull();
+  box.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "two_days" } }));
+  await el.updateComplete;
+  await save();
+  const modal = root.querySelectorAll("wt-modal")[1]!;
+  expect(modal.textContent).toContain("Days off each week: Not checked");
+  expect(modal.textContent).toContain("Most days in a row: Not checked");
+  await type("applies", "2027-01-02");
+  await applyDate(root);
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    {
+      versions: [
+        first,
+        next,
+        {
+          startsOn: "2027-01-02",
+          figures: { maxWeekMinutes: 1800, daysOff: "two_days", maxDaysInRow: 5 },
+        },
+      ],
+    },
+  ]);
 });

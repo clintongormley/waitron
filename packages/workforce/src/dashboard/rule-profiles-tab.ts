@@ -14,7 +14,7 @@ interface Profile {
   versions: {
     id: string;
     startsOn: string;
-    figures: Pick<RuleFigures, "maxWeekMinutes" | "minRestMinutes">;
+    figures: Pick<RuleFigures, "maxWeekMinutes" | "minRestMinutes" | "daysOff">;
   }[];
   uses: { personId: string; before: string | null }[];
 }
@@ -54,8 +54,12 @@ export function ruleProfilesTab(
   open: (id: string, opener: HTMLElement) => void,
 ) {
   const rows = profiles.map(({ id, name, versions, uses }) => {
-    const { maxWeekMinutes: week, minRestMinutes: rest } = inForce(versions, today)!.figures;
-    return { id, name, week, rest, people: profilePeople({ uses }, today) };
+    const {
+      maxWeekMinutes: week,
+      minRestMinutes: rest,
+      daysOff,
+    } = inForce(versions, today)!.figures;
+    return { id, name, week, rest, daysOff, people: profilePeople({ uses }, today) };
   });
   type Row = (typeof rows)[number];
   const columns: DataTableColumn<Row>[] = [
@@ -74,6 +78,7 @@ export function ruleProfilesTab(
       choosable: "shown",
       cell: (r) => duration(r.rest),
     },
+    { key: "daysOff", label: t("daysOff"), choosable: "shown", cell: (r) => t(r.daysOff ?? "off") },
     { key: "people", label: t("people"), numeric: true, choosable: "shown", cell: (r) => r.people },
     rowLinkColumn<Row>(t("open")),
   ];
@@ -110,6 +115,6 @@ export function ruleProfilesTab(
       .rowClick=${(r: Row, opener: HTMLElement) => open(r.id, opener)}
       .rowHref=${(r: Row) => ruleProfileHref(r.id)}
       .rowClickLabel=${(r: Row) => r.name}
-      .phoneRow=${(r: Row) => ({ title: r.name, end: r.people === 1 ? t("one") : t("many").replace("{count}", String(r.people)), detail: phoneRowJoined([duration(r.week, "perWeek"), duration(r.rest, "resting")], " · ") })}
+      .phoneRow=${(r: Row) => ({ title: r.name, end: r.people === 1 ? t("one") : t("many").replace("{count}", String(r.people)), detail: phoneRowJoined([duration(r.week, "perWeek"), duration(r.rest, "resting"), t(r.daysOff ?? "off")], " · ") })}
     ></wt-data-table>`;
 }

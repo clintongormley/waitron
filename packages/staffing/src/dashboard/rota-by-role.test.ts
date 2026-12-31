@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import { applyTokens, EMPTY_REQUIRED } from "@waitron/ui";
-import type { LitElement } from "lit";
+import { warningList } from "./rota-warning-list.js";
+import { render, type LitElement } from "lit";
 import { rotaApi, rotaWeek } from "../testing/rota-fixture.js";
 import "./rota-view.js";
 
@@ -284,4 +285,42 @@ it.each([390, 1280])("keeps a former person's warning in Everyone only at %i", a
   await (root.host as LitElement).updateComplete;
   expect(card().textContent).toContain("Laia");
   expect(card().textContent).not.toContain("on leave");
+});
+
+it("keeps a weekly days-off warning in the list and off the role grid", async () => {
+  const week = twoAreas();
+  const root = await mount(week);
+  const grid = root.host as LitElement;
+  const breaches = [
+    {
+      kind: "days_off",
+      personId: "ana",
+      weekStart: week.week,
+      pattern: "two_days",
+      source: { kind: "profile", name: "Bar" },
+    },
+  ] as const;
+  Object.assign(grid, { breaches });
+  await grid.updateComplete;
+  const list = document.createElement("div");
+  render(
+    warningList(week, [
+      ...breaches,
+      {
+        kind: "days_in_row",
+        personId: "ana",
+        businessDay: "2026-12-01",
+        shiftId: "filled",
+        days: 8,
+        mostDays: 6,
+        source: { kind: "profile", name: "Bar" },
+      },
+    ]).list,
+    list,
+  );
+  expect(list.textContent).toContain(
+    "Tue 1 Dec · 09:00–\u206017:00 · Kitchen · 8 days in a row. Bar: at most 6.",
+  );
+  expect(list.textContent).toContain("Fewer than 2 days off. Bar.");
+  expect(root.textContent).not.toContain("Fewer than 2 days off.");
 });

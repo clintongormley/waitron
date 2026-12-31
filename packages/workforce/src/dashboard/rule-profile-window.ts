@@ -51,6 +51,9 @@ function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
   return [
     limit(figures.maxWeekMinutes, "week", "perWeek"),
     limit(figures.minRestMinutes, "rest", "resting"),
+    a?.daysOff !== b?.daysOff && t("daysOff") + ": " + t(figures.daysOff ?? "off"),
+    a?.maxDaysInRow !== b?.maxDaysInRow &&
+      t("maxDaysInRow") + ": " + fields.runLimit(figures.maxDaysInRow),
     a?.maxDayMinutes !== b?.maxDayMinutes && t("dayLimit") + ": " + duration(figures.maxDayMinutes),
     a?.maxExtraWeekMinutes !== b?.maxExtraWeekMinutes &&
       t("extraLimit") + ": " + duration(figures.maxExtraWeekMinutes),
@@ -237,7 +240,7 @@ export class RuleProfileWindow extends LitElement {
     const name = this.draft.name.trim(),
       figures = fields.ruleFigures(this.draft.rules);
     if (!name || !figures) {
-      if (!figures && fields.invalidHours(this.draft.rules).some((key) => key in this.start.split))
+      if (!figures && fields.invalidFields(this.draft.rules).some((key) => key in this.start.split))
         this.shadowRoot!.querySelector("wt-disclosure")!.open = true;
       await this.feedback.focus(this.shadowRoot!);
       return;
@@ -348,16 +351,16 @@ export class RuleProfileWindow extends LitElement {
     return fields.ruleDraft(inForce(this.draft.versions, this.openedDay)!.figures, this.start);
   }
   private cards(rules: RuleDraft, edit: (rules: RuleDraft) => void, feedback: FormFeedback) {
-    const hour = (key: Parameters<typeof fields.hourRule>[0]) =>
-      fields.hourRule(key, rules, edit, feedback);
-    const card = (title: string, ...keys: Parameters<typeof fields.hourRule>[0][]) =>
+    const field = (key: Parameters<typeof fields.ruleField>[0]) =>
+      fields.ruleField(key, rules, edit, feedback);
+    const card = (title: string, ...keys: Parameters<typeof fields.ruleField>[0][]) =>
       html`<wt-card raised
         ><div class="fields">
           <h3 class="rule-heading">${title}</h3>
-          <div>${keys.map(hour)}</div>
+          <div>${keys.map(field)}</div>
         </div></wt-card
       >`;
-    return html`${card(t("hours"), "maxDayMinutes", "maxWeekMinutes", "maxExtraWeekMinutes")}${card(t("restTitle"), "minRestMinutes")}${fields.splitCard(rules, edit, feedback)}`;
+    return html`${card(t("hours"), "maxDayMinutes", "maxWeekMinutes", "maxExtraWeekMinutes")}${card(t("restTitle"), "minRestMinutes", "daysOff", "maxDaysInRow")}${fields.splitCard(rules, edit, feedback)}`;
   }
   private openCorrection(row: Version) {
     this.innerFeedback.reset();
@@ -384,7 +387,7 @@ export class RuleProfileWindow extends LitElement {
       if (remove ? !future : state.unchanged) return;
       if (!remove && !figures) {
         this.innerFeedback.press();
-        if (fields.invalidHours(rules).some((key) => key in this.start.split))
+        if (fields.invalidFields(rules).some((key) => key in this.start.split))
           modal().querySelector("wt-disclosure")!.open = true;
         void this.innerFeedback.focus(modal());
         return;
@@ -442,7 +445,7 @@ export class RuleProfileWindow extends LitElement {
     const s = saveActionState(this.scope);
     const check = this.feedback.attempted;
     const error = this.taken || (check && !name.trim() ? EMPTY_REQUIRED : "");
-    const count = check ? fields.invalidHours(rules).length + Number(!name.trim()) : 0;
+    const count = check ? fields.invalidFields(rules).length + Number(!name.trim()) : 0;
     const edit = (rules: RuleDraft) => this.edit({ rules });
     const describe = (row: Version) => summary(row, rules, this.currentRules());
     const { day, opened, openedDay } = this;

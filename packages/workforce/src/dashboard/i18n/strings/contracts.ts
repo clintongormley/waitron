@@ -1,6 +1,58 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  daysOff: {
+    en: "Days off each week",
+    es: "Días libres por semana",
+    "ca-ES": "Dies lliures per setmana",
+    "gl-ES": "Días libres por semana",
+    "eu-ES": "Asteko egun libreak",
+  },
+  maxDaysInRow: {
+    en: "Most days in a row",
+    es: "Máximo de días seguidos",
+    "ca-ES": "Màxim de dies seguits",
+    "gl-ES": "Máximo de días seguidos",
+    "eu-ES": "Gehieneko egunak jarraian",
+  },
+  day: { en: "day", es: "día", "ca-ES": "dia", "gl-ES": "día", "eu-ES": "egun" },
+  days: { en: "days", es: "días", "ca-ES": "dies", "gl-ES": "días", "eu-ES": "egun" },
+  dayRange: {
+    en: "Enter a whole number from 1 to 14.",
+    es: "Escribe un número entero de 1 a 14.",
+    "ca-ES": "Escriu un nombre enter d’1 a 14.",
+    "gl-ES": "Escribe un número enteiro de 1 a 14.",
+    "eu-ES": "Idatzi 1 eta 14 arteko zenbaki oso bat.",
+  },
+  two_together: {
+    en: "2 days together",
+    es: "2 días seguidos",
+    "ca-ES": "2 dies seguits",
+    "gl-ES": "2 días seguidos",
+    "eu-ES": "2 egun jarraian",
+  },
+  day_and_half: {
+    en: "1½ days together",
+    es: "1½ días seguidos",
+    "ca-ES": "1½ dies seguits",
+    "gl-ES": "1½ días seguidos",
+    "eu-ES": "1½ egun jarraian",
+  },
+  two_days: {
+    en: "1 day and another day",
+    es: "2 días, seguidos o no",
+    "ca-ES": "2 dies, seguits o no",
+    "gl-ES": "2 días, seguidos ou non",
+    "eu-ES": "2 egun, jarraian edo ez",
+  },
+  day_and_half_day: {
+    en: "1 day and half a day",
+    es: "1 día y medio día",
+    "ca-ES": "1 dia i mig dia",
+    "gl-ES": "1 día e medio día",
+    "eu-ES": "Egun bat eta egun erdi",
+  },
+
   delete: {
     en: "Delete",
     es: "Eliminar",

@@ -39,7 +39,7 @@ import {
   type RosterBreach,
   type WorkRulesData,
 } from "@waitron/workforce";
-import { weekStartOf, type PlannedShift } from "@waitron/workforce/roster-validation";
+import { rosterWeeks, weekStartOf, type PlannedShift } from "@waitron/workforce/roster-validation";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody } from "@waitron/server-kit";
 import { requireManagementSession } from "@waitron/server-kit";
@@ -134,8 +134,8 @@ async function readRosterBreaches(
   const shifts: PlannedShift[] = [];
   const around: PlannedShift[] = [];
   // A changed cutover can put a shift's business day outside its roster week.
-  for (const offset of [-7, 0, 7]) {
-    const roster = await backend.getRoster(tx, { period: addDay(week, offset) });
+  for (const monday of rosterWeeks(week)) {
+    const roster = await backend.getRoster(tx, { period: monday });
     for (const {
       id: shiftId,
       personId,
@@ -154,7 +154,7 @@ async function readRosterBreaches(
         businessDay: businessDayAt(clock, new Date(startsAt)),
       };
       shifts.push(shift);
-      if (offset !== 0) around.push(shift);
+      if (monday !== week) around.push(shift);
     }
   }
   const active = await tx

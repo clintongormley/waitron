@@ -132,6 +132,13 @@ describe("the Rota by person", () => {
         source: barProfile,
       },
       {
+        kind: "days_off",
+        personId: "joan",
+        weekStart: "2026-11-30",
+        pattern: "two_together",
+        source: barProfile,
+      },
+      {
         kind: "exceeds_weekly_max",
         personId: "joan",
         weekStart: "2026-11-30",
@@ -149,6 +156,9 @@ describe("the Rota by person", () => {
     range.selectNodeContents(rest);
     const lines = [...range.getClientRects()];
     expect(lines[0]!.width).toBeGreaterThan(20);
+    expect(root.querySelector("[data-person=joan] th")!.textContent).toContain(
+      "No 2 days off together. Bar.",
+    );
     expect(shift).toContain("9 h rest");
     expect(shift).toContain("5 h between parts. Bar: at most 4 h.");
     expect(shift).toContain("Split shift. Bar: not allowed.");

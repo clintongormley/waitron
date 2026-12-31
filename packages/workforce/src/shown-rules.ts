@@ -5,6 +5,8 @@ export const SHOWN_RULES: readonly RuleKey[] = [
   "maxWeekMinutes",
   "maxExtraWeekMinutes",
   "minRestMinutes",
+  "daysOff",
+  "maxDaysInRow",
   "split",
 ];
 

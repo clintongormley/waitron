@@ -109,6 +109,8 @@ const SIDE_EFFECT_IMPORTS: Record<string, string[]> = {
 
 it("keeps the browser files' runtime imports and re-exports inside the browser entries", () => {
   const files = [
+    "days-off.ts",
+    "days-in-row.ts",
     "limit-checks.ts",
     "person-limits.ts",
     "record-dates.ts",
