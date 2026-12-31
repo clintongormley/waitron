@@ -150,7 +150,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   decision). States with no picture, for all three entries: "States that are not drawn" in
   `design.md` beside the folder, except "Needs a type" and "Choose a department", which are not built,
   because no old data is converted (the spec's note, 30 Dec 2026).
-- **Bookings (the list is built; Tables, the booking's window, requests and pausing are not, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
+- **Bookings (the list and Tables are built; the booking's window, requests and pausing are not, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
   `17-diary-any-time-*` (by period), `11-diary-tables-1280` (Tables, wide screens only),
   `12-edit-booking-*`, `13-table-taken-*`, `14-decline-*`, `15-pause-*`, `16-paused-*`, with
   `92-es-diary-*`, `93-dark-diary-tables-1280` and `95-dark-diary-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
@@ -172,6 +172,35 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     Seat shows only on the booking's own business day, also on Find a customer. The ⋮ has Record a
     payment…, No-show, Edit…, each payment's Refund… and Email…, then Cancel booking last, in red
     under a line.
+  - **Tables (built):** shows one period at a time and opens on the one running, otherwise the next,
+    otherwise the last. A period staff choose stays chosen for that day when they go to List and
+    back; another date opens by the same rule as the first time. One period is shown as text, two to
+    four as the pick-one bar, more as a dropdown, always in order of their start, also across
+    departments. With several departments, the department leads the name ("Bar · Dinner"); a
+    department with no tables and no Booked or Seated booking is left out. A period name used twice
+    in a department adds its start time. When there is no period to show that day, List is marked
+    and the list shows instead, also after Tables is pressed. Where the page is 48 rem wide or less,
+    there is only the list.
+  - **Another period's bookings with no table (built):** every other period with a Booked or Seated
+    booking that has no table is named under the choice of period, one line each in the same order:
+    plain amber words of 14 px with no icon, 8 px under what stands above and 20 px over the grid,
+    "Dinner · 1 booking has no table" («Cena · 1 reserva sin mesa»), "Dinner · 2 bookings have no
+    table" («Cena · 2 reservas sin mesa»).
+  - **The grid of Tables (built):** each table in the period's plan has a row under its zone, with
+    its seats ("for 4" «para 4»), and each half hour a column. The grid scrolls inside its own frame
+    and takes keyboard focus; the table names, with a line at their right, and the hours stay in
+    view. "No table" is an amber row above the first zone, shown only while needed. A booked table
+    that is not in the period's plan has a row with its saved name, also above the first zone. Two
+    bookings at one table stand one under the other in a taller row, in amber, with "Table 4 is
+    booked twice" before the guests. Booked and Seated bookings outside every period stand once
+    below the grid, under the list's "Other times", with the department's name first when Tables
+    shows several departments or the day has bookings in several.
+  - **A booking in the grid (built):** a block from its start to its end, cut at the period's edges,
+    with square corners where it is cut: one block across neighbouring rows with no zone heading
+    between them and no other booking at that time, otherwise one for each table. The name is on the
+    first line; under it stand the guests, Seated, and the tables when there are several; words that
+    do not fit end in "…". Pressing it opens the phone list's ⋮ menu. Completed, No-show and
+    Cancelled bookings are only in the list.
   - **Department in the booking window (built):** when more than one department has tables, a required
     list, full width, directly above Table; no picture shows it. It starts empty on a new booking.
     Table offers only that department's tables, and changing the department sets Table back to No
