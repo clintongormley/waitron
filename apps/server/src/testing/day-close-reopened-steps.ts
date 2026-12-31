@@ -115,10 +115,10 @@ export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
     )!.id;
 
   /** A €30.00 table bill (Octopus, Croquettes), its receipt printed, not paid. */
-  async function printedUnpaid() {
+  async function printedUnpaid(service: "served" | "unserved" = "served") {
     const party = await seatedWith(venue(), "Octopus", "Croquettes");
-    ok(await serve(venue(), party, party.tabId));
-    ok(await printBill(venue(), party, party.tabId));
+    if (service === "served") ok(await serve(venue(), party, party.tabId));
+    ok(await printBill(venue(), party, party.tabId, service === "unserved"));
     return party;
   }
 

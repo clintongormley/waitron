@@ -32,7 +32,7 @@ const on = (box: AdvanceVenue) => dayCloseReopenedSteps(() => box);
 
 /** A table's 30.00 bill, all of it at the kitchen, its receipt printed, then reopened. */
 async function printedThenReopened(box: AdvanceVenue) {
-  const party = await on(box).printedUnpaid();
+  const party = await on(box).printedUnpaid("unserved");
   await on(box).reopen(party.tabId);
   return party.tabId;
 }
@@ -142,7 +142,7 @@ it.each([
 
 /** A table's 30.00 bill printed and not paid, its Croquettes on hold when `held`. */
 async function printedNotPaid(box: AdvanceVenue, held: boolean) {
-  if (!held) return on(box).printedUnpaid();
+  if (!held) return on(box).printedUnpaid("unserved");
   const party = await seatedWithOneHeld(box.venue, ["Octopus"], "Croquettes");
   expect((await printBill(box.venue, party, party.tabId, true)).status).toBe(200);
   return party;
@@ -204,7 +204,7 @@ async function cardUnderWay({ venue }: AdvanceVenue) {
 
 it.each([
   ["left exactly paid", (box: AdvanceVenue) => on(box).settled.owingTen(), ["Croquettes"]],
-  ["emptied", (box: AdvanceVenue) => on(box).printedUnpaid(), ["Croquettes", "Octopus"]],
+  ["emptied", (box: AdvanceVenue) => on(box).printedUnpaid("unserved"), ["Croquettes", "Octopus"]],
 ] as const)(
   "names under Alerts a bill from the box it took over from, %s by a change here, and files nothing",
   async (_, setUp, cancelled) => {
@@ -309,7 +309,7 @@ it("logs a bill again in the same business day when it is left open for another 
 it("still closes a bill reopened on the box that issued its receipt after taking over", async () => {
   const old = await provisionOldBox(main.db);
   const now = await takeOverOnCopy(old);
-  const { tabId: billId } = await on(now).printedUnpaid();
+  const { tabId: billId } = await on(now).printedUnpaid("unserved");
   const saleId = await on(now).receipts.ownSale(billId);
   await on(now).reopen(billId);
   await on(now).onAdvance.cancel(billId, "Croquettes");
