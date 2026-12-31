@@ -32,13 +32,16 @@ export function rateRefusalLineIds(error: unknown): string[] | undefined {
   return refusal.lineIds.filter((id): id is string => typeof id === "string");
 }
 
+type DraftRateItem = { lineId: string; name: string; price: string };
+
 /** Items for a Counter basket: each stored line the refusal names, under the basket line that holds
  * it (every portion of a row shares one rate), then each unsaved line with no rate; items that share
- * a name are numbered. A named line the basket does not hold is asked under the generic name. */
+ * a name are numbered. A draft item carries its own name and price. */
 export function basketRateQuestion(
   lineIds: readonly string[],
   lines: readonly OrderLine[],
   fallbackName: string,
+  draftItems: readonly DraftRateItem[] = [],
 ): RateQuestion {
   const question: RateQuestion = { items: [], lineIds: {}, unsaved: {} };
   for (const id of lineIds) {
@@ -48,9 +51,12 @@ export function basketRateQuestion(
     const key = index < 0 ? `line:${id}` : `row:${index}`;
     if (question.lineIds[key] === undefined) {
       const row = lines[index];
+      const draft = draftItems.find((item) => item.lineId === id);
       question.items.push(
         row === undefined
-          ? { key, name: fallbackName }
+          ? draft
+            ? { key, name: draft.name, price: draft.price }
+            : { key, name: fallbackName }
           : { key, name: row.product.name, price: row.product.unitPrice },
       );
       question.lineIds[key] = [];
@@ -87,7 +93,7 @@ function numberAlike(question: RateQuestion): RateQuestion {
  */
 export async function switchAskingRates<T>(
   send: (customItemRates?: CustomItemRate[]) => Promise<T>,
-  question: (lineIds: string[]) => RateQuestion,
+  question: (lineIds: string[], draftItems?: DraftRateItem[]) => RateQuestion,
   ask: AskRates,
   live: () => boolean,
   store?: WorkingOrderStore,
@@ -97,7 +103,8 @@ export async function switchAskingRates<T>(
   } catch (error) {
     const lineIds = rateRefusalLineIds(error);
     if (lineIds === undefined || !live()) throw error;
-    const asked = question(lineIds);
+    const { draftItems } = error as { draftItems?: DraftRateItem[] };
+    const asked = question(lineIds, draftItems);
     const chosen = await ask(asked.items);
     if (chosen === null || !live()) return undefined;
     const answer = await send(
