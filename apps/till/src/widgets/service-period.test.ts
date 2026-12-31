@@ -2,8 +2,8 @@ import { render } from "lit";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { MenuState } from "../api/client.js";
 import { es } from "../i18n/strings.js";
-import { setLocale } from "../i18n/t.js";
-import { menuReason, servicePeriod } from "./service-period.js";
+import { setLocale, t } from "../i18n/t.js";
+import { menuReason, serviceClosed, servicePeriod } from "./service-period.js";
 
 const open: MenuState["service"] = {
   open: true,
@@ -32,6 +32,15 @@ function line(service: MenuState["service"], zoneName: string) {
     zone: host.querySelector("[data-service-zone]")?.textContent ?? null,
   };
 }
+
+it("names a closed department beside its menu, and says nothing while it is open", () => {
+  render(serviceClosed({ ...open, open: false }, "Kitchen"), host);
+  expect(host.querySelector("[data-service-closed]")?.textContent.trim()).toBe(
+    t("menu.department_closed").replace("{department}", "Kitchen"),
+  );
+  render(serviceClosed(open, "Kitchen"), host);
+  expect(host.querySelector("[data-service-closed]")).toBeNull();
+});
 
 describe("servicePeriod's zone name", () => {
   it("shows the zone beside an open zone's line", () => {

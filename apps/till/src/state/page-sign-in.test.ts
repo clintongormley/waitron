@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import * as pageSignIn from "./page-sign-in.js";
 import { loadedAs } from "../../test/page-load.js";
 
@@ -92,4 +92,45 @@ it("reads nothing, and never throws, where the browser refuses the storage", () 
   expect(() => pageSignIn.save({ personId: "p-2", displayName: "Bea", idleBy: 1 })).not.toThrow();
   expect(() => pageSignIn.stampIdleBy(2)).not.toThrow();
   expect(() => pageSignIn.clear()).not.toThrow();
+});
+
+it("does not reopen an account visit the box cannot confirm, or whose time ran out", async () => {
+  loadedAs("reload");
+  const resume = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  const note = { personId: "p1", displayName: "Ana" };
+  pageSignIn.save({ ...note, idleBy: Date.now() - 1 }, pageSignIn.VISIT_KEY);
+  expect(await pageSignIn.resumeAccountVisit({ resume })).toBeUndefined();
+  expect(resume).not.toHaveBeenCalled();
+  pageSignIn.save({ ...note, idleBy: Date.now() + 30_000 }, pageSignIn.VISIT_KEY);
+  expect(await pageSignIn.resumeAccountVisit({ resume })).toBeUndefined();
+  expect(resume).toHaveBeenCalledOnce();
+  expect(pageSignIn.read(pageSignIn.VISIT_KEY)).toBeUndefined();
+});
+
+function accountVisit(noteVisitActivity = vi.fn()) {
+  vi.useFakeTimers();
+  onTestFinished(() => void vi.useRealTimers());
+  const expire = vi.fn();
+  const person = { personId: "p1", displayName: "Ana" } as never;
+  const idle = new pageSignIn.AccountVisitIdle({ noteVisitActivity }, person, expire);
+  onTestFinished(() => idle.stop());
+  idle.arm(Date.now() + 30_000);
+  return { idle, expire };
+}
+
+it.each([
+  [401, 1],
+  [500, 0],
+])("a touch the box answers with %i ends the account visit %i times", async (status, times) => {
+  const { idle, expire } = accountVisit(vi.fn().mockRejectedValue({ status }));
+  idle.touch();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(expire).toHaveBeenCalledTimes(times);
+});
+
+it("ends the visit on the first touch after the device slept past its time", () => {
+  const { idle, expire } = accountVisit();
+  vi.setSystemTime(Date.now() + 60_000);
+  idle.touch();
+  expect(expire).toHaveBeenCalledOnce();
 });
