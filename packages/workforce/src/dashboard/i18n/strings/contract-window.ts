@@ -17,7 +17,7 @@ const words = {
   hoursCountFrom: {
     en: "Hours count from {date}",
     es: "Las horas cuentan desde el {date}",
-    "ca-ES": "Les hores compten des del {date}",
+    "ca-ES": "Les hores compten des del dia {date}",
     "gl-ES": "As horas contan desde o {date}",
     "eu-ES": "Orduak egun honetatik zenbatzen dira: {date}",
   },

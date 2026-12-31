@@ -49,6 +49,14 @@ it("saves earlier figures to the minute with no change of terms or extra date qu
     ],
   });
 });
+it("folds a contract starting on the venue's first clock-in day", async () => {
+  const { root } = await show([original], "light", undefined, [], false, {
+    firstClockIns: { venue: "2026-01-01", person: "2026-01-05" },
+  });
+  const card = root.querySelector("wt-disclosure")!;
+  expect(card.open).toBe(false);
+  expect(card.summary).toMatch(/Hours count from 5\sJan\s2026/);
+});
 it("folds a later hire at the start of employment before any figures are saved", async () => {
   const { root } = await show([original], "light", undefined, [], false, {
     firstClockIns: { venue: "2025-12-31", person: "2026-01-05" },

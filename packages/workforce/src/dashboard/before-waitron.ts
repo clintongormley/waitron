@@ -124,7 +124,7 @@ export function earlierBalance(
     replaces,
     show,
     year,
-    fold: !!saved || (first.venue !== null && start > first.venue),
+    fold: !!saved || (first.venue !== null && start >= first.venue),
     calendar: country.leave.countedIn === "calendar_days",
   };
 }
