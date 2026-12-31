@@ -131,10 +131,9 @@ The 2026 data was checked against the archived annex by a test, not by reading:
 
 What is not verified:
 
-- **Legal or payroll effect.** The data says which days the 2026 and 2027 resolutions list. Whether a venue
-  owes a holiday premium, or must close, is a question for the labour advisor and for the wage
-  rules of "Wages / labour cost (SP16)" in [the backlog](../backlog.md), not something this data
-  answers.
+- **Legal or payroll effect.** The data lists the public holidays for 2026 and 2027. Ask the labour
+  adviser whether the venue owes a holiday premium or must close. The question about premiums is in
+  [L9](../compliance/asesor-laboral-questions.md#l9-hours-owed-public-holidays-inside-a-holiday-and-paying-holiday-days-added-2026-12-30).
 - **Local holidays.** They are whatever the venue entered.
 - **2027.** It is shipped as `ES-2027.1` from the national list, BOE-A-2026-21254 (published
   2026-10-13, fetched 2026-11-15), and checked against its annex by the same comparison as 2026.

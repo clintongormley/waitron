@@ -1,5 +1,9 @@
 # Labour adviser research, 2026-11-06: time record, collective agreement, payroll, tips, retention
 
+> **2027-01-01.** For references below to A586, see the [contracts and rota rules design](../../superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md)
+> and [what remains open](../../backlog/workforce.md#contracts-and-hours-what-was-left-out).
+> The questions for the adviser are in [L9](../asesor-laboral-questions.md#l9-hours-owed-public-holidays-inside-a-holiday-and-paying-holiday-days-added-2026-12-30).
+
 **What this is.** A research pass over the questions for the gestoría or labour adviser in
 [2026-11-05-consultas-para-asesores.md](../2026-11-05-consultas-para-asesores.md): L1, L2, L4, L5, L6,
 the labour part of Q48, and L7(b). Each question is split into its separate sub-questions, checked

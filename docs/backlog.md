@@ -710,13 +710,8 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 - **[A2677. Hours](superpowers/plans/2026-12-30-a2677-hours.md).** Link Cloud reminders to the closing month once the relay accepts the month link.
 
-**Contracts and rota rules** (owner approved the [design](superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md) and its drawings, 30 December 2026). In this order; the first plan has the table of what each one needs. They replace A586 and SP16 below, which A2697 deletes.
-
-- **[A2692. The Contracts page and the Rota's two layouts](superpowers/plans/2026-12-30-a2692-contracts-page.md).** Give each person a contract and rules, and say whose rule a shift breaks.
-- **[A2697. Demo venue and remaining documentation](superpowers/plans/2026-12-30-a2697-add-user-guide-demo.md).**
-
-- **Wages / labour cost (SP16).** Gated on the labour advisor; not fiscal.
-  [Detail](backlog/workforce.md#wages--labour-cost-sp16).
+- **Contracts and hours: what was left out.** Annual warnings and employer contributions.
+  [Detail](backlog/workforce.md#contracts-and-hours-what-was-left-out)
 
 - **Inspector remote access to working-time records.**
   [Detail](backlog/workforce.md#inspector-access-to-working-time-records).
@@ -729,11 +724,6 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 - **Pay-period cadence changes need a rule after closure.**
   [Detail](backlog/workforce.md#pay-period-changes-after-closure).
-
-- **A586. Each person's contract terms and the rule profiles you maintain
-  (owner, 2026-12-30).** Waitron does not follow or enforce each country's or region's law.
-  After A585. See the [monthly overtime decision](backlog/workforce.md#overtime-when-a-contract-changes).
-  [Detail](backlog/workforce.md#a586-each-persons-contract-terms).
 
 - **A2738. The year on the Rota: hours required and contracted, and each person's year
   (owner, 2026-12-31).** Free. It also changes the Rota's weekly check, the sum of hours owed and

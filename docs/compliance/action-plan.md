@@ -11,6 +11,9 @@ Written **2026-07-26**. Plain action list; the reasoning and sources are in
 > the statute text on 2026-11-09 and change neither question; see
 > [the labour research](research/2026-11-06-adviser-labour.md#checked-2026-11-09-two-outside-answers-on-l1-and-l2).
 
+> **Before the first venue goes live**, ask the labour adviser to confirm the nine points in
+> [L9 on hours, holidays and pay](asesor-laboral-questions.md#l9-hours-owed-public-holidays-inside-a-holiday-and-paying-holiday-days-added-2026-12-30).
+
 > **Recovery questions updated, 2026-10-04 (W41s).** Review
 > [Q5(f) and Q33–Q41](asesor-questions.md) before an adviser engagement on recovery. They cover
 > offline restoration, independent paper or optional cloud allocations, missing issued invoices

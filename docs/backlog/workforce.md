@@ -35,56 +35,12 @@ Before adding cadence editing, decide how the first partial period follows a clo
 Keep saved periods and snapshots intact. The
 [owner's cadence rule](#pay-period-cadence-after-closure-owner-2026-10-15) applies to that editor.
 
-## A586. Each person's contract terms
+## Contracts and hours: what was left out
 
-**Owner, 2026-10-22.** Kept per person, because one venue can hold different contracts:
-
-- pay per hour;
-- contracted hours a week, and the most extra hours a week;
-- distinguish complementary hours for part-time staff from overtime when applying those terms.
-  Today's PDF shows target excess without making that legal classification; the
-  [labour research](../compliance/research/2026-11-06-adviser-labour.md#part-time-staff-l210-answered)
-  records the open distinction;
-- the days-off pattern: two days together, a day and a half together, or one day plus another day
-  (or plus a half day) elsewhere in the week;
-- whether they work split shifts, and the most hours they work in one stretch;
-- annual holiday, in days;
-- for someone who starts in Waitron partway through a year: when they started work, the hours
-  worked so far this year and the holiday days taken, so the hours still due can be counted.
-
-**Rule profiles (owner, 2026-12-30).** You enter the rules that apply at your venue and choose
-a profile for each contract. You can change the profile as the agreement changes.
-The [Contracts design](../superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md)
-records which limits you can change for one person.
-
-A586 also owns the yearly-hours ceiling and rota warning, and distinguishing overtime from complementary hours.
-
-Then a running total of hours worked and rostered against hours due, holiday counted
-([spec open point 6](../superpowers/specs/2026-10-13-a585-staffing-and-rota-design.md)).
-
-**The owner's planning questions, with what Spain's Workers' Statute says.** Quoted from the
-consolidated text (BOE-A-2015-11430, last updated 21/10/2026), fetched 2026-10-22. These are for
-the labour advisor to confirm: a collective agreement can change each of them.
-
-- **More hours in summer, fewer in winter.** Art. 34.2: «En defecto de pacto, la empresa podrá
-  distribuir de manera irregular a lo largo del año el diez por ciento de la jornada de trabajo»,
-  respecting the minimum daily and weekly rest, and «el trabajador deberá conocer con un preaviso
-  mínimo de cinco días el día y la hora de la prestación de trabajo resultante». The differences
-  «deberán quedar compensadas en el plazo de doce meses». So, unless an agreement says otherwise:
-  10% of the year's hours may be moved, with five days' notice of the new times.
-- **How much the rota can be rearranged.** The same five days' notice for moved hours; at least
-  twelve hours between one day's work and the next, and no more than nine ordinary hours a day
-  unless an agreement says otherwise (art. 34.3); weekly rest of «día y medio ininterrumpido»,
-  which can be added up over periods of up to fourteen days (art. 37.1).
-- **Overtime repaid as time off, so quiet shifts become time off and busy ones are staffed.**
-  Art. 35.1: an agreement or the contract chooses between paying overtime and «compensarlas por
-  tiempos equivalentes de descanso retribuido»; with no agreement, overtime «deberán ser
-  compensadas mediante descanso dentro de los cuatro meses siguientes». Art. 35.2: overtime repaid
-  as rest within those four months does not count against the 80-hour yearly cap.
-- **Annual holiday is not the same tool.** Art. 38.1: at least «treinta días naturales», and it
-  cannot be paid out instead of taken; art. 38.3: the person knows their dates «dos meses antes, al
-  menos». So annual holiday can be planned into quiet seasons, but not moved shift by shift the way
-  time off for overtime can.
+- Warn when a person exceeds the annual hours in their agreement. [A2738](#a2738-the-year-on-the-rota)
+  covers the separate warning for paid extra hours, with a starting limit of 80 hours a year.
+- Apply the social security contribution ceiling when estimating labour costs and let the employer’s
+  contribution percentage change from a chosen date.
 
 ## A2738. The year on the Rota
 
@@ -97,25 +53,22 @@ Approved design: [the rota planner and the year](../superpowers/specs/2026-12-31
 
 ## A588. The rota planner
 
-Drafts the rota for 1 to 12 weeks in up to three versions, with the cost of each wish, and works out
+The [contracts design](../superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md#left-ready-for-the-planner)
+identifies what the planner can reuse. Contracts distinguish full and part time. Hours tracks what
+people are owed and when, and the rota checks distinguish rules from wishes and say where each came from.
+
+The planner drafts the rota for 1 to 12 weeks in up to three versions, with the cost of each wish, and works out
 each person's weekly hours over the year. It runs in Waitron Cloud with Google's OR-Tools; the box
 checks and prices every version itself. The job carries no names, but it is staff personal data, so
 A980's data map and Cloud's register get an entry before it is switched on. Waitron Cloud's backlog
 needs the matching entry. Approved design:
 [the rota planner and the year](../superpowers/specs/2026-12-31-rota-planner-design.md), "Order of building".
 
-## Wages / labour cost (SP16)
-
-A per-person pay-rule set (hourly or fixed salary for N contracted
-hours, rate overrides by condition of the hour, paid non-worked states) turning recorded and
-scheduled hours into accrued-versus-pending money. Rates are editable data, never hardcoded convenio
-numbers; needs public holidays for every year it pays (today only 2026 exists), national,
-regional and local. Gated on the labour advisor; not fiscal.
-
 ## Decisions and deliberate limits
 
-- The rota warns when a shift goes against a personal preference and names it as a preference.
-  The manager can still plan the shift and publish the rota (owner, 2026-10-22 and
+- A rota warning never blocks a shift or publication. A warning about a personal preference
+  names it as a preference
+  (owner, 2026-10-22 and
   [approved design](../superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md), 2026-12-30).
 
 - Monthly hours close after three working days by default. The grace period is adjustable (owner,
@@ -296,7 +249,8 @@ deletion remain refused.
 ### Paid breaks and split warnings (A1406-2, owner 2026-11-08)
 
 The first venue sets paid break minutes in the workforce settings. A person’s rule profile, or their own difference from it, sets their split-shift warnings.
-Annual limits and their rota warning remain with A586. A closed month keeps the break setting saved at closing
+See [the remaining annual warnings](#contracts-and-hours-what-was-left-out).
+A closed month keeps the break setting saved at closing
 ([A2691, part 3](../superpowers/plans/2026-12-30-a2691-work-rules.md#3-the-monthly-summary-by-contract-part--full-review-the-frozen-record-migration)).
 
 ### Overtime when a contract changes
