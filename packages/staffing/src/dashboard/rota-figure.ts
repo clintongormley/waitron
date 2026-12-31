@@ -5,6 +5,7 @@ import { formatCalendarCellParts, formatDayNumber } from "@waitron/shared";
 import { baseStyles } from "@waitron/ui";
 import type { Cost } from "@waitron/workforce";
 import type { RotaWeek } from "../staffing-types.js";
+import { dateLabel } from "./format.js";
 import { money, exclusion } from "./rota-cost.js";
 import { rotaWeekTitle } from "./rota-date-title.js";
 import type { Show } from "./rota-model.js";
@@ -102,7 +103,7 @@ export class RotaFigure extends LitElement {
     const around = this.day && formatCalendarCellParts(this.day, locale, false);
     const date =
       around && this.day ? around.before + formatDayNumber(this.day, locale) + around.after : "";
-    const title = date || rotaWeekTitle(this.week.week);
+    const title = this.day ? dateLabel(this.day) : rotaWeekTitle(this.week.week);
     const label = date ? tf("staffing.cost.day", { date }) : t("staffing.cost.week");
     return html`${this.day ? nothing : this.phone ? label : t("staffing.cost.total")}
       <button

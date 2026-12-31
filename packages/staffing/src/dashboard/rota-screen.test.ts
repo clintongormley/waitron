@@ -759,6 +759,7 @@ it.each([1280, 390])(
       await userEvent.click(button);
       const popup = get()!.querySelector("rota-popup")!;
       await expect.poll(() => popup.shown).toBe(true);
+      if (get === daily) expect(popup.querySelector("strong")?.textContent).toBe("Tue 1 Dec");
       expect.soft(popup.textContent?.replace(/\s+/g, " ")).toContain("Staff cost · Kitchen");
       expect
         .soft(
