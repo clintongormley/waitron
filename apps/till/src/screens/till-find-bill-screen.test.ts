@@ -3992,7 +3992,7 @@ it.each(
       await vi.waitFor(() => expect(find(fieldOf[chosen])).toBeTruthy());
       await slidIn(slideOf(sheet()).sheet);
       await measured();
-      // DialogKeysFit holds the keypad's container height once it has finished fitting the keys.
+      // DialogKeysFit sets this height only after its last change of key size or spacing;      // it may still adjust it slightly.
       const pad = find("till-numeric-pad")!;
       await vi.waitFor(() => expect(pad.parentElement!.style.minBlockSize).not.toBe(""));
       const body = sheet().shadowRoot!.querySelector("[part=rows]")!;
