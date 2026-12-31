@@ -90,7 +90,6 @@ export async function readRoom(
       zoneIds: b.wantedZoneId === null ? paintedZones(b) : [b.wantedZoneId],
       zoneLimits: null,
       held: b.tables.flatMap((t) => (t.id === null ? [] : [t.id])),
-      chosenBy: b.chosenBy,
       mayMove: b.chosenBy === "waitron" && Date.parse(b.arrivesAt) >= movesFrom(now).getTime(),
     })),
   };

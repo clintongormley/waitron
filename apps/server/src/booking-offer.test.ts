@@ -22,7 +22,12 @@ import {
 } from "@waitron/bookings";
 import { bookingSlot, paintDay, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { seeded } from "@waitron/bookings/testing/seeded.js";
-import { createServiceZone, replaceMenuWeek, saveSpecialDay } from "@waitron/venue-service";
+import {
+  createDepartment,
+  createServiceZone,
+  replaceMenuWeek,
+  saveSpecialDay,
+} from "@waitron/venue-service";
 import { readLayout, saveLayout } from "./floor-plan.js";
 import { moduleCoreServices } from "./parties.js";
 import { defaultLayout } from "./testing/floor-sets.js";
@@ -212,7 +217,7 @@ it("offers an area only with a table or a join for the party, and none in use th
   expect(tonight[0]!.time).toBe("21:30");
 });
 
-it("moves a booking on a full night and adds a guest, unless staff would have to accept", async () => {
+it("keeps a changed booking its table on a full night, and adds a guest unless staff would have to accept", async () => {
   const r = await restaurant({ inside: [2, 4, 2], terrace: [] });
   await r.paint(friday, {
     arrivals: { kind: "any", everyMinutes: 15, keptMinutes: 120, guestsPerTime: 4 },
@@ -224,12 +229,41 @@ it("moves a booking on a full night and adds a guest, unless staff would have to
   const later = { time: "21:15", zoneIds: [r.inside], asks: null };
   expect(await r.check({ party: 3, changing: ours }, "21:15")).toMatchObject(later);
   expect(await r.check({ party: 3 }, "21:15")).toBe("full");
-  expect(await r.check({ party: 4, changing: ours }, "21:15")).toBe("asks_staff");
+  const four = { party: 4, changing: ours };
+  const asked = { time: "21:15", asks: "partySize", asksLimit: 3 };
+  expect(await r.day(four)).toContainEqual(expect.objectContaining(asked));
+  expect(await r.check(four, "21:15")).toBe("asks_staff");
+  expect(await r.check({ party: 4 }, "21:15")).toBe("full");
 
   await r.book(2, "21:00", r.table("A3"));
-  expect(await r.check({ party: 2, changing: ours }, "21:15")).toBe("full");
-  await suite.db.update(bookings).set({ chosenBy: "person" }).where(eq(bookings.id, ours));
+  expect(await r.check({ party: 2 }, "21:15")).toBe("full");
   expect(await r.check({ party: 2, changing: ours }, "21:15")).toMatchObject(later);
+  expect(await r.check(four, "21:00")).toBe("full");
+});
+
+it("keeps the table a person chose on another day too, and knows only the department's bookings", async () => {
+  const r = await restaurant({ inside: [2, 4], terrace: [] });
+  const saturday = "2026-10-17";
+  const zones = [{ zoneId: r.inside, sizes: [null, 1], walkInTables: 0 }];
+  const accept = { kind: "always" } as const;
+  await r.paint(friday);
+  await r.paint(saturday, { zones });
+  await r.book(2, "21:00", r.table("A1"), saturday);
+  const ours = await r.book(2, "21:00", r.table("A2"));
+  const change = { party: 2, changing: ours };
+  const word = () => r.days(change, saturday, saturday);
+  expect(await r.check(change, "21:00", saturday)).toBe("full");
+  await suite.db.update(bookings).set({ chosenBy: "person" }).where(eq(bookings.id, ours));
+  expect(await r.check(change, "21:00", saturday)).toMatchObject({ zoneIds: [r.inside] });
+  expect((await r.day(change, saturday)).map(({ time }) => time)).toContain("21:00");
+  expect(await word()).toEqual(new Map([[saturday, "open"]]));
+
+  await r.paint(saturday, { name: "Asks", zones, accept });
+  expect(await r.check(change, "21:00", saturday)).toBe("asks_staff");
+  const elsewhere = await inTx(r.venue, (tx) => createDepartment(tx, { name: "Bar" }));
+  await suite.db.update(bookings).set({ departmentId: elsewhere.id }).where(eq(bookings.id, ours));
+  expect(await r.check(change, "21:00", saturday)).toBe("full");
+  expect(await r.check(change, "23:00", saturday)).toMatchObject({ asks: "always" });
 });
 
 it("accepts every time it offers, on 200 evenings", async () => {

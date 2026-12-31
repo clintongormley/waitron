@@ -4,11 +4,11 @@ import {
   type ServiceRange,
 } from "@waitron/venue-service";
 import { arrivalTimes, type ArrivalTime, type PaintedDay } from "./arrival-times.js";
-import type { BookingProfile } from "./profile.js";
+import { MAX_PARTY, type BookingProfile } from "./profile.js";
 import type { OnlineBookingSettings } from "./settings.js";
 import { zoneLimits } from "./size-check.js";
 
-/** Why a guest cannot book a time; `asks_staff` only for a guest who changes a booking. */
+/** Why a guest cannot book a time; `asks_staff` only from `checkOffer`, for a changed booking. */
 export type BookingRefusal = "off" | "not_open" | "too_late" | "too_many" | "full" | "asks_staff";
 
 /** Why staff must accept a booking. */
@@ -60,7 +60,7 @@ export function staffReason(
  * when the time asked for is not one of its day's.
  */
 export function refusalOf(
-  { party, zoneId, changing }: { party: number; zoneId: string | null; changing?: string },
+  { party, zoneId }: { party: number; zoneId: string | null },
   arrival: Arrival | undefined,
   {
     settings,
@@ -80,13 +80,12 @@ export function refusalOf(
   if (arrival === undefined || arrival.businessDay > furthest) return "not_open";
   const { at, profile } = arrival;
   if (sooner(at, now, settings.lastBookingMinutes)) return "too_late";
+  if (party > MAX_PARTY) return "too_many";
   const zones = zoneLimits(profile, party);
   if (zones !== null && (zoneId === null ? zones.size === 0 : !zones.has(zoneId)))
     return "too_many";
   const most = profile.arrivals.kind === "any" ? profile.arrivals.guestsPerTime : null;
   if (most !== null && party > most) return "too_many";
   if (most !== null && guestsThen + party > most) return "full";
-  if (changing !== undefined && staffReason(profile.accept, party, at, now).asks !== null)
-    return "asks_staff";
   return null;
 }

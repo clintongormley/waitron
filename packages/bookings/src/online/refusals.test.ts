@@ -96,13 +96,12 @@ describe("refusalOf", () => {
     over: Partial<typeof day> & {
       party?: number;
       zoneId?: string;
-      changing?: string;
       guestsThen?: number;
       profile?: BookingProfile;
       arrival?: undefined;
     } = {},
   ) {
-    const { party = 2, zoneId = null, changing, guestsThen = 0, ...rest } = over;
+    const { party = 2, zoneId = null, guestsThen = 0, ...rest } = over;
     const { enabled, lastBookingMinutes, furthest, now } = { ...day, ...rest };
     const arrival: Arrival = {
       businessDay: "2027-01-09",
@@ -111,7 +110,7 @@ describe("refusalOf", () => {
       at: AT,
       profile: over.profile ?? evening,
     };
-    return refusalOf({ party, zoneId, changing }, "arrival" in over ? undefined : arrival, {
+    return refusalOf({ party, zoneId }, "arrival" in over ? undefined : arrival, {
       settings: { enabled, lastBookingMinutes },
       furthest,
       guestsThen,
@@ -127,11 +126,16 @@ describe("refusalOf", () => {
     expect(refusal({ profile: profile(), zoneId: "bar" })).toBeNull();
   });
 
+  it("takes the largest party, and 20 guests where the profile sets none", () => {
+    expect(refusal({ party: 8, profile: profile({ largestParty: 8 }) })).toBeNull();
+    expect(refusal({ party: 20, profile: profile() })).toBeNull();
+  });
+
   it("takes the party that fills the arrival time", () => {
     expect(refusal({ guestsThen: 8 })).toBeNull();
   });
 
-  it("leaves a new booking that staff must accept to them", () => {
+  it("leaves a booking that staff must accept to them", () => {
     expect(refusal({ party: 4 })).toBeNull();
   });
 
@@ -143,9 +147,14 @@ describe("refusalOf", () => {
     ["too_late", "the time is past", { now: before(-1), lastBookingMinutes: 0 }],
     ["too_many", "no zone takes the party", { party: 1 }],
     ["too_many", "the zone asked for does not take the party", { party: 4, zoneId: "inside" }],
+    [
+      "too_many",
+      "it is over the largest party",
+      { party: 9, profile: profile({ largestParty: 8 }) },
+    ],
+    ["too_many", "it is over 20 guests, with no largest party", { party: 21, profile: profile() }],
     ["too_many", "the party alone is over the guests per arrival time", { party: 11 }],
     ["full", "the guests already arriving leave too few places", { guestsThen: 9 }],
-    ["asks_staff", "staff would have to accept the change", { party: 4, changing: "booking" }],
   ])("is %s when %s", (expected, _, over) => {
     expect(refusal(over)).toBe(expected);
   });
@@ -155,7 +164,6 @@ describe("refusalOf", () => {
     ["not_open", "too_late", { furthest: "2027-01-08", now: before(0) }],
     ["too_late", "too_many", { now: before(0), party: 1 }],
     ["too_many", "full", { party: 1, guestsThen: 10 }],
-    ["full", "asks_staff", { party: 4, guestsThen: 7, changing: "booking" }],
   ])("is %s before %s", (expected, _, over) => {
     expect(refusal(over)).toBe(expected);
   });

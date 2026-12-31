@@ -146,7 +146,7 @@ export function roomFacts(layouts: RoomQuestion["layouts"]) {
     },
   };
 }
-export type RoomFacts = ReturnType<typeof roomFacts>;
+type RoomFacts = ReturnType<typeof roomFacts>;
 
 type Assignment = Map<RoomBooking, Place>;
 function components(bookings: RoomBooking[]) {
@@ -161,7 +161,7 @@ function components(bookings: RoomBooking[]) {
 }
 
 export function arrangeRoom(q: RoomQuestion): RoomAnswer {
-  return settle(q, roomFacts(q.layouts), false);
+  return arrange(q, roomFacts(q.layouts), false);
 }
 
 /**
@@ -169,10 +169,10 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
  * going on only makes the arrangement better.
  */
 export function findsPlace(q: RoomQuestion & { wanted: string }, facts: RoomFacts): boolean {
-  return settle(q, facts, true).found;
+  return arrange(q, facts, true).found;
 }
 
-function settle(q: RoomQuestion, facts: RoomFacts, first: boolean): RoomAnswer {
+function arrange(q: RoomQuestion, facts: RoomFacts, stopWhenFound: boolean): RoomAnswer {
   let left = q.steps;
   const step = () => --left >= 0;
   const ordered = [...q.bookings].sort(arrival);
@@ -325,7 +325,7 @@ function settle(q: RoomQuestion, facts: RoomFacts, first: boolean): RoomAnswer {
   }
   function improve(group: RoomBooking[]) {
     // Each booking placed takes a step, so they cannot all be placed with fewer.
-    if (first && left < group.length) return;
+    if (stopWhenFound && left < group.length) return;
     group.sort((a, b) => b.party - a.party || arrival(a, b));
     const original: Assignment = new Map();
     let best: number[] | undefined;
@@ -373,7 +373,7 @@ function settle(q: RoomQuestion, facts: RoomFacts, first: boolean): RoomAnswer {
         } else if (!wanted || assigned.has(wanted) || !overlap(b, wanted) || possible(wanted))
           search(index + 1, next);
         lift(b);
-        if (left < 0 || (first && best)) return;
+        if (left < 0 || (stopWhenFound && best)) return;
       }
     }
     if (group.length && (!best || compare(minimum[0]!, best) < 0)) search(0, zero);
@@ -384,7 +384,7 @@ function settle(q: RoomQuestion, facts: RoomFacts, first: boolean): RoomAnswer {
   )) {
     // Bookings that clash with a table a person chose for `wanted` are frozen, and none moves to it,
     // so no search changes whether that table serves.
-    if (left < 0 || (first && assigned.has(wanted!))) break;
+    if (left < 0 || (stopWhenFound && assigned.has(wanted!))) break;
     if (!wanted || group.includes(wanted)) improve(group.filter((b) => !locked || b !== wanted));
   }
   const changes = new Map<string, readonly string[]>();
