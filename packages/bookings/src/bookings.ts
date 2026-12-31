@@ -462,15 +462,21 @@ export async function updateBooking(
   const tableChanges =
     patch.tables !== undefined ||
     (patch.tableId !== undefined && (patch.move === true || patch.tableId !== (held[0] ?? null)));
-  const ids = tableChanges ? (patch.tables ?? (patch.tableId ? [patch.tableId] : [])) : held;
   const dateChanges = patch.bookingDate !== undefined && patch.bookingDate !== stored.bookingDate;
+  const timeChanges = time !== undefined && time !== stored.bookingTime;
+  const replaceAutomatic =
+    room && !tableChanges && stored.chosenBy === "waitron" && (dateChanges || timeChanges);
+  const ids = tableChanges
+    ? (patch.tables ?? (patch.tableId ? [patch.tableId] : []))
+    : replaceAutomatic
+      ? []
+      : held;
   if (
     (patch.departmentId !== undefined && patch.departmentId !== stored.departmentId) ||
     (ids.length && (tableChanges || dateChanges))
   ) {
     departmentId = await bookingDepartment(tx, patch.departmentId, ids[0]);
   }
-  const timeChanges = time !== undefined && time !== stored.bookingTime;
   const zoneChanges = patch.zoneId !== undefined && patch.zoneId !== stored.wantedZoneId;
   if (patch.zoneId) await requireZone(tx, departmentId ?? stored.departmentId, patch.zoneId);
   if (room && (dateChanges || timeChanges || patch.until !== undefined)) {
@@ -510,7 +516,7 @@ export async function updateBooking(
       notes: patch.notes,
     })
     .where(eq(bookings.id, id));
-  if (tableChanges) await assignTables(tx, id, ids);
+  if (tableChanges || replaceAutomatic) await assignTables(tx, id, ids);
   const nextDepartment = departmentId ?? stored.departmentId;
   const nextDay = stay?.businessDay ?? stored.businessDay;
   const movedDay = nextDay !== stored.businessDay || nextDepartment !== stored.departmentId;

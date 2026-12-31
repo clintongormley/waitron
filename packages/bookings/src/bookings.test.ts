@@ -322,6 +322,7 @@ describe("the table name each listed booking carries", () => {
     const { createdBy } = await setupVenue();
     const six = await insertDiningTable("Table 6");
     const id = await bookAt(createdBy, "Ana");
+    await db.update(bookings).set({ chosenBy: "person" }).where(eq(bookings.id, id));
     await db.insert(bookingTables).values([
       { bookingId: id, tableId: null, tableLabel: "Table 5", position: 0 },
       { bookingId: id, tableId: six, position: 1 },

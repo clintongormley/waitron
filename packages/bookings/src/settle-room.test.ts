@@ -13,7 +13,7 @@ import {
 import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { BookingRoom } from "@waitron/module";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createBooking, getBooking, updateBooking } from "./bookings.js";
 import { settleRoom, settleBookingDays } from "./settle-room.js";
 import { bookingSlot, seedBooking } from "./testing/booking-slot.js";
@@ -310,5 +310,40 @@ it("refuses an automatic unit spanning two saved zones", async () => {
   });
   expect(await withTransaction(suite.db, (tx) => getBooking(tx, key))).toMatchObject({
     tables: [],
+  });
+});
+
+it("places only the edited automatic arrival again inside two hours", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id, units, zoneId } = await oneTable(tx);
+    const fixed = await book("19:00");
+    const moving = await book("22:00");
+    await settleRoom(tx, room, ask);
+    const [other] = await tx.insert(diningTables).values({ zoneId, label: "14" }).returning();
+    units.push({ tableIds: [other!.id], zoneId, seats: 4, order: 1 });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(ask.now);
+      await updateBooking(tx, moving, { bookingTime: "18:45" }, undefined, room);
+      expect((await getBooking(tx, moving))?.tables).toEqual([{ id: other!.id, name: "14" }]);
+      expect((await getBooking(tx, fixed))?.tables).toEqual([{ id, name: "12" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it("checks a staff table but releases an automatic table missing from the new layout", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id, units } = await oneTable(tx);
+    const key = await book("19:00");
+    await settleRoom(tx, room, ask);
+    units.length = 0;
+    const dinner = async () => "Dinner";
+    await updateBooking(tx, key, { bookingTime: "21:00" }, dinner, room);
+    expect((await getBooking(tx, key))?.tables).toEqual([]);
+    await expect(updateBooking(tx, key, { tableId: id }, dinner, room)).rejects.toMatchObject({
+      code: "booking.table_off_layout",
+    });
   });
 });
