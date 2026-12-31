@@ -30,11 +30,11 @@ export class BalanceWindow {
     const h = run.holidays;
     const time = Math.abs(run.owed.totalMinutes);
     this.minutes = String(time % 60);
-    const amounts = new Map(h.earlier.map((row) => [row.year, row.days]));
-    if (h.unknown !== null) amounts.set(h.unknown, 0);
-    amounts.set(h.year, h.left - h.earlier.reduce((sum, row) => sum + row.days, 0));
+    const amounts = Object.entries(run.correctionDays!).map(
+      ([year, n]) => [Number(year), n] as const,
+    );
     this.rows = days
-      ? Array.from(amounts, ([year, n]) => ({
+      ? amounts.map(([year, n]) => ({
           year,
           from: h.unknown === year ? null : n,
           value: h.unknown === year ? "" : String(n),
@@ -54,6 +54,24 @@ export class BalanceWindow {
   refuse() {
     this.stale = true;
   }
+  refresh(data: PersonHoursTotals) {
+    if (!this.stale) return;
+    const run = data.runs.find((r) => r.employmentIds.at(-1) === this.run.employmentIds.at(-1));
+    if (!run?.correctionDays || run.holidays.year !== this.run.holidays.year) return;
+    if (!this.days && run.owed.totalMinutes < 0 !== this.run.owed.totalMinutes < 0) return;
+    for (const row of this.rows) {
+      if (row.year === undefined) row.from = Math.abs(run.owed.totalMinutes);
+      else {
+        const from = run.holidays.unknown === row.year ? null : run.correctionDays[row.year]!;
+        if (row.value === String(row.from ?? "")) row.value = String(from ?? "");
+        row.from = from;
+      }
+      row.id = crypto.randomUUID();
+    }
+    this.run = run;
+    this.stale = false;
+  }
+
   dispose() {
     const modal =
       this.host.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-modal"]>(
@@ -76,25 +94,30 @@ export class BalanceWindow {
       this.draft.scope.changed();
       this.host.requestUpdate();
     };
-    const corrections = this.rows.map(({ id, year, from, value }) => {
-      const to = this.days ? Number(value) : Number(value) * 60 + Number(this.minutes);
-      const side = this.days
-        ? ("holidays" as const)
-        : short
-          ? ("make_up" as const)
-          : ("time_off" as const);
-      return {
-        id,
-        side,
-        from,
-        to,
-        holidayYear: year,
-        takeBy: side === "time_off" && to > Math.abs(owed.totalMinutes) ? this.date : undefined,
-      };
-    });
-    const dated = corrections[0]!.takeBy !== undefined;
-    const valid = (value: string) =>
-      value !== "" && Number.isSafeInteger(Number(value)) && (this.days || Number(value) >= 0);
+    const corrections = this.rows
+      .filter((row) => row.from !== null || row.value !== "")
+      .map(({ id, year, from, value }) => {
+        const to = this.days ? Number(value) : Number(value) * 60 + Number(this.minutes);
+        const side = this.days
+          ? ("holidays" as const)
+          : short
+            ? ("make_up" as const)
+            : ("time_off" as const);
+        return {
+          id,
+          side,
+          from,
+          to,
+          holidayYear: year,
+          takeBy: side === "time_off" && to > Math.abs(owed.totalMinutes) ? this.date : undefined,
+        };
+      });
+    const changed = corrections.some((row) => row.from !== row.to);
+    const dated = corrections[0]?.takeBy !== undefined;
+    const valid = (value: string, year?: number) =>
+      value !== "" &&
+      Number.isSafeInteger(Number(value)) &&
+      (year === holidays.year || Number(value) >= 0);
     const minutesOK =
       Number.isSafeInteger(Number(this.minutes)) &&
       Number(this.minutes) >= 0 &&
@@ -104,11 +127,13 @@ export class BalanceWindow {
       reason &&
       (!dated || isCalendarDate(this.date)) &&
       minutesOK &&
-      this.rows.every((row) => valid(row.value)) &&
+      this.rows.every(
+        (row) => (row.from === null && row.value === "") || valid(row.value, row.year),
+      ) &&
       corrections.every((c) => Number.isSafeInteger(c.to));
     const save = () => {
       this.feedback.press();
-      if (!ok || busy || this.stale) return;
+      if (!changed || !ok || busy || this.stale) return;
       this.submit({
         employmentId: employmentIds.at(-1)!,
         seen: { totalMinutes: owed.totalMinutes, holidaysLeft: holidays.left },
@@ -121,18 +146,25 @@ export class BalanceWindow {
       (!this.draft.coordinator ||
         (await this.draft.coordinator.request({ scopes: [this], reason, proceed() {} })) ===
           "proceeded");
-    const field = (label: string, value: string, set: (v: string) => void, minutes = false) =>
+    const field = (
+      label: string,
+      value: string,
+      set: (v: string) => void,
+      minutes = false,
+      year?: number,
+      optional = false,
+    ) =>
       html`<wt-number-stepper
         .label=${label}
         .value=${value}
-        .min=${this.days ? Number.MIN_SAFE_INTEGER : 0}
+        .min=${year === holidays.year ? Number.MIN_SAFE_INTEGER : 0}
         .max=${minutes ? 59 : null}
         unit=${this.days ? text("hours.calendar_days") : minutes ? "min" : "h"}
-        ?required=${!minutes}
+        ?required=${!minutes && !optional}
         .disabled=${busy}
         .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
         .increaseLabel=${(label: string) => fill("action.increase", { label })}
-        .error=${show && !(minutes ? minutesOK : valid(value)) ? EMPTY_REQUIRED : ""}
+        .error=${show && !(minutes ? minutesOK : (optional && !value) || valid(value, year)) ? EMPTY_REQUIRED : ""}
         @wt-change=${change(set)}
       ></wt-number-stepper>`;
     return html`<wt-modal
@@ -155,18 +187,25 @@ export class BalanceWindow {
             : nothing
         }
         ${readFailure}
-        ${this.rows.map((row, index) => {
+        ${this.rows.map((row) => {
           const label =
             this.days && this.rows.length > 1
               ? text(row.year === holidays.year ? "hours.holiday_for" : "hours.holiday_from", {
                   year: String(row.year),
                 })
               : text("hours.new_total");
-          const total = field(label, row.value, (v) => (row.value = v));
-          const delta = corrections[index]!.to - Number(row.from);
+          const total = field(
+            label,
+            row.value,
+            (v) => (row.value = v),
+            false,
+            row.year,
+            row.from === null,
+          );
+          const delta = (this.days ? Number(row.value) : corrections[0]!.to) - Number(row.from);
           return html`${this.days ? total : html`<div class="payroll-duration">${total}${field(text("hours.pay_minutes"), this.minutes, (v) => (this.minutes = v), true)}</div>`}
           ${
-            row.from !== null && valid(row.value) && minutesOK
+            row.from !== null && valid(row.value, row.year) && minutesOK
               ? html`<div>
                   <div class="muted">${text("hours.change")}</div>
                   ${delta > 0 ? "+" : ""}${this.days ? text(Math.abs(delta) === 1 ? "hours.one_day" : "hours.many_days", { n: String(delta) }) : time(delta)}
@@ -192,7 +231,7 @@ export class BalanceWindow {
         <wt-button
           variant="primary"
           .loading=${busy}
-          .disabled=${busy || this.stale || (show && !ok)}
+          .disabled=${busy || this.stale || !changed || (show && !ok)}
           @click=${save}
           >${t("action.save")}</wt-button
         >

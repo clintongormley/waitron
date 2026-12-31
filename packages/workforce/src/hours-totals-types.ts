@@ -87,6 +87,7 @@ export interface PersonHoursTotals extends Omit<PersonTotals, "runs"> {
   displayName: string;
   tips?: number;
   runs: (Omit<RunTotals, "owed" | "payroll" | "holidayCorrectionDays"> & {
+    correctionDays?: Record<number, number>;
     corrections?: {
       id: string;
       on: string;

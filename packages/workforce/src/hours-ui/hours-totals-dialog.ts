@@ -312,6 +312,7 @@ type Choice = {
 };
 
 function correctButton({ run, choice }: Removal, locale: string, holidays: boolean) {
+  if (!run.correctionDays) return nothing;
   return html`<wt-button
     variant="secondary"
     data-correct=${holidays ? "holidays" : "time"}
@@ -502,8 +503,8 @@ export function totalsContent(
       runs.length
         ? runs.map(
             (run) => html`
-              ${owedCard(run.owed, run.countFrom, today, locale, actions ? payrollChoice(run, actions, locale) : nothing, actions && run.owed.forPayroll.canAddSeparately ? addButton(run, actions, locale, false) : nothing, actions && { run, choice: actions }, run.corrections)}
-              ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today, actions && { run, choice: actions }, run.corrections)}
+              ${owedCard(run.owed, run.countFrom, today, locale, actions ? payrollChoice(run, actions, locale) : nothing, actions && run.owed.forPayroll.canAddSeparately ? addButton(run, actions, locale, false) : nothing, !own && choice ? { run, choice } : undefined, run.corrections)}
+              ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today, !own && choice ? { run, choice } : undefined, run.corrections)}
               ${countsInYear(run) ? yearCard(run.year, year, run.countFrom, locale, year < today.slice(0, 4) || (!!run.ending && run.ending < today)) : nothing}
             `,
           )

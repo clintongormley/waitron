@@ -100,6 +100,14 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             .orderBy(entry.createdAt, entry.id);
           const runs = visible.map(({ owed, ...run }) => ({
             employmentIds: run.employmentIds,
+            correctionDays:
+              canAdd && run.startsOn <= today
+                ? Object.fromEntries(
+                    Object.entries(run.holidayCorrectionDays).filter(
+                      ([year]) => Number(year) >= run.holidays.year - 1,
+                    ),
+                  )
+                : undefined,
             corrections: history.flatMap(({ employmentId, createdAt, ...row }) =>
               run.employmentIds.includes(employmentId)
                 ? [{ ...row, on: businessDayAt(clock, new Date(createdAt)) }]
@@ -269,7 +277,13 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
               toAmount: to,
             };
             if (side === "holidays") {
-              if (typeof holidayYear !== "number" || years.has(holidayYear) || takeBy != null)
+              if (
+                typeof holidayYear !== "number" ||
+                holidayYear < holidays.year - 1 ||
+                (holidayYear < holidays.year && to < 0) ||
+                years.has(holidayYear) ||
+                takeBy != null
+              )
                 throw invalid;
               years.add(holidayYear);
               const fromAmount = contract.holidayCorrectionDays[holidayYear];

@@ -561,6 +561,8 @@ Per enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **T
 
 Tria una persona a **Totals** per veure què li deus. Amb **Afegeix a la nòmina…** inclous les hores a la nòmina del mes més antic que encara és obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots fer servir **Treu** fins que es tanqui el mes. Amb **Deixa per compensar amb temps lliure** la persona conserva les hores per gaudir-ne més endavant.
 
+Si el saldo és incorrecte, tria **Corregeix…**, escriu el nou total i indica el motiu. Per passar de 9 hores a 12, escriu 12. Indica fins quan es poden gaudir les 3 hores de més.
+
 A **Dies**, fes servir les fletxes al costat del mes per canviar de mes, i
 **Avui** per tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn
 que acaba l’endemà, mira el mes en què va començar.

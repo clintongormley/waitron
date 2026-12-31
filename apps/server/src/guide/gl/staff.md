@@ -362,6 +362,8 @@ Para enviar o mes á asesoría, escolle **Descarga para nóminas (XLSX)** en **T
 
 Escolle unha persoa en **Totais** para ver que lle debes. Con **Engade á nómina…** inclúes as horas na nómina do mes máis antigo que segue aberto. Se o contrato rematou, tamén podes engadir os días de vacacións pendentes. Podes usar **Quita** ata que peche ese mes. Con **Deixa para librar** a persoa conserva as horas para librar.
 
+Se o saldo é incorrecto, escolle **Corrixir…**, escribe o novo total e indica o motivo. Para pasar de 9 horas a 12, escribe 12. Indica ata cando se poden librar as 3 horas de máis.
+
 En **Días**, usa as frechas a carón do mes para cambiar de mes e **Hoxe** para volver ao actual. Comproba a data de peche e revisa as horas pendentes do mes seleccionado. Se unha quenda abrangue dous días, búscaa no mes no que comezou.
 
 **Todo o persoal** ábrese con **Só diferenzas** activado. Desactívao para ver tamén as quendas que coinciden co cadro de quendas.

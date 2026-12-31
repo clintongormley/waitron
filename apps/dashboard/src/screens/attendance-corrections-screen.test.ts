@@ -133,6 +133,7 @@ async function mount(
       if (init.method === "POST") {
         if (options.edits && path === "/management-api/attendance/totals/worker/corrections") {
           options.edits.push(JSON.parse(init.body as string));
+          if (failWrite) return Response.json({ error: { code: failWrite } }, { status: 409 });
           return new Response(null, { status: 204 });
         }
         if (
@@ -205,6 +206,15 @@ async function mount(
             {
               countFrom: options.beforeJob ? jobStart : (options.countFrom ?? "2026-01-01"),
               employmentIds: ["job"],
+              correctionDays:
+                options.edits && !options.beforeJob
+                  ? {
+                      ...(options.carriedDays !== undefined || options.unknownYear
+                        ? { 2025: options.carriedDays ?? 0 }
+                        : {}),
+                      2026: options.carriedDays !== undefined ? 30 : 5,
+                    }
+                  : undefined,
               removable:
                 options.removed &&
                 [
@@ -2003,4 +2013,95 @@ it("leaves an unknown previous year empty and sends only the year confirmed", as
   await expect
     .poll(() => edits[0])
     .toMatchObject({ corrections: [{ side: "holidays", holidayYear: 2025, to: 0 }] });
+});
+
+it("offers corrections without a payroll month and keeps a zero previous year editable", async () => {
+  openWorkerTotals();
+  const { root } = await mount({ edits: [], carriedDays: 0 });
+  const button = root.querySelector<HTMLElement>('[data-correct="holidays"]');
+  expect(button).toBeTruthy();
+  button!.click();
+  await expect
+    .poll(
+      () =>
+        root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+          "[data-balance] wt-number-stepper",
+        )?.value,
+    )
+    .toBe("0");
+});
+
+it("keeps Correct off a future contract even with payroll open", async () => {
+  openWorkerTotals();
+  const { root } = await mount({
+    beforeJob: true,
+    edits: [],
+    keep: { payroll: true, reduced: false, requests: [] },
+  });
+  expect(root.querySelector("[data-correct]")).toBeNull();
+});
+
+it("leaves an unknown year alone when only this year changes", async () => {
+  const { edits, panel, change, save } = await openBalance({ unknownYear: 2025 }, "holidays");
+  change(panel.querySelectorAll("wt-number-stepper")[1]!, "7");
+  change(panel.querySelector("wt-input[data-reason]")!, "New allowance");
+  await new Promise(requestAnimationFrame);
+  save();
+  await expect.poll(() => edits[0]).toMatchObject({ corrections: [{ holidayYear: 2026, to: 7 }] });
+});
+
+it("does not save a reason alone or take more than the days carried", async () => {
+  const { panel, change, save } = await openBalance({ carriedDays: 3 }, "holidays");
+  const button = panel.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "wt-button[variant=primary]",
+  )!;
+  change(panel.querySelector("wt-input[data-reason]")!, "Checked leave");
+  await new Promise(requestAnimationFrame);
+  expect.soft(button.disabled).toBe(true);
+  const field = panel.querySelector("wt-number-stepper")!;
+  expect.soft(field.min).toBe(0);
+  change(field, "-1");
+  await new Promise(requestAnimationFrame);
+  save();
+  await expect.poll(() => field.error).toBeTruthy();
+});
+
+it("keeps the typed total and reason when the box refreshes a changed balance", async () => {
+  openWorkerTotals();
+  const options = { owedMinutes: 540, edits: [] as unknown[] };
+  const { root, refuse } = await mount(options);
+  const action = () => root.querySelector<HTMLElement>('[data-correct="time"]');
+  await expect.poll(action).toBeTruthy();
+  action()!.click();
+  const editor = () => root.querySelector("[data-balance]")!;
+  await expect.poll(editor).toBeTruthy();
+  for (const [selector, value] of [
+    ["wt-number-stepper", "6"],
+    ["[data-reason]", "Checked rota"],
+  ] as const)
+    editor()
+      .querySelector(selector)!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  const save = () => editor().querySelector<HTMLElement>("wt-button[variant=primary]")!.click();
+  await expect.poll(() => editor().textContent).toContain("−3 h");
+  options.owedMinutes = 480;
+  refuse("hours_owed.changed");
+  save();
+  await expect.poll(() => editor().textContent).toContain("−2 h");
+  refuse(null);
+  save();
+  await expect
+    .poll(() => options.edits[1])
+    .toMatchObject({
+      reason: "Checked rota",
+      seen: { totalMinutes: 480 },
+      corrections: [{ to: 360 }],
+    });
+});
+
+it("offers only holiday correction when a leaver has hours to make up", async () => {
+  openWorkerTotals();
+  const { root } = await mount({ edits: [], owedMinutes: -360, ending: "2026-10-10" });
+  await expect.poll(() => root.querySelector('[data-correct="holidays"]')).toBeTruthy();
+  expect(root.querySelector('[data-correct="time"]')).toBeNull();
 });

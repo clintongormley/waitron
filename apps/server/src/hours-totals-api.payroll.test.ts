@@ -328,6 +328,8 @@ it("offers December payroll on 4 January until December closes, only to schedule
   expect(await read(manager.cookie)).toMatchObject({
     payroll: { month: "2026-12", payableDuringContract: false },
   });
+  expect(await read(manager.cookie)).toHaveProperty("runs.0.correctionDays.2027");
+  expect(await read(reader.cookie)).not.toHaveProperty("runs.0.correctionDays");
   expect(await read(reader.cookie)).not.toHaveProperty("payroll");
   expect(await read(manager.cookie, "me/attendance/totals")).not.toHaveProperty("payroll");
   const id = crypto.randomUUID();
@@ -489,6 +491,7 @@ it("only a schedule manager can correct the balance seen, with a reason and a da
     error: { params: { field: "reason" } },
   });
   expect((await save({ corrections: [{ ...row, takeBy: null }] })).status).toBe(400);
+  expect((await save({ corrections: [{ ...row, to: 480 }] })).status).toBe(400);
   expect((await save()).status).toBe(204);
   expect((await save()).status).toBe(204);
   expect((await save({ corrections: [{ ...row, id: crypto.randomUUID() }] })).status).toBe(409);
@@ -526,6 +529,17 @@ it("corrects two years together, confirming an unknown year even at the same amo
       seen: { totalMinutes: before.owed.totalMinutes, holidaysLeft },
       corrections: [first, last],
     });
+  expect(
+    (
+      await correct(cookie, personId, {
+        employmentId,
+        reason: "Reconciled leave",
+        seen: { totalMinutes: before.owed.totalMinutes, holidaysLeft: 30 },
+        corrections: [{ ...first, to: -1 }],
+      })
+    ).status,
+  ).toBe(400);
+  expect((await save({ ...second, id: first.id })).status).toBe(400);
   expect((await save(second, 29)).status).toBe(409);
   expect((await save({ ...second, holidayYear: 2028 })).status).toBe(400);
   expect((await save({ ...second, holidayYear: 2026 })).status).toBe(400);

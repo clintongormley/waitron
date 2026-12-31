@@ -220,7 +220,7 @@ export class HoursTabs {
       const focused = this.host.shadowRoot?.activeElement;
       const job = focused?.getAttribute("data-add-payroll");
       this.#person = data;
-      if (this.#payroll instanceof PayrollWindow) this.#payroll.refresh(data);
+      this.#payroll?.refresh(data);
       this.host.requestUpdate();
       if (job)
         void this.host.updateComplete.then(() => {
