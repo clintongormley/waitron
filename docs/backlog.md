@@ -740,16 +740,12 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
   After A585. See the [monthly overtime decision](backlog/workforce.md#overtime-when-a-contract-changes).
   [Detail](backlog/workforce.md#a586-each-persons-contract-terms).
 
-- **A2737. Setup time and cleanup time on a painted shift (owner, 2026-12-31).** A length and a note
-  that staff see, such as bringing the terrace in. Free, and needs nothing first.
-  [Detail](backlog/workforce.md#a2737-setup-time-and-cleanup-time)
-
 - **A2738. The year on the Rota: hours required and contracted, and each person's year
   (owner, 2026-12-31).** Free. It also changes the Rota's weekly check, the sum of hours owed and
   the rule profile's window. [Detail](backlog/workforce.md#a2738-the-year-on-the-rota)
 
 - **A588. The rota planner, a paid Waitron Cloud feature (owner, 2026-10-22; design approved
-  2026-12-31).** After A2737 and A2738.
+  2026-12-31).** After A2738.
   [Detail](backlog/workforce.md#a588-the-rota-planner)
 
 ### Purchasing, recipes, stock and reports

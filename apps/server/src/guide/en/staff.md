@@ -385,6 +385,8 @@ Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you as
 
 Select the warning count to see what needs attention for each person. A shift shows the length of its break in grey. If the break doesn’t count as work, an 8 h 15 min shift with a 15 min break adds 8 h to the week.
 
+In **Staffing needs**, open a block and add a note to **Setup time** or **Cleanup time**, such as “Bring the terrace in”. Both are part of the shift. A length marked ↳ follows the service hours. Choose a different length to override it. When you assign someone, the shift keeps its own copy. Edit that shift to change it. Once you publish, the person sees each note with its times on their schedule.
+
 Choose **Role** to see who fills each slot or **Person** to check someone’s whole week. For one area, **Person** shows anyone with a shift there or a role needed there, including their shifts elsewhere. Your browser remembers both choices. You always publish the whole week.
 
 If someone can’t work on Tuesday evening this week, switch to **Person**. Open **⋮** beside their name and choose **Add rule for this week…**. The dates already cover the week on screen. Choose **Cannot work**, select Tuesday, turn off **All day**, enter the hours and save.

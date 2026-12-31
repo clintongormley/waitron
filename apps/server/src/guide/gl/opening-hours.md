@@ -131,4 +131,6 @@ Ao gardar un período novo, o calendario abre a semana da temporada actual co pe
 
 Ao editar un período, desprega **Últimos pedidos**. Fixa unha hora límite en cada fila. Hai unha por cada estación de preparación á que as cartas do período envían pratos. Por exemplo, escolle **15 minutos antes do final** para Cociña e **1 hora despois do final** para Barra. Abre **Estacións de preparación** para cambiar o destino dos pratos.
 
+Se a cociña recibe os últimos pedidos ás 22:30 e o cociñeiro remata á medianoite, **Persoal necesario** propón 1 h 30 min de **Limpeza**. Cambia a duración no bloque se aínda lle quedan pratos por preparar.
+
 Cando remata un período, só podes engadir os seus pratos ás mesas e aos pedidos de Mostrador nos que xa se pediu algo durante ese período. No punto de venda seguen vendo a carta do período, por exemplo «Xantar, ata as 16:00», cos pratos das estacións que aínda aceptan pedidos. Tes máis información en [Tomar un pedido no móbil](table-service.md#phone-order).

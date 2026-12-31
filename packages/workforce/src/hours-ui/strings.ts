@@ -8,6 +8,8 @@ import {
 import type { CorrectionItem } from "../attendance-contract.js";
 
 export const hoursViewEnglish = {
+  "hours.setup": "Setup time",
+  "hours.cleanup": "Cleanup time",
   "hours.only_differences": "Only differences",
   "hours.no_differences_month": "No differences this month.",
   "hours.empty_month": "No shifts or hours this month.",
@@ -327,6 +329,8 @@ export const hoursViewEnglish = {
 };
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
+  "hours.setup": "Montaje",
+  "hours.cleanup": "Limpieza",
   "hours.only_differences": "Solo diferencias",
   "hours.no_differences_month": "No hay diferencias este mes.",
   "hours.empty_month": "No hay turnos ni horas este mes.",
@@ -649,6 +653,8 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
 };
 
 export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
+  "hours.setup": "Muntatge",
+  "hours.cleanup": "Neteja",
   "hours.only_differences": "Només diferències",
   "hours.no_differences_month": "No hi ha diferències aquest mes.",
   "hours.empty_month": "No hi ha torns ni hores aquest mes.",
@@ -1065,6 +1071,8 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
 };
 
 export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = {
+  "hours.setup": "Montaxe",
+  "hours.cleanup": "Limpeza",
   "hours.only_differences": "Só diferenzas",
   "hours.no_differences_month": "Non hai diferenzas este mes.",
   "hours.empty_month": "Non hai quendas nin horas este mes.",
@@ -1420,6 +1428,8 @@ export const basqueScheduleWords = {
 };
 
 export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
+  "hours.setup": "Prestaketa",
+  "hours.cleanup": "Garbiketa",
   "hours.only_differences": "Aldeak bakarrik",
   "hours.no_differences_month": "Hilabete honetan ez dago alderik.",
   "hours.empty_month": "Hilabete honetan ez dago txandarik ez ordurik.",

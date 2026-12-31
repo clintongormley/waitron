@@ -1,6 +1,6 @@
 import type { ShiftWork } from "./contract-hours.js";
 import { desc, eq, or, sql } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { BUSINESS_DAY_SETTINGS, readSettings, type Transaction } from "@waitron/db";
 import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
 import type { rosterVersionStatus } from "./schema/roster-versions.js";
 import { shiftSwaps, type ShiftSwapStatus } from "./schema/shift-swaps.js";
@@ -19,6 +19,7 @@ export interface ListShiftsForPersonInput {
 }
 
 export interface PersonShiftRow extends ShiftWork {
+  timeZone?: string;
   departmentId?: string;
   stationId?: string;
   id: string;
@@ -65,7 +66,20 @@ export async function listShiftsForPerson(
   tx: Transaction,
   input: ListShiftsForPersonInput,
 ): Promise<PersonShiftRow[]> {
-  return (await publishedShifts(tx, input, input.personId, true)).map(({ shift }) => shift);
+  const shifts: PersonShiftRow[] = (await publishedShifts(tx, input, input.personId, true)).map(
+    ({ shift }) => shift,
+  );
+  let zone: string | undefined;
+  for (const shift of shifts) {
+    if (
+      shift.startsOffsetMinutes !== shift.endsOffsetMinutes &&
+      (shift.setupNote || shift.cleanupNote)
+    ) {
+      zone ??= (await readSettings(tx, BUSINESS_DAY_SETTINGS)).doc.timeZone;
+      shift.timeZone = zone;
+    }
+  }
+  return shifts;
 }
 
 export async function publishedShifts(

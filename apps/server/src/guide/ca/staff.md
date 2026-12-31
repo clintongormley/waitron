@@ -394,6 +394,8 @@ Obre **Equip** → **Quadrant**, o cerca **Personal**. A **Setmana** és on assi
 
 Selecciona el nombre d’avisos per veure què has de revisar de cada persona. El torn mostra la durada del descans en gris. Si el descans no compta com a feina, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
 
+A **Necessitats de personal**, obre un bloc i afegeix una nota a **Muntatge** o **Neteja**, per exemple «Recollir la terrassa». Tots dos formen part del torn. Una durada amb ↳ segueix l’horari de servei. Pots triar-ne una altra. Quan hi assignes algú, el torn en desa una còpia pròpia. Per canviar-la, edita el torn. Quan el publiques, la persona veu cada nota amb l’horari corresponent als seus torns.
+
 Tria **Rol** per veure qui cobreix cada lloc o **Persona** per revisar la setmana de cadascú. Si tries una àrea, **Persona** mostra qui hi té un torn o un rol que hi cal, amb els torns de les altres àrees. El navegador recorda totes dues opcions. Sempre publiques la setmana sencera.
 
 Si algú no pot treballar el dimarts a la tarda d’aquesta setmana, canvia a **Persona**. Obre **⋮** al costat del nom i tria **Afegeix una regla per a aquesta setmana…**. Les dates ja corresponen a la setmana que veus. Tria **No pot treballar**, marca el dimarts, desactiva **Tot el dia**, indica les hores i desa la regla.

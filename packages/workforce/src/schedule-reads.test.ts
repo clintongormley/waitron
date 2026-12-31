@@ -77,6 +77,25 @@ describe("listShiftsForPerson", () => {
     expect(hours[0]!.shift).not.toHaveProperty("cleanupNote");
   });
 
+  it("supplies the venue zone for noted shifts across a clock change", async () => {
+    const personId = await seedPerson(suite.db, crypto.randomUUID());
+    const id = await insertDraftShift(suite.db, {
+      personId,
+      rosterVersionId: publishedVersionId,
+      startsAt: "2026-03-29T00:30:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-03-29T03:00:00Z",
+      endsOffsetMinutes: 120,
+    });
+    await suite.db.execute(
+      sql`update shifts set setup_minutes=60, setup_note='Set tables' where id=${id}`,
+    );
+    const rows = await run((tx) =>
+      listShiftsForPerson(tx, { personId, from: "2026-03-29", to: "2026-03-30" }),
+    );
+    expect(rows[0]).toMatchObject({ timeZone: "Europe/Madrid" });
+  });
+
   it("returns only the requester's shifts in the window (never a second person's), ordered by starts_at", async () => {
     const me = await seedPerson(suite.db, `me-${crypto.randomUUID()}`);
     const other = await seedPerson(suite.db, `other-${crypto.randomUUID()}`);

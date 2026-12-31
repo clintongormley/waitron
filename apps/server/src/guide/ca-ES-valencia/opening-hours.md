@@ -131,4 +131,6 @@ Quan guardes un període nou, el Calendari obri la setmana de la temporada actua
 
 Desplega **Últimes comandes** quan edites un període. Definix un límit a cada fila, una per cada estació de preparació a què les cartes del període envien plats. Per exemple, tria **15 minuts abans del final** per a Cuina i **1 hora després del final** per a Barra. Seguix **Estacions de preparació** per canviar on van els plats.
 
+Si la cuina rep les últimes comandes a les 22:30 i el cuiner acaba a mitjanit, **Necessitats de personal** proposa 1 h 30 min de **Neteja**. Canvia la duració en el bloc si encara li queden plats per preparar.
+
 Quan acaba un període, els seus plats continuen a la venda només per a les taules, i les comandes del Taulell, que els van demanar durant este període. A la caixa, conserven la carta del període, que apareix com a «Dinar, fins a 16:00», amb els plats les estacions dels quals encara accepten comandes. Més informació a [Pren una comanda amb un mòbil](table-service.md#phone-order).

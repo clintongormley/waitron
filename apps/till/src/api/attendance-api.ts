@@ -33,6 +33,7 @@ export interface TillClockState {
 export type AbsenceKind = "holiday" | "sick_leave" | "leave" | "unpaid";
 /** One of my upcoming shifts (`GET /api/schedule/shifts`). */
 export interface MyShift extends ShiftWork {
+  timeZone?: string;
   departmentId?: string;
   stationId?: string;
   id: string;

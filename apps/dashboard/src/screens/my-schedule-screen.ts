@@ -5,7 +5,11 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { formatDateRange } from "@waitron/shared";
-import { formatScheduledShift, hasFutureSwapShifts } from "@waitron/dashboard-modules";
+import {
+  formatScheduledShift,
+  shiftWorkLines,
+  hasFutureSwapShifts,
+} from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -525,7 +529,10 @@ export class MyScheduleScreen extends LitElement {
                 ${shifts.map(
                   (shift) =>
                     html`<li data-test=${`shift-${shift.id}`}>
-                      <span>${this.#shiftLabel(shift)}</span>
+                      <div>
+                        ${this.#shiftLabel(shift)}
+                        ${shiftWorkLines(shift, currentLocale(), shift.timeZone).map((line) => html`<div class="meta">${line}</div>`)}
+                      </div>
                     </li>`,
                 )}
               </ul>`

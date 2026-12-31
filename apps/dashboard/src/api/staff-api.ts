@@ -175,6 +175,7 @@ export interface PendingAbsence {
 export type AbsenceKind = "holiday" | "sick_leave" | "leave" | "unpaid";
 
 export interface MyShift extends ShiftWork {
+  timeZone?: string;
   id: string;
   startsAt: string;
   startsOffsetMinutes: number;

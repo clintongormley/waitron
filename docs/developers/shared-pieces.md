@@ -546,6 +546,8 @@ the request. Both screens use
 Approvals and both **My schedule** screens use [`formatScheduledShift`](../../packages/workforce/src/hours-ui/time.ts)
 for the weekday and clock range of a shift with saved offsets. Each screen keeps the date and range
 together as separate groups so a phone can wrap between them.
+On Rota cards and in the person’s own schedule, use `shiftWorkLines` from the same file for
+setup and cleanup. Keep the notes out of the shift picker.
 Both staff schedules use `hasFutureSwapShifts` from the same file to show Accept only when
 the offered shift and any return shift have yet to start.
 

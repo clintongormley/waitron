@@ -774,6 +774,9 @@ day. For recurring opening hours, menu periods and staffing demand, show the clo
 
 `formatScheduledShift` takes the stored start and end instants and their offsets in minutes. It
 returns separate `date` and `timeRange` labels so a row can wrap between the two.
+`shiftWorkLines(shift, locale, zone)` returns one line per positive length with a note,
+such as “Cleanup time 00:00–01:00 · Bring the terrace in”. Pass the venue time zone
+when the shift’s start and end have different offsets.
 Both staff schedules use `hasFutureSwapShifts(swap)` before drawing Accept. The offered shift
 and any return shift must each have a start time later than the device’s current time.
 

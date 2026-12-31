@@ -521,6 +521,34 @@ describe("the Rota's request lifecycle", () => {
 });
 
 describe("Rota address and person details", () => {
+  it("shows only timed notes on the assigned shift in Role and Person", async () => {
+    const week = rotaWeek();
+    Object.assign(week.shifts[0]!, {
+      setupMinutes: 15,
+      setupNote: "Set tables",
+      cleanupMinutes: 30,
+      cleanupNote: "Close terrace",
+    });
+    Object.assign(week.shifts[1]!, {
+      setupMinutes: 0,
+      setupNote: "Hidden",
+      cleanupMinutes: 15,
+      cleanupNote: "  ",
+    });
+    const { api } = rotaApi(async () => week);
+    const role = area(await mount(api)).shadowRoot!;
+    const person = await everyone(
+      await mount(api, "1280px", { area: "everyone" }, "rota-by-person"),
+    );
+    for (const grid of [role, person]) {
+      const row = grid.querySelector("[data-shift=filled]")!;
+      expect(row.textContent).toContain("Setup time 09:00–09:15 · Set tables");
+      expect(row.textContent).toContain("Cleanup time 16:30–17:00 · Close terrace");
+      expect(grid.querySelector("[data-shift=part]")!.textContent).not.toMatch(
+        /Setup time|Cleanup time|Hidden/,
+      );
+    }
+  });
   it("leaves staff roles off the name in Person", async () => {
     const el = await mount(undefined, "1280px", { area: "everyone" }, "rota-by-person");
     expect((await everyone(el)).querySelector("[data-person=ana] th")!.textContent).not.toContain(

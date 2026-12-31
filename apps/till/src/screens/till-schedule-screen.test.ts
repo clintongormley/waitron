@@ -158,12 +158,19 @@ describe("till-schedule-screen", () => {
         {
           ...shifts[0],
           startsAt: "2026-05-04T22:00:00Z",
+          setupMinutes: 30,
+          setupNote: "Set tables",
+          cleanupMinutes: 135,
+          cleanupNote: "Close terrace",
           endsAt: "2026-05-05T02:00:00Z",
         },
       ]),
     });
     const { el } = await mount(api);
     expect(root(el).textContent).toContain("Mon 4 May 22:00–02:00 (+1)");
+    const row = el.shadowRoot!.querySelector(".shift")!;
+    expect(row.textContent).toContain("Setup time 22:00–22:30 · Set tables");
+    expect(row.textContent).toContain("Cleanup time 23:45–02:00 · Close terrace");
   });
 
   it("renders a shift with no description without a trailing separator", async () => {

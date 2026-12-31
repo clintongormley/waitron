@@ -186,6 +186,10 @@ describe("my-schedule-screen", () => {
         {
           ...shifts[0],
           startsAt: "2026-05-04T22:00:00Z",
+          setupMinutes: 30,
+          setupNote: "Set tables",
+          cleanupMinutes: 135,
+          cleanupNote: "Close terrace",
           endsAt: "2026-05-05T02:00:00Z",
         },
       ]),
@@ -193,6 +197,9 @@ describe("my-schedule-screen", () => {
     const { el } = await mount(api);
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain("lun 4 may 22:00–02:00 (+1)");
+    const row = el.shadowRoot!.querySelector("[data-test=shift-s1]")!;
+    expect(row.textContent).toContain("Montaje 22:00–22:30 · Set tables");
+    expect(row.textContent).toContain("Limpieza 23:45–02:00 · Close terrace");
   });
 
   it("shows decline reasons for both directions and leave without offering Accept", async () => {
