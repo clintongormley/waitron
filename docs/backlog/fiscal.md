@@ -1311,7 +1311,12 @@ switch, or has no sent time. What is still wrong:
 - The old box asked for a card refund of a deposit just before the switch, the card company did not answer, staff here
   counted it as failed, and it did go through (all run):
   - All of a 10.00 deposit, a 20.00 salad then sold here. Found here once the old box's records are back, Pay asks the right
-    20.00, but the closed bill says 10.00 is owed. Found here before they are back, Pay asks 30.00. 20.00 is filed either way.
+    20.00, and the closed bill says 0.00 is owed. If staff reopen it, Pay and Find a bill say 10.00 is owed, which nobody
+    owes: pressing **Print** or **Close** without taking money closes it with the right 20.00 filed. Taking the 10.00 also
+    leaves 20.00 filed but charges the guest too much, and a 10.00 discount closes it with only 10.00 filed, which is wrong.
+  - The same refund found here before the records are back: Pay asks 30.00. 20.00 is filed.
+  - The same bill paid and closed here before the records are back: once the refund is found it asks the right 10.00, but
+    only 10.00 is filed until staff reopen it and press **Print**, which files the other 10.00.
   - A paid bill reopened with its wine off, nothing owed: Pay asks 10.00. Found here before the records are back,
     Close is also refused (`sale.correction_history_unusable`) and the bill stays open.
   - Only 3.00 of a 5.00 deposit, a 20.00 salad then sold here, found here once the old box's records are back: Pay asks
