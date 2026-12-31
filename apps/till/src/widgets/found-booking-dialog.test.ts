@@ -220,7 +220,7 @@ it.each([
   expect(time.helpText).toBe("");
   send(input, "wt-change", { value });
   await el.updateComplete;
-  expect(time.helpText).toBe("Waitron will set the end time again (was 23:30).");
+  expect(time.helpText).toBe("Waitron will choose the end time (was 23:30).");
   send(input, "wt-change", { value: original });
   await el.updateComplete;
   expect(time.helpText).toBe("");

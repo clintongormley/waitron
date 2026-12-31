@@ -417,7 +417,7 @@ anteriors. Prem la reserva per a veure’n les dades.
 Tria **Canvia la reserva** per a canviar els comensals, la data, l’hora o la taula i després **Guarda**.
 Tria **Cancel·la la reserva** per a cancel·lar-la al moment. Si no tens **Gestiona les reserves**, la
 caixa demana el PIN d’algú que tinga este permís.
-Si canvies la data o l’hora, Waitron torna a fixar l’hora de finalització, encara que n’hages fixat una altra.
+Si canvies la data o l’hora, Waitron tria l’hora de finalització, encara que n’hages fixat una altra.
 Si Waitron ha triat la taula, pot triar-ne una altra per a la nova hora d’arribada.
 Abans de guardar, revisa les altres reserves del dia que apareixen davall de la taula.
 

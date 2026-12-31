@@ -127,7 +127,7 @@ export const galicianFindBill = {
   "found_booking.time": "Hora",
   "found_booking.choose": "Waitron escolle",
   "found_booking.chosen": "Waitron escolle: {names}",
-  "found_booking.stay": "Waitron volverá fixar a hora de remate (antes, {until}).",
+  "found_booking.stay": "Waitron escollerá a hora de remate (antes, {until}).",
   "found_booking.table": "Mesa",
   "found_booking.notes": "Notas",
   "found_booking.change": "Cambia a reserva",
