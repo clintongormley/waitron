@@ -137,6 +137,16 @@ export function parseAttendanceCommand(
     const id = body.tipDepartment;
     if (choice && id !== null && (typeof id !== "string" || !id)) invalid("tipDepartment");
     const onlyDepartments = edits && Array.isArray(body.changes) && !body.changes.length;
+    const withdraw = action === "propose" && body.withdraw === true;
+    if (
+      withdraw &&
+      (edits ||
+        !Array.isArray(body.changes) ||
+        body.changes.length ||
+        body.reason !== "" ||
+        !body.replaces)
+    )
+      invalid("withdraw");
     const replaces = action === "propose" && Object.hasOwn(body, "replaces");
     keys(
       body,
@@ -150,14 +160,15 @@ export function parseAttendanceCommand(
         ...(fullDay ? ["date"] : []),
         ...(choice ? ["tipDepartment"] : []),
         ...(edits ? ["tipEdits"] : []),
+        ...(withdraw ? ["withdraw"] : []),
         ...(replaces ? ["replaces"] : []),
       ],
       "command",
     );
     const common = {
       ...base,
-      changes: onlyDepartments ? [] : changes(body.changes, fullDay),
-      reason: onlyDepartments && body.reason === "" ? "" : reason(body.reason),
+      changes: onlyDepartments || withdraw ? [] : changes(body.changes, fullDay),
+      reason: (onlyDepartments || withdraw) && body.reason === "" ? "" : reason(body.reason),
       ...(fullDay && { date: requirePeriod(body.date, "date") }),
     };
     if (
@@ -177,6 +188,7 @@ export function parseAttendanceCommand(
           action,
           personId: uuid(body.personId, "personId"),
           ...(edits && { tipEdits: edits }),
+          ...(withdraw && { withdraw: true as const }),
           ...(replaces && { replaces: uuid(body.replaces, "replaces") }),
         };
   }

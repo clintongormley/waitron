@@ -2,6 +2,7 @@ import { FISCAL_READINESS_FILE } from "@waitron/store";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { FiscalSampleFailure } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
 import { mkdirDurable, writeFileDurable } from "./fs-atomic.js";
 import "./errors.js";
@@ -27,6 +28,8 @@ export type FiscalTestResult = {
   status: FiscalTestStatus;
   reply?: { status: number; receivedAt: string; body: string };
   rejections?: { code: string | null; message: string | null }[];
+  /** Only for `submitFiscalReadiness`'s `check`: other callers' results reach a browser whole. */
+  failure?: FiscalSampleFailure;
 };
 export type FiscalReadinessResult =
   (FiscalTestResult & { testedAt?: string }) | { status: "not-applicable" };

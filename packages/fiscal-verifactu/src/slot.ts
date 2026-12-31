@@ -136,6 +136,7 @@ export const FISCAL_SLOT: FiscalContribution = {
     },
     now,
   ) => {
+    const sample = environment === "preproduction" ? setupSample : undefined;
     const resolver = aeatClientResolver(
       {
         db,
@@ -143,8 +144,8 @@ export const FISCAL_SLOT: FiscalContribution = {
         endpointFor: aeatEndpointFor(environment),
         fetchFor: mtlsFetch,
         reportUnreadableReply,
-        observeTestReply:
-          environment === "preproduction" && setupSample ? observeTestReply : undefined,
+        observeTestReply: sample ? observeTestReply : undefined,
+        signal: sample?.signal,
       },
       log,
     );
@@ -160,7 +161,7 @@ export const FISCAL_SLOT: FiscalContribution = {
   resetInFlight: ({ db }, now) => resetInFlightClaims(db, now),
   createReconciliation: createRuntimeReconciliation,
   // The provision-time secret: a Veri*Factu venue's AEAT signing certificate. Required only for a
-  // PRODUCTION provision: a preproduction box records its chain locally and never submits.
+  // PRODUCTION provision: a preproduction box needs none to record its sales.
   // `validate` writes nothing and runs BEFORE `provisionVenue` mints the unrepairable SIF/chain.
   provisioningSecret: {
     required: (environment) => environment === "production",

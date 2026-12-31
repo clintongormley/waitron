@@ -122,6 +122,7 @@ export const catalanHours = {
   "approvals.absence_declined": "Absència rebutjada: {name}, {days}.",
   "approvals.day_approved": "Jornada aprovada: {name}, {day}.",
   "approvals.days_approved": "{n} jornades aprovades.",
+  "approvals.withdrawn": "Canvi retirat: {name}, {day}.",
   "approvals.change_sent": "Canvi enviat a {name}: {day}.",
   "myschedule.load_failed": "No s’ha pogut carregar el teu horari.",
   "myschedule.shifts_title": "Els meus propers torns",
@@ -147,6 +148,7 @@ export const catalanHours = {
   "attendance.waiting_manager": hoursText("ca-ES", "attendance.waiting_manager"),
   "attendance.waiting_worker": hoursText("ca-ES", "attendance.waiting_worker"),
   "attendance.disputed": hoursText("ca-ES", "attendance.disputed"),
+  "attendance.withdrawn": hoursText("ca-ES", "attendance.withdrawn"),
   "attendance.overtaken": hoursText("ca-ES", "attendance.overtaken"),
   "attendance.uncertain": hoursText("ca-ES", "attendance.uncertain"),
   "attendance.retry_read": hoursText("ca-ES", "attendance.retry_read"),
@@ -193,6 +195,7 @@ export const valencianHours = {
   "myschedule.cover_colleague": "Oferix a",
   "myschedule.absences_title": "Les meues absències",
   "attendance.disputed": hoursText("ca-ES-valencia", "attendance.disputed"),
+  "attendance.withdrawn": hoursText("ca-ES-valencia", "attendance.withdrawn"),
   "attendance.overtaken": hoursText("ca-ES-valencia", "attendance.overtaken"),
   "attendance.uncertain": hoursText("ca-ES-valencia", "attendance.uncertain"),
 };

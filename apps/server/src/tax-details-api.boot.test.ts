@@ -47,9 +47,17 @@ it.each([
     409,
     { error: { code: "fiscal.certificate_not_used" } },
   ],
+  [
+    "neither mode, filing to the test service,",
+    { WAITRON_FISCAL_TEST_SUBMISSIONS: "enabled" },
+    200,
+    { reason: "valid" },
+  ],
 ])(
   "a main box in %s answers a check and a save over its own server",
-  async (_mode, set, status, answer) => {
+  async (mode, set, status, answer) => {
+    const saves = mode === "Preparation";
+    const refusal = mode === "Demo" ? answer : { error: { code: "sif.identity_change_waiting" } };
     standInForAeat();
     const venue = await provisionBillVenue(suite.db, {
       apply: applyVenueUnderInstallation("00010"),
@@ -100,17 +108,19 @@ it.each([
       const certificate = { pfxBase64, passphrase, expectedRevision: null };
       const body = { ...typed, expected: shown, certificate };
       const saved = await send("PUT", "venue-details/tax-details", body);
-      expect(await saved.json()).toMatchObject(
-        status === 200 ? { model: { issuer: typed } } : answer,
-      );
-      expect(saved.status).toBe(status);
+      expect(await saved.json()).toMatchObject(saves ? { model: { issuer: typed } } : refusal);
+      expect(saved.status).toBe(saves ? 200 : 409);
     });
-    if (status === 200) expectOnlyTheCertificateCheck();
+    if (saves) {
+      expect(aeatNetwork.asked).toHaveLength(1);
+      expect(expectOnlyTheCertificateCheck).toThrow();
+      expect(aeatNetwork.asked[0]!.body).toMatch(/>T[0-9a-f]{12}-[^<]+</i);
+    } else if (status === 200) expectOnlyTheCertificateCheck();
     else expect(aeatNetwork.asked).toEqual([]);
     const installed = suite.db.all(sql`select tax_id from verifactu_certificates`);
-    expect(installed).toEqual(status === 200 ? [{ tax_id: "B12345674" }] : []);
+    expect(installed).toEqual(saves ? [{ tax_id: "B12345674" }] : []);
     const names = suite.db.all(sql`select legal_name, tax_id from taxpayer`);
-    const now = status === 200 ? typed : shown!;
+    const now = saves ? typed : shown!;
     expect(names).toEqual([{ legal_name: now.legalName, tax_id: now.taxId }]);
   },
   90_000,

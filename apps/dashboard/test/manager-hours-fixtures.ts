@@ -99,6 +99,7 @@ export async function mountManagerHours(
       if (init.method === "POST") {
         const command = JSON.parse(init.body as string) as AttendanceCommand;
         commands.push(command);
+        if (held?.match === "POST") await held.promise;
         if (refusal === "lost") throw new Error("lost answer");
         if (refusal) return Response.json({ error: { code: refusal } }, { status: 409 });
         return Response.json({

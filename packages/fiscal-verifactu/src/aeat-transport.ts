@@ -235,6 +235,8 @@ export interface TransportDeps {
   endpointFor: (certKind: CertKind) => string;
   fetchFor: (material: CertMaterial) => AeatTransport;
   observeTestReply?: FiscalDutyDeps["observeTestReply"];
+  /** Once aborted, a request still waiting for its answer is given up. */
+  signal?: AbortSignal;
   reportUnreadableReply?: FiscalDutyDeps["reportUnreadableReply"];
 }
 
@@ -258,13 +260,17 @@ export function aeatClientResolver(deps: TransportDeps, log?: FiscalDutyLog): Cl
       const material = await readCertMaterial(deps.db, deps.ring);
       const transport = deps.fetchFor(material);
       open.push(transport);
+      const { signal } = deps;
+      const send: typeof globalThis.fetch = signal
+        ? (input, init) => transport.fetch(input, { ...init, signal })
+        : transport.fetch;
       const options: ClientOptions = {
         endpoint: deps.endpointFor(material.certKind),
         fetch:
           deps.observeTestReply === undefined
-            ? transport.fetch
+            ? send
             : async (input, init) => {
-                const response = await transport.fetch(input, init);
+                const response = await send(input, init);
                 const receivedAt = new Date().toISOString();
                 try {
                   const body = await response.clone().text();

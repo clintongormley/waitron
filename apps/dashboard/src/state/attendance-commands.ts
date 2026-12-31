@@ -26,7 +26,7 @@ export interface AttendanceCommandHost<C> {
   /** Nothing is sent while this is false. */
   active?(): boolean;
   /** Called when a command is known to be saved, before the screen renders it. */
-  saved?(): void;
+  saved?(command: C): void;
 }
 
 const COMMAND_TIME_LIMIT_MS = 25_000;
@@ -132,7 +132,7 @@ export class AttendanceCommands<
     this.#set(false, false);
     this.screen.closeEditor();
     this.actionError = this.reasonRefusal = "";
-    this.screen.saved?.();
+    this.screen.saved?.(command);
     await this.host.updateComplete;
     if (generation === this.screen.generation()) await this.reread();
   }

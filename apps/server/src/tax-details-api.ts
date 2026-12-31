@@ -13,6 +13,7 @@ import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identit
 import { renameTaxpayer, setPreparationTaxId } from "@waitron/provisioning";
 import { AppError } from "@waitron/shared";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
+import type { CertificateSample } from "./certificate-sample.js";
 import type { Logger } from "./logger.js";
 import {
   checkedTaxId,
@@ -33,6 +34,8 @@ export interface TaxDetailsApiDeps {
   mayUseCertificate(): boolean;
   taxIdChange?: TaxIdChangeAccess;
   accepted?: CertificateAccepted;
+  /** While preparing, a check asks with this instead of a read-only question. */
+  sample?: CertificateSample;
   now(): Date;
 }
 

@@ -40,6 +40,7 @@ import {
 } from "./attendance-question-body.js";
 import { approvalLines, disputeReply, firstName } from "./correction-versions.js";
 import { placeDayQuestions, type DayQuestions } from "./hours-day-questions.js";
+import { requestedTimes, workerDate } from "./hours-approval-queue.js";
 import { hoursAmountStyles } from "./hours-view.js";
 import { shortAttendanceTime, storedAttendanceTime } from "./time.js";
 import type { HoursComparison, HoursDifference } from "../hours-differences.js";
@@ -198,6 +199,7 @@ export class HoursDayDialog extends LitElement {
       :host([dashboard]) .waiting.manager {
         margin-inline: 0;
       }
+      [data-waiting] .withdraw,
       [data-waiting] section + section {
         margin-block-start: var(--wt-space-3);
       }
@@ -249,6 +251,7 @@ export class HoursDayDialog extends LitElement {
   @property({ attribute: false }) manager?: {
     name: string;
     viewerId?: string;
+    withdraw?(item: CorrectionItem): void;
     closed?: boolean;
     leave?: string;
     dateLabel?: string;
@@ -277,6 +280,7 @@ export class HoursDayDialog extends LitElement {
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues): void {
+    if (changed.has("busy") && !this.busy) this.#withdrawing = undefined;
     const view = this.#view();
     // An unread day keeps its last placement, so a question that moved up during a read stays held.
     if (view) {
@@ -420,6 +424,7 @@ export class HoursDayDialog extends LitElement {
     </article>`;
   }
 
+  #withdrawing?: string;
   #versions(view: AttendanceDayView) {
     const name = firstName(this.manager!.name);
     return view.items.map((item) => {
@@ -482,7 +487,29 @@ export class HoursDayDialog extends LitElement {
       };
       return html`<article class="waiting manager" data-waiting>
         <h3>${heading}</h3>
-        <section>${author}${version("requested", item.changes, item.reason)}</section>
+        <section>
+          ${author}${version("requested", item.changes, item.reason)}
+          ${
+            item.status === "waiting-worker" &&
+            this.manager?.withdraw &&
+            workerDate(item) === view.date &&
+            item.requestedByPersonId === this.manager.viewerId
+              ? html`<p class="withdraw">
+                  <wt-button
+                    variant="secondary"
+                    data-withdraw
+                    .loading=${this.busy && this.#withdrawing === item.id}
+                    .disabled=${(this.busy && this.#withdrawing !== item.id) || this.blocked || this.reading || this.actionFailure}
+                    @click=${() => {
+                      this.#withdrawing = item.id;
+                      this.manager!.withdraw!(item);
+                    }}
+                    >${this.#t("hours.withdraw")}</wt-button
+                  >
+                </p>`
+              : nothing
+          }
+        </section>
         ${
           item.status === "disputed"
             ? html`<section>
@@ -692,12 +719,19 @@ export class HoursDayDialog extends LitElement {
   }
 
   #outcome(item: CorrectionItem) {
+    if (item.status === "withdrawn") {
+      const time = requestedTimes(item);
+      const message = item.requestedByName
+        ? this.#t("hours.withdrew", { manager: firstName(item.requestedByName), time })
+        : this.#t("hours.withdrew_unnamed", { time });
+      return html`<small data-item=${item.id}>${message}</small>`;
+    }
     if (item.status === "declined") {
       const quote = (reason: string) =>
         html`<span class="reason">${this.#t("hours.quoted_reason", { reason })}</span>`;
       return html`<small data-item=${item.id}>
         ${item.reason ? html`${quote(item.reason)}<br />` : nothing}
-        ${this.#t("attendance.declined")}${item.declineReason ? html` · ${quote(item.declineReason)}` : nothing}
+        ${this.#t(attendanceStatusKey(item.status))}${item.declineReason ? html` · ${quote(item.declineReason)}` : nothing}
       </small>`;
     }
     return html`<small data-item=${item.id}

@@ -307,8 +307,8 @@ are relative to this file.
   start, so a venue with old rows could not have gone back. Guard: `apps/server/src/upgrade-go-back.test.ts`,
   weaker than the rule: one venue without a spare, watched for a few seconds. Why: [plan](../../docs/superpowers/plans/2026-12-27-a-a950-go-back.md) and [the
   writes](../../docs/superpowers/plans/2026-12-27-a-a950-go-back-writes.md).
-- **Backup/restore staging, stream/entry restore working folders, setup-holdings copies and node
-  snapshots use `<state>/scratch/`, made only while the process holds the venue folder (except the
+- **Backup/restore staging, stream/entry restore working folders, setup-holdings copies, node
+  snapshots and a certificate check's sample invoice use `<state>/scratch/`, made only while the process holds the venue folder (except the
   copies a Go live swap's check and the failed-start page's look for sales read, A2370); every start
   empties `scratch/` once it holds the venue folder (`emptyScratch`).** Nothing guards the first half; `scripts/no-tmpdir-scratch.test.ts`
   guards production calls of `tmpdir`, weaker than its name: reads text. Cloud snapshots keep

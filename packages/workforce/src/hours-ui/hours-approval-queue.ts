@@ -226,7 +226,11 @@ export function proposalCommand(
     changes,
     reason,
     tipEdits,
-  }: Pick<Extract<AttendanceCommand, { action: "propose" }>, "changes" | "reason" | "tipEdits">,
+    withdraw,
+  }: Pick<
+    Extract<AttendanceCommand, { action: "propose" }>,
+    "changes" | "reason" | "tipEdits" | "withdraw"
+  >,
 ): AttendanceCommand {
   return {
     action: "propose",
@@ -235,7 +239,8 @@ export function proposalCommand(
     personId: view.personId,
     date: view.date,
     ...(tipEdits && { tipEdits }),
-    ...(item && changes.length > 0 && { replaces: item.id }),
+    ...(withdraw && { withdraw }),
+    ...(item && (withdraw || changes.length > 0) && { replaces: item.id }),
     changes,
     reason,
   };

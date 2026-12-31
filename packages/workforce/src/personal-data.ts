@@ -379,12 +379,13 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
             })),
             responses: responseRows.map((row) => {
               const input = row.input;
+              const withdrawn = input.action === "propose" && input.withdraw;
               const reason: string | null = "reason" in input ? (input.reason ?? null) : null;
               return {
-                action: row.action,
+                action: withdrawn ? "withdraw" : row.action,
                 byYou: row.requestedByPersonId === personId,
                 authorizedBy: row.authorizedBy,
-                reason,
+                reason: withdrawn ? null : reason,
                 changes: ("changes" in input ? input.changes : []).map((change) => ({
                   at: localWallClock(change.at, change.offsetMinutes),
                   missingKind: "missingKind" in change.target ? change.target.missingKind : null,

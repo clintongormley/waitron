@@ -1380,10 +1380,19 @@ fails the guard.
 
 _2026-12-30 (A2632):_ Once the old box's records are back, Pay and the request to apply a
 booking payment check whether another bill’s receipt still deducts that payment. A bill can still use its own payment.
+If you move a printed meal onto a new bill here, Pay follows `working_orders.reopened_from`
+back to the earlier bill. Its receipt belongs to the same meal. In the A2689 second-bill
+test, Pay offers €5.00 if only the old box applied it. If both boxes applied it, paying
+the remaining €10.00 on the €15.00 meal and reopening leaves nothing due.
 Bookings shows **Used on a bill** and offers neither Refund nor Keep. If staff already kept
 or refunded it here, the booking still shows that decision.
-A payment already applied here before the records arrive stays on the bill. A booking can
-stay open after staff apply one payment here because a different bill here may still use
+A payment already applied here stays on the bill for its first close. If the records arrive
+after the bill has settled, even after a reopening closed unchanged, the settled figures stay
+as they were while the receipt still deducts the payment.
+If you reopen it, Pay leaves out the payment only when a receipt returned by the old box
+shows another bill still using it. The correction reverses the earlier deduction. The settled bill offers none of that
+payment back (A2689, `booking-payment-used-elsewhere.test.ts`, “spent elsewhere on reopening”).
+A booking can stay open after staff apply one payment here because a different bill here may still use
 another payment from the same booking.
 The table reminder checks the whole party. It can be absent while Pay still offers the
 payment on the original bill.
@@ -1392,7 +1401,7 @@ If the old box sent back receipts for both bills, Pay can still offer the paymen
 refunded the whole of this bill. In a separate two-box trial (A2632, 30 December), using €10.00 again
 then left €20.00 filed for two €15.00 meals.
 
-Two tested cases where Pay asks for too much (server tests in
+Two limits remain when first paying a bill after a switch (server tests in
 `booking-payment-used-elsewhere.test.ts`, with a stand-in tax agency):
 
 - If the old box moved €10.00 of dishes onto a new bill, used the payment there and left
@@ -1400,6 +1409,11 @@ Two tested cases where Pay asks for too much (server tests in
   The returned receipt does not identify which table the dishes came from.
 - If the old box used €5.00 and its day close left €5.00 over, this box offers none of the
   payment. Taking €15.00 here files €25.00 for €20.00 of meals. The guest is owed €5.00.
+
+Lane L also checked both cases with the €10.00 booking payment already applied
+and the bill paid here. Reopening asked for €10.00 more in both cases on A2689
+and nothing before it (31 December, A2689 third read). For the split meal,
+the guest had already paid in full.
 
 In Lane C’s separate A2632 trial L2g (30 December, `receipts/a2632/ways2.log`), the guest had
 no bill here. Cash out recorded €5.00 leaving the drawer and the stand-in still held €10.00
@@ -3794,7 +3808,8 @@ dies leaves its file behind; the next holder overwrites it.
 that lock fails for another reason.** `freeSpaceAtStart` in the box's entry and `emptyScratch` in
 `bootServer` delete every entry in `<state>/scratch/`, keeping the root. Backup staging is
 `scratch/backup`; restore staging is `scratch/restore`. Stream restores, staged-restore entries,
-setup holdings copies, node copies and an unfinished live restaurant also live below scratch,
+setup holdings copies, node copies, a certificate check's sample invoice and an unfinished live
+restaurant also live below scratch,
 except a spare's first copy, an
 admitted mirror's selected handover backup and a spare's followed copy taken for an emergency
 switch, which wait in `<state>/pair-copy/` across the restart that places them (`spare-copy.ts`,

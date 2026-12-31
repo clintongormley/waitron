@@ -450,6 +450,125 @@ it.each(replyCases)(
   },
 );
 
+/** The certificate check's sample, sent by the real client through `fetch` in place of AEAT. */
+async function checkSample(fetch: typeof globalThis.fetch, check?: { signal: AbortSignal }) {
+  const { args } = await sampleRunner();
+  const certificate = makeAuthority().issue();
+  const ring = loadKeyRing({
+    WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64"),
+    WAITRON_CREDENTIALS_KEY_VERSION: "1",
+  });
+  const { provisioningSecret } = venueFiscalSelection(
+    ALL_MODULES,
+    venue.fiscalTerritory,
+  ).contribution!;
+  return submitFiscalReadiness({
+    ...args,
+    check,
+    ring,
+    secret: {
+      pfxBase64: certificate.pfx.toString("base64"),
+      passphrase: certificate.passphrase,
+      certKind: "sello",
+    },
+    contribution: {
+      ...args.contribution,
+      provisioningSecret,
+      drain: (deps, at) =>
+        drain(
+          {
+            ...deps,
+            resolveClient: aeatClientResolver({
+              ...deps,
+              signal: deps.setupSample?.signal,
+              endpointFor: () => "https://example.test/soap",
+              fetchFor: () => ({ fetch, close: async () => {} }),
+            }).resolve,
+          },
+          at,
+        ),
+    },
+  });
+}
+
+const refusal =
+  (code: number, side = "Client") =>
+  async () =>
+    new Response(
+      `<env:Envelope xmlns:env="http://schemas.xmlsoap.org/soap/envelope/"><env:Body><env:Fault><faultcode>env:${side}</faultcode><faultstring>Codigo[${code}].Refused.</faultstring></env:Fault></env:Body></env:Envelope>`,
+    );
+const faultOf = (code: number, side = "Client") => ({
+  reason: "aeat_fault",
+  details: { faultCode: `env:${side}`, faultReason: `Codigo[${code}].Refused.` },
+});
+const failing = (code: string) => async () => {
+  throw Object.assign(new Error("failed"), { code });
+};
+const refusalPage = async () => {
+  throw new AppError("fiscal.certificate_not_accepted", { page: "erro4011.html" });
+};
+const patient = { signal: new AbortController().signal };
+
+it.each([
+  ["4112", refusal(4112), "rejected", { reason: "aeat_refused" }],
+  ["4104", refusal(4104), "rejected", faultOf(4104)],
+  ["4107", refusal(4107), "rejected", faultOf(4107)],
+  ["1109 for the whole sending", refusal(1109), "rejected", faultOf(1109)],
+  ["a fault of AEAT's own", refusal(103, "Server"), "uncertain", faultOf(103, "Server")],
+  ["the 401 page", refusalPage, "rejected", { reason: "not_accepted" }],
+  [
+    "HTTP 503",
+    async () => new Response("busy", { status: 503 }),
+    "uncertain",
+    { reason: "aeat_http", details: { status: 503 } },
+  ],
+  ["nobody there", failing("ECONNREFUSED"), "uncertain", { reason: "unreachable" }],
+  ["a closed connection", failing("ECONNRESET"), "uncertain", { reason: "closed" }],
+  [
+    "an answer nobody can read",
+    async () => new Response("<broken>"),
+    "uncertain",
+    { reason: "check_failed" },
+  ],
+] as const)("the certificate check's sample says why for %s", async (_, fetch, status, failure) => {
+  expect(await checkSample(fetch, patient)).toMatchObject({ status, failure });
+  expect(await checkSample(fetch)).not.toHaveProperty("failure");
+});
+
+it.each([1109, 1110])("gives AEAT's refusal %i of the invoice as a rejection", async (code) => {
+  const { args } = await sampleRunner(1, false, code);
+  expect(await submitFiscalReadiness({ ...args, check: patient })).toEqual({
+    status: "rejected",
+    rejections: [{ code: String(code), message: "Valor incorrecto" }],
+  });
+});
+
+it("ends the certificate check's sample as unreachable when its time is up", async () => {
+  const time = new AbortController();
+  const silent: typeof fetch = (_, init) =>
+    new Promise((_resolve, reject) => {
+      init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason));
+      time.abort();
+    });
+  expect(await checkSample(silent, time)).toEqual({
+    status: "uncertain",
+    failure: { reason: "unreachable" },
+  });
+});
+
+it("keeps a given series for the certificate check; first setup's is still its own", async () => {
+  for (const [check, prefix] of [
+    [patient, "TAB12CD34EF56-"],
+    [undefined, null],
+  ] as const) {
+    const { args, keys } = await sampleRunner();
+    const given = { ...args, check, venue: { ...venue, seriesCode: "TAB12CD34EF56" } };
+    expect(await submitFiscalReadiness(given)).toEqual({ status: "accepted" });
+    const own = `T${fiscalReadinessDatabaseKey(args.readinessInput).slice(0, 18)}-`;
+    expect(keys[0]).toContain(`|${prefix ?? own}`);
+  }
+});
+
 it("uses one supplied isolated issue reading for the sample invoice and actual generation, apart from tender time", async () => {
   const {
     submitFiscalReadiness: submit,

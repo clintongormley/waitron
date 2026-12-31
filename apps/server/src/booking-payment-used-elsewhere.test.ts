@@ -7,7 +7,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
-import { printBill } from "./testing/split-after-print-fixture.js";
+import { printBill, serve, split } from "./testing/split-after-print-fixture.js";
 import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
@@ -284,3 +284,107 @@ it("charges and files the meal when each box refunded half the booking payment",
   expect((await advances.filedAs(await advances.restId(billId))).total).toBe("5.00");
   expect(await filed(now)).toBe("5.00");
 });
+
+it.each(["cash", "day close"])(
+  "counts no booking money spent elsewhere on reopening (%s)",
+  async (finish) => {
+    const { now, old, billId, mia } = await paidThere();
+    await answerNotPaid(now, billId);
+    on(now).ok(await take(now, billId, mia));
+    await returnedTo(now, old);
+    await cash(now, billId, "5.00");
+    papersGone(now);
+    const { reopen, onAdvance, listed, nextDayClose } = on(now);
+    await reopen(billId);
+    const balance = await onAdvance.balance(billId);
+    expect(balance.outstanding).toBe("10.00");
+    expect(balance.payments).toContainEqual(
+      expect.objectContaining({ method: "booking_advance", left: "0.00" }),
+    );
+    expect(await offered(now, billId)).toEqual([]);
+    if (finish === "cash") {
+      await cash(now, billId, "10.00");
+      expect(on(now).billOf(billId).status).toBe("settled");
+      expect(await listed(billId)).toBe(0);
+      expect(await onAdvance.balance(billId)).toMatchObject({
+        total: "15.00",
+        outstanding: "0.00",
+        overpaid: "0.00",
+      });
+    } else {
+      await newDayCloseJob(now.venue, { at: (await nextDayClose()).at }).pass();
+      expect(await listed(billId)).toBe(0);
+      expect(await onAdvance.balance(billId)).toMatchObject({
+        status: "settled",
+        total: "15.00",
+        outstanding: "10.00",
+        overpaid: "0.00",
+      });
+    }
+    expect(await filed(now)).toBe("30.00");
+  },
+);
+
+it.each(["closed unchanged", "first close"])(
+  "keeps the settled bill figures when records return after %s",
+  async (when) => {
+    const { now, old, billId, mia } = await paidThere();
+    await answerNotPaid(now, billId);
+    const { ok, onAdvance, nextDayClose } = on(now);
+    ok(await take(now, billId, mia));
+    if (when === "closed unchanged") {
+      await cash(now, billId, "5.00");
+      papersGone(now);
+      await onAdvance.reopen(billId);
+      ok(await onAdvance.close(billId, "unchanged"));
+    } else {
+      await onAdvance.cancel(billId, "Small plate");
+      await onAdvance.cancel(billId, "Small plate");
+      await newDayCloseJob(now.venue, { at: (await nextDayClose()).at }).pass();
+    }
+    const figures =
+      when === "closed unchanged"
+        ? { total: "15.00", overpaid: "0.00" }
+        : { total: "5.00", overpaid: "5.00" };
+    expect(await onAdvance.balance(billId)).toMatchObject({ status: "settled", ...figures });
+    await returnedTo(now, old);
+    expect(await onAdvance.balance(billId)).toMatchObject({ status: "settled", ...figures });
+  },
+);
+
+it.each(["both boxes", "old box only", "no switch"])(
+  "counts €5 once on the second bill of the same meal (payment applied on %s)",
+  async (where) => {
+    const old = await provisionOldBox(main.db);
+    const { billId, advanceSaleId } = await bookedParty(old, "Set dinner", {
+      dishes: ["Small plate", "Small plate", "Small plate"],
+      amount: "5.00",
+      invoice: "ticket",
+    });
+    on(old).ok(await serve(old.venue, { partyId: on(old).partyOf(billId) }, billId));
+    const now = where === "no switch" ? old : await takeOverOnCopy(old);
+    const { ok, partyOf, reopen, onAdvance } = on(now);
+    const party = { partyId: partyOf(billId) };
+    if (now !== old) {
+      ok(await take(old, billId, advanceSaleId));
+      ok(await printBill(old.venue, party, billId, true));
+      await answerNotPaid(now, billId);
+    }
+    if (where !== "old box only") ok(await take(now, billId, advanceSaleId));
+    ok(await printBill(now.venue, party, billId, true));
+    if (now !== old) await returnedTo(now, old);
+    papersGone(now);
+    const moved = await split(now.venue, billId, now.venue.cookie);
+    ok(moved);
+    const second = moved.json.billId as string;
+    if (where === "old box only") {
+      expect(await offered(now, second)).toEqual(["5.00"]);
+      ok(await take(now, second, advanceSaleId));
+    }
+    expect((await onAdvance.balance(second)).outstanding).toBe("10.00");
+    await cash(now, second, "10.00");
+    papersGone(now);
+    await reopen(second);
+    expect((await onAdvance.balance(second)).outstanding).toBe("0.00");
+  },
+);

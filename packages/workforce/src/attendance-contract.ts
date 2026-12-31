@@ -34,6 +34,7 @@ export type AttendanceCommandPayload =
       // A proposed clock-in has no entry id yet. Its start in milliseconds identifies it within this proposal.
       tipEdits?: TipEdit<string | number>[];
       replaces?: string;
+      withdraw?: true;
     }
   | { action: "accept"; itemId: string }
   | { action: "decline"; itemId: string; reason?: string }
@@ -105,9 +106,12 @@ export interface CorrectionItem {
     | "disputed"
     | "kept"
     | "settled"
+    | "withdrawn"
     | "overtaken";
   keptByPersonId?: string;
   keptByName?: string;
+  requestedByName?: string;
+  withdrawnAt?: string;
   workerAgreed?: boolean;
   noHours?: boolean;
   readyToApply: boolean;
@@ -215,7 +219,7 @@ export interface HoursSelection {
 }
 export interface HoursDay {
   comparison?: import("./hours-differences.js").HoursComparison;
-  leave?: { kind: import("./schema/absences.js").AbsenceKind; status: "approved" | "requested" };
+  leave?: { kind: import("./absence-kinds.js").AbsenceKind; status: "approved" | "requested" };
   date: string;
   sessions: WorkSession[];
   approval?: DayApproval;

@@ -491,3 +491,21 @@ it("accepts Keep as clocked only as an explicit manager approval", () => {
   invalid({ ...keep, keepAsClocked: "true" }, "manager");
   invalid({ ...keep, keepAsClocked: false }, "manager");
 });
+
+it("only managers can send a withdrawal and it carries no edits", () => {
+  const value = {
+    ...base,
+    action: "propose",
+    personId,
+    date: "2026-01-05",
+    withdraw: true,
+    replaces: itemId,
+    changes: [],
+    reason: "",
+  };
+  expect(parse(value, "manager")).toEqual(value);
+  invalid(value);
+  invalid({ ...value, changes: [change] }, "manager");
+  invalid({ ...value, replaces: undefined }, "manager");
+  invalid({ ...value, reason: "Edit" }, "manager");
+});

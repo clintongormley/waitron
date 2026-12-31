@@ -6,7 +6,11 @@ import {
   type ReactiveControllerHost,
   type ReactiveElement,
 } from "lit";
-import type { AttendanceChange, AttendanceDayView } from "@waitron/dashboard-modules";
+import type {
+  AttendanceChange,
+  AttendanceDayView,
+  CorrectionItem,
+} from "@waitron/dashboard-modules";
 import { proposalCommand, workerDate, type ManagerDay } from "@waitron/dashboard-modules/hours-ui";
 import { leftToBrowser } from "@waitron/ui";
 import type { AttendanceApi } from "../api/attendance.js";
@@ -36,7 +40,7 @@ export interface ManagerDayEditorHost {
   /** What must render before the editor's opener is enabled again, when the page holds it back. */
   focusWaitsFor?(): Promise<unknown> | undefined;
   closed?(): void;
-  saved?(): void;
+  saved?(withdraw?: boolean): void;
 }
 
 type Selection = "personId" | "date";
@@ -76,7 +80,7 @@ export class ManagerDayEditor implements ReactiveController {
       generation: () => page.generation(),
       editorOpen: () => this.#open,
       closeEditor: () => this.close(),
-      saved: () => page.saved?.(),
+      saved: (command) => page.saved?.(command.action === "propose" && command.withdraw),
       refresh: () => page.refresh(),
       liveReads: () => page.liveReads(),
     });
@@ -142,6 +146,13 @@ export class ManagerDayEditor implements ReactiveController {
         if (!this.#open) opener?.focus();
       },
     );
+  }
+
+  withdraw(view: AttendanceDayView, item: CorrectionItem) {
+    if (this.idle && this.page.view() === view)
+      void this.commands.send(
+        proposalCommand(view, item, { withdraw: true, changes: [], reason: "" }),
+      );
   }
 
   #propose(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>): void {
