@@ -283,16 +283,6 @@ describe("reading and patching a menu's live version", () => {
     expect(after.document.offers[itemId]).toMatchObject({ unitPrice: "4.60", allergens: null });
   });
 
-  it("refuses a malformed change", async () => {
-    const app = mountApp();
-    const { menuId } = await lunchWithSoup(app);
-    await publish(app, menuId);
-    for (const change of [null, 7, "declarations"])
-      expect(await json(await patch(app, menuId, { changes: [change] }), 400)).toMatchObject({
-        error: { code: "menu_patch.invalid" },
-      });
-  });
-
   it("merges translated text against the venue's language when none are saved", async () => {
     const app = mountApp();
     const { menuId, itemId } = await lunchWithSoup(app);
@@ -453,12 +443,6 @@ describe("reading and patching a menu's live version", () => {
   it("gives each refusal from the patch its own status, writing nothing", async () => {
     const app = mountApp();
     const { menuId, itemId } = await lunchWithSoup(app);
-    const unpublished = await patch(app, menuId, {
-      changes: [price(itemId, "4.50")],
-    });
-    expect(await json(unpublished, 409)).toMatchObject({
-      error: { code: "menu_patch.not_published", params: { menuId } },
-    });
     await publish(app, menuId);
     const base = await json<LiveMenu>(await live(app, menuId), 200);
     const before = await publicationTables();

@@ -129,19 +129,9 @@ declare module "@waitron/shared" {
       occurrences: { at: string; offset: string }[];
     };
     /** A patch to a live menu version was refused. `change` is the index of the change; `field` is
-     * "target", "field" or the field's name; `reason` is the code the value's own check threw, or
+     * "field" or the field's name; `reason` is the code the value's own check threw, or
      * `image.not_found` for a picture the media library does not hold, for the dashboard to word. */
     "menu_patch.invalid": { change: number; field: string; reason?: string };
-    /** A patch names a menu with no live version. */
-    "menu_patch.not_published": { menuId: string };
-    /** The live version is no longer the one the patch was made against. */
-    "menu_patch.base_changed": {
-      menuId: string;
-      baseVersionId: string;
-      liveVersionId: string;
-      liveNumber: number;
-    };
-    "menu_patch.unchanged": { menuId: string };
     /** A Device Home Page shortcut names a product or section the menu's working structure does not reach. */
     "menu.shortcut_unreachable": { ref: MemberRef; field?: string };
     /** A menu offer operation names no item the menu's structure reaches; menuId is present when

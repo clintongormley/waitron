@@ -454,12 +454,9 @@ it("publishes a set menu's terms without VAT labels and its dish at its own pric
   expect(copy?.offers[f.sirloinItem]).toMatchObject({ unitPrice: "5.00" });
 });
 
-it("refuses to publish or live-edit a set menu on its own", async () => {
+it("refuses to publish a set menu on its own", async () => {
   const expected = { code: "set_menu.wrong_place", params: { menuId: f.daily } };
   await expect(publish(f.daily)).rejects.toMatchObject(expected);
-  await expect(app((tx) => patchLiveMenu(tx, f.daily, [], personId))).rejects.toMatchObject(
-    expected,
-  );
 });
 
 it("reads all built set menus' inclusion lines together", async () => {

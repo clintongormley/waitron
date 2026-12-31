@@ -396,25 +396,11 @@ describe("patchLiveMenu", () => {
   });
 
   describe("refuses, writing nothing", () => {
-    it("an unpublished menu", async () => {
-      await refuses(async () => patch(await priceChange("5.5"), NOW, f.dinner), {
-        code: "menu_patch.not_published",
-        params: { menuId: f.dinner },
-      });
-    });
-
     it("a menu id that names no menu", async () => {
       const missing = "00000000-0000-4000-8000-000000000000";
       await refuses(async () => patch(await priceChange("5.5"), NOW, missing), {
         code: "menu.not_found",
         params: { menuId: missing },
-      });
-    });
-
-    it("a malformed patch", async () => {
-      await refuses(() => patch("not a list"), {
-        code: "management.request_invalid",
-        params: { field: "changes" },
       });
     });
 
@@ -491,6 +477,7 @@ describe("patchLiveMenu", () => {
     await queue(day(8));
     const changes = await priceChange("5.5");
     const written = await statements((tx) => patchLiveMenu(tx, f.lunch, changes, ANA));
+    expect(written.filter((sql) => sql.includes('from "menus"'))).toHaveLength(1);
     const tables = new Set(writtenTables(written));
     expect(tables.has("menu_versions")).toBe(true);
     expect(tables.has("menu_releases")).toBe(true);

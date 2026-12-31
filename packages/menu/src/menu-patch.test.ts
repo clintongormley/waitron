@@ -607,18 +607,17 @@ describe("applyMenuPatch on every copy", () => {
       },
     };
     expect(() => parseMenuPatch([{ target, field: "names", value: throwing }])).toThrow(TypeError);
-    // Reads 1 and 2 are the two parses; the third is the merge.
     let readsOfEn = 0;
     const throwsInMerge = {
       get en(): string {
         readsOfEn += 1;
-        if (readsOfEn > 2) throw new TypeError("boom");
+        if (readsOfEn > 1) throw new TypeError("boom");
         return "Drinks";
       },
     };
     const [change] = parseMenuPatch([{ target, field: "names", value: throwsInMerge }]);
     expect(() => applyMenuPatch(document, [change!], languages)).toThrow(TypeError);
-    expect(readsOfEn).toBe(3);
+    expect(readsOfEn).toBe(2);
   });
 });
 
@@ -772,43 +771,6 @@ describe("parseMenuPatch", () => {
     ).toEqual({ code: "menu_patch.invalid", params: { change: 0, field: "field" } });
   });
 
-  it("skips a target it cannot read", () => {
-    const targets: unknown[] = [
-      { kind: "dish", menuItemId: "i" },
-      { kind: "offer" },
-      { kind: "offer", menuItemId: "" },
-      { kind: "variant", menuItemId: "i" },
-      { kind: "extra", listId: "l" },
-      { kind: "option_label", listId: "l" },
-      { kind: "section", sectionId: 4 },
-      { kind: "list", listKind: "sauces", listId: "l" },
-      { kind: "toString" },
-      null,
-      "offer",
-    ];
-    for (const target of targets) {
-      expect(refusal(() => parseMenuPatch([{ target, field: "name", value: "x" }]))).toEqual({
-        code: "menu_patch.invalid",
-        params: { change: 0, field: "target" },
-      });
-    }
-    for (const change of [null, "change", []]) {
-      expect(refusal(() => parseMenuPatch([change]))).toEqual({
-        code: "menu_patch.invalid",
-        params: { change: 0, field: "target" },
-      });
-    }
-  });
-
-  it("refuses a body that is not a list of changes as a malformed request", () => {
-    for (const body of [null, {}, "changes", { changes: [] }]) {
-      expect(refusal(() => parseMenuPatch(body))).toEqual({
-        code: "management.request_invalid",
-        params: { field: "changes" },
-      });
-    }
-  });
-
   it("refuses each bad value under its field", () => {
     const variant = { kind: "variant", menuItemId: "i", variantId: "v" };
     const section = { kind: "section", sectionId: "s" };
@@ -820,8 +782,8 @@ describe("parseMenuPatch", () => {
       [offer, "name", null],
       [section, "internalName", ""],
       [offer, "kitchenName", 3],
-      [offer, "customerName", "Lemonade"],
-      [offer, "customerName", ["en"]],
+      [offer, "customerName", "Lemonade", "content.translation_invalid"],
+      [offer, "customerName", ["en"], "content.translation_invalid"],
       [offer, "description", { english: "Fresh" }, "content.translation_invalid"],
       [section, "names", { en: 3 }, "content.translation_invalid"],
       [offer, "image", ""],

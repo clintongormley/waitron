@@ -219,7 +219,11 @@ layout at 768 px. Smaller changes can still leave enough room for the wide layou
   close. On 22 November 2026, A1325 retired the saved day report and its chain.
 
 - **"Patch live menu" is an emergency tool and stays plain** (owner, 2026-10-27, A1151). It
-  puts corrections live on one menu at once. Scheduled versions keep their dates and content.
+  applies your corrections to the menu live when you send them. The last correction wins.
+  The list names items left out because they disappeared or gained variant prices. You can
+  correct a section name or photo everywhere it appears, including in folders. Publishing
+  restores the folder settings. Scheduled versions keep their dates and content
+  (owner, 2026-12-31, [A2739 §§2–4](../superpowers/specs/2026-12-31-a2739-simpler-live-menu-design.md#2-the-last-correction-wins)).
   Products and other menus keep their values. Open orders keep their price and VAT. Unit is
   not patchable. Allergens and diets are published with the menu and corrected from Edit product
   (owner, 2026-12-31, [A2739 §1](../superpowers/specs/2026-12-31-a2739-simpler-live-menu-design.md#1-allergens-and-diets-leave-the-patch-window)).

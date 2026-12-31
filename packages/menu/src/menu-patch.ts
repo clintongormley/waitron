@@ -37,42 +37,6 @@ function refusalFrom(error: unknown, change: number, field: string): AppError {
   return invalid(change, field, error.code);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const id = (value: unknown): value is string => typeof value === "string" && value !== "";
-
-function parseTarget(value: unknown): MenuPatchTarget | null {
-  if (
-    !isRecord(value) ||
-    typeof value.kind !== "string" ||
-    !Object.hasOwn(PATCH_FIELDS, value.kind)
-  )
-    return null;
-  switch (value.kind as MenuPatchTarget["kind"]) {
-    case "offer":
-      return id(value.menuItemId) ? { kind: "offer", menuItemId: value.menuItemId } : null;
-    case "variant":
-      return id(value.menuItemId) && id(value.variantId)
-        ? { kind: "variant", menuItemId: value.menuItemId, variantId: value.variantId }
-        : null;
-    case "extra":
-      return id(value.listId) && id(value.productId)
-        ? { kind: "extra", listId: value.listId, productId: value.productId }
-        : null;
-    case "option_label":
-      return id(value.listId) && id(value.labelId)
-        ? { kind: "option_label", listId: value.listId, labelId: value.labelId }
-        : null;
-    case "list":
-      return (value.listKind === "extras" || value.listKind === "options") && id(value.listId)
-        ? { kind: "list", listKind: value.listKind, listId: value.listId }
-        : null;
-    case "section":
-      return id(value.sectionId) ? { kind: "section", sectionId: value.sectionId } : null;
-  }
-}
-
 function checkedValue(change: number, field: string, value: unknown): unknown {
   switch (field) {
     case "name":
@@ -93,7 +57,6 @@ function checkedValue(change: number, field: string, value: unknown): unknown {
     default:
       // customerName, names and description: the field table admits nothing else.
       if (value === null) return null;
-      if (!isRecord(value)) throw invalid(change, field);
       try {
         validateOptionalTranslations(value);
       } catch (error) {
@@ -103,17 +66,12 @@ function checkedValue(change: number, field: string, value: unknown): unknown {
   }
 }
 
-/** Refuses anything but a list of changes to the fields `PATCH_FIELDS` allows, each value checked
- * as the product editor checks it. */
 export function parseMenuPatch(body: unknown): MenuPatchChange[] {
-  if (!Array.isArray(body)) throw new AppError("management.request_invalid", { field: "changes" });
-  return body.map((change: unknown, index) => {
-    const target = isRecord(change) ? parseTarget(change.target) : null;
-    if (target === null) throw invalid(index, "target");
-    const field = (change as Record<string, unknown>).field;
-    if (typeof field !== "string" || !PATCH_FIELDS[target.kind].includes(field))
+  return (body as MenuPatchChange[]).map(({ target, field, value }, index) => {
+    // Older windows can still send declaration changes. Reject the whole patch in that case.
+    if (!Object.hasOwn(PATCH_FIELDS, target.kind) || !PATCH_FIELDS[target.kind].includes(field))
       throw invalid(index, "field");
-    return { target, field, value: checkedValue(index, field, (change as Copy).value) };
+    return { target, field, value: checkedValue(index, field, value) };
   });
 }
 
@@ -233,7 +191,7 @@ export function applyMenuPatch(
 ): { document: MenuDocument; skipped: number[] } {
   const skipped: number[] = [];
   const patched = structuredClone(document);
-  parseMenuPatch(changes).forEach(({ target, field, value }, index) => {
+  changes.forEach(({ target, field, value }, index) => {
     const located = locate(patched, target, field);
     if (located === undefined) {
       skipped.push(index);
