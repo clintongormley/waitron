@@ -1,4 +1,4 @@
-import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
+import { endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
@@ -341,6 +341,7 @@ describe("A669 live table editor", () => {
     const screen = await openTable(el);
     await vi.waitFor(() => expect(screen.allergyView).not.toBeNull());
     expect(screen.printProblems).toEqual(problems);
+    await slidIn(screen.shadowRoot!.querySelector("[data-menu-sheet]")!);
     await userEvent.click(
       screen.shadowRoot!.querySelector<HTMLElement>("[data-print-problem-reprint]")!,
     );
@@ -431,6 +432,7 @@ describe("A669 live table editor", () => {
         }),
     );
     const groupReads = api.listGroups!.mock.calls.length;
+    await slidIn(screen.shadowRoot!.querySelector("[data-menu-sheet]")!);
     await userEvent.click(
       screen.shadowRoot!.querySelector<HTMLElement>("[data-print-problem-reprint]")!,
     );

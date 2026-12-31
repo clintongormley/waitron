@@ -623,9 +623,13 @@ it.each([
   for (const [, language] of LOCALES) {
     const { page, report, details } = await reportAndPage(app, language);
     if (language === "en-GB") expect(details.includes("Failed starts")).toBe(fail === afterFailure);
+    // The start's random id can itself hold "2026".
+    const startId = /<meta name="waitron-start" content="[0-9a-f-]{36}">/;
+    expect(page.body).toMatch(startId);
+    const body = page.body.replace(startId, "");
     for (const text of [...kept, ...names]) {
       expect(report).toContain(text);
-      expect(page.body).not.toContain(text);
+      expect(body).not.toContain(text);
     }
     expect(page.body).not.toMatch(/<pre|<dl|<h2/);
   }
