@@ -354,7 +354,9 @@ it("offers the painted dinner through the installed guest reader and keeps the s
     );
   expect(await read({ kind: "page" })).toBeNull();
   await r.save({ address: "room", message: { en: "Welcome" } });
-  await r.paint(friday);
+  await r.paint(friday, {
+    arrivals: { kind: "any", everyMinutes: 30, keptMinutes: 120, guestsPerTime: 3 },
+  });
   const ask = { address: "room", party: 2, day: friday, language: "en" };
   expect(await read({ kind: "page" })).toMatchObject({
     departments: [{ address: "room", nextForTwo: { date: friday, time: "20:00" } }],
@@ -365,6 +367,7 @@ it("offers the painted dinner through the installed guest reader and keeps the s
     today: "2026-10-12",
     furthest: "2026-10-17",
     lateMinutes: 15,
+    largestParty: 3,
   });
   expect(await read({ ...ask, kind: "times", key: "unverified-key-123" })).toBe("pass.invalid");
   expect(await read({ ...ask, kind: "days", from: friday, to: friday })).toEqual({
@@ -463,6 +466,12 @@ it("serves the short booking page and public place through the live menu, closin
       .soft(await (await app.request(info, { headers: { "accept-language": "en" } })).json())
       .toMatchObject({ message: "Default message" });
     expect(place).not.toHaveProperty("departmentId");
+    const past = await app.request("/_book/api/times/room?party=2&day=1800-10-03");
+    expect.soft(await past.json()).toEqual([]);
+    const calendar = await app.request(
+      "/_book/api/days/room?party=2&from=1800-10-03&to=1800-10-03",
+    );
+    expect.soft(await calendar.json()).toEqual({ "1800-10-03": "closed" });
     expect(
       (
         await app.request("/_book/api/times/room?party=2&day=" + friday, {

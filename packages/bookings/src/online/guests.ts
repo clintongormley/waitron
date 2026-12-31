@@ -22,10 +22,19 @@ export const bookingGuests: BookingGuests = async (tx, room, now, ask, content) 
   const departmentId = selected.id;
   const settings = doc[departmentId]!;
   const guest = { departmentId, party: ask.party!, zoneId: ask.zone ?? null };
-  if (ask.kind === "days")
-    return Object.fromEntries(await offerDays(tx, room, guest, ask.from!, ask.to!, now));
+  const clock = await readVenueClock(tx);
+  const today = businessDayAt(clock, now);
+  if (ask.kind === "days") {
+    const from = ask.from!,
+      to = ask.to!;
+    const days = from < today ? rangeDates(from, to).filter((day) => day < today) : [];
+    const offered =
+      to < today ? [] : await offerDays(tx, room, guest, from < today ? today : from, to, now);
+    return Object.fromEntries([...days.map((day) => [day, "closed"] as const), ...offered]);
+  }
   if (ask.kind === "times") {
     const day = ask.day!;
+    if (day < today) return [];
     const offers = await offerDay(tx, room, guest, day, now);
     if (!offers.length) return [];
     const { periods } = await room.day(tx, { departmentId, businessDay: day });
@@ -43,8 +52,6 @@ export const bookingGuests: BookingGuests = async (tx, room, now, ask, content) 
     }
     return times;
   }
-  const clock = await readVenueClock(tx);
-  const today = businessDayAt(clock, now);
   const dates = openDates(settings.opens, now, clock);
   const departments = [];
   for (const { id, name } of enabled.includes(selected) ? enabled : [selected, ...enabled]) {
@@ -67,7 +74,18 @@ export const bookingGuests: BookingGuests = async (tx, room, now, ask, content) 
   const { zones } = await room.day(tx, { departmentId, businessDay: today });
   const allowed = zones.filter(({ id }) => {
     for (let party = capacities.get(id) ?? 0; party > 0; party--) {
-      if (profiles.some((profile) => zoneLimits(profile, party)?.has(id) ?? true)) {
+      if (
+        profiles.some((profile) => {
+          const { arrivals } = profile;
+          if (
+            arrivals.kind === "any" &&
+            arrivals.guestsPerTime !== null &&
+            party > arrivals.guestsPerTime
+          )
+            return false;
+          return zoneLimits(profile, party)?.has(id) ?? true;
+        })
+      ) {
         largestParty = Math.max(largestParty, party);
         return true;
       }
