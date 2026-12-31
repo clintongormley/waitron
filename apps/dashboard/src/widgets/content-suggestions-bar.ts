@@ -3,6 +3,7 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-banner.js";
 import type { SuggestionRunView } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { numberFormat } from "@waitron/shared";
@@ -40,6 +41,9 @@ export class ContentSuggestionsBar extends LitElement {
       :host([page]) .bar {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
+      }
+      wt-banner {
+        grid-column: 1 / -1;
       }
       :host([page]) .lines {
         grid-column: 1 / -1;
@@ -149,10 +153,10 @@ export class ContentSuggestionsBar extends LitElement {
       ];
     if (this.nothing) return [html`<p role="status">${t("suggestions.nothing")}</p>`];
     if (run === null) return this.page ? [] : [html`<p>${t("suggestions.about")}</p>`];
-    if (run.state === "done") return [this.#waiting(run)];
+    if (run.state === "done") return this.page ? [] : [this.#waiting(run)];
     if (run.state === "partly_done")
       return [
-        this.#waiting(run),
+        ...(this.page ? [] : [this.#waiting(run)]),
         html`<p>
           ${
             run.code === "content.suggestion_limit_reached"
@@ -190,13 +194,24 @@ export class ContentSuggestionsBar extends LitElement {
       }
       ${
         this.page && this.run && this.run.waiting > 0
-          ? html`<wt-button
-              data-test="review-suggestions"
-              variant="link"
-              ?disabled=${this.reviewDisabled}
-              @click=${() => this.dispatchEvent(new CustomEvent("review-suggestions", { bubbles: true, composed: true }))}
-              >${t("suggestions.review_suggestions")}</wt-button
-            >`
+          ? html`<wt-banner tone="suggestion">
+              <span slot="message">${this.#waiting(this.run)}</span>
+              <wt-button
+                slot="secondary"
+                data-test="accept-all"
+                variant="secondary"
+                ?disabled=${this.reviewDisabled}
+                @click=${() => this.dispatchEvent(new CustomEvent("accept-all", { bubbles: true, composed: true }))}
+                >${t("suggestions.accept_all")}</wt-button
+              >
+              <wt-button
+                slot="secondary"
+                data-test="review-suggestions"
+                ?disabled=${this.reviewDisabled}
+                @click=${() => this.dispatchEvent(new CustomEvent("review-suggestions", { bubbles: true, composed: true }))}
+                >${t("suggestions.review_suggestions")}</wt-button
+              >
+            </wt-banner>`
           : nothing
       }
       ${

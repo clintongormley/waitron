@@ -465,6 +465,29 @@ describe("Translate all on the Translations page", () => {
     },
   );
 
+  it("offers both actions while items wait, even during a new run, then removes the bar", async () => {
+    setLocale("en-GB");
+    const live = new LiveData();
+    let current = read({ run: run({ waiting: 3 }) });
+    const { el } = await mount({ getContentSuggestions: vi.fn(async () => current) }, live);
+    const strip = () => bar(el).shadowRoot!.querySelector('wt-banner[tone="suggestion"]');
+    await vi.waitFor(() => expect(strip()).not.toBeNull());
+    expect(strip()!.textContent).toContain("3 items to review");
+    const accept = strip()!.querySelector<HTMLElement>("[data-test=accept-all]")!;
+    expect(accept.textContent?.trim()).toBe("Accept all");
+    expect(strip()!.querySelector("[data-test=review-suggestions]")?.textContent?.trim()).toBe(
+      "Review",
+    );
+    const requested = vi.fn();
+    el.addEventListener("accept-all", requested);
+    await userEvent.click(accept);
+    expect(requested).toHaveBeenCalledOnce();
+    current = read({ run: run({ state: "done", waiting: 0 }) });
+    live.invalidate([{ type: "content_suggestions" }]);
+    await vi.waitFor(() => expect(strip()).toBeNull());
+    expect(bar(el).shadowRoot!.textContent).not.toContain("0 items to review");
+  });
+
   it("keeps review disabled until the language settings can open the editor", async () => {
     const { el } = await mount({
       getContentLanguages: vi
@@ -479,10 +502,16 @@ describe("Translate all on the Translations page", () => {
       );
     await vi.waitFor(() => expect(review()).not.toBeNull());
     expect(review()!.disabled).toBe(true);
+    const accept = () =>
+      bar(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=accept-all]",
+      );
+    expect(accept()?.disabled).toBe(true);
     el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     const dialog = () => el.shadowRoot!.querySelector("dashboard-content-translations-dialog");
     await vi.waitFor(() => expect(dialog()).not.toBeNull());
     expect(dialog()!.open).toBe(false);
     await vi.waitFor(() => expect(review()!.disabled).toBe(false));
+    expect(accept()?.disabled).toBe(false);
   });
 });

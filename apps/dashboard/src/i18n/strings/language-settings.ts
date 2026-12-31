@@ -179,7 +179,8 @@ export const catalanLanguageSettings = {
   "suggestions.capacity":
     "S’han omplert {shown} camps amb suggeriments. Desa’ls per veure la resta.",
   "suggestions.translate_all": "Tradueix-ho tot",
-  "suggestions.review_suggestions": "Revisa els suggeriments",
+  "suggestions.review_suggestions": "Revisa",
+  "suggestions.accept_all": "Accepta-ho tot",
   "suggestions.about":
     "Waitron Cloud pot suggerir tots els noms per als clients que falten, en cada idioma. Els clients només els veuen quan els deses.",
   "suggestions.connect": "Connecta’t a Waitron Cloud",

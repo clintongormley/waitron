@@ -202,7 +202,8 @@ export const basqueLanguageSettings = {
   "suggestions.stale": "Iradokizuna sortu ondoren aldatu da izen hau.",
   "suggestions.capacity": "Betetako iradokizunak: {shown}. Gorde itzazu gainerakoak ikusteko.",
   "suggestions.translate_all": "Itzuli dena",
-  "suggestions.review_suggestions": "Berrikusi iradokizunak",
+  "suggestions.review_suggestions": "Berrikusi",
+  "suggestions.accept_all": "Onartu denak",
   "suggestions.about":
     "Waitron Cloudek bezeroentzako izenen falta diren itzulpen guztiak iradoki ditzake, hizkuntza guztietan. Bezeroek zuk gorde ondoren bakarrik ikusiko dituzte.",
   "suggestions.connect": "Konektatu Waitron Cloud zerbitzura",

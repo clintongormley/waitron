@@ -1417,7 +1417,8 @@ export const en = {
   "suggestions.stale": "This name changed after the suggestion was made.",
   "suggestions.capacity": "{shown} suggestions are filled in. Save them to see the rest.",
   "suggestions.translate_all": "Translate all",
-  "suggestions.review_suggestions": "Review suggestions",
+  "suggestions.review_suggestions": "Review",
+  "suggestions.accept_all": "Accept all",
   "suggestions.about":
     "Waitron Cloud can suggest every missing customer-facing name, in every language. Nothing reaches diners until you save it.",
   "suggestions.connect": "Connect to Waitron Cloud",
@@ -7152,7 +7153,8 @@ export const es: Record<StringKey, string> = {
   "suggestions.stale": "Este nombre cambió después de hacer la sugerencia.",
   "suggestions.capacity": "Hay {shown} sugerencias rellenadas. Guárdalas para ver el resto.",
   "suggestions.translate_all": "Traducir todo",
-  "suggestions.review_suggestions": "Revisar sugerencias",
+  "suggestions.review_suggestions": "Revisar",
+  "suggestions.accept_all": "Aceptar todo",
   "suggestions.about":
     "Waitron Cloud puede sugerir todos los nombres para clientes que faltan, en todos los idiomas. Nada llega a los clientes hasta que lo guardas.",
   "suggestions.connect": "Conectar con Waitron Cloud",
