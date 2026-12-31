@@ -14,6 +14,12 @@ export const tableNames = sql`coalesce((select group_concat(j.value, ', ') from 
         (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
           where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
 
+/** The names `tableNames` joins, apart, in a JSON array that holds null when there are none. */
+export const tableNameList = sql`coalesce(nullif(p.table_names, '[]'),
+        (select json_group_array(d.label) from party_tables pt join dining_tables d on d.id = pt.table_id
+          where pt.party_id = wo.party_id having count(*) > 0),
+        json_array(coalesce(dt.label, wo.delivery_table_label)))`;
+
 /** A split copies the source's label for receipts, including a place it used to have. */
 export async function readSplitOrderLabel(tx: Transaction, id: string): Promise<string | null> {
   const [order] = await tx

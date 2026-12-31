@@ -100,6 +100,8 @@ export interface DashboardTable {
   department?: { id: string; name: string };
   planTableId: string | null;
   createdAt: string;
+  /** A party sits at it now. */
+  inUse?: true;
 }
 
 export type AddressLookup = NonNullable<WtInvoiceRecipientFields["lookupAddress"]>;

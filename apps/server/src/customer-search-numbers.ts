@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import type { Database } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import { foldForSearch } from "@waitron/shared";
 import { idSet } from "./find-bill-transactions.js";
 
@@ -36,7 +36,7 @@ const salesWithin = (ranges: readonly [number, number][], series: SQL = sql`1`) 
 /** What `typed` names in full, "1187" or "S/1187", and, for a bare number of two digits or more,
  * what only starts with it. */
 export function numbered(
-  db: Database,
+  db: Pick<Transaction, "all">,
   typed: string,
 ): { orders: SQL[]; invoices: SQL[]; startingWith: Numbered } {
   const none = { orders: [], invoices: [], startingWith: { orders: [], sales: [] } };

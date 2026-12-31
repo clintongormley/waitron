@@ -164,7 +164,7 @@ export class BookingsScreen extends LitElement {
       () => this.api,
       (tables) => {
         this.tables = tables;
-        this.#actions.keepSeatTableOffered();
+        this.#actions.tablesRead();
       },
     );
   }

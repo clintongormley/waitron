@@ -35,6 +35,7 @@ import type {
   TransactionsPage,
   TransactionsQuery,
 } from "./find-bill-types.js";
+import type { FoundSales, NamedTable } from "./find-bill-word-search.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import "./errors.js";
@@ -175,7 +176,7 @@ export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL 
     ${receivedMethods} and bp.working_order_id in (select working_order_id from shares)
   ), transactions as (
     select k.type as kind, wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
-      k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, k.type, null as customer_name,
+      k.kept_at as issued_at, coalesce(wo.trusted_opened_at, wo.settled_at, k.kept_at) as opened_at, sr.code || '/' || s.invoice_number as invoice_number, k.type, null as customer_name,
       k.kept_by as operator_id, person.display_name as staff_name, k.amount_cents,
       wo.order_number, wo.bill_number, s.source,
       (wo.status = 'settled' and ${guestHoldAt} is null and not exists(select 1 from bill_reopenings r
@@ -359,9 +360,6 @@ export function findTransactionsRelation(
   )`;
 }
 
-const issuedWithin = (startAt: string, endAt: string) =>
-  sql`(r.issued_at >= ${startAt} and r.issued_at < ${endAt})`;
-
 // With no correction the sum is NULL, so a free receipt is not cancelled.
 const cancelledSale = sql`s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`;
 
@@ -370,15 +368,12 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
   if (query.type === "overpaid" && (query.zoneId || query.departmentId))
     clauses.push(orderAtPlace(sql`r.working_order_id`, query));
   if (dates !== null) {
-    const within = issuedWithin(dates.startAt, dates.endAt);
-    // An overpaid row shows its business day; every other row, a kept tip included, its own time.
+    // The Overpaid list shows, and is found by, business days.
     clauses.push(
       query.type === "overpaid"
-        ? sql`case r.type when 'overpaid' then ${issuedWithin(
-            businessDayBounds(clock, dates.from).startAt,
-            businessDayBounds(clock, dates.to).endAt,
-          )} else ${within} end`
-        : within,
+        ? sql`(r.opened_at >= ${businessDayBounds(clock, dates.from).startAt}
+            and r.opened_at < ${businessDayBounds(clock, dates.to).endAt})`
+        : sql`(r.issued_at >= ${dates.startAt} and r.issued_at < ${dates.endAt})`,
     );
   }
   if (query.type === "corrective")
@@ -422,23 +417,6 @@ export const savedIdSet = (json: string) => sql`(select value from json_each(${j
 
 export const idSet = (ids: readonly unknown[]) => savedIdSet(JSON.stringify(ids));
 
-/** What the list of customers found for the words typed, each set one of sale ids. */
-export interface FoundSales {
-  readonly all: SQL;
-  /** The visit list can omit totals and tenders when we match them before the cut. */
-  readonly directCents?: number | undefined;
-  /** Given when the whole text typed is an amount: those found by something else too. Of the rest
-   * of `all`, only the rows of that amount are listed. */
-  readonly unlessAmount?: SQL;
-  readonly cardSales?: SQL;
-  /** The ids of those of an order or invoice number typed in full, which the cut to the newest
-   * never drops. */
-  readonly exact: readonly string[];
-  /** Where a row `r` of `all` stands: the lowest first, then the newest. An order or invoice number
-   * typed in full gives less than 2. */
-  readonly rank: SQL;
-}
-
 export const MOST_FOUND = 1_000;
 /** A little over `MOST_FOUND`, so that one read is usually enough to see that there are more. */
 const FOUND_BATCH = 1_100;
@@ -466,7 +444,7 @@ const listedFor = (found: FoundSales | undefined, amountMatch: SQL) =>
       ? sql`1`
       : sql`(r.sale_id in ${found.unlessAmount} or ${amountMatch} is not null)`;
 
-/** The newest `MOST_FOUND` rows of what was found.
+/** The newest `MOST_FOUND` rows of what was found, those at the table named first.
  * What is not listed, such as a row of a hidden zone, is left out before the cut, so it neither
  * takes a place nor counts. */
 async function newestFound(
@@ -479,6 +457,7 @@ async function newestFound(
   query?: TransactionsQuery,
   times?: SQL,
   recentRefunds?: SQL,
+  named?: NamedTable,
 ) {
   const exact = found?.exact ?? [];
   const paid = query?.type === "paid";
@@ -509,8 +488,8 @@ async function newestFound(
   const kept: { id: string; sale_id: string }[] = [];
   for (let read = 0; kept.length <= MOST_FOUND; read += FOUND_BATCH) {
     const { rows } = await tx.execute<{ id: string; sale_id: string }>(sql`
-      ${times ? sql`select * from (${candidates}) where at in ${times}` : candidates}
-      order by at desc, id desc limit ${FOUND_BATCH} offset ${read}`);
+      select * from (${candidates}) ${times ? sql`where at in ${times}` : sql.empty()}
+      order by ${named ? sql`sale_id in ${named.sales} desc,` : sql.empty()} at desc, id desc limit ${FOUND_BATCH} offset ${read}`);
     const { rows: shown } = await tx.execute<{ id: string }>(
       sql`${findTransactionsRelation(inZones, {
         ...(query ? { place: query } : {}),
@@ -568,6 +547,7 @@ type RawTransaction = {
   refund_id: string | null;
   working_order_id: string | null;
   issued_at: string;
+  opened_at: string | null;
   invoice_number: string | null;
   type: TransactionRow["type"];
   table_name: string | null;
@@ -635,8 +615,9 @@ export async function readFindTransactions(
   inZones?: OrderZoneCondition,
   found?: FoundSales,
   now: Date = new Date(),
+  named?: NamedTable,
 ): Promise<TransactionsPage> {
-  return readMixedTransactions<never>(tx, query, inZones, found, now, []);
+  return readMixedTransactions<never>(tx, query, inZones, found, now, [], false, named);
 }
 
 export async function readMixedTransactions<
@@ -644,6 +625,7 @@ export async function readMixedTransactions<
     transactionId: string;
     issuedAt: string;
     exact?: boolean;
+    atTable?: boolean;
     bill?: { saleId?: string };
     replacesSale?: string | undefined;
   },
@@ -655,6 +637,7 @@ export async function readMixedTransactions<
   now: Date,
   open: T[],
   limitPayments = false,
+  named?: NamedTable,
 ): Promise<Omit<TransactionsPage, "rows"> & { rows: (TransactionRow | T)[] }> {
   const byPayment =
     query.type === "all" ||
@@ -739,7 +722,10 @@ export async function readMixedTransactions<
     times = idSet(rows.map(({ at }) => at).filter(near));
   }
   const newest =
-    (mixed || query.type === "paid") && dates === null && (near || found || !query.q)
+    dates === null &&
+    (mixed || query.type === "paid"
+      ? near || found || !query.q
+      : found && query.type === undefined && query.staffId === undefined)
       ? await newestFound(
           tx,
           found,
@@ -750,13 +736,9 @@ export async function readMixedTransactions<
           query,
           times,
           recentRefunds,
+          named,
         )
-      : found === undefined ||
-          dates !== null ||
-          query.type !== undefined ||
-          query.staffId !== undefined
-        ? undefined
-        : await newestFound(tx, found, amountMatch, byPayment, inZones, filter, query);
+      : undefined;
   const words =
     found !== undefined
       ? found.rank
@@ -824,6 +806,7 @@ export async function readMixedTransactions<
         : sql`coalesce(cast(r.order_number as text) = ${query.q} or
         lower(r.invoice_number) = lower(${query.q}) or
         substr(r.invoice_number, instr(r.invoice_number, '/') + 1) = ${query.q}, 0)`;
+  const atTable = sql`m.sale_id in ${named?.sales ?? idSet([])}`;
   const extras = open.flatMap((row, i) =>
     dates && (row.issuedAt < dates.startAt || row.issuedAt >= dates.endAt)
       ? []
@@ -833,7 +816,7 @@ export async function readMixedTransactions<
             at: row.issuedAt,
             key: row.transactionId,
             sale: row.bill?.saleId ?? row.replacesSale,
-            rank: row.exact ? 0 : 1,
+            rank: row.exact ? 0 : row.atTable ? 1 : 2,
           },
         ],
   );
@@ -844,17 +827,17 @@ export async function readMixedTransactions<
     live as (select value ->> '$.i' as i, value ->> '$.at' as at, value ->> '$.key' as key,
       value ->> '$.sale' as sale,value ->> '$.rank' as rank from json_each(${JSON.stringify(extras)})),
     matched as (
-      select r.id, r.kind, r.sale_id, r.issued_at, ${exact} as exact_number, ${words} as word_rank, ${amountMatch} as amount_match
+      select r.id, r.kind, r.sale_id, ${overpaid ? sql`r.opened_at` : sql`r.issued_at`} as listed_at, ${exact} as exact_number, ${words} as word_rank, ${amountMatch} as amount_match
       from transactions r where ${filter} ${times ? sql`and r.issued_at in ${times}` : sql.empty()} and ${newest?.kept ?? listedFor(found, amountMatch)}),
     found as materialized (
-      select m.id, m.kind, m.sale_id, m.issued_at, m.amount_match, ${newestFirst ? sql`1 - m.exact_number` : rank} as search_rank
+      select m.id, m.kind, m.sale_id, m.listed_at, m.amount_match, ${newestFirst ? sql`case when m.exact_number then 0 when ${atTable} then 1 else 2 end` : found ? sql`case when m.word_rank >= 2 and ${atTable} then 1.5 else ${rank} end` : rank} as search_rank
       from matched m where ${rank} is not null
       and (m.kind <> 'sale' or not exists(select 1 from live where sale=m.sale_id))
       union all select key, 'live', i, at, null, rank from live)
     select (select count(*) from found) as total, (select json_group_array(json_object(
         'id', p.id, 'kind', p.kind, 'saleId', p.sale_id, 'amountMatch', p.amount_match)) ${limitPayments ? sql`filter (where p.position <= ${MOST_FOUND} or p.search_rank=0)` : sql.empty()} from (
-      select * ${limitPayments ? sql`,row_number() over (order by issued_at desc, kind desc, id desc) as position` : sql.empty()}
-      from found order by search_rank, issued_at desc, kind desc, id desc
+      select * ${limitPayments ? sql`,row_number() over (order by search_rank = 1 desc, listed_at desc, kind desc, id desc) as position` : sql.empty()}
+      from found order by search_rank, listed_at desc, kind desc, id desc
       ${limitPayments ? sql.empty() : sql`limit ${50} offset ${query.page * 50}`}) p) as page`);
   const kept = JSON.parse(counted[0]!.page) as (PageKey | { kind: "live"; saleId: number })[];
   const keys = limitPayments ? kept.slice(query.page * 50, (query.page + 1) * 50) : kept;
@@ -873,7 +856,7 @@ export async function readMixedTransactions<
     select r.id,r.kind,r.sale_id,r.refund_id,r.working_order_id,r.issued_at,r.invoice_number,r.type,r.table_name,
       ${overpaid ? sql`null as tables,null as guest_name` : sql`r.tables,r.guest_name`},r.customer_name,
       r.operator_id,r.staff_name,cast(r.amount_cents as text) as amount_cents,r.order_number,r.zone_name,
-      ${overpaid ? sql`r.bill_number,r.source,r.closed_at_day_close` : sql`null as bill_number,null as source,null as closed_at_day_close`},
+      ${overpaid ? sql`r.opened_at,r.bill_number,r.source,r.closed_at_day_close` : sql`null as opened_at,null as bill_number,null as source,null as closed_at_day_close`},
       r.scope_order_ids,r.methods
     from transactions r where r.id in ${listed}`);
   const byKey = new Map(built.map((row) => [`${row.kind}:${row.id}`, row]));
@@ -890,7 +873,12 @@ export async function readMixedTransactions<
     rows.filter((row) => row.type === "sale" || row.type === "full-invoice").map((row) => row.id),
   );
   const projected: TransactionRow[] = rows.map((row) => ({
-    ...(query.type === "overpaid" ? { billNumber: row.bill_number } : {}),
+    ...(row.opened_at === null
+      ? {}
+      : {
+          billNumber: row.bill_number,
+          businessDay: businessDayAt(clock, new Date(row.opened_at)),
+        }),
     ...(row.type === "tip" ? { keptTips: history.get(row.id)! } : {}),
     ...(cancelled.has(row.id) ? { cancelled: true as const } : {}),
     transactionId: `${row.kind}:${row.id}`,
@@ -903,7 +891,6 @@ export async function readMixedTransactions<
     issuedAt: row.issued_at,
     ...(row.type === "overpaid"
       ? {
-          businessDay: businessDayAt(clock, new Date(row.issued_at)),
           ...(row.closed_at_day_close === 1 && { closedAtDayClose: true as const }),
           ...(row.source === "business_day_close" && { issuedAtDayClose: true as const }),
         }

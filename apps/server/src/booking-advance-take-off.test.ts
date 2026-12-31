@@ -11,10 +11,12 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   devices,
+  diningTables,
   drawerEntries,
   drawerOpens,
   deviceProfiles,
   invoiceDeliveries,
+  partyTables,
   printJobs,
   readVenueClock,
   saleLines,
@@ -182,14 +184,27 @@ describe("Take off a booking's payment", () => {
           payment: {
             saleId: advanceSaleId,
             amount: "1000.00",
-            method: "other",
+            method: "outside_waitron",
             staffId: venue.adminId,
           },
         },
       ],
     });
     const taken = await takeOff(billId, advanceSaleId);
-    expect(await deposits()).toEqual(before);
+    const [bill] = await inTx(venue, (tx) =>
+      tx
+        .select({ place: diningTables.label, orderNumber: workingOrders.orderNumber })
+        .from(workingOrders)
+        .innerJoin(partyTables, eq(partyTables.partyId, workingOrders.partyId))
+        .innerJoin(diningTables, eq(diningTables.id, partyTables.tableId))
+        .where(eq(workingOrders.id, billId)),
+    );
+    const [row] = (before as { rows: { payment: object }[] }).rows;
+    // Now on the bill, it is named by the bill's table; nothing else of it changes.
+    expect(await deposits()).toEqual({
+      ...before,
+      rows: [{ ...row, payment: { ...row!.payment, ...bill } }],
+    });
 
     expect(taken.status, JSON.stringify(taken.json)).toBe(200);
     expect(taken.json).toMatchObject({ status: "open", total: "1400.00", outstanding: "400.00" });

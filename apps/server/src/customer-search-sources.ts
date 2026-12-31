@@ -32,6 +32,9 @@ export interface SearchSource {
   readonly orders?: (ids: SQL) => SQL;
   /** The sales they belong to, which lead on to their orders. */
   readonly sales?: (ids: SQL) => SQL;
+  /** Those of `ids` kept from whoever may see only `zones`, all in `department`. A row that became
+   * an order is not: the order's own zone decides. */
+  readonly hidden?: (ids: SQL, zones: SQL, department: string | null) => SQL;
 }
 
 const AMOUNT = "amount ";
@@ -134,7 +137,15 @@ const OWN_SOURCES: readonly SearchSource[] = [
   CARDS,
 ];
 
-function ofModule({ table, words, phones, order, deposits }: ModuleSearchSource): SearchSource {
+function ofModule({
+  table,
+  words,
+  phones,
+  order,
+  place,
+  department,
+  deposits,
+}: ModuleSearchSource): SearchSource {
   const name = sql.identifier;
   return {
     table,
@@ -145,6 +156,10 @@ function ofModule({ table, words, phones, order, deposits }: ModuleSearchSource)
     sales: (ids) =>
       sql`select ${name(deposits.sale)} from ${name(deposits.table)}
         where ${name(deposits.row)} in ${ids}`,
+    hidden: (ids, zones, ownDepartment) => sql`select m.id from ${name(table)} m
+      left join dining_tables dt on dt.id = m.${name(place)}
+      where m.id in ${ids} and m.${name(order)} is null and (dt.zone_id not in ${zones}
+        or (m.${name(place)} is null and m.${name(department)} <> ${ownDepartment}))`,
   };
 }
 

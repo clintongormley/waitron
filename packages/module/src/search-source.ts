@@ -8,6 +8,11 @@ export interface ModuleSearchSource {
   readonly phones: readonly string[];
   /** The column with the order the row became, empty until then. */
   readonly order: string;
+  /** The column with the dining table the row is for, empty for none. Until the row has an
+   * order, a person who may not see that table's zone finds nothing by its words or phones. */
+  readonly place: string;
+  /** The column with the department the row is for, which decides who finds a row at no table. */
+  readonly department: string;
   /** The sales paid towards a row before it became an order: `row` holds the row's id, `sale` the
    * sale's. */
   readonly deposits: { readonly table: string; readonly row: string; readonly sale: string };

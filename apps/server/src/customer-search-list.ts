@@ -8,6 +8,7 @@ import { numbered, type Numbered } from "./customer-search-numbers.js";
 import { amountFigure, cardFigure, searchSources } from "./customer-search-sources.js";
 import { visitsOf } from "./customer-search-visits.js";
 import { amountSearchCents, idSet } from "./find-bill-transactions.js";
+import type { ZoneScope } from "./zone-access.js";
 
 const BATCH = 256;
 
@@ -16,6 +17,12 @@ export type CustomerSearchState = "preparing" | "ready" | "failed";
 /** What a hit on a module's own row, a booking, gives: the visits it leads to; those and the row's
  * own id, for a caller that shows bookings; or nothing, for a person who may not see them. */
 export type ModuleHits = "their_visits" | "own_ids_too" | "left_out";
+
+interface Seen {
+  readonly modules: ModuleHits;
+  readonly zones: ZoneScope;
+  readonly department: string | null;
+}
 
 /** Order ids, and the ids of sales that belong to no order, each under every way it was found. A
  * visit found stands in `amount`, in `withoutAmount` or in both. With `own_ids_too`, also the ids of
@@ -40,11 +47,15 @@ export interface CustomerSearchList {
   state(): CustomerSearchState;
   /** Builds the list, or writes again what changed since. A failure throws the list away. */
   refresh(signal: AbortSignal): Promise<void>;
-  /** The visits holding everything typed, in no order; undefined when the list cannot answer. */
+  /** The visits holding everything typed, in no order; undefined when the list cannot answer. With
+   * `zones`, a module's row at a table outside them is left out until it has an order, and with
+   * `department`, theirs, so is one at no table in another department. */
   find(
     text: string,
     modules?: ModuleHits,
     refundAmountsOnly?: boolean,
+    zones?: ZoneScope,
+    department?: string | null,
   ): Promise<CustomerSearchHits | undefined>;
   close(): void;
 }
@@ -326,12 +337,24 @@ export function createCustomerSearchList(deps: {
     return db.all<{ id: string }>(visitsOf(all(ofOrders), all(ofSales))).map(({ id }) => id);
   }
 
-  /** What the lines holding `words` give, by the caller's choice of `modules`. */
-  function linesWith(list: Kept, words: string, modules: ModuleHits): Line[] {
+  /** What the lines holding `words` give, by the caller's choice of modules and what it may see. */
+  function linesWith(list: Kept, words: string, { modules, zones, department }: Seen): Line[] {
     const lines = list.holding(words);
-    return modules === "left_out" ? lines.filter((line) => !ofModule(line)) : lines;
+    if (modules === "left_out") return lines.filter((line) => !ofModule(line));
+    if (zones === null) return lines;
+    const hidden = new Set(
+      sources
+        .flatMap((source, index) => {
+          const ids = lines.filter(({ key }) => key % sources.length === index).map(({ id }) => id);
+          return source.hidden && ids.length > 0
+            ? db.all<{ id: string }>(source.hidden(idSet(ids), idSet([...zones]), department))
+            : [];
+        })
+        .map(({ id }) => id),
+    );
+    return lines.filter((line) => !ofModule(line) || !hidden.has(line.id));
   }
-  const visitsWith = (lines: readonly Line[], modules: ModuleHits, more?: Numbered) => [
+  const visitsWith = (lines: readonly Line[], { modules }: Seen, more?: Numbered) => [
     ...visits(lines, more?.orders, more?.sales),
     ...(modules === "own_ids_too" ? lines.filter(ofModule).map(({ id }) => id) : []),
   ];
@@ -348,7 +371,7 @@ export function createCustomerSearchList(deps: {
     list: Kept,
     typed: string,
     phone: readonly Line[],
-    modules: ModuleHits,
+    seen: Seen,
     refundAmountsOnly = false,
   ): CustomerSearchHits {
     const { orders, invoices, startingWith } = numbered(db, typed);
@@ -359,10 +382,8 @@ export function createCustomerSearchList(deps: {
     const words = searchWords(typed);
     // An email is looked for whole: nearly every online guest's line holds its last words.
     const together = typed.includes("@") ? [lineOf(words)] : words;
-    const byWords = inAll(
-      together.map((held) => visitsWith(linesWith(list, held, modules), modules)),
-    );
-    const others = visitsWith(phone, modules, startingWith);
+    const byWords = inAll(together.map((held) => visitsWith(linesWith(list, held, seen), seen)));
+    const others = visitsWith(phone, seen, startingWith);
     const withoutCard = [...new Set([...orderNumber, ...invoiceNumber, ...byWords, ...others])];
     return {
       orderNumber,
@@ -392,24 +413,18 @@ export function createCustomerSearchList(deps: {
   function match(
     list: Kept,
     text: string,
-    modules: ModuleHits,
+    seen: Seen,
     refundAmountsOnly: boolean,
   ): CustomerSearchHits {
     const question = searchQuestion(text, callingCode);
     const parts = question.map(({ typed, phone }) => {
-      const held = phone === undefined ? [] : linesWith(list, phone, modules);
+      const held = phone === undefined ? [] : linesWith(list, phone, seen);
       if (typed.length === 1)
-        return matchPiece(
-          list,
-          typed[0]!,
-          held,
-          modules,
-          refundAmountsOnly && question.length === 1,
-        );
-      const apart = allOf(typed.map((piece) => matchPiece(list, piece, [], modules)));
+        return matchPiece(list, typed[0]!, held, seen, refundAmountsOnly && question.length === 1);
+      const apart = allOf(typed.map((piece) => matchPiece(list, piece, [], seen)));
       return {
         ...apart,
-        withoutAmount: [...new Set([...apart.withoutAmount, ...visitsWith(held, modules)])],
+        withoutAmount: [...new Set([...apart.withoutAmount, ...visitsWith(held, seen)])],
       };
     });
     if (parts.length === 1 && /^\d{4}$/.test(text)) return parts[0]!;
@@ -450,12 +465,18 @@ export function createCustomerSearchList(deps: {
         throw error;
       }
     },
-    async find(text, modules = "their_visits", refundAmountsOnly = false) {
+    async find(
+      text,
+      modules = "their_visits",
+      refundAmountsOnly = false,
+      zones = null,
+      department = null,
+    ) {
       const list = kept;
       if (!list?.ready) return undefined;
       try {
         return (await catchUp(list, () => kept === list))
-          ? match(list, text, modules, refundAmountsOnly)
+          ? match(list, text, { modules, zones, department }, refundAmountsOnly)
           : undefined;
       } catch (error) {
         discard(list);

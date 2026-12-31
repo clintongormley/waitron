@@ -11,5 +11,5 @@ export const QUERY_DEPENDENCIES = {
     "settings.venue_printers",
     "printers",
   ],
-  tables: ["dining_tables", "dining_tables.today", "floor_zones"],
+  tables: ["dining_tables", "dining_tables.today", "floor_zones", "party_tables"],
 } as const;

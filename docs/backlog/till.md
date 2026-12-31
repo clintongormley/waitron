@@ -52,6 +52,10 @@ A reopened bill can come to less than an advance on it, and is then listed. Refu
 offers the advance when the other payments cannot cover the extra (`refundDestinations`,
 `apps/server/src/bill-balance.ts`). Keep as tip includes the guest’s advance and the booking payment.
 The day close closes such a bill (A2397), and Refund on the closed bill then covers the advance’s part too (A2546).
+A bill opened before the box's time was confirmed has no opening time. In Sales & takings, extra money
+not decided on it is dated 31 December 1969, and a tip kept from it is not listed (`overpaidReport`,
+`apps/server/src/overpaid-bills.ts`; A2706 review). While such a bill is open, its extra is not listed in Bills
+and gives no alert, unless money was set aside.
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 

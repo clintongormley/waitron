@@ -25,7 +25,8 @@ export const bookingsScreenStyles = css`
     gap: var(--wt-space-3);
     margin-bottom: var(--wt-space-4);
   }
-  .picker {
+  .picker,
+  .seat-prompt wt-combobox {
     flex: 0 1 var(--wt-date-field-max-width);
   }
   .find-customer {
