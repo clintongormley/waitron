@@ -1105,6 +1105,11 @@ The Dashboard keeps the product picker's field label and wrapping group. `allerg
 takes `gluten` or `nuts` and a callback for the options of each kind. Callers own labels,
 selections and what a press does.
 
+`GuestAllergenGrid` from `@waitron/ui/src/guest-allergen-grid.js` draws those buttons for one guest.
+Give it your element and a function returning the locale. Draw its `measure()` once beside the grid,
+and set `data-single-column` on the grid while its `columns` is 1. Leave `toggleKind` out of
+`choices()` when you keep only the allergens. No kinds are then drawn.
+
 `choiceChip` and `choiceChipStyles` (`packages/ui/src/components/choice-chip.ts`): the host adopts
 `choiceChipStyles`. The chip lists its `choices` in a menu, or in a bottom sheet with `sheet`, and
 calls `choose` with the picked key. `chipText` replaces the chosen choice's label on the trigger. A

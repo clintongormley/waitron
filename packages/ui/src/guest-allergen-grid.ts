@@ -1,14 +1,13 @@
 import { html, type LitElement, type ReactiveController } from "lit";
-import { allergenChoices, allergenKindChoices } from "@waitron/ui";
 import {
   ALLERGEN_CODES,
   allergenKindName,
   allergenName,
   type AllergenCode,
+  type AllergenMap,
   type Kind,
 } from "@waitron/shared";
-import type { AllergyGuestInput } from "@waitron/module";
-import { currentLocale } from "../i18n/t.js";
+import { allergenChoices, allergenKindChoices } from "./allergen-choices.js";
 
 export class GuestAllergenGrid implements ReactiveController {
   columns: 1 | 2 = 2;
@@ -26,7 +25,10 @@ export class GuestAllergenGrid implements ReactiveController {
     this.host.requestUpdate();
   });
 
-  constructor(private readonly host: LitElement) {
+  constructor(
+    private readonly host: LitElement,
+    private readonly locale: () => string,
+  ) {
     host.addController(this);
   }
 
@@ -50,20 +52,20 @@ export class GuestAllergenGrid implements ReactiveController {
 
   // Measure bold so choosing an allergen cannot change the number of columns.
   measure() {
-    const locale = currentLocale();
+    const locale = this.locale();
     return html`<div class="allergen-measure" aria-hidden="true">
       ${ALLERGEN_CODES.map((code) => html`<span>${allergenName(code, locale)}</span>`)}
     </div>`;
   }
 
   choices(
-    guest: AllergyGuestInput,
+    guest: { allergens: AllergenMap },
     index: number,
     required: boolean,
     toggleCode: (code: AllergenCode, pressed: boolean) => void,
-    toggleKind: (code: AllergenCode, kind: Kind, pressed: boolean) => void,
+    toggleKind?: (code: AllergenCode, kind: Kind, pressed: boolean) => void,
   ) {
-    const locale = currentLocale();
+    const locale = this.locale();
     return allergenChoices(
       (code) => {
         const pressed = Object.hasOwn(guest.allergens, code);
@@ -81,29 +83,31 @@ export class GuestAllergenGrid implements ReactiveController {
       },
       {
         columns: this.columns,
-        renderKinds: (code) =>
-          html`<div
-            class="allergen-kinds toggle-pills"
-            role="group"
-            tabindex="-1"
-            aria-invalid=${required && !guest.allergens[code]?.kinds?.length ? "true" : "false"}
-            aria-describedby="allergy-required"
-            aria-label=${allergenName(code, locale)}
-          >
-            ${allergenKindChoices(code, (kind) => {
-              const pressed = guest.allergens[code]?.kinds?.includes(kind) ?? false;
-              return {
-                label: allergenKindName(kind, locale),
-                name: `guest-${index}-${code}-${kind}`,
-                data: { kind },
-                pressed,
-                onClick: (event) => {
-                  event.stopPropagation();
-                  toggleKind(code, kind, !pressed);
-                },
-              };
-            })}
-          </div>`,
+        renderKinds:
+          toggleKind &&
+          ((code) =>
+            html`<div
+              class="allergen-kinds toggle-pills"
+              role="group"
+              tabindex="-1"
+              aria-invalid=${required && !guest.allergens[code]?.kinds?.length ? "true" : "false"}
+              aria-describedby="allergy-required"
+              aria-label=${allergenName(code, locale)}
+            >
+              ${allergenKindChoices(code, (kind) => {
+                const pressed = guest.allergens[code]?.kinds?.includes(kind) ?? false;
+                return {
+                  label: allergenKindName(kind, locale),
+                  name: `guest-${index}-${code}-${kind}`,
+                  data: { kind },
+                  pressed,
+                  onClick: (event) => {
+                    event.stopPropagation();
+                    toggleKind(code, kind, !pressed);
+                  },
+                };
+              })}
+            </div>`),
       },
     );
   }
