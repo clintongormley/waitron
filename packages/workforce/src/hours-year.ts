@@ -1,6 +1,7 @@
 import type { CountryWorkRules } from "@waitron/country";
 import { calendarDays, countDays, unroundedMinutes } from "./contract-hours.js";
 import type { ContractPart, LeaveDay } from "./contract-hours.js";
+import { difference } from "./hours-owed.js";
 import type { MonthPart, OwedMonth } from "./hours-owed.js";
 
 export interface YearHours {
@@ -41,8 +42,6 @@ export interface HolidayYear {
 
 const sum = <T>(items: readonly T[], amount: (item: T) => number) =>
   items.reduce((total, item) => total + amount(item), 0);
-const difference = (part: MonthPart) =>
-  part.minutesPerWeek === 0 ? 0 : part.workedMinutes + part.rotaMinutes - part.contractMinutes;
 
 /** What the contract asked for from the start of the year until counting starts, rounded once. */
 export function earlierPart(input: {
@@ -181,9 +180,12 @@ export function holidayYear(input: {
   const taken = takenBefore + count((date) => !isBefore(date) && date <= today);
   const booked = count((date) => !isBefore(date) && date > today);
 
+  const ofItsOwn = forYear + corrected;
   let used = taken + booked + payroll;
+  let left = ofItsOwn - used;
+  // Days missing from the year's own come off the earlier ones too, or `earlier` could exceed `left`.
+  used += Math.max(0, -ofItsOwn);
   const earlier: { year: number; days: number }[] = [];
-  let left = forYear + corrected - used;
   for (const { year, days } of input.earlier) {
     const available = Math.max(0, days ?? 0);
     const usedHere = Math.min(available, used);
