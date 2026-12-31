@@ -328,7 +328,7 @@ it.each([390, 1280])("keeps the warning inline only in the phone row at %i", asy
       today,
       profiles: [],
       socialSecurityBasisPoints: 0,
-      people: [{ ...person, contracts }],
+      people: [{ ...person, limits: [], contracts }],
     }),
   );
   show();

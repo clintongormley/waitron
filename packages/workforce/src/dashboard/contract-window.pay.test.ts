@@ -648,13 +648,15 @@ it("explains the decimal format for both amounts", async () => {
       root.querySelector<HTMLElementTagNameMap["wt-price-input"]>("[name=" + name + "]")?.error,
     ).toContain("up to two decimals and no thousands separator");
 });
+
 it("restores a removed change when saving would change pay", async () => {
-  const { root, press, ready, request, save } = await show([
+  const { root, press, ready, request, save, type } = await show([
     { ...original, terms: [first, planned] },
   ]);
   await press("wt-menu-row");
   await ready();
   await press("[data-remove]");
+  await type("ends", "2026-04-30");
   request.mockRejectedValueOnce({
     code: "contract.pay_change",
     params: { startsOn: planned.startsOn },
@@ -665,7 +667,25 @@ it("restores a removed change when saving would change pay", async () => {
   expect(root.querySelector("wt-menu-row")?.description).toContain(
     codeMessage("contract.pay_change"),
   );
+  await save();
+  expect(request).toHaveBeenLastCalledWith(expect.anything(), "PUT", {
+    revision: 1,
+    contracts: [{ ...original, endDate: "2026-04-30", terms: [first, planned] }],
+  });
 });
+
+it("shows only the refusal if no saved change starts on that day", async () => {
+  const { root, type, request, save } = await show();
+  await type("starts", "2025-12-01");
+  request.mockRejectedValueOnce({
+    code: "contract.pay_change",
+    params: { startsOn: "2025-12-01" },
+  });
+  await save();
+  expect(root.querySelector("wt-form-actions")!.error).toBe(codeMessage("contract.pay_change"));
+  expect(root.querySelectorAll("wt-menu-row")).toHaveLength(1);
+});
+
 it("ignores payment count after returning to hourly", async () => {
   const { root, el, button, type } = await show([original], "light", undefined, [], true);
   const units = root.querySelector('[name="unit"]')!.shadowRoot!;

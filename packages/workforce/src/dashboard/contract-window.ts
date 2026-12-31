@@ -1,3 +1,4 @@
+import { contractWindowStyles } from "./contract-window-styles.js";
 import type { LimitDraft } from "./limit-fields.js";
 import { payCard, payCardStyles } from "./contract-pay-card.js";
 import {
@@ -19,7 +20,7 @@ import {
 } from "./custom-rules-card.js";
 import { NEUTRAL_WORK_RULES, type CountryWorkRules, type RuleFigures } from "@waitron/country";
 import { ruleFigures } from "./rule-fields.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   codeMessage,
@@ -215,73 +216,7 @@ export class ContractWindow extends LitElement {
     changesCardStyles,
     ruleWindowStyles,
     payCardStyles,
-    css`
-      wt-modal.long {
-        --wt-dialog-surface: var(--wt-color-bg);
-      }
-      .changes wt-menu-row::part(label) {
-        white-space: pre-line;
-      }
-      [data-add] {
-        justify-self: start;
-      }
-      .difference {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        padding-block: var(--wt-space-2);
-        border-block-end: 1px solid var(--wt-color-border);
-      }
-      .difference small {
-        margin-block-start: var(--wt-space-1);
-        font-size: var(--wt-font-size-sm);
-        display: block;
-        color: var(--wt-color-text-muted);
-      }
-      .difference span {
-        white-space: nowrap;
-      }
-      .rule small {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .rule[aria-invalid="true"] small {
-        color: var(--wt-color-danger);
-      }
-      .rule {
-        display: grid;
-        gap: var(--wt-space-2);
-      }
-      .form,
-      .fields {
-        display: grid;
-        gap: var(--wt-space-5);
-        --wt-form-max-width: 100%;
-        --wt-field-max-width: 100%;
-      }
-      .fields {
-        gap: var(--wt-space-4);
-        container-type: inline-size;
-      }
-      .two {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--wt-space-4);
-        align-items: start;
-      }
-      @container (max-width:26rem) {
-        .two {
-          grid-template-columns: minmax(0, 1fr);
-        }
-      }
-      .rule wt-number-stepper {
-        justify-self: start;
-      }
-      wt-number-stepper[name="hours"] {
-        --wt-stepper-field-width: 100%;
-      }
-    `,
+    contractWindowStyles,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: "not-now" }) notNow?: string;
