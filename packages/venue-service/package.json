@@ -11,6 +11,7 @@
     "./hours-types": "./src/hours-types.ts",
     "./hours-occurrences": "./src/hours-occurrences.ts",
     "./holiday-types": "./src/holiday-types.ts",
+    "./dashboard/service-delete-copy": "./src/dashboard/service-delete-copy.ts",
     "./dashboard/table-type-dialog": "./src/dashboard/table-type-dialog.ts",
     "./dashboard/calendar-grid": "./src/dashboard/calendar-grid.ts",
     "./dashboard/business-date": "./src/dashboard/business-date.ts",

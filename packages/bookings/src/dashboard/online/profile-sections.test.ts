@@ -163,3 +163,47 @@ it("extends None when the explicit largest party increases", async () => {
     zones: [{ zoneId: "out", sizes: [1, 0, 0], walkInTables: 0 }],
   });
 });
+
+it("offers Delete until the box reports the seasons or dates using the profile", async () => {
+  setLocale("en");
+  const { profileDeleteDialog } = await import("./profile-delete-dialog.js");
+  let deletes = 0;
+  let closed = false;
+  const draw = async (error?: unknown) => {
+    await show(
+      profileDeleteDialog(
+        { id: "busy", name: "Busy" },
+        false,
+        error,
+        () => {
+          closed = true;
+        },
+        () => {
+          deletes++;
+        },
+      ),
+    );
+    expect(host.querySelector("wt-delete-dialog")).not.toBeNull();
+    return host.querySelector("wt-delete-dialog")!.shadowRoot!;
+  };
+  const dialog = await draw();
+  dialog.querySelector<HTMLElement>('[data-test="delete-confirm"]')!.click();
+  expect(deletes).toBe(1);
+  for (const [seasons, dates, where] of [
+    [["Winter"], ["2026-12-24"], "in Winter and on 24 Dec"],
+    [["Summer", "Winter"], [], "in Summer and Winter"],
+    [[], ["2026-12-24", "2026-12-25"], "on 24 Dec and 25 Dec"],
+  ] as const) {
+    const blocked = await draw({
+      code: "booking_profile.painted",
+      params: { name: "Busy", seasons, dates },
+    });
+    expect(host.textContent?.replaceAll("\u00a0", " ").trim()).toBe(`Busy is painted ${where}.`);
+    expect(Array.from(blocked.querySelectorAll("wt-button"), (b) => b.textContent)).toEqual([
+      "Close",
+    ]);
+  }
+  dialog.querySelector<HTMLElement>('[data-test="delete-cancel"]')!.click();
+  expect(closed).toBe(true);
+  expect(deletes).toBe(1);
+});
