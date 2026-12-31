@@ -29,11 +29,12 @@ import {
   holidayCalculation,
   holidayBalances,
   runYear,
+  yearParts,
   previewHoliday,
   type HolidayChange,
 } from "./hours-totals-year.js";
 import type { HolidayBooking, PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
-import { sum } from "./hours-year.js";
+import { hasAllowance, monthsInYear, sum, yearLimits } from "./hours-year.js";
 import { nightMinutes } from "./night-minutes.js";
 import { readClosureDates } from "./pay-period-reads.js";
 import { readPaidBreakPolicy, resolvePayPeriod } from "./pay-periods.js";
@@ -272,8 +273,9 @@ function rotaLeft(
 function runMonth(
   { data, country, publicHolidays, closedAt }: Venue,
   { personId, worked, rota, leave }: Person,
-  { contracts, countFrom }: CountedRun,
+  { contracts, countFrom, given }: CountedRun,
   month: string,
+  allowanceMonths: number,
 ): RunMonth {
   const { start, end } = periodOf(month);
   const period = { start: latest(start, countFrom), end };
@@ -285,6 +287,12 @@ function runMonth(
     hours,
     parts: hours.parts.map(({ part, minutes }) => {
       const { employmentId, from, before, minutesPerWeek, rules } = part;
+      const saved = given.find(
+        (row) => row.employmentId === employmentId && row.month === start,
+      )?.allowanceByDate;
+      // An earlier first clock-in can extend the first part back to the start of the month.
+      const dates = saved && Object.keys(saved).sort();
+      const effective = dates?.filter((day) => day <= from).at(-1) ?? dates?.[0];
       return {
         employmentId,
         from,
@@ -292,6 +300,12 @@ function runMonth(
         fullTime: rules.fullTime,
         minutesPerWeek,
         rules: rules.figures ?? country.noProfile,
+        // A renewal changes the open months' share. Recalculate corrected hours against the
+        // limit in force when payroll closed, including a limit of zero.
+        allowanceMinutes:
+          saved && effective
+            ? saved[effective]!
+            : yearLimits(rules, country, allowanceMonths).allowanceMinutes,
         workedMinutes: minutesIn(worked, from, before),
         rotaMinutes: minutesIn(rota, from, before),
         contractMinutes: minutes,
@@ -319,6 +333,43 @@ function runPayroll(
   return { extra, changes: month === oldestOpen ? changes : totalHours([]) };
 }
 
+function paidYear(
+  venue: Venue,
+  run: CountedRun,
+  owed: HoursOwed,
+  month: string,
+  terms: ReturnType<typeof rulesOn>,
+): RunTotals["paidYear"] {
+  const year = Number(month.slice(0, 4));
+  const parts = contractParts(
+    { ...venue.data, contracts: run.contracts },
+    run.contracts[0]!.personId,
+    {
+      start: year + "-01-01",
+      end: year + 1 + "-01-01",
+    },
+  ).filter((part) => part.rules.fullTime);
+  if (!parts.length) return undefined;
+  const fullTime = terms?.fullTime ? terms : parts.at(-1)!.rules;
+  const limit = (fullTime.figures ?? venue.country.noProfile).maxPaidYearMinutes;
+  if (limit === null) return undefined;
+  const months = sum(parts, (part) => monthsInYear(year, part.from, part.before));
+  let minutes = owed.overdueByYear.get(year) ?? 0;
+  for (let n = 1; n <= 12; n++) {
+    const key = `${year}-${String(n).padStart(2, "0")}`;
+    const { extra, changes } = runPayroll(venue, run, owed, key);
+    minutes += extra.fullTimeMinutes + changes.fullTimeMinutes;
+  }
+  const source = fullTime.source("maxPaidYearMinutes");
+  return {
+    ...(source.kind === "person" && { custom: true }),
+    ...(source.kind === "profile" && { profile: source.name }),
+    year,
+    minutes,
+    limitMinutes: Math.round((limit * months) / 12),
+  };
+}
+
 function runTotals(
   venue: Venue,
   person: Person,
@@ -327,12 +378,13 @@ function runTotals(
 ): { totals: RunTotals; month: RunMonth } {
   const { data, country, today } = venue;
   const { contracts, startsOn, ending, countFrom, before } = run;
+  const rulesAt = (day: string) =>
+    rulesOn({ ...data, contracts }, person.personId, dayInRun(run, day));
   const termsOn = (day: string) => {
-    const terms = rulesOn({ ...data, contracts }, person.personId, dayInRun(run, day));
-    const { extraHours, makeUpMonths, yearToleranceBasisPoints } =
-      terms?.figures ?? country.noProfile;
+    const terms = rulesAt(day);
+    const { extraHours, makeUpMonths } = terms?.figures ?? country.noProfile;
     const { backMinutesPerHour } = extraHours;
-    return { backMinutesPerHour, makeUpMonths, yearToleranceBasisPoints };
+    return { backMinutesPerHour, makeUpMonths };
   };
   /** By the contract the hours are stored under, which need not be the one in force on `day`. */
   const isFullTime = (employmentId: string, day: string) => {
@@ -346,8 +398,23 @@ function runTotals(
   const year = asked.slice(0, 4);
   const end = latest(monthOf(today), `${year}-12`);
   let month = earliest(monthOf(countFrom), `${year}-01`);
-  for (; month <= end; month = monthOf(periodOf(month).end))
-    months.push(runMonth(venue, person, run, month));
+  const eligible = new Map<number, number>();
+  for (; month <= end; month = monthOf(periodOf(month).end)) {
+    const y = Number(month.slice(0, 4));
+    if (!eligible.has(y)) {
+      const parts = yearParts({ ...data, contracts }, person.personId, {
+        start: y + "-01-01",
+        end: y + 1 + "-01-01",
+      });
+      eligible.set(
+        y,
+        sum(parts, (part) =>
+          hasAllowance(part.rules, country) ? monthsInYear(y, part.from, part.before) : 0,
+        ),
+      );
+    }
+    months.push(runMonth(venue, person, run, month, eligible.get(y)!));
+  }
   const last = monthOf(earliest(today, ending ?? today));
   const counted = months.filter(({ month }) => monthOf(countFrom) <= month && month <= last);
 
@@ -384,7 +451,6 @@ function runTotals(
       },
     ),
   });
-  const toleranceOn = (day: string) => termsOn(day).yearToleranceBasisPoints;
   return {
     month: months.find(({ month }) => month === asked)!,
     totals: {
@@ -397,7 +463,13 @@ function runTotals(
       payrollHolidayDays: sum(run.payroll, (row) =>
         row.removedAt === null && monthOf(row.month) === asked ? (row.days ?? 0) : 0,
       ),
-      ...runYear(venue, person, run, { asked, counted, months, toleranceOn }),
+      ...runYear(venue, person, run, {
+        asked,
+        counted,
+        months,
+        rulesAt,
+        allowanceMonths: eligible.get(Number(year))!,
+      }),
     },
   };
 }
@@ -443,6 +515,7 @@ function personMonth(
       venue.closedAt.has(month) || !venue.rotaUntil || venue.rotaUntil < start
         ? null
         : earliest(venue.rotaUntil, addDay(end, -1)),
+    partTimePayrollMinutes: sum(runs, ({ totals }) => totals.payroll.extra.partTimeMinutes),
     payrollMinutes: sum(runs, ({ totals }) => {
       const { extra } = totals.payroll;
       return extra.partTimeMinutes + extra.fullTimeMinutes;
@@ -492,8 +565,10 @@ export async function readHoursTotals(
     month: string;
     personIds?: readonly string[];
     bookings?: HolidayBooking[];
+    onClosingParts?: (parts: OwedMonth["parts"]) => void;
     includePayrollPrices?: boolean;
     includeRemovable?: boolean;
+    paidYearMonth?: string;
     /** A choice on a future renewal would prevent the manager from cancelling it. */
     omitFutureRenewals?: boolean;
     now: Date;
@@ -743,6 +818,26 @@ function totalsForMonth(
       )
       .map((run) => {
         const result = runTotals(venue, person, run, month);
+        input.onClosingParts?.(result.month.parts);
+        if (input.paidYearMonth) {
+          const paidFor = (key: string) => {
+            const day = dayInRun(run, earliest(today, addDay(periodOf(key).end, -1)));
+            const terms = rulesOn({ ...data, contracts: run.contracts }, person.personId, day);
+            if (key === input.paidYearMonth) {
+              const { entries, mostMinutes } = result.totals.owed.forPayroll;
+              result.totals.payrollFullTime = mostMinutes
+                ? (entries?.[0]?.fullTime ?? true)
+                : terms?.fullTime;
+            }
+            return paidYear(venue, run, result.totals.owed, key, terms);
+          };
+          const paid = paidFor(input.paidYearMonth);
+          if (paid) result.totals.paidYear = paid;
+          if (month.slice(0, 4) !== input.paidYearMonth.slice(0, 4)) {
+            const shown = paidFor(month);
+            if (shown) result.totals.year.paid = shown;
+          }
+        }
         if (input.omitFutureRenewals)
           result.totals.employmentIds = run.contracts
             .filter(({ startDate }, index) => index === 0 || startDate <= today)

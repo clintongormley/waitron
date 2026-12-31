@@ -1,3 +1,5 @@
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
+import { yearLimits } from "./hours-year.js";
 import { getCountryPack } from "@waitron/country-packs";
 import { describe, expect, it } from "vitest";
 import { rulesOn } from "./work-rules.js";
@@ -136,5 +138,90 @@ describe("rulesOn", () => {
       profileFigure: null,
       profileName: null,
     });
+  });
+});
+
+describe("the yearly allowance", () => {
+  const limits = (fullTime: boolean, differences: RuleDifferences = {}, pack = country) => {
+    const rules = withDifferences(differences);
+    const on = rulesOn(rules, "ana", "2026-03-01")!;
+    return yearLimits({ ...on, fullTime, minutesPerWeek: fullTime ? 2400 : 1200 }, pack);
+  };
+  const paid = { ...figures.extraHours, kind: "paid" } as const;
+
+  it("rounds only the limit down and keeps the shortfall limit when time off is disabled", () => {
+    expect(limits(true)).toEqual({ allowanceMinutes: 10920, shortfallMinutes: 10920 });
+    expect(limits(true, { allowanceEnabled: false })).toEqual({
+      allowanceMinutes: 0,
+      shortfallMinutes: 10920,
+    });
+    expect(limits(true, { yearToleranceBasisPoints: null })).toEqual({
+      allowanceMinutes: 0,
+      shortfallMinutes: null,
+    });
+  });
+
+  it("requires an explicit choice for part time and paid extra hours in Spain", () => {
+    expect(limits(false).allowanceMinutes).toBe(0);
+    expect(limits(true, { extraHours: paid }).allowanceMinutes).toBe(0);
+    expect(limits(false, { extraHours: paid, allowanceEnabled: true }).allowanceMinutes).toBe(5460);
+  });
+
+  it.each([
+    { kind: "part time", fullTime: false, extraHours: figures.extraHours, minutes: 5460 },
+    { kind: "paid extra hours", fullTime: true, extraHours: paid, minutes: 10920 },
+  ])(
+    "requires a personal switch for $kind even when the profile is on",
+    ({ fullTime, extraHours, minutes }) => {
+      const rules = withDifferences({});
+      const terms = rules.contracts[0]!.terms[0]!;
+      terms.fullTime = fullTime;
+      terms.minutesPerWeek = fullTime ? 2400 : 1200;
+      rules.profiles[1]!.versions[1]!.figures = { ...figures, extraHours, allowanceEnabled: true };
+      const allowance = () =>
+        yearLimits(rulesOn(rules, "ana", "2026-03-01")!, country).allowanceMinutes;
+      expect(allowance()).toBe(0);
+      terms.differences.allowanceEnabled = true;
+      expect(allowance()).toBe(minutes);
+    },
+  );
+
+  it("lets a full-time profile opt in without a country pack", () => {
+    const rules = withDifferences({});
+    rules.profiles[1]!.versions[1]!.figures = { ...figures, allowanceEnabled: true };
+    expect(
+      yearLimits(rulesOn(rules, "ana", "2026-03-01")!, NEUTRAL_WORK_RULES).allowanceMinutes,
+    ).toBe(191 * 60);
+  });
+
+  it("keeps an exact whole hour at the part-time boundary", () => {
+    const on = rulesOn(
+      withDifferences({
+        fullTimeYearMinutes: 1800 * 60,
+        yearToleranceBasisPoints: 2000,
+        allowanceEnabled: true,
+      }),
+      "ana",
+      "2026-03-01",
+    )!;
+    expect(
+      yearLimits({ ...on, fullTime: false, minutesPerWeek: 23 * 60 }, country).allowanceMinutes,
+    ).toBe(207 * 60);
+  });
+
+  it("takes scope and year length from the pack and applies no limits without one", () => {
+    const other = {
+      ...NEUTRAL_WORK_RULES,
+      allowanceDefault: { partTime: true, fullTime: false, paid: true },
+      leave: { ...NEUTRAL_WORK_RULES.leave, yearDays: 310 },
+    };
+    expect(limits(false, { extraHours: paid }, other).allowanceMinutes).toBe(4800);
+    expect(limits(true, {}, other).allowanceMinutes).toBe(0);
+    expect(
+      yearLimits(
+        { ...rulesOn(withDifferences({}), "ana", "2026-03-01")!, figures: null },
+        NEUTRAL_WORK_RULES,
+      ),
+    ).toEqual({ allowanceMinutes: 0, shortfallMinutes: null });
   });
 });

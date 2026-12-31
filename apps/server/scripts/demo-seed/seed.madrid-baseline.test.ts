@@ -779,6 +779,16 @@ for (const locale of ["en", "es"] as const) {
       expect(absence.changes).toEqual([]);
       delete absence.changes;
     }
+    for (const row of Object.values(normalizedWork.rule_profile_versions!)) {
+      const { allowanceEnabled, maxPaidYearMinutes, maxAdditionalYearBasisPoints, ...original } =
+        row.figures as Record<string, unknown>;
+      expect([allowanceEnabled, maxPaidYearMinutes, maxAdditionalYearBasisPoints]).toEqual([
+        null,
+        4800,
+        3000,
+      ]);
+      row.figures = original;
+    }
     for (const entry of Object.values(normalizedWork.time_entries!)) {
       if (entry.entry_kind === "day_approval") entry.approval_digest = "verified";
       delete entry.entry_hash;
@@ -4235,6 +4245,7 @@ for (const locale of ["en", "es"] as const) {
             tipColumn("employment_id", 1),
             tipColumn("month", 2),
             tipColumn("closure_id", 0),
+            tipColumn("allowance_by_date", 0),
             countColumn("extra_part_time_minutes"),
             countColumn("extra_full_time_minutes"),
             countColumn("changes_part_time_minutes"),

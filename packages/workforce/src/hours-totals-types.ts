@@ -1,7 +1,7 @@
 import type { ManagerHours } from "./attendance-contract.js";
 import type { LeaveDay } from "./contract-hours.js";
 import type { HoursOwed, PayrollHours } from "./hours-owed.js";
-import type { HolidayYear, YearHours } from "./hours-year.js";
+import type { HolidayYear, PaidYear, YearHours } from "./hours-year.js";
 
 interface YearDays {
   year: number;
@@ -25,6 +25,8 @@ export interface RunHolidays extends HolidayYear {
 
 /** An unbroken run of contracts: each starts no later than the day after the one before ends. */
 export interface RunTotals {
+  paidYear?: PaidYear;
+  payrollFullTime?: boolean;
   removable?: {
     id: string;
     month: string;
@@ -59,6 +61,7 @@ export interface RunTotals {
 export interface PersonMonth {
   rotaUntil: string | null;
   payrollMinutes: number;
+  partTimePayrollMinutes?: number;
   payrollDays: number;
   month: string;
   /** Every hour of the month, as is `rotaMinutes`. */
@@ -106,7 +109,7 @@ export interface PersonHoursTotals extends Omit<PersonTotals, "runs"> {
       fromAmount: number;
       toAmount: number;
     }[];
-    owed: Omit<HoursOwed, "extraByMonth" | "givenByPayroll" | "paid">;
+    owed: Omit<HoursOwed, "overdueByYear" | "extraByMonth" | "givenByPayroll" | "paid">;
   })[];
 }
 

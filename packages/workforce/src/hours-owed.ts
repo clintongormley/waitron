@@ -12,6 +12,7 @@ export interface MonthPart {
   fullTime: boolean;
   minutesPerWeek: number;
   rules: OwedRules;
+  allowanceMinutes?: number;
   workedMinutes: number;
   /** 0 once the month is closed. */
   rotaMinutes: number;
@@ -92,9 +93,10 @@ type LineSource =
 /** `minutes` is signed: what the line did to the total. */
 export type OwedLine = { minutes: number } & LineSource;
 export interface HoursOwed {
+  overdueByYear: ReadonlyMap<number, number>;
   /** Over 0 is owed, under 0 is to be made up. */
   totalMinutes: number;
-  /** `by` is null once the contract has ended: due at once. */
+  /** No date after the contract ends or when the return period is off. */
   owed: readonly { minutes: number; by: string | null }[];
   makeUp: readonly { minutes: number; month: string; by: string | null }[];
   /** Add up to `totalMinutes`. */
@@ -131,6 +133,8 @@ interface OwedEntry {
   backMinutesPerHour: number;
   fullTime: boolean;
   waiting: boolean;
+  allowanceYear?: string;
+  excessYear?: number;
 }
 interface MakeUpEntry {
   minutes: number;
@@ -139,6 +143,8 @@ interface MakeUpEntry {
 }
 /** Both lists are kept oldest first, and never both have entries. */
 interface Books {
+  overdueByYear: Map<number, number>;
+  allowanceUsed: Map<string, number>;
   originalQuestion: Map<string, number>;
   owed: OwedEntry[];
   makeUp: MakeUpEntry[];
@@ -175,15 +181,38 @@ function add<T extends { minutes: number; by: string | null }>(entries: T[], ent
 function dropUsedUp(entries: { minutes: number }[]): void {
   entries.splice(0, entries.length, ...entries.filter((entry) => entry.minutes > 0));
 }
+function overdueYear(entry: OwedEntry, day: string) {
+  return entry.by && entry.by < day ? entry.excessYear : undefined;
+}
+
+function countOverdue(books: Books, entry: OwedEntry, day: string, minutes: number) {
+  const year = overdueYear(entry, day);
+  if (year === undefined || !minutes) return;
+  books.overdueByYear.set(year, (books.overdueByYear.get(year) ?? 0) + minutes);
+}
+
 /** Takes minutes off, oldest first, and returns those that found nothing to come off. */
-function take(entries: OwedEntry[] | MakeUpEntry[], minutes: number): number {
+function take(
+  entries: OwedEntry[] | MakeUpEntry[],
+  minutes: number,
+  timeOffIn?: { books: Books; month: string },
+): number {
   let left = minutes;
   for (const entry of entries) {
     const used = Math.min(entry.minutes, left);
     entry.minutes -= used;
     left -= used;
     if (used > 0 && "workedMinutes" in entry) {
+      const previous = entry.workedMinutes;
       entry.workedMinutes = worked(entry.minutes, entry.backMinutesPerHour);
+      // A quiet month counts when worked, even if it is closed after the deadline.
+      if (timeOffIn)
+        countOverdue(
+          timeOffIn.books,
+          entry,
+          lastDay(timeOffIn.month),
+          previous - entry.workedMinutes,
+        );
     }
   }
   dropUsedUp(entries);
@@ -223,21 +252,38 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
   record(books, { kind: "month", month }, () => {
     for (const stretch of stretchesOf(parts)) {
       // Hours over in one part and short in the next cancel out; the last day's terms apply.
-      const { employmentId, fullTime, rules } = stretch.at(-1)!;
+      const { employmentId, fullTime, rules, allowanceMinutes = 0 } = stretch.at(-1)!;
       const { extraHours, makeUpMonths } = rules;
       const minutes = sum(stretch, difference);
       if (minutes < 0) {
-        const left = take(books.owed, -minutes);
+        const left = take(books.owed, -minutes, { books, month });
         add(books.makeUp, { minutes: left, month, by: makeUpBy(month, makeUpMonths) });
         continue;
       }
-      const left = take(books.makeUp, minutes);
+      const over = take(books.makeUp, minutes);
+      const allowanceYear = month.slice(0, 4);
+      const used = books.allowanceUsed.get(allowanceYear) ?? 0;
+      const within = Math.min(over, Math.max(0, allowanceMinutes - used));
+      books.allowanceUsed.set(allowanceYear, used + within);
+      add(books.owed, {
+        employmentId,
+        allowanceYear,
+        minutes: within,
+        workedMinutes: within,
+        by: makeUpBy(month, makeUpMonths),
+        month,
+        backMinutesPerHour: 60,
+        fullTime,
+        waiting: false,
+      });
+      const left = over - within;
       if (extraHours.kind === "paid") {
         pay(books, { employmentId, month, fullTime, minutes: left });
         continue;
       }
       add(books.owed, {
         employmentId,
+        excessYear: fullTime ? Number(allowanceYear) : undefined,
         minutes: timeOff(left, extraHours.backMinutesPerHour),
         workedMinutes: left,
         by: lastDay(month, extraHours.months),
@@ -259,7 +305,10 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
   lapse(books, lastDay(month), ending?.startsWith(month) ? ending : null);
 }
 
-type PayrollEntry = Pick<OwedEntry, "minutes" | "workedMinutes" | "backMinutesPerHour" | "waiting">;
+type PayrollEntry = Pick<
+  OwedEntry,
+  "minutes" | "workedMinutes" | "backMinutesPerHour" | "waiting" | "fullTime"
+> & { overdueYear?: number | undefined };
 
 function* payrollParts<T extends PayrollEntry>(
   entries: readonly T[],
@@ -276,15 +325,23 @@ function* payrollParts<T extends PayrollEntry>(
   }
 }
 
-export function payrollTimeOff(
-  entries: readonly PayrollEntry[],
+export function payrollPreview(
+  entries: readonly PayrollEntry[] | undefined,
   workedMinutes: number,
   answersQuestion: boolean,
+  year: number | undefined,
 ) {
+  if (!entries || !workedMinutes)
+    return { removed: workedMinutes, added: workedMinutes, fullTimeMinutes: workedMinutes };
   let removed = 0;
-  for (const { entry, remaining } of payrollParts(entries, workedMinutes, answersQuestion))
+  let added = workedMinutes;
+  let fullTimeMinutes = workedMinutes;
+  for (const { entry, remaining, used } of payrollParts(entries, workedMinutes, answersQuestion)) {
     removed += entry.minutes - remaining;
-  return removed;
+    if (!entry.fullTime) fullTimeMinutes -= used;
+    if (!entry.fullTime || (year !== undefined && entry.overdueYear === year)) added -= used;
+  }
+  return { removed, added, fullTimeMinutes };
 }
 
 function addToPayroll(
@@ -296,6 +353,11 @@ function addToPayroll(
   record(books, line, () => {
     let left = row.workedMinutes;
     for (const { entry, used, remaining } of payrollParts(books.owed, left, row.answersQuestion)) {
+      // Time off settles the debt but only pay frees the original year's allowance.
+      if (entry.allowanceYear !== undefined) {
+        const year = entry.allowanceYear;
+        books.allowanceUsed.set(year, books.allowanceUsed.get(year)! - used);
+      }
       entry.workedMinutes -= used;
       entry.minutes = remaining;
       entry.waiting = false;
@@ -354,6 +416,8 @@ function settlesAt({ month, closedAt }: OwedMonth, { today, ending }: HoursOwedI
 function settledBooks(input: HoursOwedInput) {
   const { before, months, payroll, kept, corrections, ending } = input;
   const books: Books = {
+    overdueByYear: new Map(),
+    allowanceUsed: new Map(),
     originalQuestion: new Map(),
     owed: [],
     makeUp: [],
@@ -458,6 +522,7 @@ export function hoursOwed(input: HoursOwedInput): HoursOwed {
   const months = [...new Set(waiting.map((entry) => entry.month))].sort();
   const original = sum(months, (month) => books.originalQuestion.get(month)!);
   const mostMinutes = inWorked(books.owed);
+  for (const entry of books.owed) countOverdue(books, entry, today, entry.workedMinutes);
   return {
     totalMinutes,
     owed: books.owed.map(({ minutes, by }) => ({ minutes, by: ended ? null : by })),
@@ -476,12 +541,16 @@ export function hoursOwed(input: HoursOwedInput): HoursOwed {
             reduced: questionMinutes < original,
           },
     forPayroll: {
-      ...(books.owed.some((e) => e.backMinutesPerHour !== 60) && {
-        entries: books.owed.map(({ minutes, workedMinutes, backMinutesPerHour, waiting }) => ({
-          minutes,
-          workedMinutes,
-          backMinutesPerHour,
-          waiting,
+      ...(books.owed.some(
+        (e) => !e.fullTime || e.backMinutesPerHour !== 60 || overdueYear(e, today) !== undefined,
+      ) && {
+        entries: books.owed.map((entry) => ({
+          minutes: entry.minutes,
+          workedMinutes: entry.workedMinutes,
+          backMinutesPerHour: entry.backMinutesPerHour,
+          fullTime: entry.fullTime,
+          waiting: entry.waiting,
+          overdueYear: overdueYear(entry, today),
         })),
       }),
       startMinutes: Math.min(mostMinutes, inWorked(next.owed)),
@@ -489,6 +558,7 @@ export function hoursOwed(input: HoursOwedInput): HoursOwed {
       canAddSeparately:
         !ended && books.owed.some((entry) => !entry.waiting && entry.workedMinutes > 0),
     },
+    overdueByYear: books.overdueByYear,
     extraByMonth: books.extraByMonth,
     paid: books.paid,
     givenByPayroll: books.givenByPayroll,

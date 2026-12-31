@@ -82,7 +82,9 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
                 )
                 .orderBy(absences.startsOn)
             : undefined;
+          const next = canAdd ? await readNextMonthlyPayPeriod(tx) : null;
           const [totals] = await readHoursTotals(tx, {
+            paidYearMonth: next?.start.slice(0, 7) ?? month,
             month,
             personIds: [personId],
             bookings,
@@ -139,6 +141,8 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
                 ? [{ ...row, on: businessDayAt(clock, new Date(createdAt)) }]
                 : [],
             ),
+            payrollFullTime: run.payrollFullTime,
+            paidYear: run.paidYear,
             prices: run.prices,
             removable: run.removable,
             startsOn: run.startsOn,
@@ -165,14 +169,11 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             today,
             runs,
           };
-          if (canAdd) {
-            const next = await readNextMonthlyPayPeriod(tx);
-            if (next) {
-              result.payroll = {
-                month: next.start.slice(0, 7),
-                payableDuringContract: (await readCountryWork(tx)).leave.payableDuringContract,
-              };
-            }
+          if (next) {
+            result.payroll = {
+              month: next.start.slice(0, 7),
+              payableDuringContract: (await readCountryWork(tx)).leave.payableDuringContract,
+            };
           }
           if (!own && (!holds(authority, "report.view") || !holds(authority, "report.export")))
             return result;

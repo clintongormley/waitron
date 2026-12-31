@@ -157,6 +157,7 @@ it("keeps what one closing gave payroll for each month of a contract, below 0 to
     employmentId,
     month: "2026-11-01",
     closureId: closure!.id,
+    allowanceByDate: {},
     extraPartTimeMinutes: 0,
     extraFullTimeMinutes: 210,
     changesPartTimeMinutes: -1,

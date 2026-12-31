@@ -3,8 +3,9 @@ import { countDays, contractParts, earliest, latest } from "./contract-hours.js"
 import type { ContractPart, LeaveDay } from "./contract-hours.js";
 import type { OwedMonth } from "./hours-owed.js";
 import type { CountedRun, Person, RunMonth, Venue } from "./hours-totals.js";
-import { earlierPart, holidayYear, sum, yearHours } from "./hours-year.js";
+import { earlierPart, holidayYear, monthsInYear, sum, yearHours } from "./hours-year.js";
 import type { RunTotals } from "./hours-totals-types.js";
+import type { RulesOn } from "./work-rules.js";
 import type { Period } from "./projection.js";
 
 const yearOf = (day: string) => Number(day.slice(0, 4));
@@ -151,11 +152,12 @@ export function runYear(
   input: {
     /** The month on screen. */
     asked: string;
+    allowanceMonths: number;
     /** From the month counting starts to the month under way. */
     counted: readonly OwedMonth[];
     /** Those and the whole of the year of `asked`. */
     months: readonly RunMonth[];
-    toleranceOn: (day: string) => number | null;
+    rulesAt: (day: string) => RulesOn | null;
   },
 ): Pick<RunTotals, "year" | "holidays" | "holidayCorrectionDays"> {
   const { country, publicHolidays, today, rotaUntil } = venue;
@@ -207,12 +209,14 @@ export function runYear(
     return { id, days };
   });
 
-  const { asked, counted, months, toleranceOn } = input;
+  const { asked, counted, months, rulesAt } = input;
   const year = yearOf(asked);
   const isOfYear = ({ month }: OwedMonth) => yearOf(month) === year;
   return {
     holidayCorrectionDays,
     year: yearHours({
+      allowanceMonths: input.allowanceMonths,
+      contractMonths: monthsInYear(year, run.startsOn, run.ending && addDay(run.ending, 1)),
       year,
       until: asked,
       rotaUntil,
@@ -240,7 +244,7 @@ export function runYear(
         sum(hours.parts, ({ leave }) => leave.find(({ kind }) => kind === "holiday")?.days ?? 0),
       ),
       holidays: year === shown ? result : holidaysOf(year).result,
-      toleranceBasisPoints: toleranceOn(latest(january(year), earliest(today, `${year}-12-31`))),
+      rules: rulesAt(latest(january(year), earliest(today, `${year}-12-31`))),
       country,
     }),
     holidays: {

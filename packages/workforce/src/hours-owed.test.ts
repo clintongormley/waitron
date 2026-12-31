@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hoursOwed, payrollTimeOff } from "./hours-owed.js";
+import { hoursOwed, payrollPreview } from "./hours-owed.js";
 import type { HoursOwedInput, MonthPart, OwedMonth, OwedRules } from "./hours-owed.js";
 
 /** "3:30", "-1:24" or "12" as minutes. */
@@ -22,6 +22,9 @@ function rules(
   return {
     extraHours: { kind, backMinutesPerHour, months: 4 },
     makeUpMonths,
+    allowanceEnabled: null,
+    maxPaidYearMinutes: null,
+    maxAdditionalYearBasisPoints: null,
     yearToleranceBasisPoints: 1000,
     holidayDays: 30,
     publicHolidaysUseLeave: false,
@@ -152,6 +155,139 @@ function owed(input: Partial<HoursOwedInput>) {
     ),
   };
 }
+
+it("counts overdue full-time excess in the year worked until payroll takes it", () => {
+  const august = closed("2026-08", part("5", rules("time_off", 90), { allowanceMinutes: 60 }));
+  const read = (changes: Partial<HoursOwedInput> = {}) =>
+    hoursOwed({
+      today: "2027-02-05",
+      ending: null,
+      rotaUntil: null,
+      before: null,
+      months: [august],
+      payroll: [],
+      kept: [],
+      corrections: [],
+      ...changes,
+    });
+  expect(read({ today: "2026-12-31" }).overdueByYear.size).toBe(0);
+  expect([...read().overdueByYear]).toEqual([[2026, 240]]);
+  expect(read({ months: [august, closed("2026-12", part("-1:30"))] }).overdueByYear.get(2026)).toBe(
+    180,
+  );
+  expect(read({ months: [august, closed("2027-01", part("-1:30"))] }).overdueByYear.get(2026)).toBe(
+    240,
+  );
+  expect(
+    read({ months: [closed("2026-08", part("4", TIME_OFF, { fullTime: false }))] }).overdueByYear
+      .size,
+  ).toBe(0);
+  const partial = read({ payroll: [toPayroll("2027-01-05", "1", { month: "2027-01" })] });
+  expect([...partial.overdueByYear]).toEqual([[2026, 180]]);
+  expect(partial.extraByMonth.get("2027-01")?.fullTimeMinutes).toBe(60);
+});
+
+it("keeps hours earned part time out of the full-time preview after a change of contract", () => {
+  const months = [
+    closed("2026-11", part("+4", TIME_OFF, { before: "2026-12-01", fullTime: false })),
+    open("2026-12", part("0", TIME_OFF, { from: "2026-12-01" })),
+  ];
+  expect(payrollPreview(owed({ months }).entries, 240, false, 2026)).toEqual({
+    removed: 240,
+    added: 0,
+    fullTimeMinutes: 0,
+  });
+  expect(owed({ months, payroll: [toPayroll("2026-12-10", "4")] }).paid).toEqual([
+    "2026-12 part 4:00 full 0:00",
+  ]);
+});
+
+it("leaves a rounded minute alone when adding only holiday days", () => {
+  const entry = {
+    minutes: 1,
+    workedMinutes: 0,
+    backMinutesPerHour: 200,
+    fullTime: true,
+    waiting: false,
+  };
+  expect(payrollPreview([entry], 0, false, 2026)).toEqual({
+    removed: 0,
+    added: 0,
+    fullTimeMinutes: 0,
+  });
+});
+
+it("previews only newly counted hours, following the same choice and rate as payroll", () => {
+  const { forPayroll } = hoursOwed({
+    today: "2026-12-01",
+    ending: null,
+    rotaUntil: null,
+    before: null,
+    months: [closed("2026-06", part("5", rules("either", 90), { allowanceMinutes: 60 }))],
+    payroll: [],
+    kept: [],
+    corrections: [],
+  });
+  const preview = (answer: boolean, year: number) =>
+    payrollPreview(forPayroll.entries!, 120, answer, year);
+  expect(preview(true, 2026)).toEqual({ removed: 180, added: 0, fullTimeMinutes: 120 });
+  expect(preview(false, 2026)).toEqual({ removed: 150, added: 60, fullTimeMinutes: 120 });
+  expect(preview(true, 2027)).toEqual({ removed: 180, added: 120, fullTimeMinutes: 120 });
+});
+
+describe("The yearly allowance", () => {
+  const may = closed("2027-05", part("-10"));
+  const june = (terms: OwedRules) =>
+    closed("2027-06", part("20", terms, { allowanceMinutes: mins("5") }));
+
+  it("counts busy months once even after time off, starting afresh in January", () => {
+    const busy = (month: string) =>
+      closed(month, part("4", TIME_OFF, { allowanceMinutes: mins("5") }));
+    expect(
+      owed({
+        today: "2027-02-10",
+        months: [busy("2026-10"), closed("2026-11", part("-4")), busy("2026-12"), busy("2027-01")],
+      }),
+    ).toMatchObject({
+      owed: ["3:00 by 2027-04-30", "1:00 by 2027-12-31", "4:00 by 2028-01-31"],
+    });
+  });
+
+  it("paying 80 of 182 leaves 102 and releases 80 for later months", () => {
+    const busy = (month: string, amount: string) =>
+      closed(month, part(amount, PAID, { allowanceMinutes: mins("182") }));
+    const first = busy("2027-01", "182");
+    const payroll = [toPayroll("2027-02-10", "80", { month: "2027-02" })];
+    expect(owed({ today: "2027-02-11", months: [first], payroll })).toMatchObject({
+      owed: ["102:00 by 2028-01-31"],
+    });
+    expect(
+      owed({ today: "2027-03-10", months: [first, busy("2027-02", "81")], payroll }),
+    ).toMatchObject({
+      owed: ["102:00 by 2028-01-31", "80:00 by 2028-02-29"],
+      paid: ["2027-02 part 0:00 full 81:00"],
+    });
+  });
+
+  it("clears the shortfall before offering only the excess, at its own rate and date", () => {
+    const months = [may, june(rules("either", 90))];
+    expect(owed({ today: "2027-07-10", months })).toMatchObject({
+      owed: ["7:30 by 2027-10-31", "5:00 by 2028-06-30"],
+      question: "5:00 from 2027-06",
+      most: "10:00",
+    });
+    expect(
+      owed({ today: "2027-08-10", months: [...months, closed("2027-07", part("-3"))] }),
+    ).toMatchObject({ owed: ["4:30 by 2027-10-31", "5:00 by 2028-06-30"] });
+  });
+
+  it("pays only the excess when a Paid contract has an explicit allowance", () => {
+    expect(owed({ today: "2027-07-10", months: [may, june(PAID)] })).toMatchObject({
+      owed: ["5:00 by 2028-06-30"],
+      paid: ["2027-06 part 0:00 full 5:00"],
+    });
+  });
+});
 
 describe("Ana, 30 hours, time off", () => {
   const july = closed("2026-07", part("0", TIME_OFF, hours("144:51", "132:51")));
@@ -357,8 +493,8 @@ describe("an hour that gives 1½ hours back", () => {
       closed("2026-11", part("+4", rules("either", 90))),
     ];
     expect(owed({ months }).entries).toEqual([
-      { minutes: 60, workedMinutes: 60, backMinutesPerHour: 60, waiting: false },
-      { minutes: 360, workedMinutes: 240, backMinutesPerHour: 90, waiting: true },
+      { minutes: 60, workedMinutes: 60, backMinutesPerHour: 60, waiting: false, fullTime: true },
+      { minutes: 360, workedMinutes: 240, backMinutesPerHour: 90, waiting: true, fullTime: true },
     ]);
   });
   it("owes 9 hours for 6, and 4 on payroll take 6 of them", () => {
@@ -1122,11 +1258,11 @@ describe("Correct…", () => {
 it("takes off the time owed for the hours paid, the asked-about ones first only when answering", () => {
   // 2 h worked that give back 3 h, and 1 h asked about that gives back 1 h.
   const entries = [
-    { minutes: 180, workedMinutes: 120, backMinutesPerHour: 90, waiting: false },
-    { minutes: 60, workedMinutes: 60, backMinutesPerHour: 60, waiting: true },
+    { minutes: 180, workedMinutes: 120, backMinutesPerHour: 90, fullTime: true, waiting: false },
+    { minutes: 60, workedMinutes: 60, backMinutesPerHour: 60, fullTime: true, waiting: true },
   ];
-  expect(payrollTimeOff(entries, 60, true)).toBe(60);
-  expect(payrollTimeOff(entries, 60, false)).toBe(90);
-  expect(payrollTimeOff(entries, 150, true)).toBe(195);
-  expect(payrollTimeOff(entries, 180, false)).toBe(240);
+  expect(payrollPreview(entries, 60, true, 2026).removed).toBe(60);
+  expect(payrollPreview(entries, 60, false, 2026).removed).toBe(90);
+  expect(payrollPreview(entries, 150, true, 2026).removed).toBe(195);
+  expect(payrollPreview(entries, 180, false, 2026).removed).toBe(240);
 });

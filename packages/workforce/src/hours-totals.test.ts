@@ -80,12 +80,60 @@ function monthOf({ month }: api.PersonTotals) {
   };
 }
 describe("the design's people", () => {
+  it.each([
+    [undefined, "3:00", "16:00"],
+    ["2026-12-10", "2:00", "17:00"],
+  ] as const)(
+    "shares one percent by contract dates ending %s and asks only about the excess",
+    async (to, within, excess) => {
+      const person = await seedPerson(suite.db, "Sam");
+      await hire(person, {
+        from: "2026-11-01",
+        ...(to && { to }),
+        hours: "40",
+        extra: "either",
+        figures: { yearToleranceBasisPoints: 100 },
+      });
+      await work(person, "2026-11-01", "183:46");
+      await close("2026-11");
+      const result = await totals(person, "2026-12", at("2026-12-01"));
+      expect(owedBy(result)).toMatchObject({
+        owed: [excess + " by 2027-03-31", within + " by 2027-11-30"],
+        question: excess + " from 2026-11",
+      });
+    },
+  );
+
+  it("splits November by the two eligible months after part time ends", async () => {
+    const person = await seedPerson(suite.db, "Sam");
+    await hire(
+      person,
+      { from: "2026-01-01", hours: "30" },
+      {
+        from: "2026-11-01",
+        hours: "40",
+        extra: "either",
+        figures: { yearToleranceBasisPoints: 100 },
+      },
+    );
+    await work(person, "2026-11-01", "183:46");
+    await close("2026-11");
+    expect(owedBy(await totals(person, "2026-12", at("2026-12-05"))).question).toBe(
+      "16:00 from 2026-11",
+    );
+  });
+
   describe("Javier, Either", () => {
     let javier: string;
     let contract: string;
     beforeEach(async () => {
       javier = await seedPerson(suite.db, "Javier");
-      contract = await hire(javier, { from: "2026-09-01", hours: "40", extra: "either" });
+      contract = await hire(javier, {
+        figures: { allowanceEnabled: false },
+        from: "2026-09-01",
+        hours: "40",
+        extra: "either",
+      });
       await work(javier, "2026-09-01", "173:26");
       await work(javier, "2026-10-01", "168:29");
       await work(javier, "2026-11-01", "168:16");
@@ -207,7 +255,11 @@ describe("the design's people", () => {
 
   it("owes Diego 9 hours, and 8 after 4 on payroll and a correction", async () => {
     const diego = await seedPerson(suite.db, "Diego");
-    const employmentId = await hire(diego, { from: "2026-08-01", hours: "40" });
+    const employmentId = await hire(diego, {
+      figures: { allowanceEnabled: false },
+      from: "2026-08-01",
+      hours: "40",
+    });
     await work(diego, "2026-08-01", "178:29");
     await work(diego, "2026-09-01", "177:26");
     await work(diego, "2026-10-01", "160:29");
@@ -598,6 +650,82 @@ describe("a month", () => {
     expect(monthOf(await totals(eva, "2026-12", at("2026-12-02")))).toMatchObject(without);
   });
 
+  it.each([
+    ["30", "40"],
+    ["40", "30"],
+  ])("counts only full-time months across a July change from %s to %s", async (first, second) => {
+    await hire(eva, { from: "2026-01-01", hours: first }, { from: "2026-07-01", hours: second });
+    const [person] = await run((tx) =>
+      api.readHoursTotals(tx, {
+        personIds: [eva],
+        month: "2026-12",
+        paidYearMonth: "2026-12",
+        now: at("2026-12-10"),
+        policy: null,
+      }),
+    );
+    expect(person!.runs[0]!.paidYear?.limitMinutes).toBe(2400);
+    if (second === "40") {
+      expect(person!.runs[0]!.year.mostMinutes).toBe(10920);
+      expect(person!.runs[0]!.year.allowanceMinutes).toBe(5460);
+    }
+  });
+
+  it("keeps the name of full-time hours owed after switching to part time", async () => {
+    await hire(eva, { from: "2026-10-01", hours: "40" }, { from: "2026-11-01", hours: "30" });
+    await work(eva, "2026-10-01", "174:29");
+    await close("2026-10");
+    const [person] = await run((tx) =>
+      api.readHoursTotals(tx, {
+        personIds: [eva],
+        month: "2026-11",
+        paidYearMonth: "2026-11",
+        now: at("2026-11-10"),
+        policy: null,
+      }),
+    );
+    expect(person!.runs[0]!.owed.totalMinutes).toBe(240);
+    expect(person!.runs[0]!.payrollFullTime).toBe(true);
+    expect(person!.runs[0]!.paidYear?.limitMinutes).toBe(400);
+  });
+
+  it("counts overdue full-time excess against the paid limit without adding it to the payroll file", async () => {
+    await hire(eva, {
+      from: "2026-08-03",
+      to: "2026-08-09",
+      hours: "40",
+      extra: "time_off",
+      figures: { allowanceEnabled: false, maxPaidYearMinutes: 4800 },
+    });
+    await work(eva, "2026-08-03", "44");
+    const [person] = await run((tx) =>
+      api.readHoursTotals(tx, {
+        personIds: [eva],
+        month: "2026-08",
+        paidYearMonth: "2026-08",
+        now: at("2027-01-01"),
+        policy: null,
+      }),
+    );
+    const first = person!.runs[0]!;
+    expect(first.owed.totalMinutes).toBe(240);
+    expect(first.payroll.extra.fullTimeMinutes).toBe(0);
+    expect(first.paidYear?.minutes).toBe(240);
+    expect(first.paidYear?.limitMinutes).toBe(90);
+    const [later] = await run((tx) =>
+      api.readHoursTotals(tx, {
+        personIds: [eva],
+        month: "2026-08",
+        paidYearMonth: "2027-01",
+        now: at("2027-01-01"),
+        policy: null,
+      }),
+    );
+    expect(later!.runs[0]!.paidYear).toBeUndefined();
+    expect(first.paidYear?.profile).toMatch(/^Profile /);
+    expect(first.owed.forPayroll.entries?.[0]?.overdueYear).toBe(2026);
+  });
+
   it("compares two contracts that touch each on its own", async () => {
     await hire(eva, { from: "2026-12-01", to: "2026-12-07", hours: "40", extra: "paid" });
     await hire(eva, { from: "2026-12-08", to: "2026-12-14", hours: "40", extra: "paid" });
@@ -713,8 +841,27 @@ describe("the year", () => {
     };
   }
 
+  it("keeps all 130 hours from 11 April on an agreement of 1800 hours", async () => {
+    const { personId } = await counted({
+      from: "2026-04-11",
+      figures: { fullTimeYearMinutes: 108000 },
+    });
+    expect((await yearOf(personId)).most).toBe("130:00");
+  });
+
+  it("shares the allowance and shortfall by contract dates, including each separate season", async () => {
+    const { personId } = await counted({ from: "2026-07-01" });
+    await hire(personId, { from: "2026-01-01", to: "2026-03-31", hours: "40" });
+    const { runs } = await totals(personId, "2026-12", at("2026-12-28"));
+    expect(runs.map(({ year }) => [year.allowanceMinutes, year.mostMinutes])).toEqual([
+      [5460, 5460],
+      [2700, 2700],
+    ]);
+  });
+
   it("gives Diego's 2026, its difference to the month asked for", async () => {
     const { personId } = await counted({ from: "2026-01-01" });
+    expect((await yearOf(personId)).most).toBe("182:00");
     await holiday(personId, "2026-07-01", "2026-07-27");
     await holiday(personId, "2026-12-28", "2026-12-30");
     // What each month asks for, with August 8 h over, September 6, November 5 and December 12:20,
@@ -729,7 +876,7 @@ describe("the year", () => {
       contract: "1834:20",
       difference: "21:20",
       closed: "-10:00",
-      most: "183:26",
+      most: "182:00",
     });
     expect(await yearOf(personId, "2026-11")).toEqual({ ...december, difference: "9:00" });
   });

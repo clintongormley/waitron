@@ -198,6 +198,9 @@ const FIGURES: Fields<RuleFigures> = {
   }),
   makeUpMonths: orOff(count),
   yearToleranceBasisPoints: orOff(count),
+  allowanceEnabled: orOff(flag),
+  maxPaidYearMinutes: orOff(count),
+  maxAdditionalYearBasisPoints: orOff(count),
   holidayDays: count,
   publicHolidaysUseLeave: flag,
 };

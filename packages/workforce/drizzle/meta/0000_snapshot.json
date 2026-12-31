@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "73d0de11-dff9-4fcb-827c-f2358af236d5",
+  "id": "7ef24661-b977-4a47-8d29-1c9a151fbd7b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -1563,6 +1563,13 @@
         },
         "closure_id": {
           "name": "closure_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "allowance_by_date": {
+          "name": "allowance_by_date",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

@@ -21,17 +21,25 @@ export interface RuleFigures {
   extraHours: { kind: "paid" | "time_off" | "either"; backMinutesPerHour: number; months: number };
   makeUpMonths: number | null;
   yearToleranceBasisPoints: number | null;
+  /** null follows the pack for this contract and method of compensation. */
+  allowanceEnabled: boolean | null;
+  maxPaidYearMinutes: number | null;
+  maxAdditionalYearBasisPoints: number | null;
   holidayDays: number;
   publicHolidaysUseLeave: boolean;
 }
 export type RuleKey = keyof RuleFigures;
 export interface CountryWorkRules {
+  readonly allowanceDefault: { partTime: boolean; fullTime: boolean; paid: boolean };
   readonly profileStart: RuleFigures;
   readonly noProfile: Pick<
     RuleFigures,
     | "extraHours"
     | "makeUpMonths"
     | "yearToleranceBasisPoints"
+    | "allowanceEnabled"
+    | "maxPaidYearMinutes"
+    | "maxAdditionalYearBasisPoints"
     | "holidayDays"
     | "publicHolidaysUseLeave"
   >;
@@ -54,12 +62,16 @@ const noProfile: CountryWorkRules["noProfile"] = {
   extraHours: { kind: "paid", backMinutesPerHour: 60, months: 0 },
   makeUpMonths: null,
   yearToleranceBasisPoints: null,
+  allowanceEnabled: null,
+  maxPaidYearMinutes: null,
+  maxAdditionalYearBasisPoints: null,
   holidayDays: 0,
   publicHolidaysUseLeave: false,
 };
 
 export const NEUTRAL_WORK_RULES: CountryWorkRules = {
   noProfile,
+  allowanceDefault: { partTime: false, fullTime: false, paid: false },
   profileStart: {
     ...noProfile,
     maxDayMinutes: null,

@@ -24,6 +24,9 @@ const figures: RuleFigures = {
   extraHours: { kind: "time_off", backMinutesPerHour: 60, months: 4 },
   makeUpMonths: 12,
   yearToleranceBasisPoints: 1000,
+  allowanceEnabled: null,
+  maxPaidYearMinutes: 4800,
+  maxAdditionalYearBasisPoints: 3000,
   holidayDays: 30,
   publicHolidaysUseLeave: true,
 };
@@ -62,6 +65,8 @@ const mayBeOff = [
   "holidayExtraBasisPoints",
   "makeUpMonths",
   "yearToleranceBasisPoints",
+  "maxPaidYearMinutes",
+  "maxAdditionalYearBasisPoints",
 ];
 const neverOff = ["night.startMinute", "night.endMinute", "extraHours.months", "holidayDays"];
 
@@ -142,6 +147,7 @@ describe.each(parsers)("a rule profile's %s", (whole, parse) => {
     ["extraHours.backMinutesPerHour", 1.5],
     ["split.allowed", 1],
     ["night.warn", "false"],
+    ["allowanceEnabled", 1],
     ["publicHolidaysUseLeave", 0],
     ["split", [true]],
     ["night.startMinute", 1441],
