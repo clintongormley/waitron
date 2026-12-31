@@ -18,19 +18,11 @@ export function minuteTime(minute: number, cutover: string): string {
 }
 export function hours(
   person: Pick<RotaWeek["people"][number], "plannedMinutes" | "contractedMinutes">,
-  compact = false,
 ): string {
   const { plannedMinutes, contractedMinutes } = person;
   if (contractedMinutes === null) return formatDayLength(plannedMinutes);
   return tf("staffing.rota.hours", {
-    planned:
-      compact &&
-      plannedMinutes > 0 &&
-      plannedMinutes % 60 === 0 &&
-      contractedMinutes > 0 &&
-      contractedMinutes % 60 === 0
-        ? String(plannedMinutes / 60)
-        : formatDayLength(plannedMinutes),
+    planned: formatDayLength(plannedMinutes),
     contract: formatDayLength(contractedMinutes),
   });
 }

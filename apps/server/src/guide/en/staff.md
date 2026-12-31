@@ -389,6 +389,8 @@ Choose **Role** to see who fills each slot or **Person** to check someone’s wh
 
 If someone can’t work on Tuesday evening this week, switch to **Person**. Open **⋮** beside their name and choose **Add rule for this week…**. The dates already cover the week on screen. Choose **Cannot work**, select Tuesday, turn off **All day**, enter the hours and save.
 
+If you can see pay, select an underlined staff cost to see the breakdown and who’s left out. Choosing an area limits the day and week totals to that area. To check someone’s whole week across all areas, open **Hours and cost this week…** beside their name.
+
 To start an empty week, choose **Copy previous week**. You get a draft for all areas, even if you’re viewing just one. It uses the published shifts, or the draft if nothing was published. Before publishing, check for gaps where someone is on leave, their account is inactive or their hours no longer fit that day.
 
 To check staffing without leaving the week, Ctrl-click **Staffing needs** (Cmd-click on a Mac). In **Month**, you can do the same with a season or special day after selecting a date.

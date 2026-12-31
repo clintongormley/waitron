@@ -1,7 +1,8 @@
-import { contractHours, personMenu } from "./rota-person-menu.js";
+import type { Cost } from "@waitron/workforce";
+import { contractHours, personMenu, personPopup } from "./rota-person-menu.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 
 import type { RotaWeek } from "../staffing-types.js";
 import { RotaByRole, dayNote, focusIn } from "./rota-by-role.js";
@@ -40,6 +41,12 @@ export class RotaDay extends LitElement {
         gap: var(--wt-space-3);
         min-width: 0;
         overflow-wrap: anywhere;
+      }
+      .date-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
       }
       h3,
       h4 {
@@ -98,12 +105,17 @@ export class RotaDay extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) dayCost?: Cost;
   @property() today = "";
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) show!: Show;
   @property() layout?: Layout;
   @property() businessDay = "";
   @property({ attribute: false }) breaches: RosterBreach[] = [];
+  @property({ type: Boolean }) canSeePay = false;
+  @property({ type: Boolean }) costFailed = false;
+  @property({ attribute: false }) peopleCosts?: Record<string, Cost>;
+  @state() weeklyPerson?: string;
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) editable = false;
   /** False when the venue has no active area, since a shift needs one. */
@@ -175,7 +187,7 @@ export class RotaDay extends LitElement {
                 </button>`
               : html`<div class="person" data-test="person-name">${label}</div>`
           }
-          ${this.canManage ? personMenu(p) : nothing}
+          ${this.canManage ? personMenu(p, this) : nothing}
         </div>
         ${shifts.map((s) => personShiftCard(this, s))}
         ${warnings(this.week, dailyBreaches(this.breaches, p.personId, day.businessDay))}
@@ -186,9 +198,12 @@ export class RotaDay extends LitElement {
   override render() {
     const day = this.week?.days.find((d) => d.businessDay === this.businessDay);
     if (!day || !this.show) return nothing;
-    return html`<h3 data-day-head=${day.businessDay}>
-        ${dateLabel(day.businessDay)}${dayNote(this.week, this.show, day.businessDay, this.today)}
-      </h3>
-      ${(this.layout ?? layoutFor(this.show)) === "role" ? this.#role(day) : this.#everyone(day)}`;
+    return html`<div class="date-row">
+        <h3 data-day-head=${day.businessDay}>
+          ${dateLabel(day.businessDay)}${dayNote(this.week, this.show, day.businessDay, this.today)}
+        </h3>
+        ${this.dayCost ? html`<rota-figure day=${day.businessDay} .week=${this.week} .show=${this.show} .cost=${this.dayCost}></rota-figure>` : nothing}
+      </div>
+      ${(this.layout ?? layoutFor(this.show)) === "role" ? this.#role(day) : this.#everyone(day)}${personPopup(this)}`;
   }
 }

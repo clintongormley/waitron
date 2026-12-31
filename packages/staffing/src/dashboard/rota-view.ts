@@ -1,10 +1,11 @@
+import { RotaCostQuery } from "./rota-cost-query.js";
 import { todayNumber } from "./rota-today.js";
 import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import { warningListStyles } from "./rota-warning-list.js";
-import { rotaHead, warningSummary } from "./rota-head.js";
+import { rotaHeadStyles, rotaHead, warningSummary } from "./rota-head.js";
 import { publishIssues } from "./publish-dialog.js";
 import { assignmentQuestion, confirmAssignment, conflict } from "./rota-conflicts.js";
 import "./shift-edit-dialog.js";
@@ -96,6 +97,7 @@ export class RotaView extends LitElement {
     rotaSetupStyles,
     weekActions.weekActionStyles,
     missingStyles,
+    rotaHeadStyles,
     css`
       :host {
         display: block;
@@ -104,23 +106,6 @@ export class RotaView extends LitElement {
       }
       rota-day {
         touch-action: pan-y;
-      }
-      .head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-1);
-        margin-block-end: var(--wt-space-3);
-      }
-      .head wt-combobox {
-        min-width: calc(var(--wt-tap-min) * 4);
-      }
-      .end {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-3);
-        margin-inline-start: auto;
       }
       .note {
         color: var(--wt-color-text-muted);
@@ -200,6 +185,7 @@ export class RotaView extends LitElement {
         flex-basis: 100%;
       }
       .phone .end {
+        justify-content: flex-start;
         margin-inline-start: 0;
       }
       .strip {
@@ -273,6 +259,8 @@ export class RotaView extends LitElement {
   @property({ attribute: false }) openSetupPage?: (path: string) => void;
   @property({ attribute: false }) params: Readonly<Record<string, string>> = {};
   @property({ type: Boolean }) canWrite = false;
+  @property({ type: Boolean }) canSeePay = false;
+  readonly #cost = new RotaCostQuery(this);
   @property({ type: Boolean }) canWriteStaffing = false;
   @property({ type: Boolean }) canOpenStaffing = false;
   @property({ attribute: false }) open!: (view: string, params: Record<string, string>) => void;
@@ -350,7 +338,6 @@ export class RotaView extends LitElement {
     const heading = grid?.shadowRoot?.querySelector("[data-day-head]");
     placeRotaNotice(notice, heading);
   }
-  /** The target each count button last focused, to step on from. */
   #stepped: Partial<Record<"unfilled" | "partly" | "over", Target>> = {};
   readonly #queries = new QueryController(
     this,
@@ -448,6 +435,9 @@ export class RotaView extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>) {
+    this.#cost.update(
+      this.canSeePay && this.read?.week === this.week ? this.#showOf(this.read) : undefined,
+    );
     if (changed.has("narrow")) this.#swipe.stop();
     if (changed.has("layout") || (this.params.area ?? "") !== this.#area) {
       this.#area = this.params.area ?? "";
@@ -906,7 +896,6 @@ export class RotaView extends LitElement {
         >${t(read.version?.changedSincePublished ? "staffing.rota.publish_changes" : "staffing.rota.publish")}</wt-button
       >`;
   }
-  /** The phone's week: a button per day, marked when it needs attention and muted when Closed. */
   #strip(read: RotaWeek, show: Show) {
     const people =
       this.layout === "person" && show.kind === "area"
@@ -986,6 +975,7 @@ export class RotaView extends LitElement {
         .show=${show}
         .layout=${this.layout}
         .businessDay=${this.day}
+        .dayCost=${this.#cost.value?.days[this.day]}
         @add-shift=${() => {
           this.editor = {
             businessDay: this.day,
@@ -995,6 +985,9 @@ export class RotaView extends LitElement {
         .breaches=${breaches}
         @add-week-rule=${this.pickRule}
         .canManage=${this.canWrite}
+        .canSeePay=${this.canSeePay}
+        .costFailed=${this.#cost.failed}
+        .peopleCosts=${this.#cost.value?.people}
         .editable=${editable}
         ?inert=${this.busy}
         .canAdd=${read.areas.length > 0}
@@ -1007,6 +1000,7 @@ export class RotaView extends LitElement {
       if (show.kind === "area" && !hasStaffing(read, show) && !peopleShown(read, show).length)
         return nothing;
       return html`<rota-by-person
+        .dayCosts=${this.#cost.value?.days}
         .show=${show}
         .today=${this.today}
         .week=${read}
@@ -1014,6 +1008,9 @@ export class RotaView extends LitElement {
         .breaches=${breaches}
         @add-week-rule=${this.pickRule}
         .canManage=${this.canWrite}
+        .canSeePay=${this.canSeePay}
+        .costFailed=${this.#cost.failed}
+        .peopleCosts=${this.#cost.value?.people}
         .editable=${editable}
         ?inert=${this.busy}
         @edit-shift=${this.#editShift}
@@ -1026,6 +1023,7 @@ export class RotaView extends LitElement {
     )
       return nothing;
     return html`<rota-by-role
+      .dayCosts=${this.#cost.value?.days}
       .today=${this.today}
       .week=${read}
       .breaches=${breaches}
@@ -1094,7 +1092,9 @@ export class RotaView extends LitElement {
                           this.showingWarnings = open;
                         },
                         attention!.body,
-                        this.narrow ? nothing : action,
+                        this.narrow
+                          ? nothing
+                          : html`${this.#cost.weekFigure(read, show!)}${action}`,
                       )
                 }`
             : nothing
@@ -1137,7 +1137,8 @@ export class RotaView extends LitElement {
           ? html`${read.areas.length === 0 ? html`<wt-card>${emptyReadMessage(t("staffing.rota.empty"))}</wt-card>` : nothing}
               ${this.canWrite && (this.layout ?? layoutFor(show!)) === "person" ? noShiftsHint(read, show!, this.narrow) : nothing}
               ${(show!.kind === "area" || (this.layout ?? layoutFor(show!)) === "role") && read.areas.length > 0 && !hasStaffing(read, show!) ? unpainted(read, show!, this.narrow ? this.day : undefined, this, () => this.#choose(EVERYONE, "person")) : nothing}
-              ${this.canWrite && !this.narrow && (this.layout ?? layoutFor(show!)) === "role" ? missingContracts(read, show!) : nothing}
+              ${this.canWrite && !this.narrow && (this.layout ?? layoutFor(show!)) === "role" ? missingContracts(read, show!, this.canSeePay) : nothing}
+              ${this.narrow ? this.#cost.weekFigure(read, show!) : nothing}
               ${this.#grid(read, show!)}
               <rota-popup
                 .heading=${this.picked ? slotHeading(read, this.picked) : this.openDay ? openHeading(read, this.openDay.personId, this.openDay.businessDay) : ""}
