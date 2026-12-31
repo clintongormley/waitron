@@ -102,6 +102,7 @@ export function calendarKey(
   view: "year" | "month" | "week",
   departments?: readonly MonthDepartment[],
 ) {
+  const bookingWeek = view === "week" && departments;
   const year = view === "year";
   const item = (kind: string, label: Parameters<typeof t>[0]) =>
     html`<li><span class="sample ${kind}" aria-hidden="true"></span>${t(label)}</li>`;
@@ -109,9 +110,9 @@ export function calendarKey(
     <ul class="key" role="list" aria-label=${t("calendar.key_label")}>
       ${item(year ? "holiday-flag holiday" : "holiday", "year.public_holiday")}
       ${item("special", "calendar.special_day")}
-      ${item("closed", year ? "year.closed_all_day" : "hours.closed")}
+      ${item("closed", bookingWeek ? "calendar.no_booking_hours" : year ? "year.closed_all_day" : "hours.closed")}
       ${item("today", "hours.today")}
-      ${view === "week" ? item("zone-closed", "calendar.zone_closed") : nothing}
+      ${view === "week" && !bookingWeek ? item("zone-closed", "calendar.zone_closed") : nothing}
       ${departments?.map((d) => d.periods.map((p) => html`<li><span class="sample" data-colour=${p.colour} aria-hidden="true"></span>${p.name}</li>`))}
       ${year ? html`<li>${t("year.day_colours")}</li>` : nothing}
     </ul>
@@ -119,9 +120,9 @@ export function calendarKey(
       mode="help-mode"
       placement="inline"
       aria-label=${t("calendar.key_label")}
-      guide-href=${guideHref("calendar-marks")}
+      guide-href=${guideHref(departments ? "booking-hours" : "calendar-marks")}
       guide-label=${t("calendar.key_guide")}
-      >${t("calendar.key_help")}</wt-help-tooltip
+      >${t(departments ? "calendar.booking_help" : "calendar.key_help")}</wt-help-tooltip
     >
   </div>`;
 }

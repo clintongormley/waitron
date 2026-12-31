@@ -94,7 +94,6 @@ export type DashboardPanelRenderer = (
 
 /** An alternate view of the same week or special day in a contributed editor. */
 export interface DashboardCalendarPainter {
-  readonly emptyLabel?: string;
   show?(
     request: DashboardRequest,
     departmentId: string,

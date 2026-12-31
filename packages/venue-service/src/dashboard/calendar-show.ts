@@ -134,7 +134,7 @@ export class CalendarPaint {
         if (this.#source !== source) return;
         this.result = {
           get emptyLabel() {
-            return painter?.emptyLabel;
+            return t("calendar.no_booking_hours");
           },
           departments: parts.map((p) => p.department),
           model: {
@@ -153,7 +153,7 @@ export class CalendarPaint {
       },
       (error) => {
         if (this.#source !== source) return;
-        this.failure = readFailure(error);
+        this.failure = readFailure(error, t("calendar.booking_load_error"), "");
         this.redraw();
       },
     );

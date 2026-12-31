@@ -832,7 +832,6 @@ function onlineCalendar(el: Calendar, failing: () => boolean | Promise<boolean> 
           labelKey: "booking.paint.online",
           readPermission: "venue.view",
           path: ({ kind, id }) => "/opening-hours/view/online/" + kind + "/" + id,
-          emptyLabel: "No bookings",
           async show(_, department, days) {
             if (await failing()) throw new Error("hours unavailable");
             const bar = department === "bar";
@@ -869,7 +868,15 @@ it.each(["month", "week"])(
     expect(show()!.options.map((o) => o.value)).toEqual(["all", "rest", "bar", "show:online"]);
     await expect.poll(() => text(root()?.querySelector(".key"))).toContain("Quiet");
     expect(text(root()?.querySelector(".key"))).toContain("Busy");
-    expect(text(root()?.querySelector('[data-date="2026-12-09"]'))).toContain("No bookings");
+    const key = root()!.querySelector(".calendar-key")!;
+    expect
+      .soft(text(key.querySelector(".closed")?.parentElement))
+      .toBe(view === "week" ? "No booking hours" : "Closed");
+    expect.soft(key.querySelector(".zone-closed")).toBeNull();
+    const help = key.querySelector("wt-help-tooltip");
+    expect.soft(text(help)).toContain("Guests can book to arrive during these hours.");
+    expect.soft(help?.getAttribute("guide-href")).toBe("/help/en/opening-hours#booking-hours");
+    expect(text(root()?.querySelector('[data-date="2026-12-09"]'))).toContain("No booking hours");
     for (const colour of ["orange", "blue"]) {
       expect(root()!.querySelector('.sample[data-colour="' + colour + '"]')).toBeTruthy();
       expect(root()!.querySelectorAll('.track [data-colour="' + colour + '"]')).toHaveLength(
@@ -916,6 +923,7 @@ it("offers the booking layer only when its reader is available and recovers afte
   let failed = true;
   onlineCalendar(el, () => failed);
   await expect.poll(() => alerts(el).length).toBe(1);
+  expect(alerts(el).map(text)).toEqual(["Online booking hours could not be loaded."]);
   expect(cell(el, "2026-12-01")).toBeNull();
   failed = false;
   api.rereadWatches();
