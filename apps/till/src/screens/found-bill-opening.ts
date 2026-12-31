@@ -1,3 +1,4 @@
+import { refundActions } from "./bill-money-notice.js";
 import { failedTillRead } from "../state/first-read.js";
 import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import * as bills from "./find-bill-open.js";
@@ -279,23 +280,48 @@ export class FoundBillOpening {
     const result = this.host.result();
     const bill = receipt.workingOrderId ?? result?.workingOrderId ?? result?.billId;
     const pay = collection.payAgainFrom(this.host, this);
-    this.#history = closedBillHistory(api, bill, paymentId, pay);
-    this.reopen.read(receipt, bill);
     const current = () =>
       this.host.isConnected() &&
       this.host.historicalReceipt === receipt &&
       this.host.operatorSession() === session &&
       this.host.api() === api &&
       read === this.#tenderRefundRead;
-    try {
-      const tenders = await api.getRefundableTenders(receipt.saleId, {});
-      if (current()) this.host.setRefundableTenders(tenders);
-    } catch {
-      if (current())
-        this.host.setErrorKey(
-          afterRefund ? "tender_refund.refresh_failed" : "tender_refund.read_failed",
-        );
-    }
+    const refreshTenders = async (after: boolean) => {
+      try {
+        const tenders = await api.getRefundableTenders(receipt.saleId, {});
+        if (current()) this.host.setRefundableTenders(tenders);
+      } catch {
+        if (current())
+          this.host.setErrorKey(
+            after ? "tender_refund.refresh_failed" : "tender_refund.read_failed",
+          );
+      }
+    };
+    this.#history = closedBillHistory(
+      api,
+      bill,
+      (balance, refund, update) =>
+        refundActions(
+          balance,
+          refund,
+          {
+            api,
+            permissions: this.host.permissions(),
+            capabilities: this.host.capabilities(),
+            refresh: (answer) => {
+              if (!current()) return;
+              update(answer);
+              this.reopen.read(receipt, bill);
+              return refreshTenders(true);
+            },
+          },
+          true,
+        ),
+      paymentId,
+      pay,
+    );
+    this.reopen.read(receipt, bill);
+    await refreshTenders(afterRefund);
   }
 
   clearTenderRefundSession(): void {

@@ -340,6 +340,54 @@ it.each([
   expect(payButton(el)).toBeNull();
 });
 
+it.each(["bill", "payment"])(
+  "checks a waiting SumUp refund on a receipt opened from a %s",
+  async (source) => {
+    const { el } = await openReceipt(undefined, {
+      checkBillRefund: vi.fn().mockResolvedValue(owing),
+      balance: {
+        ...unoffered,
+        received: "28.90",
+        outstanding: "0.00",
+        payments: [
+          unoffered.payments[0]!,
+          cardPaymentOf({
+            id: "p1",
+            applied: "26.70",
+            refunds: [
+              {
+                ...returned,
+                state: "pending",
+                completedAt: null,
+                provider: "sumup",
+                sentAt: returned.createdAt,
+                lastLookupAt: "2026-12-22T12:02:00.000Z",
+                lastLookupAnswer: "none",
+              },
+            ],
+          }),
+        ],
+      },
+    });
+    if (source === "payment") {
+      emit(ticket(el)!, "back-to-find-bill");
+      await expect.poll(() => ticket(el)).toBeNull();
+      emit(bills(el)!, "find-payment-open", {
+        payment: { id: "p1", saleId: "s-101", workingOrderId: "wo-52", state: "received" },
+        found: "",
+      });
+      await expect.poll(() => history(el)?.querySelector("[data-found-payment]")).toBeTruthy();
+    }
+    const actions = () => history(el)?.querySelector("till-refund-waiting")?.shadowRoot;
+    expect(actions()?.textContent).toContain("Count as not refunded");
+    expect(payButton(el)).toBeNull();
+    actions()!.querySelector<HTMLElement>("wt-button")!.click();
+    await expect.poll(() => label(payButton(el))).toBe("Pay €26.70");
+    expect(actions()).toBeUndefined();
+    expect(ticket(el)!.shadowRoot!.activeElement?.getAttribute("data-refund-id")).toBe("r1");
+  },
+);
+
 it("offers Pay on the receipt opened from one of the bill's payments", async () => {
   const { el } = await openReceipt();
   emit(ticket(el)!, "back-to-find-bill");

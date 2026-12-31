@@ -436,7 +436,12 @@ function paymentRow(
 export function closedBillHistory(
   api: TillApi,
   id: string | undefined,
-  paymentId?: string,
+  renderActions: (
+    balance: BillBalance,
+    refund: BillRefundView,
+    refresh: (answer: BillBalance) => void,
+  ) => TemplateResult,
+  paymentId: string | undefined,
   openPay?: (bill: BillBalance) => void,
 ) {
   if (!id) return;
@@ -488,7 +493,13 @@ export function closedBillHistory(
     }
     if (bill === undefined) return fieldLoading(stage);
     if (!bill.payments.length) return html``;
-    const { timeZone } = bill;
+    const balance = bill;
+    const { timeZone } = balance;
+    const actions = (refund: BillRefundView) =>
+      renderActions(balance, refund, (answer) => {
+        bill = answer;
+        ticket.requestUpdate();
+      });
     return html`<section class="payments closed-history">
       ${billPayBalance(bill)}
       <h3>${t("bill_pay.payments")}</h3>
@@ -500,18 +511,21 @@ export function closedBillHistory(
                 currentLocale(),
                 bill.timeZone,
                 {
-                  refundNote: (refund) => refundHistoryNote(refund, false, timeZone),
+                  refundNote: (refund) => refundHistoryNote(refund, true, timeZone),
                   payment: (p, _number, summary) =>
                     p.id === paymentId
                       ? html`<li data-found-payment aria-current="true" ${ref(show)}>
                           ${summary}
                         </li>`
                       : html`<li>${summary}</li>`,
-                  refund: (_p, _refund, summary) => html`<li>${summary}</li>`,
+                  refund: (_p, refund, summary) =>
+                    html`<li data-refund-id=${refund.id} tabindex="-1">
+                      ${summary} ${waitingForSumUp(refund) ? actions(refund) : nothing}
+                    </li>`,
                 },
               )}
             </ul>`
-          : paymentHistory(bill, bill.timeZone)
+          : paymentHistory(bill, timeZone, undefined, false, actions)
       }
     </section>`;
   };
