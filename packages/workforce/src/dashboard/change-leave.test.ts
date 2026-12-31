@@ -211,3 +211,63 @@ it("submits a single day only after confirmation, without a second Save", async 
   root.querySelectorAll<HTMLElement>("[variant=danger]")[1]!.click();
   await expect.poll(() => edits).toEqual([{ ...one, lastDay: null, changeId: expect.any(String) }]);
 });
+
+it("keeps a refused edit until Reload and closes if the booking has since gone", async () => {
+  const parent = await mount("<div></div>");
+  const editor = document.createElement("wt-change-leave");
+  const latest = { ...dates, endsOn: "2027-08-09" };
+  let gone = false;
+  Object.assign(editor, {
+    booking: { ...dates, displayName: "Ana Vega" },
+    locale: "en-GB",
+    cardYear: 2027,
+    todayLabel: "Holidays left today",
+    read: async (day?: string | null) => {
+      if (gone) throw Object.assign(new Error(), { code: "absence.not_found" });
+      return day === undefined ? latest : { ...dates, preview: [released] };
+    },
+    save: async () => {
+      throw Object.assign(new Error(), { code: "absence.changed" });
+    },
+  });
+  parent.append(editor);
+  await editor.updateComplete;
+  const root = editor.shadowRoot!;
+  const field = root.querySelector("wt-input")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.value = "2027-08-08";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save]")!;
+  await expect.poll(() => save.disabled).toBe(false);
+  save.click();
+  const footer = root.querySelector("wt-form-actions")!;
+  await expect.poll(() => footer.error).toContain("Someone changed these dates");
+  expect(input.value).toBe("2027-08-08");
+  expect(save.disabled).toBe(false);
+  footer.querySelector<HTMLElement>("[data-reload]")!.click();
+  await expect.poll(() => input.value).toBe("2027-08-09");
+  expect(save.disabled).toBe(true);
+  expect(footer.error).toBe("");
+  expect(root.querySelector("wt-sum-lines")).toBeNull();
+  gone = true;
+  root.querySelector<HTMLElement>("[variant=danger]")!.click();
+  await expect.poll(() => root.querySelectorAll("wt-modal").length).toBe(2);
+  const question = root.querySelectorAll("wt-form-actions")[1]!;
+  expect(question.error).toContain("Someone changed these dates");
+  let closed = false;
+  editor.addEventListener("wt-close", () => {
+    closed = true;
+  });
+  question.querySelector<HTMLElement>("[data-reload]")!.click();
+  await expect.poll(() => closed).toBe(true);
+});
+
+it("keeps Save available with the original dates when the preview finds a cancellation", async () => {
+  const draft = new LeaveDraft(dates, async () => {
+    throw Object.assign(new Error(), { code: "absence.not_found" });
+  });
+  await draft.select("2027-08-08");
+  expect(draft.conflict).toBe(true);
+  expect(draft.edit).toMatchObject({ ...dates, lastDay: "2027-08-08" });
+});

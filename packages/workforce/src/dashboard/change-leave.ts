@@ -9,6 +9,7 @@ import { codeMessage, codeOf } from "@waitron/dashboard-kit";
 import { customElement, property, state } from "lit/decorators.js";
 import { css, html, LitElement } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
+import { contractsText } from "./i18n/strings/contracts.js";
 import { hoursText } from "../hours-ui/strings.js";
 import { bookingDates, holidayPreview } from "../hours-ui/hours-totals-dialog.js";
 
@@ -27,7 +28,7 @@ export class LeaveDraft {
 
   constructor(
     private dates: Dates,
-    private read: (day: string | null) => Promise<Dates & { preview?: Preview }>,
+    private read: (day?: string | null) => Promise<Dates & { preview?: Preview }>,
   ) {
     this.shortening = { lastDay: dates.endsOn };
   }
@@ -90,9 +91,14 @@ export class LeaveDraft {
       this.shortening = selection;
       if (this.invalid || lastDay === endsOn) return;
     }
-    const result = await this.read(lastDay);
-    selection.conflict = result.startsOn !== startsOn || result.endsOn !== endsOn;
-    if (!selection.conflict) selection.preview = result.preview;
+    try {
+      const result = await this.read(lastDay);
+      selection.conflict = result.startsOn !== startsOn || result.endsOn !== endsOn;
+      if (!selection.conflict) selection.preview = result.preview;
+    } catch (error) {
+      if (codeOf(error) !== "absence.not_found") throw error;
+      selection.conflict = true;
+    }
     selection.edit = { startsOn, endsOn, lastDay, changeId: crypto.randomUUID() };
   }
 }
@@ -108,6 +114,7 @@ export class ChangeLeave extends LitElement {
   @property({ attribute: false }) booking!: Dates & { displayName: string };
   @property({ attribute: false }) read!: ConstructorParameters<typeof LeaveDraft>[1];
   @property({ attribute: false }) save!: (edit: NonNullable<LeaveDraft["edit"]>) => Promise<void>;
+  @state() private conflict = false;
   @state() private asking = false;
   @state() private busy = false;
   @state() private error = "";
@@ -160,6 +167,7 @@ export class ChangeLeave extends LitElement {
     this.requestUpdate();
     try {
       await preview;
+      if (this.draft.conflict) this.conflict = true;
       if (day === null) this.asking = true;
     } catch (error) {
       if (day === null) this.draft.back();
@@ -169,6 +177,31 @@ export class ChangeLeave extends LitElement {
       this.requestUpdate();
     }
   };
+
+  private async reload() {
+    this.busy = true;
+    this.error = "";
+    try {
+      const current = await this.read();
+      this.booking = { ...this.booking, ...current };
+      this.draft = new LeaveDraft(this.booking, this.read);
+      this.scope?.commit(current.endsOn);
+      this.asking = false;
+      this.conflict = false;
+    } catch (error) {
+      if (codeOf(error) !== "absence.not_found") {
+        this.error = codeMessage(codeOf(error), this.locale);
+        return;
+      }
+      this.scope?.commit(this.draft.lastDay!);
+      this.asking = false;
+      this.busy = false;
+      await this.updateComplete;
+      await this.renderRoot.querySelector("wt-modal")!.requestClose("navigation");
+    } finally {
+      this.busy = false;
+    }
+  }
 
   private async submit() {
     const edit = this.draft.edit;
@@ -180,7 +213,9 @@ export class ChangeLeave extends LitElement {
       this.scope?.commit(this.draft.lastDay!);
       this.dispatchEvent(new CustomEvent("saved", { detail: edit }));
     } catch (error) {
-      this.error = codeMessage(codeOf(error), this.locale);
+      const code = codeOf(error);
+      if (code === "absence.changed" || code === "absence.not_found") this.conflict = true;
+      else this.error = codeMessage(code, this.locale);
     } finally {
       this.busy = false;
     }
@@ -192,6 +227,18 @@ export class ChangeLeave extends LitElement {
     const cancel = hoursText(this.locale, n === 1 ? "hours.leave_one" : "hours.leave_all", {
       n: String(n),
     });
+    const refusal =
+      this.error || (this.conflict ? hoursText(this.locale, "hours.leave_conflict") : "");
+    const reload = this.conflict
+      ? html`<wt-button
+          data-reload
+          slot="cancel"
+          variant="secondary"
+          ?disabled=${this.busy}
+          @click=${this.reload}
+          >${contractsText("reload")}</wt-button
+        >`
+      : null;
     const back = hoursText(this.locale, "hours.leave_back");
     const close = (e: Event) =>
       (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("navigation");
@@ -207,10 +254,11 @@ export class ChangeLeave extends LitElement {
         <div ?inert=${this.busy}>
           ${this.draft.fields(this.locale, this.cardYear, this.todayLabel, this.select)}
         </div>
-        <wt-form-actions slot="footer" .error=${this.asking ? "" : this.error}>
+        <wt-form-actions slot="footer" .error=${this.asking ? "" : refusal}>
           <wt-button slot="cancel" variant="secondary" ?disabled=${this.busy} @click=${close}
             >${back}</wt-button
           >
+          ${this.asking ? null : reload}
           <wt-button
             slot="cancel"
             variant="danger"
@@ -236,11 +284,15 @@ export class ChangeLeave extends LitElement {
               }}
             >
               ${holidayPreview(this.draft.preview ?? [], this.cardYear, this.locale, this.todayLabel)}
-              <wt-form-actions slot="footer" .error=${this.error}>
+              <wt-form-actions slot="footer" .error=${refusal}>
                 <wt-button slot="cancel" variant="secondary" ?disabled=${this.busy} @click=${close}
                   >${back}</wt-button
                 >
-                <wt-button variant="danger" ?disabled=${this.busy} @click=${this.submit}
+                ${reload}
+                <wt-button
+                  variant="danger"
+                  ?disabled=${this.busy || !this.draft.edit}
+                  @click=${this.submit}
                   >${cancel}</wt-button
                 >
               </wt-form-actions>

@@ -208,6 +208,8 @@ export const hoursViewEnglish = {
   "hours.leave_one": "Cancel the day",
   "hours.leave_all": "Cancel all {n} days",
   "hours.leave_question": "Cancel {name}'s holiday?",
+  "hours.leave_conflict":
+    "Not saved. Someone changed these dates while you were editing. Your changes are kept until you reload.",
   "hours.leave_title": "Change holiday",
   "hours.leave_back": "Back",
   "hours.leave_last": "Last day",
@@ -539,6 +541,8 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.leave_one": "Cancelar el día",
   "hours.leave_all": "Cancelar los {n} días",
   "hours.leave_question": "¿Cancelar las vacaciones de {name}?",
+  "hours.leave_conflict":
+    "No se ha guardado. Alguien cambió estas fechas mientras editabas. Tus cambios se conservan hasta que recargues.",
   "hours.leave_title": "Cambiar vacaciones",
   "hours.leave_back": "Volver",
   "hours.leave_last": "Último día",
@@ -873,6 +877,8 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.leave_one": "Cancel·la el dia",
   "hours.leave_all": "Cancel·la els {n} dies",
   "hours.leave_question": "Vols cancel·lar les vacances de {name}?",
+  "hours.leave_conflict":
+    "No s’ha desat. Algú ha canviat aquestes dates mentre les editaves. Els canvis es conserven fins que tornis a carregar les dades.",
   "hours.leave_title": "Canvia les vacances",
   "hours.leave_back": "Torna",
   "hours.leave_last": "Últim dia",
@@ -1037,6 +1043,8 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
   "hours.whole_number": "Introduïx un nombre enter.",
   "hours.whole_nonnegative": "Introduïx un nombre enter, 0 o més.",
   "hours.whole_minutes": "Introduïx un nombre enter del 0 al 59.",
+  "hours.leave_conflict":
+    "No s’ha guardat. Algú ha canviat estes dates mentre les editaves. Els canvis es conserven fins que tornes a carregar les dades.",
   "hours.correct_days": "Corregix les vacances",
   "hours.take_by": "Data límit per a gaudir de les hores noves",
   "hours.add_shift": "Afig un torn",
@@ -1301,6 +1309,8 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "hours.leave_one": "Cancelar o día",
   "hours.leave_all": "Cancelar os {n} días",
   "hours.leave_question": "Cancelar as vacacións de {name}?",
+  "hours.leave_conflict":
+    "Non se gardou. Alguén cambiou estas datas mentres as editabas. Os cambios consérvanse ata que volvas cargar os datos.",
   "hours.leave_title": "Cambiar vacacións",
   "hours.leave_back": "Volver",
   "hours.leave_last": "Último día",
@@ -1669,6 +1679,8 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.leave_one": "Eguna bertan behera utzi",
   "hours.leave_all": "{n} egunak bertan behera utzi",
   "hours.leave_question": "{name}: oporrak bertan behera utzi?",
+  "hours.leave_conflict":
+    "Ez da gorde. Norbaitek data hauek aldatu ditu editatzen ari zinen bitartean. Aldaketak berriro kargatu arte gordeko dira.",
   "hours.leave_title": "Aldatu oporrak",
   "hours.leave_back": "Atzera",
   "hours.leave_last": "Azken eguna",
