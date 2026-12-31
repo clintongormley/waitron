@@ -17,6 +17,14 @@ export interface RunHolidays extends HolidayYear {
 
 /** An unbroken run of contracts: each starts no later than the day after the one before ends. */
 export interface RunTotals {
+  removable?: {
+    id: string;
+    month: string;
+    minutes: number | null;
+    days: number | null;
+    holidayYear: number | null;
+  }[];
+  prices?: { extraHourCents: number | null; holidayDayCents: number | null };
   employmentIds: string[];
   startsOn: string;
   /** The run's last day. */
@@ -72,6 +80,7 @@ export interface PersonTotals {
 }
 
 export interface PersonHoursTotals extends Omit<PersonTotals, "runs"> {
+  payroll?: { month: string; payableDuringContract: boolean };
   today: string;
   canOpenContract: boolean;
   displayName: string;
@@ -97,6 +106,9 @@ export interface HoursTotals {
     tips?: number;
     balance:
       | (Pick<HoursOwed, "totalMinutes" | "owed" | "makeUp"> & {
+          ended?: boolean;
+          endedDue?: string[];
+          payChoice?: boolean;
           payrollHolidayDays: number;
           payrollExtraMinutes: number;
           yearMinutes: number;

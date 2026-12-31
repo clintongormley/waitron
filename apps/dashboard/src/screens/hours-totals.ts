@@ -26,15 +26,15 @@ export function personTotalsTitle(name: string): string {
   return hoursText(currentLocale(), "hours.person_totals", values);
 }
 
-export function holidayFigures(today: string, holidays: Holidays) {
+export function holidayFigures(today: string, holidays: Holidays, ended = false) {
   const { year, left, by, earlier, unknown } = holidays;
   const own = left - earlier.reduce((sum, row) => sum + row.days, 0);
-  const due = unknown !== year && own > 0 && today >= addDay(by, -28);
+  const due = !ended && unknown !== year && own > 0 && today >= addDay(by, -28);
   const locale = currentLocale();
   const { format } = numberFormat(locale, {});
   const days = (count: number) =>
     fill(Math.abs(count) === 1 ? "hours.day" : "hours.days", { count: format(count) });
-  const alerts = due ? [fill("hours.holiday_left", { days: days(own) })] : [];
+  const alerts = due ? [fill("hours.holiday_left", { days: together(days(own)) })] : [];
   const carried = [...earlier].reverse().map((row, index) => {
     const year = String(row.year);
     const line = together(
@@ -48,7 +48,7 @@ export function holidayFigures(today: string, holidays: Holidays) {
   });
   const carry = carried.length ? warning(carried.join(", ")) : nothing;
   const cell = html`
-    ${unknown === year ? nothing : due ? warning(days(own)) : html`<div>${days(own)}</div>`}
+    ${unknown === year ? nothing : due || (ended && own > 0) ? warning(days(own)) : html`<div>${days(own)}</div>`}
     ${due ? warning(fill("hours.by_date", { date: together(formatAbsoluteDate(by, locale)) })) : nothing}
     ${carry}
     ${unknown === null ? nothing : html`<div style="color: var(--wt-color-text-muted)">${fill("hours.days_unknown", { year: String(unknown) })}</div>`}
@@ -66,7 +66,9 @@ export function balanceFigures(
   const { totalMinutes, owed, makeUp, yearMinutes, pastLimit } = balance;
   const locale = currentLocale();
   const length = (minutes: number) => formatDayLength(Math.abs(minutes), locale);
-  const holidays = holidayFigures(today, balance.holidays);
+  const holidays = holidayFigures(today, balance.holidays, balance.ended);
+  const choice = balance.payChoice ? hoursText(locale, "hours.pay_choice") : "";
+  const ended = hoursText(locale, "hours.ended");
   const yearText = together(signedHours(yearMinutes));
   const yearAlert = pastLimit
     ? fill(yearMinutes > 0 ? "hours.year_over" : "hours.year_under", {
@@ -76,7 +78,7 @@ export function balanceFigures(
     : "";
   const due = new Map<string, number>();
   for (const { by, minutes } of totalMinutes < 0 ? makeUp : owed) {
-    if (by && today >= addDay(by, -28)) due.set(by, (due.get(by) ?? 0) + minutes);
+    if (!balance.ended && by && today >= addDay(by, -28)) due.set(by, (due.get(by) ?? 0) + minutes);
   }
   const alerts = [];
   const dates = [];
@@ -103,10 +105,14 @@ export function balanceFigures(
       ? together(fill("hours.make_up", { hours: length(totalMinutes) }))
       : length(totalMinutes);
   return {
-    timeOff: totalMinutes === 0 ? "—" : html`${total} ${dates}`,
+    timeOff: html`${totalMinutes === 0 ? "—" : total} ${choice ? warning(choice) : nothing}
+    ${balance.endedDue?.map((day) => warning(hoursText(locale, "hours.ended_date", { date: together(formatAbsoluteDate(day, locale)) })))}
+    ${dates}`,
     holidays: holidays.cell,
     year: pastLimit ? warning(yearText) : yearText,
-    phone: phoneRowJoined([...alerts, holidays.phone, yearAlert], " · "),
+    phone: balance.endedDue?.length
+      ? ended
+      : phoneRowJoined([choice, ...alerts, holidays.phone, yearAlert], " · "),
   };
 }
 

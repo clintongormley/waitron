@@ -489,6 +489,13 @@ Use `aria-invalid="true"` on each missing input and `autofocus` on the first. On
 to an error paragraph when you have a sentence, such as the explanation for a wrong password.
 Carry on handles its own checks because either code can satisfy its sign-in prompt.
 
+### Showing a sum with `wt-sum-lines`
+
+Give the list a `label` and pass `lines` with a `label` and formatted `value` for each row.
+Use `detail` for a note below the label. For a row action, pass a Lit template in `action`
+with a link-style `wt-button` whose spoken name identifies the row. Supply `totalLabel` and
+the formatted `total` for the last line.
+
 ### Navigation with `wt-button`
 
 Set `href` to draw a button-styled native link. Both modes expose the `button` CSS part.

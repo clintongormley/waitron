@@ -11,6 +11,16 @@ import type {
 
 export type MonthCloseSettings = { graceDays: number; holidayCoverageComplete: boolean };
 
+export type PayrollAddition = {
+  id: string;
+  employmentId: string;
+  month: string;
+  workedMinutes: number;
+  holidayDays: number;
+  answersQuestion: boolean;
+  seen: { totalMinutes: number; holidaysLeft: number };
+};
+
 export class HoursApi {
   constructor(
     private readonly request: DashboardRequest,
@@ -113,6 +123,32 @@ export class HoursApi {
         { passive: true },
       ),
     );
+  }
+  async addToPayroll(personId: string, addition: PayrollAddition): Promise<void> {
+    await this.request(
+      `/management-api/attendance/totals/${encodeURIComponent(personId)}/payroll`,
+      "POST",
+      addition,
+    );
+    this.liveData?.invalidate([{ type: "payroll_additions" }]);
+  }
+  async keepAsTimeOff(
+    personId: string,
+    choice: { employmentId: string; months: readonly string[] },
+  ): Promise<void> {
+    await this.request(
+      `/management-api/attendance/totals/${encodeURIComponent(personId)}/keep`,
+      "POST",
+      choice,
+    );
+    this.liveData?.invalidate([{ type: "time_off_choices" }]);
+  }
+  async removeFromPayroll(personId: string, id: string): Promise<void> {
+    await this.request(
+      `/management-api/attendance/totals/${encodeURIComponent(personId)}/payroll/${encodeURIComponent(id)}`,
+      "DELETE",
+    );
+    this.liveData?.invalidate([{ type: "payroll_additions" }]);
   }
   managerQuery(selection: HoursSelection): ResourceQuery<ManagerHours> {
     const selected = { ...selection };

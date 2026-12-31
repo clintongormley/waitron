@@ -102,7 +102,7 @@ it("refuses a reports-only session and rejects multiple months", async () => {
   expect((await download(manager.cookie, "2026-12&month=2026-11")).status).toBe(400);
 });
 
-it("keeps a leaver's hours and holiday days separate from a new contract without counting work or tips twice", async () => {
+async function returningLeaver() {
   const { personId } = venue;
   const [first, next] = await suite.db
     .insert(employments)
@@ -137,10 +137,13 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
     month: "2026-12-01",
     createdAt: "2026-12-11T12:00:00.000Z",
   };
-  await suite.db.insert(payrollAdditions).values([
-    { ...entry, kind: "hours", minutes: 150 },
-    { ...entry, kind: "holidays", days: 3, holidayYear: 2026 },
-  ]);
+  const additions = await suite.db
+    .insert(payrollAdditions)
+    .values([
+      { ...entry, kind: "hours", minutes: 150 },
+      { ...entry, kind: "holidays", days: 3, holidayYear: 2026 },
+    ])
+    .returning();
   const [admin] = await suite.db
     .select()
     .from(persons)
@@ -149,6 +152,31 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
     startManagementSession(tx, { method: "password", personId: admin!.id }),
   );
   const cookie = MANAGEMENT_COOKIE + "=" + session.token;
+  return { cookie, additions };
+}
+
+it("drops only the removed addition from the next payroll download", async () => {
+  const { cookie, additions } = await returningLeaver();
+  async function payrollCells() {
+    const response = await download(cookie);
+    expect(response.status).toBe(200);
+    const rows = worksheetRows(worksheetText(new Uint8Array(await response.arrayBuffer())));
+    return [rows[3]![5], rows[3]![9]];
+  }
+  expect(await payrollCells()).toEqual(["2.50", "3"]);
+  for (const kind of ["hours", "holidays"]) {
+    const addition = additions.find((row) => row.kind === kind)!;
+    const result = await app.request(
+      "/management-api/attendance/totals/" + venue.personId + "/payroll/" + addition.id,
+      { method: "DELETE", headers: { cookie } },
+    );
+    expect(result.status).toBe(204);
+    expect(await payrollCells()).toEqual(["0.00", kind === "hours" ? "3" : "0"]);
+  }
+});
+
+it("keeps a leaver's hours and holiday days separate from a new contract without counting work or tips twice", async () => {
+  const { cookie } = await returningLeaver();
   for (const date of ["2026-12-30", "2027-01-04", "2027-01-06"]) {
     if (date === "2027-01-06") await closeMonth("2026-12-01", "2027-01-01", "2027-01-05");
     now = new Date(date + "T12:00:00Z");
@@ -395,4 +423,41 @@ it("matches the monthly files for a night shift before a future contract and a c
     const monthly = worksheetRows(worksheetText(new Uint8Array(await single.arrayBuffer())));
     expect(rows[index + 1]!.slice(1)).toEqual(monthly[2]);
   }
+});
+
+it("exports November payroll for a December hire before and after closing November", async () => {
+  const [job] = await suite.db
+    .insert(employments)
+    .values({ personId: venue.personId, startDate: "2026-12-01" })
+    .returning();
+  const employmentId = job!.id;
+  await suite.db.insert(employmentTerms).values({
+    employmentId,
+    startsOn: "2026-12-01",
+    fullTime: true,
+    minutesPerWeek: 2400,
+  });
+  await suite.db.insert(beforeWaitron).values({
+    employmentId,
+    countFrom: "2026-12-01",
+    owedMinutes: 300,
+    owedBy: "2027-03-31",
+  });
+  await suite.db.insert(payrollAdditions).values({
+    employmentId,
+    month: "2026-11-01",
+    kind: "hours",
+    minutes: 300,
+    createdAt: "2026-12-03T10:00:00.000Z",
+  });
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  async function november() {
+    const response = await download(cookie, "2026-11");
+    expect(response.status).toBe(200);
+    const rows = worksheetRows(worksheetText(new Uint8Array(await response.arrayBuffer())));
+    return rows.slice(2).map((row) => [row[0], row[6]]);
+  }
+  expect(await november()).toEqual([["Anna", "5.00"]]);
+  await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
+  expect(await november()).toEqual([["Anna", "5.00"]]);
 });

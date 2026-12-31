@@ -136,7 +136,7 @@ Para comezar o rexistro, copia e adapta o seguinte parágrafo e despois cada ent
 
 - Finalidade: xestionar contratos, planificar as quendas e rexistrar os permisos.
 - Persoas: persoal actual e anterior.
-- Datos: xornada completa ou parcial, horas semanais, datas de inicio e fin, perfil de regras, regras que son distintas para a persoa, quen rexistrou as condicións do contrato, quendas, os días e as horas en que a persoa non pode traballar ou que prefire, con quen os rexistrou, intercambios de quendas e ausencias co tipo e unha nota opcional. Se un responsable indica por que rexeita un cambio de quenda ou unha ausencia, Waitron tamén garda o motivo. Unha baixa por enfermidade pode ser un dato de saúde. Pregunta na asesoría como tratala.
+- Datos: xornada completa ou parcial, horas semanais, datas de inicio e fin, perfil de regras, regras que son distintas para a persoa, quen rexistrou as condicións do contrato, quendas, horas e días de vacacións engadidos á nómina ou retirados dela, horas que se deixan para librar e quen rexistrou cada decisión, os días e as horas en que a persoa non pode traballar ou que prefire, con quen os rexistrou, intercambios de quendas e ausencias co tipo e unha nota opcional. Se un responsable indica por que rexeita un cambio de quenda ou unha ausencia, Waitron tamén garda o motivo. Unha baixa por enfermidade pode ser un dato de saúde. Pregunta na asesoría como tratala.
   Se indicas o salario, Waitron garda o salario bruto por hora, mes ou ano e, cando corresponda, o número de pagas ao ano, o importe por hora adicional e a porcentaxe da Seguridade Social a cargo da empresa.
 - Destinatarios: _con quen compartas os datos, por exemplo a asesoría laboral_.
 - Prazo: _acórdao coa túa asesoría_.

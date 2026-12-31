@@ -1,4 +1,5 @@
-export { HoursView, totalsContent, totalsStyles } from "@waitron/workforce/hours-ui";
+export { payrollTimeOff } from "@waitron/workforce/hours-owed";
+export { HoursView, owedToday, totalsContent, totalsStyles } from "@waitron/workforce/hours-ui";
 export { HoursDayDialog } from "@waitron/workforce/hours-day-dialog";
 export {
   approvalHeading,

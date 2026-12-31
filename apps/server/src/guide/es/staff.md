@@ -240,6 +240,7 @@ personas, o publicaste un cuadrante, busca las referencias y las fechas en `work
 Si registraste condiciones de contrato para otras personas, los días y las horas en que no pueden
 trabajar o que prefieren, o cifras de perfiles de reglas, ese archivo también da sus referencias y
 fechas.
+También figuran las referencias y fechas de las horas o los días de vacaciones que añadiste a la nómina de otras personas o retiraste de ella y de las horas que les dejaste para librar.
 
 Consulta `menu-publications.json` para ver las ediciones de carta que publicaste o programaste
 y las cancelaciones que constan a tu nombre. Si Reservas está activado, `bookings-created.json`
@@ -573,6 +574,8 @@ aprobación o el desacuerdo estén pendientes.
 Para comparar las horas de cada persona con su contrato, abre **Horas** y elige **Totales** si ves las dos pestañas. En el mes actual, la diferencia incluye los turnos pendientes del cuadrante publicado. Si solo has publicado la primera semana, puede parecer que faltan muchas horas.
 
 Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en **Totales**. Hasta que se cierre el mes, el botón dice **hasta hoy**.
+
+Elige a una persona en **Totales** para ver qué le debes. Con **Añadir a la nómina…** incluyes las horas en la nómina del mes más antiguo que sigue abierto. Si el contrato ha terminado, también puedes añadir los días de vacaciones pendientes. Puedes usar **Quitar** hasta que cierres ese mes. Con **Dejar para librar** la persona conserva las horas para librar.
 
 En **Días**, usa las flechas junto al mes para cambiar de mes y **Hoy** para volver al actual.
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno

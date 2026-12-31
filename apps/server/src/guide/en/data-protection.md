@@ -296,7 +296,7 @@ contract details, rota and leave.
 - Purpose: manage contracts, plan the rota and record leave.
 - Whose data: staff, including former staff.
 - What data: full or part time, weekly hours, start and end dates, rule
-  profile, the rules that differ for the person, who recorded the contract terms, shifts,
+  profile, the rules that differ for the person, who recorded the contract terms, shifts, hours and holiday days added to or removed from payroll, hours kept as time off and who recorded each decision,
   the days and times the person cannot work or prefers, with who recorded them, shift swaps, and absences with their kind and an optional note. If a manager gives a reason for declining a swap or absence, Waitron keeps it too. An absence marked as sick leave
   can be health data, so ask your adviser how to treat it.
   If you enter pay, Waitron stores the gross hourly, monthly or yearly wage and, where applicable, the number of payments a year, the extra hour rate and the employer’s social security percentage.

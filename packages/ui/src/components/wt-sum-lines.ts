@@ -1,10 +1,11 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 
 export interface SumLine {
   label: string;
   value: string;
+  action?: TemplateResult | undefined;
   detail?: string | undefined;
 }
 
@@ -61,8 +62,8 @@ export class WtSumLines extends LitElement {
   override render() {
     return html`<dl aria-label=${this.label || nothing}>
       ${this.lines.map(
-        ({ label, value, detail }) =>
-          html`<dt>${label} ${detail ? html`<small>${detail}</small>` : nothing}</dt>
+        ({ label, value, detail, action }) =>
+          html`<dt>${label} ${action}${detail ? html`<small>${detail}</small>` : nothing}</dt>
             <dd>${value}</dd>`,
       )}
       <dt class="total">${this.totalLabel}</dt>

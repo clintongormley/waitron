@@ -128,7 +128,7 @@ export const galicianReadme: ReadmeWords = {
     },
     "workforce-decisions.json": {
       holds:
-        "as decisións que tomaches sobre ausencias, cambios de quenda e asistencia doutras persoas do persoal, coas referencias dos rexistros, os resultados e as horas das decisións. Tamén figuran os períodos do cadro de quendas que publicaches e cando o fixeches. Das condicións de contrato e dos días e as horas en que non poden traballar ou que prefiren que rexistraches para outras persoas, e das cifras de perfís de regras que rexistraches, dá as referencias dos rexistros e as datas e horas.",
+        "as decisións que tomaches sobre ausencias, cambios de quenda e asistencia doutras persoas do persoal, coas referencias dos rexistros, os resultados e as horas das decisións. Tamén figuran os períodos do cadro de quendas que publicaches e cando o fixeches. Das condicións de contrato e dos días e as horas en que non poden traballar ou que prefiren que rexistraches para outras persoas, e das cifras de perfís de regras que rexistraches, dá as referencias dos rexistros e as datas e horas. Tamén figuran as referencias e datas das horas ou dos días de vacacións que engadiches á nómina doutras persoas ou retiraches dela e das horas que lles deixaches para librar.",
       use: "O local usa estes datos para dar conta das decisións sobre o persoal.",
     },
     "handover-activations.json": {

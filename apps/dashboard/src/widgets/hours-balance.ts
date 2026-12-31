@@ -214,6 +214,7 @@ export function personTotalsModal(
   close: () => void,
   body: unknown,
   action: unknown = nothing,
+  error = "",
 ) {
   return html`<wt-modal
     size="standard"
@@ -224,7 +225,7 @@ export function personTotalsModal(
     @wt-close=${close}
   >
     ${body}
-    <wt-form-actions slot="footer"
+    <wt-form-actions slot="footer" .error=${error}
       ><wt-button slot="cancel" variant="secondary" @click=${close}>${t("action.close")}</wt-button
       >${action}</wt-form-actions
     >

@@ -296,6 +296,14 @@ describe("what a closing gave payroll for somebody who left", () => {
     const less = "extra 0:00 0:00, changes 0:00 -0:30";
     const person = await totals(ana, "2027-01", at("2027-01-12"));
     expect(payrollOf(person)).toBe(less);
+    expect(person.runs[0]!.owed.lines).toContainEqual(
+      expect.objectContaining({
+        kind: "payroll",
+        month: "2026-12",
+        minutes: -300,
+        reduction: { original: 330, less: 30 },
+      }),
+    );
     expect(person.runs[0]!.owed.totalMinutes).toBe(0);
     expect(await listed("2027-01", "2027-01-12")).toEqual([ana]);
     expect(await listed("2027-02", "2027-01-12")).toEqual([]);

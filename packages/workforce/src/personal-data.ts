@@ -12,7 +12,12 @@ import { absences } from "./schema/absences.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { staffActivity, attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { employments } from "./schema/employments.js";
-import { balanceCorrections, beforeWaitron, payrollAdditions } from "./schema/hours-owed.js";
+import {
+  balanceCorrections,
+  beforeWaitron,
+  payrollAdditions,
+  timeOffChoices,
+} from "./schema/hours-owed.js";
 import { personLimits } from "./schema/person-limits.js";
 import { rosterVersions } from "./schema/roster-versions.js";
 import { shiftSwaps } from "./schema/shift-swaps.js";
@@ -81,6 +86,13 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
       .leftJoin(persons, eq(persons.id, beforeWaitron.createdByPersonId))
       .where(eq(employments.personId, personId))
       .orderBy(asc(beforeWaitron.createdAt), asc(beforeWaitron.id));
+
+    const keptRows = await tx
+      .select({ employmentId: employments.id, month: timeOffChoices.month })
+      .from(employments)
+      .innerJoin(timeOffChoices, eq(timeOffChoices.employmentId, employments.id))
+      .where(eq(employments.personId, personId))
+      .orderBy(asc(timeOffChoices.month));
 
     const additionRows = await tx
       .select({
@@ -296,6 +308,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
             employments: employmentRows.map(({ id, ...row }) => {
               const before = under(beforeRows, id);
               const additions = under(additionRows, id);
+              const keptAsTimeOff = under(keptRows, id).map(({ month }) => month);
               const corrections = under(correctionRows, id);
               const terms = termRows.flatMap(({ employmentId, pay, ...term }) => {
                 if (employmentId !== id) return [];
@@ -322,6 +335,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
                 ...(terms.length > 0 && { terms }),
                 ...(before.length > 0 && { beforeWaitron: before }),
                 ...(additions.length > 0 && { payrollAdditions: additions }),
+                ...(keptAsTimeOff.length > 0 && { keptAsTimeOff }),
                 ...(corrections.length > 0 && { corrections }),
               };
             }),

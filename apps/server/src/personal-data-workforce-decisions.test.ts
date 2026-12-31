@@ -11,6 +11,8 @@ import {
   absences,
   employments,
   employmentTerms,
+  payrollAdditions,
+  timeOffChoices,
   personLimits,
   rosterVersions,
   ruleProfiles,
@@ -164,13 +166,16 @@ it("exports only decisions made for other staff after the initial write turn", a
       { id: "withdrawal", action: "withdraw", at: AT },
     ],
     contractTerms: [],
+    payrollAdditions: [],
+    payrollRemovals: [],
+    keptAsTimeOff: [],
     ruleProfileVersions: [],
     personLimits: [],
   });
   await expect((await prepareWorkforceDecisions("dina"))()).resolves.toEqual([]);
 });
 
-it("lists the contract terms a manager recorded for others and their rule profile versions", async () => {
+it("lists contract and payroll decisions for others and the manager’s rule profile versions", async () => {
   await withTransaction(suite.db, async (tx) => {
     for (const id of ["ana", "bea", "clara", "dina"]) await seedPerson(tx, { id, displayName: id });
     const contract = {
@@ -180,6 +185,36 @@ it("lists the contract terms a manager recorded for others and their rule profil
       { ...contract, id: "ana-contract", personId: "ana" },
       { ...contract, id: "bea-contract", personId: "bea" },
       { ...contract, id: "dina-contract", personId: "dina" },
+    ]);
+    const choice = {
+      employmentId: "bea-contract",
+      month: "2026-11-01",
+      createdByPersonId: "ana",
+      createdAt: AT,
+    };
+    const addition = { ...choice, kind: "hours" as const, minutes: 150 };
+    const later = "2026-11-22T19:00:00.000Z";
+    await tx.insert(payrollAdditions).values([
+      { ...addition, id: "added", removedAt: later, removedByPersonId: "clara" },
+      {
+        ...addition,
+        id: "removed",
+        createdByPersonId: "clara",
+        removedAt: later,
+        removedByPersonId: "ana",
+      },
+      {
+        ...addition,
+        id: "own",
+        employmentId: "ana-contract",
+        removedAt: later,
+        removedByPersonId: "ana",
+      },
+    ]);
+    await tx.insert(timeOffChoices).values([
+      { ...choice, id: "kept" },
+      { ...choice, id: "own", employmentId: "ana-contract" },
+      { ...choice, id: "other", employmentId: "dina-contract", createdByPersonId: "clara" },
     ]);
     await tx.insert(ruleProfiles).values({ id: "floor", name: "Floor", nameFolded: "floor" });
     const recorded = { createdByPersonId: "ana", createdAt: AT };
@@ -232,6 +267,9 @@ it("lists the contract terms a manager recorded for others and their rule profil
     swaps: [],
     rotas: [],
     attendance: [],
+    payrollAdditions: [{ id: "added", at: AT }],
+    payrollRemovals: [{ id: "removed", at: "2026-11-22T19:00:00.000Z" }],
+    keptAsTimeOff: [{ id: "kept", at: AT }],
     contractTerms: [
       { id: "first-terms", at: "2026-11-20T19:00:00.000Z" },
       { id: "second-terms", at: AT },
@@ -339,7 +377,16 @@ it("names whoever last changed contract terms or a profile's figures, in both pe
     { minutesPerWeek: 2265, createdBy: "Ana", createdAt: AT },
     { minutesPerWeek: 999, createdBy: "Bob", createdAt: later },
   ]);
-  const nothingElse = { absences: [], swaps: [], rotas: [], attendance: [], personLimits: [] };
+  const nothingElse = {
+    payrollAdditions: [],
+    payrollRemovals: [],
+    keptAsTimeOff: [],
+    absences: [],
+    swaps: [],
+    rotas: [],
+    attendance: [],
+    personLimits: [],
+  };
   expect(await copy(ana.personId, FILE)).toEqual({
     ...nothingElse,
     contractTerms: [{ id: first!.id, at: AT }],

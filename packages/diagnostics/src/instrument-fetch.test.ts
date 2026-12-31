@@ -8,6 +8,18 @@ describe("maskPath", () => {
       "/management-api/attendance/totals/private?month=2026-01",
       "/management-api/attendance/totals/:id",
     ],
+    [
+      "/management-api/attendance/totals/private/keep",
+      "/management-api/attendance/totals/:id/keep",
+    ],
+    [
+      "/management-api/attendance/totals/private/payroll",
+      "/management-api/attendance/totals/:id/payroll",
+    ],
+    [
+      "/management-api/attendance/totals/private/payroll/secret",
+      "/management-api/attendance/totals/:id/payroll/:id",
+    ],
     ["/management-api/me/attendance/totals?month=2026-01", "/management-api/me/attendance/totals"],
     ["/management-api/contracts", "/management-api/contracts"],
     ["/management-api/contracts/private", "/management-api/contracts/:id"],

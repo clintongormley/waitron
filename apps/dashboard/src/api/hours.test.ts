@@ -235,3 +235,55 @@ it("keeps My hours separate from each person's monthly totals without extending 
   ]);
   expect(activity).toEqual([]);
 });
+
+it("retries the same payroll addition after a lost reply and refreshes Totals on save", async () => {
+  const cache = new LiveData();
+  caches.push(cache);
+  let attempts = 0;
+  const { api, calls } = await client((path) => {
+    if (path.endsWith("/payroll")) {
+      if (++attempts === 1) throw new TypeError("disconnected");
+      return new Response(null, { status: 204 });
+    }
+    return { people: [] };
+  }, cache);
+  const watch = cache.observe(api.totalsQuery("2026-12"), () => {});
+  try {
+    await expect.poll(() => watch.snapshot.value?.people).toEqual([]);
+    const addition = {
+      id: crypto.randomUUID(),
+      employmentId: crypto.randomUUID(),
+      month: "2026-12",
+      workedMinutes: 150,
+      holidayDays: 3,
+      answersQuestion: false,
+      seen: { totalMinutes: 150, holidaysLeft: 3 },
+    };
+    await expect(api.addToPayroll("staff/a", addition)).rejects.toMatchObject({
+      code: "connection.failed",
+    });
+    await api.addToPayroll("staff/a", addition);
+    await expect.poll(() => calls.length).toBe(4);
+    for (const call of calls.slice(1, 3)) {
+      expect(call.path).toBe("/box/management-api/attendance/totals/staff%2Fa/payroll");
+      expect(call.init.method).toBe("POST");
+      expect(JSON.parse(String(call.init.body))).toEqual(addition);
+    }
+    expect(calls[3]?.path).toBe(calls[0]?.path);
+  } finally {
+    watch.unsubscribe();
+  }
+});
+
+it("keeps the selected contract months and removes only the named payroll entry", async () => {
+  const { api, calls } = await client(() => new Response(null, { status: 204 }));
+  const choice = { employmentId: crypto.randomUUID(), months: ["2026-10", "2026-11"] };
+  await api.keepAsTimeOff("staff/a", choice);
+  await api.removeFromPayroll("staff/a", "entry/b");
+  expect(calls.map(({ path, init }) => [path, init.method])).toEqual([
+    ["/box/management-api/attendance/totals/staff%2Fa/keep", "POST"],
+    ["/box/management-api/attendance/totals/staff%2Fa/payroll/entry%2Fb", "DELETE"],
+  ]);
+  expect(JSON.parse(String(calls[0]?.init.body))).toEqual(choice);
+  expect(calls[1]?.init.body).toBeUndefined();
+});

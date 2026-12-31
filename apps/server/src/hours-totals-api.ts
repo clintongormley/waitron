@@ -10,6 +10,7 @@ import {
   readNextMonthlyPayPeriod,
   readPayPeriodCloseGraceDays,
   readPayPeriodClosures,
+  hasToSettle,
   readHoursTotals,
   readPaidBreakPolicy,
   resolvePayPeriod,
@@ -35,6 +36,9 @@ export async function hoursTotals(
     monthClose,
     people: rows.map(({ personId, hasContract, month: figures, runs }) => {
       const run = runs[0];
+      const endedDue = runs
+        .filter((r) => hasToSettle(r, today, "outstanding"))
+        .map((r) => r.ending!);
       return {
         personId,
         name: names.get(personId)!,
@@ -47,6 +51,9 @@ export async function hoursTotals(
         differenceMinutes: figures.differenceMinutes,
         balance: run
           ? {
+              ...(run.ending && run.ending < today && { ended: true }),
+              ...(endedDue.length > 0 && { endedDue }),
+              ...(run.owed.question && { payChoice: true }),
               payrollHolidayDays: run.payrollHolidayDays,
               payrollExtraMinutes:
                 run.payroll.extra.fullTimeMinutes + run.payroll.extra.partTimeMinutes,
