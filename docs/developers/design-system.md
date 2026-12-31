@@ -1222,6 +1222,7 @@ What each element sends, and what its code does not show at a glance:
   and below. In a browser without `anchor-scope`, `parts` centres both.
   `--wt-floating-refusal-font-size` sets the words' size, by default `--wt-font-size-md`.
   Handle `wt-close` — `{}` — to clear the message.
+  Only a suggestion strip takes a second button in `slot="secondary"`. Handle its click directly. The main action keeps its usual event or link.
 - `ListRefusalActions`: give it the list's selector and a callback that clears the action
   message. The fifth argument to `render` sets the tone and defaults to `error`.
   Add its styles to the host and render the message at the list boundary,
@@ -1298,6 +1299,7 @@ What each element sends, and what its code does not show at a glance:
   `off`. Set `spellcheck`, `autocorrect` and `autocapitalize` off on a field holding a code, key, tax
   number or printer address. `active` draws the focused look without focus, for the field a keypad
   types into. `wt-change` — `{ value }`.
+  Use `suggestion` on an enabled, filled input. Its text joins the native input’s accessible description. On focus the label keeps its usual colour and the line changes. The caller owns the value and the Undo button.
 - `wt-textarea`: Enter inserts a newline; `submitOnEnter` acts only on single-line inputs.
 - `wt-price-input`: `unit` is also the unit button's accessible name, so supply one. `disabled` locks
   the amount and the unit button; `readonly` holds just the amount. An empty `locale` draws no euro
@@ -1383,6 +1385,7 @@ What each element sends, and what its code does not show at a glance:
   to 52 px and 16 px; left unset, the buttons keep their usual size. A screen's own rule on one of
   those buttons still wins. The main group fills the room the Cancel group leaves, so a button
   in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui` or `@waitron/ui-core`). `wt-form-error` — `{ message }`.
+  Keep the footer outside the scrolling area. Set `jumpTargets` to a new array of headings with `tabindex="-1"` in one scroll area when you change items or languages. Each heading’s text becomes part of the text in the single button above the actions. Pass an empty array to remove it.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
   With a guide link and no text, the box holds the link alone and the button has no description.
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.

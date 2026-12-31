@@ -127,6 +127,8 @@
   --wt-color-station-indigo-pale: #f2f1fc;
   --wt-color-station-purple: #ecdff8;
   --wt-color-station-purple-dot: #8d4fcf;
+  --wt-color-suggestion-fill: #f1e7fa;
+  --wt-color-suggestion-line: #8d4fcf;
   --wt-color-station-purple-pale: #f6f1fc;
   --wt-color-station-magenta: #fcd7fa;
   --wt-color-station-magenta-dot: #b8259f;
@@ -296,6 +298,8 @@
     --wt-color-station-indigo-pale: #1e1f3b;
     --wt-color-station-purple: #3d2259;
     --wt-color-station-purple-dot: #a667e4;
+    --wt-color-suggestion-fill: #34204b;
+    --wt-color-suggestion-line: #a667e4;
     --wt-color-station-purple-pale: #291f3b;
     --wt-color-station-magenta: #4d1d4b;
     --wt-color-station-magenta-dot: #dc5ad6;
@@ -463,6 +467,8 @@
   --wt-color-station-indigo-pale: #f2f1fc;
   --wt-color-station-purple: #ecdff8;
   --wt-color-station-purple-dot: #8d4fcf;
+  --wt-color-suggestion-fill: #f1e7fa;
+  --wt-color-suggestion-line: #8d4fcf;
   --wt-color-station-purple-pale: #f6f1fc;
   --wt-color-station-magenta: #fcd7fa;
   --wt-color-station-magenta-dot: #b8259f;
@@ -629,6 +635,8 @@
   --wt-color-station-indigo-pale: #1e1f3b;
   --wt-color-station-purple: #3d2259;
   --wt-color-station-purple-dot: #a667e4;
+  --wt-color-suggestion-fill: #34204b;
+  --wt-color-suggestion-line: #a667e4;
   --wt-color-station-purple-pale: #291f3b;
   --wt-color-station-magenta: #4d1d4b;
   --wt-color-station-magenta-dot: #dc5ad6;

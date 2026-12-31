@@ -6,13 +6,12 @@ import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import "./wt-button.js";
 import "./wt-icon-button.js";
 
-export type WtBannerTone = "info" | "error" | "neutral" | "warning";
+export type WtBannerTone = "info" | "error" | "neutral" | "warning" | "suggestion";
 export type WtBannerVariant = "strip" | "panel" | "floating-dismissible";
 /** `sentence`: one message, however many sentences, with or without a link. `parts`: a button, or a
  *  second, separate message under a dividing line. */
 export type WtBannerHolds = "sentence" | "parts";
 
-/** A strip or danger panel with one message and at most one action. */
 @customElement("wt-banner")
 export class WtBanner extends LitElement {
   static override shadowRootOptions = delegatesFocusShadowRootOptions;
@@ -98,6 +97,28 @@ export class WtBanner extends LitElement {
         align-items: center;
         gap: var(--wt-space-2) var(--wt-space-3);
         padding: var(--wt-space-2) var(--wt-space-3);
+      }
+
+      :host([tone="suggestion"][variant="strip"]) {
+        background: var(--wt-color-suggestion-fill);
+        border: none;
+        border-radius: var(--wt-radius-md);
+      }
+
+      :host([tone="suggestion"]) .bar {
+        padding: var(--wt-space-3) var(--wt-space-4);
+      }
+
+      :host([tone="suggestion"]) .content {
+        flex: 1 1 0;
+        min-width: min-content;
+      }
+
+      .decisions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-3);
+        margin-inline-start: auto;
       }
 
       .content {
@@ -211,7 +232,11 @@ export class WtBanner extends LitElement {
         <slot name="icon">${this.tone === "warning" ? dangerIcon("warning") : nothing}</slot>
         <p class="message">${message}</p>
       </div>
-      ${this.#action()}
+      ${
+        this.tone === "suggestion"
+          ? html`<div class="decisions"><slot name="secondary"></slot>${this.#action()}</div>`
+          : this.#action()
+      }
     </div>`;
   }
 }

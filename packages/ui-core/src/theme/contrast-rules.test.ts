@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { relativeLuminance } from "./colour.js";
+import { contrastRatio, hexToRgb, relativeLuminance } from "./colour.js";
 import {
   CONTRAST_GROUPS,
   THEME_RULES,
@@ -20,7 +20,7 @@ const SIZES: Record<ContrastGroupId, readonly [light: number, dark: number]> = {
   "lifted-surface": [6, 6],
   "sunken-surface": [1, 1],
   "bar-track": [3, 3],
-  field: [15, 15],
+  field: [16, 16],
   "primary-text": [4, 4],
   "search-highlight": [2, 2],
   "hover-text": [2, 2],
@@ -75,8 +75,8 @@ describe("the rule groups", () => {
   }
 
   test("all the rules, in table order", () => {
-    expect(allRules("light")).toHaveLength(417);
-    expect(allRules("dark")).toHaveLength(426);
+    expect(allRules("light")).toHaveLength(418);
+    expect(allRules("dark")).toHaveLength(427);
     expect(allRules("dark")).toEqual(CONTRAST_GROUPS.flatMap((group) => rulesIn(group.id, "dark")));
   });
 
@@ -246,4 +246,23 @@ describe("checkRules and failureLabels", () => {
       "--wt-color-text on --wt-color-track: 1.10, needs more than 1.1",
     ]);
   });
+});
+
+test.each(MODES)("suggestions keep the focused label and bottom line legible in %s", (mode) => {
+  const colour = colourOf(mode);
+  const surface = hexToRgb(colour("--wt-color-surface"));
+  const purple = hexToRgb(colour("--wt-color-station-purple"));
+  const fill = colour("--wt-color-suggestion-fill");
+  expect(rulesIn("field", mode).filter((rule) => rule.b === "--wt-color-suggestion-fill")).toEqual([
+    expect.objectContaining({ a: "--wt-color-suggestion-line", kind: "at-least", need: 3 }),
+  ]);
+  const line = colour("--wt-color-suggestion-line");
+  const tint = Uint8ClampedArray.from(
+    purple,
+    (channel, i) => 255 * (channel * 0.75 + surface[i]! * 0.25),
+  );
+  expect(hexToRgb(fill)).toEqual(Array.from(tint, (byte) => byte / 255));
+  expect(line).toBe(colour("--wt-color-station-purple-dot"));
+  expect(contrastRatio(colour("--wt-color-text-muted"), fill)).toBeGreaterThanOrEqual(4.5);
+  expect(contrastRatio(line, fill)).toBeGreaterThanOrEqual(3);
 });

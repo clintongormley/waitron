@@ -3,6 +3,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import { expect, test, afterEach, vi } from "vitest";
 import { cleanup, host, mount, mountInShadowRoot } from "../test-helpers.js";
 import "./wt-button.js";
+import "./wt-icon-button.js";
 import { WtInput } from "./wt-input.js";
 
 afterEach(cleanup);
@@ -1850,4 +1851,53 @@ test("forwards the numeric keyboard hint to the text input without sanitizing it
   expect(input.type).toBe("text");
   expect(input.inputMode).toBe("numeric");
   expect(input.value).toBe("09100");
+});
+
+test("a suggestion adds to the hint and leaves Undo usable when the editor clears the suggestion", async () => {
+  const el = await mount(
+    '<wt-input label="English" value="Soup" hint="Name" suggestion="Suggested"><wt-icon-button slot="end" label="Undo suggestion" icon="undo"></wt-icon-button></wt-input>',
+  );
+  host.style.setProperty("--wt-color-suggestion-fill", "rgb(211, 210, 209)");
+  host.style.setProperty("--wt-color-suggestion-line", "rgb(100, 99, 98)");
+  await settle(el);
+  const { field, input } = parts(el);
+  const undo = el.querySelector("wt-icon-button")!;
+  const descriptions = () =>
+    input
+      .getAttribute("aria-describedby")!
+      .split(" ")
+      .map((id) => el.shadowRoot!.getElementById(id)!.textContent);
+  expect(descriptions()).toEqual(["Name", "Suggested"]);
+  expect(getComputedStyle(field).backgroundColor).toBe("rgb(211, 210, 209)");
+  expect(getComputedStyle(field).boxShadow).toContain("rgb(100, 99, 98)");
+  await vi.waitFor(() => expectApart(textArea(input), undo.getBoundingClientRect(), "Undo"));
+  const space = getComputedStyle(input).paddingRight;
+  const label = parts(el).label;
+  const resting = getComputedStyle(label).color;
+  input.focus();
+  await vi.waitFor(() =>
+    expect(getComputedStyle(field).boxShadow).not.toContain("rgb(100, 99, 98)"),
+  );
+  expect(getComputedStyle(label).color).toBe(resting);
+  el.addEventListener("wt-change", () => el.removeAttribute("suggestion"));
+  await userEvent.fill(page.elementLocator(input), "Soup edited");
+  await settle(el);
+  expect(descriptions()).toEqual(["Name"]);
+  expect(getComputedStyle(field).backgroundColor).not.toBe("rgb(211, 210, 209)");
+  expect(getComputedStyle(input).paddingRight).toBe(space);
+  expect(undo.getBoundingClientRect().width).toBeGreaterThan(0);
+  await userEvent.hover(undo);
+  const tip = undo.shadowRoot!.querySelector(".icon-tooltip")!;
+  expect(tip.getBoundingClientRect().right).toBeLessThanOrEqual(
+    field.getBoundingClientRect().right,
+  );
+});
+
+test("a disabled suggestion keeps the disabled underline", async () => {
+  const el = await mount(
+    '<wt-input disabled label="English" value="Soup" suggestion="Suggested"></wt-input>',
+  );
+  host.style.setProperty("--wt-color-field-underline", "rgb(11, 12, 13)");
+  await settle(el);
+  expect(getComputedStyle(parts(el).field, "::after").borderBottomColor).toBe("rgb(11, 12, 13)");
 });

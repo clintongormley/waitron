@@ -150,6 +150,7 @@ export const CONTRAST_GROUPS: readonly ContrastGroup[] = [
           ["field-fill", "surface", "surface-raised", "bg"],
         ),
         ["primary", "field-fill"],
+        ["suggestion-line", "suggestion-fill"],
       ],
     ],
     [

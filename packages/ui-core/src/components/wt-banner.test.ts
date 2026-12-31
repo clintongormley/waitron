@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanup, host, mount } from "../test-helpers.js";
+import { cleanup, host, loadPhoneFont, mount, PHONE_FONT } from "../test-helpers.js";
 import type { WtBanner } from "./wt-banner.js";
 import "./wt-banner.js";
 
@@ -565,4 +565,36 @@ test("the warning icon draws the triangle, and the strip variant draws no icon",
   el.variant = "strip";
   await el.updateComplete;
   expect(icon(el)).toBeNull();
+});
+
+test("the suggestion strip keeps both decisions reachable on a phone", async () => {
+  const el = (await mount(
+    '<wt-banner tone="suggestion" message="149 items to review" action-label="Review"><wt-button slot="secondary" variant="secondary">Accept all</wt-button></wt-banner>',
+  )) as WtBanner;
+  const font = await loadPhoneFont();
+  onTestFinished(() => {
+    document.fonts.delete(font);
+  });
+  host.style.setProperty("--wt-font-family", PHONE_FONT);
+  host.style.width = "320px";
+  el.style.setProperty("--wt-color-suggestion-fill", "rgb(211, 210, 209)");
+  await shown(el);
+  const accept = el.querySelector("wt-button")!;
+  const review = button(el)!;
+  const accepted = vi.fn();
+  const reviewed = vi.fn();
+  accept.addEventListener("click", accepted);
+  el.addEventListener("wt-banner-action", reviewed);
+  expect(getComputedStyle(el).backgroundColor).toBe("rgb(211, 210, 209)");
+  expect(message(el)).toBe("149 items to review");
+  for (const control of [accept, review]) {
+    const box = control.getBoundingClientRect();
+    expect(box.left).toBeGreaterThanOrEqual(el.getBoundingClientRect().left);
+    expect(box.right).toBeLessThanOrEqual(el.getBoundingClientRect().right);
+    await userEvent.click(control);
+  }
+  expect(accepted).toHaveBeenCalledOnce();
+  expect(reviewed).toHaveBeenCalledOnce();
+  const words = el.shadowRoot!.querySelector(".message")!.getBoundingClientRect();
+  expect(accept.getBoundingClientRect().top).toBeLessThan(words.bottom);
 });
