@@ -91,6 +91,7 @@ it("stores each name with the token of the item it was made from", async () => {
         jobId: job.id,
         expected: JSON.stringify({
           staffName: cells[0]!.staffText,
+          sourceLanguage: "ca",
           ...(JSON.parse(cells[0]!.expected) as Record<string, unknown>),
         }),
         createdAt: at.toISOString(),

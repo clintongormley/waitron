@@ -34,6 +34,7 @@ export async function productEvidence(tx: Transaction, id: string, language: str
   );
   return JSON.stringify({
     staffName: cells[0]!.staffText,
+    sourceLanguage: "ca",
     ...(JSON.parse(cells[0]!.expected) as Record<string, unknown>),
   });
 }

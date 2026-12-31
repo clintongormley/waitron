@@ -13,6 +13,7 @@ import {
   readLiveItems,
   readSuggestionGaps,
   suggestionRef,
+  type NameSource,
   sameNameSource,
   storedNameBaseline,
 } from "./content-suggestion-collect.js";
@@ -100,10 +101,12 @@ function validFix(fix: Fix, missing: readonly string[], languages: readonly stri
 
 export type PageStored = "stored" | "complete" | "ended" | "stale";
 
-function nameEvidence(target: TranslationTarget, staffName?: string): string {
+function nameEvidence(target: TranslationTarget, source?: NameSource): string {
   return JSON.stringify({
-    staffName,
+    staffName: source?.staffName,
+    sourceLanguage: source?.sourceLanguage,
     ...(JSON.parse(target.expected) as Record<string, unknown>),
+    effectiveDefaultText: source ? source.effectiveDefaultText : target.effectiveDefaultText,
     field: "name",
   });
 }
@@ -154,9 +157,7 @@ export async function storeSuggestionPage(
     const { missing, source } = job.sent[key]!;
     const live = current.get(key);
     const entry = live?.entry;
-    const submitted = JSON.parse(source) as {
-      staffName: string;
-      effectiveDefaultText: string | null;
+    const submitted = JSON.parse(source) as NameSource & {
       owners: unknown;
       structure: unknown;
     };
@@ -181,7 +182,7 @@ export async function storeSuggestionPage(
       if (
         !live ||
         !sameItem ||
-        !sameNameSource(submitted, entry.target, settings) ||
+        !sameNameSource(submitted, entry, settings) ||
         !languages.includes(language)
       ) {
         dropped += 1;
@@ -195,7 +196,7 @@ export async function storeSuggestionPage(
       rows.set(language, {
         ...emptyRow(language),
         text: trimmed,
-        expected: nameEvidence(target, submitted.staffName),
+        expected: nameEvidence(target, submitted),
       });
     }
     const effective: Record<string, string> = entry ? effectiveNames(entry) : {};
@@ -379,7 +380,7 @@ async function projectSuggestions(
     const evidence = target === null ? null : nameEvidence(target);
     const baseline =
       row.text !== null && row.expected
-        ? storedNameBaseline(row.expected, resolved, settings)
+        ? storedNameBaseline(row.expected, item.entry, settings)
         : row.expected;
     const view: ContentSuggestionView = {
       id: row.id,

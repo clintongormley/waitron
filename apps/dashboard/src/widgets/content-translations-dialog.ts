@@ -672,6 +672,13 @@ export class ContentTranslationsDialog extends LitElement {
       }
       reader.receiveCells(page);
       const outcome = reader.drafts.useFix(checked, fresh);
+      if (
+        outcome === "staged" &&
+        this.languageView &&
+        !this.showEveryLanguage &&
+        fresh.language !== this.anchor
+      )
+        await this.#reveal(fresh);
       if (outcome === "stale") this.staleSuggestions = new Set([...this.staleSuggestions, view.id]);
       if (outcome === "full") this.suggestionError = t("suggestions.fix_capacity");
       this.#notifyDraft();

@@ -229,6 +229,24 @@ it("a language added after the job leaves the suggestions current", async () => 
   expect(suggestions.filter((view) => view.text !== null).every((view) => !view.stale)).toBe(true);
 });
 
+it("tracks the original main name across a change of main language", async () => {
+  const { bread } = await storedVenue();
+  await app((tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "es", languages: ["ca", "es", "en"] }),
+  );
+  expect((await page()).run?.waiting).toBe(6);
+  expect(await app((tx) => startSuggestionRun(tx, context))).toBeNull();
+  await app((tx) =>
+    tx
+      .update(products)
+      .set({ customerName: { ca: "New bread" } })
+      .where(eq(products.id, bread)),
+  );
+  expect((await page()).run?.waiting).toBe(4);
+  await app((tx) => startSuggestionRun(tx, context));
+  expect(missingSent((await app(allJobs))[0]!.sent)).toEqual({ [ref(bread)]: ["es", "en"] });
+});
+
 it.each(["staff", "main", "older suggestion"])(
   "requests fresh names after a change to the source: %s",
   async (change) => {

@@ -65,6 +65,7 @@ async function mount(
   initial = [suggestion()],
   overrides: Record<string, unknown> = {},
   theme?: "light" | "dark",
+  languageView = false,
 ) {
   let views = initial;
   let current = cell();
@@ -131,6 +132,7 @@ async function mount(
       api: api as unknown as DashboardApi,
       config,
       language: "en",
+      languageView,
       open: true,
     },
     theme,
@@ -185,6 +187,26 @@ afterEach(async () => {
 });
 
 describe("deliberate spelling fixes", () => {
+  it("reveals a fix accepted for another language so it can be saved", async () => {
+    const { el, api } = await mount(undefined, {}, undefined, true);
+    expect(field(el)).toBeNull();
+    await clickFix(el);
+    await vi.waitFor(() => expect(field(el)?.value).toBe("Croquette"));
+    expect(button(el, "save").disabled).toBe(false);
+    button(el, "save").click();
+    await vi.waitFor(() => expect(el.open).toBe(false));
+    expect(api.saveContentTranslations.mock.calls[0]![0].edits).toEqual([
+      {
+        kind: "product",
+        id: "one",
+        field: "name",
+        language: "es",
+        text: "Croquette",
+        expected: "old-token",
+      },
+    ]);
+  });
+
   it("rechecks the exact Spanish cell and stages exactly the fresh correction without writing", async () => {
     const { el, api, setCurrent, setViews } = await mount();
     expect(field(el).value).toBe("Croqette");

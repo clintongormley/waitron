@@ -83,8 +83,9 @@ export function effectiveNames(entry: LiveTarget): Record<string, string> {
   return { ...entry.inheritedNames, ...entry.names };
 }
 
-export function suggestionSource(entry: LiveTarget): string {
+function suggestionSource(entry: LiveTarget, sourceLanguage: string): string {
   return JSON.stringify({
+    sourceLanguage,
     staffName: entry.target.name,
     effectiveDefaultText: entry.target.effectiveDefaultText,
     owners: entry.target.owners,
@@ -92,36 +93,39 @@ export function suggestionSource(entry: LiveTarget): string {
   });
 }
 
+export interface NameSource {
+  staffName: string;
+  sourceLanguage: string;
+  effectiveDefaultText: string | null;
+}
+
 export function sameNameSource(
-  before: { staffName?: string; effectiveDefaultText?: string | null },
-  target: TranslationTarget,
+  before: NameSource,
+  entry: LiveTarget,
   settings: TranslationSettings,
 ): boolean {
   const ownSource = settings.contributions?.some(
-    (c) => c.kind === target.kind && c.suggestionSource,
+    (c) => c.kind === entry.target.kind && c.suggestionSource,
   );
   return (
     before.staffName !== undefined &&
-    (ownSource || before.staffName === target.name) &&
+    (ownSource || before.staffName === entry.target.name) &&
     before.effectiveDefaultText !== undefined &&
     (blankName(before.effectiveDefaultText) ||
-      before.effectiveDefaultText === target.effectiveDefaultText)
+      before.effectiveDefaultText === effectiveNames(entry)[before.sourceLanguage])
   );
 }
 
 export function storedNameBaseline(
   expected: string,
-  target: TranslationTarget,
+  entry: LiveTarget,
   settings: TranslationSettings,
 ): string | null {
   try {
-    const source = JSON.parse(expected) as {
-      staffName?: string;
-      effectiveDefaultText?: string | null;
-    };
-    if (!sameNameSource(source, target, settings)) return null;
-    delete source.staffName;
-    return JSON.stringify(source);
+    const source = JSON.parse(expected) as NameSource;
+    if (!sameNameSource(source, entry, settings)) return null;
+    const { staffName, sourceLanguage, ...baseline } = source;
+    return JSON.stringify(baseline);
   } catch {
     return null;
   }
@@ -442,7 +446,10 @@ export async function buildSuggestionJob(
       job.items.push(entry);
       inJob.add(entry.ref);
     }
-    sent[item.ref] = { missing: item.missing, source: suggestionSource(gaps.get(item.ref)!.entry) };
+    sent[item.ref] = {
+      missing: item.missing,
+      source: suggestionSource(gaps.get(item.ref)!.entry, config.defaultLanguage),
+    };
     headCount += adding.length - 1;
     bytes += size;
   }
@@ -503,7 +510,7 @@ export async function pruneSuggestions(
         !gap ||
         !gap.missing.has(row.language!) ||
         !row.expected ||
-        !storedNameBaseline(row.expected, gap.target, gaps.settings)
+        !storedNameBaseline(row.expected, gap.entry, gaps.settings)
       );
     })
     .map((row) => row.id);
