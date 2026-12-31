@@ -93,7 +93,10 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
       navigationScopes: (destination) => screen.value?.navigationScopes(destination),
       render: (readOnly = false) =>
         readOnly
-          ? html`<department-viewer .api=${api}></department-viewer>`
+          ? html`<department-viewer
+              .api=${api}
+              .renderPanel=${ctx.renderPanel}
+            ></department-viewer>`
           : html`<dashboard-venue-operations-screen
               ${ref(screen)}
               .api=${api}

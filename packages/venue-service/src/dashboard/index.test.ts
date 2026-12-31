@@ -1,7 +1,7 @@
 import { applyTokens } from "@waitron/ui/src/tokens/index.js";
 import { casaMarina } from "./floor-plans-fixture.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render } from "lit";
+import { html, render } from "lit";
 import { LiveData, createRequest, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { VENUE_SERVICE_DASHBOARD } from "./index.js";
 import type { VenueOperationsScreen } from "./venue-operations-screen.js";
@@ -755,3 +755,41 @@ it("tells a supervisor what could not be read, tries again and returns to the li
   root.querySelector<HTMLElement>('a[href="/venue-operations"]')!.click();
   await expect.poll(() => root.querySelector("departments-list")).not.toBeNull();
 });
+
+it.each([true, false])(
+  "opens a supervisor’s booking link only with table zones (tables %s)",
+  async (tables) => {
+    const hours = painterModel();
+    const plans = casaMarina();
+    plans.departments[0]!.id = "d1";
+    if (!tables) plans.departments[0]!.zones = [];
+    const handle = VENUE_SERVICE_DASHBOARD.create({
+      request: createRequest({
+        fetchImpl: async (url) =>
+          Response.json(
+            String(url).endsWith("/opening-hours")
+              ? hours
+              : String(url).endsWith("/floor-plan-sets")
+                ? plans
+                : String(url).endsWith("/period-choices")
+                  ? { departments: [] }
+                  : [],
+          ),
+      }),
+      renderPanel: (key, department) =>
+        key === "department-online-booking-view" ? html`<section>${department.id}</section>` : null,
+    });
+    history.replaceState(null, "", "/venue-operations/department/d1/view/online-booking");
+    const container = document.createElement("div");
+    containers.push(container);
+    document.body.append(container);
+    render(handle.render(true), container);
+    const root = container.firstElementChild!.shadowRoot!;
+    await expect
+      .poll(() => root.querySelector("wt-tabs")?.value)
+      .toBe(tables ? "online-booking" : "periods");
+    expect(root.querySelector('[slot="online-booking"]')?.textContent?.trim()).toBe(
+      tables ? "d1" : undefined,
+    );
+  },
+);

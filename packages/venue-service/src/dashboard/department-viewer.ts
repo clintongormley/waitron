@@ -1,7 +1,7 @@
 import { keyed } from "lit/directives/keyed.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { currentLocale } from "@waitron/dashboard-kit";
+import { currentLocale, type DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { UrlStateController } from "@waitron/ui";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -22,6 +22,7 @@ export class DepartmentViewer extends LitElement {
     firstReadNoticeStyles,
   ];
   @property({ attribute: false }) api!: VenueServiceApi;
+  @property({ attribute: false }) renderPanel?: DashboardPanelRenderer;
   @state() private missing = false;
   readonly #refusals = new ListRefusalActions(this, "departments-list", () => {
     this.missing = false;
@@ -125,9 +126,15 @@ export class DepartmentViewer extends LitElement {
       >`;
     const { id, name } = department;
     const tables = this.plans?.departments.find((d) => d.id === id)?.zones.length;
-    const floor = tables && this.#url.read("view") === "floor-plans";
+    const booking = tables
+      ? this.renderPanel?.("department-online-booking-view", { id, name })
+      : null;
+    const view = this.#url.read("view");
     const items = [{ key: "periods", label: t("period.title") }];
     if (tables) items.push({ key: "floor-plans", label: t("floor_plans.title") });
+    if (booking)
+      items.push({ key: "online-booking", label: t("venue.department_tab.online-booking") });
+    const selected = items.find((item) => item.key === view)?.key ?? "periods";
     return keyed(
       id,
       html`${departmentHeading(name, () => void this.#show(null, null))} ${notice}
@@ -135,25 +142,27 @@ export class DepartmentViewer extends LitElement {
           sticky
           label=${t("venue.department")}
           .items=${items}
-          .value=${floor ? "floor-plans" : "periods"}
+          .value=${selected}
           @wt-tab-change=${(e: CustomEvent<{ value: string }>) => this.#show(id, e.detail.value)}
         >
           ${
-            floor
-              ? html`<dashboard-floor-plans-screen
-                  slot="floor-plans"
-                  .pageReadFailed=${notice !== nothing}
-                  .api=${this.api}
-                  .departmentId=${id}
-                  .readOnly=${true}
-                ></dashboard-floor-plans-screen>`
-              : html`<periods-list
-                  slot="periods"
-                  .pageReadFailed=${notice !== nothing}
-                  .api=${this.api.openingHours}
-                  .departmentId=${id}
-                  .readOnly=${true}
-                ></periods-list>`
+            selected === "online-booking"
+              ? html`<div slot="online-booking">${booking}</div>`
+              : selected === "floor-plans"
+                ? html`<dashboard-floor-plans-screen
+                    slot="floor-plans"
+                    .pageReadFailed=${notice !== nothing}
+                    .api=${this.api}
+                    .departmentId=${id}
+                    .readOnly=${true}
+                  ></dashboard-floor-plans-screen>`
+                : html`<periods-list
+                    slot="periods"
+                    .pageReadFailed=${notice !== nothing}
+                    .api=${this.api.openingHours}
+                    .departmentId=${id}
+                    .readOnly=${true}
+                  ></periods-list>`
           }
         </wt-tabs>`,
     );
