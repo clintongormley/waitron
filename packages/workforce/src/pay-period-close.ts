@@ -3,6 +3,7 @@ import type { PaidBreakPolicy } from "./ruleset.js";
 import { and, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
 import { newId, type Database, type Transaction } from "@waitron/db";
 import {
+  addDay,
   AppError,
   businessDayBoundaryAt,
   SOURCES,
@@ -10,6 +11,7 @@ import {
   type JobOrigin,
   type Origin,
 } from "@waitron/shared";
+import { readHolidays } from "@waitron/venue-service";
 import { computeClosureHash } from "./pay-period-chain.js";
 import { readClosures } from "./pay-period-reads.js";
 import { invalidPeriod, readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
@@ -143,7 +145,12 @@ export async function closePayPeriod(
     input.period,
   );
   const unmarked = automaticEntryIdsWithoutMarker(entries);
+  const lastDay = addDay(input.period.end, -1);
+  const calendar = await readHolidays(tx, input.period.start, lastDay);
   const snapshot: PayPeriodClosure["snapshot"] = {
+    ...(calendar.coverage.some((year) => year.nationalRegional === "missing_year") && {
+      missingHolidayYear: true,
+    }),
     sessions: record.sessions,
     entries: record.entries,
     summaries: [],
@@ -163,7 +170,6 @@ export async function closePayPeriod(
   const people = [...new Set(snapshot.entries.map((e) => e.entry.personId))].sort();
   const { ruleset } = input;
   const dayMs = 86400000;
-  const lastDay = new Date(Date.parse(input.period.end) - dayMs).toISOString().slice(0, 10);
   for (const personId of people) {
     if (ruleset === null) {
       snapshot.summaries.push({ personId, summary: null });

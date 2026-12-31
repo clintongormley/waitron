@@ -1,7 +1,7 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { beforeEach, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { CORE_MIGRATIONS, withTransaction, type Transaction } from "@waitron/db";
+import { CORE_MIGRATIONS, saveVenueFields, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 
@@ -711,4 +711,15 @@ it("freezes explicit paid-break totals and replays the saved closure unchanged",
     paidBreakPolicy: null,
   });
   expect(november.snapshot).not.toHaveProperty("adjustments");
+});
+
+it("records a missing holiday year on the closing and verifies that marker", async () => {
+  await run((tx) => saveVenueFields(tx, { province: "Madrid" }, null));
+  expect((await close()).snapshot).not.toHaveProperty("missingHolidayYear");
+  const future = { start: "2099-01-01", end: "2099-02-01" };
+  const closed = await close({ period: future, now: "2099-02-02T00:00:00Z" });
+  const [stored] = await api.readPayPeriodClosures(suite.db, { period: future });
+  expect(stored!.snapshot.missingHolidayYear).toBe(true);
+  delete stored!.snapshot.missingHolidayYear;
+  expect(computeClosureHash(stored!)).not.toBe(closed.closureHash);
 });

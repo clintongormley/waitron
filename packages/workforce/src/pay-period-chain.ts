@@ -141,6 +141,9 @@ function canonicalSnapshot(snapshot: PayPeriodSnapshot) {
         splitGapMinutes: snapshot.paidBreakPolicy.splitGapMinutes,
       },
     }),
+    ...(snapshot.missingHolidayYear !== undefined && {
+      missingHolidayYear: snapshot.missingHolidayYear,
+    }),
     ...(snapshot.adjustments !== undefined && {
       adjustments: snapshot.adjustments
         .map(({ personId, sourcePeriodStart, workedMinutes }) => ({

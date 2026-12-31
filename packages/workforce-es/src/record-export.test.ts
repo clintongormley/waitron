@@ -908,27 +908,41 @@ it("passes on work-rule read errors other than a missing agreement", async () =>
   ).rejects.toBe(error);
 });
 
-it("exports credited work and raw pauses using the venue break", async () => {
-  await withTransaction(suite.db, (tx) =>
-    setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: true }),
-  );
-  for (const [kind, at] of [
-    ["clockIn", "09:00"],
-    ["breakStart", "12:00"],
-    ["breakEnd", "12:20"],
-    ["clockOut", "15:40"],
-  ] as const)
-    await run((tx) => backend[kind](tx, event(`2026-01-05T${at}:00Z`)));
-  const value = await doc();
-  expect(cells(value, "sessions")[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
-  const screen = await run(async (tx) =>
-    readAttendanceDay(tx, { personId: worker, date: "2026-01-05" }, await readPaidBreakPolicy(tx)),
-  );
-  expect(screen.record.sessions[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
-  await close();
-  await run((tx) => setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: false }));
-  expect(cells(await doc(), "sessions")[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
-});
+it.each([
+  { counts: true, workedMinutes: 400 },
+  { counts: false, workedMinutes: 380 },
+])(
+  "keeps January at $workedMinutes minutes on screen and in the export after a break change",
+  async ({ counts, workedMinutes }) => {
+    await withTransaction(suite.db, (tx) =>
+      setBreakRule(tx, { minutes: 20, overMinutes: 300, counts }),
+    );
+    for (const [kind, at] of [
+      ["clockIn", "09:00"],
+      ["breakStart", "12:00"],
+      ["breakEnd", "12:20"],
+      ["clockOut", "15:40"],
+    ] as const)
+      await run((tx) => backend[kind](tx, event(`2026-01-05T${at}:00Z`)));
+    const value = await doc();
+    expect(cells(value, "sessions")[0]).toMatchObject({ workedMinutes, breakMinutes: 20 });
+    const screen = () =>
+      run(async (tx) =>
+        readAttendanceDay(
+          tx,
+          { personId: worker, date: "2026-01-05" },
+          await readPaidBreakPolicy(tx),
+        ),
+      );
+    expect((await screen()).record.sessions[0]).toMatchObject({ workedMinutes, breakMinutes: 20 });
+    await close();
+    await run((tx) => setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: !counts }));
+    expect
+      .soft((await screen()).record.sessions[0])
+      .toMatchObject({ workedMinutes, breakMinutes: 20 });
+    expect(cells(await doc(), "sessions")[0]).toMatchObject({ workedMinutes, breakMinutes: 20 });
+  },
+);
 it.each([
   ["en", "Paid totals may include breaks; recorded pauses stay visible."],
   ["es", "Los totales pagados pueden incluir descansos; las pausas registradas siguen visibles."],

@@ -45,6 +45,7 @@ export interface NetSummary extends NetHours {
   })[];
 }
 export interface PayPeriodSnapshot {
+  missingHolidayYear?: true;
   sessions: WorkSession[];
   entries: ProjectedRecordEntry[];
   summaries: { personId: string; summary: PeriodSummary | null; net?: NetSummary | null }[];
