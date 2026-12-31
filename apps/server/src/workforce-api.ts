@@ -27,6 +27,9 @@ import {
   listPendingSwaps,
   setAbsenceStatus,
   listPendingAbsences,
+  absences,
+  readHoursHistory,
+  readPaidBreakPolicy,
   contractParts,
   nightMinutes,
   plannedMinutes,
@@ -506,6 +509,48 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         listPendingAbsences(tx, new Date()),
       );
       return c.json(rows);
+    }),
+  );
+
+  app.get("/management-api/absences/:absenceId/change", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const absenceId = requireUuidParam(c.req.param("absenceId"), "AbsenceId");
+      return c.json(
+        await gated(sessionId, SCHEDULE_PERMISSION, async (tx) => {
+          const [leave] = await tx
+            .select({
+              personId: absences.personId,
+              displayName: persons.displayName,
+              kind: absences.kind,
+              startsOn: absences.startsOn,
+              endsOn: absences.endsOn,
+            })
+            .from(absences)
+            .innerJoin(persons, eq(persons.id, absences.personId))
+            .where(and(eq(absences.id, absenceId), eq(absences.status, "approved")));
+          if (!leave) throw new AppError("absence.not_found", { absenceId });
+          const query = new URL(c.req.url).searchParams;
+          if (!query.size) return leave;
+          const lastDay =
+            query.get("cancel") === "true" ? null : requirePeriod(query.get("lastDay"), "lastDay");
+          if (
+            query.size !== 1 ||
+            (lastDay !== null && (lastDay < leave.startsOn || lastDay >= leave.endsOn))
+          )
+            throw new AppError("management.request_invalid", { field: "lastDay" });
+          if (leave.kind !== "holiday") return leave;
+          const now = new Date();
+          const { holidayPreview } = await readHoursHistory(tx, {
+            month: businessDayAt(await readVenueClock(tx), now).slice(0, 7),
+            now,
+            policy: await readPaidBreakPolicy(tx),
+            personIds: [leave.personId],
+            holidayChange: { absenceId, startsOn: leave.startsOn, endsOn: leave.endsOn, lastDay },
+          });
+          return { ...leave, preview: holidayPreview };
+        }),
+      );
     }),
   );
 
