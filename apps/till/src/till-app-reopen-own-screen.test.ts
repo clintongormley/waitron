@@ -1270,12 +1270,16 @@ describe("SumUp refund on the reopened bill", () => {
     await expect
       .poll(() => notice()?.textContent)
       .toContain("SumUp still does not show the refund.");
-    expect(api.checkBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id);
+    expect(api.checkBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, {
+      signal: expect.any(AbortSignal),
+    });
     notice()!.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
     await flush(el);
     notice()!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
     await expect.poll(() => inOwn(el, "[data-foot=refund]")).not.toBeNull();
-    expect(api.countBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, undefined);
+    expect(api.countBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, undefined, {
+      signal: expect.any(AbortSignal),
+    });
     expect(notice()).toBeUndefined();
     expect(own(el)!.shadowRoot!.textContent).toContain("€8.50 counted as not refunded by Ana");
     expect(own(el)!.shadowRoot!.textContent).toContain("The first refund may still go through.");
@@ -1303,6 +1307,57 @@ describe("SumUp refund on the reopened bill", () => {
     pin.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
     await expect
       .poll(() => api.countBillRefund!.mock.calls)
-      .toEqual([[ID, refund.id, { personId: "r1", pin: "2468" }]]);
+      .toEqual([
+        [ID, refund.id, { personId: "r1", pin: "2468" }, { signal: expect.any(AbortSignal) }],
+      ]);
+  });
+
+  it("uses the last check on the box clock if the till is behind", async () => {
+    vi.setSystemTime(new Date("2026-10-17T09:50:00Z"));
+    const { el } = await waiting(refund.sentAt);
+    expect(inOwn(el, "till-refund-waiting")?.shadowRoot?.textContent ?? "").toContain(
+      "Check again",
+    );
+  });
+  it("keeps the amount due beside a waiting refund", async () => {
+    const { el } = await waiting(refund.sentAt);
+    const screen = own(el)!;
+    screen.bill = {
+      ...screen.bill!,
+      balance: { ...screen.bill!.balance, outstanding: "3.10", total: "63.10", overpaid: "0.00" },
+    };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-bill-totals]")!.textContent).toContain("€3.10");
+  });
+  it("drops the counted warning after cash settles the excess", async () => {
+    const { el } = await waiting(refund.sentAt);
+    const screen = own(el)!;
+    const old = screen.bill!.balance;
+    screen.bill = {
+      ...screen.bill!,
+      balance: {
+        ...old,
+        outstanding: "0.00",
+        overpaid: "0.00",
+        received: "52.00",
+        payments: [
+          {
+            ...card,
+            refunds: [
+              { ...refund, state: "failed", countedBy: "Ana", countedAt: refund.lastLookupAt },
+              {
+                ...refund,
+                id: "cash",
+                method: "cash",
+                state: "completed",
+                completedAt: "2026-10-17T10:01:00Z",
+              },
+            ],
+          },
+        ],
+      },
+    };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-counted-refund]")).toBeNull();
   });
 });

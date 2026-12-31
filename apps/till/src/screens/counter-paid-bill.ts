@@ -121,6 +121,10 @@ export class CounterPaidBill {
     );
   }
 
+  acceptRefundBalance(balance: BillBalance) {
+    this.#balance.acceptRefundBalance(balance);
+  }
+
   refused(billId: string, cause: unknown): Promise<boolean> {
     return this.#paid.till.refused(billId, cause);
   }

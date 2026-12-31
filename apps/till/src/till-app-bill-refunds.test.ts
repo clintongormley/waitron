@@ -128,6 +128,7 @@ describe("till-app: giving back a bill payment", () => {
       getBillBalance.mockResolvedValue(
         balanceOf({ received: "120.00", outstanding: "0.00", payments: [readerCard] }),
       );
+      return balance;
     });
     const { el } = await mountApp({
       getBillBalance,
@@ -143,7 +144,9 @@ describe("till-app: giving back a bill payment", () => {
     await expect.poll(waiting).not.toBeNull();
     waiting()!.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
     await expect.poll(waiting).toBeNull();
-    expect(checkBillRefund).toHaveBeenCalledExactlyOnceWith(balance.workingOrderId, refund.id);
+    expect(checkBillRefund).toHaveBeenCalledExactlyOnceWith(balance.workingOrderId, refund.id, {
+      signal: expect.any(AbortSignal),
+    });
   });
 
   const manager = [{ personId: "m-1", displayName: "Marta" }];

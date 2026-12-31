@@ -42,10 +42,12 @@ export class TillScreenBodies {
       api: app.api,
       permissions: bill.permissions,
       capabilities: bill.capabilities,
-      refresh: () =>
-        counter
-          ? placement.counterBillBalance.refresh()
-          : this.options.tableReads().loadBillBalance(),
+      refresh: (balance: import("./api/payments-api.js").BillBalance) => {
+        if (!counter) return this.options.tableReads().loadBillBalance();
+        placement.counterBillBalance.acceptRefundBalance(balance);
+        this.options.sentBalance.acceptRefundBalance(balance);
+        this.counterPaidBill.acceptRefundBalance(balance);
+      },
     };
   }
   #returnRoom() {

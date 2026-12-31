@@ -176,3 +176,46 @@ it("reports a disconnected provider without inventing a last attempt", async () 
   expect(el.shadowRoot!.textContent).not.toContain("Last tried");
   expect(button("Count as not refunded")).toBeDefined();
 });
+
+it("check names the box's refusal instead of claiming the answer was lost", async () => {
+  const { el, check, button } = await show();
+  check.mockRejectedValueOnce({ code: "clock.unconfirmed" });
+  button("Check again")!.click();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain("waiting for its time to be confirmed"),
+  );
+});
+it("says the approval list failed before Count was sent", async () => {
+  const { el, count, button } = await show();
+  el.askApproval = vi.fn().mockRejectedValue(new Error());
+  button("Count as not refunded")!.click();
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain("Could not read who can approve this."),
+  );
+  expect(count).not.toHaveBeenCalled();
+});
+it("shows a lost approved count as uncertain", async () => {
+  const { el, count, button } = await show();
+  el.approval = { authorizers: [], error: null };
+  count.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  button("Count as not refunded")!.click();
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
+  await el.updateComplete;
+  el.shadowRoot!.querySelector("till-supervisor-override-dialog")!.dispatchEvent(
+    new CustomEvent("override-confirm", {
+      bubbles: true,
+      detail: { personId: "manager", pin: "1234" },
+    }),
+  );
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.textContent).toContain("the change may have been saved"),
+  );
+});
+it("does not claim SumUp is offline during an unanswered lookup", async () => {
+  const { el } = await show({ lastLookupAnswer: null });
+  expect(el.shadowRoot!.textContent).not.toContain("cannot be reached");
+  expect(el.shadowRoot!.textContent).toContain("Check again");
+});

@@ -2996,6 +2996,65 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       return el;
     }
 
+    it("keeps the new answer to Check again on a held Counter SumUp refund", async () => {
+      const held = { ...heldWo1, total: "90.00", outstanding: "-5.00", hasPayments: true };
+      const card = cardPaymentOf({ applied: "95.00" });
+      const sentAt = "2020-01-01T10:00:00Z";
+      const refund = {
+        id: "r",
+        paymentId: card.id,
+        submissionId: "s",
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: "",
+        createdAt: sentAt,
+        state: "pending",
+        completedAt: null,
+        provider: "sumup",
+        sentAt,
+        lastLookupAnswer: "none",
+      } as const;
+      const balance = balanceOf({
+        workingOrderId: "wo-1",
+        total: held.total,
+        received: "95.00",
+        outstanding: "-5.00",
+        overpaid: "5.00",
+        payments: [{ ...card, refunds: [refund] }],
+      });
+      const checkBillRefund = vi
+        .fn()
+        .mockResolvedValueOnce(balance)
+        .mockResolvedValueOnce({
+          ...balance,
+          received: "90.00",
+          outstanding: "0.00",
+          overpaid: "0.00",
+          payments: [{ ...card, refunds: [{ ...refund, state: "completed" }] }],
+        });
+      const el = await retrieved(
+        {
+          listWorkingOrders: vi.fn().mockResolvedValue([held]),
+          getBillBalance: vi.fn().mockResolvedValue(balance),
+          checkBillRefund,
+        },
+        [counterEdit],
+        [],
+        true,
+        true,
+      );
+      const message = () => counter(el).shadowRoot!.querySelector("till-refund-waiting");
+      await expect.poll(message).not.toBeNull();
+      const check = () => message()!.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+      check();
+      await flush(el, 8);
+      expect(message()?.shadowRoot!.textContent ?? "").toContain(
+        "SumUp still does not show the refund.",
+      );
+      check();
+      await expect.poll(message).toBeNull();
+    });
+
     it("Back saves the edited €15.60 Counter order and reopening offers settlement of €18.60 paid", async () => {
       const payment = cardPaymentOf({ applied: "18.60" });
       let quantity = "3";

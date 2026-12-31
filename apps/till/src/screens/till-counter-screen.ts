@@ -116,9 +116,7 @@ export class TillCounterScreen extends LitElement {
   readonly #paidOrder = new CounterPaidOrder(this);
   readonly #band: KeyboardBand;
   readonly #refusals: RefusalFoot;
-
   static override styles = [counterScreenStyles, menuReasonStyles, orderPreviewStyles];
-
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) store!: WorkingOrderStore;
   @property({ attribute: false }) storedLines: StoredLines | null = null;
@@ -127,6 +125,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) stationMoveLines: StoredLines | null = null;
   @property({ attribute: false }) makeAtStations: Station[] = [];
   @property({ type: Boolean }) customItem = false;
+  /** Each tap requires fresh approval for `order.custom_item`. */
   @property({ type: Boolean }) customItemAsks = false;
   @state() private customItemApprovers?: StaffMember[] | FailedReadView;
   @state() private customItemApproverError: ApproverRefusal | null = null;
@@ -197,6 +196,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   @property({ type: Boolean }) payHeld = false;
   @property({ attribute: false }) sentBalance?: BillBalance | null;
+  /** What a part-paid order owes as listed; undefined while not read since the order changed. */
   @property() payRest: string | null | undefined = null;
   @property({ attribute: false }) paymentHistory?: BillBalance;
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;

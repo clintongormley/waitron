@@ -14,6 +14,8 @@ import { codeMessage } from "../i18n/codes.js";
 import "../widgets/refund-waiting.js";
 import type { TillApi } from "../api/client.js";
 import type { OverrideConfirmDetail } from "../widgets/supervisor-override-dialog.js";
+import { withinLimit } from "../state/write-answer.js";
+import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readRefundAuthorizers } from "./refund-outcome.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { cancelledRefundAmount, moneyPlus, paidOnBill } from "../state/bill-payment.js";
@@ -71,7 +73,7 @@ export interface RefundChecks {
   api: TillApi;
   capabilities: readonly string[];
   permissions: readonly string[];
-  refresh: () => unknown;
+  refresh: (answer: BillBalance) => unknown;
 }
 
 interface BillOrderTotals {
@@ -167,9 +169,19 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     : [];
   const counted = refunds.filter(
     (r) =>
-      r.countedBy && r.countedAt && r.sentAt && Date.now() - Date.parse(r.sentAt) < 7 * 86400000,
+      shownExcess &&
+      !r.superseded &&
+      r.countedBy &&
+      r.countedAt &&
+      r.sentAt &&
+      Date.now() - Date.parse(r.sentAt) < 7 * 86400000,
   );
   const id = balance.workingOrderId;
+  async function submit(request: (signal: AbortSignal) => Promise<BillBalance>) {
+    const answer = await withinLimit(request, TABLE_REQUEST_LIMIT_MS);
+    if (!answer) throw new Error();
+    await checks!.refresh(answer);
+  }
   const payments = liveRefundPayments(balance, refundPending);
   const first = payments[0];
   const reason = refundPending
@@ -190,11 +202,14 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
                   ${billTotalPair(fill(t("refund_waiting.row"), { provider: "SumUp" }), "-" + moneyPlus(r.appliedAmount, r.tipAmount))}
                 </div>`,
             )
-          : shownExcess !== null
-            ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), shownExcess)}</div>`
-            : difference > 0
-              ? html`<div data-last>${billTotalPair(t("bill_pay.outstanding"), outstanding)}</div>`
-              : nothing
+          : nothing
+      }
+      ${
+        !waiting.length && shownExcess !== null
+          ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), shownExcess)}</div>`
+          : difference > 0
+            ? html`<div data-last>${billTotalPair(t("bill_pay.outstanding"), outstanding)}</div>`
+            : nothing
       }
     </dl>
     ${waiting.length ? nothing : outcome}
@@ -204,7 +219,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
         ? waiting.map(
             (r) =>
               html`<till-refund-waiting
-                .availableAt=${Date.parse(r.sentAt!) + 60000}
+                .availableAt=${r.lastLookupAt && Date.parse(r.lastLookupAt) >= Date.parse(r.sentAt!) + 60000 ? 0 : Date.parse(r.sentAt!) + 60000}
                 .refund=${r}
                 .timeZone=${balance.timeZone}
                 .allowCount=${checks.capabilities.includes("integrated-card-payment")}
@@ -217,14 +232,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
                         return { authorizers, error: null };
                       }
                 }
-                .check=${async (refundId: string) => {
-                  await checks.api.checkBillRefund(id, refundId);
-                  await checks.refresh();
-                }}
-                .count=${async (refundId: string, proof?: OverrideConfirmDetail) => {
-                  await checks.api.countBillRefund(id, refundId, proof);
-                  await checks.refresh();
-                }}
+                .check=${(refundId: string) => submit((signal) => checks.api.checkBillRefund(id, refundId, { signal }))}
+                .count=${(refundId: string, proof?: OverrideConfirmDetail) => submit((signal) => checks.api.countBillRefund(id, refundId, proof, { signal }))}
               ></till-refund-waiting>`,
           )
         : notice.balance && !held && (back !== null || keep !== null) && draftTotal === undefined

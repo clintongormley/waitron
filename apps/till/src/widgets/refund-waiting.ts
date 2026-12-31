@@ -5,6 +5,9 @@ import { baseStyles, moneyPlus, refundFooter, formMessage, formMessageStyles } f
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { BillRefundView } from "../api/payments-api.js";
+import { definitelyRefused } from "../state/write-answer.js";
+import { APPROVER_REFUSALS } from "../state/late-send.js";
+import { codeMessage } from "../i18n/codes.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { approvalStep, approvalStepStyles, type ApprovalAsked } from "./approval-step.js";
 import {
@@ -111,8 +114,17 @@ export class TillRefundWaiting extends LitElement {
       }
     } catch (error) {
       if (id !== this.refund.id) return;
-      if (proof) this.refused = approverRefusal(error, proof.personId);
-      else this.error = t("adjust.unconfirmed_unread");
+      const refusal = approverRefusal(error, proof?.personId ?? "");
+      if (proof && APPROVER_REFUSALS.has(refusal.code)) this.refused = refusal;
+      else {
+        this.step = null;
+        this.error =
+          action === "count" && this.askApproval && !proof
+            ? t("bill_refund.approvers_failed")
+            : definitelyRefused(error)
+              ? codeMessage(refusal.code)
+              : t(action === "check" ? "deferred_close.unanswered" : "adjust.unconfirmed_unread");
+      }
     } finally {
       this.busy = false;
     }
@@ -126,7 +138,7 @@ export class TillRefundWaiting extends LitElement {
       return nothing;
     }
     const { provider, lastLookupAnswer, lastLookupAt } = this.refund;
-    const answer = lastLookupAnswer ?? "unreachable";
+    const answer = lastLookupAnswer === undefined ? "unreachable" : lastLookupAnswer;
     const title =
       answer === "pending"
         ? "refund_waiting.making"
@@ -137,7 +149,7 @@ export class TillRefundWaiting extends LitElement {
               ? "refund_waiting.still"
               : "refund_waiting.missing"
             : "refund_waiting.unclear";
-    const time = lastLookupAt ? clockTime(Date.parse(lastLookupAt), this.timeZone) : "";
+    const time = answer && lastLookupAt ? clockTime(Date.parse(lastLookupAt), this.timeZone) : "";
     const canCount = this.canCount;
     return html`<div class="tone" role="status">
         <div class="tone-title">

@@ -395,6 +395,7 @@ export interface AllocationPreview {
 }
 
 export interface BillRefundView {
+  superseded?: true;
   countedBy?: string;
   countedAt?: string;
   recordedBy?: string;
