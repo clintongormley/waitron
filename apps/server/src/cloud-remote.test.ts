@@ -292,6 +292,7 @@ it("forwards only listed management paths with their Dashboard methods", async (
     ["GET", "attendance/totals/00000000-0000-4000-8000-000000000000", 200],
     ["POST", "attendance/totals/00000000-0000-4000-8000-000000000000/keep", 200],
     ["POST", "attendance/totals/one/payroll", 200],
+    ["POST", "attendance/totals/one/corrections", 200],
     ["DELETE", "attendance/totals/one/payroll/two", 200],
     ["GET", "me/attendance/totals", 200],
     ["GET", "planned-vs-actual", 404],

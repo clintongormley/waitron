@@ -9,6 +9,7 @@ import {
 } from "@waitron/server-kit";
 import { addDay, AppError, businessDayAt } from "@waitron/shared";
 import {
+  balanceCorrections,
   employments,
   payrollAdditions,
   readPayPeriodClosures,
@@ -21,7 +22,7 @@ import {
   readPaidBreakPolicy,
   resolvePayPeriod,
 } from "@waitron/workforce";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import type { Logger } from "./logger.js";
 import { run } from "./management-api-errors.js";
@@ -152,13 +153,21 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
       return found ? c.body(null, 204) : c.notFound();
     }),
   );
-  const save = (c: Context, payroll: boolean) =>
+  const save = (c: Context, action: "keep" | "payroll" | "corrections") =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
       const body =
         (await readRawJsonBody<{
           employmentId?: unknown;
           months?: unknown;
+          reason?: unknown;
+          corrections?: {
+            id?: unknown;
+            side?: unknown;
+            to?: unknown;
+            holidayYear?: unknown;
+            takeBy?: unknown;
+          }[];
           id?: unknown;
           month?: unknown;
           workedMinutes?: unknown;
@@ -186,7 +195,88 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
         const contract = person!.runs.find((row) => row.employmentIds.includes(employmentId));
         if (!contract || contract.startsOn > today)
           throw new AppError("management.request_invalid", { field: "employmentId" });
-        if (payroll) {
+        const { owed, holidays, ending } = contract;
+        const checkSeen = () => {
+          if (
+            body.seen?.totalMinutes !== owed.totalMinutes ||
+            body.seen.holidaysLeft !== holidays.left
+          )
+            throw new AppError("hours_owed.changed", {});
+        };
+        if (action === "corrections") {
+          const reason = typeof body.reason === "string" ? body.reason.trim() : "";
+          if (!reason) throw new AppError("management.request_invalid", { field: "reason" });
+          const invalid = new AppError("management.request_invalid", { field: "corrections" });
+          const rows = body.corrections;
+          if (
+            !Array.isArray(rows) ||
+            !rows.length ||
+            rows.length > Object.keys(contract.holidayCorrectionDays).length
+          )
+            throw invalid;
+          const ids = rows.map((row) => requireBodyUuid(row?.id, "id"));
+          if (new Set(ids).size !== ids.length) throw invalid;
+          const saved = await tx
+            .select({ employmentId: balanceCorrections.employmentId })
+            .from(balanceCorrections)
+            .where(inArray(balanceCorrections.id, ids));
+          if (saved.length) {
+            if (
+              saved.length !== ids.length ||
+              saved.some((row) => row.employmentId !== employmentId)
+            )
+              throw invalid;
+            return;
+          }
+          checkSeen();
+          const years = new Set<number>();
+          for (const [index, { side, to, holidayYear, takeBy }] of rows.entries()) {
+            if (typeof to !== "number" || !Number.isSafeInteger(to)) throw invalid;
+            const common = {
+              id: ids[index]!,
+              employmentId,
+              reason,
+              createdByPersonId: authorizedBy,
+              createdAt: now.toISOString(),
+              toAmount: to,
+            };
+            if (side === "holidays") {
+              if (typeof holidayYear !== "number" || years.has(holidayYear) || takeBy != null)
+                throw invalid;
+              years.add(holidayYear);
+              const fromAmount = contract.holidayCorrectionDays[holidayYear];
+              if (fromAmount === undefined) throw invalid;
+              if (to !== fromAmount || holidays.unknown === holidayYear)
+                await tx
+                  .insert(balanceCorrections)
+                  .values({ ...common, side, fromAmount, holidayYear });
+            } else {
+              const hoursSide = owed.totalMinutes < 0 ? "make_up" : "time_off";
+              if (
+                rows.length !== 1 ||
+                holidayYear != null ||
+                to < 0 ||
+                side !== hoursSide ||
+                (side === "make_up" && ending && ending < today)
+              )
+                throw invalid;
+              const fromAmount = Math.abs(owed.totalMinutes);
+              const needsDate = side === "time_off" && to > fromAmount;
+              if (!needsDate && takeBy != null) throw invalid;
+              if (to !== fromAmount)
+                await tx
+                  .insert(balanceCorrections)
+                  .values({
+                    ...common,
+                    side: hoursSide,
+                    fromAmount,
+                    takeBy: needsDate ? requirePeriod(takeBy, "takeBy") : null,
+                  });
+            }
+          }
+          return;
+        }
+        if (action === "payroll") {
           const id = requireBodyUuid(body.id, "id");
           const [saved] = await tx
             .select()
@@ -211,12 +301,7 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             }
             throw new AppError("management.request_invalid", { field: "month" });
           }
-          const { owed, holidays, ending } = contract;
-          if (
-            body.seen?.totalMinutes !== owed.totalMinutes ||
-            body.seen.holidaysLeft !== holidays.left
-          )
-            throw new AppError("hours_owed.changed", {});
+          checkSeen();
           const { workedMinutes, holidayDays, answersQuestion } = body;
           if (
             typeof workedMinutes !== "number" ||
@@ -286,6 +371,9 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
       });
       return c.body(null, 204);
     });
-  app.post("/management-api/attendance/totals/:personId/keep", (c) => save(c, false));
-  app.post("/management-api/attendance/totals/:personId/payroll", (c) => save(c, true));
+  app.post("/management-api/attendance/totals/:personId/corrections", (c) =>
+    save(c, "corrections"),
+  );
+  app.post("/management-api/attendance/totals/:personId/keep", (c) => save(c, "keep"));
+  app.post("/management-api/attendance/totals/:personId/payroll", (c) => save(c, "payroll"));
 }

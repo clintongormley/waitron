@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { registerModulePermissions } from "@waitron/identity";
 import { eq } from "drizzle-orm";
 import {
+  balanceCorrections,
   employmentTerms,
   payrollAdditions,
   recordPayrollMonth,
@@ -456,4 +457,104 @@ it("lists carried hours on the oldest open payroll even before the first contrac
   await closeMonth("2026-11", { afterClose: recordPayrollMonth });
   now = at("2026-12-05");
   expect(await november()).toMatchObject({ payrollExtraMinutes: 300 });
+});
+
+function correct(cookie: string, person: string, body: unknown) {
+  return app.request("/management-api/attendance/totals/" + person + "/corrections", {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+it("only a schedule manager can correct the balance seen, with a reason and a date for extra time", async () => {
+  const { personId, employmentId } = await counted(
+    { from: "2026-12-01" },
+    { owedMinutes: 540, owedBy: "2027-03-31" },
+  );
+  const reader = await sessionHolding(suite.db, ["workforce.correct"]);
+  const manager = await sessionHolding(suite.db, ["schedule.manage"]);
+  const row = { id: crypto.randomUUID(), side: "time_off", to: 720, takeBy: "2027-04-30" };
+  const body = {
+    employmentId,
+    reason: "Missed shift",
+    seen: { totalMinutes: 540, holidaysLeft: 3 },
+    corrections: [row],
+  };
+  const save = (changes = {}) => correct(manager.cookie, personId, { ...body, ...changes });
+  expect((await correct(reader.cookie, personId, body)).status).toBe(403);
+  expect((await correct(manager.cookie, reader.personId, body)).status).toBe(400);
+  expect(await (await save({ reason: "  " })).json()).toMatchObject({
+    error: { params: { field: "reason" } },
+  });
+  expect((await save({ corrections: [{ ...row, takeBy: null }] })).status).toBe(400);
+  expect((await save()).status).toBe(204);
+  expect((await save()).status).toBe(204);
+  expect((await save({ corrections: [{ ...row, id: crypto.randomUUID() }] })).status).toBe(409);
+  expect((await totals(personId, "2026-12", now)).runs[0]!.owed.totalMinutes).toBe(720);
+  expect(await suite.db.select().from(balanceCorrections)).toMatchObject([
+    {
+      id: row.id,
+      employmentId,
+      side: row.side,
+      fromAmount: 540,
+      toAmount: 720,
+      takeBy: row.takeBy,
+      reason: body.reason,
+      createdByPersonId: manager.personId,
+    },
+  ]);
+});
+
+it("corrects two years together, confirming an unknown year even at the same amount", async () => {
+  now = at("2027-01-20");
+  const { personId, employmentId } = await counted(
+    { from: "2026-01-01" },
+    { countFrom: "2026-11-01" },
+  );
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  const run = async () => (await totals(personId, "2027-01", now)).runs[0]!;
+  const before = await run();
+  expect(before.holidays).toMatchObject({ unknown: 2026, left: 30 });
+  const first = { id: crypto.randomUUID(), side: "holidays", holidayYear: 2026, to: 30 };
+  const second = { id: crypto.randomUUID(), side: "holidays", holidayYear: 2027, to: 35 };
+  const save = (last = second, holidaysLeft = 30) =>
+    correct(cookie, personId, {
+      employmentId,
+      reason: "Leave record checked",
+      seen: { totalMinutes: before.owed.totalMinutes, holidaysLeft },
+      corrections: [first, last],
+    });
+  expect((await save(second, 29)).status).toBe(409);
+  expect((await save({ ...second, holidayYear: 2028 })).status).toBe(400);
+  expect((await save({ ...second, holidayYear: 2026 })).status).toBe(400);
+  expect(await suite.db.select().from(balanceCorrections)).toEqual([]);
+  expect((await save()).status).toBe(204);
+  expect((await run()).holidays).toMatchObject({
+    unknown: null,
+    left: 65,
+    earlier: [{ year: 2026, days: 30 }],
+  });
+  expect(await suite.db.select().from(balanceCorrections)).toHaveLength(2);
+});
+
+it("reduces hours to make up to four and then zero without deleting the first correction", async () => {
+  const { personId, employmentId } = await counted({ from: "2026-11-01" });
+  await work(personId, "2026-11-01", "158:46");
+  await close("2026-11");
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  const save = (totalMinutes: number, to: number) =>
+    correct(cookie, personId, {
+      employmentId,
+      reason: "Checked rota",
+      seen: { totalMinutes, holidaysLeft: 5 },
+      corrections: [{ id: crypto.randomUUID(), side: "make_up", to }],
+    });
+  const balance = async () => (await totals(personId, "2026-12", now)).runs[0]!.owed.totalMinutes;
+  expect(await balance()).toBe(-360);
+  expect((await save(-360, 240)).status).toBe(204);
+  expect(await balance()).toBe(-240);
+  expect((await save(-240, 0)).status).toBe(204);
+  expect(await balance()).toBe(0);
+  expect(await suite.db.select().from(balanceCorrections)).toHaveLength(2);
 });
