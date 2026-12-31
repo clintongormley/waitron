@@ -64,7 +64,7 @@ export function editedRules(
 export interface RuleEdit {
   key: Key | LimitKind;
   limit?: LimitFields;
-  dayCutover?: string;
+  dayCutover: string | null;
   today?: string;
   addLimit?: (value: LimitValues) => void;
   draft: RuleDraft;
@@ -92,11 +92,11 @@ export function customRulesCard(
   const choices = profile ? keys.filter((key) => values[key] === undefined) : [];
   const start = () =>
     add({
+      dayCutover: personal ? personal.dayCutover : null,
       key: personal ? "cannot" : choices[0]!,
       ...(personal
         ? {
             today: personal.today,
-            dayCutover: personal.dayCutover,
             limit: {
               kind: "cannot" as const,
               weekdays: [],
@@ -186,7 +186,7 @@ export function ruleWindow(
   const profileKey = key in labels ? (key as Key) : undefined;
   const limit =
     !profileKey && state.limit
-      ? checkedLimit(state.limit, state.dayCutover!, state.today)
+      ? checkedLimit(state.limit, state.dayCutover, state.today)
       : undefined;
   const value = profileKey ? ruleFigures(draft)?.[profileKey] : limit?.value;
   const finish = (event: Event) => {

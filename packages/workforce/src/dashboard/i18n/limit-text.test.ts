@@ -149,3 +149,16 @@ it("orders two times on the same day", () => {
     "Works only Fridays, 09:00–14:00, and Fridays, 19:00–00:00.",
   );
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "names the day before an open date in %s",
+  (locale) => {
+    setLocale(locale);
+    expect(limitWhenText({ ...limit, fromDate: "2027-01-01" }).replaceAll("\u00a0", " ")).toContain(
+      "des del dia 1",
+    );
+    expect(
+      limitWhenText({ ...limit, untilDate: "2027-01-11" }).replaceAll("\u00a0", " "),
+    ).toContain("fins al dia 11");
+  },
+);

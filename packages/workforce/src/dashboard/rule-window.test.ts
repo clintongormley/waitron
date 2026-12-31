@@ -1,3 +1,5 @@
+import { userEvent } from "vitest/browser";
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formatWeekday } from "@waitron/shared";
 import { setLocale } from "@waitron/dashboard-kit";
 import { it, expect } from "vitest";
@@ -27,6 +29,7 @@ it("saves a limit without a contract and keeps times and dates across kinds", as
   await press("[data-rule-done]");
   expect(root.querySelector("[aria-invalid=true]")).toBeTruthy();
   const description = root.querySelector(".toggle-pill")!.getAttribute("aria-describedby")!;
+  expect(root.querySelector(".rule")?.getAttribute("aria-describedby")).toBe(description);
   expect(root.getElementById(description)?.textContent?.trim()).toBe("No day chosen.");
   const pills = [...root.querySelectorAll<HTMLButtonElement>(".toggle-pill")];
   expect(pills.map((p) => p.textContent!.trim())).toEqual([
@@ -46,8 +49,16 @@ it("saves a limit without a contract and keeps times and dates across kinds", as
   await el.updateComplete;
   const time = (key: string) =>
     root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="' + key + '"]')!;
-  expect(time("startsAt").error).toBeTruthy();
-  expect(time("endsAt").error).toBeTruthy();
+  expect(time("startsAt").error).toBe(EMPTY_REQUIRED);
+  expect(time("endsAt").error).toBe(EMPTY_REQUIRED);
+  const native = time("startsAt").shadowRoot!.querySelector("input")!;
+  native.focus();
+  await userEvent.keyboard("1");
+  expect(native.validity.badInput).toBe(true);
+  await time("startsAt").updateComplete;
+  expect(time("startsAt").shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
+    "Enter a valid time.",
+  );
   await type("startsAt", "19:00");
   await type("endsAt", "00:00");
   await type("fromDate", "2026-01-12");
@@ -157,6 +168,11 @@ it("marks a changeover crossing and a past last day before adding the rule", asy
   expect(error("untilDate")).toBe("This date has passed.");
   await type("untilDate", "20270-01-01");
   expect(error("untilDate")).toBe("Enter a valid date.");
+  await type("fromDate", "20270-01-01");
+  await type("untilDate", "2027-02-01");
+  expect(error("fromDate")).toBe("Enter a valid date.");
+  expect(error("untilDate")).toBe("");
+  await type("fromDate", "");
   await type("untilDate", "2026-01-10");
   await press("[data-rule-done]");
   expect(root.querySelector(".difference small")?.textContent).toContain(
@@ -164,30 +180,33 @@ it("marks a changeover crossing and a past last day before adding the rule", asy
   );
 });
 
-it("keeps a new limit while adding a contract and removing a future one", async () => {
-  const future = {
-    ...original,
-    startDate: "2026-02-01",
-    endDate: "2026-02-28",
-    terms: [{ ...first, startsOn: "2026-02-01" }],
-  };
-  const { press, ready, request, save, root } = await show([future]);
-  await press("[data-add-rule]");
-  await ready();
-  await press(".toggle-pill");
-  await press("[data-rule-done]");
-  await press("[data-add]");
-  expect(root.querySelector(".difference small")?.textContent).toContain("Mondays");
-  await press("wt-menu-row");
-  await ready();
-  await press("[data-remove]");
-  await save();
-  expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
-    revision: 1,
-    contracts: [],
-    limits: [limit],
-  });
-});
+it.each([true, false])(
+  "keeps a new limit when removing a future contract (added another first: %s)",
+  async (add) => {
+    const future = {
+      ...original,
+      startDate: "2026-02-01",
+      endDate: "2026-02-28",
+      terms: [{ ...first, startsOn: "2026-02-01" }],
+    };
+    const { press, ready, request, save, root } = await show([future]);
+    await press("[data-add-rule]");
+    await ready();
+    await press(".toggle-pill");
+    await press("[data-rule-done]");
+    if (add) await press("[data-add]");
+    expect(root.querySelector(".difference small")?.textContent).toContain("Mondays");
+    await press("wt-menu-row");
+    await ready();
+    await press("[data-remove]");
+    await save();
+    expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
+      revision: 1,
+      contracts: [],
+      limits: [limit],
+    });
+  },
+);
 
 it("reloads the other manager's limit after a refused Save", async () => {
   const { press, ready, request, data, save, root, button } = await show([]);
@@ -204,4 +223,19 @@ it("reloads the other manager's limit after a refused Save", async () => {
   await press("[data-reload]");
   expect(root.querySelector(".difference small")?.textContent).toBe("Tuesdays");
   expect(button.disabled).toBe(true);
+});
+
+it("keeps the rule open for an incomplete optional date", async () => {
+  const { root, press, ready } = await show([]);
+  await press("[data-add-rule]");
+  await ready();
+  await press(".toggle-pill");
+  const field = root.querySelector("wt-input[name=untilDate]")!.shadowRoot!;
+  const input = field.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("1");
+  expect(input.validity.badInput).toBe(true);
+  await press("[data-rule-done]");
+  expect(field.host.isConnected).toBe(true);
+  expect(field.querySelector("[data-error]")?.textContent).toBe("Enter a valid date.");
 });
