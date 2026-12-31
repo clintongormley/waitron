@@ -1,10 +1,17 @@
-import type { IncludeFolder, MemberRef, SectionDetails } from "./section-types.js";
+import type { IncludeFolder, Presentation } from "./section-types.js";
 
-export interface MenuStructureMemberInput {
-  id: string;
-  ref: MemberRef;
-  folder?: IncludeFolder;
-}
+export type MenuStructureMemberInput = { id: string } & (
+  | { kind: "product"; productId: string; folder?: never }
+  | { kind: "set_menu"; menuId: string; folder?: never }
+  | { kind: "include"; menuId: string; folder: IncludeFolder }
+  | (Presentation & {
+      kind: "section";
+      sectionId: string;
+      internalName: string;
+      rows: MenuStructureMemberInput[];
+      folder?: never;
+    })
+);
 
 export interface MenuStructurePriceInput {
   productId: string;
@@ -13,8 +20,7 @@ export interface MenuStructurePriceInput {
 }
 
 export interface MenuStructureSaveInput {
-  rootMembers: MenuStructureMemberInput[];
-  sections: (Omit<SectionDetails, "members"> & { members: MenuStructureMemberInput[] })[];
+  rows: MenuStructureMemberInput[];
   prices: MenuStructurePriceInput[];
 }
 

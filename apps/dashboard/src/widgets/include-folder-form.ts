@@ -181,10 +181,11 @@ export class IncludeFolderForm extends LitElement {
         current: () => this.#submissionValue(),
         snapshot: (value) => structuredClone(value),
         equal: sameValue,
-        // A submission with the switch off carries no overrides; the stored ones fill the hidden
-        // fields, so switching back on shows them.
         restore: (value) =>
-          this.#show(value.showAsFolder, value.overrides ?? this.#loaded.stored.overrides),
+          this.#show(
+            value.showAsFolder,
+            value.showAsFolder ? value.overrides! : this.#loaded.stored.overrides,
+          ),
       });
       this.#leave = coordinator;
       this.#scope = scope;
@@ -255,7 +256,17 @@ export class IncludeFolderForm extends LitElement {
     );
   }
   #submissionValue(): IncludeFolderInput {
-    if (!this.showAsFolder) return { showAsFolder: false };
+    if (!this.showAsFolder) {
+      const names = Object.fromEntries(
+        Object.entries(this.#loaded.stored.overrides.names ?? {}).filter(
+          ([language]) => !this.languages.languages.includes(language),
+        ),
+      );
+      return {
+        showAsFolder: false,
+        ...(Object.keys(names).length ? { overrides: { names } } : {}),
+      };
+    }
     return { showAsFolder: true, overrides: this.#overrides() };
   }
   commitSaved(submitted: IncludeFolderInput): void {

@@ -2578,9 +2578,6 @@ export class MenusScreen extends LitElement {
       this.moveDestination = "";
   }
 
-  /** The selected rows a bulk change sends. A row inside a selected section travels with it, in
-   * every place that section is shown, and a member shown in two places is sent once: the server
-   * refuses a request naming one member twice. */
   #sentKeys(selected: readonly string[]): string[] {
     const sections = new Set(selected.flatMap((key) => ownedSectionAt(this.structure, key) ?? []));
     const members = new Set<string>();

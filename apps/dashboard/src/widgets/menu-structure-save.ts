@@ -22,23 +22,18 @@ type Field = { kind: "row" | "price"; key: string };
 function addressedField(error: unknown, input: MenuStructureSaveInput): Field | undefined {
   const field = (error as { params?: { field?: unknown } }).params?.field;
   if (typeof field !== "string") return undefined;
-  const [group, index, part, member] = field.split(".");
-  switch (group) {
-    case "prices": {
-      const price = input.prices[Number(index)];
-      if (price) return { kind: "price", key: structurePriceKey(price.productId, price.variantId) };
-      break;
-    }
-    case "rootMembers": {
-      const row = input.rootMembers[Number(index)];
-      if (row) return { kind: "row", key: row.id };
-      break;
-    }
-    case "sections": {
-      const section = input.sections[Number(index)];
-      const key = part === "members" ? section?.members[Number(member)]?.id : section?.id;
-      if (key) return { kind: "row", key };
-    }
+  const parts = field.split(".");
+  if (parts[0] === "prices") {
+    const price = input.prices[Number(parts[1])];
+    if (price) return { kind: "price", key: structurePriceKey(price.productId, price.variantId) };
+  }
+  let rows = input.rows;
+  for (let i = 0; parts[i] === "rows"; i += 2) {
+    const row = rows[Number(parts[i + 1])];
+    if (!row) return undefined;
+    if (parts[i + 2] !== "rows") return { kind: "row", key: row.id };
+    if (row.kind !== "section") return undefined;
+    rows = row.rows;
   }
   return undefined;
 }

@@ -48,7 +48,7 @@ it("keeps one placement when append names a product the list already holds", () 
   const draft = new MenuStructureDraft();
   draft.accept(tree(product("first")), []);
   draft.append("root", [product("second")]);
-  expect(draft.input().rootMembers).toEqual([{ id: "first", ref: product("first").ref }]);
+  expect(draft.input().rows).toEqual([{ id: "first", ...product("first").ref }]);
   expect(draft.dirty).toBe(false);
 });
 
@@ -79,7 +79,12 @@ it("preserves an explicit price with only an included placement, even while sold
   draft.accept(tree(included), [coffee("4.00")]);
   draft.append("root", [{ memberId: "chips", ref: { kind: "product", productId: "chips" } }]);
   expect(draft.input().prices).toEqual([{ productId: "coffee", price: "4.00" }]);
-  expect(draft.input().sections).toEqual([]);
+  expect(draft.input().rows[0]).toEqual({
+    id: "include",
+    kind: "include",
+    menuId: "drinks",
+    folder: included.folder,
+  });
 });
 
 it("keeps an included product eligible for Edit before its own photo placement is saved", () => {
@@ -131,7 +136,10 @@ it("moves a dish into a new empty section without changing an included menu", ()
   );
   expect(draft.move([{ listId: "root", memberId: "first" }], "drinks")).toBe(true);
   expect(
-    draft.input().sections.map(({ id, members }) => [id, members.map(({ id }) => id)]),
+    draft
+      .input()
+      .rows.filter((row) => row.kind === "section")
+      .map(({ sectionId, rows }) => [sectionId, rows.map(({ id }) => id)]),
   ).toEqual([
     ["sides", []],
     ["drinks", ["first"]],
@@ -183,7 +191,7 @@ it("refreshes saved prices when clean and holds the manager's values while dirty
   expect(draft.input().prices).toEqual([{ productId: "coffee", price: "5.00" }]);
   draft.restore();
   expect(draft.input().prices).toEqual([{ productId: "coffee", price: "6.00" }]);
-  expect(draft.input().rootMembers.map(({ id }) => id)).toEqual(["include"]);
+  expect(draft.input().rows.map(({ id }) => id)).toEqual(["include"]);
 });
 
 it("uses a shared price for both placements and reveals the clash when that price is cleared", () => {
@@ -248,7 +256,7 @@ it("undoes only the last removal, restoring its price and position", () => {
   draft.include("drinks", tree(), []);
   draft.undoRemoval();
 
-  expect(draft.input().rootMembers.map(({ id }) => id)).toEqual(["include", "water-row"]);
+  expect(draft.input().rows.map(({ id }) => id)).toEqual(["include", "water-row"]);
   expect(draft.structure?.nodes[0]?.children).toEqual([]);
   expect(draft.input().prices).toEqual([{ productId: "coffee", price: "4.00" }]);
 });

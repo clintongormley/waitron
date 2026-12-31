@@ -153,22 +153,17 @@ it("reopens and publishes a raised price only on the menu that saved it", async 
   const f = await menusFixture(fx.db);
   await seedPerson(fx.db, { id: "person-1", displayName: "Test person-1" });
   await app((tx) =>
-    saveMenuStructure(
-      tx,
-      f.lunch,
-      {
-        rootMembers: [
-          {
-            id: crypto.randomUUID(),
-            ref: section(f.drinks),
-            folder: { showAsFolder: true, overrides: {} },
-          },
-        ],
-        sections: [],
-        prices: [{ productId: f.lager, price: "4.40" }],
-      },
-      "en",
-    ),
+    saveMenuStructure(tx, f.lunch, {
+      rows: [
+        {
+          id: crypto.randomUUID(),
+          kind: "include",
+          menuId: f.drinksMenu,
+          folder: { showAsFolder: true, overrides: {} },
+        },
+      ],
+      prices: [{ productId: f.lager, price: "4.40" }],
+    }),
   );
   const publish = async (id: string) => {
     const { hash } = await app((tx) => previewMenu(tx, id));

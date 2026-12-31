@@ -372,10 +372,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   can't trigger; correct any name shown. After A2734 and A2735.
   [Design](superpowers/specs/2026-12-31-a2739-simpler-live-menu-design.md)
 
-- **A2734. A simpler menu Save (owner, 2026-12-31).** Send the menu as a tree, drop the checks the
-  screen can never trigger, and let the open draft's names win.
-  [Design](superpowers/specs/2026-12-31-a2734-simpler-menu-save-design.md)
-
 - **A2735. Delete the twelve menu requests no screen uses (owner, 2026-12-31).** After A2734.
   [Design](superpowers/specs/2026-12-31-a2734-simpler-menu-save-design.md#a2735-delete-the-menu-requests-no-screen-uses)
 
