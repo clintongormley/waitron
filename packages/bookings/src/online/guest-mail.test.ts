@@ -3,13 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   departments,
   diningTables,
+  enqueueMail,
   newId,
   outgoingMail,
   withTransaction,
+  type OutgoingMailStatus,
   type Transaction,
 } from "@waitron/db";
 import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { listBookings, readListedBooking } from "../booking-list.js";
 import { cancelBooking, updateBooking, type UpdateBookingPatch } from "../bookings.js";
 import { bookingSlot, seedBooking, type BookingSeed } from "../testing/booking-slot.js";
 import { bookings } from "../schema/bookings.js";
@@ -383,5 +386,89 @@ describe("a saved booking's emails", () => {
       }),
     ).rejects.toThrow("later refusal");
     expect(await mails()).toEqual([]);
+  });
+});
+
+describe("the email that did not reach the guest", () => {
+  const { bookingAdvances: core } = fakeCore({ nodeId: newId() });
+  /** Each email in queue order, with the minute it finished. */
+  const ended = (subjectId: string, emails: [OutgoingMailStatus, number | null][]) =>
+    scoped(async (tx) => {
+      for (const [status, minute] of emails) {
+        const dedupeKey = newId();
+        const notAfter = new Date("2027-01-09T20:00:00.000Z");
+        await enqueueMail(tx, {
+          kind: "booking_changed",
+          dedupeKey,
+          subjectId,
+          notAfter,
+          now: NOW,
+        });
+        const finishedAt =
+          minute === null ? null : new Date(NOW.getTime() + minute * 60_000).toISOString();
+        await tx
+          .update(outgoingMail)
+          .set({ status, finishedAt })
+          .where(eq(outgoingMail.dedupeKey, dedupeKey));
+      }
+    });
+  const failed = (id: string) =>
+    scoped(async (tx) => {
+      const listed = await listBookings(tx, { date: "2027-01-09" }, core);
+      const row = listed.find((booking) => booking.id === id)!;
+      expect(await readListedBooking(tx, id, core)).toEqual(row);
+      return row.emailFailed;
+    });
+
+  it.each<[string, [OutgoingMailStatus, number | null][], true | undefined]>([
+    ["refused for good", [["rejected", 1]], true],
+    ["refused and still being retried", [["rejected", null]], undefined],
+    ["expired", [["expired", 1]], true],
+    ["perhaps sent", [["unknown", 1]], undefined],
+    [
+      "refused, then a later one sent",
+      [
+        ["rejected", 1],
+        ["sent", 2],
+      ],
+      undefined,
+    ],
+    [
+      "refused, then a later one cancelled",
+      [
+        ["rejected", 1],
+        ["cancelled", 2],
+      ],
+      true,
+    ],
+    [
+      "sent, while an earlier one was refused last",
+      [
+        ["rejected", 2],
+        ["sent", 1],
+      ],
+      true,
+    ],
+    [
+      "refused, then the next one sent at the same time",
+      [
+        ["rejected", 1],
+        ["sent", 1],
+      ],
+      undefined,
+    ],
+  ])("%s", async (_what, emails, shown) => {
+    const id = await book();
+    const other = await book();
+    await ended(id, emails);
+    await ended(other, [[shown ? "sent" : "rejected", 5]]);
+    expect(await failed(id)).toBe(shown);
+    expect(await failed(other)).toBe(shown ? undefined : true);
+  });
+
+  it.each([null, ""])("shows nothing once the booking's email is %j", async (email) => {
+    const id = await book({ email });
+    await ended(id, [["rejected", 1]]);
+    expect(await failed(id)).toBeUndefined();
   });
 });

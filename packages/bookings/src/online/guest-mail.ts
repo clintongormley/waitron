@@ -1,8 +1,9 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import {
   bookingMailKinds,
   cancelMail,
   enqueueMail,
+  isBookingMail,
   newId,
   outgoingMail,
   readVenueClock,
@@ -105,4 +106,33 @@ async function queueReminder(
   });
   // A booking moved away and back finds its first reminder, cancelled by the move.
   if (!queued) await reopenMail(tx, dedupeKey, times);
+}
+
+/**
+ * Those of `bookingIds` whose last email to end was refused for good or ran out of time. One a
+ * restart cut off may have arrived, so it is not counted as undelivered.
+ */
+export async function bookingsWithFailedEmail(
+  tx: Transaction,
+  bookingIds: string[],
+): Promise<Set<string>> {
+  if (!bookingIds.length) return new Set();
+  const ended = await tx
+    .select({ bookingId: outgoingMail.subjectId, status: outgoingMail.status })
+    .from(outgoingMail)
+    .where(
+      and(
+        isBookingMail(outgoingMail.kind),
+        inArray(outgoingMail.subjectId, bookingIds),
+        isNotNull(outgoingMail.finishedAt),
+        ne(outgoingMail.status, "cancelled"),
+      ),
+    )
+    .orderBy(asc(outgoingMail.finishedAt), asc(outgoingMail.seq));
+  const last = new Map(ended.map(({ bookingId, status }) => [bookingId!, status]));
+  return new Set(
+    [...last].flatMap(([id, status]) =>
+      status === "rejected" || status === "expired" ? [id] : [],
+    ),
+  );
 }
