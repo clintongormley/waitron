@@ -92,7 +92,6 @@ export const counterScreenStyles = [
       min-height: 0;
       overflow: auto;
     }
-    /* Every dish here is sent, so the whole pane is the sent rows' colour, to its edges. */
     .screen.columns[data-order-id] .draft-pane {
       padding: 0;
       background: var(--wt-color-bg);

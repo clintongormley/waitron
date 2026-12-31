@@ -405,6 +405,68 @@ it("on a phone, Paid names the way and no reader after the Demo card reader", as
   await expect.element(page.getByText(/Instant simulator/)).not.toBeInTheDocument();
 });
 
+it("on a phone, Paid names no reader when the language changes before the Demo card reader answers", async () => {
+  const answer = deferred<void>();
+  const { el, posts } = await findBill(
+    [() => answer.promise.then(() => receivedCard("reader"))],
+    { cardProvider: "simulator", activeReaders: [], defaultReaderId: null },
+    {
+      smallScreen: true,
+      getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)),
+    },
+  );
+  await payWith(el, "card");
+  await press(el, "[data-demo-reader-captured]");
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  setLocale("es");
+  answer.resolve();
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  await expect.element(page.getByText("Tarjeta", { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/Instant simulator/)).not.toBeInTheDocument();
+});
+
+it("on a phone, Paid keeps a real reader's name after the till changes to the Demo card reader", async () => {
+  const answer = deferred<void>();
+  const name = t("card.instant_simulator");
+  const { el, posts } = await findBill(
+    [() => answer.promise.then(() => receivedCard("reader"))],
+    {},
+    {
+      smallScreen: true,
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue(equipmentWith(equipmentItem("r-1", name, { provider: "sumup" }))),
+    },
+  );
+  await payWith(el, "card");
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]!.body).toMatchObject({ readerId: "r-1" });
+  (el as unknown as { cardProvider: string }).cardProvider = "simulator";
+  answer.resolve();
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  await expect.element(page.getByText(`Card · ${name}`), { timeout: 2000 }).toBeVisible();
+});
+
+it.each([true, false])(
+  "Paid does not name the till's own reader after the Demo card reader (phone: %s)",
+  async (smallScreen) => {
+    const { el, posts } = await findBill(
+      [() => receivedCard("reader")],
+      { cardProvider: "simulator" },
+      { smallScreen },
+    );
+    await payWith(el, "card");
+    await press(el, "[data-demo-reader-captured]");
+
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    expect(posts[0]!.body).not.toHaveProperty("readerId");
+    expect(ticket(el)!.paid).toMatchObject({ method: "card", reader: undefined });
+    await expect.element(page.getByText("Card", { exact: true })).toBeVisible();
+  },
+);
+
 it("on a phone, Paid names the reader that took the card", async () => {
   const { el } = await findBill([() => receivedCard("reader")], {}, { smallScreen: true });
   await payWith(el, "card");

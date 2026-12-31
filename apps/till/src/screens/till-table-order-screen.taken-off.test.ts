@@ -173,6 +173,36 @@ it.each([
   },
 );
 
+it("heads a group never fired by its course alone while its cancelled dish stays listed as charged", async () => {
+  const cancelled: CurrentOrderRow = {
+    ...ordered(wine, false),
+    courseId: "mains",
+    cancelledQuantity: "1.000",
+    released: false,
+    firedAt: null,
+    requestedAt: null,
+    kitchen: null,
+  };
+  const { el } = await table({
+    bills: [bill()],
+    groups: [orderGroup("g1", 1, "fired"), orderGroup("g2", 2, "held")],
+    currentOrders: current({
+      groups: [
+        currentGroup("g1", 1, "fired", [waiting, ordered(steak)]),
+        currentGroup("g2", 2, "held", [cancelled]),
+      ],
+      retainedCourses: [{ id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: [] }],
+      ungrouped: [],
+      reminder: null,
+    }),
+  });
+  const course = sent(el).shadowRoot!.querySelector('[data-sent-section="g2"]')!;
+  expect(course.querySelector("[data-section-title]")!.textContent.trim()).toBe("Mains");
+  expect(course.querySelector("[data-charged-cancellation]")!.textContent).toContain(
+    "Cancelled, charged",
+  );
+});
+
 it("draws nothing for a dish cancelled at no charge that the box does not list as taken off", async () => {
   const { el } = await table({ bills: [bill()] });
   expect(names(el)).toEqual(["Soup", "Steak"]);

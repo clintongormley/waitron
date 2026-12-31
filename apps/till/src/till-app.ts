@@ -3495,7 +3495,10 @@ export class TillApp extends TillStartup {
     );
   }
 
-  #readerName(readerId = this.#payDefaultReaderId()): string | undefined {
+  #readerName(readerId?: string): string | undefined {
+    // The Demo card reader takes a payment sent with no reader, whatever the till's default.
+    if (readerId === undefined && this.cardProvider === "simulator") return undefined;
+    readerId ??= this.#payDefaultReaderId();
     return this.#payReaders().find((reader) => reader.id === readerId)?.name;
   }
 

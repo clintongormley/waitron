@@ -30,7 +30,7 @@ export interface SentRow {
 export interface SentSectionTitle {
   /** The course ids of its rows, in course order, those in no course left out. */
   courseIds: string[];
-  /** Null for a group never fired whose every dish was taken off. */
+  /** Null for a group never fired whose every dish was taken off or cancelled unsent. */
   state: "fired" | "at_the_pass" | "held" | null;
   firedAt: string | null;
 }
@@ -60,6 +60,10 @@ export function rowAwaitsPayment(row: SentRow): boolean {
     dish.kitchen === null
   );
 }
+
+/** A dish can be sent by itself while its group is held; its sent time outlasts the cancellation. */
+const cancelledUnsent = (row: SentRow): boolean =>
+  row.state === "cancelled_charged" && row.slices.every((slice) => slice.row.sentAt === undefined);
 
 const sum = (values: readonly string[]) => sumDecimals(values.map((value) => decimal(value)));
 export const sentPortionId = (slice: SentSlice): string =>
@@ -299,7 +303,7 @@ export function sentSections(
           ? "held"
           : waiting.length > 0 && waiting.every((row) => row.state === "at_the_pass")
             ? "at_the_pass"
-            : rows.length === 0 && group?.state === "held"
+            : group?.state === "held" && rows.every(cancelledUnsent)
               ? null
               : "fired",
         firedAt,

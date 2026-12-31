@@ -204,7 +204,7 @@ it, press **Print it again**. To send it somewhere else, choose **Invoice printe
 The window shows the latest print or email status as it changes.
 
 When **Send by email** is offered, you can send a receipt or full invoice as a PDF.
-For an original ticket, show the customer the note about email delivery and the option of a paper copy.
+For an original receipt, show the customer the note about email delivery and the option of a paper copy.
 Enter the customer's
 email address and press **Send** at the bottom of the window. Printing and email are separate actions. If the till says
 **It may already have been delivered**, ask the customer or look at the printer before sending
@@ -295,7 +295,7 @@ The issuing country belongs to the document, independently of where the customer
 Choose the address country and enter the street and number and city. A Spanish address also
 needs a valid five-digit postcode and province; those fields are optional for other countries.
 For example, a French address can be **2 Main Street**, **Paris**, **France**, without a postcode
-or province. Do not add the country name to the street. The printed invoice and till ticket name
+or province. Do not add the country name to the street. The printed invoice and receipt name
 it in the receipt language. Order details name it in your screen language.
 
 For a Spanish address, type in **Customer street and number**. If suggestions appear, choose
@@ -455,7 +455,7 @@ In the **Invoice printer** list, choose **Inherit** to follow the profile. Any o
 in **This device's hardware** on the till. After a failed save, choose **Retry**; choose **Try
 again** if the list could not load.
 
-On a sale's ticket that was not opened from **Bills**, choose **Print/Reprint**. For a full
+On a sale's receipt that was not opened from **Bills**, choose **Print/Reprint**. For a full
 invoice, choose **Receipt** or **Invoice**. Choose a printer from your device's list: **Inherit**
 follows the profile, and any other choice is saved for this device; if another
 device carries the receipt printer, Waitron asks before you take it over. Then press **Print on

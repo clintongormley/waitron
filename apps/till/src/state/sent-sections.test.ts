@@ -399,6 +399,43 @@ describe("sentSections (till redesign PR 8a)", () => {
     },
   );
 
+  it.each([
+    ["held, its dish cancelled with the charge kept", "held", {}, null, null],
+    ["held, its set-menu dish cancelled", "held", { netAmount: "0.00" }, null, null],
+    ["held, its cancelled dish sent by itself", "held", { sentAt: at(0) }, "fired", null],
+    ["fired, its dish cancelled with the charge kept", "fired", { sentAt: at(0) }, "fired", at(0)],
+  ] as const)("heads a group %s, as fired only if it was", (_name, state, over, title, firedAt) => {
+    const cancelled = row("paella", {
+      courseId: "mains",
+      cancelledQuantity: "1.000",
+      released: false,
+      firedAt: null,
+      ...over,
+    });
+    const [section] = sentSections(
+      current([group("g1", state, [cancelled])]),
+      "bill-1",
+      undefined,
+      new Set(["paella"]),
+    );
+    expect(section!.rows.map((each) => each.state)).toEqual(["cancelled_charged"]);
+    expect(section!.title).toEqual({ courseIds: ["mains"], state: title, firedAt });
+  });
+
+  it("keeps a held group fired beside its cancelled dish while another was sent by itself", () => {
+    const [section] = sentSections(
+      current([
+        group("g1", "held", [
+          row("paella", { cancelledQuantity: "1.000", released: false, firedAt: null }),
+          row("water", { lineNo: 2, sentAt: at(0) }),
+        ]),
+      ]),
+      "bill-1",
+    );
+    expect(section!.rows.map((each) => each.state)).toEqual(["fired", "cancelled_charged"]);
+    expect(section!.title.state).toBe("fired");
+  });
+
   it("separates the served and unserved quantities of one line without losing a cent", () => {
     const [section] = sentSections(
       current([
