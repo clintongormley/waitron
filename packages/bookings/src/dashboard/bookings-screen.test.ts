@@ -653,47 +653,21 @@ describe("bookings-screen", () => {
     expect(form(el).open).toBe(false);
   });
 
-  it("returns to the day staff picked when they go Back from an alert", async () => {
-    startAt("/bookings");
+  it("opens the alert day, drops it on a pick and restores that pick on Back", async () => {
+    startAt("/bookings/date/2026-08-20");
     const api = stubApi();
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
-    el.shadowRoot!.querySelector("wt-input")!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "2026-08-25" } }),
-    );
-    await expect.poll(() => api.listBookings).toHaveBeenLastCalledWith("2026-08-25");
+    expect(api.listBookings).toHaveBeenCalledExactlyOnceWith("2026-08-20");
+    expect(form(el).open).toBe(false);
+    emitFromChild(el.shadowRoot!.querySelector("wt-input")!, "wt-change", { value: "2026-08-25" });
+    await expect.poll(() => location.pathname).toBe("/bookings");
+    expect(api.listBookings).toHaveBeenLastCalledWith("2026-08-25");
     history.pushState(null, "", "/bookings/date/2026-08-20");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await expect.poll(() => api.listBookings).toHaveBeenLastCalledWith("2026-08-20");
     history.back();
     await expect.poll(() => location.pathname).toBe("/bookings");
     await expect.poll(() => api.listBookings).toHaveBeenLastCalledWith("2026-08-25");
-  });
-
-  it("clears a missing booking message when following an alert", async () => {
-    startAt("/bookings/date/2026-08-20/booking/missing");
-    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
-      api: stubApi(),
-    });
-    const message = () => el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]');
-    await expect.poll(message).not.toBeNull();
-    history.replaceState(null, "", "/bookings/date/2026-08-21");
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    await expect.poll(message).toBeNull();
-  });
-
-  it("opens the alert day without an editor and drops it when staff pick another day", async () => {
-    startAt("/bookings/date/2026-08-20");
-    const listBookings = vi.fn().mockResolvedValue(BOOKINGS);
-    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
-      api: stubApi({ listBookings }),
-    });
-    expect(listBookings).toHaveBeenCalledExactlyOnceWith("2026-08-20");
-    expect(form(el).open).toBe(false);
-    el.shadowRoot!.querySelector("wt-input")!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: "2026-08-21" } }),
-    );
-    await expect.poll(() => location.pathname).toBe("/bookings");
-    expect(listBookings).toHaveBeenLastCalledWith("2026-08-21");
   });
 
   it.each(["cancel", "save"] as const)(
@@ -783,6 +757,9 @@ describe("bookings-screen", () => {
       el.shadowRoot!.querySelector<WtBanner>('wt-banner[variant="floating-dismissible"]');
     await expect.poll(refusal).not.toBeNull();
     expect(getComputedStyle(refusal()!).position).toBe("absolute");
+    history.replaceState(null, "", "/bookings/date/2026-08-21");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await expect.poll(refusal).toBeNull();
   });
 
   it("translates the open link refusal when the dashboard language changes", async () => {

@@ -858,32 +858,24 @@ it("combines released and rearranged bookings, then clears the warning when none
     vi.spyOn(bookingRoom, "read").mockRejectedValueOnce(new Error("layout unavailable"));
     await expect(pass()).rejects.toThrow("layout unavailable");
     const first = await pass();
-    expect(first).toMatchObject([
-      {
-        code: "booking.no_table",
-        severity: "warning",
-        params: { count: 1, businessDay: "2026-10-11", bookingIds: [later] },
-      },
-    ]);
+    const params = { count: 1, businessDay: "2026-10-11", bookingIds: [later] };
+    expect(first).toMatchObject([{ code: "booking.no_table", severity: "warning", params }]);
+    const warning = first[0]!.id;
     expect(await suite.db.select().from(bookingTables)).toMatchObject([{ bookingId: moved }]);
     const earlier = await book("2026-10-10", id("C"));
     await inTx(venue, (tx) => takeOffToday(tx, id("C"), [], now));
-    expect(await pass()).toMatchObject([
-      {
-        id: first[0]!.id,
-        params: { count: 2, businessDay: "2026-10-10", bookingIds: [earlier, later] },
-      },
-    ]);
+    const both = { count: 2, businessDay: "2026-10-10", bookingIds: [earlier, later] };
+    expect(await pass()).toMatchObject([{ id: warning, params: both }]);
     await inTx(venue, (tx) =>
       tx.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, earlier)),
     );
-    expect(await pass()).toMatchObject([{ id: first[0]!.id, params: first[0]!.params }]);
+    expect(await pass()).toMatchObject([{ id: warning, params }]);
     await inTx(venue, (tx) =>
       tx.insert(bookingTables).values({ bookingId: later, tableId: id("C"), position: 0 }),
     );
     expect(await pass()).toEqual([]);
     await inTx(venue, (tx) => BOOKINGS_TABLE_REMOVAL.release(tx, id("C"), "C"));
-    expect(await pass()).toMatchObject([{ params: first[0]!.params }]);
+    expect(await pass()).toMatchObject([{ params }]);
     expect(await pass(new Date("2026-10-12T12:00:00Z"))).toEqual([]);
   } finally {
     await job.onStop!();

@@ -7,6 +7,7 @@ import { usualStayAt } from "./stay.js";
 import { createHash } from "node:crypto";
 import { and, asc, eq, exists, inArray, or, type InferSelectModel } from "drizzle-orm";
 import {
+  noteChange,
   billAdvances,
   billPayments,
   tableInService,
@@ -603,13 +604,15 @@ export async function updateBooking(
       (patch.partySize !== undefined && patch.partySize !== stored.partySize))
   ) {
     const now = new Date();
-    await settleRoom(tx, room, {
+    const { found } = await settleRoom(tx, room, {
       departmentId: nextDepartment,
       businessDay: nextDay,
       wanted: id,
       now,
       steps: SAVE_STEPS,
     });
+    if (replaceAutomatic && held.length && !found)
+      await noteChange(tx, { resources: [{ type: "bookings.released", id }] });
     if (movedDay)
       await settleRoom(tx, room, {
         departmentId: stored.departmentId,
