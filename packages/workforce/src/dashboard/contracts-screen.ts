@@ -38,6 +38,7 @@ import "./venue-rules-window.js";
 interface ProfilesData {
   today: string;
   venue: VenueRulesWindow["venue"];
+  countryCode: string;
   start: RuleFigures;
   profiles: (Profile & { versions: (Profile["versions"][number] & { id: string })[] })[];
 }
@@ -342,6 +343,7 @@ export class ContractsScreen extends LitElement {
           ? html`<wt-rule-profile-window
               .request=${this.request}
               .today=${this.rules.today}
+              .countryCode=${this.rules.countryCode}
               .start=${this.rules.start}
               .profile=${profile}
               @wt-close=${this.closeProfile}

@@ -360,6 +360,22 @@ function completeSpanishPostalAddress(address: string): boolean {
 
 export const SPAIN: CountryPack = {
   work: SPAIN_WORK_RULES,
+  holidayPayWarning: {
+    note: {
+      en: "The law asks for {minimum} more, or another day off.",
+      es: "La ley pide un {minimum} más, u otro día libre.",
+      "ca-ES": "La llei demana un {minimum} més, o un altre dia lliure.",
+      "gl-ES": "A lei pide un {minimum} máis, ou outro día libre.",
+      "eu-ES": "Legeak {minimum} gehiago edo beste egun libre bat eskatzen du.",
+    },
+    summary: {
+      en: "{amount} more on public holidays, the law asks for {minimum}",
+      es: "{amount} más en festivos, la ley pide el {minimum}",
+      "ca-ES": "{amount} més els festius, la llei demana el {minimum}",
+      "gl-ES": "{amount} máis en festivos, a lei pide o {minimum}",
+      "eu-ES": "Jaiegunetan {amount} gehiago, legeak {minimum} eskatzen du",
+    },
+  },
   countryCode: "ES",
   postalAddress: { isComplete: completeSpanishPostalAddress },
   addressSearchIgnoredWords: [

@@ -1,6 +1,6 @@
 import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { currencySymbol, formatPercent } from "@waitron/shared";
+import { currencySymbol, formatDecimalNumber, formatPercent } from "@waitron/shared";
 import { parseDecimalInput } from "@waitron/ui-core/decimal-input";
 import { WtInput, type InputFieldDecoration } from "@waitron/ui-core/components/wt-input";
 import { inheritArrow } from "@waitron/ui-core/field-styles";
@@ -171,11 +171,11 @@ export class WtPriceInput extends WtInput {
 
       /* Compact cells keep the same amount width across rows, including when the unit wraps. */
       @supports (field-sizing: content) {
-        .fixed[data-label="float"]:not([data-compact], :has(.percent-width)) .amount-box {
+        .fixed[data-label="float"]:not([data-compact], :has(.unit-width)) .amount-box {
           --amount-end-inset: 0px;
         }
 
-        .fixed[data-label="float"]:not([data-compact], :has(.percent-width)) .field-control {
+        .fixed[data-label="float"]:not([data-compact], :has(.unit-width)) .field-control {
           field-sizing: content;
           width: auto;
           min-width: 0;
@@ -183,7 +183,7 @@ export class WtPriceInput extends WtInput {
         }
 
         .row:has(~ .help-text)
-          .fixed[data-label="float"]:not([data-compact], :has(.percent-width))
+          .fixed[data-label="float"]:not([data-compact], :has(.unit-width))
           .field-control {
           min-width: var(--wt-tap-min);
         }
@@ -192,7 +192,7 @@ export class WtPriceInput extends WtInput {
           padding-inline-start: var(--wt-space-1);
         }
 
-        .fixed[data-label="float"]:not([data-compact], :has(.percent-width)):has(
+        .fixed[data-label="float"]:not([data-compact], :has(.unit-width)):has(
             .amount-box:not(.before, .after) .field-control:placeholder-shown
           )
           span.unit {
@@ -201,25 +201,25 @@ export class WtPriceInput extends WtInput {
       }
 
       /* Only the digits size the box, so a wider tap target cannot push the sign away. */
-      .amount-box:has(.percent-width) {
+      .amount-box:has(.unit-width) {
         display: grid;
         min-block-size: var(--wt-field-height);
         max-inline-size: var(--wt-price-field-width);
       }
 
-      .field[data-compact] .amount-box:has(.percent-width) {
+      .field[data-compact] .amount-box:has(.unit-width) {
         min-block-size: var(--wt-tap-min);
       }
 
-      .percent-width {
+      .unit-width {
         padding-inline-start: var(--wt-space-3);
       }
 
-      .field-control:placeholder-shown + .inherit-cue + .percent-width {
+      .field-control:placeholder-shown + .inherit-cue + .unit-width {
         padding-inline-start: calc(var(--wt-space-3) + var(--wt-font-size-sm) + var(--wt-space-1));
       }
 
-      .percent .amount-box:has(.percent-width) input.field-control {
+      .fixed .amount-box:has(.unit-width) input.field-control {
         position: absolute;
         inset-block-start: 0;
         inset-inline-start: 0;
@@ -228,7 +228,22 @@ export class WtPriceInput extends WtInput {
         padding-inline-end: 0;
       }
 
-      .fixed.percent:has(.percent-width) span.unit {
+      .fixed:has(.unit-width) span.unit {
+        padding-inline-start: var(--wt-space-1);
+      }
+
+      .fixed.percent span.unit.prefix {
+        order: -1;
+        padding-inline: var(--wt-space-3) 0;
+        margin-inline-end: calc(-1 * var(--wt-space-2));
+      }
+      .fixed:has(.field-control:placeholder-shown + .inherit-cue) .prefix {
+        translate: calc(var(--wt-font-size-sm) + var(--wt-space-1)) 0;
+      }
+      .fixed:has(.prefix) .inherit-cue {
+        inset-inline-start: calc(-1 * var(--wt-space-1));
+      }
+      .fixed.percent:has(.unit-width) span.unit:not(.prefix) {
         position: relative;
         padding-inline-start: 0;
       }
@@ -289,14 +304,14 @@ export class WtPriceInput extends WtInput {
         flex: none;
       }
 
-      :is(.currency-position-text, .percent-width) {
+      :is(.currency-position-text, .unit-width) {
         visibility: hidden;
         overflow: hidden;
         text-wrap: nowrap;
         font-size: var(--wt-text-control-font-size);
       }
 
-      :host([overriding]) :is(.currency-position-text, .percent-width) {
+      :host([overriding]) :is(.currency-position-text, .unit-width) {
         font-weight: var(--wt-font-weight-bold);
       }
 
@@ -435,7 +450,10 @@ export class WtPriceInput extends WtInput {
   constructor() {
     super();
     this.addEventListener("focusin", (event) => {
-      if (this.showsPercent && event.composedPath()[0] instanceof HTMLInputElement)
+      if (
+        (this.showsPercent || this.inheritedQuantity) &&
+        event.composedPath()[0] instanceof HTMLInputElement
+      )
         this.editing = true;
     });
     this.addEventListener("focusout", () => {
@@ -493,22 +511,50 @@ export class WtPriceInput extends WtInput {
             : nothing
         }
       </button>`;
+    const prefix = this.showsPercent && formatPercent(0, this.inputLocale).startsWith("%");
     const unit = this.showsPercent ? this.percentSuffix : this.unit;
-    return unit ? html`<span id=${this.unitId} class="unit" part="unit">${unit}</span>` : undefined;
+    const name = prefix ? "unit prefix" : "unit";
+    if (!unit) return undefined;
+    return html`<span id=${this.unitId} class=${name} part="unit">${unit}</span>`;
   }
 
   protected override get inputLocale(): string {
     return this.decimalLocale || this.locale || "en";
   }
 
-  private formatMoneyValue(value: string): string {
+  private get inheritedQuantity(): boolean {
+    return this.showsFixedUnit && !this.showsPercent && !this.locale && !!this.inherited;
+  }
+
+  private formatRestingValue(value: string): string {
+    if (this.inheritedQuantity && /^[1-9]\d{3,}(?:[.,]\d+)?$/.test(value)) {
+      const shown = super.formatInputValue(value);
+      return shown.replace(/^\d+/, (digits) =>
+        Number.isSafeInteger(Number(digits))
+          ? formatDecimalNumber(Number(digits), this.inputLocale, 0)
+          : digits,
+      );
+    }
     if (!this.locale || !/^-?(?:0|[1-9]\d*)(?:[.,]\d{1,2})?$/.test(value))
       return super.formatInputValue(value);
     const [whole, fraction = ""] = value.split(/[.,]/);
     return super.formatInputValue(`${whole}.${fraction.padEnd(2, "0")}`);
   }
 
+  // Group separators must reach the reader before decimal normalisation loses them.
+  protected override readInputValue(input: HTMLInputElement) {
+    return this.inheritedQuantity && /^\d{1,3}[.,]/.test(input.value)
+      ? input.value
+      : super.readInputValue(input);
+  }
+
   protected override formatInputValue(value: string): string {
+    if (
+      this.inheritedQuantity &&
+      /^\d{1,3}[.,]/.test(value) &&
+      (this.editing || /[.,]\d{3}/.test(value))
+    )
+      return value;
     if (this.editing || this.keepEditing) return super.formatInputValue(value);
     if (this.showsPercent) {
       if (this.error) return super.formatInputValue(value);
@@ -518,17 +564,17 @@ export class WtPriceInput extends WtInput {
         if (shown.endsWith(this.percentSuffix)) return shown.slice(0, -this.percentSuffix.length);
       }
     }
-    return this.formatMoneyValue(value);
+    return this.formatRestingValue(value);
   }
 
   protected override afterInput(): void {
     this.editing =
-      (!!this.locale || this.showsPercent) &&
+      (!!this.locale || this.showsPercent || this.inheritedQuantity) &&
       this.shadowRoot?.activeElement instanceof HTMLInputElement;
   }
 
   private get displayPlaceholder(): string {
-    return this.formatMoneyValue(this.inherited?.value || this.placeholder || this.hint);
+    return this.formatRestingValue(this.inherited?.value || this.placeholder || this.hint);
   }
 
   private get showsFixedUnit(): boolean {
@@ -576,16 +622,16 @@ export class WtPriceInput extends WtInput {
       ? html`<span id=${this.currencyId} class="currency" part="currency">${currency.symbol}</span>`
       : nothing;
     const moveSign = currency && (currency.side === "before") === this.alignAmountEnd;
-    const percentWidth =
-      this.showsPercent &&
+    const unitWidth =
+      (this.showsPercent || this.inheritedQuantity) &&
       !currency &&
       !this.alignAmountEnd &&
       (this.value || this.inherited?.value);
     return html`
       ${fixed ? label : nothing}<span class="amount-box ${currency?.side ?? ""}"
         >${fixed ? nothing : label}${input}${
-          percentWidth
-            ? html`<span class="percent-width" aria-hidden="true"
+          unitWidth
+            ? html`<span class="unit-width" aria-hidden="true"
                 >${this.formatInputValue(this.value) || this.displayPlaceholder}</span
               >`
             : nothing

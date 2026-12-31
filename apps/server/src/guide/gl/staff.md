@@ -89,6 +89,8 @@ Pon 5 en **Máximo de horas seguidas**. Se asignas a alguén á barra de 12:00 a
 
 En **Noites e festivos**, fixa o **Horario nocturno** e activa **Avisar das quendas de noite**. Cun horario nocturno de 22:00 a 06:00, unha quenda de 15:00 a 23:15 indica 1 h 15 min de noite.
 
+Se o convenio fixa as horas anuais a xornada completa, escribe esa cifra. Se deixas o campo en branco, Waitron calcúlaas a partir dos días de vacacións. Se dás 90 minutos libres por cada hora adicional, escolle **Líbranse** e escribe **1,5**. En **Noites e festivos**, activa cada plus que pagues e indica a súa porcentaxe.
+
 Se asignas unha quenda fóra das datas do contrato, o aviso indica cando comeza ou remata o contrato, mesmo sen perfil de regras.
 
 ## Roles de acceso {#access-roles}

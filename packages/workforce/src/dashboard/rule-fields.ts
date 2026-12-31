@@ -3,11 +3,15 @@ import {
   formatClockTime,
   formatTimeRange,
   formatDayLength,
+  formatPercent,
 } from "@waitron/shared";
+import { getCountryPack } from "@waitron/country-packs";
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
+import { hoursInYear } from "../work-cost.js";
 import { html, nothing } from "lit";
-import type { DaysOffPattern, RuleFigures } from "@waitron/country";
-import { currentLocale } from "@waitron/dashboard-kit";
-import { EMPTY_REQUIRED, parseDecimalInput, type FormFeedback } from "@waitron/ui";
+import type { CountryPack, DaysOffPattern, RuleFigures } from "@waitron/country";
+import { currentLocale, pickLocale } from "@waitron/dashboard-kit";
+import { decimalMark, EMPTY_REQUIRED, parseDecimalInput, type FormFeedback } from "@waitron/ui";
 import { hoursText } from "../hours-ui/strings.js";
 import { SHOWN_RULES, validNight, validNoticeDays, validStretch } from "../shown-rules.js";
 import { contractText } from "./i18n/strings/contract-window.js";
@@ -34,11 +38,31 @@ const mostHours: Partial<Record<NumberKey, number>> = {
   minRestMinutes: 24,
 };
 type NumericField = { on: boolean; value: string };
-export type RuleDraft = Record<NumberKey, NumericField> & {
-  night: RuleFigures["night"];
-  allowed: boolean;
-  daysOff: { on: boolean; value: DaysOffPattern | null };
-};
+type CostRules = Pick<
+  RuleFigures,
+  "night" | "holidayExtraBasisPoints" | "fullTimeYearMinutes" | "holidayDays" | "extraHours"
+>;
+
+function costRules({
+  night,
+  holidayExtraBasisPoints,
+  fullTimeYearMinutes,
+  holidayDays,
+  extraHours,
+}: CostRules): CostRules {
+  return { night, holidayExtraBasisPoints, fullTimeYearMinutes, holidayDays, extraHours };
+}
+
+export type RuleDraft = Record<NumberKey, NumericField> &
+  CostRules & {
+    extraBasisPointsInput?: string | undefined;
+    holidayExtraBasisPointsInput?: string | undefined;
+    yearInput?: string | undefined;
+    daysInput?: string | undefined;
+    backHours?: string | undefined;
+    allowed: boolean;
+    daysOff: { on: boolean; value: DaysOffPattern | null };
+  };
 
 export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
   const values = { ...figures, ...figures.split };
@@ -60,7 +84,7 @@ export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
   }
   return {
     ...draft,
-    night: figures.night,
+    ...costRules(figures),
     allowed: figures.split.allowed,
     daysOff: { on: figures.daysOff !== null, value: figures.daysOff ?? start.daysOff },
   };
@@ -78,9 +102,167 @@ function numberValue({ on, value }: NumericField, key?: NumberKey) {
   return hours >= 0 && hours <= most && Number.isSafeInteger(result) ? result : undefined;
 }
 
+function backMinutes(draft: RuleDraft) {
+  return draft.extraHours.kind === "paid" || draft.backHours === undefined
+    ? draft.extraHours.backMinutesPerHour
+    : (numberValue({ on: true, value: draft.backHours }) ?? 0);
+}
+
+function invalidBackHours(draft: RuleDraft) {
+  return backMinutes(draft) < 60;
+}
+
+export function extraSummary({ kind, backMinutesPerHour }: RuleFigures["extraHours"]) {
+  return kind === "paid" ? t(kind) : t(kind) + " · " + formatDayLength(backMinutesPerHour);
+}
+
+export function extraFields(
+  draft: RuleDraft,
+  edit: (draft: RuleDraft) => void,
+  feedback: FormFeedback,
+  custom = false,
+) {
+  const { extraHours } = draft;
+  const key = "backMinutesPerHour";
+  const value = draft.backHours ?? String(Number((extraHours.backMinutesPerHour / 60).toFixed(2)));
+  return html`<div class="rule">
+      ${custom ? nothing : html`<span>${t("extraHours")}</span>`}
+      <wt-segmented-control
+        fill
+        equal-width
+        ?hide-label=${!custom}
+        name="extraHours"
+        label=${t("extraHours")}
+        .options=${(["paid", "time_off", "either"] as const).map((value) => ({ value, label: t(value) }))}
+        .value=${extraHours.kind}
+        @wt-change=${(event: CustomEvent<{ value: typeof extraHours.kind }>) => {
+          event.stopPropagation();
+          edit({ ...draft, extraHours: { ...extraHours, kind: event.detail.value } });
+        }}
+      ></wt-segmented-control>
+    </div>
+    ${
+      extraHours.kind === "paid"
+        ? nothing
+        : html`<div class="rule">
+            ${custom ? nothing : html`<span>${t("backHours")}</span>`}
+            <wt-number-stepper
+              required
+              ?hide-label=${!custom}
+              name=${key}
+              label=${t("backHours")}
+              unit="h"
+              .min=${1}
+              .step=${0.5}
+              .decimalLocale=${currentLocale()}
+              .value=${value}
+              .decreaseLabel=${(name: string) => t("decrease").replace("{label}", name)}
+              .increaseLabel=${(name: string) => t("increase").replace("{label}", name)}
+              .error=${invalidBackHours(draft) && (value ? feedback.checksNumber(key) : feedback.attempted) ? (value ? t("atLeastOne") : EMPTY_REQUIRED) : ""}
+              @focusout=${() => feedback.leaveNumber(key)}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                event.stopPropagation();
+                feedback.editNumber(key);
+                edit({ ...draft, backHours: event.detail.value });
+              }}
+            ></wt-number-stepper>
+          </div>`
+    }`;
+}
+
+export function annualField(
+  key: "fullTimeYearMinutes" | "holidayDays",
+  draft: RuleDraft,
+  edit: (next: RuleDraft) => void,
+  feedback: FormFeedback,
+  countryCode?: string,
+  custom = false,
+) {
+  const country = getCountryPack(countryCode ?? "")?.work ?? NEUTRAL_WORK_RULES;
+  const { holidayDays, fullTimeYearMinutes } = draft;
+  const change = (event: CustomEvent<{ value: string }>) => {
+    event.stopPropagation();
+    feedback.editNumber(key);
+    const value = event.detail.value;
+    if (key === "holidayDays") {
+      const days = Number(parseDecimalInput(value) ?? NaN);
+      edit({
+        ...draft,
+        daysInput: value,
+        holidayDays: Number.isSafeInteger(days) && days >= 0 ? days : NaN,
+      });
+    } else {
+      const grouped =
+        decimalMark(currentLocale()) === "."
+          ? /^([1-9]\d{0,2})[, \u00a0\u202f](\d{3}(?:\.\d{1,2})?)$/
+          : /^([1-9]\d{0,2})[. \u00a0\u202f](\d{3}(?:,\d{1,2})?)$/;
+      const hours = value.replace(grouped, "$1$2");
+      edit({
+        ...draft,
+        yearInput: value,
+        fullTimeYearMinutes: !value
+          ? null
+          : /^\d+(?:[.,]\d{1,2})?$/.test(hours)
+            ? numberValue({ on: true, value: hours }) || NaN
+            : NaN,
+      });
+    }
+  };
+  if (key === "holidayDays") {
+    const label = t(country.leave.countedIn === "calendar_days" ? "calendarDays" : "workingDays");
+    const value = draft.daysInput ?? String(holidayDays);
+    return html`<div class="rule">
+      ${custom ? nothing : html`<span>${label}</span>`}
+      <wt-number-stepper
+        required
+        ?hide-label=${!custom}
+        name=${key}
+        label=${label}
+        .min=${0}
+        .step=${1}
+        .value=${value}
+        unit=${dayUnit(holidayDays)}
+        .decimalLocale=${currentLocale()}
+        .decreaseLabel=${(name: string) => t("decrease").replace("{label}", name)}
+        .increaseLabel=${(name: string) => t("increase").replace("{label}", name)}
+        .error=${Number.isNaN(holidayDays) && (value ? feedback.checksNumber(key) : feedback.attempted) ? (value ? t("wholeDays") : EMPTY_REQUIRED) : ""}
+        @focusout=${() => feedback.leaveNumber(key)}
+        @wt-change=${change}
+      ></wt-number-stepper>
+    </div>`;
+  }
+  const estimate = hoursInYear(
+    {
+      fullTime: true,
+      minutesPerWeek: country.fullTimeWeekMinutes,
+      figures: { ...country.profileStart, holidayDays, fullTimeYearMinutes: null },
+    },
+    country,
+  );
+  return html`<div class="rule">
+    ${custom ? nothing : html`<span>${t("yearHours")}</span>`}
+    <wt-price-input
+      ?hide-label=${!custom}
+      name=${key}
+      label=${t("yearHours")}
+      unit="h"
+      fixed-unit
+      .decimalLocale=${currentLocale()}
+      .value=${draft.yearInput ?? (fullTimeYearMinutes === null ? "" : String(Number((fullTimeYearMinutes / 60).toFixed(2))))}
+      .inherited=${{ value: estimate === null ? "" : String(Math.round(estimate / 60)) }}
+      .error=${Number.isNaN(fullTimeYearMinutes) && feedback.checksNumber(key) ? t(Number(parseDecimalInput(draft.yearInput ?? "") ?? NaN) <= 0 ? "moreThanZero" : "invalidYear") : ""}
+      @focusout=${() => feedback.leaveNumber(key)}
+      @wt-change=${change}
+    ></wt-price-input>
+  </div>`;
+}
+
 export function ruleFigures(draft: RuleDraft) {
+  if (Number.isNaN(draft.night.extraBasisPoints) || Number.isNaN(draft.holidayExtraBasisPoints))
+    return undefined;
+  if (Number.isNaN(draft.holidayDays) || Number.isNaN(draft.fullTimeYearMinutes)) return undefined;
   if (draft.daysOff.on && !draft.daysOff.value) return undefined;
-  if (nightErrors(draft.night).length) return undefined;
+  if (invalidBackHours(draft) || nightErrors(draft.night).length) return undefined;
   const split: RuleFigures["split"] = {
     allowed: draft.allowed,
     minPartMinutes: null,
@@ -90,7 +272,8 @@ export function ruleFigures(draft: RuleDraft) {
   };
   const figures: Partial<RuleFigures> & { split: RuleFigures["split"] } = {
     split,
-    night: draft.night,
+    ...costRules(draft),
+    extraHours: { ...draft.extraHours, backMinutesPerHour: backMinutes(draft) },
     daysOff: draft.daysOff.on ? draft.daysOff.value : null,
   };
   for (const key of Object.keys(labels) as NumberKey[]) {
@@ -108,6 +291,11 @@ export function invalidFields(draft: RuleDraft) {
     (key) => (draft.allowed || !isSplitLimit(key)) && numberValue(draft[key], key) === undefined,
   );
   if (draft.daysOff.on && !draft.daysOff.value) invalid.push("daysOff");
+  if (invalidBackHours(draft)) invalid.push("backMinutesPerHour");
+  if (Number.isNaN(draft.holidayDays)) invalid.push("holidayDays");
+  if (Number.isNaN(draft.fullTimeYearMinutes)) invalid.push("fullTimeYearMinutes");
+  if (Number.isNaN(draft.night.extraBasisPoints)) invalid.push("extraBasisPoints");
+  if (Number.isNaN(draft.holidayExtraBasisPoints)) invalid.push("holidayExtraBasisPoints");
   invalid.push(...nightErrors(draft.night));
   return invalid;
 }
@@ -247,19 +435,26 @@ function nightErrors(night: RuleFigures["night"]) {
 const clock = (minute: number) =>
   Number.isFinite(minute) ? formatClockTime(minute * 60000, "UTC") : "";
 
-export function nightSummary(night: RuleFigures["night"]) {
+export function nightSummary(night: RuleFigures["night"], showOff = false) {
   if (nightErrors(night).length) return "";
-  if (night.startMinute === 0 && night.endMinute === 0) return t("off");
+  if (night.startMinute === 0 && night.endMinute === 0)
+    return showOff ? premiumText(night.extraBasisPoints) : t("off");
   const range = keepTimesTogether(
     formatTimeRange(clock(night.startMinute), clock(night.endMinute)),
   );
-  return night.warn ? range + " · " + t("warns") : range;
+  const parts = [range];
+  if (night.warn) parts.push(t("warns"));
+  if (night.extraBasisPoints !== null && Number.isFinite(night.extraBasisPoints))
+    parts.push(t("moreNight").replace("{amount}", premiumText(night.extraBasisPoints)));
+  else if (showOff) parts.push(t("noExtra"));
+  return parts.join(" · ");
 }
 
 export function nightFields(
   draft: RuleDraft,
   edit: (next: RuleDraft) => void,
   feedback: FormFeedback,
+  holiday: ReturnType<typeof premiumField> | typeof nothing = nothing,
 ) {
   const { night } = draft;
   const change = (patch: Partial<typeof night>) =>
@@ -286,17 +481,23 @@ export function nightFields(
           ></wt-input>`,
       )}
     </div>
-    <wt-switch
-      name="warn"
-      label=${t("warn")}
-      .checked=${night.warn}
-      @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
-        event.stopPropagation();
-        feedback.editNumber("night");
-        feedback.leaveNumber("night");
-        change({ warn: event.detail.checked });
-      }}
-    ></wt-switch>
+    <div class=${holiday === nothing ? "fields" : ""}>
+      ${premiumField("extraBasisPoints", draft, edit, feedback, undefined, holiday === nothing)}
+      ${holiday}
+      <div class="rule">
+        <wt-switch
+          name="warn"
+          label=${t("warn")}
+          .checked=${night.warn}
+          @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+            event.stopPropagation();
+            feedback.editNumber("night");
+            feedback.leaveNumber("night");
+            change({ warn: event.detail.checked });
+          }}
+        ></wt-switch>
+      </div>
+    </div>
   </div>`;
 }
 
@@ -340,6 +541,31 @@ export function splitFields(
 // A change of date carries edits onto the rules already in force there.
 export function carryEdits(base: RuleDraft, edited: RuleDraft, target: RuleDraft) {
   const result = { ...target };
+  if (base.holidayDays !== edited.holidayDays) {
+    result.holidayDays = edited.holidayDays;
+    result.daysInput = edited.daysInput;
+  }
+  if (base.fullTimeYearMinutes !== edited.fullTimeYearMinutes) {
+    result.fullTimeYearMinutes = edited.fullTimeYearMinutes;
+    result.yearInput = edited.yearInput;
+  }
+  if (base.holidayExtraBasisPoints !== edited.holidayExtraBasisPoints) {
+    result.holidayExtraBasisPoints = edited.holidayExtraBasisPoints;
+    result.holidayExtraBasisPointsInput = edited.holidayExtraBasisPointsInput;
+  }
+  if (edited.night.extraBasisPoints !== base.night.extraBasisPoints)
+    result.extraBasisPointsInput = edited.extraBasisPointsInput;
+  const { kind } = edited.extraHours;
+  const chosen = kind === base.extraHours.kind ? target.extraHours.kind : kind;
+  const changedBack = chosen !== "paid" && backMinutes(edited) !== backMinutes(base);
+  if (changedBack) result.backHours = edited.backHours;
+  result.extraHours = {
+    ...target.extraHours,
+    kind: chosen,
+    backMinutesPerHour: changedBack
+      ? edited.extraHours.backMinutesPerHour
+      : target.extraHours.backMinutesPerHour,
+  };
   if (
     (edited.daysOff.on ? edited.daysOff.value : null) !==
     (base.daysOff.on ? base.daysOff.value : null)
@@ -347,6 +573,10 @@ export function carryEdits(base: RuleDraft, edited: RuleDraft, target: RuleDraft
     result.daysOff = edited.daysOff;
   result.night = {
     ...target.night,
+    extraBasisPoints:
+      edited.night.extraBasisPoints === base.night.extraBasisPoints
+        ? target.night.extraBasisPoints
+        : edited.night.extraBasisPoints,
     startMinute:
       edited.night.startMinute === base.night.startMinute
         ? target.night.startMinute
@@ -358,11 +588,126 @@ export function carryEdits(base: RuleDraft, edited: RuleDraft, target: RuleDraft
     warn: edited.night.warn === base.night.warn ? target.night.warn : edited.night.warn,
   };
   if (!validNight(result.night))
-    result.night = { ...edited.night, extraBasisPoints: target.night.extraBasisPoints };
+    result.night = { ...edited.night, extraBasisPoints: result.night.extraBasisPoints };
   if (base.allowed !== edited.allowed) result.allowed = edited.allowed;
   for (const key of Object.keys(labels) as NumberKey[]) {
     if (isSplitLimit(key) && !edited.allowed) continue;
     if (numberValue(edited[key], key) !== numberValue(base[key], key)) result[key] = edited[key];
   }
   return result;
+}
+
+export function holidayWarning(
+  pack: CountryPack | undefined,
+  kind: RuleFigures["extraHours"]["kind"],
+  amount: number | null,
+) {
+  const minimum = pack?.work?.publicHolidayMinimumBasisPoints;
+  const words = pack?.holidayPayWarning;
+  if (!words || minimum == null || kind !== "paid" || (amount ?? 0) >= minimum) return;
+  const required = formatPercent(minimum / 100, currentLocale());
+  const note = pickLocale(words.note).replace("{minimum}", required);
+  return {
+    note,
+    summary:
+      amount === null
+        ? note
+        : pickLocale(words.summary)
+            .replace("{minimum}", required)
+            .replace("{amount}", formatPercent(amount / 100, currentLocale())),
+  };
+}
+
+export function premiumText(amount: number | null) {
+  return amount === null ? t("noExtra") : formatPercent(amount / 100, currentLocale());
+}
+
+function warningFor(draft: RuleDraft, countryCode?: string) {
+  return holidayWarning(
+    getCountryPack(countryCode ?? ""),
+    draft.extraHours.kind,
+    Number.isNaN(draft.holidayExtraBasisPoints) ? null : draft.holidayExtraBasisPoints,
+  );
+}
+
+export function premiumSummary(draft: RuleDraft, countryCode?: string) {
+  const amount = draft.holidayExtraBasisPoints;
+  const warning = warningFor(draft, countryCode);
+  const holiday = warning
+    ? html`<span style="color:var(--wt-color-warning)">${warning.summary}</span>`
+    : amount !== null && Number.isFinite(amount)
+      ? t("moreHoliday").replace("{amount}", premiumText(amount))
+      : draft.night.extraBasisPoints === null
+        ? t("noExtra").toLocaleLowerCase(currentLocale())
+        : "";
+  const night = nightSummary(draft.night);
+  return html`<span slot="summary">${night}${night && holiday ? " · " : ""}${holiday}</span>`;
+}
+
+export function premiumField(
+  key: "extraBasisPoints" | "holidayExtraBasisPoints",
+  draft: RuleDraft,
+  edit: (next: RuleDraft) => void,
+  feedback: FormFeedback,
+  countryCode?: string,
+  custom = false,
+) {
+  const holiday = key === "holidayExtraBasisPoints";
+  const label = t(holiday ? "holidayPay" : "nightPay");
+  const amount = holiday ? draft.holidayExtraBasisPoints : draft.night.extraBasisPoints;
+  const value =
+    (holiday ? draft.holidayExtraBasisPointsInput : draft.extraBasisPointsInput) ??
+    (amount === null ? "" : String(amount / 100));
+  const warning = holiday && warningFor(draft, countryCode);
+  const change = (input: string | null) => {
+    feedback.editNumber(key);
+    const points = Math.round(Number(parseDecimalInput(input ?? "")) * 100);
+    const next =
+      input === null
+        ? null
+        : /^\d+(?:[.,]\d{1,2})?$/.test(input) && Number.isSafeInteger(points)
+          ? points
+          : NaN;
+    edit(
+      holiday
+        ? { ...draft, holidayExtraBasisPoints: next, holidayExtraBasisPointsInput: input ?? value }
+        : {
+            ...draft,
+            night: { ...draft.night, extraBasisPoints: next },
+            extraBasisPointsInput: input ?? value,
+          },
+    );
+  };
+  return html`<div class="rule">
+    <wt-switch
+      name=${key}
+      label=${label}
+      .checked=${amount !== null}
+      @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+        event.stopPropagation();
+        change(event.detail.checked ? value : null);
+      }}
+    ></wt-switch>
+    ${
+      amount === null
+        ? nothing
+        : html`<wt-price-input
+            required
+            ?hide-label=${!custom}
+            fixed-unit
+            unit="%"
+            name=${key}
+            label=${custom ? t("percentage") : label}
+            .value=${value}
+            .decimalLocale=${currentLocale()}
+            .error=${Number.isNaN(amount) && (value ? feedback.checksNumber(key) : feedback.attempted) ? (value ? t("premiumRange") : EMPTY_REQUIRED) : ""}
+            @focusout=${() => feedback.leaveNumber(key)}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => {
+              event.stopPropagation();
+              change(event.detail.value);
+            }}
+          ></wt-price-input>`
+    }
+    ${warning ? html`<span style="grid-column:1/-1;color:var(--wt-color-warning)">${warning.note}</span>` : nothing}
+  </div>`;
 }

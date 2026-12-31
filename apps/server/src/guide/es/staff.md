@@ -132,6 +132,8 @@ Pon 5 en **Máximo de horas seguidas**. Si asignas a alguien a la barra de 12:00
 
 En **Noches y festivos**, fija el **Horario nocturno** y activa **Avisar de los turnos de noche**. Con un horario nocturno de 22:00 a 06:00, un turno de 15:00 a 23:15 indica 1 h 15 min de noche.
 
+Si tu convenio fija las horas anuales a jornada completa, escribe esa cifra. Si dejas el campo en blanco, Waitron las calcula a partir de los días de vacaciones. Si das 90 minutos libres por cada hora adicional, elige **Se libran** y escribe **1,5**. En **Noches y festivos**, activa cada plus que pagues e indica su porcentaje.
+
 Si asignas un turno fuera de las fechas del contrato, el aviso indica cuándo empieza o termina el contrato, incluso sin perfil de reglas.
 
 ## Roles de acceso {#access-roles}

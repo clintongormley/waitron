@@ -224,7 +224,17 @@ export interface CountryDemoIdentity {
   readonly dataSet?: string;
 }
 
+type HolidayPayText = {
+  en: string;
+  es: string;
+  "ca-ES": string;
+  "gl-ES": string;
+  "eu-ES": string;
+  "ca-ES-valencia"?: string;
+};
+
 export interface CountryPack {
+  readonly holidayPayWarning?: { note: HolidayPayText; summary: HolidayPayText };
   readonly work?: CountryWorkRules;
   readonly countryCode: string;
   readonly defaultLocale: string;

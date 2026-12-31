@@ -1,3 +1,4 @@
+import { getCountryPack } from "@waitron/country-packs";
 import { afterEach, expect, it } from "vitest";
 import { render } from "lit";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
@@ -33,6 +34,10 @@ it("keeps a zero limit distinct from off and sends only the rules on the form", 
     night: NEUTRAL_WORK_RULES.profileStart.night,
     split: start.split,
     noticeDays: null,
+    fullTimeYearMinutes: null,
+    holidayDays: 0,
+    extraHours: start.extraHours,
+    holidayExtraBasisPoints: null,
   });
 });
 
@@ -212,4 +217,109 @@ it("carries a changed notice onto a future profile while keeping an untouched fu
   expect(fields.ruleFigures(fields.carryEdits(base, base, target))?.noticeDays).toBe(6);
   expect(fields.ruleFigures(fields.carryEdits(base, edited, target))?.noticeDays).toBe(5);
   expect(fields.ruleFigures(fields.carryEdits(edited, base, target))?.noticeDays).toBeNull();
+});
+
+it("carries premium and time-off edits onto the night hours and deadline for the chosen day", () => {
+  const originalRules = { ...start, night: { ...start.night, startMinute: 1320, endMinute: 360 } };
+  const base = fields.ruleDraft(originalRules, start);
+  const edited = fields.ruleDraft(
+    {
+      ...start,
+      night: { ...originalRules.night, extraBasisPoints: 2500 },
+      holidayExtraBasisPoints: 0,
+      fullTimeYearMinutes: 107010,
+      holidayDays: 23,
+      extraHours: { ...start.extraHours, kind: "either", backMinutesPerHour: 90 },
+    },
+    start,
+  );
+  const night = { startMinute: 1260, endMinute: 300, warn: true, extraBasisPoints: null };
+  const target = fields.ruleDraft(
+    {
+      ...start,
+      night,
+      extraHours: { ...start.extraHours, months: 5 },
+    },
+    start,
+  );
+  const withoutHours = fields.ruleDraft(start, start);
+  expect(fields.carryEdits(base, edited, withoutHours).night).toEqual(edited.night);
+  expect(fields.ruleFigures(fields.carryEdits(base, edited, target))).toMatchObject({
+    night: { ...night, extraBasisPoints: 2500 },
+    holidayExtraBasisPoints: 0,
+    fullTimeYearMinutes: 107010,
+    holidayDays: 23,
+    extraHours: { kind: "either", backMinutesPerHour: 90, months: 5 },
+  });
+});
+
+it("warns about public holiday pay only for paid extra hours below the pack minimum", () => {
+  setLocale("en");
+  const pack = getCountryPack("ES")!;
+  const warning = (amount: number | null, kind: typeof start.extraHours.kind = "paid") =>
+    fields.holidayWarning(pack, kind, amount);
+  expect(warning(4000)).toEqual({
+    note: "The law asks for 75% more, or another day off.",
+    summary: "40% more on public holidays, the law asks for 75%",
+  });
+  expect(warning(null)?.note).toBe(warning(4000)?.note);
+  expect(warning(7499)?.summary).toContain("74.99%");
+  expect(warning(7500)).toBeUndefined();
+  const higher = { ...pack, work: { ...pack.work!, publicHolidayMinimumBasisPoints: 8250 } };
+  expect(fields.holidayWarning(higher, "paid", 7500)?.note).toContain("82.5%");
+  expect(warning(4000, "time_off")).toBeUndefined();
+  expect(warning(4000, "either")).toBeUndefined();
+  expect(fields.holidayWarning({ ...pack, work: NEUTRAL_WORK_RULES }, "paid", 0)).toBeUndefined();
+});
+
+it("keeps typed figures with their values across corrections, including unfinished fields", () => {
+  const base = fields.ruleDraft(start, start);
+  const edited = {
+    ...base,
+    daysInput: "25",
+    holidayDays: 25,
+    yearInput: "",
+    fullTimeYearMinutes: NaN,
+    extraHours: { ...base.extraHours, kind: "either" as const },
+    backHours: "0",
+    holidayExtraBasisPoints: 4000,
+    holidayExtraBasisPointsInput: "40",
+    extraBasisPointsInput: "25",
+    night: { ...base.night, extraBasisPoints: 2500, startMinute: 1320, endMinute: 360 },
+  };
+  const corrected = {
+    ...base,
+    daysInput: "23",
+    holidayDays: 23,
+    yearInput: "1800",
+    fullTimeYearMinutes: 108000,
+    holidayExtraBasisPointsInput: "30",
+    extraBasisPointsInput: "10",
+  };
+  const result = fields.carryEdits(base, edited, corrected);
+  expect(result).toMatchObject({
+    daysInput: "25",
+    holidayDays: 25,
+    yearInput: "",
+    backHours: "0",
+    holidayExtraBasisPointsInput: "40",
+    extraBasisPointsInput: "25",
+  });
+  expect(fields.invalidFields(result)).toEqual(
+    expect.arrayContaining(["fullTimeYearMinutes", "backMinutesPerHour"]),
+  );
+});
+
+it("keeps the planned time-off rate when the chosen date is Paid", () => {
+  const base = fields.ruleDraft(
+    { ...start, extraHours: { ...start.extraHours, kind: "either" } },
+    start,
+  );
+  const planned = fields.ruleDraft(
+    { ...start, extraHours: { ...start.extraHours, kind: "paid", backMinutesPerHour: 120 } },
+    start,
+  );
+  expect(
+    fields.ruleFigures(fields.carryEdits(base, { ...base, backHours: "1.5" }, planned))?.extraHours,
+  ).toEqual(planned.extraHours);
 });

@@ -315,9 +315,13 @@ export class WtInput extends LitElement {
     if (this.error === EMPTY_REQUIRED) this.requestUpdate();
   }
 
+  protected readInputValue(input: HTMLInputElement): string {
+    return this.inputLocale ? readDecimalInput(input, this.inputLocale) : input.value;
+  }
+
   private onInput(event: Event, input = event.target as HTMLInputElement): void {
     const locale = this.inputLocale;
-    this.value = locale ? readDecimalInput(input, locale) : input.value;
+    this.value = this.readInputValue(input);
     if (!this.value) this.maskPassword();
     if (locale || this.badInputMessage) this.requestUpdate();
     dispatchWtChange(this, event, { value: this.value });

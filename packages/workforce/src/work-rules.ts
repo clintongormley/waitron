@@ -157,7 +157,7 @@ const FIGURES: Fields<RuleFigures> = {
   maxDayMinutes: orOff(withinDay),
   maxWeekMinutes: orOff(upTo(10080)),
   maxExtraWeekMinutes: orOff(count),
-  fullTimeYearMinutes: orOff(count),
+  fullTimeYearMinutes: orOff(countFromOne),
   minRestMinutes: orOff(withinDay),
   daysOff: orOff(
     oneOf<DaysOffPattern>({
@@ -192,7 +192,8 @@ const FIGURES: Fields<RuleFigures> = {
   ),
   extraHours: group({
     kind: oneOf<RuleFigures["extraHours"]["kind"]>({ paid: true, time_off: true, either: true }),
-    backMinutesPerHour: countFromOne,
+    backMinutesPerHour: (value, field) =>
+      count(value, field) >= 60 ? Number(value) : invalid(field),
     months: count,
   }),
   makeUpMonths: orOff(count),

@@ -41,7 +41,7 @@ export async function show(
   await slidIn(root.querySelector("wt-modal")!.shadowRoot!.querySelector('[part="dialog"]')!);
   const type = async (field: string, value: string) => {
     const input = root
-      .querySelector('[name="' + field + '"]:is(wt-input,wt-number-stepper)')!
+      .querySelector('[name="' + field + '"]:is(wt-input,wt-number-stepper,wt-price-input)')!
       .shadowRoot!.querySelector("input")!;
     input.value = value;
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));

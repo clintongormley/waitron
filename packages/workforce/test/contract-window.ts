@@ -45,6 +45,7 @@ export async function show(
   const el = document.createElement("wt-contract-window");
   const request = vi.fn<() => Promise<unknown>>().mockResolvedValue({ revision: 2 });
   const data = {
+    countryCode: "ES",
     ...(withPay ? { country: NEUTRAL_WORK_RULES, socialSecurityBasisPoints: 3223 } : {}),
     today: "2026-01-10",
     dayCutover: "05:00",

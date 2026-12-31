@@ -16,7 +16,7 @@ import {
   savedPay,
   payColumns,
 } from "./contract-pay.js";
-import { readCountryWork } from "./pay-periods.js";
+import { readWorkDefaults } from "./pay-periods.js";
 import { invalidLimit, parseLimit, type LimitValues, type PersonLimit } from "./person-limits.js";
 import { isRecordDate } from "./record-dates.js";
 import { readProfileVersions, venueToday } from "./rule-profiles.js";
@@ -123,11 +123,13 @@ async function requirePerson(tx: Transaction, personId: string, withPay = false)
 export async function readPersonContracts(tx: Transaction, personId: string, withPay = false) {
   const clock = await readVenueClock(tx);
   const today = businessDayAt(clock, new Date());
+  const { countryCode, work } = await readWorkDefaults(tx);
   return {
     today,
+    countryCode,
     dayCutover: cutoverForBusinessDay(clock, today),
     ...(withPay && {
-      country: await readCountryWork(tx),
+      country: work,
       socialSecurityBasisPoints: await readSocialSecurity(tx),
     }),
     ...(await requirePerson(tx, personId, withPay)),
