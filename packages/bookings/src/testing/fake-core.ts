@@ -225,17 +225,19 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
     },
     bookingTableOffLayout: async () => undefined,
     async seatTable(tx: Transaction, req) {
-      const [table] = await tx
-        .select({ inService: tableInService(diningTables.id) })
-        .from(diningTables)
-        .where(eq(diningTables.id, req.tableId));
-      if (table === undefined) throw new AppError("table.not_found", { tableId: req.tableId });
-      if (!table.inService) throw new AppError("table.inactive", { tableId: req.tableId });
-      const [held] = await tx
-        .select({ id: partyTables.id })
-        .from(partyTables)
-        .where(and(eq(partyTables.tableId, req.tableId), isNull(partyTables.leftAt)));
-      if (held !== undefined) throw new AppError("tab.already_open", { tableId: req.tableId });
+      for (const tableId of req.tableIds) {
+        const [table] = await tx
+          .select({ inService: tableInService(diningTables.id) })
+          .from(diningTables)
+          .where(eq(diningTables.id, tableId));
+        if (table === undefined) throw new AppError("table.not_found", { tableId });
+        if (!table.inService) throw new AppError("table.inactive", { tableId });
+        const [held] = await tx
+          .select({ id: partyTables.id })
+          .from(partyTables)
+          .where(and(eq(partyTables.tableId, tableId), isNull(partyTables.leftAt)));
+        if (held !== undefined) throw new AppError("tab.already_open", { tableId });
+      }
       const [party] = await tx
         .insert(parties)
         .values({ guestCount: req.guestCount, openedBy: req.operatorId, name: req.name })
@@ -251,7 +253,9 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         partyId: party!.id,
         dining: "eat_in",
       });
-      await tx.insert(partyTables).values({ partyId: party!.id, tableId: req.tableId });
+      await tx
+        .insert(partyTables)
+        .values(req.tableIds.map((tableId) => ({ partyId: party!.id, tableId })));
       return { tabId, partyId: party!.id };
     },
   };

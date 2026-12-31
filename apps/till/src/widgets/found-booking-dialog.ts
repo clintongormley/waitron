@@ -55,7 +55,7 @@ const draftOf = (booking: FoundBooking): Draft => ({
   bookingDate: booking.bookingDate,
   bookingTime: booking.bookingTime.slice(0, 5),
   partySize: booking.partySize,
-  tableId: booking.tables[0]?.id ?? NO_TABLE,
+  tableId: booking.tables.find((table) => table.id !== null)?.id ?? NO_TABLE,
 });
 
 /** The refusals after which the results may be out of date. `server.internal` also stands for no
@@ -207,7 +207,7 @@ export class TillFoundBookingDialog extends LitElement {
         label,
       }));
       if (!this.isConnected) return;
-      const table = booking.tables[0];
+      const table = booking.tables.find((each) => each.id !== null);
       if (table?.id && !tables.some(({ value }) => value === table.id))
         tables.unshift({ value: table.id, label: table.name });
       this.tables = [{ value: NO_TABLE, label: t("department_transfer.no_table") }, ...tables];

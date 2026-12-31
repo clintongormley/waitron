@@ -383,11 +383,13 @@ describe("moving a due booking", () => {
     await insertBooking({ tableId: elsewhere, date, time: "18:30" });
     await insertBooking({ tableId: excluded, date, time: "12:00" });
     await insertBooking({ tableId: elsewhere, date, time: "17:15", status: "cancelled" });
-    const choices = await withTransaction(db, (tx) =>
-      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings(tx, MADRID_NOON, [
-        tableId,
-        elsewhere,
-      ]),
+    const { destinationBookings: choices } = await withTransaction(db, (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings(
+        tx,
+        MADRID_NOON,
+        [tableId, elsewhere],
+        "moving",
+      ),
     );
     expect(choices).toHaveLength(2);
     expect(choices).toEqual(
@@ -494,8 +496,13 @@ describe("moving a due booking", () => {
 
   it("offers no destination bookings for no tables, without reading the database", async () => {
     await expect(
-      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings({} as never, MADRID_NOON, []),
-    ).resolves.toEqual([]);
+      BOOKINGS_FLOOR_ANNOTATIONS.relocation!.destinationBookings(
+        {} as never,
+        MADRID_NOON,
+        [],
+        "moving",
+      ),
+    ).resolves.toEqual({ destinationBookings: [], movingTableIds: [] });
   });
 
   it("reads the due booking shown on a table at its minute", async () => {
@@ -531,7 +538,13 @@ describe("moving a due booking", () => {
     await insertBooking({ tableId: free, date: "2026-09-15", time: "12:01" });
     await expect(
       withTransaction(db, (tx) =>
-        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.checkDestination(tx, MADRID_NOON, booked, "12:00"),
+        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.checkDestination(
+          tx,
+          MADRID_NOON,
+          booked,
+          "12:00",
+          "moving",
+        ),
       ),
     ).rejects.toMatchObject({
       code: "table.booked",
@@ -539,7 +552,13 @@ describe("moving a due booking", () => {
     });
     await expect(
       withTransaction(db, (tx) =>
-        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.checkDestination(tx, MADRID_NOON, free, "12:00"),
+        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.checkDestination(
+          tx,
+          MADRID_NOON,
+          free,
+          "12:00",
+          "moving",
+        ),
       ),
     ).resolves.toBeUndefined();
   });

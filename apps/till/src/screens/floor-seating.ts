@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, SeatBookings, TableState } from "../api/floor-api.js";
 import { seatingCapacity } from "../state/floor-map.js";
-import { seatGroupName } from "../state/floor-today.js";
+import { seatGroupName, seatTableNames } from "../state/floor-today.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
 import "../widgets/seat-dialog.js";
 
@@ -43,7 +43,7 @@ export function floorSeatDialog(
   if (seating === null) return nothing;
   return html`<till-seat-dialog
     .tableLabel=${seating.heading}
-    .booking=${seating.booking}
+    .booking=${seating.booking?.tableLabels ? { ...seating.booking, tableLabel: seatTableNames(seating.booking.tableLabels) } : seating.booking}
     .warnings=${seating.warnings ?? []}
     .retryBookings=${seating.failed ? () => retry(seating) : undefined}
     .room=${zones.find((zone) => zone.id === seating.table.zoneId)?.name ?? ""}

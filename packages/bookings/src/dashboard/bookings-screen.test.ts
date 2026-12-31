@@ -866,6 +866,35 @@ describe("bookings-screen", () => {
     },
   );
 
+  it.each(["tab.already_open", "table.needs_clearing", "table.needs_moving", "table.taken_off"])(
+    "names the second booked table on %s",
+    async (code) => {
+      setLocale("en");
+      const api = stubApi({
+        listBookings: vi.fn().mockResolvedValue([
+          booking({
+            id: "pair",
+            tables: [
+              { id: "t-1", name: "Table 1" },
+              { id: "t-2", name: "Table 2" },
+            ],
+          }),
+        ]),
+        seatBooking: vi.fn().mockRejectedValue({ code, params: { tableId: "t-2" } }),
+      });
+      const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      await flush(el);
+      await click(el, "seat-pair");
+      await flush(el);
+      const expected = {
+        "tab.already_open": "Guests are still at Table 2.",
+        "table.needs_clearing": "Table 2 needs clearing.",
+        "table.needs_moving": "Table 2 needs moving.",
+      }[code];
+      expect(actionWarning(el)?.message).toBe(expected ?? `Table 2: ${codeMessage(code, "en")}`);
+    },
+  );
+
   it("shows the error when a seat fails (table busy) and keeps the list", async () => {
     const api = stubApi({ seatBooking: vi.fn().mockRejectedValue({ code: "tab.already_open" }) });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });

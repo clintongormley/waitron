@@ -406,7 +406,7 @@ it.each([
           enabledTableRemovals(ALL_MODULES),
           () => new Date(),
         ).seatTable(tx, {
-          tableId: table!.id,
+          tableIds: [table!.id],
           guestCount: 2,
           operatorId: v.operator.personId,
         });

@@ -661,7 +661,7 @@ export class TillTableOpening {
         } catch (error) {
           if (session !== this.host.operatorSession()) return;
           this.#leaveFailedOpen(shownEarly, left, session);
-          this.host.setErrorKey(tableWriteError(error));
+          this.host.setErrorKey(tableWriteError(error, bookingId !== undefined));
           await this.host.refreshFloor();
           return;
         }

@@ -56,7 +56,12 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
           lte(bookings.bookingDate, throughDate),
         ),
       )
-      .orderBy(asc(bookings.bookingDate), asc(bookings.bookingTime), asc(bookings.id));
+      .orderBy(
+        asc(bookings.bookingDate),
+        asc(bookings.bookingTime),
+        asc(bookings.id),
+        asc(bookingTables.position),
+      );
     return rows.map((row) => ({ ...row, tableId: row.tableId!, time: row.time.slice(0, 5) }));
   },
   async deleteRefusals(tx, tableIds) {

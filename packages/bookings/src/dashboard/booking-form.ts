@@ -197,7 +197,7 @@ export class BookingForm extends LitElement {
         contactPhone: b?.contactPhone ?? "",
         notes: b?.notes ?? "",
         departmentId: b?.departmentId ?? "",
-        tableId: b?.tables[0]?.id ?? "",
+        tableId: b?.tables.find((table) => table.id !== null)?.id ?? "",
       });
       this.#feedback.reset();
     } else if (changed.has("tableRefusal")) {

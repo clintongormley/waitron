@@ -1,3 +1,4 @@
+import { seatingWords } from "@waitron/ui/src/i18n/seating-strings.js";
 import { skippedTimeText, type RegionalStaffText } from "@waitron/shared";
 import { bookingPaymentWords } from "@waitron/ui/src/i18n/booking-payment-strings.js";
 import {
@@ -11,6 +12,7 @@ import {
 
 /** Carries its own `action.*` labels so `t` needs nothing from the app's string table. */
 const en = {
+  ...seatingWords.en,
   ...bookingPaymentWords.en,
   "nav.bookings": "Bookings",
   "booking.title": "Bookings",
@@ -145,6 +147,7 @@ const en = {
 } as const;
 
 const es: Record<keyof typeof en, string> = {
+  ...seatingWords.es,
   ...bookingPaymentWords.es,
   "nav.bookings": "Reservas",
   "booking.title": "Reservas",
@@ -279,6 +282,7 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const gl: Record<keyof typeof en, string> = {
+  ...seatingWords.gl,
   ...bookingPaymentWords.gl,
   "nav.bookings": "Reservas",
   "booking.title": "Reservas",
@@ -413,6 +417,7 @@ const gl: Record<keyof typeof en, string> = {
 };
 
 const eu: Record<keyof typeof en, string> = {
+  ...seatingWords.eu,
   ...bookingPaymentWords.eu,
   "nav.bookings": "Erreserbak",
   "booking.title": "Erreserbak",
@@ -549,6 +554,7 @@ const eu: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  ...seatingWords.ca,
   ...bookingPaymentWords.ca,
   "nav.bookings": "Reserves",
   "booking.title": "Reserves",

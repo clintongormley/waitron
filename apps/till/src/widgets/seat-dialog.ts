@@ -18,6 +18,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
+import { seatTableNames } from "../state/floor-today.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 export function guestPad(
@@ -40,7 +41,11 @@ export function bookingWarning(warning: SeatBookings["warnings"][number]) {
   return warningStrip({
     fill: "warning",
     icon: "calendar",
-    text: fill(t("seat.booking_warning"), warning),
+    text: fill(t("seat.booking_warning"), {
+      guestName: warning.guestName,
+      time: warning.time,
+      tableLabel: warning.tableLabels ? seatTableNames(warning.tableLabels) : warning.tableLabel,
+    }),
   });
 }
 

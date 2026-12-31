@@ -1,3 +1,4 @@
+import { seatingWords } from "@waitron/ui/src/i18n/seating-strings.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanFloor = {
@@ -300,9 +301,8 @@ export const catalanFloor = {
   "floor.back_group_saved_missing": "{table} no té cap lloc desat.",
   "floor.back_group_check_plan": "{table} no té cap lloc on tornar.",
   "floor.back_group_needs_moving": "{table} està per moure.",
-  "floor.back_group_needs_clearing": "{table} està per recollir.",
+  ...seatingWords.ca,
   "floor.back_group_delivery_pending": "Hi ha plats de camí cap a {table}.",
-  "floor.back_group_occupied": "Encara hi ha comensals a {table}.",
   "floor.zone_menu": "Plànol d’avui",
   "floor.zone_menu_heading": "Plànol d’avui · {zone}",
   "floor.add_spare": "Afegeix una taula de reserva",
@@ -343,7 +343,6 @@ export const catalanFloor = {
   "floor.move_title": "{table} està per moure",
   "floor.move_body":
     "Marca-la com a moguda quan estigui col·locada, desada o separada segons el plànol nou.",
-  "floor.needs_moving_first": "{table} està per moure.",
   "floor.booked_at": "{table} té una reserva a les {time}.",
   "floor.booked_first": "{table} té una reserva.",
   "floor.open_delivery_first": "{table} encara té una comanda oberta.",
@@ -738,9 +737,8 @@ export const galicianFloor = {
   "floor.back_group_saved_missing": "{table} non ten un sitio gardado.",
   "floor.back_group_check_plan": "{table} non ten un sitio ao que volver.",
   "floor.back_group_needs_moving": "{table} está por mover.",
-  "floor.back_group_needs_clearing": "{table} está por recoller.",
+  ...seatingWords.gl,
   "floor.back_group_delivery_pending": "Hai pratos de camiño a {table}.",
-  "floor.back_group_occupied": "Aínda hai comensais en {table}.",
   "floor.zone_menu": "Plano de hoxe",
   "floor.zone_menu_heading": "Plano de hoxe · {zone}",
   "floor.add_spare": "Engade unha mesa de reserva",
@@ -781,7 +779,6 @@ export const galicianFloor = {
   "floor.move_title": "{table} está por mover",
   "floor.move_body":
     "Márcaa como movida cando estea colocada, gardada ou separada segundo o plano novo.",
-  "floor.needs_moving_first": "{table} está por mover.",
   "floor.booked_at": "{table} ten unha reserva ás {time}.",
   "floor.booked_first": "{table} ten unha reserva.",
   "floor.open_delivery_first": "{table} aínda ten un pedido aberto.",

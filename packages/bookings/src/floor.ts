@@ -1,8 +1,8 @@
-import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, lt, ne } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
 import { AppError, businessDayAt } from "@waitron/shared";
-import { bookingSaleIds, getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
+import { bookingSaleIds, getBooking, heldTables, markSeated, updateBooking } from "./bookings.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 import { safeTimeZone } from "./wall-clock.js";
 
@@ -43,12 +43,18 @@ function bookedAtMinute(tableId: string, date: string, time: string) {
   );
 }
 
-async function refuseBookedAtMinute(tx: Transaction, date: string, tableId: string, time: string) {
+async function refuseBookedAtMinute(
+  tx: Transaction,
+  date: string,
+  tableId: string,
+  time: string,
+  movingId: string,
+) {
   const [clash] = await tx
     .select({ id: bookings.id })
     .from(bookings)
     .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
-    .where(bookedAtMinute(tableId, date, time))
+    .where(and(bookedAtMinute(tableId, date, time), ne(bookings.id, movingId)))
     .limit(1);
   if (clash !== undefined) throw new AppError("table.booked", { tableId, date, time });
 }
@@ -108,11 +114,12 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .limit(1);
       return booking === undefined ? null : { ...booking, time: shownTime };
     },
-    async destinationBookings(tx, now, tableIds) {
-      if (tableIds.length === 0) return [];
+    async destinationBookings(tx, now, tableIds, movingId) {
+      if (tableIds.length === 0) return { destinationBookings: [], movingTableIds: [] };
       const date = await floorDay(tx, now);
       const rows = await tx
         .select({
+          id: bookings.id,
           tableId: bookingTables.tableId,
           time: bookings.bookingTime,
           name: bookings.contactName,
@@ -123,15 +130,20 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         .where(and(inArray(bookingTables.tableId, tableIds), bookedFrom(date, now)))
         .orderBy(asc(bookings.arrivesAt), asc(bookings.id));
       const firstByTable = new Map<string, FloorDestinationBooking>();
-      for (const { tableId, time, name, partySize } of rows) {
+      const movingTableIds: string[] = [];
+      for (const { id, tableId, time, name, partySize } of rows) {
+        if (id === movingId && tableId !== null) {
+          movingTableIds.push(tableId);
+          continue;
+        }
         if (tableId === null || firstByTable.has(tableId)) continue;
         firstByTable.set(tableId, { tableId, time: time.slice(0, 5), name, partySize });
       }
-      return [...firstByTable.values()];
+      return { destinationBookings: [...firstByTable.values()], movingTableIds };
     },
-    async checkDestination(tx, now, tableId, shownTime) {
+    async checkDestination(tx, now, tableId, shownTime, movingId) {
       const date = await floorDay(tx, now);
-      await refuseBookedAtMinute(tx, date, tableId, shownTime);
+      await refuseBookedAtMinute(tx, date, tableId, shownTime, movingId);
     },
     async move(tx, now, { id, sourceId, targetId, time: shownTime, takeOff }, checkLayout) {
       const date = await floorDay(tx, now);
@@ -147,12 +159,12 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
           ),
         );
       if (source === undefined) throw new AppError("booking.invalid_transition", { bookingId: id });
-      await refuseBookedAtMinute(tx, date, targetId, shownTime);
-      await updateBooking(tx, id, { tableId: targetId }, checkLayout);
+      await refuseBookedAtMinute(tx, date, targetId, shownTime, id);
+      await updateBooking(tx, id, { tableId: targetId, move: true }, checkLayout);
     },
   },
   seating: {
-    async read(tx, now, tableId, waitingTotal) {
+    async read(tx, now, tableId, waitingTotal, others = []) {
       const date = await floorDay(tx, now);
       const [booking] = await tx
         .select({
@@ -161,12 +173,24 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
           name: bookings.contactName,
           partySize: bookings.partySize,
           note: bookings.notes,
+          tables: heldTables,
         })
         .from(bookings)
         .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
         .where(
           and(
             eq(bookingTables.tableId, tableId),
+            others.length
+              ? inArray(
+                  bookings.id,
+                  tx
+                    .select({ id: bookingTables.bookingId })
+                    .from(bookingTables)
+                    .where(inArray(bookingTables.tableId, others))
+                    .groupBy(bookingTables.bookingId)
+                    .having(eq(count(), others.length)),
+                )
+              : undefined,
             bookedFrom(date, now),
             lt(bookings.arrivesAt, minute(now, 31)),
           ),
@@ -189,8 +213,9 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       const seated = await seat(
         { name: booking.contactName, partySize: booking.partySize },
         await bookingSaleIds(tx, bookingId),
+        booking.tables.flatMap(({ id }) => (id === null ? [] : [id])),
       );
-      await linkSeatedBooking(tx, bookingId, tableId, seated.tabId);
+      await markSeated(tx, bookingId, seated.tabId);
       return seated;
     },
   },

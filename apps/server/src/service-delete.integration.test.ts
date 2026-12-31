@@ -304,7 +304,7 @@ describe("real module floor deletion", () => {
     const release = gate();
     const writer = run(async (tx) => {
       const seated = await core().seatTable(tx, {
-        tableId: f.tableId,
+        tableIds: [f.tableId],
         guestCount: 2,
         operatorId: venue.operator.personId,
       });
@@ -371,7 +371,7 @@ describe("real module floor deletion", () => {
     const seat = run(async (tx) => {
       enteredSeat = true;
       return core().seatTable(tx, {
-        tableId: f.tableId,
+        tableIds: [f.tableId],
         guestCount: 1,
         operatorId: venue.operator.personId,
       });
@@ -624,7 +624,7 @@ describe("mounted authenticated service deletion races", () => {
             : run(async (tx) => {
                 if (kind === "seating")
                   await core().seatTable(tx, {
-                    tableId: f.tableId,
+                    tableIds: [f.tableId],
                     guestCount: 2,
                     operatorId: venue.operator.personId,
                   });
@@ -799,7 +799,7 @@ describe("mounted authenticated service deletion races", () => {
     const writers = [
       run((tx) =>
         core().seatTable(tx, {
-          tableId: f.tableId,
+          tableIds: [f.tableId],
           guestCount: 1,
           operatorId: venue.operator.personId,
         }),

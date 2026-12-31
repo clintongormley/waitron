@@ -404,7 +404,7 @@ export async function getBooking(tx: Transaction, id: string): Promise<Booking |
 export function updateBooking(
   tx: Transaction,
   id: string,
-  patch: UpdateBookingPatch & { bookingDate?: never; bookingTime?: never },
+  patch: UpdateBookingPatch & { move?: true; bookingDate?: never; bookingTime?: never },
   checkLayout?: CoreServices["bookingTableOffLayout"],
 ): Promise<void>;
 export function updateBooking(
@@ -417,7 +417,7 @@ export function updateBooking(
 export async function updateBooking(
   tx: Transaction,
   id: string,
-  patch: UpdateBookingPatch,
+  patch: UpdateBookingPatch & { move?: true },
   checkLayout?: CoreServices["bookingTableOffLayout"],
   room?: CoreServices["bookingRoom"],
 ): Promise<void> {
@@ -442,8 +442,9 @@ export async function updateBooking(
       })
       .from(bookings)
       .where(eq(bookings.id, id));
-    const tableId = patch.tableId === undefined ? (stored?.tables[0]?.id ?? null) : patch.tableId;
-    tableChanges = patch.tableId !== undefined && patch.tableId !== (stored?.tables[0]?.id ?? null);
+    const first = stored?.tables.find((table) => table.id !== null)?.id ?? null;
+    const tableId = patch.tableId === undefined ? first : patch.tableId;
+    tableChanges = patch.tableId !== undefined && (patch.move === true || patch.tableId !== first);
     const dateChanges =
       patch.bookingDate !== undefined && patch.bookingDate !== stored?.bookingDate;
     if (
@@ -683,20 +684,19 @@ export async function seatBooking(
   if (booking.status !== "booked") {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
-  const tableId = req.tableId ?? booking.tables[0]?.id ?? null;
-  if (tableId === null || tableId === undefined) {
-    throw new AppError("booking.table_required", {});
-  }
-  await bookingDepartment(tx, booking.departmentId, tableId);
-  // A throw from or after `seatTable` relies on the caller's transaction to roll back what it
-  // opened.
+  const bookedIds = booking.tables.flatMap(({ id }) => (id === null ? [] : [id]));
+  const elsewhere = req.tableId !== undefined && !bookedIds.includes(req.tableId);
+  const tableIds = elsewhere ? [req.tableId!] : bookedIds;
+  if (!tableIds.length) throw new AppError("booking.table_required", {});
+  for (const tableId of tableIds) await bookingDepartment(tx, booking.departmentId, tableId);
   const { tabId } = await core.seatTable(tx, {
-    tableId,
+    tableIds,
     guestCount: booking.partySize,
     operatorId: req.seatedBy,
     name: bookingPartyName(booking.contactName),
   });
-  await linkSeatedBooking(tx, id, tableId, tabId);
+  if (elsewhere) await linkSeatedBooking(tx, id, req.tableId!, tabId);
+  else await markSeated(tx, id, tabId);
   const saleIds = await bookingSaleIds(tx, id);
   if (saleIds.length)
     await core.bookingAdvances.applySeatedAdvances(tx, tabId, req.seatedBy, saleIds);
@@ -709,6 +709,11 @@ export async function linkSeatedBooking(
   tableId: string,
   tabId: string,
 ): Promise<void> {
+  await markSeated(tx, id, tabId);
+  await assignTable(tx, id, tableId);
+}
+
+export async function markSeated(tx: Transaction, id: string, tabId: string): Promise<void> {
   const seated = await tx
     .update(bookings)
     .set({ tabId, status: "seated" })
@@ -717,7 +722,6 @@ export async function linkSeatedBooking(
   if (seated.length === 0) {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
-  await assignTable(tx, id, tableId);
 }
 
 export async function bookingSaleIds(tx: Transaction, id: string): Promise<string[]> {

@@ -332,6 +332,18 @@ describe("booking-form", () => {
     ).toBe("t-2");
   });
 
+  it("keeps the surviving table when editing a phone number", async () => {
+    const booking = {
+      ...EDIT_BOOKING,
+      tables: [{ id: null, name: "Removed" }, ...EDIT_BOOKING.tables],
+    };
+    const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps({ booking }));
+    const done = nextEvent<{ patch: Record<string, unknown> }>(el, "update-booking");
+    await setInput(el, "contact-phone", "600100201");
+    await click(el, "confirm");
+    expect((await done).detail.patch).toMatchObject({ contactPhone: "600100201", tableId: "t-2" });
+  });
+
   it("emits update-booking { id, patch } for an edit", async () => {
     const { el } = await mountWidget<BookingForm>(
       "dashboard-booking-form",

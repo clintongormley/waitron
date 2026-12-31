@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { inArray, sql, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  departments,
   floorPlanSets,
   floorPlanTables,
   floorPlans,
@@ -314,6 +315,15 @@ describe("the table name each listed booking carries", () => {
       { id: null, name: "Table 5" },
       { id: six, name: "Table 6" },
     ]);
+    await expect(
+      scoped((tx) =>
+        updateBooking(tx, id, { bookingTime: "21:00" }, async (_, slot) =>
+          slot.tableId === six ? "Summer terrace" : undefined,
+        ),
+      ),
+    ).rejects.toMatchObject({ code: "booking.table_off_layout" });
+    await scoped((tx) => updateBooking(tx, id, { tableId: null }));
+    expect((await scoped((tx) => getBooking(tx, id)))!.tables).toEqual([]);
   });
 
   it("names an assigned table by its current label, after a rename", async () => {
@@ -737,6 +747,31 @@ describe("seatBooking", () => {
     };
   }
 
+  it("refuses seating when the second table belongs to another department", async () => {
+    const { core, createdBy, seatedBy } = await setupTillVenue();
+    const bookingId = await seedBooking(createdBy, "booked");
+    const first = await seedTable("1");
+    const [other] = await db
+      .insert(departments)
+      .values({ name: "Roof", tradingName: "Roof" })
+      .returning();
+    const zone = await seedZone(db, { name: "Roof", departmentId: other!.id });
+    const [second] = await db
+      .insert(diningTables)
+      .values({ zoneId: zone.id, label: "2", onFloor: true })
+      .returning();
+    await db.insert(bookingTables).values([
+      { bookingId, tableId: first, position: 0 },
+      { bookingId, tableId: second!.id, position: 1 },
+    ]);
+    await expect(
+      scoped((tx) => seatBooking(tx, bookingId, { seatedBy }, core)),
+    ).rejects.toMatchObject({
+      code: "table.not_found",
+      params: { tableId: second!.id },
+    });
+  });
+
   it("seats a booking: opens a tab on the assigned table and links it", async () => {
     const { core, createdBy, seatedBy } = await setupTillVenue();
     const tableId = await seedTable("4");
@@ -778,7 +813,9 @@ describe("seatBooking", () => {
       },
     };
     await scoped((tx) => seatBooking(tx, id, { seatedBy }, recording));
-    expect(asked).toEqual([{ tableId, guestCount: 5, operatorId: seatedBy, name: "Reed" }]);
+    expect(asked).toEqual([
+      { tableIds: [tableId], guestCount: 5, operatorId: seatedBy, name: "Reed" },
+    ]);
   });
 
   it.each([
@@ -950,7 +987,9 @@ describe("seatBooking", () => {
   it("bubbles tab.already_open when the target table already has an open tab", async () => {
     const { core, createdBy, seatedBy } = await setupTillVenue();
     const tableId = await seedTable("5");
-    await scoped((tx) => core.seatTable(tx, { tableId, guestCount: null, operatorId: seatedBy }));
+    await scoped((tx) =>
+      core.seatTable(tx, { tableIds: [tableId], guestCount: null, operatorId: seatedBy }),
+    );
     const { id } = await scoped((tx) =>
       createBooking(tx, {
         bookingDate: "2026-08-20",

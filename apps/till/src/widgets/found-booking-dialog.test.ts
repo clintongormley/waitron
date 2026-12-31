@@ -185,6 +185,17 @@ it("cancels a booking whose payments were used, kept or refunded", async () => {
   ]);
 });
 
+it("offers the table left after the first one was removed", async () => {
+  const { el } = await opened({
+    tables: [
+      { id: null, name: "Removed" },
+      { id: "table-3", name: "Terrace 3" },
+    ],
+  });
+  await changing(el);
+  expect(field(el, "wt-combobox", "tableId").value).toBe("table-3");
+});
+
 it("sends only what changed, the date with a new time, and offers this device's tables or none", async () => {
   const { el, box, closed } = await opened();
   await changing(el);

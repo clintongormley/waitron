@@ -666,3 +666,156 @@ In the demo venue, with Casa Delgado's 15 tables: every line of the spec's "Stag
 ## Left out
 
 Conversion of old bookings and tables (above). Everything in the spec's "What was left out". Bookings on the till beyond what exists today: the till's Bookings screen is in stage 2.
+
+## 5b and 11 together · Store and seat a booking across its tables
+
+On 31 December 2026 at 09:02 the watcher asked Lane K to put the two reviewed
+parts in one pull request. The venue needs a reset. The checks and design decisions
+in sections 5b and 11 still apply. The combined change adds 536 product lines,
+1,351 test lines and 50 lines of test support. The baseline and its inventory
+add 126 generated lines. Lane P passed part 11 at `5bbb1e471b`. At 08:29 the
+watcher asked for the three follow-ups without another read. They name an
+off-plan table, keep the words of a name together and warn about later guests
+on tables joined to a booked table.
+
+```
+Land-check:
+product: 500-550
+tests: 1300-1450
+files:
+- apps/dashboard/src/api/live-queries.test.ts
+- apps/dashboard/src/api/live-queries.ts
+- apps/dashboard/src/testing/find-customer-fixture.ts
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- apps/server/src/backup-verification-target.test.ts
+- apps/server/src/booking-advance-take-off.test.ts
+- apps/server/src/booking-advance-waiting.test.ts
+- apps/server/src/booking-advance-waiting.ts
+- apps/server/src/boot.clock-wiring.test.ts
+- apps/server/src/boot.table-removal.test.ts
+- apps/server/src/boot.test.ts
+- apps/server/src/boot.ts
+- apps/server/src/business-day-history.test.ts
+- apps/server/src/business-day-start.ts
+- apps/server/src/close-of-day.test.ts
+- apps/server/src/configuration-transfer.test.ts
+- apps/server/src/customer-copy-api.test.ts
+- apps/server/src/customer-copy.ts
+- apps/server/src/customer-find-api.test.ts
+- apps/server/src/customer-search-visits.test.ts
+- apps/server/src/find-bill-types.ts
+- apps/server/src/find-bill-upcoming.ts
+- apps/server/src/find-bill-word-search.test.ts
+- apps/server/src/floor-annotations.test.ts
+- apps/server/src/floor-booking-move-api.ts
+- apps/server/src/floor-delete.bookings.test.ts
+- apps/server/src/floor-delete.test.ts
+- apps/server/src/floor-today-api.test.ts
+- apps/server/src/floor-today-seat-api.test.ts
+- apps/server/src/guest-send.test.ts
+- apps/server/src/guest-split.test.ts
+- apps/server/src/guest-table.test.ts
+- apps/server/src/live-resources.ts
+- apps/server/src/management-api.floor-plan-sets.test.ts
+- apps/server/src/management-api.service-delete.test.ts
+- apps/server/src/parties.ts
+- apps/server/src/seat-tables.ts
+- apps/server/src/service-delete.integration.test.ts
+- apps/server/src/set-menu-cancel-run.test.ts
+- apps/server/src/table-removal.test.ts
+- apps/server/src/testing/booked-party.ts
+- apps/server/src/testing/daily-bill.ts
+- apps/server/src/till-api.profile-zones.test.ts
+- apps/server/src/till-booking-api.test.ts
+- apps/server/src/till-booking-api.ts
+- apps/server/src/till-table-routes.ts
+- apps/server/src/venue-details.test.ts
+- apps/server/src/venue-settings-api.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/till/src/api/floor-api.ts
+- apps/till/src/api/live-connection.test.ts
+- apps/till/src/api/live-connection.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/floor-eu.ts
+- apps/till/src/i18n/strings/floor.ts
+- apps/till/src/screens/find-bill-row.ts
+- apps/till/src/screens/floor-seating.ts
+- apps/till/src/screens/till-find-bill-screen.test.ts
+- apps/till/src/screens/till-floor-screen.refresh.test.ts
+- apps/till/src/state/floor-today.ts
+- apps/till/src/state/refusal-errors.ts
+- apps/till/src/state/till-table-opening.ts
+- apps/till/src/till-app-floor-job-list.test.ts
+- apps/till/src/till-app-parties.test.ts
+- apps/till/src/widgets/counter-error-message.ts
+- apps/till/src/widgets/floor-move-booking.ts
+- apps/till/src/widgets/found-booking-dialog.test.ts
+- apps/till/src/widgets/found-booking-dialog.ts
+- apps/till/src/widgets/seat-dialog.test.ts
+- apps/till/src/widgets/seat-dialog.ts
+- apps/till/test/find-bill-fixtures.ts
+- docs/developers/conventions-data.md
+- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
+- packages/bookings/drizzle/0000_baseline.sql
+- packages/bookings/drizzle/meta/0000_snapshot.json
+- packages/bookings/drizzle/meta/_journal.json
+- packages/bookings/src/backup-verification.test.ts
+- packages/bookings/src/bookings.test.ts
+- packages/bookings/src/bookings.ts
+- packages/bookings/src/classification.test.ts
+- packages/bookings/src/classification.ts
+- packages/bookings/src/customer-bookings.test.ts
+- packages/bookings/src/customer-bookings.ts
+- packages/bookings/src/dashboard/booking-actions.test.ts
+- packages/bookings/src/dashboard/booking-actions.ts
+- packages/bookings/src/dashboard/booking-facts.ts
+- packages/bookings/src/dashboard/booking-form.a11y.test.ts
+- packages/bookings/src/dashboard/booking-form.save-state.test.ts
+- packages/bookings/src/dashboard/booking-form.test.ts
+- packages/bookings/src/dashboard/booking-form.ts
+- packages/bookings/src/dashboard/booking-form.unsaved.test.ts
+- packages/bookings/src/dashboard/booking-payment-actions.a11y.test.ts
+- packages/bookings/src/dashboard/booking-payment-actions.refund.test.ts
+- packages/bookings/src/dashboard/booking-payment-actions.test.ts
+- packages/bookings/src/dashboard/booking-payment-dialog.a11y.test.ts
+- packages/bookings/src/dashboard/booking-payment-dialog.delivery.test.ts
+- packages/bookings/src/dashboard/booking-payment-dialog.test.ts
+- packages/bookings/src/dashboard/booking-payment-dialog.unsaved.test.ts
+- packages/bookings/src/dashboard/bookings-screen.a11y.test.ts
+- packages/bookings/src/dashboard/bookings-screen.focus.test.ts
+- packages/bookings/src/dashboard/bookings-screen.payments.test.ts
+- packages/bookings/src/dashboard/bookings-screen.test.ts
+- packages/bookings/src/dashboard/bookings-screen.ts
+- packages/bookings/src/dashboard/customer-bookings-view.test.ts
+- packages/bookings/src/dashboard/strings.ts
+- packages/bookings/src/floor.test.ts
+- packages/bookings/src/floor.ts
+- packages/bookings/src/index.ts
+- packages/bookings/src/migrations.test.ts
+- packages/bookings/src/payments-seat.test.ts
+- packages/bookings/src/payments-seat.ts
+- packages/bookings/src/personal-data.coverage.test.ts
+- packages/bookings/src/routes.test.ts
+- packages/bookings/src/routes.ts
+- packages/bookings/src/schema/bookings.test.ts
+- packages/bookings/src/schema/bookings.ts
+- packages/bookings/src/table-removal.test.ts
+- packages/bookings/src/table-removal.ts
+- packages/bookings/src/testing/booking-slot.ts
+- packages/bookings/src/testing/customer-bookings.ts
+- packages/bookings/src/testing/fake-core.ts
+- packages/dashboard-kit/src/contract.ts
+- packages/module/src/booking-seats.ts
+- packages/module/src/floor-annotations.ts
+- packages/module/src/module.ts
+- packages/shared/src/booking-table-names.test.ts
+- packages/shared/src/booking-table-names.ts
+- packages/shared/src/index.ts
+- packages/ui/src/i18n/seating-strings.ts
+- packages/venue-service/src/dashboard/client.test.ts
+- packages/venue-service/src/dashboard/live-queries.test.ts
+- packages/venue-service/src/dashboard/live-queries.ts
+- scripts/migration-baseline-epoch.json
+- scripts/schema-constraints.test.ts
+- scripts/transferred-fields.ts
+```

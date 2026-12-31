@@ -11,7 +11,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { EmailDialogRefusal } from "@waitron/ui/src/components/wt-invoice-email-dialog.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
-import { t } from "./strings.js";
+import { t, tf } from "./strings.js";
 import { bookingHref } from "./bookings-address.js";
 import "./booking-form.js";
 import "./booking-payment-dialog.js";
@@ -100,6 +100,7 @@ export class BookingActions {
   /** The department that had no free table when a booking of it was last asked about, else null. It
    * outlives the booking, which can leave the list while the message is up. */
   noTableIn: string | null | undefined = null;
+  #refusedTable?: string;
   @redrawsHost errorKey: string | null = null;
   @redrawsHost private closeNotice: NotSent | null = null;
   /** A save's refusal naming the table, which the form shows under its Table field. */
@@ -131,6 +132,14 @@ export class BookingActions {
 
   /** What the page says of the last action, or null. `seating` while `seatDialog` says it. */
   refusal(seating: boolean): string | null {
+    if (!seating && this.errorKey && this.#refusedTable) {
+      const table = this.#refusedTable;
+      if (this.errorKey === "tab.already_open") return tf("floor.back_group_occupied", { table });
+      if (this.errorKey === "table.needs_clearing")
+        return tf("floor.back_group_needs_clearing", { table });
+      if (this.errorKey === "table.needs_moving") return tf("floor.needs_moving_first", { table });
+      return `${table}: ${codeMessage(this.errorKey)}`;
+    }
     return (
       (!seating && this.errorKey ? codeMessage(this.errorKey) : null) ??
       (this.closeNotice && notSentText(this.closeNotice))
@@ -140,6 +149,7 @@ export class BookingActions {
   /** Takes away what `refusal` says. */
   clearRefusal(): void {
     this.noTableIn = null;
+    this.#refusedTable = undefined;
     this.errorKey = null;
     this.closeNotice = null;
   }
@@ -302,7 +312,13 @@ export class BookingActions {
     } catch (error) {
       // The box's own refusal can carry the same code, and a freed table does not answer it.
       this.noTableIn = null;
-      this.errorKey = codeOf(error);
+      const { code, params } = refusalOf(error);
+      this.errorKey = code;
+      if (params?.tableId !== undefined)
+        this.#refusedTable = this.page
+          .bookings()
+          .find((b) => b.id === id)
+          ?.tables.find((table) => table.id !== null && table.id === params?.tableId)?.name;
       this.#rereadIfBookingChanged(error);
     } finally {
       this.busy = false;
