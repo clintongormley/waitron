@@ -131,6 +131,8 @@ product: 200-420
 tests: 220-460
 files:
 - docs/superpowers/plans/2026-12-30-a269*.md
+- docs/developers/conventions-data.md
+- packages/identity/src/*.ts
 - packages/workforce/src/*.ts
 - packages/workforce/src/schema/*.ts
 - packages/workforce/src/dashboard/index.test.ts
