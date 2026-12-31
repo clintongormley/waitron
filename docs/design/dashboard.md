@@ -1,6 +1,6 @@
-# Dashboard: the shell, people, devices and settings
+# Dashboard: the shell, people and settings
 
-Logging in, accounts, devices, printers, venue settings, staff and hours, Cloud services after going live, guest emails.
+Logging in, accounts, venue settings, staff and hours, Cloud services after going live, guest emails. For devices, printers, the alerts bell and Diagnostics, see [dashboard-devices.md](dashboard-devices.md).
 
 The rules for every screen are in [DESIGN.md](../../DESIGN.md), and so is what `mockups/`, `till/` and
 `shots/` stand for (its "Current drawings"). A Pattern named here without a file is in this file or
@@ -33,79 +33,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   7 and 11, and `~/waitron-campaign-p/designs/a2407-email-code/pictures/` 1 to 7. Approved 26 Dec
   and 28 Dec 2026. In 7 of the second folder, "Send a new temporary password" shows only 11 minutes
   after the last request, and "Enter it in the Password field." is gone (owner, 28 Dec 2026 19:17).
-- **Devices and pairing:** `mockups/2026-12-04-devices-pairing/` `d1`–`d5`, `m1`–`m7`, `d2-dark`,
-  `m3-dark`. Spec: `2026-12-04-a1851-devices-and-pairing-design.md`. Approved 4 Dec. Later words win
-  over the number step's picture: the grey note is gone, leaving "Tap the number {name} is showing."
-  (decision 12, 6 Dec).
 - **Dashboard lists on a phone:** `mockups/2026-12-07-phone-rows/` right halves of
   `staff-`, `products-`, `printers-` and `floor-plans-today-vs-rows.png`, with Devices `m7`. Spec:
   none; the owner's answer in `desk/done/20261207-1148-p-a1906-phone-rows.md`. Approved 7 Dec.
-- **Device profiles:** `mockups/2026-12-04-a1849-device-profiles/` `caps`, `add`, `equip`, `list`,
-  `kitchen`. Spec: `2026-12-04-a1849-device-profiles-redesign-design.md`. Approved 4 Dec. The Pass
-  switch's words on the Kitchen screen tab: `mockups/2026-12-11-kitchen-boards/png/k11`, spec
-  `2026-12-11-a2008-kitchen-boards-design.md` §3.14, approved 11 Dec, built in #6609.
-- **A profile's home tab:** `shots/menu-editor-mock-10.png`, `-11.png`. Spec:
-  `2026-11-24-device-home-page-design.md`. Approved 24 Nov.
-- **Card readers:** `mockups/2026-12-04-a1854-card-readers/` `r1`–`r7`, `r9`–`r14`. Spec:
-  `2026-12-04-a1854-card-readers-design.md`. Approved 4 Dec. A reader's one removal action is the last row of its ⋮, red **Delete…**, as on
-  Printers and Devices; its confirmation asks "Delete <name>?" with a red **Delete** button
-  (owner, 13 Dec, A2036, #5947). Set aside: `r8`, `r5`'s "Pair again…" and "Unpair from SumUp…",
-  and `r14`'s test-account switch.
-  While a restaurant is being prepared, a paired, switched-on SumUp reader has **Test…**
-  («Probar…») after Details, as long as SumUp is connected; the Demo card reader and Stripe readers
-  have none. It opens one small window. "Test Bar?" says "This charges €1.00 to the
-  card you tap on Bar, then refunds it. SumUp may keep a fee.", and only **Charge €1.00** starts it.
-  Then "Tap your card on Bar.", then "Refunding €1.00…"; Close leaves the test running, and Test…
-  shows it again. The end is one line with a coloured dot, the facts under it, the time always
-  among them, and **Test again…**, which goes back to the question: "Bar works." (green) with Charge
-  and Refund; "SumUp has not confirmed the refund." (amber) with Charge and, when there is one,
-  SumUp's transaction number; "SumUp has not confirmed the €1.00 charge. If it went through, it has
-  not been refunded." (amber), also when nobody tapped and SumUp gave no final answer; or "Nothing
-  was charged." (red), with "SumUp could not be reached." after it when that is the cause. Test
-  again… is the filled button only after "Nothing was charged."; money that may be gone is never
-  called not charged. While the reader is offline, Test… is greyed unless the box holds a running
-  or finished test, which it then opens without Test again…; Charge €1.00 is greyed too. With such
-  a reader in the list, the page's notice says "Order payments are simulated. Testing a card reader
-  charges a real card." instead of "Card payments are simulated. No real card is charged."
-  (`~/waitron-campaign-p/designs/a2002-rest/`; owner, 26 Dec 2026 13:07, "Yes, build it
-  (Recommended)"; opening a held test offline and the words when nobody taps: the watcher and lane
-  P, 26 Dec 2026, not owner decisions; A2002, #7341).
-- **Printers, print queue, Add a printer, printer window, calibration, print agents:**
-  `mockups/2026-12-01-printers/` `p1`–`p9`, `c1`–`c8`. Spec: `2026-12-01-printers-page-design.md`.
-  Approved 1 Dec; `p1`'s columns again 5 Dec, except that the last one reads "Last sent" («Último
-  envío»), not "Last printed", for every printer, and the printer's window says "Last sent {time}.":
-  Waitron knows that a job was sent, not that paper came out (the watcher, 27 Dec 2026 12:16, A2514,
-  #7517; not an owner decision). In that window the whole waiting count, "3 tickets are waiting.", is
-  the link to the print queue, with no separate "See them" (owner, 27 Dec 2026 16:38, #7517). On a phone, the shared row of
-  "Dashboard lists on a phone" (above) replaces `p3`'s table (10 Dec).
-  The Printers tab has a "Venue printers" settings card between the tabs and the attention line, for
-  people with Manage hardware: Receipt printer and Invoice printer, side by side on a wide screen and
-  stacked on a phone, "None" first, with one Save, as the Payments card saves. The Prints of the
-  printer chosen for receipts adds "Dashboard receipts", and of the one chosen for invoices
-  "Dashboard invoices": each with "Booking payments" in the wide list and in the printer's window
-  (`p8`), and the name alone in a phone row. A printer that prints a department's receipts, chosen
-  there or inherited from the venue, adds "Department receipts" («Tickets de departamento») with the
-  names of those departments in the wide list and in the printer's window, and the name of the line
-  alone in a phone row (lane P's reads, 23 Dec 2026, #6954; not an owner decision). Record a payment
-  starts on the printers the Venue printers card names, and staff can choose another.
-  The setting: owner, 20 Dec 2026 21:05, relayed by the watcher. Its place and look: lane P's reads, cleared by the watcher
-  21 Dec 2026 06:19; not an owner decision (#6674).
-  A network receipt printer's address shows its port only when it is not 9100, "Network · 10.0.0.9:19109", in the printer's window and in Add a printer. After Connect finds a printer, the line says only "Printer reachable." («Impresora accesible.»), because Add is in sight. Not an owner decision: the watcher, 27 Dec 2026 09:55; the words after Connect are lane P's read, 27 Dec 2026 (A2504, #7500).
-  In Print queue, a kitchen ticket that Waitron keeps trying stays "Queued", with the connection
-  failure and the number of tries in small text under it, given once: "Waitron couldn't connect to
-  Bar Bluetooth. Tried 6 times." On every other printout, when that line already gives the reason,
-  the reason is not repeated under it; a different reason ("No print agent currently sees this
-  printer.") keeps its own line, and so does the reason on a job never tried. The window that View
-  printout opens gives a failure and a reason for waiting that read the same once, and two
-  different reasons a line each, the failure first (lane P's reads, 28 Dec 2026, A2557, #7605; not
-  an owner decision). When a printer of any kind (network, USB or Bluetooth) stops
-  connecting, every ticket waiting on it gives the reason and counts in the "stuck" notice, and
-  offers "Print on another printer" where another printer can take it. A job that a newer copy
-  replaced says "Replaced by a newer copy. This job won't be retried.", whether the copy went to the
-  same printer, another printer or by email. A kitchen ticket ended by the day close says "The
-  business day ended. This job won't be retried." Both show "—" under Failed attempts and have no
-  "Print on another printer" button (lane P's reads, cleared by the watcher, 27 Dec 2026 23:14,
-  A2541, #7584; not an owner decision).
 - **Venue settings and its tabs:** `mockups/2026-11-29-venue-settings-tabs/` `1-business`,
   `2-venue`, `3-languages`, `4-phone-business`; Tips card `mockups/2026-12-04-a1854-card-readers/r14.png`;
   the Payments card's suggested tips `mockups/2026-12-13-tip-rates/` S1–S3 (spec
@@ -258,3 +188,56 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **What goes on without a second press,** after signing in with a password or a passkey: a refund, Keep as tip, Check again in an order, a booking's answer, and opening a page, the devices or Box status. Everything else comes back to its page to be pressed again: Table codes and Tax filing keep what was chosen or written, and Validate certificate comes back to its window, with nothing checked yet. Choose what to turn on opens its window, and nothing restarts until Turn on and restart is pressed (lane P's reads, not an owner decision).
 - **Google leaves the page:** the person comes back to it signed in, nothing chosen or written is kept, and the action is pressed again.
 - **Owner decision:** the title, no sentence under it, the two things left out and Cancel at the left, 28 Dec 2026 (recorded 20:08), `~/waitron-campaign-p/designs/a2370-8/`. The two role words and the action named, the watcher, 29 Dec 2026 03:08 and 03:13; the empty Email, and what goes on and what comes back, the watcher, 29 Dec 2026 03:27. The card's width and the words about Google are lane P's, from the build. Not owner decisions (A2370, #7749).
+
+### Couldn't load
+
+- **Business-day start** — Business-day start's clock preview shows its failure as this panel inside the window, under the time field and above the window's divider, with the panel's Try again in place of a separate retry button.
+- **Overview** — Overview shows one panel for its two reads (the day's sales and the orders taking too long), under its heading and the day's date line, 12 px above the figures. It says "Can't reach the box." when either read could not reach it; otherwise it names the first that failed, sales first ("Sales could not be loaded." «No se pudieron cargar las ventas.»; "Orders taking too long could not be loaded." «No se pudieron cargar los pedidos que tardan demasiado.»). Its Try again repeats only the failed reads. What has loaded stays at full strength, and when one read recovers the panel names the one still failing. Orders taking too long is not drawn while its read has failed.
+- **Email** — On Email, every read that cannot reach the box (the mail server settings, the daily report settings, the guest emails, the inbox, the failed deliveries and the open message) shares one "Can't reach the box." panel directly under the page heading, above the guide link, and its Try again repeats only those reads; a read that fails for another reason keeps its own panel where its content would be. While that panel speaks for them, the Mail server card is not drawn unless it already shows settings or its editor is open, the inbox is not drawn, and Couldn't deliver is not drawn when it has no rows, unless it holds the result of Resume sending. The daily report keeps its heading and introduction while that panel speaks for it, and the Guest emails card its heading alone. When the mail server settings fail for another reason, their card says "The mail server settings could not be loaded.".
+- **Cloud services** — On Cloud services, every read that cannot reach the box (the status, the recovery requests, the plan, the emergency-start details and who can start) shares one "Can't reach the box." panel under the page heading, as wide as the card and 12 px above it, and its Try again repeats only those reads. The section headings, links and buttons stay, except those of a card Cloud has said it does not offer, which stays away (Loading). Any other failure is a panel in its own section, 12 px under its heading or button; the status's is at the top of the card. When the status has never loaded, its panel stands alone under the heading. The sentence that Cloud may not provide emergency hosting shows only when Cloud answers that the details are unavailable.
+- **Account settings** — Account settings shows one panel for a failed read of the person's profile or of the Google settings, whatever the reason. While the profile has not been read, it stands under the window's title where the tabs and rows will be, as wide as the rows, with Close and a greyed Edit in the foot. When only the Google settings fail, it sits under the title above the tabs, and the rest of the window stays usable. While a smaller window opened from Account settings is open (Change password, Change PIN, the authenticator steps, Remove passkey), the panel is at the top of that window instead, under its title, as wide as its fields and 16 px above the first; closing that window puts it back in Account settings. It says "Can't reach the box." when either read could not reach it, otherwise "Your profile could not be loaded." («No se ha podido cargar tu perfil.») or "Google settings could not be loaded." («No se ha podido cargar la configuración de Google.»), naming the profile first. Its Try again repeats only the reads that failed and keeps any half-typed password or open removal.
+- **Attendance export** — The attendance export window shows a failed read of its options under its title, 16 px above From and as wide as the fields.
+- **Edit person** — In Edit person, a failed read of the languages, access roles or staff roles shows its panel under the field it fills. When several cannot reach the box, one panel under the first of those fields speaks for all of them, and its Try again repeats each. The rest of the form stays usable. "No access role" is left out until the roles have loaded. Add user does the same for its staff roles: the field stays, switched off, with the panel under it, and Save works without it.
+- **Staffing month and roles** — Staffing month shows its one panel under the month controls and Show, 12 px under them and 12 px above the calendar, with the days at full strength. Staff roles shows it inside the table when no list has loaded, and 12 px above the toolbar when rows are kept, with the rows at full strength. While the staff role window is open, the page's panel moves into the window, under its title and 16 px above Name, and speaks for the page's failed reads and the window's own. The typed draft stays at full strength. Try again repeats only the reads that failed.
+- **Rota** — The Rota shows one panel for the week and its labour warnings, under the week controls and Show, 12 px under them and 12 px above the grid, with the grid at full strength. It says "Can't reach the box." when either read cannot reach the box; otherwise it names the week if it failed, otherwise the labour warnings. Its Try again reads the week again, with its labour warnings, when the week failed, and otherwise only the warnings. Publish stays disabled until both reads have loaded, including after a failed refresh of a week already on screen. While Publish's window is open, the page's panel moves into the window, under its title and above the warnings, and Publish week stays disabled until both reads load. The open-slots menu and the slot picker show no panel of their own.
+- **Business** — Venue settings › Business shows one "Can't reach the box." panel under the tabs when the business details, the AEAT certificate or both cannot reach the box, and its Try again reads again only those that could not. A section the panel speaks for is not drawn: the Business card, or the AEAT certificate card including its heading. A section that loaded stays drawn under the panel, and an install or check window already open stays open. When the box refuses the certificate's read for another reason, the AEAT certificate card shows its own panel under its heading in place of its details, and hides the details, Replace certificate or Install certificate, and Validate certificate until a read succeeds.
+- **Email lists** — On Email the inbox's panel sits under the delivery line, above Refresh inbox and the messages; the failed deliveries' own panel sits under Couldn't deliver, above any rows it already has, and Retry email stays usable.
+- **My hours** — On My hours the one panel sits 20 px under the period controls and 16 px above the Worked panel; while a day or Check your times is open, that window shows it under its heading instead.
+- **Hours** — On Hours the one panel sits under the person and the period, 16 px above the total or the Only differences switch, and speaks for the people, the hours and the export choices. While a day is open, its window shows the panel under its heading instead, and leaves out the export choices. When the hours have not been read, the closing line is left out and ‹, › and Export are off. When the export choices have not been read, Export is left out.
+- **Approvals** — On Approvals the one panel sits under the page heading, above the first list, and speaks for its four lists and a day opened with Edit; its Try again reopens that day, and when the lists also failed, one Try again repeats both. While the Dashboard's correction window is open, a failed check of a sent change shows in that window instead, 16 px under its title bar and above Shift 1, and the draft is kept.
+- **Find a customer** — On Find a customer, tables that could not be loaded when Seat is pressed, and a linked booking that could not be loaded, show one panel under the search field, 12 px above the results, which stay at full strength; it is brought into view when it appears. If the search failed too, the same panel names it, and with no results to keep nothing stands under the panel. Try again repeats only the reads that failed, and a new search removes the panel.
+
+### List rows
+
+- **A built-in access role that shares its name with a custom one:** Access roles marks the built-in
+  role with the shared grey Built in badge, as Themes does: beside the name in the wide table, and
+  first on the line under the name on a phone, before People ("Integrat · Persones: Ana, Marc").
+  Where a role's name is plain text (the Add user and Edit user pickers, the Users role filter, the
+  roles in a Users row, the role's own page heading, and the invitation and role-change emails the
+  box sends itself), the word follows the name in brackets, in lower case in every language, while
+  the badge keeps its capital: "Personal (integrat)". An email goes by the reader's language and by
+  the venue's roles at the moment it is sent. Users
+  sorts Access roles by the name shown, so "Responsable" comes before "Responsable (integrat)". The
+  role menu's label joins its two parts with a spaced dash in every language ("Rols d’accés — què
+  pot fer"). The custom role keeps its plain name, and a built-in role with no clash is
+  not marked. The wide name and badge are drawn by `listNameWithBadge`
+  (`apps/dashboard/src/widgets/list-name-badge.ts`), which Themes and Units share.
+- **Decision:** the watcher, 15 Dec 2026, not an owner decision (A2066, #6128); the lower-case word, the sort and the dash, the watcher, 20 Dec 2026 05:27 and 05:33, built in #6528, not an owner decision; the box's own emails, the watcher, 22 Dec 2026 09:43, built in #6803, not an owner decision ([receipts](../developers/design-decisions.md#list-rows)).
+- **Staff roles, Access roles and Prep stations on a phone:** a staff role's or station's colour
+  square stays before its name. Each detail is named by its wide column heading and a colon, and
+  details are joined by " · "; a label stays beside the first word of its value, so a line may end
+  in " ·" (`phoneRowLabelled`). Staff roles shows Works in and People; Access roles
+  shows People. People lists up to five names, then "plus 2 more", or just "No people", without the
+  label, when nobody holds the role. An access role's own page lists everyone. On Access roles, a
+  person without both Manage staff details and Manage staff permissions sees the number instead of
+  names, also when it is 0 ("People: 0") (the watcher, 30 Dec 2026). When somebody else changed the
+  access role being edited, Reload stands in the bottom row beside Cancel, under the red line (lane
+  P, 30 Dec 2026; A2680, #7949; not owner decisions). Prep stations shows Tickets printed on and Shown
+  on, and Held at the pass only when it is Yes; each screen's name links to its device, at the
+  text's own height, separated by commas. Today's note, such as "Closed for today → Grill", is a
+  grey line of its own under the details, as a printer's note is.
+- **Owner decision:** 12 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
+
+### Button row and pinned footer
+
+- **One Save in Edit user (Dashboard):** one Save covers the details, access roles and staff roles, and saves all of them or none. It is off until something changes. When somebody else changed one of the role lists meanwhile, or a chosen role no longer exists, the red line stays and Reload stands after Cancel, at the left. Reload reads only that list again, drops only what was changed in it and keeps the other changes. The keyboard then goes to the window's heading, or to Try again when the list could not be read.

@@ -111,3 +111,91 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   the answer is lost, the till reads the bill again; when the payment is on it, Pay carries on as if
   the answer had come. (One tap: the plan, from the owner's words of 29 Dec 2026, 07:21; the rest:
   lane P's reads, not owner decisions; A2395. A2591 replaces this list.)
+
+### Couldn't load
+
+- **Paid** — On Paid, a failed receipt status sits under the amount, above the payment rows, with Open delivery options kept under it. When the receipt status cannot reach the box and the balance still to pay could not be read either, this one panel speaks for both and its Try again repeats both, for a table and on the Counter (on a table, only when the balance could not reach the box either).
+- **Pay** — On Pay the panel sits above the ways to pay, or under the Items question; on An amount, above the amount; on Other card machine it takes the steps' place while the amount is not known; in the reader and printer row it takes the fields' place. When an earlier balance is still showing, the panel stays, its Try again busy, until the new read ends; Cash, Other card machine with its amount showing, and Pay's smaller window say it on the red line above their buttons instead ("The bill's payments could not be read again.", also when the box cannot be reached), with no Try again.
+- **No box** — While no box is reached, or none is taking sales, the till's own connection notice ("Can't reach the box.", or why the box is not taking sales) stands inside the staff's Pay, for an open bill and for one already presented: above Pay's heading, or under the title in Pay's smaller window. On a full-screen Pay it is 10 px from the top and 12 px in from each side; everywhere in Pay it is 12 px above what follows. The page behind does not repeat it. It is left out where Pay's own panel already offers Try again for the balance or the price, and on the guest's own bill and tip screen. Its Try again only looks for the box and never charges. While a payment is unconfirmed the notice has no button: **Check again** stands beside that payment, and the till keeps looking for the box by itself.
+- **Payment methods** — While Pay shows "Can't reach the box.", the buttons for a new payment are grey: the reader's button, Cash, Other card machine, the buttons that confirm inside them, and Take another. They come back by themselves when the box answers. **Check again** is never grey for this, nor is Confirm payment on a printed bill whose payment got no answer, which asks about that same payment.
+- **After payment** — After a part payment, a failed second read of the bill sits above the bill's amounts. On the Counter after a payment it stands in the order's foot, and says "Payment recorded. The receipt could not be loaded." also when the box cannot be reached. In Full invoice not delivered it sits inside the box, above its buttons, and Check print status is hidden while it shows. After a payment, Try again only reads: it never sends a payment, an email or a print again.
+
+### Button row and pinned footer
+
+- **Closing a bill with nothing left to pay (till):** only a payment that covers what is
+  owed closes a bill by itself; after Refund or Keep as tip staff close it. A booking's payment
+  never closes a bill, even when it covers it exactly (owner, 29 Dec 2026, 07:21 and 10:47). When it
+  leaves nothing to pay, Pay closes: the order shows Print receipt and Email receipt, or Refund and
+  Keep as tip when there is extra (lane P's read; A2395). When an open bill with dishes owes nothing and no dish is in the basket (a
+  pay-first counter does not wait: Counter entry), "Print receipt" («Imprimir ticket») takes
+  Pay's place, teal, at the left, and "Email receipt" («Enviar por correo») stands beside
+  it, outlined. Either one closes the bill; Finish table closes such a bill too (Bills to
+  close in Finish). When the bill will close as a full invoice they say "Print invoice" («Imprimir factura»)
+  and "Email invoice" («Enviar factura»), Pay's words. On a pay-first counter they also send the
+  dishes, with the same words. The buttons do not show while a card payment or a refund is under way or on a reopened Counter order. A bill with no dish that still holds a tip, or whose payments were all refunded, shows "Close bill" («Cerrar cuenta») alone, teal, full width, at a table and at the Counter; it issues no document, and its row in Finish table says "Close bill". With a free dish left it shows the two buttons. A change staff make (a discount, Free, a cancel, an edit, a move, a save or a send) never closes a bill, first or reopened, even when it leaves nothing to pay: the bill stays open with its closing buttons, and a reopened Counter order keeps Pay. Changing a reopened bill's customer, or making its receipt a full invoice, does not close it either and files nothing: the new customer waits until the bill closes.
+  - **Allergies not answered:** when closing would send a dish to the kitchen and the table has no
+    answer, either button, and Finish table, asks the allergy question first, as Pay does. The answer
+    carries on with the close; Cancel leaves the bill open.
+  - **The email window's** main button repeats the button pressed: "Email receipt" or "Email invoice", or on a reopened bill "Email corrected receipt" or "Email corrected invoice", or "Email invoice" while a new invoice waits. On an upright phone its buttons
+    stack, Cancel on top. A refused close stays in that window, on its red line. On a till that may
+    not take orders, at a table or at the Counter, a full invoice saved for email goes to its saved
+    address with no window, and the box above the buttons shows that address (not an owner decision;
+    #7195, #7226).
+  - **May print, no printer assigned:** the same two buttons, and nothing by them about the printer;
+    the wide till's amber "No receipt printer" stays above the menu. Pressing print closes the bill.
+    Customer document then says "Bill closed." («Cuenta cerrada.»), with "No receipt printer is
+    assigned to this device." on the red line, then "Receipt printer: None", which opens the list of
+    printers, "Send by email" under it, and Done. Once a printer is picked the red line goes and
+    "Print on Barra" stands between the two. The window has no Receipt or Full invoice choice and no
+    closing sentence, and its email step keeps the button Send.
+  - **May not print:** for a receipt, "Email receipt" alone, teal, full width, and no amber "No
+    receipt printer" on a wide till. **Neither way:** "The receipt cannot be printed or emailed.", or
+    "The invoice cannot be printed or emailed." («La factura no se puede imprimir ni enviar por correo.») when the bill will close as a full invoice,
+    above "Close bill" («Cerrar cuenta») alone.
+  - **Open drawer in the window a bill closed with no payment opens:** it stands at the right of the
+    receipt printer's controls, level with their top. Those controls keep at least 352 px of height,
+    so it stays in place when the printer changes or its list opens; a short answer leaves empty
+    space above Done. The window keeps its top edge when the printer changes, and a longer message
+    scrolls inside it (A1799, #7262; not an owner decision).
+  - **A full invoice, at a table and at the Counter:** when the bill will close as a full invoice,
+    Pay's box, "Full invoice · Acme SL" with Change, stands above the closing buttons at every
+    width, with "Receipt instead" under it where the bill may have a receipt. The box starts 10 px
+    under the foot's line, and Receipt instead's tap area ends 16 px above the buttons or the red
+    line, which comes between the two. Without Receipt instead, the box ends 16 px above them. While
+    the buttons are grey, Change and Receipt instead fade to half. At a table they stay grey after
+    Change or Receipt instead until the bill has been read again, and the customer's page then
+    offers Receipt instead only where the box does. A till that may not take orders shows the
+    customer without Change or Receipt instead, and only the button for the way already saved. At
+    the Counter, free dishes not sent, outside a set menu, close with a receipt and show no box.
+  - **After the close** no window opens when the document could go. When the email fails, or a full
+    invoice did not go to the address typed, Customer document opens with "Receipt not sent" or
+    "Full invoice not delivered"; on a till that may not print, that is the red line on the order. A
+    receipt this till cannot print and nobody sends is listed under Alerts; one it can print, the
+    box prints by itself about ten minutes later.
+  - **A reopened bill, at a table:** with nothing left to pay, also when every dish was cancelled, "Print corrected receipt" («Imprimir ticket corregido») and "Email corrected receipt" («Enviar ticket corregido») stand in the same places. For a full invoice they say "Print corrected invoice" («Imprimir factura corregida») and "Email corrected invoice" («Enviar factura corregida»), with the customer's box above them (below). A bill that is as it was last closed has "Close, no changes" («Cerrar sin cambios») alone, teal, full width, and files nothing. Any till that takes orders may press them; Finish table closes such a bill too. At a table that pays first, a free dish not sent shows "Pay and send €0.00" first, as on a first bill: it sends the dish, files nothing and opens no payment window, and these buttons follow.
+    - **A new customer waits:** when closing will issue a new full invoice (a receipt made a full invoice, an invoice moved to another customer, or details that need a new invoice), the buttons say "Print invoice" («Imprimir factura») and "Email invoice" («Enviar factura»), also when dishes changed. When only the same customer's details are corrected they normally say "Print corrected invoice" and "Email corrected invoice". A payment that covers what is owed, Finish table or the day close issues it too; Refund and Keep as tip never do. An address typed for "Email invoice" gets only the new invoice. If it could not go, the words are "Full invoice not delivered" («Factura completa no entregada»).
+    - **Left at nothing:** once every dish is cancelled or given away, the new customer gets no invoice. The closing buttons, the email window, Finish table's row and the refund window then name the correction of the receipt or invoice there was, with the address it was last emailed to. The table still says "Invoice to issue" until the bill closes.
+    - **Naming or changing the customer before the close:** with **Full invoice** in the bill's ⋮ menu, or with Change in the customer's box, on the bill or on Pay. The row is the paid bill's own, in the same place, and stays on every reopened bill whose receipt or invoice stands, on a till that may take orders, also once a customer is named. It is grey while the bill is busy or its customer is being read or saved. Both open Full invoice while the document is a receipt, else Change customer, with the details saved last. Their buttons say "Use full invoice" («Usar factura completa») and "Change customer" («Cambiar cliente»), never "Issue…", and no sentence says what will be issued. "Receipt instead" («Ticket en su lugar») takes back a receipt's full invoice. The till then shows the reopened bill, or Pay when Change was pressed there. A reopened bill tapped in Bills opens at its table. Where Bills still opens its receipt or invoice, "Make it a full invoice" and "Change customer" there wait in the same way, with the waiting customer's name in grey at the end of the row, or under the label where it does not fit.
+    - **The customer's box:** a reopened bill that has a full invoice, or a receipt waiting to become one, shows Pay's box, "Full invoice · Acme SL" with Change, above its closing buttons, "Close, no changes" included, in the first bill's place and distances at every width. It names the customer the bill will close with. A receipt shows no box. A bill that still owes shows it on Pay and on Close's page. An overpaid one shows none, and its ⋮ is the way to see or change the customer. Close's own page shows the box in both cases, with the choices named under Reopen bill. The box never says how the invoice goes. "Receipt instead" is on the page Change opens, not under the box. Each page has the bill's name under its title, and on a wide till both, and the windows that open over them, stand in the order's column. Back, or a save, returns to Change, or to ⋮ where the bill shows no Change. A refusal is the red line above the buttons, in words about the customer, or the general sentence. A till that may not take orders shows the name without Change, and has no Full invoice row.
+    - The email window opens with the address the last receipt was emailed to, when this person may see it, ready to send.
+    - The box prints or emails the correction itself. When no printer took it, Customer document opens as for a first bill and prints the correction on the printer picked; one nobody sends is listed under Alerts. Its email button and window say "Send by email", never "a copy", and nothing there speaks of the earlier receipt.
+    - When the correction did not go the way pressed, Customer document opens and says only that. Email pressed, and the box printed it, or another till had just emailed it to another address: "Receipt not sent" («Ticket sin enviar»), or "Invoice correction not delivered" («Corrección de factura no entregada»), with no print button, and with Send by email only when the box can email. Print pressed, and another till had just emailed it: "Not printed" («Sin imprimir»), with the print button, and with Send by email only when the box can email. The window does not say where the correction went. A person who may not see the guest's address is not told that it went to another one. On a till that may not print, the words for Email are the red line on the order.
+    - On a till that may not print, the email button stands alone. With neither way, the line above "Close bill" names the document: "The receipt cannot be printed or emailed."; "The invoice cannot be printed or emailed." while a new invoice waits; or, for a full invoice's correction, "This device cannot print the invoice correction, and it cannot be emailed." («Este dispositivo no puede imprimir la corrección de factura y no se puede enviar por correo.»).
+    - (Drawings `mockups/2026-12-24-a2369-close-button/` `2`, `2b` and `2c`: owner, 24 Dec 2026 15:59, "Yes, as drawn (Recommended)". Not owner decisions: who may press, and Close, no changes for a bill that is as it was, the watcher, 27 Dec 2026 08:08; the rest, lane N's build and lane P's reads; A2369. A new customer waits, and the customer's box: drawing `2d`; owner, 24 Dec 2026 15:59 and 27 Dec 2026 16:43, "As drawn, the name waits". The box's place above the buttons instead of under View payments: lane P's, after the owner's "Show the invoice first" for a first bill (25 Dec 2026). Full invoice in a reopened bill's ⋮: the watcher, 28 Dec 2026 23:16. Where a typed address goes: the watcher, 27 Dec 2026 18:22 and 23:29. The rest, with the words on the details screens, the name on "Make it a full invoice", the document's name above "Close bill" and a bill left at nothing: lane N's build and lane P's reads. Not owner decisions; #7657, #7733.)
+- **Owner decision:** 24 Dec 2026 15:59, the drawings, "Yes, as drawn (Recommended)"; with no
+  printer, "Do as we do elsewhere, allow the user to proceed and add an alert." A change never closes a bill, first or reopened: owner, 24 Dec 2026, "yes" (`~/waitron-campaign-shared/edits-never-close-20261224/decision.md`). (`mockups/2026-12-24-a2369-close-button/` `1` to `1e`; all but `1e` were redrawn after that
+  answer, for the new words and the no-printer window). "Print receipt" and "Email receipt"
+  everywhere, in place of the words in those drawings, and sending with the same words on a
+  pay-first counter: 26 Dec 2026 12:41, "yes to 1 and 2 and 4"
+  (`desk/done/20261226-0842-n-7278-changes-never-close.md`; #7278). "Print invoice" and "Email
+  invoice" (26 Dec 2026 14:33) and the allergy question (27 Dec 2026 04:22) are the watcher's. The
+  Counter's buttons and "Close bill" were shown as built, 25 Dec 2026 09:50; the owner's one change, "Show the invoice
+  first" (`desk/done/20261225-0143-n-7156-closing-buttons.md`; A2369, #7156), is "A full invoice, at
+  a table and at the Counter" above. They approved it from pictures of the build, "Yes, land it
+  (Recommended)" both times: the Counter's, 25 Dec 2026 14:31
+  (`desk/done/20261225-1357-n-7195-invoice-first.md`; #7195), and a table's, 25 Dec 2026 22:10
+  (`desk/done/20261225-2113-n-7226-table-full-invoice.md`; #7226). Its distances, the fading and
+  what a till that may not take orders shows are lane N's and lane P's. "Bill closed." and the
+  choice of window are not owner decisions.
+- **Paid's foot is buttons only:** "Print payment slip" is `wt-button variant="link"` in the result, centred under the receipt line (under the red receipt link when the receipt could not print), on Paid, Split equally and Items Paid, at every size: upright, sideways, full screen and in the Counter's docked pane (`apps/till/src/widgets/paid-screen.ts`). After a split it prints the last payment and names its amount: "Print payment slip · €6.49" («Imprimir justificante de pago · 6,49 €»). Once the slip is sent, the same place shows a muted line in its stead. A slip that could not print is said on the refusal line above the buttons, and the link stays.
+- **Owner decision:** 8 Dec 2026, frame C; the failed slip on the refusal line, 8 Dec 2026 ([receipts](../developers/design-decisions.md#button-row-and-pinned-footer)).
