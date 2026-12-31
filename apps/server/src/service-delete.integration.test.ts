@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { seedDeviceProfiles, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
@@ -131,20 +131,14 @@ function gate() {
 describe("real module floor deletion", () => {
   it("refuses a booked descendant through the enabled booking removal seat", async () => {
     const f = await target();
-    const bookingId = await run(
-      async (tx) =>
-        (
-          await tx
-            .insert(bookings)
-            .values({
-              ...(await bookingSlot(tx, "2026-10-12", "20:00:00")),
-              partySize: 2,
-              contactName: "Guest",
-              tableId: f.tableId,
-              createdBy: venue.operator.personId,
-            })
-            .returning({ id: bookings.id })
-        )[0]!.id,
+    const bookingId = await run(async (tx) =>
+      seedBooking(tx, {
+        ...(await bookingSlot(tx, "2026-10-12", "20:00:00")),
+        partySize: 2,
+        contactName: "Guest",
+        tableId: f.tableId,
+        createdBy: venue.operator.personId,
+      }),
     );
     const service = core().floorDeletion;
     const impact = await run((tx) => readDepartmentDeleteImpact(tx, service, f.departmentId, NOW));
@@ -256,19 +250,16 @@ describe("real module floor deletion", () => {
     const held = gate();
     const release = gate();
     const booking = run(async (tx) => {
-      const [row] = await tx
-        .insert(bookings)
-        .values({
-          ...(await bookingSlot(tx, "2026-10-12", "20:00:00")),
-          partySize: 2,
-          contactName: "Queued guest",
-          tableId: f.tableId,
-          createdBy: venue.operator.personId,
-        })
-        .returning({ id: bookings.id });
+      const id = await seedBooking(tx, {
+        ...(await bookingSlot(tx, "2026-10-12", "20:00:00")),
+        partySize: 2,
+        contactName: "Queued guest",
+        tableId: f.tableId,
+        createdBy: venue.operator.personId,
+      });
       held.open();
       await release.wait;
-      return { id: row!.id, snapshot: await snapshot(tx) };
+      return { id, snapshot: await snapshot(tx) };
     });
     await held.wait;
     const queued = vi.spyOn(venue.db, "withWriteLock");
@@ -733,16 +724,20 @@ describe("mounted authenticated service deletion races", () => {
           expect(await response.json()).toMatchObject({ error: { code: codes[kind] } });
           expect(await run(completeSnapshot)).toEqual(committed);
         }
-        if (kind === "booking")
-          expect(committed.bookings).toContainEqual(
-            expect.objectContaining({
-              table_id: f.tableId,
-              booking_date: "2026-01-01",
-              booking_time: "20:00:00",
-              contact_name: "Queued guest",
-              status: "booked",
-            }),
+        if (kind === "booking") {
+          const booking = committed.bookings!.find(
+            (row) => (row as { contact_name: string }).contact_name === "Queued guest",
+          ) as { id: string };
+          expect(booking).toMatchObject({
+            booking_date: "2026-01-01",
+            booking_time: "20:00:00",
+            contact_name: "Queued guest",
+            status: "booked",
+          });
+          expect(committed.booking_tables).toContainEqual(
+            expect.objectContaining({ booking_id: booking.id, table_id: f.tableId }),
           );
+        }
         if (kind === "counter") {
           expect(committed.working_orders).toHaveLength(beforeWriter.working_orders!.length + 1);
           expect(committed.working_order_lines).toHaveLength(
@@ -1247,8 +1242,9 @@ it.each(["zone", "department"] as const)(
           : order;
       }),
     );
-    expect(after.bookings).toEqual(
-      before.bookings!.map((row) => {
+    expect(after.bookings).toEqual(before.bookings);
+    expect(after.booking_tables).toEqual(
+      before.booking_tables!.map((row) => {
         const booking = row as Record<string, unknown>;
         return booking.table_id === second
           ? { ...booking, table_id: null, table_label: kept.label }
@@ -1262,8 +1258,7 @@ it.each(["zone", "department"] as const)(
         expect.objectContaining({
           id: bookingId,
           departmentId: f.departmentId,
-          tableId: null,
-          tableName: kept.label,
+          tables: [{ id: null, name: kept.label }],
           status: "cancelled",
         }),
       );

@@ -357,6 +357,10 @@ files:
 
 ## 5b · A booking can hold several tables
 
+31 December 2026, review against 5a at `1f4eb71db6`. Product +224/−116 lines, tests +825/−617 and test helpers +34/−34. The 859 test and helper additions include the Madrid demo fixture, within the 870 the watcher cleared at 07:48. The tests now create and check table assignments separately. They cover changes to the day start with bookings switched off and booking notifications for open bills and deletion dialogs. Generated files add 126 lines and remove 21.
+
+The watcher cleared the day-start save at 06:51 and the index on status, booking date and time at 07:08 on 31 December. The save updates upcoming bookings in the same transaction, including when Bookings is switched off. The changes outside the original file list include server startup and venue settings, the Dashboard and till subscriptions, the venue service client, the transfer inventory and the developer note on table removal.
+
 31 December 2026, watcher 06:25 — Keep upcoming bookings visible when the venue changes its day start. In the 5a route check, moving 05:00 to 03:00 returned 200 and the floor stopped showing a 04:00 booking.
 
 

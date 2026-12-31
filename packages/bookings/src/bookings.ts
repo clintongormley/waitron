@@ -28,18 +28,31 @@ import type {
   BookingDocumentDelivery,
   ConfirmedAdvance,
   CoreServices,
+  CustomerBooking,
   DescribedAdvance,
   IssueBookingAdvanceRequest,
 } from "@waitron/module";
 import { bookingAdvances } from "./schema/booking-advances.js";
-import { bookings } from "./schema/bookings.js";
+import { bookingTables, bookings } from "./schema/bookings.js";
 
-export type Booking = InferSelectModel<typeof bookings>;
+export type Booking = InferSelectModel<typeof bookings> & Pick<CustomerBooking, "tables">;
 
 export type BookingPayment = DescribedAdvance;
 
-/** `tableName` is the assigned table's current label, or a removed table's kept name. */
-export type ListedBooking = Booking & { tableName: string | null; payments: BookingPayment[] };
+export type ListedBooking = Booking & { payments: BookingPayment[] };
+
+// Qualify bookings.id explicitly: inside this subquery a bare id belongs to a table assignment.
+export const heldTables = sql`(
+  select json_group_array(json_object('id', bt.table_id, 'name', coalesce(d.label, bt.table_label))
+    order by bt.position)
+  from booking_tables bt left join dining_tables d on d.id = bt.table_id
+  where bt.booking_id = bookings.id
+)`.mapWith((value: string) => JSON.parse(value) as CustomerBooking["tables"]);
+
+async function assignTable(tx: Transaction, bookingId: string, tableId: string | null) {
+  await tx.delete(bookingTables).where(eq(bookingTables.bookingId, bookingId));
+  if (tableId !== null) await tx.insert(bookingTables).values({ bookingId, tableId, position: 0 });
+}
 
 export interface CreateBookingInput {
   departmentId?: string;
@@ -173,22 +186,20 @@ export async function createBooking(
       contactName: input.contactName,
       contactPhone: input.contactPhone ?? null,
       notes: input.notes ?? null,
-      tableId: input.tableId ?? null,
       createdBy: input.createdBy,
     })
     .returning({ id: bookings.id });
+  if (input.tableId !== undefined)
+    await tx
+      .insert(bookingTables)
+      .values({ bookingId: row!.id, tableId: input.tableId, position: 0 });
   return { id: row!.id };
 }
 
-/** The bookings `which` keeps, each with its table's name, by time within a day. */
 export function bookingsWhere(tx: Transaction, which: SQL) {
   return tx
-    .select({
-      ...getTableColumns(bookings),
-      tableName: sql<string | null>`coalesce(${diningTables.label}, ${bookings.tableLabel})`,
-    })
+    .select({ ...getTableColumns(bookings), tables: heldTables })
     .from(bookings)
-    .leftJoin(diningTables, eq(diningTables.id, bookings.tableId))
     .where(which)
     .orderBy(asc(bookings.arrivesAt), asc(bookings.id));
 }
@@ -347,10 +358,11 @@ export async function recordBookingAdvance(
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
   const delivery = input.delivery ?? null;
-  if (delivery === null) await requireWayChosen(tx, input.invoice.kind, booking.tableId, core);
+  if (delivery === null)
+    await requireWayChosen(tx, input.invoice.kind, booking.tables[0]?.id ?? null, core);
   const { saleId } = await core.issueBookingAdvance(tx, {
     bookingId: id,
-    tableId: booking.tableId,
+    tableId: booking.tables[0]?.id ?? null,
     amount: input.amount,
     place: input.place,
     note: input.note,
@@ -385,7 +397,7 @@ export async function isBookingAdvance(
 }
 
 export async function getBooking(tx: Transaction, id: string): Promise<Booking | undefined> {
-  const [row] = await tx.select().from(bookings).where(eq(bookings.id, id));
+  const [row] = await bookingsWhere(tx, eq(bookings.id, id));
   return row;
 }
 
@@ -413,7 +425,7 @@ export async function updateBooking(
   const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
   let stay: Awaited<ReturnType<typeof requireArrival>> | undefined;
   let departmentId: string | undefined;
-  let tableLabel: null | undefined;
+  let tableChanges = false;
   if (
     patch.departmentId !== undefined ||
     patch.tableId !== undefined ||
@@ -425,13 +437,13 @@ export async function updateBooking(
         departmentId: bookings.departmentId,
         bookingDate: bookings.bookingDate,
         bookingTime: bookings.bookingTime,
-        tableId: bookings.tableId,
+        tables: heldTables,
         status: bookings.status,
       })
       .from(bookings)
       .where(eq(bookings.id, id));
-    const tableId = patch.tableId === undefined ? (stored?.tableId ?? null) : patch.tableId;
-    const tableChanges = patch.tableId !== undefined && patch.tableId !== (stored?.tableId ?? null);
+    const tableId = patch.tableId === undefined ? (stored?.tables[0]?.id ?? null) : patch.tableId;
+    tableChanges = patch.tableId !== undefined && patch.tableId !== (stored?.tables[0]?.id ?? null);
     const dateChanges =
       patch.bookingDate !== undefined && patch.bookingDate !== stored?.bookingDate;
     if (
@@ -460,9 +472,6 @@ export async function updateBooking(
         time: time ?? stored.bookingTime,
       });
     }
-    if (tableChanges) {
-      tableLabel = null;
-    }
   }
   const updated = await tx
     .update(bookings)
@@ -470,14 +479,13 @@ export async function updateBooking(
       // Drizzle skips an `undefined` value, leaving that column untouched.
       ...stay,
       departmentId,
+      chosenBy: patch.tableId === undefined ? undefined : "person",
       bookingDate: patch.bookingDate,
       bookingTime: time,
       partySize: patch.partySize,
       contactName: patch.contactName,
       contactPhone: patch.contactPhone,
       notes: patch.notes,
-      tableId: patch.tableId,
-      tableLabel,
     })
     .where(and(eq(bookings.id, id), eq(bookings.status, "booked")))
     .returning({ id: bookings.id });
@@ -488,6 +496,7 @@ export async function updateBooking(
     }
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
+  if (tableChanges) await assignTable(tx, id, patch.tableId!);
 }
 
 export async function advanceStatus(
@@ -674,7 +683,7 @@ export async function seatBooking(
   if (booking.status !== "booked") {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
-  const tableId = req.tableId ?? booking.tableId;
+  const tableId = req.tableId ?? booking.tables[0]?.id ?? null;
   if (tableId === null || tableId === undefined) {
     throw new AppError("booking.table_required", {});
   }
@@ -702,12 +711,13 @@ export async function linkSeatedBooking(
 ): Promise<void> {
   const seated = await tx
     .update(bookings)
-    .set({ tableId, tabId, status: "seated" })
+    .set({ tabId, status: "seated" })
     .where(and(eq(bookings.id, id), eq(bookings.status, "booked")))
     .returning({ id: bookings.id });
   if (seated.length === 0) {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
+  await assignTable(tx, id, tableId);
 }
 
 export async function bookingSaleIds(tx: Transaction, id: string): Promise<string[]> {

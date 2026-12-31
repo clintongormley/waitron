@@ -78,12 +78,13 @@ it("refreshes Opening hours from its periods, ranges, dates, menu names and the 
 });
 
 it.each(["zone-delete-impact", "department-delete-impact"] as const)(
-  "%s names every floor, live-work, configuration and display source without optional bookings",
+  "%s names every floor, live-work, configuration and display source including booking changes",
   (interest) => {
     expect(QUERY_DEPENDENCIES[interest]).toEqual([
       "settings.collection",
       "floor_zones",
       "floor_zones.today",
+      "bookings",
       "dining_tables",
       "dining_tables.today",
       "floor_plans",

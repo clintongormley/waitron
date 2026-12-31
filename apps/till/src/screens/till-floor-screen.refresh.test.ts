@@ -259,24 +259,27 @@ afterEach(() => {
 });
 
 describe("till-floor-screen's guest count and re-read", () => {
-  it("refreshes on table changes while connected and keeps its fifteen-second read", async () => {
-    const live = liveConnectionFixture();
-    try {
-      const el = await mount({ live: live.connection });
-      const seen = countRefreshes(el);
-      live.ready();
-      await Promise.resolve();
-      expect(seen.count).toBe(1);
-      live.change("dining_tables");
-      await Promise.resolve();
-      expect(seen.count).toBe(2);
-      vi.advanceTimersByTime(15_000);
-      expect(seen.count).toBe(3);
-    } finally {
-      cleanupWidgets();
-      live.connection.stop();
-    }
-  });
+  it.each(["dining_tables", "bookings"])(
+    "refreshes on %s changes while connected and keeps its fifteen-second read",
+    async (type) => {
+      const live = liveConnectionFixture();
+      try {
+        const el = await mount({ live: live.connection });
+        const seen = countRefreshes(el);
+        live.ready();
+        await Promise.resolve();
+        expect(seen.count).toBe(1);
+        live.change(type);
+        await Promise.resolve();
+        expect(seen.count).toBe(2);
+        vi.advanceTimersByTime(15_000);
+        expect(seen.count).toBe(3);
+      } finally {
+        cleanupWidgets();
+        live.connection.stop();
+      }
+    },
+  );
   it("shows today's seat capacity or the merge's without choosing the guest count", async () => {
     const el = await mount({
       tables: [planned("t1", { seats: 6 }), planned("t2", { joinId: "j1", joinSeats: 10 })],

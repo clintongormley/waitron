@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, index, unique } from "drizzle-orm/sqlite-core";
 import {
   count,
   day,
   departments,
   diningTables,
+  floorZones,
   enumCheck,
   enumType,
   id,
@@ -45,9 +46,8 @@ export const bookings = table(
     // Free text: there is no customer entity.
     contactPhone: label("contact_phone"),
     notes: label("notes"),
-    tableId: id("table_id"),
-    // The removed table's name, kept once `table_id` lets go of it.
-    tableLabel: label("table_label"),
+    chosenBy: enumType(["person", "waitron"])("chosen_by").notNull().default("person"),
+    wantedZoneId: id("wanted_zone_id"),
     // Set on seat.
     tabId: id("tab_id"),
     status: bookingStatus("status").notNull().default("booked"),
@@ -66,9 +66,9 @@ export const bookings = table(
       name: "bookings_created_by_fk",
     }).onDelete("restrict"),
     foreignKey({
-      columns: [t.tableId],
-      foreignColumns: [diningTables.id],
-      name: "bookings_table_fk",
+      columns: [t.wantedZoneId],
+      foreignColumns: [floorZones.id],
+      name: "bookings_wanted_zone_fk",
     }),
     foreignKey({
       columns: [t.tabId],
@@ -76,13 +76,34 @@ export const bookings = table(
       name: "bookings_tab_fk",
     }),
     index("bookings_date_idx").on(t.businessDay, t.arrivesAt, t.id),
-    index("bookings_table_status_date_time_idx").on(
-      t.tableId,
-      t.status,
-      t.bookingDate,
-      t.bookingTime,
-    ),
+    index("bookings_status_date_time_idx").on(t.status, t.bookingDate, t.bookingTime),
+    check("bookings_chosen_by_ck", enumCheck(t.chosenBy)),
     check("bookings_party_size_ck", sql`${t.partySize} > 0`),
     check("bookings_status_ck", enumCheck(t.status)),
+  ],
+);
+
+export const bookingTables = table(
+  "booking_tables",
+  {
+    id: id("id").primaryKey().$defaultFn(newId),
+    bookingId: id("booking_id").notNull(),
+    tableId: id("table_id"),
+    tableLabel: label("table_label"),
+    position: count("position").notNull(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.bookingId],
+      foreignColumns: [bookings.id],
+      name: "booking_tables_booking_fk",
+    }).onDelete("cascade"),
+    foreignKey({
+      columns: [t.tableId],
+      foreignColumns: [diningTables.id],
+      name: "booking_tables_table_fk",
+    }),
+    unique("booking_tables_booking_table_key").on(t.bookingId, t.tableId),
+    index("booking_tables_table_idx").on(t.tableId),
   ],
 );

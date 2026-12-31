@@ -1,6 +1,5 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./venue-dessert.js";
-import { bookings } from "@waitron/bookings";
 import { issueBookingPayment, venueToday } from "./booked-party.js";
 import { takeOffBookingAdvance } from "../booking-advance-take-off.js";
 import { ALL_MODULES, enabledBookingPayments } from "../modules.js";
@@ -208,21 +207,18 @@ export async function dailyBill(
     await venue.db.update(printers).set({ hasCashDrawer: true });
     await venue.db.update(devices).set({ cashDrawerPrinterId: devices.receiptPrinterId });
     const day = venueToday();
-    const [row] = await inTx(venue, async (tx) =>
-      tx
-        .insert(bookings)
-        .values({
-          ...(await bookingSlot(tx, day, "21:00")),
-          partySize: 40,
-          contactName: "Acme SL",
-          tableId,
-          createdBy: personId,
-        })
-        .returning({ id: bookings.id }),
+    const bookingId = await inTx(venue, async (tx) =>
+      seedBooking(tx, {
+        ...(await bookingSlot(tx, day, "21:00")),
+        partySize: 40,
+        contactName: "Acme SL",
+        tableId,
+        createdBy: personId,
+      }),
     );
     const advanceSaleId = await issueBookingPayment(
       { venue: { ...venue, adminId: personId } },
-      { bookingId: row!.id, tableId, day },
+      { bookingId, tableId, day },
       { invoice: "ticket", amount: booking },
     );
     await inTx(venue, (tx) =>

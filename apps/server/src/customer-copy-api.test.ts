@@ -1,8 +1,11 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import {
+  bookingSlot,
+  seedBooking,
+  type BookingSeed,
+} from "@waitron/bookings/testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { bookings } from "@waitron/bookings";
 import { billPayments, invoiceDeliveries, refunds, workingOrders } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -61,24 +64,20 @@ async function holding(response: Response) {
 const newOrder = (values: Partial<typeof workingOrders.$inferInsert> = { status: "open" }) =>
   inTx(venue, async (tx) => (await seedWorkingOrder(tx, values)).id);
 
-const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
+const book = (values: Partial<BookingSeed> = {}) =>
   inTx(venue, async (tx) => {
-    const [booking] = await tx
-      .insert(bookings)
-      .values({
-        ...(await bookingSlot(
-          tx,
-          values.bookingDate ?? venueToday(),
-          values.bookingTime ?? "21:00:00",
-        )),
-        partySize: 4,
-        contactName: MARCY.name,
-        contactPhone: MARCY.phone,
-        createdBy: venue.adminId,
-        ...values,
-      })
-      .returning({ id: bookings.id });
-    return booking!.id;
+    return seedBooking(tx, {
+      ...(await bookingSlot(
+        tx,
+        values.bookingDate ?? venueToday(),
+        values.bookingTime ?? "21:00:00",
+      )),
+      partySize: 4,
+      contactName: MARCY.name,
+      contactPhone: MARCY.phone,
+      createdBy: venue.adminId,
+      ...values,
+    });
   });
 
 /** Marcy's booking, on the bill it was seated as. */
@@ -217,7 +216,17 @@ describe("what the file holds", () => {
       `attachment; filename="marcy-reed-${venueToday()}.zip"`,
     );
     const { name, phone } = MARCY;
-    const booked = { name, phone, date: venueToday(), time: "21:00:00", partySize: 4 };
+    const [table] = suite.db.all<{ label: string }>(
+      sql`select label from dining_tables where id = ${tableId}`,
+    );
+    const booked = {
+      name,
+      phone,
+      table: table!.label,
+      date: venueToday(),
+      time: "21:00:00",
+      partySize: 4,
+    };
     const payments = [{ total: "5.00", note: "Transfer 34" }];
     const booking = { ...booked, status: "booked", staffNotes: "Nut allergy", payments };
     const nothingElse = { orders: [], onlinePayments: [], receipts: [] };

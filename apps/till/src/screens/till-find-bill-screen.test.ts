@@ -5483,7 +5483,7 @@ it("lists bookings to come above the bills, under Coming up and Past, and counts
     upcoming: [
       ...(extra ? [upcomingBooking({ id: "new" })] : []),
       upcomingBooking(),
-      upcomingBooking({ id: "booking-2", partySize: 1, tableName: null }),
+      upcomingBooking({ id: "booking-2", partySize: 1, tables: [] }),
     ],
   }));
   expect(bookingRows(el).map((each) => [...each.children].map(words).filter(Boolean))).toEqual([

@@ -178,13 +178,12 @@ export interface UpcomingBooking {
   bookingTime: string;
   partySize: number;
   contactName: string;
-  tableName: string | null;
+  tables: { id: string | null; name: string }[];
 }
 export type FoundBookingPayment = BookingPaymentFacts & { waiting: boolean; left: string | null };
 export interface FoundBooking extends UpcomingBooking {
   contactPhone: string | null;
   notes: string | null;
-  tableId: string | null;
   status: string;
   payments: FoundBookingPayment[];
 }

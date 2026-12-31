@@ -3,7 +3,7 @@ import { readVenueClock, type Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { bookingSaleIds, getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
-import { bookings } from "./schema/bookings.js";
+import { bookings, bookingTables } from "./schema/bookings.js";
 import { safeTimeZone } from "./wall-clock.js";
 
 /** How long a `booked` reservation stays on the floor after its time, for a guest running late. */
@@ -36,7 +36,7 @@ function due(now: Date) {
 
 function bookedAtMinute(tableId: string, date: string, time: string) {
   return and(
-    eq(bookings.tableId, tableId),
+    eq(bookingTables.tableId, tableId),
     bookedOn(date),
     gte(bookings.bookingTime, time),
     lt(bookings.bookingTime, `${time}:60`),
@@ -47,6 +47,7 @@ async function refuseBookedAtMinute(tx: Transaction, date: string, tableId: stri
   const [clash] = await tx
     .select({ id: bookings.id })
     .from(bookings)
+    .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
     .where(bookedAtMinute(tableId, date, time))
     .limit(1);
   if (clash !== undefined) throw new AppError("table.booked", { tableId, date, time });
@@ -65,14 +66,15 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
 
     const rows = await tx
       .select({
-        tableId: bookings.tableId,
+        tableId: bookingTables.tableId,
         bookingTime: bookings.bookingTime,
         bookingDate: bookings.bookingDate,
         arrivesAt: bookings.arrivesAt,
       })
       .from(bookings)
-      .where(and(inArray(bookings.tableId, tableIds), bookedFrom(date, now)))
-      .orderBy(bookings.tableId, asc(bookings.arrivesAt));
+      .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
+      .where(and(inArray(bookingTables.tableId, tableIds), bookedFrom(date, now)))
+      .orderBy(bookingTables.tableId, asc(bookings.arrivesAt));
 
     for (const r of rows) {
       if (r.tableId === null) continue;
@@ -95,6 +97,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       const [booking] = await tx
         .select({ id: bookings.id, name: bookings.contactName, partySize: bookings.partySize })
         .from(bookings)
+        .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
         .where(
           and(
             bookedAtMinute(tableId, date, shownTime),
@@ -110,13 +113,14 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       const date = await floorDay(tx, now);
       const rows = await tx
         .select({
-          tableId: bookings.tableId,
+          tableId: bookingTables.tableId,
           time: bookings.bookingTime,
           name: bookings.contactName,
           partySize: bookings.partySize,
         })
         .from(bookings)
-        .where(and(inArray(bookings.tableId, tableIds), bookedFrom(date, now)))
+        .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
+        .where(and(inArray(bookingTables.tableId, tableIds), bookedFrom(date, now)))
         .orderBy(asc(bookings.arrivesAt), asc(bookings.id));
       const firstByTable = new Map<string, FloorDestinationBooking>();
       for (const { tableId, time, name, partySize } of rows) {
@@ -134,6 +138,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       const [source] = await tx
         .select({ id: bookings.id })
         .from(bookings)
+        .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
         .where(
           and(
             eq(bookings.id, id),
@@ -158,9 +163,10 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
           note: bookings.notes,
         })
         .from(bookings)
+        .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
         .where(
           and(
-            eq(bookings.tableId, tableId),
+            eq(bookingTables.tableId, tableId),
             bookedFrom(date, now),
             lt(bookings.arrivesAt, minute(now, 31)),
           ),
@@ -176,7 +182,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       const booking = await getBooking(tx, bookingId);
       if (
         booking?.status !== "booked" ||
-        booking.tableId !== tableId ||
+        !booking.tables.some((table) => table.id === tableId) ||
         booking.businessDay !== date
       )
         throw new AppError("booking.invalid_transition", { bookingId });

@@ -21,10 +21,10 @@ import {
   seedZone,
 } from "@waitron/db/testing/seed.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
-import { bookings } from "./bookings.js";
+import { bookingTables, bookings } from "./bookings.js";
 
 describe("the bookings Drizzle table config", () => {
-  it("declares all four FKs, two indexes, no unique key and both checks", () => {
+  it("declares the booking and assignment keys, indexes and checks", () => {
     const config = getTableConfig(bookings);
     expect(config.columns.map((c) => c.name)).not.toContain("tenant_id");
     // The only place the keys' names are pinned: drizzle emits the keys unnamed and
@@ -32,8 +32,17 @@ describe("the bookings Drizzle table config", () => {
     expect(config.foreignKeys.map((fk) => fk.getName())).toEqual([
       "bookings_department_fk",
       "bookings_created_by_fk",
-      "bookings_table_fk",
+      "bookings_wanted_zone_fk",
       "bookings_tab_fk",
+    ]);
+    const links = getTableConfig(bookingTables);
+    expect(links.foreignKeys.map((fk) => fk.getName())).toEqual([
+      "booking_tables_booking_fk",
+      "booking_tables_table_fk",
+    ]);
+    expect(links.indexes.map((i) => i.config.name)).toEqual(["booking_tables_table_idx"]);
+    expect(links.uniqueConstraints.map((u) => u.columns.map((c) => c.name))).toEqual([
+      ["booking_id", "table_id"],
     ]);
     expect(config.uniqueConstraints).toEqual([]);
     expect(
@@ -43,12 +52,10 @@ describe("the bookings Drizzle table config", () => {
       ]),
     ).toEqual([
       ["bookings_date_idx", ["business_day", "arrives_at", "id"]],
-      [
-        "bookings_table_status_date_time_idx",
-        ["table_id", "status", "booking_date", "booking_time"],
-      ],
+      ["bookings_status_date_time_idx", ["status", "booking_date", "booking_time"]],
     ]);
     expect(config.checks.map((c) => c.name)).toEqual([
+      "bookings_chosen_by_ck",
       "bookings_party_size_ck",
       "bookings_status_ck",
     ]);
@@ -113,12 +120,18 @@ describe("bookings schema (staff reservations — columns, CHECK, FKs)", () => {
 
   it("exposes every column through the Drizzle export, with the status default", async () => {
     await seedParents();
-    const id = await seedBooking("20:00", { table_id: TABLE });
+    const id = await seedBooking("20:00");
+    const [link] = await suite.db
+      .insert(bookingTables)
+      .values({ bookingId: id, tableId: TABLE, position: 0 })
+      .returning();
     const [row] = await withTransaction(suite.db, (tx: Transaction) =>
       tx.select().from(bookings).where(eq(bookings.id, id)),
     );
     expect(row).not.toHaveProperty("tenantId");
-    expect(row!.tableId).toBe(TABLE);
+    expect(row!.chosenBy).toBe("person");
+    expect(row!.wantedZoneId).toBeNull();
+    expect(link!.tableId).toBe(TABLE);
     expect(row!.bookingDate).toBe("2026-09-01");
     expect(row!.partySize).toBe(2);
     expect(row!.contactName).toBe("Ana");
@@ -158,10 +171,14 @@ describe("bookings schema (staff reservations — columns, CHECK, FKs)", () => {
     expect(engineErrorMessage(e)).toMatch(/bookings_status_ck/);
   });
 
-  it("refuses a table_id with no dining_tables row (bookings_table_fk)", async () => {
+  it("refuses a table_id with no dining_tables row (booking_tables_table_fk)", async () => {
     await seedParents();
-    const e = await captureError(() =>
-      seedBooking("19:00", { table_id: "bbbbbbbb-0000-4000-8000-000000000009" }),
+    const bookingId = await seedBooking("19:00");
+    const e = await captureError(
+      async () =>
+        await suite.db
+          .insert(bookingTables)
+          .values({ bookingId, position: 0, tableId: "bbbbbbbb-0000-4000-8000-000000000009" }),
     );
     expect(e).toMatchObject({ errcode: FOREIGN_KEY_VIOLATION[0] }); // 787
     expect(engineErrorMessage(e)).toBe("FOREIGN KEY constraint failed");

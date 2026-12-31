@@ -9,7 +9,7 @@ import type { Database, Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
 import { getBooking } from "./bookings.js";
-import { bookings } from "./schema/bookings.js";
+import { bookingTables, bookings } from "./schema/bookings.js";
 import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import "./errors.js";
@@ -58,9 +58,13 @@ async function insertBooking(fields: {
     };
     await tx.execute(sql`
       insert into bookings
-        (department_id, business_day, arrives_at, until_at, id, created_at, table_id, booking_date, booking_time, party_size, contact_name, created_by, status)
+        (department_id, business_day, arrives_at, until_at, id, created_at, booking_date, booking_time, party_size, contact_name, created_by, status)
       values
-        (${slot.departmentId}, ${slot.businessDay}, ${slot.arrivesAt}, ${slot.untilAt}, ${id}, ${nowIso()}, ${fields.tableId}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
+        (${slot.departmentId}, ${slot.businessDay}, ${slot.arrivesAt}, ${slot.untilAt}, ${id}, ${nowIso()}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
+    if (fields.tableId !== null)
+      await tx
+        .insert(bookingTables)
+        .values({ bookingId: id, tableId: fields.tableId, position: 0 });
   });
   return id;
 }
@@ -326,7 +330,7 @@ describe("seating a booked guest", () => {
     expect(seated.label).toBe("Window");
     expect(await withTransaction(db, (tx) => getBooking(tx, bookingId))).toMatchObject({
       status: "seated",
-      tableId,
+      tables: [{ id: tableId }],
       tabId: seated.tabId,
     });
   });
@@ -430,7 +434,7 @@ describe("moving a due booking", () => {
         }),
       ),
     ).rejects.toMatchObject({ code: "booking.invalid_transition" });
-    expect(await getBooking(db, id)).toMatchObject({ tableId: sourceId });
+    expect(await getBooking(db, id)).toMatchObject({ tables: [{ id: sourceId }] });
   });
 
   it.each(["cancelled", "reassigned", "same minute"] as const)(
@@ -444,9 +448,13 @@ describe("moving a due booking", () => {
       if (change === "same minute") {
         await insertBooking({ tableId: targetId, date, time: "12:00:30" });
       } else {
-        const patch =
-          change === "cancelled" ? { status: "cancelled" as const } : { tableId: targetId };
-        await db.update(bookings).set(patch).where(eq(bookings.id, id));
+        if (change === "cancelled")
+          await db.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, id));
+        else
+          await db
+            .update(bookingTables)
+            .set({ tableId: targetId })
+            .where(eq(bookingTables.bookingId, id));
       }
       await expect(
         withTransaction(db, (tx) =>
@@ -460,7 +468,7 @@ describe("moving a due booking", () => {
       ).rejects.toMatchObject({
         code: change === "same minute" ? "table.booked" : "booking.invalid_transition",
       });
-      const [row] = await db.select().from(bookings).where(eq(bookings.id, id));
+      const [row] = await db.select().from(bookingTables).where(eq(bookingTables.bookingId, id));
       expect(row?.tableId).toBe(change === "reassigned" ? targetId : sourceId);
     },
   );
@@ -478,7 +486,10 @@ describe("moving a due booking", () => {
         time: "11:45",
       }),
     );
-    expect(await getBooking(db, id)).toMatchObject({ tableId: targetId, status: "booked" });
+    expect(await getBooking(db, id)).toMatchObject({
+      tables: [{ id: targetId }],
+      status: "booked",
+    });
   });
 
   it("offers no destination bookings for no tables, without reading the database", async () => {

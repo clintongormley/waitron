@@ -15,7 +15,7 @@ import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import { updateBooking, cancelBooking, completeBooking } from "./bookings.js";
 import { createTestBooking as createBooking, UNPAID_CLOSER } from "./testing/fake-core.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
-import { bookings } from "./schema/bookings.js";
+import { bookingTables, bookings } from "./schema/bookings.js";
 import { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -59,7 +59,7 @@ describe("BOOKINGS_CLASSIFICATION", () => {
 
 describe("booking change interests", () => {
   const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS });
-  it("booking create/move/cancel invalidates old and new table interests", async () => {
+  it("moves notify both tables and cancellation notifies the booking", async () => {
     await seedVenue(suite.db, {
       name: "Events",
       invoiceLocales: ["es"],
@@ -93,46 +93,28 @@ describe("booking change interests", () => {
           createdBy: personId,
         }),
       );
-      expect(events).toEqual([
-        {
-          resources: [
-            { type: "bookings", id },
-            { type: "dining_tables", id: oldId },
-          ],
-        },
-      ]);
+      const booking = { resources: [{ type: "bookings", id }] };
+      const assignmentId = async () => {
+        const [row] = await suite.db
+          .select()
+          .from(bookingTables)
+          .where(eq(bookingTables.bookingId, id));
+        return row!.id;
+      };
+      const assignment = (rowId: string, tableId: string) => ({
+        resources: [
+          { type: "bookings", id: rowId },
+          { type: "dining_tables", id: tableId },
+        ],
+      });
+      const old = assignment(await assignmentId(), oldId);
+      expect(events).toEqual([booking, old]);
       events.length = 0;
       await withTransaction(suite.db, (tx) => updateBooking(tx, id, { tableId: newId }));
-      expect(events).toEqual([
-        {
-          resources: [
-            { type: "bookings", id },
-            { type: "dining_tables", id: oldId },
-          ],
-        },
-        {
-          resources: [
-            { type: "bookings", id },
-            { type: "dining_tables", id: newId },
-          ],
-        },
-      ]);
+      expect(events).toEqual([old, assignment(await assignmentId(), newId)]);
       events.length = 0;
       await withTransaction(suite.db, (tx) => cancelBooking(tx, id, UNPAID_CLOSER));
-      expect(events).toEqual([
-        {
-          resources: [
-            { type: "bookings", id },
-            { type: "dining_tables", id: newId },
-          ],
-        },
-        {
-          resources: [
-            { type: "bookings", id },
-            { type: "dining_tables", id: newId },
-          ],
-        },
-      ]);
+      expect(events).toEqual([booking, booking]);
       expect(
         suite.db.execute<{ n: number }>(sql`select count(*) as n from change_log`).rows[0]!.n,
       ).toBe(0);

@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { diningTables, withTransaction, installChangeFeed, subscribeToChanges } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
-import { bookings } from "@waitron/bookings";
+import { bookingTables } from "@waitron/bookings";
 import { hashPin, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { LiveEvents, changeSubscriber, mountLiveApi } from "./live-api.js";
@@ -30,7 +30,7 @@ for (const enabled of [true, false]) {
         null,
       ),
     });
-    it("streams hierarchy interests without optional bookings and delivers installed booking table events", async () => {
+    it("accepts booking interests when absent and reports table changes to table listeners", async () => {
       await seedTaxpayer(suite.db);
       const session = await withTransaction(suite.db, async (tx) => {
         const [person] = await seedPersons(tx, {
@@ -61,6 +61,7 @@ for (const enabled of [true, false]) {
       const app = new Hono();
       mountLiveApi(app, { db: suite.db, bus, resourceTypes: liveResourceTypes(sources) }, () => {});
       const interests = [
+        ...(enabled ? [] : ["bookings"]),
         "floor_zones",
         "dining_tables",
         "floor_plans",
@@ -95,7 +96,7 @@ for (const enabled of [true, false]) {
         expect(bus.subscriberCount).toBe(1);
         if (enabled) {
           await withTransaction(suite.db, async (tx) =>
-            tx.insert(bookings).values({
+            seedBooking(tx, {
               tableId: table!.id,
               ...(await bookingSlot(tx, "2026-10-11", "20:00")),
               partySize: 2,
@@ -142,18 +143,16 @@ for (const enabled of [true, false]) {
           .returning();
         let bookingId: string | undefined;
         if (enabled) {
-          const [booking] = await suite.db
-            .insert(bookings)
-            .values({
+          bookingId = await withTransaction(suite.db, async (tx) =>
+            seedBooking(tx, {
               tableId: table!.id,
-              ...(await bookingSlot(suite.db, "2026-01-01", "20:00:00")),
+              ...(await bookingSlot(tx, "2026-01-01", "20:00:00")),
               partySize: 2,
               contactName: "Ann",
-              createdBy: await seedPerson(suite.db, { displayName: randomUUID() }),
+              createdBy: await seedPerson(tx, { displayName: randomUUID() }),
               status: "seated",
-            })
-            .returning();
-          bookingId = booking!.id;
+            }),
+          );
         } else {
           expect(
             suite.db.execute(sql`select name from sqlite_master where name = 'bookings'`).rows,
@@ -174,7 +173,8 @@ for (const enabled of [true, false]) {
             : [],
         );
         if (enabled)
-          expect((await suite.db.select().from(bookings))[0]).toMatchObject({
+          expect((await suite.db.select().from(bookingTables))[0]).toMatchObject({
+            bookingId,
             tableId: table!.id,
             tableLabel: null,
           });

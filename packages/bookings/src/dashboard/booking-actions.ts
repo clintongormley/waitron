@@ -36,6 +36,10 @@ import type {
   DashboardTable,
 } from "./client.js";
 
+function hasAssignedTable(b: Booking): boolean {
+  return b.tables.some((table) => table.id !== null);
+}
+
 export function canComplete(b: Booking): boolean {
   return b.status === "seated" && !b.payments.some((payment) => payment.usedOn?.countsOnOpenBill);
 }
@@ -234,7 +238,7 @@ export class BookingActions {
    * `booking.table_required` is shown at once rather than after a round trip. */
   seat(b: Booking): void {
     this.#startAction();
-    if (b.tableId !== null) {
+    if (hasAssignedTable(b)) {
       void this.#seat(b.id);
       return;
     }
@@ -429,7 +433,7 @@ export class BookingActions {
                 icon="menu-clock-in"
                 data-test=${`seat-${b.id}`}
                 @click=${() => this.seat(b)}
-                >${t("booking.seat")}${b.tableId === null && this.#firstFree(b.departmentId) ? "…" : ""}</wt-button
+                >${t("booking.seat")}${!hasAssignedTable(b) && this.#firstFree(b.departmentId) ? "…" : ""}</wt-button
               >
               <wt-button icon="menu-cash" @click=${() => this.openPayment(b)}
                 >${t("payment.record")}…</wt-button

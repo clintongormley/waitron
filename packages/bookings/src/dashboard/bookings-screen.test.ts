@@ -27,8 +27,7 @@ function booking(overrides: Partial<Booking> = {}): Booking {
     contactName: "Morgan",
     contactPhone: null,
     notes: null,
-    tableId: null,
-    tableName: null,
+    tables: [],
     tabId: null,
     status: "booked",
     payments: [],
@@ -44,8 +43,7 @@ const BOOKINGS: Booking[] = [
     id: "bk-early",
     bookingTime: "13:30:00",
     contactName: "Taylor",
-    tableId: "t-2",
-    tableName: "Table 2",
+    tables: [{ id: "t-2", name: "Table 2" }],
   }),
 ];
 
@@ -624,7 +622,7 @@ describe("bookings-screen", () => {
       .fn()
       .mockResolvedValue([
         ...BOOKINGS,
-        booking({ id: "bk-ron", tableId: "t-2", contactName: "Ron" }),
+        booking({ id: "bk-ron", tables: [{ id: "t-2", name: "Table 2" }], contactName: "Ron" }),
       ]);
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
       api: Object.assign(stubApi({ listBookings }), { liveData }),
@@ -665,7 +663,7 @@ describe("bookings-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
-    await click(el, "seat-bk-early"); // bk-early has tableId t-2
+    await click(el, "seat-bk-early");
     await flush(el);
     expect(api.seatBooking).toHaveBeenCalledWith("bk-early");
     expect(api.listBookings).toHaveBeenCalledTimes(2);
@@ -835,7 +833,9 @@ describe("bookings-screen", () => {
     const api = stubApi({
       listBookings: vi
         .fn()
-        .mockResolvedValue([booking({ id: "bk-s", status: "seated", tableId: "t-2" })]),
+        .mockResolvedValue([
+          booking({ id: "bk-s", status: "seated", tables: [{ id: "t-2", name: "Table 2" }] }),
+        ]),
     });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
@@ -1424,7 +1424,7 @@ it("re-reads the day's bookings when a table changes, so a renamed table's row f
   const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
   await flush(el);
   vi.mocked(api.listBookings).mockResolvedValue([
-    booking({ id: "bk-early", contactName: "Taylor", tableId: "t-2", tableName: "Window" }),
+    booking({ id: "bk-early", contactName: "Taylor", tables: [{ id: "t-2", name: "Window" }] }),
   ]);
   liveData.invalidate([{ type: "dining_tables", id: "t-2" }]);
   await vi.waitFor(() =>
@@ -1665,29 +1665,29 @@ describe("the table each booking row shows", () => {
 
   it("shows the table name the server sent, whether or not the table is on the seating list", async () => {
     const shown = await rowTables("en-GB", [
-      booking({ id: "bk-a", contactName: "Ana", tableId: "t-1", tableName: "Window" }),
-      booking({ id: "bk-b", contactName: "Bea", tableId: "t-off-floor", tableName: "Patio" }),
+      booking({ id: "bk-a", contactName: "Ana", tables: [{ id: "t-1", name: "Window" }] }),
+      booking({ id: "bk-b", contactName: "Bea", tables: [{ id: "t-off-floor", name: "Patio" }] }),
     ]);
     expect(shown).toEqual({ Ana: "Window", Bea: "Patio" });
   });
 
   it("shows no table when the booking has none", async () => {
     const shown = await rowTables("en-GB", [
-      booking({ id: "bk-a", contactName: "Ana", tableId: null, tableName: null }),
+      booking({ id: "bk-a", contactName: "Ana", tables: [] }),
     ]);
     expect(shown).toEqual({ Ana: null });
   });
 
   it("shows no table when the table's name is empty", async () => {
     const shown = await rowTables("en-GB", [
-      booking({ id: "bk-a", contactName: "Ana", tableId: "t-1", tableName: "" }),
+      booking({ id: "bk-a", contactName: "Ana", tables: [{ id: "t-1", name: "" }] }),
     ]);
     expect(shown).toEqual({ Ana: null });
   });
 
   it("names the table in Spanish", async () => {
     const shown = await rowTables("es-ES", [
-      booking({ id: "bk-a", contactName: "Ana", tableId: "t-1", tableName: "Terrace 7" }),
+      booking({ id: "bk-a", contactName: "Ana", tables: [{ id: "t-1", name: "Terrace 7" }] }),
     ]);
     expect(shown).toEqual({
       Ana: "Terrace 7",

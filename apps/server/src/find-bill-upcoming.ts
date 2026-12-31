@@ -20,13 +20,13 @@ export async function readUpcoming(
   const { timeZone } = await readVenueClock(tx);
   const coming = await seat.upcoming(tx, withoutAmount, civilDateOf(now, timeZone));
   return (await visibleBookings(tx, coming, profileId, place)).map(
-    ({ id, bookingDate, bookingTime, partySize, contactName, tableName }) => ({
+    ({ id, bookingDate, bookingTime, partySize, contactName, tables }) => ({
       id,
       bookingDate,
       bookingTime,
       partySize,
       contactName,
-      tableName,
+      tables,
     }),
   );
 }
@@ -44,8 +44,8 @@ export async function visibleBookings(
     profileId,
   );
   const scope = allowedZoneIds === null ? null : new Set(allowedZoneIds);
-  const tableIds = bookings.flatMap(({ tableId }) => tableId ?? []);
-  const tables =
+  const tableIds = bookings.flatMap(({ tables }) => tables.flatMap(({ id }) => id ?? []));
+  const places =
     scope === null && !departmentId && !zoneId
       ? []
       : await tx
@@ -57,15 +57,21 @@ export async function visibleBookings(
           .from(diningTables)
           .leftJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
           .where(inArray(diningTables.id, [...new Set(tableIds)]));
-  const zones = new Map(tables.map((table) => [table.id, table]));
-  return bookings.filter(({ tableId, departmentId: bookingDepartment }) => {
-    if (!tableId && profileDepartment !== null && profileDepartment !== bookingDepartment)
+  const zones = new Map(places.map((table) => [table.id, table]));
+  return bookings.filter(({ tables, departmentId: bookingDepartment }) => {
+    if (
+      !tables.some(({ id }) => id !== null) &&
+      profileDepartment !== null &&
+      profileDepartment !== bookingDepartment
+    )
       return false;
-    const table = tableId ? zones.get(tableId) : undefined;
-    return (
-      inScope(scope, table?.zoneId) &&
-      (!zoneId || table?.zoneId === zoneId) &&
-      (!departmentId || table?.departmentId === departmentId)
+    const held = tables.map(({ id }) => (id ? zones.get(id) : undefined));
+    if (!held.every((table) => inScope(scope, table?.zoneId))) return false;
+    if (!zoneId && !departmentId) return true;
+    return held.some(
+      (table) =>
+        (!zoneId || table?.zoneId === zoneId) &&
+        (!departmentId || table?.departmentId === departmentId),
     );
   });
 }

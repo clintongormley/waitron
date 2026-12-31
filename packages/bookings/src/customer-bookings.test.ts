@@ -5,16 +5,17 @@ import { beforeEach, expect, it } from "vitest";
 import { diningTables, withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  seedBusinessDay,
   seedCashSale,
   seedPerson,
   seedVenue,
   seedWorkingOrder,
   seedZone,
 } from "@waitron/db/testing/seed.js";
-import { listBookings } from "./bookings.js";
+import { getBooking, listBookings } from "./bookings.js";
 import { BOOKINGS_CUSTOMERS } from "./customer-bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
-import { bookings } from "./schema/bookings.js";
+import { bookingTables, bookings } from "./schema/bookings.js";
 import { fakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import "./errors.js";
@@ -48,6 +49,23 @@ async function book(values: Partial<typeof bookings.$inferInsert> = {}): Promise
   return booking!.id;
 }
 
+it("keeps the original day of past and cancelled bookings when the day start changes", async () => {
+  const fields = { bookingTime: "01:00:00", businessDay: "2026-12-13" };
+  const past = await book(fields);
+  const next = await book({ ...fields, bookingDate: "2026-12-15", businessDay: "2026-12-14" });
+  const cancelled = await book({
+    ...fields,
+    bookingDate: "2026-12-15",
+    businessDay: "2026-12-14",
+    status: "cancelled",
+  });
+  await seedBusinessDay(suite.db, { timeZone: "UTC", dayCutover: "00:00" });
+  await inTx((tx) => BOOKINGS_CUSTOMERS.refreshBusinessDays(tx, new Date("2026-12-14T12:00Z")));
+  expect((await inTx((tx) => getBooking(tx, next)))?.businessDay).toBe("2026-12-15");
+  expect((await inTx((tx) => getBooking(tx, past)))?.businessDay).toBe("2026-12-13");
+  expect((await inTx((tx) => getBooking(tx, cancelled)))?.businessDay).toBe("2026-12-14");
+});
+
 const seatedOrder = async () => (await inTx((tx) => seedWorkingOrder(tx))).id;
 
 it("gives the bookings of the orders named, as Bookings lists them, and of no other", async () => {
@@ -60,11 +78,11 @@ it("gives the bookings of the orders named, as Bookings lists them, and of no ot
   const [first, second, unbooked] = [await seatedOrder(), await seatedOrder(), await seatedOrder()];
   const later = await book({
     tabId: first,
-    tableId,
     status: "seated",
     notes: "Window",
     bookingTime: "21:30:00",
   });
+  await suite.db.insert(bookingTables).values({ bookingId: later, tableId, position: 0 });
   const earlier = await book({ tabId: second, status: "cancelled", contactPhone: null });
   await book({ tabId: await seatedOrder(), status: "seated" });
   await book();
@@ -77,8 +95,7 @@ it("gives the bookings of the orders named, as Bookings lists them, and of no ot
       tabId: second,
       status: "cancelled",
       contactPhone: null,
-      tableId: null,
-      tableName: null,
+      tables: [],
     },
     {
       id: later,
@@ -90,8 +107,7 @@ it("gives the bookings of the orders named, as Bookings lists them, and of no ot
       bookingDate: "2026-12-14",
       bookingTime: "21:30:00",
       notes: "Window",
-      tableId,
-      tableName: "Terrace 3",
+      tables: [{ id: tableId, name: "Terrace 3" }],
     },
   ]);
   const listed = await inTx((tx) =>
@@ -143,8 +159,7 @@ it("finds a booking by its own id or by a payment's sale, once, and gives it its
   });
 });
 
-const stored = async (id: string) =>
-  (await suite.db.select().from(bookings).where(eq(bookings.id, id)))[0]!;
+const stored = async (id: string) => (await inTx((tx) => getBooking(tx, id)))!;
 
 it("gives the bookings still to come among those named, the soonest first", async () => {
   const today = await book({ bookingDate: "2026-12-14" });
@@ -187,7 +202,7 @@ it("changes only the fields given, asking whether the table is out on that day",
   expect(await stored(id)).toEqual({
     ...before,
     partySize: 6,
-    tableId: table!.id,
+    tables: [{ id: table!.id, name: "Terrace 3" }],
     bookingTime: "20:30:00",
     arrivesAt: "2026-12-14T20:30:00.000Z",
     untilAt: "2026-12-14T22:30:00.000Z",

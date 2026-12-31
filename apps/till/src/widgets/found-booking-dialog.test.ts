@@ -136,7 +136,7 @@ it("shows a booking's facts and payments, with no link and no line for a missing
   );
   expect(el.shadowRoot!.querySelector("a")).toBeNull();
   cleanupWidgets();
-  const bare = await opened({ contactPhone: null, tableId: null, tableName: null, notes: null });
+  const bare = await opened({ contactPhone: null, tables: [], notes: null });
   expect([...bare.el.shadowRoot!.querySelectorAll("dt")].map(words)).toEqual([
     "Name",
     "Date",

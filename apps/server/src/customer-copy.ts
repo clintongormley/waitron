@@ -4,6 +4,7 @@ import { holds } from "@waitron/identity";
 import type { CustomerBooking } from "@waitron/module";
 import {
   AppError,
+  bookingTableNames,
   centsToDecimal,
   foldForSearch,
   searchPhone,
@@ -231,7 +232,7 @@ export async function readCustomerCopy(
           date: booking.bookingDate,
           time: booking.bookingTime,
           partySize: booking.partySize,
-          table: booking.tableName,
+          table: bookingTableNames(booking.tables),
           status: booking.status,
           staffNotes: booking.notes,
           payments: booking.payments.map(({ invoiceNumber, issuedOn, total, note }) => ({

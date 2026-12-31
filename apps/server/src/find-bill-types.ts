@@ -149,7 +149,7 @@ export type TransactionsPage = FindBillPage<TransactionRow> & {
 
 export type UpcomingBooking = Pick<
   CustomerBooking,
-  "id" | "bookingDate" | "bookingTime" | "partySize" | "contactName" | "tableName"
+  "id" | "bookingDate" | "bookingTime" | "partySize" | "contactName" | "tables"
 >;
 
 /** Where an invoice's sale was, as Find a bill's list of sales names it. */

@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { addShortcut } from "@waitron/menu/test/menu-home-fixture.js";
@@ -144,7 +144,6 @@ import { recordSale } from "@waitron/core";
 import { units, MENU_SETTINGS, saveMenuDefaultColor } from "@waitron/menu";
 import { employments, employmentTerms, personLimits, shiftTemplates } from "@waitron/workforce";
 import { convenioConfig, resolveWorkTimeRuleset } from "@waitron/workforce-es";
-import { bookings } from "@waitron/bookings";
 import {
   adjustmentReasons,
   createAdjustmentReason,
@@ -1041,7 +1040,7 @@ describe("configuration transfer database path", () => {
         amount: 150,
         state: "captured",
       });
-      await tx.insert(bookings).values({
+      await seedBooking(tx, {
         id: "dddddddd-bbbb-bbbb-bbbb-dddddddddddd",
         ...(await bookingSlot(tx, "2026-09-10", "20:00")),
         partySize: 2,

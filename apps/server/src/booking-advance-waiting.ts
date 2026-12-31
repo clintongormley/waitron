@@ -57,6 +57,10 @@ async function partyTableIds(tx: Transaction, partyId: string): Promise<Set<stri
   );
 }
 
+function atPartyTable(payment: WaitingBookingPayment, tables: ReadonlySet<string>): boolean {
+  return payment.tables.some(({ id }) => id !== null && tables.has(id));
+}
+
 /** A booking's payment as Pay lists it. */
 export interface WaitingBookingPaymentView {
   saleId: string;
@@ -68,7 +72,7 @@ export interface WaitingBookingPaymentView {
   bookingDate: string;
   partySize: number;
   left: Decimal;
-  /** The booking's table is one this bill's party sits at. */
+  /** The booking and this bill's party share a table. */
   atThisTable: boolean;
   kind: "ticket" | "full";
 }
@@ -97,7 +101,7 @@ export async function readWaitingBookingPayments(
       bookingDate: payment.bookingDate,
       partySize: payment.partySize,
       left: money(left),
-      atThisTable: payment.tableId !== null && tables.has(payment.tableId),
+      atThisTable: atPartyTable(payment, tables),
       kind: document.kind,
     };
   });
@@ -137,8 +141,8 @@ export async function bookingPaymentWaitsAtParty(
 ): Promise<boolean> {
   const tables = await partyTableIds(tx, partyId);
   if (tables.size === 0) return false;
-  const atParty = (await listedPayments(tx, seats, now)).filter(
-    ({ tableId }) => tableId !== null && tables.has(tableId),
+  const atParty = (await listedPayments(tx, seats, now)).filter((payment) =>
+    atPartyTable(payment, tables),
   );
   return (await stillWaiting(tx, atParty)).length > 0;
 }

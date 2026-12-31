@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { writeMerge } from "./floor-today-merges.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { BOOKINGS_TABLE_REMOVAL, bookings } from "@waitron/bookings";
+import { BOOKINGS_TABLE_REMOVAL, bookingTables } from "@waitron/bookings";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -426,7 +426,8 @@ describe("removing a live table the master no longer has", () => {
 
 describe("what a removed table's delete waits on", () => {
   const LETS_GO: Record<string, string> = {
-    "bookings.table_id": "BOOKINGS_TABLE_REMOVAL.release, passed when bookings has been installed",
+    "booking_tables.table_id":
+      "BOOKINGS_TABLE_REMOVAL.release, passed when bookings has been installed",
     "floor_reset_tables.table_id": "removeLiveTables deletes it",
     "guest_table_orders.table_id": "cascades when the table is removed after the wait ends",
     "party_tables.table_id": "closePartyTables when the party closes; an open party ties the table",
@@ -455,7 +456,7 @@ describe("what a removed table's delete waits on", () => {
 
     expect(named).toEqual(LETS_GO);
     expect(rows.map((row) => [row.name, row.column, row.onDelete]).sort()).toEqual([
-      ["bookings", "table_id", "NO ACTION"],
+      ["booking_tables", "table_id", "NO ACTION"],
       ["floor_reset_tables", "table_id", "NO ACTION"],
       ["guest_table_orders", "table_id", "CASCADE"],
       ["party_tables", "table_id", "NO ACTION"],
@@ -507,21 +508,18 @@ describe("what a removed table's delete waits on", () => {
     const ids = await inTx(v, async (tx) => {
       const out: string[] = [];
       for (const [status, bookingDate] of kept) {
-        const [row] = await tx
-          .insert(bookings)
-          .values({
-            tableId: t1!,
-            ...(await bookingSlot(tx, bookingDate, "20:00")),
-            partySize: 2,
-            contactName: "Ann",
-            createdBy: await seedPerson(tx, {
-              id: "table-removal-creator",
-              displayName: "Booking creator",
-            }),
-            status,
-          })
-          .returning({ id: bookings.id });
-        out.push(row!.id);
+        const id = await seedBooking(tx, {
+          tableId: t1!,
+          ...(await bookingSlot(tx, bookingDate, "20:00")),
+          partySize: 2,
+          contactName: "Ann",
+          createdBy: await seedPerson(tx, {
+            id: "table-removal-creator",
+            displayName: "Booking creator",
+          }),
+          status,
+        });
+        out.push(id);
       }
       return out;
     });
@@ -533,9 +531,13 @@ describe("what a removed table's delete waits on", () => {
     expect(await resetRowOf(t1!)).toBeUndefined();
     const after = await inTx(v, (tx) =>
       tx
-        .select({ id: bookings.id, tableId: bookings.tableId, tableLabel: bookings.tableLabel })
-        .from(bookings)
-        .where(inArray(bookings.id, ids)),
+        .select({
+          id: bookingTables.bookingId,
+          tableId: bookingTables.tableId,
+          tableLabel: bookingTables.tableLabel,
+        })
+        .from(bookingTables)
+        .where(inArray(bookingTables.bookingId, ids)),
     );
     expect(after).toHaveLength(kept.length);
     for (const row of after)
@@ -643,7 +645,7 @@ describe("a catch-up that changes nothing", () => {
     await seat(v, held!);
     await renameInMaster(held!, "Cost held b");
     await inTx(v, async (tx) =>
-      tx.insert(bookings).values({
+      seedBooking(tx, {
         tableId: booked!,
         ...(await bookingSlot(tx, "2026-10-10", "20:00")),
         partySize: 2,

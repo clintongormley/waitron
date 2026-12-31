@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { settings } from "@waitron/db";
 import { seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { mergeOf as mergeColumns } from "@waitron/db";
@@ -9,7 +9,7 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { and, isNotNull, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { BOOKINGS_TABLE_REMOVAL, bookings } from "@waitron/bookings";
+import { BOOKINGS_TABLE_REMOVAL, bookings, bookingTables } from "@waitron/bookings";
 import {
   diningTables,
   todayColumns,
@@ -97,6 +97,7 @@ async function snapshot(tx: Transaction) {
   result.settings = await tx.select().from(settings).orderBy(settings.module);
   result.tickets = await tx.select().from(ticketItems).orderBy(ticketItems.id);
   result.bookings = await tx.select().from(bookings).orderBy(bookings.id);
+  result.bookingTables = await tx.select().from(bookingTables).orderBy(bookingTables.id);
   result.orders = await tx.select().from(workingOrders).orderBy(workingOrders.id);
   result.parties = await tx.select().from(parties).orderBy(parties.id);
   result.partyTables = await tx.select().from(partyTables).orderBy(partyTables.id);
@@ -327,7 +328,7 @@ describe("floor hierarchy deletion", () => {
     const { orderNumber } = await billRow(v, order);
     const booking = randomUUID();
     await inTx(v, async (tx) =>
-      tx.insert(bookings).values({
+      seedBooking(tx, {
         id: booking,
         tableId: table,
         ...(await bookingSlot(tx, "2026-01-01", "19:00:00")),
@@ -380,7 +381,7 @@ describe("floor hierarchy deletion", () => {
     await inTx(v, (tx) => handOverOrder(tx, v.cfg, order));
     const booking = randomUUID();
     await inTx(v, async (tx) =>
-      tx.insert(bookings).values({
+      seedBooking(tx, {
         id: booking,
         tableId: own.noToday.id,
         ...(await bookingSlot(tx, "2026-01-01", "19:00:00")),
@@ -429,9 +430,10 @@ describe("floor hierarchy deletion", () => {
         });
       expect(after[key], key).toEqual(expected);
     }
-    expect(after.bookings).toEqual(
-      (before.bookings as { id: string }[]).map((row) =>
-        row.id === booking ? { ...row, tableId: null, tableLabel: "Delete no today" } : row,
+    expect(after.bookings).toEqual(before.bookings);
+    expect(after.bookingTables).toEqual(
+      (before.bookingTables as { bookingId: string }[]).map((row) =>
+        row.bookingId === booking ? { ...row, tableId: null, tableLabel: "Delete no today" } : row,
       ),
     );
     expect(after.orders).toEqual(
@@ -480,7 +482,7 @@ describe("floor hierarchy deletion", () => {
     });
     const bookingId = randomUUID();
     await inTx(v, async (tx) =>
-      tx.insert(bookings).values({
+      seedBooking(tx, {
         id: bookingId,
         tableId: own.live[1]!.id,
         ...(await bookingSlot(tx, "2026-01-01", "19:00:00")),

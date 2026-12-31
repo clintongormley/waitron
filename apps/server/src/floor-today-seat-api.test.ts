@@ -1,5 +1,5 @@
 import { bookingRoom } from "./booking-room.js";
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
 import { AppError, isUuid } from "@waitron/shared";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -8,7 +8,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { Hono } from "hono";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { BOOKINGS_ROUTES, bookings } from "@waitron/bookings";
+import { BOOKINGS_ROUTES, bookings, bookingTables } from "@waitron/bookings";
 import { and, eq, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -529,21 +529,26 @@ describe("seating from the dashboard", () => {
 });
 
 async function book(tableId: string, name = "Garcia", time = "13:45"): Promise<string> {
-  const [row] = await inTx(v, async (tx) =>
-    tx
-      .insert(bookings)
-      .values({
-        tableId,
-        contactName: name,
-        partySize: 4,
-        notes: "Birthday cake",
-        contactPhone: "000000000",
-        ...(await bookingSlot(tx, "2026-10-10", time, bookingRoom)),
-        createdBy: OPERATOR,
-      })
-      .returning({ id: bookings.id }),
+  return inTx(v, async (tx) =>
+    seedBooking(tx, {
+      tableId,
+      contactName: name,
+      partySize: 4,
+      notes: "Birthday cake",
+      contactPhone: "000000000",
+      ...(await bookingSlot(tx, "2026-10-10", time, bookingRoom)),
+      createdBy: OPERATOR,
+    }),
   );
-  return row!.id;
+}
+
+function assignedTables(bookingId: string) {
+  return inTx(v, (tx) =>
+    tx
+      .select({ tableId: bookingTables.tableId })
+      .from(bookingTables)
+      .where(eq(bookingTables.bookingId, bookingId)),
+  );
 }
 
 const readSeatBooking = (tableId: string) =>
@@ -567,11 +572,7 @@ it("names a booking on a live member once and checks the other selected table", 
       { guestName: "Garcia", time: "21:30", tableLabel: await label(a) },
     ],
   });
-  expect(
-    await inTx(v, (tx) =>
-      tx.select({ tableId: bookings.tableId }).from(bookings).where(eq(bookings.id, id)),
-    ),
-  ).toEqual([{ tableId: a }]);
+  expect(await assignedTables(id)).toEqual([{ tableId: a }]);
   expect(
     await (await app.request("/api/tables/state", { headers: { cookie } })).text(),
   ).not.toContain("Garcia");
@@ -637,7 +638,8 @@ it("reads private booking details only on opening a free table's seating screen"
   expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
   expect(await (await readSeatBooking(a)).json()).toBeNull();
   const [booking] = await inTx(v, (tx) => tx.select().from(bookings).where(eq(bookings.id, id)));
-  expect(booking).toMatchObject({ status: "booked", tabId: null, tableId: a });
+  expect(await assignedTables(id)).toEqual([{ tableId: a }]);
+  expect(booking).toMatchObject({ status: "booked", tabId: null });
 });
 
 async function prepaidTable(time?: string) {
@@ -807,7 +809,8 @@ it("uses the booking's saved party data and links its newly opened bill", async 
   const [booking] = await inTx(v, (tx) =>
     tx.select().from(bookings).where(eq(bookings.id, bookingId)),
   );
-  expect(booking).toMatchObject({ status: "seated", tabId: seated.tabId, tableId: a });
+  expect(await assignedTables(bookingId)).toEqual([{ tableId: a }]);
+  expect(booking).toMatchObject({ status: "seated", tabId: seated.tabId });
 });
 
 it.each(["table", "day"] as const)(
@@ -815,11 +818,18 @@ it.each(["table", "day"] as const)(
   async (changed) => {
     const { a, b } = await threeTables();
     const bookingId = await book(a);
-    const patch =
-      changed === "table"
-        ? { tableId: b }
-        : { bookingDate: "2026-10-11", businessDay: "2026-10-11" };
-    await inTx(v, (tx) => tx.update(bookings).set(patch).where(eq(bookings.id, bookingId)));
+    await inTx(v, async (tx) => {
+      if (changed === "table")
+        await tx
+          .update(bookingTables)
+          .set({ tableId: b })
+          .where(eq(bookingTables.bookingId, bookingId));
+      else
+        await tx
+          .update(bookings)
+          .set({ bookingDate: "2026-10-11", businessDay: "2026-10-11" })
+          .where(eq(bookings.id, bookingId));
+    });
     const answer = await post(`/api/tables/${a}/seat`, { bookingId });
     expect(answer.status).toBe(409);
     expect(await answer.json()).toEqual({
@@ -922,8 +932,8 @@ it("opens a due booking on an occupied table and moves only that booking after a
     (await post(path, { ...body, override: { personId: approver!.id, pin: "6666" } })).status,
   ).toBe(204);
   const [booking] = await inTx(v, (tx) => tx.select().from(bookings).where(eq(bookings.id, id)));
+  expect(await assignedTables(id)).toEqual([{ tableId: b }]);
   expect(booking).toMatchObject({
-    tableId: b,
     status: "booked",
     tabId: null,
     contactName: "Garcia",
@@ -972,7 +982,8 @@ it("moves a later booking on a free joined table outside its group", async () =>
   const [booking] = await inTx(v, (tx) =>
     tx.select().from(bookings).where(eq(bookings.id, bookingId)),
   );
-  expect(booking).toMatchObject({ tableId: c, status: "booked" });
+  expect(await assignedTables(bookingId)).toEqual([{ tableId: c }]);
+  expect(booking).toMatchObject({ status: "booked" });
 });
 
 it("refuses a destination with a booking at the same time when staff choose it", async () => {
@@ -1016,10 +1027,7 @@ it("refuses an approved move after the source table is freed", async () => {
     status: 409,
     body: { error: { code: "booking.invalid_transition", params: { bookingId } } },
   });
-  const [booking] = await inTx(v, (tx) =>
-    tx.select({ tableId: bookings.tableId }).from(bookings).where(eq(bookings.id, bookingId)),
-  );
-  expect(booking?.tableId).toBe(a);
+  expect(await assignedTables(bookingId)).toEqual([{ tableId: a }]);
 });
 
 it.each(["occupied", "taken off", "uncleared"] as const)(
@@ -1056,9 +1064,6 @@ it.each(["occupied", "taken off", "uncleared"] as const)(
     });
     expect(answer.status).toBe(409);
     expect(await answer.json()).toMatchObject({ error: { code } });
-    const [booking] = await inTx(v, (tx) =>
-      tx.select().from(bookings).where(eq(bookings.id, bookingId)),
-    );
-    expect(booking?.tableId).toBe(a);
+    expect(await assignedTables(bookingId)).toEqual([{ tableId: a }]);
   },
 );

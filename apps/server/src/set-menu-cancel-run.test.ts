@@ -1,9 +1,8 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { adjustments, readPendingDiscounts, type NewPendingDiscount } from "@waitron/adjustments";
-import { bookings } from "@waitron/bookings";
 import {
   billSetMenuCopies,
   kitchenCourses,
@@ -1035,19 +1034,18 @@ describe("× below the money already paid", () => {
     const { venue } = spec;
     const [tableId] = await activeTablesOf(venue, bill.seated!.partyId);
     const day = venueToday();
-    const [booking] = await venue.db
-      .insert(bookings)
-      .values({
-        ...(await bookingSlot(venue.db, day, "21:00")),
+    const bookingId = await inTx(venue, async (tx) =>
+      seedBooking(tx, {
+        ...(await bookingSlot(tx, day, "21:00")),
         partySize: 4,
         contactName: "Guest",
-        tableId,
+        tableId: tableId!,
         createdBy: ownerId,
-      })
-      .returning({ id: bookings.id });
+      }),
+    );
     const advanceSaleId = await issueBookingPayment(
       { venue: { ...venue, adminId: ownerId } },
-      { bookingId: booking!.id, tableId: tableId!, day },
+      { bookingId, tableId: tableId!, day },
       { invoice: "ticket", amount: "10.00" },
     );
     await press("POST", `/api/working-orders/${bill.id}/booking-payments`, {

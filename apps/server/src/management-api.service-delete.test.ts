@@ -1,4 +1,4 @@
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { unusedBookingAdvances } from "@waitron/module/src/testing/booking-advances.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql, and } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
-import { bookings } from "@waitron/bookings";
+import { bookings, bookingTables } from "@waitron/bookings";
 import {
   diningTables,
   floorPlanPlacements,
@@ -161,6 +161,7 @@ async function rows(tx: Transaction) {
 
     transfers: await tx.select().from(departmentTransferRequests),
     bookings: await tx.select().from(bookings),
+    bookingTables: await tx.select().from(bookingTables),
   };
 }
 async function error(
@@ -410,7 +411,7 @@ it.each([
           operatorId: v.operator.personId,
         });
       if (code === "table.booked")
-        await tx.insert(bookings).values({
+        await seedBooking(tx, {
           ...(await bookingSlot(tx, "2026-01-01", "20:00:00")),
           contactName: "Guest",
           partySize: 2,

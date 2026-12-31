@@ -1,6 +1,6 @@
 import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
-import { decimal } from "@waitron/shared";
+import { bookingTableNames, decimal } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
 import { inArray, sql, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -25,7 +25,7 @@ import type {
 import type { BookingCloser } from "./bookings.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
-import { bookings } from "./schema/bookings.js";
+import { bookingTables, bookings } from "./schema/bookings.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import {
   fakeCore,
@@ -210,7 +210,7 @@ describe("createBooking + listBookings", () => {
       contactPhone: "600123456",
       notes: "Window seat",
       tabId: null,
-      tableId: null,
+      tables: [],
     });
   });
 
@@ -294,8 +294,27 @@ describe("the table name each listed booking carries", () => {
 
   async function listedNames(): Promise<Record<string, string | null>> {
     const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-20" }, LISTING_CORE));
-    return Object.fromEntries(listed.map((b) => [b.contactName, b.tableName]));
+    return Object.fromEntries(listed.map((b) => [b.contactName, bookingTableNames(b.tables)]));
   }
+
+  it("lists two tables in position order and keeps a removed table in place", async () => {
+    const { createdBy } = await setupVenue();
+    const six = await insertDiningTable("Table 6");
+    const five = await insertDiningTable("Table 5");
+    const id = await bookAt(createdBy, "Ana");
+    await bookAt(createdBy, "Bea");
+    expect((await scoped((tx) => getBooking(tx, id)))!.tables).toEqual([]);
+    await db.insert(bookingTables).values([
+      { bookingId: id, tableId: six, position: 1 },
+      { bookingId: id, tableId: five, position: 0 },
+    ]);
+    expect(await listedNames()).toEqual({ Ana: "Table 5, Table 6", Bea: null });
+    await scoped((tx) => BOOKINGS_TABLE_REMOVAL.release(tx, five, "Table 5"));
+    expect((await scoped((tx) => getBooking(tx, id)))!.tables).toEqual([
+      { id: null, name: "Table 5" },
+      { id: six, name: "Table 6" },
+    ]);
+  });
 
   it("names an assigned table by its current label, after a rename", async () => {
     const { createdBy } = await setupVenue();
@@ -333,7 +352,10 @@ describe("the table name each listed booking carries", () => {
     const { createdBy } = await setupVenue();
     const tableId = await insertDiningTable("Window");
     const id = await bookAt(createdBy, "Ana", tableId);
-    await db.update(bookings).set({ tableLabel: "Old name" }).where(eq(bookings.id, id));
+    await db
+      .update(bookingTables)
+      .set({ tableLabel: "Old name" })
+      .where(eq(bookingTables.bookingId, id));
     expect(await listedNames()).toEqual({ Ana: "Window" });
   });
 });
@@ -353,7 +375,7 @@ describe("createBooking — optional table link", () => {
       }),
     );
     const row = await scoped((tx) => getBooking(tx, id));
-    expect(row!.tableId).toBe(tableId);
+    expect(row!.tables[0]?.id).toBe(tableId);
   });
 
   it("rejects an absent table with table.not_found", async () => {
@@ -500,7 +522,7 @@ describe("updateBooking", () => {
       }),
     );
     await scoped((tx) => updateBooking(tx, id, { tableId }));
-    expect((await scoped((tx) => getBooking(tx, id)))!.tableId).toBe(tableId);
+    expect((await scoped((tx) => getBooking(tx, id)))!.tables[0]?.id).toBe(tableId);
   });
 
   it("rejects an edit that assigns an absent table with table.not_found", async () => {
@@ -554,7 +576,7 @@ describe("updateBooking", () => {
       );
       expect(await scoped((tx) => getBooking(tx, id))).toMatchObject({
         partySize: 6,
-        tableId: window,
+        tables: [{ id: window }],
       });
     });
 
@@ -597,8 +619,8 @@ describe("updateBooking", () => {
     }
 
     async function storedTable(id: string) {
-      const row = await scoped((tx) => getBooking(tx, id));
-      return { tableId: row!.tableId, tableLabel: row!.tableLabel };
+      const [row] = await db.select().from(bookingTables).where(eq(bookingTables.bookingId, id));
+      return { tableId: row?.tableId ?? null, tableLabel: row?.tableLabel ?? null };
     }
 
     it("is dropped when another table is assigned, and stays gone once that is cleared", async () => {
@@ -731,7 +753,7 @@ describe("seatBooking", () => {
     const { tabId } = await scoped((tx) => seatBooking(tx, id, { seatedBy }, core));
     expect(tabId).toEqual(expect.any(String));
     const b = await scoped((tx) => getBooking(tx, id));
-    expect(b).toMatchObject({ status: "seated", tabId, tableId });
+    expect(b).toMatchObject({ status: "seated", tabId, tables: [{ id: tableId }] });
   });
 
   it("seats the party for the booking's size, as the person who seated it", async () => {
@@ -803,7 +825,7 @@ describe("seatBooking", () => {
     );
     const { tabId } = await scoped((tx) => seatBooking(tx, id, { tableId, seatedBy }, core));
     const b = await scoped((tx) => getBooking(tx, id));
-    expect(b).toMatchObject({ status: "seated", tabId, tableId });
+    expect(b).toMatchObject({ status: "seated", tabId, tables: [{ id: tableId }] });
   });
 
   it("refuses a req.tableId that names no table with table.not_found and leaves the booking booked", async () => {
@@ -822,7 +844,7 @@ describe("seatBooking", () => {
       scoped((tx) => seatBooking(tx, id, { tableId, seatedBy }, core)),
     ).rejects.toMatchObject({ code: "table.not_found", params: { tableId } });
     const b = await scoped((tx) => getBooking(tx, id));
-    expect(b).toMatchObject({ status: "booked", tableId: null, tabId: null });
+    expect(b).toMatchObject({ status: "booked", tables: [], tabId: null });
   });
 
   it("requires a table: booking.table_required when neither the booking nor req has one", async () => {
@@ -911,7 +933,7 @@ describe("seatBooking", () => {
       scoped((tx) => seatBooking(tx, id, { seatedBy }, cancellingCore)),
     ).rejects.toMatchObject({ code: "booking.invalid_transition" });
     const b = await scoped((tx) => getBooking(tx, id));
-    expect(b).toMatchObject({ status: "booked", tabId: null, tableId });
+    expect(b).toMatchObject({ status: "booked", tabId: null, tables: [{ id: tableId }] });
     const tabs = await db.execute<{ n: number }>(sql`select count(*) as n from working_orders`);
     expect(tabs.rows[0]!.n).toBe(0);
   });
@@ -1032,7 +1054,7 @@ describe("a part of a joined table on a layout", () => {
     for (const date of ["2026-08-20", "2027-01-15"]) {
       const { id } = await book(createdBy, date, table.c4);
       expect((await scoped((tx) => getBooking(tx, id)))!).toMatchObject({
-        tableId: table.c4,
+        tables: [{ id: table.c4 }],
         bookingDate: date,
       });
     }
@@ -1045,11 +1067,11 @@ describe("a part of a joined table on a layout", () => {
     const table = await longTable();
     const { id } = await book(createdBy, "2026-08-20", table.c3);
     await scoped((tx) => updateBooking(tx, id, { tableId: table.c5 }));
-    expect((await scoped((tx) => getBooking(tx, id)))!.tableId).toBe(table.c5);
+    expect((await scoped((tx) => getBooking(tx, id)))!.tables[0]?.id).toBe(table.c5);
     await scoped((tx) => updateBooking(tx, id, { bookingDate: "2027-01-15" }));
     expect((await scoped((tx) => getBooking(tx, id)))!).toMatchObject({
       bookingDate: "2027-01-15",
-      tableId: table.c5,
+      tables: [{ id: table.c5 }],
     });
   });
 });
@@ -1428,7 +1450,7 @@ describe("a table off the layout in force on the booking's day", () => {
       businessDay: "2026-08-21",
       arrivesAt: "2026-08-21T20:00:00.000Z",
       untilAt: "2026-08-21T22:00:00.000Z",
-      tableId: null,
+      tables: [],
     });
   });
 });
