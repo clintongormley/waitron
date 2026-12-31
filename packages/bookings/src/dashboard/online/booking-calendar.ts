@@ -104,7 +104,9 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
         return model.seasons.find((s) => s.id === host.params.season)?.name ?? season.name;
       },
       initialDay: params.date ? String(new Date(params.date).getUTCDay()) : undefined,
-      band: seasonTints(model.seasons).get(id) ?? ("grey" as const),
+      get band() {
+        return seasonTints(model.seasons).get(host.params.season ?? id) ?? ("grey" as const);
+      },
     };
   }
   const dates = source.filter((day) => "dateId" in day);

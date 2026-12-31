@@ -353,6 +353,7 @@ test("Calendar opens the requested department week, then shades the special date
   render(handle.render(true), root);
   await expect.poll(() => !!retry()).toBe(true);
   expect.soft(frame.heading).toBe("Spring: standard week");
+  expect.soft(frame.band).toBe("green");
   host.open.mockClear();
   special.querySelector<HTMLElement>('[data-test="next-season"]')!.click();
   expect(host.open).toHaveBeenCalledWith(
