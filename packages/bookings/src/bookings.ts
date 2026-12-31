@@ -499,7 +499,7 @@ export async function updateBooking(
   } else if (departmentId !== undefined && departmentId !== stored.departmentId) {
     const { businessDay, bookingTime, arrivesAt, untilAt } = stored;
     const arrival = { businessDay, instant: new Date(arrivesAt) };
-    // Any other end was set by hand.
+    // An end that is not the usual one is kept: staff may have set it.
     if (untilAt === (await stayFrom(tx, stored.departmentId, bookingTime, arrival)).untilAt)
       stay = await stayFrom(tx, departmentId, bookingTime, arrival);
   }

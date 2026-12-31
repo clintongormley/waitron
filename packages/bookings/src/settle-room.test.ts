@@ -15,6 +15,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { BookingRoom } from "@waitron/module";
 import { beforeEach, expect, it, vi } from "vitest";
 import { createBooking, getBooking, updateBooking } from "./bookings.js";
+import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 import { readRoom, settleRoom, settleBookingDays } from "./settle-room.js";
 import { bookingSlot, keptFor, paintDay, seedBooking, sittings } from "./testing/booking-slot.js";
 import { fakeCore } from "./testing/fake-core.js";
@@ -433,5 +434,56 @@ it("keeps a table booked after midnight as the evening before is painted", async
       late,
     );
     expect(await getBooking(tx, id)).toMatchObject({ untilAt: "2027-01-09T02:00:00.000Z" });
+  });
+});
+
+async function walkInAsk(tx: Transaction, spare: string[]) {
+  const { room, book, ask, id, units, zoneId } = await oneTable(tx);
+  const { departmentId, now } = ask;
+  const addTable = async (label: string) =>
+    (await tx.insert(diningTables).values({ zoneId, label }).returning())[0]!.id;
+  for (const label of spare)
+    units.push({ tableIds: [await addTable(label)], zoneId, seats: 4, order: units.length });
+  await paintDay(tx, departmentId, businessDay, { "13:00-23:30": keptFor(180) });
+  const bookAt = async (tableId: string, time: string, chosenBy: "waitron" | "person") => {
+    const bookingId = await book(time);
+    await tx.update(bookings).set({ chosenBy }).where(eq(bookings.id, bookingId));
+    await tx.insert(bookingTables).values({ bookingId, tableId, position: 0 });
+    return bookingId;
+  };
+  const reach = async (...tableIds: string[]) => {
+    const before = await tx.select().from(bookingTables);
+    const { walkInReach } = BOOKINGS_FLOOR_ANNOTATIONS.seating!;
+    const answer = await walkInReach(tx, room, { departmentId, now, tableIds });
+    expect(await tx.select().from(bookingTables)).toEqual(before);
+    return Object.fromEntries(answer);
+  };
+  return { id, addTable, bookAt, reach };
+}
+
+it.each([
+  ["moves when another table is free", ["14"], "20:59", "moves"],
+  ["stays when no other table is free", [], "20:59", "stays"],
+  ["stays when it is exactly two hours away", ["14"], "20:00", "stays"],
+  ["moves when it is two hours and five minutes away", ["14"], "20:05", "moves"],
+  ["is not reached when it arrives as the walk-in's time ends", ["14"], "21:00", null],
+  ["is not reached when it is under two hours away", ["14"], "19:59", null],
+])("on a walk-in's table, a booking Waitron placed %s", async (_, spare, time, answer) => {
+  await withTransaction(suite.db, async (tx) => {
+    const { id, bookAt, reach } = await walkInAsk(tx, spare);
+    const bookingId = await bookAt(id, time, "waitron");
+    expect(await reach(id)).toEqual(answer ? { [bookingId]: answer } : {});
+  });
+});
+
+it("on a walk-in's tables, a booking a person placed stays, even off the plan", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { id, addTable, bookAt, reach } = await walkInAsk(tx, ["14", "15"]);
+    const person = await bookAt(id, "20:30", "person");
+    expect(await reach(id)).toEqual({ [person]: "stays" });
+    const offPlan = await addTable("16");
+    const moved = await bookAt(offPlan, "20:30", "waitron");
+    const kept = await bookAt(offPlan, "20:30", "person");
+    expect(await reach(offPlan)).toEqual({ [moved]: "moves", [kept]: "stays" });
   });
 });

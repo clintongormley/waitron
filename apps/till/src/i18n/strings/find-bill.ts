@@ -128,7 +128,7 @@ export const catalanFindBill = {
   "found_booking.time": "Hora",
   "found_booking.choose": "Waitron tria",
   "found_booking.chosen": "Waitron tria: {names}",
-  "found_booking.stay": "La reserva acabarà dues hores després de l’arribada (abans, {until}).",
+  "found_booking.stay": "Waitron tornarà a fixar l’hora de finalització (abans, {until}).",
   "found_booking.table": "Taula",
   "found_booking.notes": "Notes",
   "found_booking.change": "Canvia la reserva",

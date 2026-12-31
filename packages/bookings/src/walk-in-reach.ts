@@ -15,12 +15,16 @@ export const walkInReach: WalkInReach = async (tx, room, ask) => {
   const time = formatClockTime(now, clock.timeZone);
   const { untilAt } = await usualStayAt(tx, { departmentId, businessDay, time, arrival: now });
   const reached = await reachedBookings(tx, tableIds, movesFrom(now), untilAt);
-  const byWaitron = new Set(reached.flatMap((b) => (b.chosenBy === "waitron" ? [b.id] : [])));
-  if (byWaitron.size === 0) return new Map(reached.map(({ id }) => [id, "stays"]));
+  // Staff may take minutes to press Seat, and a booking that locks meanwhile keeps its table.
+  const movable = movesFrom(new Date(now.getTime() + 5 * 60_000)).toISOString();
+  const canMove = new Set(
+    reached.flatMap((b) => (b.chosenBy === "waitron" && b.arrivesAt >= movable ? [b.id] : [])),
+  );
+  if (canMove.size === 0) return new Map(reached.map(({ id }) => [id, "stays"]));
   const walkIn = { tableIds, from: now.getTime(), until: Date.parse(untilAt) };
   const changes = await arrangeWithWalkIn(tx, room, { departmentId, businessDay, now }, walkIn);
   return new Map(
-    reached.map(({ id }) => [id, byWaitron.has(id) && changes.get(id)?.length ? "moves" : "stays"]),
+    reached.map(({ id }) => [id, canMove.has(id) && changes.get(id)?.length ? "moves" : "stays"]),
   );
 };
 
@@ -31,7 +35,7 @@ function reachedBookings(
   untilAt: string,
 ) {
   return tx
-    .selectDistinct({ id: bookings.id, chosenBy: bookings.chosenBy })
+    .selectDistinct({ id: bookings.id, chosenBy: bookings.chosenBy, arrivesAt: bookings.arrivesAt })
     .from(bookings)
     .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
     .where(
