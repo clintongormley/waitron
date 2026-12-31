@@ -900,7 +900,6 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
-  /** Takes a booking's payment off the bill → `POST /api/working-orders/:id/booking-payments`. */
   takeOffBookingPayment(
     billId: string,
     submissionId: string,
@@ -975,8 +974,6 @@ export class PaymentsApi extends KitchenApi {
       { limitMs: TABLE_REQUEST_LIMIT_MS },
     );
   }
-  /** What closing the bill without payment would do, writing nothing →
-   * `GET /api/bills/:id/close-without-paying`. */
   readCloseWithoutPaying(
     billId: string,
     options: ReadOptions = {},
@@ -988,8 +985,6 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
-  /** Closes the bill without payment as the view `shown` described →
-   * `POST /api/bills/:id/close-without-paying`. */
   closeWithoutPaying(
     billId: string,
     request: CloseWithoutPayingRequest,
