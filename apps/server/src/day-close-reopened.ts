@@ -152,7 +152,7 @@ export async function setAside(
   for (const { row, cents } of extra)
     await tx
       .update(billPayments)
-      .set({ applied: row.applied - cents, held: cents })
+      .set({ applied: row.applied - cents, held: row.held + cents })
       .where(eq(billPayments.id, row.id));
 }
 

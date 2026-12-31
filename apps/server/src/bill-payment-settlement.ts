@@ -153,7 +153,10 @@ export async function issueAdvanceIfOwed(
     ZERO,
     held.filter(({ row }) => row.id === payment.id || receivedByThen(row)),
   );
-  if (held.some((p) => p.lateRefund)) return;
+  if (held.some((p) => p.lateRefund)) {
+    const earlier = held.filter(({ row }) => receivedByThen(row));
+    if (!settlementMoney(earlier, advances)) return;
+  }
   const left = subtractDecimal(bill.meal, received);
   if (compareDecimal(left, ZERO) <= 0) return;
   // Not a refusal: money already charged is still stored, and given back later.

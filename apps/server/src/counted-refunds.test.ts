@@ -21,7 +21,7 @@ import { startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountOrdersApi } from "./orders-api.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
-import { sales, workingOrders } from "@waitron/db";
+import { billPayments, sales, workingOrders } from "@waitron/db";
 import { inTx } from "./testing/bill-venue.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -1501,15 +1501,46 @@ it.each(["empty", "six"] as const)(
   },
 );
 
-it("settles new food and the excess together", async () => {
+async function foodAfterDoubleRefund(plates: number) {
   const s = await lateAdvance("whole");
   expect((await s.cash()).status).toBe(200);
   s.show();
   await s.recover();
   const partyId = at.venue.db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!
     .partyId!;
-  await dayCloseReopenedSteps(() => at).receipts.sendDish(partyId, s.id);
+  const { receipts } = dayCloseReopenedSteps(() => at);
+  for (let i = 0; i < plates; i++) await receipts.sendDish(partyId, s.id);
   await serve(at.venue, { partyId }, s.id);
+  return s;
+}
+
+it("issues both requested part receipts after repaying the excess", async () => {
+  const s = await foodAfterDoubleRefund(3);
+  await takeContribution(at.venue, s.id, "10.00", { ownReceipt: true });
+  for (let i = 0; i < 2; i++) await takeContribution(at.venue, s.id, "5.00", { ownReceipt: true });
+  expect(s.totals()).toEqual([1000, 500, -1000, 500, 500]);
+});
+
+it("keeps an earlier hold when the final card payment settles the bill", async () => {
+  const s = await foodAfterDoubleRefund(1);
+  const v = at.venue;
+  const first = await takeContribution(v, s.id, "14.00");
+  await v.db
+    .update(billPayments)
+    .set({ applied: 1300, held: 100 })
+    .where(eq(billPayments.id, first));
+  const card = await takeContribution(v, s.id, "2.00", { method: "card" });
+  const read = (id: string) =>
+    v.db.select().from(billPayments).where(eq(billPayments.id, id)).get();
+  expect(read(first)).toMatchObject({ applied: 300, held: 1100 });
+  expect(read(card)).toMatchObject({ state: "received", applied: 200 });
+  expect(v.db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!.status).toBe(
+    "settled",
+  );
+});
+
+it("settles new food and the excess together", async () => {
+  const s = await foodAfterDoubleRefund(1);
   expect((await s.balance()).outstanding).toBe("15.00");
   await takeContribution(at.venue, s.id, "15.00");
   expect(s.totals()).toEqual([1000, 500, -1000, 500]);
