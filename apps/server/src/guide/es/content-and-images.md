@@ -107,7 +107,12 @@ confirma un guardado, **Reintentar estos cambios** envía el mismo lote. **Revis
 te permite leer los nombres actuales y decidir cada campo enviado antes de preparar otro lote.
 
 Si tu local tiene Traducir todo activado en Waitron Cloud, pulsa **Traducir todo** en la página
-**Traducciones**. Elige **Revisar sugerencias** para abrirlas en el editor. Aparecen como borradores **Sugerido**, dentro del
+**Traducciones**. Elige **Aceptar todo** para ver cuántos nombres puedes completar en cada
+idioma. Para rellenar solo los campos vacíos, deja los interruptores desactivados y pulsa
+**Aceptar**. Activa el que corresponda si también quieres sustituir traducciones o corregir
+nombres en el idioma principal.
+
+Elige **Revisar** para abrirlas en el editor. Aparecen como borradores **Sugerido**, dentro del
 mismo límite de 100 campos, sin sustituir el texto que escribiste. Introduce las abreviaturas
 de las unidades y los nombres de las imágenes sin nombre. Nada se guarda hasta elegir
 **Guardar cambios**.

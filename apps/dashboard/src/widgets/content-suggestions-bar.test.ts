@@ -83,14 +83,14 @@ const STATES: {
   {
     name: "running",
     props: { run: RUNNING },
-    en: () => "Translating… 180 of 358",
-    es: () => "Traduciendo… 180 de 358",
+    en: () => "Translating… 180 of 358.",
+    es: () => "Traduciendo… 180 de 358.",
   },
   {
     name: "running after a press that found nothing",
     props: { run: RUNNING, nothing: true },
-    en: () => "Translating… 180 of 358",
-    es: () => "Traduciendo… 180 de 358",
+    en: () => "Translating… 180 of 358.",
+    es: () => "Traduciendo… 180 de 358.",
   },
   {
     name: "one suggestion waiting",
@@ -119,7 +119,7 @@ const STATES: {
     en: () =>
       "1,050 items to review. | Couldn't be done this time: 1,088. Translate all sends only missing names.",
     es: () =>
-      `${fill("suggestions.waiting", { count: "1.050" })} | ${fill("suggestions.partly", { failed: "1.088" })}`,
+      `${fill("suggestions.waiting", { items: fill("suggestions.waiting_items", { count: "1.050" }) })} | ${fill("suggestions.partly", { failed: "1.088" })}`,
   },
   {
     name: "partly done",

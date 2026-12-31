@@ -1436,6 +1436,7 @@ export interface ContentTranslationContribution {
     names: Record<string, string>,
     fallbackLanguage: string,
   ): Promise<void>;
+  acceptsSuggestion?(names: Record<string, string>, config: ContentLanguages): boolean;
   suggestionSource?(names: Readonly<Record<string, string>>, config: ContentLanguages): string;
 }
 

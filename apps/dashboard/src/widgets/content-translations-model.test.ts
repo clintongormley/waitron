@@ -57,6 +57,7 @@ const view = (
   text: `CLIENT-${target.language} ${target.id}`,
   placeholder: false,
   fix: null,
+  offered: true,
   stale: false,
   cell: ref(target),
   expected: target.expected,

@@ -1,3 +1,4 @@
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -12,6 +13,7 @@ import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  numberFormat,
   languageDisplayName,
   contentLanguageDisplayName,
   isRegionalContentLanguage,
@@ -46,6 +48,10 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { dashboardPath, leftToBrowser, venueLanguagesAddress } from "../navigation.js";
 import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import "../widgets/content-accept-dialog.js";
+import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
+import type { TranslationCellEdit } from "@waitron/menu/src/content-translation-types.js";
+import { saveAcceptedNames } from "../widgets/content-accept-save.js";
 import { runActive } from "../widgets/content-suggestions-bar.js";
 import "../widgets/content-translations-dialog.js";
 
@@ -67,6 +73,7 @@ const languageHref = (code: string, allNames: boolean) =>
 @customElement("dashboard-content-languages-screen")
 export class ContentLanguagesScreen extends LitElement {
   static override styles = [
+    pageToastStyles,
     dashboardReadNoticeStyles,
     FirstListRead.styles,
     ListRefusalActions.styles,
@@ -157,12 +164,23 @@ export class ContentLanguagesScreen extends LitElement {
   @state() private suggestions: ContentSuggestionRead | null = null;
   @state() private suggestionReadError: { error: unknown } | null = null;
   @state() private suggestionActionError = "";
+  @state() private confirmationFailed: { error: unknown; opener: HTMLElement } | null = null;
+  @state() private accepting = false;
+  @state() private accepted = "";
+  @state() private selection: {
+    main: string;
+    opener: HTMLElement;
+    blanks: TranslationCellEdit[];
+    replacements: TranslationCellEdit[];
+    corrections: TranslationCellEdit[];
+  } | null = null;
   @state() private startingRun = false;
   @state() private nothingMissing = false;
   #nothingSaw: SuggestionRunView | null = null;
   #suggestionReads = 0;
   #runReplacedAt = 0;
   #connection = 0;
+  #remainder = "";
   readonly #suggestionQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -221,6 +239,9 @@ export class ContentLanguagesScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#connection++;
+    this.accepting = false;
+    this.selection = null;
+    this.confirmationFailed = null;
     this.startingRun = false;
     super.disconnectedCallback();
   }
@@ -240,6 +261,13 @@ export class ContentLanguagesScreen extends LitElement {
             value = { ...value, run: this.suggestions.run };
           else if (this.nothingMissing && !sameFinishedRun(value.run ?? null, this.#nothingSaw))
             this.nothingMissing = false;
+          if (!value.run?.waiting) {
+            this.#remainder = "";
+            this.confirmationFailed = null;
+            const bar = this.shadowRoot?.querySelector("dashboard-content-suggestions-bar");
+            if (bar?.shadowRoot?.activeElement?.closest("wt-banner"))
+              focusAsHeading(this.shadowRoot!.querySelector("h1")!);
+          }
           this.suggestions = value;
         },
         { passive: true },
@@ -247,6 +275,83 @@ export class ContentLanguagesScreen extends LitElement {
     } catch {
       // The query shows the failure and stays subscribed for the next answer.
     }
+  }
+
+  async #confirmNames(opener: HTMLElement) {
+    if (this.accepting || !this.suggestions) return;
+    const connection = this.#connection;
+    this.accepting = true;
+    this.#remainder = "";
+    this.suggestionActionError = "";
+    this.accepted = "";
+    this.confirmationFailed = null;
+    try {
+      let page = this.suggestions;
+      const main = page.config.defaultLanguage;
+      const blanks: TranslationCellEdit[] = [];
+      const replacements: TranslationCellEdit[] = [];
+      const corrections: TranslationCellEdit[] = [];
+      for (;;) {
+        for (const { offered, cell, expected, fix, text } of page.suggestions) {
+          if (!offered || !cell || !expected) continue;
+          const group = !fix ? blanks : cell.language === main ? corrections : replacements;
+          group.push({ ...cell, expected, text: fix?.right ?? text });
+        }
+        if (!page.next) break;
+        page = await this.api.getContentSuggestions({
+          after: page.next,
+          configuration: page.configuration,
+        });
+        if (connection !== this.#connection) return;
+      }
+      if (blanks.length || replacements.length || corrections.length)
+        this.selection = { main, opener, blanks, replacements, corrections };
+      else void this.#watchSuggestions();
+    } catch (error) {
+      if (connection === this.#connection) this.confirmationFailed = { error, opener };
+    } finally {
+      if (connection === this.#connection) this.accepting = false;
+    }
+  }
+
+  async #acceptNames(edits: TranslationCellEdit[]) {
+    if (this.accepting) return;
+    const connection = this.#connection;
+    this.accepting = true;
+    const api = this.api;
+    const result = await saveAcceptedNames(
+      edits,
+      (batch) => api.saveContentTranslations(batch),
+      (part) => api.getContentTranslationCells(part),
+    );
+    if (connection !== this.#connection) return;
+    this.accepting = false;
+    this.shadowRoot!.querySelector("dashboard-content-accept-dialog")?.close();
+    const { format } = numberFormat(currentLocale(), {});
+    if (result.accepted)
+      this.accepted = fill(
+        result.accepted === 1 ? "suggestions.accepted_one" : "suggestions.accepted",
+        { count: format(result.accepted) },
+      );
+    if ("error" in result) {
+      const left = edits.length - result.accepted;
+      const cause = (result.error as { params?: { causeCode?: unknown } } | null)?.params
+        ?.causeCode;
+      this.suggestionActionError = result.uncertain
+        ? t("translations.uncertain") +
+          " " +
+          fill("suggestions.unconfirmed", { count: format(result.unconfirmed) }) +
+          (left > result.unconfirmed
+            ? " " + fill("suggestions.unsent", { count: format(left - result.unconfirmed) })
+            : "")
+        : codeMessage(typeof cause === "string" ? cause : codeOf(result.error));
+      if (!result.uncertain)
+        this.#remainder =
+          " " +
+          fill(left === 1 ? "suggestions.left_one" : "suggestions.left", { count: format(left) });
+    }
+    void this.#watchSuggestions();
+    void this.#loadGaps();
   }
 
   async #startRun(): Promise<void> {
@@ -258,6 +363,7 @@ export class ContentLanguagesScreen extends LitElement {
       return;
     const connection = this.#connection;
     this.startingRun = true;
+    this.#remainder = "";
     this.suggestionActionError = "";
     this.nothingMissing = false;
     try {
@@ -562,20 +668,34 @@ export class ContentLanguagesScreen extends LitElement {
     ];
   }
 
+  protected override updated(): void {
+    syncPageToast(this.renderRoot.querySelector("wt-toast"));
+  }
+
   override render() {
     const configUnreachable = isUnreachableReadError(this.loadFailed?.error);
     const gapsUnreachable = isUnreachableReadError(this.gapsFailed?.error);
-    const suggestionsUnreachable = isUnreachableReadError(this.suggestionReadError?.error);
+    const failed = this.confirmationFailed;
+    const suggestionFailure = failed ?? this.suggestionReadError;
+    const suggestionsUnreachable =
+      isUnreachableReadError(suggestionFailure?.error) ||
+      isUnreachableReadError(this.suggestionReadError?.error);
+    const retrySuggestions = async () => {
+      await this.#watchSuggestions();
+      if (failed && !this.suggestionReadError) await this.#confirmNames(failed.opener);
+    };
     return html`<dashboard-content-suggestions-bar
         page
         .service=${this.suggestions?.service ?? null}
         .run=${this.suggestions?.run ?? null}
         .busy=${this.startingRun}
         .nothing=${this.nothingMissing}
-        .error=${this.suggestionActionError}
+        .error=${this.suggestionActionError + this.#remainder}
         .cloudOrigin=${this.suggestions?.cloudOrigin ?? null}
         .waitingFixes=${this.suggestions?.waitingFixes ?? 0}
-        .reviewDisabled=${!this.config || !this.rules}
+        .loadingNames=${this.accepting && !this.selection}
+        .reviewDisabled=${!this.config || !this.rules || (this.accepting && !this.selection)}
+        @accept-all=${(event: CustomEvent<HTMLElement>) => void this.#confirmNames(event.detail)}
         @translate-all=${() => void this.#startRun()}
         @review-suggestions=${() => this.#open(this.config?.defaultLanguage ?? "", true, "suggestions")}
         @review-fixes=${() => this.#open(this.config?.defaultLanguage ?? "", true, "fixes")}
@@ -590,22 +710,43 @@ export class ContentLanguagesScreen extends LitElement {
           }
         </p>
       </dashboard-content-suggestions-bar>
+      ${pageToast(!!this.accepted, this.accepted, () => {
+        this.accepted = "";
+      })}
+      ${
+        this.selection
+          ? html`<dashboard-content-accept-dialog
+              .main=${this.selection.main}
+              .opener=${this.selection.opener}
+              .blanks=${this.selection.blanks}
+              .replacements=${this.selection.replacements}
+              .corrections=${this.selection.corrections}
+              .busy=${this.accepting}
+              @wt-close=${() => {
+                this.selection = null;
+                if (!this.suggestions?.run?.waiting)
+                  focusAsHeading(this.shadowRoot!.querySelector("h1")!);
+              }}
+              @accept-names=${(event: CustomEvent<TranslationCellEdit[]>) => void this.#acceptNames(event.detail)}
+            ></dashboard-content-accept-dialog>`
+          : nothing
+      }
       ${
         configUnreachable || gapsUnreachable || suggestionsUnreachable
           ? dashboardReadNotice({ code: "connection.failed" }, () =>
               Promise.all([
                 configUnreachable && this.#load(true),
                 gapsUnreachable && this.#loadGaps(true),
-                suggestionsUnreachable && this.#watchSuggestions(),
+                suggestionsUnreachable && retrySuggestions(),
               ]),
             )
           : nothing
       }
       ${
-        this.suggestionReadError && !suggestionsUnreachable
+        suggestionFailure && !suggestionsUnreachable
           ? dashboardReadNotice(
-              this.suggestionReadError.error,
-              () => this.#watchSuggestions(),
+              suggestionFailure.error,
+              retrySuggestions,
               t("suggestions.load_error"),
             )
           : nothing

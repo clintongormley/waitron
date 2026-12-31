@@ -102,7 +102,11 @@ què fas amb cada camp enviat abans de preparar un grup diferent.
 
 Si el local està connectat a Waitron Cloud i hi tens activat **Tradueix-ho tot**, prem
 **Tradueix-ho tot** a dalt de Traduccions per demanar suggeriments per als noms que falten.
-Tria **Revisa els suggeriments** per obrir-los a l’editor. Omplen camps buits com a esborranys
+Tria **Accepta-ho tot** per veure quants noms pots completar en cada idioma. Per emplenar
+només els camps buits, deixa els interruptors desactivats i prem **Accepta**. Activa el que
+correspongui si també vols substituir traduccions o corregir noms en l’idioma principal.
+
+Tria **Revisa** per obrir-los a l’editor. Omplen camps buits com a esborranys
 marcats amb **Suggeriment**, dins del mateix límit de 100 camps, i respecten el text que has
 escrit. Escriu tu les abreviatures de les unitats i els noms de les imatges sense nom. Fins que
 no tries **Desa els canvis** no es desa res. Amb **Descarta el suggeriment** en pots treure un.

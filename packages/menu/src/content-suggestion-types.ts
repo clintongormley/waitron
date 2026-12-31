@@ -56,6 +56,7 @@ export interface SuggestionRunView {
 }
 
 export interface ContentSuggestionView {
+  offered: boolean;
   id: string;
   kind: TranslationGapKind;
   itemId: string;

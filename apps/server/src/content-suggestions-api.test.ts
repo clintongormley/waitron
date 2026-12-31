@@ -216,6 +216,9 @@ it("shows a course in the bell only to someone who can review it", async () => {
 it("shows only reviewable suggestions in the waiting count while a later run is sending", async () => {
   const f = await connected();
   try {
+    await inTx((tx) =>
+      writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "en", "ca"] }),
+    );
     await bread();
     await suite.db.insert(kitchenCourses).values({
       id: "first",
@@ -398,6 +401,7 @@ it("lists all suggestions with the run, the service and Cloud's origin, without 
           text: "EN STAFF Bread",
           placeholder: false,
           fix: null,
+          offered: true,
           stale: false,
           cell: { kind: "product", id, language: "en", field: "name" },
           expected: expect.any(String),

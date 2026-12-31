@@ -4,7 +4,7 @@ import type { TranslationTarget } from "./content-translation-targets.js";
 import { and, asc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { AppError, TRANSLATION_GAP_KINDS, type TranslationGapKind } from "@waitron/shared";
-import { batches } from "./batches.js";
+import { batches, groupBy } from "./batches.js";
 import {
   blankName,
   staffTypoGone,
@@ -355,21 +355,24 @@ export function suggestionStale(
   );
 }
 
+function itemKey(view: { kind: TranslationGapKind; itemId: string }) {
+  return suggestionRef({ kind: view.kind, id: view.itemId });
+}
+
 async function projectSuggestions(
   tx: Transaction,
   rows: (typeof contentSuggestions.$inferSelect)[],
   settings: TranslationSettings,
-): Promise<{ view: ContentSuggestionView; offered: boolean }[]> {
+): Promise<ContentSuggestionView[]> {
   const { config } = settings;
   const parse = translationBaselineReader();
-  const keyOf = (row: (typeof rows)[number]) => suggestionRef({ kind: row.kind, id: row.itemId });
   const refs = new Map<string, TranslationRef>();
-  for (const row of rows) refs.set(keyOf(row), { kind: row.kind, id: row.itemId });
+  for (const row of rows) refs.set(itemKey(row), { kind: row.kind, id: row.itemId });
   const live = await readLiveItems(tx, [...refs.values()], settings);
-  const suggestions: { view: ContentSuggestionView; offered: boolean }[] = [];
+  const suggestions: ContentSuggestionView[] = [];
   for (const row of rows) {
     if (row.text !== null && !config.languages.includes(row.language!)) continue;
-    const item = live.get(keyOf(row));
+    const item = live.get(itemKey(row));
     if (!item) continue;
     const resolved = resolveTranslationRow(
       item.row,
@@ -385,7 +388,7 @@ async function projectSuggestions(
       row.text !== null && row.expected
         ? storedNameBaseline(row.expected, item.entry, settings)
         : row.expected;
-    const view: ContentSuggestionView = {
+    const view: Omit<ContentSuggestionView, "offered"> = {
       id: row.id,
       kind: row.kind,
       itemId: row.itemId,
@@ -416,7 +419,7 @@ async function projectSuggestions(
           suggestionStale(baseline, evidence!, parse)),
     };
     suggestions.push({
-      view,
+      ...view,
       offered:
         !!target?.eligible &&
         !!view.expected &&
@@ -426,6 +429,20 @@ async function projectSuggestions(
           ? view.fix.field === view.language && !blankName(target.selectedText)
           : !blankName(view.text) && blankName(target.effectiveSelectedText)),
     });
+  }
+  for (const [key, group] of groupBy(suggestions, itemKey)) {
+    const { kind } = group[0]!;
+    const accepts = settings.contributions?.find((c) => c.kind === kind)?.acceptsSuggestion;
+    if (!accepts) continue;
+    const names = { ...live.get(key)!.entry.names };
+    // A blank main name is saved with the other languages. Optional corrections may be off.
+    const main = group.find((v) => v.offered && !v.fix && v.language === config.defaultLanguage);
+    if (main) names[config.defaultLanguage] = main.text!;
+    for (const view of group) {
+      if (!view.offered) continue;
+      const text = view.fix?.right ?? view.text!;
+      view.offered = accepts({ ...names, [view.language!]: text }, config);
+    }
   }
   return suggestions;
 }
@@ -441,10 +458,11 @@ export async function countOfferedSuggestions(
     .where(and(inArray(contentSuggestions.kind, kinds), isNotNull(contentSuggestions.language)));
   const items = new Set<string>();
   const waitingByLanguage: Record<string, number> = {};
-  for (const batch of batches(rows)) {
-    for (const { view, offered } of await projectSuggestions(tx, batch, settings)) {
-      if (!offered) continue;
-      items.add(suggestionRef({ kind: view.kind, id: view.itemId }));
+  const groups = groupBy(rows, itemKey);
+  for (const batch of batches([...groups.values()])) {
+    for (const view of await projectSuggestions(tx, batch.flat(), settings)) {
+      if (!view.offered) continue;
+      items.add(itemKey(view));
       // The store holds at most one row per item and language.
       const language = view.language!;
       waitingByLanguage[language] = (waitingByLanguage[language] ?? 0) + 1;
@@ -507,12 +525,11 @@ export async function listContentSuggestions(
     where ${waitingNote(sql`live.name`)}
   `);
   const projected = await projectSuggestions(tx, rows, settings);
-  const suggestions = projected
-    .filter(({ view }) => !query.fixesOnly || view.fix !== null || view.placeholder)
-    .map(({ view }) => view);
+  const suggestions = projected.filter(
+    (view) => !query.fixesOnly || view.fix !== null || view.placeholder,
+  );
   const run = query.after === undefined ? await readSuggestionRun(tx, kinds) : undefined;
-  if (run && run.state !== "sending" && run.state !== "running")
-    Object.assign(run, await countOfferedSuggestions(tx, settings, kinds));
+  if (run) Object.assign(run, await countOfferedSuggestions(tx, settings, kinds));
   return {
     config,
     required,

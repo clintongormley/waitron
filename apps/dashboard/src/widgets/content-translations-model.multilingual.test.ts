@@ -46,6 +46,7 @@ const suggestion = (
   text: "Croquette sugerida",
   placeholder: false,
   fix: null,
+  offered: true,
   stale: false,
   cell: { kind: target.kind, id: target.id, language: target.language, field: target.field },
   expected: target.expected,

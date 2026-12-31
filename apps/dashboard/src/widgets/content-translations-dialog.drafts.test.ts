@@ -64,6 +64,7 @@ const suggestion = (
     text: `CLIENT-es ${itemId}`,
     placeholder: false,
     fix: null,
+    offered: true,
     stale: false,
     cell: { kind: "product", id: itemId, language: "es", field: "name" },
     expected: `baseline-${itemId}-es`,

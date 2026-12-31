@@ -465,6 +465,33 @@ describe("Translate all on the Translations page", () => {
     },
   );
 
+  it("offers both actions while items wait, even during a new run, then removes the bar", async () => {
+    setLocale("en-GB");
+    const live = new LiveData();
+    let current = read({ run: run({ waiting: 3 }) });
+    const { el } = await mount({ getContentSuggestions: vi.fn(async () => current) }, live);
+    const strip = () => bar(el).shadowRoot!.querySelector('wt-banner[tone="suggestion"]');
+    await vi.waitFor(() => expect(strip()).not.toBeNull());
+    expect(strip()!.querySelector("[slot=message]")?.textContent?.trim()).toBe("3 items to review");
+    expect(strip()!.querySelector("strong")?.textContent).toBe("3 items");
+    const accept = strip()!.querySelector<HTMLElement>("[data-test=accept-all]")!;
+    expect(strip()!.querySelector("[data-test=review-suggestions]")?.getAttribute("variant")).toBe(
+      "primary",
+    );
+    expect(accept.textContent?.trim()).toBe("Accept all");
+    expect(strip()!.querySelector("[data-test=review-suggestions]")?.textContent?.trim()).toBe(
+      "Review",
+    );
+    const requested = vi.fn();
+    el.addEventListener("accept-all", requested);
+    await userEvent.click(accept);
+    expect(requested).toHaveBeenCalledOnce();
+    current = read({ run: run({ state: "done", waiting: 0 }) });
+    live.invalidate([{ type: "content_suggestions" }]);
+    await vi.waitFor(() => expect(strip()).toBeNull());
+    expect(bar(el).shadowRoot!.textContent).not.toContain("0 items to review");
+  });
+
   it("keeps review disabled until the language settings can open the editor", async () => {
     const { el } = await mount({
       getContentLanguages: vi
@@ -479,10 +506,261 @@ describe("Translate all on the Translations page", () => {
       );
     await vi.waitFor(() => expect(review()).not.toBeNull());
     expect(review()!.disabled).toBe(true);
+    const accept = () =>
+      bar(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=accept-all]",
+      );
+    expect(accept()?.disabled).toBe(true);
     el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     const dialog = () => el.shadowRoot!.querySelector("dashboard-content-translations-dialog");
     await vi.waitFor(() => expect(dialog()).not.toBeNull());
     expect(dialog()!.open).toBe(false);
     await vi.waitFor(() => expect(review()!.disabled).toBe(false));
+    expect(accept()?.disabled).toBe(false);
   });
+});
+
+function offered(
+  id: string,
+  language = "es",
+  correction = false,
+): ContentSuggestionRead["suggestions"][number] {
+  return {
+    id,
+    kind: "product",
+    itemId: id,
+    item: { name: "Bread" },
+    language,
+    offered: true,
+    stale: false,
+    placeholder: false,
+    cell: { kind: "product", id, language, field: "name" },
+    expected: "before-" + id,
+    text: correction ? null : "Suggested",
+    fix: correction ? { field: language, wrong: "Bred", right: "Bread" } : null,
+  };
+}
+
+it("confirms offered names across pages, leaving both kinds of correction for review by default", async () => {
+  setLocale("en-GB");
+  const first = read({
+    run: run({ state: "done", waiting: 3 }),
+    suggestions: [offered("one"), { ...offered("hidden"), offered: false }],
+    next: "more",
+  });
+  const getContentSuggestions = vi.fn(async (query: { after?: string }) =>
+    query.after
+      ? read({ suggestions: [offered("two", "es", true), offered("three", "en", true)] })
+      : first,
+  );
+  const { el, api } = await mount({ getContentSuggestions });
+  const dialog = () => el.shadowRoot!.querySelector("dashboard-content-accept-dialog");
+  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(3));
+  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+  await vi.waitFor(() => expect(dialog()).not.toBeNull());
+  expect(getContentSuggestions).toHaveBeenCalledWith({
+    after: "more",
+    configuration: first.configuration,
+  });
+  const root = dialog()!.shadowRoot!;
+  expect(root.querySelector("li")!.textContent).toContain("Spanish: 1 name");
+  expect(root.querySelectorAll("wt-switch")).toHaveLength(2);
+  expect(api.saveContentTranslations).not.toHaveBeenCalled();
+  await userEvent.click(root.querySelector("wt-button:not([slot])")!);
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect(api.saveContentTranslations).toHaveBeenCalledWith({
+    edits: [{ ...offered("one").cell, expected: "before-one", text: "Suggested" }],
+  });
+  expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe("1 suggestion accepted.");
+  expect(el.shadowRoot!.querySelector("wt-toast")?.matches(":popover-open")).toBe(true);
+});
+
+it.each(["later", "now", "away"])("reports a refused second save (%s)", async (when) => {
+  setLocale("en-GB");
+  const live = new LiveData();
+  let first = read({
+    run: run({ state: "done", waiting: 102 }),
+    suggestions: Array.from({ length: 100 }, (_, i) => offered(String(i))),
+    next: "more",
+  });
+  const { el, api } = await mount(
+    {
+      getContentSuggestions: async (query: { after?: string }) =>
+        query.after ? read({ suggestions: [offered("a"), offered("b")] }) : first,
+      saveContentTranslations: vi
+        .fn()
+        .mockImplementationOnce(async () => {
+          if (when === "away") el.remove();
+          if (when === "now") first = read();
+        })
+        .mockRejectedValueOnce({
+          code: "content.translation_refused",
+          params: { causeCode: "content.translation_stale" },
+        }),
+    },
+    live,
+  );
+  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(102));
+  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+  const dialog = () => el.shadowRoot!.querySelector("dashboard-content-accept-dialog");
+  await vi.waitFor(() => expect(dialog()).not.toBeNull());
+  await userEvent.click(dialog()!.shadowRoot!.querySelector("wt-button:not([slot])")!);
+  await vi.waitFor(() => expect(api.saveContentTranslations).toHaveBeenCalledTimes(2));
+  if (when === "away") return;
+  if (when === "now") {
+    await vi.waitFor(() => expect(bar(el).run).toBeNull());
+    expect(bar(el).shadowRoot!.textContent).toContain(
+      "These names or their language settings changed.",
+    );
+    return;
+  }
+  await vi.waitFor(() => expect(bar(el).shadowRoot!.textContent).toContain("2 suggestions left."));
+  expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe("100 suggestions accepted.");
+  expect
+    .soft(bar(el).error)
+    .toBe("These names or their language settings changed. 2 suggestions left.");
+  first = read();
+  live.invalidate([{ type: "content_suggestion_jobs" }]);
+  await vi.waitFor(() => expect(bar(el).run).toBeNull());
+  expect(bar(el).error).toBe("These names or their language settings changed.");
+});
+
+it.each([SENDING, run()])("says staff can leave the page while $state", async (active) => {
+  setLocale("en-GB");
+  const { el } = await mount({ getContentSuggestions: async () => read({ run: active }) });
+  await vi.waitFor(() => expect(bar(el).run?.state).toBe(active.state));
+  expect(bar(el).shadowRoot!.querySelector('[role="status"]')?.textContent).toContain(
+    "You can leave this page.",
+  );
+});
+
+it("keeps keyboard focus on each working action and returns it to Accept all", async () => {
+  const more = deferred<ContentSuggestionRead>();
+  const saved = deferred<void>();
+  const first = read({ run: run({ waiting: 1, state: "done" }), next: "more" });
+  const { el } = await mount({
+    getContentSuggestions: async (query: { after?: string }) =>
+      query.after ? more.promise : first,
+    saveContentTranslations: () => saved.promise,
+  });
+  const strip = bar(el).shadowRoot!;
+  const opener = () => strip.querySelector<HTMLElement>("[data-test=accept-all]")!;
+  await vi.waitFor(() => expect(opener()).toBeTruthy());
+  await userEvent.click(opener());
+  expect.soft(opener().hasAttribute("loading")).toBe(true);
+  expect.soft(strip.activeElement).toBe(opener());
+  expect
+    .soft(strip.querySelector("[data-test=review-suggestions]")?.getAttribute("variant"))
+    .toBe("secondary");
+  more.resolve(read({ suggestions: [offered("bread")] }));
+  const dialog = () => el.shadowRoot!.querySelector("dashboard-content-accept-dialog");
+  await vi.waitFor(() => expect(dialog()).not.toBeNull());
+  const root = dialog()!.shadowRoot!;
+  const confirm = root.querySelector("wt-button:not([slot])")!;
+  await userEvent.click(confirm);
+  expect.soft(confirm.hasAttribute("loading")).toBe(true);
+  expect.soft(root.querySelector("wt-modal")!.dismissible).toBe(false);
+  expect.soft(root.activeElement).toBe(confirm);
+  saved.resolve();
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect.soft(strip.activeElement).toBe(opener());
+  expect(
+    button(el).compareDocumentPosition(opener()) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+it("returns focus to the heading when accepting the last name removes the banner", async () => {
+  const { el } = await mount({
+    getContentSuggestions: vi
+      .fn()
+      .mockResolvedValueOnce(
+        read({
+          run: run({ waiting: 1, state: "done" }),
+          suggestions: [offered("bread")],
+        }),
+      )
+      .mockResolvedValue(read()),
+  });
+  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(1));
+  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+  const root = el.shadowRoot!;
+  const dialog = root.querySelector("dashboard-content-accept-dialog")!;
+  await userEvent.click(dialog.shadowRoot!.querySelector("wt-button:not([slot])")!);
+  await vi.waitFor(() => expect(bar(el).run).toBeNull());
+  await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
+});
+
+it.each(["connection.failed", "cloud.unavailable", "content.translation_stale", "refresh"])(
+  "recovers from a failed confirmation read without saving (%s)",
+  async (code) => {
+    const live = new LiveData();
+    const first = read({ run: run({ waiting: 1, state: "done" }), next: "more" });
+    const getContentSuggestions = vi
+      .fn()
+      .mockResolvedValueOnce(first)
+      .mockRejectedValueOnce({ code: code === "refresh" ? "connection.failed" : code })
+      .mockResolvedValue(read({ suggestions: [offered("bread")] }));
+    const { el, api } = await mount({ getContentSuggestions }, live);
+    await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(1));
+    await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+    const root = el.shadowRoot!;
+    await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).not.toBeNull());
+    expect(bar(el).error).toBe("");
+    expect(root.querySelector("dashboard-content-accept-dialog")).toBeNull();
+    if (code === "refresh") {
+      live.invalidate([{ type: "content_suggestion_jobs" }]);
+      await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).toBeNull());
+      expect(api.saveContentTranslations).not.toHaveBeenCalled();
+      return;
+    }
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() =>
+      expect(root.querySelector("dashboard-content-accept-dialog")).not.toBeNull(),
+    );
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    expect(api.getContentSuggestions).toHaveBeenLastCalledWith({});
+    expect(api.saveContentTranslations).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  [102, "The save could not be confirmed. Names: 100. Not sent: 2."],
+  [13, "The save could not be confirmed. Names: 13."],
+  [1, null],
+] as const)(
+  "distinguishes a lost reply from names never sent for %i names",
+  async (count, message) => {
+    setLocale("en-GB");
+    const { el } = await mount({
+      getContentSuggestions: async () =>
+        read({
+          run: run({ state: "done", waiting: count }),
+          suggestions: Array.from({ length: count }, (_, i) => offered(String(i))),
+        }),
+      saveContentTranslations: async () => {
+        if (message === null) el.remove();
+        throw { code: "connection.timed_out" };
+      },
+      getContentTranslationCells: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(count));
+    await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+    const dialog = el.shadowRoot!.querySelector("dashboard-content-accept-dialog")!;
+    await userEvent.click(dialog.shadowRoot!.querySelector("wt-button:not([slot])")!);
+    if (message === null) {
+      expect(el.isConnected).toBe(false);
+      await el.updateComplete;
+      expect(bar(el).error).toBe("");
+    } else await vi.waitFor(() => expect(bar(el).error).toBe(message));
+  },
+);
+
+it("refreshes the strip if no offered names remain when Accept all reads the list", async () => {
+  const first = read({ run: run({ state: "done", waiting: 1 }) });
+  const getContentSuggestions = vi.fn().mockResolvedValueOnce(first).mockResolvedValue(read());
+  const { el } = await mount({ getContentSuggestions });
+  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(1));
+  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+  await vi.waitFor(() => expect(bar(el).run).toBeNull());
+  expect(el.shadowRoot!.querySelector("dashboard-content-accept-dialog")).toBeNull();
 });

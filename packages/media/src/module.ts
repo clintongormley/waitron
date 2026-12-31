@@ -2,7 +2,8 @@ import { validateMediaConfiguration } from "./configuration-transfer.js";
 import { MEDIA_ROUTES } from "./routes.js";
 import { mediaImages } from "@waitron/db";
 import { sql } from "drizzle-orm";
-import { updateImage } from "./images.js";
+import { contentTranslationGap } from "@waitron/menu";
+import { normalizeImageMetadata, updateImage } from "./images.js";
 import type { ModulePermission, WaitronModule } from "@waitron/module";
 import type { ChangeSource } from "@waitron/shared";
 import { MEDIA_BACKUP_VERIFICATION } from "./backup-verification.js";
@@ -50,6 +51,13 @@ export const MEDIA_MODULE: WaitronModule = {
     },
     async writeNames(tx, id, names, fallbackLanguage) {
       await updateImage(tx, id, { names }, fallbackLanguage);
+    },
+    acceptsSuggestion(names, config) {
+      try {
+        return !contentTranslationGap([normalizeImageMetadata({ names }).names], config);
+      } catch {
+        return false;
+      }
     },
     suggestionSource(names, config) {
       return (

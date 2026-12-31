@@ -473,8 +473,12 @@ On Translations, choose a missing count to open the editor for that language, or
 include names that already have text. The editor puts your main-language names alongside the
 chosen language. Save includes your edits and accepted fixes for that language across pages.
 With Show every language on, it includes your edits across languages too. In either view it
-accepts suggestions only in the editable fields shown on the page. Review suggestions keeps
-its batch of up to 100 fields.
+accepts suggestions only in the editable fields shown on the page. Review keeps its batch of
+up to 100 fields.
+
+Accept all reads the offered names across suggestion pages. By default it fills blanks.
+Separate switches include replacements and main-language corrections. Each checked save
+keeps an item together and sends up to 100 fields. If a later save fails, earlier saves stand.
 
 The Translations page reads count summaries through
 `GET /management-api/content-translation-gaps`. The editor reads up to 50 items and the viewed

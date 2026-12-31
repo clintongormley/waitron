@@ -34,6 +34,7 @@ import {
   runningJob,
   seedSuggestionVenue,
   suggestionRows,
+  suggestionEvidence,
   suggestionSuite,
   type SuggestionVenue,
 } from "../test/suggestion-fixture.js";
@@ -757,7 +758,7 @@ it("counts only offered names, including surviving earlier-run text", async () =
         itemId: cell.id,
         language: "en",
         text: index === 6 ? "   " : "CLIENT Name",
-        expected: index === 0 ? "{}" : cell.expected,
+        expected: index === 0 ? "{}" : suggestionEvidence(cell, "ca"),
         placeholder: index === 4,
         ...(index === 5 ? { fixField: "en", fixWrong: "Old", fixRight: "New" } : {}),
       })),
@@ -776,14 +777,20 @@ it("counts only offered names, including surviving earlier-run text", async () =
       expected: "{}",
     });
   });
-  expect((await page()).run).toMatchObject({ waiting: 1 });
+  const before = await page();
+  expect(before.run).toMatchObject({ waiting: 1, waitingByLanguage: { es: 1 } });
+  expect(before.suggestions.filter((row) => row.offered)).toMatchObject([
+    { itemId: venue.bread, language: "es", text: "CLIENT Bread" },
+  ]);
   await app((tx) =>
     tx
       .update(products)
       .set({ customerName: { ca: "CLIENT Default", es: "CLIENT Filled" } })
       .where(eq(products.id, venue.bread)),
   );
-  expect((await page()).run).toMatchObject({ waiting: 0 });
+  const after = await page();
+  expect(after.run).toMatchObject({ waiting: 0 });
+  expect(after.suggestions.filter((row) => row.offered)).toEqual([]);
 });
 
 it("serves queued event-loop work before an offered count completes", async () => {
@@ -796,4 +803,15 @@ it("serves queued event-loop work before an offered count completes", async () =
   });
   expect(await pending).toEqual({ waiting: 3, waitingByLanguage: { ca: 1, es: 2, en: 3 } });
   expect(served).toBe(true);
+});
+
+it("counts offered items once across languages while a new job runs", async () => {
+  const venue = await storedVenue();
+  await app((tx) => addPlainProducts(tx, venue.menuId, 1));
+  await runningJob(suite.db);
+  expect((await page()).run).toMatchObject({
+    state: "running",
+    waiting: 3,
+    waitingByLanguage: { ca: 1, es: 2, en: 3 },
+  });
 });

@@ -13,7 +13,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { AppError, centsToDecimal, effectiveColor, DEFAULT_HOME_ORDER } from "@waitron/shared";
-import { batches } from "./batches.js";
+import { batches, groupBy } from "./batches.js";
 import { listCategories } from "./categories.js";
 import { readMenuDefaultColor } from "./settings.js";
 import { directMenuChildren } from "./menu-inclusion.js";
@@ -179,18 +179,6 @@ interface SectionRow {
   names: Record<string, string>;
   image: string | null;
   color: CalendarColour | null;
-}
-
-function groupBy<T>(values: readonly T[], keyOf: (value: T) => string | null): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const value of values) {
-    const key = keyOf(value);
-    if (key === null) continue;
-    const group = groups.get(key);
-    if (group === undefined) groups.set(key, [value]);
-    else group.push(value);
-  }
-  return groups;
 }
 
 /**

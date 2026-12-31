@@ -104,7 +104,11 @@ ler os nomes actuais e decidir que facer con cada campo enviado antes de prepara
 
 Se o local está conectado a Waitron Cloud e alí ten activada a opción **Traduce todo**, prémea
 na parte superior de Traducións para pedir suxestións para os nomes que faltan. Escolle
-**Revisa as suxestións** para abrilas no editor. Enchen os campos baleiros como borradores coa
+**Acepta todo** para ver cantos nomes podes completar en cada idioma. Para encher só os
+campos baleiros, deixa os interruptores desactivados e preme **Acepta**. Activa o que
+corresponda se tamén queres substituír traducións ou corrixir nomes no idioma principal.
+
+Escolle **Revisa** para abrilas no editor. Enchen os campos baleiros como borradores coa
 marca **Suxestión**, co mesmo límite de 100 campos por lote e sen substituír o que escribiches.
 Introduce ti as abreviaturas das unidades e os nomes das imaxes sen nome. Ata que premas
 **Garda os cambios**, nada queda gardado. Con **Descarta a suxestión** retiras unha que non che
