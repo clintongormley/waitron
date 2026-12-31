@@ -20,6 +20,18 @@ export const QUERY_DEPENDENCIES = {
     "kitchen_stations",
     ...CALENDAR_MONTH_PLAN_READS,
   ],
+  "rota-cost": [
+    "shifts",
+    "roster_versions",
+    "employments",
+    "employment_terms",
+    "rule_profiles",
+    "rule_profile_versions",
+    "settings.workforce",
+    "departments",
+    "kitchen_stations",
+    ...CALENDAR_MONTH_PLAN_READS,
+  ],
   "rota-warnings": [
     "shifts",
     "roster_versions",

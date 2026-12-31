@@ -74,8 +74,26 @@ describe("QUERY_DEPENDENCIES", () => {
       "staff-roles",
       "painter-staff-roles",
       "staffing-month",
+      "rota-cost",
       "rota-warnings",
       "rota",
     ]);
   });
+});
+
+it("refreshes costs for rota edits, pay, rules, contributions and Calendar changes", () => {
+  expect(QUERY_DEPENDENCIES["rota-cost"]).toEqual(
+    expect.arrayContaining([
+      "shifts",
+      "roster_versions",
+      "employment_terms",
+      "employments",
+      "rule_profile_versions",
+      "settings.workforce",
+      "taxpayer",
+      "settings.business_day",
+      "day_cutover_changes",
+      "settings.venue",
+    ]),
+  );
 });

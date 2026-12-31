@@ -288,6 +288,7 @@ it("forwards only listed management paths with their Dashboard methods", async (
     ["GET", "attendance/month-close", 200],
     ["GET", "attendance/hours", 200],
     ["GET", "planned-vs-actual", 404],
+    ["GET", "roster/cost?period=2026-03-02", 200],
     ["GET", "bookings/departments/one/settings", 200],
     ["PUT", "bookings/departments/one/settings", 200],
     ["DELETE", "bookings/departments/one/settings", 404],
