@@ -185,7 +185,7 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
   }),
   closeReopenedBill: vi.fn(async (_id: string, { how, recipient }: CloseSent) => {
     box.reopened = false;
-    box.balance = { status: "settled" };
+    box.balance = { ...box.balance, status: "settled" };
     if (!box.unchanged) {
       box.receipt = { saleId: "sale-r", workingOrderId: null };
       const way =
@@ -221,6 +221,9 @@ export const foot = (el: TillApp) =>
 export const press = (el: TillApp, selector: string) => inOwn(el, selector)!.click();
 export const pressClose = (el: TillApp) => press(el, '[data-foot="reopened-close"]');
 export const CLOSE: [string, string][] = [["Close", "primary"]];
+/** Refund among the bill's own actions, above the foot. */
+export const refundOffered = (el: TillApp) =>
+  inOwn(el, "[data-give-back]")?.textContent?.trim().replace(/\s+/g, " ");
 /** Close's page over the bill. */
 export const closePage = (el: TillApp) =>
   inOwn(el, "till-close-bill-dialog") as HTMLElementTagNameMap["till-close-bill-dialog"] | null;

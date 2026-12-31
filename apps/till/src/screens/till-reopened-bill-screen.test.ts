@@ -179,16 +179,21 @@ it("offers no change to a dish or the bill where nothing can take it, or while m
 
 it("offers neither a way to close the bill nor Refund while money moves", async () => {
   const close = { waiting: false, onPress: vi.fn() };
-  for (const [props, buttons] of [
-    [{ bill: bill([wine]), close }, 1],
-    [{ bill: bill([wine], overpaid), refund: vi.fn() }, 1],
-  ] as const) {
-    for (const moneyMoves of [false, true]) {
-      const { el } = await mount({ ...props, moneyMoves });
-      const drawn = el.shadowRoot!.querySelectorAll("[data-foot]");
-      expect(drawn).toHaveLength(moneyMoves ? 0 : buttons);
-    }
-  }
+  const offered = async (props: Partial<TillReopenedBillScreen>) => {
+    const { el } = await mount({ ...props, close, refund: vi.fn() });
+    const pressable = "[data-foot], [data-give-back]:not([disabled])";
+    return [...el.shadowRoot!.querySelectorAll(pressable)].map((each) => each.textContent.trim());
+  };
+  for (const moneyMoves of [false, true])
+    expect(await offered({ bill: bill([wine]), moneyMoves })).toEqual(moneyMoves ? [] : ["Close"]);
+
+  const [paid] = overpaid.balance.payments;
+  const refunds = [{ id: "r-1", appliedAmount: "20.00", tipAmount: "0.00", state: "pending" }];
+  const refunding = { ...overpaid.balance, payments: [{ ...paid, refunds }] } as BillBalance;
+  const paying = { ...overpaid.balance, reserved: "5.00" } as BillBalance;
+  expect(await offered({ bill: bill([wine], overpaid) })).toEqual(["Refund €20.00", "Close"]);
+  for (const balance of [refunding, paying])
+    expect(await offered({ bill: bill([wine], { balance }), moneyMoves: true })).toEqual([]);
 });
 
 it("a dish opens its sheet, whose Discount names it, and gives the focus back", async () => {
@@ -256,15 +261,21 @@ it("the bill's menu holds Discount the bill alone", async () => {
   });
 });
 
-it("offers what is overpaid in its foot, and no second Refund or Keep as tip above it", async () => {
+it("offers what is overpaid once, above its foot, with no Keep as tip for who may not keep it", async () => {
   const refund = vi.fn();
-  const { find } = await mount({ bill: bill([wine], overpaid), refund });
-  const button = find('[data-foot="refund"]')!;
+  const viewPayments = vi.fn();
+  const { el, find } = await mount({ bill: bill([wine], overpaid), refund, viewPayments });
+  const button = find("[data-give-back]")!;
   expect(button.textContent.trim()).toBe("Refund €20.00");
   expect(find("[data-view-payments]")).not.toBeNull();
-  expect(find("[data-give-back], [data-keep-as-tip]")).toBeNull();
+  expect(find("[data-foot], [data-keep-as-tip]")).toBeNull();
+  expect(el.shadowRoot!.querySelectorAll("[data-give-back]")).toHaveLength(1);
   button.click();
   expect(refund).toHaveBeenCalledExactlyOnceWith("20.00");
+  expect(viewPayments).not.toHaveBeenCalled();
+  find("[data-view-payments]")!.click();
+  expect(viewPayments).toHaveBeenCalledOnce();
+  expect(refund).toHaveBeenCalledOnce();
 });
 
 it("shows the discounts the bill holds, with nothing to take them off", async () => {

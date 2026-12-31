@@ -79,8 +79,8 @@ const refund = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-refund-d
 const text = (node: Element | null) => node?.textContent.trim().replace(/\s+/g, " ");
 
 async function pressRefund(el: TillApp) {
-  await expect.poll(() => inOwn(el, '[data-foot="refund"]')).not.toBeNull();
-  press(el, '[data-foot="refund"]');
+  await expect.poll(() => inOwn(el, "[data-give-back]")).not.toBeNull();
+  press(el, "[data-give-back]");
   await flush(el);
 }
 async function asks(el: TillApp) {
