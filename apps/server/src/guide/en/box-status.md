@@ -155,7 +155,7 @@ the main box lets an administrator choose
 [**Take over as the main box**](servers.md#carry-on).
 
 The bell warns managers and administrators when an upgrade did not finish and the box went
-back to the previous version, when an automatic upgrade installed a new version that did not start
+back to the previous version, when the spare box could not be upgraded, when an automatic upgrade installed a new version that did not start
 properly at first, when a new version was not installed because an up-to-date backup outside the box
 could not be confirmed, or when a new version has been waiting for more than 14 days.
 

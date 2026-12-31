@@ -553,6 +553,16 @@ describe("a main box whose spare is still joining (D19)", () => {
     });
   }, 120_000);
 
+  it("a joining spare serves the guide that its join page links to", async () => {
+    const pair = await joinedPair();
+    await pair.startSpare();
+    for (const language of ["en", "es", "gl", "ca", "ca-ES-valencia"]) {
+      const guide = await pair.spareRequest(`/help/${language}/another-box`);
+      expect([language, guide.status]).toEqual([language, 200]);
+      expect(guide.text).toContain('id="install"');
+    }
+  }, 120_000);
+
   it("a main box restarted while its spare is still joining starts without waiting", async () => {
     const pair = await joinedPair();
     await pair.startSpare();

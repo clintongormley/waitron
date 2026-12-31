@@ -47,6 +47,7 @@ export const PAIR_COPY_READY_FILE = COPY_READY_FILE;
 export type FirstCopyStatus =
   | { copy: "waiting" }
   | { copy: "restoring" }
+  | { copy: "older" }
   | { copy: "ready"; bytes: number; ms: number }
   | { copy: "removed" };
 
@@ -93,6 +94,9 @@ function untilAborted(hold: Promise<void>, signal: AbortSignal): Promise<void> {
   });
 }
 
+/** Why an attempt ended when newer software made the copy. */
+const NEWER_COPY = "provisioning.database_ahead";
+
 /** Why an attempt ended without a copy; the reason is what `spare.first_copy_waiting` logs. */
 class NotYet extends Error {
   constructor(readonly reason: string) {
@@ -130,7 +134,8 @@ export function signedJoinRemoval(
  * Every `intervalMs`, restores the generation the main box's signed pointer names from this box's
  * own store into `<state>/pair-copy/venue.db`, until a copy passes its checks; then writes
  * `ready.json` beside it and asks for a restart. A pointer the key pinned at the join
- * (`box.primary_public_key`) did not sign is ignored. Rejects with the signal's reason once it aborts.
+ * (`box.primary_public_key`) did not sign is ignored. A generation that newer software made is
+ * fetched once in each start. Rejects with the signal's reason once it aborts.
  */
 export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready" | "removed"> {
   const intervalMs = deps.intervalMs ?? INTERVAL_MS;
@@ -153,6 +158,8 @@ export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready" | "rem
   const folder = join(deps.stateDir, PAIR_COPY_DIR);
   const copyPath = join(folder, VENUE_FILE);
   let lastReason: string | undefined;
+  let lookedAt: string | undefined;
+  let newerGeneration: string | undefined;
   let nextMembershipRead = 0;
   deps.report({ copy: "waiting" });
   for (;;) {
@@ -171,7 +178,9 @@ export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready" | "rem
     } catch (error) {
       deps.signal.throwIfAborted();
       const reason = error instanceof NotYet ? error.reason : codeOf(error);
-      deps.report({ copy: "waiting" });
+      const newer = reason === NEWER_COPY;
+      if (newer) newerGeneration = lookedAt;
+      deps.report({ copy: newer ? "older" : "waiting" });
       const status =
         isAppError(error) && hasCode(error, "backup.stream_request_failed")
           ? error.params.status
@@ -203,10 +212,12 @@ export async function takeFirstCopy(deps: FirstCopyDeps): Promise<"ready" | "rem
       { ...deps, pinnedKey },
       objectStore,
     );
+    lookedAt = generation;
+    if (generation === newerGeneration) throw new NotYet(NEWER_COPY);
     // Litestream refuses a non-empty output file.
     await rm(folder, { recursive: true, force: true });
     await mkdir(folder, { recursive: true, mode: 0o700 });
-    deps.report({ copy: "restoring" });
+    if (lastReason !== NEWER_COPY) deps.report({ copy: "restoring" });
     await (deps.restoreGeneration ?? restoreGeneration)({
       litestreamBin: deps.litestreamBin,
       bucket,

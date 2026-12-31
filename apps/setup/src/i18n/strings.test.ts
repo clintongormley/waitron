@@ -159,6 +159,20 @@ it.each([
   },
 );
 
+it("says in every language that a box with an older version cannot join", () => {
+  const told = ["es-ES", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"].map(
+    (locale) =>
+      `${t("done.joining.older_heading", locale)}. ${t("done.joining.copy_older", locale)} ${t("done.joining.older_guide", locale)}`,
+  );
+  expect(told).toEqual([
+    "Este servidor no se puede unir. Este servidor tiene una versión de Waitron más antigua que la del servidor principal. Cómo instalar Waitron",
+    "Waitron zerbitzari honek ezin du bat egin. Zerbitzari honen Waitron bertsioa zerbitzari nagusiarena baino zaharragoa da. Nola instalatu Waitron",
+    "Este servidor non se pode incorporar. Este servidor ten unha versión de Waitron máis antiga que a do servidor principal. Como instalar Waitron",
+    "Aquest servidor no es pot incorporar. Aquest servidor té una versió de Waitron més antiga que la del servidor principal. Com instal·lar Waitron",
+    "Este servidor no es pot incorporar. Este servidor té una versió de Waitron més antiga que la del servidor principal. Com instal·lar Waitron",
+  ]);
+});
+
 it("previews the Basque key field without changing the pack or declaration language", () => {
   const previous = currentLocale();
   try {

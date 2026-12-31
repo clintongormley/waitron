@@ -192,6 +192,7 @@ The following decisions use the pattern's topic names. The December placements t
 - **Box status hours and readers** — Box status — Keeping the last backup answer, and speaking only when the reads keep failing: the watcher, 29 Dec 2026 02:00. The same for the hours, and the Card readers row: lane I's build after its own review. The rest: lane P's reads. None is an owner decision.
 - **Box status, Automatic upgrades with a spare box** — The same row as for one box, in place of "Off while there is a spare box": lane P, 30 Dec 2026 19:52, when two boxes could upgrade at night; not an owner decision. The row for one box is the owner's, 28 Dec 2026 22:14, picture `06` of `box-status-2` (A950).
 - **The email that the main box waits for its spare box** — Its words: lane P, 30 Dec 2026 19:52 and 23:20. Any start, ten minutes, and trying until one email is sent: the watcher, 30 Dec 2026 23:25 and 23:54. No button, because no address surely opens from a manager's phone. The layout is A2357's; there is no drawing. None is an owner decision (A950).
+- **The bell, a new version that did not work on the spare** — the watcher, 31 Dec 2026 10:59, without a drawing; not an owner decision (A950).
 
 ## List rows
 
@@ -715,6 +716,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 - **Setup when a restaurant cannot be opened, and Main box or spare** — owner, 28 Dec 00:23; #7506, #7511, #7643. The box's own settings: owner, 28 Dec 13:06 and 13:08; #7673. The sentence left out under "The box is restarting", and "Restarting is taking longer than expected.": the watcher, 28 Dec 16:48.
 - **Setup's Join or recover** — as built in #6960. "Add a spare box": #7448.
 - **Setup's restore check page, the lines under the date, and the finish page** — owner, 23 Dec 11:58, on `check-en-390-light` and `done-open-en-390-light`; #6912. The grey lines left out: A2332, #7011.
+- **Setup, a box that does not join** — the older-version sentence: the watcher, 31 Dec 2026 10:59, without a drawing. The link's words: lane P's read, confirmed by the watcher at 11:37. Not an owner decision (A950).
 - **The recovery pack's paper** — owner, 23 Dec 16:03, on `pack-both-en` and `pack-setup-en`: "Yes, build it (Recommended)". The built paper: owner, 24 Dec 13:26, "Yes, land it (Recommended)"; #6987. The sizes, the slashes and the exact words of the sentences for places that cannot be printed: lane P's reads, not an owner decision (A2309).
 - **Box status** — owner, 28 Dec 22:14, "Yes, as drawn (Recommended)". Built in parts (A2586): #7727, part 1b (#7743), Mark as not needed (#7745) and the end of the tax agency's clock warning (#7755). Going live's card with Free is A2370.
   - The owner, 28 Dec, in the evening: amber for what is not connected, the clock against internet time, tabs; that Preparation does not send sales; 22:14: the end of the warning from the tax agency's replies, "Yes, remove it (Recommended)".

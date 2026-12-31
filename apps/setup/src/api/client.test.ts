@@ -145,6 +145,7 @@ describe("SetupApi", () => {
   it.each([
     [{ adoption: "pending", copy: "waiting" }, "waiting"],
     [{ adoption: "pending", copy: "restoring" }, "restoring"],
+    [{ adoption: "pending", copy: "older" }, "older"],
     [{ adoption: "pending", copy: "ready", bytes: 4096, ms: 120 }, "ready"],
     [{ adoption: "ended", reason: "removed" }, "removed"],
     [{ adoption: "pending" }, null],

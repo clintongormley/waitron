@@ -2479,6 +2479,46 @@ describe("the joining page", () => {
     expect(nodeCalls()).toBe(lastPoll);
   });
 
+  it("says that a box with an older version cannot join, also when it stops answering, until it joins after all", async () => {
+    let copy = "restoring";
+    let probe: () => Promise<Response> = notFound;
+    const { el, nodeCalls } = await mountJoining(
+      [() => probe()],
+      { serversUrl: SERVERS, lostAfterMs: 20, lostPollIntervalMs: 6 },
+      () => Promise.resolve(json({ adoption: "pending", copy })),
+    );
+    await vi.waitFor(() => expect(statusText(el)).toContain("Copying the restaurant's data"));
+    const liveStatus = status(el);
+    expect(q(el, "[data-test=older-box-guide]")).toBeNull();
+
+    copy = "older";
+    const older = "This box has an older version of Waitron than the main box.";
+    await vi.waitFor(() => expect(statusText(el)).toBe(older));
+    expect(status(el)).toBe(liveStatus);
+    expect(liveStatus.getAttribute("role")).toBe("status");
+    expect(q(el, "h1")!.textContent!.trim()).toBe("This box cannot join");
+    expect(stateText(el, "join")).toBe("Ended");
+    const guide = q(el, "[data-test=older-box-guide]") as HTMLAnchorElement;
+    expect(guide.textContent!.trim()).toBe("How to set up Waitron");
+    expect(guide.getAttribute("href")).toBe("/help/en/another-box#install");
+    expect([guide.target, guide.rel]).toEqual(["_blank", "noopener"]);
+    expect(q(el, "[data-test=join-ended-help]")).toBeNull();
+    expect(q(el, 'a[href^="/join-ended/"]')).toBeNull();
+
+    probe = unreachable;
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const polled = nodeCalls();
+    await vi.waitFor(() => expect(nodeCalls()).toBeGreaterThan(polled + 1));
+    expect(q(el, "h1")!.textContent!.trim()).toBe("This box cannot join");
+    expect(statusText(el)).toBe(older);
+    expect(taskIds(el)).toEqual(["task-join"]);
+    copy = "waiting";
+    probe = notFound;
+    await vi.waitFor(() => expect(q(el, "h1")!.textContent!.trim()).toBe("This box is joining"));
+    expect(stateText(el, "join")).toBe("In progress");
+    expect(q(el, "[data-test=older-box-guide]")).toBeNull();
+  });
+
   it("gives the Servers instruction in Spanish without a known address", async () => {
     setLocale("es-ES");
     const { el } = await mountJoining([notFound], {}, () =>

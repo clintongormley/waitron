@@ -1731,6 +1731,21 @@ it("says in every language that the spare box's own system is behind", () => {
   ]);
 });
 
+it("says in every language which version did not work on the spare box and which one it runs", () => {
+  const params = { toVersion: "1.3.0", runningVersion: "1.2.2" };
+  const told = ["en", "es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"].map((locale) =>
+    alertMessage("spare.upgrade_failed", params, locale),
+  );
+  expect(told).toEqual([
+    "The spare box could not be upgraded to Waitron 1.3.0. It still runs 1.2.2.",
+    "El servidor de reserva no se ha podido actualizar a Waitron 1.3.0. Sigue con la versión 1.2.2.",
+    "Ezin izan da ordezko Waitron zerbitzaria Waitron 1.3.0 bertsiora eguneratu. 1.2.2 bertsioarekin jarraitzen du.",
+    "O servidor de reserva non se puido actualizar a Waitron 1.3.0. Segue coa versión 1.2.2.",
+    "El servidor de reserva no s’ha pogut actualitzar a Waitron 1.3.0. Continua amb la versió 1.2.2.",
+    "El servidor de reserva no s’ha pogut actualitzar a Waitron 1.3.0. Continua amb la versió 1.2.2.",
+  ]);
+});
+
 describe("the box waiting for its start's time", () => {
   const WAITING_EN =
     "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.";

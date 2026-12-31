@@ -21,6 +21,8 @@ Antes de comezar, comproba dúas cousas no servidor principal.
 
 Tamén precisas un dispositivo cunha sesión aberta no servidor principal cunha conta que poida abrir **Sistema → Servidores**.
 
+O servidor novo precisa a mesma versión de Waitron que o servidor principal, ou unha máis recente.
+
 Conecta o servidor novo á rede do local e acéndeo. Non precisa conexión a internet. Como `waitron.local` leva ao servidor principal, abre o URL co enderezo IP que ves na pantalla do servidor novo, por exemplo `http://192.168.1.20/setup/trust`. Podes aceptar o aviso do navegador sen instalar o certificado do servidor novo. Escolle **Incorpórate ou recupera** na primeira pantalla e despois **Engade un servidor de reserva**. Se escolles **Continúa coa configuración**, «Configura este servidor» avísache se atopa na rede outro servidor Waitron cun restaurante en marcha. Nese caso ofrece primeiro **Engade como reserva**, que abre a mesma páxina de incorporación.
 
 Introduce o enderezo do servidor principal polo seu nome, `https://waitron.local`, e escolle **Incorpórate**. Non se acepta o seu enderezo IP, como `https://192.168.1.10`. O servidor novo amosa un código de seis cifras e un enlace a Servidores no servidor principal.
@@ -32,6 +34,8 @@ Se o servidor novo indica que a lista de servidores do principal está chea, abr
 Deixa aberta a páxina de incorporación do servidor novo. O servidor recibe a primeira copia pola rede do local e reiníciase como reserva. A súa páxina pídeche que imprimas o seu [código QR](servers.md#switch-label) e o pegues no servidor.
 
 Se o servidor novo indica **O servidor principal retirou este servidor**, abre **Sistema → Servidores** no principal e inicia sesión. Se na súa fila aínda pon **Retirado**, escolle **Quita da lista**. No servidor novo, escolle **Comeza de novo** e confirma. Cando se reinicie, abre a súa páxina de configuración para pedir outro código.
+
+Se o servidor novo indica **Este servidor non se pode incorporar**, apágao. No principal, abre **Sistema → Servidores**, escolle **Retira do local** na fila do servidor novo e marca as dúas afirmacións. Despois escolle **Quita da lista**. [Instala Waitron](another-box.md#install) outra vez no servidor novo e segue esta sección desde o principio.
 
 No servidor principal, abre **Sistema → Servidores** e busca as filas **Servidor principal** e **Servidor de reserva**. Na fila da reserva, comproba o atraso en segundos e a **Última copia recibida**. Mantén os dous servidores acendidos. Se a copia leva máis dun minuto de atraso ou segue aparecendo **O servidor non pode saber cando se fixo a copia**, comproba que o servidor de reserva estea conectado á rede do restaurante. Se ves **Reconstruíndo a copia**, deixa os dous servidores acendidos mentres se restaura a copia.
 

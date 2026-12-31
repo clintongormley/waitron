@@ -1457,7 +1457,7 @@ of their screens:
 - [dashboard.md](docs/design/dashboard.md): "Signing in for one action, in place (Dashboard)"; "The Rota (Dashboard)".
 - [guest-ordering.md](docs/design/guest-ordering.md): "Emails".
 - [box-plain-pages.md](docs/design/box-plain-pages.md): "The box's plain pages".
-- [setup.md](docs/design/setup.md): "Open on your phone (the box's own screen)"; "A restaurant that cannot be opened (setup)"; "Main box or spare (setup)"; "Safe mode"; "Join or recover (setup)"; "Setup's restore pages: Review and the confirmations"; "The restore check page (setup)"; "The finish page after a restore (setup)"; "Going live on the same box".
+- [setup.md](docs/design/setup.md): "Open on your phone (the box's own screen)"; "A restaurant that cannot be opened (setup)"; "Main box or spare (setup)"; "Safe mode"; "Join or recover (setup)"; "Setup's restore pages: Review and the confirmations"; "The restore check page (setup)"; "The finish page after a restore (setup)"; "A box that does not join (setup)"; "Going live on the same box".
 - [cloud.md](docs/design/cloud.md): "Waitron Cloud's card for guests"; "Recover a Cloud backup (Waitron Cloud)".
 
 Each kind of thing that repeats across screens has one shared piece that draws it; a screen never

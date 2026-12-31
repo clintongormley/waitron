@@ -168,7 +168,7 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
             ? "clock"
             : alert.code === "fiscal.submission_delayed"
               ? "tax"
-              : alert.code === "spare.system_behind"
+              : alert.code.startsWith("spare.")
                 ? "spare"
                 : undefined;
     return { screen, path: boxStatusAddress(row) };

@@ -105,8 +105,13 @@ installation to keep up with security updates."
   itself if the new version waits for a silent spare; by hand, each box can be upgraded; and a main box
   that has waited ten minutes for its spare emails the managers through the restaurant's own mail
   server. A main box installs a build without a release number by hand only while its spare is silent.
-  The rehearsal and the words for a version that went back are open, and two real boxes have not been
-  tried.
+  The sixth is built: the main box says when a version did not work on its spare, and the join page says
+  when the new box has an older version than the main box, if the new box's own Waitron already has
+  this change. The rehearsal, the fifth, ran on 31 December with two boxes as programs on one Mac, both built from the
+  same code, the newer one with a made-up change to the data. Its five cases passed: no sale the main box had sent was
+  missing on the spare, and the main box went back by itself when the new version could not reach the spare. Two real
+  boxes have not been tried: the run could not show the host's restart, its disk, or the installer closing and opening
+  Waitron.
 - **Update the main box's system by itself at night too**, in the hours and with the switch that automatic
   upgrades already have. A spare already does, between 03:00 and 05:00
   ([plan](../superpowers/plans/2026-12-30-a-a2412-spare.md)); no two real boxes have been tried.
@@ -543,7 +548,11 @@ A2479's `scripts/box/installer-inventory.mjs` lists drives and checks each drive
 Two sticks sharing a single identifier stop the survey. The return command understands NVMe
 and eMMC partition names. The [memory installer](../superpowers/plans/2026-12-27-k-b3-memory.md)
 packages the survey and runs it separately because checking a blank drive can take minutes.
-Connecting the reinstall screen and checking a physical stick remain open.
+Connecting the reinstall screen and checking a physical stick remain open. Until the screen is
+connected, a new spare with an older version cannot be reinstalled from a stick, although the guide's
+Servers page says to do so (A950). When it is connected, the guide's Install Waitron steps must also say
+that a box that already has Waitron starts it again unless a key is pressed, and how to confirm the
+reinstall.
 For the restart step, allow for an unformatted USB drive left plugged in. Without a filesystem
 identifier, the installer treats it as a possible return of the stick and keeps waiting.
 For row 13, keep unattended erase limited to blank drives and Windows (including BitLocker).

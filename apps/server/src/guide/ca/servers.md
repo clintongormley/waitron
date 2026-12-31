@@ -33,6 +33,8 @@ Abans de començar, comprova dues coses al servidor principal.
 També et cal un dispositiu amb la sessió iniciada al servidor principal amb un compte que pugui
 obrir **Sistema → Servidors**.
 
+El servidor nou necessita la mateixa versió de Waitron que el principal, o una de més recent.
+
 Connecta el servidor nou a la xarxa del local i encén-lo. No li cal internet.
 Com que `waitron.local` obre el principal, obre l’URL amb l’adreça IP que veus a la pantalla
 del servidor nou, per exemple `http://192.168.1.20/setup/trust`. No cal instal·lar-ne el certificat.
@@ -62,6 +64,11 @@ Si hi diu **El servidor principal ha retirat aquest servidor**, obre **Sistema �
 principal i inicia sessió. Si la fila encara diu **Retirat**, tria **Treu de la llista**.
 Al nou, tria **Torna a començar** i confirma-ho. Quan es reiniciï, obre la configuració inicial
 i demana un altre codi.
+
+Si hi diu **Aquest servidor no es pot incorporar**, apaga el servidor nou. Al principal, obre
+**Sistema → Servidors**, tria **Treu del local** a la fila del servidor nou i marca les dues
+declaracions. Després tria **Treu de la llista**. [Instal·la Waitron](another-box.md#install) una altra vegada
+al servidor nou i segueix aquest apartat des del principi.
 
 A **Sistema → Servidors** del principal, busca les files **Servidor principal** i **Servidor de reserva**.
 A la de reserva, comprova el retard en segons i **Última còpia rebuda**. Mantén tots dos encesos.

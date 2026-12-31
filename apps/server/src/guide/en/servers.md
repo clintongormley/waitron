@@ -34,6 +34,8 @@ Before you start, check two things on the main box:
 You also need a device signed in to the main box with an account that can open **System →
 Servers**.
 
+The new box needs the same version of Waitron as the main box, or a newer one.
+
 Connect the new box to the venue's network and switch it on; it needs no internet connection.
 Because `waitron.local` reaches the main box, use the new box's own IP address.
 Open the link on its screen, such as `http://192.168.1.20/setup/trust`. You do not need to install the new box's certificate: accept
@@ -62,6 +64,11 @@ attach it to the box.
 If the new box says **The main box removed this box**, open **System → Servers** on the main box
 and sign in. If its row still says **Removed**, choose **Clear from list**. On the new box, choose
 **Start again** and confirm. After it restarts, open its setup page to ask for a new code.
+
+If the new box says **This box cannot join**, switch it off. On the main box, open **System → Servers**,
+choose **Remove from venue** on the new box's row and turn on both statements, then choose
+**Clear from list**. [Install Waitron](another-box.md#install) on the new box again, then follow this part from
+the start.
 
 On the main box, open **System → Servers** and find the **Main box** and **Spare box** rows. On the spare's row, check its delay in seconds and **Last copy received**.
 Keep both boxes switched on. If the copy is more than a minute behind or **The box cannot tell how recent the copy is** stays on screen,
