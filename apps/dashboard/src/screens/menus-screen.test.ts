@@ -9106,12 +9106,18 @@ describe("publishing", () => {
     const other = await mountPreview(again);
     await publish(other);
     await click(other, "back");
+    emit(q(other, "dashboard-menu-patch-dialog")!, "wt-menu-patched", { notice: () => "Skipped" });
+    await other.updateComplete;
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(other, ".list-refusal wt-banner")?.tone).toBe(
+      "warning",
+    );
     stale.reject({ code: "menu.changed_since_preview" });
     await vi.waitFor(() =>
       expect(q<HTMLElementTagNameMap["wt-banner"]>(other, ".list-refusal wt-banner")?.message).toBe(
         `Lunch Menu was not published. ${codeMessage("menu.changed_since_preview")}`,
       ),
     );
+    expect(other.shadowRoot!.querySelectorAll(".list-refusal wt-banner")).toHaveLength(1);
   });
 
   it("keeps each menu's publish apart: another menu publishes while one's publish is out", async () => {
@@ -9404,6 +9410,14 @@ describe("patching the live menu", () => {
     };
     const pressClose = (el: MenusScreen) =>
       void dialog(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+
+    it("Add menu clears the patch warning", async () => {
+      const el = await mount();
+      emit(dialog(el), "wt-menu-patched", { notice: () => "Skipped" });
+      await expect.poll(() => refusal(el)).toBe("Skipped");
+      await click(el, "add-menu");
+      expect(refusal(el)).toBeUndefined();
+    });
 
     it.each([address, DINNER_PATH])(
       "clears the patch warning on visiting %s",

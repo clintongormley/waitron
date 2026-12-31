@@ -2095,7 +2095,7 @@ export class MenusScreen extends LitElement {
       slot=${ifDefined(slot)}
       variant="primary"
       @click=${(event: Event) => {
-        this.unavailableMenu = null;
+        this.#menuLinkRefusals.clear();
         this.#addOpener = event.currentTarget as HTMLElement;
         void this.#openMenuForm(null);
       }}
@@ -2185,7 +2185,7 @@ export class MenusScreen extends LitElement {
           filtersClearAllLabel=${t("table.filters_clear_all")}
           filtersCloseLabel=${t("table.filters_close")}
           @wt-filter-change=${() => void this.#syncStatusFilter()}
-          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(notice ?? this.patchNotice?.() ?? null, t("action.close"), "row-refusal", true, notice ? "error" : "warning")}</wt-data-table
+          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(notice ?? (this.memberError ? null : (this.patchNotice?.() ?? null)), t("action.close"), "row-refusal", true, notice ? "error" : "warning")}</wt-data-table
         >
       </div>
       ${readingStatuses || readError || checks || this.#cellRead.view !== "waiting" ? nothing : firstReadNotice(this.#cellRead.view, readStateCopy(currentLocale()), undefined, true)}
