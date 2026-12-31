@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
@@ -351,10 +352,9 @@ describe("Orders routes", () => {
       return answer.json.guest;
     };
     expect(await guestAt(venue.adminDashboard)).toEqual({});
-    await withTransaction(venue.db, (tx) =>
+    await withTransaction(venue.db, async (tx) =>
       tx.insert(bookings).values({
-        bookingDate: "2027-01-08",
-        bookingTime: "21:00:00",
+        ...(await bookingSlot(tx, "2027-01-08", "21:00:00")),
         partySize: 4,
         contactName: "Bo Li",
         contactPhone: "612 345 678",

@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
@@ -1088,12 +1089,11 @@ describe("No-show and Cancel through the bookings routes", () => {
     const { cookie } = await sessionHolding(venue().db, ["booking.manage"]);
     const post = bookingRoutes({ session: cookie.split("=")[1]! });
     const k1 = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
-    const [unpaid] = await inTx(venue(), (tx) =>
+    const [unpaid] = await inTx(venue(), async (tx) =>
       tx
         .insert(bookings)
         .values({
-          bookingDate: venueToday(),
-          bookingTime: "21:00",
+          ...(await bookingSlot(tx, venueToday(), "21:00")),
           partySize: 4,
           contactName: "Ana Lopez",
           createdBy: venue().adminId,

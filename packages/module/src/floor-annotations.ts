@@ -32,7 +32,7 @@ export interface FloorAnnotator {
     tx: Transaction,
     now: Date,
     tableIds: string[],
-  ): Promise<Map<string, { reservedTime: string | null; reservationDue?: true }>>;
+  ): Promise<Map<string, { reservedTime: string | null; nextDay?: true; reservationDue?: true }>>;
   relocation?: {
     read(
       tx: Transaction,

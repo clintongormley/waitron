@@ -1,3 +1,4 @@
+import { bookingSlot } from "./testing/booking-slot.js";
 import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { seedCashSale, seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -32,7 +33,7 @@ it("lists only the subject’s booking IDs and creation times, including cancell
   const first = await seedPerson(db, { displayName: "First creator" });
   const second = await seedPerson(db, { displayName: "Second creator" });
   const colleague = await seedPerson(db, { displayName: "Colleague" });
-  const reservation = { bookingDate: "2026-10-08", bookingTime: "19:15", partySize: 2 };
+  const reservation = { ...(await bookingSlot(db, "2026-10-08", "19:15")), partySize: 2 };
   await withTransaction(db, async (tx) => {
     await tx.insert(bookings).values([
       {
@@ -87,8 +88,7 @@ it("lists the booking payments the subject recorded, with the booking and when",
   await withTransaction(db, async (tx) => {
     await tx.insert(bookings).values({
       id: "acme",
-      bookingDate: "2026-12-14",
-      bookingTime: "21:00",
+      ...(await bookingSlot(tx, "2026-12-14", "21:00")),
       partySize: 40,
       contactName: "Acme SL",
       createdBy: colleague,

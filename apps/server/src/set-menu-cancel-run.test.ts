@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -1037,8 +1038,7 @@ describe("× below the money already paid", () => {
     const [booking] = await venue.db
       .insert(bookings)
       .values({
-        bookingDate: day,
-        bookingTime: "21:00",
+        ...(await bookingSlot(venue.db, day, "21:00")),
         partySize: 4,
         contactName: "Guest",
         tableId,

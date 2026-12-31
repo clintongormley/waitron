@@ -97,6 +97,13 @@ describe("a booking on another page", () => {
     );
   });
 
+  it("links a booking after midnight to the evening’s diary", async () => {
+    const { view } = await results([BO]);
+    expect(view.href({ ...BO, bookingDate: "2026-08-21", businessDay: "2026-08-20" })).toBe(
+      "/bookings/date/2026-08-20/booking/bk-bo",
+    );
+  });
+
   it("has the ⋮ of Bookings, and none when no action is left", async () => {
     const { el, view, items } = await results([BO, PAST]);
     await expect

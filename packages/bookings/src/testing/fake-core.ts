@@ -35,7 +35,12 @@ import type {
   CreditBookingAdvancesRequest,
   IssueBookingAdvanceRequest,
 } from "@waitron/module";
-import type { BookingCloser } from "../bookings.js";
+import {
+  createBooking,
+  updateBooking,
+  type BookingCloser,
+  type UpdateBookingPatch,
+} from "../bookings.js";
 
 declare module "@waitron/shared" {
   interface ErrorParams {
@@ -212,6 +217,12 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         throw new Error("unused floor deletion");
       },
     },
+    bookingRoom: {
+      arrival: async (_tx, { date, time }) => ({
+        instant: new Date(`${date}T${time}Z`),
+        businessDay: date,
+      }),
+    },
     bookingTableOffLayout: async () => undefined,
     async seatTable(tx: Transaction, req) {
       const [table] = await tx
@@ -256,3 +267,21 @@ export const UNPAID_CLOSER: BookingCloser = {
   managementSessionId: "unused",
   personId: "unused",
 };
+
+export function createTestBooking(
+  tx: Transaction,
+  input: Parameters<typeof createBooking>[1],
+  checkLayout?: CoreServices["bookingTableOffLayout"],
+) {
+  const core = fakeCore({ nodeId: "unused" });
+  return createBooking(tx, input, checkLayout, core.bookingRoom);
+}
+
+export function updateTestBooking(
+  tx: Transaction,
+  id: string,
+  patch: UpdateBookingPatch,
+  checkLayout?: CoreServices["bookingTableOffLayout"],
+) {
+  return updateBooking(tx, id, patch, checkLayout, fakeCore({ nodeId: "unused" }).bookingRoom);
+}

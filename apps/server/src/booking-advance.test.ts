@@ -28,7 +28,7 @@ import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import { AppError, decimal } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
 import { bookingAdvanceServices } from "./booking-advance.js";
-import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
+import { VENUE_SERVICE, ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { moduleCoreServices } from "./parties.js";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import {
@@ -134,7 +134,9 @@ async function booking(tableId: string | null): Promise<string> {
     bookingTime: "21:00",
     partySize: 40,
     contactName: "Acme SL",
-    ...(tableId === null ? {} : { tableId }),
+    ...(tableId === null
+      ? { departmentId: await inTx(venue, (tx) => VENUE_SERVICE.receiptDefaultDepartment(tx)) }
+      : { tableId }),
   });
   expect(res.status).toBe(201);
   return (res.json as { id: string }).id;

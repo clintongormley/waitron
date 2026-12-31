@@ -154,6 +154,7 @@ async function fixture(
       ),
       core: {
         bookingAdvances: unusedBookingAdvances(),
+        bookingRoom: { arrival: async () => null },
         bookingTableOffLayout: async () => undefined,
         seatTable: () => Promise.reject(new Error("route fixture: seating needs the server seat")),
         floorPlanSets: {

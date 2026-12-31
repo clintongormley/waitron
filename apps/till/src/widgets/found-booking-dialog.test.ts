@@ -225,6 +225,27 @@ it.each([
   await vi.waitFor(() => expect(root.querySelector("[data-error]")?.textContent).toBe(message));
 });
 
+it.each(["bookingDate", "bookingTime"] as const)(
+  "marks a time skipped by the clock until %s changes",
+  async (name) => {
+    const { el } = await opened({}, [
+      () => json({ error: { code: "booking.invalid", params: { field: "bookingTime" } } }, 400),
+    ]);
+    await changing(el);
+    const time = field(el, "wt-input", "bookingTime");
+    send(time, "wt-change", { value: "02:30" });
+    await press(el, "save");
+    await vi.waitFor(() =>
+      expect(time.error).toBe("This time does not exist on this date at this venue."),
+    );
+    send(field(el, "wt-input", name), "wt-change", {
+      value: name === "bookingTime" ? "" : "2027-03-29",
+    });
+    await el.updateComplete;
+    expect(time.error).toBe(name === "bookingTime" ? EMPTY_REQUIRED : "");
+  },
+);
+
 it("marks a missing date on Save and sends a corrected date with its time", async () => {
   const { el, box } = await opened();
   await changing(el);

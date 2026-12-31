@@ -148,7 +148,7 @@ export interface TableState {
   waitingCourseName?: string;
   today: TableToday;
   /** Merged from the enabled modules' floor annotators; `null` when none annotates the table. */
-  nextReservation: { time: string; due?: true } | null;
+  nextReservation: { time: string; nextDay?: true; due?: true } | null;
   party: TableParty | null;
   hasAllergy?: true;
   /** One of the party's bills was closed as a deferred payment. */
@@ -370,6 +370,7 @@ export async function listTablesWithState(
         if (reservation?.reservedTime != null) {
           s.nextReservation = {
             time: reservation.reservedTime,
+            ...(reservation.nextDay && { nextDay: true as const }),
             ...(reservation.reservationDue && s.party !== null ? { due: true as const } : {}),
           };
         }

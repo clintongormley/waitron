@@ -71,8 +71,8 @@ export function customerBookingsView(
     payments: (booking) => paymentLines(booking, ctx.invoicePreviewHref),
     guests: guestsText,
     status: ({ status }) => bookingStatusName(status),
-    href: ({ status, bookingDate, id }) =>
-      status === "booked" ? bookingHref(bookingDate, id) : undefined,
+    href: ({ status, businessDay, bookingDate, id }) =>
+      status === "booked" ? bookingHref(businessDay ?? bookingDate, id) : undefined,
     async open(id) {
       const mine = ++opening;
       const booking = host.bookings().find((row) => row.id === id) ?? (await api.readBooking(id));

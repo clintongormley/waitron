@@ -103,6 +103,8 @@ export interface CoreServices {
     tx: Transaction,
     req: { tableId: string; guestCount: number | null; operatorId: string; name?: string | null },
   ): Promise<{ tabId: string; partyId: string }>;
+  bookingRoom: import("./booking-room.js").BookingRoom;
+  moveZoneBookings?(tx: Transaction, zoneId: string, departmentId: string): Promise<void>;
   bookingTableOffLayout: BookingTableOffLayout;
   floorDeletion: FloorDeletion;
   floorPlanSets: FloorPlanSets;

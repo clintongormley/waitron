@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { bookings } from "@waitron/bookings";
@@ -141,8 +142,7 @@ describe("the venue's list", () => {
     const createdBy = await seedPerson(suite.db);
     await withTransaction(suite.db, async (tx) => {
       await tx.insert(bookings).values({
-        bookingDate: "2026-12-24",
-        bookingTime: "21:00",
+        ...(await bookingSlot(tx, "2026-12-24", "21:00")),
         partySize: 2,
         contactName: "Anna",
         contactPhone: "612 345 678",

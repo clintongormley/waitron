@@ -3,6 +3,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import type { TradingContext } from "./trading-context.js";
 import { createZone } from "./testing/service-zone.js";
 import {
+  VENUE_SERVICE_ROUTES,
   createDepartment,
   createServiceZone,
   readBusinessDayScheduleRevision,
@@ -16,7 +17,7 @@ import { floorZones, withTransaction } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { seedBusinessDay, seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES } from "@waitron/bookings";
 import { jobOrigin, nodeId as brandNodeId } from "@waitron/shared";
@@ -116,6 +117,125 @@ async function post(app: Hono, path: string, cookie: string, body?: unknown): Pr
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
 }
+
+it("stores the department and two elapsed hours on both clock changes", async () => {
+  const v = await setupVenue();
+  await seedBusinessDay(db, { timeZone: "Europe/Madrid", dayCutover: "05:00:00" });
+  const { departmentId } = await seedZone(db, { name: "Dining room" });
+  const app = mountApp(v.ctx);
+  const url = "/management-api/bookings";
+  const created = await post(app, url, v.managerCookie, {
+    bookingDate: "2026-03-29",
+    bookingTime: "01:30",
+    partySize: 2,
+    contactName: "Lee",
+  });
+  expect(created.status).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  const saved = async () =>
+    (await db.execute(sql`select * from bookings where id = ${id}`)).rows[0];
+  expect(await saved()).toMatchObject({
+    department_id: departmentId,
+    business_day: "2026-03-28",
+    arrives_at: "2026-03-29T00:30:00.000Z",
+    until_at: "2026-03-29T02:30:00.000Z",
+  });
+  const calendar = await app.request(url + "?date=2026-03-29&calendar=true", {
+    headers: { cookie: v.managerCookie },
+  });
+  expect(await calendar.json()).toMatchObject([{ id, businessDay: "2026-03-28" }]);
+  const edited = await app.request(`${url}/${id}`, {
+    method: "PATCH",
+    headers: { cookie: v.managerCookie, "content-type": "application/json" },
+    body: JSON.stringify({ bookingDate: "2026-10-25", bookingTime: "02:30" }),
+  });
+  expect(edited.status).toBe(204);
+  expect(await saved()).toMatchObject({
+    department_id: departmentId,
+    business_day: "2026-10-24",
+    arrives_at: "2026-10-25T00:30:00.000Z",
+    until_at: "2026-10-25T02:30:00.000Z",
+  });
+});
+
+it("rejects a skipped minute on creation and a date-only edit without a table", async () => {
+  const v = await setupVenue();
+  await seedBusinessDay(db, { timeZone: "Europe/Madrid" });
+  await seedZone(db, { name: "Dining room" });
+  const app = mountApp(v.ctx);
+  const url = "/management-api/bookings";
+  const draft = {
+    bookingDate: "2027-03-28",
+    bookingTime: "02:30",
+    partySize: 2,
+    contactName: "Lee",
+  };
+  const created = await post(app, url, v.managerCookie, { ...draft, bookingDate: "2027-03-27" });
+  expect(created.status).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  const edited = await app.request(`${url}/${id}`, {
+    method: "PATCH",
+    headers: { cookie: v.managerCookie, "content-type": "application/json" },
+    body: JSON.stringify({ bookingDate: draft.bookingDate }),
+  });
+  for (const response of [edited, await post(app, url, v.managerCookie, draft)]) {
+    expect.soft(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "booking.invalid", params: { field: "bookingTime" } },
+    });
+  }
+});
+
+it.each(["20:00", "13:30"])(
+  "moves a booking at %s with the zone so staff can edit and seat it",
+  async (bookingTime) => {
+    const v = await setupVenue();
+    const app = mountApp(v.ctx);
+    VENUE_SERVICE_ROUTES.mount(app, v.ctx, noopLog);
+    const { zoneId, tableId, destination } = await withTransaction(db, async (tx) => {
+      const zone = await createZone(tx, { name: "Tables" });
+      const table = await createTable(tx, { label: "7", zoneId: zone.id });
+      const bar = await createDepartment(tx, { name: "Bar" });
+      return { zoneId: zone.id, tableId: table.id, destination: bar.id };
+    });
+    const url = "/management-api/bookings";
+    const reserve = async (bookingDate: string) => {
+      const res = await post(app, url, v.managerCookie, {
+        bookingDate,
+        bookingTime,
+        partySize: 2,
+        contactName: "Lee",
+        tableId,
+      });
+      expect(res.status).toBe(201);
+      return ((await res.json()) as { id: string }).id;
+    };
+    const department = async (id: string) =>
+      (await db.execute(sql`select department_id from bookings where id = ${id}`)).rows[0]!
+        .department_id;
+    const past = await reserve("2026-08-19");
+    const id = await reserve("2026-08-20");
+    const source = await department(id);
+    const headers = { cookie: v.managerCookie, "content-type": "application/json" };
+    const move = await app.request(`/management-api/venue-service/zones/${zoneId}`, {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ departmentId: destination }),
+    });
+    expect(move.status).toBe(204);
+    expect(await department(past)).toBe(source);
+    const departmentId = await department(id);
+    expect.soft(departmentId).toBe(destination);
+    const edit = await app.request(`${url}/${id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ departmentId, tableId, notes: "Window" }),
+    });
+    const seat = await post(app, `${url}/${id}/seat`, v.managerCookie);
+    expect.soft(edit.status, await edit.text()).toBe(204);
+    expect(seat.status, await seat.text()).toBe(200);
+  },
+);
 
 describe("bookings seat route → real seatTable", () => {
   it("opens a real working-order tab and seats the booking with its tab id", async () => {

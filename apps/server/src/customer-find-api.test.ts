@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -85,8 +86,11 @@ const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
     const [booking] = await tx
       .insert(bookings)
       .values({
-        bookingDate: addDay(venueToday(), 1),
-        bookingTime: "21:00:00",
+        ...(await bookingSlot(
+          tx,
+          values.bookingDate ?? addDay(venueToday(), 1),
+          values.bookingTime ?? "21:00:00",
+        )),
         partySize: 4,
         contactName: "Marcy Reed",
         contactPhone: PHONE,
@@ -387,8 +391,7 @@ describe("the order of the rows", () => {
   it("answers no more than a hundred pages, and offers none after them", async () => {
     const find = await finder();
     const row = {
-      bookingDate: addDay(venueToday(), 1),
-      bookingTime: "21:00:00",
+      ...(await bookingSlot(venue.db, addDay(venueToday(), 1), "21:00:00")),
       partySize: 4,
       contactName: "Marcy Reed",
       createdBy: venue.adminId,

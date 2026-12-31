@@ -3889,6 +3889,15 @@ for (const locale of ["en", "es"] as const) {
         ...personKey("department_id", id),
         table: "departments",
       });
+      const diary = expected[phase].tables.bookings!;
+      diary.columns.splice(
+        1,
+        0,
+        ...["department_id", "business_day", "arrives_at", "until_at"].map((name) =>
+          tipColumn(name, 0),
+        ),
+      );
+      diary.foreignKeys.push({ ...departmentKey(3), on_delete: "NO ACTION" });
       const types: CanonicalMadridSemantics["tables"][string] = {
         columns: [
           tipColumn("id", 1),

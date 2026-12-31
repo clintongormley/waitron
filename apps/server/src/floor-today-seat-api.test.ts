@@ -1,3 +1,5 @@
+import { bookingRoom } from "./booking-room.js";
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
 import { AppError, isUuid } from "@waitron/shared";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -63,10 +65,10 @@ useVenueDb({
   },
 });
 
-function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES)): Hono {
+function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES), instant = NOW): Hono {
   // Fixed so a run across the venue's 05:00 day change keeps the room it read:
   // docs/developers/testing-guide.md#a-floor-test-pins-the-till-apis-clock-away-from-the-day-change
-  const clock: TrustedClock = { ...v.clock, now: () => ({ ...v.clock.now(), instant: NOW }) };
+  const clock: TrustedClock = { ...v.clock, now: () => ({ ...v.clock.now(), instant }) };
   const mounted = new Hono();
   mountTillApi(
     mounted,
@@ -527,7 +529,7 @@ describe("seating from the dashboard", () => {
 });
 
 async function book(tableId: string, name = "Garcia", time = "13:45"): Promise<string> {
-  const [row] = await inTx(v, (tx) =>
+  const [row] = await inTx(v, async (tx) =>
     tx
       .insert(bookings)
       .values({
@@ -536,8 +538,7 @@ async function book(tableId: string, name = "Garcia", time = "13:45"): Promise<s
         partySize: 4,
         notes: "Birthday cake",
         contactPhone: "000000000",
-        bookingDate: "2026-10-10",
-        bookingTime: time,
+        ...(await bookingSlot(tx, "2026-10-10", time, bookingRoom)),
         createdBy: OPERATOR,
       })
       .returning({ id: bookings.id }),
@@ -639,9 +640,9 @@ it("reads private booking details only on opening a free table's seating screen"
   expect(booking).toMatchObject({ status: "booked", tabId: null, tableId: a });
 });
 
-async function prepaidTable() {
+async function prepaidTable(time?: string) {
   const { a } = await threeTables();
-  const bookingId = await book(a, "Mia");
+  const bookingId = await book(a, "Mia", time);
   const issue = (amount: string) =>
     issueBookingPayment(
       { venue: { ...v, adminId: OPERATOR } },
@@ -650,6 +651,37 @@ async function prepaidTable() {
     );
   return { a, bookingId, first: await issue("4.00"), second: await issue("6.00") };
 }
+
+it("offers the payment for a booking after midnight in the same business day", async () => {
+  const { a, bookingId } = await prepaidTable("02:45");
+  const now = new Date("2026-10-10T00:30:00Z");
+  const rows = await inTx(v, (tx) =>
+    listTablesWithState(tx, enabledFloorAnnotators(ALL_MODULES), now),
+  );
+  expect(rows.find((row) => row.id === a)?.nextReservation).toEqual({
+    time: "02:45",
+    nextDay: true,
+  });
+  const early = mountedApi(undefined, now);
+  const answer = await early.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
+  const { booking } = await answer.json();
+  expect(booking.id).toBe(bookingId);
+  expect(booking.paid).toBe("10.00");
+});
+
+it("offers the booking and both payments on Seat only once its business day starts", async () => {
+  const { a, bookingId } = await prepaidTable("05:00");
+  const early = mountedApi(undefined, new Date("2026-10-10T02:45:00Z"));
+  const answer = await early.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
+  expect(answer.status).toBe(200);
+  expect(await answer.json()).toBeNull();
+
+  const opening = mountedApi(undefined, new Date("2026-10-10T03:00:00Z"));
+  const atOpening = await opening.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
+  expect(await atOpening.json()).toMatchObject({
+    booking: { id: bookingId, time: "05:00", paid: "10.00" },
+  });
+});
 
 it("seats a booking with both payments on its open bill exactly once", async () => {
   const { a, bookingId, first, second } = await prepaidTable();
@@ -783,7 +815,10 @@ it.each(["table", "day"] as const)(
   async (changed) => {
     const { a, b } = await threeTables();
     const bookingId = await book(a);
-    const patch = changed === "table" ? { tableId: b } : { bookingDate: "2026-10-11" };
+    const patch =
+      changed === "table"
+        ? { tableId: b }
+        : { bookingDate: "2026-10-11", businessDay: "2026-10-11" };
     await inTx(v, (tx) => tx.update(bookings).set(patch).where(eq(bookings.id, bookingId)));
     const answer = await post(`/api/tables/${a}/seat`, { bookingId });
     expect(answer.status).toBe(409);

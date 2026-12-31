@@ -707,9 +707,12 @@ describe("complete backup verification", () => {
       join(targetOnlyRoot, journal.entries.at(-1)!.tag + ".sql"),
       `\n--> statement-breakpoint\ninsert into persons (id, display_name, display_name_folded, created_at) values ('verification-fixture', 'Verification actor', 'verification actor', '${capturedAt}');
 --> statement-breakpoint
+insert into departments (id, name, trading_name, created_at) values ('verification-department', 'Verification dining', 'Dining', '${capturedAt}');
+--> statement-breakpoint
 insert into bookings
-        (id, booking_date, booking_time, party_size, contact_name, created_by, created_at)
-        values ('90000000-0000-4000-8000-000000000009', '2026-10-20', '20:00', 2, 'verification-fixture', 'verification-fixture', '${capturedAt}');`,
+        (id, department_id, business_day, arrives_at, until_at, booking_date, booking_time, party_size, contact_name, created_by, created_at)
+        values ('90000000-0000-4000-8000-000000000009', 'verification-department', '2026-10-20',
+                '2026-10-20T20:00:00.000Z', '2026-10-20T22:00:00.000Z', '2026-10-20', '20:00', 2, 'verification-fixture', 'verification-fixture', '${capturedAt}');`,
     );
     f.request.target = buildBackupVerificationTarget(f.deps);
     expect(await verify(f)).toMatchObject({

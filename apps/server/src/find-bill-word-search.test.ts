@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -119,10 +120,9 @@ const guest = (orderId: string, name: string, email?: string) =>
   inTx(venue, (tx) => guestOf(tx, orderId, name, email));
 
 const booked = (tabId: string, contactPhone: string) =>
-  inTx(venue, (tx) =>
+  inTx(venue, async (tx) =>
     tx.insert(bookings).values({
-      bookingDate: "2026-10-15",
-      bookingTime: "21:00",
+      ...(await bookingSlot(tx, "2026-10-15", "21:00")),
       partySize: 4,
       contactName: "Ana Vega",
       contactPhone,
@@ -1353,8 +1353,11 @@ describe("the bookings still to come", () => {
       const [booking] = await tx
         .insert(bookings)
         .values({
-          bookingDate: tomorrow,
-          bookingTime: "21:00:00",
+          ...(await bookingSlot(
+            tx,
+            values.bookingDate ?? tomorrow,
+            values.bookingTime ?? "21:00:00",
+          )),
           partySize: 4,
           contactName: "Marta Ruiz",
           contactPhone: "612 345 678",
@@ -1444,8 +1447,12 @@ describe("the bookings still to come", () => {
     const hidden = await coming({ tableId: await table("Terrace 3", venue.zoneId) });
     const near = await coming({ tableId: await table("Bar 1", venue.counterZone) });
     const free = await coming({ bookingTime: "22:00:00" });
+    const other = await inTx(venue, (tx) =>
+      createDepartment(tx, { name: "Roof", tradingName: "Roof" }),
+    );
+    const elsewhere = await coming({ departmentId: other.id });
     const { search } = await tillWithList();
-    expect(upcoming(await search("marta"))).toEqual(expect.arrayContaining([hidden]));
+    expect(upcoming(await search("marta"))).toEqual(expect.arrayContaining([hidden, elsewhere]));
     expect(upcoming(await search("marta", { zoneId: venue.zoneId }))).toEqual([hidden]);
     expect(upcoming(await search("marta", { departmentId: randomUUID() }))).toEqual([]);
     await onlyCounter(venue);

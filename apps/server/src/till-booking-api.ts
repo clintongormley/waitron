@@ -1,3 +1,4 @@
+import { VENUE_SERVICE } from "./modules.js";
 import type { Transaction } from "@waitron/db";
 import { withTransaction } from "@waitron/db";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
@@ -12,7 +13,7 @@ import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
-import { bookingTableOffLayout } from "./booking-floor-layout.js";
+import { bookingFloorServices } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
 import { whole } from "./floor-today-api.js";
@@ -59,7 +60,6 @@ export function mountTillBookingApi(
 ): void {
   const core = bookingAdvanceServices(deps.cfg, { ...deps, log });
 
-  /** The booking `id`, refused at a table outside the device's zones, and what reads and writes it. */
   async function found(
     tx: Transaction,
     session: Parameters<typeof checkZones>[1],
@@ -73,7 +73,21 @@ export function mountTillBookingApi(
     const booking = (await seat?.find(tx, [id]))?.found.find((each) => each.id === id);
     if (seat === undefined || booking === undefined)
       throw new AppError("booking.not_found", { bookingId: id });
-    if (booking.tableId !== null) await checkZones(tx, session, [{ tableId: booking.tableId }]);
+    if (booking.tableId !== null) {
+      try {
+        await checkZones(tx, session, [{ tableId: booking.tableId }]);
+      } catch (error) {
+        if (!(error instanceof AppError && error.code === "service_zone.not_allowed")) throw error;
+        throw new AppError("booking.not_found", { bookingId: id });
+      }
+    } else {
+      const { departmentId } = await VENUE_SERVICE.readProfileZones(
+        tx,
+        session.device.deviceProfileId,
+      );
+      if (departmentId !== null && departmentId !== booking.departmentId)
+        throw new AppError("booking.not_found", { bookingId: id });
+    }
     return { seat, booking };
   }
 
@@ -159,7 +173,13 @@ export function mountTillBookingApi(
   app.patch("/api/bookings/:id", (c) =>
     runBodyIds("table.not_found")(c, log, () =>
       manage(c, parseChange, (tx, seat, id, change) =>
-        seat.change(tx, id, change, bookingTableOffLayout),
+        seat.change(
+          tx,
+          id,
+          change,
+          bookingFloorServices.bookingTableOffLayout,
+          bookingFloorServices.bookingRoom,
+        ),
       ),
     ),
   );

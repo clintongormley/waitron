@@ -283,6 +283,16 @@ it("keeps a due booking on a busy table as its own row and folds a later booking
   ]);
 });
 
+it("puts the evening booking before the joined table's after-midnight booking", () => {
+  const party = { tableIds: ["t4", "t5"] };
+  const night = seated({ nextReservation: { time: "00:05", nextDay: true, due: true } }, party);
+  const evening = seated(
+    { id: "t5", label: "5", nextReservation: { time: "23:55", due: true } },
+    party,
+  );
+  expect(floorJobs([night, evening], now).other[0]?.time).toBe("23:55");
+});
+
 it("names, times and moves a party's booking row by the table whose booking is soonest", () => {
   const party = { tableIds: ["t4", "t5"] };
   const later = seated({ nextReservation: { time: "22:00", due: true } }, party);

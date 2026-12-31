@@ -1,3 +1,4 @@
+import { bookingSlot } from "../testing/booking-slot.js";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { captureError, isRefusal, triggerRaised, UNIQUE_VIOLATION } from "@waitron/db";
@@ -17,8 +18,7 @@ describe("booking_advances", () => {
     const [booking] = await suite.db
       .insert(bookings)
       .values({
-        bookingDate: "2026-12-14",
-        bookingTime: "21:00",
+        ...(await bookingSlot(suite.db, "2026-12-14", "21:00")),
         partySize: 40,
         contactName: "Acme SL",
         createdBy: RECORDER,

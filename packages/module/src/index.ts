@@ -1,3 +1,4 @@
+export type { BookingRoom } from "./booking-room.js";
 export type {
   FloorAnnotator,
   FloorDestinationBooking,

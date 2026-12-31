@@ -36,6 +36,10 @@ it("classifies every field of bookings", () => {
     "notes",
     "table_id",
     "table_label",
+    "department_id",
+    "business_day",
+    "arrives_at",
+    "until_at",
     "tab_id",
     "status",
   ];
