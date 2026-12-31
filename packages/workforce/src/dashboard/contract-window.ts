@@ -1,4 +1,5 @@
-import { NEUTRAL_WORK_RULES } from "@waitron/country";
+import { customRulesCard, ruleWindow, editedRules, type RuleEdit } from "./custom-rules-card.js";
+import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
 import { ruleDraft, splitSummary } from "./rule-fields.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -41,9 +42,20 @@ export interface ContractData {
   person: { personId: string; name: string };
   revision: number;
   contracts: ContractDraft[];
-  profiles: { id: string; name: string }[];
+  profiles: {
+    id: string;
+    name: string;
+    versions: { id: string; startsOn: string; figures: RuleFigures }[];
+  }[];
 }
-type Fields = { full: string; hours: string; profile: string; starts?: string; ends?: string };
+type Fields = {
+  full: string;
+  hours: string;
+  profile: string;
+  differences: Terms["differences"];
+  starts?: string;
+  ends?: string;
+};
 type Draft = {
   contracts: ContractDraft[];
   index: number;
@@ -58,6 +70,7 @@ function fields(row?: Terms): Fields {
   return {
     full: row ? (row.fullTime ? "full" : "part") : "",
     hours: row ? String(Number((row.minutesPerWeek / 60).toFixed(2))) : "",
+    differences: row?.differences ?? {},
     profile: row?.profileId ?? "",
   };
 }
@@ -65,6 +78,7 @@ function values(input: Fields) {
   return {
     fullTime: input.full === "full",
     minutesPerWeek: Math.round(Number(parseDecimalInput(input.hours) ?? NaN) * 60),
+    differences: input.differences,
     profileId: input.profile || null,
   };
 }
@@ -115,6 +129,7 @@ function sameFields(a: Fields, b: Fields) {
   return (
     a.starts === b.starts &&
     a.ends === b.ends &&
+    JSON.stringify(a.differences) === JSON.stringify(b.differences) &&
     a.full === b.full &&
     a.profile === b.profile &&
     (a.hours === b.hours || values(a).minutesPerWeek === values(b).minutesPerWeek)
@@ -144,6 +159,24 @@ export class ContractWindow extends LitElement {
       }
       [data-add] {
         justify-self: start;
+      }
+      .difference {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--wt-space-3);
+        padding-block: var(--wt-space-2);
+      }
+      .difference small {
+        display: block;
+        color: var(--wt-color-text-muted);
+      }
+      .add-rule {
+        margin-block-start: var(--wt-space-3);
+      }
+      .rule {
+        display: grid;
+        gap: var(--wt-space-2);
       }
       .form,
       .fields {
@@ -176,6 +209,7 @@ export class ContractWindow extends LitElement {
   @property({ attribute: false }) data!: ContractData;
   @state() private draft!: Draft;
   @state() private correcting?: Correction;
+  @state() private rule?: RuleEdit;
   @state() private day?: string;
   @state() private busy?: "save" | "reload";
   @state() private dateError?: { field: "starts" | "ends"; message: string };
@@ -202,6 +236,7 @@ export class ContractWindow extends LitElement {
   }
   private scope?: DraftScope<Draft>;
   private leave?: LeaveCoordinator;
+  private readonly ruleFeedback = new FormFeedback(this);
   private readonly correctionFeedback = new FormFeedback(this);
   private readonly feedback = new FormFeedback(this);
   override connectedCallback() {
@@ -285,7 +320,7 @@ export class ContractWindow extends LitElement {
       id: null,
       startDate: starts,
       endDate: ends || null,
-      terms: [{ id: null, startsOn: starts, ...values(fields), differences: {} }],
+      terms: [{ id: null, startsOn: starts, ...values(fields) }],
     };
     return rows;
   }
@@ -340,6 +375,7 @@ export class ContractWindow extends LitElement {
       const target = inForce(contract.terms, day)!;
       const edit = values(fields);
       rows[index] = withTerms(contract, day, {
+        differences: editedRules(target.differences, shown.differences, edit.differences),
         fullTime: edit.fullTime === shown.fullTime ? target.fullTime : edit.fullTime,
         minutesPerWeek:
           edit.minutesPerWeek === shown.minutesPerWeek
@@ -468,6 +504,34 @@ export class ContractWindow extends LitElement {
         );
     }
     return errors;
+  }
+  private custom(input: Fields, correction?: Correction) {
+    const profile = this.loaded.profiles.find((p) => p.id === input.profile);
+    if (!profile) return nothing;
+    const day =
+      correction?.row.startsOn ??
+      (this.draft.starts > this.loaded.today
+        ? this.draft.starts
+        : this.draft.ends && this.draft.ends < this.loaded.today
+          ? this.draft.ends
+          : this.loaded.today);
+    const figures = inForce(profile.versions, day)!.figures;
+    return customRulesCard(
+      profile.name,
+      figures,
+      input.differences,
+      (differences) => {
+        const fields = { ...input, differences };
+        if (correction) {
+          this.correcting = { ...correction, fields };
+          this.correctionScope!.changed();
+        } else this.edit({ ...this.draft, fields });
+      },
+      (rule) => {
+        this.ruleFeedback.reset();
+        this.rule = rule;
+      },
+    );
   }
   private card(input: Fields, correction = false) {
     const errors = correction ? this.correctionErrors(input) : this.errors;
@@ -626,7 +690,7 @@ export class ContractWindow extends LitElement {
       @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-done]"))}
       @wt-close=${close}
     >
-      ${this.card(c.fields, true)}
+      <div class="form">${this.card(c.fields, true)}${this.custom(c.fields, c)}</div>
       <wt-form-actions slot="footer">
         <wt-button slot="cancel" variant="secondary" @click=${() => modal().requestClose("cancel")}
           >${hoursText(currentLocale(), "action.cancel")}</wt-button
@@ -665,7 +729,7 @@ export class ContractWindow extends LitElement {
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-save]"))}
       >
         <div class="form" ?inert=${!!this.busy}>
-          ${this.card(this.draft.fields)}
+          ${this.card(this.draft.fields)}${this.custom(this.draft.fields)}
           ${
             rows.length
               ? changesCard(
@@ -712,6 +776,13 @@ export class ContractWindow extends LitElement {
         </wt-form-actions></wt-modal
       >
       ${this.correcting ? this.correction(this.correcting, title) : nothing}
+      ${
+        this.rule
+          ? ruleWindow(this.rule, this.ruleFeedback, (value) => {
+              this.rule = value;
+            })
+          : nothing
+      }
       ${
         this.day !== undefined && active
           ? changeDateWindow({

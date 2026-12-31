@@ -1,3 +1,4 @@
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import "../src/dashboard/contract-window.js";
 import { expect, onTestFinished, vi } from "vitest";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
@@ -45,7 +46,22 @@ export async function show(
     person: { personId: "ana", name: "Ana" },
     revision: 1,
     contracts,
-    profiles: [{ id: "floor", name: "Floor" }],
+    profiles: ["Floor", "Kitchen"].map((name, i) => ({
+      id: name.toLowerCase(),
+      name,
+      versions: [
+        {
+          id: "start",
+          startsOn: "0001-01-01",
+          figures: {
+            ...NEUTRAL_WORK_RULES.profileStart,
+            minRestMinutes: i ? 660 : 720,
+            maxDayMinutes: 540,
+            split: { ...NEUTRAL_WORK_RULES.profileStart.split, allowed: true },
+          },
+        },
+      ],
+    })),
   };
   Object.assign(el, { request, data });
   if (wrapper) parent.append(wrapper);
