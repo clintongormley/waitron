@@ -520,11 +520,12 @@ const rest: RosterBreach = {
 function withWarnings(
   read: (week: string) => Promise<RotaWeek> = async (w) => rotaWeek(w),
   rules = workRules(),
+  breaches: RosterBreach[] = [rest],
 ) {
   const client = rotaApi(read);
   const original = client.request.getMockImplementation()!;
   client.request.mockImplementation((async (path: string, method: string, body: unknown) => {
-    if (path.includes("/roster/breaches?")) return { breaches: [rest], rules };
+    if (path.includes("/roster/breaches?")) return { breaches, rules, clock: rules.clock };
     if (path.endsWith("/change-week"))
       return {
         versionId: "draft",
@@ -2827,5 +2828,60 @@ describe("missing contracts on the rota", () => {
     const day = el.shadowRoot!.querySelector<LitElement>("rota-day")!;
     await day.updateComplete;
     expect(day.shadowRoot!.querySelector("[data-person=ibra] wt-row-actions")).toBeTruthy();
+  });
+});
+
+describe("personal warning count", () => {
+  const wish = {
+    id: "wish",
+    personId: "ana",
+    kind: "prefers_not" as const,
+    weekdays: [2],
+    startsAt: null,
+    endsAt: null,
+    fromDate: null,
+    untilDate: null,
+  };
+  const preference: RosterBreach = {
+    kind: "limit",
+    source: { kind: "limit" },
+    personId: "ana",
+    shiftId: "filled",
+    businessDay: "2026-12-01",
+    preference: true,
+    limits: [wish],
+  };
+  it.each([
+    { breaches: [preference], title: "⚠ 1 warning", tone: "warning" },
+    { breaches: [preference, rest], title: "⚠ 2 warnings", tone: "danger" },
+  ])("shows $title in the $tone colour", async ({ breaches, title, tone }) => {
+    const rules = workRules();
+    rules.limits = [wish];
+    const el = await mount(withWarnings(undefined, rules, breaches).api);
+    const count = q(el, "[data-test=labour-count]")!;
+    expect(normal(count.textContent!)).toBe(title);
+    expect(getComputedStyle(count).color).toBe(tokenColour(`--wt-color-${tone}`));
+  });
+
+  it("does not claim a check for a whole-day wish, a later rule or someone else's rule", async () => {
+    const rules = workRules(null, {});
+    rules.limits = [
+      { ...wish, kind: "prefers" },
+      { ...wish, id: "later", fromDate: "2026-12-07" },
+      { ...wish, id: "other", personId: "other" },
+    ];
+    const el = await mount(withWarnings(undefined, rules, []).api);
+    expect(q(el, "[data-test=labour-count]")).toBeNull();
+  });
+
+  it("shows No warnings for a checked personal limit without a contract, only in its week", async () => {
+    for (const untilDate of ["2026-11-29", "2026-12-06"]) {
+      const rules = workRules(null, {});
+      rules.limits = [{ ...wish, kind: "cannot", weekdays: [0], untilDate }];
+      const el = await mount(withWarnings(undefined, rules, []).api);
+      expect(q(el, "[data-test=labour-count]")?.textContent).toBe(
+        untilDate === "2026-12-06" ? "No warnings" : undefined,
+      );
+    }
   });
 });

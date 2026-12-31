@@ -117,6 +117,8 @@ If several people follow the same rules, create a profile in **Contracts → Rul
 
 In **Rest and days off**, choose **2 days together** if two separate days off won’t do. Set **Most days in a row** to 6 and the rota warns you about a seventh day, even if it falls in the next week.
 
+If someone can’t work on Tuesdays, open their contract, choose **Custom rules → Add rule** and select **Cannot work**. Tick Tuesday. If they’d rather have Tuesdays off but can work if needed, choose **Prefers not to work** instead.
+
 ## Access roles {#access-roles}
 
 Choose access roles for what each person needs to do, rather than for their job title. Their
@@ -371,6 +373,8 @@ Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you as
 Select the warning count to see what needs attention for each person. A shift shows the length of its break in grey. If the break doesn’t count as work, an 8 h 15 min shift with a 15 min break adds 8 h to the week.
 
 Choose **Role** to see who fills each slot or **Person** to check someone’s whole week. For one area, **Person** shows anyone with a shift there or a role needed there, including their shifts elsewhere. Your browser remembers both choices. You always publish the whole week.
+
+If someone can’t work on Tuesday evening this week, switch to **Person**. Open **⋮** beside their name and choose **Add rule for this week…**. The dates already cover the week on screen. Choose **Cannot work**, select Tuesday, turn off **All day**, enter the hours and save.
 
 To start an empty week, choose **Copy previous week**. You get a draft for all areas, even if you’re viewing just one. It uses the published shifts, or the draft if nothing was published. Before publishing, check for gaps where someone is on leave, their account is inactive or their hours no longer fit that day.
 

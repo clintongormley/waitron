@@ -122,6 +122,8 @@ Si varias personas siguen las mismas reglas, crea un perfil en **Contratos → P
 
 En **Descansos y días libres**, elige **2 días seguidos** si no bastan dos días libres separados. Si pones 6 en **Máximo de días seguidos**, el cuadrante te avisa del séptimo día, aunque caiga en la semana siguiente.
 
+Si alguien no puede trabajar los martes, en su contrato, elige **Reglas propias → Añadir regla** y selecciona **No puede trabajar**. Marca el martes. Si prefiere librar los martes pero puede trabajar si hace falta, elige **Prefiere no trabajar**.
+
 ## Roles de acceso {#access-roles}
 
 Elige los roles de acceso según lo que cada persona necesita hacer, no según su puesto. Sus
@@ -392,6 +394,8 @@ Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas perso
 Selecciona el número de avisos para ver qué debes revisar de cada persona. El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
 
 Elige **Rol** para ver quién cubre cada puesto o **Persona** para revisar la semana de cada persona. Si eliges un área, **Persona** muestra a quienes tienen un turno allí o un rol necesario en esa área, incluidos sus turnos en otras áreas. El navegador recuerda ambas opciones. Siempre publicas la semana completa.
+
+Si alguien no puede trabajar el martes por la tarde de esta semana, cambia a **Persona**. Abre **⋮** junto a su nombre y elige **Añadir regla para esta semana…**. Las fechas ya corresponden a la semana que ves. Elige **No puede trabajar**, marca el martes, desactiva **Todo el día**, indica las horas y guarda la regla.
 
 Para empezar una semana vacía, elige **Copiar la semana anterior**. Obtendrás un borrador de todas las áreas, aunque solo estés viendo una. Se copian los turnos publicados o, si no se publicaron, los del borrador. Antes de publicar, revisa los huecos por permisos aprobados, cuentas inactivas u horarios que no encajan ese día.
 

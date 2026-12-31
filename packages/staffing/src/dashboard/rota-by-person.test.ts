@@ -763,7 +763,7 @@ it("shows the break once at the end of two touching shifts", async () => {
 });
 
 it("shows a broken limit in red and an unmet preference in amber on the shift and in Publish", async () => {
-  const { el, grid, root } = await mount();
+  const { el, grid, root } = await mount(false, "900px");
   grid.breaches = (["prefers_not", "cannot"] as const).map((kind) => ({
     kind: "limit",
     source: { kind: "limit" },
@@ -797,6 +797,12 @@ it("shows a broken limit in red and an unmet preference in amber on the shift an
     "Cannot work on Tuesdays, 09:00–\u206014:00.",
     "Prefers not to work on Tuesdays.",
   ]);
+  const warning = root.querySelector("[data-shift=filled] small.danger")!;
+  const text = document.createTreeWalker(warning, NodeFilter.SHOW_TEXT).nextNode()!;
+  const hours = document.createRange();
+  hours.setStart(text, text.textContent!.indexOf("09:00"));
+  hours.setEnd(text, text.textContent!.length);
+  expect(hours.getClientRects(), "time range and full stop on one line").toHaveLength(1);
   const probe = document.createElement("span");
   root.append(probe);
   for (const [text, token] of [

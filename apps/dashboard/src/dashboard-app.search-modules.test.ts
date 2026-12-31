@@ -116,6 +116,7 @@ const request = (async (path: string) => {
       rules: {
         profiles: [],
         contracts: [],
+        limits: [],
         breakRule: { minutes: 0, overMinutes: 0, counts: false },
       },
     };

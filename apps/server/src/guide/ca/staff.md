@@ -121,6 +121,8 @@ Si diverses persones segueixen les mateixes regles, crea un perfil a **Contracte
 
 A **Descansos i dies lliures**, tria **2 dies seguits** si no n’hi ha prou amb dos dies lliures separats. Si poses 6 a **Màxim de dies seguits**, el quadrant t’avisa del setè dia, encara que caigui la setmana següent.
 
+Si algú no pot treballar els dimarts, al seu contracte, tria **Regles pròpies → Afegeix una regla** i selecciona **No pot treballar**. Marca el dimarts. Si prefereix tenir festa els dimarts però pot treballar si cal, tria **Prefereix no treballar**.
+
 ## Rols d’accés {#access-roles}
 
 Tria els rols d’accés segons el que cada persona necessita fer, no segons el seu càrrec. Els
@@ -380,6 +382,8 @@ Obre **Equip** → **Quadrant**, o cerca **Personal**. A **Setmana** és on assi
 Selecciona el nombre d’avisos per veure què has de revisar de cada persona. El torn mostra la durada del descans en gris. Si el descans no compta com a feina, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
 
 Tria **Rol** per veure qui cobreix cada lloc o **Persona** per revisar la setmana de cadascú. Si tries una àrea, **Persona** mostra qui hi té un torn o un rol que hi cal, amb els torns de les altres àrees. El navegador recorda totes dues opcions. Sempre publiques la setmana sencera.
+
+Si algú no pot treballar el dimarts a la tarda d’aquesta setmana, canvia a **Persona**. Obre **⋮** al costat del nom i tria **Afegeix una regla per a aquesta setmana…**. Les dates ja corresponen a la setmana que veus. Tria **No pot treballar**, marca el dimarts, desactiva **Tot el dia**, indica les hores i desa la regla.
 
 Per començar una setmana buida, tria **Copia la setmana anterior**. Tindràs un esborrany de totes les àrees, encara que només en vegis una. Es copien els torns publicats o, si no es van publicar, els de l’esborrany. Abans de publicar, revisa els buits per permisos aprovats, comptes inactius o horaris que no encaixen aquell dia.
 

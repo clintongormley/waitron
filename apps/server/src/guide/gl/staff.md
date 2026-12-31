@@ -79,6 +79,8 @@ Se varias persoas seguen as mesmas regras, crea un perfil en **Contratos → Per
 
 En **Descansos e días libres**, escolle **2 días seguidos** se non abondan dous días libres separados. Se pos 6 en **Máximo de días seguidos**, o cadro de quendas avísate do sétimo día, aínda que caia na semana seguinte.
 
+Se alguén non pode traballar os martes, no seu contrato, escolle **Regras propias → Engade unha regra** e selecciona **Non pode traballar**. Marca o martes. Se prefire librar os martes pero pode traballar se fai falta, escolle **Prefire non traballar**.
+
 ## Roles de acceso {#access-roles}
 
 Escolle os roles de acceso segundo o que precise facer cada persoa, con independencia do nome do seu posto. Os permisos súmanse. Quen teña os roles de acceso de camareiro e contable pode facer todo o que permita calquera dos dous. Os roles do persoal serven para figurar no cadro de quendas e nas pantallas de acceso dos dispositivos. Non outorgan permisos.
@@ -228,6 +230,8 @@ Abre **Equipo** → **Cadro de quendas** ou busca **Plan de persoal**. En **Sema
 Selecciona o número de avisos para ver que debes revisar de cada persoa. A quenda amosa a duración do descanso en gris. Se o descanso non conta como traballo, unha quenda de 8 h 15 min con 15 min de descanso suma 8 h á semana.
 
 Escolle **Rol** para ver quen cobre cada posto ou **Persoa** para revisar a semana de cada persoa. Se escolles unha área, **Persoa** amosa a quen ten unha quenda alí ou un rol necesario nesa área, coas súas quendas noutras áreas. O navegador lembra as dúas opcións. Sempre publicas a semana enteira.
+
+Se alguén non pode traballar o martes pola tarde desta semana, cambia a **Persoa**. Abre **⋮** a carón do nome e escolle **Engade unha regra para esta semana…**. As datas xa corresponden á semana que ves. Escolle **Non pode traballar**, marca o martes, desactiva **Todo o día**, indica as horas e garda a regra.
 
 Para comezar unha semana baleira, escolle **Copia a semana anterior**. Terás un borrador de todas as áreas, aínda que só vexas unha. Cópianse as quendas publicadas ou, se non se publicaron, as do borrador. Antes de publicar, revisa os ocos por permisos aprobados, contas inactivas ou horarios que non encaixan ese día.
 

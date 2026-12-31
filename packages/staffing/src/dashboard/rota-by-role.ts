@@ -124,6 +124,9 @@ export class RotaByRole extends LitElement {
         text-align: start;
         overflow-wrap: anywhere;
       }
+      td .card:has(small.danger, small.warning) {
+        padding-inline: var(--wt-space-1);
+      }
       .card[data-kind="filled"] {
         border-inline-start: var(--wt-space-1) solid var(--wt-color-success);
       }

@@ -702,11 +702,10 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 - **[A2677. Hours](superpowers/plans/2026-12-30-a2677-hours.md).** Link Cloud reminders to the closing month once the relay accepts the month link.
 
-**Contracts and rota rules** (owner approved the [design](superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md) and its drawings, 30 December 2026). In this order; the first plan has the table of what each one needs. They replace A586, A587 and SP16 below, which A2697 deletes.
+**Contracts and rota rules** (owner approved the [design](superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md) and its drawings, 30 December 2026). In this order; the first plan has the table of what each one needs. They replace A586 and SP16 below, which A2697 deletes.
 
 - **[A2691. The tables, one lookup, the break and the monthly summary](superpowers/plans/2026-12-30-a2691-work-rules.md).** Contracts and rule profiles in the database; the Rota's checks read them.
 - **[A2692. The Contracts page and the Rota's two layouts](superpowers/plans/2026-12-30-a2692-contracts-page.md).** Give each person a contract and rules, and say whose rule a shift breaks.
-- **[A2693. What each person cannot do or prefers](superpowers/plans/2026-12-30-a2693-personal-limits.md).** Let managers add a rule for a single week on the Rota and see warnings there.
 - **[A2694. Long stretches, nights, contract dates and notice](superpowers/plans/2026-12-30-a2694-rota-checks.md).**
 - **[A2695. Pay, the right to see it, and what the rota costs](superpowers/plans/2026-12-30-a2695-pay-and-cost.md).**
 - **[A2696. Hours owed, holidays left and the payroll download](superpowers/plans/2026-12-30-a2696-hours-owed.md).**
@@ -732,10 +731,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
   After A585. See the [monthly overtime decision](backlog/workforce.md#overtime-when-a-contract-changes).
   [Detail](backlog/workforce.md#a586-each-persons-contract-terms).
 
-- **A587. Availability and personal preferences** (owner, 2026-10-22). After A586.
-  [Detail](backlog/workforce.md#a587-availability-and-personal-preferences)
-
-- **A588. A solver drafts the rota, as a paid Waitron Cloud feature (owner, 2026-10-22)**. After A587.
+- **A588. A solver drafts the rota, as a paid Waitron Cloud feature (owner, 2026-10-22)**.
   [Detail](backlog/workforce.md#a588-a-solver-drafts-the-rota-as-a-paid-waitron-cloud-feature-owner-2026-10-22).
 
 ### Purchasing, recipes, stock and reports

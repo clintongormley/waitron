@@ -457,3 +457,21 @@ it("previews a joined run once and ignores a second shift on an already warned d
   week.shifts.push(sunday);
   expect(runs()).toEqual([]);
 });
+
+it("does not count a whole-day preference in favour of a Saturday slot as a warning", () => {
+  const rules = workRules(null, {});
+  rules.limits = [
+    {
+      id: "yes",
+      personId: "ana",
+      kind: "prefers",
+      weekdays: [6],
+      startsAt: null,
+      endsAt: null,
+      fromDate: null,
+      untilDate: null,
+    },
+  ];
+  const { week, slot } = preview("2026-12-05", "09:00", "12:00");
+  expect(candidateWarnings(week, slot, "ana", rules)).toEqual([]);
+});

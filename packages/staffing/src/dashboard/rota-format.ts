@@ -1,4 +1,4 @@
-import { formatDayLength, formatTimeRange } from "@waitron/shared";
+import { businessDayAt, formatDayLength, formatTimeRange } from "@waitron/shared";
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import type { RotaWeek } from "../staffing-types.js";
 import { tf } from "./strings.js";
@@ -23,4 +23,17 @@ export function hours(person: RotaWeek["people"][number]): string {
     planned: formatDayLength(plannedMinutes),
     contract: formatDayLength(contractedMinutes),
   });
+}
+
+/** The venue's business day now. The read gives only its own week's changeovers, so a day just
+ *  outside the week is taken to change over as its nearest day in the week does. */
+export function businessDayNow(read: RotaWeek): string {
+  const [first, ...rest] = read.days;
+  const cutoverChanges = rest
+    .filter((d, i) => d.cutover !== read.days[i]!.cutover)
+    .map((d) => ({ effectiveBusinessDay: d.businessDay, dayCutover: d.cutover }));
+  return businessDayAt(
+    { timeZone: read.timeZone, dayCutover: first!.cutover, cutoverChanges },
+    new Date(),
+  );
 }

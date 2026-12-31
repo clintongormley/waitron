@@ -508,3 +508,68 @@ it("names both weeks when Sunday costs both weeks their 36 hours", async () => {
   await picker.updateComplete;
   expect(lines()).toEqual(["No 1½ days off together. Bar."]);
 });
+
+it("shows rules before preferences, with whole-day matches in grey only on the chosen day", async () => {
+  const el = await mount();
+  for (const person of el.week.people) person.contractedMinutes = null;
+  const rules = workRules(null, {});
+  const saturday = {
+    personId: "marc",
+    weekdays: [6],
+    startsAt: null,
+    endsAt: null,
+    fromDate: "2026-12-05",
+    untilDate: "2026-12-05",
+  };
+  rules.limits = [
+    {
+      ...saturday,
+      id: "timed",
+      kind: "prefers",
+      startsAt: "06:00",
+      endsAt: "05:45",
+      personId: "joan",
+    },
+    {
+      ...saturday,
+      id: "later",
+      kind: "prefers",
+      fromDate: "2026-12-06",
+      untilDate: null,
+      personId: "joan",
+    },
+    { ...saturday, id: "avoid", kind: "prefers_not" },
+    { ...saturday, id: "blocked", kind: "cannot" },
+    { ...saturday, id: "yes", kind: "prefers", personId: "laia", fromDate: null },
+    {
+      ...saturday,
+      id: "expired",
+      kind: "prefers",
+      personId: "joan",
+      fromDate: null,
+      untilDate: "2026-12-04",
+    },
+  ];
+  el.rules = rules;
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect(root.textContent).not.toContain("Prefers to work");
+  el.pickedSlot = { ...el.pickedSlot, businessDay: "2026-12-05" };
+  await el.updateComplete;
+  const probe = el.parentElement!.appendChild(document.createElement("span"));
+  const lines = (id: string) => [...root.querySelectorAll(`[data-person=${id}] small`)].slice(1);
+  const colour = (name: string) => {
+    probe.style.color = `var(--wt-color-${name})`;
+    return getComputedStyle(probe).color;
+  };
+  expect(lines("marc").map((line) => [line.textContent, getComputedStyle(line).color])).toEqual([
+    ["Cannot work on Saturdays.", colour("danger")],
+    ["Prefers not to work on Saturdays.", colour("warning")],
+  ]);
+  expect(lines("laia").map((line) => [line.textContent, getComputedStyle(line).color])).toEqual([
+    ["Prefers to work on Saturdays.", colour("text-muted")],
+  ]);
+  expect(lines("joan").map((line) => line.textContent)).not.toContainEqual(
+    expect.stringMatching(/^Prefers to work/),
+  );
+});
