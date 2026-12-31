@@ -82,6 +82,8 @@ async function mount(
     live?: boolean;
     lookupFailure?: boolean | "server";
     exportFailure?: boolean;
+    weekly?: boolean;
+    canExport?: boolean;
     heldLookups?: Promise<typeof lookups>;
     workerName?: string;
   } = {},
@@ -132,7 +134,7 @@ async function mount(
       if (held && path.includes(held.path)) return Response.json(await held.promise);
       if (path.includes("export-options")) {
         if (options.exportFailure) throw new Error("offline");
-        return Response.json({ available: false, canExportAll: false });
+        return Response.json({ available: !!options.canExport, canExportAll: !!options.canExport });
       }
       if (path.includes("/commands/")) {
         if (receiptFails) throw new Error("offline");
@@ -147,7 +149,9 @@ async function mount(
       }
       if (path.includes("/totals?")) return Response.json({ today: "2026-10-16", people: [] });
       if (path.includes("/hours?")) {
-        const period = { start: "2026-10-01", end: "2026-11-01" };
+        const period = options.weekly
+          ? { start: "2026-10-12", end: "2026-10-19" }
+          : { start: "2026-10-01", end: "2026-11-01" };
         return Response.json({
           selection: { kind: "pay-period" },
           period,
@@ -1116,20 +1120,44 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
 });
 
-it("takes the month from Days to Totals and back after stepping", async () => {
+it("keeps the narrower Hours page for a week without tabs", async () => {
+  const { root } = await mount({ weekly: true });
+  await expect.poll(() => root.querySelector("workforce-hours-view")).toBeTruthy();
+  (root.host as HTMLElement).style.width = "1050px";
+  expect(root.querySelector("wt-tabs")).toBeNull();
+  expect(root.querySelector(".heading")!.getBoundingClientRect().width).toBe(760);
+});
+
+it("keeps the full heading width and carries the month from Days to Totals and back", async () => {
   const prior = location.href;
   onTestFinished(() => history.replaceState(null, "", prior));
   history.replaceState(null, "", "/hours");
-  const { root, reads } = await mount();
+  const { root, reads } = await mount({ canExport: true });
   const tab = (name: string) =>
     Array.from(
       root
         .querySelector("wt-tabs")
         ?.shadowRoot?.querySelectorAll<HTMLButtonElement>("[role=tab]") ?? [],
     ).find((button) => button.textContent.includes(name));
+  (root.host as HTMLElement).style.width = "1050px";
+  const width = () => root.querySelector("wt-tabs")!.getBoundingClientRect().width;
+  const headingRight = () => root.querySelector(".heading")!.getBoundingClientRect().right;
+  await expect.poll(() => root.querySelector("[data-export]")).toBeTruthy();
+  await expect.poll(() => root.querySelector("workforce-hours-view")).toBeTruthy();
+  const tabsTop = () => root.querySelector("wt-tabs")!.getBoundingClientRect().top;
+  const daysTop = tabsTop();
+  const daysList = root.querySelector("workforce-hours-view")!.getBoundingClientRect().width;
+  const daysRight = headingRight();
+  const daysWidth = width();
   expect(tab("Totals")).toBeTruthy();
   tab("Totals")!.click();
   await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
+  expect(width()).toBe(1050);
+  expect(daysWidth).toBe(width());
+  expect(headingRight()).toBe(daysRight);
+  expect.soft(tabsTop()).toBe(daysTop);
+  expect.soft(daysList).toBe(760);
+  expect(root.querySelector("wt-data-table")!.getBoundingClientRect().width).toBe(1050);
   expect(location.pathname).toBe("/hours/tab/totals/month/2026-10");
   expect(root.querySelector("[data-export], workforce-hours-view")).toBeNull();
   root.querySelector<HTMLElement>("[data-step=previous]")!.click();
