@@ -22,6 +22,14 @@ const FIRST_DEPARTURE = sql`${unpaidDepartures}.reopenings = (select min(earlies
   from unpaid_departures earliest
   where earliest.working_order_id = ${unpaidDepartures}.working_order_id)`;
 
+const STOPPED_BY_LEAVING = sql<number>`exists (select 1 from unpaid_departures ud
+  where ud.working_order_id = ${workingOrderLines.workingOrderId}
+    and ud.recorded_at <= ${lineServiceCancellations.cancelledAt}
+    and not exists (select 1 from bill_reopenings br
+      where br.working_order_id = ud.working_order_id and br.reopened_by_close = 0
+        and br.reopened_at > ud.recorded_at
+        and br.reopened_at <= ${lineServiceCancellations.cancelledAt}))`;
+
 /**
  * Whether the bill was handed over. Leaving a bill unpaid (`leaveUnpaid`) also stamps
  * `collected_at`, at or after its `recorded_at`, to stop kitchen work: that stamp is no handover.
@@ -42,8 +50,9 @@ export async function handedOver(tx: Transaction, billId: string): Promise<boole
 /**
  * Every row of the bill served, and every dish (not its extras) taken off service with its charge
  * kept; every row of a bill {@link handedOver}. `leaveUnpaid` writes service cancellations for
- * the dishes it stops, at or after its `recorded_at`; those were never served nor charged here, so
- * they do not count. A set menu's price row is written served, so it never counts: its dishes do.
+ * the dishes it stops, at or after its `recorded_at` and before a person reopens the bill; those were
+ * never served nor charged here, so they do not count. A set menu's price row is written served, so
+ * it never counts: its dishes do.
  */
 export async function servedOrCharged(tx: Transaction, billId: string): Promise<ServedBillDish[]> {
   const whole = await handedOver(tx, billId);
@@ -51,23 +60,17 @@ export async function servedOrCharged(tx: Transaction, billId: string): Promise<
     .select({
       line: workingOrderLines,
       kept: lineServiceCancellations.quantity,
-      keptAt: lineServiceCancellations.cancelledAt,
-      departedAt: unpaidDepartures.recordedAt,
+      stoppedByLeaving: STOPPED_BY_LEAVING,
     })
     .from(workingOrderLines)
     .leftJoin(lineServiceCancellations, eq(lineServiceCancellations.lineId, workingOrderLines.id))
-    .leftJoin(
-      unpaidDepartures,
-      and(eq(unpaidDepartures.workingOrderId, workingOrderLines.workingOrderId), FIRST_DEPARTURE),
-    )
     .where(eq(workingOrderLines.workingOrderId, billId))
     .orderBy(workingOrderLines.lineNo);
-  return rows.flatMap(({ line, kept, keptAt, departedAt }) => {
+  return rows.flatMap(({ line, kept, stoppedByLeaving }) => {
     if (line.setMenuRole === "set_menu") return [];
-    const departure = departedAt !== null && keptAt !== null && keptAt >= departedAt;
     const quantity = whole
       ? line.quantity
-      : line.servedQuantity + (kept === null || departure ? 0 : kept);
+      : line.servedQuantity + (kept === null || stoppedByLeaving ? 0 : kept);
     return quantity === 0
       ? []
       : [
