@@ -78,10 +78,12 @@ it("keeps the original units and a cleared field while the person types", async 
   }
   draw();
   const input = inputs[1]!.shadowRoot!.querySelector("input")!;
-  for (const value of ["", "60", "605"]) {
+  for (const value of ["", "10081", "60", "605"]) {
     input.value = value;
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await inputs[1]!.updateComplete;
+    expect(card.hasError).toBe(!value || value === "10081");
+    if (value === "10081") expect(inputs[1]!.error).toContain("0 to 10080");
     expect(inputs[1]!.value).toBe(value);
     expect(inputs[1]!.unit).toBe("min before");
     expect(edits.lastChangeMinutes).toBe(value);

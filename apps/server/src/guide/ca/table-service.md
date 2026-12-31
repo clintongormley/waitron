@@ -424,8 +424,8 @@ al tauler, a **Reserves**, on un encarregat també pot decidir què fer amb els 
 ## Configura les reserves en línia {#online-booking}
 
 De moment, les reserves en línia estan desactivades. Quan estiguin disponibles, obre **Departaments**
-al tauler i tria un departament amb taules. Desa el telèfon a **Tiquets** abans d’activar
-**Reserves en línia**. Tria quan s’obren les dates i fins quan es pot reservar o canviar una reserva
+al tauler i tria un departament amb taules. Quan actives **Reserves en línia** i deses els canvis,
+Waitron et demana el telèfon del departament si falta a **Tiquets**. Tria quan s’obren les dates i fins quan es pot reservar o canviar una reserva
 abans de l’arribada. Si desactives les reserves en línia, es mantenen les que ja s’han fet.
 
 ## Tria un document i una impressora {#invoice-printer}

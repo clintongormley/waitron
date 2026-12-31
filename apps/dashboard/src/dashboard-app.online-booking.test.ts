@@ -10,8 +10,7 @@ afterEach(() => {
 });
 
 async function openBooking(enabled = true) {
-  const writes: boolean[] = [];
-  let phone = "";
+  const writes: unknown[] = [];
   const { app } = await mountReceiptApp({
     path: "/venue-operations/department/bar/view/online-booking",
     zones: [
@@ -24,10 +23,8 @@ async function openBooking(enabled = true) {
       },
     ],
     respond: (url, init) => {
-      if (url.endsWith("/bar/receipt"))
-        return Promise.resolve(
-          Response.json({ ...receiptModel, receipt: { ...receiptModel.receipt, phone } }),
-        );
+      if (init.method === "PUT" && url.endsWith("/bar/receipt"))
+        writes.push(JSON.parse(String(init.body)));
       if (init.method === "PUT" && url.endsWith("/bar/settings")) {
         const { doc } = JSON.parse(String(init.body));
         writes.push(doc.enabled);
@@ -76,14 +73,7 @@ async function openBooking(enabled = true) {
   const root = tab()!.shadowRoot!;
   const save = () =>
     deep(app.shadowRoot!, '[data-test="save"]') as HTMLElementTagNameMap["wt-button"];
-  return {
-    root,
-    save,
-    writes,
-    setPhone: () => {
-      phone = "911111111";
-    },
-  };
+  return { root, save, writes };
 }
 it("opens the department’s online booking message and link in the venue’s default language", async () => {
   const { root } = await openBooking();
@@ -101,23 +91,32 @@ it("keeps existing bookings and asks before saving the switch off", async () => 
   save().click();
   const question = () => root.querySelector("wt-modal");
   await expect.poll(() => question()?.open).toBe(true);
-  expect(question()!.description).toContain("Existing bookings stay");
+  expect(question()!.description).toContain("Existing bookings are kept");
   expect(writes).toEqual([]);
   question()!.querySelector<HTMLElement>('wt-button[variant="danger"]')!.click();
   await expect.poll(() => writes).toEqual([false]);
 });
 
 it("checks the receipt phone before enabling online booking", async () => {
-  const { root, save, writes, setPhone } = await openBooking(false);
+  const { root, save, writes } = await openBooking(false);
   expect(root.querySelector("wt-switch")).not.toBeNull();
   root.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!.click();
   await expect.poll(() => save()?.disabled).toBe(false);
   save().click();
-  await expect.poll(() => save().closest("wt-form-actions")?.error).toContain("phone number");
+  await expect.poll(() => root.querySelector('wt-input[type="tel"]')).toBeTruthy();
   expect(writes).toEqual([]);
-  setPhone();
-  save().click();
-  await expect.poll(() => writes).toEqual([true]);
+  const input = root.querySelector('wt-input[type="tel"]')!.shadowRoot!.querySelector("input")!;
+  input.value = "911111111";
+  input.dispatchEvent(new Event("input"));
+  const button = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "wt-modal[open] wt-button:not([slot])",
+  )!;
+  await expect.poll(() => button.disabled).toBe(false);
+  button.click();
+  const { receipt, policy } = receiptModel;
+  await expect
+    .poll(() => writes)
+    .toEqual([{ receipt: { ...receipt, phone: input.value }, policy }, true]);
 });
 
 it("keeps the three time limits on separate lines on a phone", async () => {
@@ -126,9 +125,10 @@ it("keeps the three time limits on separate lines on a phone", async () => {
   const card = root.querySelectorAll("wt-disclosure")[1]!;
   card.open = true;
   await card.whenSettled();
-  const fields = [...card.querySelectorAll("wt-number-stepper")].map((field) =>
-    field.getBoundingClientRect(),
-  );
-  expect(fields[1]!.top).toBeGreaterThan(fields[0]!.bottom);
-  expect(fields[2]!.top).toBeGreaterThan(fields[1]!.bottom);
+  const fields = [...card.querySelectorAll("wt-number-stepper")];
+  const boxes = () => fields.map((f) => f.getBoundingClientRect());
+  expect(boxes()[1]!.top).toBeGreaterThan(boxes()[0]!.bottom);
+  expect(boxes()[2]!.top).toBeGreaterThan(boxes()[1]!.bottom);
+  await page.viewport(1280, 900);
+  await expect.poll(() => new Set(boxes().map((f) => f.top)).size).toBe(2);
 });

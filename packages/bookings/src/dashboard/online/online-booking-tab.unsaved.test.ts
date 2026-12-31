@@ -111,3 +111,19 @@ it("blocks an empty opening period and clears the unsaved change when the origin
   enter("60");
   await expect.poll(() => save().disabled).toBe(true);
 });
+it("shows placeholders then names the failed read", async () => {
+  setLocale("en");
+  const tab = document.createElement("online-booking-tab");
+  let fail!: () => void;
+  const read = new Promise<never>((_, reject) => {
+    fail = () => reject(new Error());
+  });
+  tab.request = () => read;
+  document.body.append(host);
+  host.append(tab);
+  await expect.poll(() => tab.shadowRoot?.querySelector("wt-placeholder")).toBeTruthy();
+  fail();
+  await expect
+    .poll(() => tab.shadowRoot?.textContent)
+    .toContain("Online booking could not be loaded.");
+});

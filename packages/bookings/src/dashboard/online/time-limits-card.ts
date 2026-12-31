@@ -1,3 +1,4 @@
+import { numberError } from "./opens-card.js";
 import { html } from "lit";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
@@ -44,7 +45,11 @@ export function timeLimitsCard(
     if (value === undefined) return String(limits[name] / scale);
     return scale === 1 || !/^\d+$/.test(value) ? value : String(Number(value) / scale);
   }
+  const errors = fields.map(({ name, scale, min, max }) =>
+    numberError(display(name, scale), min, max),
+  );
   return html`<wt-disclosure
+    .hasError=${errors.some(Boolean)}
     card
     heading=${t("booking.limits")}
     .summaryFields=${fields.map(({ name, label, unit, scale }) => {
@@ -52,21 +57,24 @@ export function timeLimitsCard(
       return { label, value: text ? `${text} ${unit}` : "" };
     })}
   >
-    ${fields.map(
-      ({ name, label, unit, scale, min, max }) =>
-        html`<wt-number-stepper
-          required
-          name=${name}
-          label=${label}
-          unit=${unit}
-          .min=${min}
-          .max=${max}
-          .value=${display(name, scale)}
-          ?disabled=${disabled}
-          .decreaseLabel=${(label: string) => tf("booking.decrease", { label })}
-          .increaseLabel=${(label: string) => tf("booking.increase", { label })}
-          @wt-change=${({ detail: { value } }: CustomEvent<{ value: string }>) => change(name, /^\d+$/.test(value) ? String(Number(value) * scale) : value)}
-        ></wt-number-stepper>`,
-    )}
+    <div class="limits">
+      ${fields.map(
+        ({ name, label, unit, scale, min, max }, index) =>
+          html`<wt-number-stepper
+            required
+            name=${name}
+            label=${label}
+            unit=${unit}
+            .error=${errors[index]}
+            .min=${min}
+            .max=${max}
+            .value=${display(name, scale)}
+            ?disabled=${disabled}
+            .decreaseLabel=${(label: string) => tf("booking.decrease", { label })}
+            .increaseLabel=${(label: string) => tf("booking.increase", { label })}
+            @wt-change=${({ detail: { value } }: CustomEvent<{ value: string }>) => change(name, /^\d+$/.test(value) ? String(Number(value) * scale) : value)}
+          ></wt-number-stepper>`,
+      )}
+    </div>
   </wt-disclosure>`;
 }

@@ -472,8 +472,8 @@ control, en **Reservas**, onde un responsable tamén pode decidir que facer cos 
 ## Configurar as reservas en liña {#online-booking}
 
 Polo de agora as reservas en liña están desactivadas. Cando estean dispoñibles, abre **Departamentos**
-no panel de control e escolle un departamento con mesas. Garda o teléfono en **Tíckets** antes de activar
-**Reservas en liña**. Escolle cando se abren as datas e ata cando se pode reservar ou cambiar unha reserva
+no panel de control e escolle un departamento con mesas. Ao activar **Reservas en liña** e gardar,
+Waitron pídeche o teléfono do departamento se falta en **Tíckets**. Escolle cando se abren as datas e ata cando se pode reservar ou cambiar unha reserva
 antes da chegada. Se desactivas as reservas en liña, mantéñense as que xa se fixeron.
 
 ## Escoller un documento e unha impresora {#invoice-printer}

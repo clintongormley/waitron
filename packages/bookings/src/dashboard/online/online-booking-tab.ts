@@ -1,3 +1,5 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -38,11 +40,29 @@ export class OnlineBookingTab extends LitElement {
   static override styles = [
     baseStyles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
     profileListStyles,
     css`
       :host {
         display: grid;
         gap: var(--wt-space-4);
+      }
+      .limits,
+      .date-pair {
+        display: grid;
+        gap: var(--wt-space-3);
+      }
+      .date-pair {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      @media (min-width: 720px) {
+        .limits {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .opening-preview {
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
       }
       wt-number-stepper {
         display: grid;
@@ -61,7 +81,12 @@ export class OnlineBookingTab extends LitElement {
   @property({ type: Boolean }) readOnly = false;
   @state() private draft?: Draft;
   @state() private failure?: unknown;
-  @property({ attribute: false }) hasPhone!: () => Promise<boolean>;
+  private readonly firstRead = new FirstListRead(this, () => !this.draft && !this.failure, {
+    locale: currentLocale,
+  });
+  @property({ attribute: false }) ensurePhone!: (phone?: string) => Promise<boolean>;
+  @property({ attribute: false }) phoneError!: (phone: string) => string;
+  @state() private phone?: string;
   @property({ attribute: false }) confirmOff?: (
     open: boolean,
     title: string,
@@ -148,14 +173,7 @@ export class OnlineBookingTab extends LitElement {
       );
   }
   private get invalid() {
-    return (
-      [...this.renderRoot.querySelectorAll("wt-number-stepper")].some(
-        (s) =>
-          !/^\d+$/.test(s.value) ||
-          Number(s.value) < s.min ||
-          (s.max !== null && Number(s.value) > s.max),
-      ) || this.renderRoot.querySelector("wt-input")?.value === ""
-    );
+    return [...this.renderRoot.querySelectorAll("wt-disclosure")].some((card) => card.hasError);
   }
   private async save(confirmed = false) {
     const scope = this.scope;
@@ -169,13 +187,14 @@ export class OnlineBookingTab extends LitElement {
     this.saving = true;
     try {
       if (doc.enabled && !this.view.doc.enabled) {
-        const phone = await this.hasPhone();
+        const ready = await this.ensurePhone(this.phone?.trim());
         if (scope !== this.scope) return;
-        if (!phone) {
-          this.error = t("booking.no_phone");
+        if (!ready) {
+          this.phone = "";
           return;
         }
       }
+      this.phone = undefined;
       const saved = await this.request<View>(this.base + "/settings", "PUT", {
         doc,
         expectedRevision: this.view.revision,
@@ -190,10 +209,45 @@ export class OnlineBookingTab extends LitElement {
       this.saving = false;
     }
   }
+  private phonePrompt() {
+    if (this.phone === undefined) return nothing;
+    const value = this.phone.trim();
+    const error = value ? this.phoneError(value) : "";
+    const cancel = () => {
+      this.phone = undefined;
+      this.error = "";
+    };
+    return html`<wt-modal open size="compact" heading=${t("booking.no_phone")} @wt-close=${cancel}>
+      <wt-input
+        autofocus
+        required
+        type="tel"
+        label=${t("booking.contact_phone")}
+        .value=${this.phone}
+        .error=${error}
+        ?disabled=${this.saving}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => {
+          this.phone = e.detail.value;
+          this.error = "";
+        }}
+      ></wt-input>
+      <wt-form-actions slot="footer" .error=${this.error}>
+        <wt-button slot="cancel" variant="secondary" ?disabled=${this.saving} @click=${cancel}
+          >${t("action.cancel")}</wt-button
+        >
+        <wt-button
+          ?disabled=${!value || !!error || this.saving}
+          ?loading=${this.saving}
+          @click=${() => void this.save()}
+          >${t("action.save")}</wt-button
+        >
+      </wt-form-actions></wt-modal
+    >`;
+  }
   renderFooter() {
     if (!this.scope || this.readOnly) return nothing;
     const action = saveActionState(this.scope);
-    return html`<wt-form-actions .error=${this.error}>
+    return html`<wt-form-actions .error=${this.phone === undefined ? this.error : ""}>
       <wt-button
         slot="cancel"
         variant="secondary"
@@ -220,12 +274,12 @@ export class OnlineBookingTab extends LitElement {
       return firstReadNotice(
         isUnreachableReadError(this.failure)
           ? "unreachable"
-          : { failed: codeMessage(codeOf(this.failure)) },
+          : { failed: t("booking.online_failed") },
         readStateCopy(currentLocale()),
         () => void this.load(),
         true,
       );
-    if (!this.draft) return nothing;
+    if (!this.draft) return this.firstRead.render();
     const { doc, opening, limits } = this.draft;
     const { businessDayClock: clock, seasons } = this.hours;
     const now = new Date();
@@ -249,7 +303,7 @@ export class OnlineBookingTab extends LitElement {
         true,
         t("booking.keep_existing"),
       )}
-      ${profileList(this.profiles, !!painted.length)}
+      ${this.phonePrompt()} ${profileList(this.profiles, !!painted.length)}
       ${seasonWarnings(seasons, painted, doc.opens, now, clock)}
       ${opensCard(doc.opens, now, clock, disabled, (opens, opening) => this.edit({ opens }, { opening }), opening)}
       ${timeLimitsCard(doc, disabled, (name, value) => this.edit({ [name]: Number(value) }, { limits: { ...limits, [name]: value } }), limits)}

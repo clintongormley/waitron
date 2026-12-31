@@ -1,3 +1,6 @@
+import { isValidVenueTelephone } from "@waitron/country-packs";
+import { MAX_RECEIPT_PHONE_LENGTH } from "@waitron/layouts/src/receipt-limits.js";
+import { t } from "./i18n/t.js";
 import { onlineLinkConfirmation } from "./widgets/online-address-input.js";
 import { customerBookingPath } from "@waitron/shared";
 import { html } from "lit";
@@ -35,7 +38,14 @@ export function departmentPanel(
       .request=${ctx.bookings.request}
       .departmentId=${subject.id}
       .confirmOff=${onlineLinkConfirmation}
-      .hasPhone=${async () => !!(await ctx.api.getDepartmentReceipt(subject.id)).receipt.phone?.trim()}
+      .phoneError=${(phone: string) => (phone.length <= MAX_RECEIPT_PHONE_LENGTH && isValidVenueTelephone(phone, ctx.venueCountry) ? "" : t("receipts.invalid_phone"))}
+      .ensurePhone=${async (phone?: string) => {
+        const { receipt, policy } = await ctx.api.getDepartmentReceipt(subject.id);
+        if (receipt.phone?.trim()) return true;
+        if (!phone) return false;
+        await ctx.api.putDepartmentReceipt(subject.id, { receipt: { ...receipt, phone }, policy });
+        return true;
+      }}
       .bookingUrl=${
         ctx.configure
           ? async (language: string) => {

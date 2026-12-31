@@ -40,6 +40,7 @@ const searchableFields = [
     "days",
     "weeks",
     "months",
+    "month_day",
     "page",
     "message",
     "limits",
