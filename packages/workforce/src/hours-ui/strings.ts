@@ -211,6 +211,8 @@ export const hoursViewEnglish = {
   "hours.leave_conflict":
     "Not saved. Someone changed these dates while you were editing. Your changes are kept until you reload.",
   "hours.leave_title": "Change holiday",
+  "hours.leave_changed": "Holiday changed: {name}, {dates}.",
+  "hours.leave_cancelled": "Holiday cancelled: {name}, {dates}.",
   "hours.leave_back": "Back",
   "hours.leave_last": "Last day",
   "hours.leave_outside": "Outside {dates}.",
@@ -544,6 +546,8 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.leave_conflict":
     "No se ha guardado. Alguien cambió estas fechas mientras editabas. Tus cambios se conservan hasta que recargues.",
   "hours.leave_title": "Cambiar vacaciones",
+  "hours.leave_changed": "Vacaciones cambiadas: {name}, {dates}.",
+  "hours.leave_cancelled": "Vacaciones canceladas: {name}, {dates}.",
   "hours.leave_back": "Volver",
   "hours.leave_last": "Último día",
   "hours.leave_outside": "No está entre el {from} y el {to}.",
@@ -880,6 +884,8 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.leave_conflict":
     "No s’ha desat. Algú ha canviat aquestes dates mentre les editaves. Els canvis es conserven fins que tornis a carregar les dades.",
   "hours.leave_title": "Canvia les vacances",
+  "hours.leave_changed": "Vacances canviades: {name}, {dates}.",
+  "hours.leave_cancelled": "Vacances cancel·lades: {name}, {dates}.",
   "hours.leave_back": "Torna",
   "hours.leave_last": "Últim dia",
   "hours.leave_outside": "Fora del període {dates}.",
@@ -1312,6 +1318,8 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "hours.leave_conflict":
     "Non se gardou. Alguén cambiou estas datas mentres as editabas. Os cambios consérvanse ata que volvas cargar os datos.",
   "hours.leave_title": "Cambiar vacacións",
+  "hours.leave_changed": "Vacacións cambiadas: {name}, {dates}.",
+  "hours.leave_cancelled": "Vacacións canceladas: {name}, {dates}.",
   "hours.leave_back": "Volver",
   "hours.leave_last": "Último día",
   "hours.leave_outside": "Fóra do período {dates}.",
@@ -1682,6 +1690,8 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.leave_conflict":
     "Ez da gorde. Norbaitek data hauek aldatu ditu editatzen ari zinen bitartean. Aldaketak berriro kargatu arte gordeko dira.",
   "hours.leave_title": "Aldatu oporrak",
+  "hours.leave_changed": "Oporrak aldatu dira: {name}, {dates}.",
+  "hours.leave_cancelled": "Oporrak bertan behera utzi dira: {name}, {dates}.",
   "hours.leave_back": "Atzera",
   "hours.leave_last": "Azken eguna",
   "hours.leave_outside": "Tartetik kanpo: {dates}.",
