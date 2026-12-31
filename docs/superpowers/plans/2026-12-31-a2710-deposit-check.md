@@ -22,7 +22,7 @@ Searched `apps`, `packages` and `docs` for `Check card payments`, `attest`, `cou
 
 ## What the code permits
 
-**Settle the scope with the watcher before building.** A payment recorded in Bookings has tender method `other` (`booking-advance.ts:175`). Its refund goes to cash or Outside Waitron (`tender-refund-reservation.ts:314–324`). The candidate to reproduce is a reader deposit with its own receipt, as in `testing/advance-bills.ts:189`. Prove that distinction first.
+Only reader deposits applied to a bill (watcher, 31 December 10:19). Bookings records method `other` (`booking-advance.ts:175`), returned in cash or Outside Waitron (`tender-refund-reservation.ts:314–324`). Use the reader fixture in `testing/advance-bills.ts:189`.
 
 The bill list joins on `refunds.billPaymentId`, while a deposit refund belongs to its receipt’s tender. The tender list admits only pending refunds (`payments-refunds-routes.ts:99,200–208`). Two checks also restrict recording. `readBillRefund` rejects that parent, `readStuckTenderRefund` excludes counted rows, and `refunds_review_ck` requires a bill payment.
 
@@ -32,12 +32,12 @@ The bill list joins on `refunds.billPaymentId`, while a deposit refund belongs t
 
 - [ ] **Red first.** In `counted-refunds.test.ts`, adapt `lateAdvance` to press the real till `/count` after 60 seconds. Its existing `count()` records a manager decision instead. Assert a €5 refund of a €10 reader deposit appears once in the manager list with the original person and time. Expect the missing row on A2617. Keep ordinary receipted payments outside this deposit change unless the watcher changes the scope.
 - [ ] Extend the bill list through `bill_advances`, retaining the existing row shape. Admit only eligible counted deposits. Recheck the same eligibility inside `/bill-refunds/:id/attest`, including no linked completion, no active lookup and less than seven days since sending. Preserve pending tender handling.
-- [ ] Record **Refund not made** once and continue recovery. For **Refunded**, write the original’s review and linked completion together. Keep the reviewer, time and note on the original for history. On the next recovery pass allow a correction without a number only for a counted original reviewed at the linked completion time. Keep every other approval check. Get lane A or L and watcher clearance first.
-- [ ] Reserve the original send for the confirmed return in recovery, claiming, `shareEqual` and outcome recording. Attach the later number once to the original without another refund. Test a second equal request looking first, a conflicting failure, expiry, retry, cash already returned and provider-first completion. Assert one return, correct balance and correction, no resend or duplicate list row.
-- [ ] On emergency return restore the reviewer, insert the original without review and apply the review by update in the same transaction. Test a copy predating each decision and both boxes confirming the same refund. Compare linked completions without treating a missing provider answer alone as a money difference. Rebuild core and run unchanged schema and fiscal guards.
+- [ ] **Refund not made** keeps recovery running. For **Refunded**, save the review and linked completion together. Put the manager and note on the linked row, leaving provider status empty. Core accepts either provider completion with its number or that named confirmation against a failed counted original for the same sale and payment. Keep every other check. Test refusals and compare amount, VAT, day and reference with SumUp. If already invoiced, exhausted or still correcting and no linked row is created, let the original complete with its review.
+- [ ] Give the confirmed return priority over equal waiting refunds. Check for a linked row first and attach the number to the original once. Hold the correction and alert if another equal card or Outside Waitron refund on that payment since sending may own the only return. Test both orders, cash already returned, expiry, retry and restart before filing. A later provider failure records the number and failure, alerts once and stops any unopened correction. Keep filed records intact.
+- [ ] Restore the reviewer on emergency return, insert a missing original as failed without review then apply the review and any completion by update. Compare linked completions ignoring provider status, confirming person and note. Test each decision on copies before sending, while waiting and after counting, including both boxes confirming. Count money once. Rebuild core and run unchanged schema and fiscal guards.
 - [ ] Run focused server suites `counted-refunds`, `bill-refunds.card`, `booking-advance-refund`, core `record-correction.approval` and Dashboard `payments-screen.bill-recovery`. Check both themes at phone and desktop widths. Update the guide in its five languages only for the scope proved.
 
-One PR after A2617 lands (watcher, 31 December 10:15). Lane A or L reads the money and lane P reads the visible result locally before push. File the landing request under rule 7. The watcher handles landing.
+One PR after A2617 lands (watcher, 31 December 10:15). Recheck the tip split and file limits then. Keep new logic outside the full sends file. Lane A reads the money and lane P reads the visible result before push. The owner lands this fiscal change through the watcher.
 
 ```text
 Land-check:
@@ -45,6 +45,7 @@ product: 120-260
 tests: 180-360
 files:
 - apps/server/src/payments-refunds-routes.ts
+- apps/server/src/deposit-refund-review.ts
 - apps/server/src/counted-refunds.ts
 - apps/server/src/counted-refunds.test.ts
 - apps/server/src/tender-refund-sends.ts
