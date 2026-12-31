@@ -130,6 +130,44 @@ describe.each(PLACES)("a reopened $place copied from the old box", ({ place, at,
     expect(question(el)).toBeNull();
   });
 
+  it("asks whether it was already refunded when Keep as tip is refused, and keeps it only when pressed again", async () => {
+    overpaidAt(place);
+    const { el, api } = await openFromBills({
+      answerCopiedBill: answered(),
+      keepOverpaidAsTip: vi.fn(async () => {
+        if (box.bill.fromCopy) throw { code: "copied_bill.unanswered", status: 409 };
+        return balance;
+      }),
+    });
+    const keep = async () => {
+      await expect
+        .poll(() => inOwn(el, "[data-keep-as-tip]")?.hasAttribute("disabled"))
+        .toBe(false);
+      pastEarlyPress();
+      press(el, "[data-keep-as-tip]");
+    };
+    await keep();
+    await asks(el);
+    expect(text(inQuestion(el, "[data-copied-heading]"))).toBe("Already refunded?");
+    expect(text(inQuestion(el, "[data-copied-normal]"))).toBe("Not refunded");
+    inQuestion(el, "[data-copied-back]")!.click();
+    await expect.poll(() => question(el)).toBeNull();
+    expect(api.answerCopiedBill).not.toHaveBeenCalled();
+
+    await keep();
+    await asks(el);
+    inQuestion(el, "[data-copied-normal]")!.click();
+    await expect.poll(() => question(el)).toBeNull();
+    await flush(el);
+    expect(api.keepOverpaidAsTip).toHaveBeenCalledTimes(2);
+
+    await keep();
+    await expect.poll(() => api.keepOverpaidAsTip!.mock.calls.length).toBe(3);
+    await flush(el);
+    expect(question(el)).toBeNull();
+    expect(api.answerCopiedBill).toHaveBeenCalledOnce();
+  });
+
   it("asks before the Refund of one payment in View payments", async () => {
     overpaidAt(place);
     Object.assign(box.balance, { outstanding: "0.00", overpaid: "0.00", total: "60.00" });

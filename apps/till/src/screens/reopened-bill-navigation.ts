@@ -222,7 +222,7 @@ export class ReopenedBillNavigation {
         if (session.ended) return;
         if (SIGN_IN_ENDED.has(result.code)) return void app.onLogout();
         if (tipOnAdvance(result.error)) app.bill.errorKey = "bill_refund.tip_on_advance";
-        else if (!app.bill.copiedBills.refused(result.error, session.billId))
+        else if (!app.bill.copiedBills.refused(result.error, session.billId, "table", "tip"))
           app.bill.errorKey = { code: result.code, text: result.message };
       } else if (result.status === "settled") {
         void app.documentDelivery().printOwedReceipt(session.billId);

@@ -252,14 +252,19 @@ export class CopiedBillQuestion {
   }
 
   /** A refusal for a copied bill nobody has answered asks the question of the bill it names, or
-   * else of `billId`; the action is sent again only when pressed again. True when it was that
-   * refusal. */
-  refused(error: unknown, billId?: string, surface: CopiedBillSurface = "table"): boolean {
+   * else of `billId`; the action is sent again only when pressed again. After Keep as tip
+   * it asks whether the money was already refunded. True when it was that refusal. */
+  refused(
+    error: unknown,
+    billId?: string,
+    surface: CopiedBillSurface = "table",
+    action: "refused" | "tip" = "refused",
+  ): boolean {
     const { code, workingOrderId } = (error ?? {}) as { code?: unknown; workingOrderId?: unknown };
     if (code !== "copied_bill.unanswered") return false;
     const named = typeof workingOrderId === "string" ? workingOrderId : billId;
     if (named === undefined) return false;
-    void this.#ask(named, surface, this.host.shown(named, surface), () => true, "refused");
+    void this.#ask(named, surface, this.host.shown(named, surface), () => true, action);
     return true;
   }
 
@@ -292,7 +297,7 @@ export class CopiedBillQuestion {
     surface: CopiedBillSurface,
     { label, invoiceNumber, reopened, sent, collection, counter, order, place }: ShownBill,
     current: () => boolean,
-    reason?: "refund" | "refused",
+    reason?: "refund" | "refused" | "tip",
   ): Promise<boolean> {
     this.#asking?.abort();
     const asking = (this.#asking = new AbortController());
@@ -311,7 +316,8 @@ export class CopiedBillQuestion {
         return false;
       }
       if (!still()) return false;
-      if (target === null && reason === "refused") this.host.say("copied_bill.answered_elsewhere");
+      if (target === null && reason && reason !== "refund")
+        this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
     if (counter ?? surface === "counter") target.counter = true;
@@ -323,7 +329,10 @@ export class CopiedBillQuestion {
     }
     if (collection) target.collection = collection;
     if (reopened === true) target = { ...target, reopened };
-    if (reason === "refund") target.refund = true;
+    if (reason === "refund") target.refund = "copied_bill.go_to_refund";
+    // The box refuses Keep as tip on a copied bill only when it is reopened.
+    if (reason === "tip")
+      target = { ...target, reopened: true, refund: "copied_bill.not_refunded" };
     const readInsets =
       surface === "found" ? undefined : () => this.host.orderSheetInsets?.(billId, surface);
     const outcome = await askCopiedBill(this.element, api, target, asking.signal, readInsets);

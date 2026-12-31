@@ -1997,6 +1997,7 @@ export const en = {
   "copied_bill.refund_body":
     "This bill came from the copy this box started from. The money may have been refunded on the old box after that.",
   "copied_bill.go_to_refund": "Go to Refund",
+  "copied_bill.not_refunded": "Not refunded",
   "copied_bill.heading": "Has this table paid?",
   "copied_bill.counter": "Has this order been paid?",
   "copied_bill.guest": "Did the guest pay on the old box?",
@@ -5197,6 +5198,7 @@ export const es: Record<StringKey, string> = {
   "copied_bill.refund_body":
     "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que el dinero se haya devuelto después en el servidor anterior.",
   "copied_bill.go_to_refund": "Ir a la devolución",
+  "copied_bill.not_refunded": "No se ha devuelto",
   "copied_bill.heading": "¿Ha pagado esta mesa?",
   "copied_bill.counter": "¿Se ha pagado este pedido?",
   "copied_bill.guest": "¿Pagó el cliente en el servidor anterior?",
