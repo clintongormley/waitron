@@ -56,10 +56,11 @@ import {
   type Target,
 } from "./rota-model.js";
 import { rotaSetupStep, rotaSetupSteps, rotaSetupStyles } from "./rota-setup-steps.js";
+import { missingContracts, missingStyles } from "./rota-person-menu.js";
 import * as weekActions from "./rota-week-actions.js";
 import { t, tf } from "./strings.js";
 import { unpainted, markCountTarget } from "./rota-by-role.js";
-import "./rota-by-person.js";
+import { noShiftsHint } from "./rota-by-person.js";
 import "./rota-day.js";
 import "./rota-popup.js";
 import { openHeading } from "./open-slots-menu.js";
@@ -106,6 +107,7 @@ export class RotaView extends LitElement {
     periodStepperStyles,
     rotaSetupStyles,
     weekActions.weekActionStyles,
+    missingStyles,
     css`
       :host {
         display: block;
@@ -989,6 +991,7 @@ export class RotaView extends LitElement {
           };
         }}
         .breaches=${breaches}
+        .canManage=${this.canWrite}
         .editable=${editable}
         ?inert=${this.busy}
         .canAdd=${read.areas.length > 0}
@@ -1006,6 +1009,7 @@ export class RotaView extends LitElement {
         .week=${read}
         .canAdd=${read.areas.length > 0}
         .breaches=${breaches}
+        .canManage=${this.canWrite}
         .editable=${editable}
         ?inert=${this.busy}
         @edit-shift=${this.#editShift}
@@ -1127,18 +1131,9 @@ export class RotaView extends LitElement {
       ${
         read && !setup
           ? html`${read.areas.length === 0 ? html`<wt-card>${emptyReadMessage(t("staffing.rota.empty"))}</wt-card>` : nothing}
-              ${
-                (this.layout ?? layoutFor(show!)) === "person" &&
-                read.areas.length > 0 &&
-                this.canWrite &&
-                peopleShown(read, show!).length > 0 &&
-                rotaModel(read, show!).shiftCount === 0
-                  ? html`<p data-test="no-shifts-hint">
-                      ${t(this.narrow ? "staffing.rota.no_shifts_hint_phone" : "staffing.rota.no_shifts_hint")}
-                    </p>`
-                  : nothing
-              }
+              ${this.canWrite && (this.layout ?? layoutFor(show!)) === "person" ? noShiftsHint(read, show!, this.narrow) : nothing}
               ${(show!.kind === "area" || (this.layout ?? layoutFor(show!)) === "role") && read.areas.length > 0 && !hasStaffing(read, show!) ? unpainted(read, show!, this.narrow ? this.day : undefined, this, () => this.#choose(EVERYONE, "person")) : nothing}
+              ${this.canWrite && !this.narrow && (this.layout ?? layoutFor(show!)) === "role" ? missingContracts(read, show!) : nothing}
               ${this.#grid(read, show!)}
               <rota-popup
                 .heading=${this.picked ? slotHeading(read, this.picked) : this.openDay ? openHeading(read, this.openDay.personId, this.openDay.businessDay) : ""}

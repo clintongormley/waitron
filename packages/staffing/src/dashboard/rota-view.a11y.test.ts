@@ -71,6 +71,7 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
       if (state === "loading") return new Promise(() => undefined);
       if (state === "error") throw { code: "connection.failed" };
       const read = rotaWeek(week);
+      if (state === "draft") read.people[0]!.contractedMinutes = null;
       if (state === "empty") read.areas = [];
       if (state === "published" || state === "published-all-filled")
         read.version = { id: "published", status: "published", changedSincePublished: false };
@@ -209,8 +210,10 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
         ).toBeTruthy(),
       );
     else await vi.waitFor(() => expect(el.shadowRoot?.querySelector("rota-by-role")).toBeTruthy());
-    if (state === "draft")
+    if (state === "draft") {
       expect(el.shadowRoot!.querySelectorAll("[data-test=week] button")).toHaveLength(0);
+      expect(el.shadowRoot!.querySelector("[data-test=missing-contracts] a")).toBeTruthy();
+    }
     if (state === "picker") {
       const area = el.shadowRoot!.querySelector("rota-by-role")!;
       await (area as import("lit").LitElement).updateComplete;

@@ -6,6 +6,7 @@ import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import { barProfile, rotaApi, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import type { StaffingApi } from "./client.js";
+import { STAFFING_STRINGS } from "./strings.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { LitElement } from "lit";
 import "./rota-view.js";
@@ -2745,4 +2746,86 @@ it("closes the slot picker when switching layouts in the same area", async () =>
   Object.assign(el, { layout: "person" });
   await el.updateComplete;
   expect(q(el, "slot-picker")).toBeNull();
+});
+
+describe("missing contracts on the rota", () => {
+  const notice = (el: View) => el.shadowRoot!.querySelector("[data-test=missing-contracts]");
+  async function byRole(read: RotaWeek) {
+    const el = await mount(
+      rotaApi(async () => read).api,
+      "1280px",
+      { area: "everyone" },
+      "rota-by-person",
+    );
+    Object.assign(el, { layout: "role" });
+    await el.updateComplete;
+    return el;
+  }
+  it("omits a person without planned time from the Role summary", async () => {
+    const el = await byRole(rotaWeek());
+    expect(notice(el)).toBeNull();
+  });
+  it("names one person and skips a person with a partial week of contract hours", async () => {
+    const read = rotaWeek();
+    read.people[1]!.contractedMinutes = 1200;
+    read.people[4]!.plannedMinutes = 60;
+    const el = await byRole(read);
+    expect(notice(el)?.textContent?.trim()).toBe("Ibra has no contract.");
+    expect(notice(el)?.querySelector("a")?.getAttribute("href")).toBe("/contracts/person/ibra");
+    el.canWrite = false;
+    await el.updateComplete;
+    expect(notice(el)).toBeNull();
+  });
+  it("links both people, follows Show and moves the message to the person on published weeks", async () => {
+    const read = rotaWeek();
+    read.version = { id: "pub", status: "published", changedSincePublished: false };
+    read.people[0]!.contractedMinutes = null;
+    read.people[4]!.plannedMinutes = 60;
+    const el = await byRole(read);
+    expect(notice(el)?.textContent?.trim()).toBe("Ana and Ibra have no contract.");
+    expect([...notice(el)!.querySelectorAll("a")].map((a) => a.pathname)).toEqual([
+      "/contracts/person/ana",
+      "/contracts/person/ibra",
+    ]);
+    el.params = { area: "station:kitchen" };
+    await el.updateComplete;
+    expect(notice(el)?.textContent?.trim()).toBe("Ana has no contract.");
+    Object.assign(el, { layout: "person" });
+    await el.updateComplete;
+    expect(notice(el)).toBeNull();
+    const row = (await everyone(el)).querySelector("[data-person=ana]")!;
+    expect(row.querySelector(".hours")?.textContent).toBe("38 h · No contract");
+    expect(row.querySelector("wt-row-actions")).toBeTruthy();
+  });
+  it("joins two linked names using the Spanish conjunction before Ibra", async () => {
+    setLocale("es");
+    const read = rotaWeek();
+    read.people[0]!.contractedMinutes = null;
+    read.people[4]!.plannedMinutes = 60;
+    const el = await byRole(read);
+    expect(notice(el)?.textContent?.trim()).toBe(
+      STAFFING_STRINGS.es["staffing.rota.missing_two"].replace("{names}", "Ana e Ibra"),
+    );
+  });
+  it("links the count to Contracts for more than two people", async () => {
+    const read = rotaWeek();
+    for (const person of read.people.slice(0, 3)) person.contractedMinutes = null;
+    read.people[4]!.plannedMinutes = 60;
+    const el = await byRole(read);
+    expect(notice(el)?.textContent?.trim()).toBe("4 people have no contract.");
+    expect(notice(el)?.querySelector("a")?.textContent).toBe("4");
+    expect(notice(el)?.querySelector("a")?.getAttribute("href")).toBe("/contracts");
+  });
+  it("has no summary on the phone and keeps the menu on a published week", async () => {
+    const read = rotaWeek();
+    read.people[0]!.contractedMinutes = null;
+    read.version = { id: "pub", status: "published", changedSincePublished: false };
+    const el = await mount(rotaApi(async () => read).api, "390px");
+    expect(notice(el)).toBeNull();
+    el.params = { area: "everyone" };
+    await el.updateComplete;
+    const day = el.shadowRoot!.querySelector<LitElement>("rota-day")!;
+    await day.updateComplete;
+    expect(day.shadowRoot!.querySelector("[data-person=ibra] wt-row-actions")).toBeTruthy();
+  });
 });

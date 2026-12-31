@@ -113,6 +113,8 @@ Tria **Cancel·la** per a deixar l’acció sense fer. Si el disc és ple, obri 
 
 A **Usuaris**, obri el menú al costat del nom i tria **Obri el contracte…** per a indicar la data d’inici i les hores setmanals.
 
+També pots obrir un contracte des de **Quadrant**. Tria **Persona**, obri el menú al costat del nom i tria **Obri el contracte…**.
+
 Si diverses persones seguixen les mateixes regles, crea un perfil a **Contractes → Perfils de regles**. Tria’l a cada contracte. Per exemple, si una persona necessita més descans entre jornades, usa **Regles pròpies** al seu contracte. Trau esta regla per a tornar a aplicar el descans del perfil.
 
 ## Rols d’accés {#access-roles}
