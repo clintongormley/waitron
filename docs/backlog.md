@@ -436,6 +436,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   Do not send a starter week nobody has changed: since A2301 it is 10:00–24:00 every day.
   [Design](superpowers/specs/2026-11-29-google-listing-hours-design.md)
 
+- **Spain’s 2028 public holidays.** In autumn 2027, check for the published list and add it to `packages/country-es/src/holidays.ts`.
+
 - **Try the Calendar's long press on real Android and iOS phones (A720).**
   [Detail](backlog/service-periods.md#loose-ends-left-by-a720)
 
