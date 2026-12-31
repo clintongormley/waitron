@@ -1508,10 +1508,10 @@ it("lets a renewal move into the future when the earlier contract owns the balan
   ]);
 });
 it("keeps a saved December date when the first clock-in came in January and the figures change", async () => {
-  const { ana, start, save } = await manager();
+  const { ana, start, save, read } = await manager();
   const [first] = await start([
     {
-      ...contract("2025-01-01"),
+      ...contract("2025-01-01", "2026-01-31"),
       beforeWaitron: {
         countFrom: "2025-12-30",
         workedMinutes: 60,
@@ -1527,4 +1527,30 @@ it("keeps a saved December date when the first clock-in came in January and the 
     (await save(1, [{ ...first, beforeWaitron: { ...first!.beforeWaitron, workedMinutes: 120 } }]))
       .status,
   ).toBe(200);
+  const [current] = (await read()).contracts;
+  const renewal = {
+    ...contract("2026-02-01"),
+    beforeWaitron: { ...current!.beforeWaitron, workedMinutes: 180 },
+  };
+  expect((await save(2, [current, renewal])).status).toBe(200);
+});
+it("takes the latest edit when adding a renewal after editing the original", async () => {
+  const { save, read } = await manager();
+  const earlier = (workedMinutes: number) => ({
+    countFrom: "2026-02-01",
+    workedMinutes,
+    owedBy: null,
+    owedMinutes: null,
+  });
+  expect(
+    (
+      await save(0, [
+        { ...contract("2026-01-01", "2026-08-31"), beforeWaitron: earlier(6000) },
+        { ...contract("2026-09-01"), beforeWaitron: earlier(7200) },
+      ])
+    ).status,
+  ).toBe(200);
+  expect((await read()).contracts.map((row) => row.beforeWaitron?.workedMinutes)).toEqual([
+    7200, 7200,
+  ]);
 });

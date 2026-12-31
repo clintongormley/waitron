@@ -45,7 +45,7 @@ export function earlierBalance(
     (saved?.countFrom ? latest(saved.countFrom, first.venue ?? start, start) : null);
   const fallback = defaultDay(start, first, today);
   const from = date || fallback;
-  const figureDate = edit.countFrom || saved?.countFrom || from;
+  const figureDate = edit.countFrom || (saved?.countFrom ? latest(start, saved.countFrom) : from);
   const year = figureDate.slice(0, 4);
   const show = figureDate > latest(start, year + "-01-01");
   const months =
@@ -98,8 +98,13 @@ export function earlierBalance(
   const value = draft.earlier
     ? {
         countFrom:
-          (edit.countFrom ?? saved?.countFrom) ||
-          (days !== null || (show && values.workedHours) || minutes !== null ? from : null),
+          edit.countFrom ||
+          saved?.countFrom ||
+          days !== null ||
+          (show && values.workedHours) ||
+          minutes !== null
+            ? figureDate
+            : null,
         owedMinutes: minutes,
         owedBy: minutes ? values.owedBy : null,
         ...(show
@@ -125,10 +130,11 @@ export function earlierBalance(
 }
 
 export function changedEarlier(edit: Earlier, initial: ReturnType<typeof earlierBalance>) {
-  return initial &&
-    (Object.keys(edit) as (keyof Earlier)[]).every((key) => initial.values[key] === edit[key])
-    ? undefined
-    : edit;
+  if (!initial) return edit;
+  const changed = { ...edit };
+  for (const key of Object.keys(edit) as (keyof Earlier)[])
+    if (initial.values[key] === edit[key]) delete changed[key];
+  return Object.keys(changed).length ? changed : undefined;
 }
 
 export function earlierCard(

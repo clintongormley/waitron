@@ -541,22 +541,24 @@ export async function savePersonContracts(
   }
   drafts.sort((a, b) => a.startDate.localeCompare(b.startDate));
   for (const { contracts, startsOn } of runsOf(drafts)) {
-    const changed = contracts.find(
-      ({ id, beforeWaitron }) =>
-        beforeWaitron && !isDeepStrictEqual(beforeWaitron, previous.get(id!)?.beforeWaitron),
-    );
+    const changed = [...contracts]
+      .reverse()
+      .find(
+        ({ id, beforeWaitron }) =>
+          beforeWaitron && !isDeepStrictEqual(beforeWaitron, previous.get(id!)?.beforeWaitron),
+      );
     if (changed?.beforeWaitron) {
       if (changed.startDate > today) invalid("startDate");
       const before = changed.beforeWaitron;
       const ids = contracts.map((contract) => contract.id!);
       const first = await readFirstEffectiveClockInDate(tx);
       const { countFrom, holidayDays } = before;
-      const savedDate = previous.get(changed.id!)?.beforeWaitron?.countFrom;
+      const saved = contracts.some(
+        ({ id }) => previous.get(id!)?.beforeWaitron?.countFrom === countFrom,
+      );
       if (
         countFrom &&
-        (countFrom < startsOn ||
-          countFrom > today ||
-          (first && countFrom < first && countFrom !== savedDate))
+        (countFrom < startsOn || countFrom > today || (first && countFrom < first && !saved))
       )
         invalid("countFrom");
       if (holidayDays != null) {

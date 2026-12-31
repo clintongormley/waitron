@@ -477,7 +477,7 @@ export class ContractWindow extends LitElement {
   private async submit(contracts?: ContractDraft[]) {
     if (this.busy) return;
     this.busy = contracts ? "save" : "reload";
-    this.dateError = undefined;
+    this.refusedBalance = this.dateError = undefined;
     this.refusal = "";
     const url = "/management-api/contracts/" + encodeURIComponent(this.loaded.person.personId);
     try {

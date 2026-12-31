@@ -221,7 +221,7 @@ it("marks invalid minutes on leaving and forgets a reverted change", async () =>
   expect(button.disabled).toBe(true);
 });
 it("marks a rejected counting date without locking Save", async () => {
-  const { root, type, button, save, request } = await open();
+  const { root, type, button, save, request, press, data } = await open();
   await type("countFrom", "2026-10-10");
   request.mockRejectedValueOnce({ code: "contract.invalid", params: { field: "countFrom" } });
   await save();
@@ -229,6 +229,12 @@ it("marks a rejected counting date without locking Save", async () => {
     root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=countFrom]")!.error,
   ).toBeTruthy();
   expect(button.disabled).toBe(false);
+  request
+    .mockRejectedValueOnce({ code: "contract.changed" })
+    .mockResolvedValueOnce({ ...data, revision: 2 });
+  await save();
+  await press("[data-reload]");
+  expect(root.querySelector("wt-input[name=countFrom]")).toHaveProperty("error", "");
 });
 it("keeps the previous figures visible when adding a consecutive contract", async () => {
   const { root, press } = await show(
@@ -263,6 +269,10 @@ it("allows a cleared counting date to return to the default", async () => {
   const { type, save, request } = await open({ ...empty, countFrom: "2026-10-01" });
   await type("countFrom", "");
   await save();
+  expect(request).toHaveBeenCalledWith(expect.anything(), "PUT", {
+    revision: 1,
+    contracts: [{ ...original, beforeWaitron: { ...empty, countFrom: "2026-11-01" } }],
+  });
   expect(request).toHaveBeenCalledOnce();
 });
 it("sends the suggested date with the figures when nobody has clocked in", async () => {
@@ -315,3 +325,26 @@ it("still shows the balance on the day a continuous contract renews", async () =
   );
   expect(root.querySelector("[name=workedHours]")).toHaveProperty("value", "100");
 });
+it.each(["2026-01-05", "2026-03-01"])(
+  "keeps the right opening day on changing hours and restoring the displayed date %s",
+  async (day) => {
+    const { type, save, request } = await open({ ...empty, countFrom: day });
+    if (day === "2026-03-01") await type("starts", "2026-04-01");
+    await type("owedHours", "5");
+    if (day === "2026-01-05") {
+      await type("countFrom", "2026-06-01");
+      await type("countFrom", "2026-02-01");
+    }
+    await save();
+    const countFrom = day === "2026-01-05" ? day : "2026-04-01";
+    expect(request).toHaveBeenCalledWith(
+      expect.anything(),
+      "PUT",
+      expect.objectContaining({
+        contracts: [
+          expect.objectContaining({ beforeWaitron: expect.objectContaining({ countFrom }) }),
+        ],
+      }),
+    );
+  },
+);

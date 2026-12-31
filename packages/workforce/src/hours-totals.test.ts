@@ -801,6 +801,23 @@ describe("holidays", () => {
     });
   const of2026 = (days: number) => [{ year: 2026, days }];
 
+  it("keeps December leave and replaces its correction in February after a January first clock-in", async () => {
+    const before = { countFrom: "2026-12-30", workedMinutes: 60 };
+    const { personId, employmentId } = await counted(
+      { from: "2026-01-01" },
+      { ...before, holidayDays: 3, createdAt: at("2026-12-30").toISOString() },
+    );
+    await holiday(personId, "2026-07-01");
+    await work(personId, "2027-01-04", "8");
+    await correct(employmentId, 27, 28, at("2026-12-31").toISOString());
+    const days = () => holidaysOf(personId, at("2027-02-05"));
+    expect((await days()).cameIn).toEqual(of2026(28));
+    await suite.db
+      .insert(api.beforeWaitron)
+      .values({ ...before, employmentId, createdAt: at("2027-02-04").toISOString() });
+    expect((await days()).cameIn).toEqual(of2026(29));
+  });
+
   it("keeps sick leave and a mistyped old holiday visible without another holiday", async () => {
     const { personId } = await counted({ from: "2026-01-01" });
     const old = await insertAbsence(suite.db, {
@@ -1328,6 +1345,7 @@ it.each(["2027-01-04", "2026-12-31"])(
     const dec = await forMonth("2026-12");
     const jan = await forMonth("2027-01");
     expect(dec.countFrom).toBe(day);
+    expect(jan.year.since).toBe(day.startsWith("2027") ? day : null);
     expect.soft(dec.year.workedMinutes).toBe(90000 + (day.startsWith("2026") ? 480 : 0));
     expect.soft(jan.year.workedMinutes).toBe(day.startsWith("2027") ? 480 : 0);
     expect.soft(jan.holidays.taken).toBe(0);
