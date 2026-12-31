@@ -1,6 +1,6 @@
 # The rota planner and the year
 
-Date: 2026-12-31. Status: approved by the owner, 31 December 2026 ("yes", to "do you approve the twelve choices in my previous message, and with them the whole design?"), except the look of the staff page ("Telling the staff"), whose text is approved and whose drawing the owner has not seen yet. Nothing is built. It is built as A2737 (setup and cleanup time), A2738 (the year) and A588 (the planner). The drawings are in the campaign's shared mock-ups folder, `2026-12-31-rota-planner`; they are not in this repository.
+Date: 2026-12-31. Status: approved by the owner, 31 December 2026 ("yes", to "do you approve the twelve choices in my previous message, and with them the whole design?"); the staff page ("Telling the staff") was approved after it, the same day. Nothing is built. It is built as A2737 (setup and cleanup time), A2738 (the year) and A588 (the planner). The drawings are in the campaign's shared mock-ups folder, `2026-12-31-rota-planner`; they are not in this repository.
 
 Two parts that work together, and one small addition to Staffing needs (Setup and cleanup time):
 
@@ -376,7 +376,7 @@ The job and its answers are stored on the box too, with what hours cost. They st
 
 **Five signed actions,** as for translation: submit, status, collect, release and abandon. One thing is new: collect can give a version that is ready while the others are still being worked out. Translation's refuses until the job is done. Cloud's integration contract is the one place that states their shape, limits and errors.
 
-**The job carries:** the days and places to fill; the shifts that are fixed; and for each person a number made up for that job, the roles they hold, contract hours, target, balance and its dates, rules and limits with must or wish, what each kind of hour costs, leave as dates without its kind, and the counts of late closes and weekends. Also the kind of answer wanted: targets, a rota, or ways out for one place.
+**The job carries:** the days and places to fill; the shifts that are fixed; and for each person a number made up for that job, the roles they hold, contract hours, target, balance and its dates, rules and limits with must or wish, what each kind of hour costs, leave as dates without its kind, their usual days, the extra hours they have done this year, and the counts of late closes and weekends. Also the kind of answer wanted: targets, a rota, or ways out for one place.
 
 **It does not carry** names, contact details, the kind of leave, the reason for a limit, or anything about guests or sales. It is still personal data, because the box can match the numbers to people. The data map (A980) and Cloud's data register get an entry before it is switched on.
 
@@ -406,7 +406,7 @@ These are invented staff on one laptop. Real figures come from the first build s
 
 ## Telling the staff
 
-Since 5 October 2026 an employer must tell staff in writing when an automatic system helps decide their hours, with its criteria and rules (Real Decreto 723/2026, article 3.2.k). **How we plan the rota**, a link in the Plan window, opens a page to print or save as a PDF. It is written as the restaurant talking to its staff, in short plain sentences, and in each language afresh, not translated word for word (owner, 31 December, on a first version: "The text is very LLM … plus including stuff that we don't care about"; on this one: "y"). It names nobody and says nothing about Cloud. The labour adviser confirms it; the question is added to `docs/compliance/asesor-laboral-questions.md`.
+Since 5 October 2026 an employer must tell staff in writing when an automatic system helps decide their hours, with its criteria and rules (Real Decreto 723/2026, article 3.2.k). **How we plan the rota**, a link in the Plan window, opens a page to print or save as a PDF. It is written as the restaurant talking to its staff, in short plain sentences, and in each language afresh, not translated word for word (owner, 31 December, on a first version: "The text is very LLM … plus including stuff that we don't care about"; on this one, seen as drawn: "y"). It names nobody and says nothing about Cloud. The labour adviser confirms it; the question is added to `docs/compliance/asesor-laboral-questions.md`.
 
 > **How we plan the rota**
 >
@@ -414,29 +414,61 @@ Since 5 October 2026 an employer must tell staff in writing when an automatic sy
 >
 > **What matters most, in this order**
 >
-> 1. **Enough people on every shift.** You only get shifts in your own job, and none while you're on leave.
+> 1. **Enough people on every shift.** We normally give you shifts in your own job, and never while you're on leave.
 > 2. **The rules below, and the times you can't work.** If there's no other way to cover a shift, we may have to bend a rule, as little as possible. The times you can't work are the last thing we'd touch.
-> 3. **Your contract hours.** You may work more in busy weeks and less in quiet ones. We give back the time off we owe you.
-> 4. **What you've asked for, and a fair share.** We share out late finishes and weekends according to everyone's hours. If you like working them, you get them first. You keep your usual days when we can.
-> 5. **Cost.** If two rotas are equally good for you, we take the cheaper one. A manager can also choose a cheaper rota that does less on point 4, but not one that breaks more rules.
+> 3. **Your contract hours.** You may work more in busy weeks and less in quiet ones. We plan in the time off we owe you before it's due, and any hours you owe us.
+> 4. **What you've asked for, and a fair share.** We share out late finishes and weekends: the more hours you work, the more of them you do. If you like working them, you get them first. You keep your usual days when we can.
+> 5. **Cost.** If two rotas are equally good for the team, we take the cheaper one. A manager can also choose a cheaper rota that keeps fewer wishes or shares things out less evenly, but not one that breaks more rules.
 >
 > A manager can decide differently for one rota, for example to give somebody a day off even if we'll be one person short.
 >
 > **What the program knows about you**
 >
-> Your job, your contract hours and what they cost, your leave, when you can't work or would rather not, when you like to work, the time off we owe you, and your late finishes and weekends over the last eight weeks.
+> - Your job, your contract hours and what they cost.
+> - The days you're on leave, but not why.
+> - When you can't work, would rather not, or like to work, and your usual days.
+> - The extra hours you've done, and any hours we owe you or you owe us.
+> - Your late finishes and weekends over the last eight weeks.
+>
+> If your contract says something different from the rules below, your contract counts.
 >
 > **The rules: kitchen, full time**
 >
 > - You work 9 hours a day at most.
 > - You get at least 12 hours off between one day and the next.
-> - You get a day and a half off in a row every week.
-> - We give back your first 182 extra hours of the year as time off, within 12 months. Any after that, within 4 months.
-> - We can pay you for 80 extra hours a year at most.
+> - You get a day and a half off together every week.
+> - We give back your first 182 extra hours of the year as time off, within 12 months of working them.
+> - We try not to go over 182. If we do, we give those back within 4 months.
+> - Instead of time off, a manager may agree to pay you for up to 80 extra hours a year.
 >
-> Your own contract may say something different.
+> **The rules: kitchen, part time**
+>
+> - You work 9 hours a day at most.
+> - You get at least 12 hours off between one day and the next.
+> - You get a day and a half off together every week.
+> - You don't work more than your contract hours in a week unless your contract allows it.
+> - Over the year, you work at most 30% more than your contract hours.
+> - We pay you for your extra hours.
+>
+> **The rules: waiters, full time**
+>
+> - You work 9 hours a day at most.
+> - You get at least 12 hours off between one day and the next.
+> - You get a day and a half off together every week.
+> - We give back your first 182 extra hours of the year as time off, within 12 months of working them.
+> - We try not to go over 182. If we do, we pay you for those, or give them back within 4 months.
+> - We can pay you for up to 80 extra hours a year.
+>
+> **The rules: waiters, part time**
+>
+> - You work 9 hours a day at most.
+> - You get at least 12 hours off between one day and the next.
+> - You get a day and a half off together every week.
+> - You don't work more than your contract hours in a week unless your contract allows it.
+> - Over the year, you work at most 30% more than your contract hours.
+> - We pay you for your extra hours, or give them back as time off within 4 months.
 
-There is a list of rules for each profile in use, one sentence for each rule that is switched on, with its figure. A kind of sharing that is switched off in the Plan window is left out of point 4.
+There is a complete list of rules for each profile in use, also where lists repeat each other, so that each person looks in one place (owner, 31 December). Each rule that is switched on has its sentence and figure. The Spanish text is in labour question L11. A kind of sharing that is switched off in the Plan window is left out of point 4.
 
 ## Who may do what
 

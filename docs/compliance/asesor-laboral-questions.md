@@ -320,8 +320,7 @@ with its criteria and rules (Real Decreto 723/2026, article 3.2.k and its fourth
 "How we plan the rota", with one text for everybody
 ([design](../superpowers/specs/2026-12-31-rota-planner-design.md), "Telling the staff").
 
-> Le enviaremos el texto en español cuando esté terminado. Dice qué se tiene en cuenta y en qué orden, qué
-> datos de cada persona usa el programa y qué reglas se aplican (horas al día, descansos, horas de más).
+> Este es el texto, con las cifras de un restaurante de ejemplo. Cada restaurante tendrá las suyas.
 >
 > **(a)** ¿Basta con ese contenido para cumplir el artículo 3.2.k, o falta algo?
 >
@@ -331,6 +330,68 @@ with its criteria and rules (Real Decreto 723/2026, article 3.2.k and its fourth
 > en esta información o en la de protección de datos?
 >
 > **(d)** ¿Hay que informar antes a la representación de los trabajadores (art. 64.4.d ET)?
+
+The text:
+
+> **Cómo hacemos los turnos**
+>
+> Un programa nos ayuda a hacer los turnos. Propone un cuadrante, y la persona responsable lo revisa, cambia lo que haga falta y lo publica.
+>
+> **Qué va primero, por orden**
+>
+> 1. **Que no falte gente.** Normalmente te tocan turnos de tu puesto, y nunca si estás de vacaciones, de baja o de permiso.
+> 2. **Las reglas de abajo y cuándo no puedes venir.** Si no hay otra forma de cubrir un turno, puede que no podamos cumplir alguna regla, siempre lo menos posible. Lo último que haríamos es ponerte cuando no puedes venir.
+> 3. **Las horas de tu contrato.** Puede que hagas más en semanas de mucho trabajo y menos en las flojas. Si te debemos horas, te las damos libres a tiempo. Si nos debes horas tú, también contamos con ellas.
+> 4. **Lo que has pedido, y un reparto justo.** Nos repartimos los cierres y los fines de semana: a quien hace más horas le tocan más. Si te gusta hacerlos, te tocan a ti primero. Y si se puede, mantienes tus días de siempre.
+> 5. **El coste.** Si dos cuadrantes son igual de buenos para el equipo, nos quedamos con el más barato. La persona responsable también puede elegir uno más barato, aunque respete menos lo que habéis pedido o el reparto sea menos justo, pero no uno que incumpla más reglas.
+>
+> La persona responsable puede decidir otra cosa en un cuadrante concreto, por ejemplo darle el día libre a alguien aunque falte una persona.
+>
+> **Qué sabe de ti el programa**
+>
+> - Tu puesto, las horas de tu contrato y lo que cuestan.
+> - Los días que no vienes por vacaciones, baja o permiso, pero no el motivo.
+> - Cuándo no puedes venir, cuándo prefieres no venir y cuándo te gusta trabajar, y tus días de siempre.
+> - Las horas de más que llevas, y las que te debemos o nos debes.
+> - Los cierres y fines de semana que has hecho en las últimas ocho semanas.
+>
+> Si en tu contrato pone algo distinto a las reglas de abajo, vale lo de tu contrato.
+>
+> **Las reglas: cocina, jornada completa**
+>
+> - Trabajas 9 horas al día como mucho.
+> - Entre un día y el siguiente descansas al menos 12 horas.
+> - Cada semana libras un día y medio seguido.
+> - Las primeras 182 horas de más del año te las devolvemos en tiempo libre, en los 12 meses siguientes.
+> - Procuramos que no pases de 182. Las que pasen de ahí te las devolvemos en los 4 meses siguientes.
+> - En vez de tiempo libre, podemos acordar contigo pagarte hasta 80 horas de más al año.
+>
+> **Las reglas: cocina, tiempo parcial**
+>
+> - Trabajas 9 horas al día como mucho.
+> - Entre un día y el siguiente descansas al menos 12 horas.
+> - Cada semana libras un día y medio seguido.
+> - No haces más horas a la semana que las de tu contrato, salvo que el contrato lo permita.
+> - En todo el año haces, como mucho, un 30 % más que las horas de tu contrato.
+> - Las horas de más te las pagamos.
+>
+> **Las reglas: camareros, jornada completa**
+>
+> - Trabajas 9 horas al día como mucho.
+> - Entre un día y el siguiente descansas al menos 12 horas.
+> - Cada semana libras un día y medio seguido.
+> - Las primeras 182 horas de más del año te las devolvemos en tiempo libre, en los 12 meses siguientes.
+> - Procuramos que no pases de 182. Las que pasen de ahí te las pagamos, o te las devolvemos en los 4 meses siguientes.
+> - Podemos pagarte hasta 80 horas de más al año.
+>
+> **Las reglas: camareros, tiempo parcial**
+>
+> - Trabajas 9 horas al día como mucho.
+> - Entre un día y el siguiente descansas al menos 12 horas.
+> - Cada semana libras un día y medio seguido.
+> - No haces más horas a la semana que las de tu contrato, salvo que el contrato lo permita.
+> - En todo el año haces, como mucho, un 30 % más que las horas de tu contrato.
+> - Las horas de más te las pagamos, o te las devolvemos en tiempo libre en los 4 meses siguientes.
 
 ---
 
