@@ -121,7 +121,10 @@ export interface VenueStoreConfig<
  * (`./write-queue.ts`).
  */
 export type StoreHandle<TSchema extends Record<string, unknown>> = NodeSqliteDatabase<TSchema> & {
-  withReadTransaction: <T>(body: (view: NodeSqliteDatabase<TSchema>) => Promise<T>) => Promise<T>;
+  withReadTransaction: <T>(
+    body: (view: NodeSqliteDatabase<TSchema>) => Promise<T>,
+    lane?: "guest",
+  ) => Promise<T>;
   /** Runs `body` as the only write transaction on this file at that moment. */
   withWriteLock: <T>(body: () => Promise<T>) => Promise<T>;
   /**
@@ -328,19 +331,23 @@ export async function openVenueStore<
     const writes = createWriteQueue(connections);
     const db = drizzleNodeSqlite(connections, { schema });
     // A transaction on the ordinary reader would also freeze unrelated single statements.
-    const reads = createWriteQueue(connections);
+    // A guest may search a full year. Payment checks must not queue behind that search.
+    const reads = { staff: createWriteQueue(connections), guest: createWriteQueue(connections) };
     let closing: Promise<void> | undefined;
     const openView = () => {
       const reader = openReadConnection(join(config.directory, file));
       reader.exec("pragma query_only = on");
       return { reader, view: drizzleNodeSqlite(connectionPair(reader, reader), { schema }) };
     };
-    let snapshot: ReturnType<typeof openView> | undefined;
+    const snapshots: Partial<Record<keyof typeof reads, ReturnType<typeof openView>>> = {};
     return Object.assign(db, {
-      withReadTransaction: async <T>(body: (view: NodeSqliteDatabase<TSchema>) => Promise<T>) => {
+      withReadTransaction: async <T>(
+        body: (view: NodeSqliteDatabase<TSchema>) => Promise<T>,
+        lane: keyof typeof reads = "staff",
+      ) => {
         if (closing) throw new Error("store closed");
-        return reads.exclusive(async () => {
-          const { reader, view } = (snapshot ??= openView());
+        return reads[lane].exclusive(async () => {
+          const { reader, view } = (snapshots[lane] ??= openView());
           reader.exec("begin deferred");
           try {
             const result = await body(view);
@@ -373,8 +380,10 @@ export async function openVenueStore<
       // Idempotent: `node:sqlite` throws "database is not open" on a second close, and a caller
       // that closed one file still has to be able to close the store.
       close: (options?: { keepVenueWal: boolean }) =>
-        (closing ??= reads.exclusive(() => {
-          snapshot?.reader.close();
+        (closing ??= Promise.all(
+          Object.values(reads).map((queue) => queue.exclusive(() => undefined)),
+        ).then(() => {
+          for (const snapshot of Object.values(snapshots)) snapshot.reader.close();
           if (file === VENUE_FILE && options?.keepVenueWal) {
             try {
               // An idle reader does not keep SQLite from deleting the log Litestream needs to resume.

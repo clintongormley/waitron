@@ -16,8 +16,17 @@ export async function readMostGuests(
   tx: Transaction,
   departmentId: string,
 ): Promise<number | null> {
+  return Math.max(0, ...(await zoneCapacities(tx, departmentId)).values()) || null;
+}
+
+export async function zoneCapacities(tx: Transaction, departmentId: string) {
   const rows = await tx
-    .select({ planId: floorPlanPlacements.planId, table: floorPlanTables, type: tableTypes })
+    .select({
+      zoneId: floorZones.id,
+      planId: floorPlanPlacements.planId,
+      table: floorPlanTables,
+      type: tableTypes,
+    })
     .from(floorPlanPlacements)
     .innerJoin(floorPlans, eq(floorPlans.id, floorPlanPlacements.planId))
     .innerJoin(floorZones, eq(floorZones.id, floorPlans.zoneId))
@@ -36,8 +45,10 @@ export async function readMostGuests(
     if (layout === undefined) layouts.set(row.planId, [row]);
     else layout.push(row);
   }
-  let most = 0;
+  const capacities = new Map<string, number>();
   for (const layout of layouts.values()) {
+    const { zoneId } = layout[0]!;
+    let most = capacities.get(zoneId) ?? 0;
     const placed = new Set(layout.map(({ table }) => table.id));
     // A layout that places a joined table reads its parts as off.
     const tables = layout.filter(
@@ -52,6 +63,7 @@ export async function readMostGuests(
     for (const anchor of [[], ...figures(true).map((type) => [type])])
       if (moveable.length + anchor.length > 1)
         most = Math.max(most, lineSeats([...moveable, ...anchor]));
+    capacities.set(zoneId, Math.min(most, MAX_PARTY));
   }
-  return Math.min(most, MAX_PARTY) || null;
+  return capacities;
 }

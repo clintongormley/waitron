@@ -521,10 +521,10 @@ export function createPublicMenuView(
     read: async (query) => {
       const result = await db.withReadTransaction(async (tx) => {
         const { defaultLanguage, languages } = await readContentLanguages(tx, venueLocale);
-        const language = languages.includes(query.language ?? "")
-          ? query.language
-          : defaultLanguage;
-        const answer = await guests.reader(tx, guests.room, guests.now(), { ...query, language });
+        const answer = await guests.reader(tx, guests.room, guests.now(), query, {
+          defaultLanguage,
+          languages,
+        });
         if (!answer || typeof answer === "string" || !("departments" in answer)) return answer;
         const { doc } = await readVenueSettings(tx);
         const { timeZone } = await readVenueClock(tx);
@@ -545,7 +545,7 @@ export function createPublicMenuView(
           privacyNoticeUrl: doc.privacyNoticeUrl ?? undefined,
           otherOffers: !!(area?.collection && cfg && (await collectionDepartments(tx)).length),
         };
-      });
+      }, "guest");
       if (result && typeof result === "object" && "venue" in result && !result.otherOffers)
         return { ...result, otherOffers: (await read()).menus.size > 0 };
       return result;

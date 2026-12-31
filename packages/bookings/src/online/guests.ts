@@ -1,13 +1,16 @@
 import { readSettings, readVenueClock } from "@waitron/db";
 import type { BookingGuests, BookingTime } from "@waitron/module";
-import { businessDayAt } from "@waitron/shared";
-import { listDepartments } from "@waitron/venue-service";
-import { readMostGuests } from "./most-guests.js";
+import { resolveEnabledContentText, businessDayAt } from "@waitron/shared";
+import { rangeDates, listDepartments } from "@waitron/venue-service";
+import { resolveBookingPaint } from "./paint.js";
+import { listProfiles } from "./profiles.js";
+import { zoneLimits } from "./size-check.js";
+import { zoneCapacities } from "./most-guests.js";
 import { openDates } from "./opens.js";
 import { nextForTwo, offerDay, offerDays } from "./read-offer.js";
 import { ONLINE_BOOKING_SETTINGS } from "./settings.js";
 
-export const bookingGuests: BookingGuests = async (tx, room, now, ask) => {
+export const bookingGuests: BookingGuests = async (tx, room, now, ask, content) => {
   const { doc } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
   const known = (await listDepartments(tx)).filter(({ id }) => doc[id]?.address);
   const enabled = known.filter(({ id }) => doc[id]!.enabled);
@@ -54,14 +57,34 @@ export const bookingGuests: BookingGuests = async (tx, room, now, ask) => {
         : null,
     });
   }
+  const paint = await resolveBookingPaint(tx, departmentId, rangeDates(today, dates.furthest));
+  const used = new Set(
+    [...paint.values()].flatMap((blocks) => blocks.map((block) => block.profileId)),
+  );
+  const profiles = (await listProfiles(tx, departmentId)).filter((p) => used.has(p.id));
+  const capacities = await zoneCapacities(tx, departmentId);
+  let largestParty = 0;
   const { zones } = await room.day(tx, { departmentId, businessDay: today });
+  const allowed = zones.filter(({ id }) => {
+    for (let party = capacities.get(id) ?? 0; party > 0; party--) {
+      if (profiles.some((profile) => zoneLimits(profile, party)?.has(id) ?? true)) {
+        largestParty = Math.max(largestParty, party);
+        return true;
+      }
+    }
+    return false;
+  });
   return {
     departmentId,
     departments,
     state: settings.enabled ? "on" : "off",
-    message: settings.message[ask.language ?? ""] ?? "",
-    zones,
-    largestParty: (await readMostGuests(tx, departmentId)) ?? 0,
+    message: resolveEnabledContentText(
+      settings.message,
+      ask.language ?? content.defaultLanguage,
+      content,
+    ),
+    zones: allowed,
+    largestParty,
     lateMinutes: settings.lateMinutes,
     today,
     furthest: dates.furthest,

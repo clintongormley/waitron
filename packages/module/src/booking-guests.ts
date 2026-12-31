@@ -167,6 +167,7 @@ export type BookingGuests = (
   room: BookingRoom,
   now: Date,
   ask: BookingRead,
+  content: import("@waitron/shared").ContentLanguages,
 ) => Promise<
   | (Omit<Place, "venue" | "languages" | "otherOffers" | "privacyNoticeUrl"> & {
       departmentId: string;

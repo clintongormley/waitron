@@ -6,6 +6,7 @@ import type {
 } from "@waitron/module";
 export type { BookingRead } from "@waitron/module";
 import { isCalendarDate, isCustomerMenuAddress, isValidGuestCount } from "@waitron/shared";
+import { isLocalDate } from "@waitron/venue-service";
 import type { Context } from "hono";
 import type { menuShell } from "../customer-menu-public-shell.js";
 import { publicPlace, publicTime } from "./view.js";
@@ -67,8 +68,7 @@ export async function bookingReply(
         if (!/^[\w-]{1,63}$/.test(zone)) return invalid("zone");
         query.zone = zone;
       }
-      for (const field of fields)
-        if (!isCalendarDate(params.get(field) ?? "")) return invalid(field);
+      for (const field of fields) if (!isLocalDate(params.get(field))) return invalid(field);
       if (query.kind === "times") query.day = params.get("day")!;
       else {
         query.from = params.get("from")!;

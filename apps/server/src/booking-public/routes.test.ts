@@ -63,10 +63,13 @@ async function fixture(enabled = true, serving = () => true, allowed = true) {
       }),
       readPhoto: async () => null,
       readFont: async () => null,
+      ordering: { zoneId: "garden", read: async () => ({ menuVersionId: "lunch" }) },
       booking: enabled ? { read, ready: serving } : undefined,
     },
     async () => allowed,
     () => {},
+    undefined,
+    async () => "https://guest.example",
   );
   return { app, read };
 }
@@ -147,6 +150,8 @@ it.each([
   },
 );
 it.each([
+  times.replace("2027", "0001"),
+  dates.replaceAll("2027", "0001"),
   times + "&party=4",
   times + "&extra=x",
   times + "&zone=",
@@ -247,4 +252,23 @@ it("keeps oversized replies and errors out of the guest response", async () => {
   const failed = await app.request(times, { headers: { authorization: "Bearer " + key } });
   expect(failed.status).toBe(503);
   expect(await failed.json()).toEqual({ error: { code: "venue.unavailable", params: {} } });
+});
+
+it("keeps the menu and order quotas separate from bookings", async () => {
+  const { app } = await fixture();
+  const now = vi.spyOn(performance, "now").mockReturnValue(100);
+  try {
+    for (let i = 0; i < 120; i++) expect((await app.request(dates)).status).toBe(200);
+    expect((await app.request(dates)).status).toBe(429);
+    expect((await app.request("/_customer-menu/favicon.svg")).status).toBe(200);
+    expect(
+      (
+        await app.request("/_order/api/live/garden", {
+          headers: { origin: "https://guest.example" },
+        })
+      ).status,
+    ).toBe(200);
+  } finally {
+    now.mockRestore();
+  }
 });
