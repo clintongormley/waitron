@@ -9,6 +9,9 @@ import { readApprovedLeave } from "./approved-leave.js";
 import {
   contractHours,
   contractParts,
+  defaultDay,
+  earlierFigures,
+  type FirstClockIns,
   earliest,
   latest,
   plannedMinutes,
@@ -124,14 +127,6 @@ function inOrder<T extends Run>(runs: readonly T[], today: string): T[] {
   ];
 }
 
-interface FirstClockIns {
-  venue: string | null;
-  person: string | null;
-}
-function defaultDay(startsOn: string, first: FirstClockIns, today: string): string {
-  if (first.venue !== null && startsOn > first.venue) return startsOn;
-  return latest(startsOn, first.person ?? today);
-}
 function firstClockIns(worked: ReadonlyMap<string, WorkedDays>) {
   const days = [...worked.values()].flatMap(({ firstClockIn }) => firstClockIn ?? []);
   const venue = days.length > 0 ? earliest(...days) : null;
@@ -574,26 +569,12 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
       .map((run) => {
         const ids = new Set(run.contracts.map(({ employmentId }) => employmentId));
         const isOwn = (row: { employmentId: string }) => ids.has(row.employmentId);
-        const countFromOf = (row?: Choices["before"][number]) =>
-          row?.countFrom
-            ? latest(row.countFrom, first.venue ?? run.startsOn, run.startsOn)
-            : defaultDay(run.startsOn, first, today);
         const saved = choices.before.filter(isOwn);
-        const before = saved.at(-1);
-        const holidayDaysOf = (row: Choices["before"][number] | undefined, year: number) =>
-          row && Number(countFromOf(row).slice(0, 4)) === year ? row.holidayDays : null;
-        /** Typing the days of a year anew replaces the corrections made of it until then. */
-        const isReplaced = ({ holidayYear, at }: Choices["corrections"][number]) =>
-          holidayYear !== null &&
-          saved.some(
-            (row, index) =>
-              row.at >= at &&
-              holidayDaysOf(row, holidayYear) !== holidayDaysOf(saved[index - 1], holidayYear),
-          );
+        const { countFrom, isReplaced } = earlierFigures(run.startsOn, first, today, saved);
         return {
           ...run,
-          countFrom: countFromOf(before),
-          before,
+          countFrom,
+          before: saved.at(-1),
           payroll: choices.payroll.filter(isOwn),
           kept: choices.kept.filter(isOwn),
           corrections: choices.corrections.filter((row) => isOwn(row) && !isReplaced(row)),

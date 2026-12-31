@@ -14,6 +14,7 @@ import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { closePayPeriod } from "./pay-period-close.js";
 import type { LimitValues, PersonLimit } from "./person-limits.js";
 import { employments } from "./schema/employments.js";
+import { balanceCorrections } from "./schema/hours-owed.js";
 import { personLimits } from "./schema/person-limits.js";
 import { employmentTerms, ruleProfiles, ruleProfileVersions } from "./schema/work-rules.js";
 
@@ -132,6 +133,8 @@ it.each([2250, 2265, 0, 10_080])("saves and reads %i minutes a week", async (min
     today: TODAY,
     dayCutover: "06:00",
     countryCode: "ES",
+    firstClockIns: { venue: null, person: null },
+    correctedHolidayYears: {},
     person: { personId: ana, name: "Ana", status: "active" },
     revision: 0,
     contracts: [],
@@ -1440,4 +1443,48 @@ it("refuses earlier hours first submitted with a future start", async () => {
   expect(await response.json()).toMatchObject({
     error: { code: "contract.invalid", params: { field: "startDate" } },
   });
+});
+
+it("gives the editor the venue and personal clock dates separately", async () => {
+  const { ana, read } = await manager();
+  await seedTaxpayer(suite.db);
+  const nodeId = await seedNode(suite.db);
+  await insertTimeEntry(suite.db, {
+    nodeId,
+    personId: await worker("Pat"),
+    eventAt: "2026-03-01T10:00:00Z",
+  });
+  await insertTimeEntry(suite.db, { nodeId, personId: ana, eventAt: "2026-04-15T10:00:00Z" });
+  expect(await read()).toMatchObject({
+    firstClockIns: { venue: "2026-03-01", person: "2026-04-15" },
+  });
+});
+
+it("warns about a holiday correction through an hours edit until the days are cleared", async () => {
+  const { start, read, save } = await manager();
+  const beforeWaitron = {
+    countFrom: "2026-11-01",
+    workedMinutes: null,
+    holidayDays: 0,
+    owedMinutes: null,
+    owedBy: null,
+  };
+  const [hire] = await start([{ ...contract("2026-01-01"), beforeWaitron }]);
+  await suite.db.insert(balanceCorrections).values({
+    employmentId: hire!.id,
+    side: "holidays",
+    holidayYear: 2026,
+    fromAmount: 0,
+    toAmount: 2,
+    reason: "Agreed",
+    createdAt: "2026-12-30T14:01:00.000Z",
+  });
+  vi.setSystemTime(new Date("2026-12-30T14:02:00Z"));
+  const changed = { ...beforeWaitron, workedMinutes: 60 };
+  expect((await save(1, [{ ...hire, beforeWaitron: changed }])).status).toBe(200);
+  expect(await read()).toMatchObject({ correctedHolidayYears: { [hire!.id]: [2026] } });
+  expect(
+    (await save(2, [{ ...hire, beforeWaitron: { ...changed, holidayDays: null } }])).status,
+  ).toBe(200);
+  expect(await read()).toMatchObject({ correctedHolidayYears: { [hire!.id]: [] } });
 });

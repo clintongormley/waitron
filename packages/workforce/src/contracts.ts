@@ -10,10 +10,10 @@ import { inForce, nextAfter } from "./dated-changes.js";
 import "./errors.js";
 import { defaultCountFrom } from "./hours-totals.js";
 import { yearParts } from "./hours-totals-year.js";
-import { runsOf } from "./contract-hours.js";
+import { earlierFigures, runsOf } from "./contract-hours.js";
 import { holidayYear } from "./hours-year.js";
-import { readFirstEffectiveClockInDate } from "./record-reads.js";
-import { beforeWaitron } from "./schema/hours-owed.js";
+import { readFirstClockIns, readFirstEffectiveClockInDate } from "./record-reads.js";
+import { balanceCorrections, beforeWaitron } from "./schema/hours-owed.js";
 import { readClosures } from "./pay-period-reads.js";
 import {
   type ContractPay,
@@ -22,7 +22,7 @@ import {
   savedPay,
   payColumns,
 } from "./contract-pay.js";
-import { readWorkDefaults } from "./pay-periods.js";
+import { readCountryWork, readWorkDefaults } from "./pay-periods.js";
 import { invalidLimit, parseLimit, type LimitValues, type PersonLimit } from "./person-limits.js";
 import { isRecordDate } from "./record-dates.js";
 import { readProfileVersions, venueToday } from "./rule-profiles.js";
@@ -133,13 +133,44 @@ async function requirePerson(tx: Transaction, personId: string, withPay = false)
   for (const { employmentId, countFrom, workedMinutes, holidayDays, owedMinutes, owedBy } of rows)
     for (const contract of runById.get(employmentId)!.contracts)
       contract.beforeWaitron = { countFrom, workedMinutes, holidayDays, owedMinutes, owedBy };
-  return { person: found, revision: saved?.revision ?? 0, contracts, limits };
+  return { person: found, revision: saved?.revision ?? 0, contracts, limits, rows, runs };
 }
 
 export async function readPersonContracts(tx: Transaction, personId: string, withPay = false) {
   const clock = await readVenueClock(tx);
   const today = businessDayAt(clock, new Date());
   const { countryCode, work } = await readWorkDefaults(tx);
+  const { rows, runs, ...detail } = await requirePerson(tx, personId, withPay);
+  const firstClockIns = await readFirstClockIns(tx, personId);
+  const corrections = await tx
+    .select({
+      employmentId: balanceCorrections.employmentId,
+      holidayYear: balanceCorrections.holidayYear,
+      at: balanceCorrections.createdAt,
+    })
+    .from(balanceCorrections)
+    .where(
+      inArray(
+        balanceCorrections.employmentId,
+        detail.contracts.map((row) => row.id),
+      ),
+    );
+  const correctedHolidayYears: Record<string, number[]> = {};
+  for (const run of runs) {
+    const ids = new Set(run.contracts.map((row) => row.id));
+    const saved = rows
+      .filter((row) => ids.has(row.employmentId))
+      .map((row) => ({ ...row, at: row.createdAt }));
+    const { isReplaced } = earlierFigures(run.startsOn, firstClockIns, today, saved);
+    const years = new Set(
+      corrections.flatMap((row) =>
+        ids.has(row.employmentId) && row.holidayYear !== null && !isReplaced(row)
+          ? [row.holidayYear]
+          : [],
+      ),
+    );
+    for (const id of ids) correctedHolidayYears[id] = [...years];
+  }
   return {
     today,
     countryCode,
@@ -148,7 +179,9 @@ export async function readPersonContracts(tx: Transaction, personId: string, wit
       country: work,
       socialSecurityBasisPoints: await readSocialSecurity(tx),
     }),
-    ...(await requirePerson(tx, personId, withPay)),
+    ...detail,
+    firstClockIns,
+    correctedHolidayYears,
     profiles: await readProfileVersions(tx),
   };
 }

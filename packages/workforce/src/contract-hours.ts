@@ -282,3 +282,35 @@ export function runsOf<T extends { startDate: string; endDate: string | null }>(
   }
   return runs;
 }
+
+export interface FirstClockIns {
+  venue: string | null;
+  person: string | null;
+}
+export function defaultDay(startsOn: string, first: FirstClockIns, today: string): string {
+  if (first.venue !== null && startsOn > first.venue) return startsOn;
+  return latest(startsOn, first.person ?? today);
+}
+export function earlierFigures(
+  startsOn: string,
+  first: FirstClockIns,
+  today: string,
+  saved: readonly { countFrom: string | null; holidayDays: number | null; at: string }[],
+) {
+  const countFromOf = (row?: (typeof saved)[number]) =>
+    row?.countFrom
+      ? latest(row.countFrom, first.venue ?? startsOn, startsOn)
+      : defaultDay(startsOn, first, today);
+  const before = saved.at(-1);
+  const holidayDaysOf = (row: (typeof saved)[number] | undefined, year: number) =>
+    row && Number(countFromOf(row).slice(0, 4)) === year ? row.holidayDays : null;
+  /** Typing the days of a year anew replaces the corrections made of it until then. */
+  const isReplaced = ({ holidayYear, at }: { holidayYear: number | null; at: string }) =>
+    holidayYear !== null &&
+    saved.some(
+      (row, index) =>
+        row.at >= at &&
+        holidayDaysOf(row, holidayYear) !== holidayDaysOf(saved[index - 1], holidayYear),
+    );
+  return { countFrom: countFromOf(before), isReplaced };
+}

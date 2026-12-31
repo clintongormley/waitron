@@ -164,6 +164,10 @@ async function readSelectedEntries(
 }
 
 export async function readFirstEffectiveClockInDate(tx: Transaction): Promise<string | null> {
+  return (await readFirstClockIns(tx)).venue;
+}
+
+export async function readFirstClockIns(tx: Transaction, personId?: string) {
   const entries = await readSelectedEntries(
     tx,
     sql`
@@ -179,7 +183,13 @@ export async function readFirstEffectiveClockInDate(tx: Transaction): Promise<st
     select id from family
   `,
   );
-  return firstClockInDate(effectiveClockEntries(entries));
+  const effective = effectiveClockEntries(entries);
+  return {
+    venue: firstClockInDate(effective),
+    person: personId
+      ? firstClockInDate(effective.filter((entry) => entry.personId === personId))
+      : null,
+  };
 }
 
 export function firstClockInDate(effective: readonly TimeEntryRecord[]): string | null {
