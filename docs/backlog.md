@@ -725,7 +725,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 - **Pay-period cadence changes need a rule after closure.**
   [Detail](backlog/workforce.md#pay-period-changes-after-closure).
 
-- **A2738. The year on the Rota: hours required and contracted, and each person's year
+- **A2738. Each person's year on the Rota
   (owner, 2026-12-31).** Free. It also changes the Rota's weekly check, the sum of hours owed and
   the rule profile's window. [Detail](backlog/workforce.md#a2738-the-year-on-the-rota)
 

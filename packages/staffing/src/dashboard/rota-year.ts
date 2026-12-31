@@ -22,6 +22,14 @@ export class RotaYear extends LitElement {
       :host {
         display: block;
       }
+      .stepper {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+      }
+      td {
+        text-wrap: balance;
+      }
       .sheet + .sheet {
         margin-top: var(--wt-space-3);
       }
@@ -157,17 +165,19 @@ export class RotaYear extends LitElement {
   override render() {
     const locale = currentLocale();
     const error = this.failure;
-    return html`${periodStepper({
-      title: html`<h2 aria-live="polite">${this.year}</h2>`,
-      previousLabel: t("staffing.year.previous"),
-      nextLabel: t("staffing.year.next"),
-      previousDisabled: this.year === FIRST_MONTH.slice(0, 4),
-      nextDisabled: this.year === LAST_MONTH.slice(0, 4),
-      onStep: (by) => this.go(String(Number(this.year) + by).padStart(4, "0")),
-      todayLabel: this.today ? t("staffing.rota.today") : undefined,
-      onToday: () => this.go(this.today),
-    })}
-    ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(), true) : this.read ? this.table(this.read) : firstReadNotice(this.stage, readStateCopy(locale))}`;
+    return html`<div class="stepper">
+        ${periodStepper({
+          title: html`<h2 aria-live="polite">${this.year}</h2>`,
+          previousLabel: t("staffing.year.previous"),
+          nextLabel: t("staffing.year.next"),
+          previousDisabled: this.year === FIRST_MONTH.slice(0, 4),
+          nextDisabled: this.year === LAST_MONTH.slice(0, 4),
+          onStep: (by) => this.go(String(Number(this.year) + by).padStart(4, "0")),
+          todayLabel: this.today ? t("staffing.rota.today") : undefined,
+          onToday: () => this.go(this.today),
+        })}
+      </div>
+      ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(), true) : this.read ? this.table(this.read) : firstReadNotice(this.stage, readStateCopy(locale))}`;
   }
   private table({ seasons, roles, hasContracts }: StaffingYear) {
     if (!seasons.length) return nothing;
