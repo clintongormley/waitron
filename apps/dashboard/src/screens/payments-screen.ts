@@ -85,6 +85,7 @@ import type { BackupAudit } from "../widgets/backup-audit.js";
 import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
 import { readerDiscoveryStyles } from "./reader-discovery.styles.js";
+import { afterLostReply } from "./payments-screen.check-rows.js";
 import { paymentsScreenStyles } from "./payments-screen.styles.js";
 import { takeStatusSlot } from "./reader-status-slots.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
@@ -1232,7 +1233,14 @@ export class PaymentsScreen extends LitElement {
         this.#closeBillAction();
       }
       await this.#loadBillRecovery(true);
-    } catch (error) {
+    } catch (failed) {
+      const { kind, row } = action.target;
+      const [list, gone] = {
+        payment: [this.#billPayments, "bill.payment_not_stuck"] as const,
+        refund: [this.#billRefunds, "bill.refund_not_stuck"] as const,
+        tender: [this.#tenderRefunds, "tender.refund_not_stuck"] as const,
+      }[kind];
+      const error = await afterLostReply(failed, list, row, gone);
       if (!this.isConnected || this.billAction !== action) return;
       const code = codeOf(error);
       if (
@@ -1316,7 +1324,8 @@ export class PaymentsScreen extends LitElement {
         this.#closeHeldAction();
       }
       await this.#loadBillRecovery(true);
-    } catch (error) {
+    } catch (failed) {
+      const error = await afterLostReply(failed, this.#heldPayments, row, "payment.hold_not_found");
       if (!this.isConnected || this.heldAction !== row) return;
       const code = codeOf(error);
       if (code === "payment.hold_not_found" || code === "payment.hold_already_recorded") {
@@ -1685,6 +1694,7 @@ export class PaymentsScreen extends LitElement {
     return html`<wt-dialog
       data-test="held-outcome-dialog"
       .open=${true}
+      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-held-outcome]"))}
       .beforeClose=${this.#heldLeave ? this.#beforeHeldClose : undefined}
       ?dismissible=${!this.billBusy}
       heading=${t("payments.held.dialog_heading")}
@@ -1802,6 +1812,7 @@ export class PaymentsScreen extends LitElement {
     return html`<wt-dialog
       data-test="bill-attest-dialog"
       .open=${true}
+      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-bill-attest]"))}
       .beforeClose=${this.#billLeave ? this.#beforeBillClose : undefined}
       ?dismissible=${!this.billBusy}
       heading=${t("payments.bill.attest_heading")}

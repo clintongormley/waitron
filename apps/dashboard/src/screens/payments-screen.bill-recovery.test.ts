@@ -1855,4 +1855,173 @@ describe("a failed read of one of the lists on Check card payments", () => {
     api.liveData.refresh();
     await vi.waitFor(() => expect(q(el, "[data-test=bill-refund-br-1]")).toBeNull());
   });
+
+  const RECORDS = [
+    {
+      ...LISTS[0],
+      send: "attestStuckBillPayment",
+      path: "bill-payments/bp-1/attest",
+      gone: "bill.payment_not_stuck",
+    },
+    {
+      ...LISTS[1],
+      send: "attestStuckBillRefund",
+      path: "bill-refunds/br-1/attest",
+      gone: "bill.refund_not_stuck",
+    },
+    {
+      ...LISTS[2],
+      send: "attestStuckTenderRefund",
+      path: "tender-refunds/tr-1/attest",
+      gone: "tender.refund_not_stuck",
+    },
+    {
+      ...LISTS[3],
+      send: "recordHeldOutcome",
+      path: "held/h-1/outcome",
+      gone: "payment.hold_not_found",
+    },
+  ] as const;
+
+  /** Opens the row's Record window and returns what the tests read and press in it. */
+  async function openRecord(el: PaymentsScreen, read: Read, press: string) {
+    const held = read === "listHeldPayments";
+    q(el, press.replace("check-", "attest-"))!.click();
+    await flush(el);
+    const name = held ? "held-outcome" : "bill-attest";
+    const field = (part: string) =>
+      q(el, `[data-test=${name}-${part}]`) as HTMLElement & { value: string };
+    return {
+      field,
+      dialog: () => q(el, `[data-test=${name}-dialog]`),
+      record: () =>
+        q(el, `[data-test=confirm-${name}]`) as HTMLElement & {
+          disabled: boolean;
+          loading: boolean;
+        },
+      refusal: async () =>
+        (
+          await formMessageOf(
+            q(
+              el,
+              `[data-test=${name}-dialog] wt-form-actions`,
+            ) as HTMLElementTagNameMap["wt-form-actions"],
+          )
+        )?.textContent?.trim(),
+      fill: async () => {
+        await chooseOption(field("outcome"), held ? "put_on_bill" : "failed");
+        change(el, `[data-test=${name}-note]`, "Seen at the provider");
+        change(el, `[data-test=${name}-pin]`, "1234");
+        await flush(el);
+      },
+    };
+  }
+
+  describe.each(RECORDS)(
+    "after a lost reply to $send",
+    ({ read, row, shown, press, send, gone }) => {
+      const lose = async (after: "listed" | "gone" | "unread") => {
+        const api = listsApi({});
+        const record = vi.fn().mockRejectedValue({ code: "connection.timed_out" });
+        Object.assign(api, { [send]: record });
+        const el = await mount(api);
+        const window = await openRecord(el, read, press);
+        await window.fill();
+        const reread = hold(api, read);
+        if (after === "gone") (api[read] as Mock).mockResolvedValue([]);
+        window.record().click();
+        await sent(api, read, 2);
+        await flush(el);
+        expect(window.dialog()).not.toBeNull();
+        expect(window.record().loading).toBe(true);
+        if (after === "unread") reread.fail(UNREACHABLE);
+        else reread.answer(after === "listed" ? [row] : []);
+        await vi.waitFor(() => expect(window.record()?.loading ?? false).toBe(false));
+        await flush(el);
+        expect(record).toHaveBeenCalledTimes(1);
+        return { el, window };
+      };
+
+      it.each(["listed", "unread"] as const)(
+        "keeps the window and what was typed when the row is still %s",
+        async (after) => {
+          const { el, window } = await lose(after);
+          expect(window.dialog()).not.toBeNull();
+          expect(window.field("note").value).toBe("Seen at the provider");
+          expect(window.field("pin").value).toBe("1234");
+          expect(await window.refusal()).toBe(codeMessage("connection.timed_out"));
+          expect(window.record().disabled).toBe(false);
+          expect(pagePanel(el) !== null).toBe(after === "unread");
+        },
+      );
+
+      it("closes the window and claims no outcome when the row has gone", async () => {
+        const { el, window } = await lose("gone");
+        expect(window.dialog()).toBeNull();
+        expect(q(el, shown)).toBeNull();
+        expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(codeMessage(gone));
+      });
+    },
+  );
+
+  it.each(RECORDS)("sends $send once on Enter, and never unchanged", async (record) => {
+    const api = listsApi({});
+    const send = vi.fn().mockReturnValue(never());
+    Object.assign(api, { [record.send]: send });
+    const el = await mount(api);
+    const window = await openRecord(el, record.read, record.press);
+    window.field("note").focus();
+    await userEvent.keyboard("{Enter}");
+    await flush(el);
+    expect(send).not.toHaveBeenCalled();
+    expect(window.field("pin").getAttribute("error") ?? "").toBe("");
+
+    await window.fill();
+    window.field("pin").focus();
+    await userEvent.keyboard("{Enter}{Enter}");
+    await flush(el);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(
+    RECORDS.flatMap((record) =>
+      (["no answer", "a gateway's failure"] as const).map((reply) => ({ ...record, reply })),
+    ),
+  )("sends $path once and reads the list again after $reply", async (record) => {
+    let outcomes = 0;
+    let reads = 0;
+    const api = new DashboardApi("", async (path) => {
+      if (path.endsWith(record.path)) {
+        outcomes++;
+        return record.reply === "no answer"
+          ? never()
+          : new Response("Bad gateway", { status: 502 });
+      }
+      if (!path.endsWith(`/${record.path.split("/")[0]}`)) return Response.json([]);
+      reads++;
+      return Response.json([record.row]);
+    });
+    const el = await mount(api);
+    const window = await openRecord(el, record.read, record.press);
+    await window.fill();
+    expect(reads).toBe(1);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      window.record().click();
+      if (record.reply === "no answer") {
+        await vi.advanceTimersByTimeAsync(29_000);
+        expect(reads).toBe(1);
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+    await vi.waitFor(() => expect(reads).toBe(2));
+    await vi.waitFor(() => expect(window.record().loading).toBe(false));
+    expect(outcomes).toBe(1);
+    expect(window.dialog()).not.toBeNull();
+    expect(await window.refusal()).toBe(
+      codeMessage(record.reply === "no answer" ? "connection.timed_out" : "server.internal"),
+    );
+  });
 });
