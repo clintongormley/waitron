@@ -64,8 +64,15 @@ import {
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { changeThenPress } from "./testing/exactly-paid-fixture.js";
-import { dishesOf, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
+import {
+  closeReopening,
+  dishesOf,
+  reopenInPlace,
+  serve,
+} from "./testing/split-after-print-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
+import { reopenForAdvance } from "./bill-reopen.js";
+import { BY_DAY_CLOSE } from "./by-day-close.js";
 import { markServed } from "./working-order-serving.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
@@ -767,6 +774,36 @@ describe("a bill reopened in place", () => {
     ]);
     expect(await statusOf(venue, party.tabId)).toBe("placed");
     expect(revisionOf(party.partyId)).toBeGreaterThan(revision);
+  });
+
+  it("is recorded as left unpaid with how many times a person had reopened it, not the box", async () => {
+    const party = await seatedWith(venue, "Small beer");
+    await printOrderForTest(
+      { ...venue, admission: testTradingAdmission() },
+      venue.cfg,
+      party.tabId,
+      venue.operatorId,
+    );
+    await inTx(venue, (tx) =>
+      reopenForAdvance(tx, { clock: venue.clock }, party.tabId, BY_DAY_CLOSE),
+    );
+    venue.db.run(sql`update bill_reopenings set closed_at = reopened_at, closed_how = 'day_close'
+      where working_order_id = ${party.tabId}`);
+    venue.db.run(sql`update working_orders set status = 'placed' where id = ${party.tabId}`);
+    for (let press = 0; press < 2; press += 1) {
+      const reopened = await reopenInPlace(venue, party.tabId);
+      expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+      closeReopening(venue, party.tabId);
+    }
+
+    const answer = await depart(party.partyId, {
+      billId: party.tabId,
+      expectedPartyRevision: revisionOf(party.partyId),
+      reason: REASON,
+    });
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await departuresOf(party.tabId)).toMatchObject([{ reopenings: 2 }]);
   });
 
   /** The press that moves these dishes of the table's bill to a new one. */

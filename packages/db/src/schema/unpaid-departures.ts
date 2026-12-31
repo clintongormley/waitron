@@ -1,6 +1,6 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { check, foreignKey, unique } from "drizzle-orm/sqlite-core";
-import { id, label, money, newId, nowIso, table, tsString } from "./columns.js";
+import { count, id, label, money, newId, nowIso, table, tsString } from "./columns.js";
 import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
 import { workingOrders } from "./orders.js";
@@ -10,8 +10,7 @@ import { sales } from "./sales.js";
 
 /**
  * A bill left without being paid: the invoice it is owed against and the amount that invoice still
- * owed when it was left. `party_id` is null for a bill with no table. Append-only, and one row per
- * bill.
+ * owed when it was left. `party_id` is null for a bill with no table. Append-only.
  */
 export const unpaidDepartures = table(
   "unpaid_departures",
@@ -28,6 +27,8 @@ export const unpaidDepartures = table(
     source: sourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     recordedAt: tsString("recorded_at").notNull().$defaultFn(nowIso),
+    /** How many times a person had reopened the bill when it was left. */
+    reopenings: count("reopenings").notNull(),
   },
   (t) => [
     foreignKey({
@@ -55,8 +56,9 @@ export const unpaidDepartures = table(
       foreignColumns: [persons.id],
       name: "unpaid_departures_authorized_by_fk",
     }).onDelete("restrict"),
-    unique("unpaid_departures_working_order_key").on(t.workingOrderId),
+    unique("unpaid_departures_working_order_key").on(t.workingOrderId, t.reopenings),
     check("unpaid_departures_amount_ck", sql`${t.amount} > 0`),
+    check("unpaid_departures_reopenings_ck", sql`${t.reopenings} >= 0`),
     check(
       "unpaid_departures_person_ck",
       sql`(${t.recordedBy} is null) = (${t.source} = 'business_day_close')
@@ -65,3 +67,9 @@ export const unpaidDepartures = table(
     ...originChecks("unpaid_departures", t.source, t.deviceId),
   ],
 );
+
+/** How many times a person has reopened the bill. The box's own reopening corrects a bill that stays
+ * left unpaid, so it is not counted. */
+export const reopeningsByPerson = (billId: SQL | string): SQL<number> =>
+  sql`(select count(*) from bill_reopenings br
+    where br.working_order_id = ${billId} and br.reopened_by_close = 0)`;

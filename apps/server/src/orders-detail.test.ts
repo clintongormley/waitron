@@ -21,6 +21,7 @@ async function departureOf(by: "day close" | "person") {
       workingOrderId: billId,
       saleId,
       amount: 550,
+      reopenings: 0,
       reason: "Left",
       ...(by === "day close"
         ? BY_DAY_CLOSE

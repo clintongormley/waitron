@@ -7,6 +7,7 @@ import {
   lineServiceCancellations,
   nowIso,
   orderGroups,
+  reopeningsByPerson,
   ticketItems,
   unpaidDepartures,
   workingOrderLines,
@@ -427,6 +428,7 @@ export async function insertDeparture(
       saleId,
       amount: decimalToCents(amount),
       recordedAt: nowIso(),
+      reopenings: reopeningsByPerson(workingOrderId),
     })
     .returning({ id: unpaidDepartures.id });
   await completePrepaidBooking(tx, workingOrderId);

@@ -988,6 +988,7 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "deferred_closures_source_device_ck",
   "units_hardware_unit_ck",
   "units_precision_ck",
+  "unpaid_departures_reopenings_ck",
   "unpaid_departures_source_ck",
   "unpaid_departures_source_device_ck",
   "copied_bill_answers_answer_ck",

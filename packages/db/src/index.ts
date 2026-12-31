@@ -222,7 +222,7 @@ export {
 } from "./schema/sales.js";
 export { saleLineDishes } from "./schema/sale-line-dishes.js";
 export { saleVoids } from "./schema/sale-voids.js";
-export { unpaidDepartures } from "./schema/unpaid-departures.js";
+export { reopeningsByPerson, unpaidDepartures } from "./schema/unpaid-departures.js";
 export { deferredClosures } from "./schema/deferred-closures.js";
 export type {
   DeferredClosurePartyBlocker,

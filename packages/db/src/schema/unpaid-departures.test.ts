@@ -105,6 +105,7 @@ describe("unpaid_departures", () => {
       authorizedBy: SUPERVISOR,
       source: "device",
       deviceId,
+      reopenings: 0,
       ...overrides,
     };
   }
@@ -133,6 +134,7 @@ describe("unpaid_departures", () => {
       authorizedBy: SUPERVISOR,
       source: "device",
       deviceId,
+      reopenings: 0,
       recordedAt: expect.any(String),
     });
   });
@@ -148,7 +150,7 @@ describe("unpaid_departures", () => {
     expect(row).toMatchObject({ partyId: null, workingOrderId: bill.billId, saleId: bill.saleId });
   });
 
-  it("refuses a second departure of the same bill", async () => {
+  it("refuses a second departure of the same bill with no reopening between", async () => {
     const bill = await invoicedBill();
     await inTx((tx) => tx.insert(unpaidDepartures).values(departure(bill)));
     const error = await captureError(() =>
@@ -157,9 +159,31 @@ describe("unpaid_departures", () => {
     expect(
       refusalOn(error, UNIQUE_VIOLATION, {
         table: "unpaid_departures",
-        columns: ["working_order_id"],
+        columns: ["working_order_id", "reopenings"],
       }),
     ).toBe(true);
+  });
+
+  it("keeps a second departure of the same bill recorded after a reopening", async () => {
+    const bill = await invoicedBill();
+    await inTx((tx) => tx.insert(unpaidDepartures).values(departure(bill)));
+    await inTx((tx) => tx.insert(unpaidDepartures).values(departure(bill, { reopenings: 1 })));
+    const rows = await inTx((tx) =>
+      tx
+        .select({ reopenings: unpaidDepartures.reopenings })
+        .from(unpaidDepartures)
+        .where(eq(unpaidDepartures.workingOrderId, bill.billId))
+        .orderBy(unpaidDepartures.reopenings),
+    );
+    expect(rows).toEqual([{ reopenings: 0 }, { reopenings: 1 }]);
+  });
+
+  it("refuses a departure counting fewer than no reopenings", async () => {
+    const bill = await invoicedBill();
+    const error = await captureError(() =>
+      inTx((tx) => tx.insert(unpaidDepartures).values(departure(bill, { reopenings: -1 }))),
+    );
+    expect(checkFailed(error, "unpaid_departures_reopenings_ck")).toBe(true);
   });
 
   it.each([
