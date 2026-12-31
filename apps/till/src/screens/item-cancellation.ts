@@ -41,10 +41,14 @@ export type CancelItemDetail = Pick<
   CancellingItem,
   "lineId" | "lineIds" | "preparationStarted" | "offBill"
 > & {
+  reading?: Promise<void>;
+  currentDish?: () => boolean;
   selection?: CancelSelection;
   /** Set once this is heard: whether a request taking the dish off is out or was answered. */
   sent?: boolean;
 };
+
+export type DishRead = Pick<CancelItemDetail, "reading" | "currentDish">;
 
 type CancellationScope = Pick<
   CancellingItem,
@@ -166,7 +170,8 @@ export class ItemCancellation {
   async onCancelItem(event: CustomEvent<CancelItemDetail>): Promise<void> {
     event.detail.sent = false;
     try {
-      await this.#open(event);
+      event.detail.reading = this.#open(event);
+      await event.detail.reading;
     } finally {
       event.detail.selection?.settled();
     }
@@ -237,6 +242,7 @@ export class ItemCancellation {
           ...lineIds,
         },
       );
+      if (event.detail.currentDish?.() === false) return;
       if (this.host.cancelItemRead !== opening || !this.cancellationCurrent(opening)) return;
       if (!this.host.billCompositionUnchanged(opening.bill)) return;
       if (consent.billId !== opening.billId) {
@@ -263,6 +269,7 @@ export class ItemCancellation {
         refusal: "",
       };
     } catch (error) {
+      if (event.detail.currentDish?.() === false) return;
       if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening))
         this.host.errorKey = cancelRefusal(
           (error as { code?: string } | undefined)?.code ?? "server.internal",

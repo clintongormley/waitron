@@ -48,7 +48,7 @@ import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { partyTitle } from "../widgets/table-targets.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
-import type { CounterLoad } from "./item-cancellation.js";
+import type { CounterLoad, DishRead } from "./item-cancellation.js";
 
 type KitchenRead = { read: CancellationRead } | { refused: unknown };
 
@@ -245,10 +245,14 @@ export class TillAdjustments {
     if (control === null || !takesFocus(control)) focusOutward(this.host.root);
   }
 
-  async onAdjust(event: Event): Promise<void> {
-    const { kind, target, counter, replacesDiscountId, sentLineId, refocus } = (
-      event as CustomEvent<AdjustDetail>
-    ).detail;
+  onAdjust(event: Event): Promise<void> {
+    const detail = (event as CustomEvent<AdjustDetail & DishRead>).detail;
+    detail.reading = this.#open(detail);
+    return detail.reading;
+  }
+
+  async #open(detail: AdjustDetail & DishRead): Promise<void> {
+    const { kind, target, counter, replacesDiscountId, sentLineId, refocus } = detail;
     const surface = counter === true ? "counter" : "table";
     const orderId = surface === "counter" ? this.host.counterOrderId : this.host.activeTabId;
     if (
@@ -296,7 +300,10 @@ export class TillAdjustments {
       billId: orderId,
       load: this.host.counterLoad,
     };
-    const shown = () => surface !== "counter" || this.host.counterOrderCurrent(counterLoad);
+    const shown = () =>
+      surface === "counter"
+        ? this.host.counterOrderCurrent(counterLoad)
+        : detail.currentDish?.() !== false;
     const mine = { current: shown };
     this.#opening = mine;
     let ours: boolean;

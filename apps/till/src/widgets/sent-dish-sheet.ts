@@ -163,8 +163,7 @@ export interface SentDishSheetView {
   /** Who at the table is allergic to the dish. */
   allergy: string | undefined;
   disabled: boolean;
-  /** Move to station… was tapped and waits for the stations. */
-  asking?: boolean;
+  asking?: "station" | "comp" | "void";
   choices: readonly SentSheetChoice[];
   serves?: TemplateResult | typeof nothing;
   quantityActions?: { count: number; add?: () => void; remove?: () => void };
@@ -284,9 +283,7 @@ function choice(view: SentDishSheetView, { action, act, keepOpen, ...given }: Se
   const { icon, words } = { ...CHOICES[action], ...given };
   // `action` is one of CHOICES' keys, never outside text.
   const marker = unsafeStatic(`data-sent-line-${action}`);
-  const busy =
-    (action === "station" && view.asking === true) ||
-    (action === "change" && view.change?.busy === true);
+  const busy = action === view.asking || (action === "change" && view.change?.busy === true);
   return staticHtml`<button
     type="button"
     data-row-choice
@@ -450,8 +447,12 @@ export function sentChoices(
   if (offers.comp && offers.compServed)
     choices.push({ action: "comp", act: () => ask("comp"), keepOpen: true });
   else if (offers.comp || offers.compServed)
-    choices.push({ action: "comp", act: () => act(offers.comp ? "comp" : "comp-served") });
-  if (offers.void) choices.push({ action: "void", act: () => act("void") });
+    choices.push({
+      action: "comp",
+      keepOpen: true,
+      act: () => act(offers.comp ? "comp" : "comp-served"),
+    });
+  if (offers.void) choices.push({ action: "void", keepOpen: true, act: () => act("void") });
   return choices;
 }
 

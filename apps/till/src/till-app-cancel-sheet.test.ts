@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { stalledBox } from "../test/stalled-read.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -152,6 +153,44 @@ async function tapInSheet(el: TillApp, selector: string) {
 }
 
 usePressClock();
+it.each(["comp", "void"] as const)(
+  "holds the dish for %s and ignores a dismissed reply",
+  async (action) => {
+    const discount = action === "comp";
+    const failed = deferred<never>();
+    const late = deferred<unknown>();
+    const read = vi.fn().mockReturnValueOnce(failed.promise).mockReturnValueOnce(late.promise);
+    const el = await tableWithSentWine({
+      [discount ? "listAdjustmentReasons" : "getCancellation"]: read,
+    });
+    await openSentDetails(panelOf(el), "line-1");
+    const button = () =>
+      panelOf(el).shadowRoot!.querySelector<HTMLButtonElement>(
+        `li[data-open] [data-sent-line-${action}]`,
+      )!;
+    await userEvent.click(button());
+    await flush(el);
+    expect(dishSheetOpen(el)).toBe(true);
+    expect(button().getAttribute("aria-busy")).toBe("true");
+    expect(button().querySelector("wt-menu-row")!.busy).toBe(true);
+    button().click();
+    expect(read).toHaveBeenCalledOnce();
+    failed.reject(new TypeError("offline"));
+    await flush(el);
+    expect(button().hasAttribute("aria-busy")).toBe(false);
+    await userEvent.click(button());
+    expect(read).toHaveBeenCalledTimes(2);
+    button().closest("wt-row-actions")!.hide();
+    await expect.poll(() => dishSheetOpen(el)).toBe(false);
+    late.resolve(
+      discount ? [cancelReason] : await cancellationStubs().getCancellation("v1", "line-1"),
+    );
+    await flush(el);
+    expect(cancelSheet(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-discount-sheet:not([inert])")).toBeNull();
+  },
+);
+
 afterEach(async () => {
   await page.viewport(1280, 900);
 });
