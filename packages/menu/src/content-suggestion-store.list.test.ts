@@ -10,6 +10,7 @@ import {
 import type { TranslationCellEdit } from "./content-translation-types.js";
 type TranslationBatch = { edits: TranslationCellEdit[] };
 import { resolveTranslationCells } from "./content-translation-cells.js";
+import { listTranslationItems } from "./content-translation-pages.js";
 import { saveContentTranslations } from "./content-translations.js";
 import { BATCH_SIZE } from "./batches.js";
 import { pruneSuggestions } from "./content-suggestion-collect.js";
@@ -631,6 +632,52 @@ it("carries the current staff name and parent editor for notes outside the trans
     name: "STAFF Rare",
     parent: { id: ids.list, name: "STAFF Doneness" },
   });
+});
+
+it("stops showing a corrected staff typo in the notes, count and filtered editor before pruning", async () => {
+  const { bread, cheese } = await storedVenue();
+  const filtered = async () =>
+    (
+      await app((tx) =>
+        listTranslationItems(
+          tx,
+          {
+            languages: ["en"],
+            missing: { mode: "all" },
+            waitingFixes: true,
+          },
+          context,
+        ),
+      )
+    ).rows.map((row) => row.id);
+  expect(await filtered()).toContain(bread);
+  await app((tx) => tx.update(products).set({ name: "STAFF Bred" }).where(eq(products.id, bread)));
+  const notes = await page({ fixesOnly: true });
+  expect.soft(notes.waitingFixes).toBe(1);
+  expect.soft(notes.suggestions.map((row) => row.itemId)).toEqual([cheese]);
+  expect.soft(await filtered()).toEqual([cheese]);
+  expect((await page()).suggestions.some((row) => row.fix?.field === "internal")).toBe(false);
+});
+
+it("prunes an unrelated typo without dropping a current placeholder on the same row", async () => {
+  const { bread } = await storedVenue();
+  await app(async (tx) => {
+    await tx
+      .update(contentSuggestions)
+      .set({
+        placeholder: true,
+        expected: JSON.stringify({ staffName: "STAFF Bread" }),
+        fixWrong: "Braed",
+      })
+      .where(eq(contentSuggestions.fixField, "internal"));
+  });
+  const note = async () =>
+    (await page({ fixesOnly: true })).suggestions.find((row) => row.itemId === bread);
+  expect.soft(await note()).toMatchObject({ placeholder: true, fix: null });
+  await app((tx) => pruneSuggestions(tx, context));
+  expect(
+    (await app(suggestionRows)).find((row) => row.itemId === bread && row.language === null),
+  ).toMatchObject({ placeholder: true, fix: null });
 });
 
 it("counts only offered names, including surviving earlier-run text", async () => {

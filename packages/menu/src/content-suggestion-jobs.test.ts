@@ -70,7 +70,13 @@ it.each([
               {
                 placeholder: true,
                 corrections: note
-                  ? [{ field: "internal", wrong: "STAFF Bread", right: "Use a clearer name" }]
+                  ? [
+                      {
+                        field: "internal",
+                        wrong: change === "clarified" ? "STAFF" : "STAFF Bread",
+                        right: "Use a clearer name",
+                      },
+                    ]
                   : [],
               },
             ),
@@ -89,13 +95,15 @@ it.each([
       .from(contentSuggestions)
       .where(eq(contentSuggestions.itemId, venue.bread));
     if (change === "unchanged") expect(rows).toMatchObject([{ placeholder: true }]);
-    else if (note)
+    else if (note && change === "clarified")
       expect(rows).toMatchObject([
         { placeholder: false, fixField: "internal", fixRight: "Use a clearer name" },
       ]);
     else expect(rows).toEqual([]);
     const page = await app((tx) => listContentSuggestions(tx, {}, context));
-    expect(page.waitingFixes).toBe(change === "unchanged" || note ? 1 : 0);
+    expect(page.waitingFixes).toBe(
+      change === "unchanged" || (note && change === "clarified") ? 1 : 0,
+    );
     expect(page.suggestions.some((row) => row.placeholder)).toBe(change === "unchanged");
   },
 );

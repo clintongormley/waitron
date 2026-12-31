@@ -7,6 +7,7 @@ import { AppError, TRANSLATION_GAP_KINDS, type TranslationGapKind } from "@waitr
 import { batches } from "./batches.js";
 import {
   blankName,
+  staffTypoGone,
   buildSuggestionJob,
   effectiveNames,
   parseSuggestionRef,
@@ -29,7 +30,7 @@ import type {
   SuggestionResult,
   SuggestionPage,
 } from "./content-suggestion-types.js";
-import { POSITION } from "./content-translation-candidates.js";
+import { POSITION, waitingNote } from "./content-translation-candidates.js";
 import {
   liveTranslationRows,
   readTranslationEditorSettings,
@@ -376,6 +377,8 @@ async function projectSuggestions(
       settings,
     ).target;
     const target = row.language === null ? null : resolved;
+    const corrected = staffTypoGone(row, resolved.name);
+    if (corrected && !row.placeholder) continue;
     const languageFix = row.fixField !== null && row.fixField !== "internal";
     const evidence = target === null ? null : nameEvidence(target);
     const baseline =
@@ -400,7 +403,7 @@ async function projectSuggestions(
       expected: target?.eligible && config.languages.includes(row.language!) ? evidence : null,
       // The three fix columns are set together or not at all (content_suggestions_fix_ck).
       fix:
-        row.fixField === null
+        row.fixField === null || corrected
           ? null
           : { field: row.fixField, wrong: row.fixWrong!, right: row.fixRight! },
       // A row with text has a language and `expected` (content_suggestions_text_language_ck,
@@ -495,7 +498,7 @@ export async function listContentSuggestions(
     select count(*) as count from content_suggestions s
     join (${liveTranslationRows(kinds, settings)}) live
       on live.kind = s.kind and live.id = s.item_id
-    where s.fix_field is not null or s.placeholder = 1
+    where ${waitingNote(sql`live.name`)}
   `);
   const projected = await projectSuggestions(tx, rows, settings);
   const suggestions = projected

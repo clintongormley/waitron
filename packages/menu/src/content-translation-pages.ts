@@ -3,6 +3,7 @@ import { AppError, mainContentLanguages, TRANSLATION_GAP_KINDS as KINDS } from "
 import { sql, type SQL } from "drizzle-orm";
 import {
   namedRows,
+  waitingNote,
   translationParent,
   blankIn,
   LIVE_CANDIDATE,
@@ -182,7 +183,7 @@ function filtered(
     ? sql`waitron_search_rank(${filter.search}, ${sql.join(searchParts, sql`, `)}) is not null`
     : sql`1`;
   const fixes = filter.waitingFixes
-    ? sql`exists (select 1 from content_suggestions s where s.kind = candidates.kind and s.item_id = candidates.id and (s.fix_field is not null or s.placeholder = 1))`
+    ? sql`exists (select 1 from content_suggestions s where s.kind = candidates.kind and s.item_id = candidates.id and ${waitingNote(sql`candidates.name`)})`
     : sql`1`;
   return sql`with candidates as (${namedRows(undefined, filter.kind ? kinds.filter((kind) => kind === filter.kind) : kinds, settings)}), filtered as (
     select kind, id, name, owner, owner_name, owner_kind, ${POSITION} as position from candidates
