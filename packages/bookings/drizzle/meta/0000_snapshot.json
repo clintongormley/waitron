@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e0b3563c-9a89-43ee-878e-8a489791f77e",
+  "id": "d8d3e969-da6f-4e09-b9f5-18e184ded15e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "booking_tables": {
