@@ -144,7 +144,7 @@ export class LiveDeclarationsDialog extends LitElement {
         >
         <wt-button
           variant=${blocked ? "secondary" : "primary"}
-          ?disabled=${blocked || this.busy}
+          ?disabled=${blocked}
           .loading=${this.busy}
           @click=${this.#updateMenus}
           >${t(this.error ? "live_declarations.retry" : "live_declarations.update")}</wt-button

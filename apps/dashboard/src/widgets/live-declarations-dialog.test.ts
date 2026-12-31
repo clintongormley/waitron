@@ -114,6 +114,7 @@ it("uses the saved product and chosen versions, keeping them for a retry when th
   await choices.nth(1).click();
   await update.click();
   await expect.element(update).toBeDisabled();
+  expect(update.element().matches(":focus")).toBe(true);
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("dialog")).toBeVisible();
   expect(correct).toHaveBeenCalledExactlyOnceWith("p-saved", ["early", "late"]);

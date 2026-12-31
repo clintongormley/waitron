@@ -8,6 +8,7 @@ import { nutritionAllergensForComparison } from "./product-nutrition.js";
 
 export interface ProductDeclarations {
   menus: DeclarationMenu[];
+  refreshing: boolean;
   update: () => void;
 }
 
@@ -39,7 +40,8 @@ export function declarationWarning(
     tone="warning"
     action-variant="secondary"
     .actionLabel=${t("live_declarations.update")}
-    .actionDisabled=${suspended || !sameValue(comparableDeclarations(saved), comparableDeclarations(draft))}
+    .actionLoading=${info.refreshing}
+    .actionDisabled=${(suspended && !info.refreshing) || !sameValue(comparableDeclarations(saved), comparableDeclarations(draft))}
     @wt-banner-action=${info.update}
     ><span slot="message">${message}</span></wt-banner
   >`;

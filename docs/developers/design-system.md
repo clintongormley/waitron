@@ -1193,7 +1193,7 @@ What each element sends, and what its code does not show at a glance:
   Set `--wt-count-line-height` and `--wt-count-min-width` on the badge to fit a compact space. Both default to `--wt-space-5`.
   The Dashboard menu draws it 18 px tall, or 14 px on a folded section’s icon.
   On phone menu tiles, the till sets a 20 px line height on the `badge` part to clear the dish name.
-- `wt-banner`: the host takes `role="status"` unless given a role. Set `action-disabled` to keep the action visible while it is unavailable. With `action-label` and `action-href`, the action is a native link. Its click bubbles without firing `wt-banner-action`. On the strip, `tone="warning"`
+- `wt-banner`: the host takes `role="status"` unless given a role. Set `action-loading` to show the spinner and keep focus on the button while it waits. Set `action-disabled` to keep the action visible while it is unavailable. With `action-label` and `action-href`, the action is a native link. Its click bubbles without firing `wt-banner-action`. On the strip, `tone="warning"`
   shows a warning triangle and semibold 15 px text on the warning tint. The icon slot can replace
   the triangle. On the same strip, `tone="neutral"`
   uses the neutral badge tint, bold 18 px text and a minimum height of 52 px without an accent

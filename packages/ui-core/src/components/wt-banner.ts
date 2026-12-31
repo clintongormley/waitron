@@ -145,6 +145,7 @@ export class WtBanner extends LitElement {
   @property({ attribute: "action-href" }) actionHref?: string;
 
   @property({ type: Boolean, attribute: "action-disabled" }) actionDisabled = false;
+  @property({ type: Boolean, attribute: "action-loading" }) actionLoading = false;
 
   @property({ attribute: "action-label" }) actionLabel = "";
   @property({ attribute: "close-label" }) closeLabel = "";
@@ -196,6 +197,7 @@ export class WtBanner extends LitElement {
           .variant=${this.actionVariant}
           .href=${this.actionHref}
           .disabled=${this.actionDisabled}
+          .loading=${this.actionLoading}
           @click=${this.actionHref == null ? this.#onAction : nothing}
           >${this.actionLabel}</wt-button
         >`;

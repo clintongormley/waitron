@@ -2089,7 +2089,7 @@ describe("menu-screen", () => {
       await flush(el);
       emit(list(el), "edit-product", { productId: "p1" });
       await expect.poll(() => editor(el).open).toBe(true);
-      return { read, root: editor(el).shadowRoot! };
+      return { el, api, read, root: editor(el).shadowRoot! };
     }
     const update = () => page.getByRole("button", { name: "Update now" });
 
@@ -2109,6 +2109,38 @@ describe("menu-screen", () => {
       await expect.element(update()).toBeDisabled();
     });
 
+    it("keeps focus on Update now while refreshing and after Not now", async () => {
+      const { read } = await open();
+      const pending = deferred<void>();
+      read.mockImplementationOnce(async () => {
+        await pending.promise;
+        return { ...value, declarationMenus: [lunch] };
+      });
+      await update().click();
+      const button = update().element();
+      expect.soft(button.matches(":focus")).toBe(true);
+      expect.soft(button.getAttribute("aria-busy")).toBe("true");
+      pending.resolve();
+      await page.getByRole("button", { name: "Not now" }).click();
+      await expect.poll(() => update().element().matches(":focus"), { timeout: 2000 }).toBe(true);
+    });
+
+    it("keeps a rejected name marked when refreshing the menus", async () => {
+      const { el, api } = await open();
+      vi.mocked(api.updateProductEditor).mockRejectedValueOnce({
+        code: "product.name_taken",
+        params: { field: "name", name: value.name },
+        status: 409,
+      });
+      emit(editor(el), "wt-submit", { value });
+      await flush(el);
+      const rejected = editor(el).fieldErrors.name;
+      expect(rejected).toBeTruthy();
+      await update().click();
+      await page.getByRole("button", { name: "Not now" }).click();
+      expect(editor(el).fieldErrors.name).toBe(rejected);
+    });
+
     it("keeps the count on a failed read and removes it when only a schedule differs", async () => {
       const { read, root } = await open([lunch, dinner, { ...lunch, menuId: "tea", name: "Tea" }]);
       expect(root.querySelector("wt-banner")?.textContent?.trim()).toBe(
@@ -2122,6 +2154,7 @@ describe("menu-screen", () => {
       read.mockResolvedValueOnce({ ...value, declarationMenus: [{ ...lunch, live: false }] });
       await update().click();
       await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
+      expect(root.activeElement).toBe(root.querySelector("[name=name]"));
       expect(
         page.getByRole("dialog", { name: "Update the live menus now?" }).elements(),
       ).toHaveLength(0);
