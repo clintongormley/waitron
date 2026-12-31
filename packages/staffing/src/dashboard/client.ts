@@ -147,6 +147,16 @@ export class StaffingApi {
     );
   }
 
+  timeOff(week: string) {
+    return this.request<(import("./rota-time-off.js").Balance & { personId: string })[]>(
+      `/management-api/roster/time-off?week=${encodeURIComponent(week)}`,
+      "GET",
+      undefined,
+      { passive: true },
+    )
+      .then((rows) => new Map(rows.map((row) => [row.personId, row])))
+      .catch(() => undefined);
+  }
   watchRota(
     queries: QueryController,
     week: string,

@@ -78,8 +78,6 @@ const step = (day: string, n: number) =>
 type PopupPick = { key: string; grid: string; selector: string; fallback: string };
 type Grid = LitElement & { focusTarget(target: Target): boolean };
 
-/** What, beside its key (which names its day and area), the slot picker and its fill read from a
- *  slot. */
 const sameSlotFields = ["staffRoleId", "startsAt", "endsAt", "start", "end"] as const;
 /** Handed to the grids and the publication dialog until the warnings load: one array, so a
  *  redraw meanwhile does not hand them a changed property. */
@@ -264,6 +262,7 @@ export class RotaView extends LitElement {
   @property({ type: Boolean }) canWriteStaffing = false;
   @property({ type: Boolean }) canOpenStaffing = false;
   @property({ attribute: false }) open!: (view: string, params: Record<string, string>) => void;
+  @state() private timeOff?: import("./rota-time-off.js").TimeOff;
   @state() private read?: RotaWeek;
   @state() private loadError?: ReturnType<typeof readFailure>;
   @state() private firstRead: FirstReadView = "quiet";
@@ -312,10 +311,8 @@ export class RotaView extends LitElement {
   #area = "";
   #shown?: { read: RotaWeek; asked: string | undefined; show: Show };
   #anchor: HTMLElement | undefined;
-  /** The pick the popup was last opened for: a slot key, or a person's day. */
   #shownFor: string | undefined;
   #generation = 0;
-  /** The day a week arrow asked for, shown once the host moves to its week. */
   #arriving: string | undefined;
   #narrowing = 0;
   readonly #resizes = new ResizeObserver(([entry]) => {
@@ -438,6 +435,7 @@ export class RotaView extends LitElement {
     this.#cost.update(
       this.canSeePay && this.read?.week === this.week ? this.#showOf(this.read) : undefined,
     );
+    if (changed.has("canWrite") || changed.has("week")) this.timeOff = undefined;
     if (changed.has("narrow")) this.#swipe.stop();
     if (changed.has("layout") || (this.params.area ?? "") !== this.#area) {
       this.#area = this.params.area ?? "";
@@ -516,6 +514,10 @@ export class RotaView extends LitElement {
         }
         this.#awaitingCopyRead = false;
         this.read = read;
+        if (this.canWrite)
+          void this.api.timeOff(week).then((balances) => {
+            if (this.read === read && this.canWrite && week === this.week) this.timeOff = balances;
+          });
         this.loadError = undefined;
         if (week === this.week && !read.days.some((d) => d.businessDay === this.day)) {
           const today = businessDayNow(read);
@@ -598,8 +600,6 @@ export class RotaView extends LitElement {
       })
       .then(() => warningRead);
   }
-  /** What the popup is open for, as a key, and where its anchor is drawn: `selector`, else
-   *  `fallback`. */
   #pick(): PopupPick | undefined {
     if (this.picked) {
       const selector = `[data-slot="${this.picked.key}"]`;
@@ -682,7 +682,6 @@ export class RotaView extends LitElement {
   #go(week: string) {
     this.open("rota", { week, ...this.params });
   }
-  /** A week arrow: the phone keeps its weekday in the week it moves to. */
   #stepWeek(days: number) {
     if (this.day) this.#arriving = step(this.day, days);
     this.#go(step(this.week, days));
@@ -984,6 +983,7 @@ export class RotaView extends LitElement {
         }}
         .breaches=${breaches}
         @add-week-rule=${this.pickRule}
+        .timeOff=${this.timeOff}
         .canManage=${this.canWrite}
         .canSeePay=${this.canSeePay}
         .costFailed=${this.#cost.failed}
@@ -1007,6 +1007,7 @@ export class RotaView extends LitElement {
         .canAdd=${read.areas.length > 0}
         .breaches=${breaches}
         @add-week-rule=${this.pickRule}
+        .timeOff=${this.timeOff}
         .canManage=${this.canWrite}
         .canSeePay=${this.canSeePay}
         .costFailed=${this.#cost.failed}
@@ -1147,6 +1148,7 @@ export class RotaView extends LitElement {
                 ${
                   this.picked
                     ? html`<slot-picker
+                        .timeOff=${this.timeOff}
                         .week=${read}
                         .pickedSlot=${this.picked}
                         .today=${this.warnings?.today}

@@ -1,3 +1,4 @@
+import { weeklyBalance, type Balance } from "./rota-time-off.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -63,6 +64,24 @@ export class RotaCost extends LitElement {
         margin: var(--wt-space-3) 0 0;
         color: var(--wt-color-text-muted);
       }
+      .hours {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
+      }
+      wt-sum-lines + .hours {
+        margin-block-start: var(--wt-space-2);
+      }
+      .warning {
+        color: var(--wt-color-warning);
+      }
+      .muted {
+        color: var(--wt-color-text-muted);
+      }
+      .hours + .hours {
+        margin-block-start: var(--wt-space-2);
+      }
+      .hours + wt-sum-lines,
       wt-sum-lines + wt-sum-lines {
         margin-block-start: var(--wt-space-3);
         padding-block-start: var(--wt-space-3);
@@ -75,6 +94,8 @@ export class RotaCost extends LitElement {
     contractedMinutes: number | null;
   };
   @property({ attribute: false }) people: readonly { personId: string; name: string }[] = [];
+  @property() monday = "";
+  @property({ attribute: false }) timeOff?: Balance;
   @property({ attribute: false }) cost?: Cost;
 
   private hours() {
@@ -89,7 +110,7 @@ export class RotaCost extends LitElement {
   }
 
   override render() {
-    return html`${this.hours()}${
+    return html`${this.hours()}${weeklyBalance(this.monday, this.timeOff)}${
       this.cost
         ? html`${
             this.cost.totalCents

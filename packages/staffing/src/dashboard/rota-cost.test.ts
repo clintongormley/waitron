@@ -144,10 +144,23 @@ it.each([true, false])(
   async (pay) => {
     setLocale("en");
     const grid = new RotaByPerson();
+    applyTokens(grid);
     grid.week = rotaWeek();
     grid.canManage = true;
     grid.canSeePay = pay;
     grid.peopleCosts = { ana };
+    grid.timeOff = new Map([
+      [
+        "ana",
+        {
+          totalMinutes: 540,
+          owed: [
+            { minutes: 240, by: "2026-12-28" },
+            { minutes: 300, by: "2027-01-31" },
+          ],
+        },
+      ],
+    ]);
     document.body.append(grid);
     onTestFinished(() => grid.remove());
     await grid.updateComplete;
@@ -169,6 +182,12 @@ it.each([true, false])(
     expect(content.shadowRoot!.querySelectorAll("wt-sum-lines")[1]?.total).toBe(
       pay ? "€711.85" : undefined,
     );
+    const body = content.shadowRoot!.textContent!.replace(/\s+/g, " ");
+    expect(body).toContain("Time off owed 9 h");
+    expect(body).toContain("To be taken by 28 Dec 4 h");
+    expect(body).toContain("To be taken by 31 Jan 5 h");
+    const deadlines = [...content.shadowRoot!.querySelectorAll(".hours")].slice(-2);
+    expect(getComputedStyle(deadlines[0]!).color).not.toBe(getComputedStyle(deadlines[1]!).color);
     grid.canSeePay = false;
     await grid.updateComplete;
 
@@ -352,4 +371,14 @@ it("names an inactive worker on the phone and in the breakdown, even for a small
   expect(root.querySelector("rota-cost")!.shadowRoot!.querySelector("li")!.textContent).toBe(
     "Without Jo: contract ended",
   );
+});
+
+it("shows hours to make up without an invented deadline or cost", async () => {
+  panel.person = { plannedMinutes: 1800, contractedMinutes: 2400 };
+  panel.timeOff = { totalMinutes: -375, owed: [] };
+  document.body.append(panel);
+  await panel.updateComplete;
+  expect(panel.shadowRoot!.textContent).toContain("6\u00a0h\u00a015\u00a0min to make up");
+  expect(panel.shadowRoot!.textContent).not.toContain("To be taken by");
+  expect(panel.shadowRoot!.querySelector("wt-sum-lines")).toBeNull();
 });

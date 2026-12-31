@@ -5,7 +5,7 @@ import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import { barProfile, rotaApi, rotaWeek, workRules } from "../testing/rota-fixture.js";
-import type { StaffingApi } from "./client.js";
+import { StaffingApi } from "./client.js";
 import { STAFFING_STRINGS } from "./strings.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { LitElement } from "lit";
@@ -307,8 +307,9 @@ describe("the Rota by area", () => {
     await vi.waitFor(() =>
       expect(area(el).shadowRoot!.querySelector("[data-slot=empty]")!.textContent).toContain("Ana"),
     );
-    expect(request.mock.calls.slice(-2)).toEqual([
+    expect(request.mock.calls.slice(-3)).toEqual([
       ["/management-api/staffing/rota?week=2026-11-30", "GET", undefined, { passive: true }],
+      ["/management-api/roster/time-off?week=2026-11-30", "GET", undefined, { passive: true }],
       ["/management-api/roster/breaches?period=2026-11-30", "GET", undefined, { passive: true }],
     ]);
   });
@@ -2950,4 +2951,72 @@ it("counts and shows a shift after the only contract ended", async () => {
   Object.assign(el, { layout: "role" });
   await el.updateComplete;
   expect(q(el, "[data-test=missing-contracts]")).toBeNull();
+});
+
+describe("time off on the rota", () => {
+  const balances = [
+    {
+      personId: "marc",
+      totalMinutes: 540,
+      owed: [
+        { minutes: 240, by: "2026-12-28" },
+        { minutes: 300, by: "2026-12-29" },
+      ],
+    },
+    { personId: "joan", totalMinutes: -360, owed: [] },
+    {
+      personId: "laia",
+      totalMinutes: 30,
+      owed: [
+        { minutes: 15, by: "2026-11-29" },
+        { minutes: 15, by: "2026-11-29" },
+      ],
+    },
+  ];
+  function withBalances() {
+    return new StaffingApi(async <T>(url: string) => {
+      if (url.includes("/staffing/rota?")) return rotaWeek() as T;
+      if (url.includes("/roster/breaches?")) return { breaches: [], rules: workRules({}, {}) } as T;
+      if (url === "/management-api/roster/time-off?week=2026-11-30") return balances as T;
+      throw new Error(url);
+    });
+  }
+  it.each([
+    ["1280px", "rota-by-person"],
+    ["358px", "rota-day"],
+  ])(
+    "shows only past and next four weeks under names at %s without adding warnings",
+    async (width, grid) => {
+      const el = await mount(withBalances(), width, { area: "everyone" }, grid);
+      const root = el.shadowRoot!.querySelector(grid)!.shadowRoot!;
+      const row = (id: string) => root.querySelector('[data-person="' + id + '"]')!.textContent!;
+      await expect.poll(() => row("marc")).toContain("4\u00a0h off owed by 28\u00a0Dec");
+      const due = [...root.querySelectorAll("small")].find((line) =>
+        line.textContent?.includes("off owed"),
+      )!;
+      expect(getComputedStyle(due).fontWeight).toBe("400");
+      expect(row("marc")).not.toContain("29\u00a0Dec");
+      expect(row("laia")).toContain("30\u00a0min off owed by 29\u00a0Nov");
+      expect(row("joan")).not.toContain("make up");
+      expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeNull();
+      el.canWrite = false;
+      await expect.poll(() => row("marc")).not.toContain("off owed");
+    },
+  );
+  it("shows the total and first deadline or hours to make up when choosing a person", async () => {
+    const el = await mount(withBalances());
+    area(el).shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();
+    await el.updateComplete;
+    const picker = el.shadowRoot!.querySelector<LitElement>("slot-picker")!;
+    await picker.updateComplete;
+    expect(picker.shadowRoot!.querySelector("[data-person=marc]")!.textContent).toContain(
+      "9\u00a0h off owed, of which 4\u00a0h by 28\u00a0Dec",
+    );
+    expect(picker.shadowRoot!.querySelector("[data-person=laia]")!.textContent).toContain(
+      "30\u00a0min off owed, by 29\u00a0Nov",
+    );
+    expect(picker.shadowRoot!.querySelector("[data-person=joan]")!.textContent).toContain(
+      "6\u00a0h to make up",
+    );
+  });
 });
