@@ -1,9 +1,9 @@
-import { chooseOptions } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, chooseOptions } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import "./booking-profile-screen.js";
 import { afterEach, expect, it } from "vitest";
 import { LitElement, html } from "lit";
-import { LeaveController } from "@waitron/ui";
+import { EMPTY_REQUIRED, LeaveController } from "@waitron/ui";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import type { BookingProfile } from "../../online/profile.js";
 
@@ -165,7 +165,8 @@ it("requires a time for a sitting and a profile name even with both conditions o
   action(root, "Save").click();
   await Promise.resolve();
   expect(root.querySelector("wt-form-actions")!.error).toBe("2 fields are not valid.");
-  expect(root.querySelectorAll("wt-input")[1]!.error).toBeTruthy();
+  expect(root.querySelectorAll("wt-input")[1]!.error).toBe(EMPTY_REQUIRED);
+  expect(root.querySelectorAll("wt-input")[1]!.badInputMessage).toBe("Enter a valid time.");
   expect(host.writes).toEqual([]);
 });
 it("keeps both Sometimes conditions off when the manager leaves both boxes empty", async () => {
@@ -251,6 +252,7 @@ it("shows a duplicate beside Name", async () => {
   await expect
     .poll(() => root.querySelector("wt-input")!.error)
     .toBe("This name is already in use.");
+  expect(action(root, "Save").disabled).toBe(false);
 });
 it("remembers both modes and the staff approval conditions", async () => {
   const root = await open({
@@ -333,4 +335,58 @@ it("remembers a zone when it is ticked again and keeps all zones automatic", asy
   await editor.updateComplete;
   action(root, "Save").click();
   expect(host.writes).toMatchObject([{ body: { zones: null } }]);
+});
+it.each([8, 12])("keeps a removed limit off and a new one on at %i guests", async (count) => {
+  const root = await open();
+  const table = root.querySelector("booking-size-limits")!.shadowRoot!;
+  table.querySelector("button")!.click();
+  await Promise.resolve();
+  const lists = table.querySelectorAll("wt-combobox");
+  await chooseOption(lists[0]!, "0");
+  await chooseOption(lists[0]!, "all");
+  expect(lists[0]!.value).toBe("all");
+  await chooseOption(lists[1]!, "3");
+  if (count === 12) await typeIn(root.querySelectorAll("wt-number-stepper")[1]!, "12");
+  action(root, "Save").click();
+  expect(host.writes).toMatchObject([
+    { body: { zones: [{ sizes: [null, 3, ...Array(count - 2).fill(null)] }] } },
+  ]);
+});
+it("extends the current last answer after a reduction and an edit", async () => {
+  const root = await open({
+    ...saved,
+    largestParty: 4,
+    zones: [{ zoneId: "z", walkInTables: 0, sizes: [2, 2, 2, 0] }],
+  });
+  const box = root.querySelectorAll("wt-number-stepper")[1]!;
+  await typeIn(box, "6");
+  await typeIn(box, "4");
+  const table = root.querySelector("booking-size-limits")!.shadowRoot!;
+  await chooseOption(table.querySelectorAll("wt-combobox")[3]!, "all");
+  await typeIn(box, "6");
+  action(root, "Save").click();
+  expect(host.writes).toMatchObject([
+    { body: { zones: [{ sizes: [2, 2, 2, null, null, null] }] } },
+  ]);
+});
+it("keeps saved limits above capacity when a temporary maximum is cleared", async () => {
+  const sizes = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const root = await open({ ...saved, zones: [{ zoneId: "z", walkInTables: 0, sizes }] });
+  const box = root.querySelectorAll("wt-number-stepper")[1]!;
+  await typeIn(box, "6");
+  await typeIn(box, "{Backspace}");
+  rename(root, "Dinner");
+  await Promise.resolve();
+  action(root, "Save").click();
+  expect(host.writes).toMatchObject([{ body: { zones: [{ sizes }] } }]);
+});
+it("shows zero again when the last walk-in reserve is taken off", async () => {
+  const root = await open();
+  const box = root
+    .querySelector("booking-size-limits")!
+    .shadowRoot!.querySelector("wt-number-stepper")!;
+  await typeIn(box, "1");
+  await typeIn(box, "0");
+  expect(box.value).toBe("0");
+  expect(action(root, "Save").disabled).toBe(true);
 });

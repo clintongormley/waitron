@@ -18,9 +18,18 @@ export function zoneSection(
   feedback?: Feedback,
   remembered = new Map<string, Columns[number]>(),
 ) {
-  for (const zone of zones ?? []) {
+  // Keep the last table edits separate from the preview while a maximum is being typed.
+  if (zones === null) remembered.clear();
+  for (const zone of zones ?? [])
+    if (!remembered.has(zone.zoneId)) remembered.set(zone.zoneId, zone);
+  function withHiddenSizes(zone: Columns[number]) {
     const tail = remembered.get(zone.zoneId)?.sizes.slice(zone.sizes.length) ?? [];
-    remembered.set(zone.zoneId, { ...zone, sizes: [...zone.sizes, ...tail] });
+    return { ...zone, sizes: [...zone.sizes, ...tail] };
+  }
+  function changeTable(visible: Columns) {
+    const edited = largestParty === null ? visible.map(withHiddenSizes) : visible;
+    for (const zone of edited) remembered.set(zone.zoneId, zone);
+    set({ largestParty, zones: edited });
   }
   const names = new Map(available.map((z) => [z.id, z.name]));
   const selected =
@@ -41,6 +50,10 @@ export function zoneSection(
       };
     });
   };
+  function select(ids: string[], largest: Limits["largestParty"]) {
+    const rows = columns(ids, largest);
+    return largest === null ? rows.map(withHiddenSizes) : rows;
+  }
   return html`<h3>${t("booking.sizes")}</h3>
     <div class="pair">
       ${
@@ -54,13 +67,13 @@ export function zoneSection(
                 .values=${selected}
                 .options=${available.map(({ id, name }) => ({ value: id, label: name }))}
                 ?disabled=${disabled}
-                @wt-change=${(e: CustomEvent<{ values: string[] }>) => set({ largestParty, zones: columns(e.detail.values, largestParty) })}
+                @wt-change=${(e: CustomEvent<{ values: string[] }>) => set({ largestParty, zones: select(e.detail.values, largestParty) })}
               ></wt-combobox
               >${!selected.length ? html`<small>${t("booking.no_zones")}</small>` : nothing}
             </div>`
           : nothing
       }
-      ${limitField(t("booking.largest"), largestParty, 20, capacity ? guestsText({ partySize: Math.min(20, capacity) }) : "", disabled, (next) => set({ largestParty: next, zones: zones === null ? null : columns(selected, next) }), "largest", feedback)}
+      ${limitField(t("booking.largest"), largestParty, 20, capacity ? guestsText({ partySize: Math.min(20, capacity) }) : "", disabled, (next) => set({ largestParty: next, zones: zones === null ? null : select(selected, next) }), "largest", feedback)}
     </div>
     ${
       selected.length
@@ -69,7 +82,7 @@ export function zoneSection(
             .feedback=${feedback}
             .zones=${columns(selected, largestParty)}
             ?disabled=${disabled}
-            @limits-change=${(e: CustomEvent<Columns>) => set({ largestParty, zones: largestParty === null ? e.detail.map((z) => ({ ...z, sizes: [...z.sizes, ...(remembered.get(z.zoneId)?.sizes.slice(z.sizes.length) ?? [])] })) : e.detail })}
+            @limits-change=${(e: CustomEvent<Columns>) => changeTable(e.detail)}
           ></booking-size-limits>`
         : available.length
           ? nothing

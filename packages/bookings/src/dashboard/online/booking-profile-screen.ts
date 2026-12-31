@@ -90,7 +90,15 @@ export class BookingProfileScreen extends LitElement {
       .sitting {
         display: flex;
         align-items: center;
-        gap: var(--wt-space-2);
+        gap: var(--wt-space-1);
+      }
+      .sitting wt-button {
+        --wt-button-padding-inline: var(--wt-space-3);
+        min-inline-size: 44px;
+      }
+      wt-number-stepper[data-default]:not(:focus-within)::part(unit) {
+        transform: translateX(calc(-2ch - var(--wt-space-1) / 2));
+        pointer-events: none;
       }
       .sitting wt-input {
         flex: 1;
@@ -170,6 +178,7 @@ export class BookingProfileScreen extends LitElement {
     }
     if (
       !this.profile?.zones &&
+      change.largestParty === this.value.largestParty &&
       change.zones?.length &&
       change.zones.length === this.zones.length &&
       change.zones.every((z) => z.walkInTables === 0 && z.sizes.every((n) => n === null))
@@ -212,7 +221,7 @@ export class BookingProfileScreen extends LitElement {
     if (zones?.length === 0 && this.profile?.zones?.length !== 0) errors.zones = EMPTY_REQUIRED;
     if (arrivals.kind === "sittings")
       arrivals.times.forEach((time, i) => {
-        if (!time) errors[i] = t("booking.time_required");
+        if (!time) errors[i] = EMPTY_REQUIRED;
         else if (
           !/^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(time) ||
           arrivals.times.indexOf(time) !== i
@@ -261,12 +270,18 @@ export class BookingProfileScreen extends LitElement {
     const feedback = {
       errors,
       leave: (key: string) => {
+        if (
+          key === "largest" &&
+          typeof v.largestParty === "number" &&
+          v.largestParty >= 1 &&
+          v.largestParty <= 20 &&
+          this.profile?.largestParty !== null
+        )
+          for (const zone of v.zones ?? []) this.remembered.set(zone.zoneId, zone);
         this.feedback.editNumber(key);
         this.feedback.leaveNumber(key);
       },
     };
-    if (codeOf(this.refusal) === "booking_profile.name_taken")
-      errors.name = format("prep.name_taken");
     const fields = new Set(Object.keys(errors));
     const choices = this.choices(this.colourUsers);
     const error =
@@ -294,7 +309,7 @@ export class BookingProfileScreen extends LitElement {
         <wt-input
           required
           maxlength="60"
-          .error=${errors.name ?? ""}
+          .error=${errors.name ?? (codeOf(this.refusal) === "booking_profile.name_taken" ? format("prep.name_taken") : "")}
           .label=${format("hours.name")}
           .value=${v.name}
           ?disabled=${locked}

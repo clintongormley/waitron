@@ -90,10 +90,9 @@ export class SizeLimitsTable extends LitElement {
       @media (max-width: 500px) {
         th:first-child {
           padding-inline: var(--wt-space-1);
-        }
-        span,
-        .child {
-          padding-inline-start: var(--wt-space-1);
+          &:has(.child) {
+            padding-inline-end: 0;
+          }
         }
       }
       button[aria-expanded="false"] wt-icon {
@@ -104,7 +103,18 @@ export class SizeLimitsTable extends LitElement {
         padding-inline-start: var(--wt-space-4);
       }
       .child {
-        padding-inline-start: var(--wt-space-2);
+        padding-inline-start: var(--wt-space-5);
+      }
+      @media (min-width: 650px) {
+        thead th:first-child:nth-last-child(3) {
+          width: 40%;
+        }
+        tbody td:has(wt-combobox) {
+          padding-inline: var(--wt-space-2);
+        }
+        .child {
+          padding-inline-start: var(--wt-space-6);
+        }
       }
       wt-number-stepper {
         --wt-stepper-field-width: 100%;

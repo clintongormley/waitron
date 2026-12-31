@@ -75,6 +75,7 @@ export function arrivalTimesSection(
                     <wt-input
                       required
                       type="time"
+                      .badInputMessage=${t("booking.time_required")}
                       step="900"
                       .error=${feedback?.errors[i] ?? ""}
                       .label=${t("booking.arrive")}

@@ -250,6 +250,8 @@ A profile holds everything that differs between a quiet Tuesday and a busy Satur
 
 A profile that is painted anywhere cannot be deleted. Its Delete… says where: "Busy is painted in Winter and on 24 Dec. Paint something else there first." (31 December 2026, the watcher: only a season, or a special day still to come, keeps a profile from being deleted, and the reason says only where. The plan has its words.)
 
+> 31 December 2026. The refusal ends after the places and dates. The window offers Close. See the [refusal rule](../../developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left).
+
 ### Who these rules bind
 
 Profiles, with their zones and limits, booking hours, notice and opening of dates bind **guests**. Staff may book anything; Waitron only warns them when a table is taken. Bookings that staff make count towards the limits.

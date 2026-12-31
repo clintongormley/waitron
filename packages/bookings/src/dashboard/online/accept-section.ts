@@ -31,6 +31,7 @@ export function limitField(
 ) {
   return html`<wt-number-stepper
     clearable
+    ?data-default=${value === null}
     min="1"
     .max=${max}
     .label=${label}
