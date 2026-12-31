@@ -108,6 +108,7 @@ files:
 - packages/venue-service/src/dashboard/client.test.ts
 - apps/dashboard/src/api/*.ts
 - apps/dashboard/src/public-module-page.test.ts
+- apps/dashboard/src/screens/modules-screen.unsaved.test.ts
 - apps/dashboard/src/screens/servers-screen*.ts
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - docs/backlog/self-service-refusals.md

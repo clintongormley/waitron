@@ -154,6 +154,7 @@ it.each([
       `/management-api/payments/providers/${provider}/connect`,
       "POST",
       body,
+      { timeLimitMs: provider === "stripe" ? 260_000 : 50_000 },
     );
     await vi.waitFor(() => expect(screen.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
     expect(screen.shadowRoot!.querySelector("[role=alert]")?.textContent).not.toContain("saved");
