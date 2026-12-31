@@ -21,6 +21,9 @@ export const attendanceCorrectionsStyles = css`
   .screen[data-totals] {
     max-inline-size: none;
   }
+  .screen:not([data-totals]) .hours-panel {
+    max-inline-size: 760px;
+  }
   .hours-panel {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -64,6 +67,7 @@ export const attendanceCorrectionsStyles = css`
     }
   }
   .heading {
+    min-block-size: var(--wt-tap-min);
     align-items: center;
     justify-content: space-between;
   }
