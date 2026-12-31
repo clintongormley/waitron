@@ -295,6 +295,30 @@ describe("the Counter's custom item tile", () => {
     expect(windowOf(order)).toBeNull();
   });
 
+  it("holds the fields and Cancel while the table Add waits", async () => {
+    const reply = deferred<void>();
+    const api = stubApi({ addDraftCustomItem: () => reply.promise });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const order = await openTable(el, ["order.custom_item"]);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    const dialog = await openWindow(el, order);
+    await fillIn(el, dialog, { name: "Flowers", price: "5.00" });
+    const root = dialog.shadowRoot!;
+    try {
+      expect(root.querySelector("[data-custom-add]")).toMatchObject({ loading: true });
+      expect(root.querySelector("[data-custom-cancel]")).toMatchObject({ disabled: true });
+      expect(root.querySelector(".layout")).toMatchObject({ inert: true });
+      await root.querySelector("wt-dialog")!.requestClose("cancel");
+      expect(windowOf(order)).toBe(dialog);
+    } finally {
+      reply.reject({ code: "draft.out_of_date" });
+      await flush(el);
+    }
+    expect(root.querySelector("[data-custom-add]")).toMatchObject({ loading: false });
+    expect(root.querySelector(".layout")).toMatchObject({ inert: false });
+  });
+
   it("uses the PIN only for the table Add and leaves a refused item out of the draft", async () => {
     const addDraftCustomItem = vi.fn().mockRejectedValue({ code: "draft.out_of_date" });
     const api = stubApi({

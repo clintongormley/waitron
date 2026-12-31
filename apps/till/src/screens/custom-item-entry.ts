@@ -18,10 +18,18 @@ import {
 import type { CustomItemApproval } from "../api/order-types.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 
+interface TableAttempt {
+  request?: Omit<Parameters<TillApi["addDraftCustomItem"]>[1], "customItemApproval">;
+}
+
 export interface TableEntry {
   asks: boolean;
   rates: readonly string[];
-  add: (item: CustomItemDetail, pin?: CustomItemApproval["override"]) => Promise<string>;
+  add: (
+    attempt: TableAttempt,
+    item: CustomItemDetail,
+    pin?: CustomItemApproval["override"],
+  ) => Promise<string>;
 }
 
 export class CustomItemEntry {
@@ -58,6 +66,7 @@ export class CustomItemEntry {
     return html`${this.#customItemWindow()} ${this.#customItemPinDialog()}`;
   }
 
+  #attempt: TableAttempt = {};
   #adding = false;
   private customItemApprovers?: StaffMember[] | FailedReadView;
   private customItemApproverError: ApproverRefusal | null = null;
@@ -74,8 +83,9 @@ export class CustomItemEntry {
       const entry = this.options.table();
       if (!entry || this.#adding) return;
       this.#adding = true;
+      this.host.requestUpdate();
       const ask = this.#customItemAsk;
-      void entry.add(event.detail, this.#customItemPin).then((error) => {
+      void entry.add(this.#attempt, event.detail, this.#customItemPin).then((error) => {
         if (ask !== this.#customItemAsk) return;
         this.#adding = false;
         if (!error) this.#closeCustomItem();
@@ -108,6 +118,7 @@ export class CustomItemEntry {
   #closeCustomItem(): void {
     this.#adding = false;
     this.#customItemAsk++;
+    this.#attempt = {};
     this.customItemOpen = false;
     this.host.requestUpdate();
     this.customItemRefusal = "";
@@ -221,9 +232,14 @@ export class CustomItemEntry {
       .takeaway=${this.options.takeaway()}
       .stations=${this.options.stations().filter((station) => station.active)}
       .rates=${this.options.rates()}
+      .busy=${this.#adding}
       .refusal=${this.customItemRefusal}
       @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event)}
-      @custom-item-edit=${() => (this.customItemRefusal = "")}
+      @custom-item-edit=${() => {
+        this.#attempt = {};
+        this.customItemRefusal = "";
+        this.host.requestUpdate();
+      }}
       @custom-item-cancel=${() => this.#closeCustomItem()}
     ></till-custom-item-dialog>`;
   }

@@ -178,7 +178,7 @@ export class TableOrderMenuPane {
       return html`${keyed(screen.orderId, this.#menuBrowser(draft, back))}`;
     return html`${menuSwitcher(screen.menus, "", screen.service, false, back)}
     ${menuReason(screen.service, screen.departmentName, screen.zoneName, screen.menuEditor, screen.continueOrder)}
-    ${screen.service.open && screen.service.zoneOpen && screen.orderingAllowed && screen.customEntry ? menuGrid(customItemTile(screen)) : nothing}
+    ${screen.service.open && screen.service.zoneOpen && screen.orderingAllowed && screen.customEntry ? menuGrid(customItemTile(screen, draft.sending || draft.editsLocked)) : nothing}
     ${screen.service.open && screen.setMenuCopies.length > 0 ? keyed(screen.orderId, this.#menuBrowser(draft)) : nothing}`;
   }
 }

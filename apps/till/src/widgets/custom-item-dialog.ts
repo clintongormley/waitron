@@ -119,6 +119,7 @@ export class TillCustomItemDialog extends LitElement {
   @property({ attribute: false }) rates: readonly string[] = [];
   /** Why the parent refused the last Add, shown above the buttons until a field changes. */
   @property() refusal = "";
+  @property({ type: Boolean }) busy = false;
   /** Where the order's column starts, when the window opens over that column alone. */
   @property({ attribute: false }) panelInset = 0;
 
@@ -128,6 +129,7 @@ export class TillCustomItemDialog extends LitElement {
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
+    !this.busy &&
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
 
   override connectedCallback(): void {
@@ -211,7 +213,7 @@ export class TillCustomItemDialog extends LitElement {
   }
 
   #add(): void {
-    if (!this.isConnected || !this.active || this.#noRates()) return;
+    if (!this.isConnected || !this.active || this.busy || this.#noRates()) return;
     if (saveActionState(this.#scope).unchanged) return;
     this.#feedback.press();
     if (this.#nameError() !== "" || this.#priceError() !== "" || this.#rateError() !== "") {
@@ -301,7 +303,7 @@ export class TillCustomItemDialog extends LitElement {
       .heading=${t("custom_item.title")}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      <div class="layout">
+      <div class="layout" ?inert=${this.busy}>
         <div class="fields">
           <wt-input
             name="name"
@@ -340,6 +342,7 @@ export class TillCustomItemDialog extends LitElement {
         <wt-button
           slot="cancel"
           data-custom-cancel
+          ?disabled=${this.busy}
           variant="secondary"
           @click=${() => this.#cancel()}
         >
@@ -347,6 +350,7 @@ export class TillCustomItemDialog extends LitElement {
         </wt-button>
         <wt-button
           data-custom-add
+          .loading=${this.busy}
           variant=${unchanged || noRates ? "secondary" : "primary"}
           ?disabled=${unchanged || noRates || marked}
           @click=${() => this.#add()}

@@ -14,14 +14,18 @@ export function tableEntry(
   return {
     asks: !options.bill.permissions.includes("order.custom_item"),
     rates: options.takeawayVatRates(),
-    async add({ makeAt, ...custom }, pin) {
+    async add(attempt, { makeAt, ...custom }, pin) {
+      if (sync.store.editsLocked) return codeMessage("draft.taken_over");
       const result = await sync.runCommand(({ expectedEdit }, { signal }) => {
-        const command = {
+        attempt.request ??= {
           billId: sync.billId,
           expectedEdit,
           submissionId: crypto.randomUUID(),
           custom,
           makeAt,
+        };
+        const command = {
+          ...attempt.request,
           ...(pin && { customItemApproval: { override: pin } }),
         };
         return resendUnanswered(
@@ -31,7 +35,12 @@ export function tableEntry(
         );
       });
       if (typeof result === "object") {
-        if ("applied" in result) return "";
+        if ("applied" in result) {
+          const id = result.applied.draft?.lines.at(-1)?.id;
+          if (id) sync.store.markDraftAddition(id);
+          return "";
+        }
+        attempt.request = undefined;
         if (result.refused === "draft.out_of_date") return t("table.draft_changed_elsewhere");
         if (codeHasWords(result.refused)) return codeMessage(result.refused);
       }

@@ -1607,67 +1607,106 @@ describe("an open table's order", () => {
     })),
   };
 
-  it("retries one table Add after last orders and sends the saved item", async () => {
+  it("locks the late tile and explains a lock arriving during entry", async () => {
     const ended = { ...closedRoom, service: runningTable().service };
-    const custom = { name: "Minimum spend as agreed", unitPriceGross: "20.00" };
-    const addDraftCustomItem = vi
-      .fn()
-      .mockImplementationOnce(async () => {
-        await drafts.saveDraft("party-a", {
-          billId: "wo-7",
-          draftId: null,
-          revision: 0,
-          expectedEdit: drafts.edit("wo-7"),
-          lines: [
-            {
-              custom,
-              menuItemId: "",
-              quantity: "1",
-              options: [],
-              extras: [],
-              variantId: null,
-              menuVersionId: null,
-              note: null,
-              makeAt: null,
-              courseId: null,
-              noMerge: true,
-              slot: 0,
-              joinGroupId: null,
-              afterGroupId: null,
-            },
-          ],
-        });
-        throw new TypeError("Failed to fetch");
-      })
-      .mockResolvedValue(undefined);
-    const el = await openRememberedTable(() => ended, { addDraftCustomItem }, undefined, [
-      "order.custom_item",
-    ]);
-    Object.assign(api, answeredPartyAllergy(el));
+    const el = await openRememberedTable(() => ended, {}, undefined, ["order.custom_item"]);
     const screen = tableScreen(el);
     const root = screen.shadowRoot!;
-    root.querySelector<HTMLElement>('[data-kind="custom_item"]')!.click();
+    const tile = () => root.querySelector<HTMLElement>('[data-kind="custom_item"]')!;
+    tile().click();
     await flush(el);
     const dialog = root.querySelector("till-custom-item-dialog")!;
-    emit(dialog, "custom-item-add", { ...custom, makeAt: null, takeawayRateBp: null });
-    await flush(el);
-    expect(root.querySelector("till-custom-item-dialog")).toBe(dialog);
-    await vi.waitFor(() => expect(root.querySelector("till-custom-item-dialog")).toBeNull(), {
-      timeout: 3000,
-    });
-    expect(addDraftCustomItem).toHaveBeenCalledTimes(2);
-    const [first, second] = addDraftCustomItem.mock.calls;
-    expect(first![1].submissionId).toBeTruthy();
-    expect(second![1]).toEqual(first![1]);
-    const store = screen.draftStore!;
-    expect(store.lines).toMatchObject([{ product: { name: custom.name, unitPrice: "20.00" } }]);
-    emit(screen, "submit-draft", {
-      groups: [{ release: "fire", lineIndexes: [0] }],
-      store,
-      sent: [...store.lines],
-    });
-    await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
+    const unlock = screen.draftStore!.lockEdits();
+    try {
+      await flush(el);
+      expect(tile()).toMatchObject({ disabled: true });
+      emit(dialog, "custom-item-add", {
+        name: "Flowers",
+        unitPriceGross: "5.00",
+        makeAt: null,
+        takeawayRateBp: null,
+      });
+      await flush(el);
+      expect(dialog.refusal).toBe("This order belongs to someone else.");
+    } finally {
+      unlock();
+    }
   });
+
+  it.each([1, 3])(
+    "retries one table Add after last orders with %i lost answers and sends the saved item",
+    async (lost) => {
+      const ended = { ...closedRoom, service: runningTable().service };
+      const custom = { name: "Minimum spend as agreed", unitPriceGross: "20.00" };
+      const addDraftCustomItem = vi
+        .fn()
+        .mockImplementationOnce(async () => {
+          await drafts.saveDraft("party-a", {
+            billId: "wo-7",
+            draftId: null,
+            revision: 0,
+            expectedEdit: drafts.edit("wo-7"),
+            lines: [
+              {
+                custom,
+                menuItemId: "",
+                quantity: "1",
+                options: [],
+                extras: [],
+                variantId: null,
+                menuVersionId: null,
+                note: null,
+                makeAt: null,
+                courseId: null,
+                noMerge: true,
+                slot: 0,
+                joinGroupId: null,
+                afterGroupId: null,
+              },
+            ],
+          });
+          throw new TypeError("Failed to fetch");
+        })
+        .mockImplementation(async () => {
+          if (addDraftCustomItem.mock.calls.length <= lost) throw new TypeError("Failed to fetch");
+          return drafts.snapshot(drafts.drafts[0]!);
+        });
+      const el = await openRememberedTable(() => ended, { addDraftCustomItem }, undefined, [
+        "order.custom_item",
+      ]);
+      Object.assign(api, answeredPartyAllergy(el));
+      const screen = tableScreen(el);
+      const root = screen.shadowRoot!;
+      root.querySelector<HTMLElement>('[data-kind="custom_item"]')!.click();
+      await flush(el);
+      const dialog = root.querySelector("till-custom-item-dialog")!;
+      emit(dialog, "custom-item-add", { ...custom, makeAt: null, takeawayRateBp: null });
+      await flush(el);
+      expect(root.querySelector("till-custom-item-dialog")).toBe(dialog);
+      if (lost === 3) {
+        await vi.waitFor(() => expect(dialog.refusal).not.toBe(""), { timeout: 3500 });
+        expect(screen.draftStore!.lines).toHaveLength(1);
+        emit(dialog, "custom-item-add", { ...custom, makeAt: null, takeawayRateBp: null });
+      }
+      await vi.waitFor(() => expect(root.querySelector("till-custom-item-dialog")).toBeNull(), {
+        timeout: 3000,
+      });
+      expect(addDraftCustomItem).toHaveBeenCalledTimes(lost + 1);
+      const [first, second] = addDraftCustomItem.mock.calls;
+      expect(first![1].submissionId).toBeTruthy();
+      expect(second![1]).toEqual(first![1]);
+      expect(addDraftCustomItem.mock.calls.at(-1)![1]).toEqual(first![1]);
+      const store = screen.draftStore!;
+      expect(store.lastAdded?.product.name).toBe(custom.name);
+      expect(store.lines).toMatchObject([{ product: { name: custom.name, unitPrice: "20.00" } }]);
+      emit(screen, "submit-draft", {
+        groups: [{ release: "fire", lineIndexes: [0] }],
+        store,
+        sent: [...store.lines],
+      });
+      await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
+    },
+  );
 
   it("keeps the early order with its dishes when seating a free table", async () => {
     let seated = false;

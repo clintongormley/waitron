@@ -144,10 +144,10 @@ export function setMenuTile(
 
 /** The Counter's tile for an item not on the menu: dashed, so it does not read as a dish. A tap
  * emits `custom-item-open` from `host`. */
-export function customItemTile(host: EventTarget): TemplateResult {
+export function customItemTile(host: EventTarget, disabled = false): TemplateResult {
   const onTap = () =>
     host.dispatchEvent(new CustomEvent("custom-item-open", { bubbles: true, composed: true }));
-  return html`<wt-button class="tile" data-kind="custom_item" @click=${onTap}
+  return html`<wt-button class="tile" data-kind="custom_item" ?disabled=${disabled} @click=${onTap}
     ><span class="label">
       <wt-icon name="plus" aria-hidden="true"></wt-icon>
       <span class="name">${t("custom_item.title")}</span>
