@@ -502,7 +502,7 @@ for (const spain of [false, true]) {
           suite.db.all(
             sql`select name from sqlite_schema where type = 'table' and name = 'convenio_config'`,
           ),
-        ).toHaveLength(spain ? 1 : 0);
+        ).toHaveLength(0);
       },
       60_000,
     );

@@ -115,7 +115,7 @@ export type {
   AutomaticCloseInput,
   AutomaticConfirmationInput,
 } from "./clocking.js";
-export type { WorkTimeRuleset, PaidBreakPolicy } from "./ruleset.js";
+export type { PaidBreakPolicy } from "./ruleset.js";
 export { parseRuleDifferences, parseRuleFigures, rulesOn } from "./work-rules.js";
 export type { RuleDifferences, RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
 export { readWorkRules, readCountryWork } from "./work-rules-read.js";
@@ -150,7 +150,6 @@ export { localWallClock, projectWorkSessions } from "./projection.js";
 export type {
   CorrectionStatus,
   DailyWorkTotal,
-  OvertimeModel,
   Period,
   PeriodSummary,
   TimeEntryRecord,

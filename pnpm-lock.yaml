@@ -2635,18 +2635,9 @@ importers:
       '@waitron/identity':
         specifier: workspace:*
         version: link:../identity
-      '@waitron/module':
-        specifier: workspace:*
-        version: link:../module
       '@waitron/shared':
         specifier: workspace:*
         version: link:../shared
-      '@waitron/store':
-        specifier: workspace:*
-        version: link:../store
-      '@waitron/sync-enrolment':
-        specifier: workspace:*
-        version: link:../sync-enrolment
       '@waitron/workforce':
         specifier: workspace:*
         version: link:../workforce
@@ -2660,9 +2651,6 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
-      drizzle-kit:
-        specifier: ^0.31.11
-        version: 0.31.11
       typescript:
         specifier: ^7.0.0
         version: 7.1.2

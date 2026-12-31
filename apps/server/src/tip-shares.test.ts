@@ -1,7 +1,6 @@
 import { accountantTips } from "./accountant-tips.js";
 import { unzipSync } from "fflate";
 import { sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
-import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { preparePersonalData } from "@waitron/module";
 import { ALL_MODULES } from "./modules.js";
 import { personalDataServerParts } from "./personal-data-export-api.js";
@@ -49,7 +48,7 @@ import { seedAttendanceDay, appendChainEntries } from "@waitron/workforce/test/f
 import * as tips from "./tip-shares.js";
 
 const suite = useVenueDb({
-  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS, WORKFORCE_ES_MIGRATIONS],
+  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS],
 });
 
 it("returns the payment tip and kept excess to their separate trading days' lists and hours", async () => {

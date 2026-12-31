@@ -444,7 +444,7 @@ const steadyHash = (target: ReturnType<typeof buildBackupVerificationTarget>) =>
   createHash("sha256")
     .update(JSON.stringify(steadyTarget(target)))
     .digest("hex");
-const steadyPin = "827d481272032f9ed52c0ddde67d03071bff8c8d5adda7c521d2650b78629c1d";
+const steadyPin = "28c30c4a7dd5421f31fdf2c152e57b0a7f2be0d7aff283cc01c3fa5a0ec3c4c4";
 
 it("pins today's composition, policy and hosting of the real modules", () => {
   expect([...new Set(ALL_MODULES.flatMap((m) => m.tablesIn ?? []))].sort()).toEqual([
@@ -469,10 +469,6 @@ it("the pin does not move when migrations are rebuilt", () => {
   writeFileSync(journalFile, JSON.stringify(journal));
   const sqlFile = join(copy, "core/0000_baseline.sql");
   writeFileSync(sqlFile, readFileSync(sqlFile, "utf8") + "\n");
-  const workforceFile = join(copy, "workforce-es/meta/_journal.json");
-  const workforce = JSON.parse(readFileSync(workforceFile, "utf8"));
-  workforce.entries = workforce.entries.slice(0, 1);
-  writeFileSync(workforceFile, JSON.stringify(workforce));
   const actual = buildBackupVerificationTarget({
     modules: ALL_MODULES,
     migrationsRoot: copy,

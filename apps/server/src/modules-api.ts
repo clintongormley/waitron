@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import { readSettings, saveSettings, withTransaction, type Database } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
-import type { WaitronModule } from "@waitron/module";
+import { migrationSetOf, type WaitronModule } from "@waitron/module";
 import { PAYMENTS_SETTINGS, type CardProviderContribution } from "@waitron/payments";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -101,7 +101,8 @@ export function mountModulesApi(
             throw new AppError("module.providers_enabled", {});
         }
         if (body.enabled) {
-          const set = module.migrations;
+          const host = migrationSetOf(module);
+          const set = deps.modules.find((entry) => entry.name === host)?.migrations;
           if (!set) throw new AppError("module.not_prepared", { module: id });
           const installed = await journalHashes({ venue: tx, node: tx }, set);
           const shipped = imageMigrationHashes(set, deps.migrationsRoot);

@@ -12,7 +12,6 @@ import { WORKFORCE_PERMISSIONS } from "../src/permissions.js";
 import { hashPin, registerModulePermissions } from "@waitron/identity";
 import { appendToChain, type TimeEntryAppend } from "../src/chain.js";
 import type { WorkforceEntryKind } from "../src/projection.js";
-import type { WorkTimeRuleset } from "../src/ruleset.js";
 import { absences } from "../src/schema/absences.js";
 import type { AbsenceKind, AbsenceStatus } from "../src/schema/absences.js";
 import type { LimitValues } from "../src/person-limits.js";
@@ -26,29 +25,6 @@ import { shifts } from "../src/schema/shifts.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 
 registerModulePermissions(WORKFORCE_PERMISSIONS);
-
-export function makeRuleset(overrides: Partial<WorkTimeRuleset> = {}): WorkTimeRuleset {
-  return {
-    workingDaysPerWeek: 5,
-    overtimeModel: "daily-accrual",
-    referencePeriodDays: null,
-    compensationWindowDays: null,
-    dailyTargetMinutes: null,
-    maxWeeklyMinutes: 2400,
-    minInterShiftRestMinutes: 720,
-    maxOrdinaryDailyMinutes: 540,
-    breakThresholdMinutes: 360,
-    minBreakMinutes: 15,
-    weeklyRestMinutes: 2160,
-    annualOvertimeCapHours: 80,
-    nightWindowStartMinute: 1320,
-    nightWindowEndMinute: 360,
-    nightPremiumPct: null,
-    splitShiftPremium: null,
-    breaksCountAsWorked: false,
-    ...overrides,
-  };
-}
 
 export async function seedFixtureVenue(db: Database): Promise<void> {
   const current = await readSettings(db, VENUE_SETTINGS);

@@ -75,9 +75,9 @@ describe("every migration set's journal is strictly increasing", () => {
     }
     // Floors at today's numbers. The entry floor is a total over every set because a set may
     // carry a single entry or none.
-    expect(MANIFEST.length).toBeGreaterThanOrEqual(8);
+    expect(MANIFEST.length).toBeGreaterThanOrEqual(7);
     const entryTotal = MANIFEST.reduce((total, set) => total + journalEntries(set.from).length, 0);
-    expect(entryTotal).toBeGreaterThanOrEqual(7);
+    expect(entryTotal).toBeGreaterThanOrEqual(6);
     // Growing the allowlist fails here as well as in its own case, deliberately.
     expect([...KNOWN_NON_MONOTONIC.keys()]).toEqual([]);
   });

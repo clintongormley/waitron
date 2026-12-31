@@ -43,7 +43,6 @@ import {
   shifts,
   rosterVersions,
 } from "@waitron/workforce";
-import { WORKFORCE_ES_MIGRATIONS, convenioConfig } from "@waitron/workforce-es";
 import type { Logger } from "./logger.js";
 import { mountWorkforceApi } from "./workforce-api.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -57,7 +56,7 @@ let staffCookie: string;
 
 const suite = useVenueDb({
   resetPerTest: false,
-  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS, WORKFORCE_ES_MIGRATIONS],
+  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS],
   timeoutMs: 60_000,
   setup: async (db) => {
     const seeded = await withTransaction(db, async (tx) => {
@@ -1444,7 +1443,6 @@ describe("roster warnings while planning", () => {
 
 it("uses the venue break for paid time in Hours", async () => {
   const nodeId = await seedNode(suite.db);
-  await suite.db.delete(convenioConfig);
   await withTransaction(suite.db, (tx) =>
     setBreakRule(tx, { minutes: 20, overMinutes: 300, counts: true }),
   );
@@ -1485,11 +1483,7 @@ it("uses the venue break for paid time in Hours", async () => {
   );
 });
 
-it("takes no warning from a retained row of agreement rules", async () => {
-  await suite.db
-    .insert(convenioConfig)
-    .values({ id: 1 })
-    .onConflictDoNothing({ target: convenioConfig.id });
+it("shows no warnings without a rule profile", async () => {
   const app = mountApp();
   const response = await send(app, "GET", "/management-api/roster/breaches?period=2026-12-07");
   expect(response.status).toBe(200);

@@ -226,7 +226,6 @@ console.log(JSON.stringify({ first, same: JSON.stringify(first) === JSON.stringi
         "node",
         "payments",
         "workforce",
-        "workforce-es",
       ]);
       expect(result.first.modules.map((m) => m.packageVersion)).toEqual(
         result.first.modules.map(

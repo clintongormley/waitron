@@ -21,6 +21,19 @@ describe("vocabularyOwners", () => {
     ]);
   });
 
+  it("keeps a hosted module's terms in its own package", () => {
+    const hosted: WaitronModule = {
+      name: "export",
+      version: "0.0.0",
+      tier: "toggleable",
+      tablesIn: "core",
+      vocabulary: ["alpha"],
+    };
+    expect(vocabularyOwners([hosted])).toEqual([
+      { module: "export", packageDir: "export", terms: ["alpha"] },
+    ]);
+  });
+
   it("returns an empty declaration as an owner with no terms, rejectable by name", () => {
     expect(vocabularyOwners([mod("regime", [])])).toEqual([
       { module: "regime", packageDir: "regime-impl", terms: [] },

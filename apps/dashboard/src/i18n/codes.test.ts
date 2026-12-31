@@ -185,7 +185,7 @@ it("has actionable copy for Google login failures", () => {
   }
 });
 
-it("has a sentence for each roster/shift/convenio code (shift-planning slice 1)", () => {
+it("has a sentence for each roster/shift code (shift-planning slice 1)", () => {
   const GENERIC_ES = codeMessage("test.unmapped_code", "es");
   for (const code of [
     "roster.draft_exists",
@@ -195,7 +195,6 @@ it("has a sentence for each roster/shift/convenio code (shift-planning slice 1)"
     "roster.period_already_published",
     "shift.not_found",
     "shift.invalid",
-    "convenio.not_found",
     "swap.not_found",
     "swap.not_decidable",
     "absence.not_found",
@@ -1799,11 +1798,6 @@ it.each([
   ],
   ["table.booked", "This table has bookings.", "Esta mesa tiene reservas."],
   ["table.merged", "That table is joined to another.", "Esa mesa está unida a otra."],
-  [
-    "convenio.not_found",
-    "The venue’s working-time rules have not been set up.",
-    "Las reglas de jornada del local no están configuradas.",
-  ],
 ])("explains the reason for %s without instructions", (code, english, spanish) => {
   expect(codeMessage(code, "en")).toBe(english);
   expect(codeMessage(code, "es")).toBe(spanish);

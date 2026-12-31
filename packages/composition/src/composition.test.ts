@@ -55,12 +55,7 @@ import {
   WORKFORCE_MIGRATIONS,
   WORKFORCE_PERSONAL_DATA,
 } from "@waitron/workforce";
-import {
-  WORKFORCE_ES_MIGRATIONS,
-  WORKFORCE_ES_VOCABULARY,
-  WORKFORCE_ES_CHANGE_SOURCES,
-  WORKFORCE_ES_RECORD_EXPORT,
-} from "@waitron/workforce-es";
+import { WORKFORCE_ES_VOCABULARY, WORKFORCE_ES_RECORD_EXPORT } from "@waitron/workforce-es";
 import {
   VENUE_SERVICE,
   VENUE_SERVICE_HANDOVER,
@@ -162,8 +157,8 @@ describe("a module's tables live in exactly one set", () => {
   });
 });
 
-describe("the eight sets", () => {
-  it("are exactly core, node, workforce, workforce-es, payments, bookings and the two fiscal sets", () => {
+describe("the seven sets", () => {
+  it("are exactly core, node, workforce, payments, bookings and the two fiscal sets", () => {
     expect(
       orderedMigrationSets(ALL_MODULES)
         .map((set) => set.name)
@@ -173,7 +168,6 @@ describe("the eight sets", () => {
         "core",
         "node",
         "workforce",
-        "workforce-es",
         "payments",
         "bookings",
         "fiscal-verifactu",
@@ -200,6 +194,7 @@ describe("the eight sets", () => {
       identity: IDENTITY_TABLES,
       handover: HANDOVER_TABLES,
       staffing: STAFFING_TABLES,
+      "workforce-es": [],
     };
     expect(
       ALL_MODULES.filter((m) => m.tablesIn !== undefined)
@@ -232,7 +227,6 @@ describe("the migration manifest", () => {
       core: CORE_MIGRATIONS.migrationsTable,
       node: NODE_MIGRATIONS.migrationsTable,
       workforce: WORKFORCE_MIGRATIONS.migrationsTable,
-      "workforce-es": WORKFORCE_ES_MIGRATIONS.migrationsTable,
       "fiscal-verifactu": FISCAL_MIGRATIONS.migrationsTable,
       "fiscal-none": FISCAL_NONE_MIGRATIONS.migrationsTable,
       payments: PAYMENTS_MIGRATIONS.migrationsTable,
@@ -380,7 +374,6 @@ describe("ALL_MODULES vocabulary seat", () => {
   it("workforce-es declares the Spain labour module's own vocabulary, by reference", () => {
     const wfes = ALL_MODULES.find((m) => m.name === "workforce-es");
     expect(wfes?.vocabulary).toBe(WORKFORCE_ES_VOCABULARY);
-    expect(wfes?.changes).toBe(WORKFORCE_ES_CHANGE_SOURCES);
   });
 });
 

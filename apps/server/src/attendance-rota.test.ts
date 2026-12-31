@@ -15,11 +15,10 @@ import {
   rosterVersions,
   shifts,
 } from "@waitron/workforce";
-import { WORKFORCE_ES_MIGRATIONS, convenioConfig } from "@waitron/workforce-es";
 import { mountWorkforceApi } from "./workforce-api.js";
 
 const suite = useVenueDb({
-  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS, WORKFORCE_ES_MIGRATIONS],
+  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS],
 });
 const backend = new WorkforceBackend();
 let app: Hono, personId: string, otherId: string, cookie: string;
@@ -40,7 +39,6 @@ beforeEach(async () => {
     startManagementSession(tx, { method: "password", personId }),
   );
   cookie = `${MANAGEMENT_COOKIE}=${session.token}`;
-  await suite.db.insert(convenioConfig).values({});
   app = new Hono();
   mountWorkforceApi(
     app,

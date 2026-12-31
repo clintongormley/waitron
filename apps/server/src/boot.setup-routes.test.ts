@@ -3517,7 +3517,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       { venue: { taxId: "60000011A" } },
     ],
     [
-      "imports an export with workforce-es off, leaving it on and empty",
+      "imports an export with workforce-es off, leaving it on",
       () =>
         venueModuleConfig(
           parseModuleConfig({ modules: { "workforce-es": false } }, ALL_MODULES),
@@ -3621,7 +3621,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
                 (module) => module.name,
               ),
             ).toEqual(expect.arrayContaining(["workforce-es", "staffing"]));
-            expect(target.store.venue.all(sql`select * from convenio_config`)).toEqual([]);
             expect(target.store.venue.all(sql`select * from staff_roles`)).toEqual([]);
             expect(target.store.venue.all(sql`select * from staffing_days`)).toEqual([]);
           }

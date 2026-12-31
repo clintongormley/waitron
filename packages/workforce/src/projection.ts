@@ -43,8 +43,6 @@ export interface DailyWorkTotal {
   overtimeMinutes: number;
 }
 
-export type OvertimeModel = "daily-accrual" | "period-net";
-
 export interface PeriodSummary {
   workedMinutes: number;
   contractedMinutes: number;

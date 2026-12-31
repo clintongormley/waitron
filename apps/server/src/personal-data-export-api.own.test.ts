@@ -21,7 +21,6 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { adjustments, recordAdjustment } from "@waitron/adjustments";
 import { decimal, jobOrigin } from "@waitron/shared";
 import { WORKFORCE_MIGRATIONS, WorkforceBackend } from "@waitron/workforce";
-import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { createDepartment } from "@waitron/venue-service";
 import { savePrivacyContact } from "@waitron/provisioning";
 import { PERSONAL_DATA_README_WORDS } from "./i18n/personal-data-readme.js";
@@ -29,7 +28,7 @@ import { ALL_MODULES } from "./modules.js";
 import { mountPersonalDataExportApi, personalDataServerParts } from "./personal-data-export-api.js";
 
 const suite = useVenueDb({
-  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS, WORKFORCE_ES_MIGRATIONS],
+  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS],
 });
 const NODE_ID = "11111111-1111-4111-8111-111111111111";
 const PATH = "/management-api/me/personal-data/export";

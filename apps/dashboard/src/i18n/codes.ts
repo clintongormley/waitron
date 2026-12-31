@@ -2907,13 +2907,6 @@ export const CODE_MESSAGES: Readonly<
     es: "Las horas del turno no son válidas.",
     "gl-ES": "As horas da quenda non son válidas.",
   },
-  "convenio.not_found": {
-    "eu-ES": "Lokaleko lanaldi-arauak konfiguratu gabe daude.",
-    "ca-ES": "El local no té configurades les normes de jornada laboral.",
-    en: "The venue’s working-time rules have not been set up.",
-    es: "Las reglas de jornada del local no están configuradas.",
-    "gl-ES": "As normas da xornada laboral deste local aínda non están configuradas.",
-  },
   "swap.started": {
     "eu-ES": "Txanda hau hasi da.",
     "ca-ES": "Aquest torn ja ha començat.",
