@@ -208,6 +208,7 @@ export const basqueAppearance = {
   "appearance.against.google-button-line": "Google botoiaren ingurua",
   "appearance.against.highlight": "Bilaketako emaitza nabarmendua",
   "appearance.against.table-calm": "Planoko mahaiak",
+  "appearance.against.suggestion-fill": "Itzulpen-iradokizunen atzeko planoa",
   "appearance.against.table-calm-edge": "Mahaiaren txartelaren ertza",
   "appearance.against.badge-neutral-tint": "Etiketa grisak, hala nola «Ez dago erabilgarri»",
   "appearance.against.stations_all": "sukaldeko partiden 15 koloreak",

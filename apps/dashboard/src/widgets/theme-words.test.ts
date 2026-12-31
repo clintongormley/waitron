@@ -545,6 +545,7 @@ describe("theme words", () => {
       }
     }
     setLocale("en-GB");
+    expect(againstNames(["suggestion-fill"])).toBe("Translation suggestion background");
     expect(againstNames(["station-red"])).toBe("1 station colour");
     expect(againstNames(["station-red-dot"])).toBe("1 station dot");
     expect(againstNames(["tab-bill-tint"])).toBe("1 zone tab colour");
