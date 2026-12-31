@@ -1,24 +1,59 @@
-import type { Slot } from "../slots.js";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { formatDayLength, formatWeekday } from "@waitron/shared";
+import { offsetMinutes } from "@waitron/venue-service/hours-occurrences";
+import { wall, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
-import type { RotaWarnings } from "./client.js";
-import { peopleShown, slotInstants, type Show } from "./rota-model.js";
-import { validateRoster } from "@waitron/workforce/roster-validation";
+import { slotInstants } from "./rota-model.js";
+import { dateLabel } from "./format.js";
+import { validateRoster, weekStartOf } from "@waitron/workforce/roster-validation";
 import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-validation";
 import { rulesOn, type WorkRulesData } from "@waitron/workforce/work-rules";
-import { tf } from "./strings.js";
-export function breachText(breach: RosterBreach): string {
+import { t, tf } from "./strings.js";
+export function breachText(breach: RosterBreach, short = false, week?: string): string {
+  if (breach.kind === "exceeds_weekly_max") {
+    const over = formatDayLength(breach.plannedMinutes - breach.maxMinutes);
+    if (short) return tf("staffing.breach.over", { over });
+    if (breach.source.kind === "contract") {
+      const extra = breach.extraMinutes ?? 0;
+      return tf(extra ? "staffing.breach.contract_extra" : "staffing.breach.contract", {
+        over,
+        contract: formatDayLength(breach.maxMinutes - extra),
+        extra: formatDayLength(extra),
+      });
+    }
+  }
+  const source =
+    breach.source.kind === "profile" ? breach.source.name : t("staffing.breach.custom");
   if (breach.kind === "split_gap_too_short" && breach.gapMinutes < 0)
     return tf("staffing.breach.split_gap_overlap", {
-      overlapMinutes: String(-breach.gapMinutes),
-      requiredMinutes: String(breach.requiredMinutes),
+      source,
+      overlapMinutes: formatDayLength(-breach.gapMinutes),
+      requiredMinutes: formatDayLength(breach.requiredMinutes),
     });
-  const values: Record<string, string> = {};
+  if (breach.kind === "rest_too_short") {
+    const start = wall(breach.startsAt, breach.startsOffsetMinutes);
+    return tf(
+      breach.restMinutes < 0 ? "staffing.breach.rest_overlap" : "staffing.breach.rest_too_short",
+      {
+        source,
+        day:
+          week && weekStartOf(start.date) !== week
+            ? dateLabel(start.date)
+            : formatWeekday(start.date, currentLocale(), "short"),
+        time: start.time,
+        restMinutes: formatDayLength(Math.abs(breach.restMinutes)),
+        requiredMinutes: formatDayLength(breach.requiredMinutes),
+      },
+    );
+  }
+  const values: Record<string, string> = { source };
+  if (breach.kind === "exceeds_daily_max")
+    values.day = formatWeekday(breach.businessDay, currentLocale(), "short");
+  if (values.day && t("staffing.breach.exceeds_daily_max").includes("{day}."))
+    values.day = values.day.replace(/\.$/, "");
   for (const [key, value] of Object.entries(breach)) {
-    const wholeMinutes = breach.kind.startsWith("split_");
-    values[key] =
-      typeof value === "number" && key.endsWith("Minutes") && !wholeMinutes
-        ? String(Math.round((value / 60) * 100) / 100)
-        : String(value);
+    if (typeof value === "number" && key.endsWith("Minutes")) values[key] = formatDayLength(value);
+    else if (typeof value === "string") values[key] = value;
   }
   return tf(`staffing.breach.${breach.kind}`, values);
 }
@@ -34,15 +69,19 @@ export function anyoneUnderContract(week: RotaWeek, rules: WorkRulesData): boole
   );
 }
 
-/** How many warnings to count: all of them for Everyone, for an area those of the people shown.
- * `null` when there are none and nobody shown has both a shift and a contract in the week. */
-export function labourCount(week: RotaWeek, show: Show, warnings: RotaWarnings): number | null {
-  const { breaches, rules } = warnings;
-  const ids = new Set(peopleShown(week, show).map((p) => p.personId));
-  const count =
-    show.kind === "everyone" ? breaches.length : breaches.filter((b) => ids.has(b.personId)).length;
-  const shifts = week.shifts.filter((s) => ids.has(s.personId));
-  return count > 0 || anyoneUnderContract({ ...week, shifts }, rules) ? count : null;
+function candidateShift(week: RotaWeek, slot: Slot, personId: string): PlannedShift | null {
+  const at = slotInstants(week, slot);
+  if (!at) return null;
+  const { start, end } = at;
+  return {
+    shiftId: "candidate",
+    personId,
+    businessDay: slot.businessDay,
+    startsAt: start.toISOString(),
+    endsAt: end.toISOString(),
+    startsOffsetMinutes: offsetMinutes(start.getTime(), week.timeZone),
+    endsOffsetMinutes: offsetMinutes(end.getTime(), week.timeZone),
+  };
 }
 
 /** Each warning with the key that tells whether a candidate added it. A split shift not allowed is
@@ -59,8 +98,13 @@ function keyed(breaches: readonly RosterBreach[]): { breach: RosterBreach; key: 
 }
 
 /** The week's warnings before any candidate, which `candidateWarnings` leaves out. */
-export function rosterBaseline(week: RotaWeek, rules: WorkRulesData): ReadonlySet<string> {
-  const breaches = validateRoster(week.shifts, { data: rules, weeks: [week.week] });
+export function rosterBaseline(
+  week: RotaWeek,
+  rules: WorkRulesData,
+  around: readonly PlannedShift[] = [],
+): ReadonlySet<string> {
+  const shifts = around.length ? [...around, ...week.shifts] : week.shifts;
+  const breaches = validateRoster(shifts, { data: rules, weeks: [week.week] });
   return new Set(keyed(breaches).map(({ key }) => key));
 }
 
@@ -72,21 +116,15 @@ export function candidateWarnings(
   personId: string,
   rules: WorkRulesData | null,
   baseline?: ReadonlySet<string>,
+  around: readonly PlannedShift[] = [],
 ): RosterBreach[] {
   if (!rules) return [];
-  const at = slotInstants(week, slot);
-  if (!at) return [];
-  const { start, end } = at;
-  const candidate: PlannedShift = {
-    shiftId: "candidate",
-    personId,
-    businessDay: slot.businessDay,
-    startsAt: start.toISOString(),
-    endsAt: end.toISOString(),
-  };
-  const before = baseline ?? rosterBaseline(week, rules);
-  const shifts = [...week.shifts, candidate];
+  const candidate = candidateShift(week, slot, personId);
+  if (!candidate) return [];
+  const before = baseline ?? rosterBaseline(week, rules, around);
+  const shifts = [...around, ...week.shifts].filter((s) => s.personId === personId);
+  shifts.push(candidate);
   return keyed(validateRoster(shifts, { data: rules, weeks: [week.week] }))
-    .filter(({ breach, key }) => breach.personId === personId && !before.has(key))
+    .filter(({ key }) => !before.has(key))
     .map(({ breach }) => breach);
 }

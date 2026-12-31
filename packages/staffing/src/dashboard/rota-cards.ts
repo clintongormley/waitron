@@ -2,7 +2,8 @@ import { conflict, keepTimesTogether } from "./rota-conflicts.js";
 import { itemEditLink } from "@waitron/ui";
 import { EVERYONE, compareRoleCards, rotaModel, type Show } from "./rota-model.js";
 import { rotaPath } from "./rota-path.js";
-import { formatTimeRange } from "@waitron/shared";
+import { plannedMinutes } from "@waitron/workforce/contract-hours";
+import { formatDayLength, formatTimeRange } from "@waitron/shared";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { html, nothing, type TemplateResult } from "lit";
 import { areaKey, type Slot, type SlotStatus } from "../slots.js";
@@ -24,6 +25,7 @@ type Shift = RotaWeek["shifts"][number];
 type CardIndex = {
   shifts: Map<string, Shift>;
   people: Map<string, RotaWeek["people"][number]>;
+  breaks: Set<string>;
   over: Set<string>;
   uncovered: Map<string, string[]>;
 };
@@ -36,9 +38,11 @@ function indexOf(week: RotaWeek): CardIndex {
     index = {
       shifts: new Map(week.shifts.map((s) => [s.shiftId, s])),
       people: new Map(week.people.map((p) => [p.personId, p])),
+      breaks: new Set(),
       over: new Set(),
       uncovered: new Map(),
     };
+    if (week.breakRule.minutes) plannedMinutes(week.shifts, week.breakRule, index.breaks);
     for (const d of week.days)
       for (const a of d.areas) {
         for (const id of a.match.over) index.over.add(id);
@@ -63,8 +67,12 @@ export function shiftOf(week: RotaWeek, shiftId: string): Shift {
 function emit(host: CardHost, name: string, detail: unknown) {
   host.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
 }
-function personName(week: RotaWeek, shiftId: string) {
-  return indexOf(week).people.get(shiftOf(week, shiftId).personId)?.name ?? "";
+export function personName(week: RotaWeek, shiftId: string) {
+  const shift = shiftOf(week, shiftId);
+  return indexOf(week).people.get(shift.personId)?.name ?? shift.inactiveName ?? "";
+}
+function breakLabel(week: RotaWeek) {
+  return tf("staffing.rota.break", { length: formatDayLength(week.breakRule.minutes) });
 }
 function shiftNotes(week: RotaWeek, shiftId: string) {
   const shift = shiftOf(week, shiftId);
@@ -76,8 +84,13 @@ function swapNote(week: RotaWeek, shiftId: string) {
     ? html`<small>${t("staffing.shift.swap_heading")}</small>`
     : nothing;
 }
+function cardWarning(breach: RosterBreach) {
+  return breachText(breach, true)
+    .split(/(\d+ (?:h|min)\b)/g)
+    .map((part, i) => (i % 2 ? html`<span style="white-space: nowrap">${part}</span>` : part));
+}
 export function warnings(breaches: RosterBreach[]) {
-  return breaches.map((b) => html`<small class="danger">${breachText(b)}</small>`);
+  return breaches.map((b) => html`<small class="danger">${cardWarning(b)}</small>`);
 }
 /** A person's warnings about one business day. */
 export function dailyBreaches(breaches: RosterBreach[], personId: string, businessDay: string) {
@@ -87,13 +100,19 @@ export function dailyBreaches(breaches: RosterBreach[], personId: string, busine
   );
 }
 /** A person's warnings about their week. */
-export function weekBreaches(breaches: RosterBreach[], personId: string) {
-  return breaches.filter((b) => b.personId === personId && "weekStart" in b);
+export function weekHours(label: string, breaches: RosterBreach[], personId: string) {
+  const weekly = breaches.filter((b) => b.personId === personId && "weekStart" in b);
+  return html`<small class="hours"
+    >${label}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(b)}</span>`)}</small
+  >`;
 }
 function areaNotes(host: CardHost, shiftId: string) {
   const shift = shiftOf(host.week, shiftId);
+  const breakNote = html`${indexOf(host.week).breaks.has(shiftId) ? html`<small>${breakLabel(host.week)}</small>` : nothing}`;
+  if (host.show?.kind === "area" && shift.inactiveName)
+    return html`${breakNote}${swapNote(host.week, shiftId)}`;
   const daily = dailyBreaches(host.breaches, shift.personId, shift.businessDay);
-  return html`${shiftNotes(host.week, shiftId)}${warnings([...shiftBreaches(host.breaches, shiftId), ...daily])}`;
+  return html`${breakNote}${shiftNotes(host.week, shiftId)}${warnings([...shiftBreaches(host.breaches, shiftId), ...daily])}`;
 }
 
 function shiftLink(
@@ -230,7 +249,7 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
   const content = html`<span
       >${staffRole ? html`<span class="swatch" data-colour=${staffRole.colour}></span>` : nothing}${shiftTime(shift)}</span
     ><small
-      >${area?.name ?? t("staffing.rota.not_in_slot")}${staffRole && staffRole.name !== area?.name ? ` · ${staffRole.name}` : ""}</small
+      >${area?.name ?? t("staffing.rota.not_in_slot")}${staffRole && staffRole.name !== area?.name ? ` · ${staffRole.name}` : ""}${index.breaks.has(shift.shiftId) ? ` · ${breakLabel(week)}` : ""}</small
     >
     ${overflow ? html`<small>${t(shift.businessDay < week.week ? "staffing.rota.previous_week" : "staffing.rota.next_week")}</small>` : nothing}
     ${over ? html`<small>${t("staffing.rota.over")}</small>` : nothing}

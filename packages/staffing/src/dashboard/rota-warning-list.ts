@@ -1,0 +1,80 @@
+import { peopleShown, type Show } from "./rota-model.js";
+import { css, html } from "lit";
+import { compareNamedLabels } from "@waitron/shared";
+import type { RosterBreach } from "@waitron/workforce/roster-validation";
+import type { RotaWeek } from "../staffing-types.js";
+import { dateLabel } from "./format.js";
+import { conflicts, keepTimesTogether, otherShift } from "./rota-conflicts.js";
+import { breachText } from "./rota-warnings.js";
+import { t, tf } from "./strings.js";
+
+export const warningListStyles = css`
+  .person-warnings {
+    overflow-wrap: anywhere;
+  }
+  .person-warnings ul {
+    list-style: none;
+    padding: 0;
+    margin: var(--wt-space-1) 0 0;
+    color: var(--wt-color-danger);
+  }
+  .person-warnings + .person-warnings {
+    margin-top: var(--wt-space-4);
+  }
+  .person-warnings li + li {
+    margin-top: var(--wt-space-1);
+  }
+`;
+
+export function warningList(
+  week: RotaWeek,
+  breaches: readonly RosterBreach[],
+  show: Show = { kind: "everyone" },
+) {
+  const shown = new Map(peopleShown(week, show).map((p) => [p.personId, p.name]));
+  if (show.kind === "everyone")
+    for (const shift of week.shifts)
+      if (shift.inactiveName) shown.set(shift.personId, shift.inactiveName);
+  let count = 0;
+  const groups = new Map<string, { id: string; name: string; lines: string[] }>();
+  function add(id: string, line: string) {
+    if (show.kind === "area" && !shown.has(id)) return;
+    count++;
+    let group = groups.get(id);
+    if (!group) {
+      group = { id, name: shown.get(id) ?? "", lines: [] };
+      groups.set(id, group);
+    }
+    group.lines.push(line);
+  }
+  const day = (b: RosterBreach) => ("businessDay" in b ? b.businessDay : "");
+  const shiftLine = (shift: RotaWeek["shifts"][number], words: string) =>
+    [dateLabel(shift.businessDay), otherShift(week, shift), words].join(" · ");
+  for (const breach of [...breaches].sort((a, b) => day(a).localeCompare(day(b)))) {
+    const words = breachText(breach, false, week.week);
+    const shift =
+      "shiftId" in breach && breach.kind.startsWith("split_")
+        ? week.shifts.find((s) => s.shiftId === breach.shiftId)
+        : undefined;
+    add(breach.personId, shift ? shiftLine(shift, words) : words);
+  }
+  for (const shift of week.shifts) {
+    const { leave, overlapping } = conflicts(week, shift.personId, shift);
+    const line = (words: string) => add(shift.personId, shiftLine(shift, words));
+    if (leave) line(t("staffing.rota.leave"));
+    for (const other of overlapping)
+      if (shift.shiftId < other.shiftId)
+        line(tf("staffing.rota.also", { times: otherShift(week, other) }));
+  }
+  const list = [...groups.values()].sort(compareNamedLabels).map(
+    ({ name, lines }) => html`
+      <div class="person-warnings">
+        <strong>${name}</strong>
+        <ul>
+          ${lines.map((line) => html`<li>${keepTimesTogether(line)}</li>`)}
+        </ul>
+      </div>
+    `,
+  );
+  return { count, list, shown };
+}

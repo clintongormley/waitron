@@ -205,7 +205,7 @@ describe("rota-day for Everyone", () => {
       },
     ];
     await el.updateComplete;
-    expect(text(ana).match(/daily maximum 9 h/g)).toHaveLength(1);
+    expect(text(ana).match(/Bar: at most 9 h/g)).toHaveLength(1);
     const edits = heard(el, "edit-shift");
     ana.querySelector<HTMLButtonElement>("[data-shift=filled]")!.click();
     expect(edits.map((e) => e.detail)).toEqual([{ shiftId: "filled" }]);
@@ -227,9 +227,9 @@ describe("rota-day for Everyone", () => {
       el.businessDay = day;
       await el.updateComplete;
       const joan = text(root.querySelector("[data-person=joan]"));
-      expect(joan).toContain("41 h planned; weekly maximum 40 h");
-      expect(joan.match(/weekly maximum 40 h/g)).toHaveLength(1);
-      expect(text(root.querySelector("[data-person=ana]"))).not.toContain("weekly");
+      expect(joan).toContain("41 h / 40 h this week · 1 h over + Add shift");
+      expect(joan.match(/1 h over/g)).toHaveLength(1);
+      expect(text(root.querySelector("[data-person=ana]"))).not.toContain("1 h over");
     }
   });
   it("in a published week, or with no active area, a person is not a button", async () => {
@@ -274,7 +274,7 @@ describe("rota-day's cards keep the grids' notes", () => {
     await el.updateComplete;
     const filled = text(root.querySelector("[data-slot=filled]"));
     expect(filled).toContain("Open swap request");
-    expect(filled).toContain("daily maximum 9 h");
+    expect(filled).toContain("Bar: at most 9 h");
     el.businessDay = "2026-11-30";
     await el.updateComplete;
     expect(text(root.querySelector("[data-shift=unlinked]"))).toBe(
@@ -397,4 +397,12 @@ it("puts people without a shift after Not working in Person for one area", async
     "laia",
   ]);
   expect(text(rows[0]!.querySelector(".hours"))).toContain("this week");
+});
+
+it("shows a paid break on the long shift, not on one exactly at the threshold", async () => {
+  const week = rotaWeek();
+  week.breakRule = { minutes: 15, overMinutes: 300, counts: true };
+  const { root } = await mount(kitchen, "2026-12-01", { week });
+  expect(text(root.querySelector("[data-slot=filled]"))).toContain("15 min break");
+  expect(text(root.querySelector("[data-slot=part]"))).not.toContain("break");
 });

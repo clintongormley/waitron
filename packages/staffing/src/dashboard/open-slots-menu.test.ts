@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
-import { clockChangeWeek, rotaWeek } from "../testing/rota-fixture.js";
+import { clockChangeWeek, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { Slot } from "../slots.js";
 import { OpenSlotsMenu } from "./open-slots-menu.js";
@@ -24,13 +24,19 @@ function elapsedMinutes(week: RotaWeek, slot: Slot) {
   const end = localTimeOccurrences(next, slot.endsAt, week.timeZone)[0]!;
   return (end.getTime() - start.getTime()) / 60000;
 }
-async function mount(personId: string, businessDay = "2026-12-04", week: RotaWeek = rotaWeek()) {
+async function mount(
+  personId: string,
+  businessDay = "2026-12-04",
+  week: RotaWeek = rotaWeek(),
+  rules: OpenSlotsMenu["rules"] = null,
+) {
   const frame = document.createElement("div");
   frames.push(frame);
   document.body.append(frame);
   applyTokens(frame);
   const el = new OpenSlotsMenu();
   el.week = week;
+  el.rules = rules;
   el.personId = personId;
   el.businessDay = businessDay;
   frame.append(el);
@@ -114,12 +120,78 @@ describe("a day's open slots", () => {
       );
     },
   );
+  it("shows the paid time added by an 8 h 15 slot", async () => {
+    const week = rotaWeek();
+    Object.assign(week.days[4]!.areas[0]!.match.slots[0]!.slot, { endsAt: "17:15", end: 675 });
+    for (const counts of [false, true]) {
+      week.breakRule = { minutes: 15, overMinutes: 480, counts };
+      const { root } = await mount("marc", "2026-12-04", week, {
+        ...workRules(null, { marc: 480 }),
+        breakRule: week.breakRule,
+      });
+      const over = root.querySelector("[data-slot=empty] [data-test=would-make]")!;
+      expect(normal(over.textContent!)).toBe(
+        counts ? "8 h 15 min over. Contract: 8 h." : "8 h over. Contract: 8 h.",
+      );
+    }
+  });
+  it("deducts one break when a short slot extends a four-hour shift past six hours", async () => {
+    const week = rotaWeek();
+    week.breakRule = { minutes: 15, overMinutes: 360, counts: false };
+    const slot = week.days[4]!.areas[0]!.match.slots[0]!.slot;
+    Object.assign(slot, { endsAt: "13:15", end: 435 });
+    Object.assign(
+      week.shifts.find((s) => s.personId === "marc")!,
+      {
+        businessDay: slot.businessDay,
+        startsAt: "2026-12-04T12:15:00Z",
+        endsAt: "2026-12-04T16:15:00Z",
+      },
+    );
+    const { root } = await mount("marc", slot.businessDay, week, {
+      ...workRules(null, { marc: 300 }),
+      breakRule: week.breakRule,
+    });
+    expect(
+      normal(root.querySelector("[data-slot=empty] [data-test=would-make]")!.textContent!),
+    ).toBe("3 h over. Contract: 5 h.");
+  });
+  it("warns only above the allowed extra hours for an open slot", async () => {
+    const week = rotaWeek();
+    week.shifts = [{ ...week.shifts[0]!, personId: "marc" }];
+    Object.assign(
+      week.people.find((p) => p.personId === "marc")!,
+      { contractedMinutes: 480, plannedMinutes: 480 },
+    );
+    const { el, root } = await mount("marc", "2026-12-04", week);
+    expect(root.querySelector("[data-slot=empty] small")).toBeNull();
+    el.rules = workRules({ maxExtraWeekMinutes: 480 }, { marc: 480 });
+    await el.updateComplete;
+    expect(root.querySelector("[data-slot=empty] small")).toBeNull();
+    el.rules = workRules({ maxExtraWeekMinutes: 420 }, { marc: 480 });
+    await el.updateComplete;
+    expect(root.querySelector("[data-slot=empty] small")?.textContent?.trim()).toBe(
+      "1 h over. Contract: 8 h, and up to 7 h extra.",
+    );
+  });
+  it("offers an open slot without a contract-hours warning for casual staff", async () => {
+    const week = rotaWeek();
+    week.people.find((p) => p.personId === "marc")!.contractedMinutes = 0;
+    const { root } = await mount("marc", "2026-12-04", week, workRules(null, { marc: 0 }));
+    const slot = root.querySelector("[data-slot=empty]")!;
+    expect(slot.querySelector("[data-test=would-make]")).toBeNull();
+  });
   it("says what a slot would make of the person's hours when it would take them over their contract, in the danger colour", async () => {
     const week = withOther();
-    week.people.find((p) => p.personId === "marc")!.plannedMinutes += 30;
-    const { root, el } = await mount("marc", "2026-12-04", week);
+    week.shifts.find((s) => s.personId === "marc")!.endsAt = "2026-12-02T16:30:00Z";
+    const { root, el } = await mount(
+      "marc",
+      "2026-12-04",
+      week,
+      workRules(null, { marc: 540, laia: 2400 }),
+    );
     const over = root.querySelector<HTMLElement>("[data-slot=empty] [data-test=would-make]")!;
-    expect(normal(over.textContent!)).toBe("would make 47 h 30 min / 40 h");
+    expect(normal(over.textContent!)).toBe("7 h 30 min over. Contract: 9 h.");
     const probe = document.createElement("span");
     probe.style.color = "var(--wt-color-danger)";
     frames[0]!.append(probe);
@@ -135,27 +207,26 @@ describe("a day's open slots", () => {
   it("counts a night slot across the autumn clock change as the nine hours it lasts", async () => {
     const { week, slot } = clockChangeWeek("autumn");
     expect(elapsedMinutes(week, slot)).toBe(540);
-    week.people.find((p) => p.personId === "marc")!.plannedMinutes = 1920;
-    const { root } = await mount("marc", slot.businessDay, week);
+    const { root } = await mount("marc", slot.businessDay, week, workRules(null, { marc: 960 }));
     expect(
       normal(root.querySelector("[data-slot=night] [data-test=would-make]")!.textContent!),
-    ).toBe("would make 41 h / 40 h");
+    ).toBe("1 h over. Contract: 16 h.");
   });
   it("counts a night slot across the spring clock change as the seven hours it lasts", async () => {
     const { week, slot } = clockChangeWeek("spring");
     expect(elapsedMinutes(week, slot)).toBe(420);
-    const marc = week.people.find((p) => p.personId === "marc")!;
-    marc.plannedMinutes = 1980;
-    const { root, el } = await mount("marc", slot.businessDay, week);
+    const { root, el } = await mount(
+      "marc",
+      slot.businessDay,
+      week,
+      workRules(null, { marc: 900 }),
+    );
     expect(root.querySelector("[data-test=would-make]")).toBeNull();
-    el.week = {
-      ...week,
-      people: week.people.map((p) => (p === marc ? { ...p, plannedMinutes: 2040 } : p)),
-    };
+    el.rules = workRules(null, { marc: 840 });
     await el.updateComplete;
     expect(
       normal(root.querySelector("[data-slot=night] [data-test=would-make]")!.textContent!),
-    ).toBe("would make 41 h / 40 h");
+    ).toBe("1 h over. Contract: 14 h.");
   });
   it("with nothing open that day it says so and still offers another shift", async () => {
     const { root } = await mount("marc", "2026-12-02");
@@ -243,13 +314,13 @@ describe("a day's open slots", () => {
   });
   it("reads in Spanish", async () => {
     setLocale("es");
-    const { root } = await mount("marc", "2026-12-04", withOther());
+    const { root } = await mount("marc", "2026-12-04", withOther(), workRules(null, { marc: 480 }));
     expect([...root.querySelectorAll("h3")].map((h) => normal(h.textContent!))).toEqual([
       "Puestos libres en los roles de Marc",
       "Otros puestos libres este día",
     ]);
     expect(normal(root.querySelector("[data-test=would-make]")!.textContent!)).toBe(
-      "pasaría a 47 h / 40 h",
+      "8 h de más. Contrato: 8 h.",
     );
     expect(normal(root.querySelector("[data-test=another-shift]")!.textContent!)).toBe(
       STAFFING_STRINGS.es["staffing.rota.another_shift"],

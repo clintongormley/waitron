@@ -1,5 +1,5 @@
 import { addDay } from "@waitron/shared";
-import { contractedWeekMinutes, contractParts } from "./contract-hours.js";
+import { contractedWeekMinutes, contractParts, plannedMinutes } from "./contract-hours.js";
 import { rulesOn } from "./work-rules.js";
 import type { RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
 
@@ -10,14 +10,16 @@ import type { RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
  * published anyway, and so the breach kinds are not registered error codes.
  */
 
-/** `startsAt`/`endsAt` are absolute instants. */
+/** `startsAt`/`endsAt` are absolute instants; each offset shifts its instant to local wall time. */
 export interface PlannedShift {
   shiftId: string;
   personId: string;
   /** The venue's business day the shift starts in; a shift counts wholly to it. */
   businessDay: string;
   startsAt: string;
+  startsOffsetMinutes: number;
   endsAt: string;
+  endsOffsetMinutes: number;
 }
 
 /** What every breach of one day says; `source` is where its limit comes from. */
@@ -29,7 +31,8 @@ interface DayBreach {
 
 /** Rest is measured between working days, not between the same-day parts of a split shift.
  * `previousShiftId` ends the earlier working day; `shiftId` opens `businessDay`. */
-export interface RestTooShortBreach extends DayBreach {
+export interface RestTooShortBreach
+  extends DayBreach, Pick<PlannedShift, "startsAt" | "startsOffsetMinutes"> {
   kind: "rest_too_short";
   previousShiftId: string;
   shiftId: string;
@@ -45,6 +48,7 @@ export interface ExceedsDailyMaxBreach extends DayBreach {
 
 /** `weekStart` is the week's Monday. */
 export interface ExceedsWeeklyMaxBreach {
+  extraMinutes?: number;
   kind: "exceeds_weekly_max";
   personId: string;
   weekStart: string;
@@ -118,6 +122,7 @@ function workdaysByPerson(
   weeks: readonly string[],
 ): Workday[][] {
   const people = new Map<string, Map<string, Workday>>();
+  const minutes = plannedMinutes(shifts, data.breakRule);
   const byStart = [...shifts].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   for (const shift of byStart) {
     const { personId, businessDay } = shift;
@@ -133,7 +138,7 @@ function workdaysByPerson(
     };
     days.set(businessDay, day);
     day.shifts.push(shift);
-    day.plannedMinutes += minutesBetween(shift.startsAt, shift.endsAt);
+    day.plannedMinutes += minutes.get(shift.shiftId)!;
   }
   return [...people.values()].map((days) =>
     [...days.values()].sort((a, b) => a.businessDay.localeCompare(b.businessDay)),
@@ -160,6 +165,8 @@ function checkRest(days: readonly Workday[]): RestTooShortBreach[] {
         personId,
         previousShiftId: previous.shiftId,
         shiftId: first.shiftId,
+        startsAt: first.startsAt,
+        startsOffsetMinutes: first.startsOffsetMinutes,
         businessDay,
         restMinutes,
         requiredMinutes,
@@ -192,7 +199,7 @@ function weekLimit(
   data: WorkRulesData,
   personId: string,
   weekStart: string,
-): { maxMinutes: number; source: RuleSource } | null {
+): Pick<ExceedsWeeklyMaxBreach, "maxMinutes" | "source" | "extraMinutes"> | null {
   let rules: RulesOn | null = null;
   for (let day = DAYS_PER_WEEK - 1; day >= 0 && rules === null; day -= 1) {
     rules = rulesOn(data, personId, addDay(weekStart, day));
@@ -209,7 +216,11 @@ function weekLimit(
   if (extra !== null && asked !== null && rules.minutesPerWeek > 0) {
     const maxMinutes = asked + extra;
     if (profile === null || maxMinutes <= profile) {
-      return { maxMinutes, source: { kind: "contract" } };
+      return {
+        maxMinutes,
+        source: { kind: "contract" },
+        ...(extra ? { extraMinutes: extra } : {}),
+      };
     }
   }
   return profile === null ? null : { maxMinutes: profile, source: rules.source("maxWeekMinutes") };

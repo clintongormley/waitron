@@ -518,10 +518,12 @@ describe("mountWorkforceApi — publish", () => {
           kind: "rest_too_short",
           previousShiftId: expect.any(String),
           shiftId: expect.any(String),
+          startsAt: "2026-05-11T06:00:00Z",
+          startsOffsetMinutes: 0,
           restMinutes: 600,
           requiredMinutes: 720,
         },
-        { ...monday, kind: "exceeds_daily_max", plannedMinutes: 720, maxMinutes: 540 },
+        { ...monday, kind: "exceeds_daily_max", plannedMinutes: 705, maxMinutes: 540 },
       ],
     });
     // Still published:
@@ -984,7 +986,11 @@ describe("roster warnings while planning", () => {
   const read = (period = "2026-03-02", cookie = managerCookie) =>
     send(mountApp(), "GET", `/management-api/roster/breaches?period=${period}`, { cookie });
 
-  type Body = { rules: WorkRulesData; breaches: Array<Record<string, unknown>> };
+  type Body = {
+    around: { shiftId: string }[];
+    rules: WorkRulesData;
+    breaches: Array<Record<string, unknown>>;
+  };
   async function answer(period?: string): Promise<Body> {
     const response = await read(period);
     expect(response.status).toBe(200);
@@ -1056,7 +1062,13 @@ describe("roster warnings while planning", () => {
     await planned("2026-03-03T09:00:00Z", "2026-03-03T13:00:00Z");
     const sunday = await planned("2026-03-08T22:00:00Z", "2026-03-09T00:00:00Z", draft);
     const nextMonday = await planned("2026-03-09T05:00:00Z", "2026-03-09T09:00:00Z", next);
-    const { breaches, rules } = await answer("2026-03-04");
+    const { breaches, rules, around } = await answer("2026-03-04");
+    expect(around.map((s) => s.shiftId)).toEqual([sundayBefore, nextMonday]);
+    expect(around[0]).toMatchObject({
+      personId,
+      businessDay: "2026-03-01",
+      endsAt: "2026-03-01T23:00:00Z",
+    });
     expect(rules).toEqual(await withTransaction(suite.db, (tx) => workforce.readWorkRules(tx)));
     expect(rules.profiles).toMatchObject([
       {
@@ -1072,6 +1084,8 @@ describe("roster warnings while planning", () => {
         previousShiftId: sundayBefore,
         shiftId: monday,
         businessDay: "2026-03-02",
+        startsAt: "2026-03-02T06:00:00Z",
+        startsOffsetMinutes: 0,
         restMinutes: 420,
       },
       {
@@ -1079,6 +1093,8 @@ describe("roster warnings while planning", () => {
         previousShiftId: sunday,
         shiftId: nextMonday,
         businessDay: "2026-03-09",
+        startsAt: "2026-03-09T05:00:00Z",
+        startsOffsetMinutes: 0,
         restMinutes: 300,
       },
     ]);
@@ -1101,7 +1117,7 @@ describe("roster warnings while planning", () => {
         kind: "exceeds_daily_max",
         personId,
         businessDay: "2026-03-08",
-        plannedMinutes: 480,
+        plannedMinutes: 465,
         maxMinutes: 400,
         source: BAR,
       },
@@ -1171,6 +1187,7 @@ describe("roster warnings while planning", () => {
   it("refuses staff and unauthenticated reads", async () => {
     const denied = await read("2026-03-02", staffCookie);
     expect(denied.status).toBe(403);
+    expect(await denied.clone().json()).not.toHaveProperty("around");
     expect(await refusal(denied)).toEqual([
       403,
       "authorization.not_permitted",

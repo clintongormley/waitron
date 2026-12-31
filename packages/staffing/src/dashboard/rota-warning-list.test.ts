@@ -1,0 +1,106 @@
+import { warningList } from "./rota-warning-list.js";
+import { chosenShow } from "./rota-model.js";
+import { render } from "lit";
+import { expect, it } from "vitest";
+import { barProfile, rotaWeek } from "../testing/rota-fixture.js";
+import { publishIssues } from "./publish-dialog.js";
+
+it("lists each name once in alphabetical order with rule warnings before a single entry for a double booking", () => {
+  const week = rotaWeek();
+  week.shifts[1]!.personId = "ana";
+  const daily = {
+    kind: "exceeds_daily_max" as const,
+    businessDay: "2026-12-01",
+    plannedMinutes: 600,
+    maxMinutes: 540,
+    source: barProfile,
+  };
+  const host = document.createElement("div");
+  render(
+    publishIssues(week, [
+      { ...daily, personId: "marc", businessDay: "2026-12-02" },
+      { ...daily, personId: "ana", businessDay: "2026-12-02" },
+      { ...daily, personId: "ana" },
+      {
+        kind: "exceeds_weekly_max",
+        personId: "ana",
+        weekStart: week.week,
+        plannedMinutes: 2460,
+        maxMinutes: 2400,
+        source: { kind: "contract" },
+      },
+      {
+        kind: "rest_too_short",
+        personId: "ana",
+        businessDay: "2026-12-07",
+        shiftId: "next",
+        previousShiftId: "late",
+        startsAt: "2026-12-07T08:00:00Z",
+        startsOffsetMinutes: 60,
+        restMinutes: 600,
+        requiredMinutes: 720,
+        source: barProfile,
+      },
+    ]),
+    host,
+  );
+  const names = [...host.querySelectorAll("strong")];
+  expect(names.map((n) => n.textContent)).toEqual(["Ana", "Marc"]);
+  const lines = names[0]!.nextElementSibling!.querySelectorAll("li");
+  expect([...lines].map((line) => line.textContent)).toEqual([
+    "1 h over. Contract: 40 h.",
+    "10 h planned on Tue. Bar: at most 9 h.",
+    "10 h planned on Wed. Bar: at most 9 h.",
+    "10 h rest before Mon 7 Dec 09:00. Bar: at least 12 h.",
+    expect.stringContaining("also working"),
+  ]);
+});
+
+it("counts the whole week for people shown in the selected area, including clashes elsewhere", () => {
+  const week = rotaWeek();
+  const restaurant = week.areas[1]!.area;
+  const shift = { ...week.shifts[0]!, area: restaurant };
+  week.shifts.push(
+    { ...shift, shiftId: "second" },
+    { ...shift, shiftId: "third", personId: "ibra" },
+  );
+  week.absences.push({ personId: "ibra", startsOn: shift.businessDay, endsOn: shift.businessDay });
+  const host = document.createElement("div");
+  const kitchen = warningList(week, [], chosenShow(week, undefined));
+  expect(kitchen.count).toBe(1);
+  render(kitchen.list, host);
+  expect(host.textContent).toContain("Restaurant");
+  expect(host.textContent).not.toContain("Ibra");
+  expect(host.querySelectorAll("li")).toHaveLength(1);
+  const everyone = warningList(week, []);
+  expect(everyone.count).toBe(2);
+  render(everyone.list, host);
+  expect(host.textContent).toContain("Ibra");
+  expect(host.querySelectorAll("li")).toHaveLength(2);
+});
+
+it("dates split shifts in the list even when the person can no longer be assigned", () => {
+  const week = rotaWeek();
+  week.people = week.people.filter((p) => p.personId !== "ana");
+  Object.assign(week.shifts[0]!, { inactiveName: "Ana" });
+  const host = document.createElement("div");
+  render(
+    publishIssues(week, [
+      {
+        kind: "split_not_allowed",
+        personId: "ana",
+        businessDay: "2026-12-01",
+        shiftId: "filled",
+        source: barProfile,
+      },
+    ]),
+    host,
+  );
+  week.absences.push({ personId: "ana", startsOn: "2026-12-01", endsOn: "2026-12-01" });
+  expect(warningList(week, [], chosenShow(week, undefined)).count).toBe(0);
+  const group = host.querySelector(".person-warnings")!;
+  expect.soft(group.querySelector("strong")!.textContent).toBe("Ana");
+  expect(group.querySelector("li")!.textContent).toContain(
+    "Tue 1 Dec · 09:00–\u206017:00 · Kitchen · Split shift.",
+  );
+});

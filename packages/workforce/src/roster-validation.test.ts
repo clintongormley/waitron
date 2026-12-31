@@ -53,13 +53,13 @@ const rules = (
     },
   ],
   contracts,
-  breakRule: country.breakRule,
+  breakRule: { ...country.breakRule, counts: true },
 });
 const split = (limits: Partial<RuleFigures["split"]>) => ({ split: { ...OFF.split, ...limits } });
 
 let seq = 0;
 
-/** The business day defaults to the date in `startsAt`. */
+/** Offsets default to 0 and the business day to the date in `startsAt`. */
 function shift(
   personId: string,
   startsAt: string,
@@ -72,7 +72,9 @@ function shift(
     personId,
     businessDay: startsAt.slice(0, 10),
     startsAt,
+    startsOffsetMinutes: 0,
     endsAt,
+    endsOffsetMinutes: 0,
     ...more,
   };
 }
@@ -141,6 +143,8 @@ describe("validateRoster — every check", () => {
         previousShiftId: "p1-a",
         shiftId: "p1-b",
         businessDay: "2026-01-06",
+        startsAt: "2026-01-06T03:59:00.000Z",
+        startsOffsetMinutes: 0,
         restMinutes: 719,
         requiredMinutes: 720,
       },
@@ -316,6 +320,8 @@ describe("validateRoster — every check", () => {
       previousShiftId: "sunday",
       shiftId: "monday",
       businessDay: "2026-01-12",
+      startsAt: "2026-01-12T06:00:00Z",
+      startsOffsetMinutes: 0,
       restMinutes: 420,
       requiredMinutes: 720,
       source: BAR,
@@ -366,6 +372,8 @@ describe("validateRoster — rest between working days", () => {
         previousShiftId: "d-late",
         shiftId: "next",
         businessDay: "2026-01-06",
+        startsAt: "2026-01-06T06:00:00Z",
+        startsOffsetMinutes: 0,
         restMinutes: 360,
         requiredMinutes: 720,
         source: BAR,
@@ -472,16 +480,27 @@ describe("validateRoster — the longest week", () => {
   const hours = (minutesPerWeek: number, more: Partial<Terms> = {}) => [
     contract("p1", { terms: [terms({ minutesPerWeek, ...more })] }),
   ];
-  const over = (plannedMinutes: number, maxMinutes: number, source: unknown) => [
+  const over = (plannedMinutes: number, maxMinutes: number, source: unknown, extraMinutes = 0) => [
     {
       kind: "exceeds_weekly_max",
       personId: "p1",
       weekStart: MON,
+      ...(extraMinutes ? { extraMinutes } : {}),
       plannedMinutes,
       maxMinutes,
       source,
     },
   ];
+
+  it("counts five shifts of 8 h 15 as 40 h when breaks are unpaid, and warns a minute later", () => {
+    const data = rules({ maxExtraWeekMinutes: 0 }, hours(2400));
+    const shifts = daysOf("p1", [MON, "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"], 495);
+    expect(check(shifts, data)).toEqual(over(2475, 2400, CONTRACT));
+    const unpaid = { ...data, breakRule: country.breakRule };
+    expect(check(shifts, unpaid)).toEqual([]);
+    shifts[4] = part("friday", 0, 496, { day: "2026-01-09" });
+    expect(check(shifts, unpaid)).toEqual(over(2401, 2400, CONTRACT));
+  });
 
   it("buckets a Sunday into the PREVIOUS Monday's week, not the following one", () => {
     const shifts = [...weekOf(2400), ...daysOf("p1", ["2026-01-11"], 60)];
@@ -497,7 +516,7 @@ describe("validateRoster — the longest week", () => {
   it("adds the extra hours allowed to the contract's", () => {
     const data = rules({ maxExtraWeekMinutes: 120 }, hours(1800));
     expect(check(weekOf(1920), data)).toEqual([]);
-    expect(check(weekOf(1921), data)).toEqual(over(1921, 1920, CONTRACT));
+    expect(check(weekOf(1921), data)).toEqual(over(1921, 1920, CONTRACT, 120));
   });
 
   it("has no contract limit when the extra hours are off", () => {
@@ -518,7 +537,14 @@ describe("validateRoster — the longest week", () => {
     const figures = { maxWeekMinutes: 2400, maxExtraWeekMinutes: extra };
     const data = rules(figures, hours(minutesPerWeek));
     expect(check(weekOf(limit), data)).toEqual([]);
-    expect(check(weekOf(2700), data)).toEqual(over(2700, limit, source));
+    expect(check(weekOf(2700), data)).toEqual(
+      over(2700, limit, source, source === CONTRACT ? extra : 0),
+    );
+  });
+
+  it("uses the profile at 46 hours when the contract allows 30 plus 20", () => {
+    const data = rules({ maxWeekMinutes: 2400, maxExtraWeekMinutes: 1200 }, hours(1800));
+    expect(check(weekOf(2760), data)).toEqual(over(2760, 2400, BAR));
   });
 
   it("takes only the profile's week for a contract of no hours", () => {
@@ -551,14 +577,14 @@ describe("validateRoster — the longest week", () => {
     const later = [{ startsOn: "2026-01-08", figures: { maxExtraWeekMinutes: 120 } }];
     const data = rules({ maxExtraWeekMinutes: 0 }, hours(1800), later);
     expect(check(weekOf(1920), data)).toEqual([]);
-    expect(check(weekOf(1921), data)).toEqual(over(1921, 1920, CONTRACT));
+    expect(check(weekOf(1921), data)).toEqual(over(1921, 1920, CONTRACT, 120));
   });
 
   it("takes a person's own extra hours instead of the profile's", () => {
     const own = hours(1800, { differences: { maxExtraWeekMinutes: 120 } });
     const data = rules({ maxExtraWeekMinutes: 0 }, own);
     expect(check(weekOf(1920), data)).toEqual([]);
-    expect(check(weekOf(1921), data)).toEqual(over(1921, 1920, CONTRACT));
+    expect(check(weekOf(1921), data)).toEqual(over(1921, 1920, CONTRACT, 120));
   });
 
   it("counts the shifts after a contract ends in that week", () => {

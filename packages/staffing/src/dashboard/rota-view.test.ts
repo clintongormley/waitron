@@ -153,15 +153,10 @@ describe("the Rota by area", () => {
     const people = await everyone(el);
     const joan = people.querySelector("[data-person=joan] th")!;
     expect(joan.textContent).toContain("41 h / 40 h");
-    expect(joan.hasAttribute("data-over-contract")).toBe(true);
-    const probe = document.createElement("span");
-    probe.style.color = "var(--wt-color-warning)";
-    frames[0]!.append(probe);
-    const warning = getComputedStyle(probe).color;
-    expect(getComputedStyle(joan.querySelector(".hours")!).color).toBe(warning);
-    const marc = people.querySelector("[data-person=marc] th")!;
-    expect(marc.hasAttribute("data-over-contract")).toBe(false);
-    expect(getComputedStyle(marc.querySelector(".hours")!).color).not.toBe(warning);
+    for (const person of ["joan", "marc"])
+      expect(getComputedStyle(people.querySelector(`[data-person=${person}] .hours`)!).color).toBe(
+        tokenColour("--wt-color-text-muted"),
+      );
   });
   it("a staff role row appears only when the area has slots or shifts for it that week; Not in a slot only when it has a shift", async () => {
     const rows = (el: View) =>
@@ -515,6 +510,8 @@ const rest: RosterBreach = {
   previousShiftId: "previous",
   shiftId: "filled",
   businessDay: "2026-12-01",
+  startsAt: "2026-12-01T08:00:00Z",
+  startsOffsetMinutes: 60,
   restMinutes: 540,
   requiredMinutes: 720,
   source: barProfile,
@@ -685,7 +682,10 @@ describe("the Rota's bar", () => {
     expect(sign.nodeType).toBe(Node.ELEMENT_NODE);
     expect(sign.textContent).toBe("⚠");
     expect(sign.getAttribute("aria-hidden")).toBe("true");
-    expect(normal(labour.textContent!)).toBe("⚠ 1 labour warning");
+    expect(normal(labour.textContent!)).toBe("⚠ 1 warning");
+    expect(q(el, ".visually-hidden[role=status][data-test=warning-status]")?.textContent).toBe(
+      "1 warning",
+    );
     expect(getComputedStyle(labour).color).toBe(tokenColour("--wt-color-danger"));
   });
   it("shows only staffing counts while nobody on the week has a contract", async () => {
@@ -2608,14 +2608,30 @@ it("counts warnings for the people shown and keeps other areas' shifts and hours
   expect(root.querySelector("[data-person=ana] th")!.textContent).toContain("38 h / 40 h");
   expect(root.querySelector("[data-shift=filled]")).toBeTruthy();
   expect(root.querySelector("[data-shift=second]")).toBeTruthy();
-  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning");
+  const button = q(el, "[data-test=labour-count]")!.closest("button")!;
+  expect(normal(button?.textContent ?? "")).toBe("⚠ 2 warnings");
+  button.click();
+  await el.updateComplete;
+  const dialog = q<HTMLElement>(el, "wt-modal[data-test=warnings]")!;
+  expect(dialog).toMatchObject({ open: true, heading: "2 warnings" });
+  expect(dialog.querySelector("strong")?.textContent).toBe("Ana");
+  expect(normal(dialog.textContent!)).toContain("9 h rest before Tue 09:00");
+  expect(dialog.textContent).toContain("also working");
+  dialog.querySelector<HTMLElement>("wt-button")!.click();
+  await el.updateComplete;
+  expect(dialog).toMatchObject({ open: false });
 });
 
 it("excludes other people's warnings from Show but keeps them for Publish", async () => {
   const el = await mount(
     withWarnings(async (w) => {
       const read = rotaWeek(w);
-      read.shifts.push({ ...read.shifts[2]!, shiftId: "second", area: read.areas[1]!.area });
+      read.shifts.push({
+        ...read.shifts[3]!,
+        personId: "marc",
+        shiftId: "second",
+        area: read.areas[1]!.area,
+      });
       return read;
     }).api,
     "1280px",
@@ -2623,7 +2639,7 @@ it("excludes other people's warnings from Show but keeps them for Publish", asyn
     "wt-combobox",
   );
   await vi.waitFor(() =>
-    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 0 labour warnings"),
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("No warnings"),
   );
   q<HTMLElement>(el, "[data-test=publish-week]")!.click();
   await vi.waitFor(() =>
@@ -2636,7 +2652,12 @@ it("gives no number for an area where nobody has a contract, though somebody els
     withWarnings(
       async (w) => {
         const read = rotaWeek(w);
-        read.shifts.push({ ...read.shifts[2]!, shiftId: "second", area: read.areas[1]!.area });
+        read.shifts.push({
+          ...read.shifts[3]!,
+          personId: "marc",
+          shiftId: "second",
+          area: read.areas[1]!.area,
+        });
         return read;
       },
       workRules(undefined, { ana: 2400 }),
@@ -2653,7 +2674,7 @@ it("gives no number for an area where nobody has a contract, though somebody els
   expect(q(el, "[data-test=labour-count]")).toBeNull();
   el.params = { area: "everyone" };
   await vi.waitFor(() =>
-    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning"),
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 warning"),
   );
 });
 
@@ -2661,7 +2682,7 @@ it("gives the number of warnings when no contract has started by the week", asyn
   const client = withWarnings(undefined, workRules(undefined, {}));
   const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
   await vi.waitFor(() =>
-    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning"),
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 warning"),
   );
 });
 
@@ -2691,7 +2712,7 @@ it("counts a warning for an inactive employee's shift in Everyone", async () => 
     return read;
   });
   const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
-  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning");
+  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 warning");
 });
 
 it("marks a conflict in another area on the phone only when Person shows that shift", async () => {

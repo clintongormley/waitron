@@ -1,11 +1,13 @@
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { formatDayLength, formatTimeRange } from "@waitron/shared";
+import { formatTimeRange } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import type { RotaWeek } from "../staffing-types.js";
 import { dateLabel } from "./format.js";
-import { openSlots, slotMinutes, type OpenSlot } from "./rota-model.js";
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
+import { candidateWarnings, breachText } from "./rota-warnings.js";
+import { openSlots, type OpenSlot } from "./rota-model.js";
 import { t, tf } from "./strings.js";
 import "@waitron/ui/src/components/wt-button.js";
 
@@ -100,6 +102,7 @@ export class OpenSlotsMenu extends LitElement {
     `,
   ];
   @property({ attribute: false }) week!: RotaWeek;
+  @property({ attribute: false }) rules: WorkRulesData | null = null;
   @property() personId = "";
   @property() businessDay = "";
   @property({ type: Boolean }) busy = false;
@@ -109,10 +112,15 @@ export class OpenSlotsMenu extends LitElement {
     if (!this.busy)
       this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
+  #weeklyWarning(slot: OpenSlot["slot"]) {
+    const limit = candidateWarnings(this.week, slot, this.personId, this.rules).find(
+      (b) => b.kind === "exceeds_weekly_max",
+    );
+    return limit && breachText(limit);
+  }
   #row({ slot, areaName }: OpenSlot, outside: boolean) {
-    const person = this.week.people.find((p) => p.personId === this.personId)!;
     const role = this.week.staffRoles.find((r) => r.id === slot.staffRoleId)!;
-    const planned = person.plannedMinutes + slotMinutes(this.week, slot);
+    const warning = this.#weeklyWarning(slot);
     return html`<button
       data-slot=${slot.key}
       ?disabled=${this.busy}
@@ -120,13 +128,7 @@ export class OpenSlotsMenu extends LitElement {
     >
       <strong>${formatTimeRange(slot.startsAt, slot.endsAt)} · ${areaName} · ${role.name}</strong>${
         outside ? html`<small class="outside">${t("staffing.rota.outside_role")}</small>` : nothing
-      }${
-        person.contractedMinutes !== null && planned > person.contractedMinutes
-          ? html`<small class="over" data-test="would-make"
-              >${tf("staffing.rota.would_make", { planned: formatDayLength(planned), contract: formatDayLength(person.contractedMinutes) })}</small
-            >`
-          : nothing
-      }
+      }${warning ? html`<small class="over" data-test="would-make">${warning}</small>` : nothing}
     </button>`;
   }
   override render() {
