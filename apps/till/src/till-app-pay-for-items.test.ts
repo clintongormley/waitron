@@ -548,8 +548,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
       useTip: async () => {
         confirmed = true;
-        const params = { provider: "sumup", money: "2.00" };
-        throw { code: "bill.refund_confirmed", status: 409, params, ...params };
+        throw { code: "bill.refund_confirmed", status: 409, provider: "sumup", money: "2.00" };
       },
     });
     await openTip(el);
