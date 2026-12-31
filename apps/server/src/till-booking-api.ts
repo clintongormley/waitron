@@ -13,7 +13,8 @@ import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
-import { bookingFloorServices } from "./booking-floor-layout.js";
+import { bookingRoomFor } from "./booking-room.js";
+import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
 import { whole } from "./floor-today-api.js";
@@ -177,8 +178,8 @@ export function mountTillBookingApi(
           tx,
           id,
           change,
-          bookingFloorServices.bookingTableOffLayout,
-          bookingFloorServices.bookingRoom,
+          bookingTableOffLayout,
+          bookingRoomFor(() => deps.clock.now().instant, seat),
         ),
       ),
     ),

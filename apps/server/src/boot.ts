@@ -2687,7 +2687,12 @@ async function bootServer(
     maxUploadBytes: MAX_UPLOAD_BYTES,
     renderReceiptLogo: drawLogoRasters,
     core: {
-      ...moduleCoreServices(tradingContext, tableRemovals, () => tillClock.now().instant),
+      ...moduleCoreServices(
+        tradingContext,
+        tableRemovals,
+        () => tillClock.now().instant,
+        enabledCustomerBookings(enabledAtStart),
+      ),
       bookingAdvances: bookingAdvanceServices(tradingContext, {
         admission: tradingAdmission,
         backend: nodeBackend,

@@ -1,3 +1,4 @@
+import { unusedBookingRoom } from "@waitron/module/src/testing/booking-room.js";
 // A stand-in for boot's `core.seatTable` (apps/server/src/parties.ts), which a module cannot import.
 // It reproduces the table read, the `table.not_found`/`table.inactive`/`tab.already_open` guards on
 // a table a party holds, and these writes of seating: a party, the `working_orders` insert whose id
@@ -218,6 +219,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
       },
     },
     bookingRoom: {
+      ...unusedBookingRoom(),
       arrival: async (_tx, { date, time }) => ({
         instant: new Date(`${date}T${time}Z`),
         businessDay: date,

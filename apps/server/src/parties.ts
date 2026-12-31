@@ -1,5 +1,4 @@
 import { isUnansweredCopy } from "./copied-bill-mark.js";
-import type { ClosedZoneConfirmation } from "@waitron/module";
 import type { RecipientIdentifierType } from "@waitron/country-packs";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
 import { createHash } from "node:crypto";
@@ -22,7 +21,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import type { StagedInvoiceDelivery, Transaction } from "@waitron/db";
-import type { CoreServices, TableRemoval } from "@waitron/module";
+import type { ClosedZoneConfirmation, CoreServices, TableRemoval } from "@waitron/module";
 import {
   AppError,
   type Decimal,
@@ -243,6 +242,7 @@ export function moduleCoreServices(
   cfg: TradingContext,
   removals: readonly TableRemoval[],
   now: () => Date,
+  customers?: import("@waitron/module").CustomerBookings,
 ): Omit<CoreServices, "bookingAdvances"> {
   const dashboard: OriginConfig = { ...cfg, origin: jobOrigin("dashboard") };
   return {
@@ -250,7 +250,7 @@ export function moduleCoreServices(
       await ensureToday(tx, removals, now());
       return seatBookingTables(tx, dashboard, req);
     },
-    ...bookingFloorFor(removals, now),
+    ...bookingFloorFor(removals, now, customers),
     floorDeletion: floorDeletionFor(removals),
     floorPlanSets: floorPlanSetsFor(),
   };
