@@ -2,7 +2,7 @@ import { html, render } from "lit";
 import { showPicker } from "./calendar-show.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -97,7 +97,7 @@ function stationDay(stationId: string, date: LocalDate) {
 }
 
 type Kind = "month" | "times";
-function harness() {
+function harness(live?: LiveData) {
   const state = { stations: STATIONS, readOnly: false, theme: "light" as "light" | "dark" };
   const calls: { path: string; options: unknown }[] = [];
   const failing: Record<Kind, boolean> = { month: false, times: false };
@@ -159,7 +159,7 @@ function harness() {
       release();
     };
   };
-  return { api: new OpeningHoursApi(request), calls, failing, hold, state };
+  return { api: new OpeningHoursApi(request, live), calls, failing, hold, state };
 }
 
 async function mount(
@@ -801,7 +801,11 @@ it.each(["all", "stations"])(
   },
 );
 
-function onlineCalendar(el: Calendar, failing: () => boolean | Promise<boolean> = () => false) {
+function onlineCalendar(
+  el: Calendar,
+  failing: () => boolean | Promise<boolean> = () => false,
+  sitting = () => "12:15, 13:30",
+) {
   el.calendar = {
     views: [
       {
@@ -861,7 +865,7 @@ function onlineCalendar(el: Calendar, failing: () => boolean | Promise<boolean> 
                   });
                 if (weekday === 2)
                   ranges.push({
-                    detail: "12:15, 13:30",
+                    detail: sitting(),
                     periodId: department,
                     startsAt: "12:00",
                     endsAt: "14:00",
@@ -981,10 +985,27 @@ it("offers the booking layer only when its reader is available and recovers afte
   expect(alerts(el).map(text)).toEqual(["Online booking hours could not be loaded."]);
   expect(cell(el, "2026-12-01")).toBeNull();
   failed = false;
+  await userEvent.click(el.shadowRoot!.querySelector("[data-first-read-retry]")!);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
   api.rereadWatches();
   await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
   expect(alerts(el)).toEqual([]);
 });
+
+it.each(["booking_profiles", "booking_paint_days", "booking_paint_blocks"])(
+  "shows a new sitting after another device changes %s while Month stays open",
+  async (type) => {
+    const live = new LiveData();
+    const { el } = await mount({ show: "online" }, harness(live));
+    let times = "12:15";
+    onlineCalendar(el, undefined, () => times);
+    const day = () => text(cell(el, "2026-12-08"));
+    await expect.poll(day).toContain("Busy 12:15");
+    times = "12:15, 13:30";
+    live.invalidate([{ type }]);
+    await expect.poll(day).toContain("Busy 12:15, 13:30");
+  },
+);
 
 it("keeps the same painted day on screen when a background refresh fails", async () => {
   const { el, api } = await mount({ show: "online" });
@@ -1050,6 +1071,29 @@ it.each(["month", "week"])(
     }
   },
 );
+
+it.each([390, 1280])("opens Bar's empty Week row at %i", async (width) => {
+  await page.viewport(width, 844);
+  const { el } = await mount({ show: "online", stations: [] });
+  onlineCalendar(el);
+  history.replaceState(null, "", "/opening-hours/view/week/show/online/week/2026-12-09");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const bar = () =>
+    el
+      .shadowRoot!.querySelector("opening-hours-week")
+      ?.shadowRoot?.querySelector<HTMLElement>(
+        (width === 390 ? "" : '[data-date="2026-12-09"] ') + '[data-row="bar"]',
+      );
+  await expect.poll(bar).toBeTruthy();
+  expect(bar()!.querySelector(".block")).toBeNull();
+  expect.soft(bar()!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  if (width === 390) await userEvent.click(bar()!.querySelector(".row-name")!);
+  else {
+    bar()!.focus();
+    await userEvent.keyboard("{Enter}");
+  }
+  await expect.poll(() => location.pathname).toContain("/department/bar/date/2026-12-09");
+});
 
 it("opens Bar from its name in desktop Month", async () => {
   await page.viewport(1280, 920);

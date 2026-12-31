@@ -184,6 +184,14 @@ export class OpeningHoursWeekView extends LitElement {
       }
       .day-title-button {
         display: inline-block;
+      }
+      button.row {
+        inline-size: 100%;
+        min-block-size: var(--wt-tap-min);
+        text-align: start;
+      }
+      .day-title-button,
+      button.row {
         padding: 0;
         border: 0;
         background: transparent;
@@ -194,7 +202,8 @@ export class OpeningHoursWeekView extends LitElement {
       .day-title-button:hover {
         text-decoration: underline;
       }
-      .day-title-button:focus-visible {
+      .day-title-button:focus-visible,
+      button.row:focus-visible {
         outline: var(
           --pointer-focus-ring,
           var(--wt-field-line-width-active) solid var(--wt-color-focus)
@@ -744,20 +753,38 @@ export class OpeningHoursWeekView extends LitElement {
     });
   }
 
-  #phoneRow(row: WeekRow, day: Day, names: MonthNames, orders: boolean) {
-    const stationRow = Boolean(this.station && (orders || row.station));
+  #departmentRow(row: WeekRow, day: Day, stationRow: boolean, content: TemplateResult) {
+    if (this.show === "online" && !this.selection)
+      return html`<button
+        type="button"
+        class="row"
+        data-row=${row.key}
+        @click=${(event: MouseEvent) => this.#openBarDay(day.date, event, false, row.key)}
+      >
+        ${content}
+      </button>`;
     return html`<div
       class="row ${row.zone ? "zone" : ""}"
       data-row=${row.key}
       @click=${stationRow ? (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow) : nothing}
     >
+      ${content}
+    </div>`;
+  }
+
+  #phoneRow(row: WeekRow, day: Day, names: MonthNames, orders: boolean) {
+    const stationRow = Boolean(this.station && (orders || row.station));
+    const content = html`
       <span class="row-name">${row.station ? stationIcon() : nothing}${row.name}</span>
       <span class="words" ?data-no-orders=${orders && !row.blocks.length}>${row.words}</span>
-      <div class="track-wrap">
-        <div class="track" aria-hidden="true">${this.#trackSpans(row, day, names, stationRow)}</div>
+      <span class="track-wrap">
+        <span class="track" aria-hidden="true"
+          >${this.#trackSpans(row, day, names, stationRow)}</span
+        >
         ${nowMark(this.mark, day)}
-      </div>
-    </div>`;
+      </span>
+    `;
+    return this.#departmentRow(row, day, stationRow, content);
   }
 
   #trackSpans(row: WeekRow, day: Day, names: MonthNames, stationRow: boolean) {
@@ -771,15 +798,9 @@ export class OpeningHoursWeekView extends LitElement {
           html`<span
             class="block"
             @click=${
-              stationRow
+              stationRow || this.show === "online"
                 ? nothing
-                : (event: MouseEvent) =>
-                    this.#openBarDay(
-                      day.date,
-                      event,
-                      stationRow,
-                      this.show === "online" ? row.key : undefined,
-                    )
+                : (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow)
             }
             data-colour=${names.period(block.periodId).colour || nothing}
             style=${spanStyle(block, span)}
@@ -907,19 +928,15 @@ export class OpeningHoursWeekView extends LitElement {
   #row(row: WeekRow, day: Day, names: MonthNames, longest: number, orders: boolean) {
     const stationRow = Boolean(this.station && (orders || row.station));
     const span = day.endMinute;
-    return html`<div
-      class="row ${row.zone ? "zone" : ""}"
-      data-row=${row.key}
-      @click=${stationRow ? (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow) : nothing}
-    >
+    const content = html`
       <span class="row-name" aria-hidden="true"
         >${row.station ? stationIcon() : nothing}${row.name}</span
       >
       <span class="spoken"
         >${`${row.station ? t("opening.prep_station") + " " : ""}${row.name}: ${row.words}`}</span
       >
-      <div class="lane track-wrap">
-        <div
+      <span class="lane track-wrap">
+        <span
           class="track"
           aria-hidden="true"
           style=${styleMap({ width: `${(span / longest) * 100}%` })}
@@ -929,10 +946,11 @@ export class OpeningHoursWeekView extends LitElement {
               ? this.#trackSpans(row, day, names, stationRow)
               : row.empty
           }
-        </div>
+        </span>
         ${nowMark(this.mark, day, longest)}
-      </div>
-    </div>`;
+      </span>
+    `;
+    return this.#departmentRow(row, day, stationRow, content);
   }
 }
 
