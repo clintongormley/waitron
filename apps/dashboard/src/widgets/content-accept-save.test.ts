@@ -1,0 +1,119 @@
+import { expect, it } from "vitest";
+import type { TranslationCellEdit } from "@waitron/menu/src/content-translation-types.js";
+import { saveAcceptedNames } from "./content-accept-save.js";
+
+function names(count: number, language = "fr"): TranslationCellEdit[] {
+  return Array.from({ length: count }, (_, i) => ({
+    kind: "product",
+    id: String(i),
+    field: "name",
+    language,
+    expected: "original",
+    text: "Bread",
+  }));
+}
+
+it("saves all 300 names in whole items even when languages arrive on separate pages", async () => {
+  const edits = [...names(150), ...names(150, "de")];
+  const sent: TranslationCellEdit[][] = [];
+  const result = await saveAcceptedNames(
+    edits,
+    async (batch) => {
+      sent.push(batch.edits);
+    },
+    async () => ({ cells: [] }),
+  );
+  expect(sent.map((part) => part.length)).toEqual([100, 100, 100]);
+  expect(sent.flat()).toEqual(expect.arrayContaining(edits));
+  for (const part of sent) expect(new Set(part.map((edit) => edit.id)).size).toBe(50);
+  expect(result).toEqual({ accepted: 300 });
+});
+
+it("leaves room for every language of the next item and stops on a refused part", async () => {
+  const edits = [...names(199), ...names(1, "de").map((edit) => ({ ...edit, id: "99" }))];
+  const sent: number[] = [];
+  const error = { code: "content.translation_stale" };
+  const result = await saveAcceptedNames(
+    edits,
+    async (batch) => {
+      sent.push(batch.edits.length);
+      if (sent.length === 2) throw error;
+    },
+    async () => ({ cells: [] }),
+  );
+  expect(sent).toEqual([99, 100]);
+  expect(result).toEqual({ accepted: 99, error });
+});
+
+it("counts bytes of the actual request including multibyte names and saved baselines", async () => {
+  const edits = names(100).map((edit) => ({
+    ...edit,
+    text: "é".repeat(1200),
+    expected: "x".repeat(500),
+  }));
+  const sizes: number[] = [];
+  const result = await saveAcceptedNames(
+    edits,
+    async (batch) => {
+      sizes.push(new TextEncoder().encode(JSON.stringify(batch)).length);
+    },
+    async () => ({ cells: [] }),
+  );
+  expect(sizes).toHaveLength(2);
+  expect(Math.max(...sizes)).toBeLessThanOrEqual(262144);
+  expect(result).toEqual({ accepted: 100 });
+});
+
+it("continues after a lost reply only when the item and language values are confirmed", async () => {
+  const edits = names(101);
+  const sent: number[] = [];
+  const save = async ({ edits: part }: { edits: TranslationCellEdit[] }) => {
+    sent.push(part.length);
+    if (sent.length === 1) throw { code: "connection.timed_out" };
+  };
+  const result = await saveAcceptedNames(edits, save, async (refs) => ({
+    cells: [...refs].reverse(),
+  }));
+  expect(sent).toEqual([100, 1]);
+  expect(result).toEqual({ accepted: 101 });
+});
+
+it("does not count the same name in another language as confirmation", async () => {
+  const error = new Error("offline");
+  const result = await saveAcceptedNames(
+    names(1),
+    async () => {
+      throw error;
+    },
+    async () => ({ cells: names(1, "de") }),
+  );
+  expect(result).toEqual({ accepted: 0, error, uncertain: true });
+});
+
+it("keeps the confirmed count if the check itself fails", async () => {
+  const error = { code: "server.internal" };
+  const result = await saveAcceptedNames(
+    names(101),
+    async (batch) => {
+      if (batch.edits.length === 1) throw error;
+    },
+    async () => {
+      throw new Error("offline");
+    },
+  );
+  expect(result).toEqual({ accepted: 100, error, uncertain: true });
+});
+
+it("does not submit an oversized item or silently divide its languages", async () => {
+  const edits = names(1).map((edit) => ({ ...edit, expected: "x".repeat(262144) }));
+  const sent: TranslationCellEdit[][] = [];
+  const result = await saveAcceptedNames(
+    edits,
+    async (batch) => {
+      sent.push(batch.edits);
+    },
+    async () => ({ cells: [] }),
+  );
+  expect(sent).toEqual([]);
+  expect(result).toEqual({ accepted: 0, error: { code: "content.translation_batch_invalid" } });
+});
