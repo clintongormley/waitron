@@ -737,3 +737,17 @@ export function collectionRefundsOwed(tx: Transaction, orderId?: string) {
     returned: returnedCents(tx, onTenders(sql`paid.id = ${tenderId}`)),
   }));
 }
+
+// Keep this query separate to avoid nesting it inside the transaction search.
+export function paidWithTips(tx: Transaction, ids: SQL) {
+  const rows = tx.all<{ id: string; methods: string }>(sql`select s.id,
+      json_group_array(distinct json_object('method',b.method,'last4',p.card_last4)) as methods
+    from sales s join tenders t on t.sale_id =
+      coalesce((select original_sale_id from sale_reissues where invoice_sale_id = s.id), s.id)
+    join bill_payments b on b.id in ${tipSourcesSql(sql`t.bill_payment_id`)}
+      or (b.id = t.bill_payment_id and not ${tipUsedSql(sql`b`)})
+    left join payments p on b.method = 'card' and p.bill_payment_id = b.id
+      and p.state in ('captured','refunded','partially_refunded')
+    where s.id in ${ids} group by s.id having max(b.id <> t.bill_payment_id)`);
+  return new Map(rows.map(({ id, methods }) => [`sale:${id}`, methods]));
+}
