@@ -122,7 +122,7 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.joining.copy_older":
     "Este servidor ten unha versión de Waitron máis antiga que a do servidor principal.",
   "done.joining.older_heading": "Este servidor non se pode incorporar",
-  "done.joining.older_guide": "Como instalar a versión nova",
+  "done.joining.older_guide": "Como instalar Waitron",
   "done.joining.ended_heading": "O servidor principal retirou este servidor",
   "done.joining.ended_status":
     "Alguén escolleu «Retira do local» no servidor principal antes de que chegase a primeira copia dos datos do restaurante. Este servidor deixou de esperar e non será o servidor de reserva.",

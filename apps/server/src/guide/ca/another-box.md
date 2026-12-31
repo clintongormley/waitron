@@ -18,6 +18,8 @@ No tanquis aquesta pàgina. Quan el servidor antic estigui apagat, no podràs to
 3. Treu la memòria USB quan ho indiqui la pantalla.
 4. Espera que la pantalla digui «Configura aquest servidor des d’un telèfon o un ordinador» i mostri un codi QR.
 
+Si afegeixes un servidor de reserva, atura’t aquí i segueix **Afegeix un servidor de reserva** a la pàgina Servidors de la guia.
+
 ## Recupera el restaurant {#recover}
 
 1. Apaga el servidor antic i deixa’l apagat. Si dos servidors registren vendes alhora, no es pot desfer.

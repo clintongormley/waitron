@@ -18,6 +18,8 @@ No cierres esta página. Cuando el servidor antiguo esté apagado, no podrás vo
 3. Quita la memoria USB cuando lo diga la pantalla.
 4. Espera a que la pantalla diga «Configura este servidor desde un teléfono o un ordenador» y muestre un código QR.
 
+Si estás añadiendo un servidor de reserva, detente aquí y sigue **Añadir un servidor de reserva** en la página Servidores de la guía.
+
 ## Recupera el restaurante {#recover}
 
 1. Apaga el servidor antiguo y déjalo apagado. Si dos servidores venden a la vez, no se puede deshacer.

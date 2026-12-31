@@ -65,11 +65,10 @@ principal i inicia sessió. Si la fila encara diu **Retirat**, tria **Trau de la
 Al nou, tria **Torna a començar** i confirma-ho. Quan es reinicie, obri la configuració inicial
 i demana un altre codi.
 
-Si hi diu **Este servidor no es pot incorporar**, obri **Sistema → Servidors** al principal. A la
-fila del servidor nou, tria **Trau del local** i després **Trau de la llista**.
-[Instal·la Waitron](another-box.md#install) al servidor nou des d’una memòria USB amb la versió del principal
-o una de més recent, i torna a afegir-lo com s’explica més amunt. Seguix només esta part de la
-pàgina i deixa encés el servidor principal.
+Si hi diu **Este servidor no es pot incorporar**, apaga el servidor nou. Al principal, obri
+**Sistema → Servidors**, tria **Trau del local** a la fila del servidor nou i marca les dos
+declaracions. Després tria **Trau de la llista**. [Instal·la Waitron](another-box.md#install) una altra vegada
+al servidor nou i seguix este apartat des del principi.
 
 A **Sistema → Servidors** del principal, busca les files **Servidor principal** i **Servidor de reserva**.
 A la de reserva, comprova el retard en segons i **Última còpia rebuda**. Mantín tots dos encesos.

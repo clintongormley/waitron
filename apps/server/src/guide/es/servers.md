@@ -70,11 +70,10 @@ Servidores** en el servidor principal e inicia sesión. Si su fila todavía dice
 **Quitar de la lista**. En el servidor nuevo, elige **Empezar de nuevo** y confirma. Cuando se
 reinicie, abre su página de configuración para pedir un código nuevo.
 
-Si el servidor nuevo dice **Este servidor no se puede unir**, abre **Sistema → Servidores** en el
-servidor principal. En la fila del servidor nuevo, elige **Retirar del local** y después **Quitar de la lista**.
-[Instala Waitron](another-box.md#install) en el servidor nuevo desde una memoria USB con la versión del servidor
-principal o una más reciente, y vuelve a añadirlo como se explica arriba. Sigue solo esa parte de la página y
-deja encendido el servidor principal.
+Si el servidor nuevo dice **Este servidor no se puede unir**, apágalo. En el servidor principal, abre
+**Sistema → Servidores**, elige **Retirar del local** en la fila del servidor nuevo y activa las dos
+declaraciones; después elige **Quitar de la lista**. [Instala Waitron](another-box.md#install) otra vez en el
+servidor nuevo y sigue este apartado desde el principio.
 
 En el servidor principal, abre **Sistema → Servidores** y busca las filas **Servidor principal** y **Servidor de reserva**. En la fila de reserva, comprueba su retraso en segundos y la **Última copia recibida**.
 Deja ambos servidores encendidos. Si la copia lleva más de un minuto de retraso o sigue apareciendo **El servidor no puede saber cuándo se hizo la copia**,

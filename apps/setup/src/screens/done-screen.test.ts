@@ -2499,7 +2499,7 @@ describe("the joining page", () => {
     expect(q(el, "h1")!.textContent!.trim()).toBe("This box cannot join");
     expect(stateText(el, "join")).toBe("Ended");
     const guide = q(el, "[data-test=older-box-guide]") as HTMLAnchorElement;
-    expect(guide.textContent!.trim()).toBe("How to install the new version");
+    expect(guide.textContent!.trim()).toBe("How to set up Waitron");
     expect(guide.getAttribute("href")).toBe("/help/en/another-box#install");
     expect([guide.target, guide.rel]).toEqual(["_blank", "noopener"]);
     expect(q(el, "[data-test=join-ended-help]")).toBeNull();

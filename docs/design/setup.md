@@ -142,6 +142,12 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **The page keeps checking.** Any answer from the box replaces this state. When the box goes silent, this state replaces the time question, but never a failed start. First setup and joining do not use it.
 - **Owner decision:** the 20-second state, 23 Dec 2026 11:58, "Land both when green (Recommended)" (A2309, #6912). "Try again in a few minutes": first the watcher's words, 23 Dec 2026 07:01, then shown to the owner in that question. The ten-minute sentence and what replaces what: the plan and lane P's reads, not an owner decision.
 
+### A box that does not join (setup)
+
+- **Use:** `apps/setup/src/screens/done-screen.ts` and `done-join-ended.ts`. The heading says what happened. Under it stands the one task, Join the restaurant, with the dash in a ring and "Ended" («Terminado»), then the cause in the status line's grey, then the links, 12 px apart. No red line and no button.
+- **Removed on the main box:** "The main box removed this box" («El servidor principal ha retirado este servidor»), with "Open the Servers page on the main box." and Start again.
+- **An older version than the main box:** "This box cannot join" («Este servidor no se puede unir»), "This box has an older version of Waitron than the main box." («Este servidor tiene una versión de Waitron más antigua que la del servidor principal.»), and one link, to the part "Install Waitron" of the guide "Set up Waitron on another box". The link says How to set up Waitron («Cómo instalar Waitron»), as on the box's plain pages. The page keeps checking, and goes back to "This box is joining" by itself when a copy can be used. Cleared by the watcher on 31 Dec 2026 without a drawing, not an owner decision (A950).
+
 ### Going live on the same box
 
 - **Way in:** in Preparation, **Go live** («Pasar a En vivo») is the first link in the bar on top of every Dashboard page, for people with the right. While it runs, the same place reads **Going live** for everybody signed in, as plain text for those without the right. The page has no menu. On the box's own screen it opens a code for a phone instead, under "Go live from your phone or computer" («Pasa a En vivo desde tu móvil u ordenador»).

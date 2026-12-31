@@ -120,7 +120,7 @@ export const finishEn = {
   "done.joining.copy_ready": "Joining. The copy is complete and this box is restarting.",
   "done.joining.copy_older": "This box has an older version of Waitron than the main box.",
   "done.joining.older_heading": "This box cannot join",
-  "done.joining.older_guide": "How to install the new version",
+  "done.joining.older_guide": "How to set up Waitron",
   "done.joining.ended_heading": "The main box removed this box",
   "done.joining.ended_status": `Someone chose "Remove from venue" on the main box before the first copy of the restaurant's data arrived. This box has stopped waiting and will not become the spare.`,
   "done.joining.ended_help": "Open the Servers page on the main box.",
@@ -261,7 +261,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.joining.copy_older":
     "Este servidor tiene una versión de Waitron más antigua que la del servidor principal.",
   "done.joining.older_heading": "Este servidor no se puede unir",
-  "done.joining.older_guide": "Cómo instalar la versión nueva",
+  "done.joining.older_guide": "Cómo instalar Waitron",
   "done.joining.ended_heading": "El servidor principal ha retirado este servidor",
   "done.joining.ended_status":
     "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del restaurante. Este servidor ha dejado de esperar y no será el servidor de reserva.",
@@ -407,7 +407,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.joining.copy_older":
     "Aquest servidor té una versió de Waitron més antiga que la del servidor principal.",
   "done.joining.older_heading": "Aquest servidor no es pot incorporar",
-  "done.joining.older_guide": "Com instal·lar la versió nova",
+  "done.joining.older_guide": "Com instal·lar Waitron",
   "done.joining.ended_heading": "El servidor principal ha retirat aquest servidor",
   "done.joining.ended_status":
     "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del restaurant. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",

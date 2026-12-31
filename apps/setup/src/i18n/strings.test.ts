@@ -165,11 +165,11 @@ it("says in every language that a box with an older version cannot join", () => 
       `${t("done.joining.older_heading", locale)}. ${t("done.joining.copy_older", locale)} ${t("done.joining.older_guide", locale)}`,
   );
   expect(told).toEqual([
-    "Este servidor no se puede unir. Este servidor tiene una versión de Waitron más antigua que la del servidor principal. Cómo instalar la versión nueva",
-    "Waitron zerbitzari honek ezin du bat egin. Zerbitzari honen Waitron bertsioa zerbitzari nagusiarena baino zaharragoa da. Nola instalatu bertsio berria",
-    "Este servidor non se pode incorporar. Este servidor ten unha versión de Waitron máis antiga que a do servidor principal. Como instalar a versión nova",
-    "Aquest servidor no es pot incorporar. Aquest servidor té una versió de Waitron més antiga que la del servidor principal. Com instal·lar la versió nova",
-    "Este servidor no es pot incorporar. Este servidor té una versió de Waitron més antiga que la del servidor principal. Com instal·lar la versió nova",
+    "Este servidor no se puede unir. Este servidor tiene una versión de Waitron más antigua que la del servidor principal. Cómo instalar Waitron",
+    "Waitron zerbitzari honek ezin du bat egin. Zerbitzari honen Waitron bertsioa zerbitzari nagusiarena baino zaharragoa da. Nola instalatu Waitron",
+    "Este servidor non se pode incorporar. Este servidor ten unha versión de Waitron máis antiga que a do servidor principal. Como instalar Waitron",
+    "Aquest servidor no es pot incorporar. Aquest servidor té una versió de Waitron més antiga que la del servidor principal. Com instal·lar Waitron",
+    "Este servidor no es pot incorporar. Este servidor té una versió de Waitron més antiga que la del servidor principal. Com instal·lar Waitron",
   ]);
 });
 

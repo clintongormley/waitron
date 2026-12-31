@@ -35,7 +35,7 @@ Deixa aberta a páxina de incorporación do servidor novo. O servidor recibe a p
 
 Se o servidor novo indica **O servidor principal retirou este servidor**, abre **Sistema → Servidores** no principal e inicia sesión. Se na súa fila aínda pon **Retirado**, escolle **Quita da lista**. No servidor novo, escolle **Comeza de novo** e confirma. Cando se reinicie, abre a súa páxina de configuración para pedir outro código.
 
-Se o servidor novo indica **Este servidor non se pode incorporar**, abre **Sistema → Servidores** no principal. Na fila do servidor novo, escolle **Retira do local** e despois **Quita da lista**. [Instala Waitron](another-box.md#install) no servidor novo desde unha memoria USB coa versión do principal ou unha máis recente, e engádeo outra vez como se explica arriba. Segue só esa parte da páxina e deixa aceso o servidor principal.
+Se o servidor novo indica **Este servidor non se pode incorporar**, apágao. No principal, abre **Sistema → Servidores**, escolle **Retira do local** na fila do servidor novo e marca as dúas afirmacións. Despois escolle **Quita da lista**. [Instala Waitron](another-box.md#install) outra vez no servidor novo e segue esta sección desde o principio.
 
 No servidor principal, abre **Sistema → Servidores** e busca as filas **Servidor principal** e **Servidor de reserva**. Na fila da reserva, comproba o atraso en segundos e a **Última copia recibida**. Mantén os dous servidores acendidos. Se a copia leva máis dun minuto de atraso ou segue aparecendo **O servidor non pode saber cando se fixo a copia**, comproba que o servidor de reserva estea conectado á rede do restaurante. Se ves **Reconstruíndo a copia**, deixa os dous servidores acendidos mentres se restaura a copia.
 

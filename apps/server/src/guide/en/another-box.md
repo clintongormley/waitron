@@ -18,6 +18,8 @@ Keep this page open. Once the old box is off, you cannot open it again.
 3. Remove the USB stick when the screen says so.
 4. Wait until the screen says "Set up this box from a phone or computer" and shows a QR code.
 
+If you are adding a spare box, stop here and follow **Add a spare box** in the guide, on the **Servers** page.
+
 ## Recover the restaurant {#recover}
 
 1. Shut down the old box and leave it off. If two boxes sell, it cannot be undone.

@@ -544,7 +544,9 @@ A2479's `scripts/box/installer-inventory.mjs` lists drives and checks each drive
 Two sticks sharing a single identifier stop the survey. The return command understands NVMe
 and eMMC partition names. The [memory installer](../superpowers/plans/2026-12-27-k-b3-memory.md)
 packages the survey and runs it separately because checking a blank drive can take minutes.
-Connecting the reinstall screen and checking a physical stick remain open.
+Connecting the reinstall screen and checking a physical stick remain open. Until the screen is
+connected, a new spare with an older version cannot be reinstalled from a stick, although the guide's
+Servers page says to do so (A950).
 For the restart step, allow for an unformatted USB drive left plugged in. Without a filesystem
 identifier, the installer treats it as a possible return of the stick and keeps waiting.
 For row 13, keep unattended erase limited to blank drives and Windows (including BitLocker).

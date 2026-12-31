@@ -123,7 +123,7 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.joining.copy_older":
     "Zerbitzari honen Waitron bertsioa zerbitzari nagusiarena baino zaharragoa da.",
   "done.joining.older_heading": "Waitron zerbitzari honek ezin du bat egin",
-  "done.joining.older_guide": "Nola instalatu bertsio berria",
+  "done.joining.older_guide": "Nola instalatu Waitron",
   "done.joining.ended_heading": "Waitron zerbitzari nagusiak zerbitzari hau kendu du",
   "done.joining.ended_status":
     "Norbaitek «Kendu lokaletik» aukeratu du Waitron zerbitzari nagusian jatetxearen datuen lehen kopia iritsi aurretik. Zerbitzari honek itxaroteari utzi dio eta ez da ordezko zerbitzari bihurtuko.",
