@@ -1016,7 +1016,10 @@ it("gives dated pay to the person and a pay holder, and explains its absence in 
         },
       ],
     });
-    expect(text(files["README.txt"]!)).not.toContain("This copy leaves out pay.");
+    expect
+      .soft(text(files["README.txt"]!))
+      .toContain("It also holds your pay from each date it changed.");
+    expect(text(files["README.txt"]!)).not.toContain("This copy leaves out your pay.");
   }
   suite.db.run(
     sql`update roles set permissions = json_insert(permissions, '$[#]', 'personal_data.export') where built_in_key='manager'`,
@@ -1024,5 +1027,9 @@ it("gives dated pay to the person and a pay holder, and explains its absence in 
   const limited = await download(staffPath, managerCookie);
   expect(text(limited["employment.json"]!)).not.toMatch(/"pay|150000|socialSecurityBasisPoints/);
   expect(text(limited["employment.json"]!)).toContain(startsOn);
-  expect(text(limited["README.txt"]!)).toContain("This copy leaves out pay.");
+  const readme = text(limited["README.txt"]!);
+  expect(readme).toContain(
+    "the rule profile, the rules that differ for you and who recorded them. This copy leaves out your pay. Used to manage your employment and pay",
+  );
+  expect(readme).not.toContain("It also holds your pay");
 });

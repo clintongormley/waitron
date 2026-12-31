@@ -63,7 +63,11 @@ function spanishReadme(files: readonly string[]): string {
     w.prepared.replace("{name}", () => "Martha Lewis").replace("{date}", () => "2026-10-05"),
     "",
     w.filesHeading,
-    ...files.map((name, index) => `- ${name}: ${words[index]!.holds} ${words[index]!.use}`),
+    ...files.map((name, index) =>
+      name === "employment.json"
+        ? `- ${name}: ${words[index]!.holds} ${w.employmentWithPay} ${words[index]!.use}`
+        : `- ${name}: ${words[index]!.holds} ${words[index]!.use}`,
+    ),
     w.machineReadable,
     "",
     w.originHeading,
@@ -346,7 +350,7 @@ Contact $& Bar to ask. Its privacy notice: https://examplebar.example/privacy
 What each file holds
 ${PROFILE_LINE}
 ${SIGN_IN_LINE}
-- employment.json: the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and, if known, who recorded the terms; your figures from before Waitron, each time they were saved: the day your hours count from, the hours you had worked, the holiday you had taken and the time off owed to you, with the date to take it by; the hours and holidays added to payroll by hand, including any removed again; and corrections to your time off owed, hours to make up or holidays left, with their reason. For these figures, additions and corrections it also says who recorded them, if known, and who removed an addition. The venue uses your contracted minutes to calculate extra hours.
+- employment.json: the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and, if known, who recorded the terms; your figures from before Waitron, each time they were saved: the day your hours count from, the hours you had worked, the holiday you had taken and the time off owed to you, with the date to take it by; the hours and holidays added to payroll by hand, including any removed again; and corrections to your time off owed, hours to make up or holidays left, with their reason. For these figures, additions and corrections it also says who recorded them, if known, and who removed an addition. It also holds your pay from each date it changed. The venue uses your contracted minutes to calculate extra hours.
 - rota.json: your shifts (their times and the state of the rota each is on), the days and times you cannot work or prefer (weekday 0 is Sunday, 6 is Saturday), with who recorded them, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave. Used to plan the rota.
 - absences.json: your absences: the kind (holiday, sick leave, other leave or unpaid), the dates, whether it was approved, who decided it and any note. If a manager declined your request, you also get any reason they gave. Used to plan the rota around your time off.
 - attendance.json: the questions the box asked you about missing clock-in or clock-out times or an automatic clock-out, the reminder email about a question on missing times, if the box prepared one, the answers you or a supervisor, manager or admin gave and who authorised them, and the activity (sign-ins, orders, payments, breaks) the box records to notice them. Used to keep your working-time record complete.
@@ -362,7 +366,7 @@ ${BACKUP}
 ${CONFIG_EXPORT}
 ${EMAIL}
 ${GOOGLE}
-- A manager or admin can download a configuration export that holds your employment contracts and your figures from before Waitron, including after you leave.
+- A manager or admin can download a configuration export that holds your employment contracts and your figures from before Waitron, including after you leave. It holds your pay only if their access includes it.
 - A manager or admin can download a configuration export that holds the days and times you cannot work or prefer, including after you leave.
 - Reminder emails are sent through the email service the venue set up, when it has one.
 - A manager or admin can download a configuration export that holds the staff roles you can fill, including after you leave.

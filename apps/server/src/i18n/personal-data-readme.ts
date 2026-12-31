@@ -13,6 +13,7 @@ export interface ReadmeFileWords {
 export interface ReadmeWords {
   readonly title: string;
   readonly prepared: string;
+  readonly employmentWithPay: string;
   readonly employmentWithoutPay: string;
   readonly filesHeading: string;
   readonly files: Readonly<Record<string, ReadmeFileWords>>;
@@ -36,8 +37,8 @@ const KEPT_BY_NOTHING = "Res del servidor Waitron del local no esborra";
 const HOURS_WORKED = "Es guarda com el registre del local de les hores que vas treballar.";
 
 const catalanReadme: ReadmeWords = {
-  employmentWithoutPay:
-    "Els teus contractes i les condicions de treball. Aquesta còpia no inclou el salari.",
+  employmentWithPay: "També conté el teu salari des de cada data en què va canviar.",
+  employmentWithoutPay: "Aquesta còpia no inclou el teu salari.",
   title: "Les teves dades a {venue}",
   prepared: "Preparat per a {name} el {date}.",
   filesHeading: "Què conté cada fitxer",
@@ -72,7 +73,7 @@ const catalanReadme: ReadmeWords = {
         "les dates d’inici i de fi dels teus contractes, i les seves condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i, si se sap, qui va registrar les condicions; les teves dades d’abans de Waitron, cada vegada que es van desar: el dia des del qual compten les teves hores, les hores que havies treballat, les vacances que havies fet i el temps lliure que se’t devia, amb la data límit per gaudir-ne; les hores i les vacances afegides a mà a la nòmina, també les que es van retirar després; i les correccions del temps lliure que se’t deu, de les hores per recuperar o de les vacances que et queden, amb el motiu. D’aquestes dades, addicions i correccions també consta qui les va registrar, si se sap, i qui va retirar el que s’havia afegit a la nòmina.",
       use: "El local fa servir els teus minuts contractats per calcular les hores addicionals.",
       sentTo: [
-        `${CONFIG_EXPORT} els teus contractes i les teves dades d’abans de Waitron, també després que te’n vagis.`,
+        `${CONFIG_EXPORT} els teus contractes i les teves dades d’abans de Waitron, també després que te’n vagis. Només conté el teu salari si el seu accés ho permet.`,
       ],
       kept: ["Un contracte només es pot esborrar si la data d’inici encara no ha arribat."],
     },
@@ -232,7 +233,8 @@ const ca = catalanReadme.files;
 
 export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   en: {
-    employmentWithoutPay: "Your contracts and working conditions. This copy leaves out pay.",
+    employmentWithPay: "It also holds your pay from each date it changed.",
+    employmentWithoutPay: "This copy leaves out your pay.",
     title: "Your data held by {venue}",
     prepared: "Prepared for {name} on {date}.",
     filesHeading: "What each file holds",
@@ -266,7 +268,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
           "the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and, if known, who recorded the terms; your figures from before Waitron, each time they were saved: the day your hours count from, the hours you had worked, the holiday you had taken and the time off owed to you, with the date to take it by; the hours and holidays added to payroll by hand, including any removed again; and corrections to your time off owed, hours to make up or holidays left, with their reason. For these figures, additions and corrections it also says who recorded them, if known, and who removed an addition.",
         use: "The venue uses your contracted minutes to calculate extra hours.",
         sentTo: [
-          "A manager or admin can download a configuration export that holds your employment contracts and your figures from before Waitron, including after you leave.",
+          "A manager or admin can download a configuration export that holds your employment contracts and your figures from before Waitron, including after you leave. It holds your pay only if their access includes it.",
         ],
         kept: ["An employment contract can be removed only while its start date is still to come."],
       },
@@ -424,8 +426,8 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   "gl-ES": galicianReadme,
   es: {
     title: "Tus datos en {venue}",
-    employmentWithoutPay:
-      "Tus contratos y condiciones de trabajo. Esta copia no incluye el salario.",
+    employmentWithPay: "También contiene tu salario desde cada fecha en que cambió.",
+    employmentWithoutPay: "Esta copia no incluye tu salario.",
     prepared: "Preparado para {name} el {date}.",
     filesHeading: "Qué contiene cada archivo",
     files: {
@@ -458,7 +460,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
           "las fechas de inicio y fin de tus contratos, y sus condiciones desde cada fecha de efecto: jornada completa o parcial, minutos semanales, el perfil de reglas, las reglas distintas para ti y, si se sabe, quién registró las condiciones; tus datos de antes de Waitron, cada vez que se guardaron: el día desde el que cuentan tus horas, las horas que habías trabajado, las vacaciones que habías disfrutado y las horas que tenías pendientes de librar, con la fecha límite para librarlas; las horas y las vacaciones añadidas a mano a la nómina, también las que se quitaron después; y las correcciones de tus horas pendientes de librar, de las horas por recuperar o de las vacaciones que te quedan, con su motivo. De estos datos, añadidos y correcciones consta también quién los registró, si se sabe, y quién quitó lo añadido a la nómina.",
         use: "El local usa tus minutos contratados para calcular las horas adicionales.",
         sentTo: [
-          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos y tus datos de antes de Waitron, también después de que te vayas.",
+          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos y tus datos de antes de Waitron, también después de que te vayas. Solo contiene tu salario si su acceso lo permite.",
         ],
         kept: ["Un contrato solo se puede borrar si su fecha de inicio aún no ha llegado."],
       },
@@ -622,8 +624,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   "ca-ES": catalanReadme,
   "ca-ES-valencia": {
     ...catalanReadme,
-    employmentWithoutPay:
-      "Els teus contractes i les condicions de treball. Esta còpia no inclou el salari.",
+    employmentWithoutPay: "Esta còpia no inclou el teu salari.",
     title: "Les teues dades a {venue}",
     files: {
       ...ca,
@@ -658,7 +659,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
           "les dates d’inici i de fi dels teus contractes, i les seues condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i, si se sap, qui va registrar les condicions; les teues dades d’abans de Waitron, cada vegada que es van guardar: el dia des del qual compten les teues hores, les hores que havies treballat, les vacances que havies fet i el temps lliure que se’t devia, amb la data límit per a gaudir-ne; les hores i les vacances afegides a mà a la nòmina, també les que es van retirar després; i les correccions del temps lliure que se’t deu, de les hores per a recuperar o de les vacances que et queden, amb el motiu. D’estes dades, addicions i correccions també consta qui les va registrar, si se sap, i qui va retirar el que s’havia afegit a la nòmina.",
         use: "El local utilitza els teus minuts contractats per a calcular les hores addicionals.",
         sentTo: [
-          `${CONFIG_EXPORT} els teus contractes i les teues dades d’abans de Waitron, també després que te’n vages.`,
+          `${CONFIG_EXPORT} els teus contractes i les teues dades d’abans de Waitron, també després que te’n vages. Només conté el teu salari si el seu accés ho permet.`,
         ],
       },
       "rota.json": {

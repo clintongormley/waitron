@@ -34,14 +34,15 @@ export function personalDataReadme(input: PersonalDataReadmeInput): string {
   ];
   if (present.length > 0) {
     lines.push(w.filesHeading);
-    for (const { name, words } of present)
+    for (const { name, words } of present) {
+      const pay =
+        name === "employment.json"
+          ? (input.payOmitted ? w.employmentWithoutPay : w.employmentWithPay) + " "
+          : "";
       lines.push(
-        name === "employment.json" && input.payOmitted
-          ? `- ${name}: ${w.employmentWithoutPay}`
-          : words === undefined
-            ? `- ${name}`
-            : `- ${name}: ${words.holds} ${words.use}`,
+        words === undefined ? `- ${name}` : `- ${name}: ${words.holds} ${pay}${words.use}`,
       );
+    }
     if (present.some(({ name }) => name.endsWith(".json"))) lines.push(w.machineReadable);
     lines.push("");
   }
