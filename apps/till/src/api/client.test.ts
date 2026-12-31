@@ -3040,6 +3040,10 @@ describe("TillApi", () => {
     ["refund", (api: TillApi) => api.retryTenderRefund("r")],
     ["guest", (api: TillApi) => api.answerGuestJob("t", { kind: "accept", submissionId: "s" })],
     [
+      "guest decline",
+      (api: TillApi) => api.answerGuestJob("t", { kind: "decline", submissionId: "s" }),
+    ],
+    [
       "Counter",
       (api: TillApi) =>
         api.pay(

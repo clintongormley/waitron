@@ -1346,14 +1346,10 @@ describe("phone orders", () => {
       pastEarlyPress();
       await page.getByRole("button", { name: "Decline" }).click();
       await vi.waitFor(() =>
-        expect(answerGuestJob).toHaveBeenCalledWith(
-          "t4",
-          {
-            kind: "decline",
-            submissionId: "phone-4",
-          },
-          { signal: expect.any(AbortSignal) },
-        ),
+        expect(answerGuestJob).toHaveBeenCalledWith("t4", {
+          kind: "decline",
+          submissionId: "phone-4",
+        }),
       );
       const root = floor(el)!.shadowRoot!;
       const allow = page.getByRole("button", { name: "Allow online orders" });
