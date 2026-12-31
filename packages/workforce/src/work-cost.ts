@@ -1,4 +1,5 @@
 import type { CountryWorkRules } from "@waitron/country";
+import { unroundedMinutes } from "./contract-hours.js";
 import type { RulesOn } from "./work-rules.js";
 
 /** Money is in cents. */
@@ -37,24 +38,21 @@ export function hoursInYear(rules: PayRules, country: CountryWorkRules): number 
   const agreed = figures?.fullTimeYearMinutes ?? null;
   let minutes: number;
   if (agreed === null) {
-    const holidayDays = figures?.holidayDays ?? noProfile.holidayDays;
-    const weeks =
-      (leave.yearDays - holidayDays) / leave.weekDivisor -
-      publicHolidays.perYear / publicHolidays.weekDivisor;
-    minutes = minutesPerWeek * weeks;
+    const days = leave.yearDays - (figures ?? noProfile).holidayDays;
+    minutes = unroundedMinutes(minutesPerWeek, days, publicHolidays.perYear, country);
   } else {
     minutes = fullTime ? agreed : agreed * (minutesPerWeek / fullTimeWeekMinutes);
   }
   return Number.isFinite(minutes) && minutes > 0 ? minutes : null;
 }
 
-function paidHours(rules: PayRules, { leave }: CountryWorkRules): number | null {
-  return rules.minutesPerWeek === 0
+function paidHours({ minutesPerWeek }: PayRules, country: CountryWorkRules): number | null {
+  return minutesPerWeek === 0
     ? null
-    : ((rules.minutesPerWeek / 60) * leave.yearDays) / leave.weekDivisor;
+    : unroundedMinutes(minutesPerWeek, country.leave.yearDays, 0, country) / 60;
 }
 
-/** Unrounded, as every price below. */
+/** Unrounded, as every amount from here down to `hourCost`. */
 export function yearPay(pay: PayTerms, rules: PayRules, country: CountryWorkRules): number | null {
   if (pay.unit === "year") return pay.amountCents;
   const times = pay.unit === "month" ? pay.paymentsPerYear : paidHours(rules, country);

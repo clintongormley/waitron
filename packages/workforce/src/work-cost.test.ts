@@ -220,7 +220,7 @@ describe("hourCost", () => {
       [1879, ["normal", 1241], ["holidays", 180], ["social_security", 458]],
     ],
     [
-      "social security just under half a cent",
+      "a total just under half a cent, with the agreement's hours",
       yearly(2_291_491),
       rules(40, { fullTimeYearMinutes: 106_974 }),
       [1699, ["normal", 1099], ["holidays", 187], ["social_security", 413]],
