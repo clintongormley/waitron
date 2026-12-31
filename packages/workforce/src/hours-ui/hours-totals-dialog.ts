@@ -387,6 +387,7 @@ export function owedCard(
   choice: TemplateResult | typeof nothing = nothing,
   after: TemplateResult | typeof nothing = nothing,
   removal?: Removal,
+  corrections: Run["corrections"] = [],
 ) {
   const t = hoursText.bind(null, locale);
   const date = (day: string) => formatDateRange(day, day, locale);
@@ -416,13 +417,16 @@ export function owedCard(
     }
   };
   const lines = b.lines.map((line) => {
-    const text = label(line);
+    const correction =
+      line.kind === "correction" ? corrections.find((row) => row.id === line.id) : undefined;
+    const text = correction ? [label(line), date(correction.on)].join(" ") : label(line);
+    const detail = correction && [correction.reason, correction.by].filter(Boolean).join(" · ");
     const value = (line.minutes > 0 ? "+" : "") + time(line.minutes);
     const action =
       removal && line.kind === "payroll" && removal.run.removable?.some((row) => row.id === line.id)
         ? removeButton(removal, line.id, text, value, locale)
         : undefined;
-    return { label: text, value, action };
+    return { label: text, value, action, detail };
   });
   const end = b.monthEnd;
   return html`<wt-card
@@ -467,7 +471,7 @@ export function totalsContent(
       runs.length
         ? runs.map(
             (run) => html`
-              ${owedCard(run.owed, run.countFrom, today, locale, actions ? payrollChoice(run, actions, locale) : nothing, actions && run.owed.forPayroll.canAddSeparately ? addButton(run, actions, locale, false) : nothing, actions && { run, choice: actions })}
+              ${owedCard(run.owed, run.countFrom, today, locale, actions ? payrollChoice(run, actions, locale) : nothing, actions && run.owed.forPayroll.canAddSeparately ? addButton(run, actions, locale, false) : nothing, actions && { run, choice: actions }, run.corrections)}
               ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today, actions && { run, choice: actions })}
               ${countsInYear(run) ? yearCard(run.year, year, run.countFrom, locale, year < today.slice(0, 4) || (!!run.ending && run.ending < today)) : nothing}
             `,

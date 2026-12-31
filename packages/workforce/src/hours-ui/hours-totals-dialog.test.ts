@@ -600,3 +600,65 @@ it("uses the time off deadline rather than the holiday deadline in Spanish", asy
   );
   expect(result.notes).toContain(hoursText("es-ES", "hours.owed_by", { date: "31 ene 2027" }));
 });
+
+it("pairs each time adjustment with its own date, reason and author without a removal action", async () => {
+  const card = await mount("<div></div>");
+  const first = {
+    id: "a",
+    side: "time_off" as const,
+    holidayYear: null,
+    on: "2026-12-30",
+    by: "Alex Morgan",
+    reason: "Stock count",
+    fromAmount: 0,
+    toAmount: 180,
+  };
+  render(
+    owedCard(
+      {
+        lines: [
+          { kind: "correction", minutes: 180, id: "a" },
+          { kind: "correction", minutes: -60, id: "b" },
+        ],
+        owed: [{ minutes: 120, by: null }],
+        makeUp: [],
+        totalMinutes: 120,
+        monthEnd: null,
+      },
+      "2026-08-01",
+      "2026-12-31",
+      "en-GB",
+      undefined,
+      undefined,
+      undefined,
+      [
+        {
+          ...first,
+          id: "b",
+          on: "2026-12-31",
+          by: null,
+          reason: "Break",
+          fromAmount: 180,
+          toAmount: 120,
+        },
+        first,
+      ],
+    ),
+    card,
+  );
+  const sum = card.querySelector("wt-sum-lines")!;
+  await sum.updateComplete;
+  expect(
+    Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (el) =>
+      el.textContent.replace(/\s+/g, " ").trim(),
+    ),
+  ).toEqual([
+    "Corrected 30 Dec 2026 Stock count · Alex Morgan",
+    "+3 h",
+    "Corrected 31 Dec 2026 Break",
+    "−1 h",
+    "Owed today",
+    "2 h",
+  ]);
+  expect(sum.shadowRoot!.querySelector("wt-button")).toBeNull();
+});
