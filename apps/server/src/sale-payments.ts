@@ -86,7 +86,7 @@ export function correctedBeforeInvoiceCame(tx: Transaction, invoiceId: SaleId): 
         join handover_activations taken on taken.source_node_id = earlier.maker
       union select later.id, taken.destination_node_id from later
         join handover_activations taken on taken.source_node_id = later.node)
-    select 1 from later join sales c on c.node_id = later.node
+    select 1 from later cross join sales c on +c.node_id = later.node
       and ${ownCorrectivesOf(sql`c`, sql`later.id`)}
       where not exists (select 1 from sale_reissues own where own.credit_sale_id = c.id) limit 1`);
   return missed !== undefined;

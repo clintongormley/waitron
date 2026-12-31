@@ -391,12 +391,8 @@ export async function alreadyRefundedOnDish(
 }
 
 /** The invoice the bill's open reopening started from: the version it names, or the one that
- * version corrects; and the bill's own sale, whose corrections are filed against that invoice: the
- * sale itself, its replacement, or the full invoice the sale was reissued as (`sale_reissues`). */
-async function invoiceReopened(
-  tx: Transaction,
-  billId: string,
-): Promise<{ invoiceId: SaleId; ownId: SaleId }> {
+ * version corrects. */
+export async function invoiceReopenedFrom(tx: Transaction, billId: string): Promise<SaleId> {
   const [reopened] = await tx
     .select({
       versionId: sales.id,
@@ -408,9 +404,16 @@ async function invoiceReopened(
     .where(and(eq(billReopenings.workingOrderId, billId), isNull(billReopenings.closedAt)));
   if (reopened === undefined)
     throw new Error(`changeSinceLastClose: bill ${billId} is not reopened`);
-  const invoiceId = brandSaleId(
+  return brandSaleId(
     reopened.restatesSaleId === null ? reopened.versionId : reopened.correctsSaleId!,
   );
+}
+
+/** {@link invoiceReopenedFrom}, and the bill's own sale, whose corrections are filed against that
+ * invoice: the sale itself, its replacement, or the full invoice the sale was reissued as
+ * (`sale_reissues`). */
+async function invoiceReopened(tx: Transaction, billId: string) {
+  const invoiceId = await invoiceReopenedFrom(tx, billId);
   const [own] = await tx
     .select({ id: sales.id })
     .from(sales)

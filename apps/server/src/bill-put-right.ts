@@ -18,7 +18,7 @@ import {
 } from "@waitron/shared";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { advancesAtClose } from "./advances-within.js";
-import type { ReopenedBillChange } from "./bill-reopen-change.js";
+import { invoiceReopenedFrom, type ReopenedBillChange } from "./bill-reopen-change.js";
 import { figuresOf } from "./bill-reopen-change-deductions.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import type { SaleOriginConfig } from "./trading-context.js";
@@ -56,16 +56,16 @@ export const putsRight = (tx: Transaction, billId: string, error: unknown): bool
   isAppError(error) && REFUSALS.has(error.code) && anotherBoxFiled(tx, billId);
 
 /** Whether a correction or full invoice of the bill's sale, or a correction of one of its advances,
- * came back from another box. */
+ * came back from another box. One join over the three would make SQLite read every sale. */
 export function anotherBoxFiled(tx: Transaction, billId: string): boolean {
-  const returned = tx.get(sql`select 1 from sales own join sales c on (
-      ${correctivesOf(sql`c`, sql`own.id`)}
-      or c.id in (select ri.invoice_sale_id from sale_reissues ri where ri.original_sale_id = own.id)
-      or c.id in (select x.id from bill_payments p join bill_advances d on d.bill_payment_id = p.id
-        join sales x on ${correctivesOf(sql`x`, sql`d.advance_sale_id`)}
-        where p.working_order_id = own.working_order_id))
-    join returned_rows b on b.row_id = c.id
-    where own.working_order_id = ${billId} limit 1`);
+  const returned = tx.get(sql`select 1 from sales own where own.working_order_id = ${billId} and (
+    exists (select 1 from sales c join returned_rows b on b.row_id = c.id
+      where ${correctivesOf(sql`c`, sql`own.id`)})
+    or exists (select 1 from sale_reissues ri join returned_rows b on b.row_id = ri.invoice_sale_id
+      where ri.original_sale_id = own.id)
+    or exists (select 1 from bill_payments p join bill_advances d on d.bill_payment_id = p.id
+      join sales x on ${correctivesOf(sql`x`, sql`d.advance_sale_id`)}
+      join returned_rows b on b.row_id = x.id where p.working_order_id = own.working_order_id))`);
   return returned !== undefined;
 }
 
@@ -109,15 +109,11 @@ export async function differenceFromFiled(
     return [{ rate, gross, base: within }];
   });
   const correctsSaleId = await correctionTargetFor(tx, ownId);
-  const reopened = tx.get<{ invoiceId: string }>(sql`
-    select iif(v.restates_sale_id is null, v.id, v.corrects_sale_id) as invoiceId
-    from bill_reopenings r join sales v on v.id = r.reopened_version_id
-    where r.working_order_id = ${billId} and r.closed_at is null`)!;
   const nameIn = (locale: string) => receiptLabelsFor(locale).rectificationAmount;
   return {
     invoice,
     difference: true,
-    otherInvoice: reopened.invoiceId !== correctsSaleId,
+    otherInvoice: (await invoiceReopenedFrom(tx, billId)) !== correctsSaleId,
     correctsSaleId,
     total: centsToDecimal(groups.reduce((sum, { gross }) => sum + gross, 0)),
     lines: groups.map(({ rate, gross, base }, index) => ({
