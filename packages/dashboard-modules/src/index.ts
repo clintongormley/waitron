@@ -58,7 +58,6 @@ export type {
   AttendanceDayApprovalTarget,
   FinishedAttendanceDay,
   AttendanceLookups,
-  HoursTotals,
   CorrectionItem,
   OwnAttendanceCommand,
   HoursSelection,
@@ -72,4 +71,5 @@ export type {
   AttendanceExportOptions,
 } from "@waitron/workforce/attendance-contract";
 
+export type { HoursTotals, PersonHoursTotals } from "@waitron/workforce/hours-ui";
 export { MODULE_LABEL_KEYS } from "./i18n/module-labels.js";

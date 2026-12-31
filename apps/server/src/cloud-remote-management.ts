@@ -15,7 +15,7 @@ departments/:id/table-types
 absences access-roles adjustments/reasons adjustments/reasons/:reasonId/delete-impact
 adjustments/report adjustments/report/entries adjustments/settings alerts alerts/handled approvals/count
 attendance/commands/:commandId attendance/day attendance/export attendance/hours attendance/totals attendance/totals.xlsx
-attendance/lookups attendance/month-close attendance/queue bookings bookings/:id
+attendance/lookups attendance/month-close attendance/queue attendance/totals/:personId bookings bookings/:id
 bookings/:id/payment-delivery bookings/departments/:departmentId/paint/seasons/:id bookings/departments/:departmentId/paint/special-days/:id
 bookings/departments/:departmentId/profiles bookings/departments/:departmentId/settings
 categories
@@ -28,7 +28,7 @@ devices/:id/delete-impact diagnostics/recent diagnostics/verbosity disk-stop ema
 email/message/:id email/settings email/settings/daily-report email/settings/guest events
 fiscal-certificate fiscal-filing floor-plan-sets/:setId/zones/:zoneId/floor-plan folders/summary
 google/config images images/:id locales me/attendance/commands/:commandId me/attendance/day
-me/attendance/export me/attendance/export-options me/attendance/hours me/attendance/inbox
+me/attendance/export me/attendance/export-options me/attendance/hours me/attendance/inbox me/attendance/totals
 me/personal-data/export me/schedule/absences me/schedule/shifts me/schedule/swaps
 media/fonts/:file menu-settings menus menus/:id/customer-preview menus/:id/customer-settings
 menus/:id/customer-style menus/:id/delete-impact menus/:id/home menus/:id/live menus/:id/preview

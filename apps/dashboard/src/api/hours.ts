@@ -4,6 +4,7 @@ import type {
   AttendanceInbox,
   HoursSelection,
   HoursTotals,
+  PersonHoursTotals,
   ManagerHours,
   PersonHours,
 } from "@waitron/dashboard-modules";
@@ -58,7 +59,7 @@ export class HoursApi {
     this.liveData?.invalidate(ATTENDANCE_QUERY_DEPENDENCIES.hours.map((type) => ({ type })));
   }
   #query<T>(
-    name: "hours" | "managerHours" | "ownInbox" | "hours-totals",
+    name: "hours" | "managerHours" | "ownInbox" | "hours-totals" | "hours-balance",
     args: unknown[],
     read: () => Promise<T>,
   ): ResourceQuery<T> {
@@ -89,6 +90,24 @@ export class HoursApi {
     return this.#query("hours-totals", [month], () =>
       this.request<HoursTotals>(
         "/management-api/attendance/totals" + (month ? `?month=${encodeURIComponent(month)}` : ""),
+        "GET",
+        undefined,
+        { passive: true },
+      ),
+    );
+  }
+  personTotalsQuery(
+    month: string,
+    personId: string | null,
+    scope: "hours-totals" | "hours-balance" = "hours-totals",
+  ): ResourceQuery<PersonHoursTotals> {
+    const route =
+      personId === null
+        ? "me/attendance/totals"
+        : `attendance/totals/${encodeURIComponent(personId)}`;
+    return this.#query(scope, [month, personId], () =>
+      this.request<PersonHoursTotals>(
+        `/management-api/${route}?month=${encodeURIComponent(month)}`,
         "GET",
         undefined,
         { passive: true },

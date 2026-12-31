@@ -86,6 +86,11 @@ async function mount(
     canExport?: boolean;
     heldLookups?: Promise<typeof lookups>;
     workerName?: string;
+    carriedDays?: number;
+    totalsToday?: string;
+    beforeJob?: boolean;
+    priorYear?: boolean;
+    ending?: string;
   } = {},
 ) {
   const data = {
@@ -103,6 +108,7 @@ async function mount(
   let lookupFailure = options.lookupFailure ?? false;
   let failRead = false;
   let failWrite: string | null = null;
+  const jobStart = options.priorYear ? "2027-01-01" : "2026-11-01";
   let receipt: unknown = null;
   let receiptFails = false;
   let refusalField: string | undefined;
@@ -147,6 +153,59 @@ async function mount(
         if (lookupFailure) throw new Error("lookup offline");
         return Response.json(await (options.heldLookups ?? data.lookups));
       }
+      if (path === "/management-api/attendance/totals/worker?month=2026-10")
+        return Response.json({
+          displayName: "Ana Worker",
+          hasContract: !options.beforeJob,
+          yearWorkedMinutes: 480,
+          today: options.totalsToday ?? "2026-10-16",
+          personId: "worker",
+          month: {
+            month: "2026-10",
+            workedMinutes: 120,
+            publicHolidays: { days: 0, minutes: 0 },
+            leave: [],
+            differenceMinutes: null,
+          },
+          runs: [
+            {
+              countFrom: options.beforeJob ? jobStart : "2026-01-01",
+              ending: options.ending ?? null,
+              owed: {
+                totalMinutes: 270,
+                owed: [
+                  { minutes: 240, by: "2026-12-31" },
+                  { minutes: 30, by: "2027-01-31" },
+                ],
+                lines: [],
+              },
+              holidays: {
+                year: 2026,
+                left: options.carriedDays ? 30 + options.carriedDays : 5,
+                forYear: 30,
+                unknown: null,
+                by: "2026-12-31",
+                earlier: options.carriedDays ? [{ year: 2025, days: options.carriedDays }] : [],
+                cameIn: [],
+                correctedSince: [],
+              },
+              year: {
+                yearOpenMonths: [],
+                withoutHoursMinutes: 0,
+                withoutHoursRotaMinutes: 0,
+                workedMinutes: options.priorYear ? 0 : 120,
+                rotaMinutes: 0,
+                contractMinutes: 1000,
+                holidayBalanceKnown: true,
+                holidayDays: 1,
+                holidayLeftMinutes: 240,
+                contractHolidayDays: 30,
+                beforeMinutes: null,
+                mostMinutes: null,
+              },
+            },
+          ],
+        });
       if (path.includes("/totals?")) return Response.json({ today: "2026-10-16", people: [] });
       if (path.includes("/hours?")) {
         const period = options.weekly
@@ -1204,4 +1263,135 @@ it("keeps the full heading width and carries the month from Days to Totals and b
   await expect.poll(() => root.querySelector("workforce-hours-view")).toBeTruthy();
   expect(location.pathname).toBe("/hours/month/2026-09");
   expect(reads.some((read) => read.path.includes("date=2026-09-01"))).toBe(true);
+});
+
+it("opens the selected worker's totals from Days and keeps the month and person on Back", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  const address = "/hours/month/2026-10/person/worker";
+  history.replaceState(null, "", address);
+  const { root } = await mount();
+  const card = () => root.querySelector("dashboard-hours-balance")?.shadowRoot;
+  await expect
+    .poll(() => card()?.querySelector("dd")?.textContent.replace(/\s+/g, " ").trim())
+    .toBe("4 h 30 min, of which 4 h by 31 Dec 2026");
+  expect(card()!.querySelector("dd:last-child")!.textContent.trim()).toBe("5 of 30 days");
+  const opener = card()!.querySelector<HTMLElement>("wt-button")!;
+  expect(opener.getBoundingClientRect().width).toBeGreaterThan(0);
+  expect(opener.shadowRoot!.querySelector("a")?.getAttribute("href")).toBe(
+    address + "/totals-person/worker",
+  );
+  opener.click();
+  await expect.poll(() => location.pathname).toBe(address + "/totals-person/worker");
+  await expect
+    .poll(() => root.querySelector("wt-modal[data-person-totals][open]")?.textContent)
+    .toContain("Time off owed");
+  history.back();
+  await expect.poll(() => location.pathname).toBe(address);
+  await expect.poll(() => opener.matches(":focus-within")).toBe(true);
+});
+
+it("shows work before the current job without a monthly sum and keeps the balance", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours/month/2026-10/person/worker/totals-person/worker");
+  const { root } = await mount({ totalsToday: "2026-11-15", beforeJob: true });
+  const dialog = () => root.querySelector("[data-person-totals][open]");
+  await expect.poll(() => dialog()?.textContent).toContain("Time off owed");
+  const month = dialog()!.querySelector("wt-card")!;
+  expect(month.querySelector("wt-sum-lines")).toBeNull();
+  expect(month.textContent).toContain("2 h");
+});
+
+it("shows the full year worked before the current contract starts counting", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours/month/2026-10/person/worker/totals-person/worker");
+  const { root } = await mount({ totalsToday: "2027-01-15", beforeJob: true, priorYear: true });
+  const dialog = () => root.querySelector("[data-person-totals][open]");
+  await expect.poll(() => dialog()?.textContent).toContain("Time off owed");
+  const years = [...dialog()!.querySelectorAll("wt-card")].filter((card) =>
+    card.textContent.includes("Hours in 2026"),
+  );
+  expect(years).toHaveLength(1);
+  expect(years[0]!.textContent).toContain("8 h");
+});
+
+it("keeps earlier holidays separate from the current allowance on Days", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours/month/2026-10/person/worker");
+  const { root } = await mount({ carriedDays: 3 });
+  const holiday = () =>
+    root.querySelector("dashboard-hours-balance")?.shadowRoot?.querySelector("dd:last-child");
+  await expect.poll(holiday).toBeTruthy();
+  expect(holiday()!.textContent.replace(/\s+/g, " ").trim()).toBe("30 of 30 days and 3 from 2025");
+});
+
+it.each([
+  ["2027-01-01", undefined],
+  ["2026-10-16", "2026-10-15"],
+])(
+  "shows a shortfall without work or holiday still due on %s with contract end %s",
+  async (totalsToday, ending) => {
+    const prior = location.href;
+    onTestFinished(() => history.replaceState(null, "", prior));
+    history.replaceState(null, "", "/hours/month/2026-10/person/worker");
+    const { root } = await mount({ totalsToday, ending });
+    const button = () =>
+      root
+        .querySelector("dashboard-hours-balance")
+        ?.shadowRoot?.querySelector<HTMLElement>("wt-button");
+    await expect.poll(button).toBeTruthy();
+    button()!.click();
+    const year = () => root.querySelector("[data-person-totals] wt-card:last-child");
+    await expect.poll(() => year()?.textContent).toContain("Hours in 2026");
+    const month = root.querySelector("[data-person-totals] wt-sum-lines")!;
+    expect(month.shadowRoot!.querySelector("dt.total")!.textContent.trim()).toBe(
+      totalsToday === "2026-10-16" ? "Difference at month end" : "Difference",
+    );
+    const sum = year()!.querySelector("wt-sum-lines")!.shadowRoot!;
+    expect(sum.textContent).toContain("Under the contract");
+    expect(sum.querySelector("dt")!.textContent.trim()).toBe("Worked");
+    expect(year()!.textContent).not.toContain("Of which");
+  },
+);
+
+it("retries a failed live refresh in the totals window while Days stays open", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours/month/2026-10/person/worker");
+  const m = await mount({ live: true });
+  const button = () =>
+    m.root
+      .querySelector("dashboard-hours-balance")
+      ?.shadowRoot?.querySelector<HTMLElement>("wt-button");
+  await expect.poll(button).toBeTruthy();
+  button()!.click();
+  const dialog = () => m.root.querySelector("[data-person-totals][open]");
+  await expect.poll(() => dialog()?.textContent).toContain("Time off owed");
+  m.failReads();
+  m.liveData!.invalidate([{ type: "sales" }]);
+  const retry = () => dialog()?.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).toBeTruthy();
+  m.allowReads();
+  retry()!.click();
+  await expect.poll(() => dialog()?.textContent).toContain("Time off owed");
+});
+
+it("retries Days and the balance from a single page notice", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours/month/2026-10/person/worker");
+  const m = await mount({ live: true });
+  const card = () => m.root.querySelector("dashboard-hours-balance")?.shadowRoot;
+  await expect.poll(() => card()?.querySelector("dd")).toBeTruthy();
+  m.failReads();
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeTruthy();
+  await expect.poll(() => card()?.querySelector("dd")).toBeNull();
+  expect(card()?.querySelector("[data-first-read-retry]")).toBeNull();
+  m.allowReads();
+  await click(m.root, "[data-read-error] [data-first-read-retry]");
+  await expect.poll(() => card()?.querySelector("dd")).toBeTruthy();
 });

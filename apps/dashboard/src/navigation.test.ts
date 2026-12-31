@@ -464,6 +464,22 @@ it("keeps the encoded printout and older page through a dashboard rewrite", () =
   expect(location.pathname).toBe(path);
 });
 
+it("keeps the person's totals separate from the Days filter when reopening and closing a link", async () => {
+  const parent = "/hours/month/2026-12/person/worker";
+  const link = parent + "/totals-person/a%2Fb";
+  history.replaceState(null, "", link);
+  const host = new NavigationHost();
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  expect(url.read("totalsPerson")).toBe("a/b");
+  expect(url.read("dayPerson")).toBe("worker");
+  await url.write({ dashboard: "hours" }, true);
+  expect(location.pathname).toBe(link);
+  await url.write({ totalsPerson: null }, true);
+  expect(location.pathname).toBe(parent);
+});
+
 it.each([
   ["/contracts/person/a%2Fb", "person"],
   ["/contracts/view/profiles/profile/a%2Fb", "profile"],

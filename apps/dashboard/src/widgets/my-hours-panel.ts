@@ -40,6 +40,7 @@ import { StaffApi, type MyShift } from "../api/staff-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { AttendanceExportApi } from "../api/attendance-export.js";
 import "./attendance-export-dialog.js";
+import { ownBalanceMonth, ownHoursSelection } from "./hours-balance.js";
 import { FirstListRead } from "./first-list-read.js";
 import { HoursApi } from "../api/hours.js";
 import { OwnAttendanceApi } from "../api/own-attendance.js";
@@ -166,7 +167,6 @@ export class MyHoursPanel extends LitElement {
   readonly #dayAddress = new ItemAddress(this.#url, "my-hours", "day");
   readonly #editEntry = new DialogEntryHistory(this.#url, "hoursEdit");
   readonly #questionEntry = new DialogEntryHistory(this.#url, "question");
-  /** The words last acted on, so a window closed before its address has changed does not reopen. */
   #followed = { ...nothingFollowed };
   #retrying = false;
   readonly #refusals = new ListRefusalActions(this, ".content", () => {
@@ -303,8 +303,7 @@ export class MyHoursPanel extends LitElement {
     this.#followed = { ...nothingFollowed };
     this.#retrying = false;
     this.addressRefusal = "";
-    const date = this.#dayAddress.id;
-    this.selection = { kind: "week", ...(date && isCalendarDate(date) && { date }) };
+    this.selection = ownHoursSelection(this.#dayAddress.id, this.#url.read("ownTotals"));
     this.reading = false;
     this.questionsOpen = false;
     this.editorChanges = [];
@@ -924,6 +923,7 @@ export class MyHoursPanel extends LitElement {
               </div>`
             : nothing
         }
+        ${this.view && this.view.selection.kind !== "pay-period" ? html`<dashboard-hours-balance slot="balance" .pageFailed=${!!failure} .api=${this.#hours} month=${ownBalanceMonth(this.view)}></dashboard-hours-balance>` : nothing}
       </workforce-hours-view>
       ${this.reading && !this.view ? this.#hoursRead.render() : nothing}
       ${this.dayDate ? this.#dayDialog(disabled) : nothing} ${this.#questionDialog()}

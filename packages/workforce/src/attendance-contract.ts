@@ -9,35 +9,6 @@ import type { ClockEntryKind, TimeRecord } from "./record-types.js";
 import type { AttendanceDay } from "./attendance-types.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
 
-import type { HolidayYear } from "./hours-year.js";
-import type { HoursOwed } from "./hours-owed.js";
-
-export interface HoursTotals {
-  monthClose?: ManagerHours["monthClose"];
-  today: string;
-  people: {
-    personId: string;
-    name: string;
-    workedMinutes: number;
-    nightWorkedMinutes: number;
-    publicHolidayWorkedMinutes: number;
-    rotaMinutes: number;
-    hasContract: boolean;
-    contractMinutes: number;
-    differenceMinutes: number | null;
-    tips?: number;
-    balance:
-      | (Pick<HoursOwed, "totalMinutes" | "owed" | "makeUp"> & {
-          payrollHolidayDays: number;
-          payrollExtraMinutes: number;
-          yearMinutes: number;
-          pastLimit: boolean;
-          holidays: Pick<HolidayYear, "year" | "by" | "left" | "earlier" | "unknown">;
-        })
-      | null;
-  }[];
-}
-
 export interface AttendanceChange {
   target: { entryId: string } | { missingKind: ClockEntryKind };
   at: string;

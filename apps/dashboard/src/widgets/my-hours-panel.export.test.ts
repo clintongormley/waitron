@@ -36,6 +36,7 @@ async function mount(available = true, theme?: "light" | "dark") {
           items: [],
           prompts: [],
         });
+      if (path.includes("/totals?")) return Response.json({ runs: [] });
       return Response.json(hoursView({ selection: { kind: "week" } }));
     },
   });
@@ -148,6 +149,7 @@ it("shows one connection notice and re-reads both hours and export options", asy
           items: [],
           prompts: [],
         });
+      if (path.includes("/totals?")) return Response.json({ runs: [] });
       return Response.json(hoursView({ selection: { kind: "week" } }));
     },
   });

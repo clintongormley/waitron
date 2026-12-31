@@ -475,6 +475,8 @@ Ctrl-click a day or **Fix my hours** (Cmd-click on a Mac) to open it in a new ta
 If **Export working-time record** is available, you can start an export with the period you’re viewing. For a single day, choose the same date in **From** and **To**.
 If your hours or questions fail to load, select **Try again** in the open window or on the page.
 
+To see your tips for the month and how much time off and holiday you have left, choose **Open totals**.
+
 On the till or dashboard, choose **Fix my hours** on the day with a wrong or missing time. The window
 shows that day's times: change any that are wrong and fill in any you missed. If you forgot to end a
 break, fill in its empty **Break end**. If you forgot to clock a whole break, choose **Add a break**

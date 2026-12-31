@@ -189,6 +189,8 @@ async function mount(
           people: [{ personId: "worker", displayName: "Ana" }],
         });
       if (path.includes("/me/attendance/day?")) return Response.json(ownDay(path));
+      if (path.includes("/me/attendance/totals?")) return Response.json({ runs: [] });
+      if (path.includes("/attendance/totals/")) return Response.json({ runs: [] });
       if (path.includes("/attendance/totals"))
         return Response.json({ today: "2025-12-31", people: [] });
       if (path.includes("/attendance/hours?"))

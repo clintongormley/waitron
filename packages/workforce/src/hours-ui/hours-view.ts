@@ -707,27 +707,27 @@ export class HoursView extends LitElement {
   #total(view: PersonHours, label: StringKey, rotaMinutes?: number, manager = false) {
     const soFar = manager && inPeriod(view.businessDay, view.period);
     return html`<wt-amount-block>
-      <span slot="label">${this.#t(label)}</span
-      ><span data-total>${formatDayLength(view.workedMinutes)}</span>
-      ${rotaMinutes === undefined ? nothing : html`<span slot="breakdown" data-rota-total>${this.#t(soFar ? "hours.rota_so_far" : "hours.rota_total", { time: formatDayLength(Math.round(rotaMinutes)) })}</span>`}
-      ${
-        manager
-          ? view.record.closedPeriodImpacts.map(({ beforeWorkedMinutes, deltaWorkedMinutes }) =>
-              deltaWorkedMinutes === 0
-                ? nothing
-                : html`<span slot="breakdown"
-                    ><br />${this.#t(
-                      deltaWorkedMinutes > 0 ? "hours.close_added" : "hours.close_removed",
-                      {
-                        time: formatDayLength(beforeWorkedMinutes),
-                        more: formatDayLength(Math.abs(deltaWorkedMinutes)),
-                      },
-                    )}</span
-                  >`,
-            )
-          : nothing
-      }
-    </wt-amount-block>`;
+        <span slot="label">${this.#t(label)}</span
+        ><span data-total>${formatDayLength(view.workedMinutes)}</span>
+        ${rotaMinutes === undefined ? nothing : html`<span slot="breakdown" data-rota-total>${this.#t(soFar ? "hours.rota_so_far" : "hours.rota_total", { time: formatDayLength(Math.round(rotaMinutes)) })}</span>`}
+        ${
+          manager
+            ? view.record.closedPeriodImpacts.map(({ beforeWorkedMinutes, deltaWorkedMinutes }) =>
+                deltaWorkedMinutes === 0
+                  ? nothing
+                  : html`<span slot="breakdown"
+                      ><br />${this.#t(
+                        deltaWorkedMinutes > 0 ? "hours.close_added" : "hours.close_removed",
+                        {
+                          time: formatDayLength(beforeWorkedMinutes),
+                          more: formatDayLength(Math.abs(deltaWorkedMinutes)),
+                        },
+                      )}</span
+                    >`,
+              )
+            : nothing
+        } </wt-amount-block
+      ><slot name="balance"></slot>`;
   }
   override render() {
     if (this.manager) {
@@ -867,3 +867,6 @@ declare global {
     "workforce-hours-view": HoursView;
   }
 }
+
+export type { HoursTotals, PersonHoursTotals } from "../hours-totals-types.js";
+export { totalsContent, totalsStyles } from "./hours-totals-dialog.js";

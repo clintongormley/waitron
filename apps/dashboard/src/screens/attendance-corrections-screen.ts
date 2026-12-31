@@ -1,10 +1,14 @@
+import "../widgets/hours-balance.js";
 import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { HoursTabs } from "./hours-totals-tabs.js";
-import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
+import { pageToast, syncPageToast } from "../widgets/page-toast.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { dashboardReadError, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import {
+  baseStyles,
+  formMessageStyles,
+  pageTitleStyles,
   DialogEntryHistory,
   encodePathSegment,
   ListRefusalActions,
@@ -28,15 +32,7 @@ import type {
   ManagerHours,
   PersonHours,
 } from "@waitron/dashboard-modules";
-import {
-  baseStyles,
-  formMessageStyles,
-  ChangeObserver,
-  pageTitleStyles,
-  periodStepper,
-  periodStepperStyles,
-  periodTitlePlaceholder,
-} from "@waitron/ui";
+import { ChangeObserver, periodStepper, periodTitlePlaceholder } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import { AttendanceExportApi } from "../api/attendance-export.js";
@@ -94,11 +90,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     baseStyles,
     formMessageStyles,
     pageTitleStyles,
-    periodStepperStyles,
-    attendanceCorrectionsStyles,
-    dashboardReadNoticeStyles,
-    ListRefusalActions.styles,
-    pageToastStyles,
+    ...attendanceCorrectionsStyles,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
@@ -354,6 +346,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     if (!this.#initialized || this.#url.read("dashboard") !== "hours") return;
     this.requestUpdate();
     if (this.#tabs.changed(this.totalsOnly)) void this.#start();
+    else this.#tabs.syncPerson();
     if (this.#tabs.active) return;
     const date = this.#listDate();
     const day = this.#url.read("day");
@@ -427,7 +420,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       </div>
       ${monthlyClose(this.hours?.monthClose)}`;
   }
-  #hoursRecord(disabled: boolean) {
+  #hoursRecord(disabled: boolean, pageFailed: boolean) {
     const hours = this.hours;
     if (!hours) return nothing;
     return html`<section data-person-hours>
@@ -457,7 +450,9 @@ export class AttendanceCorrectionsScreen extends LitElement {
           if (this.personId) void this.#openDay(date);
           else void this.#url.write({ ...clearedDayAddress, dayPerson: personId, day: date });
         }}
-      ></workforce-hours-view>
+      >
+        ${this.#tabs.balance(hours.period, this.#openedDay?.fromEveryone ? "" : this.personId, pageFailed)}
+      </workforce-hours-view>
     </section>`;
   }
   #person(id: string): string {
@@ -931,7 +926,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
             this.lookups && this.hours
               ? html`<div>
                   ${this.#listRefusals.render(showDialog ? null : this.addressRefusal, t("action.close"))}
-                  ${this.#hoursRecord(disabled)}
+                  ${this.#hoursRecord(disabled, !!readError)}
                 </div>`
               : nothing
           } `,
@@ -981,7 +976,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         }}
       ></dashboard-attendance-export-dialog>
     </div>`;
-    return html`${screen}
+    return html`${screen} ${this.#tabs.personDialog()}
     ${editor.dialog(t("hours.tab"), { handleRetries: true, retryRead: () => this.#retryFailed() })}`;
   }
 }

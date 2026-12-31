@@ -154,7 +154,7 @@ const worked = (minutes: number, backMinutesPerHour: number) =>
 export const difference = (part: MonthPart) =>
   part.minutesPerWeek === 0 ? 0 : part.workedMinutes + part.rotaMinutes - part.contractMinutes;
 
-function lastDay(month: string, monthsLater = 0): string {
+export function lastDay(month: string, monthsLater = 0): string {
   const [year, number] = month.split("-").map(Number) as [number, number];
   return new Date(Date.UTC(year, number + monthsLater, 0)).toISOString().slice(0, 10);
 }

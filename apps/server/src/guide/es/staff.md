@@ -500,6 +500,8 @@ el período que estás viendo. Para exportar un solo día, elige la misma fecha 
 Para abrir un día o **Corregir mis horas** en otra pestaña, mantén pulsada la tecla Ctrl (Cmd en Mac) al hacer clic.
 Si no se cargan tus horas o preguntas, pulsa **Reintentar** en la ventana abierta o en la página.
 
+Para ver las propinas del mes, las horas que te quedan por librar y las vacaciones pendientes, elige **Abrir totales**.
+
 En el TPV o en el panel, pulsa **Corregir mis horas** en el día con un fichaje incorrecto o que falte. La
 ventana muestra las horas de ese día: cambia las que no estén bien y rellena las que falten. Si
 olvidaste terminar un descanso, rellena su **Fin del descanso**. Si olvidaste fichar un descanso
