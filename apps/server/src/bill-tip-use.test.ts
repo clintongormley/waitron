@@ -24,7 +24,7 @@ import type { BillTenderLine } from "@waitron/orders-sales/receipt-sale-types.js
 import { refundsWithoutCorrectiveQuery } from "./accountant-export.js";
 import type { ActingConfig } from "./acting-person.js";
 import { readBillBalance } from "./bill-balance.js";
-import { payWithTip, takeTipPayment } from "./bill-tip-use.js";
+import { payWithTip } from "./bill-tip-use.js";
 import { tipSourcesSql } from "./closed-bill-money.js";
 import { collectionOrderView } from "./collection-view.js";
 import { storeFoundRefunds } from "./found-refunds.js";
@@ -1548,7 +1548,6 @@ describe("the days a used tip counts on", () => {
     const { venue } = box;
     const { id } = await openOwing();
     const attendance = vi.fn(async () => {});
-    const operator = await counterFixtureOperator(venue.db, venue.deviceId);
     const req = {
       submissionId: randomUUID(),
       expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
@@ -1556,22 +1555,16 @@ describe("the days a used tip counts on", () => {
       amount: decimal("2.00"),
       outstanding: decimal("7.90"),
     };
-    const pay = () =>
-      takeTipPayment(
-        { ...venue, admission, attendance },
-        { ...venue.cfg, origin: deviceOrigin(venue.deviceId) },
-        id,
-        req,
-        operator,
-      );
-    const first = await pay();
-    await pay();
+    const app = venue.appWith({ attendance });
+    const pay = () => send(app, venue.cookie, "POST", `/api/working-orders/${id}/use-tip`, req);
+    const first = ok(await pay()).json;
+    ok(await pay());
     expect(attendance).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
       expect.objectContaining({
         source: "bill-payment",
-        key: first.payment.id,
-        personId: operator.personId,
+        key: (first.payment as { id: string }).id,
+        personId: venue.operatorId,
         kind: "payment",
       }),
     );

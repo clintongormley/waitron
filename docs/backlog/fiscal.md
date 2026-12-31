@@ -2144,7 +2144,7 @@ the business day it was opened in. A dish never sent to the kitchen
 changes none of these dates: since A2397 it comes off first. For a table bill that is the owner's choice, 24 December: "Same rule as other tables
 (Recommended)". For a Counter order it is not: the owner was asked about tables only, and the order is
 dated as the same order sent already is.)
-(2026-12-29, A2604: on a Counter order, a payment made with a tip counts at the moment of the payment that tip came from.) A card
+(2026-12-29, A2604: when a tip closes a Counter order, it counts at the moment of the payment that tip came from.) A card
 found later carries roughly when the reader was asked (SumUp's time is the checkout's start), so a
 tap just after midnight still files the earlier day. The owner's answers relayed by the watcher on
 2026-11-15 at 12:12 and 20:59 (lane L `archive/questions-to-2026-11-18.md`): "sale day" for the
