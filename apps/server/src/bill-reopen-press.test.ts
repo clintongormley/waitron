@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -109,6 +110,7 @@ async function exactlyPaid(fullInvoice = false): Promise<Bill> {
 /** Cancels both dishes of the reopened bill, which stays open. */
 async function emptied<B extends { tabId: string }>(bill: B): Promise<B> {
   ok(await reopenInPlace(venue(), bill.tabId));
+  seedUnserved(venue(), bill.tabId);
   for (const lineNo of [1, 2])
     ok(
       await cancelItemHttp(venue().db, venue().app, venue().cookie, bill.tabId, lineNo, undefined, {

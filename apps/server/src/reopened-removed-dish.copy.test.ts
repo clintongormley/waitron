@@ -7,6 +7,7 @@ import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { inTx } from "./testing/bill-venue.js";
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { removedDishBills } from "./testing/removed-dish-bills.js";
 import { dishesOf, split } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -44,7 +45,9 @@ it.each([
       await B.adjust(billId, onBurger ? (await B.dish(billId, "Burger")).id : null, ask);
     await B.servedAndPrinted(billId);
     await B.reopen(billId);
-    await B.cancel(billId, (await B.dish(billId, "Burger")).lineNo);
+    const burger = await B.dish(billId, "Burger");
+    seedUnserved(venue(), billId, burger.lineNo);
+    await B.cancel(billId, burger.lineNo);
     await B.close(billId);
 
     const copied = B.ok(await split(venue(), billId, venue().cookie), "Reopen bill");
@@ -90,7 +93,9 @@ it.each([
   await B.adjust(billId, (await B.dish(billId, "Burger")).id, ask);
   await B.servedAndPrinted(billId);
   await B.reopen(billId);
-  await B.cancel(billId, (await B.dish(billId, "Burger")).lineNo);
+  const burger = await B.dish(billId, "Burger");
+  seedUnserved(venue(), billId, burger.lineNo);
+  await B.cancel(billId, burger.lineNo);
   await B.close(billId);
   expect((await heldOnCopy(billId)).views).toEqual([]);
 });
@@ -107,6 +112,7 @@ it.each([0, 1])(
     });
     await B.servedAndPrinted(billId);
     await B.reopen(billId);
+    seedUnserved(venue(), billId, burgers[removed]!.lineNo);
     await B.cancel(billId, burgers[removed]!.lineNo);
     await B.close(billId);
     const { views, copies } = await heldOnCopy(billId);
@@ -148,6 +154,7 @@ it("Reopen bill holds a tenth off the last two of a till row's three burgers on 
   await B.servedAndPrinted(billId);
   expect(splitsOn(billId, ids)).toEqual([[[0, 1]]]);
   await B.reopen(billId);
+  seedUnserved(venue(), billId, burgers[1]!.lineNo);
   await B.cancel(billId, burgers[1]!.lineNo);
   await B.close(billId);
 

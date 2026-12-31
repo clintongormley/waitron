@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { readVisibleOrder } from "./orders-detail.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
@@ -546,6 +547,7 @@ describe("POST /api/working-orders/:id/close-reopened", () => {
     await reopen(party.tabId);
     for (const name of ["Croquettes", "Octopus"]) {
       const dish = (await dishesOf(venue, party.tabId)).find((row) => row.name === name)!;
+      seedUnserved(venue, party.tabId, dish.lineNo);
       ok(
         await cancelItemHttp(
           venue.db,
@@ -1171,6 +1173,7 @@ function unsentOn(billId: string) {
 
 /** Cancels every dish on the reopened bill, as a supervisor. */
 async function cancelEveryDish(billId: string) {
+  seedUnserved(venue, billId);
   for (const dish of await dishesOf(venue, billId))
     ok(
       await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, billId, dish.lineNo, "1", {

@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
@@ -180,6 +181,7 @@ async function close(billId: string, how: "print" | "email" | "unchanged", clock
 
 /** Cancels every dish on the reopened bill, as a supervisor. */
 async function cancelEveryDish(billId: string) {
+  seedUnserved(venue, billId);
   for (const dish of await dishesOf(venue, billId))
     ok(
       await cancelItemHttp(venue.db, venue.app, venue.supervisorTill, billId, dish.lineNo, "1", {

@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
@@ -1513,6 +1514,7 @@ describe("previewing Pay for items on a bill reopened with its receipt's discoun
     }
     // 4.00 off two beers, one of which is then cancelled: the other bill's close would refuse it.
     expect((await discount(party.tabId, twoBeers.id, "4.00")).status).toBe(200);
+    seedUnserved(venue, party.tabId, twoBeers.lineNo);
     const cancelled = await cancelItemHttp(
       venue.db,
       venue.app,

@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 import type { Hono } from "hono";
@@ -110,6 +111,7 @@ async function reopenedCardBill() {
 
 /** Cancels the bill's dishes `lineNos`, one at a time, the manager approving. */
 async function cancelDishes(billId: string, ...lineNos: number[]) {
+  seedUnserved(venue(), billId);
   for (const lineNo of lineNos)
     ok(
       await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, lineNo, undefined, {
@@ -707,6 +709,7 @@ describe("Pay on a reopened bill emptied while the start waited for its time", (
       backend: gateSeatOnStartClock(venue().backend, holds),
       clockUnconfirmed: holds,
     });
+    seedUnserved(venue(), party.tabId);
     for (const lineNo of [1, 2])
       ok(
         await cancelItemHttp(venue().db, waiting, venue().cookie, party.tabId, lineNo, undefined, {

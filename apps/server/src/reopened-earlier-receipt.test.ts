@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -488,6 +489,7 @@ describe("a new dish on a reopened bill whose receipt is from an earlier day", (
 describe("a reopened bill whose receipt is from an earlier day still lets staff", () => {
   it("cancel a dish, take money off one and move one off", async () => {
     const cancelled = await reopenedToday();
+    seedUnserved(venue(), cancelled.tabId, 2);
     ok(
       await cancelItemHttp(venue().db, venue().app, venue().cookie, cancelled.tabId, 2, undefined, {
         reasonId: await inTx(venue(), cancelReasonId),

@@ -10,6 +10,7 @@ import * as records from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request.js";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { inTx, seatedWith, send } from "./bill-venue.js";
+import { seedUnserved } from "./kept-cancelled-dish.js";
 import { cancelItemHttp, cancelReasonId } from "./cancel-line.js";
 import * as gb from "./full-invoice-give-back.js";
 import type { OrderVenue } from "./order-venue.js";
@@ -142,6 +143,16 @@ export async function saladOff({ venue, admin }: Seat, tabId: string) {
   const salad = (await fixture.dishesOf(venue, tabId)).at(-1)!;
   const reasonId = await inTx(venue, cancelReasonId);
   const approval = { reasonId, approver: { personId: venue.adminId, pin: "1234" } };
-  await cancelItemHttp(venue.db, venue.app, admin, tabId, salad.lineNo, "1", approval);
+  seedUnserved(venue, tabId, salad.lineNo);
+  const removed = await cancelItemHttp(
+    venue.db,
+    venue.app,
+    admin,
+    tabId,
+    salad.lineNo,
+    "1",
+    approval,
+  );
+  expect(removed.status, JSON.stringify(removed.json)).toBe(200);
   await venue.db.update(printJobs).set({ status: "done", deliveredAt: new Date().toISOString() });
 }

@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -221,6 +222,7 @@ it("groups a dish ordered after a kept dish into a new set menu, leaving the kep
     "Octopus",
     "Croquettes",
   ]);
+  seedUnserved(venue, party.tabId, 1);
   ok(
     await cancelItemHttp(
       venue.db,
