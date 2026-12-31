@@ -26,12 +26,12 @@ Watcher clearance in Lane E’s questions.md, 31 Dec 2026 at 11:00 and 11:07. At
 
 - Use the existing booking.room job. Retry released IDs after a failed pass. Include losses the arranger finds, including calendar and service changes. Stopping or handing over the box before the alert is recorded can lose pending IDs.
 - At the end, recheck those IDs and the IDs in the open alert’s params. Keep only booked parties from today on without a live table. Record or update one Dashboard warning with count and first business day. Clear it when none remain. Staff with booking.manage can mark it handled.
-- In booking-room.test.ts exercise successive losses, prior gaps, reassignment and cancellation. Check the permission in composition.test.ts, the dated link and wording in alert-row.test.ts and the list in bookings-screen.test.ts. Run the alert and guide guards. Lane P checks the existing row before push.
+- In booking-room.test.ts exercise successive losses, prior gaps, reassignment and cancellation. Check the permission in composition.test.ts, the dated link and wording in alert-row.test.ts and the list in bookings-screen.test.ts. Check the warning after a zone closes and clears on reopening (watcher, 16:02). Run the alert and guide guards. Lane P checks the existing row before push.
 
 ```text
 Land-check:
 product: 100-150
-tests: 100-120
+tests: 100-137
 files:
 - docs/superpowers/plans/2026-12-31-a2716-booking-notice.md
 - packages/bookings/src/*.ts
