@@ -197,3 +197,7 @@ export async function readHandoverRestriction(
     .where(eq(nodeHandoverRestriction.nodeId, nodeId));
   return row ?? null;
 }
+
+export async function clearEmergencyStopTx(tx: NodeTransaction, nodeId: string): Promise<void> {
+  await tx.delete(nodeHandoverRestriction).where(eq(nodeHandoverRestriction.nodeId, nodeId));
+}

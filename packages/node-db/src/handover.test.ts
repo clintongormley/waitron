@@ -396,13 +396,14 @@ describe("node.db's handover tables", () => {
       });
     });
 
-    it("an event is never updated: the module exports no update or delete", () => {
+    it("the module exports no update or delete for events", () => {
       expect(Object.keys(handover).sort()).toEqual(
         [
           "HANDOVER_CLOSED_STATES",
           "advanceHandoverOperationTx",
           "appendHandoverEventTx",
           "beginHandoverOperationTx",
+          "clearEmergencyStopTx",
           "readHandoverEvent",
           "readHandoverEvents",
           "readHandoverOperation",

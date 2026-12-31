@@ -29,11 +29,10 @@ import {
   loginManager,
   withInspectorAdmitted,
 } from "@waitron/identity";
-import { eq } from "drizzle-orm";
 import { mintNextMembershipDocument } from "./membership-mint.js";
 import {
   appendHandoverEventTx,
-  nodeHandoverRestriction,
+  clearEmergencyStopTx,
   readHandoverRestriction,
   type HandoverRestriction,
 } from "@waitron/node-db";
@@ -609,9 +608,7 @@ export function mountCarryOn(
             throw new AppError("handover.known_handover", {
               successorNodeId: stop.successorNodeId,
             });
-          await tx
-            .delete(nodeHandoverRestriction)
-            .where(eq(nodeHandoverRestriction.nodeId, deps.nodeId));
+          await clearEmergencyStopTx(tx, deps.nodeId);
         }
         // A stepdown may have recorded a handover since the check above; it wins.
         const since = await knownHandoverSuccessor(tx, deps.nodeId);
