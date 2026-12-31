@@ -222,15 +222,16 @@ it("stages the move and keeps its member id in the one Structure save", async ()
   screen.shadowRoot!.querySelector<HTMLElement>('[data-test="structure-save"]')!.click();
   await vi.waitFor(() =>
     expect(api.saveMenuStructure).toHaveBeenCalledExactlyOnceWith("menu", {
-      rootMembers: [{ id: "m-drinks", ref: { kind: "section", sectionId: "s-drinks" } }],
-      sections: [
+      rows: [
         {
-          id: "s-drinks",
+          id: "m-drinks",
+          kind: "section",
+          sectionId: "s-drinks",
           internalName: "Drinks",
           names: {},
           image: null,
           color: null,
-          members: [{ id: "m-burger", ref: { kind: "product", productId: "p-burger" } }],
+          rows: [{ id: "m-burger", kind: "product", productId: "p-burger" }],
         },
       ],
       prices: [],
@@ -240,7 +241,7 @@ it("stages the move and keeps its member id in the one Structure save", async ()
   expect((await question(app)).open).toBe(false);
 });
 
-it.each([undefined, "prices.1.price", "rootMembers.1.ref", "sections.1.internalName"])(
+it.each([undefined, "prices.1.price", "rows.1", "rows.0.rows.1.internalName"])(
   "keeps the arrangement and allows retry when a Structure Save refusal has no visible field (%s)",
   async (field) => {
     const api = client(async () => {
@@ -363,7 +364,7 @@ it.each([false, true])(
   async (hidden) => {
     const code = "menu_section.member_duplicate";
     const api = client(async () => {
-      throw { code, params: { field: "sections.0.internalName" } };
+      throw { code, params: { field: "rows.0.internalName" } };
     });
     const { screen, window, destination } = await mount(api);
     await chooseOption(destination(), "s-drinks");

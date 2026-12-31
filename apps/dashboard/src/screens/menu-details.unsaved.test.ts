@@ -72,7 +72,9 @@ for (const kind of ["menu", "section"] as const) {
           _id: string,
           input: Parameters<DashboardApi["saveMenuStructure"]>[1],
         ) => {
-          const { internalName, names, image, color } = input.sections[0]!;
+          const row = input.rows[0]!;
+          if (row.kind !== "section") throw new Error("Expected section");
+          const { internalName, names, image, color } = row;
           await write({ internalName, names, image, color });
           return { dropped: [] };
         },

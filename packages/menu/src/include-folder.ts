@@ -79,8 +79,7 @@ function overridesShapeProblem(value: unknown): "overrides" | "names" | null {
 export async function checkedOverrides(
   tx: Transaction,
   value: unknown,
-  stored: IncludeFolderOverrides | undefined,
-  config: ContentLanguages,
+  previous?: { stored: IncludeFolderOverrides; config: ContentLanguages },
 ): Promise<IncludeFolderOverrides> {
   const problem = overridesShapeProblem(value);
   if (problem !== null) throw new AppError("menu_section.invalid", { field: problem });
@@ -92,9 +91,9 @@ export async function checkedOverrides(
     throw new AppError("menu_section.invalid", { field: "names" });
   }
   const trimmed =
-    stored === undefined
+    previous === undefined
       ? validated
-      : mergeOptionalTranslations(stored.names ?? null, names ?? {}, config);
+      : mergeOptionalTranslations(previous.stored.names ?? null, names ?? {}, previous.config);
   return {
     ...(trimmed !== null ? { names: trimmed } : {}),
     ...(image === undefined ? {} : { image: await sectionImageOf(tx, image) }),
@@ -125,12 +124,10 @@ export async function setIncludeFolder(
     throw new AppError("menu_section.invalid", { field: "showAsFolder" });
   let overrides = graph.folder(memberId).overrides;
   if (input.overrides !== undefined) {
-    overrides = await checkedOverrides(
-      tx,
-      input.overrides,
-      overrides,
-      await readContentLanguages(tx, fallbackLanguage),
-    );
+    overrides = await checkedOverrides(tx, input.overrides, {
+      stored: overrides,
+      config: await readContentLanguages(tx, fallbackLanguage),
+    });
   }
   await tx
     .update(sectionMembers)

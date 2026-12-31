@@ -1,3 +1,4 @@
+import { FOLLOWING_FOLDER } from "@waitron/menu/src/include-folder-presentation.js";
 import {
   addDecimal,
   percentOf,
@@ -33,8 +34,20 @@ function explicitPrices(rows: readonly MenuPriceRow[]): MenuStructurePriceInput[
   ]);
 }
 
-function memberInput({ memberId, ref, folder }: MenuStructureNode): MenuStructureMemberInput {
-  return { id: memberId, ref, ...(folder === undefined ? {} : { folder }) };
+function memberInput(node: MenuStructureNode): MenuStructureMemberInput {
+  const { memberId: id, ref, includedMenuId } = node;
+  if (ref.kind !== "section") return { id, ...ref };
+  if (includedMenuId !== undefined)
+    return { id, kind: "include", menuId: includedMenuId, folder: node.folder ?? FOLLOWING_FOLDER };
+  return {
+    id,
+    ...ref,
+    internalName: node.internalName ?? "",
+    names: node.names ?? {},
+    image: node.image ?? null,
+    color: node.color ?? null,
+    rows: (node.children ?? []).map(memberInput),
+  };
 }
 
 function editList(
@@ -493,30 +506,10 @@ export class MenuStructureDraft {
   }
 
   input(): MenuStructureSaveInput {
-    const sections = new Map<string, MenuStructureSaveInput["sections"][number]>();
-    function collect(nodes: readonly MenuStructureNode[]): void {
-      for (const node of nodes) {
-        if (node.ref.kind !== "section" || node.includedMenuId !== undefined) continue;
-        const id = node.ref.sectionId;
-        if (sections.has(id)) continue;
-        const children = node.children ?? [];
-        sections.set(id, {
-          id,
-          internalName: node.internalName ?? "",
-          names: node.names ?? {},
-          image: node.image ?? null,
-          color: node.color ?? null,
-          members: children.map(memberInput),
-        });
-        collect(children);
-      }
-    }
     const nodes = this.structure?.nodes ?? [];
-    collect(nodes);
     const placed = this.#removedPrices.size ? placedProducts(nodes) : undefined;
     return {
-      rootMembers: nodes.map(memberInput),
-      sections: [...sections.values()],
+      rows: nodes.map(memberInput),
       prices: this.#prices.filter(
         ({ productId }) => !this.#removedPrices.has(productId) || placed?.has(productId),
       ),

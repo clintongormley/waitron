@@ -105,8 +105,7 @@
           "runFolder",
           "runBodySection",
           "runBodyRole",
-          "runBodySetMenu",
-          "runStructureSave"
+          "runBodySetMenu"
         ],
         "apps/server/src/menu-request-fields.ts": [
           "nullOrUuid",

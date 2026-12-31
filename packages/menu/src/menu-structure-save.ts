@@ -12,16 +12,15 @@ import {
   decimalToCents,
   isAppError,
   stringToCents,
-  type ContentLanguages,
+  type MemberRef,
+  type ShortcutRef,
   type MenuStructureSaveInput,
   type MenuStructureSaveResult,
   type SectionMember,
 } from "@waitron/shared";
 import { batches } from "./batches.js";
-import { readContentLanguages } from "./content-languages.js";
 import { checkedOverrides, columnsFromOverrides } from "./include-folder.js";
 import { isProductPrice } from "./price-limits.js";
-import { mergeOptionalTranslations } from "./optional-translations.js";
 import {
   loadSectionGraph,
   menusContaining,
@@ -59,51 +58,25 @@ async function atField<T>(prefix: string, fallback: string, check: () => Promise
   }
 }
 
-function retainedNames(
-  stored: Record<string, string> | undefined,
-  draft: Record<string, string> | undefined,
-  config: ContentLanguages,
-): Record<string, string> | null {
-  const shown = Object.fromEntries(
-    Object.entries(draft ?? {}).filter(([language]) => config.languages.includes(language)),
-  );
-  return mergeOptionalTranslations(stored ?? null, shown, config);
-}
-
 async function heldProducts(tx: Transaction, input: MenuStructureSaveInput) {
   const ids = new Set<string>();
-  for (const list of [input.rootMembers, ...input.sections.map((section) => section.members)])
-    for (const { ref } of list) if (ref.kind === "product") ids.add(ref.productId);
+  function collect(rows: MenuStructureSaveInput["rows"]): void {
+    for (const row of rows) {
+      if (row.kind === "product") ids.add(row.productId);
+      else if (row.kind === "section") collect(row.rows);
+    }
+  }
+  collect(input.rows);
   for (const { productId, variantId } of input.prices) {
     ids.add(productId);
     if (variantId !== undefined) ids.add(variantId);
   }
-  const held = new Map<string, { parentId: string | null; active: boolean }>();
+  const held = new Map<string, { active: boolean }>();
   for (const batch of batches([...ids]))
     for (const row of await tx
-      .select({ id: products.id, parentId: products.parentId, active: products.active })
+      .select({ id: products.id, active: products.active })
       .from(products)
       .where(and(inArray(products.id, batch), manageableProduct)))
-      held.set(row.id, row);
-  return held;
-}
-
-async function heldMembers(tx: Transaction, input: MenuStructureSaveInput) {
-  const ids = new Set(
-    [input.rootMembers, ...input.sections.map((section) => section.members)].flatMap((list) =>
-      list.map(({ id }) => id),
-    ),
-  );
-  const held = new Map<string, { sectionId: string; childSectionId: string | null }>();
-  for (const batch of batches([...ids]))
-    for (const row of await tx
-      .select({
-        id: sectionMembers.id,
-        sectionId: sectionMembers.sectionId,
-        childSectionId: sectionMembers.childSectionId,
-      })
-      .from(sectionMembers)
-      .where(inArray(sectionMembers.id, batch)))
       held.set(row.id, row);
   return held;
 }
@@ -129,28 +102,19 @@ async function writePrices(
         .where(eq(menuItems.menuId, menuId))
     ).map(({ id, productId }) => [productId, id]),
   );
-  const seen = new Set<string>();
   const parents = new Map<string, number>();
   const variants: (typeof menuItemVariantOverrides.$inferInsert)[] = [];
   for (const [index, { productId, variantId, price }] of prices.entries()) {
-    const key = productId + ":" + (variantId ?? "");
     const path = "prices." + index;
-    if (seen.has(key)) throw new AppError("product.invalid", { field: path + ".price" });
-    seen.add(key);
     if (variantId === undefined && !isProductPrice(price))
       throw new AppError("product.invalid", { field: path + ".price" });
     const cents =
       variantId === undefined
         ? stringToCents(price)
         : decimalToCents(validatePrice(price, path + ".price")!);
-    const product = catalogue.get(productId);
-    if (product?.parentId !== null)
-      throw new AppError("product.not_found", { productId, field: path + ".productId" });
-    const variant = variantId === undefined ? undefined : catalogue.get(variantId);
-    if (variantId !== undefined && variant?.parentId !== productId)
-      throw new AppError("product.variant_not_found", { variantId, field: path + ".variantId" });
     const reason =
-      !product.active || variant?.active === false
+      !catalogue.get(productId)?.active ||
+      (variantId !== undefined && !catalogue.get(variantId)?.active)
         ? "deleted"
         : variantId === undefined && hasVariants.has(productId)
           ? "has_variants"
@@ -187,7 +151,6 @@ export async function saveMenuStructure(
   tx: Transaction,
   menuId: string,
   input: MenuStructureSaveInput,
-  venueLocale: string,
 ): Promise<MenuStructureSaveResult> {
   const before = await loadSectionGraph(tx);
   const target = before.menu(menuId);
@@ -195,153 +158,83 @@ export async function saveMenuStructure(
   const root = roots.get(menuId);
   if (target === undefined || root === undefined) throw new AppError("menu.not_found", { menuId });
   if (!target.active) throw new AppError("menu.deleted", { menuId });
-  if (target.kind === "set_menu") throw new AppError("set_menu.wrong_place", { menuId });
   const owned = await tx
     .select({ id: sections.id })
     .from(sections)
     .where(and(eq(sections.ownerMenuId, menuId), eq(sections.role, "section")));
   const oldLists = new Set([root, ...owned.map(({ id }) => id)]);
   const catalogue = await heldProducts(tx, input);
-  const storedMembers = await heldMembers(tx, input);
-  const languages = await readContentLanguages(tx, venueLocale);
   const dropped: Dropped = [];
   const checkedSections = new Map<string, CheckedSection>();
-  for (const [index, draft] of input.sections.entries()) {
-    const { id } = draft;
-    const field = "sections." + index;
-    const stored = before.section(id);
-    if (stored !== undefined && (stored.role !== "section" || !oldLists.has(id)))
-      throw new AppError("menu_section.wrong_role", {
-        sectionId: id,
-        role: stored.role,
-        field: field + ".id",
-      });
-    if (checkedSections.has(id))
-      throw new AppError("menu_section.member_duplicate", { sectionId: id, field: field + ".id" });
-    const values = await atField(field, "names", () => sectionPatchValues(tx, draft));
-    if (stored !== undefined)
-      values.names = retainedNames(stored.names, values.names, languages) ?? {};
-    checkedSections.set(id, { ...values, id, ownerMenuId: menuId });
-  }
-
-  const seenMembers = new Set<string>();
   const checkedMembers: CheckedMember[] = [];
   const children = new Map<string, SectionMember[]>();
-  const placedSections = new Set<string>();
-  const lists = [
-    { id: root, members: input.rootMembers, field: "rootMembers" },
-    ...input.sections.map(({ id, members }, index) => ({
-      id,
-      members,
-      field: "sections." + index + ".members",
-    })),
-  ];
-  for (const { id: sectionId, members, field: listPath } of lists) {
+  async function visit(
+    sectionId: string,
+    rows: MenuStructureSaveInput["rows"],
+    listPath: string,
+  ): Promise<void> {
     const seen = new Set<string>();
     const list: SectionMember[] = [];
     children.set(sectionId, list);
-    for (const [index, { id, ref, folder }] of members.entries()) {
+    for (const [index, row] of rows.entries()) {
       const path = listPath + "." + index;
-      const stored = storedMembers.get(id);
-      if (seenMembers.has(id) || (stored !== undefined && !oldLists.has(stored.sectionId)))
-        throw new AppError("menu_section.membership_invalid", { field: path + ".id" });
-      seenMembers.add(id);
-
-      let childSectionId: string | undefined;
-      let include = false;
-      let deleted = false;
-      if (ref.kind === "product") {
-        const product = catalogue.get(ref.productId);
-        if (product?.parentId !== null)
-          throw new AppError("menu_section.membership_invalid", { field: path + ".ref" });
-        deleted = !product.active;
-      } else if (ref.kind === "set_menu") {
-        const set = before.menu(ref.menuId);
-        const setRoot = roots.get(ref.menuId);
-        if (set?.kind !== "set_menu" || setRoot === undefined)
-          throw new AppError("set_menu.not_found", { menuId: ref.menuId, field: path + ".ref" });
-        deleted = !set.active;
-        childSectionId = setRoot;
-      } else if (checkedSections.has(ref.sectionId)) {
-        if (placedSections.has(ref.sectionId))
-          throw new AppError("menu_section.member_duplicate", { sectionId, field: path + ".ref" });
-        placedSections.add(ref.sectionId);
-      } else {
-        const section = before.section(ref.sectionId);
-        if (section === undefined)
-          throw new AppError("menu_section.not_found", {
-            sectionId: ref.sectionId,
-            field: path + ".ref",
-          });
-        if (section.role !== "menu_root")
-          throw new AppError("menu_section.wrong_role", {
-            sectionId: ref.sectionId,
-            role: section.role,
-            field: path + ".ref",
-          });
-        const included = before.menu(section.ownerMenuId)!;
-        if (included.kind === "set_menu")
-          throw new AppError("set_menu.wrong_place", {
-            menuId: section.ownerMenuId,
-            field: path + ".ref",
-          });
-        include = true;
-        deleted = !included.active;
-        if (!deleted && wouldCreateCycle(before, root, ref.sectionId))
+      const { id } = row;
+      let ref: MemberRef;
+      let storedRef: ShortcutRef;
+      if (row.kind === "section") {
+        const childSectionId = row.sectionId;
+        if (childSectionId === root || checkedSections.has(childSectionId))
           throw new AppError("menu_section.member_cycle", {
             sectionId,
-            childSectionId: ref.sectionId,
-            field: path + ".ref",
+            childSectionId,
+            field: path,
           });
-      }
-
-      if (deleted) {
-        dropped.push({ memberId: id, reason: "deleted" });
-        continue;
+        const values = await atField(path, "names", () => sectionPatchValues(tx, row));
+        checkedSections.set(childSectionId, { ...values, id: childSectionId, ownerMenuId: menuId });
+        await visit(childSectionId, row.rows, path + ".rows");
+        ref = storedRef = { kind: "section", sectionId: childSectionId };
+      } else if (row.kind === "product") {
+        if (!catalogue.get(row.productId)?.active) {
+          dropped.push({ memberId: id, reason: "deleted" });
+          continue;
+        }
+        ref = storedRef = { kind: "product", productId: row.productId };
+      } else {
+        const childSectionId = roots.get(row.menuId);
+        if (!childSectionId || !before.menu(row.menuId)?.active) {
+          dropped.push({ memberId: id, reason: "deleted" });
+          continue;
+        }
+        if (wouldCreateCycle(before, root!, childSectionId))
+          throw new AppError("menu_section.member_cycle", {
+            sectionId,
+            childSectionId,
+            field: path,
+          });
+        storedRef = { kind: "section", sectionId: childSectionId };
+        ref = row.kind === "include" ? storedRef : { kind: "set_menu", menuId: row.menuId };
       }
       const key = refKey(ref);
       if (seen.has(key))
-        throw new AppError("menu_section.member_duplicate", { sectionId, field: path + ".ref" });
+        throw new AppError("menu_section.member_duplicate", { sectionId, field: path });
       seen.add(key);
-      if (include !== (folder !== undefined))
-        throw new AppError("menu_section.invalid", { field: path + ".folder" });
       const position = list.length;
       list.push({ id, ref, position });
-      const storedRef =
-        ref.kind === "set_menu" ? { kind: "section" as const, sectionId: childSectionId! } : ref;
       const columns = { id, sectionId, position, ...refColumns(storedRef) };
-      if (folder === undefined) checkedMembers.push(columns);
+      if (row.kind !== "include") checkedMembers.push(columns);
       else {
         const overrides = await atField(path + ".folder", "names", () =>
-          checkedOverrides(tx, folder.overrides, undefined, languages),
+          checkedOverrides(tx, row.folder.overrides),
         );
-        if (stored?.childSectionId === columns.childSectionId)
-          overrides.names =
-            retainedNames(before.folder(id).overrides.names, overrides.names, languages) ??
-            undefined;
         checkedMembers.push({
           ...columns,
-          showAsFolder: folder.showAsFolder,
+          showAsFolder: row.folder.showAsFolder,
           ...columnsFromOverrides(overrides),
         });
       }
     }
   }
-
-  // Each owned section has at most one placement. Requiring a path from the root
-  // also refuses a loop in a group of sections detached from it.
-  const reached = new Set([root]);
-  const pending = [root];
-  while (pending.length > 0) {
-    for (const { ref } of children.get(pending.pop()!) ?? [])
-      if (ref.kind === "section" && checkedSections.has(ref.sectionId)) {
-        reached.add(ref.sectionId);
-        pending.push(ref.sectionId);
-      }
-  }
-  for (const [index, { id }] of input.sections.entries())
-    if (!reached.has(id))
-      throw new AppError("menu_section.membership_invalid", { field: "sections." + index + ".id" });
+  await visit(root, input.rows, "rows");
 
   const removed = owned.filter(({ id }) => !checkedSections.has(id)).map(({ id }) => id);
   for (const id of removed)

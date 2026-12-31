@@ -3720,6 +3720,22 @@ it("stages no colour when the starting colour of a new top-level section is clea
   expect(structure(el).nodes?.at(-1)).toMatchObject({ internalName: "Ciders", color: null });
 });
 
+it("keeps the hidden translation from the open section window through Save", async () => {
+  const client = api({}, [{ ...drinksNode("m-drinks"), names: { fr: "Old section translation" } }]);
+  const el = await mountLunch(client);
+  await rowAction(el, "m-drinks", "edit");
+  await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(true));
+  type(inModal(el, "new-section", 'wt-input[name="names-en"]'), "New section title");
+  await el.updateComplete;
+  inModal(el, "new-section", '[data-test="new-section-save"]').click();
+  await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
+  await saveStructure(el);
+  expect(structureWrite(client).rows[0]).toMatchObject({
+    kind: "section",
+    names: { en: "New section title", fr: "Old section translation" },
+  });
+});
+
 it("edits a top-level section with no colour as having none, Save quiet, while a new one would pick a colour", async () => {
   const el = await mountLunch(api());
   await rowAction(el, "m-drinks", "edit");
@@ -3926,7 +3942,7 @@ it("keeps Undo in reach in a long menu until the next draft edit or Save", async
   expect(undo()?.open).toBe(true);
   await saveStructure(el);
   expect(undo()?.open).toBe(false);
-  expect(structureWrite(client).rootMembers.map(({ id }) => id)).not.toContain("m-burger");
+  expect(structureWrite(client).rows.map(({ id }) => id)).not.toContain("m-burger");
 });
 
 it("stages section details and confirms removing the nonempty section", async () => {
@@ -3990,8 +4006,7 @@ it("removes the owned descendants wherever they are shown after confirming their
   expect(writeCalls(client)).toEqual([]);
   await saveStructure(el);
   expect(structureWrite(client)).toEqual({
-    rootMembers: [{ id: "m-burger", ref: { kind: "product", productId: "p-burger" } }],
-    sections: [],
+    rows: [{ id: "m-burger", kind: "product", productId: "p-burger" }],
     prices: [],
   });
 });
@@ -7315,7 +7330,11 @@ describe("an include's Edit dialog", () => {
   it("stages the switch and the changed fields on the include's row", async () => {
     const { client } = winesClient({
       showAsFolder: true,
-      overrides: { names: { en: "Our wines" } },
+      overrides: {
+        names: { en: "Our wines", fr: "Old folder translation" },
+        color: "blue",
+        image: null,
+      },
     });
     const el = await mountLunch(client);
     expect(text(inStructure(el, '[data-test="folder-setting-included-wine"]'))).toBe(
@@ -7337,6 +7356,11 @@ describe("an include's Edit dialog", () => {
         t("menus.include_direct"),
       );
     });
+    await saveStructure(el);
+    expect(structureWrite(client).rows.at(-1)?.folder).toEqual({
+      showAsFolder: false,
+      overrides: { names: { fr: "Old folder translation" } },
+    });
   });
 
   it("an untouched field still follows after the included menu was renamed while the dialog was open", async () => {
@@ -7357,9 +7381,10 @@ describe("an include's Edit dialog", () => {
     await vi.waitFor(() => expect(includeModal(el).open).toBe(false));
     expect(writeCalls(client)).toEqual([]);
     await saveStructure(el);
-    expect(structureWrite(client).rootMembers.at(-1)).toEqual({
+    expect(structureWrite(client).rows.at(-1)).toEqual({
       id: "included-wine",
-      ref: { kind: "section", sectionId: "wine-root" },
+      kind: "include",
+      menuId: "wine",
       folder: { showAsFolder: true, overrides: { color: "blue" } },
     });
   });
@@ -7374,7 +7399,7 @@ describe("an include's Edit dialog", () => {
       {
         saveMenuStructure: vi.fn().mockRejectedValue({
           code,
-          params: { field: "rootMembers.3.folder." + field },
+          params: { field: "rows.3.folder." + field },
         }),
       },
     );
@@ -10185,11 +10210,12 @@ it("saves the staged new section's names, image and colour in the same request a
   await expect.poll(() => modal(el, "new-section").open).toBe(false);
   await saveStructure(el);
   const input = structureWrite(client);
-  const section = input.sections.find(({ internalName }) => internalName === "Starters")!;
-  expect(section).toEqual({ ...details, id: expect.any(String), members: [] });
-  expect(input.rootMembers.at(-1)).toEqual({
+  expect(input.rows.at(-1)).toEqual({
+    ...details,
     id: expect.any(String),
-    ref: { kind: "section", sectionId: section.id },
+    kind: "section",
+    sectionId: expect.any(String),
+    rows: [],
   });
 });
 
@@ -10294,10 +10320,11 @@ describe("the include-a-menu field", () => {
     expect(writeCalls(client)).toEqual([]);
     expect(inModal(el, "include", '[data-test="include-save"]')).toBeNull();
     await saveStructure(el);
-    expect(structureWrite(client).rootMembers).toEqual([
+    expect(structureWrite(client).rows).toEqual([
       {
         id: expect.any(String),
-        ref: { kind: "section", sectionId: "wine-root" },
+        kind: "include",
+        menuId: "wine",
         folder: { showAsFolder: true, overrides: {} },
       },
     ]);
@@ -10507,7 +10534,7 @@ describe("review fix: inclusion target and validation", () => {
     const client = includeApi({
       saveMenuStructure: vi.fn().mockRejectedValue({
         code: "menu_section.member_cycle",
-        params: { field: "sections.0.members.3.ref" },
+        params: { field: "rows.1.rows.3" },
       }),
     });
     const el = await mountLunch(client);
@@ -10518,7 +10545,8 @@ describe("review fix: inclusion target and validation", () => {
     const draft = structure(el).nodes[1]!.children!.at(-1)!;
     expect(draft.ref).toEqual({ kind: "section", sectionId: "wine-root" });
     await saveStructure(el);
-    expect(structureWrite(client).sections[0]?.members.at(-1)?.id).toBe(draft.memberId);
+    const drinks = structureWrite(client).rows[1]!;
+    expect(drinks.kind === "section" && drinks.rows.at(-1)?.id).toBe(draft.memberId);
     await vi.waitFor(() =>
       expect(text(rowOf(el, "m-drinks/" + draft.memberId))).toContain(
         codeMessage("menu_section.member_cycle"),
@@ -11149,9 +11177,13 @@ describe("one menu read after an edit", () => {
           ? {
               path: "/management-api/menus/menu-lunch/structure",
               body: expect.objectContaining({
-                rootMembers: [
-                  { id: "m-drinks", ref: { kind: "section", sectionId: "s-drinks" } },
-                  { id: "m-fav", ref: { kind: "section", sectionId: "s-fav" } },
+                rows: [
+                  expect.objectContaining({
+                    id: "m-drinks",
+                    kind: "section",
+                    sectionId: "s-drinks",
+                  }),
+                  expect.objectContaining({ id: "m-fav", kind: "section", sectionId: "s-fav" }),
                 ],
               }),
             }
@@ -11303,7 +11335,8 @@ it("W69 Menu Add products transfers dirty state from the picker to Structure", a
   });
   await saveStructure(el);
   await vi.waitFor(() => expect(host.leave.coordinator.isDirty()).toBe(false));
-  expect(structureWrite(client).sections[0]?.members.at(-1)?.ref).toEqual({
+  const drinks = structureWrite(client).rows[1]!;
+  expect(drinks.kind === "section" && drinks.rows.at(-1)).toMatchObject({
     kind: "product",
     productId: "p-chips",
   });

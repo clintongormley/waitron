@@ -4,7 +4,6 @@ import { expect, it } from "vitest";
 import { menuItems, withTransaction, type Transaction } from "@waitron/db";
 import type {
   IncludeFolder,
-  MemberRef,
   MenuStructureMemberInput,
   MenuStructureSaveInput,
 } from "@waitron/shared";
@@ -36,18 +35,24 @@ import { setMenuVariantPrice } from "./variants.js";
 const fx = useMenuDb();
 const app = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(fx.db, fn);
 const newId = () => crypto.randomUUID();
-const member = (ref: MemberRef, id: string = newId()) => ({ id, ref });
+const member = (ref: ReturnType<typeof product>, id: string = newId()) => ({ id, ...ref });
 const folder: IncludeFolder = { showAsFolder: true, overrides: {} };
-const draftSection = (id: string, members: MenuStructureSaveInput["rootMembers"] = []) => ({
+const draftSection = (
+  sectionId: string,
+  rows: MenuStructureMemberInput[] = [],
+  id: string = newId(),
+) => ({
   id,
+  kind: "section" as const,
+  sectionId,
   internalName: "Owned section",
   names: {},
   image: null,
   color: null,
-  members,
+  rows,
 });
 const save = (menuId: string, draft: MenuStructureSaveInput) =>
-  app((tx) => saveMenuStructure(tx, menuId, draft, "en"));
+  app((tx) => saveMenuStructure(tx, menuId, draft));
 
 it("swaps same-product members, keeps a moved child and its offer, and syncs menus that include it", async () => {
   const f = await menusFixture(fx.db);
@@ -74,12 +79,13 @@ it("swaps same-product members, keeps a moved child and its offer, and syncs men
   const extra = member(product(f.extraLemon));
   expect(
     await save(f.lunch, {
-      rootMembers: [
-        member(section(before.child.id), before.childMember.id),
+      rows: [
+        draftSection(
+          before.child.id,
+          [member(product(f.soup), before.second.memberId), extra],
+          before.childMember.id,
+        ),
         member(product(f.soup), before.first.id),
-      ],
-      sections: [
-        draftSection(before.child.id, [member(product(f.soup), before.second.memberId), extra]),
       ],
       prices: [{ productId: f.soup, price: "6.25" }],
     }),
@@ -111,14 +117,14 @@ it("swaps same-product members, keeps a moved child and its offer, and syncs men
 
 it("drops deleted placements and prices, a parent price with variants, and an unreachable price", async () => {
   const f = await menusFixture(fx.db);
-  const include = { ...member(section(f.drinks)), folder };
+  const include = { id: newId(), kind: "include" as const, menuId: f.drinksMenu, folder };
   const soup = member(product(f.soup));
   const lager = member(product(f.lager));
   const replaced = member(product(f.lemonade));
   const deletedSet = await app((tx) =>
     createMenu(tx, { name: "Old Set", kind: "set_menu", setPrice: "20" }),
   );
-  const set = member({ kind: "set_menu", menuId: deletedSet.id });
+  const set = { id: newId(), kind: "set_menu" as const, menuId: deletedSet.id };
   await app(async (tx) => {
     await deactivateMenu(tx, deletedSet.id);
     await deactivateProduct(tx, f.soup);
@@ -126,8 +132,7 @@ it("drops deleted placements and prices, a parent price with variants, and an un
   });
   expect(
     await save(f.lunch, {
-      rootMembers: [lager, include, soup, replaced, set],
-      sections: [],
+      rows: [lager, include, soup, replaced, set],
       prices: [
         { productId: f.soup, price: "4.00" },
         { productId: f.lemonade, price: "5.00" },
@@ -149,7 +154,7 @@ it("drops deleted placements and prices, a parent price with variants, and an un
   ).toEqual([lager.id, replaced.id]);
 });
 
-it("recreates missing draft rows, keeps disabled-language names on retained rows, and scopes and clears variant prices", async () => {
+it("recreates missing draft rows, uses draft translations on retained rows, and scopes and clears variant prices", async () => {
   const f = await menusFixture(fx.db);
   const before = await app(async (tx) => {
     await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "fr"] });
@@ -175,28 +180,26 @@ it("recreates missing draft rows, keeps disabled-language names on retained rows
     await setMenuVariantPrice(tx, await offerOf(tx, f.drinksMenu, f.lemonade), f.large, "3.75");
     return { kept, recreated, include };
   });
-  const rootMembers: MenuStructureMemberInput[] = [
+  const rows: MenuStructureMemberInput[] = [
     {
-      ...member(section(f.drinks), before.include.id),
+      id: before.include.id,
+      kind: "include",
+      menuId: f.drinksMenu,
       folder: {
         showAsFolder: false,
         overrides: { names: { fr: "Drinks translation" }, color: null },
       },
     },
-    member(section(before.kept.id)),
-    member(section(before.recreated.id)),
-  ];
-  const sections = [
-    draftSection(before.kept.id),
+    { ...draftSection(before.kept.id), names: { fr: "Kept translation" } },
     { ...draftSection(before.recreated.id), names: { fr: "Restored translation" } },
   ];
   const price = { productId: f.lemonade, variantId: f.large, price: "0.00" };
   const sourcePrices = await app((tx) => menuPrices(tx, f.drinksMenu));
-  await save(f.lunch, { rootMembers, sections, prices: [price] });
+  await save(f.lunch, { rows, prices: [price] });
   const saved = await app((tx) => readMenuStructure(tx, f.lunch));
   expect(saved.nodes[0]).toMatchObject({
     memberId: before.include.id,
-    folder: rootMembers[0]!.folder,
+    folder: rows[0]!.folder,
   });
   expect(saved.nodes.slice(1)).toMatchObject([
     { ref: section(before.kept.id), names: { fr: "Kept translation" } },
@@ -209,19 +212,21 @@ it("recreates missing draft rows, keeps disabled-language names on retained rows
     updateMenuItem(tx, f.lunch, await offerOf(tx, f.lunch, f.lager), { grossPrice: "4.25" }),
   );
   await save(f.lunch, {
-    rootMembers: [
+    rows: [
       {
-        ...member(section(f.drinks), before.include.id),
+        id: before.include.id,
+        kind: "include",
+        menuId: f.drinksMenu,
         folder: {
           ...folder,
           overrides: { names: { en: "New folder title", fr: "Old folder translation" } },
         },
       },
-      ...rootMembers.slice(1),
-    ],
-    sections: [
-      { ...sections[0]!, names: { en: "New section title", fr: "Old section translation" } },
-      sections[1]!,
+      {
+        ...draftSection(before.kept.id, [], rows[1]!.id),
+        names: { en: "New section title", fr: "Old section translation" },
+      },
+      rows[2]!,
     ],
     prices: [],
   });
@@ -232,122 +237,68 @@ it("recreates missing draft rows, keeps disabled-language names on retained rows
   expect(retained[0]).toMatchObject({
     folder: {
       showAsFolder: true,
-      overrides: { names: { en: "New folder title", fr: "Drinks translation" } },
+      overrides: { names: { en: "New folder title", fr: "Old folder translation" } },
     },
   });
-  expect(retained[1]?.names).toEqual({ en: "New section title", fr: "Kept translation" });
+  expect(retained[1]?.names).toEqual({ en: "New section title", fr: "Old section translation" });
   expect(await app((tx) => menuPrices(tx, f.drinksMenu))).toEqual(sourcePrices);
 });
 
 it.each([
-  ["cycle", "menu_section.member_cycle", "rootMembers.0.ref"],
-  ["duplicate", "menu_section.member_duplicate", "rootMembers.1.ref"],
-  ["duplicate section ID", "menu_section.member_duplicate", "sections.1.id"],
-  ["duplicate member ID", "menu_section.membership_invalid", "rootMembers.1.id"],
-  ["duplicate price", "product.invalid", "prices.1.price"],
-  ["root as section ID", "menu_section.wrong_role", "sections.0.id"],
-  ["variant member", "menu_section.membership_invalid", "rootMembers.0.ref"],
-  ["folder color", "menu_section.invalid", "rootMembers.0.folder.color"],
-  ["two parents", "menu_section.member_duplicate", "sections.1.members.0.ref"],
-  ["detached loop", "menu_section.membership_invalid", "sections.0.id"],
-  ["foreign section id", "menu_section.wrong_role", "sections.0.id"],
-  ["foreign section ref", "menu_section.wrong_role", "rootMembers.0.ref"],
-  ["foreign member id", "menu_section.membership_invalid", "rootMembers.0.id"],
-  ["home tile id", "menu_section.membership_invalid", "rootMembers.0.id"],
-  ["folder on product", "menu_section.invalid", "rootMembers.0.folder"],
-  ["set root as section", "set_menu.wrong_place", "rootMembers.0.ref"],
-  ["variant of another product", "product.variant_not_found", "prices.0.variantId"],
+  ["include cycle", "menu_section.member_cycle", "rows.0"],
+  ["set menu cycle", "menu_section.member_cycle", "rows.0"],
+  ["crossed branches", "menu_section.member_cycle", "rows.1"],
+  ["ancestor", "menu_section.member_cycle", "rows.0.rows.0.rows.0"],
+  ["duplicate", "menu_section.member_duplicate", "rows.1"],
+  ["folder color", "menu_section.invalid", "rows.0.rows.1.folder.color"],
+  ["section name", "menu_section.invalid", "rows.0.internalName"],
 ] as const)("refuses %s at the submitted row", async (caseName, code, field) => {
   const f = await menusFixture(fx.db);
   const a = newId();
-  const b = newId();
-  const draft: MenuStructureSaveInput = { rootMembers: [], sections: [], prices: [] };
+  const draft: MenuStructureSaveInput = { rows: [], prices: [] };
   switch (caseName) {
-    case "cycle":
+    case "include cycle":
       await app((tx) => addMember(tx, f.dinnerRoot, section(f.lunchRoot)));
-      draft.rootMembers = [{ ...member(section(f.dinnerRoot)), folder }];
+      draft.rows = [{ id: newId(), kind: "include", menuId: f.dinner, folder }];
+      break;
+    case "set menu cycle":
+      draft.rows = [{ id: newId(), kind: "set_menu", menuId: f.lunch }];
+      break;
+    case "crossed branches": {
+      const b = newId();
+      draft.rows = [draftSection(a, [draftSection(b)]), draftSection(b, [draftSection(a)])];
+      break;
+    }
+    case "ancestor":
+      draft.rows = [draftSection(a, [draftSection(newId(), [draftSection(a)])])];
       break;
     case "duplicate":
-      draft.rootMembers = [member(product(f.soup)), member(product(f.soup))];
+      draft.rows = [member(product(f.soup)), member(product(f.soup))];
       break;
-    case "duplicate section ID":
-      draft.sections = [draftSection(a), draftSection(a)];
-      break;
-    case "duplicate member ID":
-      draft.rootMembers = [member(product(f.soup), a), member(product(f.lager), a)];
-      break;
-    case "duplicate price":
-      draft.prices = [
-        { productId: f.soup, price: "4" },
-        { productId: f.soup, price: "3" },
-      ];
-      break;
-    case "root as section ID":
-      draft.sections = [draftSection(f.lunchRoot)];
-      break;
-    case "variant member":
-      draft.rootMembers = [member(product(f.large))];
+    case "section name":
+      draft.rows = [{ ...draftSection(a), internalName: " " }];
       break;
     case "folder color":
-      draft.rootMembers = [
-        {
-          ...member(section(f.drinks)),
-          folder: { showAsFolder: true, overrides: { color: "#0000ff" as never } },
-        },
+      draft.rows = [
+        draftSection(a, [
+          member(product(f.soup)),
+          {
+            id: newId(),
+            kind: "include",
+            menuId: f.drinksMenu,
+            folder: { showAsFolder: true, overrides: { color: "#0000ff" as never } },
+          },
+        ]),
       ];
-      break;
-    case "two parents":
-      draft.rootMembers = [member(section(a)), member(section(b))];
-      draft.sections = [draftSection(a), draftSection(b, [member(section(a))])];
-      break;
-    case "detached loop":
-      draft.sections = [
-        draftSection(a, [member(section(b))]),
-        draftSection(b, [member(section(a))]),
-      ];
-      break;
-    case "foreign section id":
-      draft.sections = [draftSection(f.mains)];
-      break;
-    case "foreign section ref":
-      draft.rootMembers = [member(section(f.mains))];
-      break;
-    case "foreign member id": {
-      const [held] = await app((tx) => listMembers(tx, f.dinnerRoot));
-      draft.rootMembers = [member(product(f.soup), held!.id)];
-      break;
-    }
-    case "home tile id": {
-      const tile = await app((tx) => addShortcut(tx, f.lunch, product(f.soup)));
-      draft.rootMembers = [member(product(f.soup), tile.id)];
-      break;
-    }
-    case "folder on product":
-      draft.rootMembers = [{ ...member(product(f.soup)), folder }];
-      break;
-    case "set root as section": {
-      const set = await app((tx) =>
-        createMenu(tx, { name: "Set", kind: "set_menu", setPrice: "20" }),
-      );
-      const { rootSectionId } = await app((tx) => readMenuStructure(tx, set.id));
-      draft.rootMembers = [member(section(rootSectionId))];
-      break;
-    }
-    case "variant of another product":
-      draft.rootMembers = [member(product(f.soup))];
-      draft.prices = [{ productId: f.soup, variantId: f.large, price: "4.00" }];
       break;
   }
   await expect(save(f.lunch, draft)).rejects.toMatchObject({ code, params: { field } });
 });
 
-it("refuses saves addressed to a set menu or a deleted menu", async () => {
+it("refuses saves addressed to a deleted menu", async () => {
   const f = await menusFixture(fx.db);
-  const set = await app(async (tx) => {
-    await deactivateMenu(tx, f.drinksMenu);
-    return createMenu(tx, { name: "Set", kind: "set_menu", setPrice: "20" });
+  await app((tx) => deactivateMenu(tx, f.drinksMenu));
+  await expect(save(f.drinksMenu, { rows: [], prices: [] })).rejects.toMatchObject({
+    code: "menu.deleted",
   });
-  const empty = { rootMembers: [], sections: [], prices: [] };
-  await expect(save(set.id, empty)).rejects.toMatchObject({ code: "set_menu.wrong_place" });
-  await expect(save(f.drinksMenu, empty)).rejects.toMatchObject({ code: "menu.deleted" });
 });

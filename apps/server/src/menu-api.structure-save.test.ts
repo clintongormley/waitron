@@ -13,6 +13,7 @@ import {
   requireMenuRoot,
   menuPrices,
   setProductVariants,
+  writeContentLanguages,
 } from "@waitron/menu";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountMenuApi } from "./menu-api.js";
@@ -22,7 +23,7 @@ import "./errors.js";
 import { systemClock } from "./till-backend.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS], timeoutMs: 60_000 });
-const empty = { rootMembers: [], sections: [], prices: [] };
+const empty = { rows: [], prices: [] };
 const route = (id: string) => "/management-api/menus/" + id + "/structure";
 
 async function fixture() {
@@ -74,13 +75,62 @@ async function fixture() {
   return { ...rows, send };
 }
 
+it("an old tab cannot clear Lunch by sending the retired menu shape", async () => {
+  const f = await fixture();
+  const prices = () => withTransaction(suite.db, (tx) => menuPrices(tx, f.lunch.id));
+  const before = await f.send("GET", f.lunch.id);
+  const tree = await before.json();
+  expect(tree).toMatchObject({ nodes: [{ memberId: f.member.id }] });
+  const held = await prices();
+  expect(held).toMatchObject([{ productId: f.soup.id }]);
+  const response = await f.send("PUT", f.lunch.id, { rootMembers: [], sections: [], prices: [] });
+  const after = await f.send("GET", f.lunch.id);
+  expect.soft(response.status).toBe(400);
+  expect
+    .soft(await response.json())
+    .toMatchObject({ error: { code: "management.request_invalid" } });
+  expect.soft(await after.json()).toEqual(tree);
+  expect.soft(await prices()).toEqual(held);
+  expect(after.headers.get("x-waitron-menu-revision")).toBe(
+    before.headers.get("x-waitron-menu-revision"),
+  );
+});
+
+it("requires rows for sections and folders for included menus before replacing Lunch", async () => {
+  const f = await fixture();
+  const before = await (await f.send("GET", f.lunch.id)).json();
+  const id = crypto.randomUUID();
+  for (const [field, row] of [
+    [
+      "rows",
+      {
+        kind: "section",
+        sectionId: crypto.randomUUID(),
+        id,
+        internalName: "Starters",
+        names: {},
+        image: null,
+        color: null,
+      },
+    ],
+    ["folder", { kind: "include", menuId: crypto.randomUUID(), id }],
+  ] as const) {
+    const response = await f.send("PUT", f.lunch.id, { rows: [row], prices: [] });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "rows.0." + field } },
+    });
+  }
+  expect(await (await f.send("GET", f.lunch.id)).json()).toEqual(before);
+});
+
 it("returns the drops and advances the same revision used by the structure read", async () => {
   const f = await fixture();
   await withTransaction(suite.db, (tx) => deactivateProduct(tx, f.soup.id));
   const before = await f.send("GET", f.lunch.id);
   const response = await f.send("PUT", f.lunch.id, {
     ...empty,
-    rootMembers: [{ id: f.member.id, ref: f.member.ref }],
+    rows: [{ id: f.member.id, ...f.member.ref }],
   });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
@@ -99,7 +149,7 @@ it("saves a complete draft through the HTTP request", async () => {
   const f = await fixture();
   const image = "a".repeat(64) + ".jpg";
   await seedPhotoMetadata(suite.db, { filename: image, names: { en: "Lunch" } });
-  const { variant, includedRoot, set } = await withTransaction(suite.db, async (tx) => {
+  const { variant, includedRoot, includedId, set } = await withTransaction(suite.db, async (tx) => {
     const [variant] = await setProductVariants(
       tx,
       f.soup.id,
@@ -117,6 +167,7 @@ it("saves a complete draft through the HTTP request", async () => {
     );
     const included = await createMenu(tx, { name: "Drinks" });
     return {
+      includedId: included.id,
       variant: variant!,
       includedRoot: await requireMenuRoot(tx, included.id),
       set: await createMenu(tx, { name: "Lunch Set", kind: "set_menu", setPrice: "20" }),
@@ -137,13 +188,16 @@ it("saves a complete draft through the HTTP request", async () => {
     color: "teal",
   };
   const response = await f.send("PUT", f.lunch.id, {
-    rootMembers: [
-      { id: memberId(3).toUpperCase(), ref: { kind: "section", sectionId: id } },
-      { id: memberId(2), ref: included, folder },
-      { id: memberId(1), ref: setRef },
-    ],
-    sections: [
-      { id: id.toUpperCase(), ...presentation, members: [{ id: f.member.id, ref: f.member.ref }] },
+    rows: [
+      {
+        id: memberId(3).toUpperCase(),
+        kind: "section",
+        sectionId: id.toUpperCase(),
+        ...presentation,
+        rows: [{ id: f.member.id, ...f.member.ref }],
+      },
+      { id: memberId(2), kind: "include", menuId: includedId, folder },
+      { id: memberId(1), ...setRef },
     ],
     prices: [{ productId: f.soup.id, variantId: variant.id, price: "2.50" }],
   });
@@ -165,6 +219,60 @@ it("saves a complete draft through the HTTP request", async () => {
   expect(prices).toMatchObject([{ variants: [{ variantId: variant.id, price: "2.50" }] }]);
 });
 
+it("keeps the draft translations when the folder is switched off and the language returns", async () => {
+  const f = await fixture();
+  const languages = (languages: string[]) =>
+    withTransaction(suite.db, (tx) =>
+      writeContentLanguages(tx, { defaultLanguage: "en", languages }),
+    );
+  await languages(["en", "fr"]);
+  const menu = await withTransaction(suite.db, (tx) => createMenu(tx, { name: "Wine" }));
+  const section = {
+    kind: "section",
+    id: crypto.randomUUID(),
+    sectionId: crypto.randomUUID(),
+    internalName: "Drinks",
+    image: null,
+    color: null,
+    rows: [],
+  };
+  const include = { id: crypto.randomUUID(), kind: "include", menuId: menu.id };
+  const save = (names: Record<string, string>, folder: unknown) =>
+    f.send("PUT", f.lunch.id, {
+      rows: [
+        { ...section, names },
+        { ...include, folder },
+      ],
+      prices: [],
+    });
+  expect(
+    (
+      await save(
+        { fr: "Later section" },
+        {
+          showAsFolder: true,
+          overrides: { names: { fr: "Later folder", en: "Wine" }, color: "blue" },
+        },
+      )
+    ).status,
+  ).toBe(200);
+  await languages(["en"]);
+  const names = { en: "New section title", fr: "Old section translation" };
+  const folder = { showAsFolder: false, overrides: { names: { fr: "Old folder translation" } } };
+  expect((await save(names, folder)).status).toBe(200);
+  const read = async () =>
+    (
+      (await (await f.send("GET", f.lunch.id)).json()) as {
+        nodes: { names: unknown; folder: unknown }[];
+      }
+    ).nodes;
+  expect(await read()).toMatchObject([{ names }, { folder }]);
+  await languages(["en", "fr"]);
+  const saved = await read();
+  expect(saved[0]?.names).toEqual(names);
+  expect(saved[1]?.folder).toEqual(folder);
+});
+
 it("requires permission to write the menu", async () => {
   const f = await fixture();
   const response = await f.send("PUT", f.lunch.id, empty, f.staffSession.token);
@@ -172,20 +280,46 @@ it("requires permission to write the menu", async () => {
   expect(await response.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
 });
 
-it("distinguishes an absent menu in the address from an absent section in the draft", async () => {
+it("refuses an absent target but names missing rows and prices in a successful save", async () => {
   const f = await fixture();
   const missing = crypto.randomUUID();
   const absent = await f.send("PUT", missing, empty);
   expect(absent.status).toBe(404);
   expect(await absent.json()).toMatchObject({ error: { code: "menu.not_found" } });
-  const badRef = await f.send("PUT", f.lunch.id, {
-    ...empty,
-    rootMembers: [{ id: crypto.randomUUID(), ref: { kind: "section", sectionId: missing } }],
+  const rows = [
+    { id: crypto.randomUUID(), kind: "set_menu", menuId: missing },
+    {
+      id: crypto.randomUUID(),
+      kind: "include",
+      menuId: missing,
+      folder: { showAsFolder: true, overrides: {} },
+    },
+    { id: crypto.randomUUID(), kind: "product", productId: missing },
+  ];
+  const response = await f.send("PUT", f.lunch.id, {
+    rows: [...rows, { id: f.member.id, ...f.member.ref }],
+    prices: [
+      { productId: missing, price: "5" },
+      { productId: f.soup.id, variantId: missing, price: "4" },
+    ],
   });
-  expect(badRef.status).toBe(400);
-  expect(await badRef.json()).toMatchObject({
-    error: { code: "menu_section.not_found", params: { field: "rootMembers.0.ref" } },
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    dropped: [
+      ...rows.map(({ id }) => ({ memberId: id, reason: "deleted" })),
+      { productId: missing, reason: "deleted" },
+      { productId: f.soup.id, variantId: missing, reason: "deleted" },
+    ],
   });
+  expect(await (await f.send("GET", f.lunch.id)).json()).toMatchObject({
+    nodes: [{ memberId: f.member.id }],
+  });
+});
+
+it("accepts an explicitly empty menu", async () => {
+  const f = await fixture();
+  expect((await f.send("PUT", f.lunch.id, empty)).status).toBe(200);
+  expect(await (await f.send("GET", f.lunch.id)).json()).toMatchObject({ nodes: [] });
 });
 
 it("rolls back the arrangement and leaves the revision unchanged when a price is refused", async () => {

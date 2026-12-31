@@ -784,10 +784,13 @@ it("offers a set menu in another list even when the root already holds it", asyn
   expect(client.saveMenuStructure).toHaveBeenCalledExactlyOnceWith(
     "lunch",
     expect.objectContaining({
-      sections: [
+      rows: [
+        { id: "placed", ...placement.ref },
         expect.objectContaining({
-          id: "starters",
-          members: [expect.objectContaining({ ref: placement.ref })],
+          id: "first",
+          kind: "section",
+          sectionId: "starters",
+          rows: [expect.objectContaining(placement.ref)],
         }),
       ],
     }),
@@ -879,11 +882,12 @@ it("moves a set-menu placement into a section without editing the set menu", asy
   expect(client.saveMenuStructure).toHaveBeenCalledExactlyOnceWith(
     "lunch",
     expect.objectContaining({
-      rootMembers: [{ id: "first", ref: section.ref }],
-      sections: [
+      rows: [
         expect.objectContaining({
-          id: "starters",
-          members: [{ id: "placed", ref: placement.ref }],
+          id: "first",
+          kind: "section",
+          sectionId: "starters",
+          rows: [{ id: "placed", ...placement.ref }],
         }),
       ],
     }),
@@ -927,7 +931,7 @@ it("removes the placement while leaving the set menu available to add", async ()
   expect(client.saveMenuStructure).toHaveBeenCalledExactlyOnceWith(
     "lunch",
     expect.objectContaining({
-      rootMembers: [{ id: "first", ref: { kind: "section", sectionId: "starters" } }],
+      rows: [expect.objectContaining({ id: "first", kind: "section", sectionId: "starters" })],
     }),
   );
 });

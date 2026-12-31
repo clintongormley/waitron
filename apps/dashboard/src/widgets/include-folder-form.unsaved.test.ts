@@ -211,7 +211,10 @@ it("Discard restores a fixed colour after choosing to follow the included menu",
   expect(chooser.value).toBe("");
 });
 it("Discard restores a starting point with the switch off, filling the hidden fields from the stored folder", async () => {
-  const { app, form } = await mount({ showAsFolder: false, overrides: { names: { en: "Bar" } } });
+  const { app, form } = await mount({
+    showAsFolder: false,
+    overrides: { names: { en: "Bar", fr: "Hidden name" } },
+  });
   await toggle(form);
   await edit(form, "names-en", "Edited");
   await discardByNavigation(app, form);

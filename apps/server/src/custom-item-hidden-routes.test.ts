@@ -199,27 +199,32 @@ describe("a hidden product answers a management write as an id that names no pro
     expect(moved.ordinary).toBe(204);
   });
 
-  it("refuses placing it on a menu and writes nothing", async () => {
+  it("drops its menu row and price just like an unknown product", async () => {
     const f = await fixture();
+    const memberId = crypto.randomUUID();
     const result = await compare(f, (id) =>
       f.send("PUT", `/management-api/menus/${f.lunch}/structure`, {
-        rootMembers: [{ id: crypto.randomUUID(), ref: { kind: "product", productId: id } }],
-        sections: [],
+        rows: [{ id: memberId, kind: "product", productId: id }],
         prices: [],
       }),
     );
     expect(result.hidden).toEqual(result.unknown);
-    expect(result.hidden.status).toBeGreaterThanOrEqual(400);
+    expect(result.hidden).toEqual({
+      status: 200,
+      body: { dropped: [{ memberId, reason: "deleted" }] },
+    });
     expect(result.ordinary).toBe(200);
     const priced = await compare(f, (id) =>
       f.send("PUT", `/management-api/menus/${f.lunch}/structure`, {
-        rootMembers: [],
-        sections: [],
+        rows: [],
         prices: [{ productId: id, price: "5.00" }],
       }),
     );
     expect(priced.hidden).toEqual(priced.unknown);
-    expect(priced.hidden).toMatchObject({ body: { error: { code: "product.not_found" } } });
+    expect(priced.hidden).toEqual({
+      status: 200,
+      body: { dropped: [{ productId: f.hidden, reason: "deleted" }] },
+    });
   });
 
   it("refuses adding it to a section, one or several at a time, and writes nothing", async () => {

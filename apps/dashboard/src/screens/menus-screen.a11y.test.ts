@@ -490,7 +490,7 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
     if (refused) {
       el.api.saveMenuStructure = vi.fn().mockRejectedValue({
         code: "menu_section.translation_required",
-        params: { field: "rootMembers.1.folder.names", language: "es" },
+        params: { field: "rows.1.folder.names", language: "es" },
       });
       chooseMenuColour(form, "blue");
       await (form as HTMLElementTagNameMap["dashboard-include-folder-form"]).updateComplete;
