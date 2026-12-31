@@ -592,24 +592,31 @@ it("explains the decimal format for both amounts", async () => {
     ).toContain("up to two decimals and no thousands separator");
 });
 
-it("restores a removed change when saving would change pay", async () => {
-  const { root, press, ready, request, save, type } = await show([
+it.each([true, false])("restores a removed pay change with another edit (%s)", async (edited) => {
+  const { root, press, ready, request, save, type, button } = await show([
     { ...original, terms: [first, planned] },
   ]);
   await press("wt-menu-row");
   await ready();
   await press("[data-remove]");
-  await type("ends", "2026-04-30");
+  if (edited) await type("ends", "2026-04-30");
   request.mockRejectedValueOnce({
     code: "contract.pay_change",
     params: { startsOn: planned.startsOn },
   });
+  button.focus();
   await save();
   expect(request).toHaveBeenCalledOnce();
   expect(root.querySelectorAll("wt-menu-row")).toHaveLength(2);
-  expect(root.querySelector("wt-menu-row")?.description).toContain(
-    codeMessage("contract.pay_change"),
+  if (!edited) {
+    expect(button.disabled).toBe(true);
+    await expect.poll(() => root.activeElement?.id).toBe("changes");
+    return;
+  }
+  expect(root.querySelector("wt-form-actions")!.error).toBe(
+    "From 1 Feb 2026 — " + codeMessage("contract.pay_change"),
   );
+  button.focus();
   await save();
   expect(request).toHaveBeenLastCalledWith(expect.anything(), "PUT", {
     revision: 1,

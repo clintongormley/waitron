@@ -239,7 +239,6 @@ export class ContractWindow extends LitElement {
   @state() private dateError?: { field: "starts" | "ends"; message: string };
   @state() private conflict = false;
   @state() private refusal = "";
-  @state() private refusedDay?: string;
   private baseline!: Draft;
   private loaded!: ContractData;
   private ruleScope?: DraftScope<RuleEdit>;
@@ -339,7 +338,6 @@ export class ContractWindow extends LitElement {
   private edit(draft: Draft) {
     this.draft = draft;
     this.dateError = undefined;
-    this.refusedDay = undefined;
     this.refusal = "";
     this.scope!.changed();
   }
@@ -479,7 +477,6 @@ export class ContractWindow extends LitElement {
     if (this.busy) return;
     this.busy = contracts ? "save" : "reload";
     this.dateError = undefined;
-    this.refusedDay = undefined;
     this.refusal = "";
     const url = "/management-api/contracts/" + encodeURIComponent(this.loaded.person.personId);
     try {
@@ -511,7 +508,12 @@ export class ContractWindow extends LitElement {
           contracts && restoreChange(this.draft.contracts, this.loaded.contracts, day, contracts);
         if (restored) {
           this.edit({ ...this.draft, contracts: restored });
-          this.refusedDay = day;
+          this.refusal = changeLabel(day) + " — " + codeMessage(code);
+          if (saveActionState(this.scope).unchanged) {
+            this.busy = undefined;
+            await this.updateComplete;
+            this.shadowRoot!.getElementById("changes")?.focus();
+          }
         } else this.refusal = codeMessage(code);
       } else if (code === "contract.start_closed" || code === "contract.overlaps") {
         if (code === "contract.start_closed") {
@@ -892,8 +894,6 @@ export class ContractWindow extends LitElement {
                     ? today
                     : undefined,
                   (row) => {
-                    if (row.startsOn === this.refusedDay)
-                      return this.describe(row) + "\n" + codeMessage("contract.pay_change");
                     if (row === shown && !this.draft.fields.wage && !this.errors.wage)
                       return this.describe({ ...row, pay: null });
                     const summary = this.describe(row);
