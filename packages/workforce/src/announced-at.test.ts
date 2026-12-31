@@ -66,6 +66,12 @@ it("dates new hours on publication and keeps the first notice for unchanged or r
     expect(await dates(draft.versionId)).toEqual([first, null, null, first, first, null]);
     await backend.publishRoster(tx, { versionId: draft.versionId });
     expect(await dates(draft.versionId)).toEqual([first, second, second, first, first, second]);
+    const third = await backend.copyPublishedToDraft(tx, { versionId: draft.versionId });
+    await backend.updateShift(tx, {
+      shiftId: third.shiftIds.get(id(1))!,
+      endsAt: shift(13).endsAt,
+    });
+    expect((await dates(third.versionId))[1]).toBeNull();
   });
 });
 

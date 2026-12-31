@@ -761,3 +761,19 @@ it("requires 1 to 60 whole days when late publication warnings are on", async ()
     figures: { ...limits, maxWeekMinutes: 2400, noticeDays: 60 },
   });
 });
+
+it("shows the planned notice minimum before applying a change", async () => {
+  const { root, type, save, el } = await show("light", undefined, {
+    ...kitchen,
+    versions: kitchen.versions.map((row) => ({
+      ...row,
+      figures: { ...row.figures, noticeDays: row.id === "b" ? 7 : 3 },
+    })),
+  });
+  await type("noticeDays", "5");
+  await el.updateComplete;
+  await save();
+  expect(root.querySelectorAll("wt-modal")[1]!.textContent).toContain(
+    "Notice of the rota: At least 7 days",
+  );
+});

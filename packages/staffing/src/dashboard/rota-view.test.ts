@@ -290,6 +290,7 @@ describe("the Rota by area", () => {
     await el.updateComplete;
     const picker = el.shadowRoot!.querySelector<LitElement>("slot-picker")!;
     await picker.updateComplete;
+    expect(picker).toHaveProperty("today", "2026-12-01");
     expect(picker.shadowRoot!.textContent).toContain("Everyone");
     filled = true;
     picker.shadowRoot!.querySelector<HTMLElement>("[data-person=marc]")!.click();
