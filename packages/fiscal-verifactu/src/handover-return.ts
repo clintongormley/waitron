@@ -238,7 +238,6 @@ async function insertRow(tx: Transaction, table: string, row: ReturnRow) {
     )})`);
 }
 
-/** Inserts a row, and in `returned_rows` when it arrived. */
 async function insertReturned(tx: Transaction, now: Date, table: string, row: ReturnRow) {
   if (table === "refunds" && row.reviewed_by) {
     await insertRow(tx, table, found.beforeReview(row));
