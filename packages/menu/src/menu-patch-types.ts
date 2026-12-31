@@ -27,6 +27,7 @@ export const PATCH_FIELDS: { readonly [K in MenuPatchTarget["kind"]]: readonly s
 };
 
 export interface MenuPatchResult {
+  skipped: number[];
   versionId: string;
   number: number;
   requeued: QueuedEdition[];

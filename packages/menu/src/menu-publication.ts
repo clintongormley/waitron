@@ -764,7 +764,7 @@ export async function readLiveMenu(
 export async function patchLiveMenu(
   tx: Transaction,
   menuId: string,
-  baseVersionId: string,
+  _baseVersionId: string,
   changes: unknown,
   personId: string,
   options: {
@@ -781,26 +781,28 @@ export async function patchLiveMenu(
     await requireMenu(tx, menuId);
     throw new AppError("menu_patch.not_published", { menuId });
   }
-  if (live.versionId !== baseVersionId)
-    throw new AppError("menu_patch.base_changed", {
-      menuId,
-      baseVersionId,
-      liveVersionId: live.versionId,
-      liveNumber: live.number,
-    });
   const parsed = parseMenuPatch(changes);
+  const languages = await readContentLanguages(tx, options.fallbackLanguage ?? FALLBACK_LOCALE);
+  const { document, skipped } = applyMenuPatch(live.document!, parsed, languages);
   for (const [index, { field, value }] of parsed.entries())
-    if (field === "image" && value !== null && !(await mediaImageExists(tx, value as string)))
+    if (
+      field === "image" &&
+      value !== null &&
+      !skipped.includes(index) &&
+      !(await mediaImageExists(tx, value as string))
+    )
       throw new AppError("menu_patch.invalid", {
         change: index,
         field: "image",
         reason: "image.not_found",
       });
-  const languages = await readContentLanguages(tx, options.fallbackLanguage ?? FALLBACK_LOCALE);
-  const document = applyMenuPatch(live.document!, parsed, languages);
   const contentHash = menuDocumentHash(document);
-  if (contentHash === live.contentHash) throw new AppError("menu_patch.unchanged", { menuId });
-  return publishCorrection(tx, menuId, personId, at, document, contentHash, new Map());
+  if (contentHash === live.contentHash)
+    return { versionId: live.versionId, number: live.number, requeued: [], skipped };
+  return {
+    ...(await publishCorrection(tx, menuId, personId, at, document, contentHash, new Map())),
+    skipped,
+  };
 }
 
 export async function storeCorrectedMenu(
@@ -828,7 +830,7 @@ async function publishCorrection(
   document: MenuDocument,
   contentHash: string,
   queued: ReadonlyMap<string, MenuDocument>,
-): Promise<MenuPatchResult> {
+): Promise<Omit<MenuPatchResult, "skipped">> {
   const number = await nextNumber(tx, menuId);
   const versionId = await insertVersion(tx, {
     menuId,

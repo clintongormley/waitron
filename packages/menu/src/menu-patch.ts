@@ -160,7 +160,6 @@ function locate(
   let located: Located;
   switch (target.kind) {
     case "offer": {
-      // A price change is refused when the live copy lists variants.
       const offers = offersOf(target.menuItemId).filter(
         (offer) => field !== "price" || offer.variants.length === 0,
       );
@@ -253,11 +252,15 @@ export function applyMenuPatch(
   document: MenuDocument,
   changes: readonly MenuPatchChange[],
   languages: ContentLanguages,
-): MenuDocument {
+): { document: MenuDocument; skipped: number[] } {
+  const skipped: number[] = [];
   const patched = structuredClone(document);
   parseMenuPatch(changes).forEach(({ target, field, value }, index) => {
     const located = locate(patched, target, field);
-    if (located === undefined) throw invalid(index, "target");
+    if (located === undefined) {
+      skipped.push(index);
+      return;
+    }
     for (const copy of located.copies as Copy[]) {
       if (TRANSLATED.has(field)) {
         let merged: Record<string, string> | null;
@@ -291,5 +294,5 @@ export function applyMenuPatch(
         };
     }
   });
-  return patched;
+  return { document: patched, skipped };
 }

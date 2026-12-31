@@ -74,7 +74,7 @@ describe("applyMenuPatch", () => {
     const soup = await menuItem(f, f.soup);
     expect(document.offers[lager]!.grossPrice).toBe("3.80");
     expect(document.offers[soup]!.grossPrice).toBeNull();
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch([
         { target: { kind: "offer", menuItemId: lager }, field: "price", value: "5.5" },
@@ -88,28 +88,19 @@ describe("applyMenuPatch", () => {
     expect(patched.offers[soup]!.grossPrice).toBeNull();
   });
 
-  it("refuses a price on a dish whose live copy lists variants, and still prices its variant", async () => {
+  it("skips a price on a dish whose live copy lists variants, and still prices its variant", async () => {
     const { f, document } = await liveLunch();
     const lemonade = await menuItem(f, f.lemonade);
     const dish = { kind: "offer", menuItemId: lemonade } as const;
     expect(document.offers[lemonade]!.variants).toHaveLength(1);
     expect(
-      refusal(() =>
-        applyMenuPatch(
-          document,
-          parseMenuPatch([{ target: dish, field: "price", value: "9" }]),
-          languages,
-        ),
-      ),
-    ).toEqual({
-      code: "menu_patch.invalid",
-      params: { change: 0, field: "target" },
-    });
+      applyMenuPatch(document, [{ target: dish, field: "price", value: "9" }], languages).skipped,
+    ).toEqual([0]);
     expect(patchFieldValue(document, dish, "price")).toBeUndefined();
     expect(patchFieldValue(document, dish, "name")).toBe("Lemonade");
     const variant = { kind: "variant", menuItemId: lemonade, variantId: f.large } as const;
     expect(patchFieldValue(document, variant, "price")).toBe("3.50");
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch([{ target: variant, field: "price", value: "4" }]),
       languages,
@@ -124,7 +115,7 @@ describe("applyMenuPatch", () => {
     const large = before.variants.find((variant) => variant.id === f.large)!;
     expect(large.menuPrice).toBeNull();
     const target = { kind: "variant", menuItemId: lemonade, variantId: f.large };
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch([{ target, field: "price", value: "4.25" }]),
       languages,
@@ -141,7 +132,7 @@ describe("applyMenuPatch", () => {
     const lemonade = await menuItem(f, f.lemonade);
     const withMenuPrice = structuredClone(document);
     withMenuPrice.offers[lemonade]!.variants[0]!.menuPrice = "3.10";
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       withMenuPrice,
       parseMenuPatch([
         {
@@ -162,7 +153,7 @@ describe("applyMenuPatch", () => {
     const { f, document } = await liveLunch();
     const lemonade = await menuItem(f, f.lemonade);
     const target = { kind: "offer", menuItemId: lemonade };
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch(
         PATCH_FIELDS.offer
@@ -197,7 +188,7 @@ describe("applyMenuPatch", () => {
     const { f, document } = await liveLunch();
     const lemonade = await menuItem(f, f.lemonade);
     const target = { kind: "variant", menuItemId: lemonade, variantId: f.large };
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch([
         { target, field: "name", value: "  Jumbo  " },
@@ -213,7 +204,7 @@ describe("applyMenuPatch", () => {
       kitchenName: null,
       image: null,
     });
-    const kitchen = applyMenuPatch(
+    const { document: kitchen } = applyMenuPatch(
       document,
       parseMenuPatch([{ target, field: "kitchenName", value: " JMB " }]),
       languages,
@@ -227,7 +218,7 @@ describe("applyMenuPatch", () => {
     const stored = structuredClone(document);
     stored.offers[lemonade]!.customerName = { en: "Lemon", es: "Limonada", fr: "Citronnade" };
     const target = { kind: "offer", menuItemId: lemonade };
-    const merged = applyMenuPatch(
+    const { document: merged } = applyMenuPatch(
       stored,
       parseMenuPatch([{ target, field: "customerName", value: { en: "Lemonade", es: "  " } }]),
       languages,
@@ -236,13 +227,13 @@ describe("applyMenuPatch", () => {
 
     const englishOnly = structuredClone(document);
     englishOnly.offers[lemonade]!.description = { en: "All about Lemonade" };
-    const cleared = applyMenuPatch(
+    const { document: cleared } = applyMenuPatch(
       englishOnly,
       parseMenuPatch([{ target, field: "description", value: { en: " ", es: "" } }]),
       languages,
     );
     expect(cleared.offers[lemonade]!.description).toBeNull();
-    const nulled = applyMenuPatch(
+    const { document: nulled } = applyMenuPatch(
       englishOnly,
       parseMenuPatch([{ target, field: "description", value: null }]),
       languages,
@@ -253,7 +244,7 @@ describe("applyMenuPatch", () => {
   it("saves a language switched off after opening and keeps the other live text", async () => {
     const { f, document } = await liveLunch();
     const menuItemId = await menuItem(f, f.lemonade);
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       [{ target: { kind: "offer", menuItemId }, field: "customerName", value: { fr: " Citron " } }],
       languages,
@@ -264,7 +255,7 @@ describe("applyMenuPatch", () => {
     });
   });
 
-  it("refuses a target the document does not hold", async () => {
+  it("skips a target the document does not hold", async () => {
     const { f, document } = await liveLunch();
     const lemonade = await menuItem(f, f.lemonade);
     const missing: MenuPatchChange[][] = [
@@ -292,14 +283,11 @@ describe("applyMenuPatch", () => {
       ],
     ];
     for (const changes of missing) {
-      expect(refusal(() => applyMenuPatch(document, changes, languages))).toEqual({
-        code: "menu_patch.invalid",
-        params: { change: 0, field: "target" },
-      });
+      expect(applyMenuPatch(document, changes, languages).skipped).toEqual([0]);
     }
   });
 
-  it("refuses an id the document's dishes only inherit, as one it does not hold", async () => {
+  it("skips an id the document's dishes only inherit, as one it does not hold", async () => {
     const { f, document } = await liveLunch();
     const holders: Record<string, unknown>[] = [
       Object.prototype as Record<string, unknown>,
@@ -314,10 +302,9 @@ describe("applyMenuPatch", () => {
         ] as const;
         for (const target of targets) {
           expect(
-            refusal(() =>
-              applyMenuPatch(document, [{ target, field: "kitchenName", value: "X" }], languages),
-            ),
-          ).toEqual({ code: "menu_patch.invalid", params: { change: 0, field: "target" } });
+            applyMenuPatch(document, [{ target, field: "kitchenName", value: "X" }], languages)
+              .skipped,
+          ).toEqual([0]);
           expect(patchFieldValue(document, target, "kitchenName", languages)).toBeUndefined();
         }
       }
@@ -336,7 +323,7 @@ describe("applyMenuPatch", () => {
     const lemonade = await menuItem(f, f.lemonade);
     const frozen = deepFreeze(structuredClone(document));
     const snapshot = structuredClone(frozen);
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       frozen,
       parseMenuPatch([
         { target: { kind: "offer", menuItemId: lemonade }, field: "name", value: "Soda" },
@@ -402,7 +389,7 @@ describe("applyMenuPatch on every copy", () => {
     const before = extrasLists(document, f.extrasList);
     expect(before).toHaveLength(2);
     expect(patchFieldValue(document, target, "price")).toBe("0.40");
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch([
         { target, field: "price", value: "0.6" },
@@ -427,7 +414,7 @@ describe("applyMenuPatch on every copy", () => {
   it("rewrites an extra's presentation with its wording", async () => {
     const { f, document } = await liveLunch(bothDishesOfferLists);
     const target = { kind: "extra", listId: f.extrasList, productId: f.extraLemon } as const;
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch([
         { target, field: "name", value: "Lemon slice" },
@@ -460,7 +447,7 @@ describe("applyMenuPatch on every copy", () => {
         variantCustomerName: { en: "Big" },
         variantKitchenName: "BIG",
       };
-    const kitchenOnly = applyMenuPatch(
+    const { document: kitchenOnly } = applyMenuPatch(
       variantExtra,
       parseMenuPatch([{ target, field: "kitchenName", value: null }]),
       languages,
@@ -481,7 +468,7 @@ describe("applyMenuPatch on every copy", () => {
     const label = { kind: "option_label", listId: f.iceList, labelId: NO_ICE } as const;
     const list = { kind: "list", listKind: "options", listId: f.iceList } as const;
     const extras = { kind: "list", listKind: "extras", listId: f.extrasList };
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch([
         { target: label, field: "name", value: "Without ice" },
@@ -520,7 +507,7 @@ describe("applyMenuPatch on every copy", () => {
     expect(patchFieldValue(document, target, "names")).toEqual({
       en: "Something to drink",
     });
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch([
         { target, field: "internalName", value: " Drinks list " },
@@ -542,7 +529,7 @@ describe("applyMenuPatch on every copy", () => {
       fixed: { names: { en: "Bar drinks" } },
     });
     expect(sectionCopies(patched.root.members, f.beer)).toHaveLength(2);
-    const beer = applyMenuPatch(
+    const { document: beer } = applyMenuPatch(
       document,
       parseMenuPatch([
         { target: { kind: "section", sectionId: f.beer }, field: "image", value: "beer.jpg" },
@@ -558,13 +545,13 @@ describe("applyMenuPatch on every copy", () => {
   it("stores a section's cleared names as no names", async () => {
     const { f, document } = await liveLunch();
     const target = { kind: "section", sectionId: f.drinks };
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       parseMenuPatch([{ target, field: "names", value: { en: " ", es: "" } }]),
       languages,
     );
     expect(sectionCopies(patched.root.members, f.drinks)[0]!.names).toEqual({});
-    const nulled = applyMenuPatch(
+    const { document: nulled } = applyMenuPatch(
       document,
       parseMenuPatch([{ target, field: "names", value: null }]),
       languages,
@@ -572,7 +559,7 @@ describe("applyMenuPatch on every copy", () => {
     expect(sectionCopies(nulled.root.members, f.drinks)[0]!.names).toEqual({});
   });
 
-  it("refuses a target the version does not hold", async () => {
+  it("skips a target the version does not hold", async () => {
     const { f, document } = await liveLunch(drinksTwice);
     const missing: MenuPatchChange["target"][] = [
       { kind: "extra", listId: f.extrasList, productId: f.soup },
@@ -585,9 +572,9 @@ describe("applyMenuPatch on every copy", () => {
     ];
     for (const target of missing) {
       const field = target.kind === "section" ? "internalName" : "name";
-      expect(
-        refusal(() => applyMenuPatch(document, [{ target, field, value: "X" }], languages)),
-      ).toEqual({ code: "menu_patch.invalid", params: { change: 0, field: "target" } });
+      expect(applyMenuPatch(document, [{ target, field, value: "X" }], languages).skipped).toEqual([
+        0,
+      ]);
       expect(patchFieldValue(document, target, field)).toBeUndefined();
     }
   });
@@ -600,7 +587,11 @@ describe("applyMenuPatch on every copy", () => {
     const target = { kind: "section", sectionId: f.drinks } as const;
     expect(patchFieldValue(stored, target, "image")).toBeNull();
     expect(patchFieldValue(stored, target, "internalName")).toBe("Drinks");
-    const patched = applyMenuPatch(stored, [{ target, field: "image", value: "x.jpg" }], languages);
+    const { document: patched } = applyMenuPatch(
+      stored,
+      [{ target, field: "image", value: "x.jpg" }],
+      languages,
+    );
     expect(sectionCopies(patched.root.members, f.drinks)).toMatchObject([
       { image: "x.jpg", fixed: { image: null } },
       { image: "x.jpg", fixed: { image: null } },
@@ -665,7 +656,7 @@ describe("a section shown through folders fixing different languages", () => {
       en: "Fixed English",
       es: "Base Spanish",
     });
-    const patched = applyMenuPatch(
+    const { document: patched } = applyMenuPatch(
       document,
       [{ target, field: "names", value: { es: "Changed Spanish" } }],
       languages,
@@ -674,7 +665,7 @@ describe("a section shown through folders fixing different languages", () => {
       { en: "Fixed English", es: "Changed Spanish" },
       { en: "Base English", es: "Changed Spanish" },
     ]);
-    const cleared = applyMenuPatch(
+    const { document: cleared } = applyMenuPatch(
       patched,
       [{ target, field: "names", value: { en: " " } }],
       languages,
@@ -781,7 +772,7 @@ describe("parseMenuPatch", () => {
     ).toEqual({ code: "menu_patch.invalid", params: { change: 0, field: "field" } });
   });
 
-  it("refuses a target it cannot read", () => {
+  it("skips a target it cannot read", () => {
     const targets: unknown[] = [
       { kind: "dish", menuItemId: "i" },
       { kind: "offer" },
