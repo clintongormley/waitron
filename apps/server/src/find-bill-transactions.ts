@@ -374,14 +374,14 @@ const correctedToZero = sql`s.total + (select sum(k.total) from sales k where ${
 const noMealLeft = sql`${advancesStillTakenOff(sql`s.id`)} = 0`;
 const cancelledSale = sql`(${correctedToZero} and ${noMealLeft})`;
 
-/** True of a row `r` whose sale `s` meets `holds`. Reading `r.type` instead works out, for every
- * correction, whether it cancels its bill. */
+/** True of a sale's own row `r`, never a refund's, when its sale `s` meets `holds`. Reading `r.type`
+ * instead works out, for every correction, whether it cancels its bill. */
 const saleWhere = (holds: SQL) =>
   sql`r.kind = 'sale' and exists(select 1 from sales s where s.id = r.sale_id and ${holds})`;
 const isOriginal = sql`s.corrects_sale_id is null and s.credits_sale_id is null`;
 
 /** The kinds {@link filtered} finds without reading `r.type`. */
-const FOUND_WITHOUT_TYPE = ["bills", "paid", "cancelled", "deferred", "corrective"];
+const FOUND_WITHOUT_TYPE = ["bills", "paid", "cancelled", "deferred", "corrective", "full-invoice"];
 const typeIfRead = (query?: TransactionsQuery): "type"[] =>
   query?.type === undefined || FOUND_WITHOUT_TYPE.includes(query.type) ? [] : ["type"];
 
@@ -402,6 +402,8 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
     );
   }
   if (query.type === "corrective") clauses.push(saleWhere(sql`not (${isOriginal})`));
+  else if (query.type === "full-invoice")
+    clauses.push(saleWhere(sql`${isOriginal} and s.counterparty_tax_id is not null`));
   else if (query.type === "bills") clauses.push(sql`r.kind = 'sale'`);
   else if (query.type === "paid")
     clauses.push(sql`${saleWhere(isOriginal)}

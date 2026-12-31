@@ -19,7 +19,6 @@ import {
   sales,
   saleLines,
   saleSettlements,
-  saleVoids,
   tenders,
   refunds,
   workingOrders,
@@ -1938,7 +1937,7 @@ describe("Find a bill marks a receipt or full invoice whose corrections leave no
   });
 });
 
-it("lists exactly the sales Paid, Cancelled and Corrective name in a venue holding every kind of row", async () => {
+it("lists exactly the sales Paid, Cancelled, Corrective and Full invoice name in a venue holding every kind of row", async () => {
   const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
   const unpaid = (values: Partial<typeof sales.$inferInsert> = {}) => invoice(values, false);
   const receipt = await invoice();
@@ -1984,10 +1983,7 @@ it("lists exactly the sales Paid, Cancelled and Corrective name in a venue holdi
     replacesOriginal: true,
     total: -900,
   });
-  const voided = await invoice();
-  await inTx(venue, (tx) =>
-    tx.insert(saleVoids).values({ saleId: voided, reason: "Entered twice", voidedAt: AT }),
-  );
+  await voidInvoice(venue, await placedIssuedBill(venue, "Croquettes"));
   const overpaid = await saleOf(await tippedAndOverpaid());
 
   const everything = (await list()).rows;
@@ -2035,6 +2031,14 @@ it("lists exactly the sales Paid, Cancelled and Corrective name in a venue holdi
       laterCancellation,
       credit: swap.credit.saleId,
       creditReplacement,
+    },
+    "full-invoice": {
+      fullInvoice,
+      unpaidFullInvoice,
+      partCorrectedFull,
+      cancelledFull,
+      replacedFull,
+      reissue: swap.fullInvoice.saleId,
     },
   };
   for (const [type, ids] of Object.entries(expected)) {
