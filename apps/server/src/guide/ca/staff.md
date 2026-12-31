@@ -16,6 +16,8 @@ A l’ordinador, per veure els cognoms, obre **Personalitza les columnes** i mos
 
 ## Noms i dades de contacte {#staff-details}
 
+Si gestiones els torns, tria **Ara no** després de desar el nou usuari per afegir el contracte més endavant.
+
 Quan afegeixis algú, activa **Participa en les propines** només si entra avui a la llista.
 Si hi ha diversos departaments, tria en quins participa. Necessites permís per canviar
 els ajustos del local i només apareixen els departaments on ja s’ha triat **Qui rep les propines**.

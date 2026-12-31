@@ -2866,6 +2866,10 @@ export class DashboardApp extends LitElement {
       this.onboardingIntent !== "prepare"
     )
       return fallback;
+    if (requested === "staff" && this.#url.read("contract")) {
+      const contracts = this.#activeScreens.get("contracts");
+      if (!contracts || !this.#mayRead(contracts.screen)) return fallback;
+    }
     if (item && this.#mayOpen(item)) return item.screen;
     if (requested !== null) {
       const active = this.#activeScreens.get(requested);
@@ -3753,6 +3757,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-access-roles-screen>`;
       case "staff":
         return html`<dashboard-staff-screen
+          .request=${this.request}
           .enabledModules=${this.#enabledModules}
           .address=${this.#staffAddress}
           .canReadPerson=${this.#sessionPermissions.includes("person.manage")}

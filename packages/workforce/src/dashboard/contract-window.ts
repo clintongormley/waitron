@@ -221,6 +221,7 @@ export class ContractWindow extends LitElement {
     `,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
+  @property({ attribute: "not-now" }) notNow?: string;
   @property({ attribute: false }) data!: ContractData;
   @state() private draft!: Draft;
   @state() private correcting?: Correction;
@@ -805,8 +806,8 @@ export class ContractWindow extends LitElement {
             slot="cancel"
             variant="secondary"
             ?disabled=${!!this.busy}
-            @click=${() => this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
-            >${hoursText(currentLocale(), "action.cancel")}</wt-button
+            @click=${() => this.shadowRoot!.querySelector("wt-modal")!.requestClose(this.notNow ? "navigation" : "cancel")}
+            >${this.notNow ?? hoursText(currentLocale(), "action.cancel")}</wt-button
           >
           ${this.conflict ? html`<wt-button data-reload slot="cancel" variant="secondary" ?loading=${this.busy === "reload"} @click=${() => this.submit()}>${shared("reload")}</wt-button>` : nothing}
           <wt-button

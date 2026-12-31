@@ -1691,3 +1691,16 @@ it("keeps Contracts and Rule profiles out of search without schedule management"
   await search(el, "rule profiles");
   expect(result(el, "contracts:profiles")).toBeNull();
 });
+
+it.each(["/contracts/person/cy", "/staff/contract/cy"])(
+  "uses the same fallback without schedule management at %s",
+  async (path) => {
+    const { el } = await mount({
+      path,
+      modules: ["venue-service", "workforce"],
+      permissions: ["venue.view", "person.admin", "person.manage"],
+      waitForScreen: "[data-test=nav-overview]",
+    });
+    expect(el.shadowRoot!.querySelector("dashboard-overview-screen")).toBeTruthy();
+  },
+);

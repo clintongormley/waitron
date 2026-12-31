@@ -1,3 +1,5 @@
+import { StaffContractStep } from "./staff-contract-step.js";
+import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -156,6 +158,8 @@ export class StaffScreen extends LitElement {
   #addressRead?: object;
   #opening?: { person: PersonSummary; opener: HTMLElement | null };
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  @property({ attribute: false }) request!: DashboardRequest;
+  readonly #contract = new StaffContractStep(this, this.#url);
   @property({ attribute: false }) address = new StaffAddress(this.#url);
   // List refreshes do not advance the form’s committed locale.
   #localeBaseline: string | null = null;
@@ -440,6 +444,7 @@ export class StaffScreen extends LitElement {
   }
 
   #restoreAddress(): void {
+    this.#contract.restore();
     const id = this.address.id;
     if (id === this.#addressId) return;
     this.#addressId = id;
@@ -588,7 +593,10 @@ export class StaffScreen extends LitElement {
       const closed = this.shadowRoot!.querySelector("dashboard-person-form")!.closeSaved(
         event.detail,
       );
-      if (closed) this.formOpen = false;
+      if (closed) {
+        this.formOpen = false;
+        void this.#contract.open(result.id);
+      }
       await this.#load();
     } catch (error) {
       const code = codeOf(error);
@@ -682,7 +690,7 @@ export class StaffScreen extends LitElement {
           : nothing
       }
       <dashboard-staff-list
-        .canOpenContracts=${this.enabledModules.includes("workforce") && this.canManageSchedule}
+        .canOpenContracts=${this.#contract.allowed}
         .staffingEnabled=${this.enabledModules.includes("staffing")}
         .loading=${this.#shownQuery === undefined && !this.#readErrorShown}
         .readError=${
@@ -889,6 +897,7 @@ export class StaffScreen extends LitElement {
           >
         </wt-form-actions>
       </wt-dialog>
+      ${this.#contract.render()}
       <dashboard-person-form
         .scheduleApi=${this.canManageSchedule ? this.api : undefined}
         .tips=${this.tips}

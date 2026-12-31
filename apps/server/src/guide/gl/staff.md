@@ -14,6 +14,8 @@ Nun ordenador, para ver os apelidos, abre **Personaliza as columnas** e amosa **
 
 ## Nomes e datos de contacto {#staff-details}
 
+Se xestionas as quendas, escolle **Agora non** despois de gardar o novo usuario para engadir o contrato máis adiante.
+
 Ao engadir unha persoa, activa **Participa nas propinas** só se entra hoxe na lista.
 Se hai varios departamentos, escolle en cales participa. Precisas permiso para cambiar
 os axustes do local e só aparecen os departamentos nos que xa se elixiu **Quen recibe as propinas**.

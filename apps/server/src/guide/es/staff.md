@@ -16,6 +16,8 @@ En un ordenador, para ver los apellidos, abre **Personalizar columnas** y muestr
 
 ## Nombres y datos de contacto {#staff-details}
 
+Si gestionas los turnos, elige **Ahora no** después de guardar al nuevo usuario para añadir su contrato más tarde.
+
 Al añadir a alguien, activa **Participa en las propinas** solo si entra hoy en la lista.
 Si hay varios departamentos, elige en cuáles participa. Necesitas permiso para cambiar
 los ajustes del local y solo aparecen los departamentos en los que ya se ha elegido **Quién recibe las propinas**.
