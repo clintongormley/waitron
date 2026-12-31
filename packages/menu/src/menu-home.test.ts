@@ -17,7 +17,7 @@ import { readMenuHome, saveMenuHome } from "./menu-home.js";
 import { addShortcut, editMenuHome } from "../test/menu-home-fixture.js";
 import { buildMenuDocument } from "./menu-document.js";
 import { membersOf } from "./section-members.js";
-import { draftSection, editStructure } from "../test/menu-structure-fixture.js";
+import { removeDraftSection } from "../test/menu-structure-fixture.js";
 import { menuStatus, previewMenu, publishMenu, readLiveDocuments } from "./menu-publication.js";
 import { createMenu, deactivateMenu, deactivateProduct, listMenuOffers } from "./operations.js";
 import { addMember, createSectionIn, readSection, removeMember } from "./sections.js";
@@ -32,15 +32,6 @@ const MISSING = "00000000-0000-4000-8000-000000000000";
 
 async function codeOf(fn: () => Promise<unknown>): Promise<unknown> {
   return ((await captureError(fn)) as { code?: unknown }).code;
-}
-
-function deleteBeer(f: MenusFixture) {
-  return app((tx) =>
-    editStructure(tx, f.drinksMenu, (rows) => {
-      const beer = draftSection(rows, f.beer);
-      rows.splice(rows.indexOf(beer), 1);
-    }),
-  );
 }
 
 const homeOf = async (menuId: string) =>
@@ -211,7 +202,7 @@ describe("saveMenuHome", () => {
   it("keeps the stored missing name when a previously saved target is deleted", async () => {
     const f = await menusFixture(fx.db);
     const beer = await app((tx) => addShortcut(tx, f.lunch, section(f.beer)));
-    await deleteBeer(f);
+    await app((tx) => removeDraftSection(tx, f.drinksMenu, f.beer));
     const saved = await app((tx) =>
       saveMenuHome(tx, f.lunch, {
         order: "menu_first",
@@ -234,7 +225,7 @@ describe("saveMenuHome", () => {
   it("refuses a missing tile when another Save removed its row", async () => {
     const f = await menusFixture(fx.db);
     await app((tx) => addShortcut(tx, f.lunch, section(f.beer)));
-    await deleteBeer(f);
+    await app((tx) => removeDraftSection(tx, f.drinksMenu, f.beer));
     const draft = await app((tx) => readMenuHome(tx, f.lunch));
     await app((tx) => saveMenuHome(tx, f.lunch, { order: "home_first", shortcuts: [] }));
     expect((await app((tx) => readMenuHome(tx, f.lunch))).shortcuts).toEqual([]);
@@ -252,7 +243,7 @@ describe("saveMenuHome", () => {
     const drinksId = crypto.randomUUID();
     const lemonadeId = crypto.randomUUID();
     await app((tx) => deactivateProduct(tx, f.soup));
-    await deleteBeer(f);
+    await app((tx) => removeDraftSection(tx, f.drinksMenu, f.beer));
     await app((tx) => deactivateMenu(tx, f.drinksMenu));
     const saved = await app((tx) =>
       saveMenuHome(tx, f.lunch, {
@@ -367,7 +358,7 @@ describe("home tiles", () => {
       (await app((tx) => readMenuHome(tx, menuId))).shortcuts;
     const otherBefore = (await shortcutsOf(f.dinner)).map((t) => [t.memberId, t.position]);
     const before = (await shortcutsOf(f.lunch)).map((t) => [t.memberId, t.position]);
-    await deleteBeer(f);
+    await app((tx) => removeDraftSection(tx, f.drinksMenu, f.beer));
     const shortcuts = await shortcutsOf(f.lunch);
     expect(shortcuts.map((t) => [t.memberId, t.position])).toEqual(before);
     expect(shortcuts.map((t) => [t.position, t.ref, t.missingName, t.reachable])).toEqual([
@@ -403,7 +394,7 @@ describe("home tiles", () => {
     await app((tx) => addShortcut(tx, f.lunch, product(f.lemonade)));
     const beer = await app((tx) => addShortcut(tx, f.lunch, section(f.beer)));
     await app((tx) => addShortcut(tx, f.lunch, product(f.soup)));
-    await deleteBeer(f);
+    await app((tx) => removeDraftSection(tx, f.drinksMenu, f.beer));
     expect(
       (await app((tx) => membersOf(tx, home, "home_layout"))).map((member) => member.ref),
     ).toEqual([product(f.lemonade), { kind: "missing", name: "Drinks › Beer" }, product(f.soup)]);

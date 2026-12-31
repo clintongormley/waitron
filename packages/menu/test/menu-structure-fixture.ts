@@ -79,3 +79,10 @@ export function draftSection(rows: MenuStructureMemberInput[], sectionId: string
   if (section?.kind !== "section") throw new Error("Missing section");
   return section;
 }
+
+export function removeDraftSection(tx: Transaction, menuId: string, sectionId: string) {
+  return editStructure(tx, menuId, (rows) => {
+    const section = draftSection(rows, sectionId);
+    rows.splice(rows.indexOf(section), 1);
+  });
+}

@@ -229,6 +229,7 @@ it("recreates missing draft rows, uses draft translations on retained rows, and 
 });
 
 it.each([
+  ["menu root as a section", "menu_section.member_cycle", "rows.0"],
   ["include cycle", "menu_section.member_cycle", "rows.0"],
   ["set menu cycle", "menu_section.member_cycle", "rows.0"],
   ["crossed branches", "menu_section.member_cycle", "rows.1"],
@@ -244,6 +245,9 @@ it.each([
   const a = newId();
   const draft: MenuStructureSaveInput = { rows: [], prices: [] };
   switch (caseName) {
+    case "menu root as a section":
+      draft.rows = [draftSection(f.lunchRoot)];
+      break;
     case "include cycle":
       await app((tx) => addMember(tx, f.dinnerRoot, section(f.lunchRoot)));
       draft.rows = [{ id: newId(), kind: "include", menuId: f.dinner, folder }];
