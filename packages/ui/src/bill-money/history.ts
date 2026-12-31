@@ -252,6 +252,9 @@ export const billHistoryStyles = css`
   [data-history]:not([data-pay-payments] *, [data-refund-id] *) {
     margin-block-start: var(--wt-space-2);
   }
+  [data-refund-id] [data-history] {
+    border-block-end: none;
+  }
   [data-refund-id]:focus,
   [data-refund-state]:focus {
     outline: none;

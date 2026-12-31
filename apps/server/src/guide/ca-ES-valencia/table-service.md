@@ -654,7 +654,7 @@ Si abaixes l’import d’un compte obert, pot ser que un client que ja ha pagat
 Tria **Retorna** en el compte o conserva la diferència com a propina. Si eixe pagament té tiquet
 o factura propis, Waitron corregix eixe document.
 
-Si SumUp no ha confirmat la devolució, tria **Comprova-ho de nou** al compte o a **Mostra els pagaments**.
+Si SumUp no ha confirmat la devolució, tria **Comprova-ho de nou** al compte, a **Mostra els pagaments** o a **Devolució**.
 Si encara tens dubtes, espera. **Dona per no feta** et permet retornar els diners una altra vegada sense
 cancel·lar la primera sol·licitud. Si es completen les dos devolucions, el client cobra dos vegades.
 
@@ -869,6 +869,8 @@ devolució en eixe datàfon. Fes-la, marca **He retornat … en l’altre datàf
 devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarregat aprova el
 registre amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
+
+Si tries **Dona per no feta** a **Devolució**, la primera sol·licitud continua activa. Si tornes els diners de nou, el client els pot rebre dues vegades.
 
 Quan una devolució a la targeta espera la companyia de la targeta, tria **Comprova-ho de nou** per a
 preguntar-li per eixa devolució, i **Retorna la resta** quan la finestra ho oferisca. Si no pots

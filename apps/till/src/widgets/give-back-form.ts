@@ -1,5 +1,5 @@
 import type { GiveBackSession } from "../state/give-back.js";
-import type { Done } from "./give-back-steps.js";
+import type { Done, RefundDecision } from "./give-back-steps.js";
 import { ref } from "lit/directives/ref.js";
 import { EMPTY_REQUIRED, outsideNote, payerAmounts, wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
@@ -111,7 +111,7 @@ function tippedExtra(view: GiveBackView) {
 
 export type WaitingBill = (
   id: string | undefined,
-  refresh: (result: TemplateResult | null) => Promise<unknown>,
+  refresh: (result: RefundDecision | null) => Promise<unknown>,
   refundIds?: string[],
 ) => Promise<TemplateResult | undefined>;
 
@@ -152,7 +152,11 @@ export function refundChoices(
   const errors = refusalLines(
     billStatus?.error,
     options.message,
-    reasons.map((r) => (r ? options.waitText(r) : "")),
+    reasons.map((r) =>
+      r && !(options.waiting && !bill?.pending && r.code === "tender.refund_in_progress")
+        ? options.waitText(r)
+        : "",
+    ),
   );
   const recovery = recoveryLinkOf(
     options.sent ?? reasons.find((r) => recoveryText(r ?? null)) ?? null,
@@ -592,15 +596,15 @@ export async function watchReceipt(
   waiting: WaitingBill | undefined,
   open: () => boolean,
   update: () => void,
-  settle: (line: TemplateResult) => Promise<void>,
+  settle: (result: RefundDecision) => Promise<void>,
 ) {
   const id = step.outcome.parts.find(
     (p) => p.state === "pending" && p.kind !== "correction" && p.refundId,
   )?.refundId;
   if (!id || !waiting || step.outcome.refusal) return;
-  const refresh = async (result: TemplateResult | null): Promise<void> => {
+  const refresh = async (result: RefundDecision | null): Promise<void> => {
     if (!open()) return;
-    if (result) return settle(focusedDecision(result));
+    if (result) return settle({ ...result, line: focusedDecision(result.line) });
     const actions = await waiting(undefined, refresh, [id]);
     if (open()) {
       step.waiting = actions;

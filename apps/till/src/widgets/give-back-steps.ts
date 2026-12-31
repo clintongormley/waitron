@@ -284,7 +284,7 @@ export type Step =
   | {
       kind: "done";
       waiting?: TemplateResult;
-      decision?: TemplateResult;
+      decision?: RefundDecision;
       outcome: GiveBackOutcome;
       withApprover?: boolean;
       way: string;
@@ -462,6 +462,8 @@ const fullyRefunded = (outcome: GiveBackOutcome) =>
   positive(partsBack(outcome)) &&
   partsDone(outcome).filter((part) => part.left === undefined).length === outcome.parts.length;
 
+export type RefundDecision = { line: TemplateResult; counted: boolean };
+
 export function panelResult(
   step: Step | null,
   underWay: boolean,
@@ -495,6 +497,7 @@ function pressTitle(step: Done, fullInvoice: boolean): Pick<RefundEnding, "title
       title: fullInvoice ? "give_back.invoice_corrected" : "give_back.receipt_corrected",
       mark: true,
     };
+  if (step.decision?.counted) return { title: "refund_waiting.counted_title", mark: false };
   return resultTitle({
     back: positive(givenSoFar(step)),
     waiting: waitsForCard(outcome) || positive(atCard(outcome)),
@@ -593,7 +596,9 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     ...title,
     heading: waiting
       ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
-      : refundedHeading(given, step.manualConfirmed, returned),
+      : step.decision?.counted && !given.length
+        ? ""
+        : refundedHeading(given, step.manualConfirmed, returned),
     now: [
       ...(returned && given.length && outcome.refusal?.code !== "tender.refunded_elsewhere"
         ? [elsewhereText(returned)]
@@ -608,7 +613,7 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     ],
     details: [
       ...(waiting ? refundedLines(given) : []),
-      ...(step.decision ? [step.decision] : []),
+      ...(step.decision ? [step.decision.line] : []),
       ...(outcome.underWay === null
         ? []
         : [html`<p data-under-way>${t("give_back.under_way")}</p>`]),
@@ -761,7 +766,7 @@ export function doneStep(
 const balanceReason = (reason: TenderRefundView["refusalReason"]) =>
   reason === undefined ? [] : [t(`refund.${reason}`)];
 
-export function afterCheck(asked: Done, check: RestCheck, decision?: TemplateResult): Done {
+export function afterCheck(asked: Done, check: RestCheck, decision?: RefundDecision): Done {
   const { outcome } = asked;
   const { state } = check;
   const step: Done = {
@@ -783,18 +788,18 @@ export function afterCheck(asked: Done, check: RestCheck, decision?: TemplateRes
   if (check.returned) return { ...step, outcome: { ...outcome, parts, rest: null, refusal } };
   return {
     ...step,
-    notice: [
-      outcome.rest === null
-        ? codeMessage("give_back.refund_failed", currentLocale())
-        : t("give_back.rest_failed"),
-      ...balanceReason(check.refusalReason),
-    ].join(" "),
+    notice: decision?.counted
+      ? null
+      : [
+          outcome.rest === null
+            ? codeMessage("give_back.refund_failed", currentLocale())
+            : t("give_back.rest_failed"),
+          ...balanceReason(check.refusalReason),
+        ].join(" "),
     outcome: { ...outcome, parts, rest: null },
   };
 }
 
-/** What is said when a Check again was refused or got no answer: asking again is always safe, and
- * the money it asks about may already be back. */
 export function checkRefusalText(refusal: ReturnType<typeof refusalOf>): string {
   if (refusal.code === "approvers") return t("give_back.uw_approvers_failed");
   if (refusal.code === "busy") return t("give_back.busy");
@@ -810,9 +815,6 @@ export function askedAgainText(refund: RefundAskedAgain): string {
   return cardBack(back, refundCardDigits(refund.last4));
 }
 
-/** Check again on the choices: reads the receipt and, while a card refund on it waits and the window
- * is still `open`, has the box ask the card company again. Answers what to say, and the receipt as
- * last read. */
 export async function checkReceipt(
   from: {
     api: Pick<TillApi, "readGiveBack" | "getRefundableTenders">;
@@ -860,7 +862,6 @@ const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
   press: { refundsSeen: sent.refundsSeen, manualConfirmed: sent.manualConfirmed },
 });
 
-/** `saved`, unless it is another press than the one `ids` name. */
 const ownPress = (saved: GiveBackSent | null | undefined, ids: GiveBackSubmissionIds | null) =>
   saved && (ids === null || sameIds(saved.submissionIds, ids)) ? saved : null;
 

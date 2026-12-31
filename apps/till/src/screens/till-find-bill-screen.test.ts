@@ -1005,9 +1005,9 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
   await vi.waitFor(() => expect(payment()?.label).toBe("Card ending 4242"));
   const history = [...sheet()!.querySelectorAll("wt-menu-row")];
   expect(history.map((r) => [r.label, r.description, r.value])).toEqual([
-    ["Card ending 4242", expect.stringMatching(/^.+ 22:38 · by Ana$/), "€50.00"],
-    ["€4.00 kept as tip", expect.stringMatching(/^.+ 22:41 · by Ana$/), ""],
-    ["Tip refunded in cash", expect.stringMatching(/^.+ 10:05 · by Pat$/), "−€" + returned],
+    ["Card ending 4242", expect.stringMatching(/^.+\u00a022:38 · by Ana$/), "€50.00"],
+    ["€4.00 kept as tip", expect.stringMatching(/^.+\u00a022:41 · by Ana$/), ""],
+    ["Tip refunded in cash", expect.stringMatching(/^.+\u00a010:05 · by Pat$/), "−€" + returned],
   ]);
   expect(sheet()!.querySelector("dl [data-last]")).toBeNull();
   expect(payment()?.value).toBe("€50.00");
@@ -3682,6 +3682,9 @@ it.each(sumUpChecks)(
     }
     const actions = sheet()!.querySelector("till-refund-waiting")?.shadowRoot;
     expect(actions?.textContent).toContain("Count as not refunded");
+    expect(
+      getComputedStyle(sheet()!.querySelector("[data-refund-id] wt-menu-row")!).borderBlockEndWidth,
+    ).toBe("0px");
     expect(sheet()!.querySelector("[data-check-again]")).toBeNull();
     pastEarlyPress();
     await userEvent.click(actions!.querySelector<HTMLElement>("wt-button")!);
@@ -4976,7 +4979,7 @@ it.each(tipRefundScenarios)(
       [...sheet()!.querySelectorAll("wt-menu-row")]
         .filter((r) => r.label === "€5.00 kept as tip")
         .map((r) => r.description),
-    ).toEqual([expect.stringMatching(/^.+ 22:41 · by Ana$/)]);
+    ).toEqual([expect.stringMatching(/^.+\u00a022:41 · by Ana$/)]);
     expect(words(sheet()?.querySelector("h2"))).toBe("T3");
     const logout = vi.fn();
     el.addEventListener("give-back-signed-out", logout);

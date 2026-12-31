@@ -29,7 +29,7 @@ import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
-import { receiptPrinterOf } from "../widgets/give-back-steps.js";
+import { receiptPrinterOf, type RefundDecision } from "../widgets/give-back-steps.js";
 import "../widgets/give-back-dialog.js";
 import type { ReceiptRefundStatus } from "../widgets/payment-taken.js";
 import type { GiveBackCloseDetail } from "../widgets/give-back-dialog.js";
@@ -409,7 +409,7 @@ export class FoundBillOpening {
       .collectionNumber=${open.cancelCollectionId && receipt ? orderLabelFor(receipt.orderNumber) : ""}
       .waitingBill=${async (
         bill: string | undefined,
-        refresh: (result: TemplateResult | null) => Promise<unknown>,
+        refresh: (result: RefundDecision | null) => Promise<unknown>,
         refundIds?: string[],
       ) => {
         const id = bill ?? this.#receiptBill();
@@ -426,7 +426,8 @@ export class FoundBillOpening {
         if (!waiting.length) return;
         return html`${waiting.map(
           (r) =>
-            html`<dl data-waiting-refund role="status">
+            html`<div class="waiting-refund">
+              <dl data-waiting-refund role="status">
                 ${billTotalPair(waitingLabel(), "-" + moneyPlus(r.appliedAmount, r.tipAmount))}
               </dl>
               ${refundActions(balance, r, {
@@ -434,7 +435,8 @@ export class FoundBillOpening {
                 permissions: this.host.permissions(),
                 capabilities: this.host.capabilities(),
                 refresh: (answer) => refresh(refundDecision(answer, r.id)),
-              })}`,
+              })}
+            </div>`,
         )}`;
       }}
       .refundBill=${refund}

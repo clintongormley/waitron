@@ -206,6 +206,7 @@ export const galicianPay = {
   "bill_pay.sending_title": "Á espera do servidor",
   "bill_pay.share_back": "Divide en partes iguais",
   "bill_pay.last_checked": "Última comprobación: {time}.",
+  "refund_waiting.counted_title": "Devolución dada por non feita",
   "refund_waiting.counted":
     "Devolución de {amount} dada por non feita por {name}\u00a0·\u00a0{time}",
   "refund_waiting.made": "SumUp confirmou a devolución de {amount}.",

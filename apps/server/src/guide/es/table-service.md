@@ -678,7 +678,7 @@ Si bajas el importe de una cuenta abierta, puede que un cliente que ya pagó hay
 Elige **Devolver** en la cuenta o deja la diferencia de propina. Si ese pago tiene su propio
 ticket o factura, Waitron lo corrige.
 
-Si SumUp no ha confirmado la devolución, elige **Comprobar de nuevo** en la cuenta o en **Ver pagos**.
+Si SumUp no ha confirmado la devolución, elige **Comprobar de nuevo** en la cuenta, en **Ver pagos** o en **Devolución**.
 Si aún tienes dudas, espera. **Dar por no hecha** te permite devolver el dinero de nuevo sin cancelar
 la primera solicitud. Si se completan las dos devoluciones, el cliente cobra dos veces.
 
@@ -892,6 +892,8 @@ datáfono. Hazlo, marca **He devuelto … en el datáfono aparte** y elige **Reg
 devolución**. Si no tienes **Dar devoluciones en efectivo**, un responsable o encargado aprueba
 registrarla con su PIN. Consulta
 [Devolver una tarjeta en un datáfono aparte](table-service.md#separate-terminal).
+
+Si eliges **Dar por no hecha** en **Devolución**, la primera solicitud aún puede completarse. Si vuelves a devolver el dinero, el cliente podría recibirlo dos veces.
 
 Cuando una devolución a tarjeta espera a la compañía de la tarjeta, elige **Comprobar de nuevo**
 para preguntarle por esa devolución, y **Devolver el resto** cuando la ventana lo ofrezca. Si no

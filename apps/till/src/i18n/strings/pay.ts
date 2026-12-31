@@ -156,6 +156,7 @@ export const catalanPay = {
   "bill_pay.sending_title": "Esperant el servidor",
   "bill_pay.share_back": "Divideix a parts iguals",
   "bill_pay.last_checked": "Última comprovació: {time}.",
+  "refund_waiting.counted_title": "Devolució donada per no feta",
   "refund_waiting.counted":
     "Devolució de {amount} donada per no feta per {name}\u00a0·\u00a0{time}",
   "refund_waiting.made": "SumUp ha confirmat la devolució de {amount}.",

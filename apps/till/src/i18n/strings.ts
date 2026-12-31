@@ -2914,6 +2914,7 @@ export const en = {
   "bill_pay.payment": "Payment {n}: {method}",
   "bill_pay.state_received": "Received",
   "bill_pay.last_checked": "Last checked {time}.",
+  "refund_waiting.counted_title": "Refund counted as not refunded",
   "refund_waiting.counted": "{amount} counted as not refunded by {name}\u00a0·\u00a0{time}",
   "refund_waiting.made": "SumUp confirmed the refund of {amount}.",
   "refund_waiting.failed": "SumUp confirmed that {amount} was not refunded.",
@@ -6148,6 +6149,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.payment": "Pago {n}: {method}",
   "bill_pay.state_received": "Cobrado",
   "bill_pay.last_checked": "Última comprobación: {time}.",
+  "refund_waiting.counted_title": "Devolución dada por no hecha",
   "refund_waiting.counted":
     "Devolución de {amount} dada por no hecha por {name}\u00a0·\u00a0{time}",
   "refund_waiting.made": "SumUp ha confirmado la devolución de {amount}.",

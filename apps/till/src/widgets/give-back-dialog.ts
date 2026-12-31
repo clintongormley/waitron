@@ -251,7 +251,7 @@ export class TillGiveBackDialog extends LitElement {
     this.loadRefusal = null;
     try {
       const view = tipsOf(await readRefundWithLost(this), this.tipOnly);
-      const refresh = async (line: TemplateResult | null) => this.#open() && this.#load(line);
+      const refresh = async (r: Done["decision"] | null) => this.#open() && this.#load(r?.line);
       if (!this.step) this.waiting = await refundMessage(view, this.waitingBill, refresh, result);
       this.view = view;
       if (this.cancelCollectionId) this.#fillCollection(this.view);
@@ -605,7 +605,7 @@ export class TillGiveBackDialog extends LitElement {
   #sendRefusalText(refusal: Refusal, moved = false): string {
     return sendRefusalText(refusal, this.fullInvoice, this.view, moved);
   }
-  #checkAgain(step: Done, decision?: TemplateResult): Promise<void> {
+  #checkAgain(step: Done, decision?: Done["decision"]): Promise<void> {
     const { saleId, session } = this;
     return this.#send({
       send: async (override) => {

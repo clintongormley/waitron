@@ -178,8 +178,10 @@ function countedLine(r: BillRefundView, zone?: string) {
 export function refundDecision(balance: BillBalance, id: string) {
   const r = balance.payments.flatMap((p) => p.refunds).find((row) => row.id === id);
   if (!r || r.state === "pending" || r.recordedBy || r.returned || r.superseded) return null;
-  if (!r.countedBy) return html`${sumUpAnswer(r)}`;
-  return r.countedAt && refundMayStillArrive(r) ? countedLine(r, balance.timeZone) : null;
+  if (!r.countedBy) return { line: html`${sumUpAnswer(r)}`, counted: false };
+  return r.countedAt && refundMayStillArrive(r)
+    ? { line: countedLine(r, balance.timeZone), counted: true }
+    : null;
 }
 
 // Only the screen that showed the wait announces its result. A balance refresh is not a new action.

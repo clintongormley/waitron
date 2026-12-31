@@ -91,7 +91,13 @@ export const giveBackStyles = css`
 export const giveBackDialogStyles = css`
   ${giveBackStyles}
 
+  .waiting-refund {
+    display: grid;
+    gap: var(--wt-space-2);
+    text-align: start;
+  }
   [data-waiting-refund] {
+    margin: 0;
     display: flex;
     justify-content: space-between;
     gap: var(--wt-space-2);

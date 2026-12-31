@@ -177,6 +177,7 @@ describe("A737 post-invoice refund integration", () => {
         const counted = decision.endsWith("counted");
         const receipt = decision.startsWith("receipt");
         const sent = decision.includes("sent") || decision.includes("reopened");
+        const held = { available: false, reason: { code: "tender.refund_in_progress" } };
         const giveBackCall = vi.fn().mockResolvedValue({
           parts: [{ kind: "refund", amount: "5.00", state: "pending", refundId: "r1" }],
           refusal: null,
@@ -221,6 +222,10 @@ describe("A737 post-invoice refund integration", () => {
                 : receipt
                   ? {
                       ...VIEW,
+                      extraPaid: "0.00",
+                      choices: countBillRefund.mock.calls.length
+                        ? VIEW.choices
+                        : { dishes: held, goodwill: held, extra: held },
                       ways: [{ ...CARD, pending: !countBillRefund.mock.calls.length }],
                       refundIds: [decision === "receipt unrelated" ? "other" : "r1"],
                     }
@@ -260,7 +265,15 @@ describe("A737 post-invoice refund integration", () => {
           return;
         }
         await expect.poll(() => actions()?.textContent).toContain(t("refund_waiting.count"));
+        if (receipt && !sent)
+          expect(String(errors(el))).not.toContain(codeMessage("tender.refund_in_progress"));
         expect(root.textContent).toContain(t("refund_waiting.row").replace("{provider}", "SumUp"));
+        const message = root.querySelector("till-refund-waiting")!;
+        const row = root.querySelector("[data-waiting-refund]")!;
+        expect
+          .soft(message.getBoundingClientRect().top - row.getBoundingClientRect().bottom)
+          .toBeLessThanOrEqual(10);
+        if (sent) expect.soft(getComputedStyle(message).textAlign).toBe("start");
         expect.soft(root.textContent).toContain("−\u2060€5.00");
         expect(root.querySelector("[data-check-pending]")).toBeNull();
         expect(root.querySelector("[data-check-again]")).toBeNull();
@@ -287,7 +300,14 @@ describe("A737 post-invoice refund integration", () => {
         );
         if (counted) {
           expect(root.textContent).toContain(t("refund_waiting.risk"));
-          if (sent) expect(dialog.session.read("sale-1")).toBeNull();
+          if (sent) {
+            expect(dialog.session.read("sale-1")).toBeNull();
+            expect.soft(String(errors(el))).not.toContain(codeMessage("give_back.refund_failed"));
+            expect.soft(root.textContent).not.toContain("Nothing was refunded");
+            expect(root.querySelector("wt-dialog")?.getAttribute("aria-label")).toContain(
+              "Refund counted as not refunded",
+            );
+          }
           if (!receipt)
             expect(root.querySelector("[data-choice=extra]")?.hasAttribute("disabled")).toBe(false);
           expect(countBillRefund).toHaveBeenCalledExactlyOnceWith("wo-4", "r1", undefined, {

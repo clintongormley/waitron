@@ -648,7 +648,7 @@ If you lower an open bill, a guest who paid earlier may have paid too much.
 Choose **Refund** on the bill or keep the extra as a tip. If that payment has its own
 receipt or invoice, Waitron corrects it.
 
-If SumUp hasn’t confirmed a refund, choose **Check again** on the bill or in **View payments**.
+If SumUp hasn’t confirmed a refund, choose **Check again** on the bill, in **View payments** or in **Refund**.
 If you’re still unsure, wait. **Count as not refunded** lets you refund the money again without cancelling
 the first request. If both go through, the guest gets the money twice.
 
@@ -861,6 +861,8 @@ first. Do so, tick **I have refunded … on the separate card terminal**, then c
 refund**. If you do not have **Give cash refunds**, a supervisor or manager approves recording it
 with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
+
+If you choose **Count as not refunded** in **Refund**, the first request can still go through. If you refund the money again, the guest could get it twice.
 
 When a card refund waits for the card company, choose **Check again** to ask it about that refund,
 and **Refund the rest** when the window offers it. If you cannot give refunds yourself, a

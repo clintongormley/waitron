@@ -718,7 +718,7 @@ Se reduces o importe dunha conta aberta, pode que un cliente que xa pagou pagase
 Escolle **Devolve** na conta ou deixa a diferenza de propina. Se ese pagamento ten tícket
 ou factura de seu, Waitron corríxeo.
 
-Se SumUp non confirmou a devolución, escolle **Comproba de novo** na conta ou en **Ver os pagamentos**.
+Se SumUp non confirmou a devolución, escolle **Comproba de novo** na conta, en **Ver os pagamentos** ou en **Devolución**.
 Se aínda tes dúbidas, agarda. **Dar por non feita** permíteche devolver os cartos outra vez sen cancelar
 a primeira solicitude. Se se completan as dúas devolucións, o cliente cobra dúas veces.
 
@@ -936,6 +936,8 @@ primeiro a devolución nese datáfono. Faina, marca **Devolvín … no outro dat
 **Rexistra a devolución**. Se non tes o permiso **Fai devolucións en efectivo**, unha persoa
 supervisora ou responsable autoriza o rexistro co seu PIN. Consulta
 [Devolver un pagamento con tarxeta noutro datáfono](table-service.md#separate-terminal).
+
+Se escolles **Dar por non feita** en **Devolución**, a primeira solicitude aínda pode completarse. Se volves devolver os cartos, o cliente podería recibilos dúas veces.
 
 Se unha devolución con tarxeta agarda pola compañía da tarxeta, escolle **Comproba de novo** para
 consultarlle esa devolución e **Devolve o resto** cando a xanela che dea esa opción. Se non podes
