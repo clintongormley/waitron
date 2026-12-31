@@ -48,12 +48,19 @@ function permissionFor(context: TranslationContext, kind: unknown): string | und
 }
 
 export function translationKindsFor(authority: PersonAuthority, context: TranslationContext) {
+  return reviewableTranslationKinds(context, (permission) => holds(authority, permission));
+}
+
+export function reviewableTranslationKinds(
+  context: TranslationContext,
+  has: (permission: string) => boolean,
+) {
   return [
     ...MENU_TRANSLATION_KINDS,
     ...(context.contributions ?? []).map(({ kind }) => kind),
   ].filter((kind) => {
     const permission = permissionFor(context, kind);
-    return permission === undefined || holds(authority, permission);
+    return permission === undefined || has(permission);
   });
 }
 

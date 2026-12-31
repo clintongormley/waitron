@@ -1426,7 +1426,8 @@ export const en = {
   "suggestions.waiting": "{count} items to review.",
   "suggestions.waiting_one": "1 item to review.",
   "suggestions.load_error": "Translation suggestions could not be loaded.",
-  "suggestions.partly": "{failed} couldn't be done this time. Translate all sends only those.",
+  "suggestions.partly":
+    "Couldn't be done this time: {failed}. Translate all sends only missing names.",
   "suggestions.nothing": "Every missing name already has a suggestion.",
   "suggestions.fits": "{fits} more names would fit this month.",
   "suggestions.open_cloud": "Open Waitron Cloud",
@@ -7154,7 +7155,8 @@ export const es: Record<StringKey, string> = {
   "suggestions.waiting": "{count} elementos por revisar.",
   "suggestions.waiting_one": "1 elemento por revisar.",
   "suggestions.load_error": "No se pudieron cargar las sugerencias de traducción.",
-  "suggestions.partly": "{failed} no se han podido hacer esta vez. Traducir todo envía solo esos.",
+  "suggestions.partly":
+    "No se han podido hacer esta vez: {failed}. Traducir todo envía solo lo que falta.",
   "suggestions.nothing": "Todos los nombres que faltan ya tienen una sugerencia.",
   "suggestions.fits": "Este mes cabrían {fits} nombres más.",
   "suggestions.open_cloud": "Abrir Waitron Cloud",

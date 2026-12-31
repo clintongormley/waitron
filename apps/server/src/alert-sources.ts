@@ -4,6 +4,7 @@
 
 import { and, eq, exists, inArray, isNotNull, isNull, lt, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import { reviewableTranslationKinds } from "./menu-api-deps.js";
 import { deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import {
   readActiveSuggestionJob,
@@ -1140,12 +1141,13 @@ export function contentSuggestionsAlertSource(context: TranslationContext): Aler
     area: "content",
     permission: "menu.manage",
     readOutsideTransaction: true,
-    async read({ tx }): Promise<readonly OngoingAlert[]> {
+    async read({ tx, held }): Promise<readonly OngoingAlert[]> {
       const run = await readSuggestionRun(tx);
       if (run === null || (await readActiveSuggestionJob(tx))) return [];
       const { waiting: count } = await countOfferedSuggestions(
         tx,
         await readTranslationSettings(tx, context),
+        reviewableTranslationKinds(context, (permission) => held?.has(permission) ?? false),
       );
       if (count === 0) return [];
       const params = { count, failed: run.failed };

@@ -1,3 +1,5 @@
+import { readOutsideTransactionAlerts } from "./alerts.js";
+import { contentSuggestionsAlertSource } from "./alert-sources.js";
 import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -171,6 +173,44 @@ it("only shows and discards suggestions for kinds the editor can change", async 
   expect(await suite.db.select({ id: contentSuggestions.id }).from(contentSuggestions)).toEqual([
     { id: "course" },
   ]);
+});
+
+it("shows a course in the bell only to someone who can review it", async () => {
+  const f = await connected();
+  try {
+    await suite.db.insert(kitchenCourses).values({
+      id: "first",
+      name: "STAFF First course",
+      customerNames: { es: "First course in Spanish" },
+    });
+    const http = mount();
+    expect(await send(http, "POST", JOBS, { body: "{}" })).toHaveProperty("status", 200);
+    await runToIdle(
+      createContentSuggestionRunner({
+        db: suite.db,
+        connection: f.client,
+        context,
+        isPrimary: () => true,
+      }),
+    );
+    const bell = (...rights: string[]) =>
+      readOutsideTransactionAlerts(
+        suite.db,
+        {
+          registry: { claims: [], sources: [contentSuggestionsAlertSource(context)] },
+          now: new Date(),
+          log: vi.fn(),
+        },
+        new Set(["menu.manage", ...rights]),
+      );
+    expect((await read(http)).run?.waiting).toBe(1);
+    expect(await bell("venue.configure")).toMatchObject([{ params: { count: 1 } }]);
+    await inTx((tx) => removeBuiltInPermissionForTest(tx, "manager", "venue.configure"));
+    expect((await read(http)).run?.waiting).toBe(0);
+    expect(await bell()).toEqual([]);
+  } finally {
+    await f.close();
+  }
 });
 
 it("shows only reviewable suggestions in the waiting count while a later run is sending", async () => {

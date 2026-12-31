@@ -204,7 +204,8 @@ export const galicianLanguageSettings = {
   "suggestions.waiting": "Hai {count} elementos por revisar.",
   "suggestions.waiting_one": "Hai 1 elemento por revisar.",
   "suggestions.load_error": "Non se puideron cargar as suxestións de tradución.",
-  "suggestions.partly": "Esta vez quedaron {failed} sen traducir. «Traduce todo» envía só eses.",
+  "suggestions.partly":
+    "Elementos que non se puideron traducir desta vez: {failed}. «Traduce todo» envía só o que falta.",
   "suggestions.nothing": "Todos os nomes pendentes xa teñen suxestión.",
   "suggestions.fits": "Este mes aínda caben {fits} nomes máis.",
   "suggestions.open_cloud": "Abre Waitron Cloud",

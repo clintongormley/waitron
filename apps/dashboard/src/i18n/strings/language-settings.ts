@@ -190,7 +190,7 @@ export const catalanLanguageSettings = {
   "suggestions.waiting_one": "Hi ha 1 element pendent de revisar.",
   "suggestions.load_error": "No s’han pogut carregar els suggeriments de traducció.",
   "suggestions.partly":
-    "Aquesta vegada no s’han pogut traduir {failed} noms. «Tradueix-ho tot» envia només els noms pendents.",
+    "Elements que no s’han pogut traduir aquesta vegada: {failed}. «Tradueix-ho tot» envia només els noms pendents.",
   "suggestions.nothing": "Tots els noms que falten ja tenen un suggeriment.",
   "suggestions.fits": "Aquest mes encara es poden traduir {fits} noms més.",
   "suggestions.open_cloud": "Obre Waitron Cloud",
@@ -255,7 +255,7 @@ export const valencianLanguageSettings = {
     "Waitron Cloud pot suggerir tots els noms per als clients que falten, en cada idioma. Els clients només els veuen quan els guardes.",
   "suggestions.off": "«Traduïx-ho tot» està desactivat per a este local a Waitron Cloud.",
   "suggestions.partly":
-    "Esta vegada no s’han pogut traduir {failed} noms. «Traduïx-ho tot» envia només els noms pendents.",
+    "Elements que no s’han pogut traduir esta vegada: {failed}. «Traduïx-ho tot» envia només els noms pendents.",
   "suggestions.fits": "Este mes encara es poden traduir {fits} noms més.",
   "suggestions.open_cloud": "Obri Waitron Cloud",
 } satisfies Partial<Record<keyof typeof catalanLanguageSettings, string>>;

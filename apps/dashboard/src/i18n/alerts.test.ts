@@ -1376,11 +1376,11 @@ it("says how many Translate all suggestions wait, and how many could not be done
   );
   expect(
     alertMessage("content.suggestions_ready_partly", { count: 1050, failed: 1088 }, "en"),
-  ).toBe("Translations ready. Items to review: 1,050. 1,088 couldn't be done this time.");
+  ).toBe("Translations ready. Items to review: 1,050. Couldn't be done this time: 1,088.");
   expect(
     alertMessage("content.suggestions_ready_partly", { count: 1050, failed: 1088 }, "es"),
   ).toBe(
-    "Traducciones listas. Elementos por revisar: 1.050. 1.088 no se han podido hacer esta vez.",
+    "Traducciones listas. Elementos por revisar: 1.050. No se han podido hacer esta vez: 1.088.",
   );
 });
 

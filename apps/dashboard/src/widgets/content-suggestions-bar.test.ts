@@ -117,7 +117,7 @@ const STATES: {
       }),
     },
     en: () =>
-      "1,050 items to review. | 1,088 couldn't be done this time. Translate all sends only those.",
+      "1,050 items to review. | Couldn't be done this time: 1,088. Translate all sends only missing names.",
     es: () =>
       `${fill("suggestions.waiting", { count: "1.050" })} | ${fill("suggestions.partly", { failed: "1.088" })}`,
   },
@@ -125,9 +125,9 @@ const STATES: {
     name: "partly done",
     props: { run: PARTLY },
     en: () =>
-      "270 items to review. | 88 couldn't be done this time. Translate all sends only those.",
+      "270 items to review. | Couldn't be done this time: 88. Translate all sends only missing names.",
     es: () =>
-      "270 elementos por revisar. | 88 no se han podido hacer esta vez. Traducir todo envía solo esos.",
+      "270 elementos por revisar. | No se han podido hacer esta vez: 88. Traducir todo envía solo lo que falta.",
   },
   {
     name: "partly done at the spending cap",
