@@ -601,3 +601,54 @@ test("yearly dates use the displayed weekday and keep a moving holiday's own hou
   const quiet = { periodId: "quiet", startsAt: "13:00", endsAt: "15:00" };
   expect((await show(request, "hall", days)).ranges).toEqual([[quiet], [quiet]]);
 });
+
+test("a yearly special day shades the early close and the full closure on their new dates", async ({
+  onTestFinished,
+}) => {
+  const request = createRequest({
+    fetchImpl: async (url) => {
+      const key = String(url).replace("/management-api/", "");
+      const dates = ["2028-01-08", "2028-01-09"];
+      if (key.endsWith("month?month=2028-01"))
+        return Response.json({
+          days: dates.map((day, i) => ({
+            date: day,
+            specialDay: { id: "fair", storedDate: [date, saturday][i] },
+          })),
+        });
+      if (key.endsWith("dates=2028-01-08%2C2028-01-09"))
+        return Response.json({
+          days: dates.map((day) => ({
+            date: day,
+            seasonId: "winter",
+            dayCutover: "06:00",
+            departments: [{ departmentId: "hall", ranges: [slot] }],
+          })),
+        });
+      return Response.json(replies.get(key));
+    },
+  });
+  const painter = BOOKINGS_DASHBOARD.calendarPainter!.find((p) => p.id === "online")!;
+  const view = BOOKINGS_DASHBOARD.calendarViews!.find((v) => v.id === painter.id)!;
+  const handle = view.create(
+    { request, calendarPainter: [painter] },
+    {
+      params: { "special-day": "fair", department: "hall", date: "2028-01-08" },
+      month: "2028-01",
+      canWrite: true,
+      open: vi.fn(),
+      closePainter: vi.fn(),
+      pickDepartment: vi.fn(),
+      otherPainter: () => [],
+    },
+  );
+  const root = document.createElement("div");
+  applyTokens(root);
+  document.body.append(root);
+  onTestFinished(() => root.remove());
+  render(handle.render(true), root);
+  const model = () => root.querySelector("booking-painter")?.model;
+  await expect.poll(() => model()?.initialDay).toBe("fri");
+  expect.soft(model()!.underlay.get("fri")).toEqual([{ ...slot, endsAt: "15:00" }]);
+  expect.soft(model()!.underlay.get("sat")).toEqual([]);
+});

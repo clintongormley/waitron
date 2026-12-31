@@ -1163,3 +1163,23 @@ it("ignores booking hours returned after switching to all departments", async ()
   await el.updateComplete;
   expect(text(monthRoot(el)?.querySelector(".key"))).not.toContain("Busy");
 });
+
+it("Week hides the opening hours key while online hours load and after a failed read", async () => {
+  await page.viewport(1280, 920);
+  const { el } = await mount({ show: "online", stations: [] });
+  let release!: (failed: boolean) => void;
+  const held = new Promise<boolean>((resolve) => (release = resolve));
+  onlineCalendar(el, () => held);
+  history.replaceState(null, "", "/opening-hours/view/week/show/online/week/2026-12-08");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const week = () => el.shadowRoot!.querySelector("opening-hours-week")?.shadowRoot;
+  const show = () => week()?.querySelector("wt-combobox")?.value;
+  await expect.poll(show).toBe("show:online");
+  expect.soft(week()!.querySelector(".calendar-key")).toBeNull();
+  release(true);
+  await expect
+    .poll(() => alerts(el).map(text))
+    .toEqual(["Online booking hours could not be loaded."]);
+  expect(show()).toBe("show:online");
+  expect.soft(week()!.querySelector(".calendar-key")).toBeNull();
+});
