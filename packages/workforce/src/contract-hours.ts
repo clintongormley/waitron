@@ -123,30 +123,70 @@ export function countDays(
   return { days, leave: leaveDays, publicHolidayDays: publicDays.size };
 }
 
-function partHours(
-  part: ContractPart,
-  counted: CountedDays,
-  country: CountryWorkRules,
-): ContractHours["parts"][number] {
-  const { days, publicHolidayDays } = counted;
-  const rounded = (dayCount: number, publicCount: number) =>
-    Math.round(unroundedMinutes(part.minutesPerWeek, dayCount, publicCount, country));
-  const leave = [...counted.leave].map(([kind, count]) => ({
-    kind,
-    days: count,
-    minutes: rounded(count, 0),
-  }));
-  const publicHoliday = { minutes: rounded(0, -publicHolidayDays) };
-  const leaveDays = leave.reduce((total, line) => total + line.days, 0);
-  const minutes = rounded(days - leaveDays, publicHolidayDays);
+/** Touching parts of one contract at the same hours a week. */
+function stretchesOf(parts: readonly ContractPart[]): ContractPart[][] {
+  const stretches: ContractPart[][] = [];
+  for (const part of parts) {
+    const stretch = stretches.at(-1);
+    const last = stretch?.at(-1);
+    if (
+      last?.employmentId === part.employmentId &&
+      last.minutesPerWeek === part.minutesPerWeek &&
+      last.before === part.from
+    )
+      stretch!.push(part);
+    else stretches.push([part]);
+  }
+  return stretches;
+}
 
-  const lines = [...leave, publicHoliday];
-  const last =
-    lines.filter((line) => line.minutes !== 0).at(-1) ??
-    (publicHolidayDays ? publicHoliday : leave.at(-1));
-  const shown = lines.reduce((total, line) => total + line.minutes, 0);
-  if (last !== undefined) last.minutes += rounded(days, 0) - shown - minutes;
-  return { part, minutes, publicHolidayDays, publicHolidayMinutes: publicHoliday.minutes, leave };
+function stretchHours(
+  stretch: readonly ContractPart[],
+  count: (part: ContractPart) => CountedDays,
+  country: CountryWorkRules,
+): ContractHours["parts"] {
+  // Gives each part what it adds to the rounded sum, so the parts add up to one rounding.
+  const runningSum = () => {
+    let days = 0;
+    let publicDays = 0;
+    const rounded = () =>
+      Math.round(unroundedMinutes(stretch[0]!.minutesPerWeek, days, publicDays, country));
+    return (moreDays: number, morePublicDays: number) => {
+      const before = rounded();
+      days += moreDays;
+      publicDays += morePublicDays;
+      return rounded() - before;
+    };
+  };
+  const contractSum = runningSum();
+  const askedSum = runningSum();
+  const publicHolidaySum = runningSum();
+  const leaveSums = new Map<AbsenceKind, ReturnType<typeof runningSum>>();
+
+  const lines: { minutes: number }[] = [];
+  let left = 0;
+  const parts = stretch.map((part) => {
+    const { days, publicHolidayDays, leave: leaveCounts } = count(part);
+    let leaveDays = 0;
+    const leave = [...leaveCounts].map(([kind, kindDays]) => {
+      leaveDays += kindDays;
+      const leaveSum = leaveSums.get(kind) ?? runningSum();
+      leaveSums.set(kind, leaveSum);
+      return { kind, days: kindDays, minutes: leaveSum(kindDays, 0) };
+    });
+    const publicHoliday = { minutes: publicHolidaySum(0, -publicHolidayDays) };
+    lines.push(...leave, ...(publicHolidayDays ? [publicHoliday] : []));
+    const minutes = askedSum(days - leaveDays, publicHolidayDays);
+    left += contractSum(days, 0) - minutes;
+    return { part, minutes, publicHolidayDays, publicHoliday, leave };
+  });
+
+  const last = lines.filter((line) => line.minutes !== 0).at(-1) ?? lines.at(-1);
+  if (last !== undefined) last.minutes += lines.reduce((rest, line) => rest - line.minutes, left);
+  return parts.map(({ publicHoliday, ...line }) => ({
+    ...line,
+    publicHolidayMinutes: publicHoliday.minutes,
+  }));
 }
 
 /** Moves what a part is below zero to its neighbour; the month itself stops at zero. */
@@ -177,8 +217,9 @@ export function contractHours(input: {
   country: CountryWorkRules;
 }): ContractHours {
   const { leave, publicHolidays, country } = input;
-  const parts = input.parts.map((part) =>
-    partHours(part, countDays(part, leave, publicHolidays, country), country),
+  const count = (part: ContractPart) => countDays(part, leave, publicHolidays, country);
+  const parts = stretchesOf(input.parts).flatMap((stretch) =>
+    stretchHours(stretch, count, country),
   );
   settleShortfalls(parts);
   return { minutes: parts.reduce((total, { minutes }) => total + minutes, 0), parts };
