@@ -46,27 +46,11 @@ export function sectionInput(body: Record<string, unknown>, creating: boolean): 
   }
   return result as SectionPatch;
 }
-export function memberRef(value: unknown): MemberRef {
-  if (isPlainObject(value)) {
-    if (value.kind === "product" && typeof value.productId === "string")
-      return { kind: "product", productId: requireUuidParam(value.productId, "ProductId") };
-    if (value.kind === "section" && typeof value.sectionId === "string")
-      return { kind: "section", sectionId: requireUuidParam(value.sectionId, "SectionId") };
-    if (value.kind === "set_menu" && typeof value.menuId === "string")
-      return { kind: "set_menu", menuId: requireUuidParam(value.menuId, "MenuId") };
-  }
-  throw new AppError("management.request_invalid", { field: "ref" });
-}
 /** An array of strings, each a well-formed id of `kind`, lower-cased. */
 export function idList(value: unknown, field: string, kind: string): string[] {
   if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string"))
     throw new AppError("management.request_invalid", { field });
   return value.map((entry: string) => normaliseUuid(entry, kind));
-}
-/** A position or index, shape only: the section writes refuse a negative or fractional one. */
-export function numberField(value: unknown, field: string): number {
-  if (typeof value !== "number") throw new AppError("management.request_invalid", { field });
-  return value;
 }
 export function stringField(value: unknown, field: string): string {
   if (typeof value !== "string") throw new AppError("management.request_invalid", { field });

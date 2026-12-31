@@ -195,7 +195,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
     dependants: extraListDependants,
   });
 
-  mountSectionRoutes(app, gated, log, deps.venueLocale ?? FALLBACK_LOCALE);
+  mountSectionRoutes(app, gated, log);
   mountMenuStructureSaveRoute(app, gated, log, run);
   mountMenuHomeRoutes(app, gated, log);
   mountSetMenuRoutes(app, gated, log);
