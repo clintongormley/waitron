@@ -1355,7 +1355,7 @@ Si **Reservas** indica que una mesa no está en el plano a la hora de la reserva
 cambia la fecha o la hora. Si eliges **Sin mesa**, Waitron busca una mesa al guardar.
 
 En **Reservas**, busca la reserva en el servicio de llegada o en **Otras horas**.
-**Sin mesa** indica que falta asignar una. Si una mesa tiene dos reservas a la vez,
+Solo verás **Sin mesa** si el estado es **Reservada**. Si una mesa tiene dos reservas a la vez,
 los horarios se solapan. **Sentar** solo aparece durante el día de trabajo de la reserva.
 
 Para cambiar una reserva marcada como **Reservada**, toca la fila o elige **Editar…** en su menú.

@@ -1305,7 +1305,7 @@ If **Bookings** says a table is off the floor plan for your booking time, choose
 change the date or time. If you choose **No table**, Waitron looks for a table when you save.
 
 In **Bookings**, look under the service the guest arrives in or under **Other times**.
-**No table** means you still need to assign one. If a table is booked twice, the bookings
+Only **Booked** reservations can show **No table**. If a table is booked twice, the bookings
 overlap. **Seat** appears only on the booking’s business day.
 
 To change a booking marked **Booked**, tap its row or choose **Edit…** from the row menu.

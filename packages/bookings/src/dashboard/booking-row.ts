@@ -38,7 +38,8 @@ function warning(text: string) {
 export function bookingPlaces(b: Booking, day: Booking[], hasTables: boolean, phone = false) {
   const names = bookingTableNames(b.tables);
   if (names === "") return nothing;
-  if (!names) return hasTables && holds(b) ? warning(t("booking.table_none")) : nothing;
+  if (!names)
+    return hasTables && b.status === "booked" ? warning(t("booking.table_none")) : nothing;
   if (!holds(b)) return names;
   const clashes = b.tables.filter(
     (table) =>

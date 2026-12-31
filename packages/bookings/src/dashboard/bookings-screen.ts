@@ -1,3 +1,4 @@
+import { ref } from "lit/directives/ref.js";
 import { bookingPlaces, bookingTimeText } from "./booking-row.js";
 import { bookingDayGroups } from "./booking-day-groups.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -362,7 +363,15 @@ export class BookingsScreen extends LitElement {
         cell: (b) => {
           const places = bookingPlaces(b, this.bookings, showMissing);
           return html`${places === nothing ? nothing : html`<span data-test="row-table">${places}</span>`}
-          ${this.#actions.seatingId === b.id ? html`<div part="seat-prompt">${this.#actions.seatPicker(b)}${this.#actions.seatButton(b.id, false)}</div>` : nothing}`;
+          ${
+            this.#actions.seatingId === b.id
+              ? html`<div part="seat-prompt">
+                  ${this.#actions.seatPicker(b)}
+                  <span part="seat-name" hidden ${ref(showClippedName())}></span>
+                  ${this.#actions.seatButton(b.id, false)}
+                </div>`
+              : nothing
+          }`;
         },
       },
       {
@@ -510,4 +519,19 @@ declare global {
   interface HTMLElementTagNameMap {
     "dashboard-bookings-screen": BookingsScreen;
   }
+}
+
+function showClippedName() {
+  let observer: ResizeObserver | undefined;
+  return (name?: Element) => {
+    observer?.disconnect();
+    if (!name) return;
+    const picker = name.previousElementSibling!;
+    observer = new ResizeObserver(() => {
+      const value = picker.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!;
+      name.textContent = value.textContent;
+      name.toggleAttribute("hidden", value.scrollWidth <= value.clientWidth);
+    });
+    observer.observe(picker);
+  };
 }

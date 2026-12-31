@@ -360,6 +360,7 @@ describe("bookings-screen", () => {
       arrival(15),
       arrival(16, "cancelled"),
       arrival(17),
+      booking({ id: "released", status: "seated", tables: [] }),
       booking(),
     ];
     const api = stubApi({ listBookings: vi.fn().mockResolvedValue(bookings) });
@@ -2447,6 +2448,24 @@ describe("the table picker of Seat", () => {
     expect(picker(el).options[1]!.description).toBe(t("booking.table_in_use"));
   });
 
+  it("shows a clipped Spanish selection in full and keeps the gap out of Edit", async () => {
+    setLocale("es");
+    const label = "Terrace window 1";
+    const api = stubApi({ listTables: vi.fn().mockResolvedValue([{ ...tables[0]!, label }]) });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "seat-bk-late");
+    const field = picker(el);
+    await field.updateComplete;
+    const prompt = field.parentElement!;
+    const value = field.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!;
+    expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
+    const box = field.getBoundingClientRect();
+    expect.soft(bookingRows(el).elementFromPoint(box.x + 8, box.bottom + 3)).toBe(prompt);
+    await expect.poll(() => prompt.innerText).toContain(label);
+    expect(prompt.scrollWidth).toBeLessThanOrEqual(prompt.clientWidth);
+  });
+
   it("is wide enough at 1280 px to read its label and value", async () => {
     setLocale("en");
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
@@ -2471,6 +2490,7 @@ describe("the table picker of Seat", () => {
     ]);
     for (const node of texts)
       expect(node.scrollWidth, node.textContent!).toBeLessThanOrEqual(node.clientWidth);
+    expect(picker(el).parentElement!.innerText).not.toContain("Main dining 1");
     const cell = picker(el).closest("td")!;
     const style = getComputedStyle(cell);
     const available =

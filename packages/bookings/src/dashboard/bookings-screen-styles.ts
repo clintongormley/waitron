@@ -110,7 +110,14 @@ export const bookingsScreenStyles = css`
     justify-content: flex-end;
     gap: var(--wt-space-2);
   }
+  wt-data-table::part(seat-name) {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
   wt-data-table::part(seat-prompt) {
+    position: relative;
+    z-index: 1;
+    grid-template-columns: minmax(0, 1fr);
     display: grid;
     gap: var(--wt-space-2);
     margin-top: var(--wt-space-2);
