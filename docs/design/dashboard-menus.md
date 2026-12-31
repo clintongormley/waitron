@@ -164,16 +164,31 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     cannot be chosen, and the list starts on the first free table. With none of them free, no list
     opens and the page says "There is no table to seat this booking." On a wide screen the Table box
     is as wide as the Date box; on a phone it fills the window.
-- **Online booking settings (not built, A1013 stage 2):** `mockups/2026-12-29-online-booking/pictures/`
-  `01-settings-*`, `01-settings-season-*`, `02-settings-open-*`, `02-dates-daily-1280` and
-  `02-dates-weekly-1280` (the department's Online booking tab); `03-profile-quiet-*`,
-  `04-profile-busy-*` and `04-profile-sizes-*` (a profile); `05-paint-hours-*` (painting booking
-  hours); `06-calendar-*` (Online booking under the Calendar's Show); with the Spanish `90-*` and
-  `91-es-paint-hours-*`, `91-es-profile-*`, and the dark `94-dark-paint-hours-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
-  Once built, the painter's switch has three choices, Opening hours, Staffing and Online booking; the
-  rest of the two Calendar entries above stays, and "Calendar on a phone" replaces the grey
-  sentences, the "Shaded: …" line and the phone layout of `05-paint-hours-*`, `91-es-paint-hours-*`
-  and `94-dark-paint-hours-*`. Set aside: `first-round/`, which the owner did not approve.
+- **Online booking tab (built):** `mockups/2026-12-29-online-booking/pictures/` `01-settings-*`,
+  `01-settings-season-*`, `02-settings-open-*`, `02-dates-daily-1280`, `02-dates-weekly-1280` and the
+  Spanish `90-*`. The tab shows only in a department with tables, and only when online booking is
+  available on the box. In the department's editor it stands after Table service and, where it shows,
+  Online table orders. Add profile, Paint booking hours, each profile's ⋮ and a warning's Paint button
+  are not drawn until their editors are built, and until then a profile's name is not a link. Until
+  any booking hours are painted, "No booking hours are painted yet." stands under the profiles and
+  there is no season warning. After that, the current season and the next each have their own amber
+  box, under the profiles, while they have no booking hours. The current season's says "Guests can't
+  book its dates." The next season's says when its first dates open or, once they are open, the day
+  from which guests can't book. While a number is wrong, its card stays open and Save is greyed. The
+  link and its QR code show only once the switch is on and saved. Saving with the switch turned on, in
+  a department with no phone number, opens a small window, "This department has no phone number.",
+  with Phone, Cancel and Save. Save stores the number under Receipts and then saves the tab. Cancel
+  keeps the unsaved changes. Saving with the switch turned off asks "Turn off online booking?" first,
+  with Cancel and Turn off. For a person who may only view, the tab stands last, after Floor plans,
+  with the settings greyed and no link, QR code, Cancel or Save.
+- **Online booking profiles and painting (not built, A1013 stage 2):** the same folder's
+  `03-profile-quiet-*`, `04-profile-busy-*` and `04-profile-sizes-*` (a profile); `05-paint-hours-*`
+  (painting booking hours); `06-calendar-*` (Online booking under the Calendar's Show); with
+  `91-es-paint-hours-*`, `91-es-profile-*` and the dark `94-dark-paint-hours-*`. Once built, the
+  painter's switch has three choices, Opening hours, Staffing and Online booking; the rest of the two
+  Calendar entries above stays, and "Calendar on a phone" replaces the grey sentences, the
+  "Shaded: …" line and the phone layout of `05-paint-hours-*`, `91-es-paint-hours-*` and
+  `94-dark-paint-hours-*`. Set aside: `first-round/`.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
 - **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
