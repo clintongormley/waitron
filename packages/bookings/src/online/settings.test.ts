@@ -147,7 +147,7 @@ describe("a department's settings", () => {
       const doc = { ...STANDARD, enabled: true };
       const save = (id: string, expectedRevision: number) =>
         saveOnlineBookingSettings(tx, id, { doc, expectedRevision, personId });
-      expect((await save(first, 0)).doc.address).toBeUndefined();
+      expect((await save(first, 0)).doc.address).toBe("red-door");
       const saved = await save(second, 1);
       const addresses = [
         (await readOnlineBookingSettings(tx, first)).doc.address,
@@ -196,7 +196,7 @@ describe("a department's settings", () => {
       const missing = { code: "department.not_found", params: { departmentId: first } };
       await expect(readOnlineBookingSettings(tx, first)).rejects.toMatchObject(missing);
       await expect(save(first, 1)).rejects.toMatchObject(missing);
-      expect((await save(second, 1)).doc.address).toBeUndefined();
+      expect((await save(second, 1)).doc.address).toBe("red-door");
       const third = (await createDepartment(tx, { name: "Terrace" })).id;
       await save(third, 2);
       expect((await readSettings(tx, ONLINE_BOOKING_SETTINGS)).doc).toEqual({

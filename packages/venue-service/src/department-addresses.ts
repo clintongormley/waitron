@@ -3,10 +3,13 @@ import { collectionAddressWord } from "@waitron/shared";
 import type { Addressed } from "./collection-settings.js";
 import { listDepartments } from "./operations.js";
 
-/** Once two departments are on, gives each one without an address its own, from its name. */
-export async function fillAddresses<T extends Addressed>(tx: Transaction, doc: Record<string, T>) {
+export async function fillAddresses<T extends Addressed>(
+  tx: Transaction,
+  doc: Record<string, T>,
+  minimum: 1 | 2 = 2,
+) {
   const enabled = Object.keys(doc).filter((id) => doc[id]!.enabled);
-  if (enabled.length < 2 || enabled.every((id) => doc[id]!.address)) return false;
+  if (enabled.length < minimum || enabled.every((id) => doc[id]!.address)) return false;
   const taken = new Set(Object.values(doc).map((value) => value.address));
   for (const { id, name } of await listDepartments(tx)) {
     const settings = doc[id];
@@ -26,8 +29,9 @@ export async function fillAddresses<T extends Addressed>(tx: Transaction, doc: R
 export async function fillImportedAddresses<T extends Addressed>(
   tx: Transaction,
   definition: SettingsDocument<Record<string, T>>,
+  minimum: 1 | 2 = 2,
 ) {
   const { doc, revision } = await readSettings(tx, definition);
-  if (await fillAddresses(tx, doc))
+  if (await fillAddresses(tx, doc, minimum))
     await saveSettings(tx, definition, { doc, expectedRevision: revision, personId: null });
 }

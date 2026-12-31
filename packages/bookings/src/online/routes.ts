@@ -22,6 +22,7 @@ import {
 import { parseBookingProfile } from "./profile.js";
 import { createProfile, deleteProfile, readProfileList, saveProfile } from "./profiles.js";
 import {
+  dashboardSettings,
   readOnlineBookingSettings,
   saveOnlineBookingSettings,
   type OnlineBookingSettings,
@@ -64,7 +65,9 @@ export function mountOnlineBooking(app: Hono, { db }: ModuleRouteContext, log: L
       const sessionId = requireManagementSession(c);
       const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
       return c.json(
-        await gated(sessionId, "venue.view", (tx) => readOnlineBookingSettings(tx, departmentId)),
+        await gated(sessionId, "venue.view", async (tx) =>
+          dashboardSettings(tx, await readOnlineBookingSettings(tx, departmentId)),
+        ),
       );
     }),
   );
@@ -83,8 +86,11 @@ export function mountOnlineBooking(app: Hono, { db }: ModuleRouteContext, log: L
         expectedRevision: expectedRevision as number,
       };
       return c.json(
-        await gated(sessionId, "venue.configure", (tx, personId) =>
-          saveOnlineBookingSettings(tx, departmentId, { ...change, personId }),
+        await gated(sessionId, "venue.configure", async (tx, personId) =>
+          dashboardSettings(
+            tx,
+            await saveOnlineBookingSettings(tx, departmentId, { ...change, personId }),
+          ),
         ),
       );
     }),
