@@ -1,3 +1,4 @@
+import type { ShiftWork } from "./contract-hours.js";
 import { desc, eq, or, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
@@ -17,7 +18,7 @@ export interface ListShiftsForPersonInput {
   to: string;
 }
 
-export interface PersonShiftRow {
+export interface PersonShiftRow extends ShiftWork {
   departmentId?: string;
   stationId?: string;
   id: string;
@@ -64,13 +65,14 @@ export async function listShiftsForPerson(
   tx: Transaction,
   input: ListShiftsForPersonInput,
 ): Promise<PersonShiftRow[]> {
-  return (await publishedShifts(tx, input, input.personId)).map(({ shift }) => shift);
+  return (await publishedShifts(tx, input, input.personId, true)).map(({ shift }) => shift);
 }
 
 export async function publishedShifts(
   tx: Transaction,
   input: { from: string; to: string },
   personId: string | null,
+  includeWork = false,
 ) {
   const { rows } = await tx.execute<{
     person_id: string;
@@ -81,10 +83,15 @@ export async function publishedShifts(
     starts_offset_minutes: number;
     ends_at: string;
     ends_offset_minutes: number;
+    setup_minutes?: number;
+    setup_note?: string | null;
+    cleanup_minutes?: number;
+    cleanup_note?: string | null;
     roster_version_id: string;
   }>(sql`
     select shifts.id, person_id, department_id, station_id, starts_at, starts_offset_minutes, ends_at,
       ends_offset_minutes, roster_version_id
+      ${includeWork ? sql`, setup_minutes, setup_note, cleanup_minutes, cleanup_note` : sql``}
     from shifts
     join roster_versions rv on rv.id = shifts.roster_version_id and rv.status = 'published'
     where ${personId === null ? sql`1` : sql`person_id = ${personId}`}
@@ -96,6 +103,10 @@ export async function publishedShifts(
     shift: {
       ...(r.department_id === null ? {} : { departmentId: r.department_id }),
       ...(r.station_id === null ? {} : { stationId: r.station_id }),
+      ...(r.setup_minutes &&
+        r.setup_note && { setupMinutes: r.setup_minutes, setupNote: r.setup_note }),
+      ...(r.cleanup_minutes &&
+        r.cleanup_note && { cleanupMinutes: r.cleanup_minutes, cleanupNote: r.cleanup_note }),
       id: r.id,
       startsAt: r.starts_at,
       startsOffsetMinutes: r.starts_offset_minutes,

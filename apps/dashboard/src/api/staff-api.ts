@@ -1,3 +1,4 @@
+import type { ShiftWork } from "@waitron/dashboard-modules";
 import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
 import { type PersonRole, AccountApi, type InvitationResult } from "./account-api.js";
 
@@ -173,7 +174,7 @@ export interface PendingAbsence {
 
 export type AbsenceKind = "holiday" | "sick_leave" | "leave" | "unpaid";
 
-export interface MyShift {
+export interface MyShift extends ShiftWork {
   id: string;
   startsAt: string;
   startsOffsetMinutes: number;
