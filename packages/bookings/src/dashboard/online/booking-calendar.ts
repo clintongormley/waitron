@@ -55,12 +55,13 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
         }
       : view,
   );
-  const picker = {
+  const picker = (disabled: boolean) => ({
     departments: active,
-    department,
+    department: active.find((d) => d.id === host.params.department) ?? department,
+    disabled,
     zoneId: undefined,
     pick: host.pickDepartment,
-  };
+  });
   const base = {
     departmentName: department.name,
     addProfile: bookingProfilePath(department.id),
@@ -74,14 +75,7 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
             host.open("online", { season: next.id, department: department.id }, { replace: true });
           })
         : null,
-      phone
-        ? phoneArea({ ...picker, disabled })
-        : painterZonePicker({
-            ...picker,
-            department: active.find((d) => d.id === host.params.department) ?? department,
-            slot: "row",
-            disabled,
-          }),
+      phone ? phoneArea(picker(disabled)) : painterZonePicker({ ...picker(disabled), slot: "row" }),
     ],
     source,
     hours,

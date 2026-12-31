@@ -456,7 +456,9 @@ test("a special day without dates says so on the phone", async ({ onTestFinished
   await vi.waitFor(() => expect(editor.shadowRoot!.querySelector("painter-day-list")).toBeTruthy());
   editor.model = { ...editor.model, target: "empty", band: "special", columns: [], source: [] };
   await editor.updateComplete;
-  expect(editor.shadowRoot!.textContent).toContain("No special dates.");
+  expect(editor.shadowRoot!.querySelector('wt-card [role="status"]')?.textContent).toBe(
+    "This special day has no dates yet.",
+  );
   expect(editor.shadowRoot!.querySelector("painter-frame")!.heading).toBe("Festival: special day");
   expect(editor.shadowRoot!.querySelector("[data-test=add-hours]")).toBeNull();
 });

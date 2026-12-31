@@ -58,7 +58,7 @@ export function profileList(
               href=${bookingProfilePath(departmentId)}
               >${t("booking.add_profile")}</wt-button
             >
-            <wt-button variant="secondary" href=${bookingPaintPath(departmentId)}
+            <wt-button variant="secondary" icon="calendar" href=${bookingPaintPath(departmentId)}
               >${t("booking.paint.hours")}</wt-button
             >
           </div>`

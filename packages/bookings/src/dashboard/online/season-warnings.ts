@@ -55,6 +55,7 @@ export function seasonWarnings(
             });
     return html`<wt-banner
       tone="warning"
+      action-variant="secondary"
       action-label=${department ? tf("booking.paint.season", { name }) : nothing}
       action-href=${department ? bookingPaintPath(department, season.id) : nothing}
       style="border-radius: var(--wt-radius-md)"

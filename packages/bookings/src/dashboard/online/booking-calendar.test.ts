@@ -268,6 +268,12 @@ test("Calendar opens the requested department week, then shades the special date
         ?.value,
     )
     .toBe("bar");
+  await page.viewport(390, 844);
+  await expect.poll(() => special.querySelector("wt-combobox")?.value).toBe("bar");
+  await page.viewport(1280, 900);
+  await expect
+    .poll(() => !!special.querySelector('wt-segmented-control[name="department"]'))
+    .toBe(true);
   special
     .querySelector('[name="department"]')
     ?.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "hall" } }));

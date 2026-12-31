@@ -72,6 +72,7 @@ const en = {
   "booking.page": "Booking page",
   "booking.message": "Message",
   "booking.link": "Link",
+  "booking.paint.no_dates": "This special day has no dates yet.",
   "booking.add_profile": "Add profile",
   "booking.profiles": "Booking profiles",
   "booking.sittings": "Sittings",
@@ -299,6 +300,7 @@ const es: Record<keyof typeof en, string> = {
   "booking.page": "Página de reservas",
   "booking.message": "Mensaje",
   "booking.link": "Enlace",
+  "booking.paint.no_dates": "Este día especial aún no tiene fechas.",
   "booking.add_profile": "Añadir perfil",
   "booking.profiles": "Perfiles de reserva",
   "booking.sittings": "Turnos",
@@ -530,12 +532,13 @@ const gl: Record<keyof typeof en, string> = {
   "booking.page": "Páxina de reservas",
   "booking.message": "Mensaxe",
   "booking.link": "Ligazón",
-  "booking.add_profile": "Engadir perfil",
+  "booking.paint.no_dates": "Este día especial aínda non ten datas.",
+  "booking.add_profile": "Engade un perfil",
   "booking.profiles": "Perfís de reserva",
   "booking.sittings": "Quendas",
   "booking.every": "Cada {n} min",
-  "booking.paint.hours": "Pintar horas de reserva",
-  "booking.paint.season": "Pintar {name}",
+  "booking.paint.hours": "Pinta as horas de reserva",
+  "booking.paint.season": "Pinta {name}",
   "booking.no_hours": "Aínda non se pintaron horas de reserva.",
   "booking.season_current":
     "{name} non ten horario de reservas. Os clientes non poden reservar para esas datas.",
@@ -760,6 +763,7 @@ const eu: Record<keyof typeof en, string> = {
   "booking.page": "Erreserba-orria",
   "booking.message": "Mezua",
   "booking.link": "Esteka",
+  "booking.paint.no_dates": "Egun berezi honek oraindik ez du datarik.",
   "booking.add_profile": "Gehitu profila",
   "booking.profiles": "Erreserba-profilak",
   "booking.sittings": "Txandak",
@@ -995,6 +999,7 @@ const ca = {
   "booking.page": "Pàgina de reserves",
   "booking.message": "Missatge",
   "booking.link": "Enllaç",
+  "booking.paint.no_dates": "Aquest dia especial encara no té dates.",
   "booking.add_profile": "Afegeix un perfil",
   "booking.profiles": "Perfils de reserva",
   "booking.sittings": "Torns",
@@ -1167,6 +1172,7 @@ const ca = {
 } satisfies Record<keyof typeof en, string>;
 
 const valencia = {
+  "booking.paint.no_dates": "Este dia especial encara no té dates.",
   "booking.add_profile": "Afig un perfil",
   "booking.season_current":
     "{name} no té horari de reserves. Els clients no poden reservar per a estes dates.",

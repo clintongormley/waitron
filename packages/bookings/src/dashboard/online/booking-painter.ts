@@ -1,3 +1,5 @@
+import "@waitron/ui/src/components/wt-card.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { formatTimeRange } from "@waitron/shared";
 import { format, formatShortDate } from "@waitron/venue-service/dashboard/hours-view";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
@@ -71,6 +73,7 @@ export class BookingPainter extends LitElement {
   static override styles = [
     FirstListRead.styles,
     firstReadNoticeStyles,
+    emptyReadMessageStyles,
     addHoursStyles,
     painterGridStyles,
     phoneStyles,
@@ -405,7 +408,7 @@ export class BookingPainter extends LitElement {
         ${
           this.failed
             ? html`<div slot="row">
-                ${this.model?.pickers?.(this.busy)}
+                ${this.model?.pickers?.(this.busy, this.phone.matches)}
                 ${firstReadNotice(
                   this.failed.unreachable ? "unreachable" : { failed: this.failed.message },
                   readStateCopy(currentLocale()),
@@ -443,7 +446,7 @@ export class BookingPainter extends LitElement {
                   }
                   ${
                     !this.model.columns.length
-                      ? html`<p>${format("menu.no_dates")}</p>`
+                      ? html`<wt-card>${emptyReadMessage(t("booking.paint.no_dates"))}</wt-card>`
                       : this.phone.matches
                         ? this.phoneView(dates, paint)
                         : bookingGrid({
