@@ -1,4 +1,4 @@
-import { alreadyBackCents } from "./closed-bill-money.js";
+import { alreadyBackCents, failedRefundReturned, returnedElsewhere } from "./closed-bill-money.js";
 import { refuseTakenOffAdvance } from "./advance-taken-off.js";
 import type { ActingConfig } from "./acting-person.js";
 import { isDeviceConfig } from "./trading-context.js";
@@ -23,7 +23,6 @@ import {
   sales,
   saleSettlements,
   type InvoiceCorrectionAllocation,
-  type InvoiceCorrectionDelivery,
   type Transaction,
 } from "@waitron/db";
 import type { CorrectionAdmission, FiscalBackend, TrustedReading } from "@waitron/fiscal";
@@ -66,10 +65,8 @@ import {
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { pendingRefundRefusal } from "./tender-refund-balance.js";
-import { failedRefundReturned, returnedElsewhere } from "./closed-bill-money.js";
-import type { RefundableTender } from "./tender-refund-types.js";
+import type { RefundableTender, TenderRefundView } from "./tender-refund-types.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
-import type { TenderRefundView } from "./tender-refund-types.js";
 import { canonicaliseUuid } from "./till-session.js";
 import type { CustomerRequestConfig, DeviceRequestConfig } from "./trading-context.js";
 import type { OrderZoneCondition } from "./zone-access.js";
@@ -696,7 +693,7 @@ export async function fileCorrectionIn(
   askedAt: DeviceOrigin | null,
   expectedSplit?: readonly SplitLine[],
   /** In place of the way the correction holds, which cannot be changed. */
-  delivery?: InvoiceCorrectionDelivery,
+  delivery?: InvoiceCorrectionRow["delivery"],
 ): Promise<SaleId> {
   const correction = { ...(await openCorrection(tx, correctionId)), ...(delivery && { delivery }) };
   if (!("advanceCorrectionId" in authz)) {
