@@ -420,7 +420,6 @@ describe("DashboardApi routes", () => {
       fits: null,
       waiting: 0,
       finishedAt: null,
-      opened: false,
     };
     const read = {
       config: { defaultLanguage: "es", languages: ["es", "ca-ES-valencia"] },
@@ -3481,7 +3480,7 @@ it("sends each action, download and read for the item and values the person chos
   expect(await api.handoverStatus("op/1")).toEqual({ state: "done" });
   expect(await api.downloadDailyReport("2026-12-30")).toBe(file);
   await api.getTaxOfficeInvoicePreview("sale/1", signal);
-  await api.getContentSuggestions({}, true);
+  await api.getContentSuggestions({});
   const stuck = { sourcePrinterId: "bar", targetPrinterId: "kitchen", jobIds: ["j1", "j2"] };
   const reports = "/management-api/reports/daily-close";
   expect(callsOf(fetchImpl)).toEqual([
@@ -3497,6 +3496,6 @@ it("sends each action, download and read for the item and values the person chos
     ["/api/node/handover/op%2F1", "GET", undefined],
     [`${reports}?businessDay=2026-12-30&download=true`, "GET", undefined],
     ["/management-api/tax-office/invoices/sale%2F1/preview", "GET", undefined],
-    ["/management-api/content-suggestions?preview=1", "GET", undefined],
+    ["/management-api/content-suggestions", "GET", undefined],
   ]);
 });

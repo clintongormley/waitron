@@ -29,6 +29,7 @@ export type OngoingAlert = Pick<Alert, "key" | "code" | "params" | "severity" | 
 export interface AlertReadContext {
   readonly tx: Transaction;
   readonly now: Date;
+  readonly held?: ReadonlySet<string>;
 }
 
 /** An ongoing check, asked only when the session holds `permission`. */

@@ -180,7 +180,7 @@ describe("dashboard-alerts-bell", () => {
     });
     const item = qa(el, "[data-test=alert-item]")[0]!.textContent!.replace(/\s+/g, " ");
     expect(item).toContain(
-      "Translations ready: 1,050 suggestions are waiting for review. 88 couldn't be done this time.",
+      "Translations ready. Items to review: 1,050. Couldn't be done this time: 88.",
     );
     expect(item).toContain("Notice · Translations");
     expect(item).not.toContain("content.suggestions_ready_partly");

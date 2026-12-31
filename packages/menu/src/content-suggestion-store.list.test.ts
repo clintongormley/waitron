@@ -10,6 +10,7 @@ import {
 import type { TranslationCellEdit } from "./content-translation-types.js";
 type TranslationBatch = { edits: TranslationCellEdit[] };
 import { resolveTranslationCells } from "./content-translation-cells.js";
+import { listTranslationItems } from "./content-translation-pages.js";
 import { saveContentTranslations } from "./content-translations.js";
 import { BATCH_SIZE } from "./batches.js";
 import { pruneSuggestions } from "./content-suggestion-collect.js";
@@ -104,7 +105,11 @@ it("lists every enabled language and the item rows", async () => {
   const listed = await page();
   expect(listed.config).toEqual({ defaultLanguage: "ca", languages: ["ca", "es", "en"] });
   expect(listed.next).toBeNull();
-  expect(listed.run).toMatchObject({ state: "done", waiting: 6 });
+  expect(listed.run).toMatchObject({
+    state: "done",
+    waiting: 3,
+    waitingByLanguage: { ca: 1, es: 2, en: 3 },
+  });
   expect(listed.suggestions.every((view) => view.kind === "product")).toBe(true);
   expect(summary(listed.suggestions)).toEqual(
     inOrder([
@@ -234,7 +239,7 @@ it("tracks the original main name across a change of main language", async () =>
   await app((tx) =>
     writeContentLanguages(tx, { defaultLanguage: "es", languages: ["ca", "es", "en"] }),
   );
-  expect((await page()).run?.waiting).toBe(6);
+  expect((await page()).run?.waiting).toBe(3);
   expect(await app((tx) => startSuggestionRun(tx, context))).toBeNull();
   await app((tx) =>
     tx
@@ -242,7 +247,7 @@ it("tracks the original main name across a change of main language", async () =>
       .set({ customerName: { ca: "New bread" } })
       .where(eq(products.id, bread)),
   );
-  expect((await page()).run?.waiting).toBe(4);
+  expect((await page()).run?.waiting).toBe(2);
   await app((tx) => startSuggestionRun(tx, context));
   expect(missingSent((await app(allJobs))[0]!.sent)).toEqual({ [ref(bread)]: ["es", "en"] });
 });
@@ -276,7 +281,7 @@ it.each(["staff", "main", "older suggestion"])(
         .filter((view) => view.itemId === bread && view.text)
         .map((view) => view.stale),
     ).toEqual([true, true]);
-    expect(listed.run?.waiting).toBe(4);
+    expect(listed.run?.waiting).toBe(2);
     await app((tx) => startSuggestionRun(tx, context));
     expect(missingSent((await app(allJobs))[0]!.sent)).toEqual({ [ref(bread)]: ["es", "en"] });
   },
@@ -633,6 +638,90 @@ it("carries the current staff name and parent editor for notes outside the trans
   });
 });
 
+it.each([
+  ["Bre", "Bread"],
+  ["Bread", "Bred"],
+])(
+  "stops showing a corrected staff typo (%s to %s) in the notes, count and filtered editor before pruning",
+  async (fixWrong, fixRight) => {
+    const { bread, cheese } = await storedVenue();
+    const filtered = async () =>
+      (
+        await app((tx) =>
+          listTranslationItems(
+            tx,
+            {
+              languages: ["en"],
+              missing: { mode: "all" },
+              waitingFixes: true,
+            },
+            context,
+          ),
+        )
+      ).rows.map((row) => row.id);
+    await app((tx) =>
+      tx
+        .update(contentSuggestions)
+        .set({ fixWrong, fixRight })
+        .where(eq(contentSuggestions.fixField, "internal")),
+    );
+    await app((tx) =>
+      tx
+        .update(products)
+        .set({ name: `STAFF ${fixRight} ${fixWrong}` })
+        .where(eq(products.id, bread)),
+    );
+    expect(await filtered()).toContain(bread);
+    expect((await page({ fixesOnly: true })).suggestions).toContainEqual(
+      expect.objectContaining({
+        itemId: bread,
+        fix: { field: "internal", wrong: fixWrong, right: fixRight },
+      }),
+    );
+    await app((tx) =>
+      tx
+        .update(products)
+        .set({ name: `STAFF ${fixRight}` })
+        .where(eq(products.id, bread)),
+    );
+    const notes = await page({ fixesOnly: true });
+    expect.soft(notes.waitingFixes).toBe(1);
+    expect.soft(notes.suggestions.map((row) => row.itemId)).toEqual([cheese]);
+    expect.soft(await filtered()).toEqual([cheese]);
+    expect
+      .soft((await page()).suggestions.some((row) => row.fix?.field === "internal"))
+      .toBe(false);
+    expect
+      .soft((await page()).suggestions)
+      .not.toContainEqual(expect.objectContaining({ itemId: bread, language: null }));
+    await app((tx) => pruneSuggestions(tx, context));
+    expect(await app(suggestionRows)).not.toContainEqual(
+      expect.objectContaining({ itemId: bread, language: null }),
+    );
+  },
+);
+
+it("prunes an unrelated typo without dropping a current placeholder on the same row", async () => {
+  const { bread } = await storedVenue();
+  await app(async (tx) => {
+    await tx
+      .update(contentSuggestions)
+      .set({
+        placeholder: true,
+        expected: JSON.stringify({ staffName: "STAFF Bread" }),
+        fixWrong: "Braed",
+      })
+      .where(eq(contentSuggestions.fixField, "internal"));
+  });
+  const note = async () =>
+    (await page({ fixesOnly: true })).suggestions.find((row) => row.itemId === bread);
+  expect.soft(await note()).toMatchObject({ placeholder: true, fix: null });
+  await app((tx) => pruneSuggestions(tx, context));
+  expect(
+    (await app(suggestionRows)).find((row) => row.itemId === bread && row.language === null),
+  ).toMatchObject({ placeholder: true, fix: null });
+});
+
 it("counts only offered names, including surviving earlier-run text", async () => {
   const venue = await seedSuggestionVenue(suite.db);
   const job = await runningJob(suite.db);
@@ -705,6 +794,6 @@ it("serves queued event-loop work before an offered count completes", async () =
   setImmediate(() => {
     served = true;
   });
-  expect(await pending).toBe(6);
+  expect(await pending).toEqual({ waiting: 3, waitingByLanguage: { ca: 1, es: 2, en: 3 } });
   expect(served).toBe(true);
 });

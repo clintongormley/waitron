@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { AppError, type TranslationGapKind } from "@waitron/shared";
 import {
@@ -218,19 +218,7 @@ export async function readSuggestionRun(
     ...outcome(state, last, run),
     waiting: Number(counted!.waiting),
     finishedAt: state === "sending" || state === "running" ? null : last.finishedAt,
-    opened: first.openedAt !== null,
   };
-}
-
-export async function markSuggestionRunOpened(
-  tx: Transaction,
-  now: Date = new Date(),
-): Promise<void> {
-  if (await readActiveSuggestionJob(tx)) return;
-  await tx
-    .update(jobs)
-    .set({ openedAt: now.toISOString() })
-    .where(and(eq(jobs.position, 1), isNull(jobs.openedAt)));
 }
 
 export async function sentInRun(tx: Transaction, runId: string): Promise<Set<string>> {

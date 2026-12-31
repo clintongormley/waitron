@@ -157,7 +157,7 @@ export async function readOutsideTransactionAlerts(
   for (const source of deps.registry.sources) {
     if (!held.has(source.permission) || !source.readOutsideTransaction) continue;
     try {
-      const found = await source.read({ tx: db, now: deps.now });
+      const found = await source.read({ tx: db, now: deps.now, held });
       for (const alert of found) alerts.push({ ...alert, kind: "ongoing", area: source.area });
     } catch (error) {
       deps.log("error", "alert.source_unavailable", {

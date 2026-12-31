@@ -49,10 +49,10 @@ export interface SuggestionRunView {
   failed: number;
   code: string | null;
   fits: number | null;
-  /** Stored text rows in the raw run read; offered names on the first page of a stopped run. */
+  /** Stored text rows in the raw run read; distinct items to review on the first page of a stopped run. */
   waiting: number;
+  waitingByLanguage?: Record<string, number>;
   finishedAt: string | null;
-  opened: boolean;
 }
 
 export interface ContentSuggestionView {

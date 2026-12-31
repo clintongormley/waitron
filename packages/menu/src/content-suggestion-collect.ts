@@ -71,6 +71,17 @@ export function isLiveTarget(entry: ResolvedTranslationTarget): entry is LiveTar
   );
 }
 
+export function staffTypoGone(
+  row: Pick<typeof contentSuggestions.$inferSelect, "fixField" | "fixWrong" | "fixRight">,
+  name: string,
+): boolean {
+  if (row.fixField !== "internal") return false;
+  const wrong = row.fixWrong!;
+  const right = row.fixRight!;
+  const remaining = right.includes(wrong) ? name.replaceAll(right, " ") : name;
+  return !remaining.includes(wrong);
+}
+
 export function blankName(text: string | null | undefined): boolean {
   return !(text ?? "").trim();
 }
@@ -481,6 +492,8 @@ export async function pruneSuggestions(
       placeholder: contentSuggestions.placeholder,
       expected: contentSuggestions.expected,
       fixField: contentSuggestions.fixField,
+      fixWrong: contentSuggestions.fixWrong,
+      fixRight: contentSuggestions.fixRight,
     })
     .from(contentSuggestions);
   const notes = rows.filter((row) => row.text === null);
@@ -492,19 +505,24 @@ export async function pruneSuggestions(
   );
   const liveNotes = await readLiveItems(tx, [...noteRefs.values()], gaps.settings);
   const clarified: string[] = [];
+  const corrected: string[] = [];
   const gone = rows
     .filter((row) => {
       const gap = gaps.get(suggestionRef({ kind: row.kind, id: row.itemId }));
       if (row.text === null) {
         const live = liveNotes.get(suggestionRef({ kind: row.kind, id: row.itemId }));
         if (!live) return true;
+        const gone = staffTypoGone(row, live.entry.target.name);
         if (
           row.placeholder &&
           (JSON.parse(row.expected ?? "null") as { staffName?: string } | null)?.staffName !==
             live.entry.target.name
         ) {
-          if (row.fixField === null) return true;
+          if (row.fixField === null || gone) return true;
           clarified.push(row.id);
+        } else if (gone) {
+          if (!row.placeholder) return true;
+          corrected.push(row.id);
         }
         return false;
       }
@@ -518,6 +536,11 @@ export async function pruneSuggestions(
     .map((row) => row.id);
   for (const batch of batches(gone))
     await tx.delete(contentSuggestions).where(inArray(contentSuggestions.id, batch));
+  for (const batch of batches(corrected))
+    await tx
+      .update(contentSuggestions)
+      .set({ fixField: null, fixWrong: null, fixRight: null })
+      .where(inArray(contentSuggestions.id, batch));
   for (const batch of batches(clarified))
     await tx
       .update(contentSuggestions)

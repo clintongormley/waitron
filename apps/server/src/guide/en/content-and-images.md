@@ -109,7 +109,8 @@ A spelling correction waits for **Use fix**. Selecting it checks the latest save
 staging the correction in this editor. An out-of-date fix cannot replace your own edit, and a
 correction to a staff name takes you to its existing editor. Use **All names** to find corrections
 on items that have no missing translations. When Translate all stops, even part-way through,
-the alerts bell tells you how many suggestions are waiting for review.
+the alerts bell tells you how many items you still need to review. A dish counts once even if
+it has suggestions in three languages.
 
 Choose **Remove** beside a language in the Languages window to stop offering it. Its names
 stay saved, ready to use when you add the language again. To remove the main language, choose

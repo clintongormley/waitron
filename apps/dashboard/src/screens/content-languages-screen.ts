@@ -229,7 +229,7 @@ export class ContentLanguagesScreen extends LitElement {
     try {
       await this.#suggestionQueries.watchSent(
         "getContentSuggestions",
-        [{}, true],
+        [{}],
         async (read) => {
           const sequence = ++this.#suggestionReads;
           return { sequence, value: await read() };

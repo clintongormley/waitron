@@ -107,7 +107,7 @@ it.each(["unchanged", "main language", "main name", "staff name", "included-menu
               {
                 corrections: [
                   { field: "ca", wrong: "CLIENT-CA Bread", right: "Corrected bread" },
-                  { field: "internal", wrong: "Staff wording", right: "Clearer staff wording" },
+                  { field: "internal", wrong: "STAFF", right: "Clearer staff wording" },
                 ],
               },
             ),
@@ -127,7 +127,7 @@ it.each(["unchanged", "main language", "main name", "staff name", "included-menu
       expect(rows.find((row) => row.fix?.field === "ca")?.stale).toBe(true);
     expect(rows.find((row) => row.fix?.field === "internal")?.fix).toEqual({
       field: "internal",
-      wrong: "Staff wording",
+      wrong: "STAFF",
       right: "Clearer staff wording",
     });
     expect(page.run?.waiting).toBe(sameName ? 1 : 0);
@@ -436,6 +436,10 @@ describe("language correction evidence", () => {
     };
     expect(await evidence(cell)).toMatchObject({ expected: (await latest(cell)).expected });
     expect(await listed(cell.id)).toMatchObject({ stale: false });
+    expect((await app((tx) => listContentSuggestions(tx, {}, context))).run).toMatchObject({
+      waiting: 0,
+      waitingByLanguage: {},
+    });
     await app((tx) =>
       tx
         .update(sections)

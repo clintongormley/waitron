@@ -60,7 +60,6 @@ const run = (overrides: Partial<SuggestionRunView> = {}): SuggestionRunView => (
   fits: null,
   waiting: 0,
   finishedAt: null,
-  opened: false,
   ...overrides,
 });
 const SENDING = run({ state: "sending", progress: 0, done: 0 });
@@ -159,7 +158,7 @@ describe("Translate all on the Translations page", () => {
     const { el, api } = await mount({ background: { getContentSuggestions } }, liveData);
     await vi.waitFor(() => expect(bar(el).run?.state).toBe("running"));
     expect(api.getContentSuggestions).not.toHaveBeenCalled();
-    expect(getContentSuggestions).toHaveBeenCalledWith({}, true);
+    expect(getContentSuggestions).toHaveBeenCalledWith({});
     expect(bar(el).service).toBe("on");
     expect(bar(el).cloudOrigin).toBe("https://cloud.example.test");
     const translationReads = vi.mocked(api.getContentTranslationTargets).mock.calls.length;
@@ -279,7 +278,7 @@ describe("Translate all on the Translations page", () => {
     await userEvent.click(button(el));
     await vi.waitFor(() => expect(bar(el).nothing).toBe(true));
     const reads = getContentSuggestions.mock.calls.length;
-    current = read({ run: { ...finished, waiting: 3, opened: true } });
+    current = read({ run: { ...finished, waiting: 3 } });
     liveData.invalidate([{ type: "content_suggestion_jobs" }]);
     await vi.waitFor(() => expect(getContentSuggestions.mock.calls.length).toBeGreaterThan(reads));
     await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(3));
@@ -417,11 +416,11 @@ describe("Translate all on the Translations page", () => {
     expect(bar(el).busy).toBe(false);
   });
 
-  it("stops reading the preview once the page is left", async () => {
+  it("stops reading suggestions once the page is left", async () => {
     const liveData = new LiveData();
     const { el, api } = await mount({}, liveData);
     await vi.waitFor(() => expect(bar(el).service).toBe("on"));
-    expect(api.getContentSuggestions).toHaveBeenCalledWith({}, true);
+    expect(api.getContentSuggestions).toHaveBeenCalledWith({});
     const reads = vi.mocked(api.getContentSuggestions).mock.calls.length;
     el.remove();
     liveData.invalidate([{ type: "content_suggestion_jobs" }]);
@@ -439,7 +438,7 @@ describe("Translate all on the Translations page", () => {
         getContentSuggestions: vi.fn(async () =>
           read({
             waitingFixes,
-            run: run({ state: "done", waiting: 3, opened: false }),
+            run: run({ state: "done", waiting: 3 }),
           }),
         ),
       });

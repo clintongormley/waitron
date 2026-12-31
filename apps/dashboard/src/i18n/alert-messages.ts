@@ -2379,23 +2379,23 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": "«{reader}» está sen conexión.",
   },
   "content.suggestions_ready": {
-    en: "Translations ready: {count:count} suggestions are waiting for review.",
-    es: "Traducciones listas: {count:count} sugerencias pendientes de revisar.",
-    "ca-ES": "Traduccions a punt. Suggeriments pendents de revisió: {count:count}.",
-    "eu-ES": "Itzulpenak prest. Berrikusteko iradokizunak: {count:count}.",
-    "gl-ES": "Traducións listas. Suxestións pendentes de revisar: {count:count}.",
+    en: "Translations ready. Items to review: {count:count}.",
+    es: "Traducciones listas. Elementos por revisar: {count:count}.",
+    "ca-ES": "Traduccions a punt. Elements pendents de revisió: {count:count}.",
+    "eu-ES": "Itzulpenak prest. Berrikusteko elementuak: {count:count}.",
+    "gl-ES": "Traducións listas. Elementos pendentes de revisar: {count:count}.",
   },
   "content.suggestions_ready_partly": {
-    en: "Translations ready: {count:count} suggestions are waiting for review. {failed:count} couldn't be done this time.",
-    es: "Traducciones listas: {count:count} sugerencias pendientes de revisar. {failed:count} no se han podido hacer esta vez.",
+    en: "Translations ready. Items to review: {count:count}. Couldn't be done this time: {failed:count}.",
+    es: "Traducciones listas. Elementos por revisar: {count:count}. No se han podido hacer esta vez: {failed:count}.",
     "ca-ES":
-      "Traduccions a punt. Suggeriments pendents de revisió: {count:count}. Aquest cop no se n’han pogut fer {failed:count}.",
+      "Traduccions a punt. Elements pendents de revisió: {count:count}. Elements que no s’han pogut traduir aquest cop: {failed:count}.",
     "ca-ES-valencia":
-      "Traduccions a punt. Suggeriments pendents de revisió: {count:count}. Esta vegada no se n’han pogut fer {failed:count}.",
+      "Traduccions a punt. Elements pendents de revisió: {count:count}. Elements que no s’han pogut traduir esta vegada: {failed:count}.",
     "eu-ES":
-      "Itzulpenak prest. Berrikusteko iradokizunak: {count:count}. Oraingoan egin ezin izan direnak: {failed:count}.",
+      "Itzulpenak prest. Berrikusteko elementuak: {count:count}. Oraingoan egin ezin izan direnak: {failed:count}.",
     "gl-ES":
-      "Traducións listas. Suxestións pendentes de revisar: {count:count}. Suxestións que non se puideron preparar desta vez: {failed:count}.",
+      "Traducións listas. Elementos pendentes de revisar: {count:count}. Elementos que non se puideron traducir desta vez: {failed:count}.",
   },
 };
 
