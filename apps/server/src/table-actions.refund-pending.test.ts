@@ -1,3 +1,4 @@
+import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -24,7 +25,9 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    venue = await provisionBillVenue(db);
+    const live = await provisionBillVenue(db);
+    const clock = clockAtIso(live.clock.now().instant.toISOString());
+    venue = { ...live, clock, app: live.appAt(clock) };
   },
 });
 
