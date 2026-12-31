@@ -4,6 +4,7 @@ import { serviceRooms } from "./booking-timeline.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { bookingPlaces, bookingTimeText } from "./booking-row.js";
 import { bookingDayGroups } from "./booking-day-groups.js";
+import { keepsTables } from "./booking-tables-field.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { watchTables } from "./watch-tables.js";
 import {
@@ -493,7 +494,7 @@ export class BookingsScreen extends LitElement {
     const outside = timeline
       ? ordered.filter(
           (b) =>
-            (b.status === "booked" || b.status === "seated") &&
+            keepsTables(b) &&
             !this.roomDay!.rooms.some(
               (room) =>
                 room.id === b.departmentId &&

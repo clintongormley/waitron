@@ -173,7 +173,8 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   allergies; stage 2 adds them. The windows for a booking's money keep their own entry, "No-show,
   Cancel, Refund… and Record a payment" ([dashboard-money.md](dashboard-money.md)). `00-today-*` shows the page as it was, for comparison.
   - **The list (built):** one group for each period, with its bookings and guests beside the name
-    ("Dinner 3 bookings, 15 guests"); cancelled bookings are not counted, a no-show is. A period open
+    ("Dinner 3 bookings, 15 guests"); cancelled bookings are not counted, a no-show is. A guest's request counts
+    until it is declined, withdrawn or missed. A period open
     twice in a day has two groups. Bookings outside every period come last, under "Other times"
     («Otras horas»). With bookings in several departments, the department leads the name
     ("Bar · Lunch"). The columns start at the same place in every group.

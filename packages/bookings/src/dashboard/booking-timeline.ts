@@ -6,7 +6,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { BookingActions } from "./booking-actions.js";
 import { bookingTimeText } from "./booking-row.js";
-import { shownTables } from "./booking-tables-field.js";
+import { keepsTables, shownTables } from "./booking-tables-field.js";
 import type { TablesDay } from "./client.js";
 import { bookingStatusName, guestsText, t, tf } from "./strings.js";
 import { openingPeriod, timelineLayout } from "./timeline-layout.js";
@@ -16,9 +16,7 @@ export function serviceRooms({ rooms, bookings }: TablesDay) {
     (room) =>
       room.periods.length > 0 &&
       (room.periods.some((p) => p.zones.some((zone) => zone.tables.length > 0)) ||
-        bookings.some(
-          (b) => b.departmentId === room.id && (b.status === "booked" || b.status === "seated"),
-        )),
+        bookings.some((b) => b.departmentId === room.id && keepsTables(b))),
   );
 }
 
@@ -130,7 +128,7 @@ export class BookingTimeline extends LitElement {
         z-index: 1;
         display: block;
       }
-      button {
+      .face {
         width: 100%;
         height: 100%;
         font: inherit;
@@ -141,7 +139,6 @@ export class BookingTimeline extends LitElement {
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-bg);
         color: var(--wt-color-text);
-        cursor: pointer;
         overflow: hidden;
         display: flex;
         flex-direction: column;
@@ -151,21 +148,24 @@ export class BookingTimeline extends LitElement {
         line-height: 1.25;
         padding-block: var(--wt-space-1);
       }
-      button > * {
+      button.face {
+        cursor: pointer;
+      }
+      .face > * {
         flex: none;
         white-space: nowrap;
         text-overflow: ellipsis;
         overflow: hidden;
       }
-      button[cut-start] {
+      .face[cut-start] {
         border-top-left-radius: 0;
         border-bottom-left-radius: 0;
       }
-      button[cut-end] {
+      .face[cut-end] {
         border-top-right-radius: 0;
         border-bottom-right-radius: 0;
       }
-      button.warning {
+      .face.warning {
         color: var(--wt-color-text);
         border-color: var(--wt-color-warning);
         background: var(--wt-color-notice-warning-tint);
@@ -202,7 +202,7 @@ export class BookingTimeline extends LitElement {
     const axis = Array.from({ length: ticks }, (_, i) =>
       formatClockTime(new Date(start + i * 1800000), timeZone),
     );
-    const active = bookings.filter((b) => b.status === "booked" || b.status === "seated");
+    const active = bookings.filter(keepsTables);
     const { rows, blocks } = timelineLayout(
       current,
       current.zones,
@@ -297,22 +297,27 @@ export class BookingTimeline extends LitElement {
                           span === 1
                             ? 1
                             : rows.slice(i, i + span).reduce((sum, row) => sum + row.lanes, 0);
+                        const cutStart = Date.parse(b.arrivesAt!) < Date.parse(startsAt);
+                        const cutEnd = Date.parse(b.untilAt!) > Date.parse(endsAt);
+                        const look = clash || !table ? "face warning" : "face";
+                        const words = html`<strong>${b.contactName}</strong>
+                          <span
+                            >${warning ? warning + " · " : ""}${guestsText(b)}${b.status === "booked" ? "" : " · " + status}${b.tables.length > 1 ? " · " + places : ""}</span
+                          >`;
                         const opener = html`<button
                           slot="opener"
                           type="button"
                           aria-label=${label}
                           aria-haspopup="menu"
                           aria-expanded="false"
-                          ?cut-start=${Date.parse(b.arrivesAt!) < Date.parse(startsAt)}
-                          ?cut-end=${Date.parse(b.untilAt!) > Date.parse(endsAt)}
+                          ?cut-start=${cutStart}
+                          ?cut-end=${cutEnd}
                           title=${label}
-                          class=${clash || !table ? "warning" : ""}
+                          class=${look}
                         >
-                          <strong>${b.contactName}</strong>
-                          <span
-                            >${warning ? warning + " · " : ""}${guestsText(b)}${b.status === "seated" ? " · " + status : ""}${b.tables.length > 1 ? " · " + places : ""}</span
-                          >
+                          ${words}
                         </button>`;
+                        const menu = this.actions.menu(b, "phone", opener);
                         return html`<div
                           class="block"
                           @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
@@ -328,7 +333,19 @@ export class BookingTimeline extends LitElement {
                             height: `calc(var(--lane-height) * ${height} + ${span - 1}px - 6px)`,
                           })}
                         >
-                          ${this.actions.menu(b, "phone", opener)}
+                          ${
+                            menu === nothing
+                              ? html`<span
+                                  role="img"
+                                  aria-label=${label}
+                                  ?cut-start=${cutStart}
+                                  ?cut-end=${cutEnd}
+                                  title=${label}
+                                  class=${look}
+                                  >${words}</span
+                                >`
+                              : menu
+                          }
                         </div>`;
                       },
                     )}
