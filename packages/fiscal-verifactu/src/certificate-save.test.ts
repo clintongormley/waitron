@@ -6,7 +6,7 @@ import {
   putCredential,
   tryGetCredential,
 } from "@waitron/credentials";
-import { openVenueDatabase, withTransaction } from "@waitron/db";
+import { openVenueDatabase, readActivityForSubject, withTransaction } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { steadyNow } from "@waitron/shared";
@@ -14,6 +14,7 @@ import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   makeAuthority,
+  personalSubject,
   SIN_DATOS_BODY,
   startAnsweringServer,
   type Candidate,
@@ -181,10 +182,23 @@ describe("prepareCertificateSave", () => {
       installedAt: NOW,
       checkedAt: CHECKED_AT,
       checkedEndpoint: "https://aeat.test/",
+      organisation: "WAITRON SL",
+      issuer: "Waitron test FNMT (Test FNMT)",
     });
+    const activity = await readActivityForSubject(suite.db, {
+      kind: "credential",
+      id: "fiscal.aeat",
+    });
+    expect(activity.at(-1)).toMatchObject({ kind: "credentials.saved", personId: "ana" });
     const stored = await tryGetCredential(suite.db, ring, ref);
     expect(stored).toMatchObject({ pfxBase64: file.pfx.toString("base64") });
     expect(log).toHaveBeenCalledOnce();
+    expect(log).toHaveBeenCalledWith("info", "fiscal.certificate_installed", {
+      fingerprint: file.fingerprint,
+      validFrom: "2026-01-01T00:00:00.000Z",
+      validUntil: "2030-01-01T00:00:00.000Z",
+      endpoint: "https://aeat.test/",
+    });
   });
 
   it.each<[string, () => unknown, unknown?, typeof asked?]>([
@@ -341,5 +355,18 @@ describe("a file checked and then saved", () => {
       certKind: kind,
     });
     expect(await installed()).toMatchObject({ fingerprint: which.fingerprint, kind });
+  });
+
+  it.each([
+    ["nobody", { organizationIdentifier: null, organisation: null }],
+    ["a person", personalSubject],
+  ])("records no company or tax ID for a certificate that names %s", async (_name, subject) => {
+    const { check } = await checking(authority);
+    const { expectedRevision, ...sent } = bodyOf(authority.issue(subject));
+
+    await expect(check(sent)).resolves.toEqual(VALID);
+    await save(await prepare({ ...sent, expectedRevision }, {}, taxpayer));
+
+    expect(await installed()).toMatchObject({ taxId: null, organisation: null });
   });
 });

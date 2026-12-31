@@ -240,8 +240,12 @@ describe("readCertificateFile", () => {
 
   it.each([
     [null, "body"],
+    ["not an object", "body"],
+    [[{ pfxBase64: "AAAA", passphrase: "x" }], "body"],
     [{ passphrase: "x" }, "pfxBase64"],
+    [{ pfxBase64: "abc", passphrase: "x" }, "pfxBase64"],
     [{ pfxBase64: "AAAA" }, "passphrase"],
+    [{ pfxBase64: "AAAA", passphrase: "" }, "passphrase"],
   ])("refuses the request %j, naming %s", async (body, field) => {
     await expect(read(good, {}, body)).rejects.toMatchObject({
       code: "fiscal.certificate_request_invalid",
