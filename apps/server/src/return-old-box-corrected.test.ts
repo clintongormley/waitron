@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -104,6 +105,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
   }
 
   async function cancelLine(box: BillVenue, billId: string, line: number) {
+    seedUnserved(box, billId, line);
     const reasonId = await inTx(box, cancel.cancelReasonId);
     const allowed = { reasonId, approver: manager(box) };
     ok(await cancel.cancelItemHttp(box.db, box.app, box.cookie, billId, line, undefined, allowed));

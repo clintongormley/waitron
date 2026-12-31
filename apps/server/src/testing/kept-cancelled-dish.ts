@@ -37,8 +37,15 @@ export async function expectKeptCancelled(
 }
 
 /** Seed an unserved dish on a closed table, where Finish table normally leaves only served food. */
-export function seedUnserved(venue: BillVenue, billId: string) {
+export function seedUnserved(venue: BillVenue, billId: string, lineNo?: number) {
   venue.db
     .run(sql`update working_order_lines set served_quantity = 0, served_at = null, last_served_at = null
-    where working_order_id = ${billId} and set_menu_role is not 'set_menu'`);
+    where working_order_id = ${billId} and set_menu_role is not 'set_menu'
+    ${lineNo === undefined ? sql`` : sql`and line_no = ${lineNo}`}`);
+}
+
+export function unservedWithoutStation(venue: BillVenue, billId: string) {
+  seedUnserved(venue, billId);
+  venue.db.run(sql`delete from ticket_items where working_order_line_id in
+    (select id from working_order_lines where working_order_id = ${billId})`);
 }

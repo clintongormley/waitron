@@ -56,7 +56,7 @@ import {
   revisionOf,
   serve,
 } from "./testing/split-after-print-fixture.js";
-import { seedUnserved } from "./testing/kept-cancelled-dish.js";
+import { unservedWithoutStation } from "./testing/kept-cancelled-dish.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { TradingAdmission } from "./trading-admission.js";
@@ -230,19 +230,13 @@ const totalOfPayable = async ({ partyId, tabId }: Bill) =>
     }[]
   ).find(({ workingOrderId }) => workingOrderId === tabId)!.total;
 
-function unservedWithoutStation(billId: string) {
-  seedUnserved(venue, billId);
-  venue.db.run(sql`delete from ticket_items where working_order_line_id in
-    (select id from working_order_lines where working_order_id = ${billId})`);
-}
-
 async function reopened(
   names: string[],
   { before, finished = true, served }: How = {},
 ): Promise<Awaited<ReturnType<typeof paid>>> {
   const bill = await paid(names, before, served);
   if (finished) await finishTable(venue, bill);
-  if (served === undefined) unservedWithoutStation(bill.tabId);
+  if (served === undefined) unservedWithoutStation(venue, bill.tabId);
   ok(await reopenInPlace(venue, bill.tabId));
   return bill;
 }
@@ -541,7 +535,7 @@ describe("a printed bill reopened at its table before it was paid", () => {
     });
   const printedAndReopened = async () => {
     const bill = await printed(venue, await seatedWith(venue, WINE, "Croquettes"));
-    unservedWithoutStation(bill.tabId);
+    unservedWithoutStation(venue, bill.tabId);
     ok(await reopenInPlace(venue, bill.tabId));
     return bill;
   };
