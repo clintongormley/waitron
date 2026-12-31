@@ -127,6 +127,13 @@ export const basqueHours = {
   "attendance.retry_read": hoursText("eu-ES", "attendance.retry_read"),
   "approvals.title": "Onarpenak",
   "approvals.swaps_title": "Txanda-trukeak",
+  "approvals.holiday_left_one": "Opor-egun {days} geratuko litzateke",
+  "approvals.holiday_left_many": "{days} opor-egun geratuko lirateke",
+  "approvals.holiday_over_one": "{year}. urteko {allowance} egunak baino egun {days} gehiago",
+  "approvals.holiday_over_many": "{year}. urteko {allowance} egunak baino {days} egun gehiago",
+  "approvals.holiday_carried": "horietatik {days} {year}. urtekoak",
+  "approvals.holiday_unknown":
+    "Ez dakigu {year}. urteko zenbat egun geratzen diren: ez dira sartu {date} baino lehen hartutako oporrak",
   "approvals.remove_one": "Kenduko den txanda:",
   "approvals.remove_many": "Kenduko diren txandak:",
   "approvals.keep_one": "Hasita dago, mantendu egingo da:",

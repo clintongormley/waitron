@@ -801,6 +801,83 @@ describe("holidays", () => {
     });
   const of2026 = (days: number) => [{ year: 2026, days }];
 
+  it("keeps sick leave and a mistyped old holiday visible without another holiday", async () => {
+    const { personId } = await counted({ from: "2026-01-01" });
+    const old = await insertAbsence(suite.db, {
+      personId,
+      startsOn: "0026-12-24",
+      endsOn: "0026-12-24",
+    });
+    const sick = await insertAbsence(suite.db, { personId, kind: "sick_leave" });
+    const rows = await run((tx) => api.listPendingAbsences(tx, at("2026-12-01")));
+    expect(rows.map((row) => row.id).sort()).toEqual([old, sick].sort());
+    expect(rows.find((row) => row.id === old)).not.toHaveProperty("holidayBalances");
+  });
+
+  it("previews each request alone, carrying what December would leave into January", async () => {
+    const { personId } = await counted({ from: "2026-01-01" });
+    await holiday(personId, "2026-07-01", "2026-07-25");
+    const request = (startsOn: string, endsOn: string) =>
+      insertAbsence(suite.db, { personId, startsOn, endsOn });
+    const first = await request("2026-12-21", "2026-12-23");
+    const second = await request("2026-12-30", "2027-01-03");
+    const distant = await request("9999-12-30", "9999-12-31");
+    const long = await request("2025-12-31", "2027-01-01");
+    const now = at("2026-12-20");
+    const rows = await run((tx) => api.listPendingAbsences(tx, now));
+    for (const id of [distant, long]) {
+      const row = rows.find((item) => item.id === id);
+      expect(row).toMatchObject({ status: "requested" });
+      expect(row).not.toHaveProperty("holidayBalances");
+    }
+    expect(rows.find(({ id }) => id === first)?.holidayBalances).toEqual([{ year: 2026, left: 2 }]);
+    expect(rows.find(({ id }) => id === second)?.holidayBalances).toEqual([
+      { year: 2026, left: 3 },
+      { year: 2027, left: 30 },
+    ]);
+    expect(await holidaysOf(personId, now)).toMatchObject({ year: 2026, left: 5 });
+  });
+
+  it("shows carried days in an excess, leaves an unknown balance blank and follows the public holiday rule", async () => {
+    const { personId } = await counted({ from: "2026-01-01" });
+    await holiday(personId, "2026-07-01", "2026-07-27");
+    const unknown = await counted({ from: "2025-01-01" }, { countFrom: "2026-11-01" });
+    const skip = await counted({ from: "2026-01-01", figures: { publicHolidaysUseLeave: false } });
+    const request = (personId: string, startsOn = "2026-12-08", endsOn = startsOn) =>
+      insertAbsence(suite.db, { personId, startsOn, endsOn });
+    const excess = await request(personId, "2027-01-01", "2027-02-03");
+    const early = await request(unknown.personId, "2025-12-22", "2025-12-24");
+    const missing = await request(unknown.personId);
+    const across = await request(unknown.personId, "2026-12-30", "2027-01-03");
+    const uncertain = await request(unknown.personId, "2027-01-01", "2027-01-31");
+    const exempt = await request(skip.personId);
+    const noContract = await request(await seedPerson(suite.db, "Without contract"));
+    const rows = await run((tx) => api.listPendingAbsences(tx, at("2026-12-01")));
+    const preview = (id: string) => rows.find((row) => row.id === id)!.holidayBalances;
+    expect(preview(excess)).toEqual([{ year: 2027, left: -1, allowance: 33, carried: of2026(3) }]);
+    expect(preview(early)).toEqual([{ year: 2025, unknown: 2025, countFrom: "2026-11-01" }]);
+    expect(preview(missing)).toEqual([{ year: 2026, unknown: 2026, countFrom: "2026-11-01" }]);
+    expect(preview(across)).toEqual([
+      { year: 2026, unknown: 2026, countFrom: "2026-11-01" },
+      { year: 2027, left: 27, unknown: 2026, countFrom: "2026-11-01" },
+    ]);
+    expect(preview(uncertain)).toEqual([{ year: 2027, unknown: 2026, countFrom: "2026-11-01" }]);
+    expect(preview(exempt)).toEqual([{ year: 2026, left: 30 }]);
+    expect(preview(noContract)).toBeUndefined();
+  });
+
+  it("identifies both balances by contract when a holiday spans a gap in one year", async () => {
+    const { personId } = await counted({ from: "2026-01-01", to: "2026-06-30" });
+    const employmentId = await hire(personId, { from: "2026-07-03", hours: "40" });
+    await suite.db.insert(api.beforeWaitron).values({ employmentId, countFrom: "2026-07-03" });
+    await insertAbsence(suite.db, { personId, startsOn: "2026-06-30", endsOn: "2026-07-05" });
+    const [row] = await run((tx) => api.listPendingAbsences(tx, at("2026-06-15")));
+    expect(row!.holidayBalances).toMatchObject([
+      { year: 2026, contract: { startsOn: "2026-01-01", ending: "2026-06-30" } },
+      { year: 2026, contract: { startsOn: "2026-07-03", ending: null } },
+    ]);
+  });
+
   it("go into the next year, and are used first", async () => {
     const { personId } = await counted({ from: "2026-01-01" });
     await holiday(personId, "2026-07-01", "2026-07-27");

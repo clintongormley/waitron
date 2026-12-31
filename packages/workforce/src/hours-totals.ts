@@ -17,7 +17,7 @@ import type { ContractHours, LeaveDay } from "./contract-hours.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
 import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
-import { dayInRun, runYear } from "./hours-totals-year.js";
+import { dayInRun, holidayBalances, runYear } from "./hours-totals-year.js";
 import type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
 import { sum } from "./hours-year.js";
 import { nightMinutes } from "./night-minutes.js";
@@ -513,10 +513,32 @@ export async function readHoursTotals(
   return (await readHoursHistory(tx, input)).totals(input.month);
 }
 
+export async function previewHolidays(
+  tx: Transaction,
+  requests: readonly { personId: string; startsOn: string; endsOn: string }[],
+  now: Date,
+  today: string,
+) {
+  const month = monthOf(latest(today, ...requests.map((row) => row.endsOn)));
+  const personIds = [...new Set(requests.map((row) => row.personId))];
+  const { venue, persons } = await totalsData(tx, {
+    month,
+    personIds,
+    now,
+    policy: await readPaidBreakPolicy(tx),
+  });
+  const byId = new Map(persons.map((person) => [person.personId, person]));
+  return requests.map((request) => holidayBalances(venue, byId.get(request.personId)!, request));
+}
+
 export async function readHoursHistory(
   tx: Transaction,
   input: Parameters<typeof readHoursTotals>[1] & { fromMonth?: string },
 ) {
+  return (await totalsData(tx, input)).history;
+}
+
+async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHistory>[1]) {
   const { month, personIds, now, policy } = input;
   const clock = await readVenueClock(tx);
   const today = businessDayAt(clock, now);
@@ -650,13 +672,14 @@ export async function readHoursHistory(
     today,
   };
   const persons = withoutLeave.map((row) => ({ ...row, leave: leave.get(row.personId) ?? [] }));
-  return {
+  const history = {
     today,
     firstMonth,
     closedAt,
     everybody,
     totals: (key: string) => totalsForMonth(venue, persons, key, choices, input, pay),
   };
+  return { venue, persons, history };
 }
 
 function totalsForMonth(

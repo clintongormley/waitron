@@ -1,9 +1,11 @@
+import { previewHolidays } from "./hours-totals.js";
+import type { HolidayBalance } from "./hours-totals-year.js";
 import { shiftLocalDate } from "./shift-local-date.js";
 import { isDeepStrictEqual } from "node:util";
 import { scheduleDecision, withdrawOpenSwaps, type ShiftTiming } from "./shift-swaps.js";
 import { sql } from "drizzle-orm";
-import { newId, nowIso, type Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { newId, nowIso, readVenueClock, type Transaction } from "@waitron/db";
+import { AppError, businessDayAt } from "@waitron/shared";
 import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
 // Registers this package's error codes, so `new AppError(...)` below type-checks.
 import "./errors.js";
@@ -139,6 +141,7 @@ export async function setAbsenceStatus(
 }
 
 export interface PendingAbsenceRow {
+  holidayBalances?: HolidayBalance[];
   preview: { remove: ShiftTiming[]; keep: ShiftTiming[] };
   id: string;
   personId: string;
@@ -152,7 +155,10 @@ export interface PendingAbsenceRow {
   createdAt: string;
 }
 
-export async function listPendingAbsences(tx: Transaction): Promise<PendingAbsenceRow[]> {
+export async function listPendingAbsences(
+  tx: Transaction,
+  previewAt?: Date,
+): Promise<PendingAbsenceRow[]> {
   const { rows } = await tx.execute<{
     id: string;
     person_id: string;
@@ -181,6 +187,20 @@ export async function listPendingAbsences(tx: Transaction): Promise<PendingAbsen
       status: r.status,
       note: r.note,
       createdAt: r.created_at,
+    });
+  }
+  if (!previewAt) return pending;
+  const today = businessDayAt(await readVenueClock(tx), previewAt);
+  const nextYear = Number(today.slice(0, 4)) + 1;
+  // Bound the shared totals read before it chooses the latest month across all requests.
+  const requests = pending.filter(({ kind, startsOn, endsOn }) => {
+    const last = Number(endsOn.slice(0, 4));
+    return kind === "holiday" && last <= nextYear && last <= Number(startsOn.slice(0, 4)) + 1;
+  });
+  if (requests.length) {
+    const balances = await previewHolidays(tx, requests, previewAt, today);
+    requests.forEach((row, i) => {
+      if (balances[i]!.length) row.holidayBalances = balances[i]!;
     });
   }
   return pending;

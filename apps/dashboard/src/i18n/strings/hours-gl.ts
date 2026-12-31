@@ -128,6 +128,13 @@ export const galicianHours = {
   "attendance.retry_read": hoursText("gl-ES", "attendance.retry_read"),
   "approvals.title": "Aprobacións",
   "approvals.swaps_title": "Cambios de quenda",
+  "approvals.holiday_left_one": "Quedaría {days} día de vacacións",
+  "approvals.holiday_left_many": "Quedarían {days} días de vacacións",
+  "approvals.holiday_over_one": "{days} día máis dos {allowance} de {year}",
+  "approvals.holiday_over_many": "{days} días máis dos {allowance} de {year}",
+  "approvals.holiday_carried": "{days} deles de {year}",
+  "approvals.holiday_unknown":
+    "Non se sabe cantos días quedan de {year}: faltan as vacacións gozadas antes do {date}",
   "approvals.remove_one": "Quenda que se quitará:",
   "approvals.remove_many": "Quendas que se quitarán:",
   "approvals.keep_one": "Xa comezada, mantense:",

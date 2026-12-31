@@ -21,6 +21,8 @@ import {
   approvalCount,
   maySelfApproveAttendance,
   readAttendanceManagerQueue,
+  readHoursTotals,
+  readPaidBreakPolicy,
   decideSwap,
   listPendingSwaps,
   setAbsenceStatus,
@@ -243,6 +245,32 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         version: snapshot.version,
         shifts: snapshot.shifts.map((shift) => ({ ...shift, announcedAt: undefined })),
       });
+    }),
+  );
+
+  app.get("/management-api/roster/time-off", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const week = requirePeriod(c.req.query("week"), "week");
+      const rows = await gated(sessionId, SCHEDULE_PERMISSION, async (tx) => {
+        const now = new Date();
+        const today = businessDayAt(await readVenueClock(tx), now);
+        const people = await readHoursTotals(tx, {
+          month: today.slice(0, 7),
+          now,
+          policy: await readPaidBreakPolicy(tx),
+        });
+        const last = addDay(week, 6);
+        return people.flatMap(({ personId, runs }) => {
+          const run = runs.find(
+            ({ startsOn, ending }) => startsOn <= last && (ending === null || ending >= week),
+          );
+          if (!run?.owed.totalMinutes) return [];
+          const { totalMinutes, owed } = run.owed;
+          return [{ personId, totalMinutes, owed }];
+        });
+      });
+      return c.json(rows);
     }),
   );
 
@@ -474,7 +502,9 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
   app.get("/management-api/absences", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const rows = await gated(sessionId, SCHEDULE_PERMISSION, (tx) => listPendingAbsences(tx));
+      const rows = await gated(sessionId, SCHEDULE_PERMISSION, (tx) =>
+        listPendingAbsences(tx, new Date()),
+      );
       return c.json(rows);
     }),
   );

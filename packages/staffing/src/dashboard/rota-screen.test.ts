@@ -223,6 +223,10 @@ it.each([
       .poll(() => request.mock.calls.map(([url]) => url).some((url) => url.includes(allowed)))
       .toBe(true);
     expect(request.mock.calls.map(([url]) => url).some((url) => url.includes(refused))).toBe(false);
+    if (permissions.includes("venue.view")) {
+      expect(request.mock.calls.some(([url]) => url.includes("/roster/time-off?"))).toBe(false);
+      expect(week(screen)).toBeFalsy();
+    }
     expect(screen.renderRoot.querySelector("wt-segmented-control")).toBeNull();
   },
 );

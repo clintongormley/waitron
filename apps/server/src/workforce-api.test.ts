@@ -116,6 +116,7 @@ const figuresOf = (figures: Partial<RuleFigures>): RuleFigures => ({
 });
 async function clearRules(): Promise<void> {
   await suite.db.delete(workforce.personLimits);
+  await suite.db.delete(workforce.beforeWaitron);
   await suite.db.delete(employmentTerms);
   await suite.db.delete(employments);
   await suite.db.delete(ruleProfileVersions);
@@ -168,6 +169,65 @@ async function refusal(res: Response): Promise<[number, string, unknown]> {
 }
 
 describe("mountWorkforceApi — roster read/create", () => {
+  it("shows only the time off and its dates to a rota manager", async () => {
+    const app = mountApp();
+    const url = "/management-api/roster/time-off?week=2026-12-28";
+    registerModulePermissions(ALL_MODULES.flatMap((m) => m.permissions ?? []));
+    const viewer = await sessionHolding(suite.db, ["venue.view"]);
+    expect((await send(app, "GET", url, { cookie: viewer.cookie })).status).toBe(403);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+      const { cookie, personId } = await sessionHolding(suite.db, ["schedule.manage"]);
+      const startsOn = "2026-12-01";
+      const [job] = await suite.db
+        .insert(workforce.employments)
+        .values({ personId, startDate: startsOn })
+        .returning();
+      const employmentId = job!.id;
+      await suite.db.insert(workforce.employmentTerms).values({
+        employmentId,
+        startsOn,
+        fullTime: true,
+        minutesPerWeek: 2400,
+      });
+      const by = "2027-01-15";
+      await suite.db.insert(workforce.beforeWaitron).values({
+        employmentId,
+        countFrom: startsOn,
+        owedMinutes: 240,
+        owedBy: by,
+      });
+      const res = await send(app, "GET", url, { cookie });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual([
+        { personId, totalMinutes: 240, owed: [{ minutes: 240, by }] },
+      ]);
+      const [request] = await suite.db
+        .insert(absences)
+        .values({
+          personId,
+          kind: "holiday",
+          startsOn: "2026-12-31",
+          endsOn: "2026-12-31",
+        })
+        .returning();
+      const requests = await send(app, "GET", "/management-api/absences", { cookie });
+      await withTransaction(suite.db, (tx) =>
+        workforce.setAbsenceStatus(tx, {
+          absenceId: request!.id,
+          status: "rejected",
+          decidedByPersonId: personId,
+        }),
+      );
+      expect(await requests.json()).toMatchObject([
+        { personId, holidayBalances: [{ year: 2026, left: 2 }] },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("GET /management-api/roster returns { version: null, shifts: [] } for an empty week", async () => {
     const res = await send(mountApp(), "GET", `/management-api/roster?period=2026-03-02`);
     expect(res.status).toBe(200);

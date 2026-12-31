@@ -14,7 +14,7 @@ const hours = [...record, "pay_period_settings", "settings.workforce", "taxpayer
 
 const managerHours = [...hours, "shifts", "roster_versions", "absences"] as const;
 
-const balance = [
+export const HOURS_BALANCE_READS = [
   ...managerHours,
   "employments",
   "employment_terms",
@@ -23,6 +23,7 @@ const balance = [
   "before_waitron",
   "balance_corrections",
   "payroll_additions",
+  "payroll_months",
   "time_off_choices",
   "departments",
   "seasons",
@@ -63,9 +64,9 @@ export const QUERY_DEPENDENCIES = {
   day,
   hours,
   managerHours,
-  "hours-balance": balance,
+  "hours-balance": HOURS_BALANCE_READS,
   "hours-totals": [
-    ...balance,
+    ...HOURS_BALANCE_READS,
     "tip_rules",
     "tip_members",
     "tip_openings",

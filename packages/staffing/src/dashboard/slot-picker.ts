@@ -1,5 +1,6 @@
 import { rotaWeekTitle } from "./rota-date-title.js";
 import type { PlannedShift } from "@waitron/workforce/roster-validation";
+import { pickerBalance, type TimeOff } from "./rota-time-off.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { formatTimeRange } from "@waitron/shared";
 import type { RotaRules } from "./rota-warnings.js";
@@ -103,6 +104,7 @@ export class SlotPicker extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) timeOff?: TimeOff;
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) pickedSlot!: Slot;
   @property() today?: string;
@@ -174,6 +176,7 @@ export class SlotPicker extends LitElement {
           ${p.staffRoleIds.map((id) => this.week.staffRoles.find((r) => r.id === id)?.name).join(", ")}<small
             >${status || t("staffing.rota.free")} · ${hours(p)}</small
           >
+          ${pickerBalance(this.timeOff?.get(p.personId))}
           ${rulesFirst(warnings).map((b) => {
             const dated = b.kind === "days_off" && (severalWeeks || b.weekStart !== this.week.week);
             return html`<small class=${b.kind === "limit" ? breachTone(b) : "over"}

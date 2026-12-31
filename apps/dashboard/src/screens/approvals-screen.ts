@@ -24,7 +24,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { absenceKindName } from "../i18n/domain.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
+import type { HolidayBalance, PendingAbsence, PendingSwap } from "../api/staff-api.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -36,6 +36,49 @@ const QUEUE_READS: readonly QueueRead[] = ["listPendingSwaps", "listPendingAbsen
 function shiftLabel(shift: PendingSwap["fromShift"]): TemplateResult {
   const { date, timeRange } = formatScheduledShift(shift, currentLocale());
   return html`<span class="shift-part">${date}</span> <span class="shift-part">${timeRange}</span>`;
+}
+
+function holidayLine(balance: HolidayBalance, several: boolean, next?: HolidayBalance) {
+  const { contract, year } = balance;
+  const prefix = contract
+    ? formatDateRange(contract.startsOn, contract.ending ?? contract.startsOn, currentLocale()) +
+      (contract.ending ? " · " : " – … · ")
+    : several && ("unknown" in balance || balance.left >= 0)
+      ? year + " · "
+      : "";
+  const left = balance.left;
+  const days = Math.abs(left ?? 0);
+  const number = days === 1 ? "one" : "many";
+  const remaining =
+    left !== undefined && left >= 0
+      ? html`<p>${prefix}${fill(`approvals.holiday_left_${number}`, { days: String(days) })}</p>`
+      : nothing;
+  if ("unknown" in balance) {
+    if (
+      next &&
+      "unknown" in next &&
+      next.unknown === balance.unknown &&
+      next.countFrom === balance.countFrom
+    )
+      return remaining;
+    return html`${remaining}
+      <p class="muted">
+        ${balance.contract ? prefix : ""}${fill("approvals.holiday_unknown", {
+          year: String(balance.unknown),
+          date: formatDateRange(balance.countFrom, balance.countFrom, currentLocale()),
+        })}
+      </p>`;
+  }
+  if (balance.left >= 0) return remaining;
+  const excess = fill(`approvals.holiday_over_${number}`, {
+    days: String(days),
+    allowance: String(balance.allowance),
+    year: String(year),
+  });
+  const carried = balance.carried?.map((row) =>
+    fill("approvals.holiday_carried", { days: String(row.days), year: String(row.year) }),
+  );
+  return html`<p>${prefix}${[excess, ...(carried ?? [])].join(", ")}</p>`;
 }
 
 function absenceShifts(preview: PendingAbsence["preview"], group: "remove" | "keep") {
@@ -127,6 +170,7 @@ export class ApprovalsScreen extends LitElement {
         padding-block-start: var(--wt-space-3);
         border-block-start: 1px solid var(--wt-color-border);
       }
+      .holidays p + p,
       .when {
         margin-block-start: var(--wt-space-1);
       }
@@ -534,6 +578,15 @@ export class ApprovalsScreen extends LitElement {
         </header>
         <p>${kind}</p>
         ${a.note ? html`<p class="quote">${hoursText(currentLocale(), "hours.quoted_reason", { reason: a.note })}</p>` : nothing}
+        ${
+          a.holidayBalances?.length
+            ? html`<div class="holidays">
+                ${a.holidayBalances.map((balance, i, all) =>
+                  holidayLine(balance, all.length > 1, all[i + 1]),
+                )}
+              </div>`
+            : nothing
+        }
         ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
         ${this.#actions("absence-" + a.id, [a.displayName, kind, range].join(", "), fill("approvals.decline_request", { name: a.displayName }), kind + " · " + range, fill("approvals.reason", { name: firstName(a.displayName) }), (decision, reason) => this.#decideAbsence(a, decision, reason))}
       </article>

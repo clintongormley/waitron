@@ -46,6 +46,8 @@ export function personPopup(grid: Grid) {
             </div>
             <rota-cost
               .people=${grid.week.people}
+              .monday=${grid.week.week}
+              .timeOff=${grid.timeOff?.get(person.personId)}
               .person=${person}
               .cost=${grid.canSeePay ? grid.peopleCosts?.[person.personId] : undefined}
             ></rota-cost>

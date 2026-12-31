@@ -6,7 +6,7 @@ import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { absenceKindName } from "../i18n/domain.js";
-import { fill, t } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
@@ -105,6 +105,66 @@ it("names both swap partners and a suspended absence requester without reading t
   expect(text).toContain("Ben Carter");
   expect(text).toContain("Ana Ruiz");
   expect(panelCount(el)).toBe(0);
+});
+
+it("shows the holiday result for each year, including excess and unknown balances", async () => {
+  setLocale("en-GB");
+  const api = stubApi({
+    listPendingAbsences: vi.fn().mockResolvedValue([
+      {
+        ...absence,
+        startsOn: "2026-12-30",
+        endsOn: "2027-01-03",
+        holidayBalances: [
+          { year: 2026, left: 3 },
+          { year: 2027, left: 30 },
+        ],
+      },
+      {
+        ...absence,
+        id: "excess",
+        holidayBalances: [
+          { year: 2026, left: -1, allowance: 33, carried: [{ year: 2025, days: 3 }] },
+        ],
+      },
+      {
+        ...absence,
+        id: "early",
+        startsOn: "2025-12-30",
+        endsOn: "2026-01-03",
+        holidayBalances: [
+          { year: 2025, unknown: 2025, countFrom: "2026-11-01" },
+          { year: 2026, unknown: 2026, countFrom: "2026-11-01" },
+        ],
+      },
+      {
+        ...absence,
+        id: "unknown",
+        startsOn: "2026-12-30",
+        endsOn: "2027-01-03",
+        holidayBalances: [
+          { year: 2026, unknown: 2026, countFrom: "2026-11-01" },
+          { year: 2027, left: 27, unknown: 2026, countFrom: "2026-11-01" },
+        ],
+      },
+    ]),
+  });
+  const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+  await flush(el);
+  const text = (id: string) => find(el, `[data-test=absence-${id}]`)!.textContent;
+  expect(text("ab1")).toContain("2026 · 3 days of holiday would be left");
+  expect(text("ab1")).toContain("2027 · 30 days of holiday would be left");
+  expect(text("excess")).toContain("1 day more than the 33 for 2026, 3 of them from 2025");
+  expect(text("early")).toContain("Days left of 2025 not known");
+  expect(text("early")).toContain("Days left of 2026 not known");
+  expect(text("unknown")).toContain("2027 · 27 days of holiday would be left");
+  expect(text("unknown")!.indexOf("2027 · 27")).toBeLessThan(
+    text("unknown")!.indexOf("Days left of 2026"),
+  );
+  expect(text("unknown")?.match(/Days left of 2026/g)).toHaveLength(1);
+  expect(text("unknown")?.replace(/\s+/g, " ")).toContain(
+    "Days left of 2026 not known: holiday taken before 1 Nov 2026 not entered",
+  );
 });
 
 it("orders swaps and absences by the day affected and shows the employee’s note", async () => {

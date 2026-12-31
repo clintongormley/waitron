@@ -97,3 +97,17 @@ it("refreshes costs for rota edits, pay, rules, contributions and Calendar chang
     ]),
   );
 });
+
+it("refreshes rota balances after corrections, clock-ins and payroll changes", () => {
+  expect(QUERY_DEPENDENCIES.rota).toEqual(
+    expect.arrayContaining([
+      "balance_corrections",
+      "before_waitron",
+      "time_entries",
+      "payroll_additions",
+      "payroll_months",
+      "time_off_choices",
+      "pay_period_closures",
+    ]),
+  );
+});

@@ -248,6 +248,8 @@ Se alguén non pode traballar o martes pola tarde desta semana, cambia a **Perso
 
 Se podes ver os salarios, preme nun importe subliñado do custo de persoal para ver a desagregación e quen queda fóra. Ao escoller unha área, os totais do día e da semana só inclúen esa área. Para consultar a semana completa dunha persoa en todas as áreas, abre **Horas e custo desta semana…** a carón do seu nome.
 
+Antes de asignar unha quenda, mira en **Persoa** as datas en ámbar baixo o nome da persoa para saber ata cando pode librar.
+
 Para comezar unha semana baleira, escolle **Copia a semana anterior**. Terás un borrador de todas as áreas, aínda que só vexas unha. Cópianse as quendas publicadas ou, se non se publicaron, as do borrador. Antes de publicar, revisa os ocos por permisos aprobados, contas inactivas ou horarios que non encaixan ese día.
 
 Para consultar o persoal necesario sen saír da semana, preme Ctrl e fai clic en **Persoal necesario** (Cmd e un clic nun Mac). En **Mes** podes facer o mesmo cunha tempada ou un día especial tras seleccionar unha data.
@@ -287,7 +289,7 @@ Mentres se edita calquera das dúas semanas, **O meu horario** avisa baixo a dat
 
 Para rexeitar unha solicitude, escolle **Rexeita…**, comproba os datos e escolle **Rexeita a solicitude**. Podes indicar o motivo. Verao quen fixo a solicitude. Se é un cambio de quenda, verano as dúas persoas.
 
-En **Aprobacións**, comproba que quendas terás que cubrir antes de aprobar unha ausencia. Ao aprobala, quítanse as quendas futuras do borrador e do cadro publicado. As que xa comezaron mantéñense. Non podes aprobar un cambio que lle asigne a alguén unha quenda que comece nun día de ausencia aprobado.
+En **Aprobacións**, comproba que quendas terás que cubrir antes de aprobar unha ausencia. Se pide vacacións, comproba cantos días lle quedarían se as aprobases. Ao aprobala, quítanse as quendas futuras do borrador e do cadro publicado. As que xa comezaron mantéñense. Non podes aprobar un cambio que lle asigne a alguén unha quenda que comece nun día de ausencia aprobado.
 
 Ao aprobar unha ausencia, tamén se retiran os cambios abertos das quendas que se quitan. Se alguén xa aceptou un, decide primeiro sobre ese cambio.
 

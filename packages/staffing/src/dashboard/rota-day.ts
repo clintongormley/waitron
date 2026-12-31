@@ -1,3 +1,4 @@
+import { underName, type TimeOff } from "./rota-time-off.js";
 import type { Cost } from "@waitron/workforce";
 import { contractHours, personMenu, personPopup } from "./rota-person-menu.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
@@ -107,6 +108,7 @@ export class RotaDay extends LitElement {
   ];
   @property({ attribute: false }) dayCost?: Cost;
   @property() today = "";
+  @property({ attribute: false }) timeOff?: TimeOff;
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) show!: Show;
   @property() layout?: Layout;
@@ -161,7 +163,7 @@ export class RotaDay extends LitElement {
         this.canManage,
       );
       const label = html`<span class="person-label"
-        >${p.name}${weekHours(time, this.week, this.breaches, p.personId)}</span
+        >${p.name}${weekHours(time, this.week, this.breaches, p.personId)}${underName(this.timeOff?.get(p.personId), this.week.week)}</span
       >`;
       return html`<section data-person=${p.personId}>
         <div class="person-row">

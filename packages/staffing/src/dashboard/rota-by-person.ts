@@ -1,4 +1,5 @@
 import { costFigureStyles } from "./rota-figure.js";
+import { underName, type TimeOff } from "./rota-time-off.js";
 import type { Cost } from "@waitron/workforce";
 import { contractHours, personCost, personMenu, personPopup } from "./rota-person-menu.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -33,6 +34,10 @@ export class RotaByPerson extends LitElement {
     RotaByRole.styles,
     costFigureStyles,
     css`
+      small.owed {
+        font-weight: var(--wt-font-weight-normal);
+      }
+
       .person-row {
         display: flex;
         align-items: flex-start;
@@ -48,6 +53,7 @@ export class RotaByPerson extends LitElement {
   @property({ attribute: false }) dayCosts?: Record<string, Cost>;
   @property() today = "";
   @property({ attribute: false }) show: Show = { kind: "everyone" };
+  @property({ attribute: false }) timeOff?: TimeOff;
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
   @property({ type: Boolean }) canSeePay = false;
@@ -89,7 +95,7 @@ export class RotaByPerson extends LitElement {
                     <span>${p.name}</span>${this.canManage ? personMenu(p, this, "start") : nothing}
                   </div>
                   ${weekHours(contractHours(p, hours(p), this.canManage), this.week, this.breaches, p.personId)}
-                  ${personCost(p, this)}
+                  ${underName(this.timeOff?.get(p.personId), this.week.week)} ${personCost(p, this)}
                 </th>
                 ${this.week.days.map((day) => {
                   const shifts = personDayShifts(this.week, p.personId, day);
