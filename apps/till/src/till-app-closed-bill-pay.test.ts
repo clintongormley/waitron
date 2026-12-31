@@ -4,7 +4,7 @@ import "./till-app.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillBalance, BillPaymentView } from "./api/payments-api.js";
 import { cleanupWidgets, mountWidget, resizeTestWindow } from "./widgets/test-helpers.js";
-import { pastFootChange } from "./widgets/early-press.test-helpers.js";
+import { pastFootChange, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import {
   balanceOf,
@@ -29,6 +29,7 @@ import {
   typeCash,
 } from "../test/bill-pay-app.js";
 
+usePressClock();
 beforeEach(async () => {
   resetBillPayDrafts();
   await resizeTestWindow(1180, 820);
@@ -108,8 +109,12 @@ async function openClosed({
         received: "120.00",
         outstanding: "0.00",
       });
-      return takenOf({ applied: "5.00", tendered: "5.00" }, read.balance);
+      return takenOf({ applied: "5.00", tendered: "5.00" }, read.balance, {
+        ...invoiceOf("120.00"),
+        invoiceType: "F2",
+      });
     }),
+    finishTable: vi.fn().mockResolvedValue({ state: "closed" }),
     reopenBill,
     splitAfterPrint,
     ...over,
@@ -130,6 +135,10 @@ const foot = (el: TillApp) =>
     ),
   ].map(text);
 const pays = (el: TillApp) => foot(el).filter((label) => label.startsWith("Pay"));
+const paid = (el: TillApp) =>
+  el
+    .shadowRoot!.querySelector("till-settlement-document-dialog")
+    ?.shadowRoot?.querySelector("till-paid-screen");
 const cancelWindow = (el: TillApp) => el.shadowRoot!.querySelector("till-cancel-credit-dialog");
 
 async function openPay(el: TillApp) {
@@ -141,7 +150,7 @@ async function openPay(el: TillApp) {
 }
 
 describe("Pay on a closed table bill that still owes money", () => {
-  it("takes what is owed on the closed bill, then goes", async () => {
+  it("takes what is owed on the closed bill, shows Paid, then finishes the table", async () => {
     const { el, api, reopenBill, splitAfterPrint } = await openClosed();
     await openPay(el);
     await typeCash(el, "5");
@@ -151,7 +160,13 @@ describe("Pay on a closed table bill that still owes money", () => {
       .toEqual([
         ["wo-4", expect.objectContaining({ applied: "5.00", method: "cash" }), expect.anything()],
       ]);
+    await expect.poll(() => paid(el)?.sentence).toBe("€5.00 in cash");
+    paid(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
+    await expect.poll(() => paid(el)).toBeFalsy();
     await expect.poll(() => foot(el)).toEqual(["Finish table"]);
+    pastFootChange();
+    tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-foot='finish']")!.click();
+    await expect.poll(() => vi.mocked(api.finishTable).mock.calls.length).toBe(1);
     expect(reopenBill).not.toHaveBeenCalled();
     expect(splitAfterPrint).not.toHaveBeenCalled();
   });

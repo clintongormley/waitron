@@ -214,6 +214,31 @@ describe("Still to pay at this table", () => {
     expect(tableStillToPay([first, paid, left, gone], "wo-1", "10.00")).toBe("10.00");
   });
 
+  it("counts a closed bill a refund left owing, shown or not", () => {
+    const refunded = bill({
+      ...second,
+      workingOrderId: "wo-3",
+      status: "settled",
+      total: "120.00",
+      outstanding: "5.00",
+      hasPayments: true,
+    });
+    expect(tableStillToPay([first, second, refunded], "wo-1", "10.00")).toBe("20.00");
+    expect(tableStillToPay([first, second, refunded], "wo-3", "5.00")).toBe("20.00");
+    expect(stillToPayShows([first, refunded], "wo-1", "10.00")).toBe(true);
+    expect(stillToPayShows([first, refunded], "wo-3", "5.00")).toBe(true);
+  });
+
+  it.each<[string, Partial<PartyBill>]>([
+    ["closed as a deferred payment", { deferred: true }],
+    ["closed and left unpaid", { leftUnpaid: true }],
+  ])("leaves out a bill %s", (_, over) => {
+    const closed = bill({ ...second, status: "settled", ...over });
+    expect(tableStillToPay([first, closed], "wo-1", "10.00")).toBe("10.00");
+    expect(tableStillToPay([first, closed], "wo-2", "5.00")).toBe("10.00");
+    expect(stillToPayShows([first, closed], "wo-1", "10.00")).toBe(false);
+  });
+
   it("counts a new bill not yet in the bills read by what Pay shows", () => {
     expect(tableStillToPay([first, second], undefined, "6.50")).toBe("21.50");
   });

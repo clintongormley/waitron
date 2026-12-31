@@ -9,7 +9,7 @@ import {
   toScale,
 } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
-import { leftToPay, owing, paidInPart, stillOwed } from "./bill-state.js";
+import { leftToPay, owing, paidInPart, settledOwes, stillOwed } from "./bill-state.js";
 import { panelTotal } from "./draft-layout.js";
 import type { OrderLine } from "./working-order.js";
 
@@ -106,17 +106,19 @@ export function footPayAmount(
   );
 }
 
-const counted = (bill: PartyBill) => owing(bill) && !bill.leftUnpaid;
+const counted = (bill: PartyBill) =>
+  (owing(bill) && !bill.leftUnpaid) || (settledOwes(bill) && !bill.deferred);
 
 /** `owed` when above zero, else nothing: the floor counts a bill paid over its total at zero. */
 function aboveZero(owed: Decimal): Decimal[] {
   return compareDecimal(owed, decimal("0")) > 0 ? [owed] : [];
 }
 
-/** What each of the table's bills leaves to pay (open or placed, not left unpaid), those leaving
- * nothing left out: the shown bill at `shownOwes`, a bill not yet in `bills` included, and every
- * other bill at its {@link leftToPay}. The shown bill's unsent dishes come from `shownOwes`, since
- * this device's copy may be newer than the box's. */
+/** What each of the table's bills leaves to pay (open, placed, or closed and left owing by a refund;
+ * not left unpaid or deferred), those leaving nothing left out: the shown bill at `shownOwes`, a
+ * bill not yet in `bills` included, and every other bill at its {@link leftToPay}. The shown
+ * bill's unsent dishes come from `shownOwes`, since this device's copy may be newer than the
+ * box's. */
 function billsOwed(
   bills: readonly PartyBill[],
   shownBillId: string | undefined,

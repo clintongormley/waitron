@@ -1396,7 +1396,7 @@ When every bill with dishes is paid in full and closed, and there are no dishes 
 a wide till. The till opens an empty bill for the round.
 
 Otherwise, the foot keeps **Pay** and **Send**, or shows the
-[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send. On a reopened bill, [**Close**](table-service.md#print-bill) then takes the place of **Send**. A closed bill with money still to pay then shows only **Pay**.
+[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send. On a reopened bill, [**Close**](table-service.md#print-bill) then takes the place of **Send**. A closed bill that owes money again after a refund then shows only **Pay**.
 **Pay** shows what this bill still owes,
 including dishes not yet sent, less any card payment still waiting for an answer. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one bill still has an amount to pay, look for **Still to pay at this table**. It includes
@@ -2263,8 +2263,8 @@ Counter, enter how many people are still to pay, including this guest.
 On a printed table bill, **Split equally** and **An amount** ask you to confirm reopening the bill
 before they take you to the payment. A bill still open after **Reopen bill** goes straight to the
 payment, but only **Items** then gives each guest a receipt of their own. When you select only some dishes in **Items**, the review
-warns that the payment corrects the printed receipt or full invoice. A closed bill with money still to pay also
-goes straight to the payment, but **Items** is not available.
+warns that the payment corrects the printed receipt or full invoice. A closed bill that owes money again
+after a refund also goes straight to the payment, but **Items** is not available.
 
 In **Pay**, choose **An amount** and enter what the guest is paying. Use the same keypad when the
 Counter’s reader takes less than the bill. In **Bills**, you also get this keypad

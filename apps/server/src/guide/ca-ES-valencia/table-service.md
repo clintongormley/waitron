@@ -1450,7 +1450,7 @@ quan se’n vagen els clients. Per a una altra ronda, toca **Carta** al costat e
 plat en una caixa ampla. La caixa obri un compte buit per a la ronda.
 
 Si no, el peu manté **Cobra** i **Envia**, o mostra els
-[botons per a tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** apareix en gris quan no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) apareix llavors en lloc d’**Envia**. Un compte tancat amb diners per pagar mostra llavors només **Cobra**.
+[botons per a tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** apareix en gris quan no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) apareix llavors en lloc d’**Envia**. Un compte tancat que torna a deure diners després d’una devolució mostra llavors només **Cobra**.
 **Cobra** mostra el que encara deu este compte, inclosos els plats que encara no s’han enviat
 i descomptant els pagaments amb targeta que encara esperen resposta. Sense
 **Cobra pagaments**, **Per pagar** mostra eixe import en lloc de **Cobra**. Quan més d’un compte encara
@@ -2402,8 +2402,8 @@ inclòs.
 En un compte de taula imprés, **Dividix a parts iguals** i **Un import** et demanen que confirmes
 que vols reobrir el compte abans de portar-te al cobrament. Un compte que continua obert després de **Reobri el compte** passa directament al
 cobrament, però llavors només **Plats** dona a cada client el seu propi tiquet. Quan selecciones només uns quants plats
-en **Plats**, la revisió avisa que el pagament corregix el tiquet o la factura completa impresos. Un compte tancat amb diners per pagar
-també passa directament al cobrament, però **Plats** no està disponible.
+en **Plats**, la revisió avisa que el pagament corregix el tiquet o la factura completa impresos. Un compte tancat que torna a deure
+diners després d’una devolució també passa directament al cobrament, però **Plats** no està disponible.
 
 En **Cobra**, tria **Un import** i introduïx el que paga el client. Fes servir el mateix teclat quan
 el lector del **Taulell** cobra menys que el compte, o quan reobris en **Comptes** un

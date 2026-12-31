@@ -1451,7 +1451,7 @@ toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
 En los demás casos, el pie mantiene **Cobrar** y **Enviar**, o muestra los
 [botones para cerrar la cuenta](table-service.md#close-paid-bill) si no queda nada por pagar. **Enviar** aparece en gris cuando no
-tienes nada que enviar. En una cuenta reabierta, [**Cerrar**](table-service.md#print-bill) aparece entonces en lugar de **Enviar**. Una cuenta cerrada con dinero por pagar muestra entonces solo **Cobrar**. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
+tienes nada que enviar. En una cuenta reabierta, [**Cerrar**](table-service.md#print-bill) aparece entonces en lugar de **Enviar**. Una cuenta cerrada que vuelve a deber dinero tras una devolución muestra entonces solo **Cobrar**. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Si más de una cuenta tiene aún un importe por pagar, consulta **Queda por pagar en la
 mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa y descuenta los pagos
 con tarjeta que aún esperan respuesta. Cuando el pedido
@@ -2365,7 +2365,7 @@ En una cuenta de mesa impresa, **Dividir a partes iguales** y **Una cantidad** t
 confirmes la reapertura de la cuenta antes de pasar al cobro. Una cuenta que sigue abierta después de
 **Reabrir cuenta** pasa directamente al cobro, pero entonces solo **Artículos** da a cada comensal su propio ticket. Si seleccionas solo algunos platos
 en **Artículos**, la revisión avisa de que el cobro corrige el ticket o la factura completa impresa. Una cuenta cerrada
-con dinero por pagar también pasa directamente al cobro, pero **Artículos** no está disponible.
+que vuelve a deber dinero tras una devolución también pasa directamente al cobro, pero **Artículos** no está disponible.
 
 En **Cobrar**, elige **Una cantidad** e introduce lo que paga el comensal. Usa el mismo teclado si
 el lector del mostrador cobra menos de lo debido. En **Cuentas**, también verás este

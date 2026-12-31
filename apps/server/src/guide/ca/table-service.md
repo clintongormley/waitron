@@ -1394,7 +1394,7 @@ Quan s’hagin cobrat i tancat tots els comptes amb plats i no hi hagi plats per
 una caixa de pantalla ampla. La caixa obre un compte buit per a la tanda.
 
 Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**, o bé els
-[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) surt llavors en lloc d’**Envia**. Un compte tancat amb diners per pagar mostra llavors només **Cobra**.
+[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) surt llavors en lloc d’**Envia**. Un compte tancat que torna a deure diners després d’una devolució mostra llavors només **Cobra**.
 **Cobra** mostra el que queda per pagar d’aquest compte,
 inclosos els plats encara pendents d’enviar i descomptant els pagaments amb targeta que encara esperen resposta. Si no tens **Cobra pagaments**, l’import apareix a **Per pagar** en lloc de
 **Cobra**. Si més d’un compte encara té un import per pagar, cerca **Pendent de pagar en aquesta taula**. Inclou
@@ -2267,8 +2267,8 @@ Taulell, indica quantes persones encara han de pagar, comptant-hi aquest client.
 En un compte de taula imprès, **Divideix a parts iguals** i **Un import** et demanen que confirmis que reobres el compte
 abans d’anar al pagament. Un compte que continua obert després de **Reobre el compte** va directament al pagament, però
 llavors només **Plats** dona a cada client el seu propi tiquet. Si selecciones només alguns plats a **Plats**, la revisió
-avisa que el pagament corregirà el tiquet o la factura completa impresos. Un compte tancat amb diners per pagar
-també va directament al pagament, però **Plats** no està disponible.
+avisa que el pagament corregirà el tiquet o la factura completa impresos. Un compte tancat que torna a deure
+diners després d’una devolució també va directament al pagament, però **Plats** no està disponible.
 
 A **Cobra**, tria **Un import** i introdueix l’import que paga el client. Fes servir el mateix teclat numèric quan el
 lector del Taulell cobri menys que l’import del compte o quan tornis a obrir un compte de taula imprès i pagat en part a
