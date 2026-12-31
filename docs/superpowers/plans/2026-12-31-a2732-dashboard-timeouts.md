@@ -54,7 +54,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 *Change:* two constants in `request.ts`, exported from `index.ts`; `replacement-pack.ts:48` gains `signal: AbortSignal.timeout(...)` and keeps every other option; `recovery-pack.ts:119`; `apps/dashboard/src/api/{backup,cloud,servers,payments,orders,email-theme}-api.ts` and the export calls; the Stripe and SumUp `client.ts`. In Backup and Cloud, one private helper passes the limit.
 
 **1b. The default.** *Red:* in `request.test.ts`, replace "puts no limit on a write" with: a POST, PUT, PATCH and DELETE whose fetch never answers each fail at 30 s as `{ code: "connection.timed_out" }`, called once; the same for a body that stalls; a file-returning POST and a `FormData` POST wait 120 s; GET downloads still have no limit.
-*Change:* the rule at `request.ts:118–121` and its comment at 26–34; correct the comment at `apps/server/src/stream-api.ts:115–117`, which says sends have no limit. Then add `signal: expect.any(AbortSignal)` to the assertions below, changing no other value.
+*Change:* the rule at `request.ts:118–121` and its comment at 26–34; correct the comment at `apps/server/src/stream-api.ts:115–117`, which says sends have no limit. The assertions below stay as written: one shared test helper (`packages/dashboard-kit/src/testing/ignore-send-signal.ts`, the watcher's suggestion of 31 Dec) accepts the added signal on a send and still compares every other key.
 
 **2. Two screens that know only `connection.failed`.** *Red:* an upload failing with `connection.timed_out` offers Retry with the same words as `connection.failed`; a handover start that times out shows only `servers.handover_reconnect`. *Change:* `packages/media/src/dashboard/image-upload-results.ts:46,49` and `apps/dashboard/src/screens/servers-screen.ts:847` use `isUnreachableReadError`. An upload is matched by content, so Retry adds no second image. No other screen that tests for `connection.failed` on a send misses the second code (every use of both codes was read; `diagnostics-screen.ts:722` is a read).
 
@@ -68,7 +68,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 
 **Meeting lane F's A2710** (`feat/f-a2710-deposit-check`, not on main). It changes `#renderBillRow`'s two buttons and `toCheck`, beside task 4's Check spinner. It also keeps a recorded refund listed with `correctionOpen`. Whoever lands second makes "row gone" in task 3 mean "gone, or `correctionOpen`", with a test.
 
-**Assertions that gain `signal`** (measured: default switched on in a throwaway copy, request tests run, 101 tests failed): `apps/dashboard/src/api/client.test.ts` 75, `attendance.test.ts` 1, `own-attendance.test.ts` 1, `email-settings.test.ts` 1; `apps/dashboard/src/public-module-page.test.ts` 1; `packages/dashboard-kit/src/request.test.ts` 3 (one is the test task 1 replaces); client tests in `adjustments` 5, `bookings` 9, `venue-service` 5. No failures in the staffing, workforce, media, SumUp, fiscal and setup request tests run.
+**Assertions the helper covers** (measured: default switched on in a throwaway copy, request tests run, 101 tests failed): `apps/dashboard/src/api/client.test.ts` 75, `attendance.test.ts` 1, `own-attendance.test.ts` 1, `email-settings.test.ts` 1; `apps/dashboard/src/public-module-page.test.ts` 1; `packages/dashboard-kit/src/request.test.ts` 3 (one is the test task 1 replaces); client tests in `adjustments` 5, `bookings` 9, `venue-service` 5. No failures in the staffing, workforce, media, SumUp, fiscal and setup request tests run.
 
 **Assertions that gain the longer limit as a last argument** (18, every existing value unchanged): Stripe's `stripe-add-reader.test.ts` and `stripe-connect-form.test.ts`, SumUp's `sumup-add-reader.test.ts` and `sumup-connect-form.test.ts`.
 
@@ -88,7 +88,7 @@ The Dashboard never repeats any of these by itself.
 ## Pull request 1: limits
 
 Land-check:
-product: 100-170
+product: 120-190
 tests: 170-270
 files:
 - docs/superpowers/plans/2026-12-31-a2732-dashboard-timeouts.md
@@ -96,6 +96,7 @@ files:
 - packages/dashboard-kit/src/replacement-pack*.ts
 - packages/dashboard-kit/src/recovery-pack*.ts
 - packages/dashboard-kit/src/index.ts
+- packages/dashboard-kit/src/testing/ignore-send-signal.ts
 - packages/payments-stripe/src/dashboard/client*.ts
 - packages/payments-stripe/src/dashboard/stripe-*.test.ts
 - packages/payments-sumup/src/dashboard/client*.ts
