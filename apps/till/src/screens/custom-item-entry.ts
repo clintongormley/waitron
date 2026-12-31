@@ -82,6 +82,7 @@ export class CustomItemEntry {
       event.preventDefault();
       const entry = this.options.table();
       if (!entry || this.#adding) return;
+      this.customItemRefusal = "";
       this.#adding = true;
       this.host.requestUpdate();
       const ask = this.#customItemAsk;

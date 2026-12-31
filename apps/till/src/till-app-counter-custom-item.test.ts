@@ -319,9 +319,15 @@ describe("the Counter's custom item tile", () => {
     emit(order, "menu-selected", { id: "cat-default" });
     await flush(el);
     const dialog = await openWindow(el, order);
-    await fillIn(el, dialog, { name: "Flowers", price: "5.00" });
+    await fillIn(el, dialog, { name: "Flowers", price: "5.00" }, false);
     const root = dialog.shadowRoot!;
+    const unlock = order.draftStore!.lockEdits();
+    await pressAdd(el, dialog);
+    expect(dialog.refusal).not.toBe("");
+    unlock();
+    await pressAdd(el, dialog);
     try {
+      expect(root.querySelector("wt-form-actions")!.error).toBe("");
       expect(root.querySelector("[data-custom-add]")).toMatchObject({ loading: true });
       expect(root.querySelector("[data-custom-cancel]")).toMatchObject({ disabled: true });
       expect(root.querySelector(".layout")).toMatchObject({ inert: true });

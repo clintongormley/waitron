@@ -117,7 +117,6 @@ export class TillCustomItemDialog extends LitElement {
   @property({ attribute: false }) stations: readonly Pick<Station, "id" | "name">[] = [];
   /** The area's takeaway VAT rates as decimal strings (`"21.00"`), from the start read. */
   @property({ attribute: false }) rates: readonly string[] = [];
-  /** Why the parent refused the last Add, shown above the buttons until a field changes. */
   @property() refusal = "";
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) unanswered = false;
@@ -255,9 +254,10 @@ export class TillCustomItemDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("custom-item-cancel", { bubbles: true, composed: true }));
   }
 
-  #rateField(error: string) {
+  #rateField(error: string, disabled: boolean) {
     if (!this.takeaway || this.#noRates()) return nothing;
     return html`<wt-combobox
+      .disabled=${disabled}
       name="takeawayRate"
       label=${t("custom_item.rate")}
       search="never"
@@ -282,7 +282,9 @@ export class TillCustomItemDialog extends LitElement {
     const { unchanged } = saveActionState(this.#scope);
     const footer = noRates ? t("custom_item.no_takeaway_rates") : this.refusal;
     const pressAdd = () => pressIfEnabled(this.renderRoot.querySelector("[data-custom-add]"));
+    const disabled = this.busy || this.unanswered;
     const price = amountEntry({
+      disabled,
       name: "price",
       label: t("custom_item.price"),
       required: true,
@@ -305,9 +307,10 @@ export class TillCustomItemDialog extends LitElement {
       .heading=${t("custom_item.title")}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      <div class="layout" ?inert=${this.busy || this.unanswered}>
+      <div class="layout" ?inert=${disabled}>
         <div class="fields">
           <wt-input
+            .disabled=${disabled}
             name="name"
             autocomplete="off"
             required
@@ -321,6 +324,7 @@ export class TillCustomItemDialog extends LitElement {
             @keydown=${(event: KeyboardEvent) => this.#onNameKey(event)}
           ></wt-input>
           <wt-combobox
+            .disabled=${disabled}
             name="makeAt"
             label=${t("custom_item.send_to")}
             search="never"
@@ -334,7 +338,7 @@ export class TillCustomItemDialog extends LitElement {
               this.#change({ makeAt: event.detail.value });
             }}
           ></wt-combobox>
-          ${this.#rateField(rateError)}
+          ${this.#rateField(rateError, disabled)}
         </div>
         <div class="pad-wrap" tabindex="-1" role="group" aria-label=${t("custom_item.price")}>
           ${price.field} ${price.pad}
