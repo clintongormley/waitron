@@ -8,7 +8,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { formLanguageName } from "./form-fields.js";
 import { patchTree, targetKey, type PatchTreeNode } from "./menu-patch-draft.js";
 
-const FIELD_LABELS: Record<string, StringKey> = {
+export const FIELD_LABELS: Record<string, StringKey> = {
   name: "editor.name",
   internalName: "sections.internal_name",
   customerName: "editor.customer_name",

@@ -3,7 +3,6 @@ import { pressLinkOnSpace } from "@waitron/ui";
 import { foldForSearch, type MenuDocument, type TextSearch } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import "@waitron/ui/src/components/wt-notice.js";
 import type { DashboardApi, MenuPatchTarget } from "../api/client.js";
 import { guideHref } from "../help-guide.js";
 import { t } from "../i18n/t.js";
@@ -137,32 +136,24 @@ export function renderPatchAction(menuId: string, open: () => void): TemplateRes
   >`;
 }
 
-export function showNotice(root: ParentNode): void {
-  // History restores the list's previous scroll position after popstate.
-  requestAnimationFrame(() =>
-    root.querySelector("[data-patch-notice]")?.scrollIntoView({ block: "nearest" }),
-  );
-}
-
 /** The Menus list's live menu window. */
 export function renderPatchDialog(
   api: DashboardApi,
   menu: { id: string; name: string } | null,
-  notice: (() => string) | undefined,
   on: { closed(id: string): void; patched(notice?: () => string): void },
 ): TemplateResult {
-  return html`${menu || notice ? html`<div class=${notice ? "header" : ""} data-patch-notice><wt-notice duration="0">${notice?.()}</wt-notice></div>` : nothing}<dashboard-menu-patch-dialog
-      .api=${api}
-      menuId=${menu?.id ?? ""}
-      menuName=${menu?.name ?? ""}
-      .open=${menu !== null}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        if (menu !== null && !(event.currentTarget as MenuPatchDialog).open) on.closed(menu.id);
-      }}
-      @wt-menu-patched=${(event: HTMLElementEventMap["wt-menu-patched"]) => {
-        event.stopPropagation();
-        on.patched(event.detail?.notice);
-      }}
-    ></dashboard-menu-patch-dialog>`;
+  return html`<dashboard-menu-patch-dialog
+    .api=${api}
+    menuId=${menu?.id ?? ""}
+    menuName=${menu?.name ?? ""}
+    .open=${menu !== null}
+    @wt-close=${(event: Event) => {
+      event.stopPropagation();
+      if (menu !== null && !(event.currentTarget as MenuPatchDialog).open) on.closed(menu.id);
+    }}
+    @wt-menu-patched=${(event: HTMLElementEventMap["wt-menu-patched"]) => {
+      event.stopPropagation();
+      on.patched(event.detail?.notice);
+    }}
+  ></dashboard-menu-patch-dialog>`;
 }

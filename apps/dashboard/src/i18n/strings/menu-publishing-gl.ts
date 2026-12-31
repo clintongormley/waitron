@@ -50,8 +50,9 @@ export const galicianMenuPublishing = {
   "menu_publications.move_intro":
     "A versión {number} de {menu} publicarase o día e á hora que escollas, segundo o reloxo do local ({zone}).",
   "menu_publications.move_action": "Cambia a hora",
-  "menu_patch.some_skipped": "Omitíronse correccións de {names}.",
-  "menu_patch.all_skipped": "Non se aplicou ningunha corrección. Omitiuse o seguinte: {names}.",
+  "menu_patch.some_skipped":
+    "{menu}: as demais correccións están publicadas. Sen aplicar: {names}.",
+  "menu_patch.all_skipped": "{menu}: non se aplicou ningunha corrección. Sen aplicar: {names}.",
   "menu_patch.heading": "Corrixe a versión {number} de {menu}",
   "menu_patch.search_placeholder": "Busca pratos, extras e seccións",
   "menu_patch.tree": "Elementos da carta publicada",
@@ -79,7 +80,7 @@ export const galicianMenuPublishing = {
   "menu_patch.needs_correcting": "Pendente de corrixir",
   "menu_patch.fix_items": "Campos non válidos en {items}.",
   "menu_patch.products_note":
-    "Estas correccións só cambian a carta publicada. A próxima publicación usará os datos gardados da carta e dos produtos.",
+    "A próxima publicación volverá poñer os valores anteriores, agás que os corrixas tamén na carta ou nos produtos.",
   "menu_patch.keep_editing": "Segue editando",
   "menu_patch.put_live": "Publica agora",
   "live_declarations.live_title": "Queres actualizar agora as cartas publicadas?",

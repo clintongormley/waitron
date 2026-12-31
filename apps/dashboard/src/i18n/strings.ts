@@ -5074,8 +5074,8 @@ export const en = {
   "menu_publications.time_column": "Goes live",
   "menu_publications.state_column": "Status",
   "menu_publications.actions": "Actions",
-  "menu_patch.some_skipped": "Corrections left out for {names}.",
-  "menu_patch.all_skipped": "No corrections applied. We left out {names}.",
+  "menu_patch.some_skipped": "{menu}: the other corrections are live. Not applied: {names}.",
+  "menu_patch.all_skipped": "{menu}: no corrections applied. Not applied: {names}.",
   "menu_patch.heading": "Patch version {number} of {menu}",
   "menu_patch.search_placeholder": "Search dishes, extras and sections",
   "menu_patch.tree": "Items in the live menu",
@@ -5102,7 +5102,7 @@ export const en = {
   "menu_patch.needs_correcting": "Needs correcting",
   "menu_patch.fix_items": "Invalid fields in {items}.",
   "menu_patch.products_note":
-    "These corrections only change the live menu. The next publish uses the saved menu and product details.",
+    "The next publish puts the old values back unless you also correct the menu or the products.",
   "menu_patch.keep_editing": "Keep editing",
   "menu_patch.put_live": "Put live now",
   "menu_publications.version": "Version {number}",
@@ -10896,9 +10896,9 @@ export const es: Record<StringKey, string> = {
   "menu_publications.time_column": "Se publica",
   "menu_publications.state_column": "Estado",
   "menu_publications.actions": "Acciones",
-  "menu_patch.some_skipped": "Se han omitido correcciones de {names}.",
-  "menu_patch.all_skipped":
-    "No se ha aplicado ninguna corrección. Se ha omitido lo siguiente: {names}.",
+  "menu_patch.some_skipped":
+    "{menu}: las demás correcciones están publicadas. Sin aplicar: {names}.",
+  "menu_patch.all_skipped": "{menu}: no se ha aplicado ninguna corrección. Sin aplicar: {names}.",
   "menu_patch.heading": "Corregir la versión {number} de {menu}",
   "menu_patch.search_placeholder": "Busca platos, extras y secciones",
   "menu_patch.tree": "Elementos de la carta publicada",
@@ -10927,7 +10927,7 @@ export const es: Record<StringKey, string> = {
   "menu_patch.needs_correcting": "Necesita corrección",
   "menu_patch.fix_items": "Hay campos no válidos en {items}.",
   "menu_patch.products_note":
-    "Estas correcciones solo cambian la carta publicada. La próxima publicación usará los datos guardados de la carta y de los productos.",
+    "La próxima publicación volverá a poner los valores anteriores, salvo que los corrijas también en la carta o en los productos.",
   "menu_patch.keep_editing": "Seguir editando",
   "menu_patch.put_live": "Publicar la corrección",
   "menu_publications.version": "Versión {number}",

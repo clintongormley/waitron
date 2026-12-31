@@ -51,8 +51,9 @@ export const basqueMenuPublishing = {
   "menu_publications.move_intro":
     "{menu}: {number}. bertsioa zuk aukeratutako egunean eta orduan argitaratuko da, lokaleko erlojuaren arabera ({zone}).",
   "menu_publications.move_action": "Aldatu ordua",
-  "menu_patch.some_skipped": "Zuzenketa batzuk kanpoan geratu dira: {names}.",
-  "menu_patch.all_skipped": "Ez da zuzenketarik aplikatu. Kanpoan geratu dira: {names}.",
+  "menu_patch.some_skipped":
+    "{menu}: gainerako zuzenketak argitaratu dira. Aplikatu gabe: {names}.",
+  "menu_patch.all_skipped": "{menu}: ez da zuzenketarik aplikatu. Aplikatu gabe: {names}.",
   "menu_patch.heading": "{menu}: zuzendu {number}. bertsioa",
   "menu_patch.search_placeholder": "Bilatu platerak, gehigarriak eta atalak",
   "menu_patch.tree": "Argitaratutako kartako elementuak",
@@ -81,7 +82,7 @@ export const basqueMenuPublishing = {
   "menu_patch.needs_correcting": "Zuzentzeko",
   "menu_patch.fix_items": "Eremu baliogabeak elementu hauetan: {items}.",
   "menu_patch.products_note":
-    "Zuzenketa hauek argitaratutako karta bakarrik aldatzen dute. Hurrengo argitalpenak kartaren eta produktuen gordetako datuak erabiliko ditu.",
+    "Hurrengo argitalpenak aurreko balioak berreskuratuko ditu, kartan edo produktuetan ere zuzentzen ez badituzu.",
   "menu_patch.keep_editing": "Jarraitu editatzen",
   "menu_patch.put_live": "Argitaratu orain",
   "live_declarations.live_title": "Argitaratutako kartak orain eguneratu nahi dituzu?",

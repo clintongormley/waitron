@@ -1184,7 +1184,7 @@ it("reviews each change as old → new with the notes that always apply, then go
   expect(reviewLines(el)).toEqual(["Soup: Price €3.00 → €3.50"]);
   expect(reviewNotes(el)).toEqual([
     "Lines already on open orders keep their old price.",
-    "These corrections only change the live menu. The next publish uses the saved menu and product details.",
+    "The next publish puts the old values back unless you also correct the menu or the products.",
   ]);
   expect(form(el)).toBeNull();
   expect(footerButton(el, "put-live")!.textContent!.trim()).toBe("Put live now");
@@ -1216,8 +1216,11 @@ it("says a queued version, named by its date, will not carry the changes", async
 });
 
 it.each([
-  [[1], "Corrections left out for Salad."],
-  [[0, 1], "No corrections applied. We left out Soup and Salad."],
+  [[1], "Lunch Menu: the other corrections are live. Not applied: Salad (Prep station name)."],
+  [
+    [0, 1],
+    "Lunch Menu: no corrections applied. Not applied: Soup (Price) and Salad (Prep station name).",
+  ],
 ] as const)(
   "names the omitted items from the opening menu for indexes %j",
   async (skipped, words) => {
@@ -1254,7 +1257,7 @@ it("names the omitted price when the same dish's name went live", async () => {
   await type(el, "wt-price-input", "price", "4");
   await press(el, "review");
   await press(el, "put-live");
-  expect(notice?.()).toBe("Corrections left out for Soup (Price).");
+  expect(notice?.()).toBe("Lunch Menu: the other corrections are live. Not applied: Soup (Price).");
 });
 
 it("puts only the changes live, then says so and closes", async () => {

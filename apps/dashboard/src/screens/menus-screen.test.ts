@@ -9308,7 +9308,7 @@ describe("patching the live menu", () => {
     dialog(el).dispatchEvent(new CustomEvent("wt-menu-patched", { bubbles: true, composed: true }));
   }
 
-  it("shows omitted corrections on the list after Patch closes until the next opening", async () => {
+  it("shows omitted corrections in a dismissible warning on a scrolled list", async () => {
     const others = Array.from({ length: 30 }, (_, i) => ({
       ...menus[0]!,
       id: "early-" + i,
@@ -9319,29 +9319,26 @@ describe("patching the live menu", () => {
     row(el).scrollIntoView();
     expect(table(el).getBoundingClientRect().top).toBeLessThan(0);
     await openPatch(el);
-    const line = q(el, "wt-notice");
-    expect(line?.getAttribute("role")).toBe("status");
-    expect(line?.textContent?.trim()).toBe("");
-    const notice = () => fill("menu_patch.some_skipped", { names: "Salad" });
+    const line = () => q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner');
+    const notice = () =>
+      fill("menu_patch.some_skipped", { menu: "Lunch Menu", names: "Salad (Price)" });
     emit(dialog(el), "wt-menu-patched", { notice });
     await dialog(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
-    await expect.poll(() => dialog(el).open).toBe(false);
+    await expect.poll(() => location.pathname).toBe("/menus");
     await expect
-      .poll(() => q(el, "wt-notice")?.textContent?.trim(), { timeout: 1500 })
-      .toBe("Corrections left out for Salad.");
-    expect(q(el, "wt-notice")).toBe(line);
+      .poll(() => line()?.message)
+      .toBe("Lunch Menu: the other corrections are live. Not applied: Salad (Price).");
+    expect(line()?.getAttribute("role")).toBe("alert");
+    expect(line()?.tone).toBe("warning");
+    await expect.poll(() => line()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    expect(line()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
     setLocale("es-ES");
     el.requestUpdate();
     await el.updateComplete;
-    expect(line?.textContent?.trim()).toBe(notice());
-    await expect
-      .poll(() => q(el, "wt-notice")!.getBoundingClientRect().top)
-      .toBeGreaterThanOrEqual(0);
-    expect(q(el, "wt-notice")!.getBoundingClientRect().bottom).toBeLessThan(
-      table(el).getBoundingClientRect().top,
-    );
-    await openPatch(el);
-    expect(q(el, "wt-notice")?.textContent?.trim()).toBe("");
+    expect(line()?.message).toBe(notice());
+    emit(line()!, "wt-close", {});
+    await el.updateComplete;
+    expect(line()).toBeNull();
   });
 
   it("offers Patch for live rows only and opens the chosen menu", async () => {

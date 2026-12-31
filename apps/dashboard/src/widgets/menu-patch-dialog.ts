@@ -47,6 +47,7 @@ import type { ImageUploader } from "./image-upload.js";
 import { MenuPatchDraft, patchTree, targetKey } from "./menu-patch-draft.js";
 import {
   changeLines,
+  FIELD_LABELS,
   itemNames,
   placeRefusal,
   reviewNotes,
@@ -360,21 +361,17 @@ export class MenuPatchDialog extends LitElement {
     let notice;
     if (skipped.length) {
       const items = itemNames(this.live!.document);
-      const keys = new Set(skipped.map((index) => targetKey(sent[index]!.target)));
-      // When a dish gains variants, only its ordinary price drops out.
-      const kept = new Set(
-        sent.filter((_, i) => !skipped.includes(i)).map(({ target }) => targetKey(target)),
-      );
-      const names = [...keys].map((key) => ({ name: items.get(key)!, priceOnly: kept.has(key) }));
+      const menu = this.menuName;
+      const omitted = skipped.map((index) => {
+        const { target, field } = sent[index]!;
+        return { name: items.get(targetKey(target))!, field: FIELD_LABELS[field]! };
+      });
       const key =
         skipped.length === sent.length ? "menu_patch.all_skipped" : "menu_patch.some_skipped";
       notice = () =>
         fill(key, {
-          names: conjunctionList(
-            names.map(({ name, priceOnly }) =>
-              priceOnly ? `${name} (${t("editor.price")})` : name,
-            ),
-          ),
+          menu,
+          names: conjunctionList(omitted.map(({ name, field }) => `${name} (${t(field)})`)),
         });
     }
     this.dispatchEvent(

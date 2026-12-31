@@ -53,8 +53,9 @@ export const catalanMenuPublishing = {
     "La versió {number} de {menu} es publicarà el dia i a l’hora que triïs, segons el rellotge del local ({zone}).",
   "menu_publications.move_action": "Canvia l’hora",
 
-  "menu_patch.some_skipped": "S’han omès correccions de {names}.",
-  "menu_patch.all_skipped": "No s’ha aplicat cap correcció. S’ha omès el següent: {names}.",
+  "menu_patch.some_skipped":
+    "{menu}: la resta de correccions estan publicades. Sense aplicar: {names}.",
+  "menu_patch.all_skipped": "{menu}: no s’ha aplicat cap correcció. Sense aplicar: {names}.",
   "menu_patch.heading": "Corregeix la versió {number} de {menu}",
   "menu_patch.search_placeholder": "Cerca plats, extres i seccions",
   "menu_patch.tree": "Elements de la carta publicada",
@@ -82,7 +83,7 @@ export const catalanMenuPublishing = {
   "menu_patch.needs_correcting": "Pendent de corregir",
   "menu_patch.fix_items": "Camps no vàlids a {items}.",
   "menu_patch.products_note":
-    "Aquestes correccions només canvien la carta publicada. La pròxima publicació farà servir les dades desades de la carta i dels productes.",
+    "La propera publicació tornarà a posar els valors anteriors, tret que els corregeixis també a la carta o als productes.",
   "menu_patch.keep_editing": "Continua editant",
   "menu_patch.put_live": "Publica ara",
 
@@ -127,8 +128,9 @@ export const valencianMenuPublishing = {
   "menu_publications.move_intro":
     "La versió {number} de {menu} es publicarà el dia i a l’hora que tries, segons el rellotge del local ({zone}).",
 
-  "menu_patch.some_skipped": "S’han omés correccions de {names}.",
-  "menu_patch.all_skipped": "No s’ha aplicat cap correcció. S’ha omés el següent: {names}.",
+  "menu_patch.some_skipped":
+    "{menu}: la resta de correccions estan publicades. Sense aplicar: {names}.",
+  "menu_patch.all_skipped": "{menu}: no s’ha aplicat cap correcció. Sense aplicar: {names}.",
   "menu_patch.heading": "Corregix la versió {number} de {menu}",
   "menu_patch.search_placeholder": "Busca plats, extres i seccions",
   "menu_patch.no_matches": "Cap element coincidix amb la busca.",
@@ -138,7 +140,7 @@ export const valencianMenuPublishing = {
   "menu_patch.queued_note_many":
     "Les versions que es publiquen els dies {dates} no incorporen estos canvis.",
   "menu_patch.products_note":
-    "Estes correccions només canvien la carta publicada. La pròxima publicació usarà les dades guardades de la carta i dels productes.",
+    "La pròxima publicació tornarà a posar els valors anteriors, tret que els corregisques també a la carta o als productes.",
 
   "live_declarations.editor_refused": "Estes cartes no s’han actualitzat: {menus}.",
   "live_declarations.live_menus":
