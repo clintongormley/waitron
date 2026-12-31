@@ -10,7 +10,13 @@ import {
   isUnreachableReadError,
   type DashboardRequest,
 } from "@waitron/dashboard-kit";
+import "./booking-profile-screen.js";
+import { bookingProfilePath, bookingTabPath } from "./booking-profile-path.js";
 import {
+  DialogEntryHistory,
+  ListRefusalActions,
+  UrlStateController,
+  navigationGuardFor,
   FormFeedback,
   submitOnEnter,
   baseStyles,
@@ -22,6 +28,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { OnlineBookingSettings } from "../../online/booking-settings.js";
+import type { BookingProfile } from "../../online/profile.js";
 import type { PaintedWhere } from "../../online/booking-settings.js";
 import { t } from "../strings.js";
 import { bookingPageCard } from "./booking-page-card.js";
@@ -32,11 +39,17 @@ import { timeLimitsCard } from "./time-limits-card.js";
 
 type View = { revision: number; doc: OnlineBookingSettings };
 type Hours = {
+  departments: readonly {
+    id: string;
+    zones: readonly { id: string; name: string }[];
+    periods: readonly { name: string; colour: string }[];
+  }[];
   businessDayClock: Parameters<typeof opensCard>[2];
   seasons: Parameters<typeof seasonWarnings>[0];
 };
 type Profiles = {
-  profiles: (Parameters<typeof profileList>[0][number] & { painted: PaintedWhere | null })[];
+  mostGuests: number;
+  profiles: (BookingProfile & { painted: PaintedWhere | null })[];
 };
 type Draft = {
   doc: OnlineBookingSettings;
@@ -50,6 +63,7 @@ export class OnlineBookingTab extends LitElement {
     baseStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
+    ListRefusalActions.styles,
     profileListStyles,
     css`
       :host {
@@ -114,7 +128,96 @@ export class OnlineBookingTab extends LitElement {
   @state() private error = "";
   private scope?: DraftScope<Draft>;
   private hours!: Hours;
-  private profiles!: Profiles["profiles"];
+  private list!: Profiles;
+  @state() private address = "";
+  private readonly url = new UrlStateController(
+    this,
+    () => {
+      const next = new URL(navigationGuardFor(window)?.href ?? location.href).pathname;
+      if (!next.startsWith("/venue-operations/")) return;
+      const returning = this.editing && next === bookingTabPath(this.departmentId);
+      this.address = next;
+      if (returning) void this.focusOpener();
+    },
+    {
+      basePath: "",
+      primary: "dashboard",
+      children: {
+        "venue-operations": { department: "department", view: "view", profile: "profile" },
+      },
+    },
+  );
+  private readonly edits = new DialogEntryHistory(this.url, "profile");
+  private readonly additions = this.addHistory();
+  private addHistory() {
+    const tabPath = () => bookingTabPath(this.departmentId);
+    return new DialogEntryHistory(
+      new UrlStateController(this, () => undefined, {
+        get basePath() {
+          return tabPath();
+        },
+        primary: "action",
+        children: {},
+      }),
+      "action",
+    );
+  }
+  private reloadOnReturn = false;
+  private opener?: { id: string | undefined; menu: boolean };
+  private openProfile = (id: string | undefined, menu: boolean) => {
+    this.opener = { id, menu };
+    this.missing = false;
+    if (id === undefined) void this.additions.push("new");
+    else void this.edits.push(id);
+  };
+  private async focusOpener() {
+    if (this.reloadOnReturn) {
+      this.reloadOnReturn = false;
+      await this.load();
+    }
+    await this.updateComplete;
+    const { id, menu } = this.opener ?? {};
+    const link = [...this.renderRoot.querySelectorAll<HTMLAnchorElement>(".profiles li > a")].find(
+      (a) => a.pathname === bookingProfilePath(this.departmentId, id),
+    );
+    const target = menu ? link?.parentElement?.querySelector("wt-row-actions") : link;
+    (target ?? this.renderRoot.querySelector<HTMLElement>(".profiles wt-button"))?.focus();
+  }
+  @state() private missing = false;
+  private readonly refusal = new ListRefusalActions(this, ".profiles", () => {
+    this.missing = false;
+  });
+  private get editing() {
+    return this.address.startsWith(bookingTabPath(this.departmentId) + "/");
+  }
+  private get selectedProfile() {
+    return this.list.profiles.find(
+      (p) => bookingProfilePath(this.departmentId, p.id) === this.address,
+    );
+  }
+  private profileEditor() {
+    const profile = this.selectedProfile;
+    if (!profile && (this.address !== bookingProfilePath(this.departmentId) || this.readOnly))
+      return nothing;
+    const department = this.hours.departments.find((d) => d.id === this.departmentId);
+    return html`<booking-profile-screen
+      .departmentId=${this.departmentId}
+      .request=${this.request}
+      .profile=${profile ?? null}
+      .zones=${department?.zones ?? []}
+      .capacity=${this.list.mostGuests}
+      .colourUsers=${[...this.list.profiles.filter((p) => p !== profile), ...(department?.periods ?? [])]}
+      .disabled=${this.readOnly}
+      @profile-close=${(event: CustomEvent<boolean>) => this.closeProfile(event.detail)}
+    ></booking-profile-screen>`;
+  }
+  private closeProfile(reload: boolean) {
+    this.reloadOnReturn = reload;
+    const id = this.url.read("profile");
+    if (id !== null) void this.edits.close(id);
+    else if (this.additions.owns("new")) void this.additions.close("new");
+    else void this.url.write({}, true);
+  }
   private view!: View;
   private generation = 0;
   private readonly feedback = new FormFeedback(this);
@@ -142,7 +245,7 @@ export class OnlineBookingTab extends LitElement {
         if (generation === this.generation) this.publicUrl = url;
       });
     try {
-      const [view, { profiles }, hours] = await Promise.all([
+      const [view, list, hours] = await Promise.all([
         this.request<View>(this.base + "/settings", "GET"),
         this.request<Profiles>(this.base + "/profiles", "GET"),
         this.request<Hours>("/management-api/venue-service/opening-hours", "GET", undefined, {
@@ -151,7 +254,7 @@ export class OnlineBookingTab extends LitElement {
       ]);
       if (generation !== this.generation) return;
       this.hours = hours;
-      this.profiles = profiles;
+      this.list = list;
       this.view = view;
       this.draft = { doc: view.doc, opening: {}, limits: {} };
       if (!this.readOnly)
@@ -185,6 +288,13 @@ export class OnlineBookingTab extends LitElement {
     this.scope.changed();
   }
   protected override updated() {
+    if (this.draft && this.editing && !this.selectedProfile && this.address === location.pathname) {
+      const adding = this.address === bookingProfilePath(this.departmentId);
+      if (!adding || this.readOnly) {
+        this.missing = !adding;
+        void this.url.write({ profile: null }, true);
+      }
+    }
     if (!this.readOnly)
       this.dispatchEvent(
         new CustomEvent("footer-change", { detail: {}, bubbles: true, composed: true }),
@@ -308,7 +418,7 @@ export class OnlineBookingTab extends LitElement {
     >`;
   }
   renderFooter() {
-    if (!this.scope || this.readOnly) return nothing;
+    if (!this.scope || this.readOnly || this.editing) return nothing;
     const action = saveActionState(this.scope);
     return html`<wt-form-actions .error=${this.phone === undefined ? this.error : ""}>
       <wt-button
@@ -344,11 +454,12 @@ export class OnlineBookingTab extends LitElement {
         true,
       );
     if (!this.draft) return this.firstRead.render();
+    if (this.editing) return this.profileEditor();
     const { doc, opening, limits } = this.draft;
     const { businessDayClock: clock, seasons } = this.hours;
     const now = new Date();
     const disabled = this.readOnly || this.saving;
-    const painted = this.profiles.flatMap((p) => (p.painted ? [p.painted] : []));
+    const painted = this.list.profiles.flatMap((p) => (p.painted ? [p.painted] : []));
     const url =
       this.publicUrl && doc.address
         ? this.publicUrl + "/" + encodeURIComponent(doc.address)
@@ -367,7 +478,8 @@ export class OnlineBookingTab extends LitElement {
         true,
         t("booking.keep_existing"),
       )}
-      ${this.phonePrompt()} ${profileList(this.profiles, !!painted.length)}
+      ${this.phonePrompt()}
+      ${profileList(this.list.profiles, !!painted.length, this.departmentId, this.readOnly ? undefined : this.openProfile, this.refusal.render(this.missing ? codeMessage("booking_profile.not_found") : null, t("action.close")))}
       ${seasonWarnings(
         seasons,
         painted.flatMap((p) => p.seasons),

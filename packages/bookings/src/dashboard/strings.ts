@@ -72,6 +72,7 @@ const en = {
   "booking.page": "Booking page",
   "booking.message": "Message",
   "booking.link": "Link",
+  "booking.add_profile": "Add profile",
   "booking.profiles": "Booking profiles",
   "booking.sittings": "Sittings",
   "booking.every": "Every {n} min",
@@ -284,6 +285,7 @@ const es: Record<keyof typeof en, string> = {
   "booking.page": "Página de reservas",
   "booking.message": "Mensaje",
   "booking.link": "Enlace",
+  "booking.add_profile": "Añadir perfil",
   "booking.profiles": "Perfiles de reserva",
   "booking.sittings": "Turnos",
   "booking.every": "Cada {n} min",
@@ -499,6 +501,7 @@ const gl: Record<keyof typeof en, string> = {
   "booking.page": "Páxina de reservas",
   "booking.message": "Mensaxe",
   "booking.link": "Ligazón",
+  "booking.add_profile": "Engadir perfil",
   "booking.profiles": "Perfís de reserva",
   "booking.sittings": "Quendas",
   "booking.every": "Cada {n} min",
@@ -714,6 +717,7 @@ const eu: Record<keyof typeof en, string> = {
   "booking.page": "Erreserba-orria",
   "booking.message": "Mezua",
   "booking.link": "Esteka",
+  "booking.add_profile": "Gehitu profila",
   "booking.profiles": "Erreserba-profilak",
   "booking.sittings": "Txandak",
   "booking.every": "{n} minutuan behin",
@@ -933,6 +937,7 @@ const ca = {
   "booking.page": "Pàgina de reserves",
   "booking.message": "Missatge",
   "booking.link": "Enllaç",
+  "booking.add_profile": "Afegeix un perfil",
   "booking.profiles": "Perfils de reserva",
   "booking.sittings": "Torns",
   "booking.every": "Cada {n} min",
@@ -1089,6 +1094,7 @@ const ca = {
 } satisfies Record<keyof typeof en, string>;
 
 const valencia = {
+  "booking.add_profile": "Afig un perfil",
   "booking.season_current":
     "{name} no té horari de reserves. Els clients no poden reservar per a estes dates.",
   "booking.until_day": "Hui es pot reservar fins al {date}.",
