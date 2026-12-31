@@ -61,7 +61,7 @@ export class ReopenedBillNavigation {
   #closed?: string | undefined;
   /** This till's Close went through: "Bill closed.", and what is still overpaid. */
   #closedHere?: string | undefined;
-  /** A read found the bill closed, and this is its newest receipt. */
+  /** A read found the bill closed, and this is what it read. */
   #found?: Extract<BillReopening, { reopened: false }> | undefined;
   /** A refund has saved, and its document may still be on its way. */
   #refunded = false;

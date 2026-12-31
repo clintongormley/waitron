@@ -78,7 +78,7 @@ closes the till does not say that the dishes' correction or the credit was liste
 **Bills** says "Not delivered." on a receipt, or on a receipt's correction or credit. After **Cancel dish** in Finish
 table, the bill stays open. **Refund** also leaves it open, even when the balance reaches zero.
 When a reopened bill's refund gives back money from a payment with its own receipt, closing the bill files two
-corrections: the payment's and the bill's. If neither can print, the till offers only the bill's to print or email. The
+corrections: the payment's and the bill's. If neither can print and the bill's own receipt still stands above €0.00, the till offers only the bill's to print or email. The
 payment's, which can be the one whose amount changed, is listed in **Alerts** and says "Not delivered." in **Bills**, where it can be emailed, but the till does not say so as the bill closes (seen on Finish
 table, 24 December 2026, A2353: `deliverPartialCorrective` lists the payment's, `readRefundReceipt` names only the
 bill's). Nor does the Refund window ask how to send a receipt first on such a bill (`correctionDue` was absent).
