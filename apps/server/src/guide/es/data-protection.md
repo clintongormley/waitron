@@ -318,7 +318,7 @@ contrato, los turnos y las ausencias de cada persona.
 - Interesados: el personal, también el que ya no trabaja en el local.
 - Datos: jornada completa o parcial, horas semanales, fechas de inicio y fin,
   perfil de reglas, reglas que son distintas para la persona, quién registró las
-  condiciones del contrato, turnos, horas y días de vacaciones añadidos a la nómina o retirados de ella, horas que se dejan para librar y quién registró cada decisión, los días y las horas en que la persona no puede trabajar o que prefiere, con quién los registró, cambios de turno, y ausencias con su tipo y una nota opcional. Si un responsable indica por qué rechaza un cambio de turno o una ausencia, Waitron también guarda el motivo. Una ausencia
+  condiciones del contrato, turnos, horas y días de vacaciones añadidos a la nómina o retirados de ella, horas que se dejan para librar, correcciones de los saldos de horas y vacaciones, sus motivos y quién registró cada decisión, los días y las horas en que la persona no puede trabajar o que prefiere, con quién los registró, cambios de turno, y ausencias con su tipo y una nota opcional. Si un responsable indica por qué rechaza un cambio de turno o una ausencia, Waitron también guarda el motivo. Una ausencia
   marcada como baja por enfermedad puede ser un dato relativo a la salud, así que pregunta a tu
   asesor cómo tratarla.
   Si indicas el salario, Waitron guarda el salario bruto por hora, mes o año y, cuando corresponda, el número de pagas al año, el importe por hora adicional y el porcentaje de la Seguridad Social a cargo de la empresa.

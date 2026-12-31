@@ -14,6 +14,7 @@ async function holidays(
   locale = "en-GB",
   today = "2027-01-02",
   ended = false,
+  corrections?: Parameters<typeof holidayCard>[6],
 ) {
   const root = (await mount("<div></div>")).attachShadow({ mode: "open" });
   root.adoptedStyleSheets = [totalsStyles.styleSheet!];
@@ -39,6 +40,8 @@ async function holidays(
       today,
       locale,
       ended,
+      undefined,
+      corrections,
     ),
     card,
   );
@@ -46,7 +49,9 @@ async function holidays(
   await sum.updateComplete;
   return {
     card,
-    figures: Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (el) => el.textContent.trim()),
+    figures: Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (el) =>
+      el.textContent.replace(/\s+/g, " ").trim(),
+    ),
     notes: card.textContent.replace(/\s+/g, " ").trim(),
   };
 }
@@ -77,6 +82,107 @@ it("keeps January's opening days in the sum but warns only about days still left
     "30 days",
   ]);
   expect(used.notes).not.toContain("Of which");
+});
+
+it("adds Ana's correction to this year's seven days once, with its date, reason and author", async () => {
+  const { figures, notes } = await holidays(
+    {
+      year: 2026,
+      cameIn: [],
+      earlier: [],
+      taken: 23,
+      corrected: 2,
+      correctionChanges: [{ id: "ana", days: 2 }],
+      left: 9,
+      by: "2026-12-31",
+    },
+    "en-GB",
+    "2026-10-16",
+    false,
+    [
+      {
+        id: "ana",
+        side: "holidays",
+        holidayYear: 2026,
+        on: "2026-10-15",
+        by: "Marc Vidal",
+        reason: "Two days worked",
+        fromAmount: 7,
+        toAmount: 9,
+      },
+    ],
+  );
+  expect(figures).toEqual([
+    "For 2026",
+    "30 days",
+    "Taken",
+    "−23 days",
+    "Corrected 15 Oct 2026 · Days left of 2026 Two days worked · Marc Vidal",
+    "+2 days",
+    "Left",
+    "9 days",
+  ]);
+  expect(notes).not.toContain("Two days worked");
+});
+
+it("puts the Basque correction label before the already formatted date", () => {
+  expect(hoursText("eu-ES", "hours.corrected_on", { date: "15" })).toBe(
+    hoursText("eu-ES", "attendance.corrected") + ": 15",
+  );
+});
+
+it("keeps holiday history separate from the days still counted, even after a replacement", async () => {
+  const row = {
+    id: "a",
+    side: "holidays" as const,
+    holidayYear: 2026,
+    on: "2027-01-02",
+    by: "Alex Morgan",
+    reason: "Booked twice",
+    fromAmount: 3,
+    toAmount: 0,
+  };
+  const { figures, notes } = await holidays(
+    {
+      taken: 0,
+      correctionChanges: [{ id: row.id, days: -3 }],
+      correctedSince: [{ year: 2026, days: -3 }],
+      earlier: [],
+      left: 30,
+    },
+    "en-GB",
+    "2027-01-04",
+    false,
+    [
+      {
+        ...row,
+        id: "old",
+        on: "2026-12-30",
+        reason: "Earlier leave",
+        by: null,
+        fromAmount: 9,
+        toAmount: 6,
+      },
+      row,
+      { ...row, id: "time", side: "time_off", holidayYear: null, reason: "Extra shift" },
+    ],
+  );
+  expect(figures).toEqual([
+    "From 2026",
+    "+3 days",
+    "Corrected 2 Jan 2027 · Days left of 2026 Booked twice · Alex Morgan",
+    "−3 days",
+    "For 2027",
+    "30 days",
+    "Left",
+    "30 days",
+  ]);
+  expect(notes).toContain(
+    "Corrected 30 Dec 2026 · Days left of 2026 · 9 days → 6 days Earlier leave",
+  );
+  expect(notes).not.toContain("Booked twice");
+  expect(notes).not.toContain("Extra shift");
+  expect(notes).not.toContain("Of which");
 });
 
 it("shows both earlier years and separates corrections from what came in", async () => {
@@ -599,4 +705,66 @@ it("uses the time off deadline rather than the holiday deadline in Spanish", asy
     "es-ES",
   );
   expect(result.notes).toContain(hoursText("es-ES", "hours.owed_by", { date: "31 ene 2027" }));
+});
+
+it("pairs each time adjustment with its own date, reason and author without a removal action", async () => {
+  const card = await mount("<div></div>");
+  const first = {
+    id: "a",
+    side: "time_off" as const,
+    holidayYear: null,
+    on: "2026-12-30",
+    by: "Alex Morgan",
+    reason: "Stock count",
+    fromAmount: 0,
+    toAmount: 180,
+  };
+  render(
+    owedCard(
+      {
+        lines: [
+          { kind: "correction", minutes: 180, id: "a" },
+          { kind: "correction", minutes: -60, id: "b" },
+        ],
+        owed: [{ minutes: 120, by: null }],
+        makeUp: [],
+        totalMinutes: 120,
+        monthEnd: null,
+      },
+      "2026-08-01",
+      "2026-12-31",
+      "en-GB",
+      undefined,
+      undefined,
+      undefined,
+      [
+        {
+          ...first,
+          id: "b",
+          on: "2026-12-31",
+          by: null,
+          reason: "Break",
+          fromAmount: 180,
+          toAmount: 120,
+        },
+        first,
+      ],
+    ),
+    card,
+  );
+  const sum = card.querySelector("wt-sum-lines")!;
+  await sum.updateComplete;
+  expect(
+    Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (el) =>
+      el.textContent.replace(/\s+/g, " ").trim(),
+    ),
+  ).toEqual([
+    "Corrected 30 Dec 2026 Stock count · Alex Morgan",
+    "+3 h",
+    "Corrected 31 Dec 2026 Break",
+    "−1 h",
+    "Owed today",
+    "2 h",
+  ]);
+  expect(sum.shadowRoot!.querySelector("wt-button")).toBeNull();
 });

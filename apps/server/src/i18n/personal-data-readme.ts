@@ -160,7 +160,7 @@ const catalanReadme: ReadmeWords = {
     },
     "workforce-decisions.json": {
       holds:
-        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte i dels dies i les hores en què no poden treballar o tenen preferència que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores. També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per compensar amb temps lliure.",
+        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte i dels dies i les hores en què no poden treballar o tenen preferència que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores. També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per compensar amb temps lliure. Si vas corregir el saldo d’hores o de vacances d’una altra persona, només veus la referència i la data de la correcció.",
       use: "Serveix per justificar les decisions sobre el personal del local.",
     },
     "handover-activations.json": {
@@ -355,7 +355,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when. For contract terms and days and times they cannot work or prefer that you recorded for other staff, and rule profile figures you recorded, it gives the record references and times. It also lists the references and dates for hours or holiday days you added to or removed from payroll for other staff and hours you kept as time off for them.",
+          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when. For contract terms and days and times they cannot work or prefer that you recorded for other staff, and rule profile figures you recorded, it gives the record references and times. It also lists the references and dates for hours or holiday days you added to or removed from payroll for other staff and hours you kept as time off for them. For corrections you made to other people’s hours or holiday balances, you see only the record reference and date.",
         use: "Used to account for workforce decisions at the venue.",
       },
       "handover-activations.json": {
@@ -552,7 +552,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste. De las condiciones de contrato y de los días y las horas en que no pueden trabajar o que prefieren que registraste para otras personas, y de las cifras de perfiles de reglas que registraste, da las referencias de los registros y las fechas y horas. También figuran las referencias y fechas de las horas o los días de vacaciones que añadiste a la nómina de otras personas o retiraste de ella y de las horas que les dejaste para librar.",
+          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste. De las condiciones de contrato y de los días y las horas en que no pueden trabajar o que prefieren que registraste para otras personas, y de las cifras de perfiles de reglas que registraste, da las referencias de los registros y las fechas y horas. También figuran las referencias y fechas de las horas o los días de vacaciones que añadiste a la nómina de otras personas o retiraste de ella y de las horas que les dejaste para librar. Si corregiste el saldo de horas o de vacaciones de otra persona, solo ves la referencia y la fecha de la corrección.",
         use: "Sirve para dar cuenta de las decisiones sobre el personal del local.",
       },
       "handover-activations.json": {
@@ -739,7 +739,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte i dels dies i les hores en què no poden treballar o tenen preferència que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores. També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per a compensar amb temps lliure.",
+          "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte i dels dies i les hores en què no poden treballar o tenen preferència que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores. També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per a compensar amb temps lliure. Si vas corregir el saldo d’hores o de vacances d’una altra persona, només veus la referència i la data de la correcció.",
         use: "Servix per a justificar les decisions sobre el personal del local.",
       },
       "department-transfers.json": {

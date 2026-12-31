@@ -13,6 +13,7 @@ export interface RunHolidays extends HolidayYear {
   cameIn: YearDays[];
   /** What those corrections changed: less than their days where the year had too many taken. */
   correctedSince: YearDays[];
+  correctionChanges?: { id: string; days: number }[];
 }
 
 /** An unbroken run of contracts: each starts no later than the day after the one before ends. */
@@ -42,6 +43,7 @@ export interface RunTotals {
   year: YearHours;
   /** The year under way or, for a run that ended or is still to come, its last or first. */
   holidays: RunHolidays;
+  holidayCorrectionDays: Record<number, number>;
 }
 /**
  * worked + rota - contract + public holidays + leave - before - excluded work and shifts = difference.
@@ -85,7 +87,18 @@ export interface PersonHoursTotals extends Omit<PersonTotals, "runs"> {
   canOpenContract: boolean;
   displayName: string;
   tips?: number;
-  runs: (Omit<RunTotals, "owed" | "payroll"> & {
+  runs: (Omit<RunTotals, "owed" | "payroll" | "holidayCorrectionDays"> & {
+    correctionDays?: Record<number, number>;
+    corrections?: {
+      id: string;
+      on: string;
+      by: string | null;
+      reason: string;
+      side: "time_off" | "make_up" | "holidays";
+      holidayYear: number | null;
+      fromAmount: number;
+      toAmount: number;
+    }[];
     owed: Omit<HoursOwed, "extraByMonth" | "givenByPayroll" | "paid">;
   })[];
 }

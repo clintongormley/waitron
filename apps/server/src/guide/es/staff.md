@@ -242,7 +242,7 @@ personas, o publicaste un cuadrante, busca las referencias y las fechas en `work
 Si registraste condiciones de contrato para otras personas, los días y las horas en que no pueden
 trabajar o que prefieren, o cifras de perfiles de reglas, ese archivo también da sus referencias y
 fechas.
-También figuran las referencias y fechas de las horas o los días de vacaciones que añadiste a la nómina de otras personas o retiraste de ella y de las horas que les dejaste para librar.
+También figuran las referencias y fechas de las horas o los días de vacaciones que añadiste a la nómina de otras personas o retiraste de ella y de las horas que les dejaste para librar. Si corregiste el saldo de horas o de vacaciones de otra persona, solo ves la referencia y la fecha de la corrección.
 
 Consulta `menu-publications.json` para ver las ediciones de carta que publicaste o programaste
 y las cancelaciones que constan a tu nombre. Si Reservas está activado, `bookings-created.json`
@@ -580,6 +580,8 @@ Para comparar las horas de cada persona con su contrato, abre **Horas** y elige 
 Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en **Totales**. Hasta que se cierre el mes, el botón dice **hasta hoy**.
 
 Elige a una persona en **Totales** para ver qué le debes. Con **Añadir a la nómina…** incluyes las horas en la nómina del mes más antiguo que sigue abierto. Si el contrato ha terminado, también puedes añadir los días de vacaciones pendientes. Puedes usar **Quitar** hasta que se cierre ese mes. Con **Dejar para librar** la persona conserva las horas para librar.
+
+Si el saldo es incorrecto, elige **Corregir…**, escribe el nuevo total e indica el motivo. Para pasar de 9 horas a 12, escribe 12. Si el contrato sigue en vigor, indica hasta qué fecha se pueden librar las 3 horas de más. Para las vacaciones, escribe los días pendientes de cada año que quieras corregir. La persona ve el motivo en **Mis horas**.
 
 En **Días**, usa las flechas junto al mes para cambiar de mes y **Hoy** para volver al actual.
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno

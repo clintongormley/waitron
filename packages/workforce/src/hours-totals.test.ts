@@ -831,6 +831,23 @@ describe("holidays", () => {
     });
   });
 
+  it.each([
+    ["2026-07-25", 3, 0, 30],
+    ["2026-08-01", -2, 3, 33],
+  ] as const)("corrects the days left after leave through %s", async (until, from, to, left) => {
+    const { personId, employmentId } = await counted({ from: "2026-01-01" });
+    await holiday(personId, "2026-07-01", until);
+    if (from > 0) await holiday(personId, "2027-01-11", "2027-01-12");
+    const now = at("2027-02-01");
+    const run = (await totals(personId, "2027-02", now)).runs[0]!;
+    expect(run.holidayCorrectionDays).toEqual({ 2026: from, 2027: 30 });
+    await correct(employmentId, run.holidayCorrectionDays[2026]!, to, now.toISOString());
+    expect(await holidaysOf(personId, now)).toMatchObject({
+      left,
+      earlier: to ? of2026(to) : [],
+    });
+  });
+
   it("are not counted again in a third year", async () => {
     const { personId } = await counted({ from: "2026-01-01" });
     await holiday(personId, "2026-07-01", "2026-07-25");
@@ -879,6 +896,7 @@ describe("holidays", () => {
       earlier: [],
       cameIn: of2026(4),
       correctedSince: of2026(-3),
+      correctionChanges: [{ id: expect.any(String), days: -3 }],
     });
   });
 
@@ -891,6 +909,11 @@ describe("holidays", () => {
       cameIn: [],
       correctedSince: of2026(1),
     });
+    await correct(employmentId, 1, 3, "2027-01-06T10:00:00.000Z");
+    expect(await holidaysOf(personId, at("2027-01-20"))).toMatchObject({
+      correctedSince: of2026(3),
+      correctionChanges: [{ days: 1 }, { days: 2 }],
+    });
   });
 
   it("are not known until a manager corrects them", async () => {
@@ -898,6 +921,10 @@ describe("holidays", () => {
     const { personId, employmentId } = await counted(from, { countFrom: "2026-11-01" });
     const now = at("2027-01-20");
     expect(await holidaysOf(personId, now)).toMatchObject({ unknown: 2026, left: 30, cameIn: [] });
+    expect((await totals(personId, "2027-01", now)).runs[0]!.holidayCorrectionDays).toEqual({
+      2026: 30,
+      2027: 30,
+    });
     expect(await holidaysOf(personId, at("2028-01-10"))).toMatchObject({ unknown: 2026, left: 60 });
     await correct(employmentId, 30, 6, "2027-01-05T10:00:00.000Z");
     expect(await holidaysOf(personId, now)).toMatchObject({

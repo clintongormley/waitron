@@ -85,6 +85,7 @@ departments/:id/table-types
 absences/:absenceId/decide access-roles account-actions/complete address-lookup
 adjustments/reasons alerts/incidents/:id/handled attendance/approve-days attendance/commands
 attendance/totals/:personId/keep
+attendance/totals/:personId/corrections
 attendance/totals/:personId/payroll
 contracts/:personId/limits attendance/month-close bookings bookings/:id/cancel bookings/:id/complete bookings/:id/no-show
 bookings/departments/:departmentId/profiles

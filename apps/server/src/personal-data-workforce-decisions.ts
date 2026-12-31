@@ -3,6 +3,7 @@ import { jsonFile, type PersonalDataPart, type WaitronModule } from "@waitron/mo
 import {
   absences,
   attendanceAnswers,
+  balanceCorrections,
   employments,
   employmentTerms,
   payrollAdditions,
@@ -75,7 +76,11 @@ async function workforceDecisions(db: Database, personId: string) {
       .all(),
   );
   const contractDecisions = (
-    table: typeof employmentTerms | typeof payrollAdditions | typeof timeOffChoices,
+    table:
+      | typeof balanceCorrections
+      | typeof employmentTerms
+      | typeof payrollAdditions
+      | typeof timeOffChoices,
     actor = table.createdByPersonId,
     at: typeof table.createdAt | typeof payrollAdditions.removedAt = table.createdAt,
   ) =>
@@ -114,6 +119,7 @@ async function workforceDecisions(db: Database, personId: string) {
     rotas: rotas.sort(byTime),
     attendance: attendance.sort(byTime),
     contractTerms: (await contractDecisions(employmentTerms)).sort(byTime),
+    balanceCorrections: (await contractDecisions(balanceCorrections)).sort(byTime),
     payrollAdditions: (await contractDecisions(payrollAdditions)).sort(byTime),
     payrollRemovals: (
       await contractDecisions(

@@ -21,6 +21,18 @@ export type PayrollAddition = {
   seen: { totalMinutes: number; holidaysLeft: number };
 };
 
+export type BalanceEdit = Pick<PayrollAddition, "employmentId" | "seen"> & {
+  reason: string;
+  corrections: readonly {
+    id: string;
+    side: "holidays" | "time_off" | "make_up";
+    from: number | null;
+    to: number;
+    holidayYear?: number;
+    takeBy?: string;
+  }[];
+};
+
 export class HoursApi {
   constructor(
     private readonly request: DashboardRequest,
@@ -131,6 +143,17 @@ export class HoursApi {
       addition,
     );
     this.liveData?.invalidate([{ type: "payroll_additions" }]);
+  }
+  async correctBalance(personId: string, { corrections, ...edit }: BalanceEdit): Promise<void> {
+    // A retry can only reuse ids for rows the server actually stored.
+    const changed = corrections.flatMap(({ from, ...row }) => (from === row.to ? [] : [row]));
+    if (!changed.length) return;
+    await this.request(
+      `/management-api/attendance/totals/${encodeURIComponent(personId)}/corrections`,
+      "POST",
+      { ...edit, corrections: changed },
+    );
+    this.liveData?.invalidate([{ type: "balance_corrections" }]);
   }
   async keepAsTimeOff(
     personId: string,

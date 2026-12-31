@@ -237,7 +237,7 @@ un quadrant, mira `workforce-decisions.json` per a les referències dels registr
 Si vas registrar condicions de contracte per a altres persones, els dies i les hores en què no poden
 treballar o que prefereixen, o xifres de perfils de regles, aquest fitxer també en dona les
 referències i les dates.
-També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per compensar amb temps lliure.
+També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per compensar amb temps lliure. Si vas corregir el saldo d’hores o de vacances d’una altra persona, només veus la referència i la data de la correcció.
 
 Mira `menu-publications.json` per a les edicions de carta que vas publicar o programar i les
 cancel·lacions registrades al teu nom. Si Reserves està activat, `bookings-created.json` recull les
@@ -560,6 +560,8 @@ Per comparar les hores de cada persona amb el seu contracte, obre **Hores** i tr
 Per enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanqui el mes, el botó diu **fins avui**.
 
 Tria una persona a **Totals** per veure què li deus. Amb **Afegeix a la nòmina…** inclous les hores a la nòmina del mes més antic que encara és obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots fer servir **Treu** fins que es tanqui el mes. Amb **Deixa per compensar amb temps lliure** la persona conserva les hores per gaudir-ne més endavant.
+
+Si el saldo és incorrecte, tria **Corregeix…**, escriu el nou total i indica el motiu. Per passar de 9 hores a 12, escriu 12. Si el contracte continua vigent, indica fins quan es poden gaudir les 3 hores de més. Per a les vacances, escriu els dies pendents de cada any que vulguis corregir. La persona veu el motiu a **Les meves hores**.
 
 A **Dies**, fes servir les fletxes al costat del mes per canviar de mes, i
 **Avui** per tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn
