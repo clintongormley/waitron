@@ -1,0 +1,140 @@
+import { readVenueClock, type Transaction } from "@waitron/db";
+import type { BookingRoom } from "@waitron/module";
+import { rangeDates, resolveDepartmentsDays } from "@waitron/venue-service";
+import { and, eq } from "drizzle-orm";
+import { bookingsWhere } from "../booking-rows.js";
+import { bookings as bookingRows } from "../schema/bookings.js";
+import { readRoom } from "../settle-room.js";
+import {
+  offerAt,
+  offerTimes,
+  offerWord,
+  type BookingDay,
+  type ChangedBooking,
+  type DayWord,
+  type GuestAsk,
+  type OfferedTime,
+} from "./offer.js";
+import { openDates } from "./opens.js";
+import { readPaintedDays } from "./painted-day.js";
+import { activeZoneIds } from "./profiles.js";
+import { arrivalsOn, type BookingRefusal } from "./refusals.js";
+import { readOnlineBookingSettings } from "./settings.js";
+
+type DepartmentAsk = Omit<GuestAsk, "changing"> & {
+  departmentId: string;
+  /** Without effect unless it is a booking of the department whose guests have yet to sit down. */
+  changing?: string;
+};
+
+async function changedBooking(
+  tx: Transaction,
+  { departmentId, changing }: DepartmentAsk,
+): Promise<ChangedBooking | undefined> {
+  if (changing === undefined) return undefined;
+  const [row] = await bookingsWhere(
+    tx,
+    and(
+      eq(bookingRows.id, changing),
+      eq(bookingRows.departmentId, departmentId),
+      eq(bookingRows.status, "booked"),
+    )!,
+  );
+  return (
+    row && {
+      id: row.id,
+      from: Date.parse(row.arrivesAt),
+      until: Date.parse(row.untilAt),
+      held: row.tables.flatMap(({ id }) => (id === null ? [] : [id])),
+      chosenBy: row.chosenBy,
+    }
+  );
+}
+
+/** Reads what `days` share. A day on which no guest can arrive is answered with the reason. */
+async function dayReader(
+  tx: Transaction,
+  room: BookingRoom,
+  ask: DepartmentAsk,
+  days: readonly string[],
+  now: Date,
+) {
+  const { departmentId, party, zoneId } = ask;
+  const guest: GuestAsk = { party, zoneId, changing: await changedBooking(tx, ask) };
+  const { doc: settings } = await readOnlineBookingSettings(tx, departmentId);
+  const clock = await readVenueClock(tx);
+  const { furthest } = openDates(settings.opens, now, clock);
+  const open = settings.enabled ? days.filter((day) => day <= furthest) : [];
+  const painted = await readPaintedDays(tx, departmentId, open);
+  const hours = await resolveDepartmentsDays(tx, [departmentId], [...painted.keys()], clock);
+  const noSuchZone = zoneId !== null && !(await activeZoneIds(tx, departmentId)).has(zoneId);
+
+  async function read(businessDay: string): Promise<BookingDay | "off" | "not_open"> {
+    const day = painted.get(businessDay);
+    const { ranges } = hours.get(departmentId)?.get(businessDay) ?? { ranges: [] };
+    let arrivals = day ? arrivalsOn(day, ranges, businessDay, clock.timeZone) : [];
+    if (!day || arrivals.length === 0) return settings.enabled ? "not_open" : "off";
+    // A profile without a list of zones takes guests in all of them, so also in one that is gone.
+    if (noSuchZone)
+      arrivals = arrivals.map((each) => ({ ...each, profile: { ...each.profile, zones: [] } }));
+    const { layoutOf, question } = await readRoom(
+      tx,
+      room,
+      { departmentId, businessDay, now },
+      arrivals.map(({ time, at }) => [time, at]),
+      day,
+    );
+    const { layouts, busy, bookings } = question;
+    return { day, arrivals, clock, settings, furthest, now, bookings, busy, layouts, layoutOf };
+  }
+  return { guest, read };
+}
+
+/** The times a guest may choose on `businessDay`. */
+export async function offerDay(
+  tx: Transaction,
+  room: BookingRoom,
+  ask: DepartmentAsk,
+  businessDay: string,
+  now: Date,
+): Promise<readonly OfferedTime[]> {
+  const { guest, read } = await dayReader(tx, room, ask, [businessDay], now);
+  const day = await read(businessDay);
+  return typeof day === "string" ? [] : offerTimes(day, guest);
+}
+
+/** What a calendar says of each business day from `from` to `to`. */
+export async function offerDays(
+  tx: Transaction,
+  room: BookingRoom,
+  ask: DepartmentAsk,
+  from: string,
+  to: string,
+  now: Date,
+): Promise<ReadonlyMap<string, DayWord>> {
+  const days = rangeDates(from, to);
+  const { guest, read } = await dayReader(tx, room, ask, days, now);
+  const words = new Map<string, DayWord>();
+  for (const businessDay of days) {
+    const day = await read(businessDay);
+    words.set(businessDay, typeof day === "string" ? "closed" : await offerWord(day, guest));
+  }
+  return words;
+}
+
+/** Whether a guest may book `time` on the calendar's `date`, by the rules and the room of now. */
+export async function checkOffer(
+  tx: Transaction,
+  room: BookingRoom,
+  ask: DepartmentAsk & { date: string; time: string },
+  now: Date,
+): Promise<OfferedTime | BookingRefusal> {
+  const businessDay = (await room.arrival(tx, ask))?.businessDay;
+  const { guest, read } = await dayReader(tx, room, ask, businessDay ? [businessDay] : [], now);
+  const day = await read(businessDay ?? "");
+  if (typeof day === "string") return day;
+  const arrival = day.arrivals.find(({ date, time }) => date === ask.date && time === ask.time);
+  const offer = offerAt(day, guest, arrival);
+  if (typeof offer === "string") return offer;
+  return guest.changing && offer.asks !== null ? "asks_staff" : offer;
+}

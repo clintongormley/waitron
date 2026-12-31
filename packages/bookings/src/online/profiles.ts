@@ -58,7 +58,7 @@ export async function storeStandardProfile(tx: Transaction, departmentId: string
   await tx.insert(bookingProfiles).values(await standardProfile(tx, departmentId));
 }
 
-async function activeZoneIds(tx: Transaction, departmentId: string): Promise<Set<string>> {
+export async function activeZoneIds(tx: Transaction, departmentId: string): Promise<Set<string>> {
   const rows = await tx
     .select({ id: floorZones.id })
     .from(floorZones)

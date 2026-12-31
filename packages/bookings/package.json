@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./testing/booking-slot.js": "./src/testing/booking-slot.ts",
+    "./testing/seeded.js": "./src/testing/seeded.ts",
     "./dashboard": "./src/dashboard/index.ts",
     "./dashboard/live-queries": "./src/dashboard/live-queries.ts"
   },

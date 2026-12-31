@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import {
   arrangeRoom,
+  findsPlace,
+  roomFacts,
   type RoomTable,
   type RoomQuestion,
   type RoomBooking,
@@ -531,5 +533,39 @@ describe("tables kept for walk-ins", () => {
 
   it("does not look at them while putting the room in order", () => {
     expect(ask([table(1)], [two], { ...keep(1), wanted: null }).changes.size).toBe(1);
+  });
+});
+
+describe("findsPlace", () => {
+  /** Whether `wanted` finds a table beside bookings on tables 1, 2, ..., and how often it reads them. */
+  function search(tables: RoomTable[], parties: number[], steps: number, wanted = two) {
+    let reads = 0;
+    const others = parties.map((party, i) => {
+      const other = booking(`held ${i}`, party, String(i + 1));
+      return Object.defineProperty(other, "party", { get: () => (reads++, party) });
+    });
+    const layouts = new Map([["day", { tables, units: [] }]]);
+    const facts = roomFacts(layouts);
+    for (const other of others) facts.of(other, false);
+    reads = 0;
+    const bookings = [...others, wanted];
+    const question = { layouts, bookings, busy: [], walkInTables: new Map(), wanted: "new", steps };
+    return { found: findsPlace(question, facts), reads };
+  }
+  const row = (length: number) => Array.from({ length }, (_, i) => table(i + 1));
+
+  it("moves nobody where a table is free", () => {
+    expect(search(row(8), [2, 2, 2, 2, 2, 2, 2], 100)).toEqual({ found: true, reads: 0 });
+  });
+  it("does not search with fewer steps than bookings to place", () => {
+    expect(search(row(7), [2, 2, 2, 2, 2, 2, 2], 7)).toEqual({ found: false, reads: 0 });
+    expect(search(row(7), [2, 2, 2, 2, 2, 2, 2], 8).reads).toBeGreaterThan(0);
+  });
+  it("stops at the first arrangement with a table", () => {
+    // Eight need the first table, and the couple there can then move to the last.
+    const tables = [table(1, 8), ...row(8).slice(1)];
+    const { found, reads } = search(tables, [2, 2, 2, 2, 2, 2, 2], 5000, eight);
+    expect(found).toBe(true);
+    expect(reads).toBeLessThan(100);
   });
 });

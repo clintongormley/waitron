@@ -79,7 +79,7 @@ export {
 export type * from "./holiday-types.js";
 export { clockChangesBetween, venueLocalMoment, type VenueLocalMoment } from "./hours-clock.js";
 export { localTimeOccurrences, offsetMinutes } from "./hours-occurrences.js";
-export { addDays, isLocalDate, parseCalendarMonth, weekdayOf } from "./hours-rules.js";
+export { addDays, isLocalDate, parseCalendarMonth, rangeDates, weekdayOf } from "./hours-rules.js";
 export type * from "./hours-types.js";
 export { CALENDAR_COLOURS, HOURS_RANGE_MAX_DAYS, WEEK_DISPLAY_ORDER } from "./hours-types.js";
 export * from "./department-transfers.js";
@@ -124,7 +124,12 @@ export {
 } from "./business-day-schedule.js";
 
 export { serviceDayContext } from "./service-day-context.js";
-export { minuteOfServiceDay, parseRanges, serviceMinuteInstant } from "./service-day.js";
+export {
+  calendarDateOfTime,
+  minuteOfServiceDay,
+  parseRanges,
+  serviceMinuteInstant,
+} from "./service-day.js";
 export { serviceMomentAt, rangeSpanInDay } from "./service-day.js";
 
 export {
