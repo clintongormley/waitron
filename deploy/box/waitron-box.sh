@@ -99,7 +99,7 @@ restore() {
 }
 
 upgrade_status() {
-  local box="${WAITRON_DIR:-/opt/waitron}" result=null waiting permission extra=""
+  local box="${WAITRON_DIR:-/opt/waitron}" result=null waiting permission system extra=""
   local file="$box.upgrade-result.json"
   if [ -f "$file" ] \
     && { ! result="$(head -c 2049 -- "$file")" || [ -z "$result" ] || [ "${#result}" -gt 2048 ]; }; then
@@ -116,6 +116,8 @@ upgrade_status() {
     || grep -qs '"state":"trial"' "$box.system-update.json"; then
     extra+=',"installing":true'
   fi
+  system="$(head -c 11 -- "$SYSTEM_DATE" 2> /dev/null)"
+  [[ $system =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && extra+=",\"system\":\"$system\""
   answer "{\"ok\":true,\"result\":$result,\"waiting\":$waiting$extra}"
 }
 

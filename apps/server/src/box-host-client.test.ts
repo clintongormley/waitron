@@ -151,6 +151,14 @@ describe("boxHostClient().upgradeStatus", () => {
     expect(read).toEqual({ result: null, waiting: null, ...(!reply.ok && { unread: true }) });
   });
 
+  it.each<[unknown, string?]>([["2026-12-28", "2026-12-28"], ["2026-12-32"], [20261228]])(
+    "reads %j as the date of the box's own system only when it is a day",
+    async (system, read) => {
+      const h = await host(answer({ ok: true, result: null, system }));
+      expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).system).toBe(read);
+    },
+  );
+
   const waiting = { version: "1.2.3", since: "2026-11-21T02:30:00.000Z", reason: "space" };
   const cloud = { ...waiting, reason: "cloud" };
   const spare = { ...waiting, reason: "spare" };

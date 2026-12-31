@@ -207,6 +207,12 @@ it("answers only the bounded last offered upgrade from the configured box direct
   writeFileSync(file, JSON.stringify(result) + "\n");
   expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result, waiting: null });
   expect(answer(sb, "upgrade.status other-file")).toEqual({ ok: false, reason: "unknown_request" });
+  const date = join(sb.dir, "etc/waitron-system");
+  mkdirSync(dirname(date), { recursive: true });
+  for (const [text, system] of [["2026-12-28\n", "2026-12-28"], ['"\n'], ["2026-12-281\n"]]) {
+    writeFileSync(date, text);
+    expect(answer(sb, "upgrade.status").system, text).toBe(system);
+  }
   writeFileSync(file, "x".repeat(4096));
   expect(answer(sb, "upgrade.status")).toEqual({ ok: false, reason: "host_failed" });
 });

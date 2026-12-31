@@ -8374,6 +8374,18 @@ dropped. Messages signed before `upgrade` and `turn` existed are in
 format, and sees only the keys `askPeerStatus` adds itself, not those a caller passes in `query`; it
 never puts a saved question to the route.
 
+## The main box says when its spare's system is behind
+
+A spare's upgrade answer carries `system`, the day of its own system (2026-12-31, A2412). It comes with
+`upgrade.status` from the host (`/etc/waitron-system`, read by `deploy/box/waitron-box.sh`), so it is as fresh as
+`result` beside it. It is left out when it is not known: no such file, no recent reading of the host, or an older
+box. The main box raises `spare.system_behind` (`spareSystemAlertSource`, `apps/server/src/upgrade-alert.ts`)
+when that day is before the tested day in its own Waitron, the tested day is 14 days past, and the last upgrade
+the spare reports ended more than three days ago, or it reports none. Nothing is counted or kept for it. Guards:
+the cases in `apps/server/src/upgrade-alert.test.ts` and the started main box in
+`apps/server/src/boot.box-system.test.ts`, weaker than the rule: the spare's answer is made up there, and no test
+runs two boxes.
+
 ## The installer asks a running spare which version to install
 
 A started spare answers one line of JSON on `/tmp/waitron-upgrade-spare.sock`

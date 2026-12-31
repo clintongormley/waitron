@@ -53,6 +53,17 @@ describe("what a spare says of its own upgrade", () => {
     expect(await after(Promise.reject(new Error("no socket")))).toEqual(unread);
   });
 
+  it("carries its system's date only from a reading of its host that still counts", async () => {
+    const time = pinnedClock();
+    const host = { upgradeStatus: async () => ({ ...nothing, system: "2026-12-28" }) };
+    const read = createUpgradeAnswer(host, "1.2.3");
+    expect(read()).not.toHaveProperty("system");
+    await settled();
+    expect(read().system).toBe("2026-12-28");
+    time.now = 30_001;
+    expect(read()).not.toHaveProperty("system");
+  });
+
   it("is not finished while it restarts into its own system", async () => {
     let restarting = false;
     const host = { upgradeStatus: async () => nothing };
@@ -101,6 +112,12 @@ it.each([
     { ...upgrade, result: { ...result, status: "paused" } },
     { ...upgrade, result: null },
   ],
+  [
+    { ...upgrade, system: "2026-12-28" },
+    { ...upgrade, system: "2026-12-28" },
+  ],
+  [{ ...upgrade, system: "yesterday" }, upgrade],
+  [{ ...upgrade, system: null }, upgrade],
   [undefined, null],
   [{ ...upgrade, version: 1 }, null],
   [{ ...upgrade, version: "main" }, null],

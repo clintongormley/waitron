@@ -431,6 +431,7 @@ import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js
 import { clockSyncAlertSource } from "./clock-sync-alert.js";
 import {
   sharedUpgradeReading,
+  spareSystemAlertSource,
   systemUpdateAlertSource,
   upgradeAlertSource,
 } from "./upgrade-alert.js";
@@ -3347,6 +3348,7 @@ async function bootServer(
     }),
     upgradeAlertSource({ status: upgrades.status, release }),
     systemUpdateAlertSource({ updateWaits: system.updateWaits }),
+    spareSystemAlertSource({ spare: async () => (await spareFollow?.upgrade()) ?? null }),
     backupSource,
     recoveryPackAlertSource,
     storageAlertSource({ space: freeSpace, disk: diskFull }),

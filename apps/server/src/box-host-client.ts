@@ -1,5 +1,5 @@
 import { createConnection } from "node:net";
-import { type ErrorParams, isReleaseVersion } from "@waitron/shared";
+import { type ErrorParams, isCalendarDate, isReleaseVersion } from "@waitron/shared";
 import {
   formatHostRequest,
   HOST_REPLY_MAX,
@@ -59,6 +59,8 @@ export interface WaitingUpgrade {
 export interface UpgradeStatus {
   unread?: true;
   installing?: boolean;
+  /** The day of the box's own system; absent when that is not known. */
+  system?: string;
   result: LastOfferedUpgrade | null;
   waiting: WaitingUpgrade | null;
 }
@@ -246,6 +248,10 @@ export function lastOfferedUpgrade(value: unknown): LastOfferedUpgrade | null {
   return notOpened === true ? { ...offered, notOpened } : offered;
 }
 
+/** `{ system }`, or nothing for a value that is no day. */
+export const systemDay = (value: unknown): { system?: string } =>
+  typeof value === "string" && isCalendarDate(value) ? { system: value } : {};
+
 function waitingUpgrade(value: unknown, decision: unknown): WaitingUpgrade | null {
   const { version, since, reason, failedAt } = (value ?? {}) as Record<string, unknown>;
   if (
@@ -389,6 +395,7 @@ export function boxHostClient(
         result: lastOfferedUpgrade(response.reply.result),
         waiting: waitingUpgrade(response.reply.waiting, response.reply.permission),
         ...(response.reply.installing === true ? { installing: true } : {}),
+        ...systemDay(response.reply.system),
       };
     },
     async setClock({ targetMs, requester }) {

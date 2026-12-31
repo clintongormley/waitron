@@ -412,6 +412,9 @@ are relative to this file.
   the question: an older box refuses a question with a key it does not know.** Guard:
   `apps/server/src/peer-status-upgrade.test.ts`, weaker than the rule.
   [Limits](../../docs/developers/conventions-data.md#a-new-fact-between-two-boxes-travels-in-the-answer).
+- **The main box judges a spare's system only by the spare's latest answer, and a date it does not know raises
+  no alert.** Guard: the `spareSystemAlertSource` cases in `apps/server/src/upgrade-alert.test.ts`, weaker than the rule.
+  [Detail](../../docs/developers/conventions-data.md#the-main-box-says-when-its-spares-system-is-behind).
 - **A new release's installer asks the older, running server for the spare's version: keep
   `/tmp/waitron-upgrade-spare.sock` and its answer's `spare`, `version`, `silent` and `closing` as they are, and on a
   main box `/tmp/waitron-upgrade-main.sock`, its questions `look`, `name <version>` and `spare` and its

@@ -1717,6 +1717,20 @@ it("says in every language that a system update is there, and when it is over 14
   }
 });
 
+it("says in every language that the spare box's own system is behind", () => {
+  const told = ["en", "es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"].map((locale) =>
+    alertMessage("spare.system_behind", {}, locale),
+  );
+  expect(told).toEqual([
+    "The spare box's own system is missing security fixes.",
+    "Al sistema del servidor de reserva le faltan correcciones de seguridad.",
+    "Ordezko Waitron zerbitzariaren sistemari segurtasun-zuzenketak falta zaizkio.",
+    "Ao sistema do servidor de reserva fáltanlle correccións de seguridade.",
+    "Al sistema del servidor de reserva li falten correccions de seguretat.",
+    "Al sistema del servidor de reserva li falten correccions de seguretat.",
+  ]);
+});
+
 describe("the box waiting for its start's time", () => {
   const WAITING_EN =
     "The box has not confirmed its time since it started, so it is not taking payments. It is waiting for tills or handhelds to connect and agree with its time (1 of 2 so far), and confirms by itself once two do or once its time service reaches a time server over the internet.";

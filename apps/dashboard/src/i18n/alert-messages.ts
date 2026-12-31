@@ -1079,6 +1079,13 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Una actualització del sistema d’este servidor té més de 14 dies i no està instal·lada.",
   },
+  "spare.system_behind": {
+    en: "The spare box's own system is missing security fixes.",
+    es: "Al sistema del servidor de reserva le faltan correcciones de seguridad.",
+    "eu-ES": "Ordezko Waitron zerbitzariaren sistemari segurtasun-zuzenketak falta zaizkio.",
+    "gl-ES": "Ao sistema do servidor de reserva fáltanlle correccións de seguridade.",
+    "ca-ES": "Al sistema del servidor de reserva li falten correccions de seguretat.",
+  },
   "customer_menu.unreachable": {
     en: "Customers may be unable to open your online menu.",
     es: "Es posible que los clientes no puedan abrir tu carta en línea.",

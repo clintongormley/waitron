@@ -387,6 +387,28 @@ it.each(["upgrade.system_available", "upgrade.system_waiting"])(
   },
 );
 
+it("puts a spare box's old system in the Spare box row, not in Box system", async () => {
+  const spare = {
+    peerNodeId: "spare",
+    state: "following" as const,
+    generation: "g",
+    appliedTXID: "2",
+    uploadedTXID: "2",
+    lagMs: 0,
+    lastAppliedAt: null,
+    clockAt: null,
+  };
+  const alerts = [updateAlert("spare.system_behind")];
+  const { q, row, words } = await open(system("available"), { alerts, health: { spare } });
+  const behind = q("[data-test=row-spare]")!;
+  expect(text(behind)).toContain("The spare box's own system is missing security fixes.");
+  expect(behind.querySelector(".dot")?.className).toBe("dot attention");
+  expect(words()).toEqual(["Update available", FIXES]);
+  expect(row()!.querySelector(".dot")).toBeNull();
+  expect(q("[data-test=row-disk] .dot")?.className).not.toContain("attention");
+  expect(q("[data-test=other]")).toBeNull();
+});
+
 it("counts an update's alert among the others while the row is not there", async () => {
   const { q } = await open(undefined, { alerts: [updateAlert("upgrade.system_available")] });
   expect(q("[data-test=row-upgrade]")).toBeNull();

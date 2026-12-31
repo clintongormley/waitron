@@ -95,21 +95,21 @@ installation to keep up with security updates."
   limits and the plug pulled twice, is needed before the first restaurant (on the list for the
   [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
   which also needs the installer for real machines (B3-REAL).
-- **Before the first restaurant with two boxes, in this order** (watcher, 2026-12-30):
-  1. **Install a new Waitron version on two boxes** (A950, step 6). The day a box's system updates to
-     comes inside a Waitron version.
-     [Plan](../superpowers/plans/2026-12-30-a-a950-two-boxes.md), in six parts. The first three are
-     built: a newer spare can take over from an older main box, the two boxes can tell each other how
-     an upgrade stands, and a spare installs the version its main box names. The fourth
-     is built too: at night the main box installs a version once its spare runs it, and goes back by
-     itself if the new version waits for a silent spare; by hand, each box can be upgraded; and a main box
-     that has waited ten minutes for its spare emails the managers through the restaurant's own mail
-     server. A main box installs a build without a release number by hand only while its spare is silent.
-     The rehearsal and the words for a version that went back are open, and two real boxes have not been
-     tried.
-  2. **Update a spare box's system too.** Only the main box offers an update.
-- **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
-  upgrades already have.
+- **Before the first restaurant with two boxes** (watcher, 2026-12-30):
+  **install a new Waitron version on two boxes** (A950, step 6). The day a box's system updates to
+  comes inside a Waitron version.
+  [Plan](../superpowers/plans/2026-12-30-a-a950-two-boxes.md), in six parts. The first three are
+  built: a newer spare can take over from an older main box, the two boxes can tell each other how
+  an upgrade stands, and a spare installs the version its main box names. The fourth
+  is built too: at night the main box installs a version once its spare runs it, and goes back by
+  itself if the new version waits for a silent spare; by hand, each box can be upgraded; and a main box
+  that has waited ten minutes for its spare emails the managers through the restaurant's own mail
+  server. A main box installs a build without a release number by hand only while its spare is silent.
+  The rehearsal and the words for a version that went back are open, and two real boxes have not been
+  tried.
+- **Update the main box's system by itself at night too**, in the hours and with the switch that automatic
+  upgrades already have. A spare already does, between 03:00 and 05:00
+  ([plan](../superpowers/plans/2026-12-30-a-a2412-spare.md)); no two real boxes have been tried.
 
 ## A2511. A box without a security chip
 

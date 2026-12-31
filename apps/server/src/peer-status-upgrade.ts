@@ -2,6 +2,7 @@ import { isReleaseVersion } from "@waitron/shared";
 import { isRecord } from "./boot-peer-check.js";
 import {
   lastOfferedUpgrade,
+  systemDay,
   type BoxHostClient,
   type LastOfferedUpgrade,
   type UpgradeStatus,
@@ -20,6 +21,8 @@ export interface PeerUpgrade {
   finished: boolean;
   /** The last upgrade its host reports; `null` also when that is not known. */
   result: LastOfferedUpgrade | null;
+  /** The day of its own system; absent when that is not known, or on a box installed by hand. */
+  system?: string;
 }
 
 /**
@@ -49,6 +52,7 @@ export function createUpgradeAnswer(
       version,
       finished: version !== null && status !== null && status.installing !== true && !restarting(),
       result: status?.result ?? null,
+      ...systemDay(status?.system),
     };
   };
 }
@@ -56,8 +60,8 @@ export function createUpgradeAnswer(
 /** What a spare sent, or `null` for what this box cannot read; an unreadable result alone is dropped. */
 export function readablePeerUpgrade(value: unknown): PeerUpgrade | null {
   if (!isRecord(value)) return null;
-  const { version, finished, result } = value;
+  const { version, finished, result, system } = value;
   if (version !== null && (typeof version !== "string" || !isReleaseVersion(version))) return null;
   if (typeof finished !== "boolean") return null;
-  return { version, finished, result: lastOfferedUpgrade(result) };
+  return { version, finished, result: lastOfferedUpgrade(result), ...systemDay(system) };
 }
