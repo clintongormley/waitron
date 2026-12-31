@@ -1183,3 +1183,15 @@ it("Week hides the opening hours key while online hours load and after a failed 
   expect(show()).toBe("show:online");
   expect.soft(week()!.querySelector(".calendar-key")).toBeNull();
 });
+
+it("stops listening to booking changes when the same month shows Opening hours again", async () => {
+  const live = new LiveData();
+  const { el } = await mount({ show: "online" }, harness(live));
+  onlineCalendar(el);
+  const bookings = () =>
+    live.interests.map(({ type }) => type).filter((type) => type.startsWith("booking_"));
+  await expect.poll(bookings).toContain("booking_profiles");
+  picker(el)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "all" } }));
+  await expect.poll(() => picker(el)?.value).toBe("all");
+  expect(bookings()).toEqual([]);
+});

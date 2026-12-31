@@ -157,7 +157,6 @@ export class OpeningHoursScreen extends LitElement {
   @state() private stationReadError: ReturnType<typeof readFailure> | null = null;
   #stationShow?: { inputs: readonly unknown[]; show: StationShow };
   @state() private dayBox?: CalendarDayOpen;
-  /** The month read behind the Year's day box, held while that box is open. */
   @state() private boxMonth?: OpeningHoursMonth;
   private readonly boxMonthWatch = new MonthWatch();
   @state() private boxMonthError: ReturnType<typeof readFailure> | null = null;
@@ -425,7 +424,6 @@ export class OpeningHoursScreen extends LitElement {
     const month = this.moduleView ? this.moduleView.params["month"] : this.switchMonth();
     return this.openCalendarView(id, month ? { month } : {});
   }
-  /** The month the page shows: a phone's Week shows one day, whose month may not be its Monday's. */
   private switchMonth() {
     const month = this.readMonth();
     if (!month || this.view !== "week") return month;
@@ -729,7 +727,8 @@ export class OpeningHoursScreen extends LitElement {
     return this.shownMonth();
   }
   private watchMonth() {
-    this.monthWatch.follow(this.readMonth(), (month) => {
+    const online = this.shownGroup() === "online" && !this.moduleView;
+    const start = (month: string) => {
       this.monthReadError = null;
       if (!month) {
         this.monthModel = undefined;
@@ -748,8 +747,10 @@ export class OpeningHoursScreen extends LitElement {
         () => {
           this.monthReadError = null;
         },
+        online,
       );
-    });
+    };
+    this.monthWatch.follow(this.readMonth(), start, online);
   }
   private stationsWanted() {
     return (
@@ -777,7 +778,6 @@ export class OpeningHoursScreen extends LitElement {
     if (this.view === "year" || !this.stationId || !this.stationsWanted()) return undefined;
     return this.stations?.find((station) => station.id === this.stationId);
   }
-  /** Whether the address names a station the list, not yet read, may hold. */
   private stationListPending() {
     return this.stationId !== "" && this.stationsWanted() && this.stations === undefined;
   }

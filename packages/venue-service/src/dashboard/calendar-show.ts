@@ -187,10 +187,12 @@ export class CalendarPaint {
 export class MonthWatch {
   month = "";
   #detach?: () => void;
+  #online = false;
   /** On a month other than the followed one, stops following that and calls `start`, which
    *  returns the new read's detach, if it starts one. */
-  follow(month: string, start: (month: string) => (() => void) | undefined): void {
-    if (month === this.month) return;
+  follow(month: string, start: (month: string) => (() => void) | undefined, online = false): void {
+    if (month === this.month && online === this.#online) return;
+    this.#online = online;
     this.stop();
     this.month = month;
     this.#detach = start(month);

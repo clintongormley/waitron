@@ -108,10 +108,8 @@ export const QUERY_DEPENDENCIES = {
     "special_days",
     "special_day_dates",
   ],
+  "booking-hours": ["booking_profiles", "booking_paint_days", "booking_paint_blocks"],
   "opening-hours-month": [
-    "booking_profiles",
-    "booking_paint_days",
-    "booking_paint_blocks",
     "departments",
     "taxpayer",
     "settings.business_day",
