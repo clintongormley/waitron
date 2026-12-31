@@ -103,3 +103,9 @@ it.each([
   expect(text.cancelledFree).not.toBe(text.cancelled);
   expect(text.toReturn).toBe(due);
 });
+
+it("distinguishes a Spanish request from a confirmed table", () => {
+  const words = guestMenuWords("es", "en").text;
+  expect(words.requestSent).toBe("Solicitud enviada");
+  expect(words.tableBooked).toBe("Tu mesa está reservada");
+});

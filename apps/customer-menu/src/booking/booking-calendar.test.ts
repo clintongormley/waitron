@@ -40,7 +40,7 @@ it("leaves an open sitting without an invented end and keeps venue text inside i
 });
 
 it("keeps a long venue address intact across calendar lines", () => {
-  const address = "Café ".repeat(30) + "West";
+  const address = "Cafe ☕ ".repeat(30) + "West";
   const file = bookingCalendar({ ...booking, venue: { name: "Sol", address } }, "event");
   for (const line of file.split("\r\n"))
     expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);

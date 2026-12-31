@@ -1,4 +1,5 @@
 import "../main.css";
+import { guestMenuWords } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { mountCustomerMenu } from "../main.js";
@@ -1442,7 +1443,8 @@ it.each([false, true])(
     const click = new MouseEvent("click", { bubbles: true, cancelable: true });
     link.href = "#";
     expect(link.dispatchEvent(click)).toBe(false);
-    expect(root.textContent).toContain(request ? "Solicitud enviada" : "Tu mesa está reservada");
+    const words = guestMenuWords("es", "en").text;
+    expect(root.textContent).toContain(request ? words.requestSent! : words.tableBooked!);
     expect(root.textContent).toContain("Laura");
     expect(send).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem("booking:sol")).toBeNull();
