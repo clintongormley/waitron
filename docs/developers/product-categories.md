@@ -101,10 +101,13 @@ with the `menu.manage` permission.
 
 A malformed id gives `shared.invalid_id` (400). A malformed product list gives
 `management.request_invalid` (400) with the field name. An unknown list or a member missing
-from that list gives `menu_section.not_found` (404). Unknown or repeated product ids give
-`menu_section.membership_invalid` (400). Adding products to a Device Home Page or removing
-an owned section through the member route gives `menu_section.wrong_role` (409). To delete that section, leave it out
-when you save the structure.
+from that list gives `menu_section.not_found` (404). Unknown, repeated, inactive or variant
+product ids give `menu_section.membership_invalid` (400).
+
+Changing a Device Home Page through either route or removing an owned section gives
+`menu_section.wrong_role` (409). To delete that section, leave it out when you save the
+structure. A deleted menu's list gives `menu.deleted` (409). Adding a product sold by
+measure to a set menu gives `set_menu.dish_sold_by_measure` (409).
 
 ### Menu structure, prices and publication
 
