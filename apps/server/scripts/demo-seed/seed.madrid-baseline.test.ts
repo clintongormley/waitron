@@ -2565,6 +2565,23 @@ for (const locale of ["en", "es"] as const) {
       const shiftTable = expected[phase].tables.shifts!;
       expect(shiftTable.rows, `${phase}/shifts captured rows`).toEqual({});
       shiftTable.columns.find((column) => column.name === "roster_version_id")!.notnull = 1;
+      const shiftTimeColumns = (inherited: boolean) =>
+        ["setup", "cleanup"].flatMap((part) => [
+          {
+            name: part + "_minutes",
+            type: "INTEGER",
+            notnull: inherited ? 0 : 1,
+            dflt_value: inherited ? null : "0",
+            pk: 0,
+          },
+          { name: part + "_note", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        ]);
+      expected[phase].tables.staffing_blocks!.columns.push(...shiftTimeColumns(true));
+      shiftTable.columns.splice(
+        shiftTable.columns.findIndex((column) => column.name === "roster_version_id"),
+        0,
+        ...shiftTimeColumns(false),
+      );
       shiftTable.columns.splice(
         shiftTable.columns.findIndex((column) => column.name === "created_at"),
         0,
