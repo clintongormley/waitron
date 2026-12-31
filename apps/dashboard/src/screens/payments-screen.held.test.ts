@@ -95,6 +95,11 @@ function q(el: PaymentsScreen, selector: string): HTMLElement | null {
   return el.shadowRoot!.querySelector<HTMLElement>(selector);
 }
 
+/** The floating red box, once it holds a refusal whose window has closed. */
+const refusalBox = (el: PaymentsScreen) =>
+  q(el, "wt-banner[role=alert][variant=floating-dismissible]") as
+    HTMLElementTagNameMap["wt-banner"] | null;
+
 const panels = (el: PaymentsScreen) => el.shadowRoot!.querySelectorAll("[data-first-read-failed]");
 
 const lines = (el: PaymentsScreen, paymentId: string): string[] =>
@@ -546,9 +551,7 @@ describe("the Record what was done dialog", () => {
     await flush(el);
     await submit(el);
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
-    const result = q(el, "[data-test=bill-action-result]")!;
-    expect(result.textContent).toBe(`Order 57: ${sentence}`);
-    expect(result.closest("[data-error]")?.getAttribute("role")).toBe("alert");
+    expect(refusalBox(el)!.message).toBe(`Order 57: ${sentence}`);
     await vi.waitFor(() => expect(q(el, "[data-test=held-payment-h-1]")).toBeNull());
     expect(listHeldPayments).toHaveBeenCalledTimes(2);
   });
@@ -678,7 +681,7 @@ describe("partly refunded charges", () => {
     await flush(el);
     q(el, "[data-test=confirm-partial-refund]")!.click();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
+      expect(refusalBox(el)!.message).toContain(
         "The provider could not confirm this allocation. The money stays held.",
       ),
     );
@@ -731,11 +734,14 @@ describe("partly refunded charges", () => {
     await flush(el);
     q(el, "[data-test=confirm-partial-refund]")!.click();
     await flush(el);
-    expect(q(el, "[data-error][role=alert] [data-test=bill-action-result]")).toBeTruthy();
-    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
+    expect(refusalBox(el)?.message).toBeTruthy();
+    expect(refusalBox(el)!.message).toContain(
       "The provider could not confirm a full refund. The payment stays held.",
     );
     expect(q(el, "[data-test=load-error-listStuckBillPayments]")).not.toBeNull();
+    expect(refusalBox(el)!.parentElement!.previousElementSibling).toBe(
+      q(el, "[data-test=load-error-listStuckBillPayments]"),
+    );
   });
 
   it.each([
@@ -753,9 +759,9 @@ describe("partly refunded charges", () => {
     await flush(el);
     q(el, "[data-test=confirm-partial-refund]")!.click();
     await expect
-      .poll(() => q(el, "[data-test=bill-action-result]")?.textContent)
+      .poll(() => refusalBox(el)?.message)
       .toSatisfy((text: string | undefined) => (text ?? "").trim().endsWith(message));
-    expect(q(el, "[data-error][role=alert] [data-test=bill-action-result]")).toBeTruthy();
+    expect(refusalBox(el)?.message).toBeTruthy();
     expect(q(el, "[data-test=partial-refund-p-part]")).not.toBeNull();
   });
 
@@ -773,10 +779,8 @@ describe("partly refunded charges", () => {
     await flush(el);
     q(el, "[data-test=confirm-partial-refund]")!.click();
     await flush(el);
-    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
-      "without the provider’s refund number",
-    );
-    expect(q(el, "[data-test=bill-action-result]")!.textContent).not.toContain("try again");
+    expect(refusalBox(el)!.message).toContain("without the provider’s refund number");
+    expect(refusalBox(el)!.message).not.toContain("try again");
   });
 
   it("reports a successful release separately when the list refresh fails", async () => {

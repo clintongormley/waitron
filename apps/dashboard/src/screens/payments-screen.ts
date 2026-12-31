@@ -6,13 +6,12 @@ import "@waitron/ui/src/components/wt-card.js";
 import type { TenderRefundView, StuckTenderRefundRow } from "../api/tender-refund-types.js";
 import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
+import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   EMPTY_REQUIRED,
   DialogEntryHistory,
   ListRefusalActions,
-  formMessage,
-  formMessageStyles,
   ChangeObserver,
   UrlStateController,
   encodePathSegment,
@@ -85,6 +84,16 @@ import type { BackupAudit } from "../widgets/backup-audit.js";
 import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
 import { readerDiscoveryStyles } from "./reader-discovery.styles.js";
+import {
+  afterLostReply,
+  checkRowId,
+  isChecking,
+  keptAfterCheck,
+  pressedCheck,
+  withPressedRow,
+  type CheckRow,
+  type PressedCheck,
+} from "./check-list-rows.js";
 import { paymentsScreenStyles } from "./payments-screen.styles.js";
 import { takeStatusSlot } from "./reader-status-slots.js";
 import type { ReaderStatusKey } from "../widgets/reader-status.js";
@@ -185,7 +194,6 @@ export class PaymentsScreen extends LitElement {
     cardProviderNeededStyles,
     readerListStyles,
     ListRefusalActions.styles,
-    formMessageStyles,
     readerUsedByStyles,
     switchHintStyles,
     dashboardReadNoticeStyles,
@@ -357,8 +365,12 @@ export class PaymentsScreen extends LitElement {
     permission?: string;
     recording?: true;
   } | null = null;
+  /** The list a billResult is about. */
+  #resultList?: CheckListRead["name"];
   @state() private billAction: { target: BillTarget; mode: "check" | "attest" } | null = null;
   @state() private billBusy = false;
+  @state() private pressedCheck: PressedCheck | null = null;
+  @state() private refreshing: object | null = null;
   @state() private billOutcome = "";
   @state() private billNote = "";
   @state() private billPin = "";
@@ -568,6 +580,7 @@ export class PaymentsScreen extends LitElement {
       ?.closeAfter("security");
     this.#closeHeldAction();
     this.billBusy = false;
+    this.pressedCheck = this.refreshing = null;
     this.#readerOperation = undefined;
     this.#editScope?.dispose();
     this.#editScope = undefined;
@@ -1095,10 +1108,42 @@ export class PaymentsScreen extends LitElement {
     return Promise.all(this.#billLists.map((list) => list.load(background)));
   }
 
+  async #refresh(background: boolean): Promise<void> {
+    if (!background) this.#clearBillRefusal(false);
+    const press = (this.refreshing = {});
+    await this.#loadBillRecovery(background);
+    if (this.refreshing !== press) return;
+    const focused = this.shadowRoot?.activeElement?.matches("[data-test=refresh-bill-recovery]");
+    this.refreshing = null;
+    if (focused) this.#focusPageIfNoChecks();
+  }
+
+  #billList({ kind }: BillTarget) {
+    return {
+      payment: { list: this.#billPayments, gone: "bill.payment_not_stuck" },
+      refund: { list: this.#billRefunds, gone: "bill.refund_not_stuck" },
+      tender: { list: this.#tenderRefunds, gone: "tender.refund_not_stuck" },
+    }[kind];
+  }
+
+  /** The list's rows as drawn, with the row whose Check has no confirmed outcome yet. */
+  #shownRows<R>(list: { name: CheckListRead["name"]; rows: readonly R[] | null }) {
+    return withPressedRow(list, this.pressedCheck);
+  }
+
+  #clearBillRefusal(read = true): void {
+    if (!this.billResult?.refused) return;
+    this.billResult = null;
+    if (read && this.pressedCheck) void this.#loadBillRecovery(true);
+    this.pressedCheck = null;
+  }
+
   #openBillAction(target: BillTarget, mode: "check" | "attest"): void {
     if (this.billBusy) return;
+    this.#clearBillRefusal();
     this.#closeBillAction();
     this.billAction = { target, mode };
+    this.#resultList = this.#billList(target).list.name;
     this.billOutcome = "";
     this.billNote = "";
     this.billPin = "";
@@ -1143,10 +1188,15 @@ export class PaymentsScreen extends LitElement {
   async #checkBill(): Promise<void> {
     const action = this.billAction;
     if (action === null || this.billBusy) return;
+    this.renderRoot
+      .querySelector<WtDialog>("[data-test=bill-check-dialog]")
+      ?.closeAfter("security");
     this.billAction = null;
     this.billBusy = true;
     this.billResult = null;
     const target = action.target;
+    const pressed = pressedCheck(this.#billList(target).list, target.row);
+    this.pressedCheck = pressed;
     const operation = (this.#billOperation = {});
     const current = () => this.isConnected && this.#billOperation === operation;
     try {
@@ -1162,6 +1212,7 @@ export class PaymentsScreen extends LitElement {
         text: `${this.#billOrder(target.row)}: ${message ?? t("payments.bill.check_failed")}`,
         refused: message === null,
       };
+      this.pressedCheck = message === null ? { ...pressed, answered: true } : null;
     } catch (error) {
       if (!current()) return;
       this.billResult = {
@@ -1169,15 +1220,11 @@ export class PaymentsScreen extends LitElement {
         refused: true,
         permission: refusedPermission(error),
       };
+      this.pressedCheck = keptAfterCheck(pressed, error);
     }
-    try {
-      await this.#loadBillRecovery(true);
-    } finally {
-      if (current()) {
-        this.#billOperation = undefined;
-        this.billBusy = false;
-      }
-    }
+    if (this.billResult.refused) this.billBusy = false;
+    await this.#refresh(true);
+    if (current()) this.billBusy = false;
   }
 
   async #attestBill(): Promise<void> {
@@ -1232,7 +1279,9 @@ export class PaymentsScreen extends LitElement {
         this.#closeBillAction();
       }
       await this.#loadBillRecovery(true);
-    } catch (error) {
+    } catch (failed) {
+      const { list, gone } = this.#billList(action.target);
+      const error = await afterLostReply(failed, list, action.target.row, gone);
       if (!this.isConnected || this.billAction !== action) return;
       const code = codeOf(error);
       if (
@@ -1270,8 +1319,10 @@ export class PaymentsScreen extends LitElement {
 
   #openHeldAction(row: HeldPaymentRow): void {
     if (this.billBusy) return;
+    this.#clearBillRefusal();
     this.#closeHeldAction();
     this.heldAction = row;
+    this.#resultList = this.#heldPayments.name;
     const { coordinator, scope } = draftScopeFor(this, {
       id: {},
       current: () => this.#heldDraft(),
@@ -1316,7 +1367,8 @@ export class PaymentsScreen extends LitElement {
         this.#closeHeldAction();
       }
       await this.#loadBillRecovery(true);
-    } catch (error) {
+    } catch (failed) {
+      const error = await afterLostReply(failed, this.#heldPayments, row, "payment.hold_not_found");
       if (!this.isConnected || this.heldAction !== row) return;
       const code = codeOf(error);
       if (code === "payment.hold_not_found" || code === "payment.hold_already_recorded") {
@@ -1405,6 +1457,7 @@ export class PaymentsScreen extends LitElement {
   #renderBillRow(target: BillTarget): TemplateResult {
     if (target.kind === "payment" && target.row.partialRefund)
       return this.#renderPartialRow(target.row);
+    const checking = isChecking(this.pressedCheck, target.row);
     if (target.kind === "tender")
       return html`<li class="stuck" data-test=${`tender-refund-${target.row.id}`}>
         <div class="stuck-body">
@@ -1435,7 +1488,8 @@ export class PaymentsScreen extends LitElement {
           variant="secondary"
           data-test=${`check-tender-refund-${target.row.id}`}
           aria-label=${`${t("payments.bill.check")}: ${this.#billOrder(target.row)}`}
-          ?disabled=${this.billBusy}
+          ?loading=${checking}
+          ?disabled=${this.billBusy && !checking}
           @click=${() => this.#openBillAction(target, "check")}
           >${t("payments.bill.check")}</wt-button
         >
@@ -1504,7 +1558,8 @@ export class PaymentsScreen extends LitElement {
               variant="secondary"
               data-test=${`check-${kind}-${id}`}
               aria-label=${`${t("payments.bill.check")}: ${this.#billOrder(target.row)}`}
-              ?disabled=${this.billBusy}
+              ?loading=${checking}
+              ?disabled=${this.billBusy && !checking}
               @click=${() => this.#openBillAction(target, "check")}
               >${t("payments.bill.check")}</wt-button
             >`
@@ -1535,10 +1590,11 @@ export class PaymentsScreen extends LitElement {
     },
   ): TemplateResult | typeof nothing {
     if (!this.#checkLists.some(({ name }) => name === list.name)) return nothing;
-    const content = list.rows?.length
+    const rows = this.#shownRows(list);
+    const content = rows?.length
       ? html`${drawn.intro}
           <ul class="stuck-list">
-            ${list.rows.map(drawn.row)}
+            ${repeat(rows, (row, index) => (list.name === "listAbandonedRefunds" ? index : checkRowId(row as CheckRow)), drawn.row)}
           </ul>`
       : list.rows && !list.failure
         ? (drawn.empty ?? nothing)
@@ -1553,16 +1609,42 @@ export class PaymentsScreen extends LitElement {
           </div>`
         : nothing
     }
-    ${content}`;
+    ${this.#resultList === list.name ? this.#refusalBox() : nothing} ${content}`;
+  }
+
+  readonly #checkRefusals = new ListRefusalActions(this, "[data-test=bill-recovery]", () => {
+    this.#clearBillRefusal();
+    this.#focusPageIfNoChecks();
+  });
+
+  #refusalBox() {
+    const text = this.billResult?.refused ? this.billResult.text : null;
+    return this.#checkRefusals.render(text, t("action.close"));
+  }
+
+  #focusPageIfNoChecks(): void {
+    void this.updateComplete.then(() => {
+      if (!this.renderRoot.querySelector("[data-test=bill-recovery]"))
+        this.renderRoot.querySelector("h1")?.focus({ preventScroll: true });
+    });
+  }
+
+  #resultListDrawn(): boolean {
+    const list = this.#checkLists.find(({ name }) => name === this.#resultList);
+    if (!list || list === this.#billPayments || list === this.#billRefunds) return !!list;
+    return list.failure !== null || !!this.#shownRows<unknown>(list)?.length;
   }
 
   #renderBillRecovery(): TemplateResult | typeof nothing {
     const lists = this.#billLists;
-    const pending = lists.some(({ rows }) => rows?.length);
-    const toCheck = lists.some((list) => list !== this.#heldPayments && list.rows?.length);
+    const pending = lists.some((list) => this.#shownRows<unknown>(list)?.length);
+    const toCheck = lists.some(
+      (list) => list !== this.#heldPayments && this.#shownRows<unknown>(list)?.length,
+    );
     if (
       !pending &&
       !this.billResult &&
+      this.refreshing === null &&
       !lists.some(({ failure }) => failure) &&
       this.canManageHardware
     )
@@ -1584,15 +1666,19 @@ export class PaymentsScreen extends LitElement {
     >
       <h2 id="bill-recovery-heading">${t("payments.bill.heading")}</h2>
       ${toCheck ? html`<p>${t("payments.bill.intro")}</p>` : nothing}
-      ${this.billResult?.refused ? formMessage(html`<span data-test="bill-action-result">${this.billResult.text}</span>`) : this.billResult ? html`<p data-test="bill-action-result" role="status">${this.billResult.text}</p>` : nothing}
-      ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void signInInPlace(this.permissionContinuation!, this.billResult!.permission!, this.billResult!.recording ? "permission_sign_in.record_outcome" : "permission_sign_in.check_payment")}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
-      <wt-button
-        variant="secondary"
-        data-test="refresh-bill-recovery"
-        ?disabled=${this.billBusy}
-        @click=${() => void this.#loadBillRecovery(false)}
-        >${t("payments.bill.refresh")}</wt-button
-      >
+      ${this.billResult && !this.billResult.refused ? html`<p data-test="bill-action-result" role="status">${this.billResult.text}</p>` : nothing}
+      <div class="check-actions">
+        <wt-button
+          variant="secondary"
+          data-test="refresh-bill-recovery"
+          ?loading=${this.refreshing !== null}
+          ?disabled=${this.billBusy && this.refreshing === null}
+          @click=${() => void this.#refresh(false)}
+          >${t("payments.bill.refresh")}</wt-button
+        >
+        ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void signInInPlace(this.permissionContinuation!, this.billResult!.permission!, this.billResult!.recording ? "permission_sign_in.record_outcome" : "permission_sign_in.check_payment")}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
+      </div>
+      ${this.#resultListDrawn() ? nothing : this.#refusalBox()}
       ${this.#renderCheckList(this.#billPayments, {
         subject: "payments.bill.payments_load_failed",
         heading: html`<h3>${t("payments.bill.payments")}</h3>`,
@@ -1680,11 +1766,13 @@ export class PaymentsScreen extends LitElement {
       else if (field === "note") this.heldNote = value;
       else this.heldPin = value;
       this.#heldScope?.changed();
-      if (this.heldRefusal?.field === field) this.#heldFeedback.dismiss("refusal");
+      if ([null, field].includes(this.heldRefusal?.field ?? null))
+        this.#heldFeedback.dismiss("refusal");
     };
     return html`<wt-dialog
       data-test="held-outcome-dialog"
       .open=${true}
+      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-held-outcome]"))}
       .beforeClose=${this.#heldLeave ? this.#beforeHeldClose : undefined}
       ?dismissible=${!this.billBusy}
       heading=${t("payments.held.dialog_heading")}
@@ -1799,9 +1887,19 @@ export class PaymentsScreen extends LitElement {
     const invalid = Object.keys(checked).length > 0;
     const record = saveActionState(this.#billScope);
     const bottom = this.billFormError && !this.#billPinRefused() ? this.billFormErrorText : "";
+    const change = (field: HeldField, value: string) => {
+      if (!this.isConnected || this.billAction !== action) return;
+      if (field === "outcome") this.billOutcome = value;
+      else if (field === "note") this.billNote = value;
+      else this.billPin = value;
+      this.#billScope?.changed();
+      if (field === "pin" || !this.#billPinRefused())
+        this.billFormError = this.billFormErrorText = null;
+    };
     return html`<wt-dialog
       data-test="bill-attest-dialog"
       .open=${true}
+      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("[data-test=confirm-bill-attest]"))}
       .beforeClose=${this.#billLeave ? this.#beforeBillClose : undefined}
       ?dismissible=${!this.billBusy}
       heading=${t("payments.bill.attest_heading")}
@@ -1836,11 +1934,7 @@ export class PaymentsScreen extends LitElement {
         .value=${this.billOutcome}
         error=${errors.outcome ?? ""}
         ?disabled=${this.billBusy}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          if (!this.isConnected || this.billAction !== action) return;
-          this.billOutcome = event.detail.value;
-          this.#billScope?.changed();
-        }}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => change("outcome", event.detail.value)}
       ></wt-combobox>
       <wt-input
         name="note"
@@ -1850,11 +1944,7 @@ export class PaymentsScreen extends LitElement {
         .value=${this.billNote}
         .error=${errors.note ?? ""}
         ?disabled=${this.billBusy}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          if (!this.isConnected || this.billAction !== action) return;
-          this.billNote = event.detail.value;
-          this.#billScope?.changed();
-        }}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => change("note", event.detail.value)}
       ></wt-input>
       <wt-input
         name="pin"
@@ -1867,15 +1957,7 @@ export class PaymentsScreen extends LitElement {
         .value=${this.billPin}
         .error=${errors.pin ?? ""}
         ?disabled=${this.billBusy}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          if (!this.isConnected || this.billAction !== action) return;
-          this.billPin = event.detail.value;
-          this.#billScope?.changed();
-          if (this.#billPinRefused()) {
-            this.billFormError = null;
-            this.billFormErrorText = null;
-          }
-        }}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => change("pin", event.detail.value)}
       ></wt-input>
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
@@ -1920,6 +2002,7 @@ export class PaymentsScreen extends LitElement {
         aria-label=${`${t("payments.partial.confirm")}: ${this.#billOrder(row)}`}
         ?disabled=${this.billBusy}
         @click=${() => {
+          this.#clearBillRefusal();
           this.retainingPartial = false;
           this.confirmingPartial = row;
         }}
@@ -1932,6 +2015,7 @@ export class PaymentsScreen extends LitElement {
               data-test=${`retain-partial-${id}`}
               ?disabled=${this.billBusy}
               @click=${() => {
+                this.#clearBillRefusal();
                 this.retainingPartial = true;
                 this.confirmingPartial = row;
               }}
@@ -1947,6 +2031,7 @@ export class PaymentsScreen extends LitElement {
     if (!row || this.billBusy) return;
     const retain = this.retainingPartial;
     this.confirmingPartial = null;
+    this.#resultList = this.#billPayments.name;
     this.billBusy = true;
     this.billResult = null;
     const operation = (this.#billOperation = {});

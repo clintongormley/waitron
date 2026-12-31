@@ -227,7 +227,7 @@ export class OrderDetailDialog extends LitElement {
     if (this.orderId === null) this.#queries.release("getOrder");
     else void this.#load();
   }
-  @state() private settling = false;
+  @state() private settling: orderMoney.Settlement | null = null;
   @state() private changedBalance: false | "refund" | "keep" = false;
   readonly #unanswered = new Map<string, orderMoney.Retry>();
 
@@ -253,7 +253,7 @@ export class OrderDetailDialog extends LitElement {
     const words = billMoneyWords(currentLocale());
     const failed = words["tender_refund.failed"];
     const continuation = this.permissionContinuation!;
-    this.settling = true;
+    this.settling = request;
     this.refusal = null;
     try {
       if (!orderMoney.permitted(continuation, request)) {
@@ -284,7 +284,6 @@ export class OrderDetailDialog extends LitElement {
         const result = await this.api.refundOrderOverpayment(id, paymentId, refund);
         if (refund.drawer && result.refund.state === "completed")
           rememberRefundDrawer(refund.drawer);
-        this.#unanswered.delete(id);
         if (this.orderId === id) {
           this.#closeCard();
           this.balance = orderMoney.updatedBalance(this.balance, result.balance);
@@ -304,21 +303,23 @@ export class OrderDetailDialog extends LitElement {
           "tip" in request
             ? await this.api.useTip(id, request.tip)
             : await this.api.keepOrderOverpayment(id, request.submissionId, request.overpaid);
-        this.#unanswered.delete(id);
         if (this.orderId === id) {
           this.#closeTip();
           this.balance = orderMoney.updatedBalance(this.balance, result);
         }
       }
+      this.#unanswered.delete(request.id);
       this.api.liveData.invalidate([
         { type: "submissionId" in request || "tip" in request ? "bill_kept_tips" : "refunds" },
       ]);
     } catch (error) {
-      if (this.orderId !== request.id) return;
       const reason = codeOf(error);
       const code = reason === "bill.changed" ? "bill.overpaid_changed" : reason;
+      const noAnswer = code.startsWith("connection.") || code === "server.internal";
+      if (noAnswer && "submissionId" in request) this.#unanswered.set(request.id, request);
+      if (this.orderId !== request.id) return;
       if (code === "bill.refund_confirmed" || code === "bill.refund_not_sent") {
-        if ("refund" in request) this.#unanswered.delete(request.id);
+        this.#unanswered.delete(request.id);
         if (code === "bill.refund_confirmed" || orderMoney.stale(request, this.balance)) {
           this.#balanceChanged("refund" in request);
           this.api.liveData.invalidate([{ type: "refunds" }]);
@@ -330,13 +331,12 @@ export class OrderDetailDialog extends LitElement {
         );
         return;
       }
-      if (orderMoney.stale(request, this.balance))
+      if (!(noAnswer && "submissionId" in request) && orderMoney.stale(request, this.balance))
         return this.#balanceChanged(
           "refund" in request,
           undefined,
           "target" in request && request.target.kind === "keptTip",
         );
-      const noAnswer = code.startsWith("connection.") || code === "server.internal";
       if ("tip" in request) {
         if (orderMoney.tipRecorded(request, this.balance)) return this.#closeTip();
         if (noAnswer) {
@@ -349,12 +349,13 @@ export class OrderDetailDialog extends LitElement {
         return;
       }
       if (noAnswer) this.api.liveData.invalidate([{ type: "refunds" }]);
-      if ("refund" in request && noAnswer) {
+      if (!("refundId" in request) && noAnswer) {
         this.#closeCard();
-        if (orderMoney.pendingRefund(this.balance)) this.#unanswered.delete(request.id);
+        if (this.balance && orderMoney.answered(request, this.balance, false))
+          this.#unanswered.delete(request.id);
         return;
       }
-      if ("refund" in request) this.#unanswered.delete(request.id);
+      this.#unanswered.delete(request.id);
       if (code === "drawer.assignment_changed" && this.card) {
         this.#submissionId = undefined;
         this.card = { ...this.card, drawer: "", unavailable: true };
@@ -371,12 +372,11 @@ export class OrderDetailDialog extends LitElement {
         this.api.liveData.invalidate([{ type: "refunds" }]);
         return this.#balanceChanged("refund" in request, code, tipChanged);
       }
-      this.refusal =
-        code === "drawer.assignment_changed"
-          ? billMoneyWords(currentLocale())["give_back.drawer_unavailable"]
-          : codeMessage(code);
+      this.refusal = orderMoney.refusalText(code);
     } finally {
-      this.settling = false;
+      this.settling = null;
+      if (this.shadowRoot?.activeElement?.matches("[data-keep-tip]"))
+        this.#returnToBill("[data-keep-tip]");
     }
   }
 
@@ -386,7 +386,7 @@ export class OrderDetailDialog extends LitElement {
     if (!this.permissionContinuation || this.changedBalance || !(refund || retry)) return nothing;
     return html`<wt-button
       variant="primary"
-      .loading=${this.settling}
+      .loading=${!!this.settling}
       @click=${() => {
         if (retry) void this.#settle(retry);
         else if (refund?.dashboard) void this.#settle({ id: this.orderId!, refundId: refund.id });
@@ -405,7 +405,7 @@ export class OrderDetailDialog extends LitElement {
     return orderMoney.refundFields(
       balance,
       this.card,
-      this.settling,
+      !!this.settling,
       (value) => {
         this.#submissionId = undefined;
         this.refusal = null;
@@ -441,7 +441,7 @@ export class OrderDetailDialog extends LitElement {
 
   #returnToBill(selector = "[data-refund-card]") {
     void this.updateComplete.then(() => {
-      if (!this.orderId || this.card || this.changedBalance) return;
+      if (!this.orderId || this.card || this.changedBalance === "refund") return;
       const button = this.renderRoot.querySelector<HTMLElement>(selector);
       if (button) button.focus();
       else this.renderRoot.querySelector("wt-dialog")?.focusHeading();
@@ -511,7 +511,7 @@ export class OrderDetailDialog extends LitElement {
           locale: currentLocale(),
           confirmed: !!draft.confirmed,
           attempted: this.attempted,
-          sending: this.settling,
+          sending: !!this.settling,
           backLabel: t("action.back"),
           cancelSlot: "cancel",
           confirm: (confirmed) => {
@@ -555,7 +555,7 @@ export class OrderDetailDialog extends LitElement {
               >${t("action.cancel")}</wt-button
             >`
           }
-          ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && (!fields.valid || fields.missingDrawer)) || this.settling} .loading=${this.settling} @click=${send}>${fields.button}</wt-button>`}
+          ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && (!fields.valid || fields.missingDrawer)) || !!this.settling} .loading=${!!this.settling} @click=${send}>${fields.button}</wt-button>`}
         </wt-form-actions>`,
       )}
     </wt-dialog>`;
@@ -976,7 +976,7 @@ export class OrderDetailDialog extends LitElement {
         this.usingTip && this.balance
           ? tipForm(
               this.balance,
-              this.settling,
+              !!this.settling,
               this.refusal,
               () => this.#closeTip(),
               (tip) => void this.#settle({ id: this.orderId!, tip }),

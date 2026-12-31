@@ -181,11 +181,9 @@ describe.each(["light", "dark"] as const)("payments-screen a11y (%s theme)", (th
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-partial-refund]")!.click();
       await flush(el);
       expect(
-        el.shadowRoot!.querySelector("[role=alert] [data-test=bill-action-result]"),
-      ).not.toBeNull();
-      expect(el.shadowRoot!.querySelector("[data-test=bill-action-result]")!.textContent).toContain(
-        t("payments.partial.reference_missing"),
-      );
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>("wt-banner[role=alert]")!
+          .message,
+      ).toContain(t("payments.partial.reference_missing"));
       await expectNoA11yViolations(host);
     },
   );

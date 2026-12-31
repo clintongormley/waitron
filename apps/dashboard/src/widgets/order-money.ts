@@ -50,7 +50,7 @@ export type Settlement = { id: string } & (
     }
 );
 
-export type Retry = Extract<Settlement, { paymentId: string } | { tip: ui.TipUseRequest }>;
+export type Retry = Exclude<Settlement, { refundId: string }>;
 
 export function updatedBalance(previous: OrderMoney | null, result: OrderMoney) {
   return { timeZone: previous?.timeZone, drawers: previous?.drawers, ...result };
@@ -75,7 +75,7 @@ export function keepRequest(id: string, balance: OrderMoney): Settlement {
 }
 
 export function answered(request: Retry, balance: OrderMoney, reopened: boolean) {
-  if (reopened && ("tip" in request || request.target.kind === "keptTip")) return true;
+  if (reopened && !("target" in request && request.target.kind === "overpaid")) return true;
   return "tip" in request
     ? tipRecorded(request, balance)
     : !!pendingRefund(balance) || stale(request, balance);
@@ -152,6 +152,14 @@ export function stale(request: Settlement, balance: OrderMoney | null) {
   return "target" in request
     ? changed(request.target, balance)
     : request.overpaid !== ui.keepableOverpaid(balance);
+}
+
+/** The refusal of a send that leaves its own form or buttons in place. */
+export function refusalText(code: string) {
+  if (code.startsWith("connection.")) return t("orders.detail.unanswered");
+  return code === "drawer.assignment_changed"
+    ? billMoneyWords(currentLocale())["give_back.drawer_unavailable"]
+    : codeMessage(code);
 }
 
 const offersFor = (balance: OrderMoney, kind: "overpaid" | "keptTip") =>
@@ -470,7 +478,7 @@ export const moneyStyles = [
 
 export function settlementButtons(
   balance: OrderMoney,
-  busy: boolean,
+  sending: Settlement | null,
   refund: () => void,
   keep: (() => void) | undefined,
   useTip: () => void,
@@ -482,16 +490,22 @@ export function settlementButtons(
   );
   const amount = formatMoney(selected.amount, currentLocale());
   const tip = keep && ui.keepableOverpaid(balance);
+  const keeping = !!sending && "overpaid" in sending;
   return html`${
     keep && balance.tipToUse
-      ? html`<wt-button data-use-tip variant="secondary" .disabled=${busy} @click=${useTip}
+      ? html`<wt-button data-use-tip variant="secondary" .disabled=${!!sending} @click=${useTip}
           >${billMoneyWords(currentLocale())["use_tip.title"]}</wt-button
         >`
       : nothing
-  }${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
+  }${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${!!sending} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
   ${
     tip
-      ? html`<wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}
+      ? html`<wt-button
+          data-keep-tip
+          variant="secondary"
+          .loading=${keeping}
+          .disabled=${!!sending && !keeping}
+          @click=${keep}
           >${label("orders.detail.keep_tip", { amount: formatMoney(tip, currentLocale()) })}</wt-button
         >`
       : nothing

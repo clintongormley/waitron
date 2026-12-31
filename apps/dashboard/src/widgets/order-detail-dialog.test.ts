@@ -1883,9 +1883,7 @@ it.each([
   if (mode === "remount") ({ el } = await open());
   await expect.poll(() => el.shadowRoot!.querySelector("[data-pay-tip-total]")).not.toBeNull();
   expect(button()).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(
-    mode === "no answer" ? codeMessage("connection.timed_out") : "",
-  );
+  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("");
   expect(keepOrderOverpayment).toHaveBeenCalledExactlyOnceWith(
     "bill-1",
     expect.any(String),
@@ -1897,7 +1895,15 @@ it.each([
     );
 });
 
-const refundSources = ["dashboard", "till", "failed", "sign-in", "reopened", "unanswered"];
+const refundSources = [
+  "dashboard",
+  "till",
+  "failed",
+  "sign-in",
+  "reopened",
+  "unanswered",
+  "timed out",
+];
 it.each(refundSources)("checks a pending %s refund", async (source) => {
   const dashboard = source !== "till";
   const outcome = source === "failed" ? "failed" : "completed";
@@ -1906,6 +1912,7 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
   setLocale("en");
   const resolveOrderRefund = vi.fn(async () => {
     if (source === "unanswered") throw { code: "server.internal", status: 502 };
+    if (source === "timed out") throw { code: "connection.timed_out" };
     return { outcome };
   });
   const api = {
@@ -1978,9 +1985,11 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
   expect(root.querySelector("wt-form-actions")?.error).toBe(
     source === "unanswered"
       ? codeMessage("server.internal")
-      : outcome === "failed"
-        ? "The refund failed. No money was refunded by this attempt."
-        : "",
+      : source === "timed out"
+        ? "The box did not answer."
+        : outcome === "failed"
+          ? "The refund failed. No money was refunded by this attempt."
+          : "",
   );
 });
 
