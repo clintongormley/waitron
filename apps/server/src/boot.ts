@@ -405,6 +405,7 @@ import {
 import { landingHostFor, startLandingListener } from "./landing-listener.js";
 import { closeListener } from "./close-listener.js";
 import { listenForUpgradeBackup, readUpgradeTargets } from "./upgrade-backup.js";
+import { listenForMainUpgrade } from "./upgrade-main.js";
 import { listenForSpareUpgrade } from "./upgrade-spare.js";
 import { adminShutdownDuties } from "./admin-shutdown-duties.js";
 import { clearShutdownMark, hasShutdownMark } from "./admin-shutdown-hold.js";
@@ -431,6 +432,7 @@ import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js
 import { clockSyncAlertSource } from "./clock-sync-alert.js";
 import {
   sharedUpgradeReading,
+  spareSystemAlertSource,
   systemUpdateAlertSource,
   upgradeAlertSource,
 } from "./upgrade-alert.js";
@@ -483,6 +485,7 @@ import {
   type MainSilenceWatch,
 } from "./main-silence-watch.js";
 import { readSelectedCopy, readStagedCopy } from "./handover-copy-selection.js";
+import { createSpareSystem } from "./spare-system.js";
 import { servingPrimaryNodeId, standingOf } from "@waitron/membership";
 import { readFilingModule } from "./node-config.js";
 import { offeredOperationDescriptionDefault } from "./operation-description-default.js";
@@ -1461,18 +1464,40 @@ async function bootServer(
   }
   await endMirrorViewer(db);
   const release = seams.builtRelease ?? builtRelease();
-  const ownTurn = createTurnMemory();
+  const ownVersion = release.bundled ? release.version : null;
+  // Named at night: a spare that is plugged in later must not close for it in the middle of a day.
+  const ownTurn = createTurnMemory(3 * 3_600_000);
   const mainTurn = createTurnMemory(2 * MAIN_ASK_INTERVAL_MS);
+  const turnBeforeSilence = createTurnMemory(3_600_000);
   const askMainBox = createMainBoxAsk(peerDeps, config, seams.boxLookup, mainTurn.set);
   const mainNodeId =
     isMirror && heldMembership !== null ? servingPrimaryNodeId(heldMembership) : undefined;
+  const askMain = () => (seams.mainSilence?.ask ?? askMainBox)(mainNodeId ?? "");
+  const spareSystem = createSpareSystem({
+    ...peerDeps,
+    stateDir: config.stateDir,
+    host: localHost.requests,
+    isMirror: () => holders.mode.current === "mirror" && !fenced,
+    turn: mainTurn.current,
+    askMain,
+    synchronised: timeServiceSynchronised,
+    now,
+    log,
+  });
   // Set once the trading responder starts, which announces a silence found before then.
   const venueNameAnswers: { responder?: MdnsResponder } = {};
   const mainSilence: MainSilenceWatch | undefined =
     mainNodeId === undefined || mainNodeId === node.nodeId
       ? undefined
       : startMainSilenceWatch({
-          ask: seams.mainSilence?.ask ?? (() => askMainBox(mainNodeId)),
+          ask: async () => {
+            const result = await askMain();
+            if (result === "answered") {
+              turnBeforeSilence.set(mainTurn.current());
+              void spareSystem.answered();
+            }
+            return result;
+          },
           now: Date.now,
           intervalMs: seams.mainSilence?.intervalMs ?? MAIN_ASK_INTERVAL_MS,
           silentAfterMs: seams.mainSilence?.silentAfterMs ?? MAIN_SILENT_MS,
@@ -2107,7 +2132,7 @@ async function bootServer(
       readFollow: () => spareFollow?.progress() ?? null,
       readTurn: ownTurn.current,
       ...(isMirror
-        ? { readUpgrade: createUpgradeAnswer(hostClient, release.bundled ? release.version : null) }
+        ? { readUpgrade: createUpgradeAnswer(hostClient, ownVersion, spareSystem.restarting) }
         : {}),
       readEmergencySpare: emergencySpareReader(
         peerDeps,
@@ -3322,6 +3347,7 @@ async function bootServer(
     }),
     upgradeAlertSource({ status: upgrades.status, release }),
     systemUpdateAlertSource({ updateWaits: system.updateWaits }),
+    spareSystemAlertSource({ spare: async () => (await spareFollow?.upgrade()) ?? null }),
     backupSource,
     recoveryPackAlertSource,
     storageAlertSource({ space: freeSpace, disk: diskFull }),
@@ -3400,11 +3426,32 @@ async function bootServer(
       nodeId: node.nodeId,
       isMirror: () => holders.mode.current === "mirror",
       turn: mainTurn.current,
+      mainSilent: () => mainSilence?.state().silent === true,
+      mainCloses: () =>
+        release.bundled &&
+        turnBeforeSilence.current()?.version === release.version &&
+        typeof mainSilence?.state().silentSinceMs === "number",
     }).catch((error: unknown) => {
       log("warn", "upgrade.spare_listener_failed", { errorCode: codeOf(error) });
       return undefined;
     });
     if (closeUpgradeSpare) undoOnFailure.push(closeUpgradeSpare);
+  }
+  let closeUpgradeMain: (() => Promise<void>) | undefined;
+  const mainSocket =
+    seams.upgradeMainSocket ?? (onInstalledBox ? "/tmp/waitron-upgrade-main.sock" : undefined);
+  if (mainSocket !== undefined && spareFollow !== undefined && !fencedOrMirror) {
+    closeUpgradeMain = await listenForMainUpgrade(mainSocket, {
+      node: store.node,
+      nodeId: node.nodeId,
+      isMain: () => !handoverGate.isClosed() && holders.singletonRole.current === "primary",
+      turn: ownTurn,
+      askSpare: spareFollow.askUpgrade,
+    }).catch((error: unknown) => {
+      log("warn", "upgrade.main_listener_failed", { errorCode: codeOf(error) });
+      return undefined;
+    });
+    if (closeUpgradeMain) undoOnFailure.push(closeUpgradeMain);
   }
 
   const shutdown = adminShutdownDuties({
@@ -4368,6 +4415,7 @@ async function bootServer(
           () => closingShutdown,
           () => closeUpgradeBackup?.(),
           () => closeUpgradeSpare?.(),
+          () => closeUpgradeMain?.(),
           () => closingGoLive,
           () =>
             stopBackgroundDuties(duties, (name) => {

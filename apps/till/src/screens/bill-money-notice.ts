@@ -134,7 +134,6 @@ interface BillOrderTotals {
   busy: boolean;
   onGiveBack: (excess: string | null) => void;
   onKeepAsTip: (excess: string) => void;
-  refundInFoot?: boolean;
   keeping?: boolean;
 }
 
@@ -279,7 +278,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
-  const back = pending || notice.refundInFoot ? null : refundableOverpaid(balance);
+  const back = pending ? null : refundableOverpaid(balance);
   const whole = balance.overpaidInAdvances && balance.overpaid;
   const shownExcess = pending ? null : remainingOverpaid(balance, full ?? whole ?? excess);
   const refunds = balance.payments.flatMap((payment) => payment.refunds);

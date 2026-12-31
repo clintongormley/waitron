@@ -1,5 +1,5 @@
 import { createConnection } from "node:net";
-import { type ErrorParams, isReleaseVersion } from "@waitron/shared";
+import { type ErrorParams, isCalendarDate, isReleaseVersion } from "@waitron/shared";
 import {
   formatHostRequest,
   HOST_REPLY_MAX,
@@ -59,6 +59,10 @@ export interface WaitingUpgrade {
 export interface UpgradeStatus {
   unread?: true;
   installing?: boolean;
+  /** Its own system is on trial. */
+  trial?: true;
+  /** The day of the box's own system; absent when that is not known. */
+  system?: string;
   result: LastOfferedUpgrade | null;
   waiting: WaitingUpgrade | null;
 }
@@ -246,6 +250,10 @@ export function lastOfferedUpgrade(value: unknown): LastOfferedUpgrade | null {
   return notOpened === true ? { ...offered, notOpened } : offered;
 }
 
+/** `{ system }`, or nothing for a value that is no day. */
+export const systemDay = (value: unknown): { system?: string } =>
+  typeof value === "string" && isCalendarDate(value) ? { system: value } : {};
+
 function waitingUpgrade(value: unknown, decision: unknown): WaitingUpgrade | null {
   const { version, since, reason, failedAt } = (value ?? {}) as Record<string, unknown>;
   if (
@@ -271,7 +279,7 @@ function waitingUpgrade(value: unknown, decision: unknown): WaitingUpgrade | nul
 }
 
 function obstacle(reason: unknown): WaitingUpgrade["reason"] {
-  const reasons = ["busy", "off", "space", "checks", "cloud"] as const;
+  const reasons = ["busy", "off", "space", "checks", "cloud", "spare"] as const;
   const known = reasons.find((name) => name === reason);
   return known ?? "other";
 }
@@ -389,6 +397,8 @@ export function boxHostClient(
         result: lastOfferedUpgrade(response.reply.result),
         waiting: waitingUpgrade(response.reply.waiting, response.reply.permission),
         ...(response.reply.installing === true ? { installing: true } : {}),
+        ...(response.reply.trial === true ? { trial: true } : {}),
+        ...systemDay(response.reply.system),
       };
     },
     async setClock({ targetMs, requester }) {
@@ -571,11 +581,11 @@ export interface BoxHostRequests {
   /** Answers once the step has started, not when it has finished; so does `systemRestart`. */
   systemPrepare?(
     day: { date: string },
-    actor: PersonActor,
+    actor: HostActor,
   ): Promise<HostAnswer<Record<never, never>, SystemPrepareRefusal>>;
   systemRestart?(
     day: { date: string },
-    actor: PersonActor,
+    actor: HostActor,
   ): Promise<HostAnswer<Record<never, never>, SystemRestartRefusal>>;
 }
 

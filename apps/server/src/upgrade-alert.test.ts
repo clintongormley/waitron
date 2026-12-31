@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { BuiltRelease } from "@waitron/shared";
 import type { UpgradeStatus, WaitingUpgrade } from "./box-host-client.js";
+import type { PeerUpgrade } from "./peer-status-upgrade.js";
 import {
   sharedUpgradeReading,
+  spareSystemAlertSource,
   systemUpdateAlertSource,
   upgradeAlertSource,
 } from "./upgrade-alert.js";
@@ -81,6 +83,48 @@ describe("systemUpdateAlertSource", () => {
 
   it("is for whoever manages the system, about the box", () => {
     expect(source()).toMatchObject({
+      area: "box",
+      permission: "system.manage",
+      readOutsideTransaction: true,
+    });
+  });
+});
+
+describe("spareSystemAlertSource", () => {
+  const code = "spare.system_behind";
+  const at = Date.parse("2026-12-25T00:00:00.000Z");
+  const behind = { version: "1.2.2", finished: true, system: "2026-12-09" };
+  const ended = (ms: number) => ({
+    result: { ...opened, finishedAt: new Date(at - 3 * DAY_MS - ms).toISOString() },
+  });
+  const read = (change: Partial<PeerUpgrade> | null = {}, now = at) =>
+    spareSystemAlertSource({
+      spare: async () => change && { ...behind, ...ended(DAY_MS), ...change },
+      tested: "2026-12-10",
+    }).read({ tx: {} as never, now: new Date(now) });
+
+  it.each([
+    ["an installation over three days ago", ended(1)],
+    ["none", { result: null }],
+    ["one yesterday that went back", { result: { ...ended(0).result, status: "rolled-back" } }],
+  ] as const)("says that the spare is behind when it reports %s", async (_what, change) => {
+    expect(await read(change)).toEqual([
+      { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },
+    ]);
+  });
+
+  it.each<[string, Partial<PeerUpgrade> | null, number?]>([
+    ["until fourteen days after the tested day", {}, at - 1],
+    ["for three days after an installation", ended(0)],
+    ["about a spare on the tested day", { system: "2026-12-10" }],
+    ["about a system with no known date", { system: undefined }],
+    ["when the spare has not answered", null],
+  ])("says nothing %s", async (_when, change, now) => {
+    expect(await read(change, now)).toEqual([]);
+  });
+
+  it("is for whoever manages the system, about the box", () => {
+    expect(spareSystemAlertSource({ spare: async () => null })).toMatchObject({
       area: "box",
       permission: "system.manage",
       readOutsideTransaction: true,

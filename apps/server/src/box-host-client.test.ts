@@ -151,8 +151,17 @@ describe("boxHostClient().upgradeStatus", () => {
     expect(read).toEqual({ result: null, waiting: null, ...(!reply.ok && { unread: true }) });
   });
 
+  it.each<[unknown, string?]>([["2026-12-28", "2026-12-28"], ["2026-12-32"], [20261228]])(
+    "reads %j as the date of the box's own system only when it is a day",
+    async (system, read) => {
+      const h = await host(answer({ ok: true, result: null, system }));
+      expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).system).toBe(read);
+    },
+  );
+
   const waiting = { version: "1.2.3", since: "2026-11-21T02:30:00.000Z", reason: "space" };
   const cloud = { ...waiting, reason: "cloud" };
+  const spare = { ...waiting, reason: "spare" };
 
   const failedAt = "2026-11-22T02:30:00.000Z";
   const permission = { personId: "manager", at: "2026-11-22T09:00:00.000Z" };
@@ -163,12 +172,13 @@ describe("boxHostClient().upgradeStatus", () => {
         answer({
           ok: true,
           installing: true,
+          trial: true,
           waiting: { ...waiting, failedAt },
           permission: version && { version, ...permission },
         }),
       );
       const reading = await boxHostClient({ socketPath: h.path }).upgradeStatus();
-      expect(reading.installing).toBe(true);
+      expect(reading).toMatchObject({ installing: true, trial: true });
       expect(reading.waiting).toEqual(
         version === "1.2.3"
           ? { ...waiting, permission }
@@ -195,6 +205,7 @@ describe("boxHostClient().upgradeStatus", () => {
   it.each([
     [waiting, waiting],
     [cloud, cloud],
+    [spare, spare],
     [
       { ...waiting, reason: "backup", failedAt: "2026-11-22T02:30:00.000Z" },
       { ...waiting, reason: "backup", since: "2026-11-22T02:30:00.000Z" },

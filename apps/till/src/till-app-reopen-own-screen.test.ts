@@ -49,6 +49,7 @@ import {
   closePage,
   inPage,
   foot,
+  refundOffered,
   inOwn,
   line,
   openBills,
@@ -220,7 +221,7 @@ it("offers no Close to someone without Take payments", async () => {
   expect(foot(el)).toEqual([]);
 });
 
-it("says on Close's page that nothing is left to pay, and Back leaves the bill open", async () => {
+it("shows Close's page with no amount for an exactly paid bill, and Back leaves the bill open", async () => {
   box.unchanged = false;
   const { el, api } = await openFromBills();
   await expect.poll(() => foot(el)).toEqual(CLOSE);
@@ -232,6 +233,8 @@ it("says on Close's page that nothing is left to pay, and Back leaves the bill o
     overpaid: false,
     billName: "Table 12 · 15 Oct",
   });
+  expect(inPage(el, "wt-amount-block")!.checkVisibility()).toBe(false);
+  expect(inPage(el, "[data-quiet-pay-amount]")).toBeNull();
   closePage(el)!.step.cancel();
   await expect.poll(() => closePage(el)).toBeNull();
   expect(foot(el)).toEqual(CLOSE);
@@ -390,12 +393,14 @@ it("Close on its page, printing, shows the correction the close filed", async ()
 });
 
 it.each([
-  ["", false],
-  [", also when the news of the close comes before its answer", true],
+  ["", false, "0.00", "Bill closed."],
+  [", also when the news of the close comes before its answer", true, "0.00", "Bill closed."],
+  [", saying what is still overpaid", false, "20.00", "Bill closed. €20.00 overpaid."],
 ])(
   "a correction the box could not print is offered again on its own window, over Bills%s",
-  async (_, newsFirst) => {
+  async (_, newsFirst, overpaid, words) => {
     box.unchanged = false;
+    box.balance = { overpaid };
     const stream = liveReadFixture();
     const { el, api } = await openFromBills({
       readLiveEvents: stream.read,
@@ -422,7 +427,7 @@ it.each([
     expect(billsShown(el)).toBe(true);
     const shown = el.shadowRoot!.querySelector("till-settlement-document-dialog")!.shadowRoot!;
     expect(shown.querySelector("[data-undelivered]")!.textContent).toBe(t("paid.receipt_not_sent"));
-    expect(shown.querySelector("[data-refund-outcome]")!.textContent!.trim()).toBe("Bill closed.");
+    expect(shown.querySelector("[data-refund-outcome]")!.textContent!.trim()).toBe(words);
     expect(receipt(el)).toBeNull();
   },
 );
@@ -565,7 +570,7 @@ it("Back says nothing when that close fails", async () => {
   expect(banner(el)).toBeNull();
 });
 
-it.each<[string, () => void, [string, string][]]>([
+it.each<[string, () => void, [string, string][], string?]>([
   [
     "it was changed",
     () => {
@@ -573,20 +578,21 @@ it.each<[string, () => void, [string, string][]]>([
       box.bill = { outstanding: "-20.00", overpaid: "20.00", total: "40.00" };
       box.balance = { total: "40.00", outstanding: "-20.00", overpaid: "20.00" };
     },
-    [["Refund €20.00", "primary"]],
+    CLOSE,
+    "Refund €20.00",
   ],
   [
     "a payment has no answer yet",
     () => (box.balance = { reserved: "60.00", payments: [{ ...card, state: "pending" }] }),
     [],
   ],
-])("Back leaves the bill open when %s", async (_, change, left) => {
+])("Back leaves the bill open when %s", async (_, change, left, refund) => {
   const stream = liveReadFixture();
   const { el, api } = await reopenAfterFinish({ readLiveEvents: stream.read });
   change();
   stream.event("ready");
   stream.event("change", '[{"type":"working_orders"}]');
-  await expect.poll(() => foot(el)).toEqual(left);
+  await expect.poll(() => [foot(el), refundOffered(el)]).toEqual([left, refund]);
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
   await flush(el);
@@ -702,7 +708,8 @@ it("announces another till's revision without moving focus", async () => {
   box.unchanged = false;
   stream.event("ready");
   stream.event("change", '[{"type":"working_orders"}]');
-  await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
+  await expect.poll(() => refundOffered(el)).toBe("Refund €20.00");
+  expect(foot(el)).toEqual(CLOSE);
   expect(message()).toBe("Changed on another device.");
   expect(inOwn(el, "[data-bill-changed]")!.getAttribute("role")).toBe("status");
   expect(own(el)!.shadowRoot!.activeElement).toBe(title);

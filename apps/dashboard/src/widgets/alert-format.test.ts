@@ -330,6 +330,7 @@ it.each([
     "/box-status/view/upgrades/row/system",
     "Go to Box status",
   ],
+  ["spare.system_behind", "box-status", "/box-status/view/box/row/spare", "Go to Box status"],
   ["job.failing", "box-status", "/box-status/view/box", "Go to Box status"],
   [
     "bill.closed_at_day_end",

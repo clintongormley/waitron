@@ -8396,12 +8396,30 @@ connects with `node:tls`.
 A new fact in the ordinary peer-status exchange goes in the answer, never in the question
 (2026-12-30, A950). An older box refuses a question holding a key it does not know (`parseQuery`,
 `apps/server/src/peer-status-api.ts`). An upgrade answer that is missing, or whose `version` or
-`finished` cannot be read, is read as not known, never as finished; an unreadable `result` alone is
-dropped. Messages signed before `upgrade` and `turn` existed are in
+`finished` cannot be read, is read as not known, never as finished; an unreadable `result` or `system` is
+dropped, and the rest is kept. Messages signed before `upgrade` and `turn` existed are in
 `apps/server/test/peer-status-before-upgrade-vector.json`. Guard:
 `apps/server/src/peer-status-upgrade.test.ts`, weaker than the rule: it holds that one earlier
 format, and sees only the keys `askPeerStatus` adds itself, not those a caller passes in `query`; it
 never puts a saved question to the route.
+
+## The main box says when its spare's system is behind
+
+A spare's upgrade answer carries `system`, the day of its own system (2026-12-31, A2412). It comes with
+`upgrade.status` from the host (`/etc/waitron-system`, read by `deploy/box/waitron-box.sh`), so it is as fresh as
+`result` beside it. It is left out when it is not known: no such file, no recent reading of the host, or an older
+box. The main box raises `spare.system_behind` (`spareSystemAlertSource`, `apps/server/src/upgrade-alert.ts`)
+when that day is before the tested day in its own Waitron, the tested day is 14 days past, and the spare
+reports no Waitron version installed in the last three days; one that went back does not count. Nothing is counted or kept for it. Guards:
+the cases in `apps/server/src/upgrade-alert.test.ts` and the started main box in
+`apps/server/src/boot.box-system.test.ts`, weaker than the rule: the spare's answer is made up there, and no test
+runs two boxes.
+
+A spare that restarts into its own system must not close together with its main box. It answers
+`finished: false` from just before it asks its host for the restart, held in memory for five minutes, and then for as
+long as `upgrade.status` says `"trial":true`. Between the two marks it asks the main box again, and it drops the
+restart when that box is silent or names a version (`apps/server/src/spare-system.ts`). The main box's own
+system restart, pressed by a person, does not ask the spare. Nor does the main box's installer when it puts the old version back; the restarted main box no longer names the version, so the spare may be restarting then.
 
 ## The installer asks a running spare which version to install
 
@@ -8414,6 +8432,39 @@ place before the upgrade, so it is the older server that answers. Guard: the "on
 cases in `scripts/box/upgrades/host.test.mjs`, weaker than the rule: they compare the socket path in one
 commit's two sides, never an earlier release's.
 
+A started main box answers on `/tmp/waitron-upgrade-main.sock` (`apps/server/src/upgrade-main.ts`), read
+by `mainBoxTurn` in the same `host.mjs`. The installer says `look`, or `name <version>` once its own
+trial of that version, test sale included, has passed on a copy; the server then tells its spare that
+version. The answer is `{"main":false}` or `{"main":true,"named":"1.2.3","ready":true}`: `named` is held
+in memory only, for three hours after the installer last said `name` (a spare that is plugged in later must not
+close for it in the middle of a day), and `ready` means that the spare, asked for this answer, runs that
+version, has no upgrade open, is not restarting into its own updated system or trying it, and follows this box's sales. The installer asks last just before it closes the box, then
+reads the box's own role, chart and open handovers from its files. Without a matching `ready` answer the
+box stays open. So a main box whose version is from before this line refuses every upgrade beside a spare; the
+backlog has no restaurant with two boxes yet. Guard: the "on the main box of a pair" cases there, with the same limit.
+
+For `waitron.sh install` typed by a person, `pairByHand` in the same `host.mjs` asks these two lines,
+once before the download and once as the last act before Waitron closes (2026-12-30, A950). It asks only a
+box whose own files show it as one of a pair; one box is asked nothing. A spare then adds `"silent":true`
+to its answer once it counts its main box as silent. A main box is asked `spare` and answers
+`{"main":true,"spare":{"version":"1.2.3","finished":true,"result":null}}`, or `"spare":null` for no
+answer from the spare. To a spare that has finished it then names the version that spare already runs,
+which installs nothing and tells it that this box may close. The person types `upgrade` to go on beside a silent
+box, and a main box is refused while its spare does not run the version to install, has an upgrade open, or is restarting into its own updated system or trying it.
+A build without a release version, such as `main`, can never match, so a main box installs one only
+while its spare is silent. Guard: the "by hand" cases there, with the same limit.
+
+Both boxes must not close at once, so by hand on a spare the last question comes 100 seconds after the
+attempt is recorded (2026-12-31, A950). The recorded attempt ends "finished", which the main box may still
+read for 30 seconds; if it closed on such an answer, up to 40 seconds more, the spare finds it unreachable
+within 5; the rest is for the commands in between, which have no limit of their own. The spare answers `"closing":true` while its main box is unreachable and, in its last answer of
+the past hour, named the version this spare runs: then the installer refuses. So the main box wins when it
+closed first or at the same time, and the spare when its attempt was already seen. Limits: a main box that
+dies within three hours of naming that version reads as closing, for up to an hour; a spare restarted in
+the meantime has forgotten the name, and asks the person instead; an upgrade at night does not wait.
+Guards: "is refused by hand when its main box closes" there, and the started spare in
+`apps/server/src/boot.mirror.test.ts`; no test runs two boxes.
+
 ## A main box that waits for its spare says so
 
 A main box whose start waits for a box it counts still answers `/health` with 200, so an upgrade would
@@ -8424,10 +8475,12 @@ and a joining spare do not. The word also covers a spare that answers but has no
 
 The installer (`partsNotOpen`, `scripts/box/upgrades/host.mjs`) asks only for an attempt saved with
 `main: true`. If the new version still says so when the three minutes end, it goes back, unless something
-was written. A healthy server that does not answer is asked for up to one more minute; then its last answer
+was written; then it stays, and the upgrade result gets `notOpened`. A healthy server that does not answer is asked for up to one more minute; then its last answer
 counts, and if it never answered it counts as opened. If no other part failed that was healthy before the
-upgrade, it then asks the old version in the same way and saves `reason` in the upgrade result: `"spare"` if that one waits too, otherwise `"version"`. After `"spare"` the version is tried again on
-another night. An old version from before this word reads as `"version"`. Nothing writes `main: true` yet.
+upgrade, it then asks the old version for as long and saves `reason` in the upgrade result: `"spare"` as soon as that one says once that it waits too, otherwise `"version"`. After `"spare"` the version is tried again on
+another night. An old version from before this word reads as `"version"`. The installer
+writes `main: true` for an upgrade that `mainBoxTurn` let begin at night or `pairByHand` by hand. By hand
+the spare's silence puts nothing back: the result says `waitsForSpare`, and `deploy/waitron.sh` says it.
 
 Guards: "goes back when the new version waits" in `scripts/box/upgrades/host.test.mjs`, "says it waits for its
 spare" in `apps/server/src/boot.start-check.test.ts` and, for a replaced box, "a returning box waits only while

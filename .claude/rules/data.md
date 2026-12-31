@@ -412,9 +412,19 @@ are relative to this file.
   the question: an older box refuses a question with a key it does not know.** Guard:
   `apps/server/src/peer-status-upgrade.test.ts`, weaker than the rule.
   [Limits](../../docs/developers/conventions-data.md#a-new-fact-between-two-boxes-travels-in-the-answer).
+- **A spare answers `finished: false` from before it asks its host to restart into its own system until the trial
+  ends, and asks its main box again in between, so that the main box's installer does not close for a new version at the same
+  time. An installer that puts the old version back does not ask.** Guards:
+  `apps/server/src/spare-system.test.ts`, `apps/server/src/peer-status-upgrade.test.ts` and
+  `scripts/waitron-box-sh.test.mjs`, weaker than the rule: no test runs two boxes.
+- **The main box judges a spare's system only by the spare's latest answer, and a date it does not know raises
+  no alert.** Guard: the `spareSystemAlertSource` cases in `apps/server/src/upgrade-alert.test.ts`, weaker than the rule.
+  [Detail](../../docs/developers/conventions-data.md#the-main-box-says-when-its-spares-system-is-behind).
 - **A new release's installer asks the older, running server for the spare's version: keep
-  `/tmp/waitron-upgrade-spare.sock` and its answer's `spare` and `version` as they are.** Guard: the
-  "on the spare of a pair" cases in `scripts/box/upgrades/host.test.mjs`, weaker than the rule.
+  `/tmp/waitron-upgrade-spare.sock` and its answer's `spare`, `version`, `silent` and `closing` as they are, and on a
+  main box `/tmp/waitron-upgrade-main.sock`, its questions `look`, `name <version>` and `spare` and its
+  answer's `main`, `named`, `ready` and `spare`.** Guard: the "on the spare of a pair" and "on the main box of a pair"
+  cases in `scripts/box/upgrades/host.test.mjs`, weaker than the rule.
   [Limits](../../docs/developers/conventions-data.md#the-installer-asks-a-running-spare-which-version-to-install).
   **It also asks a main box, new and old, `GET /api/node`: `waitingFor` is `"spare"` exactly while the
   start of the venue's main box waits for a box it counts, and none says that it replaced this one or

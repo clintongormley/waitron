@@ -319,7 +319,7 @@ Cloud and use the Remote access switch under **System → Cloud services** to co
 
 ## Checked manual upgrades
 
-Use the current `waitron.sh` on a Linux host running systemd. For an existing single-box
+Use the current `waitron.sh` on a Linux host running systemd. For an existing
 venue, `sudo bash waitron.sh install <ref>` pins the old images and tries the candidate’s
 database changes on a fresh copy while the current version keeps selling. A failed online
 trial ends the attempt before selling stops and names the failed check.
@@ -338,6 +338,20 @@ running server reports that you have no backup outside the box.
 If Waitron is already stopped, the installer cannot confirm your backup settings. It asks
 you to type `upgrade` without waiting for a backup. Without a terminal, the upgrade stops.
 The copy on the box cannot protect you if its disk fails.
+
+With a spare box, install the version on the spare first. You can do that at any time, and the spare asks for no
+backup, because its data is a copy of the main box's. Before it closes, the spare waits 100 seconds and looks at its main box again. It stops
+with `The main box is being upgraded.` if the main box fell silent within three hours of naming the version
+that the spare runs, which it does before its own upgrade, for up to an hour after its last answer. A main box that
+broke in that time gives the same message. The main box installs a version by hand only once
+its spare runs that version; before that it stops with `The spare box does not run this version yet.`
+It stops with `The spare box has not finished updating.` when the spare runs that version but has not finished
+that upgrade or an update of its own system.
+It compares numbered releases only. If the other box does not answer, type `upgrade` to go on without
+it. The main box may then wait for its spare before it sells. The installer looks for up to about four minutes, does not
+put the old version back for this, and says `This box waits for the spare box before it sells.` A
+spare that never finished joining, or Waitron being stopped or showing the recovery page on the box you upgrade,
+still stops the upgrade. So does a main box whose installed version is too old to answer these questions.
 
 Once the upgrade goes ahead, the command stops the writers and keeps
 a copy of their data and configuration. It checks a disposable copy, including a real primary
@@ -703,7 +717,7 @@ this box.
 
 #### The overnight timer
 
-Within the saved hours, a quiet box without a spare, on a numbered release, installs the version it
+Within the saved hours, a quiet box on a numbered release installs the version it
 is offered. The USB recipe switches the timer on. On a box set up with `waitron.sh`, the first
 [checked upgrade](#checked-manual-upgrades) switches it on; the first install does not. Read its
 results in the system log.
@@ -717,14 +731,15 @@ runs [`install-offered-upgrade`](#rehearsing-an-offered-install), which may take
 
 When its main box names a version, a spare box installs that one at any hour, even with its own
 automatic installation turned off. It skips the backup, the ten quiet minutes and the test sale. Just
-before it closes Waitron, it checks that the main box still names that version. No main box names
-one yet.
+before it closes Waitron, it checks that the main box still names that version. A main box with a spare
+names a version once it has tried it on a copy, and installs it on the same or a later night, once the
+spare runs it. Until then it defers with `spare-not-ready`.
 
 A deferred attempt exits with status 75, which the service does not count as a failure. The timer
 tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night, unless the
 box shows the recovery page ([what it then skips](#rehearsing-an-offered-install)). In **System → Box status → Upgrades → Automatic upgrades**, set the hours in the venue’s
 local time. The default is 03:00–05:00. Turning off **Allow automatic installation** keeps the saved
-hours and installs nothing. Clearing both hours also stops installation.
+hours and installs no new version of Waitron. A spare box still updates its own system between 03:00 and 05:00. Clearing both hours also stops installation.
 
 If the box’s `/opt/waitron-host/waitron.sh` predates `waitron-upgrade-interrupted.service`, install the
 same version twice with it. The old script does not bring that service or switch the timer on; the
@@ -759,7 +774,7 @@ sudo bash /opt/waitron-host/waitron.sh install-offered-upgrade
 The installer checks the signed offer and requires ten minutes without trading activity.
 An open order or unresolved payment or refund puts off the attempt.
 
-A box that shows the recovery page cannot sell, settle a bill or confirm a backup, so the installer
+A box without a spare that shows the recovery page cannot sell, settle a bill or confirm a backup, so the installer
 waits for none of these. It asks the page itself, and waits as usual if the answer is anything else,
 if Waitron stopped itself while trading (`append_only.triggers_changed`), or if another part of Waitron still holds the data
 (`provisioning.database_holder_stalled`). The hours, the pause and Waitron Cloud's pause still apply.
@@ -807,13 +822,16 @@ On the main box of a pair the new version has also not opened while it still wai
 those three minutes. If a healthy server does not answer the installer's question, it has one more minute;
 if it never answers, it counts as opened. If nothing was written, Waitron puts the old version back. If no
 other part failed that was healthy before the upgrade, `/opt/waitron.upgrade-result.json` also gets a
-`reason`: `spare` if the old version waits for the spare too, otherwise `version`. After `spare` the same
-version is tried again on another night, at most once a night. No upgrade of a main box with a spare starts
-yet.
+`reason`: `spare` if the old version, asked for as long, says even once that it waits for the spare,
+otherwise `version`. After `spare` the same
+version is tried again on another night, at most once a night. The main box
+of a pair names a version to its spare for three hours; after that, its next look in the same or a later night tries the version on a copy
+and names it again.
 
 The JSON result says `none`, `deferred`, `deferred-at-stop`, `rolled-back`, `not-opened` or `upgraded`.
 `not-opened` means that the new version did not open and the box stays on it. Every result except `none`
-and `upgraded` includes a reason. After `not-opened`, if the server itself did not start properly,
+and `upgraded` includes a reason. After `not-opened`, if the server itself did not start properly
+or still waited for the spare,
 **Waitron version** and the bell say so for up to 14 days, once Waitron opens. After that, the
 row says that the box was upgraded. There is no warning if the server was already not healthy before
 the upgrade and is still running, or if only the print agent is not healthy; the row then says only

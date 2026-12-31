@@ -31,6 +31,8 @@ Despois engade o teu en
 Podes omitir o servidor de correo en **Comeza un restaurante novo**, en desenvolvemento ou se
 iniciaches sesión en Waitron Cloud en **Prepara o teu restaurante**. Un servidor conectado
 a Cloud envía os correos a través de Cloud mentres non teña un servidor de correo propio.
+Cloud non envía [algúns avisos sobre o servidor](box-status.md#emails), como o de que o servidor
+principal agarda polo de reserva. Para recibilos precisas un servidor de correo propio.
 Ao gardar o teu propio servidor de correo, as invitacións e as mensaxes para restablecer
 o contrasinal chegan a caixas de entrada reais. Consulta en **Sistema → Correo electrónico**
 como se envían as facturas. Se gardas un servidor de correo

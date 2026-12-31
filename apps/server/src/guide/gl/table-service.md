@@ -1709,8 +1709,8 @@ permisos. Nos pedidos para recoller, **Reabre a conta** aparece despois da entre
   **Cambia** a carón do nome na páxina que abre **Pecha**.
 - Se os comensais pagaron de máis, escolle **Devolve**. Para devolver un pagamento concreto, abre **Ver os pagamentos**
   e escolle **Devolve** a carón dese pagamento. Aí tamén podes ver a hora de cada devolución.
-- Se queren deixar de propina os 5,00 € que sobran, escolle **Deixa 5,00 € de propina**. Unha vez resolto o exceso,
-  **Pecha** está na parte inferior.
+- Se queren deixar de propina os 5,00 € que sobran, escolle **Deixa 5,00 € de propina**. Se antes pechas
+  a conta, o importe de máis está en **Contas**, en **Pago de máis**.
 - Escolle **Pecha** para rematar. Se non cambiaches nada, pecha a conta ao momento. Se algo cambiou, abre a mesma
   páxina que nunha mesa, onde escolles como entregar o tícket ou a factura corrixidos. Volver a **Contas** tamén pecha unha conta que acabas
   de reabrir desde o seu tícket.

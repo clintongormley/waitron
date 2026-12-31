@@ -1,9 +1,10 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { decimal, formatMoney } from "@waitron/shared";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { ClosingCorrection, TransactionReceipt } from "../api/payments-api.js";
-import { clockTime, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { reopenedBillKind, reopenedBillOf } from "../navigation.js";
 import { moneyMoves, overpaidOf } from "../state/bill-state.js";
 import { PaidBillClose, refusalOf, type PaidBillCloseTill } from "../state/close-paid-bill.js";
@@ -14,6 +15,7 @@ import type { PayingOrder } from "../state/table-pay-quote.js";
 import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { tipOnAdvance } from "../state/refusal-errors.js";
 import { SIGN_IN_ENDED } from "../state/tender-refund.js";
+import { withinLimit } from "../state/write-answer.js";
 import { receiptSubtitle } from "./find-bill-row.js";
 import type { CancelItemDetail } from "./item-cancellation.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
@@ -21,6 +23,9 @@ import type { TillApp } from "../till-app.js";
 import type { RefundDid } from "./refund-outcome.js";
 import { changeBillCustomer, closePageStep, tablePaidBillTill } from "./table-paid-bill.js";
 import { reopenedBillName, reopenedBillPlace } from "./till-reopened-bill-screen.js";
+
+/** How long the receipt waits, after Close, for what is still overpaid. */
+const OVERPAID_WAIT_MS = 2_000;
 
 /** Where the corrected document goes. */
 function documentWords({ way, fullInvoice, recipient }: Omit<ClosingCorrection, "saleId">): string {
@@ -32,10 +37,9 @@ function documentWords({ way, fullInvoice, recipient }: Omit<ClosingCorrection, 
       : t(fullInvoice ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent") + ".";
 }
 
-/** How the box closed the bill, and where its corrected document goes, unless by email to an address
- * the box keeps from this till. */
-function closedWords(correction?: ClosingCorrection): string {
-  const closed = t("close_paid.closed");
+/** After `closed`, where the corrected document goes, unless by email to an address the box keeps
+ * from this till. */
+function closedWords(correction?: ClosingCorrection, closed = t("close_paid.closed")): string {
   if (correction?.way === "emailed" && correction.recipient === undefined) return closed;
   return `${closed} ${correction ? documentWords(correction) : t("close_paid.nothing_changed")}`;
 }
@@ -55,8 +59,8 @@ export class ReopenedBillNavigation {
   #reopenedHere?: string | undefined;
   /** How this till's refund has just closed the bill on screen, for the line above its receipt. */
   #closed?: string | undefined;
-  /** This till's Close went through, and the box says where the document goes. */
-  #closedHere = false;
+  /** This till's Close went through: "Bill closed.", and what is still overpaid. */
+  #closedHere?: string | undefined;
   /** A read found the bill closed, and this is its newest receipt. */
   #found?: Extract<BillReopening, { reopened: false }> | undefined;
   /** A refund has saved, and its document may still be on its way. */
@@ -96,8 +100,7 @@ export class ReopenedBillNavigation {
       session.stop();
       app.bill.copiedBills.close();
       this.#close.leave();
-      this.session = this.#found = this.#closed = undefined;
-      this.#closedHere = false;
+      this.session = this.#found = this.#closed = this.#closedHere = undefined;
     }
     if (billId === undefined) return;
     if (this.#reopenedHere !== billId) this.#reopenedHere = undefined;
@@ -189,7 +192,7 @@ export class ReopenedBillNavigation {
     const message =
       this.#closed ??
       (this.#closedHere || (this.session?.paidHere && correction)
-        ? closedWords(correction)
+        ? closedWords(correction, this.#closedHere)
         : undefined) ??
       (closedAt
         ? fill(t("close_paid.closed_at"), {
@@ -299,11 +302,18 @@ export class ReopenedBillNavigation {
         return false;
       },
       issued() {},
-      closed: (billId, ticket, undelivered) => {
+      closed: async (billId, ticket, undelivered) => {
         const session = this.session;
         if (session?.billId !== billId) return;
+        // Another till's refund leaves the revision as it was, so the balance on screen can be old.
+        const read = (signal: AbortSignal) => session.api.getBillBalance(billId, { signal });
+        const balance = await withinLimit(read, OVERPAID_WAIT_MS).catch(() => undefined);
+        if (this.session !== session) return;
+        const over = overpaidOf({ overpaid: balance?.overpaid ?? "0.00" });
+        const amount = over && formatMoney(decimal(over), currentLocale());
+        const closed = `${t("close_paid.closed")}${amount ? ` ${fill(t("table.bill_overpaid"), { amount })}.` : ""}`;
         if (!ticket || !undelivered) {
-          this.#closedHere = true;
+          this.#closedHere = closed;
           return session.read();
         }
         this.#toBills();
@@ -312,17 +322,17 @@ export class ReopenedBillNavigation {
           surface: "counter",
           cashChange: null,
           keepsBasket: true,
-          undelivered: { ...undelivered, refunded: t("close_paid.closed") },
+          undelivered: { ...undelivered, refunded: closed },
         });
       },
     };
   }
 
-  /** Close, as it stands; undefined while the bill's money differs from what was paid, unless it did
-   * when it was last closed, or when nobody here may close it. */
+  /** Close, as it stands; undefined while a payment or refund has no answer, while a changed bill
+   * owes money, or when nobody here may close it. */
   #foot(session: ReopenedBillSession) {
     const { billId, bill } = session;
-    if (!bill || moneyMoves(bill.balance) || overpaidOf(bill.balance) !== null) return undefined;
+    if (!bill || moneyMoves(bill.balance)) return undefined;
     if (!this.app.bill.permissions.includes("payment.take")) return undefined;
     const { waiting, correction } = this.#close.buttons(billId);
     const unchanged = correction === "unchanged";

@@ -1,6 +1,6 @@
 import { chmodSync, lstatSync, unlinkSync } from "node:fs";
 import { once } from "node:events";
-import { createServer } from "node:net";
+import { createServer, type Socket } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 
 import type { Database } from "@waitron/db";
@@ -52,7 +52,7 @@ export function listenForUpgradeBackup(path: string, read: ReadTargets) {
 /** Sends each caller on the socket at `path` one answer; a rejected one closes it with none. */
 export async function listenForInstaller(
   path: string,
-  answer: (signal: AbortSignal) => Promise<string>,
+  answer: (signal: AbortSignal, client: Socket) => Promise<string>,
 ) {
   const stopping = new AbortController();
   const server = createServer((client) => {
@@ -65,7 +65,7 @@ export async function listenForInstaller(
     client.on("error", () => client.destroy());
     client.once("close", () => gone.abort());
     signal.addEventListener("abort", () => client.destroy(), { once: true });
-    void answer(signal).then(
+    void answer(signal, client).then(
       (result) => client.end(result),
       () => client.destroy(),
     );

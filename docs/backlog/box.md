@@ -82,7 +82,7 @@ installation to keep up with security updates."
 - **Update Debian and Docker on a second copy of the system**, so that a bad update can go back to the old one.
   Built: the disk has room for two systems, and starts through Debian's signed files;
   the box updates the second system, tries it once and returns to the old one if a check fails.
-  A manager starts it on Box status. On
+  On the main box a manager starts it on Box status. On
   2026-12-29 the emulator showed an update that is kept, from `a` to `b` and from `b` to a new `a`,
   one asked for through the box's socket as the server does it, and the return to the old system:
   when Waitron did not start, when the copy's key, disk entry or kernel was broken, and after a
@@ -95,18 +95,23 @@ installation to keep up with security updates."
   limits and the plug pulled twice, is needed before the first restaurant (on the list for the
   [next session at the real box](printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)),
   which also needs the installer for real machines (B3-REAL).
-- **Before the first restaurant with two boxes, in this order** (watcher, 2026-12-30):
-  1. **Install a new Waitron version on two boxes** (A950, step 6). The upgrade tool refuses a venue
-     with a spare today (`assertSingleBox`, `scripts/box/upgrades/host.mjs`), and the day a box's
-     system updates to comes inside a Waitron version.
-     [Plan](../superpowers/plans/2026-12-30-a-a950-two-boxes.md), in six parts. The first three are
-     built: a newer spare can take over from an older main box, the two boxes can tell each other how
-     an upgrade stands, and a spare installs the version its main box names. No main box names one
-     yet. Of the fourth, the first of three pieces is built: a main box whose new version waits for
-     a silent spare goes back by itself.
-  2. **Update a spare box's system too.** Only the main box offers an update.
-- **Do that by itself at night**, the spare box first, in the hours and with the switch that automatic
-  upgrades already have.
+- **Before the first restaurant with two boxes** (watcher, 2026-12-30):
+  **install a new Waitron version on two boxes** (A950, step 6). The day a box's system updates to
+  comes inside a Waitron version.
+  [Plan](../superpowers/plans/2026-12-30-a-a950-two-boxes.md), in six parts. The first three are
+  built: a newer spare can take over from an older main box, the two boxes can tell each other how
+  an upgrade stands, and a spare installs the version its main box names. The fourth
+  is built too: at night the main box installs a version once its spare runs it, and goes back by
+  itself if the new version waits for a silent spare; by hand, each box can be upgraded; and a main box
+  that has waited ten minutes for its spare emails the managers through the restaurant's own mail
+  server. A main box installs a build without a release number by hand only while its spare is silent.
+  The rehearsal and the words for a version that went back are open, and two real boxes have not been
+  tried.
+- **Update the main box's system by itself at night too**, in the hours and with the switch that automatic
+  upgrades already have. A spare already does, between 03:00 and 05:00
+  ([plan](../superpowers/plans/2026-12-30-a-a2412-spare.md)); no two real boxes have been tried.
+  The spare does so also with automatic upgrades off (watcher, 2026-12-31; not an owner decision). Open: after a
+  spare's update went back, the warning stays until its next Waitron version, with nothing to press.
 
 ## A2511. A box without a security chip
 
@@ -255,7 +260,7 @@ qualification, and released A947 stream/spare/membership interfaces in that hist
 For the next build, follow the new plan above rather than those superseded dependencies. Reuse settings/window policy after removing retired clock-digest inputs; keep old discovery/journal/admission and A799 download helpers unwired instead of fabricating their inputs. A799 has no separate delivery. Offer it to a restaurant only after the new route's applicable real checks pass on the exact releases and platform.
 The historical route described here remains **UNVERIFIED / NOT RUN**. Follow the current manual-path rehearsal linked above for its separate synthetic Linux checks.
 
-The checked manual path retains a stopped copy, requires a successful disposable-copy sale with the copy told its time is synchronised, and on a configured box automatically restores a failed final check. As of 29 December, a manual upgrade also goes back if the new version fails to open and the [comparison allows it](../../deploy/README.md#checked-manual-upgrades). Keep requires unfinished setup or an unusable copy and refuses a producer change. The release job signs and attaches the release file. The retained installer checks it before downloading a numbered release. A checked numbered upgrade refreshes the keys and verifier. The [offer publisher](../operations/release.md#offer-a-release-to-a-group) signs and reads back the staged offer. A prerelease such as `1.3.0-rc.1` has its own declaration and can be published for checked manual installation. Older lines have [release tooling for maintenance branches](../operations/release.md#cut-a-release-on-an-older-line). Automatic offers take stable releases. You can [check the signed offer](../../deploy/README.md#checking-the-signed-upgrade-offer) on a numbered box. The overnight timer applies an offer during the quiet window and rolls back a failed candidate, also one that does not open ([exceptions](../../deploy/README.md#rehearsing-an-offered-install)). Box status shows the latest completed offered install or rollback. Administrators can save, pause or clear the installation window in Box status. The [preproduction rehearsal](../superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md#1-december-2026-two-commit-rehearsal) exercised checked install and Restore between commit builds. A signed numbered release-to-release upgrade on a physical box, the first signed publication and live offer, and paired upgrades are still open. Paired upgrades also bring two-box venues the change of software producer (A993), which is built for single boxes first (owner, 2026-11-22). The password-checked go-back must refuse an upgrade that changed the software producer once its new fiscal installation has opened (A993 plan, decision 2): the old version would write that installation's first record under the old producer. Before the first offer to a restaurant, measure the timer, download and trial and use the measured preparation time to set the minimum window. After the first venue come the password-checked go-back, proof-of-close and backup-stream handoff. Historical release migrations still need qualification. The [two-group plan](../superpowers/plans/2026-11-09-a950-shorter-upgrades.md) records the owner's 9 November decision; the [area detail](#automatic-upgrades-that-can-be-undone-until-the-first-order) retains earlier designs, decisions and library limits.
+The checked manual path retains a stopped copy, requires a successful disposable-copy sale with the copy told its time is synchronised, and on a configured box automatically restores a failed final check. As of 29 December, a manual upgrade also goes back if the new version fails to open and the [comparison allows it](../../deploy/README.md#checked-manual-upgrades). Keep requires unfinished setup or an unusable copy and refuses a producer change. The release job signs and attaches the release file. The retained installer checks it before downloading a numbered release. A checked numbered upgrade refreshes the keys and verifier. The [offer publisher](../operations/release.md#offer-a-release-to-a-group) signs and reads back the staged offer. A prerelease such as `1.3.0-rc.1` has its own declaration and can be published for checked manual installation. Older lines have [release tooling for maintenance branches](../operations/release.md#cut-a-release-on-an-older-line). Automatic offers take stable releases. You can [check the signed offer](../../deploy/README.md#checking-the-signed-upgrade-offer) on a numbered box. The overnight timer applies an offer during the quiet window and rolls back a failed candidate, also one that does not open ([exceptions](../../deploy/README.md#rehearsing-an-offered-install)). Box status shows the latest completed offered install or rollback. Administrators can save, pause or clear the installation window in Box status. The [preproduction rehearsal](../superpowers/plans/2026-12-01-a950-branch-prerelease-rehearsal.md#1-december-2026-two-commit-rehearsal) exercised checked install and Restore between commit builds. A signed numbered release-to-release upgrade on a physical box, the first signed publication and live offer, and a trial of two real boxes are still open. Two-box venues still cannot change software producer (A993), which is built for single boxes first (owner, 2026-11-22). The password-checked go-back must refuse an upgrade that changed the software producer once its new fiscal installation has opened (A993 plan, decision 2): the old version would write that installation's first record under the old producer. Before the first offer to a restaurant, measure the timer, download and trial and use the measured preparation time to set the minimum window. After the first venue come the password-checked go-back, proof-of-close and backup-stream handoff. Historical release migrations still need qualification. The [two-group plan](../superpowers/plans/2026-11-09-a950-shorter-upgrades.md) records the owner's 9 November decision; the [area detail](#automatic-upgrades-that-can-be-undone-until-the-first-order) retains earlier designs, decisions and library limits.
 
 **Open (A2301, 2026-12-23):** an upgrade is refused while a change of the business-day start is saved but
 not yet in force: its trial sale stops with `hours.clock_change_conflict`, because no round-the-clock
@@ -408,7 +413,7 @@ Cloud lets only a box pinned in a test Cloud's settings sign in from such an add
 whose `WAITRON_MANAGEMENT_ORIGIN` is changed later loses the emails that link to the new address.
 Left: Cloud's answer has to say off while it holds no address it can use (D779).
 
-Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Add a way to resend paid mail held during a pause,
+Slice 1b covers the replaced-box, unusable-clock, full-disk and waiting-for-spare alerts. Add a way to resend paid mail held during a pause,
 after **Resume sending** (A1787).
 
 Nobody is told when the restaurant's own mail server refuses the login or cannot be reached and an

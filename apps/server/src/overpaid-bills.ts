@@ -22,10 +22,11 @@ import type { Transaction } from "@waitron/db";
 /** What each unsettled bill that has its receipt was paid over what it owes, in cents, from the
  * business day after the one it was opened on; money a day close set aside counts at once. Left out
  * while a card pays for its dishes on another open bill: if that fails, they come back to this one.
- * Also names, with no amount, each settled bill that staff reopened before today or a day close
- * reopened, and that is overpaid ({@link keptOverInvoicedSql}), and each whose advances hold more than
- * it took off: {@link overpaidRelation} works out a settled bill's extra itself, and finds by itself
- * the bills with money set aside. */
+ * Also names, with no amount, each settled bill that staff reopened before today, that a day close
+ * reopened, or that was reopened and has no open table, and that is overpaid
+ * ({@link keptOverInvoicedSql}), and each whose advances hold more than it took off:
+ * {@link overpaidRelation} works out a settled bill's extra itself, and finds by itself the bills
+ * with money set aside. */
 export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: Date) {
   const dayStartedAt = businessDayBounds(clock, businessDayAt(clock, now)).startAt;
   const { rows } = await tx.execute<{ bill: string }>(sql`
@@ -46,7 +47,9 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
     select distinct wo.id from bill_reopenings br
     cross join working_orders wo on wo.id = br.working_order_id
     join sales s on s.working_order_id = wo.id
-    where wo.status = 'settled' and (br.reopened_by_close = 1 or br.reopened_at < ${dayStartedAt})
+    where wo.status = 'settled' and (br.reopened_by_close = 1 or br.reopened_at < ${dayStartedAt}
+        or wo.party_id is null
+        or exists (select 1 from parties p where p.id = wo.party_id and p.state = 'closed'))
       and ${keptOverInvoicedSql(sql`s.id`, sql`wo.id`)}`);
   // Not in {@link overpaidRelation}, where it takes the till's Bills near SQLite's limit of nested subqueries.
   const { rows: overAdvances } = await tx.execute<{ id: string }>(sql`
@@ -118,6 +121,8 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
     bill: string;
     opened: string;
     guestHold: string | null;
+    /** When staff closed it again, if theirs was the last close and it is now off its table. */
+    closedAgain: string | null;
     tableName: string | null;
     billName: string | null;
     billNumber: number | null;
@@ -127,7 +132,11 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
     cents: number;
     keptBy: string | null;
   }>(sql`
-    select b.bill, ${guestHoldAt} as guestHold, wo.trusted_opened_at as opened, wo.status <> 'settled' as open, b.source, b.cents, b.keptBy,
+    select b.bill, ${guestHoldAt} as guestHold, wo.trusted_opened_at as opened,
+      case when wo.status = 'settled' and (wo.party_id is null or p.state = 'closed') then
+        (select case when closed_by is not null then closed_at end from bill_reopenings
+          where working_order_id = wo.id order by closed_at desc limit 1) end as closedAgain,
+      wo.status <> 'settled' as open, b.source, b.cents, b.keptBy,
       coalesce(p.name, ${tableNames}) as tableName,
       coalesce(wo.bill_name, case when wo.party_id is null then nullif(wo.label,'') end) as billName,
       wo.bill_number as billNumber, wo.order_number as orderNumber

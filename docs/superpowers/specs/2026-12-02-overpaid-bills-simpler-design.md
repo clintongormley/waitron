@@ -6,6 +6,8 @@
 
 > 25 December 2026 (A1950 PR 2b-ii) · The list also includes a paid bill that was reopened and closed again, from the business day after it was first reopened. Its row says "Not decided", even when the day close closed it.
 
+> 31 December 2026 (A2701) · A paid bill reopened and closed again is listed at once when its table has finished or it is a Counter order. While its table is open, the note of 25 December still holds.
+
 > 27 December 2026 (A2397) · A closed bill the day close itself reopened, to take off a dish never sent, is listed at once, and its row says "Not decided, closed at the end of the day" until staff reopen it. Money closed as a deferred payment was never received, so it is not extra: what comes off the bill lowers the deferred part first. On a cancelled bill the day close also sets the card tip aside, unless the report of the day it was paid is already written.
 
 > 31 December 2026 (A2706) · In the Overpaid list a kept tip is now dated, and found, by the business day its bill was opened, like an overpaid bill, or closed when it was opened before the time was confirmed.

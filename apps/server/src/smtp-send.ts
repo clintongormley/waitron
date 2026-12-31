@@ -15,7 +15,7 @@ export type SmtpSendOutcome =
   | { status: "rejected"; reason: SmtpTestCode; serverRefused: boolean; addressRefused?: true }
   | { status: "unknown"; reason: SmtpTestCode };
 
-type SmtpSendOptions = { timeoutMs?: number; ca?: string } & (
+type SmtpSendOptions = { timeoutMs?: number; ca?: string; signal?: AbortSignal } & (
   | { transport?: SmtpTransport; requireLogin?: never }
   | { transport?: never; requireLogin?: boolean }
 );
@@ -93,6 +93,7 @@ export async function sendSmtpMessage(
     if (options.requireLogin && !auth) return loginMissing;
     const timeout = new Promise<SmtpSendOutcome>((resolve) => {
       timer = setTimeout(() => resolve(failure(undefined, true)), options.timeoutMs ?? 30_000);
+      options.signal?.addEventListener("abort", () => resolve(failure(undefined)), { once: true });
     });
     let sending: Promise<SmtpSendOutcome>;
     if (options.transport) {

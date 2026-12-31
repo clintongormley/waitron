@@ -261,7 +261,7 @@ We offered reciprocity in the message. Send it.
 >
 > **2026-11-24:** A993 is built: a production box upgraded to a release with another producer opens
 > a new installation by itself ([runbook](../operations/release.md#when-the-producer-or-the-system-code-changes)).
-> Two-box venues wait for paired upgrades.
+> A venue with two boxes can upgrade since A950's step 6, but not yet to a release with another producer.
 >
 > **2026-11-22:** the owner decided that 0.1.0's item d) is Q53's draft; the asesor's answer goes
 > into a later version.

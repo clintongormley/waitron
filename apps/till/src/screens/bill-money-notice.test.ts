@@ -419,6 +419,27 @@ describe("bill money notices", () => {
     },
   );
 
+  it.each([
+    ["owing nothing", { overpaid: "0.00", outstanding: "0.00" }],
+    ["refunded whole", { received: "0.00", overpaid: "0.00", outstanding: "10.00" }],
+    ["changed since, its draft overpaid", {}, "8.00"],
+    ["overpaid", {}],
+  ])(
+    "shows a pending card refund once and offers no other on a bill %s",
+    (_name, over, draftTotal?: string) => {
+      const pending = { appliedAmount: "5.00", state: "pending", completedAt: null } as const;
+      const refunds = [{ ...refundOf("card-1"), ...pending }];
+      overpaid({
+        ...(draftTotal && { draftTotal }),
+        balance: balance({ ...over, payments: [{ ...card("15.00"), refunds }] }),
+      });
+      expect([...host.querySelectorAll("[data-pay-refunding]")].map(text)).toEqual([
+        "Card refund in progress " + money("-5.00"),
+      ]);
+      expect(host.querySelector("[role=status], [data-give-back], [data-keep-as-tip]")).toBeNull();
+    },
+  );
+
   it("offers both actions on a bill that comes to nothing", () => {
     const asked = overpaid({
       balance: balance({ total: "0.00", outstanding: "-15.00", overpaid: "15.00" }),

@@ -35,10 +35,11 @@ const settled = () => new Promise((resolve) => setImmediate(resolve));
 describe("what a spare says of its own upgrade", () => {
   const unread = { version: "1.2.3", finished: false, result: null };
 
-  it("is finished only while its host answers, with no open attempt", async () => {
+  it("is finished only while its host answers, with no open attempt or trial, and it is not restarting", async () => {
     const time = pinnedClock();
     const host = vi.fn<() => Promise<UpgradeStatus>>();
-    const read = createUpgradeAnswer({ upgradeStatus: host }, "1.2.3");
+    let restarting = false;
+    const read = createUpgradeAnswer({ upgradeStatus: host }, "1.2.3", () => restarting);
     const after = async (status: Promise<UpgradeStatus>) => {
       host.mockReturnValueOnce(status);
       time.now += 10_000;
@@ -48,9 +49,14 @@ describe("what a spare says of its own upgrade", () => {
     };
     expect(await after(Promise.resolve({ ...nothing, installing: true }))).toEqual(unread);
     expect(await after(Promise.resolve({ ...nothing, result }))).toEqual(upgrade);
+    expect(await after(Promise.resolve({ ...nothing, trial: true }))).toEqual(unread);
+    expect(await after(Promise.resolve({ ...nothing, result }))).toEqual(upgrade);
     expect(await after(Promise.resolve({ ...nothing, unread: true }))).toEqual(unread);
     expect(await after(Promise.resolve({ ...nothing, result }))).toEqual(upgrade);
     expect(await after(Promise.reject(new Error("no socket")))).toEqual(unread);
+    expect(await after(Promise.resolve({ ...nothing, result }))).toEqual(upgrade);
+    restarting = true;
+    expect(read()).toEqual({ ...upgrade, finished: false });
   });
 
   it("is not finished on a build that is no release", async () => {
@@ -62,10 +68,12 @@ describe("what a spare says of its own upgrade", () => {
 
   it("reads the host at most every 10 seconds, and drops a reading older than 30", async () => {
     const time = pinnedClock();
-    const host = vi.fn(async (): Promise<UpgradeStatus> => nothing);
+    const host = vi.fn(async (): Promise<UpgradeStatus> => ({ ...nothing, system: "2026-12-28" }));
     const read = createUpgradeAnswer({ upgradeStatus: host }, "1.2.3");
     expect(read().finished).toBe(false);
+    expect(read()).not.toHaveProperty("system");
     await settled();
+    expect(read().system).toBe("2026-12-28");
     time.now = 9_999;
     expect(read().finished).toBe(true);
     expect(host).toHaveBeenCalledTimes(1);
@@ -74,6 +82,7 @@ describe("what a spare says of its own upgrade", () => {
     expect(read().finished).toBe(true);
     time.now = 30_001;
     expect(read().finished).toBe(false);
+    expect(read()).not.toHaveProperty("system");
     time.now = 60_000;
     expect(read().finished).toBe(false);
     expect(host).toHaveBeenCalledTimes(2);
@@ -90,6 +99,12 @@ it.each([
     { ...upgrade, result: { ...result, status: "paused" } },
     { ...upgrade, result: null },
   ],
+  [
+    { ...upgrade, system: "2026-12-28" },
+    { ...upgrade, system: "2026-12-28" },
+  ],
+  [{ ...upgrade, system: "yesterday" }, upgrade],
+  [{ ...upgrade, system: null }, upgrade],
   [undefined, null],
   [{ ...upgrade, version: 1 }, null],
   [{ ...upgrade, version: "main" }, null],

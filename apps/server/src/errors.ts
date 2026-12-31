@@ -1970,11 +1970,13 @@ declare module "@waitron/shared" {
     /** Built as data by the system update alert source, never thrown, like the next. */
     "upgrade.system_available": Record<string, never>;
     "upgrade.system_waiting": Record<string, never>;
+    /** Built as data by the spare system alert source, never thrown. */
+    "spare.system_behind": Record<string, never>;
     /** Built as data by the upgrade alert source, never thrown, like the next two. */
     "upgrade.failed": { toVersion: string; runningVersion: string };
     "upgrade.not_opened": { runningVersion: string };
     "upgrade.waiting": {
-      reason: "backup" | "busy" | "off" | "space" | "checks" | "cloud" | "other";
+      reason: "backup" | "busy" | "off" | "space" | "checks" | "cloud" | "spare" | "other";
     };
     /** Built as data by the customer-menu alert source, never thrown, like the next two. */
     "customer_menu.unreachable": Record<string, never>;

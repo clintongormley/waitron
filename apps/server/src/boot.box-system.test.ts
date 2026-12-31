@@ -20,6 +20,18 @@ vi.mock("../../../scripts/box/system/tested-date.mjs", () => ({
   TESTED_SYSTEM_DATE: "2026-02-01",
 }));
 
+vi.mock("./spare-follow.js", async (original) => {
+  const real = await original<typeof import("./spare-follow.js")>();
+  const upgrade = async () => ({ system: "2026-01-31" });
+  return {
+    ...real,
+    startSpareFollow: (...args: Parameters<typeof real.startSpareFollow>) => ({
+      ...real.startSpareFollow(...args),
+      upgrade,
+    }),
+  };
+});
+
 const { startServer, httpPort } = ephemeralServerFixture();
 const migrations = migrationOptionsFor(manifestSets(), null);
 const suite = useVenueDb({ migrations });
@@ -73,6 +85,10 @@ it("the running server offers a system update, alerts about it and prepares it",
     const { alerts } = (await send("/management-api/alerts")) as { alerts: Alert[] };
     expect(alerts.filter(({ code }) => code.startsWith("upgrade."))).toMatchObject([
       { code: "upgrade.system_waiting", area: "box", since: null },
+    ]);
+    // As soon as the box has started.
+    expect(alerts.filter(({ code }) => code.startsWith("spare."))).toMatchObject([
+      { code: "spare.system_behind", area: "box", since: null },
     ]);
     expect(await send("/api/box/system/prepare", "POST")).toEqual({});
     expect(systemPrepare).toHaveBeenCalledWith(

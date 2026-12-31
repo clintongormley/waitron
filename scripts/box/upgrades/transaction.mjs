@@ -146,11 +146,17 @@ async function saveOfferedResult(directory, marker, resultPath) {
 /** From the saved `finishedAt` on, no copy is put back. */
 async function openOrGoBack(directory, host, marker, resultPath) {
   const candidate = marker.images.candidate;
-  const opened = await host.open(candidate, marker.main);
+  let opened = await host.open(candidate, marker.main);
   if (opened === false) return marker;
+  if (marker.mode === "manual" && opened.includes("spare")) {
+    // A person chose this moment, so the spare's silence puts nothing back; `waitron.sh` says it.
+    marker = { ...marker, waitsForSpare: true };
+    opened = opened.filter((part) => part !== "spare");
+  }
   if (opened.length > 0) {
     const serverNotOpened =
       opened.includes("stopped") ||
+      opened.includes("spare") ||
       (opened.includes("app") && marker.unhealthyBefore.every((part) => part === "print-agent"));
     if (serverNotOpened) marker = { ...marker, serverNotOpened };
     await record(directory, marker).catch(() => {}); // The start matters more.
@@ -243,9 +249,9 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
   validateInputs({ mode, paths });
   await fs.mkdir(directory, { mode: 0o700 });
   await syncDirectory(dirname(directory));
-  let images, unhealthyBefore, hasVenue, spare, marker;
+  let images, unhealthyBefore, hasVenue, spare, main, marker;
   try {
-    ({ unhealthyBefore, hasVenue, spare, ...images } = await host.prepareImages());
+    ({ unhealthyBefore, hasVenue, spare, main, ...images } = await host.prepareImages());
     validateMarker({ mode, paths, images, phase: "copying", copied: false });
     marker = await record(directory, {
       mode,
@@ -258,6 +264,7 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
       unhealthyBefore,
       hasVenue,
       spare,
+      main,
       ...(versions === undefined ? {} : { versions }),
     });
     await host.checkBackupPermission?.();

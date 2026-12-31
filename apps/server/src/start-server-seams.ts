@@ -50,7 +50,7 @@ export interface StartServerSeams {
    * Stands in for the start check on a box that is not a mirror. A suite sets it, saying why at the
    * site, when its chart lists a joined box that is not running. `superseded` takes the restricted
    * start only with a `successorNodeId`; with `null` it takes Ruling R7's path, where only a held
-   * chart that fences this box stops it from selling.
+   * chart that fences this box stops it from selling. The upgrade's test sale on a copy sets it too.
    */
   peerCheck?: () => Promise<StartPeerCheckOutcome>;
   /**
@@ -103,6 +103,8 @@ export interface StartServerSeams {
   };
   /** Where a spare answers the installer; unset, its fixed place, and only on an installed box. */
   upgradeSpareSocket?: string;
+  /** The same for a main box. */
+  upgradeMainSocket?: string;
   /** The folder the host mounts USB drives under; unset, `STORAGE_DRIVES_ROOT`. */
   drivesRoot?: string;
 }

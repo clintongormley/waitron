@@ -1024,7 +1024,65 @@ describe("who may read GET /api/working-orders/:id/reopening", () => {
     });
   });
 
-  it("says a correction was printed when its email failed, also once a copy is emailed", async () => {
+  /** A corrected bill closed by Email to guest@example.test, and that email ended as `status`. */
+  async function closedByEmail(status: "failed" | "unknown") {
+    const { tabId, cardId } = await finished();
+    await reopen(tabId);
+    ok(await discountDish(tabId, "Octopus", "9.50"));
+    ok(await refundOverpaid(tabId, cardId, "9.50"));
+    const close = {
+      how: "email",
+      recipient: "guest@example.test",
+      requestKey: randomUUID(),
+      expectedRevision: await billRevisionOf(venue, tabId),
+    };
+    const path = `/api/working-orders/${tabId}/close-reopened`;
+    ok(await send(emailing(), venue.cookie, "POST", path, close));
+    const saleId = corrections(tabId)[0]!.id;
+    venue.db.run(sql`update invoice_deliveries set status = ${status}, reported_at = created_at
+      where sale_id = ${saleId}`);
+    const emailTo = (recipient: string) =>
+      inTx(venue, (tx) =>
+        requestEmailDelivery(tx, saleId, {
+          requestKey: randomUUID(),
+          personId: venue.operatorId,
+          recipient,
+          transport: () => Promise.resolve(true),
+        }),
+      );
+    return { tabId, saleId, emailTo };
+  }
+
+  it("says the close by Email was not delivered once its email failed, until it is sent again", async () => {
+    const { tabId, saleId, emailTo } = await closedByEmail("failed");
+    const { correction } = ok(await reopening(tabId));
+    expect(correction).toMatchObject({ saleId, way: "listed" });
+    expect(correction).not.toHaveProperty("recipient");
+
+    await emailTo("right@example.test");
+    expect(ok(await reopening(tabId)).correction).toMatchObject({
+      way: "emailed",
+      recipient: "right@example.test",
+    });
+  });
+
+  it("names the address Close was given, not a later one the original also went to", async () => {
+    const { tabId, saleId, emailTo } = await closedByEmail("unknown");
+    await emailTo("second@example.test");
+    expect(
+      venue.db.all(sql`select designation, recipient from invoice_deliveries
+        where sale_id = ${saleId} order by generation`),
+    ).toEqual([
+      { designation: "original", recipient: "guest@example.test" },
+      { designation: "original", recipient: "second@example.test" },
+    ]);
+    expect(ok(await reopening(tabId)).correction).toMatchObject({
+      way: "emailed",
+      recipient: "guest@example.test",
+    });
+  });
+
+  it("says a correction was printed when its email could not be queued, also once a copy is emailed", async () => {
     const bill = await finished();
     await reopen(bill.tabId);
     ok(await discountDish(bill.tabId, "Octopus", "9.50"));

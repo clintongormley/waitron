@@ -27,6 +27,8 @@ amb inici de sessió durant la configuració. Després afegeix el teu a **Sistem
 **Fes servir l’autenticació**. Pots ometre el servidor de correu a **Inicia un restaurant nou**, en desenvolupament o si
 has iniciat sessió a Waitron Cloud a **Prepara el teu restaurant**. Un servidor connectat a
 Cloud envia els correus a través de Cloud mentre no té cap servidor de correu propi.
+Cloud no envia [alguns avisos sobre el servidor](box-status.md#emails), com ara el que diu que el
+servidor principal espera el de reserva. Per rebre’ls necessites un servidor de correu propi.
 Si deses un servidor de correu propi, les invitacions i els missatges per restablir la contrasenya
 s’envien a bústies reals. Consulta **Sistema → Correu electrònic** per veure com s’envien les factures.
 Si deses un servidor de correu propi, té preferència.

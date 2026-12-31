@@ -168,7 +168,9 @@ export function alertDestination(alert: AlertView, screen: string): AlertDestina
             ? "clock"
             : alert.code === "fiscal.submission_delayed"
               ? "tax"
-              : undefined;
+              : alert.code === "spare.system_behind"
+                ? "spare"
+                : undefined;
     return { screen, path: boxStatusAddress(row) };
   }
   const { orderId, businessDay: day } = alert.params;

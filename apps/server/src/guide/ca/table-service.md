@@ -1597,8 +1597,8 @@ mateixos permisos. En les comandes per recollir, l’opció apareix després del
   al costat del nom a la pàgina que obre **Tanca**.
 - Si els clients han pagat de més, tria **Retorna**. Per retornar un pagament concret, obre **Mostra els pagaments**
   i tria **Fes una devolució** al costat del pagament. També hi pots veure l’hora de cada devolució.
-- Si els clients volen deixar la resta de propina, tria **Conserva com a propina**. Un cop resolt l’excés,
-  **Tanca** és a baix.
+- Si els clients volen deixar la resta de propina, tria **Conserva com a propina**. Si abans tanques
+  el compte, l’import sobrant és a **Comptes**, a **Pagat de més**.
 - Tria **Tanca** per acabar. Si no has canviat res, tanca el compte a l’instant. Si ha canviat alguna cosa, obre la
   mateixa pàgina que en una taula, on tries com lliurar el tiquet o la factura corregits. Tornar a **Comptes** també tanca un compte que acabes de
   reobrir des del tiquet.

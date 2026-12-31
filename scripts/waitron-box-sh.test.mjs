@@ -11,6 +11,7 @@ import {
   mkdtempSync,
   readFileSync,
   renameSync,
+  rmdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -207,6 +208,12 @@ it("answers only the bounded last offered upgrade from the configured box direct
   writeFileSync(file, JSON.stringify(result) + "\n");
   expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result, waiting: null });
   expect(answer(sb, "upgrade.status other-file")).toEqual({ ok: false, reason: "unknown_request" });
+  const date = join(sb.dir, "etc/waitron-system");
+  mkdirSync(dirname(date), { recursive: true });
+  for (const [text, system] of [["2026-12-28\n", "2026-12-28"], ['"\n'], ["2026-12-281\n"]]) {
+    writeFileSync(date, text);
+    expect(answer(sb, "upgrade.status").system, text).toBe(system);
+  }
   writeFileSync(file, "x".repeat(4096));
   expect(answer(sb, "upgrade.status")).toEqual({ ok: false, reason: "host_failed" });
 });
@@ -281,11 +288,18 @@ it("uses the configured retained driver and takes a separate lock only for saves
     permission: { version: "1.2.3", personId: "manager", at: expect.any(String) },
   });
   const attempt = sb.env.WAITRON_DIR + ".upgrades/night";
-  mkdirSync(attempt, { recursive: true });
+  mkdirSync(join(attempt, "attempt.json"), { recursive: true });
   expect(answer(sb, "upgrade.status")).not.toHaveProperty("installing");
+  rmdirSync(join(attempt, "attempt.json"));
   writeFileSync(join(attempt, "attempt.json"), "{}");
   expect(answer(sb, "upgrade.status")).toMatchObject({ installing: true });
   renameSync(attempt, sb.env.WAITRON_DIR + ".finished-night");
+  const system = sb.env.WAITRON_DIR + ".system-update.json";
+  for (const [state, open] of [["ready"], ["trial", { trial: true }], ["updated"]]) {
+    writeFileSync(system, JSON.stringify({ state }));
+    const read = { ok: true, result: null, waiting, permission: expect.anything(), ...open };
+    expect(answer(sb, "upgrade.status"), state).toEqual(read);
+  }
   const file = sb.env.WAITRON_DIR + ".upgrade-permission.json";
   writeFileSync(file, readFileSync(file, "utf8") + " ".repeat(600));
   expect(answer(sb, "upgrade.status")).toEqual({ ok: true, waiting, result: null });

@@ -122,8 +122,8 @@ const ACTOR_SOURCES = Object.freeze({
   "storage.list": ["person", "server"],
   "storage.release": ["person", "server"],
   "system.read": ["person", "server"],
-  "system.prepare": ["person"],
-  "system.restart": ["person"],
+  "system.prepare": ["person", "server"],
+  "system.restart": ["person", "server"],
 });
 
 export const START_SCREENS = Object.freeze(["dashboard", "till"]);

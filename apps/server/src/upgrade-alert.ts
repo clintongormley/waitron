@@ -3,6 +3,7 @@ import { addDay, type BuiltRelease, compareReleaseVersions } from "@waitron/shar
 import { TESTED_SYSTEM_DATE } from "../../../scripts/box/system/tested-date.mjs";
 import type { BoxHostClient, UpgradeStatus } from "./box-host-client.js";
 import "./errors.js";
+import type { PeerUpgrade } from "./peer-status-upgrade.js";
 import { createTtlCache } from "./ttl-cache.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -71,6 +72,9 @@ export function upgradeAlertSource(deps: {
 }
 
 /** Counted from the end of the tested day, not from the Waitron upgrade that brought it. */
+const fourteenDaysPast = (tested: string, now: Date) =>
+  now.getTime() - Date.parse(`${addDay(tested, 1)}T00:00:00.000Z`) >= 14 * DAY_MS;
+
 export function systemUpdateAlertSource({
   updateWaits,
   tested = TESTED_SYSTEM_DATE,
@@ -78,17 +82,40 @@ export function systemUpdateAlertSource({
   updateWaits: () => Promise<boolean>;
   tested?: string;
 }): AlertSource {
-  const since = `${addDay(tested, 1)}T00:00:00.000Z`;
   return {
     area: "box",
     permission: "system.manage",
     readOutsideTransaction: true,
     async read({ now }) {
       if (!(await updateWaits())) return [];
-      const code =
-        now.getTime() - Date.parse(since) < 14 * DAY_MS
-          ? "upgrade.system_available"
-          : "upgrade.system_waiting";
+      const code = fourteenDaysPast(tested, now)
+        ? "upgrade.system_waiting"
+        : "upgrade.system_available";
+      return [
+        { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },
+      ];
+    },
+  };
+}
+
+/** A spare updates its own system at night; this says when it did not. */
+export function spareSystemAlertSource({
+  spare,
+  tested = TESTED_SYSTEM_DATE,
+}: {
+  spare: () => Promise<PeerUpgrade | null>;
+  tested?: string;
+}): AlertSource {
+  const code = "spare.system_behind";
+  return {
+    area: "box",
+    permission: "system.manage",
+    readOutsideTransaction: true,
+    async read({ now }) {
+      const { system, result = null } = (await spare()) ?? {};
+      if (system === undefined || system >= tested || !fourteenDaysPast(tested, now)) return [];
+      const installedAt = result?.status === "upgraded" ? Date.parse(result.finishedAt) : -Infinity;
+      if (now.getTime() - installedAt <= 3 * DAY_MS) return [];
       return [
         { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },
       ];

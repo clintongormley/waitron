@@ -23,7 +23,9 @@ without a login, skip it when setup allows it. Otherwise, use a mail server with
 Then add yours in **System → Email**,
 where **Use authentication** can stay off. You can skip the mail server in **Start a new restaurant**, in development or when you
 are signed in to Waitron Cloud in **Prepare your restaurant**. A box connected to Cloud sends its
-emails through Cloud while it has no mail server of its own. If you use your own mail server, saving it
+emails through Cloud while it has no mail server of its own. Cloud does not send
+[some warnings about the box](box-status.md#emails), such as the one that the main box is waiting for its
+spare box. For those you need your own mail server. If you use your own mail server, saving it
 sends invitations and password reset emails to real inboxes. Check **System → Email** to see how
 invoices are sent. Your own mail server takes priority when you save one. Development boxes
 keep invoice email locally.

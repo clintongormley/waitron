@@ -154,8 +154,18 @@ ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Si hay c
 configuradas fuera del servidor, primero comprueba que haya una al día. Si no puede confirmarlo,
 normalmente mantiene su versión y vuelve a intentarlo la noche siguiente. Si Waitron no
 arranca y el servidor muestra la página de recuperación, sigue esperando a ese horario,
-pero normalmente no espera a que se cierren las cuentas ni a que haya una copia de seguridad al día. Un servidor que tiene otro de
-reserva todavía no instala versiones nuevas por sí solo.
+pero normalmente no espera a que se cierren las cuentas ni a que haya una copia de seguridad al día.
+
+Si hay un servidor de reserva, este instala primero la versión nueva. El principal sigue vendiendo y
+la instala por la noche, cuando el de reserva ya la tiene. Si uno de los dos servidores
+muestra la página de recuperación, la versión reparada no se instala sola. Si el servidor de reserva falla en los pocos
+minutos en que el principal cambia de versión, puede que por la mañana el principal siga esperándolo y no
+venda. A los diez minutos, el servidor principal envía un correo a los encargados y administradores, si el restaurante tiene su propio servidor de correo.
+Si es un restaurante real conectado a Waitron Cloud, Cloud también envía un correo al propietario de la
+cuenta de Cloud cuando han pasado al menos dos horas desde el último contacto con el servidor.
+El servidor principal vuelve a vender por sí solo cuando el de reserva responde que no ha tomado el relevo. Si el de reserva está apagado, la
+página del principal permite a un administrador elegir
+[**Tomar el relevo como servidor principal**](servers.md#carry-on).
 
 La campana avisa a los encargados y administradores cuando una actualización no ha
 terminado y el servidor ha vuelto a la versión anterior, cuando una actualización automática ha
@@ -179,6 +189,8 @@ Ninguna caja puede vender hasta que el servidor vuelva a arrancar. Después, el 
 Si la fila indica que el disco se abrió con la clave maestra, apaga el servidor y vuelve a encenderlo. Cuando arranque sin pedir la clave maestra, elige otra vez **Preparar actualización**.
 
 Los encargados y administradores pueden preparar e instalar la actualización, y la campana les avisa cuando hay una.
+
+Si hay un servidor de reserva, este actualiza su propio sistema por sí solo entre las 03:00 y las 05:00, hora local, aunque las actualizaciones automáticas estén desactivadas. Solo lo hace mientras los dos servidores están encendidos. Solo se reinicia el de reserva. Las impresoras conectadas a él esperan hasta que vuelve a arrancar. Si su nuevo sistema no arranca bien, el de reserva vuelve al que tenía antes y solo lo intenta de nuevo cuando se ha instalado en él una versión nueva de Waitron. La campana avisa cuando al sistema del servidor de reserva le faltan correcciones de seguridad.
 
 ## Consultar la red {#network}
 
@@ -495,6 +507,10 @@ correo cuando:
 - su disco está lleno, así que no se puede guardar nada;
 - su reloj marca una fecha anterior al 28 de octubre de 2024, así que no se puede registrar ninguna
   venta;
+- el servidor principal lleva diez minutos, al arrancar, esperando una respuesta del servidor de
+  reserva, así que no hace ventas ([por qué espera](servers.md#waiting)). Necesitas tu propio servidor
+  de correo para este aviso. Lo vuelve a intentar cada minuto hasta que el correo sale o termina la
+  espera. Si se reinicia mientras espera, puedes volver a recibirlo;
 - puso su propio reloj en hora, o lo intentó y no pudo confirmar que el cambio se aplicara;
 - borró copias de seguridad antiguas para hacer sitio;
 - no se hizo una copia de seguridad por falta de espacio;
@@ -520,7 +536,8 @@ intentarlo y no envía nada. Si se
 borraron copias, el servidor lo sigue intentando mientras su aviso esté abierto en la campana,
 durante un día como mucho. El correo de disco lleno no se puede guardar con el disco lleno, así
 que el servidor lo envía en el acto y lo vuelve a intentar cada minuto mientras el disco siga
-lleno; los demás correos esperan a que vuelva a haber espacio. Un disco lleno al que solo
+lleno; los demás correos, salvo el de la espera al servidor de reserva, esperan a que vuelva a haber
+espacio. Un disco lleno al que solo
 se le libera parte del espacio sigue casi sin espacio, así que quien no recibió el correo de
 disco lleno recibe en su lugar el de poco espacio. Un reinicio mientras el disco o la
 hora siguen con problemas, o mientras sigue sin haber espacio para una copia, puede enviar el mismo
@@ -528,7 +545,8 @@ correo otra vez. Un servidor
 conectado a Cloud y sin servidor de correo propio puede enviar alertas por falta de espacio, copias de
 seguridad, actualizaciones revertidas y correcciones del reloj.
 Añade tu propio servidor de correo en **Sistema → Correo** para recibir alertas por facturas que
-puedan faltar en la Agencia Tributaria, por disco lleno o por un reloj inutilizable.
+puedan faltar en la Agencia Tributaria, por disco lleno, por un reloj inutilizable o porque el servidor
+principal espera al de reserva.
 
 Cada vez que el servidor pone su reloj en hora envía su propio correo, aunque lo vuelva a poner en
 hora antes de un minuto, lo que marca como resuelto el aviso del primer cambio. Cuando el aviso de

@@ -11,11 +11,12 @@ import { strFromU8, unzipSync } from "fflate";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { randomUUID } from "node:crypto";
 import { Socket } from "node:net";
+import { setTimeout as sleep } from "node:timers/promises";
 import { TLSSocket } from "node:tls";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { generateSync } from "otplib";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   BUSINESS_DAY_SETTINGS,
   readSettings,
@@ -49,6 +50,11 @@ import { TOTP_KEY_RING, enrolAuthenticator } from "./testing/authenticator.js";
 import { fixturePasswordHash } from "./testing/known-secret-hashes.js";
 import { personHolding } from "./testing/session-holding.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
+import { seedVenue } from "@waitron/db/testing/seed.js";
+import { textPart } from "./testing/mail-text.js";
+import { saveSmtpForTest } from "./testing/saved-smtp.js";
+import { smtpRig } from "./testing/smtp-settings-fixture.js";
+import { emailWhileWaitingForSpare } from "./spare-wait-email.js";
 import { corsForVenue } from "./cors.js";
 import { createHealthState } from "./health.js";
 import { DECLARATION_PAGE_WORDS } from "./i18n/declaration-page.js";
@@ -2315,5 +2321,87 @@ describe("the waiting start", () => {
       });
       await h.waiting.server.close();
     });
+  });
+});
+
+describe("the managers' email while the main box waits for its spare", () => {
+  const suite = useVenueDb({ migrations });
+  const minutes = async (count: number) => {
+    for (; count > 0; count--) await vi.advanceTimersByTimeAsync(60_000).then(() => sleep(100));
+  };
+  async function box(
+    reply: Parameters<typeof smtpRig>[0],
+    { first = WAIT, locales = ["en-GB"], chart = CHART, server = true } = {},
+  ) {
+    const now = new Date("2026-12-30T02:50:00Z");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"], now });
+    await seedVenue(suite.db, { name: "Corner Bistro", timeZone: "Europe/Madrid" });
+    for (const [i, locale] of locales.entries()) {
+      const person = { displayName: locale, locale, email: `m@${i}.test` };
+      await seedPersons(suite.db, { ...person, role: "admin" });
+    }
+    await writeNodeMembership(suite.db, chart);
+    const rig = await smtpRig(reply);
+    const smtp = { ...rig.config, url: rig.config.url.replace("//", "//box:hunter2@") };
+    if (server) await saveSmtpForTest(suite.db, TOTP_KEY_RING, smtp);
+    const [log, recheck] = [vi.fn(), vi.fn(async () => first)];
+    const config = { devMode: false, onboardingIntent: undefined };
+    const deps = { nodeId: NODE_ID, ring: TOTP_KEY_RING, config, now: () => new Date(), log };
+    const h = harness(recheck, {
+      ...first,
+      node: suite.node,
+      routes: [stepRoute],
+      emailManagers: (...wait) => emailWhileWaitingForSpare({ ...deps, db: suite.db }, ...wait),
+    });
+    onTestFinished(() => h.waiting.server.close().then(rig.close).finally(vi.useRealTimers));
+    return { ...h, rig, log, recheck };
+  }
+  const replaced = JSON.parse(JSON.stringify(CHART).replace("serving-primary", "sell-only"));
+  it.each([
+    ["mail sent", "accepted", {}, 1, ["box_email.sent"]],
+    ["mail refused", "data-refused", {}, 4, ["box_email.send_failed"]],
+    ["no address", "accepted", { locales: [] }, 0, ["box_email.no_recipients"]],
+    ["no mail server", "accepted", { server: false }, 0, ["box_email.not_configured"]],
+    ["a replaced box", "accepted", { chart: replaced }, 0, []],
+    ["a disowned box", "accepted", { first: { ...WAIT, pauseSales: true as const } }, 0, []],
+    ["sick", "accepted", { first: { ...WAIT, reply: { urls: [] } } }, 1, ["box_email.sent"]],
+    ["a new main", "accepted", { first: { ...WAIT, reply: { urls: [], main: "manual" } } }, 0, []],
+    ["no spare", "accepted", { first: { ...WAIT, waitingOn: [] } }, 0, []],
+  ] as const)("writes no row and no secret: %s", async (_name, reply, options, tries, logged) => {
+    const { rig, log } = await box(reply, options as object);
+    suite.db.run(sql`insert into change_log (id, payload) values (1000, '{}')`);
+    const tables = suite.db.all<{ name: string }>(sql`select name from pragma_table_list`);
+    const rows = () => tables.map(({ name }) => suite.db.all(sql.raw(`select * from "${name}"`)));
+    const before = rows();
+    await minutes(9);
+    expect(rig.connections).toBe(0);
+    await minutes(4);
+    expect([rig.messages.length, rows()]).toEqual([tries, before]);
+    const lines = log.mock.calls.filter(([, event]) => event.startsWith("box_email"));
+    expect(lines.map(([, event]) => event)).toEqual(logged);
+    expect(JSON.stringify(lines)).not.toMatch(/hunter2|secret-smtp|m@/);
+  });
+  it.each<[string, (on: Awaited<ReturnType<typeof box>>) => unknown]>([
+    ["answer", ({ recheck }) => recheck.mockResolvedValue(PROCEED)],
+    ["takeover", async (on) => Object(await on.waiting.beginCarryOn()).finish()],
+    ["stepdown", ({ app }) => app().request("/step", { method: "POST" })],
+    ["shutdown", ({ waiting }) => waiting.server.close()],
+  ])("a silent mail server delays no question, and the %s drops the try", async (_name, end) => {
+    const on = await box("no-greeting");
+    await minutes(10);
+    const asked = on.recheck.mock.calls.length;
+    await vi.waitFor(() => expect(on.recheck.mock.calls.length).toBeGreaterThan(asked));
+    await Promise.all([end(on), on.waiting.ended]);
+    await minutes(12);
+    expect([on.rig.sockets.size, on.rig.connections]).toEqual([0, 1]);
+  });
+  it("writes in each manager's language, with Spanish for Basque", async () => {
+    const locales = ["en-GB", "es-ES", "ca-ES-valencia", "gl-ES", "eu-ES"] as const;
+    const { rig } = await box("accepted", { locales: [...locales] });
+    await minutes(11);
+    const words = /box\.example,.* 30\/12\/2026 03:50 .*spare\.example.*[“«](.+)[”»]/;
+    const buttons = rig.messages.map((mail) => words.exec(textPart(mail))?.[1]);
+    const page = locales.map((l) => WAITING_PAGE_WORDS[l === "eu-ES" ? "es-ES" : l].carryOn.action);
+    expect(buttons.sort()).toEqual(page.sort());
   });
 });
