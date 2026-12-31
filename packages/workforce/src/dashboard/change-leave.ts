@@ -20,6 +20,7 @@ type Selection = {
   edit?: Dates & { lastDay: string | null; changeId: string };
   preview?: Preview;
   conflict?: boolean;
+  reading?: "pending" | "failed";
 };
 
 export class LeaveDraft {
@@ -62,6 +63,10 @@ export class LeaveDraft {
     return this.shortening.lastDay;
   }
 
+  get reading() {
+    return this.shortening.reading;
+  }
+
   get invalid() {
     const day = this.lastDay;
     return !day || !isCalendarDate(day) || day < this.dates.startsOn || day > this.dates.endsOn;
@@ -91,6 +96,7 @@ export class LeaveDraft {
       this.shortening = selection;
       if (this.invalid || lastDay === endsOn) return;
     }
+    selection.reading = "pending";
     try {
       const result = await this.read(lastDay).catch(async (error: unknown) => {
         // A shorter booking can put a locally valid last day outside the saved range.
@@ -102,9 +108,14 @@ export class LeaveDraft {
       selection.conflict = result.startsOn !== startsOn || result.endsOn !== endsOn;
       if (!selection.conflict) selection.preview = result.preview;
     } catch (error) {
-      if (codeOf(error) !== "absence.not_found") throw error;
+      if (lastDay !== null && selection !== this.shortening) return;
+      if (codeOf(error) !== "absence.not_found") {
+        selection.reading = "failed";
+        throw error;
+      }
       selection.conflict = true;
     }
+    selection.reading = undefined;
     selection.edit = { startsOn, endsOn, lastDay, changeId: crypto.randomUUID() };
   }
 }
@@ -265,6 +276,17 @@ export class ChangeLeave extends LitElement {
             >${back}</wt-button
           >
           ${this.asking ? null : reload}
+          ${
+            this.draft.reading === "failed" && !this.conflict
+              ? html`<wt-button
+                  data-retry
+                  variant="secondary"
+                  ?disabled=${this.busy}
+                  @click=${() => this.select(this.draft.lastDay)}
+                  >${hoursText(this.locale, "attendance.retry_read")}</wt-button
+                >`
+              : null
+          }
           <wt-button
             slot="cancel"
             variant="danger"
@@ -272,7 +294,7 @@ export class ChangeLeave extends LitElement {
             @click=${() => this.select(null)}
             >${cancel}…</wt-button
           >
-          ${n === 1 ? null : html`<wt-button data-save variant=${this.draft.edit ? "primary" : "secondary"} ?disabled=${this.busy || !this.draft.edit} @click=${this.submit}>${hoursText(this.locale, "attendance.save")}</wt-button>`}
+          ${n === 1 ? null : html`<wt-button data-save ?loading=${this.draft.reading === "pending"} variant=${this.draft.edit ? "primary" : "secondary"} ?disabled=${this.busy || !this.draft.edit} @click=${this.submit}>${hoursText(this.locale, "attendance.save")}</wt-button>`}
         </wt-form-actions>
       </wt-modal>
       ${

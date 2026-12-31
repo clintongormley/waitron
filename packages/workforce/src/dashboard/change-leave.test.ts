@@ -282,3 +282,55 @@ it("does not blame another editor for an invalid preview with unchanged dates", 
   expect(draft.conflict).toBe(false);
   expect(draft.edit).toBeUndefined();
 });
+
+it("retries the same last day after a failed preview", async () => {
+  const parent = await mount("<div></div>");
+  const editor = document.createElement("wt-change-leave");
+  let rejectRead!: (error: Error) => void;
+  const current = new Promise<never>((_, reject) => {
+    rejectRead = reject;
+  });
+  let attempt = 0;
+  Object.assign(editor, {
+    booking: { ...dates, displayName: "Ana Vega" },
+    locale: "en-GB",
+    cardYear: 2027,
+    todayLabel: "Holidays left today",
+    read: async (day: string) => {
+      if (day !== "2027-08-08" || !attempt++) return current;
+      return { ...dates, preview: [released] };
+    },
+  });
+  parent.append(editor);
+  await editor.updateComplete;
+  const root = editor.shadowRoot!;
+  const field = root.querySelector("wt-input")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  input.value = "2027-08-08";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await editor.updateComplete;
+  const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save]")!;
+  const footer = root.querySelector("wt-form-actions")!;
+  const waiting = save.loading;
+  rejectRead(new Error());
+  await expect.poll(() => footer.error).not.toBe("");
+
+  expect(save.disabled).toBe(true);
+  footer.querySelector<HTMLElement>("[data-retry]")!.click();
+  await expect.poll(() => save.disabled).toBe(false);
+  expect(footer.error).toBe("");
+  expect(waiting).toBe(true);
+  expect(root.querySelector("wt-sum-lines")?.total).toBe("12 days");
+});
+
+it("does not report a failed read for a superseded date", async () => {
+  const draft = new LeaveDraft(dates, async (day) => {
+    if (day === "2027-08-07") throw new Error("obsolete");
+    return { ...dates, preview: [released] };
+  });
+  const first = draft.select("2027-08-07");
+  await draft.select("2027-08-08");
+  await expect(first).resolves.toBeUndefined();
+  expect(draft.edit?.lastDay).toBe("2027-08-08");
+});
