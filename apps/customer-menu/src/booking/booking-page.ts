@@ -223,7 +223,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
         ? pending === "waiting"
           ? html`<style>
                 ${firstReadNoticeStyles.cssText}</style
-              >${firstReadNotice(pending, readStateCopy(language))}`
+              >${firstReadNotice(pending, readStateCopy(language), undefined, true)}`
           : nothing
         : pending
           ? html`<style>

@@ -541,9 +541,10 @@ it.each([390, 1280])("keeps times and retries a failed calendar turn at %i", asy
   try {
     press(root, "›");
     vi.advanceTimersByTime(5000);
-    expect
-      .soft(root.querySelector(".book-columns section")?.textContent)
-      .toContain("Still waiting for the box…");
+    const waiting = root.querySelector(".first-read-notice")!;
+    expect(waiting.textContent).toContain("Still waiting for the box…");
+    const bottom = root.querySelector(".booking-calendar")!.getBoundingClientRect().bottom;
+    expect.soft(waiting.getBoundingClientRect().top).toBeGreaterThanOrEqual(bottom);
     expect.soft(root.textContent).toContain("Dinner");
   } finally {
     vi.useRealTimers();
