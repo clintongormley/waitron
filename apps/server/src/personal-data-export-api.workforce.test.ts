@@ -1028,8 +1028,12 @@ it("gives dated pay to the person and a pay holder, and explains its absence in 
   expect(text(limited["employment.json"]!)).not.toMatch(/"pay|150000|1500\.00|socialSecurity/);
   expect(text(limited["employment.json"]!)).toContain(startsOn);
   const readme = text(limited["README.txt"]!);
-  expect(readme).toContain(
-    "the rule profile, any rules that differ for you and who recorded the terms. This copy leaves out your pay. The venue uses your contracted minutes to calculate extra hours",
+  const employment = readme.split("\n").find((line) => line.startsWith("- employment.json:"));
+  expect(employment).toContain(
+    "the rule profile, any rules that differ for you and, if known, who recorded the terms",
+  );
+  expect(employment).toContain(
+    "This copy leaves out your pay. The venue uses your contracted minutes to calculate extra hours",
   );
   expect(readme).not.toContain("It also holds any pay recorded for you");
   await withTransaction(suite.db, (tx) => setBuiltInRoleForTest(tx, marthaId, "manager"));
