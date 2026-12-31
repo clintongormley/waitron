@@ -31,8 +31,8 @@ export async function readUpcoming(
   );
 }
 
-/** Those of `bookings` at a table of the profile's zones, or, unless a place is chosen, at none in
- * the profile's department. */
+/** Every assigned table must be within the profile, but only one needs to match a place filter.
+ * Without a table, the profile's department decides visibility. */
 export async function visibleBookings(
   tx: Transaction,
   bookings: readonly (CustomerBooking & { departmentId: string })[],

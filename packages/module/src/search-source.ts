@@ -8,7 +8,8 @@ export interface ModuleSearchSource {
   readonly phones: readonly string[];
   /** The column with the order the row became, empty until then. */
   readonly order: string;
-  /** Until the row has an order, a table outside the profile's zones hides the whole row. */
+  /** Each assignment links a module row (`row`) to a dining table (`place`). Until there is an
+   * order, a table outside the profile's zones hides the whole row. */
   readonly places: { readonly table: string; readonly row: string; readonly place: string };
   /** The column with the department the row is for. Until the row has an order, a person limited to
    * another department finds nothing by its words or phones when it is at no table. */

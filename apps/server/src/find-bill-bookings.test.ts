@@ -249,6 +249,22 @@ describe("a booking's payment in Bills", () => {
       return venue.appWith({ customerSearch: { find: (await readyList(suite.db)).hits } });
     };
 
+    it("hides the payment when the second table is outside the profile", async () => {
+      const { bookingId, saleId } = await paidAhead("Oriol", {}, venue.counterZone);
+      await change(bookingId, { contactPhone: "+34612345678" });
+      await inTx(venue, async (tx) => {
+        const table = await createTable(tx, { label: "Outside", zoneId: venue.zoneId });
+        await tx.insert(bookingTables).values({ bookingId, tableId: table.id, position: 1 });
+      });
+      const all = venue.appWith({ customerSearch: { find: (await readyList(suite.db)).hits } });
+      const queries = ["Oriol", "612345678"];
+      for (const q of queries)
+        expect(salesIn(await ask({ type: "bills", q }, all))).toEqual([saleId]);
+      const app = await counterTill();
+      for (const q of queries)
+        for (const type of TYPES) expect(await ask({ type, q }, app)).toEqual([]);
+    });
+
     it("is not found by the booking's name or phone, while others still are", async () => {
       const hidden = await paidAhead("Oriol");
       await change(hidden.bookingId, { contactPhone: "+34612345678" });
