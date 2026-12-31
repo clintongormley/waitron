@@ -68,9 +68,11 @@ type Payroll = HoursOwedInput["payroll"][number];
 type Correction = HoursOwedInput["corrections"][number];
 const toPayroll = (day: string, worked: string, more: Partial<Payroll> = {}): Payroll => ({
   id: "pay",
+  employmentId: "first",
   at: at(day),
   month: "2026-12",
   workedMinutes: mins(worked),
+  fullTime: true,
   answersQuestion: false,
   makeUpMonths: 12,
   ...more,
@@ -82,6 +84,7 @@ const correct = (
   by: string | null = null,
 ): Correction => ({
   id: "fix",
+  employmentId: "first",
   at: at(day),
   side,
   changeMinutes: mins(change),
@@ -90,6 +93,13 @@ const correct = (
   backMinutesPerHour: 60,
   fullTime: true,
   makeUpMonths: 12,
+});
+
+const BROUGHT = { employmentId: "first", by: "2027-06-30", backMinutesPerHour: 60, fullTime: true };
+const brought = (minutes: number, more: Partial<typeof BROUGHT> = {}) => ({
+  ...BROUGHT,
+  minutes,
+  ...more,
 });
 
 /** Runs the sum, checks what is true of every answer, and writes the answer as text. */
@@ -130,6 +140,10 @@ function owed(input: Partial<HoursOwedInput>) {
     given: [...result.givenByPayroll].map(([id, minutes]) => `${id} ${hm(minutes)}`),
     paid: [...result.extraByMonth].map(
       ([month, p]) => `${month} part ${hm(p.partTimeMinutes)} full ${hm(p.fullTimeMinutes)}`,
+    ),
+    by: result.paid.map(
+      ({ employmentId, month, fullTime, minutes }) =>
+        `${employmentId} ${month} ${fullTime ? "full" : "part"} ${hm(minutes)}`,
     ),
   };
 }
@@ -243,7 +257,7 @@ describe("the question of Either", () => {
     closed("2026-11", part("+2", EITHER)),
     open("2026-12", part("0", EITHER)),
   ];
-  const before = { minutes: 120, by: "2027-06-30", backMinutesPerHour: 60, fullTime: true };
+  const before = brought(120);
   it("covers every month that waits, and Keep as time off ends it for one", () => {
     expect(owed({ months })).toMatchObject({ question: "5:00 from 2026-10, 2026-11" });
     expect(owed({ months, kept: [{ at: at("2026-12-10"), month: "2026-10" }] })).toMatchObject({
@@ -349,7 +363,7 @@ describe("hours worked, whatever an hour gives back", () => {
     expect(owed({ corrections })).toMatchObject({ total: "3:00", most: "2:00" });
   });
   it("uses up time off that rounds to no minute worked, which no row could pay", () => {
-    const before = { minutes: 1, by: "2027-06-30", backMinutesPerHour: 180, fullTime: true };
+    const before = brought(1, { backMinutesPerHour: 180 });
     const months = [closed("2026-11", part("0:05"))];
     const paying = (minutes: number, ending: string | null = null) =>
       owed({ before, months, ending, payroll: [added("2026-12-10", minutes)] });
@@ -879,8 +893,9 @@ describe("hours added to payroll", () => {
       paid: ["2026-12 part 1:00 full 3:00"],
     });
   });
-  it("count as part time on a day no contract hours cover", () => {
-    expect(owed({ payroll: [toPayroll("2026-12-10", "1")] })).toMatchObject({
+  it("count as the part time of their row when no month of its contract counts", () => {
+    const payroll = [toPayroll("2026-12-10", "1", { fullTime: false })];
+    expect(owed({ payroll })).toMatchObject({
       paid: ["2026-12 part 1:00 full 0:00"],
     });
   });
@@ -900,6 +915,67 @@ describe("hours added to payroll", () => {
     const input = { months: [closed("2026-11", part("+5"))], corrections: [undated, dated] };
     expect(owed({ ...input, payroll: [toPayroll("2026-12-11", "3")] })).toMatchObject({
       owed: ["5:00 by 2027-03-31", "1:00 by null"],
+    });
+  });
+});
+
+describe("the contract that paid hours were worked under", () => {
+  const second = { employmentId: "second", from: "2026-12-01" };
+  const december = closed("2026-12", part("0", TIME_OFF, second));
+  const added = (worked: string) => [
+    toPayroll("2027-01-05", worked, { employmentId: "second", month: "2027-01" }),
+  ];
+  const today = "2027-01-08";
+  it("is each one's own when two that touch share a month", () => {
+    const months = [
+      closed(
+        "2026-12",
+        part("+2", PAID, { before: "2026-12-16", fullTime: false }),
+        part("+3", PAID, { ...second, from: "2026-12-16" }),
+      ),
+    ];
+    expect(owed({ today, months })).toMatchObject({
+      by: ["first 2026-12 part 2:00", "second 2026-12 full 3:00"],
+    });
+  });
+  it("is the earlier one for its time off that the next one pays out", () => {
+    const months = [closed("2026-11", part("+5", TIME_OFF, { before: "2026-12-01" })), december];
+    expect(owed({ today, months, payroll: added("2") })).toMatchObject({
+      total: "3:00",
+      by: ["first 2027-01 full 2:00"],
+    });
+  });
+  it("is the one the row was made for when nobody worked them yet", () => {
+    const months = [
+      closed("2026-11", part("+1", TIME_OFF, { before: "2026-12-01", fullTime: false })),
+      december,
+    ];
+    expect(owed({ today, months, payroll: added("4") })).toMatchObject({
+      total: "-3:00",
+      by: ["first 2027-01 part 1:00", "second 2027-01 full 3:00"],
+    });
+  });
+  it("says full or part time too when hours put on its payroll come to be corrected", () => {
+    const partTime = { employmentId: "second", from: "2026-12-01", fullTime: false };
+    const months = [
+      closed("2026-11", part("+4", TIME_OFF, { before: "2026-12-01" })),
+      closed("2026-12", part("0", TIME_OFF, partTime)),
+    ];
+    const payroll = [toPayroll("2027-01-05", "5", { month: "2027-01" })];
+    expect(owed({ today, months, payroll })).toMatchObject({
+      total: "-1:00",
+      paid: ["2027-01 part 0:00 full 5:00"],
+      by: ["first 2027-01 full 4:00", "first 2027-01 full 1:00"],
+    });
+  });
+  it("is the one that hours from before Waitron, or a correction, were typed under", () => {
+    const before = brought(60, { by: "2027-02-28", fullTime: false });
+    const fix = correct("2027-01-04", "time_off", "+2", "2027-06-30");
+    const corrections = [{ ...fix, employmentId: "third" }];
+    const input = { today, months: [december], before, corrections };
+    expect(owed({ ...input, payroll: added("2") })).toMatchObject({
+      total: "1:00",
+      by: ["first 2027-01 part 1:00", "third 2027-01 full 1:00"],
     });
   });
 });

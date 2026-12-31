@@ -22,9 +22,11 @@ export interface RunHolidays extends HolidayYear {
 const yearOf = (day: string) => Number(day.slice(0, 4));
 const january = (year: number) => `${year}-01-01`;
 
-/** `day`, or the run's day nearest to it. */
-export const dayInRun = ({ startsOn, ending }: CountedRun, day: string) =>
-  latest(startsOn, earliest(day, ending ?? day));
+/** `day`, or the day of the run, or of the contract, nearest to it. */
+export const dayInRun = (
+  { startsOn, ending }: Pick<CountedRun, "startsOn" | "ending">,
+  day: string,
+) => latest(startsOn, earliest(day, ending ?? day));
 
 export function runYear(
   { data, country, publicHolidays, today }: Venue,

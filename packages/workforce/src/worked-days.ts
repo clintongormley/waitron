@@ -1,70 +1,105 @@
-import type { Transaction } from "@waitron/db";
+import { setImmediate } from "node:timers/promises";
+import { isDeepStrictEqual } from "node:util";
+import type { Database, Transaction } from "@waitron/db";
 import { sql } from "drizzle-orm";
 import { compareEvents, effectiveClockEntries } from "./effective-entries.js";
 import { openShiftsFor } from "./open-shift-context.js";
-import { readClosurePolicies, type readClosureDates } from "./pay-period-reads.js";
+import { readClosureDates, readClosurePolicies } from "./pay-period-reads.js";
+import { readPaidBreakPolicy } from "./pay-periods.js";
 import { groupByPerson, projectWorkSessions } from "./projection.js";
 import type { TimeEntryRecord, WorkSession } from "./projection.js";
 import { breakPolicyForDate } from "./record-projection.js";
 import { firstClockInDate, readRecordedEntriesForPeople } from "./record-reads.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
+import { timeEntries } from "./schema/time-entries.js";
 
 export interface WorkedDays {
   sessions: readonly Pick<WorkSession, "startedAt" | "endedAt" | "workDate" | "workedMinutes">[];
   open: readonly Pick<TimeEntryRecord, "eventAt" | "offsetMinutes">[];
   firstClockIn: string | null;
 }
+type Closures = Awaited<ReturnType<typeof readClosureDates>>;
 interface Kept {
-  /** The paid break and the closures the sessions were worked out with. */
+  closed: Awaited<ReturnType<typeof readClosurePolicies>>;
+  /** The paid break the sessions were worked out with, and the closed periods that had another. */
   basis: string;
-  policyOn: ReturnType<typeof breakPolicyForDate>;
   people: Map<string, { lastId: string; days: WorkedDays }>;
 }
 
 /** By database: `withTransaction` hands every body the handle of the open file itself. */
 const keptByDatabase = new WeakMap<Transaction, Kept>();
 
-/**
- * Everybody's worked hours. Each person's are kept in memory while their last entry is the same:
- * entries are only ever added.
- */
-export async function readWorkedDays(
+/** Everybody's worked hours. */
+export function readWorkedDays(
   tx: Transaction,
   policy: PaidBreakPolicy | null,
-  closures: Awaited<ReturnType<typeof readClosureDates>>,
+  closures: Closures,
 ): Promise<ReadonlyMap<string, WorkedDays>> {
-  const basis = JSON.stringify([policy, closures.map(({ id }) => id)]);
-  const before = keptByDatabase.get(tx);
-  const same = before?.basis === basis ? before : undefined;
-  const { rows } = await tx.execute<{ person_id: string; last_id: string }>(sql`
-    select latest.person_id, latest.id as last_id
-    from (select max(rowid) as last from time_entries group by person_id) newest
-    join time_entries latest on latest.rowid = newest.last`);
-
-  const people: Kept["people"] = new Map();
-  const changed: typeof rows = [];
-  for (const row of rows) {
-    const old = same?.people.get(row.person_id);
-    if (old?.lastId === row.last_id) people.set(row.person_id, old);
-    else changed.push(row);
-  }
-  const policyOn = same?.policyOn ?? breakPolicyForDate(await readClosurePolicies(tx), policy);
-  if (changed.length > 0) {
-    const read = await readRecordedEntriesForPeople(
-      tx,
-      changed.map((row) => row.person_id),
-    );
-    const byPerson = groupByPerson(read);
-    for (const { person_id, last_id: lastId } of changed) {
-      const days = workedDays(byPerson.get(person_id)!, policyOn);
-      people.set(person_id, { lastId, days });
-    }
-  }
-  keptByDatabase.set(tx, { basis, policyOn, people });
-  return new Map([...people].map(([personId, { days }]) => [personId, days]));
+  return keepWorkedDays(tx, policy, closures);
 }
 
-function workedDays(entries: readonly TimeEntryRecord[], policyOn: Kept["policyOn"]): WorkedDays {
+/** Fills the memory of `readWorkedDays` one person at a time, outside a transaction. */
+export async function prepareWorkedDays(db: Database): Promise<void> {
+  const people = await db.selectDistinct({ personId: timeEntries.personId }).from(timeEntries);
+  for (const { personId } of people) {
+    await setImmediate();
+    await keepWorkedDays(db, await readPaidBreakPolicy(db), await readClosureDates(db), personId);
+  }
+}
+
+/**
+ * Each person's hours are kept in memory while their last entry is the same: entries are only ever
+ * added. Another read can change the memory during an `await`, so the answer is a map of its own.
+ */
+async function keepWorkedDays(
+  tx: Transaction,
+  policy: PaidBreakPolicy | null,
+  closures: Closures,
+  onlyPersonId?: string,
+): Promise<Map<string, WorkedDays>> {
+  const before = keptByDatabase.get(tx);
+  const newIds = new Set(closures.map(({ id }) => id));
+  // A closing's saved rule never changes, and reading one goes through all its month's entries.
+  const closed = before?.closed.filter(({ id }) => newIds.delete(id)) ?? [];
+  if (newIds.size > 0) closed.push(...(await readClosurePolicies(tx, [...newIds])));
+  const others = closed.filter(
+    ({ snapshot }) => !isDeepStrictEqual(snapshot.paidBreakPolicy ?? null, policy),
+  );
+  const basis = JSON.stringify([
+    policy,
+    others.map(({ period, snapshot }) => [period.start, period.end, snapshot]),
+  ]);
+  const people: Kept["people"] = before?.basis === basis ? before.people : new Map();
+  keptByDatabase.set(tx, { closed, basis, people });
+
+  const ofPerson = onlyPersonId === undefined ? sql`` : sql`where person_id = ${onlyPersonId}`;
+  const { rows } = await tx.execute<{ person_id: string; last_id: string }>(sql`
+    select latest.person_id, latest.id as last_id
+    from (select max(rowid) as last from time_entries ${ofPerson} group by person_id) newest
+    join time_entries latest on latest.rowid = newest.last`);
+  const result = new Map<string, WorkedDays>();
+  const changed = new Map<string, string>();
+  for (const { person_id: personId, last_id: lastId } of rows) {
+    const old = people.get(personId);
+    if (old?.lastId === lastId) result.set(personId, old.days);
+    else changed.set(personId, lastId);
+  }
+  if (changed.size > 0) {
+    const policyOn = breakPolicyForDate(closed, policy);
+    const byPerson = groupByPerson(await readRecordedEntriesForPeople(tx, [...changed.keys()]));
+    for (const [personId, lastId] of changed) {
+      const days = workedDays(byPerson.get(personId)!, policyOn);
+      people.set(personId, { lastId, days });
+      result.set(personId, days);
+    }
+  }
+  return result;
+}
+
+function workedDays(
+  entries: readonly TimeEntryRecord[],
+  policyOn: ReturnType<typeof breakPolicyForDate>,
+): WorkedDays {
   const effective = effectiveClockEntries(entries).sort(compareEvents);
   return {
     sessions: projectWorkSessions(entries, policyOn).map(
