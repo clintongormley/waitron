@@ -202,6 +202,12 @@ export const galicianLanguageSettings = {
   "suggestions.sending": "Enviando os nomes a Waitron Cloud…",
   "suggestions.progress": "Traducindo… {progress} de {total}",
   "suggestions.waiting": "Hai {count} elementos por revisar.",
+  "suggestions.accept_question": "Aceptar as suxestións?",
+  "suggestions.accept": "Aceptar",
+  "suggestions.name_one": "{language}: 1 nome",
+  "suggestions.names": "{language}: {count} nomes",
+  "suggestions.replace": "Substituír as traducións que xa tes ({count})",
+  "suggestions.correct": "Corrixir os nomes en {language} ({count})",
   "suggestions.waiting_one": "Hai 1 elemento por revisar.",
   "suggestions.load_error": "Non se puideron cargar as suxestións de tradución.",
   "suggestions.partly":

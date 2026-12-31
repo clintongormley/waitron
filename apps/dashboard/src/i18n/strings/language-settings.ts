@@ -187,6 +187,12 @@ export const catalanLanguageSettings = {
   "suggestions.sending": "S’estan enviant els noms a Waitron Cloud…",
   "suggestions.progress": "S’està traduint… {progress} de {total}",
   "suggestions.waiting": "Hi ha {count} elements pendents de revisar.",
+  "suggestions.accept_question": "Vols acceptar els suggeriments?",
+  "suggestions.accept": "Accepta",
+  "suggestions.name_one": "{language}: 1 nom",
+  "suggestions.names": "{language}: {count} noms",
+  "suggestions.replace": "Substitueix les traduccions que ja tens ({count})",
+  "suggestions.correct": "Corregeix els noms en {language} ({count})",
   "suggestions.waiting_one": "Hi ha 1 element pendent de revisar.",
   "suggestions.load_error": "No s’han pogut carregar els suggeriments de traducció.",
   "suggestions.partly":

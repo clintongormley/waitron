@@ -210,6 +210,12 @@ export const basqueLanguageSettings = {
   "suggestions.sending": "Izenak Waitron Cloud zerbitzura bidaltzen…",
   "suggestions.progress": "Itzultzen… {progress} / {total}",
   "suggestions.waiting": "{count} elementu daude berrikusteko.",
+  "suggestions.accept_question": "Iradokizunak onartu?",
+  "suggestions.accept": "Onartu",
+  "suggestions.name_one": "{language}: izen bat",
+  "suggestions.names": "{language}: {count} izen",
+  "suggestions.replace": "Lehendik dituzun itzulpenak ordeztu ({count})",
+  "suggestions.correct": "Izenak zuzendu ({language}, {count})",
   "suggestions.waiting_one": "Elementu bat dago berrikusteko.",
   "suggestions.load_error": "Ezin izan dira itzulpen-iradokizunak kargatu.",
   "suggestions.partly":
