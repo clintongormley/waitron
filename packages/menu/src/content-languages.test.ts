@@ -26,9 +26,9 @@ import {
   findContentTranslationGap,
   listContentTranslationGaps,
 } from "./content-languages.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { saveSingleInclude } from "../test/menu-structure-fixture.js";
 import { createMenu, createProduct } from "./operations.js";
-import { addMember } from "./sections.js";
+import type { IncludeFolder } from "@waitron/shared";
 import { setProductVariants } from "./variants.js";
 import { createUnit } from "./units.js";
 
@@ -372,17 +372,22 @@ describe("site content languages", () => {
         name: "STAFF Lunch",
         names: { en: "CLIENT-EN Lunch", es: "CLIENT-ES Almuerzo" },
       });
-      const drinks = await rootOf(tx, (await createMenu(tx, { name: "STAFF Drinks" })).id);
-      await tx.update(sections).set({ names: drinksNames }).where(eq(sections.id, drinks));
-      const lunchRoot = await rootOf(tx, lunch.id);
-      const member = await addMember(tx, lunchRoot, { kind: "section", sectionId: drinks });
-      return { lunchRoot, member: member.id, drinksRoot: drinks };
+      const drinks = await createMenu(tx, { name: "STAFF Drinks" });
+      const drinksRoot = await rootOf(tx, drinks.id);
+      await tx.update(sections).set({ names: drinksNames }).where(eq(sections.id, drinksRoot));
+      const { id: member } = await saveSingleInclude(tx, lunch.id, drinks.id, {
+        showAsFolder: false,
+        overrides: {},
+      });
+      const saveFolder = (folder: IncludeFolder) =>
+        saveSingleInclude(tx, lunch.id, drinks.id, folder, member);
+      return { saveFolder, member, drinksRoot };
     }
 
     it("keeps folder gaps visible after selecting an incomplete default", async () => {
       await withTransaction(suite.db, async (tx) => {
-        const { lunchRoot, member, drinksRoot } = await lunchIncludingDrinks(tx, {});
-        await setIncludeFolder(tx, lunchRoot, member, {
+        const { saveFolder, member, drinksRoot } = await lunchIncludingDrinks(tx, {});
+        await saveFolder({
           showAsFolder: true,
           overrides: { names: { en: "FOLDER-EN Bar" } },
         });
@@ -406,7 +411,7 @@ describe("site content languages", () => {
           { kind: "menu_include", id: member },
         ]);
 
-        await setIncludeFolder(tx, lunchRoot, member, {
+        await saveFolder({
           showAsFolder: true,
           overrides: { names: { en: "FOLDER-EN Bar", es: "FOLDER-ES Barra" } },
         });
@@ -417,12 +422,12 @@ describe("site content languages", () => {
 
     it("still counts the fixed names while the include shows its sections directly", async () => {
       await withTransaction(suite.db, async (tx) => {
-        const { lunchRoot, member, drinksRoot } = await lunchIncludingDrinks(tx, {});
-        await setIncludeFolder(tx, lunchRoot, member, {
+        const { saveFolder, member, drinksRoot } = await lunchIncludingDrinks(tx, {});
+        await saveFolder({
           showAsFolder: true,
           overrides: { names: { en: "FOLDER-EN Bar" } },
         });
-        await setIncludeFolder(tx, lunchRoot, member, { showAsFolder: false });
+        await saveFolder({ showAsFolder: false, overrides: { names: { en: "FOLDER-EN Bar" } } });
 
         expect(await listContentTranslationGaps(tx, "es")).toEqual([
           { kind: "menu_section", id: drinksRoot },
@@ -444,10 +449,10 @@ describe("site content languages", () => {
 
     it("takes the included menu's own name in a language it does not fix", async () => {
       await withTransaction(suite.db, async (tx) => {
-        const { lunchRoot, member } = await lunchIncludingDrinks(tx, {
+        const { saveFolder } = await lunchIncludingDrinks(tx, {
           es: "CLIENT-ES ES drinks",
         });
-        await setIncludeFolder(tx, lunchRoot, member, {
+        await saveFolder({
           showAsFolder: true,
           overrides: { names: { en: "FOLDER-EN Bar" } },
         });
@@ -458,11 +463,11 @@ describe("site content languages", () => {
 
     it("is no gap in any language when every name it shows is fixed blank, so the default can change", async () => {
       await withTransaction(suite.db, async (tx) => {
-        const { lunchRoot, member } = await lunchIncludingDrinks(tx, {
+        const { saveFolder } = await lunchIncludingDrinks(tx, {
           en: "CLIENT-EN Drinks",
           es: "CLIENT-ES ES drinks",
         });
-        await setIncludeFolder(tx, lunchRoot, member, {
+        await saveFolder({
           showAsFolder: true,
           overrides: { names: { en: "", es: "" } },
         });

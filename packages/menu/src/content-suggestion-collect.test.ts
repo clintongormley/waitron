@@ -29,7 +29,7 @@ import {
 } from "./content-translation-targets.js";
 import type { TranslationRef } from "./content-translation-types.js";
 import type { SuggestionItem } from "./content-suggestion-types.js";
-import { saveMenuStructure } from "./menu-structure-save.js";
+import { saveSingleInclude } from "../test/menu-structure-fixture.js";
 import { addMember } from "./sections.js";
 import {
   buildSuggestionJob,
@@ -168,22 +168,10 @@ async function includeDrinks(
   drinksId: string,
   color: "teal" | null,
 ) {
-  const id = crypto.randomUUID();
-  await saveMenuStructure(tx, menuId, {
-    rows: [
-      {
-        id,
-        kind: "include",
-        menuId: drinksId,
-        folder: {
-          showAsFolder: false,
-          overrides: { names: { ca: "CLIENT-CA House drinks" }, color, image: null },
-        },
-      },
-    ],
-    prices: [],
+  return saveSingleInclude(tx, menuId, drinksId, {
+    showAsFolder: false,
+    overrides: { names: { ca: "CLIENT-CA House drinks" }, color, image: null },
   });
-  return { id };
 }
 
 async function section(
