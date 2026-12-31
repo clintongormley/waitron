@@ -1143,6 +1143,8 @@ it("keeps the served drink when reopening splits a discounted row", async () => 
   await press("POST", path, body);
   expect((await rowOf(bill.id, bill.tonic)).lineTotal).toBe(200);
   expect((await rowOf(bill.id, drinks[1]!)).lineTotal).toBe(0);
+  const held = await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.id]));
+  expect(held).toContainEqual(expect.objectContaining({ lineId: bill.tonic, percentBp: 1000 }));
 });
 
 it("records each drink's own price when the discounts of a paid bill break up their row", async () => {

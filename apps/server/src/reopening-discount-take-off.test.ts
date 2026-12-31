@@ -90,7 +90,7 @@ async function paidAndReopened(
   const takenOff = async () => (await reopening()).bill.takenOff ?? [];
   await pay(paid);
   await reopen();
-  unservedWithoutStation(venue, tabId);
+  if (options.onlyServed === "Water") unservedWithoutStation(venue, tabId);
   return {
     ...fixture,
     held,
@@ -625,6 +625,7 @@ describe("a discount put back beside one given since", () => {
     ["nobody within the limit", 290],
   ] as const)("a set menu's own, back with a dish of the menu, asks %s", async (_who, limit) => {
     const b = await paidAndReopened(1000, 0, "19.10");
+    unservedWithoutStation(b.venue, b.tabId);
     b.limitHouse(limit);
     const sirloin = b.rows.find(({ name }) => name === "Sirloin")!.id;
     const dish = await b.cancelDish(sirloin, { approver });
@@ -799,6 +800,7 @@ describe("a discount and a set menu", () => {
         }
       },
     );
+    unservedWithoutStation(b.venue, b.tabId);
     const [bass, otherBass] = b.rows.filter(({ name }) => name === "Sea bass");
     const menuOf = async (id: string) =>
       (await b.everything()).lines.find((line) => line.id === id)!.setMenuLineId;
@@ -818,6 +820,7 @@ describe("a discount and a set menu", () => {
 
   it("given on the set menu, is not offered once that has another, or is gone", async () => {
     const b = await paidAndReopened(1000, 0, "19.10");
+    unservedWithoutStation(b.venue, b.tabId);
     await b.takeOff();
     const menu = b.rows.find(({ setMenuRole }) => setMenuRole === "set_menu")!.id;
     expect(await b.give(menu, "1.00")).toBe("given");
