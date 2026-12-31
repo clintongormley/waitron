@@ -52,7 +52,6 @@ export interface SuggestionRunView {
   /** Stored text rows in the raw run read; offered names on the first page of a stopped run. */
   waiting: number;
   finishedAt: string | null;
-  opened: boolean;
 }
 
 export interface ContentSuggestionView {

@@ -6,7 +6,6 @@ import { contentSuggestionJobs, contentSuggestions, products } from "@waitron/db
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { writeContentLanguages } from "./content-languages.js";
 import {
-  markSuggestionRunOpened,
   readActiveSuggestionJob,
   readSuggestionRun,
   recordSuggestionJobEnded,
@@ -120,7 +119,6 @@ it("starts a run as one submitting job holding the body and what it sent", async
     fits: null,
     waiting: 0,
     finishedAt: null,
-    opened: false,
   });
   const jobs = await app(allJobs);
   expect(jobs).toHaveLength(1);
@@ -428,7 +426,6 @@ it.each([
       fits,
       waiting: 0,
       finishedAt: at.toISOString(),
-      opened: false,
     });
   },
 );
@@ -545,21 +542,6 @@ it("sums done and failed across a run's jobs, keeps the first job's total, and k
     ].sort(),
   );
   expect(await app((tx) => sentInRun(tx, randomUUID()))).toEqual(new Set());
-});
-
-it("opened is set once, and only after the run has finished", async () => {
-  await seedSuggestionVenue(suite.db);
-  const job = await runningJob(suite.db);
-  await app((tx) => markSuggestionRunOpened(tx, at));
-  expect(await app(readSuggestionRun)).toMatchObject({ opened: false });
-  await app((tx) => recordSuggestionJobEnded(tx, job.id, "failed", "provider", at));
-  await app((tx) => markSuggestionRunOpened(tx, at));
-  expect(await app(readSuggestionRun)).toMatchObject({ state: "failed", opened: false });
-  await app((tx) => recordSuggestionJobReleased(tx, job.id));
-  await app((tx) => markSuggestionRunOpened(tx, at));
-  await app((tx) => markSuggestionRunOpened(tx, later));
-  expect(await app(readSuggestionRun)).toMatchObject({ opened: true });
-  expect((await app(allJobs))[0]!.openedAt).toBe(at.toISOString());
 });
 
 it("a job ended after some pages counts what it never received as failed", async () => {

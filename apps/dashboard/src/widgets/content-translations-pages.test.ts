@@ -1189,7 +1189,6 @@ it("keeps the first suggestion page summary across a continuation without a run"
     fits: null,
     waiting: 1,
     finishedAt: "2026-11-16T10:00:00Z",
-    opened: false,
   };
   const continuation = suggestions();
   delete continuation.run;
@@ -1225,7 +1224,6 @@ describe("suggestions read again while a later page is displayed", () => {
     fits: null,
     waiting: 0,
     finishedAt: null,
-    opened: false,
   });
   const firstPage = (progress = 1) => ({
     ...suggestions("product:100"),

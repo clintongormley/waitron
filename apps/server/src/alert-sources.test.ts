@@ -5,7 +5,6 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   contentSuggestionJobs,
   contentSuggestions,
-  markSuggestionRunOpened,
   recordSuggestionJobEnded,
   resolveTranslationCells,
   writeContentLanguages,
@@ -2076,7 +2075,7 @@ describe("contentSuggestionsAlertSource", () => {
     expect(await readNotice()).toEqual([]);
   });
 
-  it("raises a notice for a finished run nobody has opened, counting only suggestions with text", async () => {
+  it("raises a notice for a finished run, counting only suggestions with text", async () => {
     await seedWaiting(await seedSuggestionJob(), 2);
     expect(await readNotice()).toEqual([
       {
@@ -2124,12 +2123,6 @@ describe("contentSuggestionsAlertSource", () => {
   it("raises nothing for a done job whose Cloud job is not yet released", async () => {
     const jobId = await seedSuggestionJob({ cloudJobId: "cloud-job-1", released: false });
     await seedWaiting(jobId, 1);
-    expect(await readNotice()).toEqual([]);
-  });
-
-  it("raises nothing once someone has opened the run", async () => {
-    const jobId = await seedSuggestionJob({ openedAt: "2026-09-15T11:45:00.000Z" });
-    await seedWaiting(jobId, 2);
     expect(await readNotice()).toEqual([]);
   });
 
@@ -2251,7 +2244,7 @@ describe("contentSuggestionsAlertSource", () => {
     expect(await readNotice()).toEqual([]);
   });
 
-  it("raises nothing for a failed job whose Cloud job is not yet released, which opening could not clear", async () => {
+  it("raises nothing for a failed job whose Cloud job is not yet released", async () => {
     const jobId = await seedSuggestionJob({
       state: "failed",
       failure: "provider",
@@ -2260,11 +2253,9 @@ describe("contentSuggestionsAlertSource", () => {
     });
     await seedWaiting(jobId, 1);
     expect(await readNotice()).toEqual([]);
-    await withTransaction(suite.db, (tx) => markSuggestionRunOpened(tx));
-    expect(await readNotice()).toEqual([]);
   });
 
-  it("raises the notice for a failed run once its Cloud job is released, until someone opens it", async () => {
+  it("raises the notice for a failed run once its Cloud job is released", async () => {
     const jobId = await seedSuggestionJob({
       state: "failed",
       failure: "provider",
@@ -2282,13 +2273,12 @@ describe("contentSuggestionsAlertSource", () => {
         screen: "translations",
       },
     ]);
-    await withTransaction(suite.db, (tx) => markSuggestionRunOpened(tx));
-    expect(await readNotice()).toEqual([]);
   });
 });
 
-it("counts the offered name in a mixed notice and drops it when none remain", async () => {
-  await seedWaiting(await seedSuggestionJob(), 3);
+it("keeps the notice after opening, counts only offered names and drops it when none remain", async () => {
+  await seedWaiting(await seedSuggestionJob({ openedAt: FINISHED }), 3);
+  expect(await readNotice()).toMatchObject([{ params: { count: 3 } }]);
   await suite.db.update(products).set({ active: false }).where(eq(products.id, "p0"));
   await suite.db
     .update(products)

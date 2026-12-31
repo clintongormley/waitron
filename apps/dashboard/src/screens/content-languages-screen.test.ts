@@ -1172,7 +1172,7 @@ it("retries settings, counts and suggestions from the one visible connection pan
   const liveData = new LiveData();
   const client = api({ liveData });
   const el = await mount(client);
-  const suggestions = await client.getContentSuggestions({}, true);
+  const suggestions = await client.getContentSuggestions({});
   vi.mocked(client.getContentSuggestions).mockRejectedValue({ code: "connection.timed_out" });
   const timeout = { code: "connection.timed_out" };
   vi.mocked(client.getContentLanguages).mockRejectedValue(timeout);

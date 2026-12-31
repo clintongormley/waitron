@@ -11,7 +11,6 @@ import {
 import {
   discardContentSuggestion,
   listContentSuggestions,
-  markSuggestionRunOpened,
   startSuggestionRun,
   type ContentSuggestionRead,
   type ContentSuggestionQuery,
@@ -60,24 +59,20 @@ function invalid(): never {
   throw new AppError("content.translation_invalid", {});
 }
 
-function pageQuery(c: Context): ContentSuggestionQuery & { preview: boolean } {
+function pageQuery(c: Context): ContentSuggestionQuery {
   const params = new URL(c.req.url).searchParams;
   if (
     [...params.keys()].some(
       (key) =>
-        !["after", "configuration", "fixesOnly", "preview"].includes(key) ||
-        params.getAll(key).length !== 1,
+        !["after", "configuration", "fixesOnly"].includes(key) || params.getAll(key).length !== 1,
     )
   )
     invalid();
   const after = params.get("after");
   const configuration = params.get("configuration");
   const fixesOnly = params.get("fixesOnly");
-  const preview = params.get("preview");
   if (fixesOnly !== null && fixesOnly !== "1") invalid();
-  if (preview !== null && preview !== "1") invalid();
   return {
-    preview: preview === "1",
     ...(after === null ? {} : { after }),
     ...(configuration === null ? {} : { configuration }),
     ...(fixesOnly === null ? {} : { fixesOnly: true }),
@@ -128,11 +123,10 @@ export function mountContentSuggestionsApi(
   app.get(PATH, (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const { preview, ...query } = pageQuery(c);
+      const query = pageQuery(c);
       const available = await service();
       const page = await withTransaction(deps.db, async (tx) => {
         const { authority } = await authorize(tx, sessionId);
-        if (!preview && deps.isPrimary()) await markSuggestionRunOpened(tx);
         return listContentSuggestions(
           tx,
           query,

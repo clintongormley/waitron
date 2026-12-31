@@ -506,8 +506,9 @@ Suggestions saved without a record of the staff name are requested again on the 
 A venue's own units receive suggestions for their names; abbreviations remain manual. Use fix rechecks
 the saved cell before staging a language-name correction; staff-name corrections link to the
 ordinary editor. All names makes corrections visible on otherwise complete rows. Before starting
-a run, the box refuses more than 20 enabled main content languages. The page reads progress through `GET /management-api/content-suggestions?preview=1`. Opening
-the editor reads suggestions and acknowledges the finished run on the primary. The first
+a run, the box refuses more than 20 enabled main content languages. The page and editor
+read suggestions through `GET /management-api/content-suggestions`. Opening the editor leaves
+the notice in the bell until no offered names remain. The first
 suggestion page and the ready notice count names the editor can offer, including applicable text
 from earlier runs. The raw run reader counts stored text rows; continuation pages omit the run
 summary and the browser retains the first page's summary. A Discard waits up to 30 seconds before

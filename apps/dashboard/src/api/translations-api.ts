@@ -68,15 +68,11 @@ export class TranslationsApi extends CatalogApi {
   startContentSuggestions(): Promise<{ run: SuggestionRunView | null }> {
     return this.#request("/management-api/content-suggestions/jobs", "POST", {});
   }
-  getContentSuggestions(
-    query: ContentSuggestionQuery = {},
-    preview = false,
-  ): Promise<ContentSuggestionRead> {
+  getContentSuggestions(query: ContentSuggestionQuery = {}): Promise<ContentSuggestionRead> {
     const params = new URLSearchParams();
     if (query.after !== undefined) params.append("after", query.after);
     if (query.configuration !== undefined) params.append("configuration", query.configuration);
     if (query.fixesOnly) params.append("fixesOnly", "1");
-    if (preview) params.append("preview", "1");
     const suffix = params.size ? `?${params}` : "";
     return this.#request(`/management-api/content-suggestions${suffix}`, "GET");
   }

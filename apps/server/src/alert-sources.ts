@@ -1135,7 +1135,6 @@ export function batteryAlertSource(deps: {
   };
 }
 
-// Opening cannot clear a stopped job that still holds an unreleased Cloud job.
 export function contentSuggestionsAlertSource(context: TranslationContext): AlertSource {
   return {
     area: "content",
@@ -1143,8 +1142,7 @@ export function contentSuggestionsAlertSource(context: TranslationContext): Aler
     readOutsideTransaction: true,
     async read({ tx }): Promise<readonly OngoingAlert[]> {
       const run = await readSuggestionRun(tx);
-      if (run === null || run.opened || run.waiting === 0 || (await readActiveSuggestionJob(tx)))
-        return [];
+      if (run === null || run.waiting === 0 || (await readActiveSuggestionJob(tx))) return [];
       const count = await countOfferedSuggestions(tx, await readTranslationSettings(tx, context));
       if (count === 0) return [];
       const params = { count, failed: run.failed };

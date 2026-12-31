@@ -22,7 +22,6 @@ const run = (overrides: Partial<SuggestionRunView> = {}): SuggestionRunView => (
   fits: null,
   waiting: 358,
   finishedAt: "2026-10-14T10:00:00.000Z",
-  opened: false,
   ...overrides,
 });
 const SENDING = run({ state: "sending", progress: 0, done: 0, waiting: 0, finishedAt: null });

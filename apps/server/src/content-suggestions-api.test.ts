@@ -219,7 +219,7 @@ it("starts a run for a manager and wakes the runner", async () => {
   const response = await send(mount(), "POST", JOBS, { body: "{}" });
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({
-    run: { state: "sending", total: 1, progress: 0, opened: false },
+    run: { state: "sending", total: 1, progress: 0 },
   });
   expect(wake).toHaveBeenCalledOnce();
   expect(await inTx((tx) => readActiveSuggestionJob(tx))).toMatchObject({ state: "submitting" });
@@ -249,7 +249,6 @@ it.each([ORIGIN, "https://192.168.10.135"])(
 it.each([
   ["POST", JOBS, "{}"],
   ["GET", LIST, undefined],
-  ["GET", `${LIST}?preview=1`, undefined],
   ["DELETE", `${LIST}/00000000-0000-4000-8000-000000000000`, undefined],
 ] as const)(
   "%s %s refuses no session with 401 and a person without menu.manage with 403",
@@ -318,7 +317,7 @@ it("refuses a second run while one is active with content.suggestion_job_running
   expect(await jobRows()).toHaveLength(1);
 });
 
-it("lists all suggestions with the run, the service and Cloud's origin, and marks a finished run opened once", async () => {
+it("lists all suggestions with the run, the service and Cloud's origin, without acknowledging a finished run", async () => {
   const f = await connected();
   try {
     const id = await bread();
@@ -327,7 +326,7 @@ it("lists all suggestions with the run, the service and Cloud's origin, and mark
     expect(await read(http)).toMatchObject({
       service: "on",
       cloudOrigin: CLOUD,
-      run: { state: "sending", opened: false },
+      run: { state: "sending" },
       suggestions: [],
     });
 
@@ -339,12 +338,6 @@ it("lists all suggestions with the run, the service and Cloud's origin, and mark
         isPrimary: () => true,
       }),
     );
-    const preview = await send(http, "GET", `${LIST}?preview=1`);
-    expect(preview.status).toBe(200);
-    expect(await preview.json()).toMatchObject({
-      service: "on",
-      run: { state: "done", waiting: 1, opened: false },
-    });
     expect((await jobRows())[0]!.openedAt).toBeNull();
     expect(await read(http)).toEqual({
       config: { defaultLanguage: "es", languages: ["es", "en"] },
@@ -354,7 +347,7 @@ it("lists all suggestions with the run, the service and Cloud's origin, and mark
       service: "on",
       cloudOrigin: CLOUD,
       next: null,
-      run: expect.objectContaining({ state: "done", waiting: 1, opened: true }),
+      run: expect.objectContaining({ state: "done", waiting: 1 }),
       suggestions: [
         {
           id: expect.any(String),
@@ -371,12 +364,7 @@ it("lists all suggestions with the run, the service and Cloud's origin, and mark
         },
       ],
     });
-    const [opened] = await jobRows();
-    expect(opened!.openedAt).not.toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    await read(http);
-    const [again] = await jobRows();
-    expect(again!.openedAt).toBe(opened!.openedAt);
+    expect((await jobRows())[0]!.openedAt).toBeNull();
   } finally {
     await f.close();
   }
@@ -397,7 +385,7 @@ it("a read off the primary leaves a finished run unopened", async () => {
     );
     const standby = mount({ connection: f.client, isPrimary: () => false });
     expect(await read(standby)).toMatchObject({
-      run: { state: "done", opened: false },
+      run: { state: "done" },
       suggestions: [{ text: "EN STAFF Bread" }],
     });
     const [job] = await jobRows();
@@ -436,6 +424,7 @@ it("a read without Cloud says not_connected and has no Cloud origin", async () =
 });
 
 it.each([
+  ["the retired preview flag", "?preview=1"],
   ["a language", "?language=en"],
   ["two languages", "?language=en&language=es"],
   ["two cursors", "?language=en&after=a&after=b"],
