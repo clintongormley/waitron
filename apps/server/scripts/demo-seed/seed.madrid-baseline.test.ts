@@ -1,3 +1,4 @@
+import { readChain, verifyChain } from "@waitron/workforce";
 import { madridWithPhotos, removeMadridSectionPhotos } from "./testing/madrid-photos.js";
 import { madridWithMenuReleases } from "./testing/madrid-releases.js";
 import { withTransaction, persons, deviceProfiles } from "@waitron/db";
@@ -748,6 +749,37 @@ for (const locale of ["en", "es"] as const) {
       provisioned: await canonicalMadridSemantics(provisioned),
       seeded: await canonicalMadridSemantics(seeded),
     };
+    const workRows = {
+      absences: 1,
+      attendance_days: 68,
+      contract_revisions: 4,
+      employment_terms: 4,
+      employments: 4,
+      roster_versions: 12,
+      rule_profile_versions: 2,
+      rule_profiles: 2,
+      shifts: 279,
+      staffing_blocks: 1,
+      staffing_days: 1,
+      time_entries: 672,
+      tip_assignments: 238,
+    };
+    // Entry hashes include generated ids. Verify them before comparing the rows by name.
+    expect(verifyChain(await readChain(suite.db, { nodeId: venue.nodeId }))).toEqual({ ok: true });
+    const work = Object.fromEntries(
+      Object.keys(workRows).map((name) => [name, canonical.seeded.tables[name]!.rows]),
+    );
+    const normalizedWork = structuredClone(work);
+    for (const entry of Object.values(normalizedWork.time_entries!)) {
+      delete entry.entry_hash;
+      delete entry.prev_entry_hash;
+    }
+    expect(createHash("sha256").update(stable(normalizedWork)).digest("hex")).toBe(
+      {
+        en: "f363e29095b6a0bf7ff7198e2d04085c5c5d2adbcb177392a81c32a8ef7966d4",
+        es: "034ade68eac9a8385465e77c86c669656daa064084d471605e6400312d7d793a",
+      }[locale],
+    );
     const photoSizes = new Map<string, { width: number; height: number }>();
     const storedPhotoFilename = async (basename: string) => {
       const source = demoMediaPath(CASA_DELGADO_ES.mediaDataSet, basename, undefined);
@@ -824,6 +856,7 @@ for (const locale of ["en", "es"] as const) {
       },
     };
     const historicalSeeded = madridWithRenamedTables(canonical.seeded, { menus: "catalogues" });
+    for (const name of Object.keys(workRows)) historicalSeeded.tables[name]!.rows = {};
     delete historicalSeeded.tables.customer_menu_styles;
     delete historicalSeeded.tables.media_fonts;
     delete historicalSeeded.tables.tip_assignments;
@@ -2536,7 +2569,12 @@ for (const locale of ["en", "es"] as const) {
       expected[phase] = madridWithDroppedColumns(expected[phase], DROPPED_COLUMNS);
       for (const name of ["attendance_days", "attendance_questions", "attendance_answers"]) {
         expect(expected[phase].tables[name]!.rows, `${phase}/${name} captured rows`).toEqual({});
-        expect(canonical[phase].tables[name]!.rows, `${phase}/${name} seeded rows`).toEqual({});
+        if (phase === "seeded" && name === "attendance_days")
+          expect(Object.keys(canonical.seeded.tables[name]!.rows)).toHaveLength(
+            workRows.attendance_days,
+          );
+        else
+          expect(canonical[phase].tables[name]!.rows, `${phase}/${name} seeded rows`).toEqual({});
       }
       const attendanceQuestions = expected[phase].tables.attendance_questions!;
       attendanceQuestions.columns.splice(2, 0, {
@@ -4665,6 +4703,12 @@ for (const locale of ["en", "es"] as const) {
       }
 
       phases[phase] = byName(phases[phase]!);
+      if (phase === "seeded")
+        for (const [name, count] of Object.entries(workRows)) {
+          expect(expected.seeded.tables[name]!.rows).toEqual({});
+          expected.seeded.tables[name]!.rows = work[name]!;
+          phases.seeded![name] = count;
+        }
       expect(Object.keys(canonical[phase].tables)).toEqual(Object.keys(expected[phase].tables));
       expect(Object.keys(canonical[phase].tables)).toEqual(Object.keys(phases[phase]!));
       for (const [name, actual] of Object.entries(canonical[phase].tables)) {

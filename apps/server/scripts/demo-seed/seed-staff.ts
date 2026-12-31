@@ -26,10 +26,8 @@ export interface SeedStaffInput {
   locale?: SeedLocale;
 }
 
-export async function seedStaff(
-  tx: Transaction,
-  { dataSet, locale = "en" }: SeedStaffInput,
-): Promise<void> {
+export async function seedStaff(tx: Transaction, { dataSet, locale = "en" }: SeedStaffInput) {
+  const staffIds: string[] = [];
   const roles = new Map<string, string>();
   for (const name of ["Waiter", "Kitchen", "Manager on duty"])
     roles.set(
@@ -52,6 +50,7 @@ export async function seedStaff(
         }),
       )
       .returning({ id: persons.id });
+    staffIds.push(created!.id);
     await importAccessRoleMembership(tx, created!.id, (await ensureBuiltInRoles(tx))[person.role]);
     for (const name of person.jobRoles) {
       await tx
@@ -70,4 +69,5 @@ export async function seedStaff(
       })),
     );
   }
+  return staffIds;
 }

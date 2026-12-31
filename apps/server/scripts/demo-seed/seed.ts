@@ -24,6 +24,7 @@ import {
 import { seedMenus } from "./seed-menus.js";
 import { seedCourses } from "./seed-courses.js";
 import { seedFloor } from "./seed-floor.js";
+import { seedWork } from "./seed-work.js";
 import { seedStaff } from "./seed-staff.js";
 import { seedAdjustmentReasons } from "./seed-adjustments.js";
 import { seedMedia } from "./seed-media.js";
@@ -118,7 +119,8 @@ export async function seedDemoRestaurant(
     await seedFloor(tx, { locale, departmentTradingNames, dataSet, menuIds, deliListed });
     await giveKitchenDisplaysThePass(tx);
     await letWaitersDeferPayment(tx);
-    await seedStaff(tx, { dataSet, locale });
+    const staffIds = await seedStaff(tx, { dataSet, locale });
+    await seedWork(tx, dataSet, staffIds, venue.nodeId, locale);
     await seedAdjustmentReasons(tx, { locale, dataSet, languages });
     await seedMedia(tx, { productsByImage, mediaDataSet: dataSet.mediaDataSet });
     const [administrator] = await listAdminHolders(tx);

@@ -8,6 +8,7 @@ import {
   PRODUCT_EXTRA_LISTS,
 } from "./menu.js";
 import { DEMO_TABLES, DEMO_ZONES } from "./floor.js";
+import { DEMO_WORK } from "./work.js";
 import { DEMO_STAFF } from "./staff.js";
 import { DEMO_ADJUSTMENT_REASONS } from "./reasons.js";
 
@@ -180,6 +181,7 @@ export const CASA_DELGADO_ES = {
       gl: "Mostrador de charcutaría",
     },
   },
+  work: DEMO_WORK,
   staff: DEMO_STAFF,
   adjustmentReasons: DEMO_ADJUSTMENT_REASONS,
 } as const satisfies CountryDemoData<CasaDelgadoLanguage>;

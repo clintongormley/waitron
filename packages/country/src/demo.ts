@@ -107,6 +107,21 @@ interface CountryDemoProductExtraListsFields<L extends string = string> {
   }[];
 }
 
+export interface DemoWork {
+  readonly profiles: readonly {
+    name: DemoPlainText;
+    differences: Partial<import("./work-rules.js").RuleFigures>;
+  }[];
+  /** In staff order, so a regional data set can supply its own names. */
+  readonly people: readonly {
+    weekdays: readonly number[];
+    minutes: number;
+    contract?: { profile: number; fullTime: boolean; balance: number };
+    leaveDays?: number;
+    draftExtra?: number;
+  }[];
+}
+
 interface CountryDemoDataFields<L extends string = string> {
   readonly id: string;
   readonly mediaDataSet: string;
@@ -160,6 +175,7 @@ interface CountryDemoDataFields<L extends string = string> {
     readonly upstairsBarZone: DemoPlainText<L>;
     readonly deliCounterZone: DemoPlainText<L>;
   };
+  readonly work?: DemoWork;
   readonly staff: readonly CountryDemoPerson[];
   readonly adjustmentReasons: readonly CountryDemoReason<L>[];
 }

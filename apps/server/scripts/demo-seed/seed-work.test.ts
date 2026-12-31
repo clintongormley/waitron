@@ -1,0 +1,119 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { withTransaction } from "@waitron/db";
+import { readRotaWeek } from "@waitron/staffing";
+import { validateRoster, readWorkRules, readChain, verifyChain } from "@waitron/workforce";
+import { sql } from "drizzle-orm";
+import { CASA_DELGADO_ES } from "./testing/data.js";
+import { getCountryPack } from "@waitron/country-packs";
+import { seedDemoRestaurant } from "./seed.js";
+import { createDemoVenueProvisioner } from "./testing/provision-venue.js";
+
+const suite = useVenueDb({
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60000,
+});
+afterEach(() => vi.useRealTimers());
+
+async function demo(today: string, country: "ES" | "GB" = "ES", dataSet = CASA_DELGADO_ES) {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date(today + "T12:00:00Z") });
+  const venue = await createDemoVenueProvisioner(() => suite.db, {
+    country,
+    nifBase: country === "GB" ? 101000000 : 94000000,
+    nifFormat: "calculated",
+    invoiceLocale: country === "GB" ? "en-GB" : "es-ES",
+  })();
+  const identity = getCountryPack("ES")!.demo!;
+  await seedDemoRestaurant(suite.db, {
+    venue,
+    locale: "en",
+    salesDays: 0,
+    departmentTradingNames: identity.departmentTradingNames,
+    dataSet,
+  });
+  return venue;
+}
+
+for (const [today, start, draft] of [
+  ["2027-01-03", "2026-11-01", "2027-01-04"],
+  ["2027-03-15", "2027-01-01", "2027-03-22"],
+  ["2027-12-30", "2027-10-01", "2028-01-03"],
+] as const) {
+  it(
+    "seeds contracts, leave, published weeks and a draft on " + today,
+    async () => {
+      const venue = await demo(today);
+      const { profiles, contracts } = await readWorkRules(suite.db);
+      expect(profiles.map((p) => p.name).sort()).toEqual(["Floor", "Kitchen"]);
+      expect(contracts).toHaveLength(4);
+      const people = suite.db.all<{ id: string; email: string }>(sql`select id,email from persons`);
+      const ids = CASA_DELGADO_ES.staff.map(
+        ({ email }) => people.find((p) => p.email === email)!.id,
+      );
+      expect(
+        ids.map((id) => contracts.find((c) => c.personId === id)?.terms[0]?.minutesPerWeek),
+      ).toEqual([1800, 2400, 1800, 2400, undefined]);
+      expect(contracts.every((c) => c.startDate === start)).toBe(true);
+      expect(
+        suite.db.all(
+          sql`select person_id, status, julianday(ends_on)-julianday(starts_on)+1 days from absences where substr(starts_on,1,7)=${today.slice(0, 7)}`,
+        ),
+      ).toEqual([{ person_id: ids[2], status: "approved", days: 2 }]);
+      expect(
+        suite.db.all(sql`select period_start from roster_versions where status='draft'`),
+      ).toEqual([{ period_start: draft }]);
+      expect(
+        suite.db.all(
+          sql`select max(period_end) as last from roster_versions where status='published'`,
+        ),
+      ).toEqual([{ last: new Date(Date.parse(draft) - 86400000).toISOString().slice(0, 10) }]);
+      const week = await withTransaction(suite.db, (tx) => readRotaWeek(tx, draft));
+      expect(
+        validateRoster(week.shifts, { data: await readWorkRules(suite.db), weeks: [draft] }),
+      ).toMatchObject([
+        { kind: "exceeds_weekly_max", personId: ids[3], maxMinutes: 2400, plannedMinutes: 2760 },
+      ]);
+      expect(
+        week.shifts.some((s) => s.personId === ids[0] && new Date(s.businessDay).getUTCDay() === 0),
+      ).toBe(true);
+      expect(
+        week.shifts.some((s) => s.personId === ids[2] && new Date(s.businessDay).getUTCDay() === 2),
+      ).toBe(true);
+      const slots = week.days.flatMap((d) => d.areas.flatMap((a) => a.match.slots));
+      expect(slots.filter((s) => s.status.kind === "unfilled")).toHaveLength(1);
+      const chain = await readChain(suite.db, { nodeId: venue.nodeId });
+      expect(chain.length).toBeGreaterThan(0);
+      expect(verifyChain(chain)).toEqual({ ok: true });
+      expect(chain.every((e) => e.eventAt < today)).toBe(true);
+      expect(new Set(chain.map((e) => e.personId))).toEqual(new Set(ids));
+    },
+    30000,
+  );
+}
+it.todo("A2695 part 1a — four pay rates, including the extra hour");
+it.todo(
+  "A2695 part 3 — Floor offers a choice, Kitchen gives time off and a night premium, one person is paid",
+);
+it.todo("A2693 part 1a — Sunday preference and Tuesday unavailability join the six excess hours");
+it.todo(
+  "A2696 part 2b — close the previous month and check the four balances through Hours totals",
+);
+
+it("borrowing a menu does not borrow its country's work data", async () => {
+  const venue = await demo("2027-03-15", "GB");
+  expect((await readWorkRules(suite.db)).contracts).toEqual([]);
+  expect(await readChain(suite.db, { nodeId: venue.nodeId })).toEqual([]);
+}, 30000);
+
+it("a menu without work still creates the staff but no rota or clock entries", async () => {
+  const dataSet = { ...CASA_DELGADO_ES };
+  delete dataSet.work;
+  const venue = await demo("2027-03-15", "ES", dataSet);
+  expect(
+    suite.db.all(sql`select id from persons where email like '%@demo.waitron.local'`),
+  ).toHaveLength(5);
+  expect((await readWorkRules(suite.db)).contracts).toEqual([]);
+  expect(suite.db.all(sql`select id from roster_versions`)).toEqual([]);
+  expect(await readChain(suite.db, { nodeId: venue.nodeId })).toEqual([]);
+}, 30000);
