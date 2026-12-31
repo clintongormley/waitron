@@ -382,8 +382,8 @@ The warning shows up to 20 entries and counts the rest when their IDs fit. It do
 who kept a tip or when. The tip total can be wrong if the bill history is missing.
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
-even if it failed. There are five exceptions.
-The first four exclude cancelled collection orders. The first three (A2668, A2683) count whichever box recorded the answer,
+even if it failed. There are six exceptions.
+All but the fifth exclude cancelled collection orders. The first three (A2668, A2683) count whichever box recorded the answer,
 before or after the last copy. First, the refund was sent and the card company's own record says it failed. Second,
 a manager recorded that the refund was not made, whether or not the copy shows it as sent. Third, the refund failed with
 no send recorded, unless the old box had recorded that the card company listed the whole payment as returned. The new box does not check for that when it asks about the refund.
@@ -414,6 +414,13 @@ The fifth exception is a declined SumUp refund at collection cancellation. Staff
 a refund on that payment has returned its records, unless a payment difference or a full return
 blocks it. If the refund failed here but completed there,
 the accountant can compare the two outcomes in Payment differences when the invoice records match. The excess alert does not cover that difference.
+
+The sixth exception (A2547) is a refund the old box completed: what is left of that payment can be refunded, even if the
+old box never comes back. It still blocks when it gave back a tip staff had kept, when the records back so far show a
+difference in the payments of that receipt, or when more went back than the payment holds beside its tips: 33.00 paid with
+a 3.00 tip, 22.00 refunded there and 10.00 kept here as a tip. A refund the old box made after its last copy is unknown
+here until its records are back, so the same money can go back twice; a bill already closed at the switch does not ask
+**Already refunded?** first.
 If the receiving box lacks a refund made before settlement and the payment is refunded twice
 after an emergency switch, the alert may show too little or never appear.
 

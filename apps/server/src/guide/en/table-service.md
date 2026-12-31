@@ -685,8 +685,10 @@ If the payment had no receipt or invoice when you refunded it and SumUp confirms
 If the card provider cannot refund the payment yet, this attempt refunded no money.
 You can close the window and start a new refund later.
 
-After an emergency switch, you may not be able to refund a payment here if the previous box recorded
-a refund for it after the bill was settled. You can still refund other payments on the bill.
+After an emergency switch, you can refund what is left of a payment that the previous box had partly
+refunded. You can’t refund more of that payment here if its refund hasn’t been confirmed, if it
+returned money kept as a tip, if you have since kept that same money here as a tip, or if the previous
+box’s records show different payments for the bill. You can still refund other payments on the bill.
 
 Once the refund is complete, choose **View acknowledgment** next to it in the bill’s payments.
 If you opened the acknowledgment from **Pay**, a guest’s share, dish review, **Take another?**,
@@ -844,8 +846,10 @@ To refund just a card tip, choose **Refund** with **Tip** beside it on the recei
 - **An amount**. Type the amount in **Refund** on the keypad, up to the balance shown.
 - **Tip** or **Overpaid**. Refund some or all of a tip or money paid over the bill total. If the refund method you choose covers both amounts, the tip goes back first. If the day close left an overpayment, refund it before refunding the tip.
 
-After an emergency switch, you may not be able to refund a payment here if the previous box recorded
-a refund for it after the bill was settled. You can still refund other payments on the bill.
+After an emergency switch, you can refund what is left of a payment that the previous box had partly
+refunded. You can’t refund more of that payment here if its refund hasn’t been confirmed, if it
+returned money kept as a tip, if you have since kept that same money here as a tip, or if the previous
+box’s records show different payments for the bill. You can still refund other payments on the bill.
 
 If Waitron says the items on the receipt or invoice are missing, it cannot record a refund for dishes or an amount. Do not hand over the cash.
 

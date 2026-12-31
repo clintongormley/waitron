@@ -684,8 +684,11 @@ Si el pagament no tenia tiquet ni factura quan el vas retornar i SumUp confirma 
 Si el proveïdor de la targeta encara no pot retornar el pagament, l’intent no ha retornat cap import.
 Pots tancar la finestra i iniciar una devolució nova més tard.
 
-Després d’un canvi d’emergència, pot ser que no puguis retornar un pagament aquí si el servidor anterior
-en va registrar una devolució després de liquidar el compte. Pots retornar altres pagaments del compte.
+Després d’un canvi d’emergència, pots retornar el que quedi d’un pagament que el servidor anterior havia
+retornat en part. No pots retornar aquí més d’aquest pagament si la devolució no està confirmada, si va
+retornar diners conservats com a propina, si després has conservat aquí aquests mateixos diners com a
+propina o si els registres del servidor anterior mostren altres pagaments per al compte. Pots retornar
+altres pagaments del compte.
 
 Quan acabi la devolució, tria **Mostra el justificant** al seu costat a la llista de pagaments del compte.
 Si has obert el justificant des de **Cobra**, la part d’un comensal, la revisió dels plats, **En vols cobrar un altre?**,
@@ -840,8 +843,11 @@ Per retornar només la propina pagada amb targeta, tria **Retorna** al costat de
 - **Un import**. Introdueix l’import a **Import per retornar** amb el teclat numèric, fins al saldo indicat.
 - **Propina** o **Pagat de més**. Retorna una part o la totalitat de la propina o de l’import pagat de més. Si el mètode de devolució triat inclou tots dos imports, es retorna primer la propina. Si en tancar el dia va quedar un import pagat de més, retorna’l abans de retornar la propina.
 
-Després d’un canvi d’emergència, pot ser que no puguis retornar un pagament aquí si el servidor anterior
-en va registrar una devolució després de liquidar el compte. Pots retornar altres pagaments del compte.
+Després d’un canvi d’emergència, pots retornar el que quedi d’un pagament que el servidor anterior havia
+retornat en part. No pots retornar aquí més d’aquest pagament si la devolució no està confirmada, si va
+retornar diners conservats com a propina, si després has conservat aquí aquests mateixos diners com a
+propina o si els registres del servidor anterior mostren altres pagaments per al compte. Pots retornar
+altres pagaments del compte.
 
 Si Waitron indica que falten els articles del tiquet o de la factura, no pot registrar una devolució de plats ni d’un import. No lliuris els diners en efectiu.
 
