@@ -7,7 +7,7 @@ import { sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal } from "@waitron/shared";
+import { centsToDecimal, decimal, type Decimal } from "@waitron/shared";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { storeFoundRefunds } from "./found-refunds.js";
@@ -330,6 +330,7 @@ async function depositGone(
     unanswered = how === "tip" ? "8.00" : "10.00",
     later = "",
     cashHere = false,
+    seenHere = false,
   } = {},
 ): Promise<{ box: AdvanceVenue; billId: string }> {
   const old = await provisionOldBox(main.db);
@@ -340,13 +341,14 @@ async function depositGone(
   await takeOff("Salad bowl")(old, billId);
   if (deposit === "10.00") await takeOff("Wine")(old, billId);
   const back = depositBack(unanswered);
-  if (how !== "whole") {
+  const afterSwitch = how === "whole" || seenHere;
+  if (!afterSwitch) {
     const answer = { kind: "uncertain", reason: "timeout" } as const;
     old.venue.card.scriptNextRefund({ made: "completed", answer });
     await back(old, billId);
   }
   const box = await takeOverOnCopy(old);
-  if (how === "whole") await back(old, billId);
+  if (afterSwitch) await back(old, billId);
   else await countFailed(box);
   if (how === "counted" || how === "cash too") await countFailed(old);
   if (how === "cash too") await cashWhileUnlisted(old, billId);
@@ -362,6 +364,12 @@ async function depositGone(
   if (cashHere) await cashWhileUnlisted(box, billId);
   await add("Salad bowl")(box, billId);
   if (paidFirst) await payInCash(box.venue, billId, paidFirst);
+  if (seenHere) {
+    const made = old.venue.db.get<{ ref: string; amount: number }>(
+      sql`select provider_refund_ref as ref, applied_amount as amount from refunds`,
+    )!;
+    await listed(box, billId, 0, made.ref, centsToDecimal(made.amount));
+  }
   await returnedTo(box, old);
   return { box, billId };
 }
@@ -376,18 +384,28 @@ const cashWhileUnlisted: Step = async (box, billId) => {
   on(box).ok(await on(box).settled.refund(billId, deposit!.id, "10.00", inCash));
   Object.assign(card, { existingRefundRefs, lookupRefund });
 };
-/** Both the first deposit's refund and one of the second, made in the card company's own app, are found. */
-const secondToo: Step = async (box, billId) => {
-  await checkRefunds(box);
+/** The card company lists a refund of the bill's `nth` deposit this box did not make. */
+async function listed(
+  box: AdvanceVenue,
+  billId: string,
+  nth: number,
+  ref: string,
+  amount: Decimal,
+) {
   const { db, cfg } = box.venue;
-  const [, sale] = await on(box).advances.advancesOf(billId);
+  const sale = (await on(box).advances.advancesOf(billId))[nth];
   const { id } = db.get<{ id: string }>(
     sql`select p.id from payments p join bill_advances a on a.bill_payment_id = p.bill_payment_id
       where a.advance_sale_id = ${sale}`,
   )!;
   const now = new Date();
-  const listed = [{ providerRefundRef: "in-app", amount: decimal("10.00"), at: now }];
-  await inTx(box.venue, (tx) => storeFoundRefunds(tx, { nodeId: cfg.nodeId, now }, id, listed));
+  const found = [{ providerRefundRef: ref, amount, at: now }];
+  await inTx(box.venue, (tx) => storeFoundRefunds(tx, { nodeId: cfg.nodeId, now }, id, found));
+}
+/** Both the first deposit's refund and one of the second, made in the card company's own app, are found. */
+const secondToo: Step = async (box, billId) => {
+  await checkRefunds(box);
+  await listed(box, billId, 1, "in-app", decimal("10.00"));
 };
 const cashBack: Step = async (box, billId) => {
   const own = (await balance(box, billId)).payments.find(({ saleId }) => !saleId)!;
@@ -450,6 +468,58 @@ it.each<[string, Parameters<typeof depositGone>, Step, string]>([
     if (owed !== "0.00") await payInCash(box.venue, billId, owed);
     expect(await balance(box, billId)).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
     await expect(payInCash(box.venue, billId, "1.00")).rejects.toThrow("working_order.not_open");
+  },
+);
+
+// The card company's refund is the one the old box's correction of the deposit already holds.
+it.each<[string, There, string, number, string, string?]>([
+  ["5.00 of it", "whole", "5.00", 1500, "15.01"],
+  ["all of it", "whole", "20.00", 0, "0.01"],
+  ["5.00 of it, 2.00 of the deposit kept as a tip", "tip", "5.00", 1500, "15.01"],
+  ["5.00 of it, 5.00 of the cash back before", "whole", "5.00", 1500, "10.01", "5.00"],
+])(
+  "hands over goodwill on a bill whose deposit the old box gave back: %s",
+  async (_, how, amount, stands, over, outstanding = "0.00") => {
+    const { box, billId } = await depositGone(how, { seenHere: true });
+    await payInCash(box.venue, billId, "20.00");
+    if (outstanding !== "0.00") await cashBack(box, billId);
+    const { giveBack, previewGiveBack } = on(box).advances;
+    const sale = await on(box).receipts.ownSale(billId);
+    const given = (await giveBack(sale, amount)).json;
+    expect(given).toMatchObject({ parts: [{ amount, cashGiven: amount }] });
+    await standsFiled(box, billId, stands ? { "10.00": stands } : {});
+    expect(await balance(box, billId)).toMatchObject({ outstanding, overpaid: "0.00" });
+    const more = { purpose: "goodwill", amount: over, extra: "0.00", way: "cash" };
+    expect((await previewGiveBack(sale, more)).status).not.toBe(200);
+  },
+);
+
+/** 3.00 of a 13.00 deposit back there and 5.00 more in the card company's app, a 4.00 snack taken off
+ * after closing. */
+const fourOver: Step = async (box, billId) => {
+  await steps(pay("20.00"), reopen, add("Snack"), pay("4.00"))(box, billId);
+  await steps(reopen, takeOff("Snack"), print, checkRefunds)(box, billId);
+  await listed(box, billId, 0, "in-app", decimal("5.00"));
+};
+const twice = { cashHere: true, paidFirst: "20.00" };
+it.each<[string, Parameters<typeof depositGone>, Step, string, string?]>([
+  [
+    "found at the card company",
+    ["whole", { ...twice, seenHere: true }],
+    checkRefunds,
+    "10.00",
+    "10.00",
+  ],
+  ["found by asking about this box's own refund", ["refund", twice], checkRefunds, "10.00"],
+  ["1.00 owed", ["refund", { deposit: "13.00", unanswered: "3.00" }], fourOver, "1.00", "1.00"],
+])(
+  "counts as returned only what a deposit's refunds left owed: %s",
+  async (_, bill, then, outstanding, returned) => {
+    const { box, billId } = await depositGone(...bill);
+    await then(box, billId);
+    expect(await balance(box, billId)).toMatchObject({ status: "settled", outstanding });
+    const view = await on(box).advances.viewOf(await on(box).receipts.ownSale(billId));
+    expect(view.returned).toBe(returned);
   },
 );
 

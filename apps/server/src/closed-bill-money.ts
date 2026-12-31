@@ -397,17 +397,40 @@ function owedCentsSql(sale: SQL, bill: SQL): SQL {
   return sql`(${beforeHeldSql(sale, bill)} - ${usedCentsSql(sale, bill)})`;
 }
 
+const correctedThereSql = (advance: SQL) => sql`exists (select 1 from sales tc
+      join returned_rows tb on tb.row_id = tc.id where ${correctivesOf(sql`tc`, advance)})`;
+
+/** For the deposits the old box corrected, in cents: what the bill's receipt takes off for each, less
+ * what it still holds after all its refunds, never below 0 nor over its `counted` refunds (`tr`). */
+function depositsShortSql(sale: SQL, bill: SQL, counted = sql`1`): SQL {
+  return sql`coalesce((select sum((select max(0, min(sum(iif(${counted}, tr.applied_amount, 0)),
+            sum(tr.applied_amount) - tv.total - ${standingDeduction(sale, sql`tv.id`)}))
+          from refunds tr where tr.sale_id = tv.id and +tr.state = 'completed'))
+        from bill_payments tp join bill_advances ta on ta.bill_payment_id = tp.id
+        join sales tv on tv.id = ta.advance_sale_id
+        where tp.working_order_id = ${bill} and ${correctedThereSql(sql`tv.id`)}), 0)`;
+}
+
+/** What a closed bill owes on its sale, in cents, those deposits counted by {@link depositsShortSql}. */
+function owedPastOldBoxSql(sale: SQL, bill: SQL): SQL {
+  // Reads as `ab.working_order_id = <bill> and not (…)`, which keeps that column's index.
+  const others = sql`${bill} and not ${correctedThereSql(sql`aa.advance_sale_id`)}`;
+  return sql`(${beforeHeldSql(sale, bill, keptCentsSql(sale, bill, others))} + ${depositsShortSql(sale, bill)})`;
+}
+
 // A plain refund recorded here can also leave the bill owing. Only the provider's
 // returns count, less what earlier corrections already used without a new payout.
 export function alreadyBackSql(sale: SQL) {
-  return sql`coalesce((select max(0, min(${owedCentsSql(sql`orig.id`, sql`wo.id`)},
+  return sql`coalesce((select max(0, min(${owedCentsSql(sql`orig.id`, sql`wo.id`)}, ${owedPastOldBoxSql(sql`orig.id`, sql`wo.id`)},
     (select coalesce(sum(r.applied_amount), 0) from refunds r
       where r.source = 'payment_check' and r.state = 'completed' and
         (r.sale_id = orig.id or r.sale_id in (select a.advance_sale_id from bill_advances a
-          join bill_payments p on p.id = a.bill_payment_id where p.working_order_id = wo.id)
+          join bill_payments p on p.id = a.bill_payment_id where p.working_order_id = wo.id
+            and not ${correctedThereSql(sql`a.advance_sale_id`)})
         or r.bill_payment_id in (select p.id from bill_payments p where p.working_order_id = wo.id and p.held = 0
           and not exists (select 1 from tenders t where t.bill_payment_id = p.id)
           and not exists (select 1 from bill_advances a where a.bill_payment_id = p.id))))
+    + ${depositsShortSql(sql`orig.id`, sql`wo.id`, sql`tr.source = 'payment_check'`)}
     - (select coalesce(sum(max(0, -s.total - ${deductedBySql(sql`s.id`)} - coalesce((select sum(r.applied_amount)
         from invoice_correction_refunds l join refunds r on r.id = l.tender_refund_id
         where l.invoice_correction_id = prior.id and r.state = 'completed'), 0)
@@ -425,23 +448,11 @@ export function alreadyBackCents(tx: Transaction, saleId: string, correction: nu
   );
 }
 
-/** What each of these closed bills owes on its sale, in cents, where a deposit the old box corrected
- * counts by amount: what the bill's receipt takes off for it, less what the deposit still holds
- * after all its refunds, never below 0. Asked only of a bill that seems to owe. */
+/** {@link owedPastOldBoxSql}, never below 0, asked only of bills that seem to owe. */
 function owedPastOldBox(tx: Transaction, billIds: readonly string[]) {
   const bill = sql`s.working_order_id`;
-  const correctedThere = (advance: SQL) => sql`exists (select 1 from sales tc
-      join returned_rows tb on tb.row_id = tc.id where ${correctivesOf(sql`tc`, advance)})`;
-  // Reads as `ab.working_order_id = <bill> and not (…)`, which keeps that column's index.
-  const others = sql`${bill} and not ${correctedThere(sql`aa.advance_sale_id`)}`;
-  const rows = tx.all<{ bill: string; cents: number }>(sql`select ${bill} as bill,
-      ${beforeHeldSql(sql`s.id`, bill, keptCentsSql(sql`s.id`, bill, others))}
-      + coalesce((select sum(max(0, -${standingDeduction(sql`s.id`, sql`tv.id`)} - tv.total
-          + coalesce((select sum(tr.applied_amount) from refunds tr
-            where tr.sale_id = tv.id and +tr.state = 'completed'), 0)))
-        from bill_payments tp join bill_advances ta on ta.bill_payment_id = tp.id
-        join sales tv on tv.id = ta.advance_sale_id
-        where tp.working_order_id = ${bill} and ${correctedThere(sql`tv.id`)}), 0) as cents
+  const rows = tx.all<{ bill: string; cents: number }>(sql`
+    select ${bill} as bill, ${owedPastOldBoxSql(sql`s.id`, bill)} as cents
     from sales s where ${bill} in (select value from json_each(${JSON.stringify(billIds)}))`);
   return new Map(rows.map((row) => [row.bill, Math.max(0, row.cents)]));
 }
