@@ -124,7 +124,12 @@ export {
 } from "./business-day-schedule.js";
 
 export { serviceDayContext } from "./service-day-context.js";
-export { minuteOfServiceDay, parseRanges, serviceMinuteInstant } from "./service-day.js";
+export {
+  calendarDateOfTime,
+  minuteOfServiceDay,
+  parseRanges,
+  serviceMinuteInstant,
+} from "./service-day.js";
 export { serviceMomentAt, rangeSpanInDay } from "./service-day.js";
 
 export {
