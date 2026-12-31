@@ -412,7 +412,8 @@ export class BookingPainter extends LitElement {
         .scope=${this.leave?.scope}
         .coordinator=${this.leave?.coordinator}
         .dirty=${this.drafts.size > 0}
-        .readOnly=${this.readOnly || waiting}
+        .readOnly=${this.readOnly || (waiting && this.phone.matches)}
+        .invalid=${waiting}
         .busy=${this.busy}
         .refusal=${this.refusal}
         @painter-save=${this.save}

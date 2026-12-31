@@ -294,9 +294,13 @@ test("Calendar opens the requested department week, then shades the special date
   await expect.poll(() => !!special.querySelector("paint-grid")).toBe(false);
   expect.soft(special.querySelector('[name="department"]')).toBeTruthy();
   expect.soft(special.querySelector('[name="calendarView"]')).toBeTruthy();
+  const save = () =>
+    frame.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]');
+  expect.soft(save()?.disabled).toBe(true);
   release();
   const retry = () => editor()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(() => !!retry()).toBe(true);
+  expect.soft(save()?.disabled).toBe(true);
   const notice = editor()!.shadowRoot!.querySelector("[data-first-read-failed]")!;
   const switcher =
     special.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>('[name="calendarView"]');
