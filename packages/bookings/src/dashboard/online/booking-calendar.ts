@@ -117,17 +117,16 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
     };
   }
   const dates = source.filter((day) => "dateId" in day);
-  const pressed =
-    isLocalDate(params.date) && !dates.some((d) => d.date === params.date)
-      ? params.date
-      : undefined;
+  const pressed = isLocalDate(params.date) ? params.date : undefined;
   const special = await api.specialDays.readSpecialDay(id, undefined, pressed);
   const shown = new Map(Object.entries(special.shownDates ?? {}));
   const read = paintReader(request, department.id);
-  const season = await api.readSeasonDays(dates.map((d) => shown.get(d.date) ?? d.date));
+  const display = (date: string) => shown.get(date) ?? date;
+  dates.sort((a, b) => display(a.date).localeCompare(display(b.date)));
+  const season = await api.readSeasonDays(dates.map((d) => display(d.date)));
   for (const entry of dates) {
     const { dateId, date: stored } = entry;
-    const date = shown.get(stored) ?? stored;
+    const date = display(stored);
     const day = season.days.find((d) => d.date === date)!;
     if (date !== stored) {
       entry.date = date;

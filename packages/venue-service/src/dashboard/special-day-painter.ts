@@ -96,12 +96,10 @@ type OwnerPaint = Map<string, Map<LocalDate, Paint[]>>;
 interface Draft {
   name: string;
   repeatsYearly: boolean;
-  /** Sorted by date. */
   dates: DateFacts[];
   paint: OwnerPaint;
 }
 interface Refused {
-  /** Beside Save. */
   message: string;
   field?: "name" | "dates" | "repeatsYearly";
   column?: LocalDate;
@@ -191,7 +189,6 @@ function blank(dates: readonly LocalDate[], name = ""): Draft {
     paint: new Map(),
   };
 }
-/** The draft a stored special day opens on: its stored facts and stored paint, never the season's. */
 function fromDetail(detail: SpecialDayDetail): Draft {
   const paint: OwnerPaint = new Map();
   const put = (owner: string, date: LocalDate, day: Paint[]) => {
@@ -279,11 +276,16 @@ export class SpecialDayPainter extends LitElement {
   /** The host's live model; while nothing is edited, a save sends its clock revision. */
   @property({ attribute: false }) model!: OpeningHoursModel;
   @property({ type: Boolean }) open = false;
-  /** The stored special day to paint, or `null` for a new one; a change starts again from it. */
   @property({ attribute: false }) specialDayId: string | null = null;
   @property() occurrence = "";
   private shown: Record<string, string> = {};
-  private shownDate = (date: string) => this.shown[date] ?? date;
+  private shownDate = (date: string) =>
+    this.draft.repeatsYearly ? (this.shown[date] ?? date) : date;
+  private get orderedDates() {
+    return [...this.draft.dates].sort((a, b) =>
+      this.shownDate(a.date).localeCompare(this.shownDate(b.date)),
+    );
+  }
   @property({ attribute: false }) date: LocalDate | null = null;
   @property({ attribute: false }) lastDate: LocalDate | null = null;
   @property({ attribute: false }) initialDates: readonly LocalDate[] | null = null;
@@ -291,7 +293,6 @@ export class SpecialDayPainter extends LitElement {
   @property({ attribute: false }) holidays: readonly HolidayFact[] = [];
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) otherView?: PainterAlternate;
-  /** The department or zone shown; the first active department when none or an unknown one. */
   @property() departmentId = "";
   @property() zoneId = "";
 
@@ -339,7 +340,6 @@ export class SpecialDayPainter extends LitElement {
   @state() private seasonDays: ReadonlyMap<LocalDate, SeasonDay> = new Map();
   @state() private seasonFailed: ReturnType<typeof readFailure> | null = null;
   @state() private seasonPending = false;
-  /** The dates and model signature the season days were last asked for. */
   private seasonAsked?: string;
   private seasonToken = {};
   private signatures = new WeakMap<Model, string>();
@@ -372,7 +372,6 @@ export class SpecialDayPainter extends LitElement {
   private beforeClosed: OwnerPaint = new Map();
   /** What the draft was seeded from, as {@link seedKey} names it. */
   private seeded?: string;
-  /** The stored dates, each with the public holiday it was saved on, if any. */
   private stored = new Map<LocalDate, string | undefined>();
   /** The stretches where `dropDeletedPeriods` took out a deleted period's paint over a block of it
    *  that was saved, which the next {@link merge} fills from the stored day. A save waits for that
@@ -381,7 +380,6 @@ export class SpecialDayPainter extends LitElement {
   private vacated?: { draft: OwnerPaint; baseline: OwnerPaint };
   /** A pressed Save is waiting for {@link merge} to fill {@link vacated}; re-reads still run. */
   private filling?: object;
-  /** The newest re-read of the stored day, until it answers. */
   private rereading?: Promise<boolean | undefined>;
   /** The clock revision the draft was seeded with; followed only while nothing is edited. */
   private revision = 0;
@@ -495,7 +493,6 @@ export class SpecialDayPainter extends LitElement {
         : `new:${this.newDates().join(",")}`
       : `${this.specialDayId}+${this.occurrence}+${this.addDate ?? ""}`;
   }
-  /** Reads the season of the draft's dates when they, or the model's seasons, change. */
   private readSeason() {
     const stored = this.draft.dates.map(({ date }) => date);
     const dates = stored.map(this.shownDate);
@@ -589,10 +586,10 @@ export class SpecialDayPainter extends LitElement {
         this.unanswered = undefined;
         this.loading = false;
         this.shown = detail.shownDates ?? {};
+        this.adopt(detail, []);
         this.selectedDate = detail.dates.find(
           (d) => this.shownDate(d.date) === this.occurrence,
         )?.date;
-        this.adopt(detail, []);
         const held = new Set(this.draft.dates.map(({ date }) => date));
         const added = addDates.filter((date) => !held.has(date));
         if (added.length)
@@ -1025,7 +1022,7 @@ export class SpecialDayPainter extends LitElement {
         date !== undefined && params.reason === "overlap"
           ? {
               message: format("special.date_meets", {
-                date: formatAbsoluteDate(date, currentLocale()),
+                date: formatAbsoluteDate(this.shownDate(date), currentLocale()),
               }),
               field: "dates",
               column: marked,
@@ -1089,7 +1086,7 @@ export class SpecialDayPainter extends LitElement {
           ? format("painter.refused_in", { name, message: reason })
           : format("painter.refused_on", {
               name,
-              day: formatAbsoluteDate(date, currentLocale()),
+              day: formatAbsoluteDate(this.shownDate(date), currentLocale()),
               message: reason,
             }),
       owner,
@@ -1219,7 +1216,9 @@ export class SpecialDayPainter extends LitElement {
       );
       if (!incompatible) continue;
       const name = ownerName(this.model, incompatible[0]);
-      const message = format("special.repeat_crosses_start", { date: columnLabel(date) });
+      const message = format("special.repeat_crosses_start", {
+        date: columnLabel(this.shownDate(date)),
+      });
       this.refused = {
         field: "repeatsYearly",
         message: name ? format("painter.refused_in", { name, message }) : message,
@@ -1487,7 +1486,7 @@ export class SpecialDayPainter extends LitElement {
   }
   private phoneEditor(locked: boolean, panel: TemplateResult) {
     const chosen =
-      this.draft.dates.find((d) => d.date === this.selectedDate) ?? this.draft.dates[0];
+      this.draft.dates.find((d) => d.date === this.selectedDate) ?? this.orderedDates[0];
     const picker = this.otherView
       ? painterViewSwitch(this.otherView, "hours", this.saving)
       : nothing;
@@ -1498,7 +1497,7 @@ export class SpecialDayPainter extends LitElement {
     const shut = this.closedDates();
     return html`<div class="day-choices">
         ${picker}${panel}${phoneDates({
-          dates: this.draft.dates,
+          dates: this.orderedDates,
           shownDate: this.shownDate,
           chosen,
           locked,
@@ -1601,7 +1600,7 @@ export class SpecialDayPainter extends LitElement {
     }
     const ticks = phoneDate
       ? nothing
-      : this.draft.dates.map(
+      : this.orderedDates.map(
           ({ date, closedAllDay }) =>
             html`<div slot=${`column-head-${date}`} class="closure-ticks">
               ${tick(date, closedAllDay)}
@@ -1711,8 +1710,8 @@ export class SpecialDayPainter extends LitElement {
 
   private dateColumns?: { key: string; columns: readonly PaintColumn[] };
   private columns(): readonly PaintColumn[] {
-    const dates = this.draft.dates.map(({ date }) => [date, this.columnCutover(date)] as const);
-    const key = `${currentLocale()} ${dates.join(",")} ${this.occurrence}`;
+    const dates = this.orderedDates.map(({ date }) => [date, this.columnCutover(date)] as const);
+    const key = `${currentLocale()} ${dates.join(",")} ${dates.map(([date]) => this.shownDate(date))}`;
     if (this.dateColumns?.key !== key)
       this.dateColumns = {
         key,
@@ -1751,7 +1750,7 @@ export class SpecialDayPainter extends LitElement {
     );
     const leap =
       this.draft.repeatsYearly && this.draft.dates.some(({ date }) => date.endsWith("-02-29"));
-    const dates = this.draft.dates.map(({ date }) => date);
+    const dates = this.orderedDates.map(({ date }) => date);
     const nameError =
       errors.name ?? (this.refused?.field === "name" ? (this.refused.mark ?? "") : "");
     const repeatRefusal =
@@ -1980,7 +1979,7 @@ export class SpecialDayPainter extends LitElement {
                   locked || this.offered !== undefined,
                   this.offered ? this.offer(this.offered) : this.panel(locked),
                 )
-              : html`${venueClosures(this.shownDate, this.draft.dates, locked || this.offered !== undefined, (date, value) => this.setClosed(date, value))}
+              : html`${venueClosures(this.shownDate, this.orderedDates, locked || this.offered !== undefined, (date, value) => this.setClosed(date, value))}
                   ${this.pickerFor()}
                   <div class="edit-layout">
                     ${this.offered ? this.offer(this.offered) : this.panel(locked)}

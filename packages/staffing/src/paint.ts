@@ -387,11 +387,13 @@ export async function readSpecialDayStaffing(
   const areas = await listStaffingAreas(tx);
   const clock = await readVenueClock(tx);
   const cutover = clock.dayCutover;
-  const dates = found.dates.map(({ dateId, date }) => ({
-    dateId,
-    date,
-    cutover: cutoverForBusinessDay(clock, date),
-  }));
+  const dates = found.dates
+    .map(({ dateId, date, storedDate }) => ({
+      dateId,
+      date,
+      cutover: cutoverForBusinessDay(clock, storedDate),
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
   const starts = new Map(dates.map(({ dateId, cutover }) => [dateDayKey(dateId), cutover]));
   const seasonIds = [...new Set(dates.flatMap(({ date }) => plan.seasonIdOn.get(date) ?? []))];
   const paint = await readPaint(

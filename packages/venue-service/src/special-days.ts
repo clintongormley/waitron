@@ -15,7 +15,7 @@ import { AppError, isUuid, type BusinessDayClock, type ErrorParams } from "@wait
 import { assertBusinessDayScheduleWrite, writeHours } from "./business-day-schedule.js";
 import type { PaintRange, ZonePaint } from "./day-paint.js";
 import { isReadableClock, venueLocalMoment } from "./hours-clock.js";
-import { isLocalDate } from "./hours-rules.js";
+import { daysBetween, isLocalDate } from "./hours-rules.js";
 import type { LocalDate } from "./hours-types.js";
 import {
   followsHoliday,
@@ -178,17 +178,19 @@ async function editorDates(
   if (!isLocalDate(pressed) || !dates.length) return;
   const rules = dates.map((d) => ({ ...d, repeats: true }));
   const year = yearOf(pressed);
-  const holidays = await holidayDatesFor(tx, rules, [year, year]);
-  const anchor = specialDatesStandingIn(rules, year, holidays).get(pressed);
-  if (!anchor) return;
-  const shift = year - yearOf(anchor.date);
-  if (!shift) return;
-  const years = rules.map((r) => yearOf(r.date) + shift);
-  const calendar = years.every((y) => y === year)
-    ? holidays
-    : await holidayDatesFor(tx, rules, [Math.min(...years), Math.min(9999, Math.max(...years))]);
+  const holidays = await holidayDatesFor(tx, rules, [year - 4, Math.min(9999, year + 4)]);
+  if (!specialDatesStandingIn(rules, year, holidays).has(pressed)) return;
+  const distance = (date: LocalDate) => Math.abs(daysBetween(pressed, date));
   return Object.fromEntries(
-    rules.map((r, i) => [r.date, specialDateIn(r, years[i]!, calendar) ?? r.date]),
+    rules.map((rule) => {
+      let nearest = rule.date;
+      // Leap days can be eight years apart across a century.
+      for (let y = year - 4; y <= year + 4; y++) {
+        const candidate = specialDateIn(rule, y, holidays);
+        if (candidate && distance(candidate) < distance(nearest)) nearest = candidate;
+      }
+      return [rule.date, nearest];
+    }),
   );
 }
 

@@ -138,7 +138,7 @@ function request(recorded: Recorded): DashboardRequest {
       return model;
     }
     if (path.endsWith("/special-days")) return Object.values(days).map(summaryOf);
-    const day = /\/special-days\/([^/?]+)(?:\?date=2026-12-14)?$/.exec(path);
+    const day = /\/special-days\/([^/?]+)(?:\?date=202[67]-12-14)?$/.exec(path);
     if (day) {
       const found = days[decodeURIComponent(day[1]!)];
       if (day[1] === "denied") throw { code: "authorization.not_permitted" };
@@ -233,7 +233,7 @@ const drawnView = (el: Screen) =>
 describe("the special-day painter's address", () => {
   it("opens the third editor on the same special day and keeps the original return link", async () => {
     const { el } = await mount(
-      "/opening-hours/view/special-day/special-day/sd1/month/2026-11?back=/periods",
+      "/opening-hours/view/special-day/special-day/sd1/occurrence/2027-12-14/month/2026-11?back=/periods",
       true,
       [],
       [],
@@ -245,8 +245,8 @@ describe("the special-day painter's address", () => {
             id,
             labelKey: id,
             readPermission: "venue.view",
-            path: ({ kind, id: day, month, departmentId }) =>
-              `/opening-hours/view/${id}/month/${month}/${kind}/${day}/department/${departmentId}`,
+            path: ({ kind, id: day, month, departmentId, date }) =>
+              `/opening-hours/view/${id}/month/${month}/${kind}/${day}/department/${departmentId}/date/${date}`,
           })),
         },
         views: [
@@ -261,7 +261,7 @@ describe("the special-day painter's address", () => {
                 render: () =>
                   html`<button
                     data-test="online"
-                    @click=${() => host.open("special-day", { "special-day": "sd1", department: "d2" }, { replace: true })}
+                    @click=${() => host.open("special-day", { "special-day": "sd1", department: "d2", date: "2027-12-14" }, { replace: true })}
                   >
                     Opening hours
                   </button>`,
@@ -292,11 +292,12 @@ describe("the special-day painter's address", () => {
     await expect
       .poll(() => location.pathname + location.search)
       .toBe(
-        "/opening-hours/view/online/month/2026-11/special-day/sd1/department/d2?back=%2Fperiods",
+        "/opening-hours/view/online/month/2026-11/special-day/sd1/department/d2/date/2027-12-14?back=%2Fperiods",
       );
     await expect.poll(() => el.shadowRoot!.querySelector('[data-test="online"]')).toBeTruthy();
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="online"]')!.click();
     const returned = await shownPainter(el);
+    expect.soft(returned.occurrence).toBe("2027-12-14");
     expect.soft(returned.departmentId).toBe("d2");
     expect(location.pathname).toContain("/department/d2");
   });

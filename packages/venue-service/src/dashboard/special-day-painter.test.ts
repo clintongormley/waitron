@@ -2524,8 +2524,18 @@ it("reads the season across New Year for the pressed yearly occurrence", async (
     const input = painter.shadowRoot!.querySelector(`[name="${name}.2027-01-06"]`);
     expect.soft(input?.getAttribute("aria-label")).toContain("Thursday");
   }
+  await addDates(painter, ["2027-12-26"]);
+  expect
+    .soft(grid(painter).columns.map((c) => c.label))
+    .toEqual(["Fri 24 Dec", "Sun 26 Dec", "Sat 1 Jan", "Thu 6 Jan"]);
+  expect.soft(chipLabels(painter)[1]).toBe("26 Dec 2027");
+  await removeRun(painter, "2027-12-26");
   await removeRun(painter, "2027-01-06");
   expect(chips(painter)).toEqual(["2026-12-24", "2027-01-01"]);
+  await page.getByRole("switch", { name: "Every year", exact: true }).click({ timeout: 2000 });
+  await settle(painter);
+  expect.soft(grid(painter).columns[0]?.label).toBe("Thu 24 Dec");
+  expect(chipLabels(painter)).toEqual(["24 Dec 2026", "1 Jan 2027"]);
 });
 
 it("saves a closure on the original 6 January after pressing next year's 6 January", async () => {
@@ -2563,4 +2573,32 @@ it("keeps the displayed year on refresh and in Add dates", async () => {
   calendar.dispatchEvent(new CustomEvent("remove-dates", { detail: { dates: ["2028-01-07"] } }));
   await settle(painter);
   expect(chips(painter)).toEqual(["2027-01-06"]);
+});
+
+it("opens the pressed phone day and names the displayed year on refusal", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const sd1 = dated("2027-01-01", "2027-01-06");
+    sd1.repeatsYearly = true;
+    sd1.shownDates = { "2027-01-01": "2028-01-01", "2027-01-06": "2028-01-06" };
+    const { painter, writes } = await mount({
+      occurrence: "2028-01-06",
+      days: { sd1 },
+      answer: () => ({
+        code: "special_day.invalid",
+        params: { field: "dates.1.date", reason: "overlap" },
+      }),
+    });
+    const root = painter.shadowRoot!;
+    const strip = root.querySelector("painter-day-strip")!;
+    expect.soft(strip.selected).toBe("2027-01-06");
+    expect.soft(strip.days[1]!.name).toContain("6 Jan 2028");
+    expect.soft(root.querySelector(".day-heading")?.textContent).toContain("Thu 6 Jan");
+    await typeName(painter, "Renamed");
+    await save(painter, writes);
+    expect(frame(painter).refusal).toBe("6 Jan 2028 meets another of these dates.");
+  } finally {
+    await page.viewport(...previous);
+  }
 });

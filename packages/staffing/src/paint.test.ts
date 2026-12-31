@@ -1132,8 +1132,17 @@ it("inherits Saturday staffing on a yearly date stored on Friday", async () => {
       .set({ repeatsYearly: true })
       .where(eq(specialDays.id, v.specialDayId));
     await saveSeasonStaffing(tx, v.seasonId, [{ area: dept(v), weekday: 6, blocks: [saturday] }]);
+    await tx
+      .insert(dayCutoverChanges)
+      .values({ effectiveBusinessDay: "2027-01-01", dayCutover: "03:00:00" });
+    await tx
+      .update(specialDayDates)
+      .set({ date: "2025-08-15" })
+      .where(eq(specialDayDates.id, v.aug15));
     return readSpecialDayStaffing(tx, v.specialDayId, "2027-08-14");
   });
+  expect(read.dates.map((d) => d.dateId)).toEqual([v.aug14, v.aug15]);
+  expect(read.dates[0]?.cutover).toBe("06:00");
   expect(read.areas.find(({ area }) => area.id === v.departmentId)?.dates).toMatchObject([
     { dateId: v.aug14, date: "2027-08-14", seasonBlocks: [saturday] },
     { dateId: v.aug15, date: "2027-08-15", seasonBlocks: [] },

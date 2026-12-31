@@ -103,6 +103,7 @@ test("Calendar opens the requested department week, then shades the special date
     readPermission: "venue.view",
     requiresPermission: "venue.configure",
   });
+  const reads: string[] = [];
   let refuse = false;
   let release!: () => void;
   const reading = new Promise<void>((resolve) => {
@@ -110,6 +111,9 @@ test("Calendar opens the requested department week, then shades the special date
   });
   const request = createRequest({
     fetchImpl: async (url) => {
+      reads.push(String(url));
+      if ([date, saturday].some((day) => String(url).endsWith("special-days/fair?date=" + day)))
+        return Response.json(replies.get("venue-service/special-days/fair"));
       if (String(url).endsWith("special-days/fair?date=2028-01-10"))
         return Response.json({
           ...(replies.get("venue-service/special-days/fair") as object),
@@ -347,6 +351,7 @@ test("Calendar opens the requested department week, then shades the special date
   await expect
     .poll(() => special.querySelector("painter-day-strip")?.selected, { timeout: 1000 })
     .toBe("sat");
+  expect.soft(reads).toContain("/management-api/venue-service/special-days/fair?date=" + saturday);
   await page.viewport(1280, 900);
   await expect.poll(() => !!special.querySelector("paint-grid")).toBe(true);
   special
@@ -636,6 +641,10 @@ test("a yearly special day shades the early close and the full closure on their 
     fetchImpl: async (url) => {
       const key = String(url).replace("/management-api/", "");
       const dates = ["2028-01-08", "2028-01-09"];
+      if (key === "bookings/departments/hall/paint/special-days/fair") {
+        const original = replies.get(key) as { days: unknown[] };
+        return Response.json({ ...original, days: [...original.days].reverse() });
+      }
       if (key.endsWith("special-days/fair?date=2028-01-08"))
         return Response.json({
           ...(replies.get("venue-service/special-days/fair") as object),
@@ -648,7 +657,10 @@ test("a yearly special day shades the early close and the full closure on their 
             specialDay: { id: "fair", storedDate: [date, saturday][i] },
           })),
         });
-      if (key.endsWith("dates=2028-01-08%2C2028-01-09"))
+      if (
+        key.endsWith("dates=2028-01-08%2C2028-01-09") ||
+        key.endsWith("dates=2028-01-09%2C2028-01-08")
+      )
         return Response.json({
           days: dates.map((day) => ({
             date: day,
@@ -681,6 +693,7 @@ test("a yearly special day shades the early close and the full closure on their 
   render(handle.render(true), root);
   const model = () => root.querySelector("booking-painter")?.model;
   await expect.poll(() => model()?.initialDay).toBe("fri");
+  expect.soft(model()!.columns.map((c) => c.key)).toEqual(["fri", "sat"]);
   expect.soft(model()!.underlay.get("fri")).toEqual([{ ...slot, endsAt: "15:00" }]);
   expect.soft(model()!.underlay.get("sat")).toEqual([]);
 });
