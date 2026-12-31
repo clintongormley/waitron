@@ -1522,3 +1522,25 @@ it("closes an edit when a refresh reorders the saved blocks or editing ends", as
   await settle(painter);
   expect(byTest(painter, "delete-hours")).toBeNull();
 });
+
+it("shows the full inherited cleanup duration on a phone", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    setLocale("es-ES");
+    const read = seasonStaffing();
+    read.areas[0]!.weekdays[2]![0]!.endsAt = "17:30";
+    const { painter } = await mount({ read: async () => read });
+    const strip = root(painter).querySelector("painter-day-strip")!;
+    strip.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+    await settle(painter);
+    root(painter).querySelector("painter-day-list")!.shadowRoot!.querySelector("button")!.click();
+    await settle(painter);
+    const field = root(painter).querySelector("wt-combobox[name=cleanupMinutes]")!;
+    const value = field.shadowRoot!.querySelector<HTMLElement>(".value")!;
+    expect(value.textContent).toContain("1 h 30 min");
+    expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+  } finally {
+    await page.viewport(...size);
+  }
+});
