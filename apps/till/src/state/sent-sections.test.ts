@@ -8,6 +8,7 @@ import type {
 import { sentRowPortionKey } from "./portion-groups.js";
 import { type SentRow, sentSections } from "./sent-sections.js";
 import { withRowRequestedAt } from "../../test/kitchen-stamps.js";
+import { takenWine } from "../../test/taken-off-fixtures.js";
 
 const at = (minute: number) => `2026-10-17T12:${String(minute).padStart(2, "0")}:00.000Z`;
 function row(id: string, over: Partial<CurrentOrderRow> = {}): CurrentOrderRow {
@@ -376,6 +377,68 @@ describe("sentSections (till redesign PR 8a)", () => {
       current([group("g1", "fired", [row("a", { servedQuantity: "1.000", servedAt: at(3) })])]),
       "bill-1",
     );
+    expect(section!.title.state).toBe("fired");
+  });
+
+  it.each([
+    ["held", null, null],
+    ["fired", "fired", at(0)],
+  ] as const)(
+    "gives a %s group whose only dish was taken off the state %s",
+    (state, title, firedAt) => {
+      const gone = { courseId: "mains", netAmount: "0.00", cancelledQuantity: "1.000" };
+      const [section] = sentSections(
+        current([group("g1", state, [row("paella", gone)])]),
+        "bill-1",
+        undefined,
+        undefined,
+        [{ ...takenWine, lineIds: ["paella"] }],
+      );
+      expect(section!.rows).toEqual([]);
+      expect(section!.title).toEqual({ courseIds: ["mains"], state: title, firedAt });
+    },
+  );
+
+  it.each([
+    ["held, its dish cancelled with the charge kept", "held", {}, null, null],
+    ["held, its set-menu dish cancelled", "held", { netAmount: "0.00" }, null, null],
+    [
+      "held, its cancelled dish made here and sent at once",
+      "held",
+      { sentAt: at(0) },
+      "fired",
+      null,
+    ],
+    ["fired, its dish cancelled with the charge kept", "fired", { sentAt: at(0) }, "fired", at(0)],
+  ] as const)("heads a group %s, as fired only if it was", (_name, state, over, title, firedAt) => {
+    const cancelled = row("paella", {
+      courseId: "mains",
+      cancelledQuantity: "1.000",
+      released: false,
+      firedAt: null,
+      ...over,
+    });
+    const [section] = sentSections(
+      current([group("g1", state, [cancelled])]),
+      "bill-1",
+      undefined,
+      new Set(["paella"]),
+    );
+    expect(section!.rows.map((each) => each.state)).toEqual(["cancelled_charged"]);
+    expect(section!.title).toEqual({ courseIds: ["mains"], state: title, firedAt });
+  });
+
+  it("keeps a held group fired beside its cancelled dish while another, made here, was sent", () => {
+    const [section] = sentSections(
+      current([
+        group("g1", "held", [
+          row("paella", { cancelledQuantity: "1.000", released: false, firedAt: null }),
+          row("water", { lineNo: 2, sentAt: at(0) }),
+        ]),
+      ]),
+      "bill-1",
+    );
+    expect(section!.rows.map((each) => each.state)).toEqual(["fired", "cancelled_charged"]);
     expect(section!.title.state).toBe("fired");
   });
 

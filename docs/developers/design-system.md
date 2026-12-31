@@ -913,6 +913,8 @@ In the till's `screens/order-column.ts`, pass `orderColumn` the top bar, rows an
 callback receives whether to hide the menu. Keep the menu mounted so you keep the search when
 you switch views. On a table, give the rows a `draft-title` heading when you supply a menu.
 The editable Counter basket draws that heading before the first unsent dish. Later rounds keep their own headings.
+A paid Counter order passes an empty menu on a wide till to keep its column at the right, and puts the
+`draft-title` ID on its title in the top bar.
 On the Counter, pass `counter` with `headScrolls` and `round`, and give the heading the ID
 `counter-title`. The phone menu covers the order while the dishes and payment controls stay
 in place and ignore input. Pass `nothing` as the column label when there is no zone name. Use
@@ -1439,7 +1441,7 @@ What each element sends, and what its code does not show at a glance:
   can ask five times. Typing sends `wt-change` before asking. `wt-address-chosen` — `{ address }`.
 - Use `alsoBooked` from `@waitron/ui/src/booking-payment-line.js` under the booking’s table picker. Pass the date, table and current booking ID together, the locale, a read of the other parties, the guest count formatter and the words for a failed read. Include the current day’s list as the fourth key when the page supplies it. Use `alsoBookedStyles` and `firstReadNoticeStyles` in the host.
 - `wt-invoice-email-dialog` accepts `refusal.link` with `href` and `label` for a setting the person can change. It shows `labels.note` below the email address when you supply it.
-  The till uses it to explain delivery for an original ticket. Omit it for a copy.
+  The till uses it to explain delivery for an original receipt. Omit it for a copy.
   Set `stackOnPhone` to stack its buttons on an upright phone, Cancel on top. The till sets it when
   the button also closes the bill. Set `recipient` to open it with an address filled in, ready to
   send as it is.

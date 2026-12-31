@@ -1571,11 +1571,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(sent()[0]).not.toHaveProperty("readerId");
     await expect
       .poll(() => paidSentence(el))
-      .toBe(
-        t("bill_pay.taken_on_reader")
-          .replace("{amount}", money("40.00"))
-          .replace("{reader}", "Instant\u00a0simulator"),
-      );
+      .toBe(t("paid.by_card").replace("{amount}", money("40.00")));
   });
 
   it("a partly paid bill keeps its amount lines and bill choices beside one Pay button", async () => {

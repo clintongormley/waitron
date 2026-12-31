@@ -2783,8 +2783,8 @@ export const en = {
   "printers.connection_network_short": "Network",
   "printers.prints_no_tills": "No tills",
   "printers.job_failed_details": "Printing failed on {printer}.",
-  "printers.summary_waiting_one": "1 ticket is waiting.",
-  "printers.summary_waiting": "{count} tickets are waiting.",
+  "printers.summary_waiting_one": "1 job is waiting.",
+  "printers.summary_waiting": "{count} jobs are waiting.",
   "printers.details_drawer_none": "None",
   "printers.details_portable": "Portable",
   "printers.queue_help":
@@ -3520,9 +3520,9 @@ export const en = {
   "takeaway_vat_change.no_longer_past": "That day is no longer before today.",
   "takeaway_vat_change.day_moved": "Today's date changed while this window was open.",
   "takeaway_vat_change.past_note":
-    "{day} is before today. Sales from today take {rate}. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
+    "{day} is before today. Sales from today take {rate}. Receipts already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
   "takeaway_vat_change.past_note_until":
-    "{day} is before today. Sales from today take {rate} until {until}. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
+    "{day} is before today. Sales from today take {rate} until {until}. Receipts already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
   "takeaway_vat_change.day_required": "Choose a day.",
   "takeaway_vat_change.rate_required": "Choose a rate.",
   "takeaway_vat_change.day_unknown":
@@ -5112,7 +5112,7 @@ export const en = {
   "add_to_menus.skip": "Skip",
   "vat_return.title": "VAT return (modelo 303)",
   "vat_return.intro":
-    "Download the file to upload to AEAT (presentación mediante fichero). Nothing is sent from here; have your adviser check it before you submit it. Corrections and late tickets made after a period ends are not in its file: download the corrections too before you file.",
+    "Download the file to upload to AEAT (presentación mediante fichero). Nothing is sent from here; have your adviser check it before you submit it. Corrections and late receipts made after a period ends are not in its file: download the corrections too before you file.",
   "vat_return.year": "Year",
   "vat_return.period": "Period",
   "vat_return.quarters": "Quarters",
@@ -8484,8 +8484,8 @@ export const es: Record<StringKey, string> = {
   "printers.connection_network_short": "Red",
   "printers.prints_no_tills": "Sin cajas",
   "printers.job_failed_details": "La impresión falló en {printer}.",
-  "printers.summary_waiting_one": "Hay 1 ticket en espera.",
-  "printers.summary_waiting": "Hay {count} tickets en espera.",
+  "printers.summary_waiting_one": "Hay 1 trabajo en espera.",
+  "printers.summary_waiting": "Hay {count} trabajos en espera.",
   "printers.details_drawer_none": "Ninguno",
   "printers.details_portable": "Portátil",
   "printers.queue_help":

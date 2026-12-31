@@ -16,7 +16,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TransactionReceipt } from "../api/payments-api.js";
-import type { OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
+import type { InvoiceDeliveryStatus, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
 import { outsideCardSummary } from "../widgets/outside-card.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
@@ -48,6 +48,25 @@ export function printStatusShown(
     deliversAsFullInvoice(view.result) ||
     view.originalReceiptReadFailed ||
     (view.originalReceiptPrint?.status === "failed" && !failedButSuperseded)
+  );
+}
+
+/** Whether the box is known to have printed nothing for a ticket: its original never went to a
+ * printer and every delivery was an email. */
+export function nothingPrinted(view: {
+  originalReceiptPrint?: OriginalReceiptPrint;
+  originalReceiptReadFailed: boolean;
+  deliveries?: InvoiceDeliveryStatus | null;
+  deliveriesReadFailed: boolean;
+}): boolean {
+  return (
+    view.originalReceiptPrint?.status === "not_queued" &&
+    !view.originalReceiptReadFailed &&
+    !view.deliveriesReadFailed &&
+    view.deliveries != null &&
+    [view.deliveries.current, ...view.deliveries.history].every(
+      (attempt) => attempt === null || attempt.medium === "email",
+    )
   );
 }
 

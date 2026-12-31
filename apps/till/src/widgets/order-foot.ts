@@ -121,7 +121,7 @@ export const refusalLineStyles = [
   `,
 ];
 
-/** For the shadow root `renderOrderFoot` draws into. */
+/** For a shadow root that draws an order's foot bar, `.foot-bar`. */
 export const orderFootStyles = css`
   /* The frames' foot: 10 / 12 / 22 padding and 16 px text, on one row. A font or translation too
      wide for the row breaks a label between its words inside its button. */

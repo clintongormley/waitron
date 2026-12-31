@@ -14,8 +14,8 @@ const LANGUAGES = [
 ] as const;
 
 const TICKET_FAILED = {
-  "en-GB": { main: "Printer “Kitchen” could not print a ticket", hint: "" },
-  "es-ES": { main: "Impresora «Cocina» no pudo imprimir un ticket", hint: "" },
+  "en-GB": { main: "Printer “Kitchen” could not print something", hint: "" },
+  "es-ES": { main: "Impresora «Cocina» no pudo imprimir algo", hint: "" },
 } as const;
 
 it.each([
@@ -356,7 +356,7 @@ it("names the printer that could not print a ticket in Galician", () => {
   setLocale("gl-ES");
   expect(staffNoticeText({ code: "printer.ticket_failed", params: { printer: "Cociña" } })).toEqual(
     {
-      main: "A impresora «Cociña» non puido imprimir un tícket",
+      main: "A impresora «Cociña» non puido imprimir algo",
       hint: "",
     },
   );
@@ -379,8 +379,8 @@ it("distinguishes one unsent sale from several in Galician", () => {
 });
 
 it.each([
-  ["ca-ES", "La impressora «Cuina» no ha pogut imprimir un tiquet"],
-  ["ca-ES-valencia", "La impressora «Cuina» no ha pogut imprimir un tiquet"],
+  ["ca-ES", "La impressora «Cuina» no ha pogut imprimir alguna cosa"],
+  ["ca-ES-valencia", "La impressora «Cuina» no ha pogut imprimir alguna cosa"],
 ] as const)("keeps the printer name in the ticket failure in %s", (locale, main) => {
   setLocale(locale);
   expect(staffNoticeText({ code: "printer.ticket_failed", params: { printer: "Cuina" } })).toEqual({

@@ -144,9 +144,9 @@ de provar d’enviar-lo. L’avís d’una impressora d’estació es mostra a t
 de venda. Per a qualsevol altra impressora, l’avís es mostra als dispositius del punt de venda que
 hi imprimixen els rebuts, els comprovants de pagament o les factures completes. Comprova el
 paper, l’alimentació i el cable de la impressora. L’avís desapareix quan la impressora imprimix
-qualsevol cosa que s’hi haja enviat després d’aquell tiquet. Si el servidor ha deixat de provar
-d’enviar un tiquet, estos dispositius mostren **La impressora «Cuina» no ha pogut imprimir un
-tiquet** en ambre fins que se n’imprimix una reimpressió (un tiquet d’estació des de la taula,
+qualsevol cosa que s’hi haja enviat després. Si el servidor ha deixat de provar
+d’enviar alguna cosa, estos dispositius mostren **La impressora «Cuina» no ha pogut imprimir alguna
+cosa** en ambre fins que se n’imprimix una reimpressió (un tiquet d’estació des de la taula,
 un rebut des de la seua venda) o un reenviament des d’**Impressores**. Un rebut original que no
 s’ha imprès també es torna a provar automàticament cada 10 minuts aproximadament durant un dia
 després de la venda; per imprimir-lo ara, obri’n la venda en **Comptes** i prem
