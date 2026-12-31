@@ -194,8 +194,10 @@ export function mountBillReopenApi(
             );
             return answered();
           }
+          // With money still owed, the address typed is for the receipt that asks for it.
+          const way = email !== undefined && (await owesMoney(tx, id)) ? cfg : pressed;
           const { correctiveSaleId } = await filing(
-            closeReopenedBill(tx, deps, pressed, id, async (changed) => closing(changed), {
+            closeReopenedBill(tx, deps, way, id, async (changed) => closing(changed), {
               personId: session.personId,
             }),
           );
@@ -253,6 +255,10 @@ const NOT_FILING: ReadonlySet<string> = new Set([
  * changed, no list would show what it owes. */
 async function owesOffTable(tx: Transaction, id: string): Promise<boolean> {
   if (!(await readBillsOffTable(tx, [id])).get(id)?.paidAt) return false;
+  return owesMoney(tx, id);
+}
+
+async function owesMoney(tx: Transaction, id: string): Promise<boolean> {
   const { outstanding } = await readBillBalance(tx, id, { now: null });
   return compareDecimal(outstanding, ZERO) > 0;
 }

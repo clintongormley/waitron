@@ -18,8 +18,9 @@ import {
   refuseSalePrints,
   sentHow,
 } from "./testing/receipt-printing-till.js";
+import { reopenedSettleSteps } from "./testing/reopened-settle-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { balanceOf, billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readClosingCorrection } from "./refund-receipt-way.js";
 import { storeWaitingCustomer } from "./waiting-customer.js";
@@ -477,6 +478,22 @@ describe("with another payer, each booking's paper keeps its own way", () => {
   });
 });
 
+/** Adds one €6.00 Side to the bill at its table and sends it. */
+async function sendSide(billId: string) {
+  const { partyId } = venue().db.get<{ partyId: string }>(
+    sql`select party_id as partyId from working_orders where id = ${billId}`,
+  )!;
+  const side = at.offerFor("Side");
+  const of = {
+    venue: venue(),
+    flan: side,
+    patatas: side,
+    printer1: printerId,
+    printer2: printerId,
+  };
+  await reopenedSettleSteps(() => of).sendDish(partyId, billId, side);
+}
+
 /** Presses Email on the reopened bill's own Close, whose request a repeat of `body` sends again. */
 const emailClose = async (billId: string) => {
   const body = {
@@ -537,6 +554,21 @@ describe("Email on the reopened bill's own Close", () => {
     expect(correctionOf(advanceSaleId).total).toBe(-400);
     expect(went(correctionOf(advanceSaleId).id)).toEqual(["printed"]);
     expect(went(correctionOf(ownSale(billId)).id)).toEqual([EVA]);
+  });
+
+  it("leaves the booking's paper on its own way when the bill still owes money", async () => {
+    const { billId, advanceSaleId } = await booked(TEN, "full", LIGHTHOUSE);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    await sendSide(billId);
+    expect((await balanceOf(venue(), billId)).json).toMatchObject({ outstanding: "6.00" });
+    await emailClose(billId);
+    const given = correctionOf(advanceSaleId);
+    const own = correctionOf(ownSale(billId));
+    expect([given.total, own.total]).toEqual([-400, 600]);
+    expect({ given: went(given.id), own: went(own.id) }).toEqual({
+      given: ["printed"],
+      own: [EVA],
+    });
   });
 });
 
