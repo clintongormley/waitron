@@ -17,8 +17,10 @@ import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { mountReportApi } from "./report-api.js";
-import { advanceBills } from "./testing/advance-bills.js";
+import { advanceBills, printed, spanish } from "./testing/advance-bills.js";
 import { seatedWith } from "./testing/bill-venue.js";
+import { cancelLine } from "./testing/cancel-line.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import {
   billlessSale,
@@ -30,6 +32,7 @@ import {
 } from "./testing/order-venue.js";
 import { takeOver } from "./testing/taken-over.js";
 import { TORTE } from "./testing/venue-dessert.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 
 const migrations = migrationOptionsFor(manifestSets(), null);
 const old = useVenueDb({ migrations });
@@ -153,6 +156,52 @@ it("names a give-back of all but what an advance paid by the receipt's total, it
     dashboard: [number],
     till: [number],
   });
+});
+
+it("names a give-back of a whole meal an advance paid for, which came back at 0.00 without its lines, a cancellation", async () => {
+  const venue = await provisionOrderVenue(old.db);
+  const bills = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const { tabId } = await seatedWith(venue, TORTE, "Small beer");
+  const advance = await bills.advance(tabId, "18.00");
+  await withTransaction(old.db, (tx) => cancelLine(tx, venue.cfg, tabId, 2));
+  const closed = await pressClose(venue, venue.cookie, tabId);
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+  const receipt = await bills.restId(tabId);
+  await bills.giveBack(receipt, "18.00");
+  await returnOwn(venue.cfg.nodeId, new Date());
+
+  const correctives = await correctivesOf(tabId);
+  expect(correctives).toHaveLength(1);
+  const { id, number } = correctives[0]!;
+  expect(
+    current.db
+      .get(sql`select total, (select count(*) from sale_lines l where l.sale_id = s.id) as lines
+      from sales s where s.id = ${id}`),
+  ).toEqual({ total: 0, lines: 0 });
+  const names = await namesHere(venue.cfg.nodeId, correctives);
+  expect(names.findABill[number]).toBe("cancellation");
+  expect(names.dashboard).toContain(number);
+  expect(names.till).toEqual([number]);
+  const paper = await withTransaction(current.db, (tx) =>
+    readTransactionReceipt(venue.backend, tx, venue.cfg, id),
+  );
+  expect(printed(paper)).toContain(spanish.correctsInvoiceInFull);
+
+  const listed = (type?: string) =>
+    withTransaction(current.db, (tx) =>
+      readFindTransactions(
+        tx,
+        parseTransactionsQuery(new URLSearchParams({ preset: "any", ...(type && { type }) })),
+      ),
+    );
+  expect((await listed()).rows.find((row) => row.saleId === receipt)).toMatchObject({
+    type: "sale",
+    cancelled: true,
+  });
+  expect((await listed("cancelled")).rows.map((row) => row.saleId).sort()).toEqual(
+    [advance, receipt].sort(),
+  );
+  expect((await listed("paid")).rows.map((row) => row.saleId)).not.toContain(receipt);
 });
 
 describe.each([

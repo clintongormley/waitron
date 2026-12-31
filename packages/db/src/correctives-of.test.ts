@@ -21,6 +21,7 @@ import { captureError } from "./testing/errors.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { billReopenings } from "./schema/bill-reopenings.js";
 import { workingOrders } from "./schema/orders.js";
+import { returnedRows } from "./schema/returned-rows.js";
 import { returnedSaleBills } from "./schema/returned-sale-bills.js";
 import { saleLines, saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
@@ -577,6 +578,18 @@ describe("advancesStillTakenOff", () => {
     await sell(-1000, { correctsSaleId: receipt });
     expect(takenOff(receipt)).toBe(0);
     expect(takenOff(receipt, customerOnly)).toBe(-300);
+  });
+
+  it("is 0 once a corrective at 0.00 that came back from another box has no lines", async () => {
+    const sell = await seller();
+    const advance = await sell(1800);
+    const receipt = await sell(0);
+    await addLines(receipt, [1800], [-1800, advance]);
+    const rowId = await sell(0, { correctsSaleId: receipt });
+    expect(takenOff(receipt)).toBe(-1800);
+
+    await suite.db.insert(returnedRows).values({ rowId, returnedAt: "2026-11-17T09:00:00.000Z" });
+    expect(takenOff(receipt)).toBe(0);
   });
 
   it.each(["receipt", "full invoice made from it"])(
