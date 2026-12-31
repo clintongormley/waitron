@@ -57,7 +57,9 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
     );
   },
   withPayments,
-  change: updateBooking,
+  async change(...args) {
+    await updateBooking(...args);
+  },
   async cancel(tx, id, core) {
     await advanceStatus(tx, id, ["booked"], "cancelled");
     const links = await tx

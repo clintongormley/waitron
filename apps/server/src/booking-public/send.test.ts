@@ -13,6 +13,7 @@ import { createBookingKey } from "./key.js";
 import {
   bookingShape,
   cancelBooking,
+  changeBooking,
   placeBooking,
   readBooking,
   type GuestBookingDeps,
@@ -151,7 +152,7 @@ describe("a guest's booking", () => {
     ["date", [undefined, "2027-02-30", "2027-1-8", 20270108]],
     ["time", [undefined, "24:00", "19:60", "9:00", "19:00:00"]],
     ["name", [undefined, " \n ", "𠮷".repeat(101)]],
-    ["phone", [undefined, "", "12345", "call me"]],
+    ["phone", [undefined, "", "12345", "call me", "123456".padEnd(41, "-")]],
     ["email", [undefined, "laura", "a".repeat(309) + "@example.com"]],
     ["allergens", [undefined, "nuts", ["pollen"], ["nuts", "nuts"], [1]]],
     ["note", [1, "𠮷".repeat(501)]],
@@ -175,6 +176,7 @@ describe("a guest's booking", () => {
       () => ({
         party: 999,
         name: "𠮷".repeat(100),
+        phone: "123456".padEnd(40, "-"),
         email: "a".repeat(308) + "@example.com",
         note: "𠮷".repeat(500),
         allergens: [...ALLERGEN_CODES],
@@ -251,6 +253,13 @@ describe("a guest's key", () => {
   const status = async (id: string) =>
     (await stored()).find((booking) => booking.id === id)?.status;
   const idOf = async () => (await stored())[0]!.id;
+  const move = (over: Record<string, unknown> = {}) => ({
+    party: 3,
+    zone: floor.zoneId,
+    date: businessDay,
+    time: "19:15",
+    ...over,
+  });
 
   it("reads and cancels its own booking and no other", async () => {
     const { key } = await placed();
@@ -277,6 +286,7 @@ describe("a guest's key", () => {
     const changed = "A".repeat(22) + key.slice(22);
     for (const act of [
       (k: string) => readBooking(deps, k),
+      (k: string) => changeBooking(deps, k, move()),
       (k: string) => cancelBooking(deps, k, {}),
     ]) {
       vi.setSystemTime(at("12:00"));
@@ -285,6 +295,55 @@ describe("a guest's key", () => {
       expect(await act(key)).toEqual(refused(410, "booking.link_ended"));
     }
     expect(await status(await idOf())).toBe("booked");
+  });
+
+  it("changes its own booking and no other, and answers the same change the same", async () => {
+    const { key, booking } = await placed();
+    const other = await waiting();
+    const others = async () => (await stored()).find(({ id }) => id === other);
+    const before = await others();
+    const changed = await changeBooking(deps, key, move({ zone: undefined }));
+    expect(changed).toEqual({
+      ...booking,
+      party: 3,
+      zone: null,
+      time: "19:15",
+      arrivesAt: at("19:15").toISOString(),
+      changeUntil: at("17:15").toISOString(),
+    });
+    expect(await readBooking(deps, key)).toEqual(changed);
+    expect(await changeBooking(deps, key, move({ zone: undefined }))).toEqual(changed);
+    expect(await others()).toEqual(before);
+  });
+
+  it("changes nothing for a body with a wrong or unknown field", async () => {
+    const { key } = await placed();
+    const before = await stored();
+    for (const [field, value] of [
+      ["party", undefined],
+      ["zone", "terrace"],
+      ["zone", randomUUID()],
+      ["date", "2027-02-30"],
+      ["time", undefined],
+      ["bookingId", randomUUID()],
+      ["name", "Ann"],
+    ] as const)
+      expect(await changeBooking(deps, key, move({ [field]: value })), field).toEqual(
+        badField(field),
+      );
+    expect(await changeBooking(deps, key, null)).toEqual(badField("body"));
+    expect(await stored()).toEqual(before);
+  });
+
+  it("is told why its booking stays as it was", async () => {
+    const { key } = await placed();
+    const before = await stored();
+    expect(await changeBooking({ ...deps, offer: async () => "asks_staff" }, key, move())).toEqual(
+      refused(409, "booking.asks_staff"),
+    );
+    vi.setSystemTime(at("17:00"));
+    expect(await changeBooking(deps, key, move())).toEqual(refused(409, "booking.not_changeable"));
+    expect(await stored()).toEqual(before);
   });
 
   it("gives the freed table to a booking that waits, and answers a second cancel the same", async () => {
@@ -309,11 +368,15 @@ describe("a guest's key", () => {
     },
   );
 
-  it("cancels nothing on a box that stopped serving while it waited", async () => {
+  it.each<[string, (over: GuestBookingDeps, key: string) => Promise<unknown>]>([
+    ["cancels", (over, key) => cancelBooking(over, key, {})],
+    ["changes", (over, key) => changeBooking(over, key, move())],
+  ])("%s nothing on a box that stopped serving while it waited", async (_, act) => {
     const { key } = await placed();
-    expect(
-      await stoppedWhileWaiting((serving) => cancelBooking({ ...deps, serving }, key, {})),
-    ).toEqual(refused(503, "venue.unavailable"));
-    expect(await status(await idOf())).toBe("booked");
+    const before = await stored();
+    expect(await stoppedWhileWaiting((serving) => act({ ...deps, serving }, key))).toEqual(
+      refused(503, "venue.unavailable"),
+    );
+    expect(await stored()).toEqual(before);
   });
 });

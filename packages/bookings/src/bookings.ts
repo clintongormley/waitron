@@ -85,6 +85,8 @@ export interface UpdateBookingPatch extends BookingEnd {
   contactPhone?: string | null;
   notes?: string | null;
   tableId?: string | null;
+  /** How long an offered time keeps the table, in place of the usual stay. */
+  kept?: Required<Pick<typeof bookings.$inferInsert, "untilAt" | "openEnded">>;
 }
 
 /**
@@ -482,10 +484,14 @@ async function editedStay(
   room: CoreServices["bookingRoom"] | undefined,
   stored: Booking,
   departmentId: string,
-  slot: BookingEnd & { date: string; time: string },
+  slot: Pick<UpdateBookingPatch, "until" | "untilFor" | "kept"> & { date: string; time: string },
 ) {
   const { bookingDate, bookingTime, businessDay, arrivesAt } = stored;
-  const { date, time } = slot;
+  const { date, time, kept } = slot;
+  if (room && kept) {
+    const { businessDay, instant } = await requireArrival(tx, room, date, time);
+    return { stay: { businessDay, arrivesAt: instant.toISOString(), ...kept }, lostUntil: null };
+  }
   if (room && (date !== bookingDate || time !== bookingTime || slot.until !== undefined)) {
     const arrival = await movedArrival(tx, room, stored, date, time, slot);
     return { stay: await stayFrom(tx, departmentId, arrival), lostUntil: arrival.lostUntil };
@@ -623,26 +629,29 @@ export async function planBookingUpdate(
   };
 }
 
+/** False when the room was put in order and the booking's tables can't serve it. */
 export function updateBooking(
   tx: Transaction,
   id: string,
   patch: { tableId: string; move: true },
   checkLayout?: CoreServices["bookingTableOffLayout"],
-): Promise<void>;
+): Promise<boolean>;
 export function updateBooking(
   tx: Transaction,
   id: string,
   patch: UpdateBookingPatch,
   checkLayout: CoreServices["bookingTableOffLayout"] | undefined,
   room: CoreServices["bookingRoom"],
-): Promise<void>;
+  now?: Date,
+): Promise<boolean>;
 export async function updateBooking(
   tx: Transaction,
   id: string,
   patch: UpdateBookingPatch & { move?: true },
   checkLayout?: CoreServices["bookingTableOffLayout"],
   room?: CoreServices["bookingRoom"],
-): Promise<void> {
+  now = new Date(),
+): Promise<boolean> {
   const { stored, time, stay, ids, departmentId, chosenBy, wantedZoneId, ...next } =
     await planBookingUpdate(tx, id, patch, checkLayout, room);
   await tx
@@ -663,7 +672,6 @@ export async function updateBooking(
     .where(eq(bookings.id, id));
   if (next.assigns) await assignTables(tx, id, ids);
   if (room && next.arranges) {
-    const now = new Date();
     const { found } = await settleRoom(tx, room, {
       departmentId: next.nextDepartment,
       businessDay: next.nextDay,
@@ -680,7 +688,9 @@ export async function updateBooking(
         now,
         steps: SAVE_STEPS,
       });
+    return found;
   }
+  return true;
 }
 
 export async function advanceStatus(

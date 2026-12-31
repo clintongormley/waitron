@@ -97,6 +97,17 @@ export interface BookingGuestSaves {
     room: BookingRoom,
     now: Date,
   ): Promise<{ id: string } | BookingRefusal>;
+  /** Null once the booking is as asked, in one transaction with the rooms of its old and new day.
+   * A refusal leaves the booking and its tables as they were. */
+  change(
+    tx: Transaction,
+    id: string,
+    ask: Omit<GuestTimeAsk, "changing" | "departmentId">,
+    settings: { lastChangeMinutes: number },
+    offer: CheckOffer,
+    room: BookingRoom,
+    now: Date,
+  ): Promise<null | BookingRefusal | "not_changeable">;
   /** Puts the room of the booking's day in order, in a transaction of its own. A failure is logged,
    * never thrown. */
   arrange(db: Database, room: BookingRoom, id: string, log: Logger): Promise<void>;

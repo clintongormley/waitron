@@ -53,6 +53,14 @@ function readAllergens(value: unknown): AllergenCode[] {
   return value;
 }
 
+function readAsk({ party, zone, date, time }: Record<string, unknown>) {
+  if (!isValidGuestCount(party)) invalid("party");
+  const zoneId = nullOrUuid(zone ?? null, "zone");
+  if (typeof date !== "string" || !isCalendarDate(date)) invalid("date");
+  if (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) invalid("time");
+  return { party, zoneId, date, time };
+}
+
 function parse(value: unknown) {
   const body = object(value, "body");
   const { address, party, zone, date, time, language, allergens, note, ...rest } = body;
@@ -60,10 +68,7 @@ function parse(value: unknown) {
   only(unknown, []);
   const id = submissionIdOf(submissionId);
   if (typeof address !== "string") invalid("address");
-  if (!isValidGuestCount(party)) invalid("party");
-  const zoneId = nullOrUuid(zone ?? null, "zone");
-  if (typeof date !== "string" || !isCalendarDate(date)) invalid("date");
-  if (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) invalid("time");
+  const ask = readAsk({ party, zone, date, time });
   const guest = {
     name: guestName(name),
     phone: trimmed(phone),
@@ -72,7 +77,7 @@ function parse(value: unknown) {
     note: trimmed(note) || null,
   };
   if (!guest.name || [...guest.name].length > 100) invalid("name");
-  if (!isValidTelephone(guest.phone)) invalid("phone");
+  if (guest.phone.length > 40 || !isValidTelephone(guest.phone)) invalid("phone");
   if (guest.email.length > 320 || !isValidEmail(guest.email)) invalid("email");
   if (typeof (note ?? "") !== "string" || [...(guest.note ?? "")].length > 500) invalid("note");
   if (typeof language !== "string") invalid("language");
@@ -80,7 +85,7 @@ function parse(value: unknown) {
     body,
     submissionId: id,
     address,
-    ask: { party, zoneId, date, time, guest: { ...guest, language } },
+    ask: { ...ask, guest: { ...guest, language } },
   };
 }
 
@@ -98,6 +103,17 @@ const readOne = (
   id: string,
   now: Date,
 ) => saves.read(tx, id, now, { lastChangeMinutes }, core);
+
+function refuseZone(error: unknown): never {
+  if (
+    error instanceof AppError &&
+    hasCode(error, "booking.invalid") &&
+    "field" in error.params &&
+    error.params.field === "zoneId"
+  )
+    invalid("zone");
+  throw error;
+}
 
 export function placeBooking(deps: GuestBookingDeps, value: unknown) {
   return answer(async () => {
@@ -118,16 +134,7 @@ export function placeBooking(deps: GuestBookingDeps, value: unknown) {
           if (departmentId === null) refuse(404, "booking.not_offered", {});
           const saved = await deps.saves
             .book(tx, { ...ask, departmentId }, deps.offer, deps.room, now)
-            .catch((error: unknown) => {
-              if (
-                error instanceof AppError &&
-                hasCode(error, "booking.invalid") &&
-                "field" in error.params &&
-                error.params.field === "zoneId"
-              )
-                invalid("zone");
-              throw error;
-            });
+            .catch(refuseZone);
           // Thrown, because whatever this returns is kept as the answer to a repeat.
           if (typeof saved === "string") refuse(409, `booking.${saved}`, {});
           return { bookingId: saved.id };
@@ -154,6 +161,23 @@ export function readBooking(deps: GuestBookingDeps, key: string) {
       return readOne(tx, deps, await bookingOf(tx, deps, key, now), now);
     }),
   );
+}
+
+export function changeBooking(deps: GuestBookingDeps, key: string, value: unknown) {
+  return answer(async () => {
+    const body = object(value, "body");
+    only(body, ["party", "zone", "date", "time"]);
+    const ask = readAsk(body);
+    return withTransaction(deps.db, async (tx) => {
+      refuseUnlessServing(deps);
+      const { saves, offer, room } = deps;
+      const now = deps.now();
+      const id = await bookingOf(tx, deps, key, now);
+      const refusal = await saves.change(tx, id, ask, deps, offer, room, now).catch(refuseZone);
+      if (refusal) refuse(409, `booking.${refusal}`, {});
+      return readOne(tx, deps, id, now);
+    });
+  });
 }
 
 export function cancelBooking(deps: GuestBookingDeps, key: string, body: unknown) {

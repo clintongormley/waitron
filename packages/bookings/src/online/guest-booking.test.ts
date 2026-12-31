@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { withTransaction, type Transaction } from "@waitron/db";
-import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import {
+  departments,
+  diningTables,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
+import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { BookingRefusal, CheckOffer, GuestTimeAsk, OfferedBookingTime } from "@waitron/module";
 import { decimal } from "@waitron/shared";
@@ -55,7 +60,20 @@ async function venue(tx: Transaction) {
   const set = (id: string, values: Partial<typeof bookings.$inferInsert>) =>
     tx.update(bookings).set(values).where(eq(bookings.id, id));
   const status = async (id: string) => (await getBooking(tx, id))?.status;
-  return { ...fixture, save, set, status };
+  const change = (
+    id: string,
+    over: Partial<GuestTimeAsk>,
+    { offer = offers(), moment = now, lastChangeMinutes = 120 } = {},
+  ) => {
+    const { party, zoneId, date, time } = { ...ask, ...over };
+    const to = { party, zoneId, date, time };
+    return saves.change(tx, id, to, { lastChangeMinutes }, offer, fixture.room, moment);
+  };
+  const addTable = async (label: string, seats: number, zoneId = fixture.zoneId) => {
+    const [table] = await tx.insert(diningTables).values({ zoneId, label }).returning();
+    fixture.units.push({ tableIds: [table!.id], zoneId, seats, order: fixture.units.length });
+  };
+  return { ...fixture, save, set, status, change, addTable };
 }
 
 const inVenue = (run: (v: Awaited<ReturnType<typeof venue>>, tx: Transaction) => Promise<void>) =>
@@ -195,6 +213,153 @@ describe("read", () => {
       await expect(saves.read(tx, randomUUID(), now, settings, core)).rejects.toMatchObject({
         code: "booking.not_found",
       });
+    }));
+});
+
+describe("change", () => {
+  const nextDay = "2027-01-09";
+
+  it("stores what the guest asks and what the offer keeps, and touches nothing else", () =>
+    inVenue(async ({ save, change, room, ask }, tx) => {
+      const id = idOf(await save());
+      const before = await getBooking(tx, id);
+      const read = vi.spyOn(room, "read");
+      const untilAt = new Date(nextDay + "T23:45Z");
+      const offer = vi.fn(offers({ until: null, untilAt }));
+      const to = { party: 2, zoneId: null, date: nextDay, time: "21:00" };
+      expect(await change(id, to, { offer })).toBeNull();
+      expect(offer.mock.calls).toEqual([
+        [tx, room, { ...to, departmentId: ask.departmentId, changing: id }, now],
+      ]);
+      expect(read).toHaveBeenCalledWith(tx, expect.objectContaining({ now }));
+      expect(await getBooking(tx, id)).toEqual({
+        ...before,
+        partySize: 2,
+        wantedZoneId: null,
+        businessDay: nextDay,
+        bookingDate: nextDay,
+        bookingTime: "21:00:00",
+        arrivesAt: nextDay + "T21:00:00.000Z",
+        untilAt: untilAt.toISOString(),
+        openEnded: true,
+      });
+    }));
+
+  it("is served until the last moment, and the same change again at any time", () =>
+    inVenue(async ({ save, change }, tx) => {
+      const id = idOf(await save());
+      expect(await change(id, { party: 3 }, { moment: at("17:00") })).toBe("not_changeable");
+      expect((await getBooking(tx, id))?.partySize).toBe(4);
+      const longer = { moment: at("16:59"), offer: offers({ untilAt: at("21:00") }) };
+      expect(await change(id, { party: 3 }, longer)).toBeNull();
+      const changed = await getBooking(tx, id);
+      expect(changed).toMatchObject({ partySize: 3, untilAt: at("21:00").toISOString() });
+      const again = { moment: at("17:00"), offer: async () => "off" as const };
+      expect(await change(id, { party: 3 }, again)).toBeNull();
+      expect(await getBooking(tx, id)).toEqual(changed);
+    }));
+
+  it.each(["requested", "seated", "cancelled"] as const)("refuses a booking that is %s", (from) =>
+    inVenue(async ({ save, set, change }, tx) => {
+      const id = idOf(await save());
+      await set(id, { status: from });
+      const before = await getBooking(tx, id);
+      for (const party of [4, 3]) expect(await change(id, { party })).toBe("not_changeable");
+      expect(await getBooking(tx, id)).toEqual(before);
+    }),
+  );
+
+  it.each<[BookingRefusal, CheckOffer]>([
+    ...(["full", "too_many", "too_late", "not_open", "off", "paused", "asks_staff"] as const).map(
+      (refusal): [BookingRefusal, CheckOffer] => [refusal, async () => refusal],
+    ),
+    ["asks_staff", offers({ asks: "partySize" })],
+  ])("leaves the booking as it was when the offer answers %s", (refusal, offer) =>
+    inVenue(async ({ save, change }, tx) => {
+      const id = idOf(await save());
+      const before = await getBooking(tx, id);
+      expect(await change(id, { party: 3 }, { offer })).toBe(refusal);
+      expect(await getBooking(tx, id)).toEqual(before);
+    }),
+  );
+
+  it("moves a quarter of an hour and adds a guest at its own table on a full night", () =>
+    inVenue(async ({ save, change, addTable }, tx) => {
+      const id = idOf(await save(offers(), { party: 3 }));
+      await addTable("14", 4);
+      const other = idOf(await save());
+      const before = [await getBooking(tx, id), await getBooking(tx, other)];
+      expect(await change(id, { time: "19:15" })).toBeNull();
+      expect(await getBooking(tx, id)).toMatchObject({
+        partySize: 4,
+        bookingTime: "19:15:00",
+        tables: before[0]!.tables,
+      });
+      expect(await getBooking(tx, other)).toEqual(before[1]);
+    }));
+
+  it.each(["waitron", "person"] as const)(
+    "leaves both bookings as they were when no table is left, its own chosen by %s",
+    (chosenBy) =>
+      inVenue(async ({ save, set, change }, tx) => {
+        const first = idOf(await save());
+        const id = idOf(await save(offers({ untilAt: at("22:30") }), { time: "21:00" }));
+        await set(id, { chosenBy });
+        const both = async () => [await getBooking(tx, first), await getBooking(tx, id)];
+        const before = await both();
+        expect(await change(id, { time: "20:00" })).toBe("full");
+        expect(await both()).toEqual(before);
+      }),
+  );
+
+  it("gives the table it frees to a booking that waits on the old day", () =>
+    inVenue(async ({ save, change, book, id: tableId }, tx) => {
+      const id = idOf(await save());
+      const waiting = await book("19:30");
+      const untilAt = new Date(nextDay + "T20:30Z");
+      expect(await change(id, { date: nextDay }, { offer: offers({ untilAt }) })).toBeNull();
+      expect((await getBooking(tx, waiting))?.tables).toEqual([{ id: tableId, name: "12" }]);
+    }));
+
+  it.each([
+    ["keeps a staff table that serves", "person", { party: 4 }, "12", "person"],
+    ["leaves a staff table that is too small", "person", { party: 5 }, "14", "waitron"],
+    ["leaves a staff table outside the area asked for", "person", "terrace", "14", "waitron"],
+    ["leaves its table for another area at short notice", "waitron", "terrace", "14", "waitron"],
+  ] as const)("%s", (_, chosenBy, asked, name, chosenAfter) =>
+    inVenue(async ({ save, set, change, addTable }, tx) => {
+      const { id: terrace } = await seedZone(tx, { name: "Terrace" });
+      await addTable("14", 6, terrace);
+      const id = idOf(await save(offers(), { party: 2 }));
+      await set(id, { chosenBy });
+      const to = asked === "terrace" ? { party: 2, zoneId: terrace } : { ...asked, zoneId: null };
+      expect(await change(id, to, { moment: at("18:00"), lastChangeMinutes: 30 })).toBeNull();
+      expect(await getBooking(tx, id)).toMatchObject({ chosenBy: chosenAfter, tables: [{ name }] });
+    }),
+  );
+
+  it("stays in its department when its table no longer does", () =>
+    inVenue(async ({ save, change, addTable, id: tableId, units, ask }, tx) => {
+      const id = idOf(await save());
+      const [other] = await tx
+        .insert(departments)
+        .values({ name: "Bar", tradingName: "Bar" })
+        .returning();
+      const { id: bar } = await seedZone(tx, { name: "Bar", departmentId: other!.id });
+      await tx.update(diningTables).set({ zoneId: bar }).where(eq(diningTables.id, tableId));
+      units[0]!.zoneId = bar;
+      await addTable("14", 4);
+      const untilAt = new Date(nextDay + "T20:30Z");
+      expect(await change(id, { date: nextDay }, { offer: offers({ untilAt }) })).toBeNull();
+      expect(await getBooking(tx, id)).toMatchObject({
+        departmentId: ask.departmentId,
+        tables: [{ name: "14" }],
+      });
+    }));
+
+  it("refuses an id that is no booking", () =>
+    inVenue(async ({ change }) => {
+      await expect(change(randomUUID(), {})).rejects.toMatchObject({ code: "booking.not_found" });
     }));
 });
 
