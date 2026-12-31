@@ -60,7 +60,8 @@ export const bookingsScreenStyles = css`
     white-space: nowrap;
   }
   wt-data-table {
-    --booking-column-unit: calc(var(--wt-font-size-sm) * 4 / 3);
+    --wt-table-cell-padding-inline: var(--wt-space-2);
+    --booking-column-unit: calc(var(--wt-table-phone-row-max-width) / 48);
   }
   wt-data-table::part(column-time) {
     width: calc(var(--booking-column-unit) * 7.5);
@@ -74,20 +75,20 @@ export const bookingsScreenStyles = css`
   wt-data-table::part(column-status) {
     width: calc(var(--booking-column-unit) * 6.75);
   }
+  wt-data-table:lang(ca)::part(column-table) {
+    width: calc(var(--booking-column-unit) * 8);
+  }
   wt-data-table:lang(es)::part(column-table) {
     width: calc(var(--booking-column-unit) * 9.375);
   }
   wt-data-table::part(column-actions) {
-    width: calc(var(--booking-column-unit) * 10);
+    width: calc(var(--booking-column-unit) * 11);
   }
   wt-data-table:lang(es)::part(column-actions) {
-    width: calc(var(--booking-column-unit) * 10.5);
+    width: calc(var(--booking-column-unit) * 11.5);
   }
   wt-data-table:lang(ca)::part(column-actions) {
-    width: calc(var(--booking-column-unit) * 12.25);
-  }
-  wt-data-table:lang(eu)::part(column-status) {
-    width: calc(var(--booking-column-unit) * 7.25);
+    width: calc(var(--booking-column-unit) * 13.5);
   }
   wt-data-table:lang(es)::part(column-status) {
     width: calc(var(--booking-column-unit) * 8);
