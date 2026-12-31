@@ -1,3 +1,6 @@
+import { codeOf } from "@waitron/server-kit";
+import type { StartedServer } from "./boot.js";
+import { readHandoverRestriction, type HandoverRestriction } from "@waitron/node-db";
 import type { KeyRing } from "@waitron/credentials";
 import { readNodeMembership, type Database, type NodeDatabase } from "@waitron/db";
 import type { WaitronModule } from "@waitron/module";
@@ -15,7 +18,13 @@ import { startMdnsResponder, type MdnsSocket } from "./mdns.js";
 import { mountNodeMembershipApi } from "./node-membership-api.js";
 import { mountPeerStatusApi } from "./peer-status-api.js";
 import { readBoxAddresses } from "./restricted-page.js";
-import type { StartPeerCheckOutcome } from "./start-peer-check.js";
+import { readReplacedResetPhase } from "./replaced-reset.js";
+import {
+  closeSupersededOperation,
+  emergencyStop,
+  recordSupersededAtStart,
+  type StartPeerCheckOutcome,
+} from "./start-peer-check.js";
 import {
   readNewerBucketMain,
   type StartupBucketAnswer,
@@ -39,6 +48,7 @@ export interface WaitingDeps {
   modules: readonly WaitronModule[];
   cors: MiddlewareHandler;
   pageCheck: MiddlewareHandler;
+  restoreApp?: () => Hono;
   store?: StreamHostDeps["store"];
   intervalMs?: number;
   secure?: (c: Context) => boolean;
@@ -56,6 +66,8 @@ type Wait =
   | { kind: "shutdown"; clear: () => Promise<void> }
   | {
       kind: "peer";
+      restoreOnlyUrl?: string;
+      emergency?: HandoverRestriction;
       waitingOn: readonly string[];
       reply?: StartPeerCheckOutcome["reply"];
       pauseSales?: true;
@@ -72,9 +84,10 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
   const { db, node, nodeId, ring, config, log } = deps;
   const held = wait.kind === "peer" ? wait.held : null;
   const fenced = isFenced(held, nodeId);
-  const successor = held?.body.nodes.find(
-    (row) => row.standing === "serving-primary" && row.nodeId !== nodeId,
-  );
+  const emergency = wait.kind === "peer" ? wait.emergency : undefined;
+  const successor = emergency
+    ? undefined
+    : held?.body.nodes.find((row) => row.standing === "serving-primary" && row.nodeId !== nodeId);
   return startWaiting({
     health: deps.health,
     now: deps.now,
@@ -95,12 +108,23 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
       ? { bucketDeadline: wait.deadline }
       : {
           carryOn: {
+            emergency,
+            restoreOnlyUrl: wait.kind === "peer" ? wait.restoreOnlyUrl : undefined,
+            restoreApp: wait.kind === "peer" ? deps.restoreApp : undefined,
             successorUrl: successor?.contactUrl,
             db,
             ...(wait.kind === "shutdown" ? { shutdown: wait.clear } : {}),
             credentialKeyRing: ring,
             modules: deps.modules,
-            readNewerMain: () => readNewerBucketMain({ db, node, ring, nodeId, store: deps.store }),
+            readNewerMain: () =>
+              readNewerBucketMain({
+                db,
+                node,
+                ring,
+                nodeId,
+                store: deps.store,
+                emergencySuccessorId: emergency?.successorNodeId,
+              }),
             ...(deps.secure === undefined ? {} : { secure: deps.secure }),
             passkey: {
               rpId: config.managementRpId,
@@ -178,4 +202,143 @@ export async function waitForStartupBucket(
   const end = await waiting.ended;
   if (end.kind === "stopped") return { stopped: waiting.server };
   return { answer: replacement ?? (end.kind === "timed-out" ? "silent" : "clear") } as const;
+}
+
+export async function startupRecovery(
+  db: Database,
+  node: NodeDatabase,
+  nodeId: string,
+  stateDir: string,
+  log: Logger,
+) {
+  const stop = await readHandoverRestriction(node, nodeId);
+  const heldAtStop = stop && (await readNodeMembership(db));
+  const restoreOnlyUrl =
+    stop?.kind === "superseded" &&
+    stop.operationId === null &&
+    heldAtStop &&
+    heldAtStop.body.term < stop.membershipTerm &&
+    !heldAtStop.body.revoked?.includes(nodeId) &&
+    heldAtStop.body.nodes.some((row) => row.nodeId === nodeId && row.standing === "serving-primary")
+      ? heldAtStop.body.nodes.find(
+          (row) => row.nodeId === stop.successorNodeId && row.standing === "serving-secondary",
+        )?.contactUrl
+      : undefined;
+  const canRecover = async (record: typeof stop) =>
+    record !== null &&
+    ((restoreOnlyUrl !== undefined &&
+      record.successorNodeId === stop?.successorNodeId &&
+      record.operationId === null) ||
+      emergencyStop(record, await readNodeMembership(db))) &&
+    (await readReplacedResetPhase(stateDir)) === null;
+  if (stop) {
+    await closeSupersededOperation({ node, nodeId }, log);
+  }
+  return { stop, restoreOnlyUrl, canRecover };
+}
+
+export async function waitForStartupPeer(
+  startupWait: WaitingDeps,
+  recovery: Awaited<ReturnType<typeof startupRecovery>>,
+  checkAtStart: () => Promise<StartPeerCheckOutcome>,
+  restrictedStart: () => StartedServer,
+  announceWaiting: (server: StartedServer) => void,
+): Promise<{ server: StartedServer } | { canCheckBucket: boolean; carriedOnWithoutPeer: boolean }> {
+  const { db, node, nodeId, restart, log } = startupWait;
+  const { stop, restoreOnlyUrl, canRecover } = recovery;
+  let carriedOnWithoutPeer = false;
+  const watchReplacement = () => {
+    return watchSilentPeer(
+      restrictedStart(),
+      checkAtStart,
+      async () => canRecover(await readHandoverRestriction(node, nodeId)),
+      restart,
+      log,
+      startupWait.intervalMs,
+    );
+  };
+  let outcome = await checkAtStart();
+  if (stop && !silentPeer(outcome)) return { server: watchReplacement() };
+  const canCheckBucket = outcome.result === "proceed" && outcome.hasCountedPeer !== true;
+  if (outcome.result === "wait") {
+    const waitingStart = openStartupWait(startupWait, {
+      kind: "peer",
+      emergency: stop ?? undefined,
+      restoreOnlyUrl,
+      waitingOn: outcome.waitingOn ?? [],
+      reply: outcome.reply,
+      pauseSales: outcome.pauseSales,
+      held: await readNodeMembership(db),
+      check: checkAtStart,
+    });
+    announceWaiting(waitingStart.server);
+    const end = await waitingStart.ended;
+    if (end.kind === "stopped") return { server: waitingStart.server };
+    carriedOnWithoutPeer = end.kind === "carried-on";
+    if (stop && !carriedOnWithoutPeer) return { server: watchReplacement() };
+    outcome = end.kind === "checked" ? end.outcome : { result: "proceed", successorNodeId: null };
+  }
+  if (outcome.result === "superseded" && outcome.successorNodeId !== null) {
+    // The check saved any newer chart in venue.db first; the restriction goes to node.db after.
+    const held = await readNodeMembership(db);
+    await recordSupersededAtStart(
+      { node, nodeId },
+      outcome.successorNodeId,
+      held?.body.term ?? 0,
+      outcome.plannedOperationId,
+    );
+    return {
+      server: (await canRecover(await readHandoverRestriction(node, nodeId)))
+        ? watchReplacement()
+        : restrictedStart(),
+    };
+  }
+  // `superseded` with no successor comes only from a newer chart that fences this box, which the
+  // check handed to `saveVerifiedMembership`; once saved, the chart read below fences it (Ruling R7).
+  return { canCheckBucket, carriedOnWithoutPeer };
+}
+
+export function silentPeer(answer: StartPeerCheckOutcome) {
+  return answer.result === "wait" && !answer.peerAnswered;
+}
+
+function watchSilentPeer(
+  server: StartedServer,
+  checkAtStart: () => Promise<StartPeerCheckOutcome>,
+  eligible: () => Promise<boolean>,
+  restart: () => void,
+  log: Logger,
+  intervalMs?: number,
+): StartedServer {
+  let misses = 0;
+  let closed = false;
+  let pending: Promise<void> | undefined;
+  const schedule = () =>
+    setTimeout(() => {
+      pending = poll();
+    }, intervalMs ?? WAIT_RECHECK_MS);
+  const poll = async () => {
+    try {
+      const answer = await checkAtStart();
+      misses = silentPeer(answer) ? misses + 1 : 0;
+      if (misses >= 2 && (await eligible())) {
+        if (!closed) restart();
+        return;
+      }
+    } catch (error) {
+      misses = 0;
+      log("warn", "waiting_start.recheck_failed", { errorCode: codeOf(error) });
+    }
+    if (!closed) timer = schedule();
+  };
+  let timer = schedule();
+  return {
+    ...server,
+    close: async () => {
+      closed = true;
+      clearTimeout(timer);
+      await pending;
+      await server.close();
+    },
+  };
 }

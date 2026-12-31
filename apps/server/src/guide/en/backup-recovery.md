@@ -26,7 +26,9 @@ Keep the old box off even after you confirm the replacement in Waitron Cloud. Bo
 
 Check payments before charging anyone again. A guest may have paid by phone without a sale appearing on the old box. A card reader may have taken payment without a receipt printing. Cash taken since the copy, unsent invoices and unprinted kitchen tickets may be only on the old box.
 
-To move service back to this box, keep the replacement’s latest backup and shut the replacement down. On this box, stop the Waitron service and run the restore command from the installation guide’s **The operator CLIs** section. Use the credentials that open and authorise the selected backup. Start the service again when the command succeeds.
+To move service back to this box, keep the replacement’s latest backup and shut the replacement down. If this box offers **Recover from backup**, choose it, sign in again and enter the master key. This box fills in the saved backup location. On a new box, have the storage details ready too.
+
+To restore from the command line, stop the Waitron service and run the restore command from the installation guide’s **The operator CLIs** section. Use the credentials that open and authorise the selected backup. Start the service again when the command succeeds.
 
 If the restore command is interrupted, run it again before starting the service.
 

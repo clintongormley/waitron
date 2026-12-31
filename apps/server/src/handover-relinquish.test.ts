@@ -1187,7 +1187,9 @@ describe("two real starts: the old box restricted, the spare a mirror", () => {
       const page = await fetch(`http://127.0.0.1:${port}/`, {
         headers: { "accept-language": "en-GB" },
       });
-      expect(await page.text()).toContain("This box no longer runs the venue");
+      const html = await page.text();
+      expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
+      expect(html).toContain("This box cannot take over as the main box over HTTP.");
       expect({
         state: (await readHandoverOperation(mainBox.node, boxes.mainId, OTHER_OP))?.state,
         restriction: await readHandoverRestriction(mainBox.node, boxes.mainId),

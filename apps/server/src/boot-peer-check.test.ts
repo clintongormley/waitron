@@ -783,7 +783,7 @@ describe("checkPeersAtStart — what each peer answered", () => {
     expect(await checkPeersAtStart(d)).toBe("superseded");
     expect(onAnswers).toHaveBeenCalledTimes(1);
     expect(onAnswers.mock.calls[0]![0]).toEqual([
-      { nodeId: SPARE, answer: "F", counted: true, byOperation: true },
+      { nodeId: SPARE, answer: "F", counted: true, byOperation: true, plannedOperationId: OP },
       { nodeId: OLD, answer: "=", counted: false, byOperation: false },
       { nodeId: "m3", answer: "S", counted: true, byOperation: false, why: "no_answer" },
     ]);
@@ -1027,6 +1027,40 @@ describe("checkPeersAtStart with real signatures — charts that disagree at one
       [SPARE, "serving-primary"],
       [OLD, "serving-secondary"],
     ]);
+
+  it("after taking over, a removed box pauses on peer refusal but keeps its higher list", async () => {
+    const held = bySelf(serving(102));
+    const removal = bySpare(
+      chart(3, [
+        [SELF, "evicted", OWN_ORIGIN],
+        [SPARE, "serving-primary"],
+      ]),
+    );
+    let saved = held;
+    const accept = vi.fn(
+      persistingAccept({
+        held,
+        trustSet,
+        persist: async (doc) => {
+          saved = doc;
+        },
+      }),
+    );
+    const onAnswers = vi.fn();
+    const check = deps({
+      held,
+      watching: true,
+      unknownTo: new Set([SPARE]),
+      readRefusalChart: async () => removal,
+      accept,
+      onAnswers,
+    });
+    expect(await checkPeersAtStart(check)).toBe("wait");
+    expect(onAnswers).toHaveBeenCalledWith([expect.objectContaining({ answer: "pause" })]);
+    expect(accept).toHaveBeenCalledWith(removal);
+    expect(accept).toHaveResolvedWith({ accepted: false, reason: "not_newer" });
+    expect(saved).toBe(held);
+  });
 
   it.each([
     ["older chart", bySpare(fencing(2))],

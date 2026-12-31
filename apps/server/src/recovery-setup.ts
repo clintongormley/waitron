@@ -1,3 +1,4 @@
+import type { CarryOnTurn } from "./carry-on.js";
 import { authorizeInCopy } from "./recovery-safe-mode.js";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
@@ -75,13 +76,7 @@ export function mountSetupChoice(
           return c.redirect(lang ? "/?" + lang : "/", 303);
         }
         checked = passwordChecked;
-        owner = randomUUID();
-        setCookie(c, cookie, owner, {
-          secure: true,
-          httpOnly: true,
-          sameSite: "Strict",
-          path: "/",
-        });
+        owner = grantRecovery(c);
         return c.redirect(lang ? "/?recover&" + lang : "/?recover", 303);
       },
     },
@@ -117,4 +112,56 @@ export function mountSetupChoice(
       moving = false;
     }
   });
+}
+
+function grantRecovery(c: Context) {
+  const owner = randomUUID();
+  setCookie(c, cookie, owner, {
+    secure: true,
+    httpOnly: true,
+    sameSite: "Strict",
+    path: "/",
+  });
+
+  return owner;
+}
+
+export function mountLiveRestore(
+  app: Hono,
+  setup: () => Hono,
+  secure: (c: Context) => boolean,
+  begin: () => Promise<CarryOnTurn>,
+) {
+  let owner: string | undefined;
+  let routes: Hono | undefined;
+  app.use(async (c, next) => {
+    const { path, method } = c.req;
+    const allowed =
+      method === "GET"
+        ? (path === "/" && c.req.query("recover") === "live") ||
+          path === "/setup-api/status" ||
+          path.startsWith("/assets/") ||
+          path.startsWith("/setup-assets/")
+        : method === "POST" &&
+          [
+            "/setup-api/recovery/storage",
+            "/setup-api/recovery/preparation",
+            "/setup-api/restore-bucket/preview",
+            "/setup-api/restore-bucket",
+          ].includes(path);
+    if (!allowed || !owner || !secure(c) || getCookie(c, cookie) !== owner) return next();
+    routes ??= setup();
+    if (path !== "/setup-api/restore-bucket") return routes.fetch(c.req.raw, c.env);
+    const turn = await begin();
+    if (turn.kind !== "go") return c.json({ error: { code: "setup.not_ready", params: {} } }, 409);
+    try {
+      return await routes.fetch(c.req.raw, c.env);
+    } finally {
+      turn.abandon();
+    }
+  });
+  return (c: Context) => {
+    owner = grantRecovery(c);
+    return c.redirect("/?recover=live", 303);
+  };
 }

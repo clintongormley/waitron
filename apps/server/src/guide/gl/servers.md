@@ -217,11 +217,11 @@ Se sabes que o outro servidor está apagado, este servidor pode tomar o relevo. 
 
 Antes de borrar o servidor que non vaias usar, descarga os seus datos para conservar unha copia das vendas. Déixao apagado ata que o borres.
 
-Se o outro servidor responde antes, prevalece a súa resposta. Un servidor que xa traspasou o local non pode tomar o relevo. A páxina indícao no sitio do formulario.
+Se o outro servidor responde, este segue parado. Se o servidor de reserva falla tras un [cambio de emerxencia](servers.md#emergency), apágao e volve abrir a páxina do servidor anterior. Cando apareza o formulario, podes volver tentar tomar o relevo. Un traspaso planificado xa rematado é definitivo.
 
 Debaixo do formulario, a páxina tamén ofrece **Descarga os datos deste servidor**, a mesma descarga que ofrece [un servidor que xa non leva o local](servers.md#handed-over).
 
-Se a copia confirma que outro servidor tomou o relevo, este servidor non pode tomalo. Se ves **Abre o outro servidor**, preme o botón. Se a confirmación chega despois de que este servidor tome o relevo, este servidor deixa de vender. Usa o novo principal. Os servidores anteriores poden compartir enderezo. Comproba cal abriste.
+Se a copia confirma que outro servidor tomou o relevo, este servidor non pode tomalo. Se o outro servidor funciona, preme **Abre o outro servidor**. Se fallou e está apagado, escolle **Recupera unha copia de seguridade** se aparece. Volve iniciar sesión e ten á man a chave mestra. Se a confirmación chega despois de que este servidor tome o relevo, este servidor deixa de vender. Usa o novo principal. Os servidores anteriores poden compartir enderezo. Comproba cal abriste.
 
 Mantén este servidor acendido e conserva os seus datos mentres devolve os rexistros. Podes restablecelo desde un terminal, pero iso borra os datos do local que garda, mesmo se a devolución se detivo ou quedou a medias.
 

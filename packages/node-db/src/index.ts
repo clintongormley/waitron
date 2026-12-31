@@ -14,6 +14,7 @@ export {
   advanceHandoverOperationTx,
   appendHandoverEventTx,
   beginHandoverOperationTx,
+  clearEmergencyStopTx,
   readHandoverEvent,
   readHandoverEvents,
   readHandoverOperation,

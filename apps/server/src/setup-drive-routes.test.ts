@@ -324,6 +324,44 @@ it("lists storage backups over the owner's transport before asking for a master 
   expect(files.close).toHaveBeenCalledOnce();
 });
 
+it("uses the saved secret only for the stopped box's own backup location", async () => {
+  const app = new Hono();
+  mountSetup(
+    app,
+    { environment: "preproduction", liveRestoreOnly: true, savedBucket: async () => bucket },
+    vi.fn(),
+  );
+  const { open } = storageFixture();
+  const list = (fields: Partial<typeof bucket> & { endpoint?: string }) =>
+    app.request(
+      storagePath,
+      { ...LIST, body: JSON.stringify({ bucket: { ...bucket, secretAccessKey: "", ...fields } }) },
+      tls(),
+    );
+  expect((await list({})).status).toBe(200);
+  expect(open).toHaveBeenCalledWith(bucket);
+  expect((await list({ endpoint: "https://other.example" })).status).toBe(400);
+  expect((await list({ accessKeyId: "other" })).status).toBe(400);
+  expect((await list({ bucket: "other", secretAccessKey: "replacement" })).status).toBe(200);
+  expect(open).toHaveBeenLastCalledWith({
+    ...bucket,
+    bucket: "other",
+    secretAccessKey: "replacement",
+  });
+});
+
+it("omits scheduled files a stopped box cannot restore", async () => {
+  const app = new Hono();
+  mountSetup(app, { environment: "preproduction", liveRestoreOnly: true }, vi.fn());
+  storageFixture();
+  const answer = await app.request(
+    storagePath,
+    { ...LIST, body: JSON.stringify({ bucket }) },
+    tls(),
+  );
+  expect(await answer.json()).toEqual({ backups: [], incomplete: false });
+});
+
 it("reports a refused file listing like a refused live backup request", async () => {
   const { app } = await fixture();
   const { files } = storageFixture();

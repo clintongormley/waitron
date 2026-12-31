@@ -113,6 +113,16 @@ import { VENUE_MODE_HEADER, nodeId as brandNodeId, saleId as brandSaleId } from 
 import { systemClock } from "./till-backend.js";
 import { deploymentEnvironment } from "./config.js";
 
+let offlinePort: number | undefined;
+vi.mock("./mirror-bundle-fetch.js", async (original) => {
+  const real = await original<typeof import("./mirror-bundle-fetch.js")>();
+  const exchange: typeof real.boxExchange = async (url, options) => {
+    if (Number(url.port) === offlinePort) throw new real.CheckedAddressUnreached("offline");
+    return real.boxExchange(url, options);
+  };
+  return { ...real, boxExchange: exchange };
+});
+
 const stepdownCloses = new Map<string, Promise<void>>();
 
 vi.mock("./handover-stepdown.js", async (importOriginal) => {
@@ -295,6 +305,7 @@ vi.mock("@waitron/payments-stripe", async (importOriginal) => {
 const { beforeServerStarts, startServer } = serverFixture();
 
 const migrations = migrationOptionsFor(manifestSets(), null);
+
 const m1Files = useVenueDb({ migrations, resetPerTest: false, timeoutMs: 120_000 });
 
 const KEY_ENV = {
@@ -589,7 +600,8 @@ function applyWithFirstSetup(stateDir: string): typeof applyVenue {
 /**
  * M1 ready to sell and M2 its mirror, neither started. The chart, M1's row for M2 and M2's endorsement are in M2's seed because the copy carries them.
  */
-async function twoBoxes(scratch: string): Promise<Boxes> {
+async function twoBoxes(scratch: string, files = m1Files): Promise<Boxes> {
+  const emergency = files !== m1Files;
   const ring: KeyRing = loadKeyRing(KEY_ENV);
   const migrationsRoot = join(scratch, "migrations");
   for (const [index, set] of manifestSets().entries()) {
@@ -627,16 +639,16 @@ async function twoBoxes(scratch: string): Promise<Boxes> {
   });
 
   beforeServerStarts();
-  const venue = await provisionBillVenue(m1Files.db, { apply: applyWithFirstSetup(m1State) });
-  await seedModuleSettings(m1Files.db, { "fiscal-none": false });
+  const venue = await provisionBillVenue(files.db, { apply: applyWithFirstSetup(m1State) });
+  await seedModuleSettings(files.db, { "fiscal-none": false });
   const m1Id: string = venue.cfg.nodeId;
   const m2Id = randomUUID();
-  await stampDeployment(m1Files.db, "preproduction");
+  await stampDeployment(files.db, "preproduction");
   const m1Ca = await readFile(join(m1State, "tls/ca.crt"), "utf8");
   const m2Ca = await readFile(join(m2State, "tls/ca.crt"), "utf8");
 
-  await establishNodeIdentity({ ownerDb: m1Files.db, node: m1Files.node, ring }, m1Id);
-  const m1Key = await readNodeIdentityKey(m1Files.node, ring, m1Id);
+  await establishNodeIdentity({ ownerDb: files.db, node: files.node, ring }, m1Id);
+  const m1Key = await readNodeIdentityKey(files.node, ring, m1Id);
 
   // M2's key is sealed in its own node.db, so its folder exists before its seed does; the row this
   // stamps does not exist yet, and M2's row comes from M1 in the seed.
@@ -647,8 +659,8 @@ async function twoBoxes(scratch: string): Promise<Boxes> {
   const m2Public = nodeSigningPublicKey(await readNodeIdentityKey(m2Empty.node, ring, m2Id));
   await m2Empty.close();
 
-  const [m1Row] = await m1Files.db.select().from(nodes).where(eq(nodes.id, m1Id));
-  await withTransaction(m1Files.db, (tx) =>
+  const [m1Row] = await files.db.select().from(nodes).where(eq(nodes.id, m1Id));
+  await withTransaction(files.db, (tx) =>
     insertReservedNodeTx(tx, {
       id: m2Id,
       name: `${m1Row!.name} (standby)`,
@@ -671,10 +683,10 @@ async function twoBoxes(scratch: string): Promise<Boxes> {
     signature: signDocumentBody(body, m1Key),
     endorsements: [endorseKey(m2Id, m2Public, m1Id, m1Key)],
   };
-  await writeNodeMembership(m1Files.db, chart);
+  await writeNodeMembership(files.db, chart);
 
-  await m1Files.db.execute(sql`update card_readers set provider = 'stripe'`);
-  await withTransaction(m1Files.db, (tx) =>
+  await files.db.execute(sql`update card_readers set provider = 'stripe'`);
+  await withTransaction(files.db, (tx) =>
     putCredential(tx, ring, {
       personId: null,
       purpose: "payments.stripe",
@@ -686,19 +698,31 @@ async function twoBoxes(scratch: string): Promise<Boxes> {
       },
     }),
   );
-  const adminSession = await withTransaction(m1Files.db, (tx) =>
+  const adminSession = await withTransaction(files.db, (tx) =>
     startManagementSession(tx, { method: "password", personId: venue.adminId }),
   );
-  await withTransaction(m1Files.db, (tx) => setFreshManagementSignIn(tx, adminSession.token));
+  await withTransaction(files.db, (tx) => setFreshManagementSignIn(tx, adminSession.token));
 
+  async function installCertificate() {
+    const certificate = makeAuthority().issue({ policies: ["0.4.0.194112.1.1"] });
+    await sealAeatSecret(
+      { db: files.db, ring, nodeId: m1Id },
+      {
+        pfxBase64: certificate.pfx.toString("base64"),
+        passphrase: certificate.passphrase,
+        certKind: "sello",
+      },
+    );
+  }
+  if (emergency) await installCertificate();
   for (const suffix of ["", "-wal", "-shm"]) {
     await rm(join(m2Dir, `venue.db${suffix}`), { force: true });
   }
-  m1Files.db.run(sql`vacuum into ${join(m2Dir, "venue.db")}`);
+  files.db.run(sql`vacuum into ${join(m2Dir, "venue.db")}`);
   const m2Files = await openVenueDatabase(m2Dir);
   await setNodeMode({ venue: m2Files.venue, node: m2Files.node }, m2Id, "mirror", "adopt");
   await writeMirrorLink(m2Files.node, m2Id, {
-    originUrl: "http://127.0.0.1:1/",
+    originUrl: emergency ? m1Url : "http://127.0.0.1:1/",
     boxHostname: "localhost",
     boxCaPem: m1Ca,
     originNodeId: m1Id,
@@ -711,15 +735,7 @@ async function twoBoxes(scratch: string): Promise<Boxes> {
 
   // After the seed, so the only way M2 can come to hold them is the final copy.
   const openTabId = await tabWith(venue, "Seafood rice");
-  const certificate = makeAuthority().issue({ policies: ["0.4.0.194112.1.1"] });
-  await sealAeatSecret(
-    { db: m1Files.db, ring, nodeId: m1Id },
-    {
-      pfxBase64: certificate.pfx.toString("base64"),
-      passphrase: certificate.passphrase,
-      certKind: "sello",
-    },
-  );
+  if (!emergency) await installCertificate();
 
   const envFor = (
     stateDir: string,
@@ -743,7 +759,7 @@ async function twoBoxes(scratch: string): Promise<Boxes> {
     WAITRON_CLOUD_ORIGIN: "https://cloud.example",
     WAITRON_FISCAL_TEST_SUBMISSIONS: "enabled",
   });
-  const m1File = m1Files.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;
+  const m1File = files.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;
   const m1: Box = {
     name: "M1",
     nodeId: m1Id,
@@ -2186,32 +2202,8 @@ describe("a controlled handover between two boxes, simulated in one process", ()
   }, HOOK_MS);
 
   afterAll(async () => {
-    runEnded = true;
-    releaseAeat();
-    await Promise.allSettled(startsRunning);
-    const closing = [
-      ...[boxes?.m1, boxes?.m2].map(async (box) => {
-        if (box === undefined) return;
-        const stepdownClose = stepdownCloses.get(box.nodeId);
-        if (stepdownClose !== undefined)
-          await within(stepdownClose, STEPDOWN_CLOSE_MS, `${box.name}'s stepdown close`);
-        await box.server?.close();
-      }),
-      boxes?.m1.agent?.close(),
-      boxes?.m2.agent?.close(),
-    ];
-    const closed = await Promise.allSettled(closing);
-    closed.push(
-      ...(await Promise.allSettled(
-        retained.splice(0).map(async (held) => {
-          if (held.server.listening) await held.close();
-        }),
-      )),
-    );
-    vi.useRealTimers();
     kill.mockRestore();
-    for (const result of closed) if (result.status === "rejected") throw result.reason;
-    if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
+    await closeBoxes(boxes, scratch);
   }, 60_000);
 
   const seen = (): { b: Boxes; run: StepdownSeen; later: QuietSeen } => {
@@ -2657,3 +2649,151 @@ describe("a controlled handover between two boxes, simulated in one process", ()
     expect(w.m2SellingAfterVoidRestart).toBe(true);
   });
 });
+
+async function closeBoxes(boxes: Boxes | undefined, scratch: string | undefined) {
+  runEnded = true;
+  releaseAeat();
+  await Promise.allSettled(startsRunning);
+  const closing = [
+    ...[boxes?.m1, boxes?.m2].map(async (box) => {
+      if (box === undefined) return;
+      const stepdownClose = stepdownCloses.get(box.nodeId);
+      if (stepdownClose !== undefined)
+        await within(stepdownClose, STEPDOWN_CLOSE_MS, `${box.name}'s stepdown close`);
+      await box.server?.close();
+    }),
+    boxes?.m1.agent?.close(),
+    boxes?.m2.agent?.close(),
+  ];
+  const closed = await Promise.allSettled(closing);
+  closed.push(
+    ...(await Promise.allSettled(
+      retained.splice(0).map(async (held) => {
+        if (held.server.listening) await held.close();
+      }),
+    )),
+  );
+  vi.useRealTimers();
+
+  for (const result of closed) if (result.status === "rejected") throw result.reason;
+  if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
+}
+
+describe("emergency takeover", () => {
+  const files = useVenueDb({ migrations, timeoutMs: 120_000 });
+  it.each(["declared", "completed"])(
+    "the old main can take over again after a %s emergency switch",
+    (phase) => retake(phase, files),
+    160000,
+  );
+});
+
+async function retake(phase: string, files: typeof m1Files) {
+  runEnded = false;
+  // Each venue starts at the same invoice number. Only the two boxes of one venue share AEAT.
+  outside.fake = null;
+  const kill = vi.spyOn(process, "kill").mockImplementation(() => true);
+  vi.useFakeTimers({
+    toFake: ["Date"],
+    now: new Date("2026-11-06T12:00:00Z"),
+    shouldAdvanceTime: true,
+  });
+  const scratch = await mkdtemp(join(tmpdir(), "waitron-retake-"));
+  let boxes: Boxes | undefined;
+  try {
+    boxes = await twoBoxes(scratch, files);
+    const { m1, m2 } = boxes;
+    const restart = async (box: Box) => {
+      await within(box.restartAsked.wait, 55000, box.name + " restart");
+      await stepdownCloses.get(box.nodeId);
+      stepdownCloses.delete(box.nodeId);
+      await box.server?.close();
+      await start(box);
+    };
+    const takeOver = async () => {
+      expect(await (await ask(m1, "/")).text()).toContain('action="/carry-on"');
+      const answer = await fetch(m1.url + "/carry-on", {
+        dispatcher: m1.agent,
+        method: "POST",
+        headers: { origin: m1.url, "sec-fetch-site": "same-origin" },
+        body: new URLSearchParams({ ...SIGN_IN, switchedOff: "yes", noOtherRecovery: "yes" }),
+      } as RequestInit);
+      expect(answer.status, await answer.text()).toBe(200);
+      await vi.waitFor(async () => expect((await nodeProbe(m1)).acceptingSales).toBe(true), {
+        timeout: 20000,
+      });
+    };
+    await start(m2);
+    await start(m1);
+    await m1.server?.close();
+    offlinePort = m1.port;
+    const emergency = async (step: string, data: object = {}) => {
+      const response = await ask(m2, "/api/node/handover/emergency/" + step, {
+        body: { signIn: SIGN_IN, ...data },
+      });
+      const text = await response.text();
+      expect(response.status, text).toBe(200);
+      return JSON.parse(text) as { copy: unknown };
+    };
+    const { copy } = await emergency("preview");
+    await emergency("declare", {
+      operationId: OP,
+      expectedCopy: copy,
+      statements: { sourceSwitchedOff: true, noParallelRecovery: true, missingTailAccepted: true },
+      reason: "The main box is switched off",
+      locale: "en",
+    });
+    if (phase === "declared") {
+      offlinePort = undefined;
+      await start(m1);
+      expect((await nodeProbe(m1)).acceptingSales).toBe(false);
+      await m1.server?.close();
+      await m2.server?.close();
+      offlinePort = m2.port;
+      await start(m1);
+      await takeOver();
+      await sale(boxes);
+      offlinePort = undefined;
+      await start(m2);
+      await m1.server?.close();
+      await start(m1);
+      expect((await nodeProbe(m2)).acceptingSales).toBe(false);
+      expect((await nodeProbe(m1)).acceptingSales).toBe(true);
+      await sale(boxes);
+      return;
+    }
+    await switchOn(boxes);
+    await restart(m2);
+    await m2.server?.close();
+    offlinePort = m2.port;
+    await start(m1);
+    await takeOver();
+    await sale(boxes);
+    offlinePort = undefined;
+    await start(m2);
+    await restart(m1);
+    expect((await askSale(boxes, m1)).status).toBe(503);
+    const stopped = await ask(m1, "/");
+    const page = await stopped.text();
+    expect(page).not.toContain('action="/carry-on"');
+    expect.soft(page).toContain("this page will offer");
+    expect.soft(stopped.headers.get("X-Waitron-Waiting")).toBe("replaced");
+    expect.soft(page).toContain("location.replace(destination)");
+    const replacement = chartOf(m2);
+    await m2.server?.close();
+    offlinePort = m2.port;
+    await restart(m1);
+    await takeOver();
+    expect(chartOf(m1).body.term).toBe(replacement.body.term + 100);
+    await ask(m1, "/api/node/membership", { body: { document: replacement } });
+    await sale(boxes);
+    await m1.server?.close();
+    await start(m1);
+    await takeOver();
+    await sale(boxes);
+  } finally {
+    offlinePort = undefined;
+    kill.mockRestore();
+    await closeBoxes(boxes, scratch);
+  }
+}

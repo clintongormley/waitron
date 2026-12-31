@@ -65,7 +65,7 @@ import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { and, eq, isNotNull } from "drizzle-orm";
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import {
   installChangeFeed,
   subscribeToChanges,
@@ -80,13 +80,7 @@ import {
   type Transaction,
   readVenueClock,
 } from "@waitron/db";
-import {
-  box,
-  readHandoverRestriction,
-  readMirrorLink,
-  readNodeMode,
-  setSingletonRole,
-} from "@waitron/node-db";
+import { box, readMirrorLink, readNodeMode, setSingletonRole } from "@waitron/node-db";
 import { readVenueAuthority } from "./boot-peer-check.js";
 import { placeFirstCopy } from "./spare-copy-placement.js";
 import { startSpareFollow } from "./spare-follow.js";
@@ -94,13 +88,7 @@ import { startSpareJoin } from "./spare-join.js";
 import { runSpareSettings } from "./spare-settings.js";
 import { spareDiskSlotJob } from "./spare-disk-slot.js";
 import { finishPromotedRole } from "./promoted-role.js";
-import {
-  recordSupersededAtStart,
-  closeSupersededOperation,
-  createMainBoxAsk,
-  repairAtStart,
-  runStartPeerCheck,
-} from "./start-peer-check.js";
+import { createMainBoxAsk, repairAtStart, runStartPeerCheck } from "./start-peer-check.js";
 import { loadKeyRing } from "@waitron/credentials";
 import { registerModulePermissions, withPassiveManagementRead } from "@waitron/identity";
 import { mountDeviceLiveApi } from "./device-live-api.js";
@@ -247,7 +235,13 @@ import {
 import { mountHandoverSourceStartApi } from "./handover-source-start-api.js";
 import { mountHandoverStatusApi } from "./handover-status-api.js";
 import { mountNodeMembershipApi } from "./node-membership-api.js";
-import { openStartupWait, waitForStartupBucket } from "./startup-wait.js";
+import {
+  openStartupWait,
+  waitForStartupBucket,
+  startupRecovery,
+  waitForStartupPeer,
+  silentPeer,
+} from "./startup-wait.js";
 import {
   deviceNoticeSources,
   devicePrinterNoticeSources,
@@ -1040,24 +1034,9 @@ async function bootServer(
   const declarationPages = { root: releaseDeclaration, build, kept: () => keptDeclarations };
   mountDeclarationPages(app, declarationPages, log);
 
-  if (config.node === undefined) {
-    // SETUP MODE — this box is bound to no venue. Beyond the routes mounted above, it serves
-    // `/health` and the unauthenticated setup surface, and runs no background work: there is
-    // nothing to submit yet.
-    //
-    // `ensureBoxSecrets` runs regardless of `config.tls`: the box's own vault key must exist whichever
-    // front-door cert is served. An operator's `WAITRON_TLS_*` pair still wins as the served cert.
-    const ensured = await ensureBoxSecrets({
-      stateDir: config.stateDir,
-      hostnames: BOX_LEAF_HOSTNAMES,
-      now,
-      listIpv4: boxAddresses,
-    });
-    // `ensureBoxSecrets` may have just written `secrets.env`, so the ring is merged afresh, as a
-    // trading start merges it: an environment key wins, or what setup seals would not open there.
-    const ring = loadKeyRing(await loadBoxEnv(base, config.stateDir));
-    setupKeyRing = ring;
+  const setupRoutes = (app: Hono, ring: ReturnType<typeof loadKeyRing>) =>
     mountSetupRoutes({
+      emergencyRestore: config.node ? async () => silentPeer(await checkAtStart()) : undefined,
       app,
       config,
       store,
@@ -1092,6 +1071,21 @@ async function bootServer(
         refuseUnreleasedBuild(nextConfig.environment, seams.builtRelease ?? builtRelease());
       },
     });
+
+  if (config.node === undefined) {
+    // `ensureBoxSecrets` runs regardless of `config.tls`: the box's own vault key must exist whichever
+    // front-door cert is served. An operator's `WAITRON_TLS_*` pair still wins as the served cert.
+    const ensured = await ensureBoxSecrets({
+      stateDir: config.stateDir,
+      hostnames: BOX_LEAF_HOSTNAMES,
+      now,
+      listIpv4: boxAddresses,
+    });
+    // `ensureBoxSecrets` may have just written `secrets.env`, so the ring is merged afresh, as a
+    // trading start merges it: an environment key wins, or what setup seals would not open there.
+    const ring = loadKeyRing(await loadBoxEnv(base, config.stateDir));
+    setupKeyRing = ring;
+    setupRoutes(app, ring);
     const tls = config.tls ?? { certFile: ensured.certFile, keyFile: ensured.keyFile };
     const server = startListening({ ...config, tls }, app, now, log);
     attachRequestReceiveLimits(server as HttpsServer);
@@ -1135,8 +1129,6 @@ async function bootServer(
     );
   }
 
-  // TRADING MODE — a venue is bound.
-  //
   // Logged rather than thrown: a certificate folder left readable is no reason to stop selling.
   try {
     await tightenTlsDir(config.stateDir);
@@ -1148,9 +1140,6 @@ async function bootServer(
   // validation. Loaded here rather than in the shared prefix, so an unprovisioned box needs no key.
   const ring = loadKeyRing(env);
 
-  // Joining start: while the adoption latch exists, each start tries to finish joining
-  // (`runFinishAdoption`). In this mode boot serves `/health` and a minimal
-  // `/api/box/status`. The saved chart can end a spare’s join before its first copy.
   const ownHostname = boxHostnameFor(config.node.nodeId);
   const ownNameOnly: readonly string[] = [ownHostname];
   const ownAndVenueNames: readonly string[] = [ownHostname, BOX_HOSTNAME];
@@ -1253,10 +1242,9 @@ async function bootServer(
       cloudVenue,
       listenBox,
     });
-  if ((await readHandoverRestriction(store.node, config.node.nodeId)) !== null) {
-    await closeSupersededOperation({ node: store.node, nodeId: config.node.nodeId }, log);
-    return restrictedStart();
-  }
+  const recovery = await startupRecovery(db, store.node, node.nodeId, config.stateDir, log);
+  const { stop } = recovery;
+  if (stop && !(await recovery.canRecover(stop))) return restrictedStart();
   const replacementHold = async (evidence?: Replacement): Promise<StartedServer> => {
     const runner = createJobRunner({ now, log });
     const stop = () => runner.stopJobs();
@@ -1280,6 +1268,11 @@ async function bootServer(
   };
   if (await hasReplacementMark(config.stateDir)) return replacementHold();
   const startupWait = {
+    restoreApp: () => {
+      const restore = new Hono();
+      setupRoutes(restore, ring);
+      return restore;
+    },
     db,
     node: store.node,
     nodeId: node.nodeId,
@@ -1315,43 +1308,25 @@ async function bootServer(
       nodeId: node.nodeId,
       stateDir: config.stateDir,
       advertisedOrigin: config.managementOrigin,
-      publishAddress: !watching && initialAxes.singletonRole === "primary",
+      publishAddress: !stop && !watching && initialAxes.singletonRole === "primary",
       watching,
       log,
       lookup: seams.boxLookup,
     });
+  const checkAtStart = seams.peerCheck ?? (() => checkPeers(false));
+  if (stop && initialAxes.mode === "mirror") return restrictedStart();
   if (initialAxes.mode !== "mirror") {
-    await repairAtStart({ db, node: store.node, nodeId: config.node.nodeId });
-    const checkAtStart = seams.peerCheck ?? (() => checkPeers(false));
-    let outcome = await checkAtStart();
-    canCheckBucket = outcome.result === "proceed" && outcome.hasCountedPeer !== true;
-    if (outcome.result === "wait") {
-      const waitingStart = openStartupWait(startupWait, {
-        kind: "peer",
-        waitingOn: outcome.waitingOn ?? [],
-        reply: outcome.reply,
-        pauseSales: outcome.pauseSales,
-        held: await readNodeMembership(db),
-        check: checkAtStart,
-      });
-      announceWaiting(waitingStart.server);
-      const end = await waitingStart.ended;
-      if (end.kind === "stopped") return waitingStart.server;
-      carriedOnWithoutPeer = end.kind === "carried-on";
-      outcome = end.kind === "checked" ? end.outcome : { result: "proceed", successorNodeId: null };
-    }
-    if (outcome.result === "superseded" && outcome.successorNodeId !== null) {
-      // The check saved any newer chart in venue.db first; the restriction goes to node.db after.
-      const held = await readNodeMembership(db);
-      await recordSupersededAtStart(
-        { node: store.node, nodeId: config.node.nodeId },
-        outcome.successorNodeId,
-        held?.body.term ?? 0,
-      );
-      return restrictedStart();
-    }
-    // `superseded` with no successor comes only from a newer chart that fences this box, which the
-    // check handed to `saveVerifiedMembership`; once saved, the chart read below fences it (Ruling R7).
+    if (!stop) await repairAtStart({ db, node: store.node, nodeId: config.node.nodeId });
+    const peer = await waitForStartupPeer(
+      startupWait,
+      recovery,
+      checkAtStart,
+      restrictedStart,
+      announceWaiting,
+    );
+    if ("server" in peer) return peer.server;
+    canCheckBucket = peer.canCheckBucket;
+    carriedOnWithoutPeer = peer.carriedOnWithoutPeer;
   }
   // Read without re-verifying: boot trusts its own held row as it trusts the deployment axes.
   const heldMembership = await readNodeMembership(db);
@@ -4461,6 +4436,7 @@ async function bootServer(
           await stepDownHere({
             kind: "superseded",
             successorNodeId: outcome.successorNodeId,
+            plannedOperationId: outcome.plannedOperationId,
             membershipTerm: (await readNodeMembership(db))?.body.term ?? 0,
           });
         }

@@ -1,8 +1,11 @@
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
+import { mountLiveRestore } from "./recovery-setup.js";
 import type { KeyRing } from "@waitron/credentials";
 import "./errors.js";
 import type { Context, Hono } from "hono";
 import {
   AppError,
+  BOX_CANNOT_START,
   FALLBACK_LOCALE,
   formatRecentMinute,
   hasCode,
@@ -10,6 +13,8 @@ import {
 } from "@waitron/shared";
 import {
   readSettings,
+  readNodeMembership,
+  persistNodeMembershipIfNewer,
   BUSINESS_DAY_SETTINGS,
   withNodeTransaction,
   withTransaction,
@@ -24,8 +29,15 @@ import {
   loginManager,
   withInspectorAdmitted,
 } from "@waitron/identity";
-import { appendHandoverEventTx } from "@waitron/node-db";
+import { mintNextMembershipDocument } from "./membership-mint.js";
 import {
+  appendHandoverEventTx,
+  clearEmergencyStopTx,
+  readHandoverRestriction,
+  type HandoverRestriction,
+} from "@waitron/node-db";
+import {
+  LIVE_BOX_WORDS,
   SHUTDOWN_WAIT_WORDS,
   WAITING_PAGE_WORDS,
   type CarryOnWords,
@@ -39,10 +51,15 @@ import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
 import { isSecure } from "./encrypted-connection.js";
+import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
 import { escapeHtml } from "./html-page.js";
 import { formLine, pageLanguage, renderLogoBoxPage } from "./guide-pages.js";
 import { readSuccessor, successorText, type OldBoxDownloadState } from "./restricted-page.js";
-import { knownHandoverSuccessor, type StartPeerCheckOutcome } from "./start-peer-check.js";
+import {
+  emergencyStop,
+  knownHandoverSuccessor,
+  type StartPeerCheckOutcome,
+} from "./start-peer-check.js";
 import {
   failureFields,
   otherBoxPhrase,
@@ -54,9 +71,12 @@ import {
   type WaitingPageSection,
 } from "./waiting-page.js";
 
+// Leave room for the disconnected replacement to finish switching or remove this box.
+const TAKEOVER_TERM_STEP = 100;
+
 /**
  * What a carry-on finds once any re-ask in flight has settled. A peer's answer wins over the
- * person's statement (Ruling R16): it is signed evidence, and a known handover cannot be undone.
+ * person's statement (Ruling R16): a live replacement rules out taking over.
  */
 export type CarryOnTurn =
   | { kind: "live" | "failed" }
@@ -90,6 +110,9 @@ export interface CarryOnDeps {
   nodeId: string;
   /** Unlocks a stored authenticator secret, so a person who has one can sign in. */
   credentialKeyRing: KeyRing;
+  restoreApp?: () => Hono;
+  restoreOnlyUrl?: string;
+  emergency?: HandoverRestriction;
   /** Whether a request reached the box over HTTPS from this page; tests replace it. */
   secure?: (c: Context) => boolean;
   livePage: (
@@ -172,6 +195,7 @@ function formSection(
   destination: string,
   spare: boolean,
   shutdown?: (typeof SHUTDOWN_WAIT_WORDS)[WaitingUiLocale],
+  restore = false,
 ): string {
   const words = WAITING_PAGE_WORDS[locale].carryOn;
   const invalid = (field: Field) =>
@@ -188,7 +212,11 @@ function formSection(
     : "";
   const bottom =
     view.message === undefined ? "" : `${formLine(view.message, "carry-on-message")}\n`;
-  const intro = shutdown ? "" : `<h2>${escapeHtml(words.heading)}</h2>`;
+  const intro = restore
+    ? `<h2>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].recoverTitle)}</h2><p>${escapeHtml(BOX_CANNOT_START[locale].salesLost)}</p>`
+    : shutdown
+      ? ""
+      : `<h2>${escapeHtml(words.heading)}</h2>`;
   const off = withBoxAddress(spare ? words.spareOff : words.switchedOff, other, locale);
   const choices = shutdown
     ? ""
@@ -197,7 +225,9 @@ function formSection(
 `;
   const actions = shutdown
     ? `<button class="secondary" type="submit" name="decision" value="keep">${escapeHtml(shutdown.keep)}</button> <button type="submit" name="decision" value="carry">${escapeHtml(shutdown.carry)}</button>`
-    : `<button type="submit">${escapeHtml(words.action)}</button>`;
+    : restore
+      ? `<button type="submit" name="decision" value="restore">${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].recoverTitle)}</button>`
+      : `<button type="submit">${escapeHtml(words.action)}</button>`;
   return `${intro}
 <form method="post" action="/carry-on" id="carry-on" class="box-form">
 <input type="hidden" name="returnTo" value="${escapeHtml(destination)}">
@@ -260,7 +290,7 @@ export function mountCarryOn(
   deps: CarryOnDeps,
 ): (
   ...args: [...Parameters<WaitingPageSection>, OldBoxDownloadState?]
-) => Promise<{ page: string } | { section: string; sale: string }> {
+) => Promise<{ page: string } | { section: string; sale: string; blocked?: boolean }> {
   const passwordThrottle = deps.throttle ?? createPasswordThrottle();
   const lastSale = async (locale: WaitingUiLocale) => {
     if (deps.shutdown) return "";
@@ -302,6 +332,18 @@ export function mountCarryOn(
           locale,
         );
 
+  const openRestore =
+    deps.restoreApp &&
+    mountLiveRestore(app, deps.restoreApp, deps.secure ?? isSecure, deps.beginCarryOn);
+  let refusedUrl = deps.restoreOnlyUrl;
+  const backupNotice = (locale: WaitingUiLocale, url: string) => {
+    const words = WAITING_PAGE_WORDS[locale].carryOn;
+    const other =
+      url === ""
+        ? ""
+        : `<h2>${escapeHtml(LIVE_BOX_WORDS[locale].there)}</h2>${openBoxButton(url, words.openMain)}`;
+    return formLine(words.bucketMain) + other;
+  };
   app.post("/carry-on", async (c) => {
     const locale = pageLanguage(
       WAITING_PAGE_WORDS,
@@ -317,12 +359,22 @@ export function mountCarryOn(
       locale,
     );
     let destination = "/";
+    let restoring = false;
     const drawForm = (view: FormView) =>
-      formSection(view, other, locale, destination, deps.waitingForSpare(other, locale), shutdown);
+      (restoring && refusedUrl !== undefined ? backupNotice(locale, refusedUrl) : "") +
+      formSection(
+        view,
+        other,
+        locale,
+        destination,
+        deps.waitingForSpare(other, locale),
+        shutdown,
+        restoring,
+      );
     const page = async (
       section: string,
       status: 200 | 400 | 401 | 403 | 409 | 429 | 500,
-      blocked = false,
+      blocked = restoring,
     ) =>
       c.html(
         renderPage(other, locale, section, destination, await lastSale(locale), blocked),
@@ -368,16 +420,22 @@ export function mountCarryOn(
     }
     const text = (key: string) => (typeof form[key] === "string" ? form[key] : "");
     destination = pageReturnPath(text("returnTo"));
+    restoring = text("decision") === "restore";
+    if (restoring && !openRestore) return c.notFound();
 
     let knownBefore: string | null;
     try {
-      knownBefore = await knownHandoverSuccessor(deps.node, deps.nodeId);
+      knownBefore = deps.emergency ? null : await knownHandoverSuccessor(deps.node, deps.nodeId);
     } catch (error) {
       return failed(error);
     }
     if (knownBefore !== null) return known(knownBefore);
     if (!(deps.secure ?? postedSecurely)(c)) return page(`${formLine(words.insecure)}\n`, 403);
 
+    if (deps.restoreOnlyUrl !== undefined && !restoring) {
+      restoring = true;
+      return page(drawForm(BLANK), 409);
+    }
     const view: FormView = {
       ...BLANK,
       email: text("email").trim(),
@@ -464,7 +522,21 @@ export function mountCarryOn(
       case "carried-on":
         return carriedOn();
       case "answered":
-        if (turn.outcome.result === "superseded") return known(turn.outcome.successorNodeId);
+        if (turn.outcome.result === "superseded") {
+          if (turn.outcome.plannedOperationId !== undefined)
+            return known(turn.outcome.successorNodeId);
+          return c.html(
+            renderLogoBoxPage(
+              locale,
+              words.peerAnsweredTitle,
+              `<h1>${escapeHtml(words.peerAnsweredTitle)}</h1>` +
+                formLine(LIVE_BOX_WORDS[locale].refused) +
+                `<p><a href="${escapeHtml(destination)}">${escapeHtml(words.back)}</a></p>`,
+              FORM_MESSAGE_STYLE,
+            ),
+            409,
+          );
+        }
         return c.html(
           flowPage(
             locale,
@@ -477,15 +549,67 @@ export function mountCarryOn(
     }
     try {
       const newer = await deps.readNewerMain?.();
-      if (newer != null) {
+      if (restoring || newer != null) {
         turn.abandon();
+        if (!newer) return page(drawForm({ ...view, message: words.failed }), 409);
+        const eligible =
+          openRestore &&
+          (deps.emergency
+            ? newer.successorNodeId === deps.emergency.successorNodeId
+            : deps.peerNodeIds().includes(newer.successorNodeId));
+        if (eligible) refusedUrl = newer.contactUrl;
+        if (restoring && eligible) return openRestore(c);
+        restoring = !!eligible;
         return page(
-          `<p role="alert">${escapeHtml(words.bucketMain)}</p>\n${newer.contactUrl === "" ? "" : openBoxButton(newer.contactUrl, words.openMain)}`,
+          restoring ? drawForm(BLANK) : backupNotice(locale, newer.contactUrl),
           409,
           true,
         );
       }
+      const stop = deps.emergency;
+      if (stop) {
+        const held = await readNodeMembership(deps.db);
+        if (!held || !emergencyStop(stop, held))
+          throw new AppError("handover.known_handover", { successorNodeId: stop.successorNodeId });
+        if (held.signerNodeId !== deps.nodeId || held.body.term === stop.membershipTerm) {
+          const next = await mintNextMembershipDocument(
+            { db: deps.db, node: deps.node, ring: deps.credentialKeyRing },
+            {
+              heldDocument: held,
+              minTerm: held.body.term + TAKEOVER_TERM_STEP,
+              signerNodeId: deps.nodeId,
+              verifyHeld: "stored-keys",
+              nodes: held.body.nodes.map((row) =>
+                row.nodeId === deps.nodeId
+                  ? { ...row, standing: "serving-primary" as const }
+                  : row.nodeId === stop.successorNodeId
+                    ? { ...row, standing: "serving-secondary" as const }
+                    : row,
+              ),
+            },
+          );
+          if (!(await persistNodeMembershipIfNewer(deps.db, next)))
+            throw new AppError("handover.known_handover", {
+              successorNodeId: stop.successorNodeId,
+            });
+        }
+      }
       await withNodeTransaction(deps.node, async (tx) => {
+        if (stop) {
+          const current = await readHandoverRestriction(tx, deps.nodeId);
+          const saved = await readNodeMembership(deps.db);
+          if (
+            !current ||
+            current.recordedAt.getTime() !== stop.recordedAt.getTime() ||
+            current.successorNodeId !== stop.successorNodeId ||
+            saved?.signerNodeId !== deps.nodeId ||
+            !emergencyStop(current, saved)
+          )
+            throw new AppError("handover.known_handover", {
+              successorNodeId: stop.successorNodeId,
+            });
+          await clearEmergencyStopTx(tx, deps.nodeId);
+        }
         // A stepdown may have recorded a handover since the check above; it wins.
         const since = await knownHandoverSuccessor(tx, deps.nodeId);
         if (since !== null)
@@ -527,7 +651,7 @@ export function mountCarryOn(
   return async (c, other, locale, destination, download) => {
     const words = WAITING_PAGE_WORDS[locale].carryOn;
     const shutdown = deps.shutdown === undefined ? undefined : SHUTDOWN_WAIT_WORDS[locale];
-    const successor = await knownHandoverSuccessor(deps.node, deps.nodeId);
+    const successor = deps.emergency ? null : await knownHandoverSuccessor(deps.node, deps.nodeId);
     if (successor !== null)
       return {
         page: flowPage(
@@ -539,16 +663,23 @@ export function mountCarryOn(
     const sale = await lastSale(locale);
     const live = deps.livePage(c, locale, destination, sale, download);
     if (live !== undefined) return { page: live };
-    const section = (deps.secure ?? isSecure)(c)
-      ? formSection(
+    const secure = (deps.secure ?? isSecure)(c);
+    const url = refusedUrl;
+    const blocked = secure && url !== undefined;
+    const section = secure
+      ? (blocked ? backupNotice(locale, url) : "") +
+        formSection(
           BLANK,
           other,
           locale,
           destination,
           deps.waitingForSpare(other, locale),
           shutdown,
+          blocked,
         )
       : `<p>${escapeHtml(words.insecure)}</p>\n`;
-    return shutdown ? { page: renderPage(other, locale, section, destination) } : { section, sale };
+    return shutdown
+      ? { page: renderPage(other, locale, section, destination) }
+      : { section, sale, blocked };
   };
 }

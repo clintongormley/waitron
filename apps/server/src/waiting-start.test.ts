@@ -1637,9 +1637,41 @@ describe("the waiting start", () => {
       await vi.waitFor(() => expect(recheck).toHaveBeenCalledTimes(1));
     };
 
-    it("a peer's takeover answer already on its way wins over a carry-on: refused, nothing recorded", async () => {
+    it.each([true, false])(
+      "a replacement answering during sign-in stops takeover without saying the stop is final (saved stop %s)",
+      async (saved) => {
+        await h.waiting.server.close();
+        if (saved) await recordSuccessor(true);
+        h = harness(async () => ({ result: "superseded", successorNodeId: SPARE_ID }), {
+          node: suite.node,
+          intervalMs: 60_000,
+          carryOn: {
+            db: suite.db,
+            credentialKeyRing: TOTP_KEY_RING,
+            modules: [],
+            emergency: (await readHandoverRestriction(suite.node, NODE_ID)) ?? undefined,
+          },
+        });
+        const refused = await post({ ...ADMIN, ...BOTH });
+        expect(refused.status).toBe(409);
+        const html = await refused.text();
+        expect(html).toContain("The other box answered");
+        expect(html).toContain('class="form-message" role="alert">');
+        expect(html).toContain("This box did not take over, because the other box is still live.");
+        expect(html).toContain("Back to this box");
+        expect(html).not.toContain("It cannot take over");
+        expect(html).not.toContain("this box can take over");
+        expect(await events()).toEqual([]);
+      },
+    );
+
+    it("a peer's planned takeover answer already on its way wins over a carry-on: refused, nothing recorded", async () => {
       await holdChart();
-      await heldReAsk({ result: "superseded", successorNodeId: SPARE_ID });
+      await heldReAsk({
+        result: "superseded",
+        successorNodeId: SPARE_ID,
+        plannedOperationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      });
       const refused = await post({ ...ADMIN, ...BOTH });
       expect(refused.status).toBe(409);
       expect(await refused.text()).toContain(
@@ -1647,7 +1679,11 @@ describe("the waiting start", () => {
       );
       expect(await h.waiting.ended).toEqual({
         kind: "checked",
-        outcome: { result: "superseded", successorNodeId: SPARE_ID },
+        outcome: {
+          result: "superseded",
+          successorNodeId: SPARE_ID,
+          plannedOperationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        },
       });
       expect(await events()).toEqual([]);
     });

@@ -728,7 +728,7 @@ export function mountSetupOperationRoutes(
           masterKey?: unknown;
           oldBoxGone?: unknown;
         }>(c);
-        const source = bucketRestoreSource(body);
+        const source = await bucketRestoreSource(body, deps);
         if (body.oldBoxGone !== undefined && typeof body.oldBoxGone !== "boolean")
           invalidRequest("oldBoxGone");
         c.header("Cache-Control", "no-store");
@@ -888,7 +888,7 @@ export function mountSetupOperationRoutes(
             nodeRecoverySecret?: unknown;
             recoveryContext?: unknown;
           }>(c);
-          const source = bucketRestoreSource(body);
+          const source = await bucketRestoreSource(body, deps);
           const selectedSourceId = asString(body.selectedSourceId, "selectedSourceId");
           if (Buffer.byteLength(selectedSourceId) > 4096) invalidRequest("selectedSourceId");
           if (body.oldBoxGone !== undefined && typeof body.oldBoxGone !== "boolean") {

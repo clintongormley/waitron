@@ -88,6 +88,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.field.region": "Rexión",
   "restore_bucket.field.prefix": "Cartafol",
   "restore_bucket.field.accessKeyId": "Identificador da chave de acceso",
+  "restore_bucket.saved": "Gardada",
   "restore_bucket.field.secretAccessKey": "Chave de acceso secreta",
   "restore_bucket.show_secret": "Mostra a chave secreta",
   "restore_bucket.hide_secret": "Oculta a chave secreta",

@@ -52,7 +52,11 @@ export function pageReturnPath(value: unknown): string {
 }
 
 export function leaveWhenDone(destination: string, state = "1"): string {
-  return `<script>
+  return `<script>${leaveWhenDoneScript(destination, state)}</script>\n`;
+}
+
+export function leaveWhenDoneScript(destination: string, state: string): string {
+  return `
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
   document.addEventListener("formdata", ({target}) => {
@@ -66,7 +70,7 @@ export function leaveWhenDone(destination: string, state = "1"): string {
       const response = await fetch(destination, { cache: "no-store", headers: { accept: "text/html" }, signal: AbortSignal.timeout(5000) });
       const waiting = response.headers.get("${WAITING_HEADER.toLowerCase()}");
       const changed = waiting && waiting !== ${JSON.stringify(state)};
-      const editing = changed && [...document.querySelectorAll('form input:not([type="hidden"], details:not([open]) *)')].some(input =>
+      const editing = changed && waiting !== "replaced" && [...document.querySelectorAll('form input:not([type="hidden"], details:not([open]) *)')].some(input =>
         input.type === "checkbox" ? input.checked : input.value !== "");
       if (response.ok && (!waiting || (changed && !editing))) {
         if (destination === "/" && location.pathname === "/" && location.hash === "#box-guides")
@@ -78,7 +82,6 @@ export function leaveWhenDone(destination: string, state = "1"): string {
   };
   setTimeout(ask, 5000);
 })();
-</script>
 `;
 }
 

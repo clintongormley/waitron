@@ -35,8 +35,9 @@ import {
   RESTRICTED_MAIN_BOX_WORDS,
   type RestrictedDownloadWords,
 } from "./i18n/restricted-page.js";
-import { foldedDownload } from "./waiting-page.js";
-import type { WaitingUiLocale } from "./i18n/waiting-page.js";
+import { emergencyStop } from "./start-peer-check.js";
+import { foldedDownload, leaveWhenDoneScript, WAITING_HEADER } from "./waiting-page.js";
+import { LIVE_BOX_WORDS, WAITING_PAGE_WORDS, type WaitingUiLocale } from "./i18n/waiting-page.js";
 import { mainBoxToAsk } from "./main-box-answer.js";
 import type { ReplacedResetMarker } from "./replaced-reset.js";
 
@@ -84,6 +85,7 @@ export interface OldBoxDownloadState {
 }
 
 interface RestrictedView {
+  follow?: boolean;
   returnState: ReturnState | null;
   /** Whether this box handed over in a planned handover, not an emergency switch. */
   planned: boolean;
@@ -249,6 +251,7 @@ async function readView(
     },
   );
   const returnState = deps.returnState?.() ?? "waiting";
+  const reset = await resetLine(deps, requestId);
   return {
     successorUrl: read?.mainBox.target?.contactUrl,
     handoverPage:
@@ -259,7 +262,8 @@ async function readView(
           ),
     returnState,
     planned: isPlanned(operation),
-    reset: await resetLine(deps, requestId),
+    reset,
+    follow: !reset && emergencyStop(restriction, read?.chart ?? null),
     ...(download === undefined ? {} : { download }),
   };
 }
@@ -458,7 +462,7 @@ ${passkeyForm}`;
     : heading + content;
 }
 
-/** The replaced box's page, its download section included. */
+const follow = leaveWhenDoneScript("/", "replaced");
 export function renderRestrictedPage(
   view: RestrictedView,
   requested: WaitingUiLocale,
@@ -479,6 +483,7 @@ export function renderRestrictedPage(
 ${httpsLinkLine(view.successorUrl, text.openDashboard)}
 ${line === undefined ? "" : `<p>${escapeHtml(line)}</p>`}
 ${view.handoverPage === undefined || !/^https?:\/\//.test(view.handoverPage) ? "" : `<p><a href="${escapeHtml(view.handoverPage)}">${escapeHtml(text.progress)}</a></p>`}
+${view.follow ? `<p>${escapeHtml(secure ? LIVE_BOX_WORDS[locale].how : WAITING_PAGE_WORDS[locale].carryOn.insecure)}</p><script>${follow}</script>` : ""}
 ${downloadSection(view, locale, secure)}`,
     BOX_FORM_STYLE,
   );
@@ -519,9 +524,10 @@ export async function restrictedPageAnswer(
     const secure = isSecure(c);
     if (view.successorUrl && requestProvenFromBox(c)) view.successorUrl += "#box-guides";
     const passkey = drawsDownloadForm(view, secure);
+    if (view.follow) c.header(WAITING_HEADER, "replaced");
     return boxPageAnswer(c, renderRestrictedPage(view, locale, secure), status, "no-store", {
-      inline: passkey ? [PASSKEY_SCRIPT] : [],
-      connectSelf: passkey,
+      inline: [...(passkey ? [PASSKEY_SCRIPT] : []), ...(view.follow ? [follow] : [])],
+      connectSelf: passkey || !!view.follow,
       formSelf: true,
     });
   } catch (error) {

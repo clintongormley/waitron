@@ -1,3 +1,4 @@
+import { readRestoreFlow } from "./restore-flow.js";
 import { recoverySignInFields, SIGN_IN_STYLE } from "./recovery-sign-in.js";
 import { mountSetup } from "./start-clock-waiting.js";
 import { spaceCache, spaceUsed } from "./start-failure-space.js";
@@ -144,6 +145,7 @@ const boxEnvironment = async ({ roots, baseEnv }: EnvironmentRecoveryDeps) => {
 };
 
 interface PageParts {
+  emergencyRetry?: boolean;
   state?: RecoveryState;
   section?: string;
   backup?: BackupOffer;
@@ -179,7 +181,8 @@ async function renderPage(
   const place = await deps.place;
   const text = startFailureText(state, locale, {
     sent,
-    wayOut: rows !== "" || (!!parts.backup && alteredProtection(state)),
+    emergencyRetry: !!parts.emergencyRetry,
+    wayOut: parts.emergencyRetry || rows !== "" || (!!parts.backup && alteredProtection(state)),
     box,
     place,
     installs,
@@ -211,7 +214,10 @@ ${state.triedAgain && !text.red && !(parts.backup && parts.backup !== true) ? fo
       red: text.red,
     };
   }
-  const full = state.lastErrorCode === "storage.disk_full" || state.lastErrorCode === "reset.space";
+  const full =
+    state.lastErrorCode === "storage.disk_full" ||
+    state.lastErrorCode === "reset.space" ||
+    (parts.emergencyRetry && state.lastErrorCode === "restore.archive_resource_limit");
   const sizes = full && deps.box ? await spaceUsed(deps.box, deps.logDir, locale, deps.sizes) : "";
   return {
     title: text.title,
@@ -330,8 +336,39 @@ export function recoveryApp(given: RecoveryDeps) {
     arm();
     return stopRetry;
   };
+  const mark = `<meta name="waitron-start" content="${id}"></head>`;
+  const emergency =
+    deps.restore &&
+    readRestoreFlow(deps.restore.roots.stateDir)
+      .then((flow) => flow?.request?.emergencyRestore === true)
+      .catch(() => false);
   app.use(async (c, next) => {
     const { method, path } = c.req;
+    if (
+      !(enabled && method === "POST" && path === "/recovery-api/retry") &&
+      path !== "/recovery-api/report-sent" &&
+      path !== "/box-screen" &&
+      path !== "/recovery-api/status" &&
+      (enabled || waitsForAnotherVersion(deps.state)) &&
+      emergency &&
+      (await emergency)
+    ) {
+      if (method === "GET" && path === "/recovery-api/report") return next();
+      if (method !== "GET" || path !== "/") return c.body(null, 409);
+      c.header("Cache-Control", "no-store");
+      c.header("Vary", "Accept-Language");
+      const locale = boxMessageLocale(c);
+      const links = new URLSearchParams();
+      const first = await renderPage({ ...deps, place: undefined }, locale, {
+        emergencyRetry: true,
+      });
+      const details = c.req.query(REPORT_QUERY) !== undefined;
+      const message = details
+        ? await reportMessage(locale, links, deps, first, requestProvenFromBox(c))
+        : first;
+      if (details) links.set(REPORT_QUERY, "");
+      return c.html(renderStartFailurePage(locale, message, links).replace("</head>", mark));
+    }
     const move = method === "POST" && path === movePath;
     if (move && (requested || restarting)) return c.body(null, 409);
     const form = move || (method === "POST" && path.startsWith("/recovery-api/"));
@@ -352,7 +389,6 @@ export function recoveryApp(given: RecoveryDeps) {
       arm();
     }
     if (c.res.headers.get("Content-Type")?.startsWith("text/html")) {
-      const mark = `<meta name="waitron-start" content="${id}"></head>`;
       c.res = new Response((await c.res.text()).replace("</head>", mark), c.res);
     }
   });

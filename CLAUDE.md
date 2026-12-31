@@ -418,8 +418,11 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   promotion, it asks but ignores silence from; one whose signed answer says it is still joining it sets
   aside, [3b plan](docs/superpowers/plans/2026-11-04-a947-3b-spare-hosts-store.md) D19, which the
   owner landed with #2942, 2026-11-13), until one answers or an administrator carries on over
-  HTTPS for that start only. Carrying on is refused once this box's `node.db` records that it
-  handed over. Before asking, a box whose `node.db` holds neither a role nor a signing key for it
+  HTTPS for that start only. After a declared or completed emergency switch, an
+  administrator can use Take over again over HTTPS only after the replacement stays silent through
+  the check after sign-in and the backup check allows it. A planned handover, a removal or Wipe it
+  hears of while stopped by that switch, and a replacement confirmed by Cloud or backup stay final.
+  Before asking, a box whose `node.db` holds neither a role nor a signing key for it
   refuses to start (`node.state_missing`) if it has its own local mark for giving up filing,
   or if its held chart lists it and does not name it the serving primary.**
   **The replaced box stops by itself when the two see each other, and Carry on is refused while the other box answers.**
@@ -548,8 +551,10 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   go-live-refusals/go-live-build/go-live-api.boot/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name
   suites (the last weaker than its name) and `packages/workforce/src/restore-continuation.test.ts`,
   weaker than the rule.
-- **A box holding a `node_handover_restriction` row starts restricted, before every worker; a
-  background duty is stopped through `apps/server/src/background-duties.ts`, or is a job on the
+- **A box holding a `node_handover_restriction` row starts restricted, before every worker. After
+  an emergency switch or a replacement confirmed by backup, if the other box is silent, it may wait
+  instead, also before every worker and with sales and filing stopped, for an administrator to take
+  over (after an emergency switch only) or to recover from backup; a background duty is stopped through `apps/server/src/background-duties.ts`, or is a job on the
   runner whose mark in `apps/server/src/job-catalogue.ts` says it stops at a stepdown or why it
   keeps running.** Guards: `apps/server/src/boot.restricted-quiet.test.ts` and
   `apps/server/src/handover-stepdown.test.ts`'s "every closer is either atStepdown or carries a

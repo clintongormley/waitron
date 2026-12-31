@@ -70,7 +70,10 @@ export interface WaitingStartDeps {
    * page offers neither form.
    */
   carryOn?: {
+    restoreApp?: () => Hono;
     successorUrl?: string;
+    restoreOnlyUrl?: string;
+    emergency?: import("@waitron/node-db").HandoverRestriction;
     db: Database;
     credentialKeyRing: KeyRing;
     /** What this box's data download asks for its invoice records. */
@@ -226,7 +229,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
             secure,
           ),
         };
-      let drawn: { section: string; sale: string } | { page: string };
+      let drawn: { section: string; sale: string; blocked?: boolean } | { page: string };
       let downloadAction: "primary" | "secondary" = "secondary";
       try {
         drawn = await carryOnSection(c, other, locale, destination, download);
@@ -260,6 +263,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
           destination,
           waitingForSpare(other, locale) ? "spare" : undefined,
           drawn.sale,
+          drawn.blocked,
         ),
       };
     };
@@ -273,7 +277,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
         secure: carryOn.secure,
         passkey: carryOn.passkey,
         throttle,
-        // A waiting box holds no handover restriction: it did not hand over in a planned handover.
+        // A planned handover never enters this wait.
         planned: async () => false,
         answer: (c, status, download) =>
           waitingPageAnswer(

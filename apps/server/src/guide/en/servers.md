@@ -430,14 +430,13 @@ once this box is running, so it stops waiting for that spare at each start.
 
 Before you wipe the box you won’t use, download its data to keep a copy of its sales. Leave it switched off until you wipe it.
 
-If the other box answers first, its answer wins. A box that has already handed over cannot take
-over. Its page says so instead of showing the form.
+If the other box answers, this box stays stopped. If the replacement fails after an [emergency switch](servers.md#emergency), switch it off and reopen the old box’s page. You can try to take over again when the form appears. A completed planned handover is final.
 
 Below the form, the page also offers **Download this box's data**, the same download as on
 [a box that no longer runs the venue](servers.md#handed-over).
 
 If the backup confirms that another box has taken over, this box cannot take over.
-If you see **Open the other box**, choose it. If the backup confirms the switch after this box takes over, this box stops taking sales.
+If the other box is running, choose **Open the other box**. If it has failed and is switched off, choose **Recover from backup** when offered. Sign in again and have your master key ready. If the backup confirms the switch after this box takes over, this box stops taking sales.
 Use the new main box. Older boxes may share an address: check which box you opened.
 
 Keep this box running with its data while it returns records. A reset from a terminal remains

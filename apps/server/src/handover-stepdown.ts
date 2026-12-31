@@ -47,11 +47,12 @@ export type StepDownRequest =
     }
   | {
       /**
-       * A supersession learnt from a chart alone, under no operation. A chart that names no
+       * A peer can report a planned switch this box has no local binding for. A chart that names no
        * serving main box gives no successor, so no restriction is written; the next start's read
        * of that chart fences the box.
        */
       binding?: undefined;
+      plannedOperationId?: string;
       kind: "superseded";
       successorNodeId: string | null;
       membershipTerm: number;
@@ -149,7 +150,7 @@ function restrictionRow(nodeId: string, request: StepDownRequest) {
     if (successorNodeId === null) return null;
     return {
       nodeId,
-      operationId: null,
+      operationId: request.plannedOperationId ?? null,
       kind: request.kind,
       successorNodeId,
       membershipTerm: request.membershipTerm,

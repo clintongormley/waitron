@@ -47,6 +47,52 @@ it("keeps Set up again on a reload from Open setup", () => {
   }
 });
 
+it.each([true, false])("only a stopped box opens live restore directly (%s)", async (stopped) => {
+  const before = location.href;
+  try {
+    history.replaceState(null, "", "?recover=live&box-language=en-GB");
+    const { api, requests } = wizardApi({
+      claimed: true,
+      resolution: false,
+      intercept(path) {
+        if (stopped && path === "/setup-api/status")
+          return Response.json({
+            environment: "production",
+            liveRestoreOnly: true,
+            savedBucket: { bucket: "copies", region: "eu-west-1", prefix: "", accessKeyId: "key" },
+          });
+        if (path === "/setup-api/recovery/storage")
+          return Response.json({ backups: [], incomplete: false });
+      },
+    });
+    const assign = vi.fn();
+    const { el } = await mountWidget<SetupApp>("setup-app", {
+      api,
+      page: { protocol: "https:", assign },
+    });
+    if (!stopped) {
+      await expect.poll(() => q(el, "screen-first-owner")).not.toBeNull();
+      return;
+    }
+    await expect.poll(() => q(el, "screen-restore-bucket")).not.toBeNull();
+    expect(requests.map(({ path }) => path)).toEqual(["/setup-api/status"]);
+    const screen = q(el, "screen-restore-bucket")!;
+    const input = (field: string) =>
+      screen.shadowRoot!.querySelector<import("@waitron/ui").WtInput>(`[data-test=${field}]`)!;
+    expect(input("bucket").value).toBe("copies");
+    expect(input("accessKeyId").value).toBe("key");
+    expect(input("region").value).toBe("eu-west-1");
+    expect(input("secretAccessKey").value).toBe("");
+    expect(input("secretAccessKey").hint).toBe("Saved");
+    await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-test=find]")!);
+    await expect.poll(() => requests.at(-1)?.path).toBe("/setup-api/recovery/storage");
+    await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!);
+    await expect.poll(() => assign.mock.calls).toEqual([["/?box-language=en-GB"]]);
+  } finally {
+    history.replaceState(null, "", before);
+  }
+});
+
 it("opens the backup choices once when Recover restarts into an unclaimed setup", async () => {
   const before = location.href;
   try {

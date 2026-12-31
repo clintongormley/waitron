@@ -278,6 +278,16 @@ describe("the waiting page", () => {
     }
   });
 
+  it("leaves a partly filled form when the stopped box no longer accepts Take over", async () => {
+    const page = openPage(
+      async () => new Response(null, { headers: { "X-Waitron-Waiting": "replaced" } }),
+      "/",
+      () => true,
+    );
+    await page.advance(5000);
+    expect(page.replace).toHaveBeenCalledExactlyOnceWith("/");
+  });
+
   it("opens the live box page once the form is empty, without posting it", async () => {
     let typing = true;
     const page = openPage(

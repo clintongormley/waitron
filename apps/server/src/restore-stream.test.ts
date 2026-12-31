@@ -67,6 +67,7 @@ import {
 } from "./restore-stream.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { runRestore } from "./restore-command.js";
+import { readRestoreFlow, restoreAdminVerifiers, restoreDiscardPending } from "./restore-flow.js";
 import { runStagedRestore, stageStreamRestore } from "./restore-request.js";
 import { sealNodeState, writeSealedStateRow } from "./sealed-state.js";
 import { writeStreamSettings } from "./stream-host.js";
@@ -2369,27 +2370,55 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
     },
   );
 
-  it("saves the selected stream database's administrator verifier before discarding the validation copy", async () => {
+  it("refuses an emergency restore when the other box answers after the download", async () => {
+    let downloaded = false;
     const deps = await stageDeps({
       restoreGeneration: async (args) => {
         await copyFixture(args);
-        const selected = new DatabaseSync(args.outPath);
-        try {
-          selected
-            .prepare(
-              "update persons set password_hash = ? where id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin') and status = 'active'",
-            )
-            .run("stream-password-hash");
-        } finally {
-          selected.close();
-        }
+        downloaded = true;
       },
     });
-    await stageStreamRestore(deps);
-    expect(
-      JSON.parse(await readFile(join(deps.stateDir, "flows/restore/admin-verifiers"), "utf8")),
-    ).toEqual(["stream-password-hash"]);
+    await expect(
+      stageStreamRestore({ ...deps, emergencyRestore: async () => !downloaded }),
+    ).rejects.toMatchObject({ code: "setup.not_ready" });
+    expect(await leftovers(deps.stateDir)).toEqual([]);
   });
+
+  it.each([false, true])(
+    "saves the selected stream database's administrator verifier only for discardable restores (emergency restore %s)",
+    async (emergencyRestore) => {
+      const deps = await stageDeps({
+        restoreGeneration: async (args) => {
+          await copyFixture(args);
+          const selected = new DatabaseSync(args.outPath);
+          try {
+            selected
+              .prepare(
+                "update persons set password_hash = ? where id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin') and status = 'active'",
+              )
+              .run("stream-password-hash");
+          } finally {
+            selected.close();
+          }
+        },
+      });
+      await stageStreamRestore({
+        ...deps,
+        ...(emergencyRestore && { emergencyRestore: async () => true }),
+      });
+      expect(await restoreDiscardPending(deps.stateDir)).toBe(true);
+      expect((await readRestoreFlow(deps.stateDir))?.request?.emergencyRestore).toBe(
+        emergencyRestore || undefined,
+      );
+      if (emergencyRestore) {
+        expect(await restoreAdminVerifiers(deps.stateDir)).toBeNull();
+        return;
+      }
+      expect(
+        JSON.parse(await readFile(join(deps.stateDir, "flows/restore/admin-verifiers"), "utf8")),
+      ).toEqual(["stream-password-hash"]);
+    },
+  );
 
   it.each(["preproduction", "production"] as const)(
     "a copy's-own request saves the copy's environment, for a %s bucket copy",
@@ -2518,9 +2547,9 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
     expect(await leftovers(deps.stateDir)).toEqual(["flows/restore/admin-verifiers"]);
   });
 
-  it("a real busy lock retains the staged database and retry then restores it", async () => {
+  it.each([false, true])("retries a locked restore (emergency %s)", async (emergency) => {
     const deps = await stageDeps();
-    await stageStreamRestore(deps);
+    await stageStreamRestore({ ...deps, ...(emergency && { emergencyRestore: async () => true }) });
     const source = join(deps.stateDir, "flows/restore/venue.db");
     const original = await stat(source);
     const venueDir = await fresh("waitron-busy-staged-venue-");

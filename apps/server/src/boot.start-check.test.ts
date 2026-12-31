@@ -1,3 +1,6 @@
+import * as restoreRequest from "./restore-request.js";
+import { AppError } from "@waitron/shared";
+import { TEST_MASTER_KEY } from "../test/bucket-restore-command.js";
 import { readNodeModeRow } from "@waitron/node-db";
 import { failedTradingPage, reportAndPage } from "./testing/start-failure-report.js";
 import { seedModuleSettings } from "../test/module-settings.js";
@@ -37,6 +40,7 @@ import { FakeLitestream } from "@waitron/stream/testing/fake-litestream.js";
 import { SwitchableStore } from "@waitron/stream/testing/switchable-store.js";
 import { readPointer } from "@waitron/stream";
 import { mountStreamApi } from "./stream-api.js";
+import { mintNextMembershipDocument } from "./membership-mint.js";
 import { createTurns } from "./backup-turns.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { StreamHost, writeStreamSettings } from "./stream-host.js";
@@ -63,7 +67,12 @@ import {
 import { emptyDrainResult } from "@waitron/fiscal";
 import { changeSinceCopy } from "../../../scripts/box/upgrades/copy.mjs";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { nodeHandoverEvents, readHandoverRestriction, writeMirrorLink } from "@waitron/node-db";
+import {
+  nodeHandoverEvents,
+  readHandoverRestriction,
+  recordHandoverRestrictionTx,
+  writeMirrorLink,
+} from "@waitron/node-db";
 import { mintBoxAuthority, startBoxServer } from "./testing/box-authority.js";
 import type { StartedServer, StartServerSeams } from "./boot.js";
 import { boxHostnameFor } from "./box-name.js";
@@ -156,6 +165,10 @@ async function startPeer(answer: (box: string) => Partial<PeerStatusBody>) {
       res.end(JSON.stringify(signEnvelope("status", body as never, SPARE)));
     });
   });
+  return listenPeer(peer);
+}
+
+async function listenPeer(peer: ReturnType<typeof createServer>) {
   peer.listen(0, "127.0.0.1");
   await once(peer, "listening");
   const address = peer.address();
@@ -353,30 +366,36 @@ function spareChart(
 }
 
 describe("the start check on a real start", () => {
-  it.each(["before", "after"])(
-    "a returning enrolled main stops when the spare publishes %s carry-on",
+  it.each(["before", "after", "interrupted with backup", "interrupted without backup"])(
+    "a returning enrolled main checks the spare’s backup at carry-on (%s)",
     async (when) => {
       const bucket = new SwitchableStore(() => new Date());
       const litestream = new FakeLitestream();
       let publisher: StreamHost | undefined;
       let publishCopy!: () => Promise<void>;
       const restarted = vi.fn();
+      let answering = false;
+      const seams: StartServerSeams = {
+        peerCheck: async () => ({
+          ...(answering && {
+            peerAnswered: true as const,
+            reply: { urls: ["https://spare.example"] },
+          }),
+          result: "wait",
+          successorNodeId: null,
+          waitingOn: [SPARE.nodeId],
+        }),
+        waitingStart: { intervalMs: 60_000, secure: () => true },
+        stream: { store: bucket, mainCheckIntervalMs: 5 },
+        restart: restarted,
+      };
       try {
         const booted = await boot(suite, {
           spareUrl: "https://spare.example",
           joined: true,
           pinned: false,
           enrolled: true,
-          seams: {
-            peerCheck: async () => ({
-              result: "wait",
-              successorNodeId: null,
-              waitingOn: [SPARE.nodeId],
-            }),
-            waitingStart: { intervalMs: 60_000, secure: () => true },
-            stream: { store: bucket, mainCheckIntervalMs: 5 },
-            restart: restarted,
-          },
+          seams,
           beforeStart: async (nodeId) => {
             const settings = {
               region: "eu-west-1",
@@ -403,6 +422,7 @@ describe("the start check on a real start", () => {
               spareSuite.db,
               buildNextMembershipDocument({
                 heldDocument: held,
+                endorsements: held.endorsements,
                 nodes: [
                   { nodeId, contactUrl: OWN_URL, standing: "sell-only" },
                   {
@@ -500,7 +520,31 @@ describe("the start check on a real start", () => {
                 { timeout: 10_000 },
               );
             };
-            if (when === "before") await publishCopy();
+            if (when.startsWith("interrupted")) {
+              const replacement = (await readNodeMembership(spareSuite.db))!;
+              await withNodeTransaction(suite.node, (tx) =>
+                recordHandoverRestrictionTx(tx, {
+                  nodeId,
+                  kind: "superseded",
+                  operationId: null,
+                  successorNodeId: SPARE.nodeId,
+                  membershipTerm: 3,
+                }),
+              );
+              await writeNodeMembership(
+                suite.db,
+                await mintNextMembershipDocument(
+                  { db: suite.db, node: suite.node, ring: loadKeyRing(KEY_ENV) },
+                  {
+                    heldDocument: replacement,
+                    nodes: held.body.nodes,
+                    signerNodeId: nodeId,
+                    verifyHeld: "stored-keys",
+                  },
+                ),
+              );
+            }
+            if (when === "before" || when === "interrupted with backup") await publishCopy();
           },
         });
         expect(booted.acceptingSales).toBe(false);
@@ -514,9 +558,172 @@ describe("the start check on a real start", () => {
             noOtherRecovery: "yes",
           }),
         });
-        if (when === "before") {
+        if (when.startsWith("interrupted")) {
+          const refused = when === "interrupted with backup";
+          expect(carried.status).toBe(refused ? 409 : 200);
+          expect((await readNodeMembership(suite.db))!.body.term).toBe(4);
+          const stop = await readHandoverRestriction(suite.node, booted.nodeId);
+          if (refused) {
+            expect(stop).toMatchObject({ successorNodeId: SPARE.nodeId, membershipTerm: 3 });
+            expect(await suite.node.select().from(nodeHandoverEvents)).toEqual([]);
+            const refusal = await carried.text();
+            expect(refusal).toContain("https://spare.example");
+            expect(refusal).toContain('value="restore"');
+            const base = `http://127.0.0.1:${httpPort()}`;
+            const restore = (password = "dashPass123") =>
+              fetch(base + "/carry-on", {
+                method: "POST",
+                redirect: "manual",
+                body: new URLSearchParams({
+                  email: "owner@example.test",
+                  password,
+                  switchedOff: "yes",
+                  noOtherRecovery: "yes",
+                  decision: "restore",
+                }),
+              });
+            const wrong = await restore("wrong");
+            expect(wrong.status).toBe(401);
+            for (const html of [refusal, await wrong.text()]) {
+              expect.soft(html).toContain('class="form-message" role="alert"');
+              expect.soft(html).toContain("<h2>Use the other box</h2>");
+              expect.soft(html).toContain("https://spare.example");
+              expect.soft(html).toContain("<h2>Recover from backup</h2>");
+              expect.soft(html).toContain("Sales made after the last backup may be lost.");
+              expect.soft(html).toContain("Another box has published a newer signed backup");
+              expect.soft(html).toContain('value="restore"');
+              expect.soft(html).not.toContain("is off, this box can take over");
+            }
+            answering = true;
+            const live = await restore();
+            expect(live.status).toBe(409);
+            expect(live.headers.has("set-cookie")).toBe(false);
+            const answer = await live.text();
+            expect(answer).toContain("The other box answered");
+            expect(answer).toContain("This box is not taking sales.");
+            answering = false;
+            bucket.down = true;
+            const unavailable = await restore();
+            expect(unavailable.status).toBe(409);
+            const retry = await unavailable.text();
+            expect(retry).toContain("Request unsuccessful, please try again.");
+            expect(retry).toContain('value="restore"');
+            expect(retry).toContain("Open the other box");
+            bucket.down = false;
+            const opened = await restore();
+            expect(opened.status).toBe(303);
+            expect(opened.headers.get("location")).toBe("/?recover=live");
+            const cookie = opened.headers.get("set-cookie")!.split(";")[0]!;
+            const stoppedPage = async (after: string) => {
+              const home = await fetch(`http://127.0.0.1:${httpPort()}/`, {
+                headers: { cookie, accept: "text/html", "accept-language": "en-GB" },
+              });
+              const html = await home.text();
+              expect.soft(html, after).toContain('value="restore"');
+              expect.soft(html, after).toContain("Open the other box");
+              expect(await readHandoverRestriction(suite.node, booted.nodeId)).toEqual(stop);
+            };
+            await stoppedPage("Back");
+            const session = await fetch(base + "/setup-api/status", { headers: { cookie } });
+            const settings = await session.json();
+            expect(settings).toMatchObject({
+              liveRestoreOnly: true,
+              savedBucket: {
+                bucket: "copies",
+                region: "eu-west-1",
+                accessKeyId: "test",
+                prefix: "",
+              },
+            });
+            expect(JSON.stringify(settings)).not.toContain("test-secret");
+            expect(settings.savedBucket).not.toHaveProperty("secretAccessKey");
+            const post = (route: string, auth = cookie) =>
+              fetch(base + route, {
+                method: "POST",
+                headers: { cookie: auth, "content-type": "application/json" },
+                body: "{}",
+              });
+            const preview = "/setup-api/restore-bucket/preview";
+            expect((await post(preview, "")).status).toBe(404);
+            expect((await post(preview)).status).toBe(400);
+            answering = true;
+            expect((await post("/setup-api/restore-bucket")).status).toBe(409);
+            answering = false;
+            expect((await post("/setup-api/restore-bucket")).status).toBe(400);
+            const lastCheck = vi.fn();
+            const stage = vi
+              .spyOn(restoreRequest, "stageStreamRestore")
+              .mockImplementationOnce(async (input) => {
+                answering = true;
+                lastCheck(await input.emergencyRestore?.());
+                throw new AppError("setup.not_ready", {});
+              });
+            try {
+              await fetch(base + "/setup-api/restore-bucket", {
+                method: "POST",
+                headers: { cookie, "content-type": "application/json" },
+                body: JSON.stringify({
+                  bucket: { ...settings.savedBucket, secretAccessKey: "" },
+                  masterKey: TEST_MASTER_KEY,
+                  selectedSourceId: "stream:reviewed-copy",
+                  recoveryOperation: {
+                    binding: {
+                      module: "test-regime",
+                      action: "restore",
+                      eventId: randomUUID(),
+                      sourceId: "stream:reviewed-copy",
+                      targetNodeId: SPARE.nodeId,
+                    },
+                    input: {},
+                  },
+                  nodeRecoverySecret: "node-paper-key",
+                }),
+              });
+              expect(lastCheck).toHaveBeenCalledExactlyOnceWith(false);
+            } finally {
+              stage.mockRestore();
+              answering = false;
+            }
+            await stoppedPage("failed restore");
+            for (const route of [
+              "/setup-api/provision",
+              "/setup-api/reset-incomplete-adopt",
+              "/api/box/go-live",
+              "/setup-api/restore",
+            ]) {
+              expect((await post(route)).status, route).toBe(404);
+            }
+            await server!.close();
+            beforeServerStarts();
+            server = await startServer(booted.env, booted.env, seams);
+            const again = `http://127.0.0.1:${httpPort()}`;
+            const home = await fetch(again, {
+              headers: { accept: "text/html", "accept-language": "en-GB" },
+            });
+            const initial = await home.text();
+            expect(initial).toContain(">Take over as the main box</button>");
+            expect(initial).not.toContain('value="restore"');
+            const refusedAgain = await fetch(again + "/carry-on", {
+              method: "POST",
+              body: new URLSearchParams({
+                email: "owner@example.test",
+                password: "dashPass123",
+                switchedOff: "yes",
+                noOtherRecovery: "yes",
+              }),
+            });
+            expect(refusedAgain.status).toBe(409);
+            await stoppedPage("signed in after restart");
+            expect(await suite.node.select().from(nodeHandoverEvents)).toEqual([]);
+          } else {
+            expect(stop).toBeNull();
+            expect(await suite.node.select().from(nodeHandoverEvents)).toHaveLength(1);
+          }
+        } else if (when === "before") {
           expect(carried.status).toBe(409);
-          expect(await carried.text()).toContain("https://spare.example");
+          const refusal = await carried.text();
+          expect(refusal).toContain("https://spare.example");
+          expect.soft(refusal).toContain('value="restore"');
           expect(await suite.node.select().from(nodeHandoverEvents)).toEqual([]);
           expect(await readHandoverRestriction(suite.node, booted.nodeId)).toBeNull();
         } else {
@@ -541,9 +748,40 @@ describe("the start check on a real start", () => {
           await server!.close();
           server = undefined;
           beforeServerStarts();
-          server = await startServer(booted.env, booted.env, { timings: { maxTickMs: 600_000 } });
+          server = await startServer(booted.env, booted.env, {
+            ...seams,
+            timings: { maxTickMs: 600_000 },
+          });
           const node = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
           expect(await node.json()).toMatchObject({ acceptingSales: false });
+          const home = await (
+            await fetch(`http://127.0.0.1:${httpPort()}/`, { headers: { accept: "text/html" } })
+          ).text();
+          expect.soft(home).toContain('value="restore"');
+          expect(home).not.toContain(">Take over as the main box</button>");
+        }
+        if (when === "before" || when === "after") {
+          const saved = await readHandoverRestriction(suite.node, booted.nodeId);
+          const submit = (decision: string) =>
+            fetch(`http://127.0.0.1:${httpPort()}/carry-on`, {
+              method: "POST",
+              redirect: "manual",
+              body: new URLSearchParams({
+                email: "owner@example.test",
+                password: "dashPass123",
+                switchedOff: "yes",
+                noOtherRecovery: "yes",
+                decision,
+              }),
+            });
+          expect.soft((await submit("carry")).status).toBe(409);
+          answering = true;
+          expect.soft((await submit("restore")).status).toBe(409);
+          answering = false;
+          expect.soft((await submit("restore")).headers.get("location")).toBe("/?recover=live");
+          expect(await readHandoverRestriction(suite.node, booted.nodeId)).toEqual(saved);
+          const current = await fetch(`http://127.0.0.1:${httpPort()}/api/node`);
+          expect(await current.json()).toMatchObject({ acceptingSales: false });
         }
       } finally {
         await publisher?.stop();
@@ -650,12 +888,78 @@ describe("the start check on a real start", () => {
     expect(await readHandoverRestriction(suite.node, booted.nodeId)).toMatchObject({
       kind: "superseded",
       successorNodeId: SPARE.nodeId,
-      operationId: null,
+      operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
       membershipTerm: 1,
     });
     const health = await fetch(`http://127.0.0.1:${httpPort()}/health`);
     expect(await health.json()).toEqual({ ok: true, tradingAvailable: false });
   }, 60_000);
+
+  it.each(["emergency", "controlled"] as const)(
+    "after a signed %s operation and silence, only an emergency allows Take over",
+    async (scenario) => {
+      const url = await startPeer((box) => ({
+        openOperation: {
+          operationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          role: "destination",
+          scenario,
+          state: scenario === "emergency" ? "emergency_declared" : "filing_assumed",
+          sourceNodeId: box,
+          destinationNodeId: SPARE.nodeId,
+        },
+        ...(scenario === "controlled" && {
+          heldMembership: spareChart(2, [
+            [box, "sell-only", OWN_URL],
+            [SPARE.nodeId, "serving-primary", "https://spare.example"],
+          ]),
+        }),
+      }));
+      const booted = await boot(suite, { spareUrl: url, joined: true });
+      expect(booted.acceptingSales).toBe(false);
+      expect((await readNodeMembership(suite.db))?.body.term).toBe(
+        scenario === "emergency" ? 1 : 2,
+      );
+      expect(await readHandoverRestriction(suite.node, booted.nodeId)).toMatchObject({
+        successorNodeId: SPARE.nodeId,
+      });
+      await server!.close();
+      server = undefined;
+      await new Promise<void>((done) => peer!.close(() => done()));
+      peer = undefined;
+      const rig = await smtpRig("accepted", false);
+      onTestFinished(() => rig.close().finally(vi.useRealTimers));
+      await saveSmtpForTest(suite.db, loadKeyRing(KEY_ENV), rig.config);
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      beforeServerStarts();
+      server = await startServer(booted.env, booted.env, {
+        waitingStart: { intervalMs: 60_000, secure: () => true },
+        timings: { maxTickMs: 600_000 },
+      });
+      const base = `http://127.0.0.1:${httpPort()}`;
+      const home = await (await fetch(base + "/", { headers: { accept: "text/html" } })).text();
+      expect(home.includes('action="/carry-on"')).toBe(scenario === "emergency");
+      expect(await (await fetch(base + "/api/node")).json()).toMatchObject({
+        acceptingSales: false,
+      });
+      if (scenario === "emergency") {
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        await vi.waitFor(() => expect(rig.messages).toHaveLength(1), { timeout: 5000 });
+        const response = await fetch(base + "/carry-on", {
+          method: "POST",
+          body: new URLSearchParams({
+            email: "owner@example.test",
+            password: "dashPass123",
+            switchedOff: "yes",
+            noOtherRecovery: "yes",
+          }),
+        });
+        expect(response.status).toBe(200);
+        expect(await readHandoverRestriction(suite.node, booted.nodeId)).toBeNull();
+        expect((await readNodeMembership(suite.db))?.body.term).toBe(101);
+      }
+    },
+    60_000,
+  );
 
   it("a joined peer holding a newer chart that fences this box: the chart is held and the box starts restricted", async () => {
     const url = await startPeer((box) => ({
@@ -672,6 +976,77 @@ describe("the start check on a real start", () => {
       successorNodeId: SPARE.nodeId,
       membershipTerm: 2,
     });
+  }, 60_000);
+
+  it("a stopped box remembers removal reported by its replacement after the replacement goes silent", async () => {
+    let removal: SignedMembershipDocument | undefined;
+    peer = createServer((req, res) => {
+      if (!removal) {
+        req.socket.destroy();
+        return;
+      }
+      if (req.url === "/api/till") {
+        res.end(JSON.stringify({ membership: removal }));
+        return;
+      }
+      res.writeHead(401);
+      res.end(JSON.stringify({ error: { code: "handover.peer_unknown" } }));
+    });
+    const url = await listenPeer(peer);
+    const booted = await boot(suite, {
+      spareUrl: url,
+      joined: true,
+      seams: { waitingStart: { intervalMs: 50, secure: () => true } },
+      beforeStart: async (nodeId) => {
+        await writeNodeMembership(
+          suite.db,
+          spareChart(2, [
+            [nodeId, "sell-only", OWN_URL],
+            [SPARE.nodeId, "serving-primary", url],
+          ]),
+        );
+        await withNodeTransaction(suite.node, (tx) =>
+          recordHandoverRestrictionTx(tx, {
+            nodeId,
+            kind: "superseded",
+            operationId: null,
+            successorNodeId: SPARE.nodeId,
+            membershipTerm: 2,
+          }),
+        );
+      },
+    });
+    expect(booted.acceptingSales).toBe(false);
+    const page = async () => (await fetch(`http://127.0.0.1:${httpPort()}/`)).text();
+    expect(await page()).toContain('action="/carry-on"');
+    removal = spareChart(3, [
+      [booted.nodeId, "evicted", OWN_URL],
+      [SPARE.nodeId, "serving-primary", url],
+    ]);
+    await vi.waitFor(async () => expect(await readNodeMembership(suite.db)).toEqual(removal));
+    removal = undefined;
+    await vi.waitFor(
+      async () => expect(await page()).toContain("This box no longer runs the venue"),
+      { timeout: 5000 },
+    );
+    expect(
+      (await fetch(`http://127.0.0.1:${httpPort()}/carry-on`, { method: "POST" })).status,
+    ).toBe(404);
+    expect(await page()).not.toContain('action="/carry-on"');
+    await server!.close();
+    server = undefined;
+    await new Promise<void>((done) => peer!.close(() => done()));
+    peer = undefined;
+    beforeServerStarts();
+    server = await startServer(booted.env, booted.env, {
+      waitingStart: { intervalMs: 60_000, secure: () => true },
+    });
+    const base = `http://127.0.0.1:${httpPort()}`;
+    const home = await (await fetch(base)).text();
+    expect(home).not.toContain('action="/carry-on"');
+    expect(home).toContain("Download this box&#39;s data");
+    expect((await fetch(base + "/carry-on", { method: "POST" })).status).toBe(404);
+    expect(await (await fetch(base + "/api/node")).json()).toMatchObject({ acceptingSales: false });
   }, 60_000);
 
   it("a newer fencing chart naming no main box: no restriction, and the start goes on fenced by it (Ruling R7)", async () => {

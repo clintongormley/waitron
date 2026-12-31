@@ -48,6 +48,8 @@ async function fixture(
   phase: "staged" | "placing" | "first-start" | "unreadable",
   log?: Logger,
   lastErrorCode = "restore.flow_unreadable",
+  emergencyRestore = false,
+  version?: string,
 ) {
   const stateDir = await mkdtemp(join(tmpdir(), "restore-discard-"));
   dirs.push(stateDir);
@@ -63,22 +65,35 @@ async function fixture(
     {
       version: 1,
       phase: phase === "unreadable" ? "staged" : phase,
-      request: { version: 1, environment: "preproduction" },
+      request: {
+        version: 1,
+        environment: "preproduction",
+        ...(emergencyRestore && { kind: "stream", emergencyRestore }),
+      },
     },
     async (dir) => {
-      await writeFile(join(dir, "admin-verifiers"), JSON.stringify(hashes), { mode: 0o600 });
+      await writeFile(
+        join(dir, "admin-verifiers"),
+        JSON.stringify(emergencyRestore ? [] : hashes),
+        { mode: 0o600 },
+      );
     },
   );
   if (phase === "unreadable")
     await writeFile(join(stateDir, "flows/restore/record.json"), "broken");
-  const state = { ...FRESH, level: "recovery" as const, lastErrorCode };
+  const state = {
+    ...FRESH,
+    level: "recovery" as const,
+    lastErrorCode,
+    ...(version && { version }),
+  };
   await writeRecoveryState(stateDir, state);
   const onRetry = vi.fn(() => Promise.resolve());
   const app = recoveryApp({
     knownSecrets: NO_SECRETS,
     state,
     logDir: stateDir,
-    ...(lastErrorCode === "storage.disk_full"
+    ...(emergencyRestore || lastErrorCode === "storage.disk_full"
       ? { box: { roots: { stateDir, venueDir }, baseEnv: {} } }
       : {}),
     onRetry,
@@ -94,13 +109,14 @@ async function fixture(
     locale = "en-GB",
     secure = true,
     target: Hono = app,
+    accept = "*/*",
   ) => {
     const socket = secure ? new TLSSocket(new Socket()) : new Socket();
     try {
       return await target.request(
         `https://box.test${path}`,
         {
-          headers: { Origin: "https://box.test", "Accept-Language": locale },
+          headers: { Origin: "https://box.test", "Accept-Language": locale, Accept: accept },
           ...(body === undefined ? {} : { method: "POST", body: new URLSearchParams(body) }),
         },
         { incoming: { socket } },
@@ -116,6 +132,84 @@ async function fixture(
     );
   return { stateDir, venueDir, request, discard, onRetry, app };
 }
+it.each(["provisioning.database_ahead", "server.unreleased_build"])(
+  "shows another box without retrying a saved emergency restore held by %s",
+  async (code) => {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.2.2" });
+    try {
+      const f = await fixture("placing", undefined, code, true, "1.2.2");
+      const stop = f.app.startRetry();
+      try {
+        const html = await (await f.request("/")).text();
+        expect.soft(html).toContain("<h2>Recover the restaurant on another box</h2>");
+        expect(html).not.toContain("This restaurant now sells on another box");
+        expect(html).not.toContain(">Try again</button>");
+        expect((await f.request("/recovery-api/retry", "")).status).toBe(409);
+        expect((await f.discard()).status).toBe(409);
+      } finally {
+        stop();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);
+it.each([
+  ["staged", "storage.disk_full"],
+  ["placing", "storage.disk_full"],
+  ["placing", "restore.archive_resource_limit"],
+  ["placing", "unknown.failure"],
+] as const)("keeps a saved emergency restore retrying during %s after %s", async (phase, code) => {
+  const f = await fixture(phase, undefined, code, true);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const stop = f.app.startRetry();
+  try {
+    vi.advanceTimersByTime(299_000);
+    expect((await f.request("/recovery-api/status")).status).toBe(200);
+    const html = await (await f.request("/?setup")).text();
+    if (code === "unknown.failure") {
+      expect.soft(html).toContain("<h1>Recovering from backup did not finish</h1>");
+    } else {
+      expect.soft(html).toContain("disk is full</h1>");
+      expect.soft(html).toContain("Recovering from backup did not finish.");
+      expect.soft(html).toContain("Other files");
+    }
+    expect(html).toContain("Technical details");
+    expect(html).toContain(">Try again</button>");
+    expect.soft(html).toContain("How to set up Waitron");
+    expect
+      .soft(html)
+      .toMatch(/Try again<\/button>[^]*<h2>Recover the restaurant on another box<\/h2>/);
+    expect(html).not.toContain("Save a backup");
+    expect(html.match(/<form /g)).toHaveLength(1);
+    expect(await (await f.request("/?report")).text()).toContain("/recovery-api/report");
+    expect((await f.request("/recovery-api/report")).status).toBe(200);
+    expect((await f.discard()).status).toBe(409);
+    if (phase === "placing") {
+      expect((await f.request("/recovery-api/retry", "")).status).toBe(200);
+    }
+    vi.advanceTimersByTime(1000);
+    expect(f.onRetry).toHaveBeenCalledExactlyOnceWith(
+      phase === "placing" ? "pressed" : "automatic",
+    );
+  } finally {
+    stop();
+  }
+});
+
+it("keeps the stopped page for an ordinary restore with unreadable credentials", async () => {
+  const f = await fixture("staged");
+  await writeFile(join(f.stateDir, "flows/restore/admin-verifiers"), "broken");
+  const stop = f.app.startRetry();
+  try {
+    expect(await (await f.request("/")).text()).toContain(
+      "<h1>Recovering from backup did not finish</h1>",
+    );
+  } finally {
+    stop();
+  }
+});
+
 it("starts five fresh minutes after Stop cancels a discard", async () => {
   const f = await fixture("staged");
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -397,6 +491,43 @@ it("refuses to discard with a wrong password and keeps the database and request"
   expect(html).not.toContain("Some fields are not valid.");
   expect(await readFile(join(f.venueDir, "venue.db"), "utf8")).toBe("destination database");
   expect(await readFile(join(f.stateDir, "flows/restore/record.json"))).toEqual(record);
+});
+
+it("keeps the start identifier when Try again restarts an emergency restore", async () => {
+  const f = await fixture("placing", undefined, "storage.disk_full", true);
+  const stop = f.app.startRetry();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.route("https://box.test/**", async (route) => {
+      const request = route.request();
+      const response = await f.request(
+        new URL(request.url()).pathname,
+        request.method() === "POST" ? (request.postData() ?? "") : undefined,
+        "en-GB",
+        true,
+        f.app,
+        request.headers().accept,
+      );
+      await route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      });
+    });
+    await page.goto("https://box.test/");
+    const mark = page.locator('meta[name="waitron-start"]');
+    const before = await mark.getAttribute("content");
+    expect(before).toBeTruthy();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.waitForURL("**/recovery-api/retry*");
+    await vi.waitFor(() => expect(f.onRetry).toHaveBeenCalledWith("pressed"));
+    expect(await mark.count()).toBe(1);
+    expect(await mark.getAttribute("content")).toBe(before);
+  } finally {
+    stop();
+    await browser.close();
+  }
 });
 
 it("shows a destructive restore discard in red with an outlined Stop", async () => {

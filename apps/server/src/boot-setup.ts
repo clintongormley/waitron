@@ -1,3 +1,4 @@
+import { readStreamSettings } from "./stream-host.js";
 import { isLiveCopyId } from "./cloud-restore-request.js";
 import { receiveRestoreArchive, type DriveHost } from "./drive-backup-files.js";
 import type { BoxHostClient } from "./box-host-client.js";
@@ -61,6 +62,7 @@ import type { Logger } from "./logger.js";
 import "./errors.js";
 
 export function mountSetupRoutes({
+  emergencyRestore,
   app,
   config,
   store,
@@ -86,6 +88,7 @@ export function mountSetupRoutes({
   setSetupClock,
   assertStartsWith,
 }: {
+  emergencyRestore?: (() => Promise<boolean>) | undefined;
   app: Hono;
   config: ServerConfig;
   store: VenueDatabase;
@@ -212,6 +215,8 @@ export function mountSetupRoutes({
     app,
     {
       installationOrigin: config.installationOrigin,
+      liveRestoreOnly: config.node !== undefined,
+      savedBucket: async () => (await readStreamSettings(db, ring))?.bucket,
       writeDiskMasterKey: localHost.writeDiskMasterKey,
       advertisedOrigin: config.managementOrigin,
       environment: config.environment,
@@ -234,7 +239,10 @@ export function mountSetupRoutes({
       boxName,
       requestFromBox: seams.requestFromBox,
       joinAttempt,
-      prepareRecovery: recoveryPreparation,
+      prepareRecovery: async (source, ...args) => {
+        if (config.node && source.kind !== "bucket") throw new AppError("setup.not_ready", {});
+        return recoveryPreparation(source, ...args);
+      },
       recoveryOperationPath: readVariable(base, "WAITRON_RECOVERY_OPERATION_FILE"),
       receiveArchive: receiveRestoreArchive(
         join(config.stateDir, RESTORE_STAGING_DIR),
@@ -313,6 +321,7 @@ export function mountSetupRoutes({
         stageStreamRestore({
           ...input,
           ...recoveryRoots,
+          ...(emergencyRestore && { emergencyRestore }),
           stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
           migrationsRoot: config.migrationsRoot,
           modules: availableModules,

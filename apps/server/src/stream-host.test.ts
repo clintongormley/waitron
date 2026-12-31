@@ -281,6 +281,21 @@ describe("the live copy's wiring", () => {
       await configure({ endorsement: "forged" });
       expect(await readNewerBucketMain(deps(bucket))).toBeNull();
     });
+    it("checks the replacement's backup even behind the local list only at emergency takeover", async () => {
+      await configure({ term: 4 });
+      const bucket = store();
+      const retake = { ...deps(bucket), emergencySuccessorId: "node-b" };
+      await publish(bucket, 2);
+      expect(await readNewerBucketMain(deps(bucket))).toBeNull();
+      expect(await readNewerBucketMain(retake)).toMatchObject({
+        successorNodeId: "node-b",
+        membershipTerm: 2,
+      });
+      await publish(bucket, 4);
+      expect(await readNewerBucketMain(retake)).toMatchObject({ membershipTerm: 4 });
+      await publish(bucket, 2, "node-b", keys.privateKey);
+      expect(await readNewerBucketMain(retake)).toBeNull();
+    });
     it("distinguishes an unconfigured bucket from a reachable one with no pointer", async () => {
       const bucket = store();
       await configure({ solo: true });
