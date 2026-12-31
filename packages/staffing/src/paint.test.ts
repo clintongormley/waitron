@@ -15,6 +15,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   configureZone,
+  updateMenuPeriod,
   setRoutingCell,
   openingHours,
   departments,
@@ -939,6 +940,25 @@ it("A724 returns period identity and station sending hours for the chosen season
   expect(read.guides[`department:${v.departmentId}`]![5]).toEqual([lunchGuide(v)]);
   expect(read.guides[`station:${v.stationId}`]![5]).toEqual([lunchGuide(v)]);
   expect(read.guides[`station:${v.passId}`]![5]).toEqual([]);
+});
+
+it.each([
+  [-15, "15:45"],
+  [30, "16:30"],
+] as const)("ends station staffing at last orders (%i minutes)", async (minutes, endsAt) => {
+  const v = await guideVenue();
+  await inTx((tx) =>
+    updateMenuPeriod(tx, v.periodId, {
+      lastOrders: [{ kind: "station", stationId: v.stationId, minutes }],
+    }),
+  );
+  const season = await inTx((tx) => readSeasonStaffing(tx, v.seasonId, "2026-06"));
+  const special = await inTx((tx) => readSpecialDayStaffing(tx, v.specialDayId));
+  const station = `station:${v.stationId}`;
+  const expected = [{ ...lunchGuide(v), endsAt }];
+  expect(season.guides[station]![5]).toEqual(expected);
+  expect(special.guides[station]![v.aug14]).toEqual(expected);
+  expect(season.guides[`department:${v.departmentId}`]![5]).toEqual([lunchGuide(v)]);
 });
 
 it("A724 returns dated station guides without removing staffing on a closed date", async () => {

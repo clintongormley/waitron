@@ -325,6 +325,7 @@ export async function readSeasonStaffing(
   const paint = await readPaint(tx, areas, eq(staffingDays.seasonId, seasonId), () => cutover);
   const forecast = await readPlannedServiceGuides(tx, idsOf(areas, "station"), {
     kind: "season",
+    forStaffing: true,
     seasonId,
     cutover,
   });
@@ -410,6 +411,7 @@ export async function readSpecialDayStaffing(
   );
   const forecast = await readPlannedServiceGuides(tx, idsOf(areas, "station"), {
     kind: "dates",
+    forStaffing: true,
     dates: dates.map(({ date }) => date),
     clock,
     plan,
