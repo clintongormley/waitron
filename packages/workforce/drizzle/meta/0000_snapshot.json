@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e3a73c01-03af-474b-b05d-0affaa1c3154",
+  "id": "961a6cb2-d724-4c4d-873d-8d0301b74c1a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -722,6 +722,267 @@
         }
       }
     },
+    "balance_corrections": {
+      "name": "balance_corrections",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "employment_id": {
+          "name": "employment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "side": {
+          "name": "side",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from_amount": {
+          "name": "from_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "to_amount": {
+          "name": "to_amount",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "holiday_year": {
+          "name": "holiday_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "take_by": {
+          "name": "take_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_by_person_id": {
+          "name": "created_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "balance_corrections_employment_idx": {
+          "name": "balance_corrections_employment_idx",
+          "columns": [
+            "employment_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "balance_corrections_employment_id_employments_id_fk": {
+          "name": "balance_corrections_employment_id_employments_id_fk",
+          "tableFrom": "balance_corrections",
+          "tableTo": "employments",
+          "columnsFrom": [
+            "employment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "balance_corrections_created_by_person_id_persons_id_fk": {
+          "name": "balance_corrections_created_by_person_id_persons_id_fk",
+          "tableFrom": "balance_corrections",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "created_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "balance_corrections_side_ck": {
+          "name": "balance_corrections_side_ck",
+          "value": "\"balance_corrections\".\"side\" in ('time_off', 'make_up', 'holidays')"
+        },
+        "balance_corrections_amounts_ck": {
+          "name": "balance_corrections_amounts_ck",
+          "value": "typeof(\"balance_corrections\".\"from_amount\") = 'integer' and typeof(\"balance_corrections\".\"to_amount\") = 'integer'\n  and (\"balance_corrections\".\"side\" = 'holidays' or (\"balance_corrections\".\"from_amount\" >= 0 and \"balance_corrections\".\"to_amount\" >= 0))"
+        },
+        "balance_corrections_year_ck": {
+          "name": "balance_corrections_year_ck",
+          "value": "(\"balance_corrections\".\"side\" = 'holidays' and typeof(\"balance_corrections\".\"holiday_year\") = 'integer')\n  or (\"balance_corrections\".\"side\" <> 'holidays' and \"balance_corrections\".\"holiday_year\" is null)"
+        },
+        "balance_corrections_take_by_ck": {
+          "name": "balance_corrections_take_by_ck",
+          "value": "\"balance_corrections\".\"take_by\" is null or (\"balance_corrections\".\"side\" = 'time_off' and \"balance_corrections\".\"to_amount\" > \"balance_corrections\".\"from_amount\")"
+        },
+        "balance_corrections_reason_ck": {
+          "name": "balance_corrections_reason_ck",
+          "value": "trim(\"balance_corrections\".\"reason\") <> ''"
+        }
+      }
+    },
+    "before_waitron": {
+      "name": "before_waitron",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "employment_id": {
+          "name": "employment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "count_from": {
+          "name": "count_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "worked_minutes": {
+          "name": "worked_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "holiday_days": {
+          "name": "holiday_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "owed_minutes": {
+          "name": "owed_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "owed_by": {
+          "name": "owed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_by_person_id": {
+          "name": "created_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "before_waitron_employment_idx": {
+          "name": "before_waitron_employment_idx",
+          "columns": [
+            "employment_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "before_waitron_employment_id_employments_id_fk": {
+          "name": "before_waitron_employment_id_employments_id_fk",
+          "tableFrom": "before_waitron",
+          "tableTo": "employments",
+          "columnsFrom": [
+            "employment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "before_waitron_created_by_person_id_persons_id_fk": {
+          "name": "before_waitron_created_by_person_id_persons_id_fk",
+          "tableFrom": "before_waitron",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "created_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "before_waitron_worked_ck": {
+          "name": "before_waitron_worked_ck",
+          "value": "\"before_waitron\".\"worked_minutes\" is null or (typeof(\"before_waitron\".\"worked_minutes\") = 'integer' and \"before_waitron\".\"worked_minutes\" >= 0)"
+        },
+        "before_waitron_holidays_ck": {
+          "name": "before_waitron_holidays_ck",
+          "value": "\"before_waitron\".\"holiday_days\" is null or (typeof(\"before_waitron\".\"holiday_days\") = 'integer' and \"before_waitron\".\"holiday_days\" >= 0)"
+        },
+        "before_waitron_owed_ck": {
+          "name": "before_waitron_owed_ck",
+          "value": "\"before_waitron\".\"owed_minutes\" is null or (typeof(\"before_waitron\".\"owed_minutes\") = 'integer' and \"before_waitron\".\"owed_minutes\" >= 0)"
+        },
+        "before_waitron_owed_by_ck": {
+          "name": "before_waitron_owed_by_ck",
+          "value": "(coalesce(\"before_waitron\".\"owed_minutes\", 0) > 0) = (\"before_waitron\".\"owed_by\" is not null)"
+        }
+      }
+    },
     "contract_revisions": {
       "name": "contract_revisions",
       "columns": {
@@ -1150,6 +1411,288 @@
         "pay_period_settings_anchor_ck": {
           "name": "pay_period_settings_anchor_ck",
           "value": "(\"pay_period_settings\".\"frequency\" <> 'fortnightly' and \"pay_period_settings\".\"anchor_date\" is null)\n    or (\"pay_period_settings\".\"frequency\" = 'fortnightly' and \"pay_period_settings\".\"anchor_date\" is not null\n      and date(\"pay_period_settings\".\"anchor_date\", '+0 days') is not null\n      and date(\"pay_period_settings\".\"anchor_date\", '+0 days') = \"pay_period_settings\".\"anchor_date\" and strftime('%w', \"pay_period_settings\".\"anchor_date\") = '1')"
+        }
+      }
+    },
+    "payroll_additions": {
+      "name": "payroll_additions",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "employment_id": {
+          "name": "employment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "month": {
+          "name": "month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "minutes": {
+          "name": "minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "days": {
+          "name": "days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "holiday_year": {
+          "name": "holiday_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "answers_question": {
+          "name": "answers_question",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "removed_at": {
+          "name": "removed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "removed_by_person_id": {
+          "name": "removed_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_by_person_id": {
+          "name": "created_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "payroll_additions_employment_idx": {
+          "name": "payroll_additions_employment_idx",
+          "columns": [
+            "employment_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "payroll_additions_employment_id_employments_id_fk": {
+          "name": "payroll_additions_employment_id_employments_id_fk",
+          "tableFrom": "payroll_additions",
+          "tableTo": "employments",
+          "columnsFrom": [
+            "employment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "payroll_additions_removed_by_person_id_persons_id_fk": {
+          "name": "payroll_additions_removed_by_person_id_persons_id_fk",
+          "tableFrom": "payroll_additions",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "removed_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "payroll_additions_created_by_person_id_persons_id_fk": {
+          "name": "payroll_additions_created_by_person_id_persons_id_fk",
+          "tableFrom": "payroll_additions",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "created_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "payroll_additions_month_ck": {
+          "name": "payroll_additions_month_ck",
+          "value": "\"payroll_additions\".\"month\" is strftime('%Y-%m-01', \"payroll_additions\".\"month\")"
+        },
+        "payroll_additions_kind_ck": {
+          "name": "payroll_additions_kind_ck",
+          "value": "\"payroll_additions\".\"kind\" in ('hours', 'holidays')"
+        },
+        "payroll_additions_amount_ck": {
+          "name": "payroll_additions_amount_ck",
+          "value": "(\"payroll_additions\".\"kind\" = 'hours' and typeof(\"payroll_additions\".\"minutes\") = 'integer' and \"payroll_additions\".\"minutes\" > 0\n    and \"payroll_additions\".\"days\" is null and \"payroll_additions\".\"holiday_year\" is null)\n  or (\"payroll_additions\".\"kind\" = 'holidays' and typeof(\"payroll_additions\".\"days\") = 'integer' and \"payroll_additions\".\"days\" > 0\n    and typeof(\"payroll_additions\".\"holiday_year\") = 'integer' and \"payroll_additions\".\"minutes\" is null)"
+        },
+        "payroll_additions_answer_ck": {
+          "name": "payroll_additions_answer_ck",
+          "value": "\"payroll_additions\".\"kind\" = 'hours' or \"payroll_additions\".\"answers_question\" = 0"
+        },
+        "payroll_additions_removed_ck": {
+          "name": "payroll_additions_removed_ck",
+          "value": "(\"payroll_additions\".\"removed_at\" is null) = (\"payroll_additions\".\"removed_by_person_id\" is null)"
+        }
+      }
+    },
+    "payroll_months": {
+      "name": "payroll_months",
+      "columns": {
+        "employment_id": {
+          "name": "employment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "month": {
+          "name": "month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "closure_id": {
+          "name": "closure_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "extra_part_time_minutes": {
+          "name": "extra_part_time_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "extra_full_time_minutes": {
+          "name": "extra_full_time_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "changes_part_time_minutes": {
+          "name": "changes_part_time_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "changes_full_time_minutes": {
+          "name": "changes_full_time_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "payroll_months_closure_idx": {
+          "name": "payroll_months_closure_idx",
+          "columns": [
+            "closure_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "payroll_months_employment_id_employments_id_fk": {
+          "name": "payroll_months_employment_id_employments_id_fk",
+          "tableFrom": "payroll_months",
+          "tableTo": "employments",
+          "columnsFrom": [
+            "employment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "payroll_months_closure_id_pay_period_closures_id_fk": {
+          "name": "payroll_months_closure_id_pay_period_closures_id_fk",
+          "tableFrom": "payroll_months",
+          "tableTo": "pay_period_closures",
+          "columnsFrom": [
+            "closure_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "payroll_months_pk": {
+          "columns": [
+            "employment_id",
+            "month"
+          ],
+          "name": "payroll_months_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "payroll_months_month_ck": {
+          "name": "payroll_months_month_ck",
+          "value": "\"payroll_months\".\"month\" is strftime('%Y-%m-01', \"payroll_months\".\"month\")"
+        },
+        "payroll_months_minutes_ck": {
+          "name": "payroll_months_minutes_ck",
+          "value": "typeof(\"payroll_months\".\"extra_part_time_minutes\") = 'integer' and typeof(\"payroll_months\".\"extra_full_time_minutes\") = 'integer'\n  and typeof(\"payroll_months\".\"changes_part_time_minutes\") = 'integer' and typeof(\"payroll_months\".\"changes_full_time_minutes\") = 'integer'"
         }
       }
     },
@@ -2337,6 +2880,92 @@
         "time_entries_correction_status_ck": {
           "name": "time_entries_correction_status_ck",
           "value": "\"time_entries\".\"correction_status\" in ('requested', 'approved', 'declined', 'disputed')"
+        }
+      }
+    },
+    "time_off_choices": {
+      "name": "time_off_choices",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "employment_id": {
+          "name": "employment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "month": {
+          "name": "month",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_by_person_id": {
+          "name": "created_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "time_off_choices_month_uq": {
+          "name": "time_off_choices_month_uq",
+          "columns": [
+            "employment_id",
+            "month"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "time_off_choices_employment_id_employments_id_fk": {
+          "name": "time_off_choices_employment_id_employments_id_fk",
+          "tableFrom": "time_off_choices",
+          "tableTo": "employments",
+          "columnsFrom": [
+            "employment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "time_off_choices_created_by_person_id_persons_id_fk": {
+          "name": "time_off_choices_created_by_person_id_persons_id_fk",
+          "tableFrom": "time_off_choices",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "created_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "time_off_choices_month_ck": {
+          "name": "time_off_choices_month_ck",
+          "value": "\"time_off_choices\".\"month\" is strftime('%Y-%m-01', \"time_off_choices\".\"month\")"
         }
       }
     },

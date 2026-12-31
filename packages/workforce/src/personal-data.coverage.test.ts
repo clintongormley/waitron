@@ -40,6 +40,67 @@ const CLASSIFIED: Record<string, Classification> = {
     out: ["id", "profile_id", "starts_on", "figures", "created_by_person_id", "created_at"],
   },
   contract_revisions: { in: [], out: ["person_id", "revision"] },
+  // A row of the tables for hours owed that somebody typed or removed for another person is not yet
+  // in the own copy of whoever did it.
+  before_waitron: {
+    in: [
+      "count_from",
+      "worked_minutes",
+      "holiday_days",
+      "owed_minutes",
+      "owed_by",
+      "created_by_person_id",
+      "created_at",
+    ],
+    out: ["id", "employment_id"],
+  },
+  payroll_additions: {
+    in: [
+      "month",
+      "kind",
+      "minutes",
+      "days",
+      "holiday_year",
+      "answers_question",
+      "removed_at",
+      "removed_by_person_id",
+      "created_by_person_id",
+      "created_at",
+    ],
+    out: ["id", "employment_id"],
+  },
+  // It names only a month, with no hours of its own.
+  time_off_choices: {
+    in: [],
+    out: ["id", "employment_id", "month", "created_by_person_id", "created_at"],
+  },
+  balance_corrections: {
+    in: [
+      "side",
+      "from_amount",
+      "to_amount",
+      "holiday_year",
+      "take_by",
+      "reason",
+      "created_by_person_id",
+      "created_at",
+    ],
+    out: ["id", "employment_id"],
+  },
+  // Sums a closing works out from the clock-ins, contracts and choices already saved.
+  payroll_months: {
+    in: [],
+    out: [
+      "employment_id",
+      "month",
+      "closure_id",
+      "extra_part_time_minutes",
+      "extra_full_time_minutes",
+      "changes_part_time_minutes",
+      "changes_full_time_minutes",
+      "created_at",
+    ],
+  },
   absences: {
     in: [
       "absence_kind",

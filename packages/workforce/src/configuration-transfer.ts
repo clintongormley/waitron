@@ -4,6 +4,7 @@ import { notInArray } from "drizzle-orm";
 import { refuseOverlaps, type ContractDates } from "./contract-overlaps.js";
 import "./errors.js";
 import { employments } from "./schema/employments.js";
+import { beforeWaitron } from "./schema/hours-owed.js";
 import { tipMembers, tipRules } from "./schema/tip-sharing.js";
 import { employmentTerms } from "./schema/work-rules.js";
 import { parseRuleDifferences, parseRuleFigures } from "./work-rules.js";
@@ -32,8 +33,8 @@ function checkRules(
   }
 }
 
-function checkDay(table: string, value: unknown): asserts value is string {
-  if (typeof value !== "string" || !isCalendarDate(value)) refuse(`${table}.starts_on`);
+function checkDay(table: string, value: unknown, column = "starts_on"): asserts value is string {
+  if (typeof value !== "string" || !isCalendarDate(value)) refuse(`${table}.${column}`);
 }
 
 /** Refuses two rows alike in every one of `columns`, naming the last. */
@@ -90,7 +91,8 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
   const firstTerms = new Map<unknown, string>();
   const terms = tables.employment_terms ?? [];
   for (const { employment_id: contract, starts_on: startsOn, ...term } of terms) {
-    // `afterImport` deletes terms without a contract, so the foreign key would not notice.
+    // `afterImport` deletes terms, and Before Waitron rows, without a contract, so the foreign key
+    // would not notice.
     if (!contractStarts.has(contract)) refuse("employment_terms.employment_id");
     checkDay("employment_terms", startsOn);
     if (term.full_time !== 0 && term.full_time !== 1) refuse("employment_terms.full_time");
@@ -105,6 +107,17 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
   refuseRepeated("employment_terms", terms, ["employment_id", "starts_on"]);
   for (const [contract, start] of contractStarts)
     if (firstTerms.get(contract) !== start) refuse("employment_terms.starts_on");
+
+  for (const before of tables.before_waitron ?? []) {
+    if (!contractStarts.has(before.employment_id)) refuse("before_waitron.employment_id");
+    for (const column of ["worked_minutes", "holiday_days", "owed_minutes"])
+      if (before[column] !== null && !isWholeNumber(before[column], 0, Infinity))
+        refuse(`before_waitron.${column}`);
+    for (const column of ["count_from", "owed_by"])
+      if (before[column] !== null) checkDay("before_waitron", before[column], column);
+    if (Number(before.owed_minutes) > 0 !== (before.owed_by !== null))
+      refuse("before_waitron.owed_by");
+  }
 }
 
 export const WORKFORCE_CONFIGURATION_TRANSFER = {
@@ -120,6 +133,7 @@ export const WORKFORCE_CONFIGURATION_TRANSFER = {
     { name: "rule_profiles" },
     { name: "rule_profile_versions", omit: ["created_by_person_id"] },
     { name: "employment_terms", omit: ["created_by_person_id"] },
+    { name: "before_waitron", omit: ["created_by_person_id"] },
     { name: "availability" },
     { name: "pay_period_settings" },
     { name: "shift_templates" },
@@ -127,14 +141,9 @@ export const WORKFORCE_CONFIGURATION_TRANSFER = {
   validate: validateWorkRules,
   async afterImport(tx: Transaction, now: Date) {
     // The import leaves out the exporting person's own contracts.
-    await tx
-      .delete(employmentTerms)
-      .where(
-        notInArray(
-          employmentTerms.employmentId,
-          tx.select({ id: employments.id }).from(employments),
-        ),
-      );
+    const contracts = tx.select({ id: employments.id }).from(employments);
+    for (const table of [employmentTerms, beforeWaitron])
+      await tx.delete(table).where(notInArray(table.employmentId, contracts));
     const from = businessDayAt(await readVenueClock(tx), now);
     await tx.update(tipRules).set({ from });
     await tx.update(tipMembers).set({ from });

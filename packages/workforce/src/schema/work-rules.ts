@@ -7,9 +7,9 @@ import type { RuleDifferences } from "../work-rules.js";
 import { employments } from "./employments.js";
 
 /** On terms and profile versions, this and `created_at` say who last changed the values, and when. */
-const createdByPersonId = () =>
+export const createdByPersonId = () =>
   id("created_by_person_id").references(() => persons.id, { onDelete: "restrict" });
-const createdAt = () => tsString("created_at").notNull().$defaultFn(nowIso);
+export const createdAt = () => tsString("created_at").notNull().$defaultFn(nowIso);
 
 /** A named set of contract and rota rules. Its figures are in its dated versions. */
 export const ruleProfiles = table(
