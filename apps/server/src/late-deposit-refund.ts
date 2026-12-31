@@ -44,7 +44,7 @@ export async function storeLateDepositRefund(
   const advance = await billOfAdvance(tx, sale);
   const bill = advance?.workingOrderId;
   const authorizedBy =
-    advance?.method === "booking_advance"
+    advance?.method === "booking_advance" && !(await isReopenedIn(tx, null, advance.workingOrderId))
       ? (discarded.authorizedBy ?? row.authorizedBy)
       : row.authorizedBy;
   if (
