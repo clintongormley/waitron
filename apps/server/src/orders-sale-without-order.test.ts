@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { devices, printJobs, receiptReprints, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -152,6 +152,32 @@ it("shows in Orders the note of a refund outside Waitron, before and after settl
   expect((await detail(tabId)).json.tenders).toContainEqual(
     expect.objectContaining({ refunds: [expect.objectContaining(refunds[0]!)] }),
   );
+});
+
+it("says in Orders whether a booking was paid outside Waitron, into a drawer or in no recorded place", async () => {
+  const { id: drawer } = await receiptPrinter(venue(), true);
+  await inTx(venue(), (tx) =>
+    tx.update(devices).set({ cashDrawerPrinterId: drawer }).where(eq(devices.id, venue().deviceId)),
+  );
+  const methodPaid = async (place?: string) => {
+    const { advanceSaleId } = await bookedParty(at, "Set dinner", {
+      invoice: "ticket",
+      amount: "40.00",
+      place,
+    });
+    const { tenders } = (await detail(advanceSaleId)).json;
+    return (tenders as { method: string }[]).map(({ method }) => method);
+  };
+  expect(await methodPaid("outside_waitron")).toEqual(["outside_waitron"]);
+  expect(await methodPaid(drawer)).toEqual(["cash"]);
+  venue().db.run(
+    sql`create trigger test_no_place before insert on advance_places begin select raise(ignore); end`,
+  );
+  try {
+    expect(await methodPaid()).toEqual(["other"]);
+  } finally {
+    venue().db.run(sql`drop trigger test_no_place`);
+  }
 });
 
 const bookingPayment = async (invoice: "ticket" | "full") =>

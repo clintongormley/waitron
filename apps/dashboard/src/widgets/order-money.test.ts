@@ -386,3 +386,23 @@ it.each([
     expect(lineText).toContain("Broken · Note: TX1");
   },
 );
+
+it.each([
+  ["en", "outside_waitron", "Outside Waitron"],
+  ["es", "outside_waitron", "Fuera de Waitron"],
+  ["ca-ES", "outside_waitron", "Fora de Waitron"],
+  ["ca-ES-valencia", "outside_waitron", "Fora de Waitron"],
+  ["gl-ES", "outside_waitron", billMoneyWords("gl-ES")["tender.outside_waitron"]],
+  ["eu-ES", "outside_waitron", "Waitronetik kanpo"],
+  ["en", "card", "Card"],
+  ["en", "cash", "Cash"],
+  ["en", "other", "Other"],
+  ["es", "other", "Otro"],
+])("names in %s a receipt's payment by %s", (locale, method, words) => {
+  onTestFinished(() => setLocale("en"));
+  setLocale(locale);
+  const root = document.createElement("div");
+  const tenders = [{ method, amount: "10.00", tip: "0.00" }];
+  render(orderPayments({ ...paidOrder().detail, tenders } as never, String), root);
+  expect(root.querySelector("li")!.textContent!.trim()).toMatch(new RegExp(`^${words} \\D*10`));
+});

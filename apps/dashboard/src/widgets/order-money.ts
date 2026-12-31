@@ -26,7 +26,9 @@ import * as ui from "@waitron/ui";
 import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { currentLocale, t, fill as label } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { methodName } from "./alert-format.js";
 import type { OrderMoney, OrderDetailDto, OrderRefundDto } from "../api/orders-api.js";
+import type { PaymentFigure } from "../api/reporting-api.js";
 
 export function billLabel(name?: string | null, bill?: number | null, order?: number | null) {
   if (name) return name;
@@ -522,7 +524,7 @@ export function orderPayments(detail: OrderDetailDto, date: (value: string) => s
   const tenderRows = detail.tenders.map((tender) => {
     if (tender.method === "deferred")
       return html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>`;
-    const method = tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card");
+    const method = methodName(tender.method as PaymentFigure["method"]);
     if (detail.payments.length)
       return tender.refunds?.map(
         (refund) => html`<li>${method}${refundLine(tender.method, refund, detail.timeZone)}</li>`,
