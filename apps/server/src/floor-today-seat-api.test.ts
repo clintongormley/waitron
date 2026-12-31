@@ -40,7 +40,7 @@ import {
   enabledTableRemovals,
 } from "./modules.js";
 import { mountTillApi } from "./till-api.js";
-import { memberTables, moduleCoreServices } from "./parties.js";
+import { memberTables, moduleCoreServices, partyRevision } from "./parties.js";
 import { OPERATOR, inTx, setupPartyVenue, type PartyVenue } from "./testing/party-venue.js";
 import {
   expectRevision,
@@ -51,7 +51,11 @@ import {
   zoneRevisionOf,
 } from "./testing/floor-today-venue.js";
 import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
-import { oneBill, observedTableActionBody } from "./testing/table-action-fixture.js";
+import {
+  oneBill,
+  observedTableActionBody,
+  partyBillEditsForTest,
+} from "./testing/table-action-fixture.js";
 import { finishTable } from "./testing/party-close-fixture.js";
 import { listTablesWithState, type TableState } from "./working-order-table-state.js";
 import "./errors.js";
@@ -704,6 +708,34 @@ it("offers the same booking at both tables and seats one party from the second",
   expect(await holders(a, b)).toEqual([null, null]);
 });
 
+async function finishAtTill(partyId: string) {
+  const body = await inTx(v, async (tx) => ({
+    expectedPartyRevision: await partyRevision(tx, partyId),
+    expectedEdits: await partyBillEditsForTest(tx, [partyId]),
+  }));
+  const response = await post(`/api/parties/${partyId}/finish`, body);
+  expect(response.status, await response.clone().text()).toBe(200);
+}
+
+it("moves Eva's seated booking with her and frees the destination when she finishes", async () => {
+  const { a, c } = await threeTables(true);
+  const bookingId = await book(a, "Eva");
+  const { partyId, revision } = await (await post(`/api/tables/${a}/seat`, { bookingId })).json();
+  const route = `/api/parties/${partyId}/move`;
+  const response = await post(
+    route,
+    await observedTableActionBody(v.db, route, {
+      expectedPartyRevision: revision,
+      otherPartyId: null,
+      toTableId: c,
+    }),
+  );
+  expect(response.status, await response.clone().text()).toBe(200);
+  expect(await assignedTables(bookingId)).toEqual([{ tableId: c }]);
+  await finishAtTill(partyId);
+  expect(await assignedTables(bookingId)).toEqual([]);
+});
+
 it("splits off the second table and keeps the booking on the original bill", async () => {
   const { a, b, bookingId } = await bookPair();
   const seated = await post(`/api/tables/${b}/seat`, { bookingId });
@@ -722,6 +754,9 @@ it("splits off the second table and keeps the booking on the original bill", asy
   const split = await answer.json();
   expect(split.partyId).not.toBe(partyId);
   expect(await holders(a, b)).toEqual([partyId, split.partyId]);
+  expect(await assignedTables(bookingId)).toEqual([{ tableId: a }]);
+  await finishAtTill(split.partyId);
+  expect(await assignedTables(bookingId)).toEqual([{ tableId: a }]);
   expect(await v.db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
     status: "seated",
     tabId,

@@ -568,7 +568,7 @@ export function mountTillTableRoutes(
             const current = { ...session, device };
             await catchUpFloor(tx);
             await checkZones(tx, current, [{ partyId }]);
-            return finishPartyService(
+            const finished = await finishPartyService(
               tx,
               sendingCfg(requestCfg(deps.cfg, current), c, device),
               {
@@ -590,6 +590,8 @@ export function mountTillTableRoutes(
                 : { recorder: deps.attendance, clock: deps.clock },
               requestLocale(c, deps),
             );
+            if (finished.state === "closed") await bookingSeating?.reseat(tx, partyId, []);
+            return finished;
           },
           log,
         ),
@@ -848,6 +850,7 @@ export function mountTillTableRoutes(
             }
             // Last, so the route's own refusals answer first.
             await refuseTakenOff(tx, [tableId]);
+            await bookingSeating?.reseat(tx, acted.partyId, await memberTables(tx, acted.partyId));
             return acted;
           });
         });
@@ -905,6 +908,8 @@ export function mountTillTableRoutes(
               },
               attendance,
             );
+            for (const id of [partyId, split.partyId])
+              await bookingSeating?.reseat(tx, id, await memberTables(tx, id));
             if (split.looseSourceIds.length > 0) {
               await requireEconomicWrite(tx, deps.cfg, deps.admission);
               for (const id of [...split.looseSourceIds, split.billIds.at(-1)!])
