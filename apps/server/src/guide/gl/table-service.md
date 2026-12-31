@@ -557,7 +557,7 @@ tícket dunha conta que quedou sen pagar ou se ao rematar o día de traballo que
 aberta co tícket sen imprimir. **Vai a Pedidos** abre o pedido para que poidas imprimir o tícket.
 
 O tícket ou a factura completa do pagamento dunha reserva, e a corrección que se emite ao escoller
-**Non se presentou**, **Cancela** ou **Devolver…**, tamén teñen un aviso se non se puideron imprimir
+**Non se presentou**, **Cancela a reserva** ou **Devolver…**, tamén teñen un aviso se non se puideron imprimir
 ou enviar por correo, ou agardan por unha impresora desactivada. Se é o pagamento, **Vai a Pedidos** ábreo e alí podes
 imprimilo, agás que sexa unha factura completa que aínda agarda pola súa impresora. Unha factura
 completa, ou a súa corrección, que agarda por unha impresora de tíckets desactivada imprímese cando
@@ -1408,7 +1408,13 @@ unha das mesas que xuntaches, separa as mesas antes de que empece a reserva.
 
 Se **Reservas** indica que unha mesa non está no plano á hora da reserva, escolle outra ou cambia
 a data ou a hora. Se escolles **Sen mesa**, Waitron busca unha mesa cando gardas a reserva.
-En **Reservas**, toca a fila dunha reserva no móbil ou escolle **Edita**. Para comparar reservas
+
+En **Reservas**, busca a reserva no servizo de chegada ou en **Outras horas**.
+**Sen mesa** indica que falta asignar unha. Se unha mesa ten dúas reservas á vez,
+os horarios solápanse. **Senta** só aparece durante a xornada da reserva.
+
+Para cambiar unha reserva marcada como **Reservada**, toca a fila ou escolle **Edita…** no menú da fila.
+Para comparar reservas
 en paralelo, abre as ligazóns de edición en lapelas distintas. En **Edita a reserva**, escolle
 **Cancela** para saír sen gardar.
 

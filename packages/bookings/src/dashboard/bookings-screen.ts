@@ -1,3 +1,5 @@
+import { bookingPlaces, bookingTimeText } from "./booking-row.js";
+import { bookingDayGroups } from "./booking-day-groups.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { watchTables } from "./watch-tables.js";
 import {
@@ -13,7 +15,6 @@ import {
   DialogEntryHistory,
   UrlStateController,
   baseStyles,
-  leftToBrowser,
   navigationGuardFor,
   pageTitleStyles,
 } from "@waitron/ui";
@@ -43,7 +44,7 @@ import {
   phoneRowLayoutStyles,
 } from "@waitron/ui/src/phone-row-layout.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
-import { bookingTableNames, isCalendarDate } from "@waitron/shared";
+import { isCalendarDate } from "@waitron/shared";
 import { t, bookingStatusName, guestsText } from "./strings.js";
 import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
@@ -51,8 +52,8 @@ import { TickingClock } from "@waitron/ui/src/ticking-clock.js";
 import { paymentLineStyles, waitingForDrawer } from "@waitron/ui/src/booking-payment-line.js";
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
-import { BookingActions, canComplete } from "./booking-actions.js";
-import { paymentLines, paymentPanel } from "./booking-payment-row.js";
+import { BookingActions, canComplete, onBookingDay } from "./booking-actions.js";
+import { paymentLines } from "./booking-payment-row.js";
 import { tablesInNumberOrder } from "./booking-form.js";
 import type { Booking, BookingApi, DashboardTable } from "./client.js";
 
@@ -306,121 +307,103 @@ export class BookingsScreen extends LitElement {
     );
   }
 
-  /** Offers only the moves the server accepts from `b.status`. */
-  #renderControls(b: Booking): TemplateResult | typeof nothing {
-    if (b.status === "booked") {
-      return html`<div class="controls">
-        <wt-button
-          size="sm"
-          variant="primary"
-          data-test=${`seat-${b.id}`}
-          @click=${() => this.#actions.seat(b)}
-          >${t("booking.seat")}</wt-button
-        >
-        <wt-button
-          size="sm"
-          variant="secondary"
-          data-test=${`record-payment-${b.id}`}
-          @click=${() => this.#actions.openPayment(b)}
-          >${t("payment.record")}…</wt-button
-        >
-        <wt-button
-          size="sm"
-          variant="secondary"
-          data-test=${`no-show-${b.id}`}
-          @click=${() => this.#actions.close(b, "no_show")}
-          >${t("booking.no_show")}</wt-button
-        >
-        <wt-button
-          size="sm"
-          variant="danger"
-          data-test=${`cancel-${b.id}`}
-          @click=${() => this.#actions.close(b, "cancel")}
-          >${t("booking.cancel")}</wt-button
-        >
-        <wt-button
-          size="sm"
-          variant="ghost"
-          data-test=${`edit-${b.id}`}
-          href=${bookingHref(b.businessDay ?? b.bookingDate, b.id)}
-          data-own-click
-          @click=${(event: MouseEvent) => {
-            if (leftToBrowser(event)) return;
-            event.preventDefault();
-            void this.#onEdit(b.id);
-          }}
-          >${t("action.edit")}…</wt-button
-        >
-      </div>`;
-    }
-    if (canComplete(b)) {
-      return html`<div class="controls">
-        <wt-button
-          size="sm"
-          variant="primary"
-          data-test=${`complete-${b.id}`}
-          @click=${() => this.#actions.complete(b)}
-          >${t("booking.complete")}</wt-button
-        >
-      </div>`;
-    }
-    return nothing;
+  #renderControls(b: Booking): TemplateResult {
+    return html`
+      ${
+        b.status === "booked" && onBookingDay(b)
+          ? html`<wt-button
+              size="sm"
+              variant="secondary"
+              data-test=${`seat-${b.id}`}
+              @click=${() => this.#actions.seat(b)}
+              >${this.#actions.seatLabel(b)}</wt-button
+            >`
+          : canComplete(b)
+            ? html`<wt-button
+                size="sm"
+                variant="secondary"
+                data-test=${`complete-${b.id}`}
+                @click=${() => this.#actions.complete(b)}
+                >${t("booking.complete")}</wt-button
+              >`
+            : nothing
+      }
+    `;
   }
 
-  #phoneList(bookings: Booking[]): TemplateResult {
+  #dayList(bookings: Booking[], title: string): TemplateResult {
+    const showMissing = this.tables.length > 0 || !!this.#queries.failure("tables");
+    const note = (b: Booking) =>
+      b.notes ? html`<span part="booking-note">${b.notes}</span>` : nothing;
     const columns: DataTableColumn<Booking>[] = [
-      { key: "name", label: t("booking.contact_name"), cell: (b) => b.contactName },
+      {
+        key: "time",
+        label: t("booking.time"),
+        cell: (b) => html`<span data-test="row-time">${bookingTimeText(b, true)}</span>`,
+      },
+      {
+        key: "name",
+        label: t("booking.contact_name"),
+        cell: (b) =>
+          html`<strong data-test="row-name">${b.contactName}</strong
+            >${note(b)}${paymentLines(b, this.invoicePreviewHref).map((line) => html`<div part="payment">${line}</div>`)}`,
+      },
+      {
+        key: "guests",
+        label: t("booking.guest_column"),
+        numeric: true,
+        align: "end",
+        cell: (b) => html`<span data-test="row-party">${b.partySize}</span>`,
+      },
+      {
+        key: "table",
+        label: t("booking.table"),
+        cell: (b) => {
+          const places = bookingPlaces(b, this.bookings, showMissing);
+          return html`${places === nothing ? nothing : html`<span data-test="row-table">${places}</span>`}
+          ${this.#actions.seatingId === b.id ? html`<div part="seat-prompt">${this.#actions.seatPicker(b)}${this.#actions.seatButton(b.id, false)}</div>` : nothing}`;
+        },
+      },
+      {
+        key: "status",
+        label: t("booking.status"),
+        cell: (b) => html`<span data-test="row-status">${bookingStatusName(b.status)}</span>`,
+      },
       {
         key: "actions",
         label: t("booking.actions"),
         pinned: "end",
-        cell: (b) => this.#actions.menu(b),
+        cell: (b) => {
+          if (this.#layout.narrow) return this.#actions.menu(b, "phone");
+          const menu = this.#actions.menu(b, "wide");
+          return html`<div part="booking-actions">
+            ${this.#renderControls(b)}${menu === nothing ? html`<span part="menu-space"></span>` : menu}
+          </div>`;
+        },
       },
     ];
-    const phoneRow: PhoneRowSummary<Booking> = (b) => ({
-      title: b.contactName,
-      end: bookingStatusName(b.status),
-      detail: html`${phoneRowJoined(
-        [b.bookingTime.slice(0, 5), guestsText(b), bookingTableNames(b.tables) ?? ""],
-        " · ",
-      )}${paymentLines(b, this.invoicePreviewHref)}`,
-    });
+    const phoneRow: PhoneRowSummary<Booking> = (b) => {
+      const places = bookingPlaces(b, this.bookings, showMissing, true);
+      return {
+        title: `${bookingTimeText(b)} ${b.contactName}`,
+        end: bookingStatusName(b.status),
+        detail: html`${phoneRowJoined([guestsText(b), places], typeof places === "string" ? " · " : " ")}${note(b)}${paymentLines(b, this.invoicePreviewHref)}`,
+      };
+    };
     return html`<wt-data-table
-      class="phone-row-table"
-      aria-label=${t("booking.title")}
+      lang=${currentLocale()}
+      wrap-to-fit
+      class=${this.#layout.narrow ? "phone-row-table" : nothing}
+      aria-label=${title}
       .rows=${bookings}
       .columns=${columns}
-      .phoneRow=${phoneRow}
+      .phoneRow=${this.#layout.narrow ? phoneRow : undefined}
       .rowKey=${(b: Booking) => b.id}
       .rowHref=${(b: Booking) => bookingHref(b.businessDay ?? b.bookingDate, b.id)}
       .rowClick=${(b: Booking) => void this.#onEdit(b.id)}
       .rowClickLabel=${(b: Booking) => `${t("action.edit")}: ${b.contactName}`}
       .rowActivation=${(b: Booking) => (b.status === "booked" ? "click" : "none")}
     ></wt-data-table>`;
-  }
-
-  #renderRow(b: Booking): TemplateResult {
-    const table = bookingTableNames(b.tables) ?? "";
-    return html`<wt-card data-test="row">
-      <div class="row">
-        <div class="details">
-          <span class="time" data-test="row-time">${b.bookingTime.slice(0, 5)}</span>
-          <span class="name" data-test="row-name">${b.contactName}</span>
-          <span class="party" data-test="row-party">${b.partySize}</span>
-          ${table ? html`<span class="table" data-test="row-table">${table}</span>` : nothing}
-          <span class="status" data-test="row-status">${bookingStatusName(b.status)}</span>
-        </div>
-        ${this.#renderControls(b)}
-      </div>
-      ${
-        this.#actions.seatingId === b.id
-          ? html`<div class="seat-prompt">
-              ${this.#actions.seatPicker(b)}${this.#actions.seatButton(b.id, false)}
-            </div>`
-          : nothing
-      }
-      ${paymentPanel(b, this.invoicePreviewHref, this.#actions.paymentHandlers(b))}
-    </wt-card>`;
   }
 
   #readPanel() {
@@ -496,9 +479,13 @@ export class BookingsScreen extends LitElement {
                 ? ordered.length > 0
                   ? this.#layout.narrow === undefined
                     ? nothing
-                    : this.#layout.narrow
-                      ? this.#phoneList(ordered)
-                      : ordered.map((b) => this.#renderRow(b))
+                    : bookingDayGroups(ordered).map(
+                        (group) =>
+                          html`<section>
+                            <h2>${group.title} <span>${group.counts}</span></h2>
+                            ${this.#dayList(group.rows, group.title)}
+                          </section>`,
+                      )
                   : html`<wt-card data-test="no-bookings"
                       >${emptyReadMessage(t("booking.empty"))}</wt-card
                     >`

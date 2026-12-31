@@ -268,6 +268,42 @@ describe("Bookings API (routes, gates and request screens)", () => {
     }
   });
 
+  it("lists arrivals with their department's service period, excluding the closing instant", async () => {
+    const { ctx, managerCookie, core } = await setupVenue();
+    const app = mountApp(ctx);
+    const [department] = await suite.db.select().from(departments);
+    const calls: unknown[] = [];
+    core.bookingRoom.day = async (_, ask) => {
+      calls.push(ask);
+      return {
+        zones: [],
+        periods: [
+          {
+            name: "Dinner",
+            startsAt: new Date("2026-08-20T20:00:00Z"),
+            endsAt: new Date("2026-08-20T22:00:00Z"),
+          },
+        ],
+      };
+    };
+    await createBooking(app, managerCookie);
+    await createBooking(app, managerCookie, { bookingTime: "22:00" });
+    const rows = await listOn(app, managerCookie, "2026-08-20");
+    expect(rows).toMatchObject([
+      {
+        diary: {
+          department: department!.name,
+          period: "Dinner",
+          periodStart: "2026-08-20T20:00:00.000Z",
+          timeZone: expect.any(String),
+        },
+        seatDay: { startAt: expect.any(String), endAt: expect.any(String) },
+      },
+      { diary: { department: department!.name, period: null } },
+    ]);
+    expect(calls).toEqual([{ departmentId: department!.id, businessDay: "2026-08-20" }]);
+  });
+
   it("keeps both automatic tables when the form echoes the first with a corrected phone", async () => {
     const { ctx, managerCookie, core } = await setupVenue();
     const app = mountApp(ctx);
@@ -1185,9 +1221,23 @@ describe("Bookings API: a booking's payments", () => {
     await acmeBooking(app, managerCookie);
     await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, e1());
     const booking = (await (await read(id)).json()) as BookingRow & { bookingDate: string };
-    expect(booking).toMatchObject({ id, payments: [{ total: "1000.00" }] });
+    expect(booking).toMatchObject({
+      id,
+      payments: [{ total: "1000.00" }],
+      seatDay: {
+        startAt: "2026-12-14T05:00:00.000Z",
+        endAt: "2026-12-15T05:00:00.000Z",
+      },
+    });
     const listed = await listOn(app, managerCookie, booking.bookingDate);
-    expect(listed.find((row) => row.id === id)).toEqual(booking);
+    expect(listed.find((row) => row.id === id)).toEqual({
+      ...booking,
+      diary: {
+        department: "Test floor department",
+        period: null,
+        timeZone: "Europe/Madrid",
+      },
+    });
     const absent = randomUUID();
     const res = await read(absent);
     expect(res.status).toBe(404);

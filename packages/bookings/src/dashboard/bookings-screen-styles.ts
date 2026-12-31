@@ -37,85 +37,89 @@ export const bookingsScreenStyles = css`
   .list {
     display: flex;
     flex-direction: column;
+    gap: var(--wt-space-5);
+  }
+  section {
+    display: grid;
+    min-width: 0;
     gap: var(--wt-space-3);
   }
-  .row {
+  h2 {
+    margin: 0;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-3);
     flex-wrap: wrap;
-  }
-  .details {
-    display: flex;
     align-items: baseline;
     gap: var(--wt-space-3);
-    min-width: 0;
-    flex-wrap: wrap;
   }
-  .time {
-    font-weight: var(--wt-font-weight-bold);
-    color: var(--wt-color-text);
-  }
-  .name {
-    color: var(--wt-color-text);
-  }
-  .party,
-  .table,
-  .status {
-    color: var(--wt-color-text-muted);
+  h2 span {
     font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-normal);
+    color: var(--wt-color-text-muted);
   }
-  .controls {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-    flex-wrap: wrap;
-  }
-  wt-data-table::part(booking-payment-line) {
-    display: block;
-  }
+  wt-data-table::part(booking-time),
   wt-data-table::part(booking-payment-word) {
     white-space: nowrap;
   }
-  .seat-prompt {
+  wt-data-table::part(column-time) {
+    width: 7.5rem;
+  }
+  wt-data-table::part(column-guests) {
+    width: 6.25rem;
+  }
+  wt-data-table::part(column-table) {
+    width: 10.5rem;
+  }
+  wt-data-table::part(column-status) {
+    width: 6.75rem;
+  }
+  wt-data-table:lang(es)::part(column-table) {
+    width: 9.375rem;
+  }
+  wt-data-table::part(column-actions) {
+    width: 10rem;
+  }
+  wt-data-table:lang(es)::part(column-actions) {
+    width: 10.5rem;
+  }
+  wt-data-table:lang(ca)::part(column-actions) {
+    width: 12.25rem;
+  }
+  wt-data-table:lang(eu)::part(column-status) {
+    width: 7.25rem;
+  }
+  wt-data-table:lang(es)::part(column-status) {
+    width: 8rem;
+  }
+  wt-data-table:lang(ca)::part(column-status),
+  wt-data-table:lang(gl)::part(column-status) {
+    width: 9.5rem;
+  }
+  wt-data-table::part(booking-clashes) {
+    display: inline-flex;
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: var(--wt-space-1);
+    vertical-align: middle;
+  }
+  wt-data-table::part(menu-space) {
+    flex: none;
+    width: var(--wt-tap-min);
+  }
+  wt-data-table::part(booking-actions) {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
+    gap: var(--wt-space-2);
+  }
+  wt-data-table::part(seat-prompt) {
+    display: grid;
     gap: var(--wt-space-2);
     margin-top: var(--wt-space-2);
   }
-  .payments {
-    margin-top: var(--wt-space-3);
-    padding-top: var(--wt-space-3);
-    border-top: 1px solid var(--wt-color-border);
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-2);
-  }
-  .payment {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--wt-space-3);
-    flex-wrap: wrap;
-  }
-  .payment-actions {
-    display: flex;
-    gap: var(--wt-space-2);
-    margin-inline-start: auto;
-  }
-  .payment-text {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
-    min-width: 0;
-  }
-  .payment-line {
+  wt-data-table::part(booking-note),
+  wt-data-table::part(booking-payment-line) {
+    display: block;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
-    min-width: 0;
-  }
-  .payment-line a {
-    color: var(--wt-color-primary-text);
   }
 `;

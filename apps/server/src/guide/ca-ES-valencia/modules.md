@@ -66,7 +66,7 @@ Quan asseus el grup des de la reserva, Waitron afig el pagament al compte
 ([Aplica el pagament d’una reserva a un compte](table-service.md#booking-payment)).
 Et cal **Gestiona les reserves**. Els encarregats tenen este permís per defecte.
 
-A **Reserves**, busca la reserva i tria **Registra un pagament…** (al mòbil, al menú de la fila).
+A **Reserves**, obre el menú de la fila de la reserva i tria **Registra un pagament…**.
 Pots registrar el pagament mentres la reserva estiga **Reservada**.
 Introduïx l’**Import** i, a **Data de cobrament**, la data en què vas rebre els diners.
 No pot ser posterior a hui.
@@ -98,22 +98,20 @@ un compte, amb la part retornada des d’allí, per exemple **8,00 € retornats
 **Factures**, obri el número per veure el document sobre la llista del dia d’emissió. Pots obrir-lo
 en una pestanya nova per no perdre el lloc a **Reserves**.
 
-Tria **Envia per correu** per a enviar el tiquet o la factura a l’adreça que indiques.
-Al mòbil, tria el número del document al menú de la fila de la reserva.
+Per enviar el tiquet o la factura per correu, obre el menú de la fila de la reserva, tria el document pel número i introduïx l’adreça.
 Si falta el correu de contacte i pots canviar la configuració del local, tria **Ves a Tiquets** per a afegir-lo.
 
 Quan una reserva té un pagament que cap compte no ha utilitzat encara, **No s’ha presentat** i
-**Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import
+**Cancel·la la reserva** obren cadascun un diàleg que diu quant ha pagat el client. Tria **Quedar-se** l’import
 per a conservar els diners, o **Retornar…** per a triar d’on ixen els diners. En tots dos casos, Waitron rectifica a zero el tiquet o la factura del pagament al
-moment. **Arrere** al diàleg el tanca i deixa la reserva com estava. Al mòbil, **Cancel·la** és
-**Cancel·la la reserva**, al menú de la fila de la reserva.
+moment. **Arrere** al diàleg el tanca i deixa la reserva com estava.
 
-En esta reserva, **No s’ha presentat** i **Cancel·la** necessiten el permís **Emet rebuts i
+En esta reserva, **No s’ha presentat** i **Cancel·la la reserva** necessiten el permís **Emet rebuts i
 factures rectificatius** a més de **Gestiona les reserves**. Sense estos permisos, el diàleg ho
 indica i manté les opcions: torna a triar-ne una perquè inicie la sessió algú que els tingui, i
 Waitron aplica eixa opció.
 
-Un pagament pendent té **Retornar…**, siga quin siga l’estat de la reserva. Al mòbil, és al
+Un pagament pendent té **Retornar…**, siga quin siga l’estat de la reserva. És al
 menú de la fila de la reserva, per exemple **Retornar el pagament a compte de 40,00 €…**. Obri un diàleg que diu
 quant retornar al client. Retornes tot el que queda. Waitron rectifica a zero el tiquet o la factura del pagament al
 moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i factures

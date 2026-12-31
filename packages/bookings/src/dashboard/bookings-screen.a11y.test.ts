@@ -31,7 +31,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
       listBookings: async () => [booking],
     } as unknown as BookingApi;
     host.append(el);
-    if (width === 390) await page.getByRole("button", { name: "Booking actions: Morgan" }).click();
+    await page.getByRole("button", { name: "Booking actions: Morgan" }).click();
     await expect
       .element(page.getByRole("button", { name: "Record a payment…", exact: true }))
       .toBeVisible();
@@ -40,7 +40,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
 
   it.each([
     [390, "Refund €40.00 advance payment…"],
-    [1280, "Refund…"],
+    [1280, "Refund €40.00 advance payment…"],
   ])("shows a waiting payment's Refund accessibly at %i px", async (width, refund) => {
     await page.viewport(width, 900);
     const host = await mountThemed("<div></div>", theme);
@@ -64,7 +64,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
       listBookings: async () => [{ ...booking, payments: [payment] }],
     } as unknown as BookingApi;
     host.append(el);
-    if (width === 390) await page.getByRole("button", { name: "Booking actions: Morgan" }).click();
+    await page.getByRole("button", { name: "Booking actions: Morgan" }).click();
     await expect.element(page.getByRole("button", { name: refund, exact: true })).toBeVisible();
     await expectNoA11yViolations(host);
   });

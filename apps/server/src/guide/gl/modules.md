@@ -67,7 +67,7 @@ envíao por correo, segundo escollas. Cando sentas o grupo desde a reserva, Wait
 ([Usa o pagamento dunha reserva nunha conta](table-service.md#booking-payment)).
 Precisas **Xestiona reservas**, que as persoas responsables teñen por defecto.
 
-En **Reservas**, busca a reserva e escolle **Rexistra un pagamento…** (no menú da fila nun móbil).
+En **Reservas**, abre o menú da fila da reserva e escolle **Rexistra un pagamento…**.
 Podes rexistralo mentres a reserva figure como **Reservada**. Introduce o **Importe** e,
 en **Data de cobramento**, o día en que recibiches os cartos, que non pode ser posterior a hoxe.
 
@@ -98,23 +98,21 @@ engadiron a unha conta, coa parte devolta desde alí, por exemplo **8,00 € dev
 a **Facturas**, abre o número para ver o documento sobre a lista da data de emisión. Podes abrilo
 noutra lapela para non perder o sitio en **Reservas**.
 
-Escolle **Correo electrónico** para enviar o tícket ou a factura ao enderezo que introduzas.
-Nun móbil, escolle o documento polo número no menú da fila da reserva.
+Para enviar o tícket ou a factura por correo, abre o menú da fila da reserva, escolle o documento polo número e introduce o enderezo.
 Se falta o correo de contacto e podes cambiar os axustes do local, escolle **Vai a Tíckets** para engadilo.
 
 Se ningunha conta usou aínda o pagamento, tanto **Non se presentou**
-como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
+como **Cancela a reserva** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
 o importe para conservar os cartos ou **Devolver…** para escoller de onde saen os cartos.
 Nos dous casos, Waitron rectifica decontado o tícket ou a factura do pagamento para deixar
-o importe a cero. **Atrás** pecha a xanela e deixa a reserva como estaba. Nun móbil,
-**Cancela** é **Cancela a reserva**, no menú da fila da reserva.
+o importe a cero. **Atrás** pecha a xanela e deixa a reserva como estaba.
 
-Nese caso, **Non se presentou** e **Cancela** requiren **Emite tíckets e facturas rectificativas**
+Nese caso, **Non se presentou** e **Cancela a reserva** requiren **Emite tíckets e facturas rectificativas**
 ademais de **Xestiona reservas**. Se che faltan permisos, a xanela indícao e conserva as opcións.
 Volve escoller unha para iniciar sesión como alguén que os teña. Waitron aplicará esa opción.
 
 Cada pagamento pendente ten a opción **Devolver…**, sexa cal sexa o estado da reserva.
-Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o pagamento a conta de 40,00 €…**.
+Está no menú da fila da reserva, por exemplo **Devolver o pagamento a conta de 40,00 €…**.
 Ábrese unha xanela que indica canto tes que devolverlle ao cliente. Devolves todo o que queda. Waitron rectifica
 decontado o tícket ou a factura do pagamento para deixar o importe a cero. Para usar **Devolver…**
 precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.

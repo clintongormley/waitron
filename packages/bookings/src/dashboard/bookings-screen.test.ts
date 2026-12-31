@@ -5,7 +5,7 @@ import type { WtBanner } from "@waitron/ui/src/components/wt-banner.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { bookingRows, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { BOOKINGS_STRINGS, bookingStatusName, t } from "./strings.js";
 import { today } from "./date-utils.js";
@@ -77,7 +77,13 @@ function emitFromChild(child: Element, type: string, detail: unknown): void {
 }
 
 async function click(el: BookingsScreen, testId: string): Promise<void> {
-  el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${testId}"]`)!.click();
+  const selector = `[data-test="${testId}"]`;
+  const button =
+    el.shadowRoot!.querySelector<HTMLElement>(selector) ??
+    [...el.shadowRoot!.querySelectorAll("wt-data-table")]
+      .map((table) => table.shadowRoot!.querySelector<HTMLElement>(selector))
+      .find(Boolean);
+  button!.click();
   await el.updateComplete;
 }
 
@@ -113,9 +119,9 @@ describe("bookings-screen", () => {
       }),
     });
     await flush(el);
-    const times = [...el.shadowRoot!.querySelectorAll("[data-test=row-time]")];
+    const times = [...bookingRows(el).querySelectorAll("[data-test=row-time] strong")];
     expect.soft(times.map((t) => t.textContent!.trim())).toEqual(["13:30", "20:00", "00:15"]);
-    expect(el.shadowRoot!.querySelector("[data-test=edit-night]")!.getAttribute("href")).toBe(
+    expect(bookingRows(el).querySelector("[data-test=edit-night]")!.getAttribute("href")).toBe(
       "/bookings/date/2026-08-20/booking/night",
     );
     await click(el, "edit-night");
@@ -124,12 +130,313 @@ describe("bookings-screen", () => {
     expect(form(el).booking?.bookingDate).toBe("2026-08-21");
   });
 
+  it("counts no-shows but not cancellations, keeps midnight in service order and puts other times last", async () => {
+    setLocale("en-GB");
+    const diary = {
+      department: "Terrace",
+      period: "Dinner",
+      timeZone: "UTC",
+    };
+    const bookings = [
+      booking({ id: "outside", bookingTime: "08:00", diary: { ...diary, period: null } }),
+      booking({
+        id: "night",
+        bookingDate: "2026-08-21",
+        bookingTime: "00:30",
+        contactName: "Night",
+        status: "no_show",
+        partySize: 1,
+        diary,
+      }),
+      booking({
+        id: "cancelled",
+        bookingTime: "23:55",
+        contactName: "Cancelled",
+        status: "cancelled",
+        diary,
+      }),
+      booking({ id: "evening", bookingTime: "23:30", contactName: "Evening", diary }),
+    ];
+    const api = stubApi({ listBookings: vi.fn().mockResolvedValue(bookings) });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const groups = el.shadowRoot!.querySelectorAll(".list section");
+    expect(groups).toHaveLength(2);
+    const starts = (group: Element) =>
+      [...group.querySelector("wt-data-table")!.shadowRoot!.querySelectorAll("thead th")].map(
+        (cell) => cell.getBoundingClientRect().left,
+      );
+    expect(starts(groups[0]!)).toEqual(starts(groups[1]!));
+    expect(groups[0]!.querySelector("h2")!.textContent).toContain("Dinner");
+    expect(groups[0]!.querySelector("h2")!.textContent).toContain("2 bookings, 5 guests");
+    expect(
+      [
+        ...groups[0]!
+          .querySelector("wt-data-table")!
+          .shadowRoot!.querySelectorAll("[data-test=row-name]"),
+      ].map((n) => n.textContent!.trim()),
+    ).toEqual(["Evening", "Cancelled", "Night"]);
+    expect(groups[1]!.querySelector("h2")!.textContent).toContain("Other times");
+    expect(groups[1]!.querySelector("h2")!.textContent).toContain("1 booking, 4 guests");
+  });
+
+  it("keeps the second Bar service after Lunch when both services have the same name", async () => {
+    setLocale("en-GB");
+    const arrival = (bookingTime: string, period: string, opening: string) =>
+      booking({
+        id: bookingTime,
+        bookingTime,
+        diary: {
+          department: "Terrace",
+          period,
+          periodStart: `2026-08-20T${opening}:00Z`,
+          timeZone: "UTC",
+        },
+      });
+    const api = stubApi({
+      listBookings: vi
+        .fn()
+        .mockResolvedValue([
+          arrival("10:00", "Bar", "09:00"),
+          arrival("11:30", "Bar", "09:00"),
+          arrival("13:15", "Lunch", "13:00"),
+          arrival("18:00", "Bar", "17:00"),
+        ]),
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    expect(
+      [...el.shadowRoot!.querySelectorAll(".list h2")].map((n) => n.textContent!.trim()),
+    ).toEqual(["Bar 2 bookings, 8 guests", "Lunch 1 booking, 4 guests", "Bar 1 booking, 4 guests"]);
+  });
+
+  it("separates departments even on a closed day", async () => {
+    setLocale("en-GB");
+    const bookings = ["Bar", "Terrace"].map((department) =>
+      booking({
+        id: department,
+        departmentId: department,
+        diary: {
+          department,
+          period: null,
+          timeZone: "UTC",
+        },
+      }),
+    );
+    const api = stubApi({ listBookings: vi.fn().mockResolvedValue(bookings) });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    expect(
+      [...el.shadowRoot!.querySelectorAll(".list h2")].map((h) => h.textContent!.trim()),
+    ).toEqual([
+      "Bar · Other times 1 booking, 4 guests",
+      "Terrace · Other times 1 booking, 4 guests",
+    ]);
+  });
+
+  it.each(["ca-ES", "es-ES", "gl-ES", "eu-ES"])(
+    "keeps wide %s statuses on one line across services",
+    async (locale) => {
+      const previous = currentLocale();
+      onTestFinished(() => setLocale(previous));
+      setLocale(locale);
+      const diary = { department: "Bar", period: "Lunch", timeZone: "UTC" };
+      const api = stubApi({
+        listBookings: vi
+          .fn()
+          .mockResolvedValue([
+            booking({ diary }),
+            booking({ id: "missed", status: "no_show", diary }),
+            booking({ id: "done", status: "completed" }),
+            booking({ id: "sat", status: "seated", tables: [{ id: "1", name: "Table 1" }] }),
+          ]),
+      });
+      const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      await flush(el);
+      await document.fonts.ready;
+      const cells = [...el.shadowRoot!.querySelectorAll("wt-data-table")].flatMap((table) => [
+        ...table.shadowRoot!.querySelectorAll("[data-test=row-status]"),
+      ]);
+      expect(cells).toHaveLength(4);
+      expect(new Set(cells.map((cell) => cell.getBoundingClientRect().left)).size).toBe(1);
+      expect(cells[1]!.getClientRects()).toHaveLength(1);
+    },
+  );
+
+  it("keeps Complete aligned with Seat and the Catalan picker label on one line", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("ca-ES");
+    const api = stubApi({
+      listBookings: vi
+        .fn()
+        .mockResolvedValue([
+          booking({ id: "sat", status: "seated", tables: [{ id: "1", name: "Table 1" }] }),
+          booking(),
+        ]),
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await document.fonts.ready;
+    const rows = bookingRows(el);
+    const seat = rows.querySelector("[data-test=seat-bk-1]")!;
+    const complete = rows.querySelector("[data-test=complete-sat]")!;
+    expect
+      .soft(complete.getBoundingClientRect().right)
+      .toBeCloseTo(seat.getBoundingClientRect().right, 0);
+    const label = document.createRange();
+    label.selectNodeContents(seat);
+    expect(new Set([...label.getClientRects()].map((r) => r.top)).size).toBe(1);
+  });
+
+  it("separates plain table names from each other and from double bookings on a phone", async () => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
+    const tables = ["4", "5", "6", "7"].map((id) => ({ id, name: "Table " + id }));
+    const times = { arrivesAt: "2026-08-20T20:00:00Z", untilAt: "2026-08-20T22:00:00Z" };
+    const api = stubApi({
+      listBookings: vi
+        .fn()
+        .mockResolvedValue([
+          booking({ ...times, tables }),
+          booking({ ...times, id: "other", tables: [tables[0]!, tables[3]!] }),
+        ]),
+    });
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    host.style.inlineSize = "390px";
+    await flush(el);
+    const detail = () =>
+      bookingRows(el).querySelector('[data-row-key="bk-1"] [part="phone-row-detail"]');
+    await expect.poll(detail).toBeTruthy();
+    expect
+      .soft(detail()!.textContent!.replace(/\s+/g, " "))
+      .toContain("4 guests · Table 5, Table 6");
+    const [first, second] = [...detail()!.querySelectorAll("wt-lozenge")].map((b) =>
+      b.getBoundingClientRect(),
+    );
+    expect(Math.max(second!.top - first!.bottom, second!.left - first!.right)).toBeGreaterThan(0);
+  });
+
+  it("marks overlapping tables across periods, but not a back-to-back or cancelled party", async () => {
+    setLocale("en-GB");
+    const shared = { id: "4", name: "Table 4" };
+    const arrival = (hour: number, status: Booking["status"] = "booked") =>
+      booking({
+        id: String(hour),
+        status,
+        bookingTime: `${hour}:00`,
+        tables: [shared],
+        arrivesAt: `2026-08-20T${hour}:00:00Z`,
+        untilAt: `2026-08-20T${hour + 2}:00:00Z`,
+        diary: {
+          department: "Bar",
+          period: hour === 14 ? "Lunch" : null,
+          timeZone: "UTC",
+        },
+      });
+    const bookings = [
+      arrival(14, "seated"),
+      arrival(15),
+      arrival(16, "cancelled"),
+      arrival(17),
+      booking(),
+    ];
+    const api = stubApi({ listBookings: vi.fn().mockResolvedValue(bookings) });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const warnings = [...el.shadowRoot!.querySelectorAll("wt-data-table")].flatMap((table) => [
+      ...table.shadowRoot!.querySelectorAll("wt-lozenge[tone=warning]"),
+    ]);
+    expect.soft(warnings.every((warning) => warning.hasAttribute("wrap"))).toBe(true);
+    expect(warnings.map((n) => n.textContent!.trim())).toEqual([
+      "Table 4 is booked twice",
+      "Table 4 is booked twice",
+      "No table",
+    ]);
+  });
+
+  it("shows the calendar date and venue time range for a booking after midnight", async () => {
+    setLocale("en-GB");
+    const late = booking({
+      bookingDate: "2026-08-21",
+      businessDay: "2026-08-20",
+      bookingTime: "00:30:00",
+      untilAt: "2026-08-21T00:30:00Z",
+      diary: {
+        department: "Bar",
+        period: "Dinner",
+        timeZone: "Europe/Madrid",
+      },
+    });
+    const api = stubApi({
+      listTables: vi.fn().mockResolvedValue([]),
+      listBookings: vi.fn().mockResolvedValue([late]),
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const time = bookingRows(el).querySelector("[data-test=row-time]")!.textContent!;
+    expect(time).toContain("21 Aug");
+    expect(time).toContain("00:30–02:30");
+    expect(bookingRows(el).querySelector("wt-lozenge")).toBeNull();
+    expect(bookingRows(el).querySelector("[data-test=edit-bk-1]")!.getAttribute("href")).toBe(
+      "/bookings/date/2026-08-20/booking/bk-1",
+    );
+  });
+
+  it.each([390, 1280])(
+    "offers Seat only inside the venue's business day at %i px",
+    async (width) => {
+      const startAt = "2026-08-20T04:00:00.000Z";
+      const endAt = "2026-08-21T04:00:00.000Z";
+      const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse(startAt));
+      onTestFinished(() => {
+        now.mockRestore();
+      });
+      const party = booking({
+        diary: { department: "Bar", period: "Dinner", timeZone: "Europe/Madrid" },
+        seatDay: { startAt, endAt },
+      });
+      const api = stubApi({ listBookings: vi.fn().mockResolvedValue([party]) });
+      const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      host.style.inlineSize = `${width}px`;
+      const root = el.shadowRoot!;
+      const seat = () =>
+        root.querySelector("wt-data-table")?.shadowRoot?.querySelector("[data-test=seat-bk-1]");
+      await expect.poll(seat).toBeTruthy();
+      now.mockReturnValue(Date.parse(endAt));
+      el.requestUpdate();
+      await flush(el);
+      expect(seat()).toBeNull();
+      now.mockReturnValue(Date.parse(startAt) - 1);
+      el.requestUpdate();
+      await flush(el);
+      expect(seat()).toBeNull();
+    },
+  );
+
+  it("labels the wide columns and opens a booked party from its row", async () => {
+    setLocale("en");
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    const table = el.shadowRoot!.querySelector("wt-data-table");
+    expect(table).not.toBeNull();
+    const rows = table!.shadowRoot!;
+    expect(
+      [...rows.querySelectorAll("thead th")].slice(0, 5).map((th) => th.textContent!.trim()),
+    ).toEqual(["Time", "Name", "Guests", "Table", "Status"]);
+    await userEvent.click(rows.querySelector('a[aria-label="Edit: Taylor"]')!);
+    await expect.poll(() => form(el)?.open).toBe(true);
+  });
+
   it("renders the day list ordered by time, each row as time · name · party · table · status", async () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
       api: stubApi(),
     });
     await flush(el);
-    const rows = [...el.shadowRoot!.querySelectorAll("[data-test=row]")];
+    const rows = [...bookingRows(el).querySelectorAll("tr[data-row-key]")];
     expect(rows).toHaveLength(2);
     // Ordered by time: 13:30 before 20:00, regardless of the input order.
     expect(rows[0]!.querySelector("[data-test=row-time]")!.textContent!.trim()).toBe("13:30");
@@ -138,6 +445,22 @@ describe("bookings-screen", () => {
     expect(rows[0]!.querySelector("[data-test=row-name]")!.textContent).toContain("Taylor");
     expect(rows[0]!.querySelector("[data-test=row-party]")!.textContent).toContain("4");
     expect(rows[0]!.querySelector("[data-test=row-table]")!.textContent!.trim()).toBe("Table 2");
+  });
+
+  it("shows a seated guest's note at both widths and keeps the phone time in the title only", async () => {
+    const guest = booking({ status: "seated", notes: "Pushchair" });
+    const api = stubApi({ listBookings: vi.fn().mockResolvedValue([guest]) });
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    expect.soft(bookingRows(el).textContent).toContain("Pushchair");
+    host.style.inlineSize = "390px";
+    await expect
+      .poll(() => bookingRows(el).querySelector('[part="phone-row-detail"]'))
+      .toBeTruthy();
+    const detail = bookingRows(el).querySelector('[part="phone-row-detail"]')!.textContent!;
+    expect.soft(detail).toContain("Pushchair");
+    expect.soft(detail).not.toContain("20:00");
+    expect(detail).not.toContain("·");
   });
 
   it("keeps keyboard focus and seats a guest from the phone dialog", async () => {
@@ -151,9 +474,9 @@ describe("bookings-screen", () => {
     const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     const root = el.shadowRoot!;
-    const wideSeat = root.querySelector<HTMLElement>("[data-test=seat-bk-late]")!;
+    const wideSeat = bookingRows(el).querySelector<HTMLElement>("[data-test=seat-bk-late]")!;
     wideSeat.focus();
-    expect(root.activeElement).toBe(wideSeat);
+    expect(bookingRows(el).activeElement).toBe(wideSeat);
     host.style.inlineSize = "390px";
 
     await expect
@@ -162,7 +485,7 @@ describe("bookings-screen", () => {
     expect(root.activeElement).toBe(root.querySelector("h1"));
     const table = root.querySelector("wt-data-table")!;
     const row = table.shadowRoot!.querySelector('[data-row-key="bk-late"]')!;
-    expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe("Morgan");
+    expect(row.querySelector('[part="phone-row-title"]')?.textContent?.trim()).toBe("20:00 Morgan");
     const menu = row.querySelector("wt-row-actions")!;
     const openSeat = async () => {
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
@@ -187,7 +510,7 @@ describe("bookings-screen", () => {
     expect(picker.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
     expect(picker.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
     await chooseOption(picker, "t-2");
-    await click(el, "confirm-seat-bk-late");
+    await userEvent.click(root.querySelector("[data-test=confirm-seat-bk-late]")!);
     expect(api.seatBooking).toHaveBeenCalledWith("bk-late", { tableId: "t-2" });
   });
 
@@ -265,8 +588,8 @@ describe("bookings-screen", () => {
       api: stubApi(),
     });
     await flush(el);
-    const edit = el.shadowRoot!.querySelector("[data-test=edit-bk-late]")!;
-    const link = edit.shadowRoot!.querySelector("a");
+    const edit = bookingRows(el).querySelector("[data-test=edit-bk-late]")!;
+    const link = edit;
     expect(link?.getAttribute("href")).toBe("/bookings/date/2026-08-20/booking/bk-late");
     expect(edit.textContent?.trim()).toBe(`${t("action.edit")}…`);
     link!.addEventListener(
@@ -355,7 +678,7 @@ describe("bookings-screen", () => {
     await expect
       .poll(() => root.querySelector('wt-banner[variant="floating-dismissible"]'))
       .not.toBeNull();
-    const card = root.querySelector("[data-test=row]")!;
+    const card = bookingRows(el).querySelector("tr[data-row-key]")!;
     const rowTop = card.getBoundingClientRect().top;
     await click(el, "record-payment-bk-late");
     expect(root.querySelector("dashboard-booking-payment-dialog")?.open).toBe(true);
@@ -405,7 +728,9 @@ describe("bookings-screen", () => {
     await el.updateComplete;
     expect(root.querySelector("[data-first-read-failed]")).toBeNull();
     answer([next]);
-    await expect.poll(() => root.querySelector("[data-test=edit-bk-next]")).not.toBeNull();
+    await expect
+      .poll(() => bookingRows(el).querySelector("[data-test=edit-bk-next]"))
+      .not.toBeNull();
     expect(root.querySelector("[data-first-read-failed]")).toBeNull();
     await click(el, "edit-bk-next");
     await expect.poll(() => form(el).booking?.id).toBe("bk-next");
@@ -441,7 +766,7 @@ describe("bookings-screen", () => {
     vi.mocked(api.listBookings).mockResolvedValue([{ ...BOOKINGS[0]!, contactName: "Riley" }]);
     liveData.invalidate([{ type: "bookings", id: "bk-late" }]);
     await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-test=row-name]")?.textContent)
+      .poll(() => bookingRows(el).querySelector("[data-test=row-name]")?.textContent)
       .toBe("Riley");
     expect(form(el).open).toBe(true);
     expect(form(el).error).toBe(codeMessage("server.internal", "es-ES"));
@@ -472,7 +797,7 @@ describe("bookings-screen", () => {
       api: stubApi(),
     });
     await flush(el);
-    const status = el.shadowRoot!.querySelector("[data-test=row-status]")!;
+    const status = bookingRows(el).querySelector("[data-test=row-status]")!;
     // Rendered label matches the domain resolver (so it is not a hardcoded literal)…
     expect(status.textContent!.trim()).toBe(bookingStatusName("booked", "es-ES"));
     // …and the English source of truth is "Booked", never a Spanish default.
@@ -516,7 +841,7 @@ describe("bookings-screen", () => {
     picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-09-01" } }));
     await flush(el);
     expect(api.listBookings).toHaveBeenLastCalledWith("2026-09-01");
-    expect(el.shadowRoot!.querySelector("[data-test=row], [data-test=no-bookings]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-data-table, [data-test=no-bookings]")).toBeNull();
   });
 
   it("keeps the localised failure for an unread day through Add and Cancel", async () => {
@@ -550,7 +875,7 @@ describe("bookings-screen", () => {
     const root = el.shadowRoot!;
     expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
     root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
-    await expect.poll(() => root.querySelectorAll("[data-test=row]").length).toBe(2);
+    await expect.poll(() => bookingRows(el).querySelectorAll("tr[data-row-key]").length).toBe(2);
     expect(api.listTables).toHaveBeenCalledTimes(2);
     expect(root.querySelector("[data-first-read-failed]")).toBeNull();
   });
@@ -565,6 +890,7 @@ describe("bookings-screen", () => {
     const alert = el.shadowRoot!.querySelector("[role=alert]");
     expect(alert).not.toBeNull();
     expect(alert!.textContent?.trim()).toBe(t("booking.tables_load_failed"));
+    expect(bookingRows(el).textContent).toContain(t("booking.table_none"));
   });
 
   it("opens the create form and, on create-booking, creates then closes and reloads", async () => {
@@ -675,7 +1001,7 @@ describe("bookings-screen", () => {
     await flush(el);
     await click(el, "seat-bk-late"); // bk-late has no table → arms the picker, no call yet
     expect(api.seatBooking).not.toHaveBeenCalled();
-    const select = el.shadowRoot!.querySelector<HTMLSelectElement>(
+    const select = bookingRows(el).querySelector<HTMLSelectElement>(
       "[data-test=seat-table-bk-late]",
     )!;
     expect(select).not.toBeNull();
@@ -704,7 +1030,7 @@ describe("bookings-screen", () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     await click(el, "seat-bk-late");
-    const table = el.shadowRoot!.querySelector<
+    const table = bookingRows(el).querySelector<
       HTMLElement & { value: string; options: { value: string; label: string }[] }
     >("wt-combobox[data-test=seat-table-bk-late]")!;
     expect(table.options.map((o) => o.label)).toEqual(["Table 1", "Table 2", "Table 10"]);
@@ -734,7 +1060,7 @@ describe("bookings-screen", () => {
         const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
         await flush(el);
         await click(el, "seat-bk-late");
-        const table = el.shadowRoot!.querySelector<
+        const table = bookingRows(el).querySelector<
           HTMLElement & {
             name: string;
             label: string;
@@ -774,7 +1100,7 @@ describe("bookings-screen", () => {
     const heard = vi.fn();
     document.addEventListener("wt-change", heard);
     try {
-      await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=seat-table]")!, "t-2");
+      await chooseOption(bookingRows(el).querySelector("wt-combobox[name=seat-table]")!, "t-2");
     } finally {
       document.removeEventListener("wt-change", heard);
     }
@@ -786,7 +1112,7 @@ describe("bookings-screen", () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     await click(el, "seat-bk-late");
-    await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=seat-table]")!, "t-2");
+    await chooseOption(bookingRows(el).querySelector("wt-combobox[name=seat-table]")!, "t-2");
     await el.updateComplete;
     await click(el, "confirm-seat-bk-late");
     await flush(el);
@@ -814,7 +1140,9 @@ describe("bookings-screen", () => {
   });
 
   const q = (el: BookingsScreen, testId: string): HTMLElement | null =>
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${testId}"]`);
+    el
+      .shadowRoot!.querySelector("wt-data-table")
+      ?.shadowRoot!.querySelector<HTMLElement>(`[data-test="${testId}"]`) ?? null;
 
   it("a booked row shows Seat/Edit/No-show/Cancel and NOT Complete", async () => {
     const api = stubApi({
@@ -822,7 +1150,7 @@ describe("bookings-screen", () => {
     });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
-    expect(q(el, "seat-bk-b")).not.toBeNull();
+    expect(q(el, "seat-bk-b")!.textContent?.trim()).toBe(t("booking.seat") + "…");
     expect(q(el, "edit-bk-b")).not.toBeNull();
     expect(q(el, "no-show-bk-b")).not.toBeNull();
     expect(q(el, "cancel-bk-b")).not.toBeNull();
@@ -839,7 +1167,7 @@ describe("bookings-screen", () => {
     });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
-    expect(q(el, "complete-bk-s")).not.toBeNull();
+    expect(q(el, "complete-bk-s")!.closest("td[data-actions]")).not.toBeNull();
     expect(q(el, "seat-bk-s")).toBeNull();
     expect(q(el, "edit-bk-s")).toBeNull();
     expect(q(el, "no-show-bk-s")).toBeNull();
@@ -859,7 +1187,7 @@ describe("bookings-screen", () => {
       });
       const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
       await flush(el);
-      expect(el.shadowRoot!.querySelector("[data-test=row]")).not.toBeNull();
+      expect(bookingRows(el).querySelector("tr[data-row-key]")).not.toBeNull();
       for (const action of ["seat", "edit", "no-show", "cancel", "complete"]) {
         expect(q(el, `${action}-bk-t`)).toBeNull();
       }
@@ -1300,7 +1628,7 @@ describe("bookings-screen", () => {
     await click(el, "seat-bk-late"); // no table assigned, and no tables to offer
     await flush(el);
     expect(api.seatBooking).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
+    expect(bookingRows(el).querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
     expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
     setLocale("en-GB");
     await expect
@@ -1413,6 +1741,35 @@ it("refreshes the selected day's bookings after an external change", async () =>
 });
 
 it.each([
+  "opening_hours",
+  "menu_periods",
+  "departments",
+  "seasons",
+  "special_days",
+  "special_day_dates",
+  "settings.business_day",
+  "settings.venue",
+  "day_cutover_changes",
+  "taxpayer",
+])("regroups the open diary when %s changes", async (type) => {
+  setLocale("en-GB");
+  const liveData = new LiveData();
+  const diary = {
+    department: "Terrace",
+    period: "Dinner",
+    timeZone: "UTC",
+  };
+  const listBookings = vi.fn().mockResolvedValue([booking({ diary })]);
+  const api = Object.assign(stubApi({ listBookings }), { liveData });
+  const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+  const heading = () => el.shadowRoot!.querySelector(".list h2")?.textContent;
+  await vi.waitFor(() => expect(heading()).toContain("Dinner"));
+  listBookings.mockResolvedValue([booking({ diary: { ...diary, period: null } })]);
+  liveData.invalidate([{ type }]);
+  await vi.waitFor(() => expect(heading()).toContain("Other times"));
+});
+
+it.each([
   "booking_advances",
   "bill_advances",
   "advance_outcomes",
@@ -1457,7 +1814,7 @@ it("re-reads the day's bookings when a table changes, so a renamed table's row f
   ]);
   liveData.invalidate([{ type: "dining_tables", id: "t-2" }]);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=row-table]")?.textContent!.trim()).toBe(
+    expect(bookingRows(el).querySelector("[data-test=row-table]")?.textContent!.trim()).toBe(
       "Window",
     ),
   );
@@ -1511,7 +1868,7 @@ it("clears a failed load's message once the server answers again", async () => {
   vi.mocked(api.listBookings).mockResolvedValue(BOOKINGS);
   liveData.refresh();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelectorAll("[data-test=row]")).toHaveLength(2),
+    expect(bookingRows(el).querySelectorAll("tr[data-row-key]")).toHaveLength(2),
   );
   expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
 });
@@ -1598,7 +1955,7 @@ it.each(["dining_tables", "floor_zones"])(
     await click(el, "seat-bk-late");
     await flush(el);
     expect(api.seatBooking).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
+    expect(bookingRows(el).querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
     expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
   },
 );
@@ -1609,7 +1966,7 @@ it("moves an open seat picker to the first free table when a refresh drops its t
   const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
   await flush(el);
   await click(el, "seat-bk-late");
-  await chooseOption(el.shadowRoot!.querySelector("wt-combobox[name=seat-table]")!, "t-2");
+  await chooseOption(bookingRows(el).querySelector("wt-combobox[name=seat-table]")!, "t-2");
   await el.updateComplete;
   vi.mocked(api.listTables).mockResolvedValue([TABLES[0]!]);
   liveData.invalidate([{ type: "dining_tables", id: "t-2" }]);
@@ -1627,12 +1984,12 @@ it("closes an open seat picker and asks for a table when a refresh leaves none",
   await flush(el);
   await click(el, "seat-bk-late");
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).not.toBeNull();
+  expect(bookingRows(el).querySelector("[data-test=confirm-seat-bk-late]")).not.toBeNull();
   vi.mocked(api.listTables).mockResolvedValue([]);
   liveData.invalidate([{ type: "dining_tables", id: "changed" }]);
   await vi.waitFor(() => expect(api.listTables).toHaveBeenCalledTimes(2));
   await flush(el);
-  expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
+  expect(bookingRows(el).querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
   expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
   expect(api.seatBooking).not.toHaveBeenCalled();
 });
@@ -1660,7 +2017,7 @@ it("updates the default seating table after the page language changes", async ()
     setLocale("es-ES");
     await el.updateComplete;
     await click(el, "seat-bk-late");
-    const field = el.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+    const field = bookingRows(el).querySelector<HTMLElement & { value: string }>(
       "[data-test=seat-table-bk-late]",
     );
     expect(field?.value).toBe("nut");
@@ -1680,7 +2037,7 @@ describe("the table each booking row shows", () => {
       const api = stubApi({ listBookings: vi.fn().mockResolvedValue(bookings) });
       const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
       await flush(el);
-      const rows = [...el.shadowRoot!.querySelectorAll("[data-test=row]")];
+      const rows = [...bookingRows(el).querySelectorAll("tr[data-row-key]")];
       return Object.fromEntries(
         rows.map((row) => [
           row.querySelector("[data-test=row-name]")!.textContent!.trim(),
@@ -1700,11 +2057,11 @@ describe("the table each booking row shows", () => {
     expect(shown).toEqual({ Ana: "Window", Bea: "Patio" });
   });
 
-  it("shows no table when the booking has none", async () => {
+  it("warns when the booking has no table in a venue with tables", async () => {
     const shown = await rowTables("en-GB", [
       booking({ id: "bk-a", contactName: "Ana", tables: [] }),
     ]);
-    expect(shown).toEqual({ Ana: null });
+    expect(shown).toEqual({ Ana: "No table" });
   });
 
   it("shows no table when the table's name is empty", async () => {
@@ -1727,7 +2084,8 @@ describe("the table each booking row shows", () => {
 describe("the table picker of Seat", () => {
   type Picker = HTMLElementTagNameMap["wt-combobox"];
   const picker = (el: BookingsScreen) =>
-    el.shadowRoot!.querySelector<Picker>("wt-combobox[name=seat-table]")!;
+    (el.shadowRoot!.querySelector<Picker>("wt-combobox[name=seat-table]") ??
+      bookingRows(el).querySelector<Picker>("wt-combobox[name=seat-table]"))!;
   const tables = [
     { ...TABLES[0]!, label: "Main dining 1" },
     { ...TABLES[1]!, label: "Main dining 2", inUse: true as const },
@@ -1926,8 +2284,13 @@ describe("the table picker of Seat", () => {
     const onScreen = async (listed: DashboardTable[]) => {
       setLocale("en");
       const { api, change } = boxWith(listed);
-      const nora = booking({ id: "bk-bar", contactName: "Nora", departmentId: "bar" });
-      const morgan = { ...BOOKINGS[0]!, departmentId: "room" };
+      const diary = { period: null, timeZone: "UTC", department: "Bar" };
+      const nora = booking({ id: "bk-bar", contactName: "Nora", departmentId: "bar", diary });
+      const morgan = {
+        ...BOOKINGS[0]!,
+        departmentId: "room",
+        diary: { ...diary, department: "Room" },
+      };
       vi.mocked(api.listBookings).mockResolvedValue([morgan, nora]);
       const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
       await flush(el);
@@ -1942,7 +2305,7 @@ describe("the table picker of Seat", () => {
           vi.mocked(api.listBookings).mockResolvedValue(there ? [morgan, nora] : [nora]);
           api.liveData.invalidate([{ type: "bookings" }]);
           await vi.waitFor(() =>
-            expect(el.shadowRoot!.querySelector("[data-test=seat-bk-late]") !== null).toBe(there),
+            expect(bookingRows(el).querySelector("[data-test=seat-bk-late]") !== null).toBe(there),
           );
         },
       };

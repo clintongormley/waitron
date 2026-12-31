@@ -496,7 +496,7 @@ potser no ha arribat, quan no hi havia cap impressora per a ell, quan la impress
 no ha pogut imprimir el tiquet d’un compte impagat o quan encara no s’ha imprès el tiquet d’un compte que continuava obert al final de la
 jornada. **Ves a Comandes** obre la comanda corresponent, des d’on el pots imprimir.
 El tiquet o la factura completa del pagament d’una reserva, i la rectificació que s’emet quan tries
-**No s’ha presentat**, **Cancel·la** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o enviar per correu, o esperen una
+**No s’ha presentat**, **Cancel·la la reserva** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o enviar per correu, o esperen una
 impressora desactivada. Si és el pagament, **Ves a Comandes** l’obre i des d’allà el pots imprimir, tret
 que sigui una factura completa que encara espera la seva impressora. Una factura completa, o la seva
 rectificació, que espera una impressora de tiquets desactivada s’imprimeix quan la tornes a activar. També
@@ -1298,7 +1298,13 @@ taula que està ajuntada amb altres, separa-les abans que comenci la reserva.
 
 Si **Reserves** diu que una taula queda fora del plànol de sala a l’hora de la reserva, tria una altra taula o
 canvia’n la data o l’hora. Si tries **Sense taula**, Waitron busca una taula quan deses la reserva.
-A **Reserves**, toca la fila de la reserva en un mòbil o tria **Edita**. Per comparar reserves
+
+A **Reserves**, busca la reserva al servei d’arribada o a **Altres hores**.
+**Sense taula** vol dir que encara n’has d’assignar una. Si una taula té dues reserves
+alhora, els horaris se solapen. **Fes-los seure** només apareix durant la jornada de la reserva.
+
+Per canviar una reserva marcada com a **Reservada**, toca la fila o tria **Edita…** al menú de la fila.
+Per comparar reserves
 de costat, obre els enllaços Edita en pestanyes separades. A **Edita la reserva**, tria **Cancel·la** per
 sortir sense desar.
 

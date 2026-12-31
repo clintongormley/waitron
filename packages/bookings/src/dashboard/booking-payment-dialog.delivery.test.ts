@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { page, userEvent } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
-import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
+import { bookingRows, cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
 import type { Booking, BookingApi, BookingPaymentInput, PaymentDeliveryWays } from "./client.js";
 import type { BookingPaymentDialog, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
 import type { BookingsScreen } from "./bookings-screen.js";
@@ -647,9 +647,9 @@ async function openOnScreen(first: PaymentDeliveryWays) {
     } as unknown as BookingApi,
   });
   await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=record-payment-bk-ana]"))
+    .poll(() => bookingRows(screen).querySelector("[data-test=record-payment-bk-ana]"))
     .not.toBeNull();
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-ana]")!.click();
+  bookingRows(screen).querySelector<HTMLElement>("[data-test=record-payment-bk-ana]")!.click();
   await screen.updateComplete;
   const el = screen.shadowRoot!.querySelector("dashboard-booking-payment-dialog")!;
   await settle(el);

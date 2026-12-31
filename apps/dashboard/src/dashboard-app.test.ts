@@ -4676,7 +4676,8 @@ describe("dashboard-app", () => {
     const line = () =>
       el
         .shadowRoot!.querySelector("dashboard-bookings-screen")
-        ?.shadowRoot?.querySelector("[data-test=payment-line]");
+        ?.shadowRoot?.querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector("[part=booking-payment-line]");
     await expect.poll(() => line()?.textContent ?? "").toContain("F/3");
     const address = `/invoices/from/2026-12-08/to/2026-12-08/invoice/${documentSaleId}`;
     const link = line()!.querySelector("a")!;

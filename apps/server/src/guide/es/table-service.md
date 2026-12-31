@@ -524,7 +524,7 @@ aviso si el correo de un ticket falla o puede que no haya llegado, si no había
 impresora para él, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
 pagar, o si no se ha impreso el de una cuenta que seguía abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo.
 El ticket o la factura completa del pago de una reserva, y la corrección que se emite al elegir
-**No presentada**, **Cancelar** o **Devolver…**, también tienen un aviso si no se han podido imprimir o enviar por correo, o esperan a una
+**No presentada**, **Cancelar reserva** o **Devolver…**, también tienen un aviso si no se han podido imprimir o enviar por correo, o esperan a una
 impresora desactivada. Si es el pago, **Ir a Pedidos** lo abre y ahí puedes imprimirlo, salvo
 que sea una factura completa que aún espera a su impresora. Una factura completa, o su corrección, que
 espera a una impresora de tickets desactivada se imprime cuando vuelves a activarla. También puedes enviarla
@@ -1353,8 +1353,13 @@ para una de las mesas de una mesa unida, separa las mesas antes de que empiece.
 
 Si **Reservas** indica que una mesa no está en el plano a la hora de la reserva, elige otra mesa o
 cambia la fecha o la hora. Si eliges **Sin mesa**, Waitron busca una mesa al guardar.
-En **Reservas**, toca una fila marcada como **Reservada** en el móvil o elige **Editar**. Para
-comparar reservas, abre sus enlaces de edición en pestañas separadas. En **Editar reserva**,
+
+En **Reservas**, busca la reserva en el servicio de llegada o en **Otras horas**.
+**Sin mesa** indica que falta asignar una. Si una mesa tiene dos reservas a la vez,
+los horarios se solapan. **Sentar** solo aparece durante el día de trabajo de la reserva.
+
+Para cambiar una reserva marcada como **Reservada**, toca la fila o elige **Editar…** en su menú.
+Para comparar reservas, abre sus enlaces de edición en pestañas separadas. En **Editar reserva**,
 elige **Cancelar** para salir sin guardar.
 
 ## Cambiar de cuenta {#bill-switcher}
