@@ -10,6 +10,7 @@ import type { LitElement } from "lit";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./attendance-corrections-screen.js";
+import { BalanceWindow } from "./hours-correct.js";
 
 import { hoursView } from "../../test/hours-fixtures.js";
 import { expectDecisionFooter } from "../../test/manager-hours-fixtures.js";
@@ -1976,6 +1977,56 @@ it("clears hours to make up without a date", async () => {
   await expect.poll(() => edits[0]).toMatchObject({ corrections: [{ side: "make_up", to: 0 }] });
 });
 
+it("saves extra time for a leaver on Enter without asking for a deadline", async () => {
+  const { panel, edits, change } = await openBalance({ ending: "2026-10-10", owedMinutes: 60 });
+  change(panel.querySelector("wt-number-stepper")!, "2");
+  const reason = panel.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-reason]")!;
+  change(reason, "Last shift");
+  await new Promise(requestAnimationFrame);
+  expect(panel.querySelector("wt-input[type=date]")).toBeNull();
+  reason.shadowRoot!.querySelector("input")!.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    }),
+  );
+  await expect.poll(() => edits[0]).toMatchObject({ corrections: [{ to: 120 }] });
+});
+
+it("explains invalid minutes and focuses the first error", async () => {
+  const { panel, change, save } = await openBalance({ owedMinutes: 60 });
+  const minutes = panel.querySelectorAll("wt-number-stepper")[1]!;
+  change(minutes, "70");
+  await new Promise(requestAnimationFrame);
+  save();
+  await new Promise(requestAnimationFrame);
+  expect(minutes.error).toBe(t("extras.picks_invalid"));
+  await expect.poll(() => minutes.matches(":focus-within")).toBe(true);
+});
+
+it("includes the correction draft when going Back from a person's totals", async () => {
+  const { panel, change } = await openBalance({ owedMinutes: 60 });
+  change(panel.querySelector("wt-number-stepper")!, "2");
+  const host = (panel.getRootNode() as ShadowRoot).host as HTMLElement & {
+    navigationScopes(url: URL): object[];
+  };
+  expect(host.navigationScopes(new URL("/hours/tab/totals/", location.href))).toContainEqual(
+    expect.any(BalanceWindow),
+  );
+});
+
+it("names the remaining days even for one year and shows a signed reduction", async () => {
+  const { panel, change } = await openBalance({}, "holidays");
+  const field = panel.querySelector("wt-number-stepper")!;
+  expect.soft(field.label).toBe("Days left of 2026");
+  expect.soft(panel.textContent).toMatch(/Left\s*5 days/);
+  change(field, "2");
+  await new Promise(requestAnimationFrame);
+  expect(panel.textContent).toContain("−3 days");
+});
+
 it("corrects carried and current holidays together for a leaver", async () => {
   const { edits, panel, change, save } = await openBalance(
     { carriedDays: 3, ending: "2026-10-10" },
@@ -1983,8 +2034,8 @@ it("corrects carried and current holidays together for a leaver", async () => {
   );
   const fields = panel.querySelectorAll("wt-number-stepper");
   expect(Array.from(fields, (field) => [field.label, field.value])).toEqual([
-    ["From 2025", "3"],
-    ["For 2026", "30"],
+    ["Days left of 2025", "3"],
+    ["Days left of 2026", "30"],
   ]);
   change(fields[0]!, "0");
   change(fields[1]!, "35");
@@ -2019,7 +2070,7 @@ it("offers corrections without a payroll month and keeps a zero previous year ed
   openWorkerTotals();
   const { root } = await mount({ edits: [], carriedDays: 0 });
   const button = root.querySelector<HTMLElement>('[data-correct="holidays"]');
-  expect(button).toBeTruthy();
+  expect(button?.ariaLabel).toBe("Correct holidays");
   button!.click();
   await expect
     .poll(
@@ -2069,7 +2120,7 @@ it("does not save a reason alone or take more than the days carried", async () =
   change(field, "-1");
   await new Promise(requestAnimationFrame);
   save();
-  await expect.poll(() => field.error).toBeTruthy();
+  await expect.poll(() => field.error).toBe(t("extras.picks_invalid"));
 });
 
 it("keeps the typed total and reason when the box refreshes a changed balance", async () => {
@@ -2094,6 +2145,7 @@ it("keeps the typed total and reason when the box refreshes a changed balance", 
   refuse("hours_owed.changed");
   save();
   await expect.poll(() => editor().textContent).toContain("−2 h");
+  expect(editor().querySelector("wt-form-actions")?.error).toBe("The figures have changed.");
   refuse(null);
   save();
   await expect

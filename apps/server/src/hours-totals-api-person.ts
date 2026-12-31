@@ -308,7 +308,8 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
               )
                 throw invalid;
               const fromAmount = Math.abs(owed.totalMinutes);
-              const needsDate = side === "time_off" && to > fromAmount;
+              const needsDate =
+                side === "time_off" && (!ending || ending >= today) && to > fromAmount;
               if (!needsDate && takeBy != null) throw invalid;
               if (to !== fromAmount)
                 await tx.insert(balanceCorrections).values({

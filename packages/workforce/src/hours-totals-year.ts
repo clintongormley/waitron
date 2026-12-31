@@ -99,6 +99,23 @@ export function runYear(
   const lines = (days: (year: number) => number) =>
     years.map((year) => ({ year, days: days(year) })).filter((line) => line.days !== 0);
 
+  // An earlier deficit can absorb part of an increase. Attribute only the change in
+  // days brought forward, in the order the corrections were made.
+  const recent = ofHolidays.filter((row) => row.on >= january(shown));
+  const carried = (rows: typeof brought) => sum(rows, (row) => Math.max(0, row.days ?? 0));
+  let previous = carried(stood);
+  const correctionChanges = recent.map(({ id, holidayYear, toAmount, fromAmount }, i) => {
+    if (holidayYear === shown) return { id, days: toAmount - fromAmount };
+    const next = carried(
+      i === recent.length - 1
+        ? brought
+        : holidaysOf(shown, early.concat(recent.slice(0, i + 1)), result.unknown === null).brought,
+    );
+    const days = next - previous;
+    previous = next;
+    return { id, days };
+  });
+
   const { asked, counted, months, toleranceOn } = input;
   const year = yearOf(asked);
   const isOfYear = ({ month }: OwedMonth) => yearOf(month) === year;
@@ -135,6 +152,7 @@ export function runYear(
     }),
     holidays: {
       ...result,
+      ...(correctionChanges.length ? { correctionChanges } : {}),
       cameIn: lines((year) => daysOf(stood, year)),
       correctedSince: lines((year) => daysOf(brought, year) - daysOf(stood, year)),
     },

@@ -68,8 +68,7 @@ export const totalsStyles = css`
       align-items: start;
     }
   }
-  wt-card .warning + wt-button,
-  wt-card .muted + wt-button {
+  wt-card > wt-button[data-correct] {
     margin-top: var(--wt-space-3);
   }
   wt-card .warning {
@@ -106,15 +105,32 @@ export function holidayCard(
   };
   const year = String(h.year);
   const title = t("hours.holiday_title", { year });
+  const counted = corrections.filter((row) =>
+    h.correctionChanges?.some((change) => change.id === row.id),
+  );
+  const corrected = (row: (typeof corrections)[number]) =>
+    t("hours.corrected_on", { date: formatDateRange(row.on, row.on, locale) }) +
+    " · " +
+    t("hours.days_left_of", { year: String(row.holidayYear) });
+  const changes = (current: boolean): SumLine[] =>
+    counted
+      .filter((row) => (row.holidayYear === h.year) === current)
+      .map((row) => ({
+        label: corrected(row),
+        value: days(h.correctionChanges!.find((change) => change.id === row.id)!.days, true),
+        detail: correctionDetail(row),
+      }));
   const lines: SumLine[] = [
     ...h.cameIn.map((item) => ({
       label: t("hours.holiday_from", { year: String(item.year) }),
       value: days(item.days, true),
     })),
-    ...h.correctedSince.map((item) => ({
-      label: t("hours.holiday_adjustment", { year: String(item.year) }),
-      value: days(item.days, true),
-    })),
+    ...(counted.length
+      ? changes(false)
+      : h.correctedSince.map((item) => ({
+          label: t("hours.holiday_adjustment", { year: String(item.year) }),
+          value: days(item.days, true),
+        }))),
     { label: t("hours.holiday_for", { year }), value: days(h.forYear) },
   ];
   let paid = h.payroll;
@@ -139,10 +155,12 @@ export function holidayCard(
     ["hours.holiday_taken", -h.taken],
     ["hours.holiday_booked", -h.booked],
     ["hours.holiday_payroll", -paid],
-    ["hours.holiday_corrected", h.corrected],
   ] as const) {
     if (count) lines.push({ label: t(key), value: days(count, true) });
   }
+  if (counted.length) lines.push(...changes(true));
+  else if (h.corrected)
+    lines.push({ label: t("hours.holiday_corrected"), value: days(h.corrected, true) });
   const known = h.unknown !== h.year;
   return html`<wt-card raised>
     <div slot="header">${title}</div>
@@ -162,12 +180,11 @@ export function holidayCard(
     ${h.earlier.map((item) => html`<div class="warning">${t("hours.holiday_earlier", { year: String(item.year), days: days(item.days) })}</div>`)}
     ${unknownDays(h, countFrom, locale)} ${previous}
     ${corrections
-      .filter((row) => row.side === "holidays")
+      .filter((row) => row.side === "holidays" && !counted.includes(row))
       .map(
         (row) => html`
           <div class="muted">
-            ${t("hours.holiday_corrected")} ${formatDateRange(row.on, row.on, locale)} ·
-            ${t("hours.holiday_for", { year: String(row.holidayYear) })} ·
+            ${corrected(row)} ·
             <span class="day-change">${days(row.fromAmount)} → ${days(row.toAmount)}</span>
             <div>${correctionDetail(row)}</div>
           </div>
@@ -315,6 +332,7 @@ function correctButton({ run, choice }: Removal, locale: string, holidays: boole
   if (!run.correctionDays) return nothing;
   return html`<wt-button
     variant="secondary"
+    aria-label=${hoursText(locale, holidays ? "hours.correct_days" : run.owed.totalMinutes < 0 ? "hours.correct_short" : "hours.correct_time")}
     data-correct=${holidays ? "holidays" : "time"}
     .disabled=${choice.busy}
     @click=${(e: Event) => choice.correct(run, e.currentTarget as HTMLElement, holidays)}
@@ -450,7 +468,7 @@ export function owedCard(
   const lines = b.lines.map((line) => {
     const correction =
       line.kind === "correction" ? corrections.find((row) => row.id === line.id) : undefined;
-    const text = correction ? [label(line), date(correction.on)].join(" ") : label(line);
+    const text = correction ? t("hours.corrected_on", { date: date(correction.on) }) : label(line);
     const detail = correction && correctionDetail(correction);
     const value = (line.minutes > 0 ? "+" : "") + time(line.minutes);
     const action =
@@ -475,8 +493,14 @@ export function owedCard(
     ></wt-sum-lines>
     ${end ? html`<div class="muted">${figure(t(end.differenceMinutes > 0 ? "hours.forecast_over" : "hours.forecast_short", { month: formatMonthName(Number(end.month.slice(5)), locale), time: time(Math.abs(end.differenceMinutes)) }), time(short ? -end.totalMinutes : end.totalMinutes))}</div>` : nothing}
     ${(short ? b.makeUp : b.owed).map(({ minutes, by }) => (by ? html`<div class=${today >= addDay(by, -28) ? "warning" : "muted"}>${figure(t(short ? "hours.makeup_by" : "hours.owed_by", { date: date(by) }), time(minutes))}</div>` : nothing))}
-    ${after}
-    ${removal && !(short && removal.run.ending && removal.run.ending < today) ? correctButton(removal, locale, false) : nothing}
+    ${
+      after !== nothing || removal?.run.correctionDays
+        ? html`<div class="pay-choices">
+            ${after}
+            ${removal && !(short && removal.run.ending && removal.run.ending < today) ? correctButton(removal, locale, false) : nothing}
+          </div>`
+        : nothing
+    }
   </wt-card>`;
 }
 

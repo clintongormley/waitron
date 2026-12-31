@@ -1,6 +1,8 @@
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import {
   draftScopeFor,
+  focusFirstInvalid,
+  submitOnEnter,
   saveActionState,
   EMPTY_REQUIRED,
   FormFeedback,
@@ -28,6 +30,7 @@ export class BalanceWindow {
     private host: LitElement,
     private run: Run,
     private days: boolean,
+    private today: string,
     private opener: HTMLElement,
     private close: () => void,
     private submit: (body: BalanceEdit) => void,
@@ -74,6 +77,7 @@ export class BalanceWindow {
       }
       row.id = crypto.randomUUID();
     }
+    this.today = data.today;
     this.run = run;
     this.stale = false;
   }
@@ -93,6 +97,10 @@ export class BalanceWindow {
     const { owed, holidays, employmentIds } = this.run;
     const short = owed.totalMinutes < 0;
     const time = (n: number) => formatDayLength(n, locale);
+    const days = (n: number) =>
+      text(Math.abs(n) === 1 ? "hours.one_day" : "hours.many_days", {
+        n: String(n).replace("-", "−"),
+      });
     const show = this.feedback.attempted;
     const change = (set: (value: string) => void) => (event: CustomEvent<{ value: string }>) => {
       set(event.detail.value);
@@ -115,7 +123,12 @@ export class BalanceWindow {
           from,
           to,
           holidayYear: year,
-          takeBy: side === "time_off" && to > Math.abs(owed.totalMinutes) ? this.date : undefined,
+          takeBy:
+            side === "time_off" &&
+            (!this.run.ending || this.run.ending >= this.today) &&
+            to > Math.abs(owed.totalMinutes)
+              ? this.date
+              : undefined,
         };
       });
     const changed = corrections.some((row) => row.from !== row.to);
@@ -141,7 +154,14 @@ export class BalanceWindow {
       corrections.every((c) => Number.isSafeInteger(c.to));
     const save = () => {
       this.feedback.press();
-      if (!changed || !ok || busy || this.stale) return;
+      if (!ok) {
+        void this.host.updateComplete.then(() => {
+          const modal = this.host.shadowRoot?.querySelector("[data-balance]");
+          if (modal) void focusFirstInvalid(modal);
+        });
+        return;
+      }
+      if (!changed || busy || this.stale) return;
       this.submit({
         employmentId: employmentIds.at(-1)!,
         seen: { totalMinutes: owed.totalMinutes, holidaysLeft: holidays.left },
@@ -172,7 +192,7 @@ export class BalanceWindow {
         .disabled=${busy}
         .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
         .increaseLabel=${(label: string) => fill("action.increase", { label })}
-        .error=${show && !(minutes ? minutesOK : (optional && !value) || valid(value, year)) ? EMPTY_REQUIRED : ""}
+        .error=${show && !(minutes ? minutesOK : (optional && !value) || valid(value, year)) ? (value ? t("extras.picks_invalid") : EMPTY_REQUIRED) : ""}
         @wt-change=${change(set)}
       ></wt-number-stepper>`;
     return html`<wt-modal
@@ -185,23 +205,28 @@ export class BalanceWindow {
       .beforeClose=${beforeClose}
       @wt-close=${this.close}
     >
-      <div class="payroll-fields">
+      <div
+        class="payroll-fields"
+        @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.host.shadowRoot!.querySelector<HTMLElement>("[data-balance] wt-button:not([slot])"))}
+      >
         ${
           !this.days
             ? html`<div>
                 <div class="muted">${text(short ? "hours.total_today" : "hours.owed_today")}</div>
                 ${time(Math.abs(owed.totalMinutes))}
               </div>`
-            : nothing
+            : html`<div>
+                <div class="muted">${text("hours.holiday_left")}</div>
+                ${holidays.unknown === null ? days(holidays.left) : "—"}
+              </div>`
         }
         ${readFailure}
         ${this.rows.map((row) => {
-          const label =
-            this.days && this.rows.length > 1
-              ? text(row.year === holidays.year ? "hours.holiday_for" : "hours.holiday_from", {
-                  year: String(row.year),
-                })
-              : text("hours.new_total");
+          const label = this.days
+            ? text("hours.days_left_of", {
+                year: String(row.year),
+              })
+            : text("hours.new_total");
           const total = field(
             label,
             row.value,
@@ -216,12 +241,12 @@ export class BalanceWindow {
             row.from !== null && valid(row.value, row.year) && minutesOK
               ? html`<div>
                   <div class="muted">${text("hours.change")}</div>
-                  ${delta > 0 ? "+" : ""}${this.days ? text(Math.abs(delta) === 1 ? "hours.one_day" : "hours.many_days", { n: String(delta) }) : time(delta)}
+                  ${delta > 0 ? "+" : ""}${this.days ? days(delta) : time(delta)}
                 </div>`
               : nothing
           }`;
         })}
-        ${dated ? html`<wt-input type="date" required .label=${text("hours.take_by")} .value=${this.date} .disabled=${busy} .error=${show && !isCalendarDate(this.date) ? EMPTY_REQUIRED : ""} @wt-change=${change((v) => (this.date = v))}></wt-input>` : nothing}
+        ${dated ? html`<wt-input type="date" required .badInputMessage=${text("attendance.date_required")} .label=${text("hours.take_by")} .value=${this.date} .disabled=${busy} .error=${show && !isCalendarDate(this.date) ? EMPTY_REQUIRED : ""} @wt-change=${change((v) => (this.date = v))}></wt-input>` : nothing}
         <wt-input
           data-reason
           required

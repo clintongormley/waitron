@@ -198,7 +198,11 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const person = parts.findIndex((part, i) => i >= 2 && i % 2 === 0 && part === "person");
     const changesWorker =
       person < 0 ? !!this.personId : parts[person + 1] !== encodePathSegment(this.personId);
-    return [...(editor ? [editor] : []), ...(changesWorker && exporting ? [exporting] : [])];
+    return [
+      ...this.#tabs.navigationScopes(),
+      ...(editor ? [editor] : []),
+      ...(changesWorker && exporting ? [exporting] : []),
+    ];
   }
 
   override connectedCallback(): void {

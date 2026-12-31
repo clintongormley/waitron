@@ -657,3 +657,18 @@ it.each([false, true])(
     expect((await save(after, 2)).status).toBe(400);
   },
 );
+
+it("adds time off after the contract ended without a deadline", async () => {
+  const { personId, employmentId } = await counted({ from: "2026-12-01", to: "2026-12-20" });
+  const manager = await sessionHolding(suite.db, ["schedule.manage"]);
+  const read = async () => (await totals(personId, "2026-12", now)).runs[0]!;
+  const { owed, holidays } = await read();
+  const response = await correct(manager.cookie, personId, {
+    employmentId,
+    reason: "Last shift",
+    seen: { totalMinutes: owed.totalMinutes, holidaysLeft: holidays.left },
+    corrections: [{ id: crypto.randomUUID(), side: "time_off", to: 120 }],
+  });
+  expect(response.status).toBe(204);
+  expect((await read()).owed.totalMinutes).toBe(120);
+});

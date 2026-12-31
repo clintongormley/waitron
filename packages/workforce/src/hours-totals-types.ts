@@ -13,6 +13,7 @@ export interface RunHolidays extends HolidayYear {
   cameIn: YearDays[];
   /** What those corrections changed: less than their days where the year had too many taken. */
   correctedSince: YearDays[];
+  correctionChanges?: { id: string; days: number }[];
 }
 
 /** An unbroken run of contracts: each starts no later than the day after the one before ends. */

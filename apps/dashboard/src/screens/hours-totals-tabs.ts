@@ -67,6 +67,9 @@ export class HoursTabs {
     }
   }
   #payroll?: PayrollWindow | BalanceWindow;
+  navigationScopes() {
+    return this.#payroll ? [this.#payroll] : [];
+  }
   #person?: PersonHoursTotals;
   #personKey = "";
   #choice: { busy: boolean; saved?: boolean; error?: string } = { busy: false };
@@ -266,7 +269,14 @@ export class HoursTabs {
         this.#payroll?.refuse(closed ? "closed" : "changed");
         this.#choice = {
           busy: false,
-          error: hoursText(currentLocale(), closed ? "hours.pay_closed" : "hours.pay_changed"),
+          error: hoursText(
+            currentLocale(),
+            closed
+              ? "hours.pay_closed"
+              : this.#payroll instanceof BalanceWindow
+                ? "hours.figures_changed"
+                : "hours.pay_changed",
+          ),
         };
         void this.#readPerson(this.#personMonth(), personId);
       } else this.#choice = { busy: false, error: codeMessage(code) };
@@ -316,6 +326,7 @@ export class HoursTabs {
                   this.host,
                   run,
                   holidays,
+                  data.today,
                   opener,
                   () => {
                     if (this.#payroll !== editor) return;

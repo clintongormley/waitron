@@ -896,6 +896,7 @@ describe("holidays", () => {
       earlier: [],
       cameIn: of2026(4),
       correctedSince: of2026(-3),
+      correctionChanges: [{ id: expect.any(String), days: -3 }],
     });
   });
 
@@ -907,6 +908,11 @@ describe("holidays", () => {
       left: 31,
       cameIn: [],
       correctedSince: of2026(1),
+    });
+    await correct(employmentId, 1, 3, "2027-01-06T10:00:00.000Z");
+    expect(await holidaysOf(personId, at("2027-01-20"))).toMatchObject({
+      correctedSince: of2026(3),
+      correctionChanges: [{ days: 1 }, { days: 2 }],
     });
   });
 

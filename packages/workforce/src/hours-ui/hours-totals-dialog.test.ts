@@ -49,7 +49,9 @@ async function holidays(
   await sum.updateComplete;
   return {
     card,
-    figures: Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (el) => el.textContent.trim()),
+    figures: Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (el) =>
+      el.textContent.replace(/\s+/g, " ").trim(),
+    ),
     notes: card.textContent.replace(/\s+/g, " ").trim(),
   };
 }
@@ -94,7 +96,13 @@ it("keeps holiday history separate from the days still counted, even after a rep
     toAmount: 0,
   };
   const { figures, notes } = await holidays(
-    { taken: 0, correctedSince: [{ year: 2026, days: -3 }], earlier: [], left: 30 },
+    {
+      taken: 0,
+      correctionChanges: [{ id: row.id, days: -3 }],
+      correctedSince: [{ year: 2026, days: -3 }],
+      earlier: [],
+      left: 30,
+    },
     "en-GB",
     "2027-01-04",
     false,
@@ -115,17 +123,17 @@ it("keeps holiday history separate from the days still counted, even after a rep
   expect(figures).toEqual([
     "From 2026",
     "+3 days",
-    "Correction for 2026",
+    "Corrected 2 Jan 2027 · Days left of 2026 Booked twice · Alex Morgan",
     "−3 days",
     "For 2027",
     "30 days",
     "Left",
     "30 days",
   ]);
-  expect(notes).toContain("Corrected 30 Dec 2026 · For 2026 · 9 days → 6 days Earlier leave");
   expect(notes).toContain(
-    "Corrected 2 Jan 2027 · For 2026 · 3 days → 0 days Booked twice · Alex Morgan",
+    "Corrected 30 Dec 2026 · Days left of 2026 · 9 days → 6 days Earlier leave",
   );
+  expect(notes).not.toContain("Booked twice");
   expect(notes).not.toContain("Extra shift");
   expect(notes).not.toContain("Of which");
 });
