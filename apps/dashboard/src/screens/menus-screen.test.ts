@@ -9332,6 +9332,7 @@ describe("patching the live menu", () => {
     expect(line()?.tone).toBe("warning");
     await expect.poll(() => line()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
     expect(line()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    expect(table(el).getBoundingClientRect().top).toBeLessThan(0);
     setLocale("es-ES");
     el.requestUpdate();
     await el.updateComplete;
@@ -9403,6 +9404,25 @@ describe("patching the live menu", () => {
     };
     const pressClose = (el: MenusScreen) =>
       void dialog(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+
+    it.each([address, DINNER_PATH])(
+      "clears the patch warning on visiting %s",
+      async (destination) => {
+        const el = await mount();
+        await openPatch(el);
+        emit(dialog(el), "wt-menu-patched", { notice: () => "Skipped" });
+        pressClose(el);
+        await expect.poll(() => location.pathname).toBe("/menus");
+        await expect.poll(() => dialog(el).open).toBe(false);
+        await expect.poll(() => refusal(el)).toBe("Skipped");
+        await go(el, destination);
+        if (destination === address) await expect.poll(() => dialog(el).open).toBe(true);
+        else await expect.poll(() => table(el)).toBeNull();
+        await go(el, "/menus");
+        await expect.poll(() => table(el)).not.toBeNull();
+        expect(refusal(el)).toBeUndefined();
+      },
+    );
 
     it("Patch adds one history entry, and × and Back each close the window", async () => {
       const el = await mount();

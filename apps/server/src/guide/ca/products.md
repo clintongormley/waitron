@@ -687,8 +687,7 @@ treu-la.
 - Una versió programada per publicar-se més tard conserva la data i el contingut, i es publica llavors sense
   la correcció. Rep un número nou
   posterior al de la correcció, a **Versions programades** de la pestanya **Previsualització**.
-- La propera publicació normal torna a crear la carta a partir dels productes, així que hi torna a posar els valors anteriors,
-  tret que corregeixis també els productes.
+- La propera publicació recupera els valors anteriors, tret que corregeixis també la carta o els productes.
 
 La finestra conserva la versió que has obert. Quan tries **Publica ara**, corregeixes la versió
 publicada en aquell moment. Revisa els preus abans de confirmar. El teu preu substitueix fins i

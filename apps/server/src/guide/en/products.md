@@ -686,8 +686,7 @@ value → the new one. Choose **Keep editing** to go back, or **Put live now**. 
 - A version scheduled to go live later keeps its date and its content, and goes live then without
   the patch. It is given a new number
   after the patch's, under **Scheduled versions** on the **Preview** tab.
-- The next normal publish builds the menu from the products again, so it puts the old values back
-  unless you correct the products too.
+- The next publish puts the old values back unless you also correct the menu or the products.
 
 The window keeps the version you opened. When you choose **Put live now**, your corrections
 apply to whatever is live then. Check prices before you confirm. Your price replaces even one

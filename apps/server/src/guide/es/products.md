@@ -738,9 +738,7 @@ como el valor anterior → el nuevo. Elige **Seguir editando** para volver, o **
 - Una versión programada para más tarde conserva su fecha y su contenido, y entra en vigor entonces
   sin la corrección. Recibe un número nuevo,
   posterior al de la corrección, en **Versiones programadas**, en la pestaña **Vista previa**.
-- La próxima publicación normal vuelve a crear la carta a partir de los productos, así que vuelve a
-  poner los valores anteriores, salvo que corrijas también los
-  productos.
+- La próxima publicación recupera los valores anteriores, salvo que corrijas también la carta o los productos.
 
 La ventana conserva la versión que abriste. Al elegir **Publicar la corrección**, corriges la
 versión publicada en ese momento. Revisa los precios antes de confirmar. Tu precio sustituye

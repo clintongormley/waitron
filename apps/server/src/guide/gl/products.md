@@ -689,8 +689,7 @@ Escolle **Segue editando** para volver ou **Publica agora** para aplicar a corre
   Se un produto está en dúas cartas, corríxeo en cada unha.
 - Cada versión programada conserva a data e o contido. Publícase sen a corrección. En **Versións programadas** da lapela **Vista previa** verás
   que recibe un número posterior ao da corrección.
-- A próxima publicación normal reconstrúe a carta cos produtos. Se non corrixes tamén os produtos,
-  volven os valores anteriores.
+- A próxima publicación recupera os valores anteriores, a menos que corrixas tamén a carta ou os produtos.
 
 A xanela conserva a versión que abriches. Ao escoller **Publica agora**, corrixes a versión
 publicada nese momento. Revisa os prezos antes de confirmar. O teu prezo substitúe mesmo o que
