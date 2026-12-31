@@ -37,6 +37,12 @@ const file = {
     full_time: 1,
     minutes_per_week: 2400,
     differences: "{}",
+    pay_unit: null,
+    pay_amount: null,
+    payments_per_year: null,
+    extra_hour_pay: null,
+    social_security_rate: null,
+    pay_to_check: 0,
   })),
   before_waitron: [
     {
