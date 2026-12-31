@@ -1676,3 +1676,16 @@ it("reads the approval total passively after decisions and rota changes and repe
   );
   expect(new Headers(fetchImpl.mock.calls[0]![1].headers).get("x-waitron-live")).toBe("1");
 });
+
+it("refreshes listPendingAbsences balances after corrections, clock-ins and payroll changes", () => {
+  expect(QUERY_DEPENDENCIES.listPendingAbsences).toEqual(
+    expect.arrayContaining([
+      "balance_corrections",
+      "before_waitron",
+      "time_entries",
+      "payroll_additions",
+      "time_off_choices",
+      "pay_period_closures",
+    ]),
+  );
+});

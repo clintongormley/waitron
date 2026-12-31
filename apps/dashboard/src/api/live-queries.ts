@@ -1,3 +1,4 @@
+import { HOURS_BALANCE_READS } from "@waitron/dashboard-modules/src/hours-balance.js";
 import type { ResourceQuery } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "./client.js";
 import type { MenuReadPart } from "./menu-api.js";
@@ -368,7 +369,7 @@ export const QUERY_DEPENDENCIES = {
     "day_cutover_changes",
     "settings.workforce",
   ],
-  listPendingAbsences: ["persons", "absences", "shifts", "roster_versions"],
+  listPendingAbsences: HOURS_BALANCE_READS,
   listPendingSwaps: ["persons", "shift_swaps", "shifts", "roster_versions"],
   listMenus: ["menus", "sections", "section_members"],
   getMenuStructure: ["sections", "section_members", "menus"],

@@ -193,7 +193,8 @@ export function holidayBalances(
     const { holidaysOf } = holidayCalculation(venue, { ...person, leave }, run);
     for (let year = yearOf(start); year <= yearOf(end); year++) {
       const { result, brought } = holidaysOf(year);
-      const { left, unknown, forYear, corrected } = result;
+      const { left, forYear, corrected } = result;
+      const unknown = year < yearOf(run.countFrom) ? year : result.unknown;
       if (unknown !== null) {
         balances.push({
           year,

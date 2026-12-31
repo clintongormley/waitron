@@ -4,8 +4,8 @@ import { shiftLocalDate } from "./shift-local-date.js";
 import { isDeepStrictEqual } from "node:util";
 import { scheduleDecision, withdrawOpenSwaps, type ShiftTiming } from "./shift-swaps.js";
 import { sql } from "drizzle-orm";
-import { newId, nowIso, type Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { newId, nowIso, readVenueClock, type Transaction } from "@waitron/db";
+import { AppError, businessDayAt } from "@waitron/shared";
 import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
 // Registers this package's error codes, so `new AppError(...)` below type-checks.
 import "./errors.js";
@@ -189,8 +189,14 @@ export async function listPendingAbsences(
       createdAt: r.created_at,
     });
   }
-  const requests = pending.filter((row) => row.kind === "holiday");
-  if (previewAt && requests.length) {
+  if (!previewAt) return pending;
+  const nextYear = Number(businessDayAt(await readVenueClock(tx), previewAt).slice(0, 4)) + 1;
+  // Bound the shared totals read before it chooses the latest month across all requests.
+  const requests = pending.filter(({ kind, startsOn, endsOn }) => {
+    const last = Number(endsOn.slice(0, 4));
+    return kind === "holiday" && last <= nextYear && last <= Number(startsOn.slice(0, 4)) + 1;
+  });
+  if (requests.length) {
     const balances = await previewHolidays(tx, requests, previewAt);
     requests.forEach((row, i) => {
       if (balances[i]!.length) row.holidayBalances = balances[i]!;

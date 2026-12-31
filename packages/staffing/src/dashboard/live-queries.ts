@@ -1,3 +1,4 @@
+import { HOURS_BALANCE_READS } from "@waitron/workforce/dashboard/live-queries";
 import { CALENDAR_MONTH_PLAN_READS } from "@waitron/venue-service/dashboard/live-queries";
 
 export const QUERY_DEPENDENCIES = {
@@ -48,23 +49,13 @@ export const QUERY_DEPENDENCIES = {
     "day_cutover_changes",
   ],
   rota: [
+    ...HOURS_BALANCE_READS,
     "shift_swaps",
-    "shifts",
-    "roster_versions",
     "staffing_days",
     "staffing_blocks",
     "staff_roles",
     "person_staff_roles",
-    "persons",
-    "employments",
-    "employment_terms",
-    "rule_profiles",
-    "rule_profile_versions",
     "person_limits",
-    "settings.workforce",
-    "absences",
-    "departments",
     "kitchen_stations",
-    ...CALENDAR_MONTH_PLAN_READS,
   ],
 } as const;
