@@ -704,10 +704,12 @@ fijar en la carta publicada. Elige o quita una imagen igual que en el editor de 
 precio de cada variante, así que corrige el precio en sus variantes, que su formulario muestra con su precio; corregir el
 plato nunca las cambia. Un cambio en un extra, en una opción o en el nombre de una lista se hace en
 todos los sitios de esta carta donde aparece esa lista. Un producto que se vende como plato y como
-extra, o en dos listas de extras, se corrige en cada sitio por separado. Una sección que aparece
-dentro de la carpeta de una carta incluida conserva el nombre o la imagen que le fija esa carpeta, y el nombre en un
-idioma que las carpetas fijan en todos los sitios donde aparece la sección se muestra desactivado,
-con **La carpeta incluida fija este nombre.** debajo, y no se puede cambiar aquí.
+extra, o en dos listas de extras, se corrige en cada sitio por separado.
+
+Si una sección aparece varias veces, la ventana muestra el nombre y la imagen de la primera
+copia. Deja un campo como está para que cada copia conserve su valor. Si lo cambias, lo
+sustituyes en toda la carta, incluso dentro de una carpeta incluida. La próxima publicación
+normal vuelve a usar los ajustes de la carpeta.
 
 [Corrige los alérgenos y las dietas en el producto](products.md#allergens), incluso si el plato solo se vende en un menú cerrado.
 
@@ -723,7 +725,7 @@ otra o quítala.
 **Revisar 1 corrección**, o **Revisar** seguido del número de correcciones, muestra cada una
 como el valor anterior → el nuevo. Elige **Seguir editando** para volver, o **Publicar la corrección**. Esto es lo que hace publicar una corrección:
 
-- Se publica al momento como una versión nueva de esta carta, con el número siguiente. Las líneas
+- El cambio se publica al momento como una versión nueva de esta carta, con el número siguiente. Las líneas
   que se añaden a los pedidos desde entonces usan los valores corregidos. Las líneas que ya están
   en pedidos abiertos mantienen su precio anterior.
 - En un pedido aparcado de caja, cambiar el nombre de una lista de opciones o de una de sus opciones
@@ -740,11 +742,11 @@ como el valor anterior → el nuevo. Elige **Seguir editando** para volver, o **
   poner los valores anteriores, salvo que corrijas también los
   productos.
 
-Un campo que vuelve a su valor publicado no cuenta como corrección. Si otra versión se publica
-mientras tienes correcciones o un campo que corregir en la ventana, la ventana sigue mostrando la
-versión que corregías y lo indica, y **Publicar la corrección** se rechaza: **Volver a cargar** abre
-la versión publicada ahora y conserva las correcciones que todavía encajan en ella. Si se publica
-sin ninguna de las dos cosas, la ventana pasa sola a la versión nueva.
+La ventana conserva la versión que abriste. Al elegir **Publicar la corrección**, corriges la
+versión publicada en ese momento. Revisa los precios antes de confirmar. Tu precio sustituye
+incluso al que alguien acaba de cambiar. Solo cambian los idiomas que editas. Waitron indica qué
+elementos ha omitido porque ya no están en la carta o porque el plato ahora tiene precios por
+variante. Si nada cambia, se conserva el número de versión.
 
 ## Reutiliza las elecciones {#reusable-choices}
 
