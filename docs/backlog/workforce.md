@@ -18,8 +18,8 @@ The final policy and any additional required format remain the advisor's decisio
 
 ## Payroll export and the unused shift templates table
 
-Ask the gestoría which payroll package and import format it accepts before building a payroll export.
-Keep that separate from the working-time PDF and Excel exports. Build shift templates as separate scheduling work.
+Hours → Totals downloads a payroll spreadsheet. The accountant’s workbook includes the same columns for people who can see Totals.
+Ask the gestoría which payroll package and import format it accepts before building a file for direct import. Build shift templates as separate scheduling work.
 
 ## Pay-period changes after closure
 
@@ -268,7 +268,7 @@ recorded hours while approval or a dispute is open.
 
 The representatives' default removes free-form reasons as well as contact details and ID numbers.
 It retains names, record references, attribution and decisions. That default still needs the advisor's
-check above. Inspector remote access and payroll export remain separate work.
+check above. Inspector remote access and direct import into payroll software remain separate work.
 
 Old workforce folders from before part 1 must be reset/reseeded for the nullable-recorder constraint
 migration (owner, 2026-10-13). No backwards conversion was added.

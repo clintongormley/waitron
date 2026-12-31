@@ -28,6 +28,8 @@ export const galicianHours = {
   "hours.go_to_approvals": "Ir a Aprobacións",
   "hours.tab": "Horas",
   "hours.days_tab": "Días",
+  "hours.payroll": "Descargar para nóminas (XLSX)",
+  "hours.payroll_open": "Descargar para nóminas ata hoxe (XLSX)",
   "hours.totals": "Totais",
   "hours.search_names": "Buscar persoas",
   "hours.empty_totals": "Non hai horas nin contratos este mes.",

@@ -1,5 +1,8 @@
 import { readPaidBreakPolicy } from "@waitron/workforce";
 import "./errors.js";
+import { payrollDownload } from "./payroll-download.js";
+import { readVenueLocale } from "./venue-locale.js";
+import { renderWorkbook, workbookDownloadHeaders } from "./xlsx-workbook.js";
 import { hoursTotals, hoursMonthClose } from "./hours-totals-api.js";
 import type { Context, Hono } from "hono";
 import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
@@ -154,6 +157,21 @@ export function mountManagementAttendanceApi(
             now: deps.now(),
           });
         }),
+      );
+    }),
+  );
+  app.get("/management-api/attendance/totals.xlsx", (c) =>
+    run(c, log, async () => {
+      const token = requireManagementSession(c);
+      const query = new URL(c.req.url).searchParams;
+      const locale = await readVenueLocale(deps.db);
+      const { month, sheet } = await withTransaction(deps.db, (tx) =>
+        payrollDownload(tx, token, query, deps.now(), locale),
+      );
+      return c.body(
+        await renderWorkbook([sheet]),
+        200,
+        workbookDownloadHeaders(`payroll-${month}.xlsx`),
       );
     }),
   );

@@ -77,6 +77,14 @@ export class HoursApi {
       this.own(selected),
     );
   }
+  payroll(month: string): Promise<Blob> {
+    return this.request(
+      `/management-api/attendance/totals.xlsx?month=${encodeURIComponent(month)}`,
+      "GET",
+      undefined,
+      { as: "blob" },
+    );
+  }
   totalsQuery(month: string | null): ResourceQuery<HoursTotals> {
     return this.#query("hours-totals", [month], () =>
       this.request<HoursTotals>(

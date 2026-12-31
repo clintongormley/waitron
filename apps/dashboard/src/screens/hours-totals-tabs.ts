@@ -1,9 +1,10 @@
+import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { QueryController, type LiveData } from "@waitron/dashboard-kit";
 import type { HoursTotals, ManagerHours } from "@waitron/dashboard-modules";
 import { formatMonthTitle, isCalendarDate } from "@waitron/shared";
-import { periodStepper, type UrlStateController, navigationGuardFor } from "@waitron/ui";
+import { saveFile, periodStepper, type UrlStateController, navigationGuardFor } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-tabs.js";
 import type { HoursApi } from "../api/hours.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -15,6 +16,36 @@ import { totalsTable } from "./hours-totals.js";
 
 export class HoursTabs {
   #month?: string | null;
+  #downloading = false;
+  #downloadFailure?: { error: unknown };
+  payrollButton() {
+    if (!this.#data) return nothing;
+    return html`<wt-button
+      data-payroll
+      variant="secondary"
+      .loading=${this.#downloading}
+      @click=${() => void this.#download()}
+      >${this.#data.monthClose?.closedAt ? t("hours.payroll") : t("hours.payroll_open")}</wt-button
+    >`;
+  }
+
+  async #download() {
+    if (this.#downloading || divertToPhone()) return;
+    const month = this.#month;
+    const api = this.#api!;
+    this.#downloading = true;
+    this.#downloadFailure = undefined;
+    this.host.requestUpdate();
+    try {
+      const file = await api.payroll(month);
+      if (this.host.isConnected && api === this.#api) saveFile(file, `payroll-${month}.xlsx`);
+    } catch (error) {
+      if (month === this.#month && api === this.#api) this.#downloadFailure = { error };
+    } finally {
+      this.#downloading = false;
+      this.host.requestUpdate();
+    }
+  }
   #today?: string;
   #data?: HoursTotals;
   #queries: QueryController;
@@ -55,6 +86,7 @@ export class HoursTabs {
     this.#api = api;
     this.#queries.release("totals");
     this.#data = undefined;
+    this.#downloadFailure = undefined;
     this.#month = this.#address(only);
     if (this.active) this.#read();
     return this.active;
@@ -132,6 +164,7 @@ export class HoursTabs {
           onToday: () => this.#go("totals", today!),
         })}
       </div>
+      ${this.#downloadFailure ? dashboardReadNotice(this.#downloadFailure.error) : nothing}
       ${monthlyClose(this.#data?.monthClose)}
       ${failure ? dashboardReadNotice(failure.error, () => this.#read(), t("attendance.corrections_load_failed")) : nothing}
       ${this.#data ? totalsTable(this.#data, month) : this.#loading.render("loading", !failure)}`;

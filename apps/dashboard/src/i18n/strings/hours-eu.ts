@@ -27,6 +27,8 @@ export const basqueHours = {
   "hours.go_to_approvals": "Joan Onarpenak orrira",
   "hours.tab": "Orduak",
   "hours.days_tab": "Egunak",
+  "hours.payroll": "Deskargatu nominetarako (XLSX)",
+  "hours.payroll_open": "Deskargatu orain artekoa nominetarako (XLSX)",
   "hours.totals": "Guztizkoak",
   "hours.search_names": "Bilatu pertsonak",
   "hours.empty_totals": "Ez dago ordurik edo kontraturik hilabete honetan.",

@@ -1,3 +1,4 @@
+import { accountantPayroll } from "./payroll-download.js";
 import { accountantTips } from "./accountant-tips.js";
 import { namedTipShares } from "./tip-shares.js";
 import { readPaymentDifferences } from "./return-payment-differences.js";
@@ -598,13 +599,20 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
       const sessionId = requireManagementSession(c);
       const { from, to } = requireRange(c.req.query("from"), c.req.query("to"));
       const data = await withTransaction(deps.db, async (tx) => {
-        const { authorizedBy } = await authorizeManager(tx, {
+        const { authorizedBy, authority } = await authorizeManager(tx, {
           managementSessionId: sessionId,
           permission: REPORT_EXPORT_PERMISSION,
         });
         const data = await listAccountantExport(tx, { from, to });
         if (deps.workforceEnabled) {
           const { nodeIds, clock } = await buildReportContext(tx);
+          data.payroll = await accountantPayroll(
+            tx,
+            authority,
+            from,
+            to,
+            outputLanguage(deps.venueLocale),
+          );
           data.tips = await accountantTips(
             tx,
             { ...clock, nodeIds, businessDay: from },
