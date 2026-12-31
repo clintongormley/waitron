@@ -10,11 +10,13 @@ import { fill, setLocale, t } from "./i18n/t.js";
 import type { TillApp } from "./till-app.js";
 import {
   box,
+  CLOSE,
   foot,
   ID,
   inOwn,
   openFromBills,
   own,
+  refundOffered,
   resetBox,
   reopenedRow,
   wine as paid,
@@ -178,10 +180,10 @@ it.each(places)("%s restores a dish after approval", async (place) => {
       (focused(el)?.getRootNode() as ShadowRoot | undefined)?.host?.getAttribute("data-put-back"),
     )
     .toBe("record-wine");
-  expect(foot(el)).toEqual([["Refund €20.00", "primary"]]);
+  expect([foot(el), refundOffered(el)]).toEqual([CLOSE, "Refund €20.00"]);
   putBack(el)!.click();
   await expect.poll(() => focused(el)?.getAttribute("data-sent-row")).toBe("wine");
-  expect(foot(el)).toEqual([["Close", expect.any(String)]]);
+  expect([foot(el), refundOffered(el)]).toEqual([CLOSE, undefined]);
 });
 
 it("Back from why goes to the dish's sheet, and closing it to the dish", async () => {
