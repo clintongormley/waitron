@@ -129,6 +129,18 @@ test("draws no button without an action label", async () => {
   expect(el.shadowRoot!.querySelector("button")).toBeNull();
 });
 
+test("a disabled action stays visible without sending an action", async () => {
+  const el = (await mount(
+    '<wt-banner action-label="Update now" action-disabled></wt-banner>',
+  )) as WtBanner;
+  const pressed = vi.fn();
+  el.addEventListener("wt-banner-action", pressed);
+  expect(button(el)).toBeVisible();
+  button(el)!.click();
+  expect(pressed).not.toHaveBeenCalled();
+  expect(button(el)!.disabled).toBe(true);
+});
+
 test("pressing the action sends one wt-banner-action and stops the click", async () => {
   const el = (await mount(
     '<wt-banner message="Waitron was updated." action-label="Reload"></wt-banner>',

@@ -110,6 +110,15 @@ export const galicianMenuPublishing = {
     "{count} cambios perderon o nome nun idioma no que agora o determina o cartafol incluído.",
   "live_declarations.live_title": "Queres actualizar agora as cartas publicadas?",
   "live_declarations.scheduled_title": "Queres actualizar agora as cartas programadas?",
+  "live_declarations.old_one":
+    "A carta publicada {name} aínda amosa os alérxenos e as dietas anteriores.",
+  "live_declarations.old_two":
+    "As cartas publicadas {names} aínda amosan os alérxenos e as dietas anteriores.",
+  "live_declarations.old_many":
+    "{count} cartas publicadas aínda amosan os alérxenos e as dietas anteriores.",
+  "live_declarations.only": "Non cambia nada máis nelas.",
+  "live_declarations.editor_refused": "Non se actualizaron estas cartas: {menus}.",
+  "live_declarations.editor_unconfirmed": "Waitron non puido confirmar a actualización de {menus}.",
   "live_declarations.live_menus":
     "Estas cartas publicadas aínda amosan os alérxenos e as dietas anteriores: {menus}.",
   "live_declarations.also_scheduled": "Tamén hai diferenzas nestas cartas programadas:",

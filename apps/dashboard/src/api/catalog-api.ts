@@ -271,8 +271,8 @@ export class CatalogApi extends MenuApi {
   getFolderRouting(): Promise<RoutingView> {
     return this.#request<RoutingView>("/management-api/venue-service/routing?periods=false", "GET");
   }
-  getProductEditor(id: string): Promise<ProductEditorValue> {
-    return this.#request<ProductEditorValue>(`/management-api/products/${id}/editor`, "GET");
+  getProductEditor(id: string): Promise<ProductEditorUpdate> {
+    return this.#request<ProductEditorUpdate>(`/management-api/products/${id}/editor`, "GET");
   }
   getProductExtraUsage(id: string): Promise<ExtraOfferUsage[]> {
     return this.#request<ExtraOfferUsage[]>(`/management-api/products/${id}/extra-usage`, "GET");

@@ -114,6 +114,16 @@ export const basqueMenuPublishing = {
     "{count} aldaketak hizkuntza bateko izena galdu dute, orain txertatutako karpetak zehazten duelako izena hizkuntza horretan.",
   "live_declarations.live_title": "Argitaratutako kartak orain eguneratu nahi dituzu?",
   "live_declarations.scheduled_title": "Programatutako kartak orain eguneratu nahi dituzu?",
+  "live_declarations.old_one":
+    "Argitaratutako {name} kartak aurreko alergenoak eta dietak erakusten ditu oraindik.",
+  "live_declarations.old_two":
+    "Argitaratutako {names} kartek aurreko alergenoak eta dietak erakusten dituzte oraindik.",
+  "live_declarations.old_many":
+    "Argitaratutako {count} kartak aurreko alergenoak eta dietak erakusten dituzte oraindik.",
+  "live_declarations.only": "Ez da beste ezer aldatuko karta horietan.",
+  "live_declarations.editor_refused": "Karta hauek ez dira eguneratu: {menus}.",
+  "live_declarations.editor_unconfirmed":
+    "Waitronek ezin izan du berretsi karta hauek eguneratu direnik: {menus}.",
   "live_declarations.live_menus":
     "Argitaratutako karta hauek aurreko alergenoak eta dietak erakusten dituzte oraindik: {menus}.",
   "live_declarations.also_scheduled": "Programatutako karta hauetan ere badaude aldeak:",

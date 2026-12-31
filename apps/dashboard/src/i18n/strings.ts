@@ -5006,6 +5006,12 @@ export const en = {
     "Allergen or diet changes are not live yet: {names}. Publish or patch the menu to put them live.",
   "live_declarations.live_title": "Update the live menus now?",
   "live_declarations.scheduled_title": "Update the scheduled menus now?",
+  "live_declarations.old_one": "The live menu {name} still shows the old allergens and diets.",
+  "live_declarations.old_two": "The live menus {names} still show the old allergens and diets.",
+  "live_declarations.old_many": "{count} live menus still show the old allergens and diets.",
+  "live_declarations.only": "Nothing else on them changes.",
+  "live_declarations.editor_refused": "These menus were not updated: {menus}.",
+  "live_declarations.editor_unconfirmed": "Waitron could not confirm the update for: {menus}.",
   "live_declarations.live_menus":
     "These live menus still show the old allergens and diets: {menus}.",
   "live_declarations.also_scheduled": "These scheduled menus differ too:",
@@ -10817,6 +10823,16 @@ export const es: Record<StringKey, string> = {
     "Hay cambios de alérgenos o dieta sin publicar: {names}. Publica la carta o corrige su versión publicada.",
   "live_declarations.live_title": "¿Actualizar ahora las cartas publicadas?",
   "live_declarations.scheduled_title": "¿Actualizar ahora las cartas programadas?",
+  "live_declarations.old_one":
+    "La carta publicada {name} aún muestra los alérgenos y las dietas anteriores.",
+  "live_declarations.old_two":
+    "Las cartas publicadas {names} aún muestran los alérgenos y las dietas anteriores.",
+  "live_declarations.old_many":
+    "{count} cartas publicadas aún muestran los alérgenos y las dietas anteriores.",
+  "live_declarations.only": "No cambia nada más en ellas.",
+  "live_declarations.editor_refused": "No se han actualizado estas cartas: {menus}.",
+  "live_declarations.editor_unconfirmed":
+    "Waitron no ha podido confirmar la actualización de estas cartas: {menus}.",
   "live_declarations.live_menus":
     "Estas cartas publicadas aún muestran los alérgenos y las dietas anteriores: {menus}.",
   "live_declarations.also_scheduled": "Estas cartas programadas también tienen diferencias:",

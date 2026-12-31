@@ -115,6 +115,16 @@ export const catalanMenuPublishing = {
 
   "live_declarations.live_title": "Vols actualitzar ara les cartes publicades?",
   "live_declarations.scheduled_title": "Vols actualitzar ara les cartes programades?",
+  "live_declarations.old_one":
+    "La carta publicada {name} encara mostra els al·lèrgens i les dietes anteriors.",
+  "live_declarations.old_two":
+    "Les cartes publicades {names} encara mostren els al·lèrgens i les dietes anteriors.",
+  "live_declarations.old_many":
+    "{count} cartes publicades encara mostren els al·lèrgens i les dietes anteriors.",
+  "live_declarations.only": "No hi canvia res més.",
+  "live_declarations.editor_refused": "Aquestes cartes no s’han actualitzat: {menus}.",
+  "live_declarations.editor_unconfirmed":
+    "Waitron no ha pogut confirmar l’actualització de {menus}.",
   "live_declarations.live_menus":
     "Aquestes cartes publicades encara mostren els al·lèrgens i les dietes anteriors: {menus}.",
   "live_declarations.also_scheduled": "També hi ha diferències en aquestes cartes programades:",
@@ -166,6 +176,7 @@ export const valencianMenuPublishing = {
   "menu_patch.products_note_declared":
     "Si els productes seguixen igual, la pròxima publicació recuperarà els valors anteriors, tret dels al·lèrgens i les dietes.",
 
+  "live_declarations.editor_refused": "Estes cartes no s’han actualitzat: {menus}.",
   "live_declarations.live_menus":
     "Estes cartes publicades encara mostren els al·lèrgens i les dietes anteriors: {menus}.",
   "live_declarations.also_scheduled": "També hi ha diferències en estes cartes programades:",

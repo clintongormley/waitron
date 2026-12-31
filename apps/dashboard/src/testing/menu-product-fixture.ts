@@ -37,7 +37,8 @@ export const menuProduct: Product = {
   variants: [],
 };
 
-export const menuProductEditorValue: ProductEditorValue = {
+export const menuProductEditorValue: ProductEditorValue & { declarationMenus: [] } = {
+  declarationMenus: [],
   ...menuProduct,
   parentId: null,
   inherited: null,

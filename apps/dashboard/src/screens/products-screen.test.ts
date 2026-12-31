@@ -1184,7 +1184,7 @@ describe("menu-screen", () => {
     await vi.waitFor(() => expect(api.getProductEditor).toHaveBeenCalledTimes(2));
     await flush(el);
     expect(el.shadowRoot!.activeElement).toBe(retry());
-    vi.mocked(api.getProductEditor).mockResolvedValue(value);
+    vi.mocked(api.getProductEditor).mockResolvedValue({ ...value, declarationMenus: [] });
     retry()!.click();
     await vi.waitFor(() => expect(editor(el).open).toBe(true));
     expect(api.getProductEditor).toHaveBeenLastCalledWith("p1");
@@ -1550,7 +1550,10 @@ describe("menu-screen", () => {
 
     it("withholds the effects and Delete until the menu check answers", async () => {
       const check = deferred<number>();
-      const api = stubApi({ countProductMenus: vi.fn().mockReturnValue(check.promise) });
+      const api = stubApi({
+        countProductMenus: vi.fn().mockReturnValue(check.promise),
+        getProductEditor: vi.fn().mockResolvedValue({ ...value, declarationMenus: [] }),
+      });
       const el = await openDeleteConfirmation(api);
       expect(bodyOf(el)).toBe("");
       expect(deleteConfirm(el)).toHaveProperty("disabled", true);
@@ -2074,6 +2077,55 @@ describe("menu-screen", () => {
     expect(api.updateProductEditor).toHaveBeenCalledExactlyOnceWith("p1", body);
     expect(editor(el).open).toBe(false);
     expect(el.shadowRoot!.querySelector("dashboard-live-declarations-dialog")).toBeNull();
+  });
+
+  describe("declaration strip", () => {
+    const lunch = { menuId: "lunch", name: "Lunch", live: true, queued: [] };
+    const dinner = { ...lunch, menuId: "dinner", name: "Dinner" };
+    async function open(menus = [lunch]) {
+      const read = vi.fn().mockResolvedValue({ ...value, declarationMenus: menus });
+      const api = stubApi({ getProductEditor: read });
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+      await flush(el);
+      emit(list(el), "edit-product", { productId: "p1" });
+      await expect.poll(() => editor(el).open).toBe(true);
+      return { read, root: editor(el).shadowRoot! };
+    }
+    const update = () => page.getByRole("button", { name: "Update now" });
+
+    it("names only live menus and disables Update now only for unsaved declarations", async () => {
+      const { root } = await open([lunch, dinner, { ...lunch, name: "Later", live: false }]);
+      expect(root.querySelector("wt-banner")?.textContent?.trim()).toBe(
+        "The live menus Lunch and Dinner still show the old allergens and diets.",
+      );
+      emit(root.querySelector('[name="name"]')!, "wt-change", { value: "Draft" });
+      await expect.element(update()).toBeEnabled();
+      const picker = root.querySelector("dashboard-product-nutrition-picker")!;
+      emit(picker, "wt-nutrition-change", { field: "dietaryDeclarations", value: [] });
+      await expect.element(update()).toBeDisabled();
+      emit(picker, "wt-nutrition-change", { field: "dietaryDeclarations", value: ["vegetarian"] });
+      await expect.element(update()).toBeEnabled();
+      emit(picker, "wt-nutrition-change", { field: "allergens", value: null });
+      await expect.element(update()).toBeDisabled();
+    });
+
+    it("keeps the count on a failed read and removes it when only a schedule differs", async () => {
+      const { read, root } = await open([lunch, dinner, { ...lunch, menuId: "tea", name: "Tea" }]);
+      expect(root.querySelector("wt-banner")?.textContent?.trim()).toBe(
+        "3 live menus still show the old allergens and diets.",
+      );
+      read.mockRejectedValueOnce({ code: "connection.failed" });
+      await update().click();
+      await expect
+        .element(page.getByText("This browser could not connect to Waitron."))
+        .toBeVisible();
+      read.mockResolvedValueOnce({ ...value, declarationMenus: [{ ...lunch, live: false }] });
+      await update().click();
+      await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
+      expect(
+        page.getByRole("dialog", { name: "Update the live menus now?" }).elements(),
+      ).toHaveLength(0);
+    });
   });
 
   it("asks about every affected live menu when the saved product list fails to refresh", async () => {
@@ -4181,7 +4233,11 @@ describe("menu-screen", () => {
         () => new Promise<Course[]>((resolve) => (answer = resolve)),
       );
       await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=courses-done]")!);
-      vi.mocked(api.getProductEditor).mockResolvedValue({ ...value, courseId: "k2" });
+      vi.mocked(api.getProductEditor).mockResolvedValue({
+        declarationMenus: [],
+        ...value,
+        courseId: "k2",
+      });
       emit(list(el), "edit-product", { productId: "p1" });
       await flush(el);
       expect(editor(el).currentValue.courseId).toBe("k2");
@@ -4442,7 +4498,11 @@ describe("menu-screen", () => {
       const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
         api: stubApi({
           listProducts: async () => withVariant,
-          getProductEditor: async () => ({ ...value, variants: withVariant[0]!.variants }),
+          getProductEditor: async () => ({
+            declarationMenus: [],
+            ...value,
+            variants: withVariant[0]!.variants,
+          }),
         }),
       });
       const child = () => editor(el).shadowRoot!.querySelector("dashboard-variant-form");
@@ -4648,6 +4708,7 @@ describe("menu-screen", () => {
         ).toBe(heading);
         first.host.remove();
         vi.mocked(api.getProductEditor).mockResolvedValue({
+          declarationMenus: [],
           ...variantValue,
           inherited: { ...variantValue.inherited!, name: "Croquettes renamed" },
         });
@@ -4715,6 +4776,7 @@ describe("menu-screen", () => {
       history.replaceState(null, "", "/products/category/c1");
       const api = variantApi();
       vi.mocked(api.getProductEditor).mockResolvedValueOnce({
+        declarationMenus: [],
         ...value,
         variants: withVariant[0]!.variants,
       });
@@ -4752,7 +4814,10 @@ describe("menu-screen", () => {
       await flush(el);
       emit(list(el), "edit-product", { productId: "p1" });
       await flush(el);
-      vi.mocked(api.getProductEditor).mockReturnValue(loaded);
+      vi.mocked(api.getProductEditor).mockImplementation(async () => ({
+        ...(await loaded),
+        declarationMenus: [],
+      }));
       emit(editor(el), "wt-open-product", { productId: "v1" });
       await flush(el);
       await closeReportsDelivered();
@@ -4773,7 +4838,7 @@ describe("menu-screen", () => {
       // Long enough for the parent's window to have shut, short enough to finish inside the task.
       vi.mocked(api.getProductEditor).mockImplementation(async () => {
         for (let turn = 0; turn < 30; turn++) await Promise.resolve();
-        return variantValue;
+        return { ...variantValue, declarationMenus: [] };
       });
       emit(editor(el), "wt-open-product", { productId: "v1" });
       await flush(el);
@@ -4866,6 +4931,7 @@ describe("menu-screen", () => {
     it("names the affected extras lists while a variant deletion is staged", async () => {
       const api = variantApi();
       vi.mocked(api.getProductEditor).mockResolvedValue({
+        declarationMenus: [],
         ...value,
         variants: withVariant[0]!.variants,
       });
@@ -4920,7 +4986,10 @@ describe("menu-screen", () => {
       const api = variantApi();
       // Sold out as well, so a write that resets availability while removing is caught.
       vi.mocked(api.getProductEditor).mockImplementation((id: string) =>
-        Promise.resolve(id === "v1" ? { ...variantValue, available: false } : value),
+        Promise.resolve({
+          ...(id === "v1" ? { ...variantValue, available: false } : value),
+          declarationMenus: [],
+        }),
       );
       const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
       await flush(el);
@@ -5007,7 +5076,7 @@ describe("menu-screen", () => {
     it("names the extras lists that refuse a save inside the variant's own editor", async () => {
       history.replaceState(null, "", "/products/product/v1");
       const api = variantApi();
-      vi.mocked(api.getProductEditor).mockResolvedValue(variantValue);
+      vi.mocked(api.getProductEditor).mockResolvedValue({ ...variantValue, declarationMenus: [] });
       vi.mocked(api.updateProductEditor).mockRejectedValue({
         code: "product.offered_as_extra",
         params: {
