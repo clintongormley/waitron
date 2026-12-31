@@ -1,3 +1,6 @@
+import type { GiveBackSession } from "../state/give-back.js";
+import type { Done, RefundDecision } from "./give-back-steps.js";
+import { ref } from "lit/directives/ref.js";
 import { EMPTY_REQUIRED, outsideNote, payerAmounts, wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
@@ -106,6 +109,12 @@ function tippedExtra(view: GiveBackView) {
   return { label, hint, detail, title: detail ? `${label} · ${other}` : label };
 }
 
+export type WaitingBill = (
+  id: string | undefined,
+  refresh: (result: RefundDecision | null) => Promise<unknown>,
+  refundIds?: string[],
+) => Promise<TemplateResult | undefined>;
+
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
 export function refundChoices(
   view: GiveBackView,
@@ -116,6 +125,7 @@ export function refundChoices(
     refundBill: (id: string, excess: string) => void;
     waitText: (reason: GiveBackWaitReason) => string;
     billStatus?: ReceiptRefundStatus;
+    waiting?: TemplateResult | undefined;
     pending: string;
     sent: SendRefusal | null;
     message: string;
@@ -142,15 +152,22 @@ export function refundChoices(
   const errors = refusalLines(
     billStatus?.error,
     options.message,
-    reasons.map((r) => (r ? options.waitText(r) : "")),
+    reasons.map((r) =>
+      r && !(options.waiting && !bill?.pending && r.code === "tender.refund_in_progress")
+        ? options.waitText(r)
+        : "",
+    ),
   );
   const recovery = recoveryLinkOf(
     options.sent ?? reasons.find((r) => recoveryText(r ?? null)) ?? null,
   );
   const status = options.pending || billStatus?.said;
   const payers = payerAmounts(billStatus?.repaid ?? [], currentLocale());
+  const pendingWays = view.ways.filter((way) => way.pending).length;
   const checkAgain =
-    view.billExtra?.pending || view.ways.some((way) => way.pending) ? options.check : null;
+    pendingWays + Number(!!view.billExtra?.pending) > Number(!!options.waiting)
+      ? options.check
+      : null;
   const reason = bill?.destinations.find((offer) => offer.reason)?.reason;
   const refusal =
     !bill?.pending && reason && !bill?.destinations.some((offer) => offer.available)
@@ -173,7 +190,7 @@ export function refundChoices(
             <div>${rows}</div>`
     }
     ${bill && tip ? html`<p data-held-tip>${tip.label} <span>${tip.hint}</span></p>` : nothing}
-    ${bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing}
+    ${options.waiting ?? (bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing)}
     ${
       checkAgain === null
         ? html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>`
@@ -537,4 +554,62 @@ export function refundWays(
     afterCash: draft.way === "cash" ? options.drawer : undefined,
   });
   return noteWithWay(lines, noted && rows.length === 1);
+}
+
+export function refundMessage(
+  view: GiveBackView,
+  waiting: WaitingBill | undefined,
+  refresh: Parameters<WaitingBill>[1],
+  result: TemplateResult | null | undefined,
+) {
+  if (view.billExtra?.pending) return waiting?.(view.billExtra.workingOrderId, refresh);
+  if (view.ways.some((way) => way.pending) && view.refundIds.length)
+    return waiting?.(undefined, refresh, view.refundIds);
+  return result ? focusedDecision(result) : undefined;
+}
+function focusedDecision(result: TemplateResult) {
+  return html`<div
+    role="status"
+    tabindex="-1"
+    ${ref((node) => {
+      if (node instanceof HTMLElement) queueMicrotask(() => node.focus());
+    })}
+  >
+    ${result}
+  </div>`;
+}
+
+export function readSaved(
+  { session, saleId }: { session: GiveBackSession; saleId: string },
+  abandon = false,
+) {
+  try {
+    if (abandon) session.abandon(saleId);
+    return session.read(saleId);
+  } catch {
+    return null;
+  }
+}
+
+export async function watchReceipt(
+  step: Done,
+  waiting: WaitingBill | undefined,
+  open: () => boolean,
+  update: () => void,
+  settle: (result: RefundDecision) => Promise<void>,
+) {
+  const id = step.outcome.parts.find(
+    (p) => p.state === "pending" && p.kind !== "correction" && p.refundId,
+  )?.refundId;
+  if (!id || !waiting || step.outcome.refusal) return;
+  const refresh = async (result: RefundDecision | null): Promise<void> => {
+    if (!open()) return;
+    if (result) return settle({ ...result, line: focusedDecision(result.line) });
+    const actions = await waiting(undefined, refresh, [id]);
+    if (open()) {
+      step.waiting = actions;
+      update();
+    }
+  };
+  await refresh(null);
 }

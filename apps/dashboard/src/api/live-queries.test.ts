@@ -296,6 +296,7 @@ it.each([
   ["listHeldPayments", [], "working_orders"],
   ["listStuckBillRefunds", [], "bill_payments"],
   ["listStuckBillRefunds", [], "refunds"],
+  ["listStuckBillRefunds", [], "persons"],
   ["listStuckBillRefunds", [], "payments"],
   ["listStuckBillRefunds", [], "working_orders"],
   ["listReaders", [], "devices"],

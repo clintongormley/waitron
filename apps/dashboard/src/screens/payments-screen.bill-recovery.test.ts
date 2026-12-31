@@ -600,6 +600,20 @@ describe("bill payment recovery on the Payments screen", () => {
     );
   });
 
+  it("shows who counted a refund and when, with only the confirmed outcome action", async () => {
+    const countedAt = new Date();
+    countedAt.setHours(21, 18, 0, 0);
+    const row = { ...REFUND, countedBy: "Jo", countedAt: countedAt.toISOString() };
+    const el = await mount(stubApi({ listStuckBillRefunds: vi.fn().mockResolvedValue([row]) }));
+    expect(q(el, "[data-test=bill-refund-br-1]")!.textContent).toMatch(
+      /Counted as not refunded by Jo\s·\s21:18/,
+    );
+    expect(q(el, "[data-test=check-bill-refund-br-1]")).toBeNull();
+    q(el, "[data-test=attest-bill-refund-br-1]")!.click();
+    await flush(el);
+    expect(q(el, "[data-test=bill-attest-pin]")).not.toBeNull();
+  });
+
   it("checks a refund with its own route and reports the completed outcome", async () => {
     const api = stubApi({
       listStuckTenderRefunds: vi.fn().mockResolvedValue([]),

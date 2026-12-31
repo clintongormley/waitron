@@ -683,6 +683,7 @@ export class BillPayEntry {
 
   payments(checkedElsewhere?: string): TemplateResult | typeof nothing {
     return paymentsList({
+      refundActions: this.pay.refundActions,
       checkedElsewhere,
       cancelOnline: this.pay.cancelOnline,
       checkPending: this.pay.checkPending,

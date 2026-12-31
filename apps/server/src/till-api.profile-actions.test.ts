@@ -356,6 +356,13 @@ const ROUTES: readonly Row[] = [
   ],
   [
     "POST",
+    `/api/working-orders/${id}/refunds/${id}/count`,
+    "integrated-card-payment",
+    forbidden("pay"),
+    {},
+  ],
+  [
+    "POST",
     `/api/working-orders/${id}/payments/${id}/count-paid`,
     "integrated-card-payment",
     forbidden("pay"),
@@ -882,6 +889,12 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
   {
     proof: "matching request (source)",
     actions: [],
+    basis: "Checking a refund needs no reader capability. See counted-refunds.test.ts.",
+    routes: ["POST /api/working-orders/:id/refunds/:refundId/check"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: [],
     basis:
       "A waiter reads their own cash float from any device with their session and matching device proof.",
     routes: ["GET /api/waiter-float"],
@@ -1274,6 +1287,12 @@ it("classifies every mounted till, device and schedule route and checks its decl
       }
     }
   }
+});
+
+it("lets a till without a reader check a refund up to the bill lookup", async () => {
+  const cookie = sessions.get("integrated-card-payment")!;
+  const answer = await send(cookie, "POST", `/api/working-orders/${id}/refunds/${id}/check`, {});
+  expect(answer.body.error).toMatchObject({ code: "working_order.not_found" });
 });
 
 describe("each till route checks the profile action it needs", () => {

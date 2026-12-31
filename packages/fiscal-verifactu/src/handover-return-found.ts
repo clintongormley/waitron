@@ -47,3 +47,76 @@ export async function matchedHere(tx: Transaction, row: ReturnRow): Promise<bool
     });
   return found !== undefined;
 }
+
+/** Whether this box already counts the late refund's money, on the request itself or under its number. */
+export const lateHere = (tx: Transaction, row: ReturnRow, first?: ReturnRow) =>
+  Boolean(row.late_refund_of) &&
+  tx.all(sql`select 1 from refunds f where (f.id = ${row.late_refund_of} and f.state = 'completed')
+    or (f.id not in (${row.id}, ${row.late_refund_of}) and f.provider = ${row.provider}
+      and f.provider_payment_ref = ${row.provider_payment_ref}
+      and f.provider_refund_ref = ${row.provider_refund_ref ?? first?.provider_refund_ref ?? null})`)
+    .length > 0;
+
+// Only the confirmed refund moves money. Its failed request can hold the SumUp number.
+export function splitRefunds(rows: ReturnRow[]) {
+  const counted = rows.filter((r) => {
+    if (r.state !== "failed" || !r.attested_by) return false;
+    const late = rows.find((l) => l.late_refund_of === r.id && l.state === "completed");
+    return late && late.sale_id === r.sale_id && late.tender_id === r.tender_id;
+  });
+  const unfiled = new Set<ReturnRow["id"]>();
+  const refunds = rows
+    .filter((r) => !counted.includes(r))
+    .map(({ unfiled: pending, ...row }) => {
+      if (pending) unfiled.add(row.id);
+      return row;
+    });
+  return { counted, refunds, unfiled };
+}
+
+export function normalized(table: string, row: ReturnRow, pendingRefund = false): ReturnRow {
+  if (pendingRefund) {
+    // Recovery may advance the receiver's outcome before a lost return answer is retried.
+    const progress = [
+      "state",
+      "completed_at",
+      "failed_at",
+      "last_lookup_at",
+      "last_lookup_answer",
+      "counted",
+      "next_retry_at",
+      "provider_refund_ref",
+      "provider_status",
+      "attested_by",
+      "attestation_note",
+      "sent_at",
+      "send_count",
+      "refs_before_send",
+    ];
+    return Object.fromEntries(Object.entries(row).filter(([key]) => !progress.includes(key)));
+  }
+  if (table === "refunds" && row.state === "completed")
+    return {
+      ...row,
+      completed_at: null,
+      last_lookup_at: null,
+      last_lookup_answer: null,
+      sent_at: null,
+      send_count: null,
+      refs_before_send: null,
+      ...(row.late_refund_of ? { created_at: null, provider_refund_ref: null } : {}),
+    };
+  if (table === "sales") return { ...row, working_order_id: null, paper: null, lines: null };
+  if (table === "tenders") return { ...row, bill_payment_id: null };
+  if (table === "payments")
+    return {
+      ...row,
+      bill_payment_id: null,
+      reader_id: null,
+      updated_at: null,
+      state: ["captured", "partially_refunded", "refunded"].includes(String(row.state))
+        ? "captured"
+        : row.state!,
+    };
+  return row;
+}

@@ -919,6 +919,9 @@ declare module "@waitron/shared" {
      * was for. `foundRefundId` is the refund stored for it; `invoice` names a printed bill's receipt or full invoice. */
     "bill.refund_found": {
       foundRefundId: string;
+      countedBy?: string;
+      lateOutcome?: "twice" | "tip";
+      at?: string;
       provider: string;
       amount: string;
       orderId: string;
@@ -1098,6 +1101,8 @@ declare module "@waitron/shared" {
      * bill's payments, what its lines charge, and its invoice stay as they are.
      */
     "bill.refund_in_progress": { workingOrderId: string };
+    "bill.refund_confirmed": { provider: string; money: string };
+    "bill.refund_not_sent": { provider: string };
     /** No refund of a bill payment with this id; `refundId` is the id the caller sent. */
     "bill.refund_not_found": { refundId: string };
     /** A manager's action was refused: the refund is no longer pending, or its request is still

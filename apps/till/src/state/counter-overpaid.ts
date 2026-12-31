@@ -76,6 +76,12 @@ export class CounterBillBalanceRead {
     return this.#balance === undefined ? this.#history?.balance : undefined;
   }
 
+  acceptRefundBalance(balance: BillBalance) {
+    if (this.#request?.row.id !== balance.workingOrderId) return;
+    this.#request = { row: this.#request.row };
+    this.#answer(this.#request, balance);
+  }
+
   retry(): void {
     if (this.#balance === null) this.refresh("retry");
   }

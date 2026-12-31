@@ -70,6 +70,7 @@ import {
 import type { PayChild } from "../till-history-steps.js";
 import type { ChangeSplit, PayHistory, SeparatePayHistory } from "./split-equally-pay.js";
 import {
+  type PaymentsListHost,
   paymentResult,
   payCaptureWarning,
   payCreditNotice,
@@ -116,7 +117,6 @@ export type { PayRefusal } from "./pay-refusal.js";
 export type { PayLine } from "./items-pay.js";
 export type { PayTaken, RefundNotice } from "./payment-taken.js";
 export type { BillPayConfirmDetail, PayRequest, PayWay } from "./bill-pay-confirmation.js";
-
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refreshChoice?: () => Promise<void>;
@@ -127,6 +127,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) countPending?: (id: string) => Promise<void>;
   @property({ attribute: false }) cancelOnline?: (id: string) => Promise<void>;
   @property({ attribute: false }) checkPending?: (submissionId: string) => Promise<void>;
+  @property({ attribute: false }) refundActions?: PaymentsListHost["refundActions"];
   @property({ attribute: false }) balance: BillBalance | null = null;
   @property({ attribute: false }) checkTimeOffered = false;
   @property({ attribute: false }) lines: PayLine[] = [];

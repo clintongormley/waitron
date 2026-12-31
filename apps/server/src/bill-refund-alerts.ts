@@ -87,6 +87,13 @@ export function raiseTenderRefundConflict(
   });
 }
 
+export async function closeRefundWarning(tx: Transaction, refundId: string, handledAt: Date) {
+  const warning = tx.get<{ id: string }>(sql`select id from incidents
+    where code in ('payment.refund_unresolved', 'payment.tender_refund_unresolved')
+    and acknowledged_at is null and params ->> 'refundId' = ${refundId}`);
+  if (warning) await markIncidentHandled(tx, { id: warning.id, personId: null, handledAt });
+}
+
 export async function raisePendingRefundUnresolved(
   tx: Transaction,
   refund: typeof refunds.$inferSelect,
@@ -121,7 +128,15 @@ export function raiseRefundFound(
   refund: RefundRow,
   orderId: string,
   now: Date,
+  providerTime?: Date,
+  counted?: { countedBy: string; lateOutcome?: "twice" | "tip" },
 ): Promise<boolean> {
+  if (
+    (counted || refund.lateRefundOf) &&
+    tx.get(sql`select 1 from incidents where code='bill.refund_found'
+        and params ->> 'foundRefundId'=${refund.id} and acknowledged_at is not null`)
+  )
+    return Promise.resolve(false);
   type Row = { order: number; code: string | null; number: number; receipt: number };
   const { order, code, number, receipt } = tx.get<Row>(sql`
     select o.order_number as "order", i.code, s.invoice_number as number,
@@ -134,6 +149,8 @@ export function raiseRefundFound(
     ...(refund.saleId === null ? { workingOrderId: orderId } : { saleId: saleId(refund.saleId) }),
     error: new AppError("bill.refund_found", {
       foundRefundId: refund.id,
+      ...counted,
+      ...(providerTime && { at: providerTime.toISOString() }),
       provider: refund.provider!,
       amount: refundAmountOf(refund),
       orderId,

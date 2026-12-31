@@ -3901,3 +3901,47 @@ it("keeps a correction without its lines when this box never held the bill it cl
   ]);
   expect(receiver.db.all(sql`select id from sales where id = ${closing}`)).toHaveLength(1);
 });
+
+it.each(["unchanged", "time", "answer", "manager", "till"])(
+  "accepts a repeated waiting refund after local progress: %s",
+  async (step) => {
+    const { source, refund, read, send } = await keptReturn();
+    await suite.db.insert(refunds).values({
+      ...refund,
+      state: "pending",
+      completedAt: null,
+      sentAt: refund.createdAt,
+      sendCount: 1,
+    });
+    const batch = await read();
+    expect(await send(batch)).toEqual({ complete: true });
+    const at = "2026-07-20T17:30:00.000Z";
+    if (step === "time" || step === "answer")
+      await receiver.db
+        .update(refunds)
+        .set({ lastLookupAt: at, lastLookupAnswer: step === "answer" ? "none" : null });
+    if (step === "manager" || step === "till")
+      await receiver.db.update(refunds).set({
+        state: "failed",
+        failedAt: at,
+        attestedBy: "manager",
+        counted: step === "till",
+        attestationNote: step === "manager" ? "Checked" : null,
+      });
+    const differences: unknown[] = [];
+    const own = await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, batch, new Date(refund.createdAt), {
+        own: {
+          recordDifference: async (row) => {
+            differences.push(row);
+          },
+        },
+      }),
+    );
+    expect([await send(batch), own, differences]).toEqual([
+      { complete: true },
+      { complete: true },
+      [],
+    ]);
+  },
+);

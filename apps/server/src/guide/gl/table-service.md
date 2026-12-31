@@ -203,6 +203,7 @@ día da devolución. Aínda non se probou este caso con SumUp.
 
 Se a comprobación de pagamentos de cada noite atopa unha devolución feita na aplicación do teu provedor de tarxetas que Waitron non tiña,
 **Avisos** do panel de control indica o provedor, o importe e o tícket ou a factura completa, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
+Tamén podes recibir este aviso se SumUp confirma unha devolución que rexistraches como errada. Comproba se o cliente recibiu os cartos dúas veces, por exemplo, unha na tarxeta e outra en efectivo.
 Se o cliente aínda debe ese diñeiro e a conta mostra **Cobra**, cóbrao aí: na mesa se segue aberta ou, se non, no tícket, en **Contas**.
 
 ## Escoller os documentos despois de cobrar {#settlement-document}
@@ -717,6 +718,14 @@ Se reduces o importe dunha conta aberta, pode que un cliente que xa pagou pagase
 Escolle **Devolve** na conta ou deixa a diferenza de propina. Se ese pagamento ten tícket
 ou factura de seu, Waitron corríxeo.
 
+Se SumUp non confirmou a devolución, escolle **Comproba de novo** na conta, en **Ver os pagamentos** ou en **Devolución**.
+Se aínda tes dúbidas, agarda. **Dar por non feita** permíteche devolver os cartos outra vez sen cancelar
+a primeira solicitude. Se se completan as dúas devolucións, o cliente cobra dúas veces.
+
+En **Pedidos** do panel de control, abre o pedido para ver quen deu a devolución por non feita e cando. Durante unha semana desde que envías a solicitude, fíxate no aviso **Aínda pode chegar.**
+
+Se o pagamento non tiña tícket nin factura cando o devolviches e SumUp confirma o resultado durante esa semana, abre **Comproba os pagamentos con tarxeta** e escolle **Rexistra o resultado confirmado** a carón da devolución.
+
 Se o provedor da tarxeta aínda non pode devolver o pagamento, neste intento non se devolveu
 diñeiro. Podes pechar a xanela e iniciar outra devolución máis tarde.
 
@@ -929,6 +938,8 @@ primeiro a devolución nese datáfono. Faina, marca **Devolvín … no outro dat
 **Rexistra a devolución**. Se non tes o permiso **Fai devolucións en efectivo**, unha persoa
 supervisora ou responsable autoriza o rexistro co seu PIN. Consulta
 [Devolver un pagamento con tarxeta noutro datáfono](table-service.md#separate-terminal).
+
+Se escolles **Dar por non feita** en **Devolución**, a primeira solicitude aínda pode completarse. Se volves devolver os cartos, o cliente podería recibilos dúas veces.
 
 Se unha devolución con tarxeta agarda pola compañía da tarxeta, escolle **Comproba de novo** para
 consultarlle esa devolución e **Devolve o resto** cando a xanela che dea esa opción. Se non podes

@@ -2483,3 +2483,70 @@ describe("a changed half-price order says no sum until the box gives it", () => 
     await expect.poll(() => [check()?.heading, check()?.action]).toEqual(["Pay", "Pay"]);
   });
 });
+
+it.each([true, false])("updates the Counter order after a SumUp check (sent %s)", async (sent) => {
+  const refund = {
+    id: "refund-1",
+    paymentId: paidByCard.id,
+    submissionId: "sub-1",
+    appliedAmount: "2.00",
+    tipAmount: "0.00",
+    reason: "",
+    createdAt: "2020-01-01T10:00:00Z",
+    sentAt: "2020-01-01T10:00:00Z",
+    provider: "sumup",
+    state: "pending",
+    completedAt: null,
+    lastLookupAnswer: "none",
+  } as const;
+  const payment = { ...paidByCard, entry: "reader", applied: "11.00" } as const;
+  const { el } = await openCounter({
+    sent,
+    price: "9.00",
+    balance: {
+      received: "11.00",
+      outstanding: "-2.00",
+      overpaid: "2.00",
+      payments: [{ ...payment, refunds: [refund] }],
+    },
+    api: {
+      listWorkingOrders: vi
+        .fn()
+        .mockResolvedValue(sent ? [] : [{ ...paidRow, outstanding: "-2.00" }]),
+      checkBillRefund: async () =>
+        balanceOf({
+          workingOrderId: ID,
+          status: sent ? "placed" : "open",
+          revision: 4,
+          total: "9.00",
+          received: "9.00",
+          outstanding: "0.00",
+          payments: [
+            {
+              ...payment,
+              refunds: [{ ...refund, state: "completed", completedAt: "2020-01-01T10:03:00Z" }],
+            },
+          ],
+        }),
+    },
+  });
+  const waiting = () => counter(el).shadowRoot!.querySelector("till-refund-waiting");
+  await expect.poll(waiting).toBeTruthy();
+  if (sent) {
+    waiting()!.shadowRoot!.querySelector<HTMLElement>(".ask-actions wt-button")!.click();
+    await expect
+      .poll(() => counter(el).shadowRoot!.textContent)
+      .toContain("SumUp confirmed the refund of €2.00.");
+    expect(waiting()).toBeNull();
+    return;
+  }
+  pastEarlyPress();
+  viewPayments(el)!.click();
+  const actions = () => dialog(el)?.shadowRoot?.querySelector("till-refund-waiting")?.shadowRoot;
+  await expect.poll(() => actions()?.textContent).toContain("Check again");
+  actions()!.querySelector<HTMLElement>(".ask-actions wt-button")!.click();
+  await expect.poll(() => dialog(el)?.shadowRoot?.textContent).toContain("Refunded");
+  await flush(el);
+  expect(waiting()).toBeNull();
+  expect(words(el)).toEqual(["Print receipt", "Email receipt"]);
+});

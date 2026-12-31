@@ -1,3 +1,9 @@
+import {
+  refundOutcome,
+  refundLookupNote,
+  waitingForSumUp,
+  staffBillBalance,
+} from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { ref } from "lit/directives/ref.js";
 import type { BillPayEntry } from "./bill-pay-entry.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
@@ -13,7 +19,12 @@ import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import { PAYMENT_METHODS, paymentHistory as drawHistory } from "@waitron/ui";
 import { paymentNoteText } from "@waitron/ui/src/booking-payment-line.js";
 export { PAYMENT_METHODS };
-import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
+import type {
+  AdvanceTicket,
+  BillBalance,
+  BillPaymentView,
+  BillRefundView,
+} from "../api/payments-api.js";
 import {
   PAYMENT_STATES,
   allLeft,
@@ -34,14 +45,11 @@ import {
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
-import {
-  billPayBalance as drawBalance,
-  alreadyRefundedRow as drawRefunded,
-  tipRow as drawTip,
-} from "@waitron/ui";
+import { alreadyRefundedRow as drawRefunded, tipRow as drawTip } from "@waitron/ui";
 import { payLine, type SheetView } from "./pay-equipment.js";
 
 export interface PaymentsListHost {
+  readonly refundActions?: ((refund: BillRefundView) => TemplateResult) | undefined;
   readonly checkedElsewhere?: string;
   readonly balance: BillBalance | null;
   readonly busy: boolean;
@@ -120,8 +128,10 @@ export function payCaptureWarning(
     : payLine(html`<span data-capture-warning> ${captureText(warning)} </span>`, slot);
 }
 
+export { waitingForSumUp };
+export const waitingLabel = () => fill(t("refund_waiting.row"), { provider: "SumUp" });
 export function billPayBalance(balance: BillBalance | null) {
-  return drawBalance(balance, currentLocale());
+  return staffBillBalance(balance, currentLocale());
 }
 export function alreadyRefundedRow(balance: BillBalance) {
   return drawRefunded(balance, currentLocale());
@@ -423,7 +433,12 @@ function paymentRow(
 export function closedBillHistory(
   api: TillApi,
   id: string | undefined,
-  paymentId?: string,
+  renderActions: (
+    balance: BillBalance,
+    refund: BillRefundView,
+    refresh: (answer: BillBalance) => void,
+  ) => TemplateResult,
+  paymentId: string | undefined,
   openPay?: (bill: BillBalance) => void,
 ) {
   if (!id) return;
@@ -475,6 +490,13 @@ export function closedBillHistory(
     }
     if (bill === undefined) return fieldLoading(stage);
     if (!bill.payments.length) return html``;
+    const balance = bill;
+    const { timeZone } = balance;
+    const actions = (refund: BillRefundView) =>
+      renderActions(balance, refund, (answer) => {
+        bill = answer;
+        ticket.requestUpdate();
+      });
     return html`<section class="payments closed-history">
       ${billPayBalance(bill)}
       <h3>${t("bill_pay.payments")}</h3>
@@ -486,17 +508,21 @@ export function closedBillHistory(
                 currentLocale(),
                 bill.timeZone,
                 {
+                  refundNote: (refund) => refundHistoryNote(refund, true, timeZone),
                   payment: (p, _number, summary) =>
                     p.id === paymentId
                       ? html`<li data-found-payment aria-current="true" ${ref(show)}>
                           ${summary}
                         </li>`
                       : html`<li>${summary}</li>`,
-                  refund: (_p, _refund, summary) => html`<li>${summary}</li>`,
+                  refund: (_p, refund, summary) =>
+                    html`<li data-refund-id=${refund.id}>
+                      ${summary} ${waitingForSumUp(refund) ? actions(refund) : nothing}
+                    </li>`,
                 },
               )}
             </ul>`
-          : paymentHistory(bill, bill.timeZone)
+          : paymentHistory(bill, timeZone, undefined, false, actions)
       }
     </section>`;
   };
@@ -519,6 +545,7 @@ export function paymentHistory(
   timeZone?: string,
   host?: PaymentsListHost,
   choosingRefund = false,
+  actions = host?.refundActions,
 ) {
   return drawHistory(
     balance,
@@ -543,8 +570,8 @@ export function paymentHistory(
               mostToRefund(payment, balance),
             ),
           refund: (payment, refund, summary) =>
-            html`<li data-payment-refunded=${payment.id}>
-              ${summary}
+            html`<li data-payment-refunded=${payment.id} data-refund-id=${refund.id}>
+              ${summary} ${waitingForSumUp(refund) ? actions?.(refund) : nothing}
               ${
                 refund.state === "completed"
                   ? html`<wt-button
@@ -559,8 +586,26 @@ export function paymentHistory(
               }
             </li>`,
         }
-      : undefined,
+      : actions
+        ? {
+            refund: (_payment, refund, summary) =>
+              html`<div data-refund-id=${refund.id}>
+                ${summary} ${waitingForSumUp(refund) ? actions(refund) : nothing}
+              </div>`,
+          }
+        : undefined,
     true,
-    ({ note }) => paymentNoteText(note, currentLocale()),
+    (refund) => refundHistoryNote(refund, !!actions, timeZone),
+  );
+}
+
+function refundHistoryNote(refund: BillRefundView, interactive: boolean, timeZone?: string) {
+  const note = paymentNoteText(refund.note, currentLocale());
+  const lookup = !interactive && refundLookupNote(refund, currentLocale(), timeZone, false);
+  return refundOutcome(
+    refund,
+    currentLocale(),
+    timeZone,
+    [lookup, note].filter(Boolean).join("\n"),
   );
 }

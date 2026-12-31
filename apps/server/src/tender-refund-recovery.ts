@@ -1,3 +1,5 @@
+import { fileLate, waitingLate } from "./late-deposit-refund.js";
+import { awaitingNumber, countedOpen, countedSql, week } from "./counted-refunds.js";
 import { and, eq, or, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { refunds, withTransaction } from "@waitron/db";
@@ -21,12 +23,6 @@ function refundLookupGapMs(sentAgeMs: number): number {
   if (sentAgeMs < 5 * 60_000) return 0;
   return Math.min(sentAgeMs / 4, 30 * 60_000);
 }
-const pendingConnected = and(
-  eq(refunds.state, "pending"),
-  eq(refunds.method, "card"),
-  eq(refunds.manual, false),
-);
-
 export async function recoverTenderRefunds(
   deps: TenderRefundDeps,
 ): Promise<{ pending: number; nextDueAt: Date | null }> {
@@ -34,6 +30,25 @@ export async function recoverTenderRefunds(
   const reading = deps.clock.now();
   const now = reading.instant;
   const instant = now.toISOString();
+  const pendingConnected = and(
+    or(
+      eq(refunds.state, "pending"),
+      and(
+        or(
+          countedSql,
+          sql`${refunds.state} = 'completed' and ${refunds.reviewedBy} is not null
+          and coalesce(${refunds.providerStatus},'pending') = 'pending'`,
+        ),
+        or(
+          sql`${refunds.sentAt} > ${new Date(now.getTime() - week).toISOString()}`,
+          sql`${refunds.providerStatus} = 'pending' and ${refunds.providerRefundRef} is not null`,
+        ),
+      ),
+    ),
+    eq(refunds.method, "card"),
+    eq(refunds.manual, false),
+  );
+
   // A paused pass still sweeps for alerts, but files nothing: the clock or the seat that paused the
   // refunds would refuse the filing too.
   const sweep = async (fileSettled: boolean): Promise<unknown[]> => {
@@ -55,6 +70,9 @@ export async function recoverTenderRefunds(
       .where(pendingConnected);
     return { pending: summary!.pending, nextDueAt: new Date(now.getTime() + RECHECK_MS) };
   }
+  const errors: unknown[] = [];
+  for (const row of await deps.db.select().from(refunds).where(waitingLate))
+    await fileLate(deps, row).catch((error: unknown) => void errors.push(error));
   const batch = await deps.db
     .select({ id: refunds.id })
     .from(refunds)
@@ -80,13 +98,22 @@ export async function recoverTenderRefunds(
       const work = await withTransaction(deps.db, async (tx) => {
         await requireEconomicWrite(tx, deps.cfg, deps.admission);
         const [row] = await tx.select().from(refunds).where(eq(refunds.id, id));
-        if (row?.state !== "pending") return false;
+        if (!row || (row.state !== "pending" && !countedOpen(row) && !awaitingNumber(row)))
+          return false;
         const live = tenderRefundIsLive(deps.db, id);
-        const gap =
-          row.sentAt === null ? 0 : refundLookupGapMs(now.getTime() - Date.parse(row.sentAt));
+        const daily =
+          (countedOpen(row) || awaitingNumber(row)) &&
+          row.sentAt !== null &&
+          now.getTime() - Date.parse(row.sentAt) >= week;
+        const gap = daily
+          ? 86400000
+          : row.sentAt === null
+            ? 0
+            : refundLookupGapMs(now.getTime() - Date.parse(row.sentAt));
         const last = row.lastLookupAt === null ? null : Date.parse(row.lastLookupAt);
-        const lastGap =
-          row.sentAt === null || last === null
+        const lastGap = daily
+          ? gap
+          : row.sentAt === null || last === null
             ? 0
             : refundLookupGapMs(last - Date.parse(row.sentAt));
         const lookupDue = last === null || last > now.getTime() || now.getTime() - last >= lastGap;
@@ -119,7 +146,6 @@ export async function recoverTenderRefunds(
       return failures;
     }),
   );
-  const errors: unknown[] = [];
   for (const [index, result] of results.entries()) {
     if (result.status === "rejected") {
       errors.push(result.reason as unknown);

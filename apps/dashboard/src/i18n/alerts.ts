@@ -15,6 +15,10 @@ import {
   REFUND_STARTED,
   TOOK,
   REFUNDED,
+  COUNTED_REFUND,
+  REFUND_TWICE,
+  REFUND_TIP,
+  REFUND_PROVIDER_TIME,
   ALERT_MESSAGES,
   ALERT_WORDS,
   OVERPAID_RECEIPTS,
@@ -38,6 +42,17 @@ export function alertMessage(
   params: Readonly<Record<string, unknown>>,
   locale?: string,
 ) {
+  if (code === "bill.refund_found") {
+    const parts = [
+      typeof params.countedBy === "string"
+        ? alertWords(COUNTED_REFUND, params, locale)
+        : registeredMessage(code, params, locale),
+    ];
+    if (params.lateOutcome === "twice") parts.push(alertWords(REFUND_TWICE, params, locale));
+    if (params.lateOutcome === "tip") parts.push(alertWords(REFUND_TIP, params, locale));
+    if (typeof params.at === "string") parts.push(alertWords(REFUND_PROVIDER_TIME, params, locale));
+    return parts.join(" ");
+  }
   if (code === "invoice_correction.filing_refused" && params.moneyBack === "0.00")
     return registeredMessage(code, { ...params, tipOnly: true }, locale);
   if (code === "upgrade.waiting" && params.reason === "backup")

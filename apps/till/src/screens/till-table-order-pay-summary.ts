@@ -418,6 +418,7 @@ export class TableOrderPaySummary {
     return billOrderTotals({
       balance,
       draftTotal: this.#draftBillTotal(draft, balance),
+      refundChecks: this.screen.refundChecks,
       refundOutcome: this.screen.refundOutcome,
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
       takesPayment: this.screen.takesPayment,

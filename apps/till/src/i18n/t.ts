@@ -1,3 +1,4 @@
+import { recentRefundTime } from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { formatBoxTime } from "@waitron/ui/src/box-time-format.js";
 import {
@@ -146,6 +147,10 @@ export function carriedText(
     /\{(item|device|person)\}/g,
     (_whole, key: string) => values[key]!,
   );
+}
+
+export function recentTime(at: string, timeZone?: string): string {
+  return recentRefundTime(at, currentLocale(), timeZone);
 }
 
 export function clockTime(at: Date | number, timeZone?: string): string {

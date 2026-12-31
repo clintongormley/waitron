@@ -1,7 +1,7 @@
-import { EMPTY_REQUIRED } from "@waitron/ui";
+import { billHistoryStyles, EMPTY_REQUIRED } from "@waitron/ui";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
-import { render } from "lit";
-import { expect, it } from "vitest";
+import { adoptStyles, render } from "lit";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { cardFields, history, orderPayments, refundFields } from "./order-money.js";
 import { setLocale } from "../i18n/t.js";
 import type { OrderMoney } from "../api/orders-api.js";
@@ -265,3 +265,124 @@ it("shows a refund's note in both of Orders' lists", () => {
   render(orderPayments({ ...detail, payments: [payment] } as never, String), root);
   expect(root.querySelector("li > div")!.textContent!.trim()).toMatch(/·\s+Broken · Note: TX1$/);
 });
+
+it.each([
+  [
+    "pending",
+    {
+      lastLookupAt: "2026-10-01T10:00:30Z",
+      lastLookupAnswer: "none",
+      boxTime: "2026-10-01T10:00:59Z",
+    },
+    "Waiting for SumUp",
+    "",
+  ],
+  [
+    "pending",
+    {
+      lastLookupAt: "2026-10-01T10:01:00Z",
+      lastLookupAnswer: "none",
+      boxTime: "2026-10-01T10:01:00Z",
+    },
+    "Waiting for SumUp",
+    "SumUp still does not show the refund.\nLast checked\u00a012:01.",
+  ],
+  ["completed", {}, "", "Confirmed by SumUp"],
+  ["failed", {}, "Not refunded, confirmed by SumUp", ""],
+  [
+    "failed",
+    { countedBy: "Jo", countedAt: "2026-09-30T19:18:00Z" },
+    "Counted as not refunded by Jo",
+    "It may still go through.",
+  ],
+  [
+    "failed",
+    { recordedBy: "Lee", recordedAt: "2026-09-30T19:30:00Z" },
+    "Not refunded, recorded by Lee",
+    "",
+  ],
+  ["completed", { recordedBy: "Lee", recordedAt: "2026-09-30T19:30:00Z" }, "", "Recorded by Lee"],
+] as const)(
+  "distinguishes the SumUp refund outcome in Orders (%s, %j)",
+  async (state, decision, message, note) => {
+    setLocale("en");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date("2026-10-01T10:00:00Z"));
+    const { balance } = paidOrder("reader");
+    const refund = {
+      id: "refund",
+      appliedAmount: "5.00",
+      tipAmount: "0.00",
+      state,
+      ...decision,
+      createdAt: "2026-09-30T19:14:00Z",
+      completedAt: null,
+      provider: "sumup",
+      sentAt: new Date().toISOString(),
+      reason: "Broken",
+      note: "TX1",
+    };
+    const root = document.createElement("div");
+    render(
+      history({
+        ...balance,
+        timeZone: "Europe/Madrid",
+        payments: [{ ...balance.payments[0]!, refunds: [refund] }],
+      } as OrderMoney),
+      root,
+    );
+    const row = [...root.querySelectorAll("wt-menu-row")].at(-1)!;
+    document.body.append(root);
+    await row.updateComplete;
+    const description = row.shadowRoot!.textContent!;
+    if (state === "pending") {
+      const host = document.createElement("div");
+      document.body.append(host);
+      const shadow = host.attachShadow({ mode: "open" });
+      adoptStyles(shadow, [billHistoryStyles]);
+      root.className = "payments";
+      shadow.append(root);
+      expect
+        .soft(getComputedStyle(root.querySelector("[data-waiting-refund] dd")!).marginInlineStart)
+        .toBe("0px");
+      host.remove();
+      if (!note) expect(description).not.toContain("Last checked");
+    }
+    root.remove();
+    const line = row.querySelector("[data-refund-state]")?.textContent ?? "";
+    if (state === "pending")
+      expect(root.querySelector("[data-waiting-refund]")?.textContent ?? "").toMatch(
+        /Refund waiting for SumUp\s*−\u2060€5\.00/,
+      );
+    if (message) expect(line).toContain(message);
+    else expect(line).toBe("");
+    if (note) expect(description).toContain(note);
+    if ("recordedBy" in decision) {
+      expect(line + description).toContain("21:30");
+      expect(description).not.toContain("Confirmed by SumUp");
+    }
+    expect(description).toContain("Reason: Broken\nNote: TX1");
+
+    const { detail } = paidOrder("reader");
+    const payment = {
+      ...balance.payments[0],
+      refunds: [{ ...refund, by: "Luis", applied: "5.00", tip: "0.00" }],
+    };
+    render(
+      orderPayments({ ...detail, timeZone: "Europe/Madrid", payments: [payment] } as never, String),
+      root,
+    );
+    const lineText = root.querySelector("li > div")!.textContent!;
+    expect.soft(lineText).toContain("Yesterday\u00a021:14 · by Luis");
+    if ("countedBy" in decision) {
+      expect(lineText).toContain("Yesterday\u00a021:18");
+      expect(root.querySelector("li > div > div")?.textContent).toBe("It may still go through.");
+      expect(lineText.indexOf("Broken")).toBeLessThan(lineText.indexOf("It may still"));
+    }
+    if (message) expect(lineText).toContain(message);
+    if (note && state !== "pending") expect(lineText).toContain(note);
+    if ("recordedBy" in decision) expect(lineText).toContain("21:30");
+    expect(lineText).toContain("Broken · Note: TX1");
+  },
+);

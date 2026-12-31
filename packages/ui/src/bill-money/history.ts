@@ -1,3 +1,4 @@
+import type { RefundDecision } from "./refund-outcome.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import {
   formatMoney,
@@ -22,7 +23,8 @@ export const PAYMENT_METHODS = {
   booking_advance: "bill_pay.method_booking",
 } as const;
 
-interface HistoryRefund {
+interface HistoryRefund extends RefundDecision {
+  superseded?: boolean;
   drawer?: { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   dashboard?: true;
   reason?: string;
@@ -57,15 +59,30 @@ export type DisplayPayment = Omit<HistoryPayment, "refunds"> & {
   refunds: readonly Omit<HistoryRefund, "id">[];
 };
 
+export function historyAttribution(
+  at: string,
+  by: string | undefined,
+  locale: string,
+  timeZone?: string,
+) {
+  const when = formatRecentMinute(at, locale, { timeZone }).replaceAll(" ", "\u00a0");
+  return [when, by && fill(billMoneyWords(locale)["find_page.history_by"], { name: by })]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function paymentHistory<P extends DisplayPayment>(
   balance: Pick<BillMoneyBalance, "keeps"> & { payments: readonly P[] },
   locale: string,
   timeZone?: string,
   host?: {
     onlineStatus?: (payment: P) => string;
-    payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
+    payment?: (payment: P, number: number, row: TemplateResult) => TemplateResult;
     paymentNote?: (payment: P) => string;
-    refundNote?: (refund: P["refunds"][number], keptTipOnly: boolean) => string;
+    refundNote?: (
+      refund: P["refunds"][number],
+      keptTipOnly: boolean,
+    ) => string | { note: string; message?: string; counted?: boolean; at?: string };
     refund: (payment: P, refund: P["refunds"][number], row: TemplateResult) => TemplateResult;
   },
   /** False on a page guests see, which never says who paid. */
@@ -83,13 +100,10 @@ export function paymentHistory<P extends DisplayPayment>(
     label: string,
     value = "",
     note = "",
-    state?: "pending" | "failed" | "declined" | "drawer",
+    state?: "counted" | "pending" | "failed" | "declined" | "drawer",
     message?: string,
   ) {
-    const when = formatRecentMinute(at, locale, { timeZone });
-    const description = [when, by && fill(t("find_page.history_by"), { name: by })]
-      .filter(Boolean)
-      .join(" · ");
+    const description = historyAttribution(at, by, locale, timeZone);
     return html`<wt-menu-row
       data-history
       .label=${label}
@@ -102,7 +116,7 @@ export function paymentHistory<P extends DisplayPayment>(
   }
   for (const [index, payment] of balance.payments.entries()) {
     const at = payment.receivedAt ?? payment.createdAt;
-    if (payment.state !== "received" && !host) continue;
+    if (payment.state !== "received" && !host?.payment) continue;
     const label = payment.cardLast4
       ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
       : t(PAYMENT_METHODS[payment.method]);
@@ -136,7 +150,7 @@ export function paymentHistory<P extends DisplayPayment>(
     );
     events.push({
       at,
-      row: host ? host.payment(payment, index + 1, summary) : summary,
+      row: host?.payment ? host.payment(payment, index + 1, summary) : summary,
     });
   }
   for (const keep of balance.keeps ?? []) {
@@ -146,12 +160,12 @@ export function paymentHistory<P extends DisplayPayment>(
       "check",
       fill(t("find_page.tip_kept"), { amount: money(keep.amount) }),
     );
-    events.push({ at: keep.at, row: host ? html`<li>${summary}</li>` : summary });
+    events.push({ at: keep.at, row: host?.payment ? html`<li>${summary}</li>` : summary });
   }
   for (const payment of balance.payments) {
     for (const refund of payment.refunds ?? []) {
+      if (refund.superseded) continue;
       const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
-      const at = refund.completedAt ?? refund.createdAt;
       const cash = (refund.method ?? payment.method) === "cash";
       const kept =
         refund.keptTipAmount &&
@@ -168,9 +182,12 @@ export function paymentHistory<P extends DisplayPayment>(
             : t(kept ? "find_page.tip_card" : "find_page.history_card");
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
+      const detail = refundNote?.(refund, Boolean(kept));
+      const info = typeof detail === "object" ? detail : undefined;
+      const at = info?.at ?? refund.completedAt ?? refund.createdAt;
       const note = [
         namesPayers && bookingPayment(balance.payments, payment, locale),
-        refundNote?.(refund, Boolean(kept)),
+        typeof detail === "object" ? detail.note : detail,
       ]
         .filter(Boolean)
         .join("\n");
@@ -201,7 +218,8 @@ export function paymentHistory<P extends DisplayPayment>(
             ),
             "",
             note,
-            waiting ? "pending" : "failed",
+            waiting ? "pending" : info?.counted ? "counted" : "failed",
+            info?.message,
           );
       events.push({
         at,
@@ -225,17 +243,29 @@ export const billHistoryStyles = css`
   }
 
   [data-pay-payments] li,
-  [data-history]:not([data-pay-payments] *) {
+  [data-refund-id]:not([data-pay-payments] *),
+  [data-history]:not([data-pay-payments] *, [data-refund-id] *) {
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
   }
-  [data-history]:not([data-pay-payments] *) {
+  [data-refund-id]:not([data-pay-payments] *),
+  [data-history]:not([data-pay-payments] *, [data-refund-id] *) {
     margin-block-start: var(--wt-space-2);
   }
+  [data-refund-id] [data-history] {
+    border-block-end: none;
+  }
+  [data-refund-id]:focus,
+  [data-refund-state]:focus {
+    outline: none;
+  }
+  [data-refund-id],
   [data-pay-payments] li {
     --history-inset: calc(
       var(--wt-menu-row-padding-start) + var(--wt-font-size-lg) + var(--wt-menu-row-leading-gap)
     );
+  }
+  [data-pay-payments] li {
     display: block;
     padding: 0;
   }
@@ -257,6 +287,7 @@ export const billHistoryStyles = css`
     display: block;
     color: var(--wt-color-danger);
   }
+  [data-refund-state="counted"],
   [data-refund-state="pending"],
   [data-refund-state="drawer"] {
     color: var(--wt-color-warning);
@@ -275,6 +306,7 @@ export const billHistoryStyles = css`
     margin-block-end: var(--wt-space-4);
   }
   :is(.payments, [data-tip]) .balance dd {
+    margin: 0;
     white-space: nowrap;
   }
   :is(.payments, [data-tip]) .balance div {
@@ -288,6 +320,9 @@ export const billHistoryStyles = css`
   :is(.payments, [data-tip]) .balance dt {
     font-size: inherit;
     color: var(--wt-color-text-muted);
+  }
+  .balance [data-waiting-refund] dt {
+    color: var(--wt-color-warning);
   }
   :is(.payments, [data-tip]) .balance [data-last] {
     margin-block-start: var(--wt-space-1);

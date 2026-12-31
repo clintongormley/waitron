@@ -1005,9 +1005,9 @@ async function checkTipReversal(returned: string, remaining: string, blocked: bo
   await vi.waitFor(() => expect(payment()?.label).toBe("Card ending 4242"));
   const history = [...sheet()!.querySelectorAll("wt-menu-row")];
   expect(history.map((r) => [r.label, r.description, r.value])).toEqual([
-    ["Card ending 4242", expect.stringMatching(/^.+ 22:38 · by Ana$/), "€50.00"],
-    ["€4.00 kept as tip", expect.stringMatching(/^.+ 22:41 · by Ana$/), ""],
-    ["Tip refunded in cash", expect.stringMatching(/^.+ 10:05 · by Pat$/), "−€" + returned],
+    ["Card ending 4242", expect.stringMatching(/^.+\u00a022:38 · by Ana$/), "€50.00"],
+    ["€4.00 kept as tip", expect.stringMatching(/^.+\u00a022:41 · by Ana$/), ""],
+    ["Tip refunded in cash", expect.stringMatching(/^.+\u00a010:05 · by Pat$/), "−€" + returned],
   ]);
   expect(sheet()!.querySelector("dl [data-last]")).toBeNull();
   expect(payment()?.value).toBe("€50.00");
@@ -3599,10 +3599,117 @@ it("moves keyboard focus to the screen's heading once the retried search choices
   );
 });
 
+const sumUpChecks = [
+  ["tip", "listed"],
+  ["overpaid", "offline"],
+  ["overpaid", "settled"],
+] as const;
+it.each(sumUpChecks)(
+  "checks a waiting SumUp refund from %s in Bills (%s)",
+  async (type, result) => {
+    const at = "2026-12-01T21:41:00Z";
+    const tip = type === "tip" ? "1.00" : "0.00";
+    const applied = type === "tip" ? "0.00" : "1.00";
+    let done = false;
+    let checking = type === "tip";
+    const { el } = await mount(
+      findBillApi(async ({ pathname }) => {
+        if (pathname.endsWith("options")) return json(billOptions);
+        if (pathname === "/api/bills") return json(listPage([]));
+        if (pathname === "/api/working-orders/order/refunds/r1/check") done = true;
+        if (pathname.endsWith("/payments") || pathname.endsWith("/check"))
+          return json({
+            workingOrderId: "order",
+            total: "12.00",
+            tips: done ? "0.00" : tip,
+            outstanding: "0.00",
+            status: "settled",
+            payments: [
+              {
+                id: "card",
+                method: "card",
+                state: "received",
+                receivedAt: at,
+                applied: type === "tip" ? "12.00" : "13.00",
+                tip,
+                refunds: [
+                  {
+                    id: "r1",
+                    state: done ? "completed" : "pending",
+                    by: "Pat",
+                    createdAt: at,
+                    appliedAmount: applied,
+                    tipAmount: tip,
+                    provider: "sumup",
+                    sentAt: at,
+                    lastLookupAnswer: checking ? null : "none",
+                    lastLookupAt: "2026-12-01T21:43:00Z",
+                  },
+                ],
+              },
+            ],
+          });
+        if (done && result === "offline") throw new TypeError("Failed to fetch");
+        if (done && result === "settled") return json({ ...listPage([]), dates: resolvedDates });
+        return json({
+          ...listPage([
+            transactionRow({
+              type,
+              transactionId: "entry",
+              workingOrderId: "order",
+              amount: "1.00",
+            }),
+          ]),
+          dates: resolvedDates,
+        });
+      }),
+    );
+    el.capabilities = ["integrated-card-payment"];
+    await ready(el);
+    await userEvent.click(row(el, "entry"));
+    const sheet = () => el.shadowRoot!.querySelector("[data-tip]");
+    await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    if (checking) {
+      const refresh = sheet()!.querySelector<HTMLElement>("[data-check-again]");
+      expect(refresh).toBeTruthy();
+      checking = false;
+      pastEarlyPress();
+      await userEvent.click(refresh!);
+      await vi.waitFor(() =>
+        expect(sheet()?.querySelector("till-refund-waiting")?.shadowRoot?.textContent).toContain(
+          "Count as not refunded",
+        ),
+      );
+    }
+    const actions = sheet()!.querySelector("till-refund-waiting")?.shadowRoot;
+    expect(actions?.textContent).toContain("Count as not refunded");
+    expect(
+      getComputedStyle(sheet()!.querySelector("[data-refund-id] wt-menu-row")!).borderBlockEndWidth,
+    ).toBe("0px");
+    expect(sheet()!.querySelector("[data-check-again]")).toBeNull();
+    pastEarlyPress();
+    await userEvent.click(actions!.querySelector<HTMLElement>("wt-button")!);
+    await vi.waitFor(() => expect(sheet()?.querySelector("till-refund-waiting")).toBeNull());
+    if (result === "offline")
+      await vi.waitFor(() => expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy());
+    if (result === "settled") {
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("[data-list-empty]")).toBeTruthy(),
+      );
+      expect(sheet()).not.toBeNull();
+      expect([...sheet()!.querySelectorAll("wt-menu-row")].at(-1)?.description).toContain(
+        "Confirmed by SumUp",
+      );
+    }
+    expect([...sheet()!.querySelectorAll("wt-menu-row")].at(-1)?.value).toBe("−€1.00");
+  },
+);
+
 const tipActionCases = [
   "waiting",
   "balance",
   "pending",
+  "pending SumUp",
   "pending refused",
   "pending offline",
   "cash only",
@@ -3659,6 +3766,11 @@ it.each(tipActionCases)(
             ? [
                 {
                   id: "waiting",
+                  ...(mode === "pending SumUp" && {
+                    provider: "sumup",
+                    sentAt: keptAt,
+                    lastLookupAnswer: null,
+                  }),
                   state: "pending",
                   by: "Pat",
                   createdAt: "2026-12-01T21:45:00Z",
@@ -3681,7 +3793,7 @@ it.each(tipActionCases)(
             return json({ error: { code: "server.waiting_sales" } }, 503);
           }
           waiting = true;
-          return json({ refund: { state: "pending" }, balance: balance() });
+          return json({ refund: { id: "waiting", state: "pending" }, balance: balance() });
         }
         if (pathname.endsWith("/payments")) return json(balance());
         if (readFailed) return json({}, 500);
@@ -3746,7 +3858,11 @@ it.each(tipActionCases)(
       await userEvent.click(actions()[0]!);
       await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
       expect(words(sheet())).not.toContain("Nothing was refunded");
-      expect(words(sheet())).toContain("€1.00 is waiting for the card company's answer.");
+      const result = () => words(sheet()?.querySelector("[data-outcome]"));
+      if (mode === "pending SumUp") {
+        expect(result()).toContain("Refund waiting for SumUp");
+        expect(result()).not.toContain("card company");
+      } else expect(result()).toContain("€1.00 is waiting for the card company's answer.");
       expect([...sheet()!.querySelectorAll("wt-menu-row")].at(-1)?.label).toBe(
         "Refund of €1.00 to card 4242",
       );
@@ -3763,10 +3879,11 @@ it.each(tipActionCases)(
         .filter(([url]) => String(url).endsWith("/refunds"))
         .map(([, init]) => init?.body);
       expect(bodies[1]).toEqual(bodies[0]);
-      if (mode === "pending refused") {
+      if (mode === "pending refused" || mode === "pending SumUp") {
         await vi.waitFor(() =>
           expect(words(sheet())).toContain("No box is taking sales right now."),
         );
+        if (mode === "pending SumUp") expect(result()).toContain("Refund waiting for SumUp");
         expect(words(sheet())).toContain("€1.00 still waiting");
         expect(words(sheet())).not.toContain("Nothing was refunded");
       }
@@ -4863,7 +4980,7 @@ it.each(tipRefundScenarios)(
       [...sheet()!.querySelectorAll("wt-menu-row")]
         .filter((r) => r.label === "€5.00 kept as tip")
         .map((r) => r.description),
-    ).toEqual([expect.stringMatching(/^.+ 22:41 · by Ana$/)]);
+    ).toEqual([expect.stringMatching(/^.+\u00a022:41 · by Ana$/)]);
     expect(words(sheet()?.querySelector("h2"))).toBe("T3");
     const logout = vi.fn();
     el.addEventListener("give-back-signed-out", logout);

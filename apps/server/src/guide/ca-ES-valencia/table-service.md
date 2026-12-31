@@ -184,6 +184,7 @@ l’inclou el dia de la devolució. Eixe cas encara no s’ha provat amb SumUp.
 
 Si la comprovació de pagaments de cada nit troba una devolució feta en l’aplicació del teu proveïdor de targetes que Waitron no tenia,
 **Avisos** del tauler indica el proveïdor, l’import i el tiquet o la factura completa, per exemple **SumUp ha retornat 26,70 € del tiquet A/118.**
+També pots rebre este avís si SumUp confirma una devolució que vas registrar com a fallida. Comprova si el client ha rebut els diners dos vegades, per exemple, una en la targeta i una altra en efectiu.
 Si el client encara deu estos diners i el compte mostra **Cobra**, cobra’ls allí: en la taula si encara està oberta o, si no, en el tiquet, en **Comptes**.
 
 ## Tria els documents després de cobrar {#settlement-document}
@@ -653,6 +654,14 @@ Si abaixes l’import d’un compte obert, pot ser que un client que ja ha pagat
 Tria **Retorna** en el compte o conserva la diferència com a propina. Si eixe pagament té tiquet
 o factura propis, Waitron corregix eixe document.
 
+Si SumUp no ha confirmat la devolució, tria **Comprova-ho de nou** al compte, a **Mostra els pagaments** o a **Devolució**.
+Si encara tens dubtes, espera. **Dona per no feta** et permet retornar els diners una altra vegada sense
+cancel·lar la primera sol·licitud. Si es completen les dos devolucions, el client cobra dos vegades.
+
+A **Comandes** del tauler, obri la comanda per a veure qui va donar la devolució per no feta i quan. Durant una setmana des que envies la sol·licitud, fixa’t en l’avís **Encara pot arribar.**
+
+Si el pagament no tenia tiquet ni factura quan el vas retornar i SumUp confirma el resultat durant eixa setmana, obri **Comprova els pagaments amb targeta** i tria **Registra el resultat confirmat** al costat de la devolució.
+
 Si el proveïdor de la targeta encara no pot retornar el pagament, en este intent no s’han retornat
 diners. Pots tancar la finestra i començar una devolució nova més avant.
 
@@ -862,6 +871,8 @@ devolució en eixe datàfon. Fes-la, marca **He retornat … en l’altre datàf
 devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarregat aprova el
 registre amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
+
+Si tries **Dona per no feta** a **Devolució**, la primera sol·licitud continua activa. Si tornes els diners de nou, el client els pot rebre dos vegades.
 
 Quan una devolució a la targeta espera la companyia de la targeta, tria **Comprova-ho de nou** per a
 preguntar-li per eixa devolució, i **Retorna la resta** quan la finestra ho oferisca. Si no pots

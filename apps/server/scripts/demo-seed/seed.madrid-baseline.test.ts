@@ -1134,7 +1134,24 @@ for (const locale of ["en", "es"] as const) {
       });
       for (const name of ["receipt_by", "receipt_to"])
         refundRows.columns.push({ name, type: "TEXT", notnull: 0, dflt_value: null, pk: 0 });
+      refundRows.columns.splice(
+        refundRows.columns.findIndex((column) => column.name === "fingerprint"),
+        0,
+        { ...note, name: "late_refund_of" },
+      );
+      refundRows.columns.splice(
+        refundRows.columns.findIndex((column) => column.name === "last_lookup_at"),
+        0,
+        { ...note, name: "last_lookup_answer" },
+        { name: "counted", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
+      );
+      refundRows.columns.splice(
+        refundRows.columns.findIndex((column) => column.name === "attestation_note"),
+        0,
+        ...["reviewed_by", "reviewed_at", "review_note"].map((name) => ({ ...note, name })),
+      );
       refundRows.foreignKeys = [
+        { ...refundRows.foreignKeys[0]!, from: "late_refund_of", table: "refunds" },
         ...["attested_by", "requested_by", "authorized_by"].map((from) => ({
           ...refundRows.foreignKeys[0]!,
           from,
@@ -1142,6 +1159,7 @@ for (const locale of ["en", "es"] as const) {
         })),
         ...refundRows.foreignKeys,
         billRefundRows.foreignKeys.find((key) => key.from === "bill_payment_id")!,
+        { ...refundRows.foreignKeys[0]!, from: "reviewed_by", table: "persons" },
       ].map((key, id) => ({ ...key, id }));
       delete expected[phase].tables.bill_payment_refunds;
       for (const table of ["daily_closes", "daily_close_chain"]) {

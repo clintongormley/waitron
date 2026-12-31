@@ -1,3 +1,4 @@
+import { paidOnBill } from "./balance.js";
 import { afterEach, expect, it } from "vitest";
 import { adoptStyles, html, render } from "lit";
 import * as ui from "../index.js";
@@ -58,6 +59,20 @@ it("orders the receipt, tip and completed refund by their effective times withou
     expect(list[i].closest("li")).toBeNull();
     expect(list[i].querySelector("[slot=state]")).toBeNull();
   }
+});
+
+it("orders a refund shown at request time before a tip kept while it waited", () => {
+  const list = rows(
+    ui.paymentHistory({ payments: [card], keeps }, "en-GB", "UTC", undefined, true, () => ({
+      note: "",
+      at: start,
+    })),
+  );
+  expect(list.map((row) => row.label)).toEqual([
+    "Card ending 1234",
+    "Refunded to card 1234",
+    "€2.00 kept as tip",
+  ]);
 });
 
 it.each([
@@ -353,4 +368,26 @@ it("colours a refund that failed as an error, and one waiting or with a shut dra
   expect(
     [...root.querySelectorAll("[data-refund-state]")].map((state) => getComputedStyle(state).color),
   ).toEqual(["rgb(120, 10, 20)", "rgb(90, 80, 10)", "rgb(90, 80, 10)"]);
+});
+
+it.each([true, false])("shows a late card refund once, cash replacement %s", (cash) => {
+  const failed = { ...refund, state: "failed" as const, completedAt: null };
+  const refunds = [{ ...failed, superseded: true }, refund];
+  const payments = [
+    { ...card, refunds: cash ? [...refunds, { ...refund, method: "cash" as const }] : refunds },
+  ];
+  const shown = rows(ui.paymentHistory({ payments }, "en-GB"));
+  expect(shown.map((r) => r.label)).toEqual([
+    "Card ending 1234",
+    "Refunded to card 1234",
+    ...(cash ? ["Refunded in cash"] : []),
+  ]);
+  const sums = {
+    total: "13.00",
+    received: "13.00",
+    tips: "3.00",
+    outstanding: "0.00",
+    reserved: "0.00",
+  };
+  expect(paidOnBill({ ...sums, payments })).toBe(cash ? "8.00" : "10.50");
 });

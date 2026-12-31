@@ -137,6 +137,203 @@ describe("A737 post-invoice refund integration", () => {
     await expect.poll(() => view.equipment).toMatchObject(equipment);
   });
   describe("Give money back", () => {
+    it.each([
+      "confirmed",
+      "counted",
+      "receipt counted",
+      "receipt unrelated",
+      "receipt sent counted",
+      "receipt sent split counted",
+      "receipt reopened confirmed",
+    ])(
+      "checks the waiting SumUp bill refund from Refund and refreshes the choices when %s",
+      async (decision) => {
+        const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00", destinations: [] };
+        const at = new Date(Date.now() - 120000).toISOString();
+        const balance = balanceOf({
+          workingOrderId: bill.workingOrderId,
+          payments: [
+            paymentOf({
+              method: "card",
+              refunds: [
+                {
+                  id: "r1",
+                  paymentId: "pay-1",
+                  submissionId: "request",
+                  appliedAmount: "5.00",
+                  tipAmount: "0.00",
+                  reason: "Extra",
+                  state: "pending",
+                  createdAt: at,
+                  completedAt: null,
+                  provider: "sumup",
+                  sentAt: at,
+                  lastLookupAnswer: "none",
+                  lastLookupAt: new Date().toISOString(),
+                },
+              ],
+            }),
+          ],
+        });
+        const counted = decision.endsWith("counted");
+        const receipt = decision.startsWith("receipt");
+        const sent = decision.includes("sent") || decision.includes("reopened");
+        const held = { available: false, reason: { code: "tender.refund_in_progress" } };
+        const giveBackCall = vi.fn().mockResolvedValue({
+          parts: [{ kind: "refund", amount: "5.00", state: "pending", refundId: "r1" }],
+          refusal: null,
+          underWay: null,
+          rest: decision.includes("split")
+            ? { purpose: "goodwill", amount: "3.00", extra: "0.00", way: CARD.way }
+            : null,
+        });
+        const getTenderRefund = vi
+          .fn()
+          .mockResolvedValue({ state: counted ? "failed" : "completed" });
+        const result = {
+          ...balance,
+          payments: balance.payments.map((p) => ({
+            ...p,
+            refunds: p.refunds.map((r) => ({
+              ...r,
+              ...(counted
+                ? { state: "failed", countedBy: "Ana", countedAt: new Date().toISOString() }
+                : { state: "completed", completedAt: new Date().toISOString() }),
+            })),
+          })),
+        };
+        const countBillRefund = vi.fn().mockResolvedValue(result);
+        const checkBillRefund = vi.fn().mockResolvedValueOnce(balance).mockResolvedValue(result);
+        const { el } = await open(
+          giving({
+            ...(receipt && {
+              getTransactionReceipt: vi.fn().mockResolvedValue({
+                ...saleResult,
+                invoiceType: "F2",
+                workingOrderId: "wo-4",
+                total: "25.10",
+              }),
+            }),
+            getBillBalance: vi.fn().mockResolvedValue(balance),
+            giveBack: giveBackCall,
+            getTenderRefund,
+            checkBillRefund,
+            countBillRefund,
+            readGiveBack: vi.fn(async () =>
+              sent
+                ? VIEW
+                : receipt
+                  ? {
+                      ...VIEW,
+                      extraPaid: "0.00",
+                      choices: countBillRefund.mock.calls.length
+                        ? VIEW.choices
+                        : { dishes: held, goodwill: held, extra: held },
+                      ways: [{ ...CARD, pending: !countBillRefund.mock.calls.length }],
+                      refundIds: [decision === "receipt unrelated" ? "other" : "r1"],
+                    }
+                  : checkBillRefund.mock.calls.length > 1
+                    ? { ...VIEW, extraPaid: "0.00" }
+                    : {
+                        ...VIEW,
+                        billExtra: {
+                          ...bill,
+                          pending: !countBillRefund.mock.calls.length,
+                          destinations: countBillRefund.mock.calls.length
+                            ? [{ method: "cash", maximum: "5.00", available: true, reason: null }]
+                            : [],
+                        },
+                      },
+            ),
+          }),
+          "F2",
+          undefined,
+          ["sale.refund"],
+        );
+        const locale = currentLocale();
+        onTestFinished(() => setLocale(locale));
+        setLocale("en");
+        let dialog = sent
+          ? await pressGoodwill(el, decision.includes("split") ? "8" : "5")
+          : await openGiveBack(el);
+        if (decision.includes("reopened")) {
+          await expect.poll(() => giveBackCall.mock.calls.length).toBe(1);
+          emit(dialog, "give-back-close");
+          await flush(el);
+          dialog = await openGiveBack(el);
+        }
+        const root = dialog.shadowRoot!;
+        const actions = () => root.querySelector("till-refund-waiting")?.shadowRoot;
+        if (decision === "receipt unrelated") {
+          await expect.poll(() => root.querySelector("[data-check-pending]")).toBeTruthy();
+          expect(actions()).toBeUndefined();
+          return;
+        }
+        await expect.poll(() => actions()?.textContent).toContain(t("refund_waiting.count"));
+        if (receipt && !sent)
+          expect(String(errors(el))).not.toContain(codeMessage("tender.refund_in_progress"));
+        expect(root.textContent).toContain(t("refund_waiting.row").replace("{provider}", "SumUp"));
+        const message = root.querySelector("till-refund-waiting")!;
+        const row = root.querySelector("[data-waiting-refund]")!;
+        expect
+          .soft(message.getBoundingClientRect().top - row.getBoundingClientRect().bottom)
+          .toBeLessThanOrEqual(10);
+        if (sent) expect.soft(getComputedStyle(message).textAlign).toBe("start");
+        expect.soft(root.textContent).toContain("−\u2060€5.00");
+        expect(root.querySelector("[data-check-pending]")).toBeNull();
+        expect(root.querySelector("[data-check-again]")).toBeNull();
+        pastEarlyPress();
+        await userEvent.click(actions()!.querySelector<HTMLElement>("wt-button")!);
+        await expect
+          .poll(() => actions()?.textContent)
+          .toContain(t("refund_waiting.still").replace("{provider}", "SumUp"));
+        pastEarlyPress();
+        if (counted) {
+          await userEvent.click(
+            actions()!.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!,
+          );
+          pastEarlyPress();
+          await userEvent.click(
+            actions()!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!,
+          );
+        } else {
+          await userEvent.click(actions()!.querySelector<HTMLElement>("wt-button")!);
+        }
+        await expect.poll(() => actions()).toBeUndefined();
+        expect(root.activeElement?.textContent ?? "").toContain(
+          counted ? "€5.00 counted as not refunded by Ana" : "SumUp confirmed the refund of €5.00.",
+        );
+        if (counted) {
+          expect(root.textContent).toContain(t("refund_waiting.risk"));
+          if (sent) {
+            expect(dialog.session.read("sale-1")).toBeNull();
+            if (decision.includes("split"))
+              expect(root.textContent).toContain("€3.00 was not sent.");
+            else expect(root.textContent).not.toContain("was not sent.");
+            expect.soft(String(errors(el))).not.toContain(codeMessage("give_back.refund_failed"));
+            expect.soft(root.textContent).not.toContain("Nothing was refunded");
+            expect(root.querySelector("wt-dialog")?.getAttribute("aria-label")).toContain(
+              "Refund counted as not refunded",
+            );
+          }
+          if (!receipt)
+            expect(root.querySelector("[data-choice=extra]")?.hasAttribute("disabled")).toBe(false);
+          expect(countBillRefund).toHaveBeenCalledExactlyOnceWith("wo-4", "r1", undefined, {
+            signal: expect.any(AbortSignal),
+          });
+          return;
+        }
+        if (sent) expect(dialog.session.read("sale-1")).toBeNull();
+        else await expect.poll(() => root.querySelector("[data-choice=goodwill]")).toBeTruthy();
+        expect(root.querySelector("[data-choice=extra]")).toBeNull();
+        expect(checkBillRefund.mock.calls).toEqual([
+          ["wo-4", "r1", { signal: expect.any(AbortSignal) }],
+          ["wo-4", "r1", { signal: expect.any(AbortSignal) }],
+        ]);
+        expect(actions()).toBeUndefined();
+      },
+    );
+
     it("checks a pending day-close refund again and explains a disabled cash offer", async () => {
       const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00" };
       const cash = {
@@ -708,8 +905,8 @@ describe("A737 post-invoice refund integration", () => {
       );
     });
 
-    async function pressGoodwill(el: TillApp) {
-      const window = await goodwillMethod(el, "5");
+    async function pressGoodwill(el: TillApp, amount = "5") {
+      const window = await goodwillMethod(el, amount);
       pastEarlyPress();
       await userEvent.click(page.elementLocator(inWindow(el, "[data-submit]")!));
       await flush(el);

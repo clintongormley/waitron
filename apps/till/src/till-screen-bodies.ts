@@ -9,6 +9,7 @@ import { counterPaymentWindow, overpaidOf } from "./state/bill-state.js";
 import { billNoticeText } from "./state/reopened-bill.js";
 import { transferMenuLabel } from "./screens/counter-transfer-menu.js";
 import { t, fill, currentLocale } from "./i18n/t.js";
+import { guard } from "lit/directives/guard.js";
 import { keyed } from "lit/directives/keyed.js";
 import { type TemplateResult, html, nothing } from "lit";
 import * as deviceZones from "./state/device-zones.js";
@@ -35,6 +36,18 @@ export class TillScreenBodies {
     this.#paidBill = tablePaidBill(options);
     this.counterPaidBill = new CounterPaidBill(options);
     this.reopenedBill = new ReopenedBillNavigation(options);
+  }
+  #refundChecks(counter = false) {
+    const { app, bill } = this.options;
+    return guard([counter, app.api, bill.permissions, bill.capabilities], () => ({
+      api: app.api,
+      permissions: bill.permissions,
+      capabilities: bill.capabilities,
+      refresh: (balance: import("./api/payments-api.js").BillBalance) => {
+        if (!counter) return this.options.tableReads().loadBillBalance();
+        this.counterPaidBill.acceptRefundBalance(balance);
+      },
+    }));
   }
   #returnRoom() {
     const { bill, deviceSettings } = this.options;
@@ -181,6 +194,7 @@ export class TillScreenBodies {
         .overpaidBalance=${cancelled ? fresh : this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart())}
         .paymentHistory=${this.options.placement.counterBillBalance.paymentHistory}
         .overpaidBusy=${this.options.overpaidBusy()}
+        .refundChecks=${this.#refundChecks(true)}
         .refundOutcome=${orderRefundOutcome(this.options.refundedOn(), this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart()))}
         .keepsTips=${this.options.bill.permissions.includes("payment.take")}
         .cardProvider=${this.options.cardReader()}
@@ -396,6 +410,7 @@ export class TillScreenBodies {
       .billBalanceFailed=${this.options.failedBillBalanceFor() === this.options.bill.activeTabId}
       .tipsEnabled=${this.options.tipsEnabled()}
       .overpaidBusy=${this.options.overpaidBusy()}
+      .refundChecks=${this.#refundChecks()}
       .refundOutcome=${orderRefundOutcome(this.options.refundedOn(), this.options.billBalance())}
       .paymentConfirmation=${this.options.bill.activeTabId === undefined ? undefined : this.options.found.unanswered.get(this.options.bill.activeTabId)}
       .paidBill=${this.#paidBill}
@@ -538,6 +553,7 @@ export class TillScreenBodies {
           .billBalanceFailed=${this.options.failedBillBalanceFor() === this.options.bill.activeTabId}
           .tipsEnabled=${this.options.tipsEnabled()}
           .overpaidBusy=${this.options.overpaidBusy()}
+          .refundChecks=${this.#refundChecks()}
           .refundOutcome=${orderRefundOutcome(this.options.refundedOn(), this.options.billBalance())}
           .paymentConfirmation=${this.options.bill.activeTabId === undefined ? undefined : this.options.found.unanswered.get(this.options.bill.activeTabId)}
           .paidBill=${this.#paidBill}

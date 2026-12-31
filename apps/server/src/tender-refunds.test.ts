@@ -1310,6 +1310,14 @@ describe("settled-tender refund evidence and interruption boundaries", () => {
     provider.scriptLookups({
       kind: "match",
       providerRefundRef: "inflight",
+      outcome: "pending",
+      providerStatus: "pending",
+    });
+    await resumeTenderRefund(deps, first.id, "loop");
+    expect(await row(first.id)).toMatchObject({ lastLookupAnswer: "pending" });
+    provider.scriptLookups({
+      kind: "match",
+      providerRefundRef: "inflight",
       outcome: "completed",
       providerStatus: "succeeded",
     });
@@ -1748,6 +1756,7 @@ describe("settled-tender refund scheduled recovery", () => {
       });
       expect(await row(refund.id)).toMatchObject({
         state: "pending",
+        lastLookupAnswer: kind,
         lastLookupAt: AT,
         nextRetryAt: "2026-10-16T12:01:00.000Z",
         sendCount: 1,
@@ -1755,7 +1764,16 @@ describe("settled-tender refund scheduled recovery", () => {
       await recoverTenderRefunds({ ...deps });
       expect(provider.lookupRefund).toHaveBeenCalledTimes(1);
       at(60_000);
+      let checking: Awaited<ReturnType<typeof row>> | undefined;
+      vi.mocked(provider.lookupRefund).mockImplementationOnce(async () => {
+        checking = await row(refund.id);
+        return { kind: "none" };
+      });
       await recoverTenderRefunds({ ...deps });
+      expect(checking).toMatchObject({
+        lastLookupAt: "2026-10-16T12:01:00.000Z",
+        lastLookupAnswer: kind === "ambiguous" ? "ambiguous" : null,
+      });
       expect(provider.lookupRefund).toHaveBeenCalledTimes(2);
       expect(provider.refundCalls).toEqual([]);
       expect(await store.db.select().from(paymentRefunds)).toEqual([]);

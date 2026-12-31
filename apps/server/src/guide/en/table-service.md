@@ -184,6 +184,7 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 
 If the payment check that runs each night finds a refund made in your card provider’s app that Waitron did not have, **Alerts**
 on the dashboard names the provider, the amount and the receipt or full invoice, for example **SumUp refunded €26.70 on receipt A/118.**
+If SumUp confirms a refund you recorded as unsuccessful, you may also see this alert. Check whether the guest got the money twice, for example once by card and once in cash.
 If the guest still owes that money and the bill shows **Pay**, take it there: at the table while it is open, otherwise on the receipt in **Bills**.
 
 ## Choose documents after paying {#settlement-document}
@@ -647,6 +648,14 @@ If you lower an open bill, a guest who paid earlier may have paid too much.
 Choose **Refund** on the bill or keep the extra as a tip. If that payment has its own
 receipt or invoice, Waitron corrects it.
 
+If SumUp hasn’t confirmed a refund, choose **Check again** on the bill, in **View payments** or in **Refund**.
+If you’re still unsure, wait. **Count as not refunded** lets you refund the money again without cancelling
+the first request. If both go through, the guest gets the money twice.
+
+In **Orders** on the Dashboard, open the order to see who counted the refund as not refunded and when. For one week after you send the request, look for the warning **It may still go through.**
+
+If the payment had no receipt or invoice when you refunded it and SumUp confirms the outcome during that week, open **Check card payments** and choose **Record confirmed outcome** beside the refund.
+
 If the card provider cannot refund the payment yet, this attempt refunded no money.
 You can close the window and start a new refund later.
 
@@ -854,6 +863,8 @@ first. Do so, tick **I have refunded … on the separate card terminal**, then c
 refund**. If you do not have **Give cash refunds**, a supervisor or manager approves recording it
 with their PIN. See
 [Refund a card payment on a separate terminal](table-service.md#separate-terminal).
+
+If you choose **Count as not refunded** in **Refund**, the first request can still go through. If you refund the money again, the guest could get it twice.
 
 When a card refund waits for the card company, choose **Check again** to ask it about that refund,
 and **Refund the rest** when the window offers it. If you cannot give refunds yourself, a

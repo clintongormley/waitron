@@ -1,3 +1,5 @@
+import { mountRefundChecks } from "./bill-refund-checks.js";
+import { checkBeforeRefund } from "./counted-refunds.js";
 import { stopPhonePayment } from "./online-payment.js";
 import { closeMissingCharge } from "./missing-reader-charge.js";
 import { mountRestoredCard } from "./bill-payments-restored.js";
@@ -312,6 +314,7 @@ export function mountBillPaymentsApi(
   run: Run,
   pinThrottle: PinThrottle,
 ): void {
+  mountRefundChecks(app, deps, log, run, pinThrottle);
   mountRestoredCard(app, deps, log, run, pinThrottle);
   const readerStops = new Map<
     string,
@@ -828,6 +831,17 @@ export function mountBillPaymentsApi(
         overpaid: decimal(moneyField(body.overpaid, "overpaid")),
       };
       const saleCfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
+      await checkBeforeRefund(
+        {
+          ...fiscal,
+          cfg: saleCfg,
+          refundProviderFor: refundProvidersOf({
+            simulator: deps.refundSimulator ?? deps.cardProvider,
+            pool: deps.pool,
+          }),
+        },
+        id,
+      );
       return c.json(
         await withIssuanceTransaction(
           deps.db,

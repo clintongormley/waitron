@@ -1,3 +1,4 @@
+import { arrivedLate } from "./counted-refunds.js";
 import { customerColumns, formatInvoiceNumber, storedCounterparty } from "@waitron/core";
 import { sameCustomer } from "@waitron/country-packs";
 import type { RecipientIdentifierType } from "@waitron/country";
@@ -48,7 +49,14 @@ import {
   type PrinterOffer,
 } from "./invoice-delivery-status.js";
 import { readTakenOffByBox, type TakenOffByBox } from "./closed-by-box.js";
-import { deductedBySql, givenBackSql, refundsOfPayments } from "./closed-bill-money.js";
+import { billStaffNames } from "./kept-tip-shares.js";
+import type { RefundRow } from "./bill-payment-rows.js";
+import {
+  refundDecision,
+  deductedBySql,
+  givenBackSql,
+  refundsOfPayments,
+} from "./closed-bill-money.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
@@ -127,7 +135,8 @@ export interface OrderTender {
   refunds?: OrderRefund[];
 }
 
-interface OrderRefund {
+type OrderRefund = ReturnType<typeof refundDecision> & {
+  by?: string;
   method: "cash" | "card" | "outside_waitron";
   applied: Decimal;
   tip: Decimal;
@@ -135,7 +144,7 @@ interface OrderRefund {
   reason: string;
   note?: string;
   createdAt: string;
-}
+};
 
 export interface OrderBillPayment {
   note?: string;
@@ -724,12 +733,15 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
     .orderBy(tenders.settledAt, sql`${tenders}.rowid`);
   if (rows.length === 0) return [];
   const refunds = await tx
-    .select({ tenderId: refundRows.tenderId, ...ORDER_REFUND_COLUMNS })
+    .select()
     .from(refundRows)
     .where(eq(refundRows.saleId, saleId))
     .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
+  const orderRefundOf = await orderRefundMapper(tx, refunds);
   return rows.map((tender) => {
-    const own = refunds.filter((refund) => refund.tenderId === tender.id).map(orderRefundOf);
+    const own = refunds
+      .filter((refund) => refund.tenderId === tender.id && !arrivedLate(refunds, refund))
+      .map(orderRefundOf);
     return {
       method: tender.method,
       amount: centsToDecimal(tender.amount),
@@ -739,31 +751,24 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
   });
 }
 
-const ORDER_REFUND_COLUMNS = {
-  method: refundRows.method,
-  applied: refundRows.appliedAmount,
-  tip: refundRows.tipAmount,
-  state: refundRows.state,
-  reason: refundRows.reason,
-  note: refundRows.note,
-  createdAt: refundRows.createdAt,
-};
-
-function orderRefundOf(
-  row: Omit<OrderRefund, "applied" | "tip" | "note"> & {
-    applied: number;
-    tip: number;
-    note: string | null;
-  },
-): OrderRefund {
-  return {
-    method: row.method,
-    applied: centsToDecimal(row.applied),
-    tip: centsToDecimal(row.tip),
-    state: row.state,
-    reason: row.reason,
-    ...(row.note && { note: row.note }),
-    createdAt: row.createdAt,
+async function orderRefundMapper(tx: Transaction, refunds: RefundRow[]) {
+  const names = await billStaffNames(
+    tx,
+    refunds.flatMap((r) => [r.requestedBy, r.attestedBy, r.reviewedBy]).filter((id) => id !== null),
+  );
+  return (row: RefundRow): OrderRefund => {
+    const original = row.lateRefundOf ? refunds.find((r) => r.id === row.lateRefundOf) : undefined;
+    return {
+      ...refundDecision(tx, original ? { ...row, sentAt: original.sentAt } : row, names),
+      ...(row.requestedBy !== null && { by: names.get(row.requestedBy)! }),
+      method: row.method,
+      applied: centsToDecimal(row.appliedAmount),
+      tip: centsToDecimal(row.tipAmount),
+      state: row.state,
+      reason: row.reason,
+      ...(row.note && { note: row.note }),
+      createdAt: original?.createdAt ?? row.createdAt,
+    };
   };
 }
 
@@ -792,6 +797,7 @@ async function readBillPayments(
     tx,
     payments.map((payment) => payment.id),
   );
+  const orderRefundOf = await orderRefundMapper(tx, refunds);
   return payments.map((payment) => ({
     ...(payment.note && { note: payment.note }),
     method: payment.method,
@@ -803,11 +809,11 @@ async function readBillPayments(
       // A refund on `saleId` is listed under that sale's tender.
       .filter(
         (refund) =>
-          refund.paymentId === payment.id && (refund.saleId === null || refund.saleId !== saleId),
+          refund.paymentId === payment.id &&
+          (refund.saleId === null || refund.saleId !== saleId) &&
+          !arrivedLate(refunds, refund),
       )
-      .map((refund) =>
-        orderRefundOf({ ...refund, applied: refund.appliedAmount, tip: refund.tipAmount }),
-      ),
+      .map(orderRefundOf),
   }));
 }
 

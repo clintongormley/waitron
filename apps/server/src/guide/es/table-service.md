@@ -192,6 +192,7 @@ devolución. Ese caso aún no se ha probado con SumUp.
 
 Si la comprobación de pagos de cada noche encuentra una devolución hecha en la aplicación de tu proveedor de tarjetas que Waitron no tenía,
 **Avisos** del panel indica el proveedor, el importe y el ticket o la factura completa, por ejemplo **SumUp devolvió 26,70 € del ticket A/118.**
+También puedes recibir este aviso si SumUp confirma una devolución que registraste como fallida. Comprueba si el cliente recibió el dinero dos veces, por ejemplo, una en la tarjeta y otra en efectivo.
 Si el cliente aún debe ese dinero y la cuenta muestra **Cobrar**, cóbralo ahí: en la mesa si sigue abierta o, si no, en el ticket, en **Cuentas**.
 
 ## Elegir documentos después de cobrar {#settlement-document}
@@ -677,6 +678,14 @@ Si bajas el importe de una cuenta abierta, puede que un cliente que ya pagó hay
 Elige **Devolver** en la cuenta o deja la diferencia de propina. Si ese pago tiene su propio
 ticket o factura, Waitron lo corrige.
 
+Si SumUp no ha confirmado la devolución, elige **Comprobar de nuevo** en la cuenta, en **Ver pagos** o en **Devolución**.
+Si aún tienes dudas, espera. **Dar por no hecha** te permite devolver el dinero de nuevo sin cancelar
+la primera solicitud. Si se completan las dos devoluciones, el cliente cobra dos veces.
+
+En **Pedidos** del panel, abre el pedido para ver quién dio la devolución por no hecha y cuándo. Durante una semana desde que envías la solicitud, fíjate en el aviso **Aún puede llegar.**
+
+Si el pago no tenía ticket ni factura al devolverlo y SumUp confirma el resultado durante esa semana, abre **Comprobar pagos con tarjeta** y elige **Registrar resultado confirmado** junto a la devolución.
+
 Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha devuelto dinero.
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 
@@ -885,6 +894,8 @@ datáfono. Hazlo, marca **He devuelto … en el datáfono aparte** y elige **Reg
 devolución**. Si no tienes **Dar devoluciones en efectivo**, un responsable o encargado aprueba
 registrarla con su PIN. Consulta
 [Devolver una tarjeta en un datáfono aparte](table-service.md#separate-terminal).
+
+Si eliges **Dar por no hecha** en **Devolución**, la primera solicitud aún puede completarse. Si vuelves a devolver el dinero, el cliente podría recibirlo dos veces.
 
 Cuando una devolución a tarjeta espera a la compañía de la tarjeta, elige **Comprobar de nuevo**
 para preguntarle por esa devolución, y **Devolver el resto** cuando la ventana lo ofrezca. Si no

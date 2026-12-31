@@ -35,6 +35,7 @@ const PERSONAL_LOG_RULES: ReadonlyMap<string, (value: string) => string> = new M
   ["displayName", maskName],
   ["ownerName", maskName],
   ["editorName", maskName],
+  ["countedBy", maskName],
   ["holderPersonName", maskName],
   ["person", maskName],
   ["supplierTaxId", maskPiece],

@@ -109,6 +109,46 @@ describe("till-app: giving back a bill payment", () => {
     refund,
     balance: balanceOf({ payments: [{ ...payment, refunds: [refund] }] }),
   });
+  it("checks a missing SumUp refund from the table and reloads the bill", async () => {
+    const refund = refundOf({
+      state: "pending",
+      completedAt: null,
+      provider: "sumup",
+      sentAt: "2020-01-01T10:00:00Z",
+      lastLookupAnswer: "none",
+    });
+    const balance = balanceOf({
+      received: "150.00",
+      outstanding: "-30.00",
+      overpaid: "30.00",
+      payments: [{ ...readerCard, applied: "150.00", refunds: [refund] }],
+    });
+    const getBillBalance = vi.fn().mockResolvedValue(balance);
+    const checkBillRefund = vi.fn(async () => {
+      getBillBalance.mockResolvedValue(
+        balanceOf({ received: "120.00", outstanding: "0.00", payments: [readerCard] }),
+      );
+      return balance;
+    });
+    const { el } = await mountApp({
+      getBillBalance,
+      checkBillRefund,
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          billOf({ hasPayments: true, outstanding: "-30.00", overpaid: "30.00" }),
+        ]),
+    });
+    const order = await openTable(el);
+    const waiting = () => order.shadowRoot!.querySelector("till-refund-waiting");
+    await expect.poll(waiting).not.toBeNull();
+    waiting()!.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    await expect.poll(waiting).toBeNull();
+    expect(checkBillRefund).toHaveBeenCalledExactlyOnceWith(balance.workingOrderId, refund.id, {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   const manager = [{ personId: "m-1", displayName: "Marta" }];
   const chargedTwice = { ...cancelReason, id: "Charged twice", name: "Charged twice" };
   const refundReasons = () => ({

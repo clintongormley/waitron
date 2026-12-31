@@ -227,6 +227,39 @@ export const billPayDialogStyles = css`
   }
 `;
 
+export const pendingPaymentStyles = css`
+  .tone {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-1);
+    padding: var(--wt-space-3);
+    border: 1px solid var(--wt-color-warning);
+    border-radius: var(--wt-radius-md);
+  }
+
+  [data-pay-uncertain] {
+    margin-block-end: var(--wt-space-3);
+  }
+
+  .tone-title {
+    color: var(--wt-color-warning);
+    font-weight: var(--wt-font-weight-bold);
+    overflow-wrap: anywhere;
+  }
+
+  .ask-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--wt-space-2);
+    margin-top: var(--wt-space-2);
+  }
+
+  .tone-body {
+    overflow-wrap: anywhere;
+  }
+`;
+
 export const paymentRowStyles = css`
   [data-refund-state][tabindex="-1"]:focus-visible,
   [data-pay-stop-status][tabindex="-1"]:focus-visible {
@@ -347,36 +380,7 @@ export const paymentRowStyles = css`
     overflow-wrap: anywhere;
   }
 
-  .tone {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-1);
-    padding: var(--wt-space-3);
-    border: 1px solid var(--wt-color-warning);
-    border-radius: var(--wt-radius-md);
-  }
-
-  [data-pay-uncertain] {
-    margin-block-end: var(--wt-space-3);
-  }
-
-  .tone-title {
-    color: var(--wt-color-warning);
-    font-weight: var(--wt-font-weight-bold);
-    overflow-wrap: anywhere;
-  }
-
-  .ask-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--wt-space-2);
-    margin-top: var(--wt-space-2);
-  }
-
-  .tone-body {
-    overflow-wrap: anywhere;
-  }
+  ${pendingPaymentStyles}
 `;
 
 export const billPayDialogStyleSheets = [

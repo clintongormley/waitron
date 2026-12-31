@@ -156,6 +156,7 @@ export function actionsPersonalData(
                   requestedBy: refundRows.requestedBy,
                   authorizedBy: refundRows.authorizedBy,
                   attestedBy: refundRows.attestedBy,
+                  reviewedBy: refundRows.reviewedBy,
                 })
                 .from(refundRows)
                 .where(
@@ -165,6 +166,7 @@ export function actionsPersonalData(
                       eq(refundRows.requestedBy, person),
                       eq(refundRows.authorizedBy, person),
                       eq(refundRows.attestedBy, person),
+                      eq(refundRows.reviewedBy, person),
                     ),
                   ),
                 );
@@ -285,11 +287,12 @@ export function actionsPersonalData(
               requestedBy: string | null;
               authorizedBy: string | null;
               attestedBy: string | null;
+              reviewedBy?: string | null;
             }): Role[] => {
               const yourPart: Role[] = [];
               if (row.requestedBy === person) yourPart.push("requested");
               if (row.authorizedBy === person) yourPart.push("authorized");
-              if (row.attestedBy === person) yourPart.push("attested");
+              if (row.attestedBy === person || row.reviewedBy === person) yourPart.push("attested");
               return yourPart;
             };
             const voids = rows.voids.map((row) => ({

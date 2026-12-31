@@ -1,3 +1,9 @@
+import { historyAttribution } from "@waitron/ui/src/bill-money/history.js";
+import {
+  refundLookupNote,
+  refundOutcome,
+  staffBillBalance,
+} from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
@@ -321,6 +327,9 @@ export function changedRefund(message: string, close: () => void) {
 
 export const moneyStyles = [
   css`
+    .order-refund + .order-refund {
+      margin-block-start: var(--wt-space-1);
+    }
     [data-refund-limit] {
       ${ui.visuallyHiddenStyles}
     }
@@ -435,27 +444,35 @@ export function corrections(detail: OrderDetailDto, balance: OrderMoney | null) 
 }
 
 export function history(balance: OrderMoney) {
-  return html`${ui.billPayBalance(balance, currentLocale())}
+  return html`${staffBillBalance(balance, currentLocale())}
     <h3>${t("orders.detail.payments")}</h3>
     <ul>
       ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
         paymentNote: ({ note }) => paymentNoteText(note, currentLocale()),
-        refundNote: ({ reason, note, drawer }, keptTipOnly) =>
-          [
-            !keptTipOnly &&
-            reason &&
-            reason !== en["sales.overpaid"] &&
-            reason !== es["sales.overpaid"]
-              ? `${t("payments.bill.refund_reason")}: ${reason}`
-              : "",
-            paymentNoteText(note, currentLocale()),
-            drawer &&
-              fill(billMoneyWords(currentLocale())["give_back.drawer"], { printer: drawer.name }),
-          ]
-            .filter(Boolean)
-            .join("\n"),
+        refundNote: (refund, keptTipOnly) => {
+          const { reason, note, drawer } = refund;
+          return refundOutcome(
+            refund,
+            currentLocale(),
+            balance.timeZone,
+            [
+              refundLookupNote(refund, currentLocale(), balance.timeZone),
+              !keptTipOnly &&
+              reason &&
+              reason !== en["sales.overpaid"] &&
+              reason !== es["sales.overpaid"]
+                ? `${t("payments.bill.refund_reason")}: ${reason}`
+                : "",
+              paymentNoteText(note, currentLocale()),
+              drawer &&
+                fill(billMoneyWords(currentLocale())["give_back.drawer"], { printer: drawer.name }),
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          );
+        },
       })}
     </ul>`;
 }
@@ -481,18 +498,22 @@ const PAYMENT_METHODS: Record<string, StringKey> = {
   booking_advance: "orders.detail.booking_payment",
 };
 
-function refundLine(paymentMethod: string, refund: OrderRefundDto) {
+function refundLine(paymentMethod: string, refund: OrderRefundDto, timeZone: string) {
+  const outcome = refundOutcome(refund, currentLocale(), timeZone);
   const key =
     paymentMethod !== "cash" && refund.method === "cash"
       ? "orders.detail.refund_cash"
       : refund.method === "outside_waitron"
         ? "orders.detail.refund_outside"
         : "orders.detail.refund";
-  return html`<div>
+  return html`<div class="order-refund">
     ${label(key, { amount: money(refund.applied) })} ·
     ${label("orders.detail.tip_returned", { amount: money(refund.tip) })} ·
-    ${stateLabel(refund.state, REFUND_STATES)} ·
+    ${outcome.message ?? stateLabel(refund.state, REFUND_STATES)} ·
+    ${!outcome.counted && outcome.note ? outcome.note + " · " : nothing}
+    ${outcome.message || outcome.note ? historyAttribution(refund.createdAt, refund.by, currentLocale(), timeZone) + " · " : nothing}
     ${refund.reason}${refund.note ? ` · ${paymentNoteText(refund.note, currentLocale())}` : ""}
+    ${outcome.counted && outcome.note ? html`<div>${outcome.note}</div>` : nothing}
   </div>`;
 }
 
@@ -504,17 +525,17 @@ export function orderPayments(detail: OrderDetailDto, date: (value: string) => s
     const method = tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card");
     if (detail.payments.length)
       return tender.refunds?.map(
-        (refund) => html`<li>${method}${refundLine(tender.method, refund)}</li>`,
+        (refund) => html`<li>${method}${refundLine(tender.method, refund, detail.timeZone)}</li>`,
       );
     return html`<li>
       ${method} ${money(tender.amount)} ·
-      ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}
+      ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund, detail.timeZone))}
     </li>`;
   });
   return html`<section>
     <h3>${t("orders.detail.payments")}</h3>
     <ul>
-      ${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${detail.row.saleId ? nothing : t("orders.detail.before_invoice") + " · "}${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
+      ${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${detail.row.saleId ? nothing : t("orders.detail.before_invoice") + " · "}${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment.method, refund, detail.timeZone))}</li>`)}
       ${tenderRows}
     </ul>
   </section>`;

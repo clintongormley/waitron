@@ -1,4 +1,5 @@
 import { isUnansweredCopy } from "./copied-bill-mark.js";
+import { arrivedLate } from "./counted-refunds.js";
 import {
   receivedBeforeTip,
   type Transaction,
@@ -52,7 +53,7 @@ import {
   type PaymentMove,
   type PaymentRefund,
   type AdvanceExcess,
-  failedRefundReturned,
+  refundDecision,
   heldInAdvances,
   paymentMove,
   paymentReturned,
@@ -79,6 +80,16 @@ import {
 
 /** Money given back from one bill payment, before its bill settled or through the tender it became. */
 export interface BillRefundView {
+  countedBy?: string;
+  countedAt?: string;
+  recordedBy?: string;
+  recordedAt?: string;
+  sentAt?: string;
+  boxTime?: string;
+  provider?: string;
+  lastLookupAt?: string;
+  lastLookupAnswer?: RefundRow["lastLookupAnswer"];
+  superseded?: true;
   dashboard?: true;
   by?: string;
   keptTipAmount?: Decimal;
@@ -531,7 +542,18 @@ function toView(
       : {}),
     refunds: own.map((refund) => ({
       ...toRefundView(refund, payment.method),
-      ...failedRefundReturned(choices.tx, refund),
+      ...refundDecision(choices.tx, refund, choices.names),
+      ...(refund.state === "pending" &&
+        refund.sentAt &&
+        refund.provider &&
+        choices.now && { boxTime: choices.now.toISOString() }),
+      ...(refund.state === "pending" &&
+        refund.lastLookupAt !== null && {
+          lastLookupAt: refund.lastLookupAt,
+          lastLookupAnswer:
+            refund.providerStatus === "pending" ? "pending" : refund.lastLookupAnswer,
+        }),
+      ...(arrivedLate(own, refund) && { superseded: true as const }),
       ...(refund.source === "dashboard" && { dashboard: true as const }),
       ...(refund.requestedBy !== null && { by: choices.names.get(refund.requestedBy)! }),
       ...(refund.keptTipAmount && { keptTipAmount: centsToDecimal(refund.keptTipAmount) }),
@@ -630,6 +652,7 @@ export async function readBillBalance(
       })
       .filter((id) => id !== null),
     ...refunds.map((row) => row.requestedBy).filter((id) => id !== null),
+    ...refunds.flatMap((row) => [row.attestedBy, row.reviewedBy]).filter((id) => id !== null),
     ...shares.map((share) => share.keptBy),
   ]);
   const keeps = new Map<string, { by: string; at: string; amount: Decimal }>();

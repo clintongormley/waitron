@@ -170,6 +170,15 @@ export async function readCorrectionLegsOf(
     money.kept = cents;
     money.completed += cents;
   }
+  // A counted refund that arrives late can add to a correction another refund already covered.
+  for (const { id, gross } of tx.all<{ id: string; gross: number }>(sql`
+    select c.id, c.gross from invoice_corrections c
+    where c.id in (select value from json_each(${JSON.stringify(correctionIds)}))
+      and exists (select 1 from invoice_correction_refunds l join refunds r on r.id = l.tender_refund_id
+        where l.invoice_correction_id = c.id and r.state = 'completed' and (r.failed_at is not null or r.late_refund_of is not null))`)) {
+    const { money } = answer.get(id)!;
+    money.completed = Math.min(money.completed, gross);
+  }
   for (const row of tx.all<{
     id: string;
     available: number;

@@ -4857,6 +4857,60 @@ describe("sending", () => {
     }
     const seen = (api: Api) => api.giveBack.mock.calls.map(([, body]) => body.refundsSeen);
 
+    it("keeps the confirmation beside the lower refund limit", async () => {
+      const api = withView({ refundIds: ["earlier"] });
+      api.giveBack.mockRejectedValueOnce({
+        code: "bill.refund_confirmed",
+        provider: "sumup",
+        money: "8.50",
+        status: 409,
+      });
+      const el = await ready(api, "cash", "40");
+      api.readGiveBack.mockResolvedValue(LATER);
+      submit(el).click();
+      await vi.waitFor(() =>
+        expect(bottom(el)).toBe(
+          "SumUp confirmed the refund of €8.50.\nThe amount must be over 0 and up to €37.00.",
+        ),
+      );
+    });
+
+    it("offers cash after the card refund was not sent", async () => {
+      const api = fakeGiveBackApi();
+      api.giveBack.mockRejectedValueOnce({
+        code: "bill.refund_not_sent",
+        provider: "sumup",
+        status: 409,
+      });
+      const el = await ready(api, "card-1");
+      submit(el).click();
+      await vi.waitFor(() =>
+        expect(bottom(el)).toBe("SumUp did not answer, so the card refund was not sent."),
+      );
+      way(el, "cash")!.click();
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      submit(el).click();
+      await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
+      expect(sent(api, 1).request.way).toBe("cash");
+    });
+
+    it("reads the receipt again and names the earlier refund SumUp confirmed", async () => {
+      const api = withView({ refundIds: ["earlier"] });
+      api.giveBack.mockRejectedValueOnce({
+        code: "bill.refund_confirmed",
+        provider: "sumup",
+        money: "8.50",
+        status: 409,
+      });
+      const el = await ready(api);
+      api.readGiveBack.mockResolvedValue(LATER);
+      submit(el).click();
+      await vi.waitFor(() => expect(bottom(el)).toBe("SumUp confirmed the refund of €8.50."));
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      submit(el).click();
+      await vi.waitFor(() => expect(seen(api)).toEqual([["earlier"], ["earlier", "other"]]));
+    });
+
     it("drops the old terminal notice when a changed receipt is read again", async () => {
       const api = refusing();
       let notice: { name: string; amount: string } | null = { name: "Ana", amount: "5.00" };
@@ -6148,6 +6202,30 @@ describe("a give-back still under way", () => {
     await expect.element(sheet).not.toBeInTheDocument();
     expect(backdrop(refundDialog)).toBe("rgba(0, 0, 0, 0.4)");
   });
+
+  it.each(["bill.refund_confirmed", "give_back.changed"])(
+    "updates the remaining refund under way after %s",
+    async (code) => {
+      const api = withView({ underWay: UNDER_WAY });
+      api.giveInvoiceCorrectionCash.mockRejectedValueOnce({
+        code,
+        status: 409,
+        provider: "sumup",
+        money: "3.00",
+      });
+      api.getInvoiceCorrection.mockResolvedValue({ ...UNDER_WAY, moneyBack: "5.00", left: "1.00" });
+      const { el } = await mount(api);
+      const button = () => foot(el, "[data-choice=refund]");
+      await vi.waitFor(() => expect(text(button())).toBe("Refund €4.00"));
+      pastEarlyPress();
+      await userEvent.click(page.elementLocator(button()!));
+      await vi.waitFor(() => expect(bottom(el)).not.toBe(""));
+      await vi.waitFor(() => expect(text(button())).toBe("Refund €1.00"));
+      if (code === "bill.refund_confirmed")
+        expect(bottom(el)).toBe("SumUp confirmed the refund of €3.00.");
+      expect(text(inUnderWay(el, "[data-back]"))).toContain("€5.00");
+    },
+  );
 
   it("opens straight onto what is left to do, titled Money back under way", async () => {
     const api = withView({ underWay: UNDER_WAY });

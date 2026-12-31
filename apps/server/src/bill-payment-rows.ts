@@ -94,6 +94,8 @@ export function canChooseReaderPayment(
 export interface PaymentMoney {
   row: PaymentRow;
   netApplied: Decimal;
+  lateRefund?: number;
+  repaid?: number;
   netTip: Decimal;
   ofAdvance: boolean;
 }
@@ -122,6 +124,7 @@ export function moneyOf(
         .reduce((sum, refund) => sum + refund.tipAmount, 0);
     return {
       row,
+      ...(advance?.lateRefund && { lateRefund: advance.lateRefund }),
       netApplied: advance?.left ?? centsToDecimal(net.applied),
       netTip: centsToDecimal(net.tip - tipBackFromTender),
       ofAdvance: advance !== undefined,
@@ -195,7 +198,9 @@ export async function readHeld(
   const read = advances ?? (await advancesPaidBy(tx, workingOrderIds, advanced));
   const held = moneyOf(rows, await completedRefundsOf(tx, rows), read.payments);
   for (const payment of held) {
-    if (returned.has(payment.row.id)) payment.netApplied = payment.netTip = ZERO;
+    if (returned.has(payment.row.id)) {
+      payment.netApplied = payment.netTip = ZERO;
+    }
   }
   return { held, advances: read };
 }
@@ -248,8 +253,9 @@ const isReserved = ({ row }: PaymentMoney) =>
 
 // A refund of a sold-out dish returns a hold, not money applied to food.
 // Two payouts against an ordinary payment can leave the bill owing more.
-function appliedToFood({ netApplied, row }: PaymentMoney): Decimal {
-  return row.held > 0 && compareDecimal(netApplied, ZERO) < 0 ? ZERO : netApplied;
+function appliedToFood({ netApplied, row, lateRefund }: PaymentMoney): Decimal {
+  const applied = row.held > 0 && compareDecimal(netApplied, ZERO) < 0 ? ZERO : netApplied;
+  return lateRefund ? subtractDecimal(applied, centsToDecimal(lateRefund)) : applied;
 }
 
 export function fundsOf(
@@ -327,6 +333,21 @@ export function heldBookingPayments(payments: PaymentMoney[]): PaymentMoney[] {
   );
 }
 
+// Repaying the excess restores money already on an advance, not a tender on the final receipt.
+export function settlementMoney(held: PaymentMoney[], advances: BillAdvances) {
+  const own = held.filter(({ row }) => !advances.payments.has(row.id));
+  let excess = held.reduce((sum, p) => sum + (p.lateRefund ?? 0), 0);
+  if (!excess) return own;
+  for (const p of own) {
+    if (!receivedHoldsMoney(p)) continue;
+    const back = Math.min(excess, decimalToCents(p.netApplied));
+    p.netApplied = subtractDecimal(p.netApplied, centsToDecimal(back));
+    if (back && receivedHoldsMoney(p)) p.repaid = back;
+    excess -= back;
+  }
+  return excess ? undefined : own;
+}
+
 /** The tenders a bill's invoice is settled with from its part payments ({@link settlingPayments}),
  * first reported first, each with its tip. */
 export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
@@ -369,9 +390,11 @@ function keptByIssuedBill({ held, advances }: HeldMoney, workingOrderId: string)
       ({ row }) =>
         row.workingOrderId === workingOrderId &&
         row.state === "received" &&
-        !advances.payments.has(row.id),
+        (!advances.payments.has(row.id) || !!advances.payments.get(row.id)?.lateRefund),
     )
-    .map(appliedToFood);
+    .map((payment) =>
+      payment.lateRefund ? centsToDecimal(-payment.lateRefund) : appliedToFood(payment),
+    );
 }
 /** What an issued bill's own payments have kept so far ({@link keptByIssuedBill}), tips aside. */
 export async function paidOnIssuedBill(tx: Transaction, workingOrderId: string): Promise<Decimal> {

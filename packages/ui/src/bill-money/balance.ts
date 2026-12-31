@@ -13,13 +13,15 @@ import {
 import { billMoneyWords } from "../i18n/bill-money-strings.js";
 import type { RefundOffer } from "./way-lines.js";
 
+type BillMoneyRefund = { forBill?: true; state: string; appliedAmount: string; tipAmount: string };
+
 export interface BillMoneyPayment {
   state: string;
   applied: string;
   tip: string;
   held?: string;
   fromTip?: true;
-  refunds?: readonly { forBill?: true; state: string; appliedAmount: string; tipAmount: string }[];
+  refunds?: readonly BillMoneyRefund[];
 }
 
 export interface BillMoneyBalance {
@@ -59,13 +61,14 @@ export function refundedOnBill(
   balance: BillMoneyBalance,
   state: "completed" | "pending",
   includeTips = true,
+  shownSeparately: readonly BillMoneyRefund[] = [],
 ): Decimal {
   return sumDecimals(
     balance.payments
       .filter((p) => p.state === "received")
       .flatMap((p) =>
         (p.refunds ?? [])
-          .filter((r) => !r.forBill && r.state === state)
+          .filter((r) => !r.forBill && r.state === state && !shownSeparately.includes(r))
           .map((r) =>
             includeTips ? moneyPlus(r.appliedAmount, r.tipAmount) : decimal(r.appliedAmount),
           ),
@@ -73,10 +76,15 @@ export function refundedOnBill(
   );
 }
 
-export function refundRows(balance: BillMoneyBalance, locale: string) {
+export function refundRows(
+  balance: BillMoneyBalance,
+  locale: string,
+  shownSeparately?: readonly BillMoneyRefund[],
+  separateLabel?: string,
+) {
   const words = billMoneyWords(locale);
   const completed = refundedOnBill(balance, "completed");
-  const pending = refundedOnBill(balance, "pending");
+  const pending = refundedOnBill(balance, "pending", true, shownSeparately);
   return html`${
     compareDecimal(completed, decimal("0")) > 0
       ? html`<div data-pay-refund-total>
@@ -89,6 +97,16 @@ export function refundRows(balance: BillMoneyBalance, locale: string) {
       ? html`<div data-pay-refunding>
           ${billTotalPair(words["bill_pay.refunding"], "-" + pending, locale)}
         </div>`
+      : nothing
+  }
+  ${
+    separateLabel
+      ? shownSeparately?.map(
+          (r) =>
+            html`<div data-waiting-refund>
+              ${billTotalPair(separateLabel, "-" + moneyPlus(r.appliedAmount, r.tipAmount), locale)}
+            </div>`,
+        )
       : nothing
   }`;
 }
@@ -188,6 +206,8 @@ export function billPayBalance(
   balance: BillMoneyBalance | null,
   locale: string,
   overpaidLabel?: string,
+  shownSeparately?: readonly BillMoneyRefund[],
+  separateLabel?: string,
 ): TemplateResult {
   const words = billMoneyWords(locale);
   if (balance === null)
@@ -199,7 +219,7 @@ export function billPayBalance(
     <div data-pay-received>
       ${billTotalPair(words["bill_pay.paid"], receivedOnBill(balance), locale)}
     </div>
-    ${refundRows(balance, locale)}
+    ${refundRows(balance, locale, shownSeparately, separateLabel)}
     ${
       reservedOf(balance) === null
         ? nothing

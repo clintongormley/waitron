@@ -38,6 +38,7 @@ import {
   ID,
   PAID_AT,
   back,
+  balance as openBalance,
   billRowOf,
   bills,
   billsShown,
@@ -1209,3 +1210,426 @@ it.each([false, true])(
     expect(reopenRow(el)).not.toBeNull();
   },
 );
+
+describe("SumUp refund on the reopened bill", () => {
+  const refund = {
+    id: "refund-2",
+    paymentId: card.id,
+    submissionId: "send-2",
+    appliedAmount: "8.00",
+    tipAmount: "0.50",
+    reason: "",
+    provider: "sumup",
+    createdAt: "2026-10-17T09:58:50Z",
+    sentAt: "2026-10-17T09:59:00Z",
+    completedAt: null,
+    state: "pending",
+    lastLookupAnswer: "none",
+    lastLookupAt: "2026-10-17T10:00:00Z",
+  } as const;
+
+  async function waiting(
+    sentAt: string,
+    permissions = ["payment.take", "sale.refund"],
+    reader = true,
+    boxTime?: string,
+  ) {
+    const payment = { ...card, method: "card", entry: "reader" } as const;
+    box.balance = {
+      total: "52.00",
+      outstanding: "-8.00",
+      overpaid: "8.00",
+      payments: [
+        {
+          ...payment,
+          refunds: [
+            {
+              ...refund,
+              sentAt,
+              ...(boxTime ? { boxTime, lastLookupAt: undefined, lastLookupAnswer: undefined } : {}),
+            },
+          ],
+        },
+      ],
+    };
+    return openFromBills(
+      {
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          capabilities: reader ? ["integrated-card-payment", "print-receipt"] : ["print-receipt"],
+        }),
+        listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "r1", displayName: "Rosa" }]),
+        checkBillRefund: vi.fn(async () => ({ ...openBalance, ...box.balance })),
+        countBillRefund: vi.fn(async () => {
+          box.balance.payments = [
+            {
+              ...payment,
+              refunds: [
+                { ...refund, state: "failed", countedBy: "Ana", countedAt: "2026-10-17T10:00:00Z" },
+              ],
+            },
+          ];
+          return { ...openBalance, ...box.balance };
+        }),
+      },
+      permissions,
+    );
+  }
+
+  it.each([
+    ["completed", "SumUp confirmed the refund of €8.50."],
+    ["failed", "SumUp confirmed that €8.50 was not refunded."],
+  ] as const)("shows SumUp's %s answer until the next bill action", async (state, message) => {
+    const { el } = await waiting(refund.sentAt);
+    const screen = own(el)!;
+    const bill = screen.bill!;
+    const balance = {
+      ...bill.balance,
+      ...(state === "completed"
+        ? { received: "52.00", outstanding: "0.00", overpaid: "0.00" }
+        : {}),
+      payments: [
+        {
+          ...bill.balance.payments[0]!,
+          refunds: [{ ...refund, state, completedAt: "2026-10-17T10:01:00Z" }],
+        },
+      ],
+    };
+    box.balance = balance;
+    inOwn(el, "till-refund-waiting")!
+      .shadowRoot!.querySelector<HTMLElement>(".ask-actions wt-button")!
+      .click();
+    const line = () => inOwn(el, "[data-refund-outcome]")?.textContent;
+    await expect.poll(line).toBe(message);
+    await screen.refundChecks!.refresh(balance);
+    await screen.updateComplete;
+    expect(line()).toBe(message);
+    inOwn(el, "[data-view-payments]")!.click();
+    await screen.updateComplete;
+    expect(line()).toBeUndefined();
+  });
+
+  it("keeps a quick confirmation off the bill when no waiting message appeared", async () => {
+    const { el } = await waiting("2026-10-17T09:59:50Z");
+    const screen = own(el)!;
+    const balance = screen.bill!.balance;
+    const payment = balance.payments[0]!;
+    expect(inOwn(el, "[data-waiting-refund]")).not.toBeNull();
+    screen.bill = {
+      ...screen.bill!,
+      balance: {
+        ...balance,
+        overpaid: "0.00",
+        outstanding: "0.00",
+        payments: [
+          {
+            ...payment,
+            refunds: [
+              { ...payment.refunds[0]!, state: "completed", completedAt: "2026-10-17T10:00:00Z" },
+            ],
+          },
+        ],
+      },
+    };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-waiting-refund]")).toBeNull();
+    expect(inOwn(el, "[data-refund-outcome]")).toBeNull();
+  });
+
+  it("shows only the waiting amount before the minute", async () => {
+    const { el } = await waiting("2026-10-17T09:59:01Z");
+    const totals = inOwn(el, "[data-bill-totals]")!;
+    expect(totals.textContent).toContain("Refund waiting for SumUp");
+    expect(totals.querySelectorAll("[data-waiting-refund], [data-pay-refunding]")).toHaveLength(1);
+    expect(totals.textContent).toContain("€8.50");
+    expect(totals.textContent).not.toContain("Overpaid");
+    expect(inOwn(el, "[data-give-back], [data-keep-as-tip]")).toBeNull();
+    const actions = () => inOwn(el, "till-refund-waiting")?.shadowRoot?.querySelector("wt-button");
+    expect(actions()).toBeFalsy();
+    vi.setSystemTime(new Date("2026-10-17T10:00:01Z"));
+    await expect.poll(actions, { timeout: 2500 }).toBeTruthy();
+  });
+
+  it("checks and counts the waiting refund from View payments without leaving the list", async () => {
+    const { el, api } = await waiting(refund.sentAt);
+    press(el, "[data-view-payments]");
+    const list = () => el.shadowRoot!.querySelector("till-bill-pay-dialog")?.shadowRoot;
+    const actions = () =>
+      list()?.querySelector("[data-payment-refunded] till-refund-waiting")?.shadowRoot;
+    await expect.poll(() => actions()?.textContent).toContain("Count as not refunded");
+    const row = list()!.querySelector("[data-payment-refunded]")!;
+    expect.soft(row.hasAttribute("tabindex")).toBe(false);
+    const buttons = actions()!.querySelector(".ask-actions")!;
+    expect.soft(getComputedStyle(buttons).marginTop).toBe("8px");
+    expect(list()!.querySelector("[data-waiting-refund] dd")?.textContent).toBe("−\u2060€8.50");
+    expect(list()!.querySelectorAll("[data-pay-refunding], [data-payment-refunded]")).toHaveLength(
+      1,
+    );
+    expect(actions()!.querySelector("[role=status]")?.textContent).toContain(
+      "SumUp does not show the refund yet.",
+    );
+    actions()!.querySelector<HTMLElement>(".ask-actions wt-button")!.click();
+    await expect
+      .poll(() => api.checkBillRefund!.mock.calls)
+      .toEqual([[ID, refund.id, { signal: expect.any(AbortSignal) }]]);
+    await flush(el);
+    expect(actions()!.querySelector("[role=status]")?.textContent).toContain(
+      "SumUp still does not show the refund.",
+    );
+    actions()!.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
+    await expect
+      .poll(() => actions()?.textContent)
+      .toContain("You can then refund the €8.50 again.");
+    actions()!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
+    await expect.poll(() => list()?.textContent).toContain("Counted as not refunded by Ana");
+    expect(api.countBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, undefined, {
+      signal: expect.any(AbortSignal),
+    });
+    await flush(el);
+    expect(list()?.activeElement?.getAttribute("data-refund-state")).toBe("counted");
+    expect(actions()).toBeUndefined();
+  });
+
+  it("checks the named refund, then restores Refund with the box's warning after Count", async () => {
+    const { el, api } = await waiting(refund.sentAt);
+    const notice = () => inOwn(el, "till-refund-waiting")?.shadowRoot;
+    expect(notice()?.textContent).toContain("SumUp does not show the refund yet.");
+    notice()!.querySelector<HTMLElement>(".ask-actions wt-button")!.click();
+    await expect
+      .poll(() => notice()?.textContent)
+      .toContain("SumUp still does not show the refund.");
+    expect(api.checkBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, {
+      signal: expect.any(AbortSignal),
+    });
+    notice()!.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
+    await flush(el);
+    expect(notice()!.textContent).toContain("You can then refund the €8.50 again.");
+    expect(notice()!.textContent).not.toContain("keep it as a tip");
+    notice()!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
+    await expect.poll(() => inOwn(el, "[data-give-back]")).not.toBeNull();
+    expect(api.countBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, undefined, {
+      signal: expect.any(AbortSignal),
+    });
+    expect(notice()).toBeUndefined();
+    expect(own(el)!.shadowRoot!.activeElement).toBe(inOwn(el, "[data-view-payments]"));
+    expect(own(el)!.shadowRoot!.textContent).toContain("€8.50 counted as not refunded by Ana");
+    expect(own(el)!.shadowRoot!.textContent).toContain("The first refund may still go through.");
+  });
+
+  it.each([true, false])(
+    "offers to keep the whole excess according to payment.take (%s)",
+    async (takesPayment) => {
+      const { el } = await waiting(refund.sentAt, takesPayment ? undefined : ["sale.refund"]);
+      const screen = own(el)!;
+      screen.bill = {
+        ...screen.bill!,
+        balance: {
+          ...screen.bill!.balance,
+          overpaid: "8.50",
+          outstanding: "-8.50",
+          total: "51.50",
+          payments: [
+            { ...card, refunds: [{ ...refund, appliedAmount: "8.50", tipAmount: "0.00" }] },
+          ],
+        },
+      };
+      await screen.updateComplete;
+      const notice = inOwn(el, "till-refund-waiting")!.shadowRoot!;
+      notice.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
+      await flush(el);
+      expect(notice.textContent).toContain(
+        takesPayment
+          ? "You can then refund the €8.50 again or keep it as a tip."
+          : "You can then refund the €8.50 again.",
+      );
+    },
+  );
+
+  it("offers only Check again on a till without reader payments", async () => {
+    const { el } = await waiting(refund.sentAt, undefined, false);
+    const notice = inOwn(el, "till-refund-waiting")?.shadowRoot;
+    expect(notice?.textContent ?? "").toContain("Check again");
+    expect(notice?.textContent).not.toContain("Count as not refunded");
+  });
+
+  it("requires a refund approver when the operator cannot refund", async () => {
+    const { el, api } = await waiting(refund.sentAt, ["payment.take"]);
+    const notice = inOwn(el, "till-refund-waiting")?.shadowRoot;
+    expect(notice?.textContent ?? "").toContain("Count as not refunded");
+    notice!.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
+    await flush(el);
+    notice!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
+    await flush(el, 8);
+    expect(api.countBillRefund).not.toHaveBeenCalled();
+    const pin = notice!.querySelector("till-supervisor-override-dialog")!;
+    await chooseApprover(pin, "r1");
+    await typeApproverPin(pin, "2468");
+    pin.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
+    await expect
+      .poll(() => api.countBillRefund!.mock.calls)
+      .toEqual([
+        [ID, refund.id, { personId: "r1", pin: "2468" }, { signal: expect.any(AbortSignal) }],
+      ]);
+  });
+
+  it.each(["09:50", "10:10"])(
+    "waits for the box minute without a lookup on a till at %s",
+    async (time) => {
+      vi.setSystemTime(new Date("2026-10-17T" + time + ":00Z"));
+      const { el } = await waiting(refund.sentAt, undefined, true, "2026-10-17T09:59:59Z");
+      const button = () => inOwn(el, "till-refund-waiting")?.shadowRoot?.querySelector("wt-button");
+      expect(button()).toBeFalsy();
+      await expect.poll(button, { timeout: 2500 }).toBeTruthy();
+    },
+  );
+
+  it("uses the last check on the box clock if the till is behind", async () => {
+    vi.setSystemTime(new Date("2026-10-17T09:50:00Z"));
+    const { el } = await waiting(refund.sentAt);
+    expect(inOwn(el, "till-refund-waiting")?.shadowRoot?.textContent ?? "").toContain(
+      "Check again",
+    );
+  });
+  it("keeps the amount due beside a waiting refund", async () => {
+    const { el } = await waiting(refund.sentAt);
+    const screen = own(el)!;
+    screen.bill = {
+      ...screen.bill!,
+      balance: { ...screen.bill!.balance, outstanding: "3.10", total: "63.10", overpaid: "0.00" },
+    };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-bill-totals]")!.textContent).toContain("€3.10");
+  });
+  it("keeps the warning on a balanced bill until the money is kept as a tip", async () => {
+    const { el } = await waiting(refund.sentAt);
+    const screen = own(el)!;
+    const balance = {
+      ...screen.bill!.balance,
+      total: "60.00",
+      outstanding: "0.00",
+      overpaid: "0.00",
+      payments: [
+        {
+          ...card,
+          method: "card" as const,
+          entry: "reader" as const,
+          refunds: [
+            {
+              ...refund,
+              tipAmount: "0.00",
+              state: "failed" as const,
+              countedBy: "Ana",
+              countedAt: refund.lastLookupAt,
+            },
+          ],
+        },
+      ],
+    };
+    screen.bill = { ...screen.bill!, balance };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-counted-refund]")?.textContent).toContain(
+      "€8.00 counted as not refunded by Ana",
+    );
+    screen.bill = {
+      ...screen.bill!,
+      balance: {
+        ...balance,
+        total: "52.00",
+        received: "52.00",
+        tips: "8.00",
+        payments: balance.payments.map((payment) => ({
+          ...payment,
+          applied: "52.00",
+          tip: "8.00",
+          keptTip: "8.00",
+        })),
+        keeps: [{ by: "Ana", at: "2026-10-17T10:01:00Z", amount: "8.00" }],
+      },
+    };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-counted-refund]")).toBeNull();
+  });
+  it.each([
+    ["other guest", "62.00", "8.00"],
+    ["partial", "58.00", "12.00"],
+    ["tip still owed", "52.00", "18.00"],
+  ] as const)(
+    "keeps the warning after a later refund (%s)",
+    async (kind, received, outstanding) => {
+      const { el } = await waiting(refund.sentAt);
+      const screen = own(el)!;
+      const counted = {
+        ...refund,
+        state: "failed" as const,
+        countedBy: "Ana",
+        countedAt: refund.lastLookupAt,
+      };
+      const later = {
+        ...refund,
+        id: "later",
+        state: "completed" as const,
+        appliedAmount: kind === "partial" ? "2.00" : "8.00",
+        tipAmount: kind === "other guest" ? "0.50" : "0.00",
+        completedAt: "2026-10-17T10:01:00Z",
+      };
+      screen.bill = {
+        ...screen.bill!,
+        balance: {
+          ...screen.bill!.balance,
+          total: "70.00",
+          overpaid: "0.00",
+          received,
+          outstanding,
+          payments:
+            kind !== "other guest"
+              ? [{ ...card, tip: "0.50", refunds: [counted, later] }]
+              : [
+                  { ...card, tip: "0.50", refunds: [counted] },
+                  {
+                    ...card,
+                    id: "other",
+                    tip: "0.50",
+                    applied: "10.00",
+                    refunds: [{ ...later, paymentId: "other" }],
+                  },
+                ],
+        },
+      };
+      await screen.updateComplete;
+      expect(inOwn(el, "[data-counted-refund]")?.textContent).toContain(
+        "The first refund may still go through.",
+      );
+    },
+  );
+  it("drops the counted warning after cash settles the excess", async () => {
+    const { el } = await waiting(refund.sentAt);
+    const screen = own(el)!;
+    const old = screen.bill!.balance;
+    screen.bill = {
+      ...screen.bill!,
+      balance: {
+        ...old,
+        outstanding: "0.00",
+        overpaid: "0.00",
+        received: "52.00",
+        payments: [
+          {
+            ...card,
+            refunds: [
+              { ...refund, state: "failed", countedBy: "Ana", countedAt: refund.lastLookupAt },
+              {
+                ...refund,
+                id: "cash",
+                method: "cash",
+                state: "completed",
+                completedAt: "2026-10-17T10:01:00Z",
+              },
+            ],
+          },
+        ],
+      },
+    };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-counted-refund]")).toBeNull();
+  });
+});

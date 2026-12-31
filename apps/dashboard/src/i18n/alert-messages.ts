@@ -1554,12 +1554,12 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES": `El proveïdor indica que s’ha fet una devolució de {amount:money} que Waitron ja havia registrat com a no feta. Waitron no ha canviat res. Els diners s’han retornat a qui va pagar. Compara els pagaments del compte amb els del tauler del proveïdor.${MORE_CA}`,
   },
   "payment.refund_unresolved": {
-    en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened. Until then its bill cannot take payments or be invoiced, and what it charges cannot be changed.${MORE_EN}`,
-    es: `Una devolución con tarjeta de {amount:money} lleva más de una hora esperando a que el proveedor de pagos muestre qué pasó. Hasta entonces, su cuenta no admite cobros ni se puede facturar, y no se puede cambiar su importe.${MORE_ES}`,
-    "eu-ES": `Txartelera egindako {amount:money} itzulketak ordubete baino gehiago darama hornitzailearen erantzunaren zain. Bitartean, kontuak ez du ordainketarik onartzen eta ezin da fakturatu edo haren zenbatekoa aldatu.${MORE_EU}`,
-    "gl-ES": `Unha devolución de {amount:money} á tarxeta leva máis dunha hora pendente de resposta do provedor. Mentres tanto, a conta non admite cobramentos, non se pode facturar nin se pode cambiar o seu importe.${MORE_GL}`,
-    "ca-ES": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indiqui el resultat. Fins aleshores, el compte no admet cobraments, no es pot facturar i no se’n pot canviar l’import.${MORE_CA}`,
-    "ca-ES-valencia": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indique el resultat. Fins aleshores, el compte no admet cobraments, no es pot facturar i no se’n pot canviar l’import.${MORE_CA}`,
+    en: `A card refund of {amount:money} has been waiting for over an hour for the card provider to show what happened.${MORE_EN}`,
+    es: `Una devolución con tarjeta de {amount:money} lleva más de una hora esperando a que el proveedor de pagos muestre qué pasó.${MORE_ES}`,
+    "eu-ES": `Txartelera egindako {amount:money} itzulketak ordubete baino gehiago darama hornitzailearen erantzunaren zain.${MORE_EU}`,
+    "gl-ES": `Unha devolución de {amount:money} á tarxeta leva máis dunha hora pendente de resposta do provedor.${MORE_GL}`,
+    "ca-ES": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indiqui el resultat.${MORE_CA}`,
+    "ca-ES-valencia": `Fa més d’una hora que una devolució amb targeta de {amount:money} espera que el proveïdor n’indique el resultat.${MORE_CA}`,
   },
   "payment.reconcile_unsettled": {
     en: `A check found {count} card payments not confirmed in the card provider's records.${MORE_EN}${NOT_FIXED_EN}`,
@@ -3447,6 +3447,74 @@ export const TOOK = {
   "ca-ES-valencia": "El servidor anterior va cobrar {taken:money}.",
   "eu-ES": "Aurreko Waitron zerbitzariak {taken:money} kobratu zituen.",
   "gl-ES": "O servidor anterior cobrou {taken:money}.",
+};
+
+export const COUNTED_REFUND = {
+  en: "{provider:card_provider} refunded {amount:money} that {countedBy} had counted as not refunded, on order {orderNumber}.",
+  es: "{provider:card_provider} hizo una devolución de {amount:money} del pedido {orderNumber} que {countedBy} había dado por no hecha.",
+  "ca-ES":
+    "{provider:card_provider} ha fet una devolució de {amount:money} de la comanda {orderNumber} que {countedBy} havia donat per no feta.",
+  "ca-ES-valencia":
+    "{provider:card_provider} ha fet una devolució de {amount:money} de la comanda {orderNumber} que {countedBy} havia donat per no feta.",
+  "gl-ES":
+    "{provider:card_provider} fixo unha devolución de {amount:money} do pedido {orderNumber} que {countedBy} dera por non feita.",
+  "eu-ES":
+    "{provider:card_provider} zerbitzuak {orderNumber}. eskaeraren {amount:money} itzuli ditu. Itzulketa hori egin gabetzat emana zegoen ({countedBy}).",
+  variants: {
+    receipt: {
+      mode: "replace",
+      en: "{provider:card_provider} refunded {amount:money} that {countedBy} had counted as not refunded, on receipt {invoice}.",
+      es: "{provider:card_provider} hizo una devolución de {amount:money} del ticket {invoice} que {countedBy} había dado por no hecha.",
+      "ca-ES":
+        "{provider:card_provider} ha fet una devolució de {amount:money} del tiquet {invoice} que {countedBy} havia donat per no feta.",
+      "ca-ES-valencia":
+        "{provider:card_provider} ha fet una devolució de {amount:money} del tiquet {invoice} que {countedBy} havia donat per no feta.",
+      "gl-ES":
+        "{provider:card_provider} fixo unha devolución de {amount:money} do tícket {invoice} que {countedBy} dera por non feita.",
+      "eu-ES":
+        "{provider:card_provider} zerbitzuak {invoice} tiketaren {amount:money} itzuli ditu. Itzulketa hori egin gabetzat emana zegoen ({countedBy}).",
+    },
+    fullInvoice: {
+      mode: "replace",
+      en: "{provider:card_provider} refunded {amount:money} that {countedBy} had counted as not refunded, on invoice {invoice}.",
+      es: "{provider:card_provider} hizo una devolución de {amount:money} de la factura {invoice} que {countedBy} había dado por no hecha.",
+      "ca-ES":
+        "{provider:card_provider} ha fet una devolució de {amount:money} de la factura {invoice} que {countedBy} havia donat per no feta.",
+      "ca-ES-valencia":
+        "{provider:card_provider} ha fet una devolució de {amount:money} de la factura {invoice} que {countedBy} havia donat per no feta.",
+      "gl-ES":
+        "{provider:card_provider} fixo unha devolución de {amount:money} da factura {invoice} que {countedBy} dera por non feita.",
+      "eu-ES":
+        "{provider:card_provider} zerbitzuak {invoice} fakturaren {amount:money} itzuli ditu. Itzulketa hori egin gabetzat emana zegoen ({countedBy}).",
+    },
+  },
+} as const;
+
+export const REFUND_TWICE = {
+  en: "{amount:money} has gone back twice on this bill.",
+  es: "En esta cuenta se han devuelto {amount:money} dos veces.",
+  "ca-ES": "En aquest compte s’han retornat {amount:money} dues vegades.",
+  "ca-ES-valencia": "En este compte s’han retornat {amount:money} dos vegades.",
+  "gl-ES": "Nesta conta devolvéronse {amount:money} dúas veces.",
+  "eu-ES": "Kontu honetan {amount:money} bi aldiz itzuli dira.",
+};
+
+export const REFUND_TIP = {
+  en: "{amount:money} had already been kept as a tip.",
+  es: "Ya se habían dejado {amount:money} de propina.",
+  "ca-ES": "Ja s’havien conservat {amount:money} com a propina.",
+  "ca-ES-valencia": "Ja s’havien conservat {amount:money} com a propina.",
+  "gl-ES": "Xa se deixaran {amount:money} de propina.",
+  "eu-ES": "{amount:money} eskupeko gisa utzita zeuden jada.",
+};
+
+export const REFUND_PROVIDER_TIME = {
+  en: "{provider:card_provider}’s time: {at:minute}.",
+  es: "Hora de {provider:card_provider}: {at:minute}.",
+  "ca-ES": "Hora de {provider:card_provider}: {at:minute}.",
+  "ca-ES-valencia": "Hora de {provider:card_provider}: {at:minute}.",
+  "eu-ES": "{provider:card_provider} zerbitzuaren ordua: {at:minute}.",
+  "gl-ES": "Hora de {provider:card_provider}: {at:minute}.",
 };
 
 export const REFUNDED = {

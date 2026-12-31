@@ -190,6 +190,7 @@ const EXPECTED_TRIGGERS = [
   "sales_repeats_a_correction",
   "sales_returned_issue",
   "invoice_series_guard_update",
+  "refunds_review_insert",
   "refunds_guard_update",
   "invoice_correction_refunds_require_sale_refund",
   "refunds_no_delete",

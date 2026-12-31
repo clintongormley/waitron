@@ -246,3 +246,30 @@ it.each([
   expect(root.querySelector("[data-pay-overpaid] dd")?.textContent).toBe(left);
   expect(root.querySelector("[data-pay-refund-total]")).toBeNull();
 });
+
+it("still deducts a separately shown refund and lists the other pending and completed amounts", () => {
+  const waiting = { state: "pending", appliedAmount: "3.00", tipAmount: "0.50" };
+  const balance = {
+    ...bill,
+    received: "40.00",
+    tips: "2.00",
+    overpaid: "20.00",
+    outstanding: "-20.00",
+    payments: [
+      {
+        ...payment,
+        applied: "42.00",
+        refunds: [
+          waiting,
+          { ...waiting, appliedAmount: "4.00" },
+          { state: "completed", appliedAmount: "2.00", tipAmount: "0.00" },
+        ],
+      },
+    ],
+  };
+  const root = document.createElement("section");
+  render(ui.billPayBalance(balance, "en-GB", undefined, [waiting]), root);
+  expect(root.querySelector("[data-pay-refunding] dd")?.textContent).toBe("−\u2060€4.50");
+  expect(root.querySelector("[data-pay-refund-total] dd")?.textContent).toBe("−\u2060€2.00");
+  expect(root.querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€13.00");
+});

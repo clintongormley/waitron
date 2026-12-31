@@ -351,9 +351,9 @@ export class TillFindBillScreen extends LitElement {
         this.#retryTip,
         row.workingOrderId!,
         signal,
-        async (refusal, ending, pending) => {
+        async (refusal, ending, answer) => {
           if (signal.aborted) return;
-          if (pending && this.tip) this.tip = { ...this.tip, balance: pending };
+          if (answer && this.tip) this.tip = { ...this.tip, balance: answer };
           await this.#reread();
           if (signal.aborted) return;
           const updated = this.rows.find((r) => r.transactionId === row.transactionId);
@@ -364,7 +364,7 @@ export class TillFindBillScreen extends LitElement {
             );
             return;
           }
-          if (pending) {
+          if (answer && (ending || updated || row.type === "overpaid")) {
             if (updated && "type" in updated && this.tip) this.tip = { ...this.tip, row: updated };
             return;
           }

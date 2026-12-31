@@ -131,7 +131,7 @@ export function deductedBySql(sale: SQL): SQL {
  * The applied money, in cents, the bill `bill` has kept on its sale `sale`: the sale's tenders
  * less their tips; less what the sale's filed corrections gave back, from its own tenders or from
  * an advance's it took off; less each completed refund of its own tenders made for no correction;
- * less plain refunds of advances after the bill’s give-back, and those found at the provider;
+ * less plain refunds of advances after give-back, found at the provider or confirmed late;
  * plus each received bill payment no tender names and that paid no advance, net of its completed
  * refunds. A refund made for a correction that has not filed is still counted as kept, as the
  * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's
@@ -156,21 +156,26 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
     - (select coalesce(sum(tr.applied_amount), 0) from invoice_corrections ic
       join invoice_correction_refunds icr on icr.invoice_correction_id = ic.id
       join refunds tr on tr.id = icr.tender_refund_id
-      where ic.original_sale_id = ${sale} and ic.state = 'filed' and +tr.state = 'completed')
+      where ic.original_sale_id = ${sale} and +tr.state = 'completed'
+        and (ic.state = 'filed' or (ic.state = 'discarded' and tr.failed_at is not null)))
     - (select coalesce(sum(kr.applied_amount), 0) from refunds kr
       indexed by refunds_sale_submission_key
       where kr.sale_id = ${sale} and +kr.state = 'completed'
         and not exists(select 1 from invoice_correction_refunds kl where kl.tender_refund_id = kr.id))
-    - (select coalesce(sum(ar.applied_amount), 0) from bill_payments ab
+    - (select coalesce(sum(ar.applied_amount - case when ar.late_refund_of is not null
+        and ad.state='filed' then ad.gross else 0 end), 0) from bill_payments ab
       join bill_advances aa on aa.bill_payment_id = ab.id
       join refunds ar on ar.sale_id = aa.advance_sale_id
+      left join invoice_correction_refunds al on al.tender_refund_id = ar.id
+      left join invoice_corrections ad on ad.id = al.invoice_correction_id
       where ab.working_order_id = ${advancesOf} and +ar.state = 'completed'
-        and (+ar.source = 'payment_check' or exists(select 1 from invoice_corrections ac
+        and (+ar.source = 'payment_check' or ar.failed_at is not null or (ar.late_refund_of is not null
+          and not exists(select 1 from returned_rows where row_id=ar.id)) or exists(select 1 from invoice_corrections ac
           join invoice_correction_refunds af on af.invoice_correction_id = ac.id
           join refunds prior on prior.id = af.tender_refund_id
           where ac.original_sale_id = ${sale} and ac.state = 'filed'
             and +prior.state = 'completed' and prior.rowid < ar.rowid))
-        and not exists(select 1 from invoice_correction_refunds al where al.tender_refund_id = ar.id))
+        and (al.id is null or ad.state='discarded' or (ar.late_refund_of is not null and ad.state<>'open')))
     + (select coalesce(sum(kp.applied - coalesce((
       select sum(kb.applied_amount) from refunds kb
       where kb.bill_payment_id = kp.id and +kb.state = 'completed'
@@ -511,6 +516,31 @@ function returnedOf(tx: Transaction, of: SQL) {
 export const returnedElsewhere = (tx: Transaction, which: SQL) => returnedOf(tx, onTenders(which));
 export const paymentReturned = (tx: Transaction, provider: string | null, ref: string | null) =>
   returnedOf(tx, sql`(seen.provider, seen.provider_payment_ref) = (${provider}, ${ref})`);
+export function refundDecision(tx: Transaction, refund: RefundRow, names: Map<string, string>) {
+  return {
+    ...(refund.reviewedBy &&
+      (refund.providerStatus === null || refund.providerStatus === "pending") && {
+        recordedBy: names.get(refund.reviewedBy)!,
+        recordedAt: refund.reviewedAt!,
+      }),
+    ...(refund.counted &&
+      !refund.reviewedBy &&
+      refund.state === "failed" &&
+      refund.providerStatus !== "failed" && {
+        countedBy: names.get(refund.attestedBy!)!,
+        countedAt: refund.failedAt!,
+      }),
+    ...(refund.attestedBy &&
+      !refund.counted &&
+      !(refund.failedAt && refund.completedAt) && {
+        recordedBy: names.get(refund.attestedBy)!,
+        recordedAt: (refund.failedAt ?? refund.completedAt)!,
+      }),
+    ...(refund.sentAt && refund.provider && { sentAt: refund.sentAt, provider: refund.provider }),
+    ...failedRefundReturned(tx, refund),
+  };
+}
+
 export function failedRefundReturned(tx: Transaction, r: RefundRow) {
   // An unsent attempt remembers only the new events that stopped it. A full-return mark
   // would also block cash for the balance.
@@ -644,7 +674,12 @@ export function excessRefunds(tx: Transaction) {
     left join bill_advances a on a.advance_sale_id = s.id and p.id is null
     left join bill_payments advance on advance.id = a.bill_payment_id
     where r.state = 'completed'
-    group by t.id
+    group by t.id having excess > sum(case when (r.failed_at is not null or r.late_refund_of is not null)
+      and exists (select 1 from incidents i where i.code = 'bill.refund_found'
+        and i.params ->> 'foundRefundId' = r.id
+        and not exists (select 1 from refunds other join returned_rows back on back.row_id = other.id
+          where other.tender_id = t.id and other.id <> r.id and back.returned_at >= i.detected_at))
+      then r.applied_amount + r.tip_amount else 0 end)
     union all
     select p.id, s.id, i.code, s.invoice_number, s.working_order_id, s.counterparty_tax_id is null,
       sum(r.applied_amount + r.tip_amount) - ${receivedBeforeTip(sql`p`)} - p.tip

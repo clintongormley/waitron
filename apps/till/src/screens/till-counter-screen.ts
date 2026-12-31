@@ -116,9 +116,7 @@ export class TillCounterScreen extends LitElement {
   readonly #paidOrder = new CounterPaidOrder(this);
   readonly #band: KeyboardBand;
   readonly #refusals: RefusalFoot;
-
   static override styles = [counterScreenStyles, menuReasonStyles, orderPreviewStyles];
-
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) store!: WorkingOrderStore;
   @property({ attribute: false }) storedLines: StoredLines | null = null;
@@ -203,6 +201,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) paymentHistory?: BillBalance;
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
+  @property({ attribute: false }) refundChecks?: import("./bill-money-notice.js").RefundChecks;
   @property({ attribute: false }) refundOutcome?: string;
   @property({ type: Boolean }) keepsTips = false;
   @property() cardProvider: TillTenderPay["cardProvider"] = "none";
@@ -733,6 +732,7 @@ export class TillCounterScreen extends LitElement {
       sentBalance: sent,
       balance: balance ?? closes?.balance ?? history ?? (sendsAlone && sent ? sent : null),
       draftTotal: history ? null : draftTotal,
+      refundChecks: this.refundChecks,
       refundOutcome: this.refundOutcome,
       takesPayment: this.keepsTips,
       busy: this.overpaidBusy,

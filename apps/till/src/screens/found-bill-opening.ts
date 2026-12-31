@@ -1,10 +1,11 @@
+import { refundActions, refundDecision } from "./bill-money-notice.js";
 import { failedTillRead } from "../state/first-read.js";
 import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { ReceiptReopen } from "./receipt-reopen.js";
 import * as collection from "./found-bill-refresh.js";
-import { closedBillHistory } from "../widgets/bill-payments-list.js";
+import { closedBillHistory, waitingForSumUp, waitingLabel } from "../widgets/bill-payments-list.js";
 import { rememberFailedCard } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { definitelyRefused, withinLimit } from "../state/write-answer.js";
@@ -27,7 +28,8 @@ import type { StringKey } from "../i18n/strings.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
-import { receiptPrinterOf } from "../widgets/give-back-steps.js";
+import { billTotalPair } from "../widgets/bill-total-pair.js";
+import { receiptPrinterOf, type RefundDecision } from "../widgets/give-back-steps.js";
 import "../widgets/give-back-dialog.js";
 import type { ReceiptRefundStatus } from "../widgets/payment-taken.js";
 import type { GiveBackCloseDetail } from "../widgets/give-back-dialog.js";
@@ -276,26 +278,50 @@ export class FoundBillOpening {
     const session = this.host.operatorSession();
     const api = this.host.api();
     const read = ++this.#tenderRefundRead;
-    const result = this.host.result();
-    const bill = receipt.workingOrderId ?? result?.workingOrderId ?? result?.billId;
+    const bill = this.#receiptBill();
     const pay = collection.payAgainFrom(this.host, this);
-    this.#history = closedBillHistory(api, bill, paymentId, pay);
-    this.reopen.read(receipt, bill);
     const current = () =>
       this.host.isConnected() &&
       this.host.historicalReceipt === receipt &&
       this.host.operatorSession() === session &&
       this.host.api() === api &&
       read === this.#tenderRefundRead;
-    try {
-      const tenders = await api.getRefundableTenders(receipt.saleId, {});
-      if (current()) this.host.setRefundableTenders(tenders);
-    } catch {
-      if (current())
-        this.host.setErrorKey(
-          afterRefund ? "tender_refund.refresh_failed" : "tender_refund.read_failed",
-        );
-    }
+    const refreshTenders = async (after: boolean) => {
+      try {
+        const tenders = await api.getRefundableTenders(receipt.saleId, {});
+        if (current()) this.host.setRefundableTenders(tenders);
+      } catch {
+        if (current())
+          this.host.setErrorKey(
+            after ? "tender_refund.refresh_failed" : "tender_refund.read_failed",
+          );
+      }
+    };
+    this.#history = closedBillHistory(
+      api,
+      bill,
+      (balance, refund, update) =>
+        refundActions(
+          balance,
+          refund,
+          {
+            api,
+            permissions: this.host.permissions(),
+            capabilities: this.host.capabilities(),
+            refresh: (answer) => {
+              if (!current()) return;
+              update(answer);
+              this.reopen.read(receipt, bill);
+              return refreshTenders(true);
+            },
+          },
+          true,
+        ),
+      paymentId,
+      pay,
+    );
+    this.reopen.read(receipt, bill);
+    await refreshTenders(afterRefund);
   }
 
   clearTenderRefundSession(): void {
@@ -368,12 +394,51 @@ export class FoundBillOpening {
     };
   }
 
+  #receiptBill() {
+    const receipt = this.host.historicalReceipt;
+    const result = this.host.result();
+    if (receipt?.kind === "invoice")
+      return receipt.workingOrderId ?? result?.workingOrderId ?? result?.billId;
+  }
+
   renderGiveBack(refund: (id: string, excess: string) => void, note?: ReceiptRefundStatus) {
     const open = this.host.givingBack;
     if (!open) return nothing;
     const receipt = this.host.result();
     return html`<till-give-back-dialog
       .collectionNumber=${open.cancelCollectionId && receipt ? orderLabelFor(receipt.orderNumber) : ""}
+      .waitingBill=${async (
+        bill: string | undefined,
+        refresh: (result: RefundDecision | null) => Promise<unknown>,
+        refundIds?: string[],
+      ) => {
+        const id = bill ?? this.#receiptBill();
+        if (!id) return;
+        const api = this.host.api();
+        const balance = await withinLimit(
+          (signal) => api.getBillBalance(id, { signal }),
+          TABLE_REQUEST_LIMIT_MS,
+        ).catch(() => undefined);
+        if (!balance || balance.workingOrderId !== id || this.host.givingBack !== open) return;
+        const waiting = balance.payments.flatMap((p) =>
+          p.refunds.filter((r) => waitingForSumUp(r) && (!refundIds || refundIds.includes(r.id))),
+        );
+        if (!waiting.length) return;
+        return html`${waiting.map(
+          (r) =>
+            html`<div class="waiting-refund">
+              <dl data-waiting-refund role="status">
+                ${billTotalPair(waitingLabel(), "-" + moneyPlus(r.appliedAmount, r.tipAmount))}
+              </dl>
+              ${refundActions(balance, r, {
+                api,
+                permissions: this.host.permissions(),
+                capabilities: this.host.capabilities(),
+                refresh: (answer) => refresh(refundDecision(answer, r.id)),
+              })}
+            </div>`,
+        )}`;
+      }}
       .refundBill=${refund}
       .billStatus=${note}
       .api=${this.host.api()}

@@ -335,13 +335,27 @@ export class OrderDetailDialog extends LitElement {
       ]);
     } catch (error) {
       if (this.orderId !== request.id) return;
+      const reason = codeOf(error);
+      const code = reason === "bill.changed" ? "bill.overpaid_changed" : reason;
+      if (code === "bill.refund_confirmed" || code === "bill.refund_not_sent") {
+        if ("refund" in request) this.#unanswered.delete(request.id);
+        if (code === "bill.refund_confirmed" || orderMoney.stale(request, this.balance)) {
+          this.#balanceChanged("refund" in request);
+          this.api.liveData.invalidate([{ type: "refunds" }]);
+        }
+        this.refusal = codeMessage(
+          code,
+          undefined,
+          (error as { params?: Record<string, unknown> }).params,
+        );
+        return;
+      }
       if (orderMoney.stale(request, this.balance))
         return this.#balanceChanged(
           "refund" in request,
           undefined,
           "target" in request && request.target.kind === "keptTip",
         );
-      const code = codeOf(error);
       if ("refund" in request && (code.startsWith("connection.") || code === "server.internal")) {
         this.#closeCard();
         if (this.#pendingRefund()) this.#unanswered.delete(request.id);

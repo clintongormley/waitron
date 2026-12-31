@@ -1,6 +1,8 @@
+import { checkBeforeRefund } from "./counted-refunds.js";
 import { profileAllows } from "@waitron/layouts";
 import type { Hono } from "hono";
-import { receiptReprints, withTransaction } from "@waitron/db";
+import { and, eq } from "drizzle-orm";
+import { refunds, receiptReprints, withTransaction } from "@waitron/db";
 import type { PinThrottle, Override } from "@waitron/identity";
 import { codeOf, createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError, centsToDecimal, isUuid, saleId as brandSaleId } from "@waitron/shared";
@@ -14,7 +16,11 @@ import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { correctionSaleOf } from "./sale-payments.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
-import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
+import {
+  checkAccess,
+  tenderToRefund,
+  withTenderRefundAuthorization,
+} from "./tender-refund-authorization.js";
 import { readSaleRefundableTenders } from "./correction-refundable-tenders.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { refundSettledTender, toTenderRefundView } from "./tender-refunds.js";
@@ -154,9 +160,25 @@ export function mountTenderRefundApi(
       const req = parseRequest(asObject(await readRawJsonBody<unknown>(c)));
       // A receipt's full invoice never changes (`sale_reissues` is append-only), so it is read in
       // a transaction of its own.
-      const id = await withTransaction(deps.db, (tx) => correctionSaleOf(tx, opened));
+      const { id, stored } = await withTransaction(deps.db, async (tx) => {
+        const sale = await correctionSaleOf(tx, opened);
+        await checkAccess(tx, session, sale);
+        const stored = tx
+          .select({ id: refunds.id })
+          .from(refunds)
+          .where(and(eq(refunds.saleId, sale), eq(refunds.submissionId, req.submissionId)))
+          .get();
+        return { id: sale, stored };
+      });
+      let recheckCard;
+      if (!stored) {
+        const tender = await tenderToRefund(deps.db, id, req);
+        const card = tender?.kind === "reader-card";
+        if (tender?.kind !== "hand-keyed-card" || !req.manualConfirmed)
+          recheckCard = await checkBeforeRefund(commandDeps, { saleId: id }, card);
+      }
       return c.json(
-        await refundSettledTender(commandDeps, cfg, id, req, {
+        await refundSettledTender({ ...commandDeps, recheckCard }, cfg, id, req, {
           personId: session.personId,
           sessionId: session.sessionId,
           attempts: overridePinAttempts(pinThrottle, session.deviceId),

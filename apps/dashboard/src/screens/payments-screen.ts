@@ -1,3 +1,4 @@
+import { refundCount } from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { CheckListRead } from "./check-list-read.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -1449,6 +1450,10 @@ export class PaymentsScreen extends LitElement {
       </li>`;
     const id = target.kind === "payment" ? target.row.billPaymentId : target.row.refundId;
     const kind = target.kind === "payment" ? "bill-payment" : "bill-refund";
+    const count =
+      target.kind === "refund" && target.row.countedBy && target.row.countedAt
+        ? refundCount(target.row.countedBy, target.row.countedAt, currentLocale())
+        : null;
     return html`<li class="stuck" data-test=${`${kind}-${id}`}>
       <div class="stuck-body">
         <p class="stuck-order">
@@ -1490,15 +1495,20 @@ export class PaymentsScreen extends LitElement {
             >
           </dd>
         </dl>
+        ${count ? html`<p>${count}</p>` : nothing}
       </div>
-      <wt-button
-        variant="secondary"
-        data-test=${`check-${kind}-${id}`}
-        aria-label=${`${t("payments.bill.check")}: ${this.#billOrder(target.row)}`}
-        ?disabled=${this.billBusy}
-        @click=${() => this.#openBillAction(target, "check")}
-        >${t("payments.bill.check")}</wt-button
-      >
+      ${
+        count
+          ? nothing
+          : html`<wt-button
+              variant="secondary"
+              data-test=${`check-${kind}-${id}`}
+              aria-label=${`${t("payments.bill.check")}: ${this.#billOrder(target.row)}`}
+              ?disabled=${this.billBusy}
+              @click=${() => this.#openBillAction(target, "check")}
+              >${t("payments.bill.check")}</wt-button
+            >`
+      }
       <wt-button
         variant="secondary"
         data-test=${`attest-${kind}-${id}`}

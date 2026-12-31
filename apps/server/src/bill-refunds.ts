@@ -1,4 +1,5 @@
 import { releaseWhenNothingOwed } from "./after-staff-change.js";
+import { checkBeforeRefund } from "./counted-refunds.js";
 import { checkGuestRefund } from "./guest-advance-refund.js";
 import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
@@ -124,8 +125,6 @@ export interface BillRefundResult {
   replayed: boolean;
 }
 
-/** The card provider a bill payment was charged through, by its `payments.provider`; undefined when
- * none is available here. */
 export type RefundProviderFor = (providerName: string) => Promise<PaymentProvider | undefined>;
 
 export type BillRefundDeps = Pick<TillSaleDeps, "db" | "backend" | "clock" | "admission"> & {
@@ -136,13 +135,10 @@ export type BillRefundDeps = Pick<TillSaleDeps, "db" | "backend" | "clock" | "ad
   stopSignal?: AbortSignal;
   /** True while the start clock gate holds: a refund is then left pending, as in a clock stop. */
   clockUnconfirmed?: () => boolean;
-  /** Whether invoice email can be sent now; absent, a corrective filed here is not emailed. */
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
   log?: Logger;
 };
 
-/** The practice simulator by its name, else the pooled provider of that name; a name neither
- * serves (a hand-keyed card's `manual`) is undefined. */
 export function refundProvidersOf(sources: {
   simulator?: PaymentProvider;
   pool?: CardProviderPool;
@@ -262,13 +258,8 @@ export interface RefundPayment {
   provided: Awaited<ReturnType<typeof findPaymentByBillPayment>> | undefined;
 }
 
-/**
- * How the payment goes back, for the profile check a refund makes before its transaction: in cash
- * (a booking's payment too; a refund going outside Waitron skips this check), to a card keyed on a
- * separate terminal (a `manual` provider row), or to a card on a connected reader. `undefined` when
- * the bill has no such payment, which the refund itself then refuses. No update in the tree sets a
- * payment's `method` or its provider row's `provider`.
- */
+// The device check and refund check can share this read because the payment method and
+// its provider do not change.
 export function refundTender({ found, provided }: RefundPayment): TenderKind | undefined {
   if (found === undefined) return undefined;
   if (found.payment.method !== "card") return "cash";
@@ -375,7 +366,6 @@ export async function refundPayment(
     throw invalid("overpaid");
   let release: (() => void) | undefined;
   let releaseFiling: (() => void) | undefined;
-  /** The correction to file once a reader card's refund toward it is answered. */
   let toFile: string | undefined;
   try {
     const needed = async (): Promise<RefundPermission | undefined> => {
@@ -400,6 +390,7 @@ export async function refundPayment(
         )
       ).permission;
     };
+    let recheck: ((tx: Transaction) => void) | undefined;
     const begin = (checked: SecretCheck | undefined) => {
       const override =
         operator.attempts === undefined ? undefined : withCheck(req.override, checked);
@@ -610,6 +601,7 @@ export async function refundPayment(
               tip: centsToDecimal(remaining),
             });
         }
+        if (!req.skipOpening) recheck?.(tx);
         const parent =
           heldLimit !== undefined
             ? { kind: "payment" as const }
@@ -865,6 +857,14 @@ export async function refundPayment(
         throw invalid("split");
       });
     };
+    if (!req.outside && !(await findSubmission(deps.db, workingOrderId, req.submissionId)).refund) {
+      const kind = refundTender(
+        paid ?? (await readRefundPayment(deps.db, workingOrderId, paymentId)),
+      );
+      const card = !req.cashInstead && kind === "reader-card";
+      if (kind !== "hand-keyed-card" || !req.manualConfirmed)
+        recheck = await checkBeforeRefund(deps, workingOrderId, card);
+    }
     const begun =
       operator.attempts === undefined
         ? await begin(undefined)
