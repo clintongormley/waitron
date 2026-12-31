@@ -87,10 +87,17 @@ export interface HoursOwed {
   forPayroll: { startMinutes: number; mostMinutes: number };
   /** Paid extra hours and additions, by the month whose payroll has them. */
   extraByMonth: ReadonlyMap<string, PayrollHours>;
+  /**
+   * What each payroll row gives, by its id: less than it was made with when a leaver's hours were
+   * corrected down since.
+   */
+  givenByPayroll: ReadonlyMap<string, number>;
 }
 
 interface OwedEntry {
   minutes: number;
+  /** Kept beside `minutes`: worked out again from rounded time off, it would not always match. */
+  workedMinutes: number;
   by: string | null;
   /** Empty for what was owed before Waitron. */
   month: string;
@@ -109,6 +116,7 @@ interface Books {
   makeUp: MakeUpEntry[];
   lines: OwedLine[];
   extraByMonth: Map<string, PayrollHours>;
+  givenByPayroll: Map<string, number>;
 }
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -116,8 +124,11 @@ const sum = <T>(items: readonly T[], minutes: (item: T) => number) =>
   items.reduce((total, item) => total + minutes(item), 0);
 const total = (books: Books) =>
   sum(books.owed, (entry) => entry.minutes) - sum(books.makeUp, (entry) => entry.minutes);
-const worked = (entry: OwedEntry) => Math.round((entry.minutes * 60) / entry.backMinutesPerHour);
-const difference = (part: MonthPart) =>
+const timeOff = (workedMinutes: number, backMinutesPerHour: number) =>
+  Math.round((workedMinutes * backMinutesPerHour) / 60);
+const worked = (minutes: number, backMinutesPerHour: number) =>
+  Math.round((minutes * 60) / backMinutesPerHour);
+export const difference = (part: MonthPart) =>
   part.minutesPerWeek === 0 ? 0 : part.workedMinutes + part.rotaMinutes - part.contractMinutes;
 
 function lastDay(month: string, monthsLater = 0): string {
@@ -136,12 +147,15 @@ function dropUsedUp(entries: { minutes: number }[]): void {
   entries.splice(0, entries.length, ...entries.filter((entry) => entry.minutes > 0));
 }
 /** Takes minutes off, oldest first, and returns those that found nothing to come off. */
-function take(entries: { minutes: number }[], minutes: number): number {
+function take(entries: OwedEntry[] | MakeUpEntry[], minutes: number): number {
   let left = minutes;
   for (const entry of entries) {
     const used = Math.min(entry.minutes, left);
     entry.minutes -= used;
     left -= used;
+    if (used > 0 && "workedMinutes" in entry) {
+      entry.workedMinutes = worked(entry.minutes, entry.backMinutesPerHour);
+    }
   }
   dropUsedUp(entries);
   return left;
@@ -190,7 +204,8 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
         continue;
       }
       add(books.owed, {
-        minutes: Math.round((left * extraHours.backMinutesPerHour) / 60),
+        minutes: timeOff(left, extraHours.backMinutesPerHour),
+        workedMinutes: left,
         by: lastDay(month, extraHours.months),
         month,
         backMinutesPerHour: extraHours.backMinutesPerHour,
@@ -212,12 +227,11 @@ function addToPayroll(
     const isFirst = (entry: OwedEntry) => entry.waiting === row.answersQuestion;
     const order = [...books.owed.filter(isFirst), ...books.owed.filter((entry) => !isFirst(entry))];
     for (const entry of order) {
-      const worth = worked(entry);
-      const used = Math.min(worth, left);
-      // Whole when covered: turning worked minutes back into time off can leave a stray minute.
-      entry.minutes =
-        used === worth ? 0 : entry.minutes - Math.round((used * entry.backMinutesPerHour) / 60);
-      if (used > 0) entry.waiting = false;
+      const used = Math.min(entry.workedMinutes, left);
+      if (used === 0) continue;
+      entry.workedMinutes -= used;
+      entry.minutes = timeOff(entry.workedMinutes, entry.backMinutesPerHour);
+      entry.waiting = false;
       left -= used;
       pay(books, row.month, entry.fullTime, used);
     }
@@ -225,13 +239,16 @@ function addToPayroll(
     if (row.answersQuestion) for (const entry of books.owed) entry.waiting = false;
 
     // Nobody who has left can make hours up: the row gives payroll that much less.
-    if (hasEnded(input)) return;
+    const isLowered = hasEnded(input);
+    books.givenByPayroll.set(row.id, row.workedMinutes - (isLowered ? left : 0));
+    if (isLowered) return;
     const day = row.at.slice(0, 10);
     const parts = input.months.flatMap((month) => month.parts);
     const inForce = parts.filter((part) => part.from <= day).at(-1);
     pay(books, row.month, inForce?.fullTime ?? false, left);
     const by = makeUpBy(row.month, row.makeUpMonths);
-    add(books.makeUp, { minutes: left, month: row.month, by });
+    // With hours left over, only time off worth less than a minute worked can still be owed.
+    add(books.makeUp, { minutes: take(books.owed, left), month: row.month, by });
   });
 }
 
@@ -248,7 +265,9 @@ function correctBalance(books: Books, row: HoursOwedInput["corrections"][number]
     const { month, backMinutesPerHour, fullTime, makeUpMonths } = row;
     if (isTimeOff) {
       const { by } = row;
-      add(books.owed, { minutes, by, month, backMinutesPerHour, fullTime, waiting: false });
+      const workedMinutes = worked(minutes, backMinutesPerHour);
+      const entry = { minutes, workedMinutes, by, month, backMinutesPerHour, fullTime };
+      add(books.owed, { ...entry, waiting: false });
     } else {
       add(books.makeUp, { minutes, month, by: makeUpBy(month, makeUpMonths) });
     }
@@ -267,10 +286,17 @@ function settlesAt({ month, closedAt }: OwedMonth, { today, ending }: HoursOwedI
 /** Settled months and people's choices, in the order they happened. */
 function settledBooks(input: HoursOwedInput) {
   const { before, months, payroll, kept, corrections, ending } = input;
-  const books: Books = { owed: [], makeUp: [], lines: [], extraByMonth: new Map() };
+  const books: Books = {
+    owed: [],
+    makeUp: [],
+    lines: [],
+    extraByMonth: new Map(),
+    givenByPayroll: new Map(),
+  };
   if (before !== null) {
+    const workedMinutes = worked(before.minutes, before.backMinutesPerHour);
     record(books, { kind: "before" }, () =>
-      add(books.owed, { ...before, month: "", waiting: false }),
+      add(books.owed, { ...before, workedMinutes, month: "", waiting: false }),
     );
   }
   const events: { at: string; act: () => void }[] = [];
@@ -320,8 +346,9 @@ export function hoursOwed(input: HoursOwedInput): HoursOwed {
   const totalMinutes = total(books);
   const differenceMinutes = open === null ? 0 : sum(open.parts, difference);
   const waiting = next.owed.filter((entry) => entry.waiting && entry.month !== open?.month);
-  const questionMinutes = ended ? 0 : sum(waiting, worked);
-  const mostMinutes = sum(books.owed, worked);
+  const inWorked = (entries: readonly OwedEntry[]) => sum(entries, (entry) => entry.workedMinutes);
+  const questionMinutes = ended ? 0 : inWorked(waiting);
+  const mostMinutes = inWorked(books.owed);
   return {
     totalMinutes,
     owed: books.owed.map(({ minutes, by }) => ({ minutes, by: ended ? null : by })),
@@ -338,7 +365,8 @@ export function hoursOwed(input: HoursOwedInput): HoursOwed {
             minutes: questionMinutes,
             months: [...new Set(waiting.map((entry) => entry.month))].sort(),
           },
-    forPayroll: { startMinutes: Math.min(mostMinutes, sum(next.owed, worked)), mostMinutes },
+    forPayroll: { startMinutes: Math.min(mostMinutes, inWorked(next.owed)), mostMinutes },
     extraByMonth: books.extraByMonth,
+    givenByPayroll: books.givenByPayroll,
   };
 }

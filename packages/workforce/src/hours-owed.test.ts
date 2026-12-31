@@ -126,6 +126,7 @@ function owed(input: Partial<HoursOwedInput>) {
     question: question && `${hm(question.minutes)} from ${question.months.join(", ")}`,
     start: hm(forPayroll.startMinutes),
     most: hm(forPayroll.mostMinutes),
+    given: [...result.givenByPayroll].map(([id, minutes]) => `${id} ${hm(minutes)}`),
     paid: [...result.extraByMonth].map(
       ([month, p]) => `${month} part ${hm(p.partTimeMinutes)} full ${hm(p.fullTimeMinutes)}`,
     ),
@@ -299,6 +300,55 @@ describe("an hour that gives 1½ hours back", () => {
       most: "6:00",
       monthEnd: "2026-12 -1:00 leaves 8:00",
     });
+  });
+});
+
+describe("hours worked, whatever an hour gives back", () => {
+  const added = (day: string, minutes: number) => toPayroll(day, hm(minutes), { id: day });
+  it.each<[number, number, number[]]>([
+    [45, 144, [90]],
+    [60, 30, [1, 7]],
+    [61, 30, [1]],
+    [75, 2, [1]],
+    [90, 5, [1, 1, 1]],
+    [120, 31, [10, 20]],
+  ])("at %i minutes back, %i worked are all paid or still owed after %j", (back, extra, rows) => {
+    const months = [closed("2026-11", part(hm(extra), rules("time_off", back)))];
+    const payroll = rows.map((minutes, i) => added(`2026-12-${10 + i}`, minutes));
+    const paid = rows.reduce((total, minutes) => total + minutes, 0);
+    const figures = { most: hm(extra - paid), paid: [`2026-12 part 0:00 full ${hm(paid)}`] };
+    expect(owed({ months, payroll })).toMatchObject(figures);
+    expect(owed({ months, payroll, ending: "2026-12-09" })).toMatchObject(figures);
+  });
+  it("counts again what is left when a short month takes part of the time off", () => {
+    // 30 worked, 1 of them paid, give 29 back; the short month leaves 19, for 19 worked.
+    const months = [
+      closed("2026-10", part("0:30", rules("time_off", 61))),
+      closed("2026-11", part("-0:10")),
+    ];
+    const first = added("2026-11-10", 1);
+    expect(owed({ months, payroll: [first] })).toMatchObject({ total: "0:19", most: "0:19" });
+    expect(owed({ months, payroll: [first, added("2026-12-10", 1)] })).toMatchObject({
+      total: "0:18",
+      most: "0:18",
+    });
+  });
+  it("keeps the hours worked of a month that a later short one did not reach", () => {
+    const months = [
+      closed("2026-09", part("1", rules("time_off", 45))),
+      closed("2026-10", part("0:02", rules("time_off", 45))),
+      closed("2026-11", part("-0:10")),
+    ];
+    // September has 35 minutes off left, for 47 worked, and October still has its 2.
+    expect(owed({ months })).toMatchObject({ total: "0:37", most: "0:49" });
+  });
+  it("leaves alone time off worth less than a minute worked, unless hours are to be made up", () => {
+    const before = { minutes: 1, by: "2027-06-30", backMinutesPerHour: 180, fullTime: true };
+    const months = [closed("2026-11", part("0:05"))];
+    const paying = (minutes: number) =>
+      owed({ before, months, payroll: [added("2026-12-10", minutes)] });
+    expect(paying(5)).toMatchObject({ owed: ["0:01 by 2027-06-30"], makeUp: [], most: "0:00" });
+    expect(paying(9)).toMatchObject({ makeUp: ["0:03 from 2026-12 by 2027-12-31"] });
   });
 });
 
@@ -643,6 +693,31 @@ describe("a contract that has ended", () => {
       total: "0:00",
       paid: ["2026-11 part 0:00 full 2:00", "2026-12 part 0:00 full 1:00"],
       lines: ["month 2026-10 3:00", "payroll older 2026-11 -2:00", "payroll newer 2026-12 -1:00"],
+    });
+  });
+  describe("with 1 h put on payroll on 2 December and again on the 19th", () => {
+    // Either month gives 1 h back, and November closes between the two.
+    const rows = (october: number, november: number, more: Partial<HoursOwedInput> = {}) => {
+      const over = (back: number) => part(hm(3600 / back), rules("time_off", back));
+      return owed({
+        months: [closed("2026-10", over(october)), closed("2026-11", over(november))],
+        payroll: [
+          toPayroll("2026-12-02", "1", { id: "first" }),
+          toPayroll("2026-12-19", "1", { id: "second" }),
+        ],
+        ...more,
+      });
+    };
+    it("says which one gives less", () => {
+      const ending = "2026-12-20";
+      expect(rows(60, 120, { ending })).toMatchObject({ given: ["first 1:00", "second 0:30"] });
+      expect(rows(120, 60, { ending })).toMatchObject({ given: ["first 0:30", "second 1:00"] });
+    });
+    it("gives all of both while the contract goes on", () => {
+      expect(rows(60, 120)).toMatchObject({
+        given: ["first 1:00", "second 1:00"],
+        makeUp: ["0:30 from 2026-12 by 2027-12-31"],
+      });
     });
   });
   it("shares nothing with a contract after a gap", () => {

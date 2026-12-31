@@ -78,6 +78,7 @@ it("keeps the browser files' runtime imports and re-exports inside the browser e
     "ruleset.ts",
     "work-rules.ts",
     "contract-hours.ts",
+    "hours-owed.ts",
     "hours-year.ts",
     "errors.ts",
   ];
