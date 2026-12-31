@@ -245,7 +245,7 @@ export async function readFamilyBills(
     .groupBy(workingOrders.id);
 }
 /** {@link readFamilyBills}; whether any of them still owes ({@link billOwes}), a settled bill not
- * left unpaid owing what a refund left it owing; and whether such a settled bill holds more than it
+ * left unpaid counted by what it still owes; and whether such a settled bill holds more than it
  * owes, which Finish table refuses as it refuses an open bill paid over. A settled bill's money is
  * read only when no other bill owes, and never for `paidInFull`, a bill just settled by its
  * payments. */

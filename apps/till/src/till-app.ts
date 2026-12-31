@@ -2410,7 +2410,7 @@ export class TillApp extends TillStartup {
       closeRefundFromHistory: () => this.#refunds.closeBillRefunding(true),
       closeRefundApprovalFromHistory: () => this.#refunds.closeRefundApprovers(true),
       closePayReceipt: (next, done) => {
-        if (typeof next === "string") this.#finishTable.payNextChosen();
+        if (typeof next === "string") this.#finishTable.payNextChosen(next);
         this.#settlement.close(next, done);
       },
       counterPaidOpen: () => this.#counterPaid.view() !== undefined,

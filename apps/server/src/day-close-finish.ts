@@ -199,7 +199,7 @@ export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: strin
 }
 
 /** Frees the table of `partyId` ({@link dueTables}) as Finish table does, naming nobody; a dish never
- * sent comes off a paid bill first ({@link correctPaidBill}), and a paid bill a refund left owing is
+ * sent comes off a paid bill first ({@link correctPaidBill}), and a closed bill still owing is
  * left unpaid ({@link leaveOwing}). Both count as closed by the box, and so do a paid bill whose dish
  * had to stay on, and an open one with only an unsent basket, which this cancels; any other bill closed
  * before does not, even when its basket is dropped. Refuses while money is moving on a bill not left unpaid. */

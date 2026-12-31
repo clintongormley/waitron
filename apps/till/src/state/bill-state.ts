@@ -437,9 +437,9 @@ export function shownBills(bills: readonly PartyBill[]): PartyBill[] {
 
 /**
  * The bill to show of `bills`, the party's bills as last read: `kept`, the bill on screen, while it
- * is still shown; else the lowest-numbered open or placed bill; else the lowest-numbered closed one
- * still owing (not a deferred one); else the lowest-numbered shown bill; none when no bill is shown.
- * Abandoned bills are never chosen.
+ * is still shown; else the lowest-numbered open or placed bill not left unpaid; else the
+ * lowest-numbered closed one still owing (not a deferred one); else the lowest-numbered shown bill;
+ * none when no bill is shown. Abandoned bills are never chosen.
  */
 export function billToShow(
   kept: string | undefined,

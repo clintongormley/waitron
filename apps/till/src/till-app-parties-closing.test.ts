@@ -2491,7 +2491,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         [method: string]: unknown;
       } = {},
     ) {
-      const box = { after, finished: false };
+      const box = { after, finished: false, closed: "" };
       const over = new Map(bills.map(({ id, extra }) => [id, extra]));
       const refunds: BillRefundView[] = [];
       const balance = (id: string) => {
@@ -2513,7 +2513,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         return balanceOf({
           workingOrderId: id,
           saleId: `sale-${id}`,
-          status: box.finished && waits ? "open" : "settled",
+          status: box.finished && waits && box.closed !== id ? "open" : "settled",
           total: euros(box.finished ? paid - extra : paid),
           received: euros(box.finished ? paid - extra + left : paid),
           outstanding: euros(box.finished ? -left : 0),
@@ -2590,7 +2590,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
                 ...(id === "wo-4" ? tabBill : checkBill),
                 billNumber: index + 1,
                 ...balance(id),
-                reopened: box.after === "unfiled" && box.finished,
+                reopened: box.after === "unfiled" && box.finished && box.closed !== id,
                 partyId,
                 hasPayments: true,
                 invoiceNumber: "A/45",
@@ -2615,7 +2615,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         ...overrides,
       });
       await openFinish(el, rights);
-      return { el, settle };
+      return { el, settle, box };
     }
     const sheet = (el: TillApp) => el.shadowRoot!.querySelector("[data-finish-overpaid]");
     const inSheet = (el: TillApp, selector: string) =>
@@ -2655,12 +2655,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       order.querySelector<HTMLElement>("[data-overpaid] [data-give-back]")!.click();
     }
 
-    it("opens Pay Bill 3 when Bill 2 also has a refund waiting", async () => {
+    it.each([
+      ["3 when Bill 2 also has a refund waiting", 300, "wo-third"],
+      ["2 when it was closed owing before Paid", -700, "wo-check"],
+      ["2 when it was closed owing after Paid", -700, "wo-check"],
+    ])("opens Pay Bill %s", async (title, extra, opens) => {
       drafts.bills.add("wo-third");
-      const { el, settle } = await finished(
+      const { el, settle, box } = await finished(
         [
           { id: "wo-4", pays: [{ id: "first", cents: 1000 }], extra: -700 },
-          { id: "wo-check", pays: [{ id: "second", cents: 600 }], extra: 300 },
+          { id: "wo-check", pays: [{ id: "second", cents: 600 }], extra },
           { id: "wo-third", pays: [{ id: "third", cents: 600 }], extra: -700 },
         ],
         {
@@ -2672,6 +2676,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         },
       );
       await choose(el, true);
+      if (title.includes("before")) box.closed = "wo-check";
       await openDialog(el, "rest");
       await typeCash(el, "7");
       await takeBillPaymentFromDialog(el);
@@ -2680,10 +2685,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const next = doc
         .shadowRoot!.querySelector("till-paid-screen")!
         .shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!;
-      expect(next.textContent).toContain("3");
+      expect(next.textContent).toContain(title[0]);
+      if (extra < 0) box.closed = "wo-check";
       next.click();
       expect(api.takeBillPayment).toHaveBeenCalledOnce();
-      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-third");
+      await expect.poll(() => tableOrder(el)?.orderId).toBe(opens);
       await expect.poll(() => el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
     });
 
@@ -2711,15 +2717,13 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
     it("shows the next changed bill once one is closed still owing", async () => {
       const other = { id: "wo-check", pays: [{ id: "other", cents: 600 }], extra: 300 };
-      const { el } = await finished([...oneBill(undefined, -700), other], {
+      const { el, box } = await finished([...oneBill(undefined, -700), other], {
         after: "unfiled",
         previewFinish: async () => ({ overpaid: "-7.00" }),
         getInvoiceDeliveryOptions: async () => ({ nothingToCorrect: true }),
         closeReopenedBill: async () => {
-          const [first, second] = await api.getPartyBills("v1");
-          const closed = { ...first!, status: "settled" as const, reopened: false };
-          vi.mocked(api.getPartyBills).mockResolvedValue([closed, second!]);
-          return closed;
+          box.closed = "wo-4";
+          return (await api.getPartyBills("v1"))[0];
         },
       });
       await choose(el, true);

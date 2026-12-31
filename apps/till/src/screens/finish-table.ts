@@ -110,17 +110,21 @@ export class FinishTable {
 
   constructor(private readonly host: FinishTableHost) {}
 
-  #changed?: { context: BillComposition; ids: string[]; paid?: string };
+  #changed?: { context: BillComposition; ids: string[]; paid?: string; next?: string };
 
-  payNextChosen(): void {
-    // Pay Bill N reads the bills before switching. Do not start a second switch in that gap.
-    if (this.#changed && this.host.activeTabId) this.#changed.paid = this.host.activeTabId;
+  payNextChosen(next: string): void {
+    // Pay Bill N reads the bills before switching. Do not start a second switch in that gap, nor
+    // leave Bill N before its Pay opens while it owes.
+    if (this.#changed && this.host.activeTabId)
+      Object.assign(this.#changed, { paid: this.host.activeTabId, next });
   }
 
   sync(paymentOpen: boolean): void {
     const changed = this.#changed;
     if (changed) {
       const active = this.host.activeTabId;
+      const chosen = active === changed.next;
+      if (chosen && paymentOpen) changed.next = undefined;
       if (!this.#overpaidCurrent(changed) || !active || !changed.ids.includes(active))
         this.#changed = undefined;
       else if (
@@ -139,7 +143,9 @@ export class FinishTable {
               stillToPay(b),
           )
           .map((b) => b.workingOrderId);
-        if (remaining.length) void this.showChanged(changed.context, remaining);
+        const stays =
+          chosen && this.host.partyBills.some((b) => b.workingOrderId === active && stillToPay(b));
+        if (remaining.length && !stays) void this.showChanged(changed.context, remaining);
       }
     }
     if (this.#overpaid !== undefined && !this.#overpaidCurrent(this.#overpaid))

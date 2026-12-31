@@ -21,7 +21,7 @@ import {
 import "./errors.js";
 
 /**
- * Records a settled bill that a refund left owing (frame 8) as left unpaid for what it owes. Its
+ * Records a settled bill that still owes (frame 8) as left unpaid for what it owes. Its
  * receipt is filed and settled already, so nothing is issued or filed, and its party may already be closed.
  * A receipt still owed, with no original queued and no later version replacing it, is delivered
  * here, as the job that prints owed receipts skips a bill left unpaid.

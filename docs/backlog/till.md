@@ -43,8 +43,8 @@ Remove the last-dish refusal. Booking payments still limit edits before issue. P
 on a printed bill a correction has changed since: the till's bill heading and switcher then show
 the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment
 out (A1938 review). The party's total on the floor (table card and the "bills changed"
-notice) adds up each bill's `outstanding`, which a correction does not change, so a printed bill
-credited after printing counts at its old amount there
+notice) adds up what each bill owes. A correction changes that for a closed bill but not for a
+printed one still open, so a printed bill credited after printing counts at its old amount there
 (`apps/server/src/working-order-table-state.ts`, and the till's own sum in `state/till-table-reads.ts`).
 A reopened bill can come to less than an advance on it, and is then listed. Refund clears it, and
 offers the advance when the other payments cannot cover the extra (`refundDestinations`,
