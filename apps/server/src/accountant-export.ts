@@ -8,7 +8,6 @@ import {
   eq,
   inArray,
   isNotNull,
-  ne,
   not,
   notExists,
   or,
@@ -769,6 +768,14 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
     .select({
       id: sql`${refunds.id}`.mapWith(refunds.id),
       refundedAt: sql<string>`${refunds.completedAt}`,
+      // Allocate the correction once, including refunds completed before the export period.
+      filedCover: sql<number | null>`case when ${invoiceCorrections.state}='filed' then
+        max(0, ${invoiceCorrections.gross} - coalesce((
+          select sum(r.applied_amount) from invoice_correction_refunds l
+          join refunds r on r.id=l.tender_refund_id
+          where l.invoice_correction_id=${invoiceCorrections.id} and +r.state='completed'
+            and (r.completed_at, r.rowid) < (${refunds.completedAt}, refunds.rowid)
+        ), 0)) end`,
       applied: sql`${refunds.appliedAmount}`.mapWith(refunds.appliedAmount),
       tip: sql`${refunds.tipAmount}`.mapWith(refunds.tipAmount),
       method: sql`${refunds.method}`.mapWith(refunds.method),
@@ -785,6 +792,11 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
     .from(sql`${refunds} indexed by refunds_completed_at_idx`)
     .innerJoin(sales, eq(sales.id, refundSaleSql(sql`${refunds}`)))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .leftJoin(invoiceCorrectionRefunds, eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id))
+    .leftJoin(
+      invoiceCorrections,
+      eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
+    )
     .leftJoin(requester, eq(requester.id, refunds.requestedBy))
     .leftJoin(authorizer, eq(authorizer.id, refunds.authorizedBy))
     .where(
@@ -797,21 +809,7 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
             .from(advanceOutcomes)
             .where(eq(advanceOutcomes.refundId, refunds.id)),
         ),
-        notExists(
-          tx
-            .select({ id: invoiceCorrectionRefunds.id })
-            .from(invoiceCorrectionRefunds)
-            .innerJoin(
-              invoiceCorrections,
-              eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
-            )
-            .where(
-              and(
-                eq(invoiceCorrectionRefunds.tenderRefundId, refunds.id),
-                ne(invoiceCorrections.state, "closed"),
-              ),
-            ),
-        ),
+        sql`${invoiceCorrections.state} is not 'open'`,
       ),
     )
     .orderBy(asc(refunds.completedAt), asc(refunds.id));
@@ -826,8 +824,20 @@ async function listRefundsWithoutCorrective(
   const takenOff = await advancesTakenOff(tx, [...new Set(rows.map((row) => row.saleId))]);
   const coverage = readRefundCoverage(tx, rows);
   return rows.flatMap(
-    ({ applied, tip, code, number, customerName, customerTaxId, vatBreakdown, ...row }) => {
-      const { covered, corrected } = coverage.get(row.id)!;
+    ({
+      applied,
+      filedCover,
+      tip,
+      code,
+      number,
+      customerName,
+      customerTaxId,
+      vatBreakdown,
+      ...row
+    }) => {
+      const { covered: plainCover, corrected } = coverage.get(row.id)!;
+      const covered = filedCover ?? plainCover;
+      if (filedCover !== null && applied === 0) return [];
       if (applied > 0 && covered >= applied) return [];
       const amount = centsToDecimal(Math.max(0, applied - covered));
       const sold = storedFigures({ total: 0, vatBreakdown });
