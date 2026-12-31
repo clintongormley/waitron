@@ -84,7 +84,10 @@ export class PayDelivery {
   sendSeparate(api: TillApi, paymentId: string, id: string, recipient: string, late = false) {
     const sent = { paymentId, line: t("paid.receipt_sending"), refused: false };
     if (!late) this.#sent = sent;
-    void sendReceiptEmail(api, { id, transaction: true }, recipient).then(
+    let unanswered = false;
+    void sendReceiptEmail(api, { id, transaction: true }, recipient, () => {
+      unanswered = true;
+    }).then(
       (attempt) => {
         sent.refused = attempt.status === "failed" || attempt.status === "unknown";
         sent.line = deliveryWords(attempt, false, false, true) ?? t("paid.receipt_not_sent");
@@ -95,7 +98,9 @@ export class PayDelivery {
         sent.line = t(
           invoiceDeliveryRefusalOf(error).code === "invoice_delivery.active"
             ? "paid.receipt_active"
-            : "paid.receipt_not_sent",
+            : unanswered
+              ? "invoice.delivery_late_check"
+              : "paid.receipt_not_sent",
         );
         this.pay.requestUpdate();
       },

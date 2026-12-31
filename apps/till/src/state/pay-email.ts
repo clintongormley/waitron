@@ -23,11 +23,17 @@ export class PayEmail {
   }
 }
 
-export function sendReceiptEmail(api: TillApi, target: TicketDeliveryTarget, recipient: string) {
+export function sendReceiptEmail(
+  api: TillApi,
+  target: TicketDeliveryTarget,
+  recipient: string,
+  onUnanswered?: () => void,
+) {
   const key = crypto.randomUUID();
   const send = () => emailTicketInvoice(api, target, recipient, key);
   return send().catch((error: unknown) => {
-    if (isNetworkFailure(error)) return send();
-    throw error;
+    if (!isNetworkFailure(error)) throw error;
+    onUnanswered?.();
+    return send();
   });
 }
