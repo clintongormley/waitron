@@ -42,7 +42,8 @@ describe("A669 allergy client", () => {
     expect(fetcher.mock.calls[0]![0]).toBe("/api/bills/bill-1/move/allergy-preview");
     const request = fetcher.mock.calls[0]![1];
     expect(request.method).toBe("POST");
-    expect(request.signal).toBe(abort.signal);
+    abort.abort();
+    expect(request.signal.reason).toBe(abort.signal.reason);
     expect(Object.fromEntries(new Headers(request.headers))).toEqual({
       "content-type": "application/json",
     });
@@ -76,7 +77,8 @@ describe("A669 allergy client", () => {
         signal: abort.signal,
       }),
     ).toEqual(result);
-    expect(fetcher.mock.calls[0]![1].signal).toBe(abort.signal);
+    abort.abort();
+    expect(fetcher.mock.calls[0]![1].signal.reason).toBe(abort.signal.reason);
     await api.moveBill("bill-1", { tableId: "table-1" }, revisions, packet);
     const expected = {
       to: { tableId: "table-1" },
@@ -100,7 +102,8 @@ describe("A669 allergy client", () => {
       signal: abort.signal,
     });
     expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toEqual(command);
-    expect(fetcher.mock.calls[0]![1].signal).toBe(abort.signal);
+    abort.abort();
+    expect(fetcher.mock.calls[0]![1].signal.reason).toBe(abort.signal.reason);
   });
   it("A773 retains device Ready without person-owned allergy edits", async () => {
     const fetcher = vi.fn().mockImplementation(reply);
@@ -120,7 +123,8 @@ describe("A669 allergy client", () => {
       else if (kind === "group")
         await api.fireGroup("party-1", "group-1", command, { signal: abort.signal });
       else await api.fireHeldLine("party-1", "line-1", command, { signal: abort.signal });
-      expect(fetcher.mock.calls[0]![1].signal).toBe(abort.signal);
+      abort.abort();
+      expect(fetcher.mock.calls[0]![1].signal.reason).toBe(abort.signal.reason);
       expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toEqual(
         kind === "lines"
           ? { lineNos: [2], expectedEdit, ...command }

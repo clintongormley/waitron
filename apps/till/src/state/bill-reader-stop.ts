@@ -2,7 +2,6 @@ import type { TillApi } from "../api/client.js";
 import type { BillReaderStopOutcome } from "../api/payments-api.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import { refusalOf } from "./bill-payment.js";
-import { TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 
 export interface BillReaderStop extends Omit<ReaderStopControl, "request"> {
   submissionId: string;
@@ -22,7 +21,7 @@ export async function requestBillReaderStop(
   update();
   stop.answer = api
     .cancelBillReaderPayment(billId, stop.submissionId, {
-      signal: stop.signal ?? AbortSignal.timeout(TABLE_REQUEST_LIMIT_MS),
+      signal: stop.signal,
     })
     .then(
       ({ outcome }) => outcome,

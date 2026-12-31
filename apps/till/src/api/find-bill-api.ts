@@ -33,7 +33,7 @@ import type {
   TenderRefundView,
   TenderRefundAcknowledgment,
 } from "./tender-refund-types.js";
-import type { TillRequest, ReadOptions } from "./till-request.js";
+import { TABLE_REQUEST_LIMIT_MS, type TillRequest, type ReadOptions } from "./till-request.js";
 
 /** What a close as a deferred payment reads of a bill: of one not yet invoiced, the invoice the
  * close would issue. Find a bill's single bill read sends it only for a bill it shows for
@@ -224,6 +224,8 @@ export class FindBillApi extends DrawerApi {
       `/api/transactions/${encodeURIComponent(saleId)}/refunds`,
       "POST",
       request,
+      undefined,
+      { limitMs: TABLE_REQUEST_LIMIT_MS },
     );
   }
   terminalRefund(
@@ -267,10 +269,16 @@ export class FindBillApi extends DrawerApi {
       cancelCollectionId: request.cancelCollectionId,
       correctiveDelivery: request.correctiveDelivery,
     } satisfies Record<keyof GiveBackRequest, unknown>;
-    return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/give-back`, "POST", {
-      ...fields,
-      ...rest,
-    });
+    return this.#request(
+      `/api/transactions/${encodeURIComponent(saleId)}/give-back`,
+      "POST",
+      {
+        ...fields,
+        ...rest,
+      },
+      undefined,
+      { limitMs: TABLE_REQUEST_LIMIT_MS },
+    );
   }
   giveInvoiceCorrectionCash(
     correctionId: string,
@@ -335,6 +343,8 @@ export class FindBillApi extends DrawerApi {
       `/api/tender-refunds/${encodeURIComponent(refundId)}/retry`,
       "POST",
       override === undefined ? {} : { override },
+      undefined,
+      { limitMs: TABLE_REQUEST_LIMIT_MS },
     );
   }
   getTenderRefundAcknowledgment(

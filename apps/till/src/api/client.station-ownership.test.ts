@@ -20,6 +20,7 @@ describe("stored station-choice ownership", () => {
       ).resolves.toEqual({ revision: 6 });
       expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/working-orders/bill-4/make-at", {
         method: "PUT",
+        signal: expect.any(AbortSignal),
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ revision: 5, lines: { "line-1": "kitchen" }, expectedEdit }),

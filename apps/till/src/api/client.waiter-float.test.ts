@@ -13,6 +13,7 @@ function posted(path: string, body: unknown) {
     `https://box.test${path}`,
     {
       method: "POST",
+      signal: expect.any(AbortSignal),
       credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

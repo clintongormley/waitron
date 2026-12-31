@@ -5,6 +5,7 @@ const response = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const post = (body: unknown) => ({
   method: "POST",
+  signal: expect.any(AbortSignal),
   credentials: "include",
   headers: { "content-type": "application/json" },
   body: JSON.stringify(body),

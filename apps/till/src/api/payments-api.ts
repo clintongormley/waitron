@@ -25,7 +25,7 @@ import type {
   ItemPaymentResult,
 } from "./item-payment-types.js";
 import { KitchenApi } from "./kitchen-api.js";
-import type { TillRequest, ReadOptions } from "./till-request.js";
+import { TABLE_REQUEST_LIMIT_MS, type TillRequest, type ReadOptions } from "./till-request.js";
 
 /** One VAT band on a ticket: a rate and its taxable base + tax, as decimal strings. */
 export interface VatBreakdownEntry {
@@ -827,6 +827,7 @@ export class PaymentsApi extends KitchenApi {
       "POST",
       this.paymentBody(request),
       options.signal,
+      request.entry === "reader" ? { limitMs: TABLE_REQUEST_LIMIT_MS } : undefined,
     );
   }
   /** What paying for the chosen items would take, leaving nothing behind →
@@ -855,6 +856,7 @@ export class PaymentsApi extends KitchenApi {
       "POST",
       this.paymentBody(request),
       options.signal,
+      request.entry === "reader" ? { limitMs: TABLE_REQUEST_LIMIT_MS } : undefined,
     );
   }
   /** Changes who is still to pay in the phones' split; the answer has no `split` once it has ended →
@@ -925,6 +927,7 @@ export class PaymentsApi extends KitchenApi {
       "POST",
       options.closeIfMissing ? { closeIfMissing: true } : undefined,
       options.signal,
+      { limitMs: TABLE_REQUEST_LIMIT_MS },
     );
     if (options.closeIfMissing && checked.outcome === "not_received")
       throw { code: "not_received" };
@@ -949,6 +952,7 @@ export class PaymentsApi extends KitchenApi {
       "POST",
       undefined,
       options.signal,
+      { limitMs: TABLE_REQUEST_LIMIT_MS },
     );
   }
   /** Gives money back from one payment of the bill →
@@ -968,6 +972,7 @@ export class PaymentsApi extends KitchenApi {
       "POST",
       request,
       options.signal,
+      { limitMs: TABLE_REQUEST_LIMIT_MS },
     );
   }
   /** What closing the bill without payment would do, writing nothing →

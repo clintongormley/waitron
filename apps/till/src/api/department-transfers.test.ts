@@ -151,9 +151,10 @@ describe("departmental transfer client", () => {
         expect(url).toBe(path);
         expect(init).toEqual(
           body === undefined
-            ? { method: "POST", credentials: "include" }
+            ? { method: "POST", signal: expect.any(AbortSignal), credentials: "include" }
             : {
                 method: "POST",
+                signal: expect.any(AbortSignal),
                 credentials: "include",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify(body),

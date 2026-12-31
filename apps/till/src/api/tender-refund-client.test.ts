@@ -61,6 +61,7 @@ describe("settled tender refund client", () => {
     expect(await new TillApi("", fetcher).refundTransaction("sale/1", request)).toEqual(view);
     expect(fetcher).toHaveBeenCalledWith("/api/transactions/sale%2F1/refunds", {
       method: "POST",
+      signal: expect.any(AbortSignal),
       credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(request),
@@ -74,6 +75,7 @@ describe("settled tender refund client", () => {
       expect(await new TillApi("", fetcher).retryTenderRefund("refund/1", override)).toEqual(view);
       expect(fetcher).toHaveBeenCalledWith("/api/tender-refunds/refund%2F1/retry", {
         method: "POST",
+        signal: expect.any(AbortSignal),
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(override === undefined ? {} : { override }),
@@ -122,6 +124,7 @@ it.each([undefined, "es-ES"])(
     await api.reprintTenderRefund("refund/1", language);
     expect(fetcher).toHaveBeenCalledExactlyOnceWith("/api/tender-refunds/refund%2F1/reprint", {
       method: "POST",
+      signal: expect.any(AbortSignal),
       credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(language === undefined ? {} : { language }),
