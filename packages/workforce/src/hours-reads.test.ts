@@ -152,7 +152,6 @@ function freeze() {
       clock,
       now: "2026-02-01T04:00:00Z",
       origin: f.event("").origin,
-      ruleset: { workingDaysPerWeek: 5, overtimeModel: "daily-accrual", dailyTargetMinutes: null },
     }),
   );
 }

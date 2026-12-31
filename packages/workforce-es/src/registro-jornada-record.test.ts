@@ -64,7 +64,6 @@ const close = () =>
       period,
       clock: { timeZone: "UTC", dayCutover: "06:00", cutoverChanges: [] },
       now: "2026-02-01T06:00:00Z",
-      ruleset: { workingDaysPerWeek: 5, overtimeModel: "daily-accrual", dailyTargetMinutes: null },
       origin,
     }),
   );

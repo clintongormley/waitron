@@ -22,7 +22,6 @@ import { readPeriodEntries, readTimeRecord } from "./record-reads.js";
 import { automaticEntryIdsWithoutMarker } from "./effective-entries.js";
 import { type Period } from "./projection.js";
 import type { PayPeriodAdjustment, PayPeriodClosure } from "./record-types.js";
-import type { WorkSummaryRuleset } from "./clocking.js";
 import { payPeriodClosures } from "./schema/pay-period-closures.js";
 import { absences } from "./schema/absences.js";
 import { readCountryWork, readWorkRules } from "./work-rules-read.js";
@@ -99,7 +98,6 @@ export async function closePayPeriod(
     clock: BusinessDayClock;
     now: string;
     scheduledCloseAt?: string;
-    ruleset: WorkSummaryRuleset | null;
     paidBreakPolicy: PaidBreakPolicy | null;
     preparedAdjustments?: Awaited<ReturnType<typeof preparePayPeriodAdjustments>>;
     origin: JobOrigin;

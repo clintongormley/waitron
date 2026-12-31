@@ -1,9 +1,8 @@
 import { readPaidBreakPolicy } from "@waitron/workforce";
-import { resolveWorkTimeRuleset } from "./convenio.js";
 import { inArray } from "drizzle-orm";
 import { readVenue, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { addDay, AppError } from "@waitron/shared";
+import { addDay } from "@waitron/shared";
 import type {
   RecordExportDocument,
   RecordExportInput,
@@ -117,14 +116,6 @@ export async function prepareTimeRecordExport(
 }
 export const WORKFORCE_ES_RECORD_EXPORT = {
   prepare: prepareTimeRecordExport,
-  async workSummaryRules(tx: Transaction) {
-    try {
-      return await resolveWorkTimeRuleset(tx);
-    } catch (error) {
-      if (error instanceof AppError && error.code === "convenio.not_found") return null;
-      throw error;
-    }
-  },
 };
 
 export function formatTimeRecordExport(

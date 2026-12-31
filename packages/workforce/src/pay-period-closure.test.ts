@@ -56,7 +56,6 @@ const close = (patch: Partial<Parameters<typeof api.closePayPeriod>[1]> = {}) =>
       period,
       clock,
       now: "2026-11-01T05:00:00Z",
-      ruleset,
       origin,
       ...patch,
     }),
@@ -286,7 +285,7 @@ it("does not append another marker for an already confirmed automatic end", asyn
     (await suite.db.select().from(api.timeEntries)).filter((e) => e.entryKind === "confirmation"),
   ).toHaveLength(1);
 });
-it("replays the original snapshot after clock settings and rules change without appending", async () => {
+it("replays the original snapshot after clock and pay period settings change without appending", async () => {
   await automatic();
   const frozen = await close();
   const rows = await suite.db.select().from(api.timeEntries);
@@ -294,7 +293,6 @@ it("replays the original snapshot after clock settings and rules change without 
   expect(
     await close({
       clock: { ...clock, dayCutover: "08:00" },
-      ruleset: { ...ruleset, dailyTargetMinutes: 1 },
     }),
   ).toEqual(frozen);
   expect(await suite.db.select().from(api.timeEntries)).toEqual(rows);
@@ -654,14 +652,12 @@ it.each(["ends", "changes"])(
           payRate: 1500,
         })
         .returning();
-      await suite.db
-        .insert(api.employmentTerms)
-        .values({
-          employmentId: next!.id,
-          startsOn: next!.startDate,
-          fullTime: false,
-          minutesPerWeek: 300,
-        });
+      await suite.db.insert(api.employmentTerms).values({
+        employmentId: next!.id,
+        startsOn: next!.startDate,
+        fullTime: false,
+        minutesPerWeek: 300,
+      });
     }
     const { snapshot } = await close();
     expect(snapshot.sessions).toMatchObject([{ personId: worker, workedMinutes: 480 }]);
@@ -719,7 +715,7 @@ it("offers the month after the latest closed one, and nothing to close for a wee
 
 it("freezes completed hours when no work-time rules are configured", async () => {
   await automatic();
-  const { snapshot } = await close({ ruleset: null });
+  const { snapshot } = await close();
   expect(snapshot.sessions).toMatchObject([{ personId: worker, workedMinutes: 480 }]);
   expect(snapshot.summaries).toMatchObject([
     { personId: worker, summary: null, net: { workedMinutes: 480, contractedMinutes: 10629 } },
