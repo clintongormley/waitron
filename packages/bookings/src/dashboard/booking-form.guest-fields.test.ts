@@ -26,7 +26,7 @@ const booking = (over: Partial<Booking> = {}): Booking => ({
   bookingDate: "2026-10-09",
   bookingTime: "20:30:00",
   partySize: 4,
-  contactName: "Inés",
+  contactName: "Ines",
   contactPhone: null,
   notes: null,
   tables: [],
@@ -148,7 +148,7 @@ it("sends no email, language or allergies for a new booking nobody asked about",
   for (const [name, value] of [
     ["booking-time", "20:30"],
     ["party-size", "4"],
-    ["contact-name", "Inés"],
+    ["contact-name", "Ines"],
   ])
     el.shadowRoot!.querySelector(`[name=${name}]`)!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value } }),

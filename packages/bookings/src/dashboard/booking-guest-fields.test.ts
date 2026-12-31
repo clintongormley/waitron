@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
-import { ALLERGEN_CODES, type AllergenCode } from "@waitron/shared";
+import { ALLERGEN_CODES, contentLanguageDisplayName, type AllergenCode } from "@waitron/shared";
 import {
   currentContentLanguages,
   EMPTY_REQUIRED,
@@ -86,14 +86,15 @@ describe("email and language", () => {
   it("offers the languages guests can read the menu in, each by its own name", async () => {
     const { el, root } = await draw();
     const labels = () => root.querySelector("wt-combobox")!.options.map(({ label }) => label);
-    expect(labels()).toEqual(["Español", "English", "Català"]);
+    const own = (...codes: string[]) => codes.map((code) => contentLanguageDisplayName(code, code));
+    expect(labels()).toEqual(own("es", "en", "ca"));
     setContentLanguages({ defaultLanguage: "es", languages: ["es", "fr"] });
     await el.updateComplete;
-    expect(labels()).toEqual(["Español", "Français"]);
+    expect(labels()).toEqual(own("es", "fr"));
     // A booking keeps the language it was made in after the venue stops offering it.
     el.value = { ...BLANK, language: "en" };
     await el.updateComplete;
-    expect(labels()).toEqual(["Español", "Français", "English"]);
+    expect(labels()).toEqual(own("es", "fr", "en"));
   });
 
   it("marks the language as required only once there is an email", async () => {

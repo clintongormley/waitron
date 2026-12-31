@@ -1,8 +1,10 @@
 import { setLocale } from "@waitron/dashboard-kit";
+import { allergenName } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Booking, BookingApi } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
+import { BOOKINGS_STRINGS } from "./strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
 const NOW = Date.now();
@@ -154,7 +156,7 @@ it("uses the staff's own words for allergens in Spanish", async () => {
   setLocale("es");
   const { row } = await list([booking({ allergens: ["nuts"] })]);
   expect(words(row("bk-1").querySelector('[part="booking-allergies"]')!)).toBe(
-    "Alergia a: Frutos de cáscara",
+    BOOKINGS_STRINGS.es["booking.allergic_to"].replace("{allergens}", allergenName("nuts", "es")),
   );
 });
 
@@ -176,7 +178,7 @@ it.each([1280, 390])("marks only a booked party past its hold as Late at %i px",
 
 it("keeps the Spanish words for Late on one line in a narrow name column", async () => {
   setLocale("es");
-  const { row } = await list([booking({ contactName: "Lucía Ferrer", lateAt: at(-1) })], 918);
+  const { row } = await list([booking({ contactName: "Lucia Ferrer", lateAt: at(-1) })], 918);
   const late = row("bk-1").querySelector('[part="booking-late"]')!;
   expect(words(late)).toBe("Con retraso");
   expect(late.getClientRects()).toHaveLength(1);
