@@ -74,7 +74,7 @@ export function managerFacts(locale: string, { name, item, view }: ManagerDay) {
   const words = item?.direction === "worker_request" ? item.reason : item && disputeReply(item);
   const rota = view.rotaShifts ?? item?.comparison?.rota;
   return html`<dl class="details">
-    ${words ? detailRow(hoursText(locale, "hours.dispute_worker_says", { name }), words) : nothing}
+    ${words ? detailRow(hoursText(locale, "hours.dispute_worker_says", { name }), hoursText(locale, "hours.quoted_reason", { reason: words })) : nothing}
     ${detailRow(hoursText(locale, "hours.rota"), rota?.length ? rota.map((shift) => html`<div>${rotaRangeLabel(shift, view.date)}</div>`) : hoursText(locale, "hours.no_shift"))}
   </dl>`;
 }

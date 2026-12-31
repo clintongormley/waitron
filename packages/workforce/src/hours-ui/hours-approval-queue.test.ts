@@ -152,6 +152,18 @@ it.each([true, false])(
     expect(batch.textContent?.trim()).toBe("Approve the other one");
     expect(batch.previousElementSibling?.querySelectorAll("li")).toHaveLength(3);
     expect(batch.nextElementSibling?.querySelectorAll("li")).toHaveLength(1);
+    el.style.width = "960px";
+    const ordinaryRow = batch.nextElementSibling!;
+    const top = (selector: string) =>
+      ordinaryRow.querySelector(selector)!.getBoundingClientRect().top;
+    expect.soft(Math.abs(top("time") - top("[data-approval-name]"))).toBeLessThan(4);
+    expect
+      .soft(
+        Math.abs(
+          batch.getBoundingClientRect().right - batch.parentElement!.getBoundingClientRect().right,
+        ),
+      )
+      .toBeLessThan(2);
     const approved = vi.fn();
     el.addEventListener("hours-approval-approve-days", approved);
     await userEvent.click(batch);
@@ -164,6 +176,11 @@ it.each([true, false])(
     expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe(
       "Approve the other 2",
     );
+    expect(
+      [...root.querySelectorAll<HTMLTimeElement>(".finished time")]
+        .slice(-2)
+        .map((t) => t.dateTime),
+    ).toEqual(dashboard ? ["2026-10-09", ordinary.date] : [ordinary.date, "2026-10-09"]);
     el.queue = { items: [], finishedDays: reviews };
     await el.updateComplete;
     expect(root.querySelector("[data-approve-all]")).toBeNull();

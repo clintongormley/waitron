@@ -1381,6 +1381,7 @@ it.each([own, other])(
       ),
     );
     await vi.waitFor(() => expect(window()).toBeNull());
+    await expect.poll(() => root.activeElement === root.querySelector("[data-heading]")).toBe(true);
   },
 );
 
@@ -1401,4 +1402,52 @@ it("explains why a batch failed when the rota changed", async () => {
   await vi.waitFor(() => expect(alertText(f.el)).toBe("A day now needs individual approval."));
   expect(root.querySelector("[data-approve-all]")).toBeNull();
   expect(root.querySelector("[data-edit-day]")).not.toBeNull();
+});
+
+it.each(["cancel", "stale", "switch", "changed"])("flagged day window %s", async (action) => {
+  const f = await manager({
+    items: [],
+    finishedDays: [{ ...other, times: [...times], reviewDifferenceMinutes: -60 }],
+  });
+  f.getAttendanceManagerDay.mockResolvedValue({
+    ...view,
+    personId: other.personId,
+    date: other.date,
+    items: [],
+    approval: { status: "pending", digest: action === "stale" ? own.digest : other.digest },
+  });
+  await open(f.el, 1);
+  const root = screen(f.el)!.shadowRoot!;
+  const row = root.querySelector<HTMLElement>("[data-edit-day]")!;
+  await userEvent.click(row);
+  const edit = () =>
+    root
+      .querySelector("till-attendance-day-dialog")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-edit-day]");
+  if (action === "stale") {
+    await expect.poll(() => alertText(f.el)).toBe("These hours changed.");
+    expect(edit()).toBeFalsy();
+    return;
+  }
+  await expect.poll(edit).toBeTruthy();
+  if (action === "switch") {
+    screen(f.el)!.personId = "new";
+    await expect.poll(edit).toBeFalsy();
+    return;
+  }
+  if (action === "changed") {
+    f.approveAttendanceDays.mockRejectedValueOnce({ code: "attendance.state_changed" });
+    await userEvent.click(
+      root
+        .querySelector("till-attendance-day-dialog")!
+        .shadowRoot!.querySelector<HTMLElement>("[data-approve-day]")!,
+    );
+    await expect.poll(() => alertText(f.el)).toBe("These hours changed.");
+    expect(edit()).toBeFalsy();
+    return;
+  }
+  await userEvent.click(edit()!);
+  await expect.poll(() => root.querySelector("till-attendance-correction-dialog")?.open).toBe(true);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => root.activeElement === row).toBe(true);
 });

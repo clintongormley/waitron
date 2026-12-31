@@ -297,6 +297,14 @@ function reviewMark(locale: string, difference?: number) {
     : nothing;
 }
 
+export function reviewView(view: AttendanceDayView, day: FinishedAttendanceDay) {
+  if (view.rotaShifts?.length) return view;
+  const rotaShifts = day.reviewShifts?.flatMap(({ rota, adjoining }) =>
+    rota ? [rota, ...(adjoining ?? [])] : [],
+  );
+  return rotaShifts?.length ? { ...view, rotaShifts } : view;
+}
+
 export function reviewManager(
   locale: string,
   lookups: AttendanceLookups,
@@ -307,6 +315,7 @@ export function reviewManager(
   day: FinishedAttendanceDay | undefined,
   till: boolean,
   refusal: string,
+  approving = false,
 ) {
   const viewerId = lookups.viewer.personId;
   return {
@@ -315,11 +324,18 @@ export function reviewManager(
       ? firstName(personName(view.personId, lookups.people))
       : personName(view.personId, lookups.people),
     shifts: day?.reviewShifts ?? [],
+    reviewTotal: reviewMark(locale, day?.reviewDifferenceMinutes),
+    zeroWorked: day?.workedMinutes === 0,
     refusal,
 
     actions: html`
       ${view.personId === viewerId ? nothing : html`<wt-button data-edit-day variant="secondary" .disabled=${busy} @click=${edit}>${hoursText(locale, "hours.edit")}</wt-button>`}
-      <wt-button data-approve-day variant="primary" .disabled=${busy} @click=${approve}
+      <wt-button
+        data-approve-day
+        .loading=${approving}
+        variant="primary"
+        .disabled=${busy}
+        @click=${approve}
         >${hoursText(locale, "hours.approve")}</wt-button
       >
     `,
@@ -498,6 +514,7 @@ export class HoursApprovalQueue extends LitElement {
         display: grid;
         grid-template-columns: var(--name-width) minmax(0, 1fr) auto var(--chevron);
         align-items: center;
+        align-content: center;
         gap: var(--wt-space-2);
         min-block-size: var(--wt-dropdown-row-height);
         padding: var(--wt-space-1) var(--wt-space-3) var(--wt-space-1) var(--wt-space-4);
@@ -539,12 +556,20 @@ export class HoursApprovalQueue extends LitElement {
         width: fit-content;
         margin-block-start: var(--wt-space-1);
       }
+      .day-facts > span,
       .day-facts [data-approval-name] {
-        align-self: start;
+        align-self: baseline;
       }
       [data-finished-days] > [data-approve-all] {
-        align-self: end;
+        justify-self: end;
         margin-block: var(--wt-space-2);
+      }
+      :host([dashboard]) [data-finished-days] > [data-approve-all] {
+        margin-block: calc(-1 * var(--wt-space-2));
+      }
+      .day-facts:not([data-edit-day]):has(wt-lozenge),
+      [data-edit-day]:has(wt-lozenge)::part(button) {
+        padding-block: var(--wt-space-3);
       }
       .day-facts small {
         display: block;

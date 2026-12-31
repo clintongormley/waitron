@@ -1,3 +1,5 @@
+import { compareEvents, effectiveClockEntries } from "./effective-entries.js";
+import { openShiftsFor } from "./open-shift-context.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { approvalTimes, comparisonsForPerson, requestDay } from "./attendance-comparison.js";
 import { publishedShifts } from "./schedule-reads.js";
@@ -121,7 +123,10 @@ async function reviewFacts(
   function forPerson(personId: string) {
     const sessions = projectWorkSessions(entries.get(personId)!, policy);
     const rota = (shifts.get(personId) ?? []).map((row) => row.shift);
-    const comparisons = hoursDifferences({ sessions, rota, now: Date.now() });
+    const open = openShiftsFor(
+      effectiveClockEntries(entries.get(personId)!).sort(compareEvents),
+    ).map((s) => s.start);
+    const comparisons = hoursDifferences({ sessions, rota, open, now: Date.now() });
     const totals = new Map<string, { workedMinutes: number; breakMinutes: number }>();
     for (const session of sessions) {
       const row = totals.get(session.workDate) ?? { workedMinutes: 0, breakMinutes: 0 };
@@ -184,7 +189,11 @@ export async function readAttendanceManagerQueue(
         const minutes = difference(day.date);
         if (minutes !== undefined) {
           day.reviewDifferenceMinutes = minutes;
-          day.reviewShifts = comparisons[day.date]?.shifts ?? [];
+          day.reviewShifts = (comparisons[day.date]?.shifts ?? []).map((shift) => ({
+            ...shift,
+            // Approvals has no leave information to distinguish an absence from a missed shift.
+            differences: shift.differences.filter((d) => d.kind !== "no-show"),
+          }));
         }
       }
     }

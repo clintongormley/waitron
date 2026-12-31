@@ -1521,6 +1521,7 @@ it.each([true, false])(
     expect(facts.textContent).toContain("Rota");
     expect(facts.textContent).toContain("10:00–18:00");
     expect(facts.textContent?.includes("Javier says")).toBe(request);
+    if (request) expect(facts.textContent).toContain("“I closed the bar.”");
     expect(facts.textContent?.includes("I closed the bar.")).toBe(request);
     expect(
       facts.compareDocumentPosition(el.shadowRoot!.querySelector("fieldset.shift")!) &

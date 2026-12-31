@@ -3,7 +3,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { readSettings, BUSINESS_DAY_SETTINGS } from "@waitron/db";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { sql } from "drizzle-orm";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { CORE_MIGRATIONS, newId, type Transaction, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -1318,6 +1318,8 @@ it.each([
     ["05T09:00:00", "05T09:00:20", "05T16:59:50", "05T17:00:00"],
     -480,
   ],
+  ["open", "05T18:00:00", "06T02:00:00", ["05T18:00:00", "05T23:30:00", "06T00:10:00"], undefined],
+  ["away", "05T18:00:00", "05T22:00:00", ["05T09:00:00", "05T10:00:00"], -180],
   ["early", "06T00:00:00", "06T08:00:00", ["05T23:50:00", "06T03:00:00"], -290],
   ["late", "05T21:00:00", "06T03:00:00", ["06T00:10:00", "06T03:00:00"], -190],
   [
@@ -1353,8 +1355,14 @@ it.each([
     await suite.db.run(
       sql`update roster_versions set status = 'published', published_at = '2026-01-01T00:00:00Z' where id = ${rosterVersionId}`,
     );
+    using clock = vi.spyOn(Date, "now");
+    if (label === "open") clock.mockReturnValue(Date.parse(at("06T01:30:00")));
     const days = (await run((tx) => api.readAttendanceManagerQueue(tx, { paidBreakPolicy: null })))
       .finishedDays;
+    if (label === "away")
+      expect(days[0]?.reviewShifts?.flatMap((s) => s.differences)).not.toContainEqual({
+        kind: "no-show",
+      });
     expect(days).toHaveLength(label === "split" ? 2 : 1);
     for (const d of days) expect(d.reviewDifferenceMinutes).toBe(expected);
     if (expected === undefined) await approve(days);

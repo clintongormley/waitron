@@ -20,6 +20,7 @@ import {
   approvalTargets,
   reviewDay,
   reviewManager,
+  reviewView,
   settleCommand,
   workerDate,
   type ApprovalDecision,
@@ -106,6 +107,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
   override willUpdate(changed: PropertyValues<this>): void {
     this.locale = currentLocale();
     if (changed.has("api") || changed.has("personId")) {
+      this.#reviewOpener = undefined;
       this.#lifetime.abort();
       this.#lifetime = new AbortController();
       this.queue = this.lookups = this.pending = null;
@@ -122,6 +124,19 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    if (
+      this.active &&
+      !this.editor &&
+      !this.review &&
+      !this.busy &&
+      !this.reading &&
+      this.#reviewOpener
+    ) {
+      const row = this.#reviewOpener;
+      this.#reviewOpener = undefined;
+      if (row.isConnected) row.focus();
+      else this.renderRoot.querySelector<HTMLElement>("[data-heading]")?.focus();
+    }
     if (this.active && changed.has("active"))
       this.renderRoot.querySelector<HTMLElement>("[data-heading]")?.focus();
   }
@@ -234,7 +249,11 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
     return view;
   }
 
+  #reviewOpener?: HTMLElement;
+
   #editDay(selection: DaySelection, item?: CorrectionItem): void {
+    if (!this.review && !this.editor)
+      this.#reviewOpener = this.shadowRoot?.activeElement as HTMLElement | undefined;
     const day = !item && reviewDay(this.queue, this.lookups, selection.personId, selection.date);
     if (
       this.pending ||
@@ -261,7 +280,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
       if (day) {
         if (view.approval?.status !== "pending" || view.approval.digest !== day.digest)
           throw { code: "attendance.state_changed" };
-        this.review = view;
+        this.review = reviewView(view, day);
         return;
       }
       this.editor = {

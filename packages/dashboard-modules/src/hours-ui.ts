@@ -10,6 +10,7 @@ export {
   approvalTargets,
   reviewDay,
   reviewManager,
+  reviewView,
   firstName,
   onApprovalEvents,
   personName,

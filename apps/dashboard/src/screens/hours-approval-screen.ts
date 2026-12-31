@@ -56,6 +56,7 @@ import {
   approvalTargets,
   reviewDay,
   reviewManager,
+  reviewView,
   firstName,
   hoursText,
   onApprovalEvents,
@@ -709,11 +710,16 @@ export class HoursApprovalScreen extends LitElement {
     if (approved) this.message = message;
     await (approved ? this.#commands.reread() : this.#refresh());
     if (generation === this.#generation) this.#commands.busy = false;
+    if (openedDay && changed && generation === this.#generation) {
+      await this.updateComplete;
+      if (this.#reviewOpener?.isConnected) this.#reviewOpener.focus();
+      else this.renderRoot.querySelector("h1")?.focus();
+    }
   }
   #renderReview() {
     const day = this.review;
-    const view = this.view;
-    if (!day || !view || !this.lookups) return nothing;
+    if (!day || !this.view || !this.lookups) return nothing;
+    const view = reviewView(this.view, day);
     return html`<workforce-hours-day-dialog
       dashboard
       open
@@ -738,12 +744,13 @@ export class HoursApprovalScreen extends LitElement {
           );
         },
         () =>
-          void this.#decide("day-" + day.personId + "-" + day.date, "all", () =>
+          void this.#decide("day-" + day.personId + "-" + day.date, "approve", () =>
             this.#approveDays([day], true),
           ),
         day,
         false,
         day.refusal ?? "",
+        this.#commands.busy,
       )}
       @attendance-day-close=${this.#closeDay}
     ></workforce-hours-day-dialog>`;
