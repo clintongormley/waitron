@@ -40,6 +40,7 @@ import {
   dayCloseNote,
   deliveryRefusalLine,
   fullInvoiceLineNote,
+  nothingPrinted,
   outsidePaymentFacts,
   printStatusShown,
   receiptScreenStyles,
@@ -795,14 +796,6 @@ export class TillTicketView extends LitElement {
       !uncertain &&
       !this.#handoverConfirmed;
     if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
-    const nothingPrinted =
-      notQueued &&
-      !this.originalReceiptReadFailed &&
-      !this.deliveriesReadFailed &&
-      this.deliveries != null &&
-      [this.deliveries.current, ...this.deliveries.history].every(
-        (attempt) => attempt === null || attempt.medium === "email",
-      );
     const statusShown = printStatusShown(this, this.printAgainOn, failedButSuperseded);
     return html`
       ${
@@ -859,7 +852,7 @@ export class TillTicketView extends LitElement {
               ${
                 closingPrints ||
                 this.autoRefreshDelivery ||
-                nothingPrinted ||
+                nothingPrinted(this) ||
                 !statusShown ||
                 ((this.originalReceiptReadFailed || this.deliveriesReadFailed) &&
                   !this.#rereadsByItself)
