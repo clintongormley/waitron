@@ -682,7 +682,7 @@ Si SumUp no ha confirmado la devolución, elige **Comprobar de nuevo** en la cue
 Si aún tienes dudas, espera. **Dar por no hecha** te permite devolver el dinero de nuevo sin cancelar
 la primera solicitud. Si se completan las dos devoluciones, el cliente cobra dos veces.
 
-En **Pedidos** del panel de control, abre la cuenta pagada o reabierta para ver quién dio la devolución por no hecha y cuándo. SumUp aún puede confirmarla más tarde.
+En **Pedidos** del panel, abre el pedido para ver quién dio la devolución por no hecha y cuándo. Durante una semana desde que envías la solicitud, fíjate en el aviso **Aún puede llegar.**
 
 Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha devuelto dinero.
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
