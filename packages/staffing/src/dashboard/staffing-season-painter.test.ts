@@ -1539,6 +1539,7 @@ it.each(
     { locale, width: 360, start: "10:30", setup: "1 h 30 min" },
     { locale, width: 390, start: "10:30", setup: "1 h 30 min" },
     { locale, width: 360, start: "09:15", setup: "2 h 45 min" },
+    { locale, width: 320, start: "09:15", setup: "2 h 45 min" },
   ]),
 )(
   "shows full inherited durations in $locale at $width px from $start",

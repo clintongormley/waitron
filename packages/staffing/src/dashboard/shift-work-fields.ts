@@ -10,9 +10,12 @@ export const shiftWorkStyles = css`
   .work-row {
     display: grid;
     grid-template-columns:
-      minmax(min(calc(13 * var(--wt-text-control-font-size)), 64%), 1fr)
+      minmax(min(calc(14 * var(--wt-text-control-font-size)), 70%), 1fr)
       minmax(0, 1fr);
     gap: var(--wt-space-2);
+  }
+  .work-row wt-combobox::part(value) {
+    text-wrap: wrap;
   }
   @media (pointer: fine) and (min-width: 40rem) {
     .work-row {

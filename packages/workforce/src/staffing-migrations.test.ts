@@ -69,6 +69,10 @@ describe("the staffing tables in workforce's set", () => {
       headcount: { notNull: 1, pk: 0 },
       starts_at: { notNull: 1, pk: 0 },
       ends_at: { notNull: 1, pk: 0 },
+      setup_minutes: { notNull: 0, pk: 0 },
+      setup_note: { notNull: 0, pk: 0 },
+      cleanup_minutes: { notNull: 0, pk: 0 },
+      cleanup_note: { notNull: 0, pk: 0 },
     });
   });
 });
