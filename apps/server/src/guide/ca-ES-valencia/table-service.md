@@ -1208,7 +1208,7 @@ nous · +36,50 €**: toca’l per a vore la comanda i enviar-la des d’allí.
 En **Comanda**, la part de baix de la pantalla manté **Carta**, **Cobra** amb l’import del compte i
 **Envia** amb el nombre de plats que enviarà, com ara **Envia 5**. Quan en un compte obert no queda res per
 pagar, en lloc de **Cobra** i **Envia** apareixen els [botons per a tancar-lo](table-service.md#close-paid-bill).
-Un [compte reobert](table-service.md#print-bill) pot tindre un altre botó en lloc d’**Envia**.
+Un [compte reobert](table-service.md#print-bill) pot tindre un altre botó en lloc d’**Envia**, i un compte tancat amb diners per pagar pot no tindre’n cap.
 Quan tots els comptes amb plats estan pagats i tancats i no
 queden plats per enviar, mostra **Carta** i **Tanca la taula**. Cada capçalera de torn de plats damunt
 dels teus plats nous indica quan van a la cuina. Els plats marcats amb **s’envia ara** se’n van quan
@@ -1450,7 +1450,7 @@ quan se’n vagen els clients. Per a una altra ronda, toca **Carta** al costat e
 plat en una caixa ampla. La caixa obri un compte buit per a la ronda.
 
 Si no, el peu manté **Cobra** i **Envia**, o mostra els
-[botons per a tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** apareix en gris quan no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) apareix llavors en lloc d’**Envia**. Un compte tancat amb diners per pagar només mostra **Cobra**.
+[botons per a tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** apareix en gris quan no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) apareix llavors en lloc d’**Envia**. Un compte tancat amb diners per pagar mostra llavors només **Cobra**.
 **Cobra** mostra el que encara deu este compte, inclosos els plats que encara no s’han enviat
 i descomptant els pagaments amb targeta que encara esperen resposta. Sense
 **Cobra pagaments**, **Per pagar** mostra eixe import en lloc de **Cobra**. Quan més d’un compte encara
@@ -2447,7 +2447,7 @@ i el número del seu compte; no tornes a cobrar eixos plats.
 En un compte imprés, tria **Tot el compte** per a cobrar l’import tal com està imprés. Per a
 **Dividix a parts iguals** o **Un import**, primer confirma **Reobri el compte**, llevat que el compte estiga tancat o continue obert després de
 **Reobri el compte**. Quan cobres amb
-**Plats**, que no està disponible en un compte tancat, el compte es reobri en cobrar els plats seleccionats. Confirmar ací **Reobri el compte** anul·la el tiquet o
+**Plats**, el compte es reobri en cobrar els plats seleccionats. Confirmar ací **Reobri el compte** anul·la el tiquet o
 la factura anteriors; si cobres amb **Plats**, es corregix. Per a convertir el tiquet imprés en una factura completa, tria **Fes una factura
 completa**.
 

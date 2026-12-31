@@ -2,16 +2,11 @@ import type { UnservedDish } from "../api/finish-table-types.js";
 import type { FinishingTable } from "../state/bill-windows.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
-import { stillToPay } from "../state/bill-state.js";
+import { settledOwes, stillToPay } from "../state/bill-state.js";
 import { cancelRefundShare, compareDecimal, decimal, type Decimal } from "@waitron/shared";
 /** {@link stillToPay}, or a closed bill a refund left owing: Finish table refuses over either. */
 export function finishWaitsOn(bill: PartyBill): boolean {
-  return (
-    stillToPay(bill) ||
-    (bill.status === "settled" &&
-      !bill.leftUnpaid &&
-      compareDecimal(decimal(bill.outstanding), decimal("0")) > 0)
-  );
+  return stillToPay(bill) || settledOwes(bill);
 }
 
 export function menuPricing({ composition, partyRevision, dishes, menuBills }: FinishingTable) {

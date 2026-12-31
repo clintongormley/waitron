@@ -15,7 +15,7 @@ export {
   type HeldCodes,
   type SeriesCodes,
 } from "./series-codes.js";
-export { byPayoutOrder } from "./payout-order.js";
+export { payoutParts } from "./payout-order.js";
 export { shortNodeId } from "./short-node-id.js";
 export { decodeMasterKeyCode, encodeMasterKeyCode, keySymbols } from "./master-key-code.js";
 export type { ErrorCode, ErrorParams } from "./errors.js";

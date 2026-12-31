@@ -63,11 +63,14 @@ async function openClosed({
   others = [],
   balance = refunded("completed"),
   api: over = {},
+  unread = false,
 }: {
   bill?: Partial<PartyBill>;
   others?: PartyBill[];
   balance?: BillBalance;
   api?: Record<string, unknown>;
+  /** The bill's payments are not read, so no totals show. */
+  unread?: boolean;
 } = {}) {
   const box = billOf({
     status: "settled",
@@ -113,6 +116,7 @@ async function openClosed({
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
+  if (unread) return { el, api, read, reopenBill, splitAfterPrint };
   await expect
     .poll(() => text(tableOrder(el).shadowRoot!.querySelector("[data-bill-totals]")))
     .not.toBe("");
@@ -125,6 +129,7 @@ const foot = (el: TillApp) =>
       "[data-order-foot-bar] [data-foot]",
     ),
   ].map(text);
+const pays = (el: TillApp) => foot(el).filter((label) => label.startsWith("Pay"));
 const cancelWindow = (el: TillApp) => el.shadowRoot!.querySelector("till-cancel-credit-dialog");
 
 async function openPay(el: TillApp) {
@@ -193,6 +198,87 @@ describe("Pay on a closed table bill that still owes money", () => {
     const ticket = el.shadowRoot!.querySelector("till-ticket-view")!.shadowRoot!;
     const offer = () => ticket.querySelector("till-receipt-full-invoice")?.shadowRoot;
     await expect.poll(() => offer()?.querySelector("[data-full-invoice-make]")).toBeTruthy();
+  });
+
+  it.each<[string, Refund["state"], string[]]>([
+    ["a refund waits", "pending", []],
+    ["no refund waits", "completed", ["Pay €5.00"]],
+  ])(
+    "does not offer Pay until the payments are read, then only if none does (%s)",
+    async (_, state, shown) => {
+      let answer!: (balance: BillBalance) => void;
+      const getBillBalance = vi.fn(() => new Promise<BillBalance>((resolve) => (answer = resolve)));
+      const { el } = await openClosed({ api: { getBillBalance }, unread: true });
+      await expect.poll(() => getBillBalance).toHaveBeenCalled();
+      await flush(el, 6);
+      expect(tableOrder(el).orderId).toBe("wo-4");
+      expect(pays(el)).toEqual([]);
+      answer(refunded(state));
+      await flush(el, 6);
+      expect(tableOrder(el).billBalance).not.toBeNull();
+      expect(pays(el)).toEqual(shown);
+    },
+  );
+
+  it("keeps offering Pay while the payments cannot be read, and while they are read again", async () => {
+    const stream = liveReadFixture();
+    const getBillBalance = vi.fn<() => Promise<BillBalance>>().mockRejectedValue(new Error("down"));
+    const { el } = await openClosed({
+      api: { getBillBalance, readLiveEvents: stream.read },
+      unread: true,
+    });
+    stream.event("ready");
+    await expect.poll(() => foot(el)).toEqual(["Pay €5.00"]);
+    let answer!: (balance: BillBalance) => void;
+    getBillBalance.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const sent = getBillBalance.mock.calls.length;
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await expect.poll(() => getBillBalance.mock.calls.length).toBeGreaterThan(sent);
+    await flush(el, 6);
+    expect(foot(el)).toEqual(["Pay €5.00"]);
+    answer(refunded("pending"));
+    await expect.poll(() => foot(el)).not.toContain("Pay €5.00");
+  });
+
+  it("still offers Pay when a refused payment and a failed reread end with staff leaving Pay", async () => {
+    const getBillBalance = vi.fn<() => Promise<BillBalance>>().mockRejectedValue(new Error("down"));
+    const previewBillPayment = vi.fn().mockRejectedValue({ code: "bill.refund_in_progress" });
+    const { el, api } = await openClosed({
+      api: { getBillBalance, previewBillPayment },
+      unread: true,
+    });
+    await openPay(el);
+    const bills = vi.mocked(api.getPartyBills);
+    const sent = bills.mock.calls.length;
+    await typeCash(el, "5", false);
+    await expect.poll(() => previewBillPayment).toHaveBeenCalled();
+    await expect.poll(() => bills.mock.calls.length).toBeGreaterThan(sent);
+    await flush(el, 6);
+    expect(dialog(el)).toBeTruthy();
+    emit(dialog(el)!, "bill-pay-close");
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(foot(el)).toEqual(["Pay €5.00"]);
+  });
+
+  it("offers Pay on a bill whose payments are never read", async () => {
+    const { el, api } = await openClosed({ bill: { hasPayments: false }, unread: true });
+    await expect.poll(() => foot(el)).toEqual(["Pay €5.00"]);
+    expect(api.getBillBalance).not.toHaveBeenCalled();
+  });
+
+  it("keeps Pay's window and the foot while the payments are read again", async () => {
+    const stream = liveReadFixture();
+    const { el, api } = await openClosed({ api: { readLiveEvents: stream.read } });
+    stream.event("ready");
+    await openPay(el);
+    const getBillBalance = vi.mocked(api.getBillBalance);
+    getBillBalance.mockReturnValue(new Promise(() => {}));
+    const sent = getBillBalance.mock.calls.length;
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await expect.poll(() => getBillBalance.mock.calls.length).toBeGreaterThan(sent);
+    await flush(el, 6);
+    expect(dialog(el)).toBeTruthy();
+    expect(foot(el)).toEqual(["Pay €5.00"]);
   });
 
   it("waits for a card refund to finish", async () => {

@@ -10,7 +10,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, OrderGroup, PrintProblemRead, TabLine } from "../api/kitchen-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { ReadBills } from "../till-app-helpers.js";
-import { billToShow, owing, outstandingAmountsSeen } from "./bill-state.js";
+import { billToShow, owing, outstandingAmountsSeen, readsBalance } from "./bill-state.js";
 import type { Sent } from "./bill-windows.js";
 import { type DraftSync, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 import type { FloorRead } from "./floor-read.js";
@@ -773,11 +773,12 @@ export class TillTableReads {
   async loadBillBalance(known?: BillBalance, background = false): Promise<boolean> {
     const read = ++this.#billBalanceRead;
     const billId = this.nav.activeTabId();
-    this.host.setFailedBillBalanceFor(null);
     const bill = this.nav.partyBills().find((row) => row.workingOrderId === billId);
     const paying = this.host.billPaying();
     const open = paying?.surface === "table" && paying.billId === billId;
-    const reads = bill?.hasPayments === true || bill?.bookingPaymentWaiting === true;
+    const reads = readsBalance(bill);
+    // Pay is offered on a closed bill while this stands, so a reread nobody asked for keeps it.
+    if (!background && !open) this.host.setFailedBillBalanceFor(null);
     const marks = this.host.unknownCardOutcome;
     if (billId !== undefined && known === undefined) {
       // A bill whose only card failed has `hasPayments` false, so the read below is skipped for it.
@@ -797,6 +798,7 @@ export class TillTableReads {
     if (known?.workingOrderId === billId) {
       settleWindowCards(marks, known.payments);
       this.host.setBillBalance(known);
+      this.host.setFailedBillBalanceFor(null);
       return true;
     }
     const pending = this.host.payResults.pendingReread;
@@ -813,6 +815,7 @@ export class TillTableReads {
     try {
       const balance = await this.nav.api().getBillBalance(billId);
       if (read === this.#billBalanceRead) {
+        this.host.setFailedBillBalanceFor(null);
         if (open)
           await this.host.payResults.showBillPayingBalance(paying.id, billId, balance, sentAt);
         else {

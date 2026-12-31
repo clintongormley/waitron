@@ -55,20 +55,18 @@ export function refundNeedsApproval(
   return needed !== undefined && !permissions.includes(needed);
 }
 
-/** A card payment or a refund of the bill has no answer yet. */
-export function moneyMoves(balance: BillBalance | null): boolean {
-  if (balance === null) return false;
-  return (
-    reservedOf(balance) !== null ||
-    balance.payments.some(
-      ({ state, refunds }) =>
-        state === "pending" || refunds.some((refund) => refund.state === "pending"),
-    )
-  );
-}
-
 const refundWaits = (balance: BillBalance | null) =>
   !!balance?.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending"));
+
+/** A card payment or a refund of the bill has no answer yet. */
+export function moneyMoves(balance: BillBalance | null): boolean {
+  return (
+    balance !== null &&
+    (reservedOf(balance) !== null ||
+      refundWaits(balance) ||
+      balance.payments.some(({ state }) => state === "pending"))
+  );
+}
 
 /** What Pay offers on a reopened bill's own screen: what is outstanding, else what the bill's cards
  * hold once the box lets staff choose about one that never answered. Null with neither, or while a
@@ -87,18 +85,37 @@ export function owing(bill: Pick<PartyBill, "status">): boolean {
   return bill.status === "open" || bill.status === "placed";
 }
 
-/** A closed bill Pay can take money on. A card still waiting does not stop it: staff may choose
- * another way to pay from Pay. */
-export function closedOwes(
-  bill: Pick<PartyBill, "status" | "outstanding" | "deferred" | "leftUnpaid"> | undefined,
-  balance: BillBalance | null,
+/** Whether the table screen reads the bill's balance when its Pay window is not open. */
+export function readsBalance(
+  bill: Pick<PartyBill, "hasPayments" | "bookingPaymentWaiting"> | undefined,
+): boolean {
+  return bill?.hasPayments === true || bill?.bookingPaymentWaiting === true;
+}
+
+/** A closed bill a refund left owing, not one left unpaid. */
+export function settledOwes(
+  bill: Pick<PartyBill, "status" | "outstanding" | "leftUnpaid">,
 ): boolean {
   return (
-    bill?.status === "settled" &&
-    !bill.deferred &&
+    bill.status === "settled" &&
     !bill.leftUnpaid &&
-    compareDecimal(decimal(bill.outstanding), decimal("0")) > 0 &&
-    !refundWaits(balance)
+    compareDecimal(decimal(bill.outstanding), decimal("0")) > 0
+  );
+}
+
+/** A closed bill Pay can take money on, once its balance shows no refund waiting. Where that read
+ * failed, the box refuses the payment itself. A card still waiting does not stop it: staff may
+ * choose another way to pay from Pay. */
+export function closedOwes(
+  bill: PartyBill | undefined,
+  balance: BillBalance | null,
+  balanceFailed: boolean,
+): boolean {
+  return (
+    bill !== undefined &&
+    settledOwes(bill) &&
+    !bill.deferred &&
+    (balance === null ? balanceFailed || !readsBalance(bill) : !refundWaits(balance))
   );
 }
 
@@ -368,7 +385,7 @@ export function mayClosePaid(bill: PartyBill, balance: BillBalance | null): bool
     (!bill.hasPayments ||
       !isZeroDecimal(decimal(bill.total)) ||
       canCloseRefundedZeroBill(bill, balance)) &&
-    !balance?.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending"))
+    !refundWaits(balance)
   );
 }
 

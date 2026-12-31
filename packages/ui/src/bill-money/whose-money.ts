@@ -1,17 +1,11 @@
 import { html, type TemplateResult } from "lit";
-import {
-  addDecimal,
-  byPayoutOrder,
-  centsToDecimal,
-  decimal,
-  formatMoney,
-  stringToCents,
-  type Decimal,
-} from "@waitron/shared";
+import { addDecimal, decimal, formatMoney, payoutParts, type Decimal } from "@waitron/shared";
 import { dotParts } from "../dot-parts.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 import type { PAYMENT_METHODS } from "./history.js";
 import { refundMaximum, type RefundOffer } from "./way-lines.js";
+
+export { payoutParts };
 
 interface Payer {
   method: keyof typeof PAYMENT_METHODS;
@@ -21,26 +15,6 @@ interface Payer {
 interface Paid extends Payer {
   id: string;
   uncountedCash?: true;
-}
-
-export function payoutParts<P extends Paid>(
-  payments: readonly P[],
-  offer: RefundOffer,
-  amount: string = offer.maximum,
-  order: "cash-first" | "as-offered" = "cash-first",
-) {
-  const shares = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
-  let left = stringToCents(amount);
-  const parts = shares.map((share) => ({
-    payment: payments.find((p) => p.id === share.paymentId)!,
-    amount: share.amount,
-  }));
-  if (order === "cash-first") parts.sort((a, b) => byPayoutOrder(a.payment, b.payment));
-  return parts.flatMap(({ payment, amount }) => {
-    const cents = Math.min(left, stringToCents(amount));
-    left -= cents;
-    return cents ? [{ payment, amount: centsToDecimal(cents) }] : [];
-  });
 }
 
 const payerOf = ({ method, payer }: Payer, words: ReturnType<typeof billMoneyWords>) =>

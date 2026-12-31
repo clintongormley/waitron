@@ -11,6 +11,7 @@ import {
   billLabel,
   leftToPay,
   moneyMoves,
+  readsBalance,
   reopenedUnsettled,
   tipOrFullyRefunded,
   wholeOverpaidOf,
@@ -50,8 +51,7 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
   /** Null until the bill's payments are read, or once that failed. */
   const paidSoFar = (billId: string) => {
     const [bill, balance] = [row(billId), app.billBalance()];
-    if (bill && !bill.hasPayments && !bill.bookingPaymentWaiting)
-      return { payments: [], total: bill.total };
+    if (bill && !readsBalance(bill)) return { payments: [], total: bill.total };
     return balance?.workingOrderId === billId ? balance : null;
   };
   const receiptInstead = async (billId: string) => {

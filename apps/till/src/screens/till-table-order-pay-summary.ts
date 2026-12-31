@@ -356,7 +356,7 @@ export class TableOrderPaySummary {
   }
 
   #closedOwes(): boolean {
-    return closedOwes(this.options.shownBill, this.balanceShown());
+    return closedOwes(this.options.shownBill, this.balanceShown(), this.screen.billBalanceFailed);
   }
 
   payOffered(): boolean {
@@ -564,7 +564,7 @@ export class TableOrderPaySummary {
       return false;
     if (this.screen.paymentConfirmation !== undefined)
       return this.screen.handheld && shown?.status === "placed";
-    return shown === undefined || owing(shown) || this.#closedOwes();
+    return true;
   }
 
   openPay(way: "items" | "whole" = "whole"): void {

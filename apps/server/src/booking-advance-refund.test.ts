@@ -15,6 +15,7 @@ import { inTx, refundAsManager, send, statusOf } from "./testing/bill-venue.js";
 import { ACME, bookedParty } from "./testing/booked-party.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { letTheTillPrintReceipts, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
+import { partSubmissionId } from "./give-back-press.js";
 import { tillWithout } from "./testing/till-without.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { filedOf, pressClose } from "./testing/exactly-paid-fixture.js";
@@ -342,11 +343,10 @@ describe("A €10 booking payment on a €6 meal", () => {
         sql`select id from sales where corrects_sale_id = ${second.advanceSaleId}`,
       )!;
       expect(await undeliveredSaleIds(venue())).toContain(missing.id);
-      if (!replayed)
-        expect(returned.json.receipt).toEqual({
-          way: "listed",
-          saleId: missing.id,
-        });
+      expect(returned.json.receipt).toEqual({
+        way: "listed",
+        saleId: missing.id,
+      });
     }
   });
 
@@ -728,6 +728,41 @@ describe("one cash request for several payments, naming no drawer", () => {
     expect(await bills.integrityIssues()).toEqual([]);
   });
 
+  it("answers a repeat with the booking's undelivered correction", async () => {
+    const { b, cash } = await bothOverpaid();
+    await takeTheTillsPrinter(venue());
+    const before = counts();
+    const submissionId = randomUUID();
+    const press = () =>
+      refund(b.billId, cash, "8.00", { submissionId, receipt: { medium: "print" } });
+    const answered = await press();
+    expect(answered.status, JSON.stringify(answered.json)).toBe(200);
+    const correction = venue().db.get<{ id: string }>(
+      sql`select id from sales where corrects_sale_id = ${b.advanceSaleId}`,
+    )!;
+    expect(answered.json.receipt).toEqual({ way: "listed", saleId: correction.id });
+    const kept = stored();
+    const repeated = await press();
+    expect(repeated).toMatchObject({ status: 200, json: { replayed: true } });
+    expect(repeated.json.receipt).toEqual(answered.json.receipt);
+    expect(stored()).toEqual(kept);
+    expect(added(before)).toMatchObject({ jobs: 1, records: 1 });
+  });
+
+  it("refuses a request when a later payment's id was already used, giving nothing back", async () => {
+    const { b, booking, cash } = await bothOverpaid();
+    const submissionId = randomUUID();
+    const taken = { submissionId: partSubmissionId(submissionId, 1), overpaid: true } as const;
+    expect((await steps.refund(b.billId, booking, "3.00", taken)).status).toBe(200);
+    expect((await steps.billDiscount(b.billId, "3.00")).status).toBe(200);
+    const kept = stored();
+    expect(await refund(b.billId, cash, "8.00", { submissionId })).toMatchObject({
+      status: 409,
+      json: { code: "submission.id_reused" },
+    });
+    expect(stored()).toEqual(kept);
+  });
+
   it("keeps nothing when the second payment is refused, then opens once on the retry", async () => {
     const { b, cash } = await bothOverpaid();
     const before = counts();
@@ -805,7 +840,10 @@ describe("one cash request for several payments, naming no drawer", () => {
     const before = counts();
     const answers = await Promise.all([
       refund(b.billId, cash, "8.00"),
-      refund(b.billId, cash, "8.00"),
+      refundAsManager({ ...venue(), cookie: venue().cookie2 }, b.billId, cash, "8.00", {
+        overpaid: true,
+        split: true,
+      }),
     ]);
     expect(answers.sort((x, y) => x.status - y.status)).toMatchObject([
       { status: 200 },
