@@ -751,6 +751,43 @@ describe("saveLayout", () => {
     });
   });
 
+  it("gives a coming layout working ids before reset, including members but never the join", async () => {
+    const z = await zone();
+    await save(z, { revision: 0, tables: [] });
+    const tables = longTableEntries([
+      entry("new", fresh("New"), { placement: { ...PLACE, x: 30 } }),
+    ]);
+    const { ids } = await save(z, { revision: 1, tables });
+    const added = await liveOf(ids.new!);
+    expect(added).toMatchObject({ onFloor: false, label: tables[4]!.label });
+    expect(await liveOf(ids.c3!)).toMatchObject({ onFloor: false });
+    expect(await liveOf(ids.long!)).toBeUndefined();
+    await inTx(v, (tx) => resetZone(tx, NONE, z, NOW, "due"));
+    expect(await liveOf(ids.new!)).toMatchObject({ id: added!.id, onFloor: true });
+  });
+
+  it("leaves a reused label or short name for reset without delaying other working ids", async () => {
+    const z = await zone();
+    const label = fresh("Old");
+    const shortName = floorLabelSuffix().slice(0, 4);
+    const first = await save(z, { revision: 0, tables: [entry("old", label, { shortName })] });
+    const { ids } = await save(z, {
+      revision: 1,
+      tables: [
+        entry("old", fresh("Moved"), { id: first.ids.old! }),
+        entry("label", label, { placement: { ...PLACE, x: 20 } }),
+        entry("short", fresh("Short"), { shortName, placement: { ...PLACE, x: 40 } }),
+        entry("free", fresh("Free"), { placement: { ...PLACE, x: 60 } }),
+      ],
+    });
+    expect(await liveOf(ids.label!)).toBeUndefined();
+    expect(await liveOf(ids.short!)).toBeUndefined();
+    expect(await liveOf(ids.free!)).toMatchObject({ onFloor: false });
+    await inTx(v, (tx) => resetZone(tx, NONE, z, NOW, "due"));
+    expect(await liveOf(ids.label!)).toMatchObject({ label, onFloor: true });
+    expect(await liveOf(ids.short!)).toMatchObject({ shortName, onFloor: true });
+  });
+
   it("inserts the new tables in the same statements, however many there are", async () => {
     async function statementsFor(tables: number): Promise<number> {
       const z = await zone();

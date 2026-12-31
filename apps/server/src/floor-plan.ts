@@ -8,6 +8,8 @@ import {
   tableTypes,
   floorResetTables,
   floorZones,
+  insertInChunks,
+  shortNameColumns,
   newId,
   statementChunks,
   type Transaction,
@@ -590,7 +592,25 @@ async function writeSave(
       created.push({ id, zoneId, label: table.label.trim(), ...masterColumns(table) });
     }
   }
-  if (created.length > 0) await tx.insert(floorPlanTables).values(created);
+  if (created.length > 0) {
+    await tx.insert(floorPlanTables).values(created);
+    // Other zones were checked on save. Today's names here can still differ until reset.
+    const live = await tx
+      .select({ label: diningTables.label, shortName: diningTables.shortName })
+      .from(diningTables)
+      .where(eq(diningTables.zoneId, zoneId));
+    const labels = new Set(live.map((row) => row.label));
+    const names = new Set(live.map((row) => shortNameKey(row.shortName ?? row.label)));
+    const working = tables.flatMap((table) => {
+      if (table.id !== undefined || table.partKeys.length > 0) return [];
+      const label = table.label.trim();
+      if (labels.has(label) || names.has(shortNameKey(table.shortName ?? label))) return [];
+      return [
+        { zoneId, label, planTableId: ids.get(table.key)!, ...shortNameColumns(table.shortName) },
+      ];
+    });
+    await insertInChunks(tx, diningTables, working);
+  }
   for (const table of tables) {
     if (table.id === undefined) continue;
     const next = { label: table.label.trim(), ...masterColumns(table) };
