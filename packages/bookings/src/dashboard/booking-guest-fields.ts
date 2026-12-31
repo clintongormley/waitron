@@ -176,6 +176,7 @@ export class BookingGuestFields extends LitElement {
         <wt-combobox
           name="guest-language"
           label=${t("booking.guest_language")}
+          wrap-label
           search="auto"
           searchPlaceholder=${t("booking.combobox_search")}
           noResultsLabel=${t("booking.combobox_no_results")}

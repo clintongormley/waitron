@@ -97,6 +97,21 @@ describe("email and language", () => {
     expect(labels()).toEqual(own("es", "fr", "en"));
   });
 
+  it("keeps the empty language's name whole and small at the top in a narrow window", async () => {
+    setLocale("es");
+    const { el, root } = await draw();
+    el.style.inlineSize = "240px";
+    const field = root.querySelector("wt-combobox")!.shadowRoot!;
+    await expect
+      .poll(() => {
+        const label = field.querySelector(".field-label-text")!;
+        return label.scrollWidth - label.clientWidth;
+      })
+      .toBe(0);
+    const top = (selector: string) => field.querySelector(selector)!.getBoundingClientRect().top;
+    expect(top(".field-label-text") - top(".field")).toBeLessThan(12);
+  });
+
   it("marks the language as required only once there is an email", async () => {
     const { el, root } = await draw();
     const required = () => root.querySelector("wt-combobox")!.required;
