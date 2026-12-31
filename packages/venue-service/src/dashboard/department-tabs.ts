@@ -1,3 +1,4 @@
+import type { t } from "./strings.js";
 import { collection } from "./collection.js";
 import { encodePathSegment } from "@waitron/ui";
 import type { VenueServiceView } from "./client.js";
@@ -62,3 +63,28 @@ export const fieldTab = {
   receivingProfileId: "transfers",
   destinationDepartmentIds: "transfers",
 } satisfies Record<string, DepartmentTab>;
+
+export const departmentFields = (
+  [
+    ["name", "venue.name"],
+    ["tradingName", "venue.trading_name"],
+    ["estimatedMargin", "venue.estimated_margin"],
+    ["operationDescription", "venue.operation_description"],
+    ["paidWhen", "venue.counter_paid_when"],
+    ["collectionNumber", "venue.print_collection_ticket"],
+    ["dining", "venue.dining"],
+    ["diningStartsAs", "venue.dining_starts_as"],
+    ["lateSendNeedsManager", "venue.late_send_needs_manager"],
+    ["noOrderWarnMinutes", "venue.no_order_warn"],
+    ["quietWarnMinutes", "venue.quiet_warn"],
+    ["needsClearing", "venue.needs_clearing"],
+    ["destinationDepartmentIds", "venue.transfer_destinations"],
+    ["receivingProfileId", "venue.receiving_profile"],
+  ] as const satisfies readonly (readonly [keyof typeof fieldTab, Parameters<typeof t>[0]])[]
+).map(([name, labelKey]) => ({
+  name,
+  labelKey,
+  tab: fieldTab[name],
+  requiresDescription: name === "operationDescription",
+  requiresTakeawayVat: name === "dining" || name === "diningStartsAs",
+}));
