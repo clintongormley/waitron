@@ -49,7 +49,7 @@ export const paymentsScreenStyles = css`
   .check-actions + .list-refusal {
     margin-block-start: var(--wt-space-2);
   }
-  .stuck-section .load-error:last-child > .first-read-notice {
+  .stuck-section .load-error:nth-last-child(1 of :not(.list-refusal)) > .first-read-notice {
     margin-block-end: 0;
   }
   .stuck-list {

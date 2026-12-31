@@ -990,8 +990,8 @@ it.each(["kept", "refused", "reopened", "closed"])(
   },
 );
 
-it.each(["reply", "live read, its reply then lost"])(
-  "leaves nothing to check once Keep as tip is seen kept by its %s",
+it.each(["reply", "refusal", "live read, its reply then lost"])(
+  "leaves nothing to check once Keep as tip is settled by its %s",
   async (seen) => {
     const { root, el, balance } = await openCardRefund();
     const kept = { ...balance, overpaid: "0.00", tips: "5.00" };
@@ -1008,15 +1008,19 @@ it.each(["reply", "live read, its reply then lost"])(
     await expect.poll(() => keepOrderOverpayment.mock.calls.length).toBe(1);
     Object.assign(el.api, { getOrderMoney: async () => kept });
     if (seen === "reply") answer(kept);
+    else if (seen === "refusal") lose({ code: "bill.overpaid_changed" });
     else el.api.liveData.invalidate([{ type: "refunds" }]);
     await expect.poll(() => root.querySelector("[data-keep-tip]")).toBeNull();
     const focused = () => root.querySelector(".details")!.shadowRoot!.activeElement?.localName;
-    if (seen === "reply") await expect.poll(focused).toBe("h2");
+    if (seen === "live read, its reply then lost") {
+      Object.assign(el.api, { getOrderMoney: () => new Promise(() => undefined) });
+    } else await expect.poll(focused).toBe("h2");
     lose({ code: "connection.timed_out" });
     await new Promise((done) => setTimeout(done));
     await el.updateComplete;
     const actions = root.querySelector("wt-form-actions")!;
-    expect(actions.error).toBe("");
+    if (seen === "refusal") expect(actions.error).toContain("has changed");
+    else expect(actions.error).toBe("");
     expect(actions.textContent).not.toContain("Check again");
     expect(keepOrderOverpayment).toHaveBeenCalledTimes(1);
   },

@@ -441,7 +441,7 @@ export class OrderDetailDialog extends LitElement {
 
   #returnToBill(selector = "[data-refund-card]") {
     void this.updateComplete.then(() => {
-      if (!this.orderId || this.card || this.changedBalance) return;
+      if (!this.orderId || this.card || this.changedBalance === "refund") return;
       const button = this.renderRoot.querySelector<HTMLElement>(selector);
       if (button) button.focus();
       else this.renderRoot.querySelector("wt-dialog")?.focusHeading();
