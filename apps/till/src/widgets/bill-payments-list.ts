@@ -516,7 +516,7 @@ export function closedBillHistory(
                         </li>`
                       : html`<li>${summary}</li>`,
                   refund: (_p, refund, summary) =>
-                    html`<li data-refund-id=${refund.id} tabindex="-1">
+                    html`<li data-refund-id=${refund.id}>
                       ${summary} ${waitingForSumUp(refund) ? actions(refund) : nothing}
                     </li>`,
                 },
@@ -570,7 +570,7 @@ export function paymentHistory(
               mostToRefund(payment, balance),
             ),
           refund: (payment, refund, summary) =>
-            html`<li data-payment-refunded=${payment.id} data-refund-id=${refund.id} tabindex="-1">
+            html`<li data-payment-refunded=${payment.id} data-refund-id=${refund.id}>
               ${summary} ${waitingForSumUp(refund) ? actions?.(refund) : nothing}
               ${
                 refund.state === "completed"
@@ -589,7 +589,7 @@ export function paymentHistory(
       : actions
         ? {
             refund: (_payment, refund, summary) =>
-              html`<div data-refund-id=${refund.id} tabindex="-1">
+              html`<div data-refund-id=${refund.id}>
                 ${summary} ${waitingForSumUp(refund) ? actions(refund) : nothing}
               </div>`,
           }

@@ -55,8 +55,13 @@ export class TillRefundWaiting extends LitElement {
       .history {
         padding: 0 var(--wt-space-2) var(--wt-space-2);
       }
+      .history > .answer {
+        margin-inline-start: calc(var(--history-inset) - var(--wt-space-2));
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
       .history .ask-actions {
-        margin: 0;
+        margin: var(--wt-space-2) 0 0;
       }
       .ask-actions > wt-button {
         flex-grow: 1;
@@ -151,7 +156,12 @@ export class TillRefundWaiting extends LitElement {
       }
       if (this.inHistory && !this.isConnected) {
         const row = root.querySelector<HTMLElement>(`[data-refund-id="${CSS.escape(id)}"]`);
-        (row?.querySelector<HTMLElement>("[data-refund-state]") ?? row)?.focus();
+        const target = row?.querySelector<HTMLElement>("[data-refund-state]") ?? row;
+        if (target) {
+          target.tabIndex = -1;
+          target.addEventListener("blur", () => target.removeAttribute("tabindex"), { once: true });
+          target.focus();
+        }
       }
     } catch (error) {
       if (id !== this.refund.id) return;
@@ -185,11 +195,7 @@ export class TillRefundWaiting extends LitElement {
     return html`<div class=${this.inHistory ? "history" : "tone"} role="status">
         ${
           this.inHistory
-            ? keyed(
-                this.checks,
-                html`<div>${title}</div>
-                  <div>${when}</div>`,
-              )
+            ? keyed(this.checks, html`<div class="answer">${title}<br />${when}</div>`)
             : html`
                 <div class="tone-title">${title}</div>
                 <div class="tone-body">

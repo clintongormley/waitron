@@ -102,7 +102,7 @@ export function paymentHistory<P extends DisplayPayment>(
       .value=${value}
     >
       <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
-      ${state ? html`<span role="status" tabindex="-1" slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
+      ${state ? html`<span role="status" slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
     </wt-menu-row>`;
   }
   for (const [index, payment] of balance.payments.entries()) {
@@ -234,17 +234,26 @@ export const billHistoryStyles = css`
   }
 
   [data-pay-payments] li,
-  [data-history]:not([data-pay-payments] *) {
+  [data-refund-id]:not([data-pay-payments] *),
+  [data-history]:not([data-pay-payments] *, [data-refund-id] *) {
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
   }
-  [data-history]:not([data-pay-payments] *) {
+  [data-refund-id]:not([data-pay-payments] *),
+  [data-history]:not([data-pay-payments] *, [data-refund-id] *) {
     margin-block-start: var(--wt-space-2);
   }
+  [data-refund-id]:focus,
+  [data-refund-state]:focus {
+    outline: none;
+  }
+  [data-refund-id],
   [data-pay-payments] li {
     --history-inset: calc(
       var(--wt-menu-row-padding-start) + var(--wt-font-size-lg) + var(--wt-menu-row-leading-gap)
     );
+  }
+  [data-pay-payments] li {
     display: block;
     padding: 0;
   }

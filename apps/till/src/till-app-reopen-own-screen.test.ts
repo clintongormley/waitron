@@ -1350,6 +1350,10 @@ describe("SumUp refund on the reopened bill", () => {
     const actions = () =>
       list()?.querySelector("[data-payment-refunded] till-refund-waiting")?.shadowRoot;
     await expect.poll(() => actions()?.textContent).toContain("Count as not refunded");
+    const row = list()!.querySelector("[data-payment-refunded]")!;
+    expect.soft(row.hasAttribute("tabindex")).toBe(false);
+    const buttons = actions()!.querySelector(".ask-actions")!;
+    expect.soft(getComputedStyle(buttons).marginTop).toBe("8px");
     expect(list()!.querySelector("[data-waiting-refund] dd")?.textContent).toBe("−\u2060€8.50");
     expect(list()!.querySelectorAll("[data-pay-refunding], [data-payment-refunded]")).toHaveLength(
       1,

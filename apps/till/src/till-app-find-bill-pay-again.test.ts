@@ -380,6 +380,9 @@ it.each(["bill", "payment"])(
     }
     const actions = () => history(el)?.querySelector("till-refund-waiting")?.shadowRoot;
     expect(actions()?.textContent).toContain("Count as not refunded");
+    const row = history(el)!.querySelector("[data-refund-id]")!;
+    expect.soft(getComputedStyle(row).borderTopWidth).toBe("1px");
+    expect.soft(getComputedStyle(row.querySelector("[data-history]")!).borderTopWidth).toBe("0px");
     expect(payButton(el)).toBeNull();
     actions()!.querySelector<HTMLElement>("wt-button")!.click();
     await expect.poll(() => label(payButton(el))).toBe("Pay €26.70");
