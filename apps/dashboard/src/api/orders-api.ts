@@ -1,3 +1,4 @@
+import type { RefundDecision } from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { t } from "../i18n/t.js";
 import type { BillMoneyBalance, HistoryPayment, RefundOffer } from "@waitron/ui";
 import type { RecipientIdentifierType } from "@waitron/country-packs";
@@ -104,7 +105,7 @@ export interface OrdersPageDto {
   to: string | null;
 }
 
-export interface OrderRefundDto {
+export interface OrderRefundDto extends RefundDecision {
   method: "cash" | "card" | "outside_waitron";
   applied: string;
   tip: string;

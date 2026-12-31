@@ -328,5 +328,20 @@ it.each([
       expect(description).not.toContain("Confirmed by SumUp");
     }
     expect(description).toContain("Reason: Broken\nNote: TX1");
+
+    const { detail } = paidOrder("reader");
+    const payment = {
+      ...balance.payments[0],
+      refunds: [{ ...refund, applied: "5.00", tip: "0.00" }],
+    };
+    render(
+      orderPayments({ ...detail, timeZone: "Europe/Madrid", payments: [payment] } as never, String),
+      root,
+    );
+    const lineText = root.querySelector("li > div")!.textContent!;
+    if (message) expect(lineText).toContain(message);
+    if (note) expect(lineText).toContain(note);
+    if ("recordedBy" in decision) expect(lineText).toContain("21:30");
+    expect(lineText).toContain("Broken · Note: TX1");
   },
 );

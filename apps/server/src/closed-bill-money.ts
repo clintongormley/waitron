@@ -502,6 +502,25 @@ function returnedOf(tx: Transaction, of: SQL) {
 export const returnedElsewhere = (tx: Transaction, which: SQL) => returnedOf(tx, onTenders(which));
 export const paymentReturned = (tx: Transaction, provider: string | null, ref: string | null) =>
   returnedOf(tx, sql`(seen.provider, seen.provider_payment_ref) = (${provider}, ${ref})`);
+export function refundDecision(tx: Transaction, refund: RefundRow, names: Map<string, string>) {
+  return {
+    ...(refund.counted &&
+      refund.state === "failed" &&
+      refund.providerStatus !== "failed" && {
+        countedBy: names.get(refund.attestedBy!)!,
+        countedAt: refund.failedAt!,
+      }),
+    ...(refund.attestedBy &&
+      !refund.counted &&
+      !(refund.failedAt && refund.completedAt) && {
+        recordedBy: names.get(refund.attestedBy)!,
+        recordedAt: (refund.failedAt ?? refund.completedAt)!,
+      }),
+    ...(refund.sentAt && refund.provider && { sentAt: refund.sentAt, provider: refund.provider }),
+    ...failedRefundReturned(tx, refund),
+  };
+}
+
 export function failedRefundReturned(tx: Transaction, r: RefundRow) {
   // An unsent attempt remembers only the new events that stopped it. A full-return mark
   // would also block cash for the balance.

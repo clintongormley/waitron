@@ -188,6 +188,8 @@ it("a till count requires refund authority, waits one minute and keeps the first
   };
   expect((await s.countAt(60000)).json).toMatchObject(result);
   expect((await s.countAt(120000)).json).toMatchObject(result);
+  const detail = await inTx(at.venue, (tx) => readOrderDetail(tx, s.tabId, "all", false));
+  expect(detail).toMatchObject(result);
   await s.recover(3600001);
   expect(
     at.venue.db.all(sql`select code from incidents where code = 'payment.refund_unresolved'`),
@@ -408,6 +410,15 @@ async function receiptRefund() {
     });
   return { ...s, sale, tabId, on, body, discard, card, show, correction };
 }
+
+it("names the manager who recorded the receipt refund in Orders", async () => {
+  const s = await receiptRefund();
+  const { sentAt, failedAt } = at.venue.db.select().from(refunds).get()!;
+  const detail = await inTx(at.venue, (tx) => readOrderDetail(tx, s.tabId, "all", false));
+  expect(detail.tenders).toMatchObject([
+    { refunds: [{ provider: "fake", sentAt, recordedBy: "Administrator", recordedAt: failedAt }] },
+  ]);
+});
 
 it("files only the correction amount when both card refunds arrive", async () => {
   const s = await receiptRefund();

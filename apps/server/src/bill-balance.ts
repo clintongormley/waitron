@@ -53,7 +53,7 @@ import {
   type PaymentMove,
   type PaymentRefund,
   type AdvanceExcess,
-  failedRefundReturned,
+  refundDecision,
   heldInAdvances,
   paymentMove,
   paymentReturned,
@@ -542,23 +542,11 @@ function toView(
       : {}),
     refunds: own.map((refund) => ({
       ...toRefundView(refund, payment.method),
-      ...(refund.counted &&
-        refund.state === "failed" &&
-        refund.providerStatus !== "failed" && {
-          countedBy: choices.names.get(refund.attestedBy!)!,
-          countedAt: refund.failedAt!,
-        }),
-      ...(refund.attestedBy &&
-        !refund.counted &&
-        !(refund.failedAt && refund.completedAt) && {
-          recordedBy: choices.names.get(refund.attestedBy)!,
-          recordedAt: (refund.failedAt ?? refund.completedAt)!,
-        }),
+      ...refundDecision(choices.tx, refund, choices.names),
       ...(refund.state === "pending" &&
         refund.sentAt &&
         refund.provider &&
         choices.now && { boxTime: choices.now.toISOString() }),
-      ...(refund.sentAt && refund.provider && { sentAt: refund.sentAt, provider: refund.provider }),
       ...(refund.state === "pending" &&
         refund.lastLookupAt !== null && {
           lastLookupAt: refund.lastLookupAt,
@@ -566,7 +554,6 @@ function toView(
             refund.providerStatus === "pending" ? "pending" : refund.lastLookupAnswer,
         }),
       ...(arrivedLate(own, refund) && { superseded: true as const }),
-      ...failedRefundReturned(choices.tx, refund),
       ...(refund.source === "dashboard" && { dashboard: true as const }),
       ...(refund.requestedBy !== null && { by: choices.names.get(refund.requestedBy)! }),
       ...(refund.keptTipAmount && { keptTipAmount: centsToDecimal(refund.keptTipAmount) }),
