@@ -738,7 +738,9 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
     .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
   const orderRefundOf = await orderRefundMapper(tx, refunds);
   return rows.map((tender) => {
-    const own = refunds.filter((refund) => refund.tenderId === tender.id).map(orderRefundOf);
+    const own = refunds
+      .filter((refund) => refund.tenderId === tender.id && !arrivedLate(refunds, refund))
+      .map(orderRefundOf);
     return {
       method: tender.method,
       amount: centsToDecimal(tender.amount),

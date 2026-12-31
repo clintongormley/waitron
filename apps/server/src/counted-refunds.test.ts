@@ -1616,6 +1616,10 @@ it.each([true, false])(
       ["card", "completed"],
       ...(cash ? [["cash", "completed"]] : []),
     ]);
+    const receipt = await inTx(at.venue, (tx) => readOrderDetail(tx, s.sale, "all", false));
+    expect(receipt.tenders.flatMap((t) => t.refunds ?? []).map((r) => [r.method, r.state])).toEqual(
+      [["card", "completed"], ...(cash ? [["cash", "completed"]] : [])],
+    );
   },
 );
 
