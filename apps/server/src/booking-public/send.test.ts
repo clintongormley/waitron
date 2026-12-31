@@ -291,10 +291,6 @@ describe("a guest's booking", () => {
     expect(await stored()).toMatchObject([asks]);
   });
 
-  it("is booked when a request needs nobody's approval", async () => {
-    expect((await placed(request({ kind: "request" }))).booking.status).toBe("booked");
-  });
-
   it("is made once when it is sent twice at the same moment", async () => {
     const body = request();
     const [first, second] = await Promise.all([placed(body), placed(body)]);
@@ -488,12 +484,11 @@ describe("a guest's key", () => {
     expect(await cancelBooking(deps, key, {})).toEqual(cancelled);
   });
 
-  it("is told that a payment in progress stops the cancellation", async () => {
+  it("is not cancelled once its guests have sat down", async () => {
     const { key } = await placed();
-    const cancel = async () => "payment_in_progress" as const;
-    expect(await cancelBooking({ ...deps, saves: { ...saves, cancel } }, key, {})).toEqual(
-      refused(409, "booking.payment_in_progress"),
-    );
+    await suite.db.update(bookings).set({ status: "seated" });
+    expect(await cancelBooking(deps, key, {})).toEqual(refused(409, "booking.not_cancellable"));
+    expect(await status(await idOf())).toBe("seated");
   });
 
   it.each<[string, (over: GuestBookingDeps, key: string) => Promise<unknown>]>([

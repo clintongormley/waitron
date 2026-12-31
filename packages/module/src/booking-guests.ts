@@ -87,11 +87,7 @@ export interface BookingGuestSaves {
   ): Promise<GuestBooking>;
   /** Cancels a booking and withdraws a request; one already cancelled or withdrawn stays as it is.
    * After `freed`, the caller runs {@link arrange} once this has committed. */
-  cancel(
-    tx: Transaction,
-    id: string,
-    now: Date,
-  ): Promise<{ freed: boolean } | "not_cancellable" | "payment_in_progress">;
+  cancel(tx: Transaction, id: string, now: Date): Promise<{ freed: boolean } | "not_cancellable">;
   /** A refusal leaves nothing stored, also when the caller's transaction goes on. Only a `kind` of
    * "request" is stored as a request, and it is booked at once where nobody has to accept it. */
   book(
