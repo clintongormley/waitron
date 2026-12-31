@@ -25,6 +25,9 @@ const en = {
   "booking.page": "Booking page",
   "booking.message": "Message",
   "booking.link": "Link",
+  "booking.paint_season": "Paint {name}",
+  "booking.season_open": "{name} has no booking hours. Guests can't book from {from}.",
+  "booking.season_later": "{name} has no booking hours. Its first dates open on {date} at {time}.",
   "booking.until_day": "Today customers can book until {date}.",
   "booking.next_week": "The week of {week} opens on {date} at {time}.",
   "booking.next_month": "All of {month} opens on {date} at {time}.",
@@ -182,6 +185,11 @@ const es: Record<keyof typeof en, string> = {
   "booking.page": "Página de reservas",
   "booking.message": "Mensaje",
   "booking.link": "Enlace",
+  "booking.paint_season": "Pintar {name}",
+  "booking.season_open":
+    "{name} no tiene horario de reservas. Los clientes no pueden reservar a partir del {from}.",
+  "booking.season_later":
+    "{name} no tiene horario de reservas. Las primeras fechas se abren el {date} a las {time}.",
   "booking.until_day": "Hoy se puede reservar hasta el {date}.",
   "booking.next_week": "Las reservas para la semana del {week} se abren el {date} a las {time}.",
   "booking.next_month": "Las reservas para todo el mes de {month} se abren el {date} a las {time}.",
@@ -339,6 +347,11 @@ const gl: Record<keyof typeof en, string> = {
   "booking.page": "Páxina de reservas",
   "booking.message": "Mensaxe",
   "booking.link": "Ligazón",
+  "booking.paint_season": "Pintar {name}",
+  "booking.season_open":
+    "{name} non ten horario de reservas. Os clientes non poden reservar a partir do {from}.",
+  "booking.season_later":
+    "{name} non ten horario de reservas. As primeiras datas ábrense o {date} ás {time}.",
   "booking.until_day": "Hoxe pódese reservar ata o {date}.",
   "booking.next_week": "As reservas para a semana do {week} ábrense o {date} ás {time}.",
   "booking.next_month": "As reservas para todo o mes de {month} ábrense o {date} ás {time}.",
@@ -496,6 +509,11 @@ const eu: Record<keyof typeof en, string> = {
   "booking.page": "Erreserba-orria",
   "booking.message": "Mezua",
   "booking.link": "Esteka",
+  "booking.paint_season": "Margotu {name}",
+  "booking.season_open":
+    "{name} denboraldiak ez du erreserba-ordutegirik. Bezeroek ezin dute erreserbatu egun honetatik aurrera: {from}.",
+  "booking.season_later":
+    "{name} denboraldiak ez du erreserba-ordutegirik. Lehen datak {date} egunean irekiko dira, {time}etan.",
   "booking.until_day": "Gaur egun honetara arte erreserba daiteke: {date}.",
   "booking.next_week":
     "{week} eguneko asterako erreserbak {date} egunean irekiko dira, {time}etan.",
@@ -657,6 +675,11 @@ const ca = {
   "booking.page": "Pàgina de reserves",
   "booking.message": "Missatge",
   "booking.link": "Enllaç",
+  "booking.paint_season": "Pinta {name}",
+  "booking.season_open":
+    "{name} no té horari de reserves. Els clients no poden reservar a partir del {from}.",
+  "booking.season_later":
+    "{name} no té horari de reserves. Les primeres dates s’obren el {date} a les {time}.",
   "booking.until_day": "Avui es pot reservar fins al {date}.",
   "booking.next_week": "Les reserves per a la setmana del {week} s’obren el {date} a les {time}.",
   "booking.next_month": "Les reserves per a tot el mes de {month} s’obren el {date} a les {time}.",
