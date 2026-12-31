@@ -125,10 +125,10 @@ async function closingDocument(
 }
 
 /** How `saleId` first went out, its own delivery being the one under `ownKey`: a later copy to another
- * address is not read. `waited`, for a waiting customer's document, reads in place of a failed one the
- * original that was sent, else the newest, and answers it as listed when that failed too.
- * `emailed`, for a close by Email, whose delivery may be under the till's own key, takes the first
- * original when none is under `ownKey`. */
+ * address is not read. `waited`, for a waiting customer's document, and `emailed`, for a close by
+ * Email, read in place of a failed one the original that was sent, else the newest, and answer it as
+ * listed when that failed too. `emailed`, whose delivery may be under the till's own key, takes the
+ * first original when none is under `ownKey`. */
 async function firstDeliveryOf(
   tx: Transaction,
   saleId: string,
@@ -144,11 +144,12 @@ async function firstDeliveryOf(
   let own =
     deliveries.find(({ requestKey }) => requestKey === ownKey) ??
     (emailed ? deliveries.filter((d) => d.designation === "original").at(-1) : undefined);
-  if (waited && own?.status === "failed") {
+  if ((waited || emailed) && own?.status === "failed") {
     const originals = deliveries.filter((d) => d.designation === "original");
     own = originals.find((d) => d.status === "sent") ?? originals[0] ?? own;
   }
-  const listed = waited ? own?.status === "failed" : own?.failureCode === "printer_disabled";
+  const listed =
+    waited || emailed ? own?.status === "failed" : own?.failureCode === "printer_disabled";
   if (own?.medium === "email" && !listed) return { way: "emailed", recipient: own.recipient! };
   if (listed || deliveries.some(({ requestKey }) => requestKey === `${UNDELIVERED_KEY}${saleId}`))
     return { way: "listed" };

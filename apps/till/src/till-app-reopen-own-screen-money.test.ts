@@ -6,6 +6,7 @@ import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import type { PendingDiscountView } from "@waitron/shared";
 import type { BillPaymentView, BillRefundResult, BillRefundView } from "./api/payments-api.js";
+import { READ_LIMIT_MS } from "./api/till-request.js";
 import type { TillApp } from "./till-app.js";
 import {
   CLOSE,
@@ -379,6 +380,60 @@ describe("Refund on a finished table's reopened bill", () => {
     if (box.unchanged) box.receipt = { saleId: "sale-1203", workingOrderId: ID };
     await closeChanged(el, email || undefined);
     await expect.poll(() => said(el)).toBe(words);
+  });
+
+  describe.each<[string, () => Promise<never>, number]>([
+    ["fails", () => Promise.reject(new TypeError("Failed to fetch")), 0],
+    ["never answers", () => new Promise<never>(() => {}), READ_LIMIT_MS],
+  ])("when the read of what is still overpaid after Close %s", (_name, lost, wait) => {
+    async function closeWithNoAmount(over: Record<string, unknown> = {}) {
+      overpaid();
+      const getBillBalance = vi.fn(async () =>
+        box.reopened ? { ...balance, ...box.balance } : lost(),
+      );
+      const opened = await openFromBills({ getBillBalance, ...over });
+      const { el, api } = opened;
+      await expect.poll(() => foot(el)).toEqual(CLOSE);
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const reads = getBillBalance.mock.calls.length;
+      await closeChanged(el);
+      await expect.poll(() => getBillBalance.mock.calls.length).toBeGreaterThan(reads);
+      if (wait) {
+        await vi.advanceTimersByTimeAsync(wait - 5_000);
+        await flush(el);
+        expect(receipt(el)).toBeNull();
+        expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+        // Nothing is sent twice while the till waits.
+        expect(inOwn(el, '[data-foot="reopened-close"]')!.hasAttribute("disabled")).toBe(true);
+        await vi.advanceTimersByTimeAsync(5_000);
+      }
+      expect(api.closeReopenedBill!).toHaveBeenCalledOnce();
+      return el;
+    }
+
+    it("opens the receipt and leaves the amount out", async () => {
+      const el = await closeWithNoAmount();
+      await expect.poll(() => said(el)).toBe(`Bill closed. ${PRINTING}`);
+      expect(own(el)).toBeNull();
+    });
+
+    it("offers a receipt that did not print again, and leaves the amount out", async () => {
+      const el = await closeWithNoAmount({
+        closeReopenedBill: vi.fn(async () => {
+          box.reopened = false;
+          const correction = { saleId: "sale-r", way: "listed", fullInvoice: false };
+          return { invoice: saleResult, correction };
+        }),
+      });
+      const shown = () =>
+        el.shadowRoot!.querySelector("till-settlement-document-dialog")?.shadowRoot;
+      await expect
+        .poll(() => shown()?.querySelector("[data-refund-outcome]")?.textContent?.trim())
+        .toBe("Bill closed.");
+      expect(shown()!.querySelector("[data-undelivered]")!.textContent).toBe("Receipt not sent");
+      expect(own(el)).toBeNull();
+      expect(billsShown(el)).toBe(true);
+    });
   });
 
   it("offers Refund alone without Take payments", async () => {

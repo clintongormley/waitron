@@ -220,7 +220,7 @@ it("offers no Close to someone without Take payments", async () => {
   expect(foot(el)).toEqual([]);
 });
 
-it("says on Close's page that nothing is left to pay, and Back leaves the bill open", async () => {
+it("shows Close's page with no amount for an exactly paid bill, and Back leaves the bill open", async () => {
   box.unchanged = false;
   const { el, api } = await openFromBills();
   await expect.poll(() => foot(el)).toEqual(CLOSE);
@@ -232,6 +232,8 @@ it("says on Close's page that nothing is left to pay, and Back leaves the bill o
     overpaid: false,
     billName: "Table 12 · 15 Oct",
   });
+  expect(inPage(el, "wt-amount-block")!.checkVisibility()).toBe(false);
+  expect(inPage(el, "[data-quiet-pay-amount]")).toBeNull();
   closePage(el)!.step.cancel();
   await expect.poll(() => closePage(el)).toBeNull();
   expect(foot(el)).toEqual(CLOSE);
