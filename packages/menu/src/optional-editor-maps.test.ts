@@ -16,9 +16,10 @@ import { writeContentLanguages } from "./content-languages.js";
 import { createMenu, updateMenuDetails } from "./operations.js";
 import { createOptionList, getOptionList, updateOptionList } from "./options.js";
 import { createExtraList, getExtraList, updateExtraList } from "./extras.js";
-import { addMember, createSectionIn, readSection, updateSection } from "./sections.js";
-import { requireMenuRoot } from "./menu-structure.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { readSection } from "./sections.js";
+import { readMenuStructure, requireMenuRoot } from "./menu-structure.js";
+import { saveSingleInclude } from "../test/menu-structure-fixture.js";
+import { saveMenuStructure } from "./menu-structure-save.js";
 import { folderPresentation } from "./include-folder-presentation.js";
 
 const fx = useMenuDb();
@@ -114,15 +115,10 @@ async function makeTarget(tx: Transaction, kind: string, names: Names): Promise<
       name: "ES drinks",
       names: { es: "Para beber", en: "Drinks" },
     });
-    const childRoot = await requireMenuRoot(tx, child.id);
-    const member = await addMember(tx, root, { kind: "section", sectionId: childRoot });
-    await setIncludeFolder(
-      tx,
-      root,
-      member.id,
-      { showAsFolder: false, overrides: { names: names ?? {}, image: null, color: "blue" } },
-      "es",
-    );
+    const member = await saveSingleInclude(tx, menu.id, child.id, {
+      showAsFolder: false,
+      overrides: { names: names ?? {}, image: null, color: "blue" },
+    });
     return {
       async read(tx) {
         const [saved] = await tx
@@ -132,18 +128,17 @@ async function makeTarget(tx: Transaction, kind: string, names: Names): Promise<
         return saved!.folderNames ?? null;
       },
       async save(tx, names) {
-        return setIncludeFolder(
+        await saveSingleInclude(
           tx,
-          root,
-          member.id,
+          menu.id,
+          child.id,
           {
             showAsFolder: false,
-            ...(names === undefined
-              ? {}
-              : { overrides: { names: names ?? {}, image: null, color: "blue" } }),
+            overrides: { names: names ?? {}, image: null, color: "blue" },
           },
-          "es",
+          member.id,
         );
+        return (await readMenuStructure(tx, menu.id)).nodes[0]!.folder;
       },
       async plant(tx, names) {
         return tx
@@ -153,18 +148,25 @@ async function makeTarget(tx: Transaction, kind: string, names: Names): Promise<
       },
     };
   }
-  const id =
-    kind === "menu"
-      ? root
-      : (
-          await createSectionIn(
-            tx,
-            root,
-            { internalName: "ES potatoes", names: names ?? {} },
-            undefined,
-            "es",
-          )
-        ).id;
+  const id = kind === "menu" ? root : crypto.randomUUID();
+  const memberId = crypto.randomUUID();
+  const saveSection = (tx: Transaction, names: Names) =>
+    saveMenuStructure(tx, menu.id, {
+      rows: [
+        {
+          id: memberId,
+          kind: "section",
+          sectionId: id,
+          internalName: "ES potatoes",
+          names: names ?? {},
+          image: null,
+          color: null,
+          rows: [],
+        },
+      ],
+      prices: [],
+    });
+  if (kind === "section") await saveSection(tx, names);
   return {
     async read(tx) {
       return (await readSection(tx, id)).names;
@@ -173,7 +175,7 @@ async function makeTarget(tx: Transaction, kind: string, names: Names): Promise<
       const patch = names === undefined ? {} : { names: names ?? {} };
       return kind === "menu"
         ? updateMenuDetails(tx, menu.id, patch)
-        : updateSection(tx, id, patch, "es");
+        : saveSection(tx, names ?? null);
     },
     async plant(tx, names) {
       return tx.update(sections).set({ names }).where(eq(sections.id, id));
@@ -204,6 +206,39 @@ describe.each(["option list", "option label", "extras list", "menu", "section", 
       );
     });
 
+    if (kind === "section" || kind === "included menu") {
+      it("replaces disabled translations with the draft and removes omitted translations", async () => {
+        const target = await run((tx) => makeTarget(tx, kind, { es: "Original" }));
+        await run((tx) => target.plant(tx, { es: "Original", fr: "Ancien" }));
+        await run((tx) => target.save(tx, { en: " New ", fr: " Draft " }));
+        expect(await run((tx) => target.read(tx))).toEqual({ en: "New", fr: "Draft" });
+        await run((tx) => target.save(tx, { en: "New" }));
+        expect(await run((tx) => target.read(tx))).toEqual({ en: "New" });
+      });
+    }
+
+    it.each<Record<string, string>>([{ EN: "Potatoes" }, { en: "é".repeat(2049) }])(
+      "refuses malformed or oversized translations on create and update",
+      async (names) => {
+        const code = kind.startsWith("option")
+          ? "options.invalid"
+          : kind === "extras list"
+            ? "extras.invalid"
+            : kind === "included menu"
+              ? "menu_section.invalid"
+              : "content.translation_invalid";
+        await expect(run((tx) => makeTarget(tx, kind, names))).rejects.toMatchObject({ code });
+        const target = await run((tx) => makeTarget(tx, kind, { es: "Original" }));
+        await expect(run((tx) => target.save(tx, names))).rejects.toMatchObject({ code });
+        expect(await run((tx) => target.read(tx))).toEqual({ es: "Original" });
+      },
+    );
+  },
+);
+
+describe.each(["option list", "option label", "extras list", "menu"])(
+  "optional %s maps",
+  (kind) => {
     it("preserves omitted maps and disabled stored text on replacement and clear", async () => {
       const target = await run((tx) => makeTarget(tx, kind, { es: "Original" }));
       await run((tx) => target.plant(tx, { es: "Original", fr: "Ancien" }));
@@ -231,23 +266,6 @@ describe.each(["option list", "option label", "extras list", "menu", "section", 
           run((tx) => target.save(tx, { es: "Original", fr: text })),
         ).rejects.toMatchObject({ code: "content.translation_invalid" });
         expect(await run((tx) => target.read(tx))).toEqual({ es: "Original", fr: "Ancien" });
-      },
-    );
-
-    it.each<Record<string, string>>([{ EN: "Potatoes" }, { en: "é".repeat(2049) }])(
-      "refuses malformed or oversized translations on create and update",
-      async (names) => {
-        const code = kind.startsWith("option")
-          ? "options.invalid"
-          : kind === "extras list"
-            ? "extras.invalid"
-            : kind === "included menu"
-              ? "menu_section.invalid"
-              : "content.translation_invalid";
-        await expect(run((tx) => makeTarget(tx, kind, names))).rejects.toMatchObject({ code });
-        const target = await run((tx) => makeTarget(tx, kind, { es: "Original" }));
-        await expect(run((tx) => target.save(tx, names))).rejects.toMatchObject({ code });
-        expect(await run((tx) => target.read(tx))).toEqual({ es: "Original" });
       },
     );
   },
