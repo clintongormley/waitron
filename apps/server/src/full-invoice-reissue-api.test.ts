@@ -2005,14 +2005,16 @@ describe("Make it a full invoice on a corrected receipt", () => {
     expect(written()).toEqual(before);
     const made = await write(correctedId, request({ medium: "receipt" }));
     expect(made.status, JSON.stringify(made.json)).toBe(200);
-    const { invoiceSaleId } = made.json as Record<string, string>;
-    const paperPath = `/api/transactions/${invoiceSaleId}/receipt`;
-    const paper = await send(venue.app, adminCookie, "GET", paperPath);
-    expect(paper.json).toMatchObject({
+    const { invoiceSaleId, creditSaleId } = made.json as Record<string, string>;
+    const paperOf = async (id: string) =>
+      (await send(venue.app, adminCookie, "GET", `/api/transactions/${id}/receipt`)).json;
+    const first = expect.objectContaining({ invoiceNumber: filed(saleId)[0]!.number });
+    expect(await paperOf(invoiceSaleId!)).toMatchObject({
       total: "8.00",
-      replaces: { invoiceNumber: filed(saleId)[0]!.number },
+      replaces: first,
       lines: [expect.objectContaining({ gross: "8.00" })],
     });
+    expect(await paperOf(creditSaleId!)).toMatchObject({ total: "-8.00", credits: first });
     expect(amounts(saleId)).toEqual(EIGHT_FILED);
     expect(held(saleId)).toBe("8.00");
   });
