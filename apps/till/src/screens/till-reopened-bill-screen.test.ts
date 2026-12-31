@@ -293,7 +293,7 @@ it("shows the discounts the bill holds, with nothing to take them off", async ()
 });
 
 it.each(["20.00", "5.00"])(
-  "says why nothing can be pressed while a card refund of €%s of the €20.00 has no answer",
+  "shows the amount once while a card refund of €%s of the €20.00 has no answer",
   async (appliedAmount) => {
     const said = (el: Element) =>
       el.shadowRoot!.querySelector(".bill-order-totals > [role=status]")?.textContent.trim();
@@ -304,8 +304,9 @@ it.each(["20.00", "5.00"])(
     const refunds = [{ id: "r-1", appliedAmount, tipAmount: "0.00", state: "pending" }];
     const balance = { ...overpaid.balance, payments: [{ ...paid, refunds }] } as BillBalance;
     const waiting = await mount({ bill: bill([wine], { balance }), moneyMoves: true });
-    expect(said(waiting.el)).toBe(
-      "A card refund on this bill is still waiting for the card provider.",
+    expect(said(waiting.el)).toBeUndefined();
+    expect(waiting.find("[data-pay-refunding]")?.textContent.replace(/\s+/g, " ").trim()).toBe(
+      "Card refund in progress −\u2060€" + appliedAmount,
     );
   },
 );

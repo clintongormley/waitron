@@ -922,17 +922,12 @@ it("deactivation aborts reads and late responses cannot restore rows; a new visi
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
 });
 it.each([
-  ["4.00", "0.00", false, "46.00"],
-  ["3.00", "1.00", false, "47.00"],
-  ["1.00", "3.00", true, "49.00"],
+  ["4.00", "0.00", false],
+  ["3.00", "1.00", false],
+  ["1.00", "3.00", true],
 ] as const)("opens a Tip with the original payment and a cash reversal of %s", checkTipReversal);
 
-async function checkTipReversal(
-  returned: string,
-  remaining: string,
-  blocked: boolean,
-  paid: string,
-) {
+async function checkTipReversal(returned: string, remaining: string, blocked: boolean) {
   const keptAt = "2026-12-01T21:41:00Z";
   const tip = transactionRow({
     type: "tip",
@@ -1017,7 +1012,13 @@ async function checkTipReversal(
   expect(sheet()!.querySelector("dl [data-last]")).toBeNull();
   expect(payment()?.value).toBe("€50.00");
   const text = words(sheet());
-  for (const part of ["T3 · Bill 3", "A/1043", "€46.00", "Paid €" + paid])
+  for (const part of [
+    "T3 · Bill 3",
+    "A/1043",
+    "Total €46.00",
+    "Paid €50.00",
+    "Refunded −\u2060€" + returned,
+  ])
     expect(text).toContain(part);
   expect(text).not.toContain("Keep as tip");
   if (blocked || remaining === "0.00") expect(text).not.toContain("Refund €");
@@ -5300,7 +5301,7 @@ it.each(decisionCases)(
     const totals = words(sheet()!.querySelector("dl"));
     expect(totals).toContain("Tip €1.00");
     if (partial) {
-      expect(totals).toContain("Paid €14.00");
+      expect(totals).toContain("Paid €16.00 Refunded −\u2060€2.00 Overpaid €3.00");
       const returned = [...sheet()!.querySelectorAll("wt-menu-row")].at(-1)!;
       expect(returned.label).toBe("Refunded to the card");
       expect(returned.description).toMatch(/22:43 · by Pat$/);

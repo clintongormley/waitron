@@ -1,6 +1,6 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-button.js";
-import { keepableOverpaid } from "@waitron/ui";
+import { keepableOverpaid, receivedOnBill, refundRows, remainingOverpaid } from "@waitron/ui";
 import {
   compareDecimal,
   type Decimal,
@@ -10,9 +10,8 @@ import {
   subtractDecimal,
 } from "@waitron/shared";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
-import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { cancelledRefundAmount, moneyPlus, paidOnBill } from "../state/bill-payment.js";
+import { cancelledRefundAmount } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf, refundableOverpaid } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
@@ -116,8 +115,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     balance.status === "settled" && balance.payments.some((payment) => payment.held !== undefined)
       ? overpaidOf(balance)
       : null;
-  const received = full ?? (held ? moneyPlus(balance.received, held) : balance.received);
-  const paid = !isZeroDecimal(decimal(received)) || balance.overpaidInAdvances !== undefined;
+  const received = receivedOnBill(balance);
+  const paid = !isZeroDecimal(received) || balance.overpaidInAdvances !== undefined;
   const hasPayments = notice.balance && notice.balance.payments.length > 0;
   const history = hasPayments
     ? html`<div class="bill-money-actions">
@@ -146,21 +145,20 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
         : null;
   const back = pending || notice.refundInFoot ? null : refundableOverpaid(balance);
   const whole = balance.overpaidInAdvances && balance.overpaid;
-  const shownExcess = pending ? null : (full ?? whole ?? excess);
+  const shownExcess = pending ? null : remainingOverpaid(balance, full ?? whole ?? excess);
   const refundPending = balance.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "pending"),
   );
-  const payments = liveRefundPayments(balance, refundPending);
+  const payments = liveRefundPayments(balance);
   const first = payments[0];
-  const reason = refundPending
-    ? codeMessage("bill.refund_in_progress")
-    : overpaidChoiceReason(balance, payments);
+  const reason = overpaidChoiceReason(balance, payments);
   const keep = notice.takesPayment && !refundPending && !pending ? keepableOverpaid(balance) : null;
   return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
       ${alreadyRefundedRow(balance)} ${tipRow(balance)}
-      ${paid ? html`<div data-bill-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>` : nothing}
+      ${paid ? html`<div data-bill-received>${billTotalPair(t("bill_pay.paid"), received)}</div>` : nothing}
+      ${refundRows(balance, currentLocale())}
       ${pending ? html`<div>${billTotalPair(t(countedPaid(balance) ? "bill_pay.counted_pending" : "bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
         shownExcess !== null
@@ -172,22 +170,24 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     </dl>
     ${outcome}
     ${
-      notice.balance && !held && (back !== null || keep !== null) && draftTotal === undefined
+      notice.balance &&
+      !refundPending &&
+      !held &&
+      (back !== null || keep !== null) &&
+      draftTotal === undefined
         ? html`${
             !keep && !first
               ? nothing
               : overpaidActions(keep ?? back!, {
                   displayAmount: full ?? back,
-                  busy: notice.busy || refundPending,
+                  busy: notice.busy,
                   keeping: notice.keeping === true,
                   onGiveBack: first && back ? () => notice.onGiveBack(back) : undefined,
                   onKeepAsTip: keep ? notice.onKeepAsTip : undefined,
                 })
           }
           ${reason && !keep ? html`<p role="status">${reason}</p>` : nothing}`
-        : notice.refundInFoot && refundPending
-          ? html`<p role="status">${reason}</p>`
-          : nothing
+        : nothing
     }
     ${history}
   </div>`;

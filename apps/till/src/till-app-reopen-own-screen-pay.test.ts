@@ -379,8 +379,20 @@ it("offers no Pay beside what is outstanding while a refund has no answer", asyn
   box.balance.payments = [
     {
       ...paidCard,
-      refunds: [{ id: "r1", state: "pending", amount: "5.00" }],
-    } as unknown as BillPaymentView,
+      refunds: [
+        {
+          id: "r1",
+          paymentId: paidCard.id,
+          submissionId: "refund-1",
+          state: "pending",
+          appliedAmount: "5.00",
+          tipAmount: "0.00",
+          reason: "Charged twice",
+          createdAt: "2026-09-30T20:10:00.000Z",
+          completedAt: null,
+        },
+      ],
+    },
   ];
   const { el } = await openFromBills(cashTill());
   expect(foot(el)).toEqual([]);

@@ -96,7 +96,11 @@ it("counts received money including held money and tips, less completed refunds 
     "Tip",
     "€1.50",
     "Paid",
-    "€9.70",
+    "€12.20",
+    "Refunded",
+    "−\u2060€2.50",
+    "Card refund in progress",
+    "−\u2060€2.50",
     "Card payment in progress",
     "€4.00",
     "Still to pay",
@@ -166,4 +170,79 @@ it("shows the whole payment and one balance after a phone sell-out", () => {
   expect.soft(root.querySelector("[data-pay-received] dd")?.textContent).toBe("€30.00");
   expect(root.querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€6.00");
   expect(root.querySelector("[data-pay-outstanding]")).toBeNull();
+});
+
+it.each([
+  [false, "€3.00"],
+  [true, "€13.00"],
+] as const)(
+  "counts a pending tip against the return only on cancellation (cancelled %s)",
+  (cancelled, left) => {
+    const root = show({
+      ...bill,
+      cancelled,
+      total: cancelled ? "0.00" : "10.00",
+      received: "15.00",
+      tips: "2.00",
+      outstanding: cancelled ? "-15.00" : "-5.00",
+      overpaid: cancelled ? "15.00" : "5.00",
+      payments: [
+        {
+          ...payment,
+          applied: "2.00",
+          refunds: [{ state: "pending", appliedAmount: "2.00", tipAmount: "2.00" }],
+        },
+        { ...payment, applied: "13.00", tip: "0.00" },
+      ],
+    });
+    expect(root.querySelector("[data-pay-refunding] dd")?.textContent).toBe("−\u2060€4.00");
+    expect(root.querySelector("[data-pay-overpaid] dd")?.textContent).toBe(left);
+  },
+);
+
+it("keeps Items net while separating real refunds from money moved out of a tip", () => {
+  const balance: BillMoneyBalance = {
+    ...bill,
+    total: "40.00",
+    received: "40.00",
+    outstanding: "0.00",
+    payments: [
+      {
+        state: "received",
+        applied: "58.00",
+        tip: "2.00",
+        refunds: [
+          { state: "completed", appliedAmount: "20.00", tipAmount: "0.00" },
+          { state: "completed", appliedAmount: "0.00", tipAmount: "2.00", forBill: true },
+        ],
+      },
+      { state: "received", applied: "2.00", tip: "0.00", fromTip: true },
+    ],
+  };
+  expect(ui.paidOnBill(balance)).toBe("40.00");
+  const root = show(balance);
+  expect(root.querySelector("[data-pay-received] dd")?.textContent).toBe("€60.00");
+  expect(root.querySelector("[data-pay-refund-total] dd")?.textContent).toBe("−\u2060€20.00");
+});
+
+it.each([
+  ["12.00", "€8.00"],
+  ["20.00", undefined],
+])("leaves a pending card refund of %s out of Overpaid", (amount, left) => {
+  const root = show({
+    ...bill,
+    received: "40.00",
+    outstanding: "-20.00",
+    overpaid: "20.00",
+    payments: [
+      {
+        state: "received",
+        applied: "40.00",
+        tip: "0.00",
+        refunds: [{ state: "pending", appliedAmount: amount, tipAmount: "0.00" }],
+      },
+    ],
+  });
+  expect(root.querySelector("[data-pay-overpaid] dd")?.textContent).toBe(left);
+  expect(root.querySelector("[data-pay-refund-total]")).toBeNull();
 });

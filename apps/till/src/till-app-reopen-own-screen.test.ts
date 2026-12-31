@@ -195,7 +195,14 @@ it.each<[string, () => void, [string, string][]]>([
     "waiting for a refund",
     () =>
       (box.balance = {
-        payments: [{ ...card, refunds: [{ id: "r", state: "pending" }] as never }],
+        payments: [
+          {
+            ...card,
+            refunds: [
+              { id: "r", state: "pending", appliedAmount: "20.00", tipAmount: "0.00" },
+            ] as never,
+          },
+        ],
       }),
     [],
   ],

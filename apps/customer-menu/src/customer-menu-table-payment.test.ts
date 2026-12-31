@@ -1836,7 +1836,7 @@ it("shows the booking payment without promising a refund before the first dish",
   ]);
 });
 
-it("shows a removed dish and the return still due on the selected bill", async () => {
+it("shows a removed dish and the card refund in progress on the selected bill", async () => {
   const at = new Date().toISOString();
   const { open } = sharedBill(
     () => Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
@@ -1897,9 +1897,12 @@ it("shows a removed dish and the return still due on the selected bill", async (
     "€15.50",
     "€2.00",
     "€36.50",
-    "€19.00",
+    "−\u2060€19.00",
   ]);
-  expect(root.querySelector("[data-pay-overpaid] dt")?.textContent).toBe("To be returned");
+  expect(root.querySelector("[data-pay-refunding] dt")?.textContent).toBe(
+    "Card refund in progress",
+  );
+  expect(root.querySelector("[data-pay-overpaid]")).toBeNull();
   expect(
     root.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("wt-menu-row[data-history]")?.label,
   ).toContain("0421");

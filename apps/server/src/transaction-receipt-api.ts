@@ -340,12 +340,8 @@ export function mountTransactionReceiptApi(
           session,
           scope.workingOrderIds.map((orderId) => ({ orderId })),
         );
-        const { ticket, workingOrderId, billId, issuedBy } = await readTransactionReceiptWithBill(
-          deps.backend,
-          tx,
-          deps.cfg,
-          id,
-        );
+        const { ticket, workingOrderId, billId, issuedBy, closedByBox } =
+          await readTransactionReceiptWithBill(deps.backend, tx, deps.cfg, id);
         // Shown beside the ticket, never printed on it. A full invoice answers for its receipt.
         const advanceId = await correctionSaleOf(tx, brandSaleId(id));
         const takenOffBy = (await advancesTakenOff(tx, [advanceId])).get(advanceId);
@@ -353,6 +349,7 @@ export function mountTransactionReceiptApi(
           ...(await tillReceiptPreview(tx, id, ticket, deps.cfg.practiceMode === true)),
           ...(workingOrderId === null ? {} : { workingOrderId }),
           ...(billId === undefined ? {} : { billId }),
+          ...(closedByBox && { closedByBox }),
           ...(issuedBy === null ? {} : { issuedBy }),
           ...(takenOffBy === undefined ? {} : { takenOffBy }),
           ...((await cancelsWhatItCorrects(tx, id)) ? { cancellation: true } : {}),
