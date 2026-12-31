@@ -19,6 +19,7 @@ import {
   sales,
   saleLines,
   saleSettlements,
+  saleVoids,
   tenders,
   refunds,
   workingOrders,
@@ -1935,6 +1936,116 @@ describe("Find a bill marks a receipt or full invoice whose corrections leave no
       new Set([`sale:${swap.receipt.saleId}`, `sale:${swap.fullInvoice.saleId}`]),
     );
   });
+});
+
+it("lists exactly the sales Paid, Cancelled and Corrective name in a venue holding every kind of row", async () => {
+  const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
+  const unpaid = (values: Partial<typeof sales.$inferInsert> = {}) => invoice(values, false);
+  const receipt = await invoice();
+  const fullInvoice = await invoice(customer);
+  const unpaidFullInvoice = await unpaid(customer);
+  await unpaid();
+  const refunded = await invoice();
+  await returned(refunded);
+  const partCorrected = await invoice();
+  const correction = await invoice({ correctsSaleId: partCorrected, total: -210 });
+  const partCorrectedFull = await invoice(customer);
+  const fullCorrection = await invoice({
+    ...customer,
+    correctsSaleId: partCorrectedFull,
+    total: -210,
+  });
+  const cancelled = await invoice();
+  const cancellation = await invoice({ correctsSaleId: cancelled, total: -1210 });
+  await returned(cancelled, { appliedAmount: 1210, tipAmount: 0 });
+  const cancelledFull = await unpaid(customer);
+  const fullCancellation = await invoice({
+    ...customer,
+    correctsSaleId: cancelledFull,
+    total: -1210,
+  });
+  const replaced = await invoice();
+  const replacement = await invoice({ correctsSaleId: replaced, replacesOriginal: true });
+  const replacedFull = await invoice(customer);
+  const fullReplacement = await invoice({
+    ...customer,
+    correctsSaleId: replacedFull,
+    replacesOriginal: true,
+  });
+  const cancelledSinceReplaced = await invoice();
+  const laterReplacement = await invoice({
+    correctsSaleId: cancelledSinceReplaced,
+    replacesOriginal: true,
+  });
+  const laterCancellation = await invoice({ correctsSaleId: laterReplacement, total: -1210 });
+  const swap = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
+  const creditReplacement = await invoice({
+    correctsSaleId: swap.credit.saleId,
+    replacesOriginal: true,
+    total: -900,
+  });
+  const voided = await invoice();
+  await inTx(venue, (tx) =>
+    tx.insert(saleVoids).values({ saleId: voided, reason: "Entered twice", voidedAt: AT }),
+  );
+  const overpaid = await saleOf(await tippedAndOverpaid());
+
+  const everything = (await list()).rows;
+  expect(new Set(everything.map((row) => row.type))).toEqual(
+    new Set([
+      "sale",
+      "full-invoice",
+      "correction",
+      "full-correction",
+      "cancellation",
+      "full-cancellation",
+      "replacement",
+      "full-replacement",
+      "receipt-credit",
+      "refund",
+    ]),
+  );
+  expect((await list({ type: "overpaid" })).rows.map((row) => row.type).sort()).toEqual([
+    "overpaid",
+    "tip",
+  ]);
+  expect(everything.map((row) => row.saleId)).toContain(unpaidFullInvoice);
+
+  const expected = {
+    paid: {
+      receipt,
+      fullInvoice,
+      refunded,
+      partCorrected,
+      partCorrectedFull,
+      replaced,
+      replacedFull,
+      reissued: swap.receipt.saleId,
+      overpaid,
+    },
+    cancelled: { cancelled, cancelledFull, cancelledSinceReplaced },
+    corrective: {
+      correction,
+      fullCorrection,
+      cancellation,
+      fullCancellation,
+      replacement,
+      fullReplacement,
+      laterReplacement,
+      laterCancellation,
+      credit: swap.credit.saleId,
+      creditReplacement,
+    },
+  };
+  for (const [type, ids] of Object.entries(expected)) {
+    const { rows, total } = await list({ type });
+    expect(rows.map((row) => row.transactionId).sort(), type).toEqual(
+      Object.values(ids)
+        .map((id) => `sale:${id}`)
+        .sort(),
+    );
+    expect(total, type).toBe(rows.length);
+  }
 });
 
 it("finds one kept tip across two payments without an invoice, within zone and search limits", async () => {

@@ -372,6 +372,12 @@ const correctedToZero = sql`s.total + (select sum(k.total) from sales k where ${
 const noMealLeft = sql`${advancesStillTakenOff(sql`s.id`)} = 0`;
 const cancelledSale = sql`(${correctedToZero} and ${noMealLeft})`;
 
+/** True of a row `r` whose sale `s` meets `holds`. Reading `r.type` instead works out, for every
+ * correction, whether it cancels its bill. */
+const saleWhere = (holds: SQL) =>
+  sql`r.kind = 'sale' and exists(select 1 from sales s where s.id = r.sale_id and ${holds})`;
+const isOriginal = sql`s.corrects_sale_id is null and s.credits_sale_id is null`;
+
 function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`1`];
   if (query.type === "overpaid" && (query.zoneId || query.departmentId))
@@ -388,20 +394,15 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
         : within,
     );
   }
-  if (query.type === "corrective")
-    clauses.push(
-      sql`r.type in ('correction', 'full-correction', 'cancellation', 'full-cancellation',
-        'replacement', 'full-replacement', 'receipt-credit')`,
-    );
+  if (query.type === "corrective") clauses.push(saleWhere(sql`not (${isOriginal})`));
   else if (query.type === "bills") clauses.push(sql`r.kind = 'sale'`);
   else if (query.type === "paid")
-    clauses.push(sql`r.type in ('sale','full-invoice')
+    clauses.push(sql`${saleWhere(isOriginal)}
       and exists(select 1 from sale_settlements ss where ss.sale_id = r.sale_id)
       and not exists(select 1 from deferred_closures dc where dc.sale_id = r.sale_id)
       and not exists(select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
   else if (query.type === "cancelled")
-    clauses.push(sql`r.type in ('sale','full-invoice') and exists(
-      select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
+    clauses.push(saleWhere(sql`${isOriginal} and ${cancelledSale}`));
   else if (query.type === "deferred")
     clauses.push(sql`r.kind = 'sale' and exists(
       select 1 from deferred_closures dc where dc.sale_id = r.sale_id)`);
@@ -806,7 +807,9 @@ export async function readMixedTransactions<
           "original_total",
           "amount_cents",
           "operator_id",
-          ...(query.type === undefined ? [] : (["type"] as const)),
+          ...(query.type === undefined || byPayment || query.type === "corrective"
+            ? []
+            : (["type"] as const)),
           ...(near || query.q === "" || found !== undefined
             ? []
             : ([
