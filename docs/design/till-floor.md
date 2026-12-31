@@ -150,7 +150,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Owner decision, You and Set someone's PIN:** frames approved 11 Dec 2026, A2010 `t1`–`t5` and `m1`
   ([till-staff.md](till-staff.md)).
 - **Owner decision, invited people on Set someone's PIN:** 12 Dec 2026 10:42, "Yes to all three
-  (Recommended)". People put back to Pending by
+  (Recommended)" (A2010). People put back to Pending by
   Reset login or re-enabling are included (watcher, 14 Dec 2026 08:47, A2010).
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026 ([receipts](../developers/design-decisions.md#the-tills-bar-and-its-more-sheet)).
 

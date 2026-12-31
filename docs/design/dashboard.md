@@ -35,7 +35,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   after the last request, and "Enter it in the Password field." is gone (owner, 28 Dec 2026 19:17).
 - **Dashboard lists on a phone:** `mockups/2026-12-07-phone-rows/` right halves of
   `staff-`, `products-`, `printers-` and `floor-plans-today-vs-rows.png`, with Devices `m7`. Spec:
-  none. Approved 7 Dec.
+  none. Approved 7 Dec (A1906).
 - **Venue settings and its tabs:** `mockups/2026-11-29-venue-settings-tabs/` `1-business`,
   `2-venue`, `3-languages`, `4-phone-business`; Tips card `mockups/2026-12-04-a1854-card-readers/r14.png`;
   the Payments card's suggested tips `mockups/2026-12-13-tip-rates/` S1–S3 (spec

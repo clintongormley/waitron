@@ -7,7 +7,7 @@ Short forms are DESIGN.md's (its Current drawings legend): `mockups/` is
 `~/waitron-campaign-shared/mockups/`, `till/` is `mockups/2026-11-26-till-handheld-redesign/`,
 `shots/` is the main checkout's `.impeccable/shots/`, specs are in `docs/superpowers/specs/`, and
 desk files are the owner's answers, each named here by its file name alone: look for it under
-`~/waitron-campaign-shared/desk/` and `~/waitron-campaign-shared/archive/`. Write the date, the
+`~/waitron-campaign-shared/desk/` and `~/waitron-campaign-shared/archive/`. In a new entry, write the date, the
 owner's words and the pull request beside it, so the entry stands without the file.
 
 ## Buttons
@@ -16,17 +16,17 @@ owner's words and the pull request beside it, so the entry stands without the fi
 
 ## Navigation
 
-- Tabs: Owner, 12 Dec 2026, "Approve, lane D lands it (Recommended)".
+- Tabs: Owner, 12 Dec 2026, "Approve, lane D lands it (Recommended)" (#5824).
 - The number of approvals in the Dashboard's menu (A2676 part 2, #7985): owner, 30 Dec 2026 17:31, "Yes, as drawn (Recommended)", on `~/waitron-campaign-p/designs/a2676/pictures/` 01, 02 and 15. The open folded panel was not drawn. That the number moves there instead of showing twice comes from the builder notes and lane P's first read, not from the owner.
 
 ## Motion
 
-- (owner, 12 Dec 2026, "Keep it (Recommended)").
+- (owner, 12 Dec 2026, "Keep it (Recommended)", A1975).
 - A sheet leaving (A1975, #5935): a dialog's own buttons close it at once, and a menu closed by a tap on the bottom bar slides, owner, 13 Dec 2026 15:15, "agreed" and "i think that should slide too" (`20261213-1508-b-a1975-sheet-close.md`); Escape, owner, 13 Dec 2026 22:31, "i think ESC should make it fade as well. not disappear immediately." (lane B's questions).
 
 ## Month title
 
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)".
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (A1907).
 
 ## Month in a pick list
 
@@ -34,7 +34,7 @@ owner's words and the pull request beside it, so the entry stands without the fi
 
 ## Week and date range
 
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)".
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (A1907).
 - **Decision, the Galician form:** the watcher, 15 Dec 2026 11:09 (`~/waitron-campaign-e/questions.md`, A2064), built in #6116; not an owner decision.
 
 ## Time range
@@ -43,7 +43,7 @@ owner's words and the pull request beside it, so the entry stands without the fi
 
 ## Single day (date with no time)
 
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)".
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (A1907).
 
 ## Time of day
 
@@ -55,35 +55,35 @@ owner's words and the pull request beside it, so the entry stands without the fi
 
 ## Business day (the venue's trading day)
 
-- **Owner decision:** 7 Dec 2026, "Use these (Recommended)".
+- **Owner decision:** 7 Dec 2026, "Use these (Recommended)" (A1907).
 
 ## How long ago
 
-- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 (#5761, `20261211-1812-d-5761-land.md`). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′`. Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card"). Exception, 9 Dec 2026: "just now" in the first minute after Fired, in the order screen spec the owner approved (`2026-12-09-phone-order-screen-quieter-design.md` §8.3). The watcher, not the owner, confirmed it as an exception to "ago" (21 Dec 2026 03:13) and extended it to the Counter's Sent, under §10 of the same spec, and to Ready (21 Dec 2026 03:26, #6651).
+- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 (#5761, `20261211-1812-d-5761-land.md`). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′` (A1801). Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card"). Exception, 9 Dec 2026: "just now" in the first minute after Fired, in the order screen spec the owner approved (`2026-12-09-phone-order-screen-quieter-design.md` §8.3). The watcher, not the owner, confirmed it as an exception to "ago" (21 Dec 2026 03:13) and extended it to the Counter's Sent, under §10 of the same spec, and to Ready (21 Dec 2026 03:26, #6651).
 
 ## Durations
 
-- **Owner decision:** 7 Dec 2026, "Yes, the shared ones everywhere (Recommended)".
+- **Owner decision:** 7 Dec 2026, "Yes, the shared ones everywhere (Recommended)" (A1906).
 
 ## Negative amounts
 
-- **Owner decision:** 7 Dec 2026, "True minus everywhere (Recommended)"; built in #5617, 8 Dec 2026, "Land it (Recommended)"; A4, 10 Dec 2026 12:57, "Yes, land it" (#5698, A1955).
+- **Owner decision:** 7 Dec 2026, "True minus everywhere (Recommended)" (A1906); built in #5617, 8 Dec 2026, "Land it (Recommended)" (A1913); A4, 10 Dec 2026 12:57, "Yes, land it" (#5698, A1955).
 
 ## Percentages and VAT rates
 
-- **Owner decision:** 2 Dec 2026, "10%" in English and "10 %" in Spanish through one shared helper, a round 3 call the owner left unchanged. Paper follows the same rule: 8 Dec 2026, "no exceptions … on receipts and on the screen". Basque keeps its `% 21` form on paper: 8 Dec 2026, "Land, Basque as built (Recommended)".
+- **Owner decision:** 2 Dec 2026, "10%" in English and "10 %" in Spanish through one shared helper, a round 3 call the owner left unchanged. Paper follows the same rule: 8 Dec 2026, "no exceptions … on receipts and on the screen". Basque keeps its `% 21` form on paper: 8 Dec 2026, "Land, Basque as built (Recommended)" (A1943, #5594).
 
 ## Quantities and weights
 
-- **Owner decision:** 7 Dec 2026, owner's words: "\"2 x Croqueta\" and this should be a shared component used everywhere"; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen: 11 Dec 2026, 11:07, "Always the amount for each one, on every kitchen screen"; the `+` lines, 11 Dec 2026, 15:39; no `×` with a weight: the watcher's 16:44 ruling for dishes and the owner's 17:58 "No × with a weight (Recommended)" for extras (`20261211-1754-e-a1913-weighed-extra.md`); A1913 (#5736). A sent dish's details line: the amount for each dish applied to sent rows by the watcher, 13 Dec 2026 14:11; the note ending the folded line, the watcher's 15:17 ruling; middle dots on the folded row, the owner's 16:43 "Use dots on the folded row too" (`20261213-1714-e-5943-dots.md`), landed as built at 17:35, "Land #5943 as it is (Recommended)"; A1913 (#5943). Dashboard Order details: the owner's 7 Dec 2026 "used everywhere", applied by the watcher, 15 Dec 2026, 07:48, and one counted dish by its name alone, the watcher, 08:09 (`~/waitron-campaign-d/questions.md`); A2067 (#6118). Receipts, the printed bill and invoices: the owner's same "used everywhere", applied by the watcher to receipts and the printed bill, 14 Dec 2026 22:14, and to invoices, 23:44; an extra's total over its dishes on the roll, the owner, 24 Nov 2026 (A1201, #4288); the same total on A4, the watcher, 15 Dec 2026 12:27; the finer details as built, no owner approval recorded; A1913 (#6175, landed 16 Dec 2026). A credit line on a printed receipt: the owner, 17 Dec 2026, "Tarta × -2 (Recommended)" (`20261217-1536-j-a2086-credit-line.md`); A2086 (#6343).
+- **Owner decision:** 7 Dec 2026, owner's words: "\"2 x Croqueta\" and this should be a shared component used everywhere" (A1906); the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen: 11 Dec 2026, 11:07, "Always the amount for each one, on every kitchen screen"; the `+` lines, 11 Dec 2026, 15:39; no `×` with a weight: the watcher's 16:44 ruling for dishes and the owner's 17:58 "No × with a weight (Recommended)" for extras (`20261211-1754-e-a1913-weighed-extra.md`); A1913 (#5736). A sent dish's details line: the amount for each dish applied to sent rows by the watcher, 13 Dec 2026 14:11; the note ending the folded line, the watcher's 15:17 ruling; middle dots on the folded row, the owner's 16:43 "Use dots on the folded row too" (`20261213-1714-e-5943-dots.md`), landed as built at 17:35, "Land #5943 as it is (Recommended)"; A1913 (#5943). Dashboard Order details: the owner's 7 Dec 2026 "used everywhere", applied by the watcher, 15 Dec 2026, 07:48, and one counted dish by its name alone, the watcher, 08:09 (`~/waitron-campaign-d/questions.md`); A2067 (#6118). Receipts, the printed bill and invoices: the owner's same "used everywhere", applied by the watcher to receipts and the printed bill, 14 Dec 2026 22:14, and to invoices, 23:44; an extra's total over its dishes on the roll, the owner, 24 Nov 2026 (A1201, #4288); the same total on A4, the watcher, 15 Dec 2026 12:27; the finer details as built, no owner approval recorded; A1913 (#6175, landed 16 Dec 2026). A credit line on a printed receipt: the owner, 17 Dec 2026, "Tarta × -2 (Recommended)" (`20261217-1536-j-a2086-credit-line.md`); A2086 (#6343).
 
 ## People's names
 
-- **Owner decision:** a name kept inside its table's box, 11 Dec 2026, "Keep inside the table (Recommended)", shrinking to 0.6, 11 Dec 2026 12:08, "Keep it (Recommended)" (#5718); the outline, lane P's (#5779); one form per room, 9 Dec 2026, owner's words "One form per room" (A1969, recorded in the handheld redesign spec §9.2); a joined party following the room's form and each linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1); a Counter order, 9 Dec 2026, A1944 (#5655) and A1988 boards `c1`, `c3` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.1); the rest, none recorded.
+- **Owner decision:** a name kept inside its table's box, 11 Dec 2026, "Keep inside the table (Recommended)" (A2012), shrinking to 0.6, 11 Dec 2026 12:08, "Keep it (Recommended)" (A1991, #5718); the outline, lane P's (#5779); one form per room, 9 Dec 2026, owner's words "One form per room" (A1969, recorded in the handheld redesign spec §9.2); a joined party following the room's form and each linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1); a Counter order, 9 Dec 2026, A1944 (#5655) and A1988 boards `c1`, `c3` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.1); the rest, none recorded.
 
 ## Device, box and printer names
 
-- **Owner decision:** the printer line, 8 Dec 2026 15:01, "Land; build PRs 2–5 alike"; printers off the profile left out, 8 Dec 2026 21:09; the word box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded.
+- **Owner decision:** the printer line, 8 Dec 2026 15:01, "Land; build PRs 2–5 alike" (#5562); printers off the profile left out, 8 Dec 2026 21:09 (A1812, #5619); the word box, 22 Nov 2026 (root `CLAUDE.md` §3); the name as saved, none recorded.
 
 ## Business and venue names in Waitron Cloud
 
@@ -91,15 +91,15 @@ owner's words and the pull request beside it, so the entry stands without the fi
 
 ## Addresses
 
-- **Owner decision:** 7 Dec 2026, "Leave it out when it names the city (Recommended)".
+- **Owner decision:** 7 Dec 2026, "Leave it out when it names the city (Recommended)" (A1906).
 
 ## File sizes
 
-- **Owner decision:** 7 Dec 2026, "One form everywhere (Recommended)"; kilobytes below half a megabyte are the watcher's ruling of 7 Dec 2026 17:16 (`~/waitron-campaign-c/questions.md`, A1918).
+- **Owner decision:** 7 Dec 2026, "One form everywhere (Recommended)" (A1906); kilobytes below half a megabyte are the watcher's ruling of 7 Dec 2026 17:16 (`~/waitron-campaign-c/questions.md`, A1918).
 
 ## Period stepper (‹ title › Today)
 
-- **Owner decision:** 2 Dec 2026, the one-of-each spec, Round 11 (the Rota's "‹ range › Today" for Hours and My hours, a call put to the owner and left unchanged); 7 Dec 2026, "One title format, then land".
+- **Owner decision:** 2 Dec 2026, the one-of-each spec, Round 11 (the Rota's "‹ range › Today" for Hours and My hours, a call put to the owner and left unchanged); 7 Dec 2026, "One title format, then land" (#5453).
 
 ## Page banner and notices
 
@@ -108,19 +108,19 @@ owner's words and the pull request beside it, so the entry stands without the fi
 
 ## "Can't reach the box"
 
-- **Owner decision:** 27 Nov 2026, the till spec §7.17 and §9.11 (frame `cf` 4); 7 Dec 2026, "That can't reach the box message design looks wrong". The frame's WiFi sentence goes, by the 5 Dec refusal rule.
+- **Owner decision:** 27 Nov 2026, the till spec §7.17 and §9.11 (frame `cf` 4); 7 Dec 2026, "That can't reach the box message design looks wrong" (#5386). The frame's WiFi sentence goes, by the 5 Dec refusal rule.
 
 ## Refusal line
 
-- **Owner decision:** the words, 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); an alert that refuses nothing keeps its instruction, 15 Dec 2026 14:02, "Keep the instructions" (C125-4a); one look per place, 13 Dec 2026: "for forms we keep the red line … the floating red box can be for things like "couldn't load", "{x} no longer exists"", the restyled line "Yes, as drawn (Recommended)", till windows "Red line, like every form (Recommended)", the order screen "Red line (Recommended)" (A2037 spec, frames `e3`, `t-r2`/`t-r4`/`t-r5` `-line`); the box for lists, 8 Dec 2026 10:05, and always floating, 10 Dec 2026 12:44, and again 22 Dec 2026 17:52, "Always float" (`20261222-1454-o-red-box-row.md`).
+- **Owner decision:** the words, 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); an alert that refuses nothing keeps its instruction, 15 Dec 2026 14:02, "Keep the instructions" (C125-4a); one look per place, 13 Dec 2026: "for forms we keep the red line … the floating red box can be for things like "couldn't load", "{x} no longer exists"", the restyled line "Yes, as drawn (Recommended)", till windows "Red line, like every form (Recommended)", the order screen "Red line (Recommended)" (A2037 spec, frames `e3`, `t-r2`/`t-r4`/`t-r5` `-line`); the box for lists, 8 Dec 2026 10:05, and always floating, 10 Dec 2026 12:44 (A1912), and again 22 Dec 2026 17:52, "Always float" (`20261222-1454-o-red-box-row.md`).
 
 ## Couldn't load
 
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2 (`mockups/2026-12-02-load-empty-error/option-F.png`, version A); 7 Dec 2026, "One shared panel (Recommended)", the owner's words: "for me the no-wifi panel is the same as the the panel in version A of option-F.png"; the content kept under it greyed, 27 Nov 2026, the till spec's frame `cf` phone 4 ("stays, greyed"); the outline, shadow, table placement and the exception, built in #5609 (landed 9 Dec 2026), the exception cleared by the watcher on 8 Dec 2026 16:41 inside the owner's "One shared panel" (`~/waitron-campaign-k/archive/questions-to-2026-12-08.md`, "WATCHER 2026-12-08 16:41"); one panel per page, 10 Dec 2026 13:32, "Each page shows one notice, and Try again retries the affected sections." (`~/waitron-campaign-k/questions.md`, "OWNER ANSWER — #5693"), the page buttons as built in #5693 (landed 10 Dec 2026); "[thing] could not be loaded." for a failure with no known reason, 10 Dec 2026 12:45, option 1; Department transfers' place in the exception, its tab and choices panels and the disabled Save, built in #5913 (A1915, landed 13 Dec 2026), inside the owner's "One shared panel", passed by lane P's read 2; keyboard focus after a successful Try again, the watcher's decision of 14 Dec 2026 14:14 inside the owner's rule that kept content stays usable, cleared to land without an owner look at 16:57 (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-14 16:57"), built in #6053; not an owner decision. Box status's panels, its kept rows greyed under the floating panel with no exception, and Access roles' open role, Modules' list and Appearance's theme cards left ungreyed in the exception, the watcher's decisions of 14 Dec 2026 16:42 and 19:06 inside the owner's "One shared panel" (`~/waitron-campaign-c/questions.md`, "WATCHER 2026-12-14 16:42" and "WATCHER 2026-12-14 19:06"), built in #6048 and passed by lane P's read 3; not an owner decision. The panel inside a table's frame, as built in #6088 (landed 16 Dec 2026). Handover intervals' kept rows left ungreyed, its lists without rows drawing no table, and its one panel above the intervals table whichever list failed, the watcher's decisions of 15 Dec 2026 01:09 (`~/waitron-campaign-o/archive/questions-to-2026-12-15.md`), 03:24 and 12:49 (`~/waitron-campaign-o/questions.md`), built in #6088 and passed by lane P's read 3; not an owner decision. The print windows' printer list and Check card payments' lists left ungreyed, the watcher's decisions of 15 Dec 2026 14:20 and 15:40; the SumUp comparison's panel in the page, and the kept headings on Check card payments (lane P's read 1, passed on by the watcher), 16 Dec 2026 00:19 (`~/waitron-campaign-o/questions.md`), built in #6144 and passed by lane P's read 2; not an owner decision. Approvals' requests and Email's captured messages left ungreyed, 16 Dec 2026 05:16, Email's one panel for both its reads, 07:02, and its failed deliveries kept, ungreyed, 07:08, the watcher's decisions (`~/waitron-campaign-o/questions.md`); Approvals' one panel and kept headings, and Email's Couldn't deliver heading left out when it would stand alone, lane P's read 1 of 16 Dec 2026 (`~/waitron-campaign-o/receipts/a1799-convert/impeccable-finish-review-pr3b-1.md`), built in #6204 and passed by lane P's read 2; not an owner decision.
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 2 decision 2 (`mockups/2026-12-02-load-empty-error/option-F.png`, version A); 7 Dec 2026, "One shared panel (Recommended)", the owner's words: "for me the no-wifi panel is the same as the the panel in version A of option-F.png" (A1906); the content kept under it greyed, 27 Nov 2026, the till spec's frame `cf` phone 4 ("stays, greyed"); the outline, shadow, table placement and the exception, built in #5609 (landed 9 Dec 2026), the exception cleared by the watcher on 8 Dec 2026 16:41 inside the owner's "One shared panel" (`~/waitron-campaign-k/archive/questions-to-2026-12-08.md`, "WATCHER 2026-12-08 16:41"); one panel per page, 10 Dec 2026 13:32, "Each page shows one notice, and Try again retries the affected sections." (`~/waitron-campaign-k/questions.md`, "OWNER ANSWER — #5693"), the page buttons as built in #5693 (landed 10 Dec 2026); "[thing] could not be loaded." for a failure with no known reason, 10 Dec 2026 12:45, option 1; Department transfers' place in the exception, its tab and choices panels and the disabled Save, built in #5913 (A1915, landed 13 Dec 2026), inside the owner's "One shared panel", passed by lane P's read 2; keyboard focus after a successful Try again, the watcher's decision of 14 Dec 2026 14:14 inside the owner's rule that kept content stays usable, cleared to land without an owner look at 16:57 (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-14 16:57"), built in #6053; not an owner decision. Box status's panels, its kept rows greyed under the floating panel with no exception, and Access roles' open role, Modules' list and Appearance's theme cards left ungreyed in the exception, the watcher's decisions of 14 Dec 2026 16:42 and 19:06 inside the owner's "One shared panel" (`~/waitron-campaign-c/questions.md`, "WATCHER 2026-12-14 16:42" and "WATCHER 2026-12-14 19:06"), built in #6048 and passed by lane P's read 3; not an owner decision. The panel inside a table's frame, as built in #6088 (landed 16 Dec 2026). Handover intervals' kept rows left ungreyed, its lists without rows drawing no table, and its one panel above the intervals table whichever list failed, the watcher's decisions of 15 Dec 2026 01:09 (`~/waitron-campaign-o/archive/questions-to-2026-12-15.md`), 03:24 and 12:49 (`~/waitron-campaign-o/questions.md`), built in #6088 and passed by lane P's read 3; not an owner decision. The print windows' printer list and Check card payments' lists left ungreyed, the watcher's decisions of 15 Dec 2026 14:20 and 15:40; the SumUp comparison's panel in the page, and the kept headings on Check card payments (lane P's read 1, passed on by the watcher), 16 Dec 2026 00:19 (`~/waitron-campaign-o/questions.md`), built in #6144 and passed by lane P's read 2; not an owner decision. Approvals' requests and Email's captured messages left ungreyed, 16 Dec 2026 05:16, Email's one panel for both its reads, 07:02, and its failed deliveries kept, ungreyed, 07:08, the watcher's decisions (`~/waitron-campaign-o/questions.md`); Approvals' one panel and kept headings, and Email's Couldn't deliver heading left out when it would stand alone, lane P's read 1 of 16 Dec 2026 (`~/waitron-campaign-o/receipts/a1799-convert/impeccable-finish-review-pr3b-1.md`), built in #6204 and passed by lane P's read 2; not an owner decision.
 - **Decision, the Printers page:** its kept lists ungreyed with the panel above them, the watcher, 16 Dec 2026 10:30 (`~/waitron-campaign-o/questions.md`, #6229); one panel for every list, and a row's refusal above the panel in a table, lane P's reads of the same day (`~/waitron-campaign-o/receipts/a1799-convert/impeccable-finish-review-pr2d-1.md` and `-2.md`), not the owner's.
-- **Decision, Periods:** its kept rows ungreyed with the panel above them, in the table with nothing loaded, and at the top of an open period, the watcher, 16 Dec 2026 14:21; the panel speaking for an open period's Last orders, the watcher, 16:02 (both `~/waitron-campaign-o/questions.md`, #6252, Last orders built in #6273). One panel for its three reads, its words, its place over the grey shapes and the empty sentence, the Delete window, the keyboard and the words left out, lane P's reads of the same day (`~/waitron-campaign-o/receipts/a1799-convert/impeccable-finish-review-pr3c-1.md` and `~/waitron-campaign-d/receipts/a1799-periods/impeccable-finish-review-pr3c-2.md`), not the owner's.
-- **Decision, the Calendar:** Month, Week and Year ungreyed, with the one panel under the heading above the date controls, the watcher, 16 Dec 2026 20:45, replacing the floating panel, which covered the month's controls; one station retry, in the day window while it is open and on the page otherwise, and one "Can't reach the box." when both fail, the watcher, 22:25 (both `~/waitron-campaign-d/questions.md`, #6273). The 16 px gap above the date controls and the Last orders words, lane P's reads (`~/waitron-campaign-d/receipts/a1799-opening-hours/impeccable-finish-review-pr3d-1.md` and `-2.md`), not the owner's.
-- **Decision, Devices and Device profiles:** one panel under the heading, 12 px above the search, for the reads beside the list, rows kept ungreyed, the failed Edit first, the watcher, 16 Dec 2026 23:11 (`~/waitron-campaign-d/questions.md`, #6262), replacing the plan's floating panel, which blocked the first rows; not the owner's. The gap and the named subjects are lane P's reads of #6262 (`~/waitron-campaign-d/receipts/a1912-devices/impeccable-finish-review-1.md` and `-2.md`).
+- **Decision, Periods:** its kept rows ungreyed with the panel above them, in the table with nothing loaded, and at the top of an open period, the watcher, 16 Dec 2026 14:21; the panel speaking for an open period's Last orders, the watcher, 16:02 (both `~/waitron-campaign-o/questions.md`, #6252, Last orders built in #6273). One panel for its three reads, its words, its place over the grey shapes and the empty sentence, the Delete window, the keyboard and the words left out, lane P's reads of the same day (`~/waitron-campaign-o/receipts/a1799-convert/impeccable-finish-review-pr3c-1.md`), not the owner's.
+- **Decision, the Calendar:** Month, Week and Year ungreyed, with the one panel under the heading above the date controls, the watcher, 16 Dec 2026 20:45, replacing the floating panel, which covered the month's controls; one station retry, in the day window while it is open and on the page otherwise, and one "Can't reach the box." when both fail, the watcher, 22:25 (both `~/waitron-campaign-d/questions.md`, #6273). The 16 px gap above the date controls and the Last orders words, lane P's reads, not the owner's.
+- **Decision, Devices and Device profiles:** one panel under the heading, 12 px above the search, for the reads beside the list, rows kept ungreyed, the failed Edit first, the watcher, 16 Dec 2026 23:11 (`~/waitron-campaign-d/questions.md`, #6262), replacing the plan's floating panel, which blocked the first rows; not the owner's. The gap and the named subjects are lane P's reads of #6262.
 - **Decision, the Image library:** its preview, Edit photo and Adjust framing join the places whose Try again follows "Keyboard focus after Try again", and Adjust framing's panel sits where the photo would be, lane P's reads of 17 Dec 2026 (`~/waitron-campaign-d/receipts/a1799-image/impeccable-finish-review-1.md` and `-2.md`), built in #6349; not the owner's.
 
 The following decisions use the pattern's topic names. The December placements through Card readers (#6438) fall under “One shared panel” and the owner's one-look rule of 13 Dec 2026. Individual choices are attributed separately.
@@ -198,21 +198,21 @@ The following decisions use the pattern's topic names. The December placements t
 
 ## List rows
 
-- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
+- **Owner decision:** click anywhere, 3 Dec 2026 (`.claude/rules/ui.md`); real links, 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md`); phone rows, 7 Dec 2026, "Yes, every list (Recommended)" (A1906, frames `mockups/2026-12-07-phone-rows/`), extending Devices and Card readers of 4 Dec 2026 (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md` Q9, `…-a1854-card-readers-design.md` Q5); till rows, the till spec §14.2 and §7.13; icons in the bill's, table's and dish's menus, 9 Dec 2026, the owner asking "could we add icons to this menu, like we have for item menus?" and approving boards `b2` and `b4` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §3).
 - **Owner decision:** a mark in place of a ⋮ that only held View, on Fiscal filing and the other lists whose rows open, 11 Dec 2026, 12:14; the › chevron and the shorter rows, 11 Dec 2026, 17:56, "› chevron (Recommended)" and "Keep shorter rows (Recommended)" (`20261211-1748-h-a1844-row-marker.md`); A1844 (#5743); equal row heights in Orders, 12 Dec 2026, 10:40, "I think we should make them all the same height in that case"; the other lists, 12 Dec 2026, 21:27, "Land it (Recommended)", A2000 (#5791).
 - **Decision:** the link, the owner, 4 Dec 2026, "i agree" (`docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §2, D2 point 6); its look, the watcher, 10 Dec 2026 00:47 (`~/waitron-campaign-h/questions.md`); the conflict notice, the watcher, 11 Dec 2026 21:33 (`~/waitron-campaign-h/questions.md`, #5786); customer search, the watcher, 10 Dec 2026 21:01 (#5728); the case in Alerts, the watcher, 11 Dec 2026 23:44 (#5802); filing incidents in Alerts, the watcher, 12 Dec 2026 03:00 (`~/waitron-campaign-h/questions.md`, #5823); both in the Alerts bell, the watcher, 12 Dec 2026 04:58 (`~/waitron-campaign-h/questions.md`, #5836); the one-case summary on Box status, the watcher, 12 Dec 2026 07:10 (`~/waitron-campaign-h/questions.md`, #5847); filing incidents on Box status, one sentence for the same words, the watcher, 12 Dec 2026 09:23 and 09:42 (`~/waitron-campaign-h/questions.md`, #5858); the alert pop-up, the watcher, 12 Dec 2026 12:00 and 12:45 (`~/waitron-campaign-h/questions.md`, #5890); Bookings' payment number, the watcher, 15 Dec 2026 04:10 (`~/waitron-campaign-h/questions.md`, #6110).
 - **Decision, a built-in access role that shares its name:** the watcher, 15 Dec 2026 09:43, 11:46 and 12:49 (the badge only where a custom role has the same name) (`~/waitron-campaign-k/questions.md`, A2066, #6128); not an owner decision.
-- **Owner decision:** 7 Dec 2026 14:02, "Its ⋮ menu" ("1. yes") and "Yes, through the set" ("2- yes"); zones opening in place, 11 Dec 2026 14:11, "Yes, land it (Recommended)" (#5740); the Tree, 8 Dec 2026 21:00, "Build it as drawn (Recommended)", and its build, 10 Dec 2026 12:47 (#5684).
+- **Owner decision:** 7 Dec 2026 14:02, "Its ⋮ menu" ("1. yes") and "Yes, through the set" ("2- yes") (A1920); zones opening in place, 11 Dec 2026 14:11, "Yes, land it (Recommended)" (#5740); the Tree, 8 Dec 2026 21:00, "Build it as drawn (Recommended)", and its build, 10 Dec 2026 12:47 (#5684).
 - **Owner decision:** 4 Dec 2026, frame `m1` (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md`); 11 Dec 2026 17:38, "Land it (Recommended)" (`20261211-1628-d-a1851-5749-land.md`, #5749).
-- **Owner decision:** 10 Dec 2026 21:03, "Land, keep printer dots", on #5726's pictures and its `Design rule change:` lines.
+- **Owner decision:** 10 Dec 2026 21:03, "Land, keep printer dots" (A1920), on #5726's pictures and its `Design rule change:` lines.
 - **Owner decision:** 4 Dec 2026, frame `m2`; 11 Dec 2026 19:04, "Land on green CI (Recommended)" (#5761, `20261211-1812-d-5761-land.md`).
 - **Owner decision:** 4 Dec 2026, frame `m6`, "yes as drawn", with fields following what the profile supports (`docs/superpowers/specs/2026-12-04-a1851-devices-and-pairing-design.md`, decision 10); 12 Dec 2026 12:18, "Approve, lane D lands it (Recommended)" (#5829, `~/waitron-campaign-d/questions.md`).
 - **Owner decision:** 11 Dec 2026 17:40, "Row's end, as built (Recommended)" (`20261211-1740-d-a1920-now-position.md`); Closed now and No periods, the Periods spec (`docs/superpowers/specs/2026-12-01-periods-headings-and-now.md` §1–§2).
 - **Owner decision:** 12 Dec 2026 12:20, "Approve, lane N lands it (Recommended)", on #5819's pictures and four named choices.
 - **Owner decision:** 12 Dec 2026 12:32, "These are fine (Recommended)", on #5837's pictures and five named choices.
 - **Decision, Extras and Options:** the owner's "Yes, every list (Recommended)" of 7 Dec 2026, above; the count's size, the watcher, 12 Dec 2026 10:21 (`~/waitron-campaign-n/questions.md`, #5859).
-- **Owner decision:** 12 Dec 2026 21:37, "Yes, land it (Recommended)", on #5870's pictures.
-- **Owner decision:** 8 Dec 2026 09:47, "Land it (Recommended)" to "OK to land #5528 with these three look rules?", inside phone rows' "Yes, every list (Recommended)" of 7 Dec 2026 13:54.
+- **Owner decision:** 12 Dec 2026 21:37, "Yes, land it (Recommended)", on #5870's pictures (A1920).
+- **Owner decision:** 8 Dec 2026 09:47, "Land it (Recommended)" to "OK to land #5528 with these three look rules?" (A1920), inside phone rows' "Yes, every list (Recommended)" of 7 Dec 2026 13:54.
 - **Decision:** the watcher's rulings of 7 Dec 2026 09:11 and 12:01 (`~/waitron-campaign-h/questions.md`, A1844), inside the owner's ask of 4 Dec 2026 ("all edit-items should be actual links", `docs/superpowers/specs/2026-12-04-items-open-as-links-design.md` §1).
 
 ## Button row and pinned footer
@@ -221,7 +221,7 @@ The following decisions use the pattern's topic names. The December placements t
 - **Owner decision:** 16 Oct 2026 and 14 Nov 2026 (`docs/developers/design-system.md` Forms, the `[Cancel] [Delete] … [Save]` and sticky-row paragraphs); till foot, 26 Nov 2026, the till spec §14.2; the order screen's foot at every width, 9 Dec 2026 (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §10); the Counter's foot, 9 Dec 2026, A1988 boards `c1`, `c2`, `c6` (`docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md` §3, §4.2); sideways Paid, 8 Dec 2026 20:41, frame C (below); sideways Pay, the watcher's decision of 8 Dec 2026 01:34, not the owner's (`~/waitron-campaign-o/questions.md`, "WATCHER 2026-12-08 01:34").
 - **Decision, a till window's buttons:** the approved frames `till/` `cb`, `ce` (27 Nov 2026) and `h2` (11 Dec 2026) draw 52 and 16, and `h2` the stacked phone pair; applied to the till's `wt-form-actions` by the watcher's item A2027 (#5904). The three newly stacked windows, Custom item's margin and the time window's two-line layout follow lane P's reads of A2027 (12 and 13 Dec 2026), not the owner's. A2032 (#5929) moved the remaining till windows onto the row; its lone Cancel at the left, Late send's stack with Cancel on top, the counter Hold window at one size and the merge window's three-choice layout follow the watcher's ruling of 13 Dec 2026 13:38, not the owner's.
 - **Owner decision:** "after first being seated, the menu is the right place. after that it should be the order" (A1981, `~/waitron-campaign-k/archive/queue-archived-2026-12-10.md`); Finish table in the paid foot, the order screen spec of 9 Dec 2026 §2, its place alone on a wide till the watcher's, 10 Dec 2026 02:24 (#5708).
-- **Owner decision:** 8 Dec 2026 20:41, "C: in the result" (frame C); the failed slip on the refusal line, 8 Dec 2026, "this error message looks like it doesn't fit with our design" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM owner chat 2026-12-08 10:35").
+- **Owner decision:** 8 Dec 2026 20:41, "C: in the result" (A1953, frame C); the failed slip on the refusal line, 8 Dec 2026, "this error message looks like it doesn't fit with our design" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM owner chat 2026-12-08 10:35").
 
 - **Owner decision, equal answers one per line:** 20 Dec 2026 19:57, "outlined when 2+. also Stop is the wrong name for the button. It should be Cancel" (`20261220-1835-n-advances-3-main-button.md`); 21:07, "Stack, use Back (Recommended)", which replaces "Cancel" (desk `20261220-2026-n-advances-money-buttons.md`); lane P's read 5 (`~/waitron-campaign-n/receipts/adviser-advances-5a-i/impeccable-finish-review-5.md`); built in #6482.
 - **One Save in Edit user** (A2681, #7962): the one Save, and Reload beside Cancel: owner, 30 Dec 2026 17:55, "Yes, all seven (Recommended)". The rest is as built, not an owner decision.
@@ -233,8 +233,8 @@ The following decisions use the pattern's topic names. The December placements t
 
 ## Tables and their filters
 
-- **Owner decision, By department:** 11 Dec 2026 11:05, "Yes, for By department on both reports", and 11:24, the explanation "could be behind a help bubble" (#5742).
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 12 (report table, filter tags) and Round 11 (date chip); 7 Dec 2026, "Land tags, then shared filters"; Price columns, #5440's `Design rule change:` line (landed 7 Dec 2026, the owner's Round 12 choice); 7 Dec 2026, "A, date as its own chip (Recommended)", which replaces Round 11's chips beside the date; 7 Dec 2026 at 18:07, “keep the search bar and filter buttons no matter what the table size” (`~/waitron-campaign-e/questions.md`, A1913); the phone toolbar and the count inside Filters, 8 Dec 2026 09:47, "Land it (Recommended)". Toolbar arrangement follows Lane P’s design read and the watcher’s 17:11 and 18:20 notes in the same file.
+- **Owner decision, By department:** 11 Dec 2026 11:05, "Yes, for By department on both reports", and 11:24, the explanation "could be behind a help bubble" (A1849, #5742).
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 12 (report table, filter tags) and Round 11 (date chip); 7 Dec 2026, "Land tags, then shared filters"; Price columns, #5440's `Design rule change:` line (landed 7 Dec 2026, the owner's Round 12 choice); 7 Dec 2026, "A, date as its own chip (Recommended)", which replaces Round 11's chips beside the date (A1906); 7 Dec 2026 at 18:07, “keep the search bar and filter buttons no matter what the table size” (`~/waitron-campaign-e/questions.md`, A1913); the phone toolbar and the count inside Filters, 8 Dec 2026 09:47, "Land it (Recommended)" (A1920, #5528). Toolbar arrangement follows Lane P’s design read and the watcher’s 17:11 and 18:20 notes of 7 Dec 2026 (A1913, `~/waitron-campaign-e/archive/questions-to-2026-12-07.md`).
 
 ## Tabs, pick-one bar and on/off pills
 
@@ -243,7 +243,7 @@ The following decisions use the pattern's topic names. The December placements t
 
 ## Choosing one
 
-- **Owner decision:** 8 Dec 2026 14:37, "Adopt; leave out unusable (Recommended)", on lane P's survey of the till's and dashboard's choices; the exception, 10 Dec 2026 13:03, "Yes, land it (Recommended)" (#5722).
+- **Owner decision:** 8 Dec 2026 14:37, "Adopt; leave out unusable (Recommended)", on lane P's survey of the till's and dashboard's choices; the exception, 10 Dec 2026 13:03, "Yes, land it (Recommended)" (A1949, #5722).
 
 ## Expand and collapse
 
@@ -259,19 +259,19 @@ The following decisions use the pattern's topic names. The December placements t
 
 ## PIN and approval steps (till)
 
-- **Owner decision:** the step and Cancel at the bottom, 11 Dec 2026 14:08 and 12 Dec 2026 11:24, "Approve, land it (Recommended)" (#5773); the dots, 11 Dec 2026, "just show a dot for every number typed in" (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` answer 11); the keys, 12 Dec 2026 12:09, "Square keys with Clear everywhere, as built (Recommended)"; a wrong PIN, 13 Dec 2026, "wrong pins should be a dots-turn-red and shake, and a red text message instead", then "Yes, as drawn (Recommended)" (A2037 spec, frame `e1b`); Authorise's fill, the watcher, 11 Dec 2026 21:02 (#5773); a manager's approval keeping its prompt above Who approves, with the wrong-PIN words on their own line above the dots, and its sideways fit, lane P's read 4 of #5885 (`~/waitron-campaign-n/receipts/a2015/impeccable-finish-review-4.md`), inside the 13 Dec wrong-PIN decision, not a separate owner decision; setting someone's PIN, frame `m2` and 12 Dec 2026 21:25, "Back to sign-in (as built)" (#5891); the circles on every keypad, A2037 frame `e1b`, built in #6042; two PINs that differ look like a wrong PIN, 14 Dec 2026 15:03, "Same as a wrong PIN (Recommended)"; Forgot PIN's wrong code without a shake and the box clock's administrator PIN, the watcher, 14 Dec 2026 08:37, and the short "Too many attempts." wait with keys that never move, the watcher, 14 Dec 2026 14:19 (`~/waitron-campaign-f/questions.md`; lane P's read 3 of #6042), not owner decisions.
+- **Owner decision:** the step and Cancel at the bottom, 11 Dec 2026 14:08 and 12 Dec 2026 11:24, "Approve, land it (Recommended)" (A1762, #5773); the dots, 11 Dec 2026, "just show a dot for every number typed in" (`docs/superpowers/specs/2026-12-11-a2010-account-section-design.md` answer 11); the keys, 12 Dec 2026 12:09, "Square keys with Clear everywhere, as built (Recommended)"; a wrong PIN, 13 Dec 2026, "wrong pins should be a dots-turn-red and shake, and a red text message instead", then "Yes, as drawn (Recommended)" (A2037 spec, frame `e1b`); Authorise's fill, the watcher, 11 Dec 2026 21:02 (#5773); a manager's approval keeping its prompt above Who approves, with the wrong-PIN words on their own line above the dots, and its sideways fit, lane P's read 4 of #5885 (`~/waitron-campaign-n/receipts/a2015/impeccable-finish-review-4.md`), inside the 13 Dec wrong-PIN decision, not a separate owner decision; setting someone's PIN, frame `m2` and 12 Dec 2026 21:25, "Back to sign-in (as built)" (#5891); the circles on every keypad, A2037 frame `e1b`, built in #6042; two PINs that differ look like a wrong PIN, 14 Dec 2026 15:03, "Same as a wrong PIN (Recommended)"; Forgot PIN's wrong code without a shake and the box clock's administrator PIN, the watcher, 14 Dec 2026 08:37, and the short "Too many attempts." wait with keys that never move, the watcher, 14 Dec 2026 14:19 (`~/waitron-campaign-f/questions.md`; lane P's read 3 of #6042), not owner decisions.
 
 ## The till's bar and its More sheet
 
-- **Owner decision, the count:** 9 Dec 2026, "leave the dot. put a number on the 'Your time' and 'Your hours' options in the menu"; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d` (`20261211-1817-b-a1979-drawings.md`). Which rows, now that Your time has gone: 12 Dec 2026, "Name and My hours (Recommended)".
-- **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)".
+- **Owner decision, the count:** 9 Dec 2026, "leave the dot. put a number on the 'Your time' and 'Your hours' options in the menu"; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d` (`20261211-1817-b-a1979-drawings.md`). Which rows, now that Your time has gone: 12 Dec 2026, "Name and My hours (Recommended)" (A2010).
+- **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (A1906).
 
 ## Lateness on the till's floor (till)
 
-- The rule lines of #5888 (A1974 PR 2), read by lane P in three rounds (`~/waitron-campaign-b/receipts/a1974-2/impeccable-finish-review-1.md` to `-3.md`; read 3 at 8d86b946d9, "ready for the owner"), on the drawings `mockups/2026-12-09-one-alert-per-table/` `a1`–`a7`, approved 9 to 12 Dec 2026; "Grey", 9 Dec; "accept, but make the dots bigger", 9 Dec; "It goes", 9 Dec; "Yes, the line goes (Recommended)", 12 Dec 12:07. The owner landed #5888 on 13 Dec 2026.
-- **When:** grey from five minutes, the owner's 26 Nov 2026 till spec floor table; Late at each station's Late after and the Counter's order age from its oldest dish, the watcher, 14 Dec 2026 20:00 and 20:15 (`~/waitron-campaign-i/questions.md`; attribution confirmed 20:24), not an owner decision; lane P's read 1 of A2055 (`~/waitron-campaign-i/receipts/a2055/impeccable-finish-review-1.md`); built in #6068.
+- The rule lines of #5888 (A1974 PR 2), read by lane P in three rounds (read 3 at 8d86b946d9, "ready for the owner"), on the drawings `mockups/2026-12-09-one-alert-per-table/` `a1`–`a7`, approved 9 to 12 Dec 2026; "Grey", 9 Dec; "accept, but make the dots bigger", 9 Dec; "It goes", 9 Dec; "Yes, the line goes (Recommended)", 12 Dec 12:07. The owner landed #5888 on 13 Dec 2026.
+- **When:** grey from five minutes, the owner's 26 Nov 2026 till spec floor table; Late at each station's Late after and the Counter's order age from its oldest dish, the watcher, 14 Dec 2026 20:00 and 20:15 (`~/waitron-campaign-i/questions.md`; attribution confirmed 20:24), not an owner decision; lane P's read 1 of A2055; built in #6068.
 - **Owner decision, words inside round tables, the 4 px ring and the shared dashed outline:** 21 Dec 2026 09:23, "Right: keep both, land (Recommended)" (`20261221-0507-f-a1749-floor-pictures.md`); lane P's read 3 (`~/waitron-campaign-f/receipts/a1749/impeccable-finish-review-final-3.md`); built in #6652. The owner's iPhone check of the smallest tables is still to come.
-- **Owner decision, the dashed edge on a Move the table row:** 16 Dec 2026 09:48, "Dashed amber (Recommended)" (`20261216-0709-b-a1974-move-edge.md`); lane P's read (`~/waitron-campaign-b/receipts/a1974-4/impeccable-finish-review-1.md`); built in #6205.
+- **Owner decision, the dashed edge on a Move the table row:** 16 Dec 2026 09:48, "Dashed amber (Recommended)" (`20261216-0709-b-a1974-move-edge.md`); lane P's read; built in #6205.
 
 ## The floor map's Key (till)
 
@@ -279,7 +279,7 @@ The following decisions use the pattern's topic names. The December placements t
 
 ## Answering "Check the table" (till)
 
-- **Owner decision:** 12 Dec 2026 10:50, approved as shown, with "Don't stack on cards" (#5792).
+- **Owner decision:** 12 Dec 2026 10:50, approved as shown, with "Don't stack on cards" (A1974, #5792).
 
 ## Top bar and title row
 
@@ -319,50 +319,50 @@ The following decisions use the pattern's topic names. The December placements t
 ## Till
 
 - Every till sheet's surface, how it comes in, and the screen behind it: Approved 10 Dec, built in #5841.
-- Floor, phone (map, jobs list, bottom bar, zone sheet): (owner, 10 Dec 13:49; the build, 11 Dec 15:51, "Yes (Recommended)", #5682)
+- Floor, phone (map, jobs list, bottom bar, zone sheet): (owner, 10 Dec 13:49; the build, 11 Dec 15:51, "Yes (Recommended)", A1987, #5682)
 - Floor, phone (map, jobs list, bottom bar, zone sheet): (owner, 11 Dec 16:26 and 17:38, #5767)
-- One alert per table, in its own zone (built: Checked, #5792; lateness words and colours, #5888): for food on its way (asked 9 Dec), and the last drawings, 12 Dec 12:07, "Yes, the line goes (Recommended)":
-- Floor, wide, and the till's bar: `ai` again 6 Dec; opening look 7 Dec.
+- One alert per table, in its own zone (built: Checked, #5792; lateness words and colours, #5888): for food on its way (asked 9 Dec), and the last drawings, 12 Dec 12:07, "Yes, the line goes (Recommended)" (A1974).
+- Floor, wide, and the till's bar: `ai` again 6 Dec; opening look 7 Dec (A1761).
 - Floor ☰ menu: Approved 10 Dec ("Build it as drawn").
 - Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot, the Send check): Approved 9 Dec (the spec's status line: the five boards and the owner's "ok" after board 5); the same at every width, 9 Dec, the owner's words "things should be consistent between the two layouts. it shouldn't be like using two different UIs" (spec §10, which `b6` draws).
 - Menu sheet and period dropdown: veil 30 Nov (desk `a1624-till-menu-owner-words.md`).
-- Taking dishes off a bill: Approved 8 Dec 20:47 and 20:48, "A: one sheet (Recommended)" and "Yes, add Remove (Recommended)";
+- Taking dishes off a bill: Approved 8 Dec 20:47 and 20:48, "A: one sheet (Recommended)" and "Yes, add Remove (Recommended)" (A1952).
 - Close without paying (the ⋮ menu's last row): built in #5992 (landed 16 Dec 2026). Approved 9 Dec 18:47, "y" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM close-bill-design 2026-12-09 18:48").
 - Table and bill menus, the bill switcher, Move dishes: (#5794, approved 12 Dec)
 - Table and bill menus, the bill switcher, Move dishes: (`menu-guests`, #5895)
 - Payment (guest's bill, Pay, ways to pay, cash, reader, Paid): compact sideways (`mockups/2026-12-04-o7c-tip-row/NOTES.md`).
 - Payment (guest's bill, Pay, ways to pay, cash, reader, Paid): (owner, 12 Dec 10:47, "Rest: whole-bill screen", #5788)
 - Payment and the collection window, the choice when the card reader gives up: Approved 17 Dec 2026 09:39, "Yes, build it (Recommended)" (desk `20261216-1838-p-a2093-reader-gives-up.md`); no refusal when the receipt cannot be delivered, 21 Dec 2026 09:20, "If we can't print then we add an alert, but we can still use count as paid" (desk `20261221-0506-e-a2092-3b-land.md`); lane P's reads 2, 3 and 6 (`~/waitron-campaign-e/receipts/a2092/impeccable-finish-review-3b-2.md`, `-3.md`, `-6.md`); built in #6630.
-- Demo card reader (demo and preparation boxes): Approved 11 Dec 14:18, "Approve, use Cancel payment":
-- Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked): Approved 8 Dec 20:41.
+- Demo card reader (demo and preparation boxes): Approved 11 Dec 14:18, "Approve, use Cancel payment" (A2002).
+- Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked): Approved 8 Dec 20:41 (A1953).
 - Paid (after a card or cash payment, Split equally, Items Paid, the Counter's Paid, full screen and docked): (the watcher, 9 Dec 07:16 and 10:04, `~/waitron-campaign-o/questions.md`)
 - Full invoice printer list on Pay: Approved 30 Nov (`~/waitron-campaign-o/questions.md`, "Matches").
-- Discounts on the bill: Approved 29 Nov.
+- Discounts on the bill: Approved 29 Nov (A1621).
 - Counter (its list, its order screen, the one check at Pay or Send, the zone list and All zones, the number slip joined to the receipt): Approved 9 Dec (the spec's status line: the six boards and the owner's "go"), the owner's words: "it needs to be update completely to match the handheld design".
-- The list: (owner, 11 Dec 2026, 15:39, "Hide summary when open (Recommended)"; `counterFloorRow`
+- The list: (owner, 11 Dec 2026, 15:39, "Hide summary when open (Recommended)", A1913; `counterFloorRow`
 - A paid Counter order at the right on a wide till; "Card" alone after the Demo card reader; Check print status left out when nothing was printed: from a walk through an evening of bills, 31 Dec 2026 (A2706, #8051). None has a drawing and none is an owner decision. A reopened bill on its own screen stays in the middle, as its approved drawing shows.
 - The order screen: never "Comp" (owner: "we need the same discount terminology we use in table orders").
-- The one check: says "A number slip prints for the customer." The owner: "I think this is like allergies - we need to ask once, whether it be before parking or before sending or paying". Allergies? starting with neither answer chosen (owner, 14 Dec 2026 11:37, "Nothing chosen, as built (Recommended)"), superseding `c3` frame 6 on that point. The allergy window's use at Counter Pay, as built in #5978: the watcher, 14 Dec 2026 16:04 (`~/waitron-campaign-f/questions.md`, "#5978 lands as it is"), which counts as the owner's picture clearance for that PR; wording from lane P's read 3 of #5978 (`~/waitron-campaign-f/receipts/a1988-pay-read3/impeccable-finish-review-3.md`).
+- The one check: says "A number slip prints for the customer." The owner: "I think this is like allergies - we need to ask once, whether it be before parking or before sending or paying". Allergies? starting with neither answer chosen (owner, 14 Dec 2026 11:37, "Nothing chosen, as built (Recommended)"), superseding `c3` frame 6 on that point. The allergy window's use at Counter Pay, as built in #5978: the watcher, 14 Dec 2026 16:04 (`~/waitron-campaign-f/questions.md`, "#5978 lands as it is"), which counts as the owner's picture clearance for that PR; wording from lane P's read 3 of #5978.
 - Zone list and All zones: the owner: "the alert in the dropdown is very long - we should just signal the colour of the alert". Counters join the swipe loop: the owner's "yes" (13 Dec 2026, A2043) to "Counters join the swipe loop: All zones, the seating areas, then the counters, with the dots and arrows on a counter's page too" (`docs/backlog/till.md` before #6038) replaces the 9 Dec "counters are not in it". The counter list's foot on a phone (owner, 14 Dec 2026 15:53, `~/waitron-campaign-c/questions.md`, "A2043-2: the owner keeps the counter's foot as built"): "As built".
 - Paper: its Veri\*Factu QR at its top. The owner: "the verifactu qr has to be at the top, but i think it can go under the order number (we can treat it as two joined tickets)".
 - Counter after part of an order is paid: line went: the order shows only its rows and total.
-- After payment (Bills, receipt): one list, 7 Dec 2026, the owner's words: "it should be one results table, that allows you to filter on overpaid bills should you so choose".
+- After payment (Bills, receipt): one list, 7 Dec 2026, the owner's words: "it should be one results table, that allows you to filter on overpaid bills should you so choose" (A1906).
 - Refunds (reopen a closed bill, the refund window, View payments, move a payment): Approved 8 Dec, the owner's words: "looks good" (the spec's Drawings note).
 - Refunds (reopen a closed bill, the refund window, View payments, move a payment): (owner, 12 Dec 2026, #5874)
 - Refunds (reopen a closed bill, the refund window, View payments, move a payment): ("Drop it", owner, 8 Dec 15:49)
 - Booking payments (recorded on the dashboard before the day, taken off the bill on the till): Approved 7 Dec 18:06.
-- Bills' collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen bill): Approved 7 Dec 19:15; the Counter, 21:48.
-- Bills' collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen bill): (owner, 7 Dec 21:47)
+- Bills' collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen bill): Approved 7 Dec 19:15; the Counter, 21:48 (A1914).
+- Bills' collection window (a bill left unpaid, a Counter bill issued and unpaid, Reopen bill): (owner, 7 Dec 21:47, A1914)
 - Bills' collection window, paying the bill (one Pay button; the connected reader): Approved 9 Dec: "Build it (Recommended)" (13:39, desk `20261208-2210-b-a1957-one-pay-look.md`). The owner's words, 8 Dec: "open pay's screen, the back label can just be "Back"" (21:12) and "don't we just have a single Pay button which links to the standard pay window with the three choices? so we don't have all the choices on the find a bill screen" (21:14).
 - Bills' collection window, paying the bill (one Pay button; the connected reader): set by the bill's state: "there should be no distinction between a counter and a table bill, only if (eg) the bill is already open" (owner, 9 Dec 13:38, same desk file as the approval).
 - Check your times, clocking in and out, My hours, approving hours, drawer, float: (approved 11 Dec, built in #5806)
 - My hours' day: (no frame in that folder; owner, 12 Dec 2026, "(a) Rounded box (Recommended)")
 - Check your times, clocking in and out, My hours, approving hours, drawer, float: (same approval; #5857, #5897)
-- Fix my hours, the whole day: (owner, 12 Dec 2026, "Yes, as drawn (Recommended)"; #5897)
+- Fix my hours, the whole day: (owner, 12 Dec 2026, "Yes, as drawn (Recommended)"; A1979, #5897)
 - Check your times, clocking in and out, My hours, approving hours, drawer, float: (no frame; #5912, the watcher, 13 Dec 2026)
 - Floor jobs list (no frame for this rule): Owner, 6 Dec 16:19.
 - Floor jobs list (no frame for this rule): (A1988 §3, approved 9 Dec; the owner: "the counters show alerts from table areas")
-- Floor jobs list (no frame for this rule): Owner, 12 Dec 10:43, "Approve, land it (Recommended)" (pictures `~/waitron-campaign-f/receipts/a1988-counter-preparation-alerts/pictures-1024-fix/`).
+- Floor jobs list (no frame for this rule): Owner, 12 Dec 10:43, "Approve, land it (Recommended)" (A1988).
 - Reopen bill in a bill's ⋮, and Close on a reopened bill that still owes or is overpaid (A2531, A1950, #7862): reopen, a discount and Refund after the meal, with no new button: owner, 26 Dec 2026 22:54. The menu row alone and no blue note: owner, 28 Dec 2026 16:32. One button, Close, then Pay's receipt step, and nothing for it in the menu: owner, 30 Dec 2026 12:55; Send keeps its number, 12:56; the drawing, 13:42, "Yes, build it as drawn (Recommended)". A printed bill reopens with no question, Close closes at once when nothing changed, and a till that may not print can press Close and prints nothing: owner, 30 Dec 2026 21:26, "Yes, land it (Recommended)", with the three named (desk `20261230-2120-l-a1950-7862.md`). Not owner decisions: closing an overpaid bill this way and Pay's window kept, the watcher, 29 Dec 2026 20:49; the page's figure, and closing with no printer assigned, lane P's drawing; the rest, lane L's and lane C's builds and lane P's reads.
 
 The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till entries. Labels are the entries' and their bullets' names. "Not the owner's" means not an owner decision. "Set aside" names older drawings that no longer count.
@@ -614,7 +614,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 ## Dashboard
 
 - Card readers: and `r14`'s test-account switch (#5756).
-- Printers, print queue, Add a printer, printer window, calibration, print agents: Approved 1 Dec (`~/waitron-campaign-e/questions.md`); `p1`'s columns again 5 Dec;
+- Printers, print queue, Add a printer, printer window, calibration, print agents: Approved 1 Dec (`~/waitron-campaign-e/questions.md`); `p1`'s columns again 5 Dec (A1776, #5158).
 - Printers, print queue, Add a printer, printer window, calibration, print agents: replaces `p3`'s table (#5726, 10 Dec).
 - Venue settings and its tabs: Approved 29 Nov (desk `a1666-venue-settings-owner-words.md`); Tips 4 Dec.
 - Appearance: Approved 29 Nov (desk `a1671-appearance-owner-words.md`); colours 2 Dec.
@@ -789,4 +789,4 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 
 ## Screens with no approved drawing
 
-- Owner, 7 Dec 2026, "Yes, until a look change (Recommended)".
+- Owner, 7 Dec 2026, "Yes, until a look change (Recommended)" (A1906).
