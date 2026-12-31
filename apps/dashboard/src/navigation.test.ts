@@ -191,6 +191,21 @@ it("keeps the Opening hours year a link names when the dashboard rewrites its de
   expect(location.pathname).toBe("/opening-hours/view/year/year/2027");
 });
 
+it("keeps the Totals tab and month when reopening Hours and returns to Days in that month", async () => {
+  const address = "/hours/tab/totals/month/2026-12";
+  history.replaceState(null, "", address);
+  const host = new NavigationHost();
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  expect(url.read("tab")).toBe("totals");
+  expect(url.read("month")).toBe("2026-12");
+  await url.write({ dashboard: "hours" }, true);
+  expect(location.pathname).toBe(address);
+  await url.write({ tab: null });
+  expect(location.pathname).toBe("/hours/month/2026-12");
+});
+
 it("ignores a retired Station hours station child when rewriting its destination", () => {
   history.replaceState(null, "", "/hours/view/week/station/bar");
   const host = document.createElement("test-dashboard-navigation-host") as NavigationHost;

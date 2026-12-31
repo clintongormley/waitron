@@ -1,5 +1,6 @@
 import { readPaidBreakPolicy } from "@waitron/workforce";
 import "./errors.js";
+import { hoursTotals, hoursMonthClose } from "./hours-totals-api.js";
 import type { Context, Hono } from "hono";
 import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager, holds, resolveManagementSession } from "@waitron/identity";
@@ -156,6 +157,15 @@ export function mountManagementAttendanceApi(
       );
     }),
   );
+  app.get("/management-api/attendance/totals", (c) =>
+    run(c, log, async () => {
+      const token = requireManagementSession(c);
+      const query = new URL(c.req.url).searchParams;
+      return c.json(
+        await withTransaction(deps.db, (tx) => hoursTotals(tx, token, query, deps.now())),
+      );
+    }),
+  );
   app.get("/management-api/attendance/hours", (c) =>
     run(c, log, async () => {
       const token = requireManagementSession(c);
@@ -174,27 +184,15 @@ export function mountManagementAttendanceApi(
           if (settings.frequency !== "monthly") return hours;
           const period = resolvePayPeriod(settings, hours.period.start);
           if (period.start !== hours.period.start || period.end !== hours.period.end) return hours;
-          const graceDays = await readPayPeriodCloseGraceDays(tx);
-          const closed = hours.people[0]?.hours.closures.find(
-            (closure) => closure.period.start === period.start && closure.period.end === period.end,
-          );
-          const next = closed ? null : await readNextMonthlyPayPeriod(tx);
-          const schedule =
-            next !== null && next.start <= period.start
-              ? await monthlyHoursCloseSchedule(tx, clock, period.end, graceDays)
-              : {
-                  scheduledCloseAt: closed?.scheduledCloseAt ?? null,
-                  holidayCoverageComplete: true,
-                };
           return {
             ...hours,
-            monthClose: {
-              ...schedule,
-              graceDays,
-              canEdit: holds(authority, "system.manage"),
-              closedAt: closed?.closedAt ?? null,
-              timeZone: closed?.clock.timeZone ?? clock.timeZone,
-            },
+            monthClose: await hoursMonthClose(
+              tx,
+              clock,
+              period,
+              hours.people[0]?.hours.closures ?? [],
+              holds(authority, "system.manage"),
+            ),
           };
         }),
       );

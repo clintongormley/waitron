@@ -83,7 +83,7 @@ export const catalanUsersAndAccessRoles = {
     "Canvia el correu d’una altra persona a Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tingui la persona. El sistema avisa l’adreça anterior.",
   "permission.schedule.manage": "Gestiona els torns",
   "permission.schedule.manage.help":
-    "Planifica i publica els torns, gestiona els contractes, els perfils de regles, els rols de personal i qui els té, i tramita els canvis de torn i les absències. També pots canviar les dades de planificació del personal a Usuaris.",
+    "Planifica i publica els torns, gestiona els contractes, els perfils de regles, els rols de personal i qui els té, i tramita els canvis de torn i les absències. També pots canviar les dades de planificació del personal a Usuaris. Consulta les hores i els dies de vacances pendents de cada persona.",
   "permission.workforce.correct": "Corregeix el registre horari",
   "permission.workforce.correct.help":
     "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per aprovar les teves hores també et cal el permís «Aprova el teu registre horari».",

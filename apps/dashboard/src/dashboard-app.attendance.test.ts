@@ -189,6 +189,8 @@ async function mount(
           people: [{ personId: "worker", displayName: "Ana" }],
         });
       if (path.includes("/me/attendance/day?")) return Response.json(ownDay(path));
+      if (path.includes("/attendance/totals"))
+        return Response.json({ today: "2025-12-31", people: [] });
       if (path.includes("/attendance/hours?"))
         return Response.json({
           ...managerHours(),
@@ -605,16 +607,20 @@ it("opens a former report bookmark in Hours for a supervisor", async () => {
   await expect.poll(() => hoursScreen(el).querySelector("workforce-hours-view")).not.toBeNull();
 });
 
-it("keeps a former report bookmark out of Hours with scheduling access alone", async () => {
+it("opens only Totals from a former report bookmark with scheduling access alone", async () => {
   const { el, requests } = await mount(
     ["workforce"],
     ["schedule.manage"],
     "supervisor",
     "/planned-actual",
   );
-  expect(location.pathname).toBe("/overview");
-  expect(el.shadowRoot!.querySelector("dashboard-attendance-corrections-screen")).toBeNull();
-  expect(requests).toEqual([]);
+  expect(location.pathname).toBe("/hours");
+  await expect.poll(() => hoursScreen(el).querySelector("wt-data-table")).not.toBeNull();
+  expect(hoursScreen(el).querySelector("wt-tabs, [data-export], workforce-hours-view")).toBeNull();
+  expect(requests).toEqual(["/management-api/attendance/totals"]);
+  expect(hoursScreen(el).querySelector("[data-hours-period]")?.textContent).toContain(
+    "December 2025",
+  );
 });
 
 it.each(["one person", "Everyone"])(

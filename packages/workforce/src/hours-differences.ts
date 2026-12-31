@@ -6,6 +6,7 @@ import type { WorkSession } from "./projection.js";
 
 interface ComparisonInput {
   rota: readonly RotaShift[];
+  ended?: ReadonlyMap<RotaShift, number>;
   sessions: readonly Pick<WorkSession, "startedAt" | "endedAt" | "workDate">[];
   open?: readonly { eventAt: string; offsetMinutes: number }[];
   now: number;
@@ -146,7 +147,11 @@ export function hoursDifferences(input: ComparisonInput): Record<string, HoursCo
           differences.push({ kind: "longer", minutes: clockedMinutes - plannedMinutes });
       }
     }
-    day.plannedMinutes += plannedMinutes;
+    // A single clocking may span several shifts. Each enters the Days total at its own end.
+    day.plannedMinutes +=
+      r && input.ended
+        ? parts.get(r)!.reduce((total, shift) => total + input.ended!.get(shift)!, 0)
+        : plannedMinutes;
     day.clockedMinutes += clockedMinutes;
     const [first, ...adjoining] = r ? parts.get(r)! : [];
     day.shifts.push({

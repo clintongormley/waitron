@@ -567,7 +567,8 @@ export class HoursView extends LitElement {
       !changed &&
       !requested
     ) {
-      if (!(sessions.length || shifts.length || day.comparison?.plannedMinutes)) return nothing;
+      if (!(sessions.length || shifts.length || comparisons.some((shift) => shift.rota)))
+        return nothing;
       if (manager.onlyDifferences !== false) return filteredShift;
     }
     const tone = approved || closed ? "neutral" : "warning";

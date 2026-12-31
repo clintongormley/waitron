@@ -12,6 +12,8 @@ const record = [
 const day = [...record, "shifts", "roster_versions"] as const;
 const hours = [...record, "pay_period_settings", "settings.workforce", "taxpayer"] as const;
 
+const managerHours = [...hours, "shifts", "roster_versions", "absences"] as const;
+
 export const QUERY_DEPENDENCIES = {
   contracts: [
     "persons",
@@ -43,7 +45,36 @@ export const QUERY_DEPENDENCIES = {
   queue: day,
   day,
   hours,
-  managerHours: [...hours, "shifts", "roster_versions", "absences"],
+  managerHours,
+  "hours-totals": [
+    ...managerHours,
+    "employments",
+    "employment_terms",
+    "rule_profiles",
+    "rule_profile_versions",
+    "before_waitron",
+    "balance_corrections",
+    "payroll_additions",
+    "time_off_choices",
+    "tip_rules",
+    "tip_members",
+    "tip_openings",
+    "tip_assignments",
+    "departments",
+    "seasons",
+    "special_days",
+    "special_day_dates",
+    "opening_hours",
+    "sales",
+    "tenders",
+    "bill_payments",
+    "bill_advances",
+    "bill_kept_tips",
+    "refunds",
+    "working_orders",
+    "working_order_lines",
+    "returned_rows",
+  ],
   ownInbox: [...record, "pay_period_settings"],
   ownDay: [...record, "pay_period_settings", "shifts", "roster_versions"],
 } as const;

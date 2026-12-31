@@ -75,3 +75,11 @@ describe("formatDayLength", () => {
     expect(formatDayLength(-120)).toBe("−2 h");
   });
 });
+
+it("groups annual hours in the reader's locale only when supplied", () => {
+  expect(formatDayLength(109_577)).toBe("1826 h 17 min");
+  expect(formatDayLength(109_577, "en")).toBe("1,826 h 17 min");
+  expect(formatDayLength(109_577, "es")).toBe("1826 h 17 min");
+  expect(formatDayLength(109_577, "ca")).toBe("1.826 h 17 min");
+  expect(formatDayLength(-109_577, "en")).toBe("−1,826 h 17 min");
+});

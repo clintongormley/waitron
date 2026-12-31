@@ -10,6 +10,7 @@ import {
 import { attendanceItem, hoursView } from "../../test/hours-view-fixtures.js";
 import { attendancePrompt } from "../../test/attendance-questions.js";
 import { expectOpensAsLink } from "../../test/link-helpers.js";
+import { hoursDifferences } from "../hours-differences.js";
 import { HoursView } from "./hours-view.js";
 import { hoursText } from "./strings.js";
 import type { PersonHours } from "../attendance-contract.js";
@@ -813,6 +814,39 @@ it("distinguishes an empty month from ordinary shifts hidden by Only differences
   el.manager = { ...manager, monthly: false, people: [] };
   await el.updateComplete;
   expect(message()).toBe("No shifts or hours this period.");
+});
+
+it("Everyone lists a rota shift before its minutes enter the Days total", async () => {
+  const hours = hoursView();
+  hours.record.entries = [];
+  const day = hours.days[0]!;
+  hours.days = [day];
+  day.sessions = [];
+  const shift = {
+    startsAt: "2026-01-05T17:00:00Z",
+    endsAt: "2026-01-05T22:00:00Z",
+    startsOffsetMinutes: 60,
+    endsOffsetMinutes: 60,
+  };
+  day.comparison = hoursDifferences({
+    rota: [shift],
+    ended: new Map([[shift, 0]]),
+    sessions: [],
+    now: Date.parse("2026-01-05T19:00:00Z"),
+  })[day.date]!;
+  const manager = {
+    people: [{ personId: hours.personId, displayName: "Cam", hours }],
+    absenceKindName: () => "Holiday",
+    monthly: true,
+    href: () => "/hours",
+  };
+  const { el } = await mount({ dashboard: true, view: null, manager });
+  expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent).toBe(
+    "No differences this month.",
+  );
+  el.manager = { ...manager, onlyDifferences: false };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".rota")?.textContent).toContain("18:00–23:00");
 });
 
 it("Everyone keeps approved differences, automatic outs and requests, but not pending approval alone", async () => {

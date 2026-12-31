@@ -1,6 +1,6 @@
 import type { CountryWorkRules } from "@waitron/country";
 import { readVenueClock, type Transaction } from "@waitron/db";
-import { addDay, businessDayAt, type BusinessDayClock } from "@waitron/shared";
+import { addDay, businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
 import { readHolidays } from "@waitron/venue-service";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { readApprovedLeave } from "./approved-leave.js";
@@ -19,6 +19,7 @@ import { dayInRun, runYear } from "./hours-totals-year.js";
 import type { RunHolidays } from "./hours-totals-year.js";
 import { sum } from "./hours-year.js";
 import type { YearHours } from "./hours-year.js";
+import { nightMinutes } from "./night-minutes.js";
 import { readClosureDates } from "./pay-period-reads.js";
 import { readPaidBreakPolicy, resolvePayPeriod } from "./pay-periods.js";
 import { groupByPerson, type Period } from "./projection.js";
@@ -67,6 +68,8 @@ export interface PersonMonth {
   month: string;
   /** Every hour of the month, as is `rotaMinutes`. */
   workedMinutes: number;
+  nightWorkedMinutes: number;
+  publicHolidayWorkedMinutes: number;
   /** Still to be worked; 0 once the month is closed. */
   rotaMinutes: number;
   /** Before public holidays and leave are taken off. */
@@ -81,6 +84,7 @@ export interface PersonMonth {
   withoutHoursMinutes: number;
 }
 export interface PersonTotals {
+  hasContract: boolean;
   personId: string;
   month: PersonMonth;
   /** The running one first, then those that ended, the latest first, then those still to come. */
@@ -110,7 +114,7 @@ interface RunMonth extends OwedMonth {
 export interface Person {
   personId: string;
   runs: CountedRun[];
-  worked: DayMinutes[];
+  worked: (DayMinutes & { startedAt: string; night: number })[];
   rota: DayMinutes[];
   leave: LeaveDay[];
 }
@@ -118,6 +122,7 @@ export interface Venue {
   data: WorkRulesData;
   country: CountryWorkRules;
   publicHolidays: string[];
+  holidayBounds: ReturnType<typeof businessDayBounds>[];
   /** When each closed month closed. */
   closedAt: ReadonlyMap<string, string>;
   /** The month after the last closed one. */
@@ -482,6 +487,15 @@ function personMonth(
   return {
     month,
     workedMinutes: minutesIn(worked, start, end),
+    nightWorkedMinutes: Math.round(sum(worked, (row) => row.night)),
+    // The record selects sessions by work date. Holiday rates follow the venue's day change.
+    publicHolidayWorkedMinutes: sum(worked, ({ date, startedAt, minutes }) =>
+      start <= date &&
+      date < end &&
+      venue.holidayBounds.some(({ startAt, endAt }) => startAt <= startedAt && startedAt < endAt)
+        ? minutes
+        : 0,
+    ),
     rotaMinutes: minutesIn(rota, start, end),
     contractMinutes:
       sum(lines, ({ minutes }) => minutes) +
@@ -587,10 +601,25 @@ export async function readHoursTotals(
     return {
       personId,
       runs: inOrder(runs, today),
-      worked: (days?.sessions ?? []).map((session) => ({
-        date: session.workDate,
-        minutes: session.workedMinutes,
-      })),
+      worked: (days?.sessions ?? []).map(
+        ({ workDate: date, startedAt, endedAt, workedMinutes: minutes, pauses }) => {
+          let night = 0;
+          if (date >= asked.start && date < asked.end) {
+            const rules = rulesOn(data, personId, businessDayAt(clock, new Date(startedAt)));
+            const window = rules?.figures?.night ?? country.profileStart.night;
+            night =
+              nightMinutes({ startsAt: startedAt, endsAt: endedAt }, window, clock) -
+              sum(pauses, ({ start, end }) =>
+                nightMinutes(
+                  { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() },
+                  window,
+                  clock,
+                ),
+              );
+          }
+          return { date, startedAt, minutes, night };
+        },
+      ),
       rota: rotaLeft(shifts.get(personId) ?? [], days, {
         now,
         today,
@@ -601,7 +630,7 @@ export async function readHoursTotals(
 
   const starts = withoutLeave.flatMap(({ runs }) => runs.map(({ countFrom }) => countFrom));
   const years = {
-    from: Number(earliest(month, ...starts).slice(0, 4)),
+    from: Number(earliest(addDay(asked.start, -1), ...starts).slice(0, 4)),
     to: Number(latest(month, today).slice(0, 4)),
   };
   const wholeYears = { start: `${years.from}-01-01`, end: `${years.to + 1}-01-01` };
@@ -616,6 +645,9 @@ export async function readHoursTotals(
     data,
     country,
     publicHolidays,
+    holidayBounds: publicHolidays
+      .filter((day) => day >= addDay(asked.start, -1) && day < asked.end)
+      .map((day) => businessDayBounds(clock, day)),
     closedAt,
     oldestOpen: lastClosed === undefined ? null : monthOf(periodOf(lastClosed).end),
     rotaUntil: await readRotaUntil(tx, today),
@@ -624,8 +656,13 @@ export async function readHoursTotals(
   const people = withoutLeave.map((row): PersonTotals => {
     const person = { ...row, leave: leave.get(row.personId) ?? [] };
     const runs = person.runs.map((run) => runTotals(venue, person, run, month));
+    const hasContract = runs.some(
+      ({ totals: { startsOn, ending } }) =>
+        startsOn < asked.end && (ending === null || ending >= asked.start),
+    );
     const counted = runs.map((run) => run.month);
     return {
+      hasContract,
       personId: person.personId,
       month: personMonth(venue, person, month, counted),
       runs: runs.map(({ totals }) => totals),
@@ -635,10 +672,7 @@ export async function readHoursTotals(
   const givenTo = new Set(
     choices.given.flatMap((row) => (monthOf(row.month) === month ? row.employmentId : [])),
   );
-  return people.filter(({ month: { workedMinutes }, runs }) => {
-    const hasContract = runs.some(
-      ({ startsOn, ending }) => startsOn < asked.end && (ending === null || ending >= asked.start),
-    );
+  return people.filter(({ hasContract, month: { workedMinutes }, runs }) => {
     if (hasContract || workedMinutes > 0) return true;
     if (closedAt.has(month))
       return runs.some(({ employmentIds }) => employmentIds.some((id) => givenTo.has(id)));

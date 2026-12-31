@@ -2087,3 +2087,28 @@ it.each(["dated", "undated", "employee"])("reads after withdrawal: %s", async (k
   const getHours = () => read({ kind: "month", date: "2026-03-02" });
   await expectFullHistoryResult(await getHours(), getHours);
 });
+
+it.each([
+  ["16:59", false, 0],
+  ["17:00", false, 460],
+  ["17:00", true, 480],
+] as const)(
+  "counts ended shifts in the Days total at %s (paid break %s)",
+  async (time, counts, expected) => {
+    await f.run((tx) => api.setBreakRule(tx, { minutes: 20, overMinutes: 300, counts }));
+    await publishShift("2026-01-05T09:00:00Z", "2026-01-05T17:00:00Z");
+    const result = await f.run((tx) =>
+      api.readManagerHours(tx, {
+        selection: { kind: "month", date: "2026-01-05" },
+        clock,
+        now: new Date(`2026-01-05T${time}:00Z`),
+      }),
+    );
+    expect(
+      result.people.find((p) => p.personId === f.personId)!.hours.days[4]?.comparison,
+    ).toMatchObject({
+      plannedMinutes: expected,
+      shifts: [{ plannedMinutes: 480 }],
+    });
+  },
+);

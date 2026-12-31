@@ -286,6 +286,7 @@ export const dashboardPath: UrlPathConfig = {
     sales: { "daily-report": "daily-report", view: "view", order: "order" },
     staff: { person: "person", contract: "contract" },
     hours: {
+      tab: "tab",
       period: "period",
       month: "month",
       dayPerson: "person",

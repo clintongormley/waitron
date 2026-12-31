@@ -10,6 +10,7 @@ describe("workforce correction contribution", () => {
       group: "team",
       order: 30,
       requiresPermission: "workforce.correct",
+      readPermission: "schedule.manage",
     });
     expect(WORKFORCE_DASHBOARD.strings.en["nav.hours"]).toBe("Hours");
     expect(WORKFORCE_DASHBOARD.strings.es["nav.hours"]).toBe("Horas");

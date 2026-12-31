@@ -1,3 +1,5 @@
+import { monthlyClose } from "./attendance-corrections-screen-close.js";
+import { HoursTabs } from "./hours-totals-tabs.js";
 import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -9,14 +11,7 @@ import {
   navigationGuardFor,
   UrlStateController,
 } from "@waitron/ui";
-import {
-  calendarDateKey,
-  formatDayAndMonth,
-  formatClockTime,
-  formatAbsoluteDate,
-  isCalendarDate,
-  subscribeLocalDay,
-} from "@waitron/shared";
+import { isCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -105,6 +100,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
+  @property({ attribute: false }) totalsOnly = false;
   @state() private lookups: AttendanceLookups | null = null;
   @state() private personId = "";
   @state() private date = "";
@@ -126,6 +122,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   #editedDay?: HoursDay;
   #listPeriod = "";
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
+  readonly #tabs = new HoursTabs(this, this.#url, () => this.#restoreAddress());
   readonly #editEntry = new DialogEntryHistory(this.#url, "hoursEdit");
   readonly #listRefusals = new ListRefusalActions(this, ".screen", () => {
     this.addressRefusal = "";
@@ -225,7 +222,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
   override willUpdate(changed: PropertyValues): void {
     if (
       this.isConnected &&
-      (!this.#initialized || changed.has("request") || changed.has("liveData"))
+      (!this.#initialized ||
+        changed.has("request") ||
+        changed.has("liveData") ||
+        changed.has("totalsOnly"))
     )
       void this.#start();
   }
@@ -254,7 +254,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
   async #start(): Promise<void> {
     this.#initialized = true;
     this.#generation++;
-    void this.#loadExportOptions();
+    this.#exportRead++;
+    this.exportOptions = null;
+    this.exportOpen = false;
+    this.exportError = undefined;
     this.#commands.reset();
     for (const slot of ["lookups", "hours"]) this.#queries.release(slot);
     this.#forgetDay();
@@ -273,6 +276,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.view = null;
     this.personId = day ? (this.#url.read("dayPerson") ?? "") : "";
     this.#editor.close();
+    if (this.#tabs.start(this.#hoursApi, this.totalsOnly)) return;
+    void this.#loadExportOptions();
     try {
       await Promise.all([this.#watchLookups(), this.#watchHours()]);
     } catch {
@@ -346,6 +351,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
   #restoreAddress(): void {
     if (!this.#initialized || this.#url.read("dashboard") !== "hours") return;
     this.requestUpdate();
+    if (this.#tabs.changed(this.totalsOnly)) void this.#start();
+    if (this.#tabs.active) return;
     const date = this.#listDate();
     const day = this.#url.read("day");
     const period = this.hours?.period;
@@ -393,30 +400,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.#forgetDay();
     void this.#watchHours().catch(() => undefined);
   }
-  #monthlyClose() {
-    const close = this.hours?.monthClose;
-    if (!close) return nothing;
-    const instant = close.closedAt ?? close.scheduledCloseAt;
-    if (!instant) return nothing;
-    const day = calendarDateKey(instant, close.timeZone);
-    const sameYear = day.slice(0, 4) === calendarDateKey(Date.now(), close.timeZone).slice(0, 4);
-    const date = sameYear
-      ? formatDayAndMonth(day, currentLocale())
-      : formatAbsoluteDate(day, currentLocale());
-    const time = formatClockTime(instant, close.timeZone);
-    const closeTime = fill(
-      time.startsWith("01:") ? "hours.close_time_one" : "hours.close_time_other",
-      { time },
-    );
-    return html`<div data-month-close role="group" aria-label=${t("hours.month_close")}>
-      <p>
-        ${close.closedAt ? html`<wt-icon name="padlock"></wt-icon>` : nothing}
-        ${fill(close.closedAt ? "hours.closed_at" : "hours.closes_at", { date, time: closeTime })}
-        ${close.canEdit && !close.closedAt ? html`<wt-button variant="ghost" href="/venue-settings/view/venue" aria-label=${t("hours.change_close")}>${t("action.change")}</wt-button>` : nothing}
-      </p>
-      ${close.holidayCoverageComplete ? nothing : html`<p>${t("hours.close_holiday_coverage")}</p>`}
-    </div>`;
-  }
   #periodControls() {
     const from = this.periodFrom;
     const title = this.hours
@@ -440,7 +423,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           onToday: () => this.#currentPeriod(),
         })}
       </div>
-      ${this.#monthlyClose()}`;
+      ${monthlyClose(this.hours?.monthClose)}`;
   }
   #hoursRecord(disabled: boolean) {
     const hours = this.hours;
@@ -848,6 +831,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     });
   }
   #hoursPending(): boolean {
+    if (this.#tabs.active) return false;
     return (
       (!this.lookups && !this.#queries.failing("lookups") && !this.#queries.failing("hours")) ||
       (this.hours === null && this.hoursReading)
@@ -896,7 +880,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       @click=${(event: MouseEvent) => this.#editClick(event)}
       >${t("action.edit")}</wt-button
     >`;
-    const screen = html`<div class="screen" ?inert=${editor.open}>
+    const screen = html`<div class="screen" ?data-totals=${this.#tabs.active} ?inert=${editor.open}>
       ${pageToast(!!this.message, this.message, () => {
         this.message = "";
       })}
@@ -923,26 +907,30 @@ export class AttendanceCorrectionsScreen extends LitElement {
             : nothing
         }
       </div>
-      <div class="selectors">
-        ${editor.personPicker({
-          everyone: true,
-          personId: this.#openedDay?.fromEveryone ? "" : this.personId,
-          people: this.hours?.people ?? this.lookups?.people,
-          disabled,
-          select: (_, value) => this.#select(value),
-        })}
-        ${this.#periodControls()}
-      </div>
-      ${readError && !showDialog ? html`<div data-read-error>${firstReadNotice(readError.unreachable ? "unreachable" : { failed: readError.message }, readStateCopy(currentLocale()), () => this.#retryFailed(), true, commands.busy)}</div>` : nothing}
-      ${!editor.open && this.#hoursPending() ? this.#hoursRead.render("loading", !readError) : nothing}
-      ${
-        this.lookups && this.hours
-          ? html`<div>
-              ${this.#listRefusals.render(showDialog ? null : this.addressRefusal, t("action.close"))}
-              ${this.#hoursRecord(disabled)}
-            </div>`
-          : nothing
-      }
+      ${this.#tabs.render(
+        this.periodFrom,
+        this.totalsOnly,
+        html`<div class="selectors">
+            ${editor.personPicker({
+              everyone: true,
+              personId: this.#openedDay?.fromEveryone ? "" : this.personId,
+              people: this.hours?.people ?? this.lookups?.people,
+              disabled,
+              select: (_, value) => this.#select(value),
+            })}
+            ${this.#periodControls()}
+          </div>
+          ${readError && !showDialog ? html`<div data-read-error>${firstReadNotice(readError.unreachable ? "unreachable" : { failed: readError.message }, readStateCopy(currentLocale()), () => this.#retryFailed(), true, commands.busy)}</div>` : nothing}
+          ${!editor.open && this.#hoursPending() ? this.#hoursRead.render("loading", !readError) : nothing}
+          ${
+            this.lookups && this.hours
+              ? html`<div>
+                  ${this.#listRefusals.render(showDialog ? null : this.addressRefusal, t("action.close"))}
+                  ${this.#hoursRecord(disabled)}
+                </div>`
+              : nothing
+          } `,
+      )}
       ${dayPending ? this.#dayRead.render("day-loading", !readError && !this.#hoursPending()) : nothing}
       ${
         showDialog

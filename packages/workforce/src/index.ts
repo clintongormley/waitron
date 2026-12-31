@@ -216,6 +216,7 @@ export type {
   AttendanceDayView,
   AttendanceManagerQueue,
   AttendanceLookups,
+  HoursTotals,
 } from "./attendance-contract.js";
 export { WORKFORCE_PERMISSIONS } from "./permissions.js";
 export {

@@ -110,6 +110,7 @@ it("contributes Hours and Contracts to Team with their separate permissions", ()
     group: "team",
     order: 30,
     requiresPermission: "workforce.correct",
+    readPermission: "schedule.manage",
   });
 });
 

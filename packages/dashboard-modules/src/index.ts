@@ -58,6 +58,7 @@ export type {
   AttendanceDayApprovalTarget,
   FinishedAttendanceDay,
   AttendanceLookups,
+  HoursTotals,
   CorrectionItem,
   OwnAttendanceCommand,
   HoursSelection,
