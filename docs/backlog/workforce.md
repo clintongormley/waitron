@@ -295,7 +295,7 @@ deletion remain refused.
 
 ### Paid breaks and split warnings (A1406-2, owner 2026-11-08)
 
-The first venue sets paid break minutes in the workforce settings. The agreement row sets the split-shift warnings.
+The first venue sets paid break minutes in the workforce settings. A person’s rule profile sets their split-shift warnings.
 Annual limits and their rota warning remain with A586. A closed month keeps the break setting saved at closing
 ([A2691, part 3](../superpowers/plans/2026-12-30-a2691-work-rules.md#3-the-monthly-summary-by-contract-part--full-review-the-frozen-record-migration)).
 
