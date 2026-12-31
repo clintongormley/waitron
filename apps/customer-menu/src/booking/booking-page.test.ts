@@ -59,6 +59,11 @@ const time = {
   sitting: false,
   period: "Dinner",
 };
+function viewport(width: number, height: number) {
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  return page.viewport(width, height);
+}
 function press(root: HTMLElement, name: string) {
   const button = [...root.querySelectorAll<HTMLElement>("button,wt-choice-tile")].find(
     (b) => (b.getAttribute("label") ?? b.textContent.trim()) === name,
@@ -174,9 +179,7 @@ it("removes the previous party's times when there are no tables and keeps the si
   expect(root.textContent).toContain("There is no availability for 6 guests on Sun 10 Jan.");
 });
 it("puts the month in place of times on a phone and beside them on desktop", async () => {
-  const original = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...original));
-  await page.viewport(390, 844);
+  await viewport(390, 844);
   const root = open({ front }, (url) =>
     url.pathname.includes("/place/")
       ? place
@@ -186,6 +189,7 @@ it("puts the month in place of times on a phone and beside them on desktop", asy
   );
   await expect.poll(() => root.textContent).toContain("Dinner");
   press(root, "More…");
+  expect.soft(document.activeElement?.textContent).toBe("January 2027");
   const column = root.querySelector<HTMLElement>(".month-open")!;
   expect(column.getBoundingClientRect().width).toBe(0);
   expect(root.scrollWidth).toBeLessThanOrEqual(390);
@@ -246,9 +250,7 @@ it.each(["dark", "light"] as const)(
   },
 );
 it("keeps Call at the bottom of a short phone page when online booking is off", async () => {
-  const original = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...original));
-  await page.viewport(390, 844);
+  await viewport(390, 844);
   const root = open({ front }, () => ({ ...place, state: "off" }));
   await expect.poll(() => root.textContent).toContain("No online bookings");
   expect(root.querySelector("footer")!.getBoundingClientRect().bottom).toBeCloseTo(innerHeight, 0);
@@ -403,9 +405,7 @@ it("keeps choices and shows an alert when reading new times fails", async () => 
 });
 
 it("shows the calendar and times without a scheduled release", async () => {
-  const original = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...original));
-  await page.viewport(1280, 900);
+  await viewport(1280, 900);
   const root = open({ front }, (url) => {
     if (url.pathname.includes("/place/")) return { ...place, next: null };
     if (url.pathname.includes("/days/")) return { "2027-01-09": "open" };
@@ -415,9 +415,7 @@ it("shows the calendar and times without a scheduled release", async () => {
   expect(root.textContent).toContain("January 2027");
 });
 it("opens the month beside times on a wide screen and keeps it after a choice", async () => {
-  const original = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...original));
-  await page.viewport(1280, 900);
+  await viewport(1280, 900);
   const root = open({ front: { ...front, language: "fr" } }, (url) => {
     if (url.pathname.includes("/place/")) return place;
     if (url.pathname.includes("/days/")) return { "2027-01-09": "open", "2027-01-10": "open" };
@@ -436,14 +434,12 @@ it.each([
   [320, "100%"],
   [390, "200%"],
 ] as const)("fits choices and keeps times whole at %i px, %s", async (width, font) => {
-  const original = [innerWidth, innerHeight] as const;
   const style = document.documentElement.style;
   const size = style.fontSize;
   onTestFinished(() => {
     style.fontSize = size;
-    return page.viewport(...original);
   });
-  await page.viewport(width, 844);
+  await viewport(width, 844);
   style.fontSize = font;
   const root = open({ front }, (url) =>
     url.pathname.includes("/place/")
@@ -465,9 +461,7 @@ it.each([
   }
 });
 it.each([390, 1280])("reads only new dates past a full month at %i", async (width) => {
-  const original = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...original));
-  await page.viewport(width, 844);
+  await viewport(width, 844);
   const reads: string[] = [];
   const root = open({ front }, (url) => {
     if (url.pathname.includes("/place/")) return place;
@@ -495,9 +489,7 @@ it.each([390, 1280])("reads only new dates past a full month at %i", async (widt
 });
 
 it("opens the first free month and keeps 5 February when four guests come", async () => {
-  const original = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...original));
-  await page.viewport(1280, 900);
+  await viewport(1280, 900);
   const root = open({ front }, (url) => {
     if (url.pathname.includes("/place/")) return place;
     if (url.pathname.includes("/days/"))
@@ -520,9 +512,7 @@ it("opens the first free month and keeps 5 February when four guests come", asyn
 });
 
 it.each([390, 1280])("keeps times and retries a failed calendar turn at %i", async (width) => {
-  const original = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...original));
-  await page.viewport(width, 844);
+  await viewport(width, 844);
   let fail!: () => void;
   let attempts = 0;
   const root = open({ front }, (url) => {
@@ -554,8 +544,10 @@ it.each([390, 1280])("keeps times and retries a failed calendar turn at %i", asy
   const retry = root.querySelector<HTMLElement>("wt-button")!;
   expect.soft(retry.getBoundingClientRect().width).toBeGreaterThan(0);
   expect.soft(root.textContent).toContain("Dinner");
+  retry.focus();
   retry.click();
   await expect.poll(() => root.textContent).toContain("February 2027");
+  expect(document.activeElement?.textContent).toBe("February 2027");
   expect(root.textContent).toContain("Dinner");
 });
 
@@ -563,15 +555,8 @@ it("offers the nearest terrace dates around 20 February", async () => {
   const root = open({ front }, (url) => {
     if (url.pathname.includes("/place/")) return place;
     const day = url.searchParams.get("day");
-    if (day)
-      return [
-        {
-          ...time,
-          businessDay: day,
-          date: day,
-          zoneIds: day === "2027-02-20" ? ["room"] : ["room", "terrace"],
-        },
-      ];
+    const zoneIds = day === "2027-02-20" ? ["room"] : time.zoneIds;
+    if (day) return [{ ...time, businessDay: day, date: day, zoneIds }];
     const from = url.searchParams.get("from");
     if (!url.searchParams.has("zone"))
       return from === place.today
@@ -590,4 +575,20 @@ it("offers the nearest terrace dates around 20 February", async () => {
   await expect.poll(() => root.querySelectorAll("wt-menu-row").length).toBe(3);
   expect(root.querySelectorAll("wt-menu-row")[1]?.getAttribute("label")).toContain("Fri 19 Feb");
   expect(root.querySelectorAll("wt-menu-row")[2]?.getAttribute("label")).toContain("Sun 21 Feb");
+});
+it("never restores two-person times on a turn after four guests failed to load", async () => {
+  await viewport(1280, 900);
+  const root = open({ front }, (url) => {
+    if (url.pathname.includes("/place/")) return place;
+    if (url.searchParams.get("from") === "2027-02-09") return {};
+    if (url.searchParams.get("party") === "4") throw Error("offline");
+    return url.pathname.includes("/days/") ? { [place.today]: "open" } : [time];
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile")[3]!.click();
+  await expect.poll(() => root.querySelector("[role=alert]")).toBeTruthy();
+  press(root, "›");
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(root.textContent).not.toContain("Dinner");
+  expect(root.querySelector("[role=alert]")).toBeTruthy();
 });

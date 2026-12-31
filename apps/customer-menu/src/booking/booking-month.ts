@@ -62,7 +62,7 @@ export function bookingDays(options: {
       >
         ‹
       </button>
-      <strong>${formatMonthTitle(month, locale)}</strong>
+      <strong tabindex="-1">${formatMonthTitle(month, locale)}</strong>
       <button
         type="button"
         aria-label=${words.next}

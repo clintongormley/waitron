@@ -82,6 +82,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   }
   async function load(refreshDays = true, areaOnly = false, turn?: string) {
     const version = ++revision;
+    const retryingTurn = turn && failed;
     turning = turn;
     pending = undefined;
     const stop = watchFirstRead((stage) => {
@@ -186,6 +187,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (version === revision) {
         busy = false;
         draw();
+        if (retryingTurn && !failed) focusMonth();
+        if (turn && failed)
+          main.querySelector<HTMLElement>(".book-columns section wt-button")?.focus();
       }
     }
   }
@@ -211,6 +215,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       .release!.replace("{days}", span)
       .replace("{date}", date(calendarDateKey(at, place.venue.timeZone)))
       .replace("{time}", formatClockTime(at, place.venue.timeZone, language));
+  }
+  function focusMonth() {
+    main.querySelector<HTMLElement>(".booking-month strong")?.focus();
   }
   function notice() {
     return failed
@@ -300,11 +307,19 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
               words: { today: t.today!, previous: t.previous!, next: t.next!, more: t.more! },
               show: (m) => {
                 if (limit(monthEnd(m)) > through) {
+                  if (failed && !turning) return;
                   if (!busy) void load(true, false, m);
                   return;
                 }
+                if (turning) {
+                  revision++;
+                  turning = undefined;
+                  busy = failed = false;
+                }
+                const opening = !calendar;
                 month = m;
                 draw();
+                if (opening) focusMonth();
               },
               choose: (d) => {
                 const returning = month && !wide.matches;
