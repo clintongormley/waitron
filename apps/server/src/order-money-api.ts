@@ -33,6 +33,7 @@ import { refundPayment } from "./bill-refunds.js";
 import { parseRefund } from "./bill-refund-request.js";
 import { asObject, requireBillParam, optionalMoney, submissionIdOf } from "./bill-payments-api.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
+import { findSubmission } from "./bill-payments.js";
 import { payWithTip } from "./bill-tip-use.js";
 import { parseTipUse } from "./bill-tip-use-api.js";
 import { STATUS } from "./till-api-errors.js";
@@ -214,6 +215,11 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const id = requireBillParam(c.req.param("id").toLowerCase());
       const { submissionId, ask } = parseTipUse(await readRawJsonBody<unknown>(c));
       const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
+      await withTransaction(deps.db, (tx) =>
+        visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
+      );
+      if (!(await findSubmission(deps.db, id, submissionId)).payment)
+        await checkBeforeRefund({ ...money, db: deps.db, backend: deps.backend, cfg, log }, id);
       return c.json(
         await withTransaction(deps.db, async (tx) => {
           const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);

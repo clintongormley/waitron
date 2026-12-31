@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { bookingAdvances } from "@waitron/bookings";
 import {
+  advancePlaces,
   billPayments,
   deviceProfiles,
   taxpayer,
@@ -142,8 +143,8 @@ export async function bookedParty(
 }
 
 /** Turns the booking payment `saleId` into one a card reader took, with `tip` on top: the charge is
- * on a settled order of its own, and the sale's tender names that charge. `tenders` refuses updates,
- * so its triggers are dropped and put back around the change. */
+ * on a settled order of its own, and the sale's tender names that charge. `tenders` and
+ * `advance_places` refuse changes, so their triggers are dropped and put back around the change. */
 export async function chargeOnReader(
   venue: BillVenue,
   saleId: string,
@@ -169,9 +170,12 @@ export async function chargeOnReader(
       .set({ saleId, cardLast4: "4242", amount })
       .where(eq(payments.billPaymentId, chargeId));
     const triggers = await tx.all<{ name: string; sql: string }>(
-      sql`select name, sql from sqlite_master where type = 'trigger' and tbl_name = 'tenders'`,
+      sql`select name, sql from sqlite_master where type = 'trigger'
+        and tbl_name in ('tenders', 'advance_places')`,
     );
     for (const { name } of triggers) await tx.run(sql.raw(`drop trigger "${name}"`));
+    // Only money recorded by hand has a place.
+    await tx.delete(advancePlaces).where(eq(advancePlaces.advanceSaleId, saleId));
     await tx
       .update(tenders)
       .set({ method: "card", billPaymentId: chargeId, amount, tipAmount })

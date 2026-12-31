@@ -338,7 +338,10 @@ async function refundDestinations(
   );
   const advances = payable.filter(({ row }) => advanced.has(row.id));
   const { booked, guests } = byBooking(advances);
-  let sources = payable.filter(({ row }) => !advanced.has(row.id));
+  // On an open bill a booking's card comes before a used tip, as a guest's does.
+  const card = (reopened || beforeIssue) && booked.some(({ row }) => cards.has(row.id));
+  const tips = payable.filter(({ row }) => card && !undecided.length && isTipUsed(row));
+  let sources = payable.filter((paid) => !advanced.has(paid.row.id) && !tips.includes(paid));
   const kept = new Map<string, number>();
   if (payable.some(({ row }) => row.tip > 0)) {
     for (const { paymentId, remaining } of await keptTipShares(tx, [workingOrderId]))
@@ -356,10 +359,11 @@ async function refundDestinations(
       applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
     else back = excessShares(guests, refunds, centsToDecimal(short));
     const left = short - back.reduce((sum, { cents }) => sum + cents, 0);
+    const last = [...booked, ...tips];
     if (left > 0)
-      back = [...back, ...excessShares(booked, refunds, centsToDecimal(left), undefined, taken)];
+      back = [...back, ...excessShares(last, refunds, centsToDecimal(left), undefined, taken)];
     for (const { row, cents } of back) applied.set(row.id, cents);
-    sources = [...sources, ...guests, ...booked];
+    sources = [...sources, ...guests, ...last];
   } else if (excesses.length) {
     for (const { paymentId, held } of excesses) applied.set(paymentId, held);
     // Money with no receipt of its own goes back first, so fewer receipts are corrected.

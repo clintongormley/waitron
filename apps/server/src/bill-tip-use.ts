@@ -196,7 +196,7 @@ async function applyTip(
   let left = amount;
   for (const tip of tips) {
     if (left === 0) break;
-    const { id: billPaymentId, method } = tip;
+    const { id: billPaymentId, entry } = tip;
     const cents = Math.min(left, decimalToCents(usableTip(tip)));
     for (const { parent, share } of await tipParts(tx, billPaymentId, cents)) {
       const refund =
@@ -223,7 +223,7 @@ async function applyTip(
                   appliedAmount: ZERO,
                   tipAmount: centsToDecimal(share),
                   reason,
-                  ...(method === "card" && { cashInstead: true as const }),
+                  ...(entry !== null && { cashInstead: true as const }),
                 },
                 by,
                 at,

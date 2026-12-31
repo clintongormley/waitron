@@ -4,7 +4,10 @@ import { parseShownInvoice } from "./merge-invoice.js";
 import { readRawJsonBody, requireString } from "@waitron/server-kit";
 import { decimal } from "@waitron/shared";
 import { asObject, receiptChoice, requireBillParam } from "./bill-payments-api.js";
+import { findSubmission } from "./bill-payments.js";
+import { refundProvidersOf } from "./bill-refunds.js";
 import { takeTipPayment } from "./bill-tip-use.js";
+import { checkBeforeRefund } from "./counted-refunds.js";
 import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
@@ -37,6 +40,13 @@ export function mountBillTipUseApi(app: Hono, deps: TillApiDeps, log: Logger, ru
       const body = asObject(await readRawJsonBody<unknown>(c));
       const { submissionId, ask } = parseTipUse(body);
       const { personId, sessionId } = session;
+      const refundProviderFor = refundProvidersOf({
+        simulator: deps.refundSimulator ?? deps.cardProvider,
+        pool: deps.pool,
+      });
+      const refundDeps = { ...saleDepsOf(deps, log), cfg: deps.cfg, refundProviderFor };
+      if (!(await findSubmission(deps.db, id, submissionId)).payment)
+        await checkBeforeRefund(refundDeps, id);
       return c.json(
         await takeTipPayment(
           { ...saleDepsOf(deps, log), disk: deps.disk, attendance: deps.attendance },

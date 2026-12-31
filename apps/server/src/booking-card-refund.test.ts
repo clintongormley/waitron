@@ -15,9 +15,16 @@ import { storeFoundRefunds } from "./found-refunds.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
+import { readBillEditState } from "./bill-editing.js";
+import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
-import { bookedParty } from "./testing/booked-party.js";
+import {
+  bookedParty,
+  chargeOnReader,
+  issueBookingPayment,
+  venueToday,
+} from "./testing/booked-party.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
@@ -467,7 +474,7 @@ describe("the booking's own receipt", () => {
   });
 });
 
-const keep = async ({ billId }: Seated, overpaid: string) =>
+const keep = async ({ billId }: Partial<Seated>, overpaid: string) =>
   ok(
     await send(
       venue().app,
@@ -488,10 +495,37 @@ const storedTips = () =>
     .from(refunds)
     .all();
 
+const excess = () => inTx(venue(), async (tx) => excessRefunds(tx).map((found) => found.excess));
+
+const add = ({ billId }: { billId: string }, dish: string) =>
+  addDish(venue(), { partyId: partyOf(billId), tabId: billId }, at.offerFor(dish), "fire");
+
+const pressUseTip = async (
+  { billId }: { billId: string },
+  amount: string,
+  submissionId = randomUUID(),
+) =>
+  send(venue().app, venue().cookie, "POST", `/api/working-orders/${billId}/use-tip`, {
+    submissionId,
+    amount,
+    outstanding: (await onAdvance.balance(billId)).outstanding,
+    expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
+    shownInvoice: null,
+  });
+
+/** The extra kept as a tip, which then pays for a €4.00 dish and closes the bill. */
+async function tipSpent() {
+  const s = await seated();
+  await keep(s, "4.00");
+  await add(s, "Snack");
+  ok(await pressUseTip(s, "4.00"));
+  expect(billOf(s.billId).status).toBe("settled");
+  return s;
+}
+
 describe("a booking's extra kept as a tip", () => {
   const undo = ({ billId, paymentId }: Seated, tip: string) =>
     settled.refund(billId, paymentId, "0.00", { tip, keptTip: true });
-  const excess = () => inTx(venue(), async (tx) => excessRefunds(tx).map((found) => found.excess));
   /** The box this one took over gave the same tip back too. */
   async function againOnOldBox() {
     const row = venue().db.select().from(refunds).get()!;
@@ -598,6 +632,149 @@ describe("a booking's extra kept as a tip", () => {
   });
 });
 
+describe("a booking's kept tip used to pay its bill, which then falls", () => {
+  /** €4.00 of a €5.00 dish paid from the booking's tip before the dish came off. */
+  async function fallen(s: { billId: string }) {
+    await keep(s, "4.00");
+    await add(s, "Small plate");
+    ok(await pressUseTip(s, "4.00"));
+    await onAdvance.cancel(s.billId, "Small plate");
+    expect(await onAdvance.balance(s.billId)).toMatchObject({ status: "open", overpaid: "4.00" });
+  }
+
+  it("offers the booking's card, corrects its receipt once and lets staff close", async () => {
+    const s = await seated();
+    await fallen(s);
+    const { refundDestinations } = await onAdvance.balance(s.billId);
+    expect(refundDestinations!.overpaid).toMatchObject(
+      WAYS.map((method) => ({ method, maximum: "4.00", paymentId: s.paymentId })),
+    );
+    ok(await refund(s, "card", "4.00"));
+    expect(sent()).toEqual(["4.00"]);
+    expect(corrections(s.sale)).toEqual([-400, -400]);
+    for (const way of WAYS) expect((await refund(s, way, "4.00")).status).not.toBe(200);
+    expect(sent()).toEqual(["4.00"]);
+    await closes(s);
+    expect(await onAdvance.balance(s.billId)).toMatchObject({
+      overpaid: "0.00",
+      outstanding: "0.00",
+    });
+    expect(advances.keptAndDeclared(s.billId)).toEqual({ kept: 600, declared: 600 });
+  });
+
+  it("offers the used tip first where the booking was paid outside Waitron", async () => {
+    const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", {
+      dishes: ["Side"],
+      amount: "10.00",
+      invoice: "ticket",
+    });
+    await apply(billId, advanceSaleId);
+    await fallen({ billId });
+    const { payments, refundDestinations } = await onAdvance.balance(billId);
+    const { id: paymentId } = payments.find((payment) => payment.fromTip)!;
+    expect(refundDestinations!.overpaid).toMatchObject([
+      { method: "cash", maximum: "4.00", paymentId },
+      { method: "outside_waitron", maximum: "4.00", paymentId },
+    ]);
+  });
+
+  it("gives the used tip back after what the bookings still hold", async () => {
+    const party = await booked("7.50", ["Small plate"]);
+    const sale = await issueBookingPayment(
+      at,
+      { ...party, day: venueToday() },
+      { amount: "7.50", invoice: "ticket" },
+    );
+    await chargeOnReader(venue(), sale);
+    const first = { ...party, sale, paymentId: await apply(party.billId, sale) };
+    await apply(party.billId, party.advanceSaleId);
+    await keep(first, "10.00");
+    await add(first, "Wine");
+    await add(first, "Snack");
+    ok(await pressUseTip(first, "10.00"));
+    await onAdvance.cancel(first.billId, "Wine");
+    await onAdvance.cancel(first.billId, "Snack");
+    expect(await offeredOn(first)).toEqual({
+      cash: "10.00",
+      card: "5.00",
+      outside_waitron: "10.00",
+    });
+    const { paymentId } = (await onAdvance.balance(first.billId)).refundDestinations!.overpaid.find(
+      ({ method }) => method === "card",
+    )!;
+    ok(await refund({ ...first, paymentId: paymentId! }, "card", "5.00"));
+    expect(await offeredOn(first)).toEqual({ cash: "5.00", outside_waitron: "5.00" });
+    const { id } = (await onAdvance.balance(first.billId)).payments.find((p) => p.fromTip)!;
+    ok(await settled.refund(first.billId, id, "5.00", { overpaid: true }));
+    await closes(first);
+    expect(advances.keptAndDeclared(first.billId)).toEqual({ kept: 500, declared: 500 });
+  });
+
+  /** Lets the till's operator reopen an earlier day's bill, then closes the day. */
+  async function closeDay({ billId }: Seated) {
+    const permissions = ["payment.take", "sale.refund", "sale.rectify", "order.take"];
+    await confineTo(venue().db, venue().operatorId, [...permissions, "sale.create"]);
+    vi.setSystemTime(new Date("2027-01-13T05:00:00.000Z"));
+    expect(await newDayCloseJob(venue(), { at: new Date() }).pass()).toBeNull();
+    expect(billOf(billId).status).toBe("settled");
+  }
+  const NOT_TO_CARD = { cash: "4.00", outside_waitron: "4.00" };
+
+  it("leaves the card out while a day close holds the extra, also once reopened", async () => {
+    vi.setSystemTime(new Date("2027-01-12T12:00:00.000Z"));
+    const s = await seated();
+    await fallen(s);
+    await closeDay(s);
+    expect(await offeredOn(s)).toEqual(NOT_TO_CARD);
+    ok(await onAdvance.reopen(s.billId));
+    expect(await offeredOn(s)).toEqual(NOT_TO_CARD);
+  });
+
+  it("leaves the card out once a day close corrected the bill, until it is reopened", async () => {
+    vi.setSystemTime(new Date("2027-01-12T12:00:00.000Z"));
+    const s = await tipSpent();
+    ok(await onAdvance.reopen(s.billId));
+    await onAdvance.cancel(s.billId, "Snack");
+    await closeDay(s);
+    expect(await offeredOn(s)).toEqual(NOT_TO_CARD);
+    ok(await onAdvance.reopen(s.billId));
+    expect(await offeredOn(s)).toEqual(everyWay("4.00"));
+    ok(await refund(s, "card", "4.00"));
+    await closes(s);
+    expect(corrections(s.sale)).toEqual([-400, -400]);
+    expect(advances.keptAndDeclared(s.billId)).toEqual({ kept: 600, declared: 600 });
+  });
+});
+
+describe("a booking's kept tip whose card refund staff marked as failed", () => {
+  it.each(["completed", "failed"] as const)(
+    "is used only after the card company is asked, whose answer is %s",
+    async (made) => {
+      const s = await seated();
+      await keep(s, "4.00");
+      lose(made);
+      ok(await settled.refund(s.billId, s.paymentId, "0.00", { tip: "4.00", keptTip: true }));
+      await markFailed();
+      await add(s, "Small plate");
+      venue().card.lookupCalls.length = 0;
+      const answer = await pressUseTip(s, "4.00");
+      expect(venue().card.lookupCalls).toHaveLength(1);
+      const after = await onAdvance.balance(s.billId);
+      if (made === "failed") {
+        ok(answer);
+        expect(after).toMatchObject({ outstanding: "1.00", tips: "0.00" });
+        return;
+      }
+      expect(answer).toMatchObject({
+        status: 409,
+        json: { code: "bill.refund_confirmed", params: { provider: "fake", money: "4.00" } },
+      });
+      expect(after).toMatchObject({ outstanding: "5.00", tips: "0.00" });
+      expect(after).not.toHaveProperty("tipsUsed");
+    },
+  );
+});
+
 describe("a refund made on the card company's own site", () => {
   const find = (sale: string, amount: string) =>
     inTx(venue(), async (tx) => {
@@ -614,6 +791,20 @@ describe("a refund made on the card company's own site", () => {
     await find(s.sale, "10.00");
     expect(foundAlerts()).toMatchObject([{ orderId: s.billId, amount: "10.00" }]);
     expect(storedTips()).toEqual([{ method: "card", applied: 600, tip: 400, kept: 400 }]);
+  });
+
+  it("is flagged, and owed again, after the kept tip was used to pay the bill", async () => {
+    const s = await tipSpent();
+    await find(s.sale, "4.00");
+    expect(foundAlerts()).toMatchObject([{ orderId: s.billId, amount: "4.00" }]);
+    expect((await onAdvance.balance(s.billId)).outstanding).toBe("4.00");
+  });
+
+  it("is not over what was paid when it returned the whole charge after the tip was used", async () => {
+    const s = await tipSpent();
+    await find(s.sale, "10.00");
+    expect((await onAdvance.balance(s.billId)).outstanding).toBe("10.00");
+    expect(await excess()).toEqual([]);
   });
 
   it("counts as meal money first after a return before the party was seated", async () => {

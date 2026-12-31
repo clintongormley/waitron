@@ -57,6 +57,7 @@ import {
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { attestTenderRefund } from "./tender-refund-sends.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let box: AdvanceVenue;
@@ -623,7 +624,8 @@ async function ask(
   }
   const app = new Hono();
   const invoiceEmailAvailable = async () => false;
-  const money = { admission, clock, invoiceEmailAvailable };
+  const refundProviderFor = (name: string) => venue.pool.get(name);
+  const money = { admission, clock, invoiceEmailAvailable, refundProviderFor };
   const deps = { db, backend, cfg, tradingContext: cfg, money, invoiceEmailAvailable };
   mountOrdersApi(app, deps, () => {});
   return send(app, cookie, "POST", `/management-api/orders/${billId}/use-tip`, body);
@@ -708,6 +710,53 @@ describe.each<From>(["till", "Dashboard"])("the request that uses a tip, from th
     expect(await ask(from, correcting, "2.00", "2.00")).toMatchObject(
       refusal(409, "invoice_correction.already_open"),
     );
+  });
+
+  /** A closed bill owing €2.00, a €1.00 tip refund of its card unanswered and marked as failed. */
+  async function markedFailed(made: "completed" | false) {
+    const { id, paid } = await closedOwing();
+    const { venue } = box;
+    const answer = { kind: "uncertain", reason: "timeout" } as const;
+    venue.card.scriptNextRefund({ made, answer });
+    const { json } = ok(await settled.refund(id, paid, "0.00", { tip: "1.00" }));
+    const refund = json.refund as { id: string; state: string };
+    expect(refund.state).toBe("pending");
+    await attestTenderRefund(
+      { ...venue, admission, refundProviderFor: async () => venue.card },
+      refund.id,
+      "failed",
+      { attestedBy: venue.adminId, note: "Not listed" },
+    );
+    expect(await offered(id)).toEqual({ outstanding: "2.00", tipToUse: "2.00" });
+    return id;
+  }
+
+  it("asks the card company about a tip refund marked failed, and refuses once it went through", async () => {
+    const id = await markedFailed("completed");
+    expect(await ask(from, id, "2.00", "2.00")).toMatchObject(
+      refusal(409, "bill.refund_confirmed", { provider: "fake", money: "1.00" }),
+    );
+    expect(stored(id)).toEqual(NOTHING);
+    ok(await ask(from, id, "1.00", "2.00"));
+  });
+
+  it("answers a resend without asking the card company again", async () => {
+    const id = await markedFailed(false);
+    const more = { submissionId: randomUUID() };
+    ok(await ask(from, id, "2.00", "2.00", more));
+    const once = stored(id);
+    box.venue.card.scriptLookups({
+      kind: "match",
+      outcome: "completed",
+      providerRefundRef: randomUUID(),
+      providerStatus: "completed",
+    });
+    try {
+      ok(await ask(from, id, "2.00", "2.00", more));
+    } finally {
+      box.venue.card.scriptLookups(null);
+    }
+    expect(stored(id)).toEqual(once);
   });
 
   it("refuses while the time waits to be confirmed", async () => {
