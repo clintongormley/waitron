@@ -100,6 +100,7 @@ async function stationDeleteRules(tx: Transaction, id: string) {
         sql`exists (select 1 from working_orders draft_order where draft_order.party_id = ${parties.id})`,
         eq(orderDrafts.state, "open"),
         eq(orderDraftLines.makeAtStationId, id),
+        isNull(orderDraftLines.customProductId),
       ),
     );
   const mappedPrinters = await tx

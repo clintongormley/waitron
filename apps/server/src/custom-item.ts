@@ -238,7 +238,7 @@ export async function priceCustomBasket<L extends object>(
       cents: decimalToCents(stored.unitPriceGross),
       quantity: String(stringToThousandths(line.quantity) / 1000),
       makeAt: line.makeAt,
-      note: line.note,
+      note: line.note ?? null,
       takeawayRateBp: null,
       productId: stored.productId,
     };
@@ -254,7 +254,7 @@ export async function priceCustomBasket<L extends object>(
   if (zone.zoneId === undefined)
     throw new AppError("order.service_context_missing", { workingOrderId: zone.workingOrderId });
   const context = await VENUE_SERVICE.resolveZoneContext(tx, zone.zoneId);
-  // A new custom item is the Counter's alone, whoever asks.
+  // Table rounds take only custom items already approved on the draft.
   if (fresh && context.serviceMode === "table_tab") throw invalid("lines");
   const authorizedBy = fresh ? await customItems!.confirmation.confirm(tx) : null;
   const productOf = new Map<number | null, string>();

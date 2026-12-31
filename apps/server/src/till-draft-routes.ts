@@ -1,3 +1,5 @@
+import { addCustomItem } from "./custom-item-draft.js";
+import { checkCustomItemApproval, parseCustomItemApproval } from "./custom-item-approval.js";
 import { pricedDishUnit, readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { workingOrders, parties, withTransaction, workingOrderLines, products } from "@waitron/db";
@@ -242,6 +244,48 @@ export function mountTillDraftRoutes(
     }),
   );
 
+  app.post("/api/parties/:id/drafts/custom-item", (c) =>
+    runSaveDraft(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const partyId = requireDraftPartyParam(c.req.param("id"));
+      const cfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const billId = requireBodyUuid(body.billId, "billId").toLowerCase();
+      const expectedEdit = parseBillEditExpected(body.expectedEdit);
+      const confirmation = await checkCustomItemApproval(
+        deps.db,
+        session,
+        pinThrottle,
+        parseCustomItemApproval(body.customItemApproval),
+      );
+      const answer = await withIssuanceTransaction(
+        deps.db,
+        async (tx) => {
+          await requireEconomicWrite(tx, deps.cfg, deps.admission);
+          await checkZones(tx, session, [{ partyId }]);
+          return addCustomItem(
+            tx,
+            cfg,
+            fiscal,
+            deps.attendance,
+            submissionIdOf(body),
+            confirmation,
+            {
+              partyId,
+              billId,
+              operatorId: session.personId,
+              expectedEdit,
+              custom: body.custom,
+              makeAt: body.makeAt ?? null,
+            },
+          );
+        },
+        log,
+      );
+      return c.json(answer);
+    }),
+  );
+
   app.put("/api/parties/:id/drafts", (c) =>
     runSaveDraft(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
@@ -424,13 +468,16 @@ export function mountTillDraftRoutes(
           deadEnds: await findDeadEnds(
             tx,
             zoneId,
-            lines.map((line, index) => ({
-              key: line.id,
-              productId: parents[index]!.productId!,
-              ...pricedDishUnit(parents[index]!),
-              quantity: line.quantity,
-              makeAt: line.makeAt ?? null,
-            })),
+            lines.flatMap((line, index) => {
+              const dish = {
+                key: line.id,
+                productId: parents[index]!.productId!,
+                ...pricedDishUnit(parents[index]!),
+                quantity: line.quantity,
+                makeAt: line.makeAt ?? null,
+              };
+              return line.custom ? customDeadEndLine({ ...dish, name: line.custom.name }) : [dish];
+            }),
             at,
           ),
           stations: await availableStations(tx, at),

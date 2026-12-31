@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5c208e69-81c6-4b1b-8a48-463817ab59da",
+  "id": "d297cd10-548a-48a0-af7c-d8c5e047d49a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -4768,7 +4768,28 @@
           "name": "menu_item_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "custom_product_id": {
+          "name": "custom_product_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "custom_name": {
+          "name": "custom_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "custom_price": {
+          "name": "custom_price",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "variant_id": {
@@ -4896,6 +4917,19 @@
         }
       },
       "foreignKeys": {
+        "order_draft_lines_custom_product_id_products_id_fk": {
+          "name": "order_draft_lines_custom_product_id_products_id_fk",
+          "tableFrom": "order_draft_lines",
+          "tableTo": "products",
+          "columnsFrom": [
+            "custom_product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "order_draft_lines_draft_fk": {
           "name": "order_draft_lines_draft_fk",
           "tableFrom": "order_draft_lines",
@@ -5004,6 +5038,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "order_draft_lines_custom_ck": {
+          "name": "order_draft_lines_custom_ck",
+          "value": "\n      (\"order_draft_lines\".\"menu_item_id\" is not null and \"order_draft_lines\".\"custom_product_id\" is null and \"order_draft_lines\".\"custom_name\" is null and \"order_draft_lines\".\"custom_price\" is null)\n      or (\"order_draft_lines\".\"menu_item_id\" is null and \"order_draft_lines\".\"custom_product_id\" is not null and \"order_draft_lines\".\"custom_name\" is not null and \"order_draft_lines\".\"custom_price\" is not null and \"order_draft_lines\".\"custom_price\" > 0)"
+        },
         "order_draft_lines_quantity_ck": {
           "name": "order_draft_lines_quantity_ck",
           "value": "\"order_draft_lines\".\"quantity\" > 0"
