@@ -1037,7 +1037,6 @@ export class SetupApp extends LitElement {
    * leave a field red on a value the operator has already corrected.
    */
   @state() private venueInvalidField?: string;
-
   @state() private joinRefusal?: { code: string; params?: Record<string, unknown> };
   @state() private connectError?: Message;
   #liveRestoreOnly?: SetupStatus;
