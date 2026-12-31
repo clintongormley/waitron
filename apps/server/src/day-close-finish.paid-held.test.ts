@@ -295,6 +295,10 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
       await closeDay();
 
       expect(await papers(tabId)).toEqual(stands);
+      const url = `/api/transactions/${salesOf(tabId).at(-1)!.id}/receipt`;
+      const receipt = (await send(venue().app, venue().cookie, "GET", url)).json;
+      expect(receipt).toHaveProperty("billId");
+      expect(receipt).not.toHaveProperty("closedByBox");
       expect(await listed(tabId)).toBe(over);
       expect(leftUnpaid(tabId)).toEqual([]);
       expect(closedByBox(tabId)).toEqual([dishes]);

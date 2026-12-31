@@ -214,21 +214,31 @@ const saladOff = {
   there: steps(reopen, takeOff("Salad bowl"), depositBack("20.00")),
 } as const;
 const swapped = { there: fresh("Side"), here: fresh("Wine") };
+const wineOff = steps(reopen, takeOff("Wine"));
+const bothOff = { there: steps(wineOff, handBack("10.00")), here: wineOff };
+const atNewRate = steps(wineAt10, fresh("Wine"));
+const bothAtNewRate = { takeaway: true, there: atNewRate, here: atNewRate } as const;
+const receiptJobs = ({ venue: { db } }: AdvanceVenue) =>
+  db.all(sql`select id from print_jobs where kind = 'document'`).length;
 
-// A 36.00 bill, a side beside its salad and wine. The last row's guests swap a dish on each box.
+// A 36.00 bill, a side beside its salad and wine. In "two swaps" the guests swap a dish on each box.
 it.each<[string, Parameters<typeof switched>[0], Step, number[], Record<string, number>]>([
   ["the side off", withDeposit, steps(reopen, takeOff("Side")), [400], { "10.00": 3000 }],
   ["a snack more", withDeposit, snack, [1400], { "10.00": 4000 }],
   ["the salad charged again", saladOff, snack, [2400], { "10.00": 3000, "21.00": 1000 }],
   ["two swaps", swapped, print, [], { "10.00": 3600 }],
+  ["the wine off on both", bothOff, print, [], { "10.00": 2600 }],
+  ["the wine at 10% on both", bothAtNewRate, print, [], { "10.00": 3600 }],
 ])(
-  "files nothing at a second, unchanged close, and Pay says nothing is over: %s",
+  "files nothing at a second, unchanged close, which prints again, and Pay says nothing is over: %s",
   async (_, bill, here, filed, rates) => {
     const there = steps(bill.there, print);
     const { box, billId } = await switched({ beforePaid: add("Side"), ...bill, there });
     await here(box, billId);
     if (isOpen(box, billId)) await print(box, billId);
+    const printed = receiptJobs(box);
     await steps(reopen, print)(box, billId);
+    expect(receiptJobs(box)).toBeGreaterThan(printed);
     expect(filedHere(box)).toEqual(filed);
     await standsFiled(box, billId, rates);
     const { total, overpaid } = await balance(box, billId);
@@ -386,7 +396,6 @@ const changeCustomer: Step = async (box, billId) => {
   const body = { submissionId: randomUUID(), recipient };
   on(box).ok(await pressChange(venue.app, cookie, `/api/transactions/${id}/customer-change`, body));
 };
-const wineOff = steps(reopen, takeOff("Wine"));
 const allOff = steps(wineOff, takeOff("Salad bowl"));
 const threeBack = steps(reopen, print, goodwill("3.00"), reopen);
 const wine10 = { there: wineBack, here: goodwill("10.00") };
@@ -466,7 +475,6 @@ it.each<[string, Parameters<typeof switched>[0], Step, number[], Record<string, 
 );
 
 const madeFullHere = { there: goodwill("5.00"), here: steps(fullSeriesOn, madeFull) };
-const atNewRate = steps(wineAt10, fresh("Wine"));
 const menuFirst = steps(setMenuForSalad, snack);
 const withMenu = { ...madeFullHere, deposit: "10.00" };
 const newRate = { ...taken, there: madeFull };

@@ -305,7 +305,8 @@ export async function closeSettledReopenedBill(
  * {@link correctiveReceiptPrints} says it prints, else lists it as not delivered and logs that.
  * With no till, the email names whoever reopened the bill, else {@link openedOrPaidBy}, and what is
  * not emailed goes by {@link printOnDepartmentReceiptPrinter}. A failure to choose or send never
- * undoes the close, nor the payment or refund it is part of.
+ * undoes the close, nor the payment or refund it is part of. The answer is the correction it had to
+ * deliver, or null.
  */
 export async function closeAndDeliverReopenedBill(
   tx: Transaction,
@@ -316,7 +317,7 @@ export async function closeAndDeliverReopenedBill(
   howFor: (changed: boolean, emailing: boolean) => ReopenCloseHow,
   closingAbove: ReadonlySet<string> = new Set(),
   sources: SourceClosing = {},
-): Promise<void> {
+): Promise<SaleId | null> {
   let emailTo = null as string | null;
   const chosen = cfg.receiptWay?.billId === billId ? cfg.receiptWay : undefined;
   let how = null as ReopenCloseHow | null;
@@ -339,7 +340,7 @@ export async function closeAndDeliverReopenedBill(
     closingAbove,
     sources,
   );
-  if (correctiveSaleId === null) return;
+  if (correctiveSaleId === null) return null;
   // A delivery by email names a person, even when nobody closed the bill.
   const sender = isDeviceConfig(cfg)
     ? personId
@@ -361,12 +362,16 @@ export async function closeAndDeliverReopenedBill(
         return true;
       },
     );
-    if (emailed === true) return;
+    if (emailed === true) return correctiveSaleId;
   }
-  if (!isDeviceConfig(cfg))
-    return printOnDepartmentReceiptPrinter(tx, deps, cfg, correctiveSaleId, sender);
-  if (how === "split" && personId !== null)
-    return deliverSplitCorrection(tx, deps, cfg, correctiveSaleId, personId, emailTo !== null);
+  if (!isDeviceConfig(cfg)) {
+    await printOnDepartmentReceiptPrinter(tx, deps, cfg, correctiveSaleId, sender);
+    return correctiveSaleId;
+  }
+  if (how === "split" && personId !== null) {
+    await deliverSplitCorrection(tx, deps, cfg, correctiveSaleId, personId, emailTo !== null);
+    return correctiveSaleId;
+  }
   const printed = await optionalDocument(
     tx,
     "enqueueCorrectiveReceipt",
@@ -376,9 +381,10 @@ export async function closeAndDeliverReopenedBill(
       return (await queueBillOriginal(tx, deps, cfg, correctiveSaleId, personId)) !== "not_queued";
     },
   );
-  if (printed === true) return;
+  if (printed === true) return correctiveSaleId;
   await recordReceiptUndelivered(tx, correctiveSaleId, personId);
   warnOfClose(deps, "bill.reopened_close_not_sent", { billId, saleId: correctiveSaleId });
+  return correctiveSaleId;
 }
 
 /**
@@ -545,11 +551,7 @@ export async function closeAndPrintReopenedBill(
 ): Promise<void> {
   const waits = (await readWaitingCustomers(tx, [billId])).has(billId);
   const printing = { ...cfg, receiptWay: { billId, email: null } };
-  let filed = false;
-  await closeAndDeliverReopenedBill(tx, deps, printing, billId, personId, (changed) => {
-    filed = changed;
-    return howFor(changed);
-  });
+  const filed = await closeAndDeliverReopenedBill(tx, deps, printing, billId, personId, howFor);
   if (waits) return;
   const own = await ownSaleOf(tx, billId);
   const { documents, owedEarlier } = await billCopiesOf(deps.backend, tx, cfg, billId, own);
@@ -559,7 +561,7 @@ export async function closeAndPrintReopenedBill(
   }
   const printAgain = (saleId: SaleId, ticket: TillSaleResult) =>
     enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId);
-  if (!filed)
+  if (filed === null)
     for (const { saleId, readTicket } of documents) {
       const ticket = await readTicket();
       if (
