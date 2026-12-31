@@ -191,6 +191,25 @@ async function withServer(
 const url = (path: string) => `http://127.0.0.1:${httpPort()}${path}`;
 const otherPort = () => `http://127.0.0.1:${httpPort() + 1}`;
 
+describe("online booking in the Dashboard session", () => {
+  it.each([false, true])("only advertises online booking when enabled (%s)", async (enabled) => {
+    await withServer(
+      {},
+      async ({ venue }) => {
+        const response = await fetch(url("/management-api/session/me"), {
+          headers: { cookie: venue.managerCookie },
+        });
+        expect(response.status).toBe(200);
+        const me = await response.json();
+        if (enabled) expect(me).toHaveProperty("guestBooking", true);
+        else expect(me).not.toHaveProperty("guestBooking");
+      },
+      undefined,
+      enabled ? { guestBooking: true } : {},
+    );
+  });
+});
+
 describe("the card-provider notice in the running server", () => {
   it.each([
     ["prepare", 200],
@@ -214,23 +233,6 @@ describe("the card-provider notice in the running server", () => {
           providerRef: "rdr_1",
         });
       },
-    );
-  });
-
-  it.each([false, true])("only advertises online booking when enabled (%s)", async (enabled) => {
-    await withServer(
-      {},
-      async ({ venue }) => {
-        const response = await fetch(url("/management-api/session/me"), {
-          headers: { cookie: venue.managerCookie },
-        });
-        expect(response.status).toBe(200);
-        const me = await response.json();
-        if (enabled) expect(me).toHaveProperty("guestBooking", true);
-        else expect(me).not.toHaveProperty("guestBooking");
-      },
-      undefined,
-      enabled ? { guestBooking: true } : {},
     );
   });
 
