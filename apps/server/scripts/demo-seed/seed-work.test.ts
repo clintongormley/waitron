@@ -1,9 +1,16 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { withTransaction } from "@waitron/db";
+import { readVenueClock, withTransaction } from "@waitron/db";
 import { readRotaWeek } from "@waitron/staffing";
-import { validateRoster, readWorkRules, readChain, verifyChain } from "@waitron/workforce";
+import {
+  readContractPay,
+  readAttendanceManagerQueue,
+  validateRoster,
+  readWorkRules,
+  readChain,
+  verifyChain,
+} from "@waitron/workforce";
 import { sql } from "drizzle-orm";
 import { CASA_DELGADO_ES } from "./testing/data.js";
 import { getCountryPack } from "@waitron/country-packs";
@@ -54,6 +61,21 @@ for (const [today, start, draft] of [
       expect(
         ids.map((id) => contracts.find((c) => c.personId === id)?.terms[0]?.minutesPerWeek),
       ).toEqual([1800, 2400, 1800, 2400, undefined]);
+      const pay = await readContractPay(suite.db);
+      expect
+        .soft(
+          ids
+            .slice(0, 4)
+            .map((id) => pay.get(contracts.find((c) => c.personId === id)!.terms[0]!.id)),
+        )
+        .toMatchObject([
+          { unit: "month", amountCents: 210000, paymentsPerYear: 12 },
+          { unit: "hour", amountCents: 1100 },
+          { unit: "hour", amountCents: 1200, extraHourCents: 1500 },
+          { unit: "month", amountCents: 165000, paymentsPerYear: 14 },
+        ]);
+      const queue = await withTransaction(suite.db, (tx) => readAttendanceManagerQueue(tx));
+      expect.soft(queue.finishedDays).toHaveLength(0);
       expect(contracts.every((c) => c.startDate === start)).toBe(true);
       expect(
         suite.db.all(
@@ -69,11 +91,36 @@ for (const [today, start, draft] of [
         ),
       ).toEqual([{ last: new Date(Date.parse(draft) - 86400000).toISOString().slice(0, 10) }]);
       const week = await withTransaction(suite.db, (tx) => readRotaWeek(tx, draft));
-      expect(
-        validateRoster(week.shifts, { data: await readWorkRules(suite.db), weeks: [draft] }),
-      ).toMatchObject([
-        { kind: "exceeds_weekly_max", personId: ids[3], maxMinutes: 2400, plannedMinutes: 2760 },
-      ]);
+      const data = await readWorkRules(suite.db);
+      expect.soft(data.limits).toHaveLength(2);
+      const warnings = validateRoster(week.shifts, {
+        data,
+        weeks: [draft],
+        clock: await withTransaction(suite.db, readVenueClock),
+      });
+      expect(warnings).toHaveLength(3);
+      expect(warnings).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: "limit",
+            personId: ids[0],
+            preference: true,
+            limits: [expect.objectContaining({ kind: "prefers_not", weekdays: [0] })],
+          }),
+          expect.objectContaining({
+            kind: "limit",
+            personId: ids[2],
+            preference: false,
+            limits: [expect.objectContaining({ kind: "cannot", weekdays: [2] })],
+          }),
+          expect.objectContaining({
+            kind: "exceeds_weekly_max",
+            personId: ids[3],
+            maxMinutes: 2400,
+            plannedMinutes: 2760,
+          }),
+        ]),
+      );
       expect(
         week.shifts.some((s) => s.personId === ids[0] && new Date(s.businessDay).getUTCDay() === 0),
       ).toBe(true);
@@ -91,11 +138,9 @@ for (const [today, start, draft] of [
     30000,
   );
 }
-it.todo("A2695 part 1a — four pay rates, including the extra hour");
 it.todo(
   "A2695 part 3 — Floor offers a choice, Kitchen gives time off and a night premium, one person is paid",
 );
-it.todo("A2693 part 1a — Sunday preference and Tuesday unavailability join the six excess hours");
 it.todo(
   "A2696 part 2b — close the previous month and check the four balances through Hours totals",
 );

@@ -1,4 +1,4 @@
-import { readChain, verifyChain } from "@waitron/workforce";
+import { readAttendanceManagerQueue, readChain, verifyChain } from "@waitron/workforce";
 import { madridWithPhotos, removeMadridSectionPhotos } from "./testing/madrid-photos.js";
 import { madridWithMenuReleases } from "./testing/madrid-releases.js";
 import { withTransaction, persons, deviceProfiles } from "@waitron/db";
@@ -755,29 +755,33 @@ for (const locale of ["en", "es"] as const) {
       contract_revisions: 4,
       employment_terms: 4,
       employments: 4,
+      person_limits: 2,
       roster_versions: 12,
       rule_profile_versions: 2,
       rule_profiles: 2,
       shifts: 279,
       staffing_blocks: 1,
       staffing_days: 1,
-      time_entries: 672,
+      time_entries: 910,
       tip_assignments: 238,
     };
     // Entry hashes include generated ids. Verify them before comparing the rows by name.
     expect(verifyChain(await readChain(suite.db, { nodeId: venue.nodeId }))).toEqual({ ok: true });
+    const queue = await withTransaction(suite.db, (tx) => readAttendanceManagerQueue(tx));
+    expect(queue.finishedDays).toHaveLength(0);
     const work = Object.fromEntries(
       Object.keys(workRows).map((name) => [name, canonical.seeded.tables[name]!.rows]),
     );
     const normalizedWork = structuredClone(work);
     for (const entry of Object.values(normalizedWork.time_entries!)) {
+      if (entry.entry_kind === "day_approval") entry.approval_digest = "verified";
       delete entry.entry_hash;
       delete entry.prev_entry_hash;
     }
     expect(createHash("sha256").update(stable(normalizedWork)).digest("hex")).toBe(
       {
-        en: "f363e29095b6a0bf7ff7198e2d04085c5c5d2adbcb177392a81c32a8ef7966d4",
-        es: "034ade68eac9a8385465e77c86c669656daa064084d471605e6400312d7d793a",
+        en: "05138f6554c7e37dfcbd5d2f83f337686472844b5e8459eae6b136a32985e562",
+        es: "e6dd10d5ec1bbd1c549d3eb64858ea290b6705d5b816fb9465f9057ae568247a",
       }[locale],
     );
     const photoSizes = new Map<string, { width: number; height: number }>();

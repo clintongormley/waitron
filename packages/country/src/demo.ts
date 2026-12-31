@@ -116,7 +116,18 @@ export interface DemoWork {
   readonly people: readonly {
     weekdays: readonly number[];
     minutes: number;
-    contract?: { profile: number; fullTime: boolean; balance: number };
+    contract?: {
+      profile: number;
+      fullTime: boolean;
+      balance: number;
+      pay: {
+        unit: "month" | "hour";
+        amountCents: number;
+        paymentsPerYear?: number;
+        extraHourCents?: number;
+      };
+      limit?: { kind: "prefers_not" | "cannot"; weekdays: readonly number[] };
+    };
     leaveDays?: number;
     draftExtra?: number;
   }[];

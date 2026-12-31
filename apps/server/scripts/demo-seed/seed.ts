@@ -120,11 +120,11 @@ export async function seedDemoRestaurant(
     await giveKitchenDisplaysThePass(tx);
     await letWaitersDeferPayment(tx);
     const staffIds = await seedStaff(tx, { dataSet, locale });
-    await seedWork(tx, dataSet, staffIds, venue.nodeId, locale);
-    await seedAdjustmentReasons(tx, { locale, dataSet, languages });
-    await seedMedia(tx, { productsByImage, mediaDataSet: dataSet.mediaDataSet });
     const [administrator] = await listAdminHolders(tx);
     if (administrator === undefined) throw new Error("seedDemoRestaurant: no administrator");
+    await seedWork(tx, dataSet, staffIds, venue.nodeId, locale, administrator.id);
+    await seedAdjustmentReasons(tx, { locale, dataSet, languages });
+    await seedMedia(tx, { productsByImage, mediaDataSet: dataSet.mediaDataSet });
     // Publish after modifiers and media so each version freezes their seeded values.
     for (const menuId of Object.values(menuIds)) {
       const { document } = await buildMenuDocument(tx, menuId);

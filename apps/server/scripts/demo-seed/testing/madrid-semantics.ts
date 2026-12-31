@@ -243,6 +243,9 @@ export async function canonicalMadridSemantics(
       case "employments":
         key = parts("person_id", "start_date");
         break;
+      case "person_limits":
+        key = parts("person_id", "kind");
+        break;
       case "roster_versions":
         key = parts("period_start");
         break;

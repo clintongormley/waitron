@@ -9,6 +9,8 @@ import {
 } from "@waitron/staffing";
 import { readHolidayFacts, readSeasons, seasonOn, weekdayOf } from "@waitron/venue-service";
 import {
+  approveAttendanceDays,
+  readAttendanceManagerQueue,
   contractHours,
   contractParts,
   createAbsence,
@@ -32,6 +34,7 @@ export async function seedWork(
   staff: string[],
   nodeId: string,
   locale: SeedLocale,
+  administrator: string,
 ) {
   const { work } = dataSet;
   if (!work) return;
@@ -46,10 +49,10 @@ export async function seedWork(
   const first = previousMonth(previous);
   const draft = addDay(weekStartOf(today), 7);
   const country = await readCountryWork(tx);
-  const manager = staff[0]!;
+
   const profiles: string[] = [];
   for (const { name, differences } of work.profiles) {
-    const { id } = await createRuleProfile(tx, manager, {
+    const { id } = await createRuleProfile(tx, administrator, {
       name: name[locale],
       figures: { ...country.profileStart, ...differences },
     });
@@ -57,26 +60,45 @@ export async function seedWork(
   }
   for (const [index, { contract, minutes, weekdays }] of work.people.entries()) {
     if (!contract) continue;
-    await savePersonContracts(tx, manager, staff[index]!, {
-      revision: 0,
-      contracts: [
-        {
-          id: null,
-          startDate: first,
-          endDate: null,
-          terms: [
-            {
-              id: null,
-              startsOn: first,
-              profileId: profiles[contract.profile],
-              fullTime: contract.fullTime,
-              minutesPerWeek: minutes * weekdays.length,
-              differences: {},
-            },
-          ],
-        },
-      ],
-    });
+    await savePersonContracts(
+      tx,
+      administrator,
+      staff[index]!,
+      {
+        revision: 0,
+        limits: contract.limit
+          ? [
+              {
+                id: null,
+                ...contract.limit,
+                startsAt: null,
+                endsAt: null,
+                fromDate: draft,
+                untilDate: null,
+              },
+            ]
+          : [],
+        contracts: [
+          {
+            id: null,
+            startDate: first,
+            endDate: null,
+            terms: [
+              {
+                id: null,
+                startsOn: first,
+                profileId: profiles[contract.profile],
+                fullTime: contract.fullTime,
+                minutesPerWeek: minutes * weekdays.length,
+                differences: {},
+                pay: contract.pay,
+              },
+            ],
+          },
+        ],
+      },
+      true,
+    );
   }
   const leave = new Map<string, string[]>();
   for (const [index, { leaveDays, weekdays }] of work.people.entries()) {
@@ -93,7 +115,7 @@ export async function seedWork(
       kind: "holiday",
       note: null,
     });
-    await setAbsenceStatus(tx, { absenceId, status: "approved", decidedByPersonId: manager });
+    await setAbsenceStatus(tx, { absenceId, status: "approved", decidedByPersonId: administrator });
   }
   const data = await readWorkRules(tx);
   const workforce = new WorkforceBackend();
@@ -205,10 +227,22 @@ export async function seedWork(
   }
   for (const [period, versionId] of versions)
     if (period !== draft)
-      await workforce.publishRoster(tx, { versionId, publishedByPersonId: manager });
+      await workforce.publishRoster(tx, { versionId, publishedByPersonId: administrator });
   for (const { action, ...event } of entries.sort((a, b) => a.at.localeCompare(b.at))) {
     const input = { ...event, nodeId, origin: jobOrigin("dashboard") };
     if (action === "clockIn") await workforce.clockIn(tx, { ...input, clock });
     else await workforce[action](tx, input);
   }
+  const { finishedDays } = await readAttendanceManagerQueue(tx);
+  // The queue breaks ties by generated person id. Keep the chain in staff order instead.
+  finishedDays.sort(
+    (a, b) => a.date.localeCompare(b.date) || staff.indexOf(a.personId) - staff.indexOf(b.personId),
+  );
+  await approveAttendanceDays(tx, {
+    days: finishedDays,
+    actorPersonId: administrator,
+    nodeId,
+    now: new Date(),
+    origin: jobOrigin("dashboard"),
+  });
 }
