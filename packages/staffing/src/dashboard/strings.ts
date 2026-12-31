@@ -1539,7 +1539,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.shift.personId": "Persona",
   "staffing.shift.area": "Àrea",
   "staffing.shift.staffRoleId": "Rol de personal",
-  "staffing.work.setup_length": "{time} al principi",
+  "staffing.work.setup_length": "{time} a l’inici",
   "staffing.work.cleanup_length": "{time} al final",
   "staffing.work.none": "Cap",
   "staffing.work.note": "Nota",

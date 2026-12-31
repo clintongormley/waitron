@@ -9,8 +9,13 @@ import { t, tf } from "./strings.js";
 export const shiftWorkStyles = css`
   .work-row {
     display: grid;
-    grid-template-columns: minmax(min(13.25rem, 66%), 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(min(13rem, 64%), 1fr) minmax(0, 1fr);
     gap: var(--wt-space-2);
+  }
+  @media (pointer: fine) and (min-width: 40rem) {
+    .work-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 `;
 
