@@ -1,5 +1,6 @@
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
-import { bookingRoom } from "./booking-room.js";
+import { readWaitingBookingPayments } from "./booking-advance-waiting.js";
+import { bookingRoom, bookingRoomFor } from "./booking-room.js";
 import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
 import { AppError, isUuid } from "@waitron/shared";
@@ -9,7 +10,13 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { Hono } from "hono";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { BOOKINGS_ROUTES, bookings, bookingTables } from "@waitron/bookings";
+import {
+  BOOKINGS_CUSTOMERS,
+  BOOKINGS_PAYMENTS,
+  BOOKINGS_ROUTES,
+  bookings,
+  bookingTables,
+} from "@waitron/bookings";
 import { and, eq, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -53,6 +60,8 @@ import {
 } from "./testing/floor-today-venue.js";
 import { seedSessionDevice, sessionCookieForTest } from "./testing/session-device.js";
 import {
+  joinTables,
+  combineParties,
   oneBill,
   observedTableActionBody,
   partyBillEditsForTest,
@@ -760,6 +769,32 @@ it("follows the original bill to another party through Move bill", async () => {
   expect(await assignedTables(bookingId)).toEqual([{ tableId: c }]);
 });
 
+it("adds both a free table and another party’s table to the seated booking", async () => {
+  const { a, b, c } = await threeTables(true);
+  const id = await book(a, "Ren");
+  const { partyId, revision } = await (
+    await post(`/api/tables/${a}/seat`, { bookingId: id })
+  ).json();
+  await inTx(v, (tx) =>
+    joinTables(tx, v.cfg, partyId, b, {
+      operatorId,
+      expectedPartyRevision: revision,
+      otherPartyId: null,
+    }),
+  );
+  expect(await assignedTables(id)).toEqual([{ tableId: a }, { tableId: b }]);
+  const other = await (await post(`/api/tables/${c}/seat`, { guestCount: 2 })).json();
+  await inTx(v, (tx) =>
+    combineParties(tx, v.cfg, {
+      from: other.partyId,
+      into: partyId,
+      tables: "join",
+      operatorId,
+    }),
+  );
+  expect(await assignedTables(id)).toEqual([{ tableId: a }, { tableId: b }, { tableId: c }]);
+});
+
 it("keeps the booking until Finish when its bill moves to Counter", async () => {
   const { a } = await threeTables(true);
   const bookingId = await book(a, "Rowan");
@@ -778,6 +813,19 @@ it("keeps the booking until Finish when its bill moves to Counter", async () => 
   expect(response.status, await response.clone().text()).toBe(200);
   expect(await holders(a)).toEqual([partyId]);
   expect(await assignedTables(bookingId)).toEqual([{ tableId: a }]);
+  const { departmentId } = (await v.db
+    .select()
+    .from(bookings)
+    .where(eq(bookings.id, bookingId))
+    .get())!;
+  const room = await inTx(v, (tx) =>
+    bookingRoomFor(() => NOW, BOOKINGS_CUSTOMERS).read(tx, {
+      departmentId,
+      now: NOW,
+      arrivals: new Map(),
+    }),
+  );
+  expect(room.inUse.find((p) => p.tableIds.includes(a))?.bookingId).toBe(bookingId);
   await finishAtTill(partyId);
   await expectCompleted(bookingId);
 });
@@ -1020,6 +1068,29 @@ it("credits the one bill when seating a prepaid booking at its second table", as
       .where(eq(billPayments.workingOrderId, tabId))
       .orderBy(billPayments.applied),
   ).toEqual([{ amount: 400 }, { amount: 600 }]);
+});
+
+it("keeps an unused booking payment visible in Pay after Finish frees the table", async () => {
+  const { a } = await threeTables();
+  const bookingId = await book(a, "Kim");
+  const saleId = await issueBookingPayment(
+    { venue: { ...v, adminId: OPERATOR } },
+    { bookingId, tableId: a, day: "2026-10-10" },
+    { invoice: "ticket", amount: "10.00" },
+  );
+  // Normal seating applies the payment. Seed the unused case with an empty bill.
+  const { partyId, tabId } = await (await post(`/api/tables/${a}/seat`, { guestCount: 4 })).json();
+  await v.db.update(bookings).set({ tabId, status: "seated" }).where(eq(bookings.id, bookingId));
+  const waiting = () =>
+    inTx(v, (tx) => readWaitingBookingPayments(tx, [BOOKINGS_PAYMENTS], null, NOW));
+  const payment = expect.objectContaining({ saleId, left: "10.00" });
+  expect(await waiting()).toContainEqual(payment);
+  await finishAtTill(partyId);
+  expect(await assignedTables(bookingId)).toEqual([]);
+  expect(await waiting()).toContainEqual(payment);
+  expect(await v.db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+    status: "seated",
+  });
 });
 
 it("seats a booking with both payments on its open bill exactly once", async () => {

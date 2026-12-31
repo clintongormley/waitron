@@ -174,7 +174,7 @@ export async function issueBookingPayment(
 }
 
 export function linkSeatedBooking(
-  venue: import("./bill-venue.js").BillVenue,
+  venue: Pick<import("./bill-venue.js").BillVenue, "db" | "operatorId">,
   { tabId, tableId }: { tabId: string; tableId: string },
 ) {
   return inTx(venue, async (tx) =>

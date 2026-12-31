@@ -1,3 +1,4 @@
+import { counterBills } from "./party-bookings.js";
 import { groupBy } from "./group-by.js";
 import type { BookingRoom, CustomerBookings, RoomLayoutRead } from "@waitron/module";
 import { and, asc, eq, inArray, isNull, isNotNull } from "drizzle-orm";
@@ -381,6 +382,7 @@ async function occupied(tx: Transaction, departmentId: string, customers?: Custo
       .select({ id: workingOrders.id, party: workingOrders.partyId })
       .from(workingOrders)
       .where(inArray(workingOrders.partyId, [...groups.keys()]));
+    bills.push(...(await counterBills(tx, [...groups.keys()])));
     const owners = new Map(bills.map((b) => [b.id, b.party!]));
     for (const booking of await customers.read(tx, [...owners.keys()])) {
       if (booking.status === "seated") bookingOf.set(owners.get(booking.tabId!)!, booking.id);

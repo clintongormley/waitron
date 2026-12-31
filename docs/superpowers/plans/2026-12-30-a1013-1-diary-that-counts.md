@@ -843,7 +843,9 @@ When staff change an arrival, Waitron can place that automatic booking again
 even inside two hours. Keep the other near arrivals and staff choices fixed.
 A seated booking follows its bill through table moves and splits. At Counter
 it stays with the party that still holds the table. Finish, Pay and finish
-and Leave unpaid complete the booking when they close the party.
+and Leave unpaid complete the booking when they close the party, unless
+a payment is still waiting. Then release the tables but keep the booking
+Seated so Pay still lists the payment (watcher, 11:26 on 31 December).
 
 Check that
 automatic bookings can move off a removed table and staff choices survive.
@@ -890,6 +892,7 @@ files:
 - apps/server/src/management-api.floor-plan-sets.test.ts
 - apps/server/src/management-api.service-delete.test.ts
 - apps/server/src/move-bill.ts
+- apps/server/src/move-paid-bill.test.ts
 - apps/server/src/parties.ts
 - apps/server/src/party-bookings.ts
 - apps/server/src/party-close.ts

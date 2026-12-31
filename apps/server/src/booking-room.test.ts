@@ -644,7 +644,18 @@ it("wakes for booking tables without revisiting later days and retries a real la
     });
     expect(wake).toHaveBeenCalledWith("booking.room");
     primary = false;
-    await pass();
+    expect(job.applies()).toBe(false);
+    wake.mockClear();
+    const gathering = pass();
+    await inTx(venue, async (tx) =>
+      tx
+        .update(bookings)
+        .set({ contactName: "Jay" })
+        .where(eq(bookings.departmentId, departmentId))
+        .run(),
+    );
+    await gathering;
+    expect(wake).not.toHaveBeenCalled();
     expect(await suite.db.select().from(bookingTables)).toHaveLength(1);
     primary = true;
     vi.spyOn(bookingRoom, "read").mockRejectedValueOnce(new Error("layout unavailable"));

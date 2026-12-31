@@ -165,7 +165,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
     },
   },
   seating: {
-    async reseat(tx, billIds, tableIds) {
+    async reseat(tx, billIds, tableIds, stillWaiting) {
       if (!(await tableExists(tx, "bookings"))) return;
       // After a split the booking follows the party holding its original bill.
       const seated = await tx
@@ -175,7 +175,8 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       for (const { id } of seated) {
         await tx.delete(bookingTables).where(eq(bookingTables.bookingId, id));
         if (tableIds.length) await insertTables(tx, id, tableIds);
-        else await tx.update(bookings).set({ status: "completed" }).where(eq(bookings.id, id));
+        else if (!(await stillWaiting(await bookingSaleIds(tx, id))))
+          await tx.update(bookings).set({ status: "completed" }).where(eq(bookings.id, id));
       }
     },
     async read(tx, now, tableId, waitingTotal, others = []) {
