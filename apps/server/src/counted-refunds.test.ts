@@ -178,6 +178,9 @@ it("requires a counted bill, manager, time and note and preserves both decisions
     v.db.update(refunds).set(change).where(eq(refunds.id, s.row.id)).run();
   expect(() => write(decision)).toThrow();
   expect((await s.countAt(60000)).status).toBe(200);
+  expect(() => write({ providerRefundRef: "number", providerStatus: "completed" })).toThrow(
+    "refund cannot make that change",
+  );
   const copy = {
     ...v.db.select().from(refunds).get()!,
     id: randomUUID(),
@@ -1531,6 +1534,17 @@ it.each(["failed", "completed"] as const)(
   },
 );
 
+it("refuses a stale manager decision after SumUp confirms a counted deposit refund", async () => {
+  const s = await lateAdvance("single", undefined, undefined, true);
+  s.show();
+  await s.recover();
+  expect(s.totals()).toEqual([1000, -500]);
+  expect(await reviewCounted("completed")).toMatchObject({
+    status: 409,
+    json: { code: "bill.refund_not_stuck" },
+  });
+});
+
 it("returns the remaining deposit in cash after SumUp confirms a manager-reviewed part refund", async () => {
   const s = await lateAdvance("single", undefined, undefined, true);
   expect((await reviewCounted("completed")).status).toBe(200);
@@ -1571,26 +1585,92 @@ it.each([true, false])(
   },
 );
 
+async function equalDepositReturn(order: string) {
+  const s = await lateAdvance("single", undefined, undefined, true);
+  const v = at.venue;
+  const first = v.db.select().from(refunds).get()!;
+  const when = (age: number) => new Date(Date.parse(first.sentAt!) + age).toISOString();
+  const payment = (await s.balance()).payments.find((p) => p.saleId === s.sale)!;
+  const reply = await refundAsManager(
+    { ...v, app: v.appAt(clockAtIso(when(70000))) },
+    s.id,
+    payment.id,
+    "5.00",
+    {
+      overpaid: true,
+      ...(order === "outside" && { outside: true, outsideNote: "SumUp app" }),
+      ...(order === "cash" && { cashInstead: true }),
+    },
+  );
+  expect(reply.status, JSON.stringify(reply.json)).toBe(200);
+  return { s, v, first, when };
+}
+
+it.each([
+  ["first", true],
+  ["second", true],
+  ["first", false],
+  ["second", false],
+  ["already filed", true],
+] as const)(
+  "holds the unnumbered overlapping deposit refund when the %s has a number, printed %s",
+  async (numbered, printed) => {
+    const { s, v, first, when } = await equalDepositReturn("card");
+    const second = v.db.select().from(refunds).where(eq(refunds.state, "pending")).get()!;
+    const count = await send(
+      v.appAt(clockAtIso(when(131000))),
+      v.cookie,
+      "POST",
+      `/api/working-orders/${s.id}/refunds/${second.id}/count`,
+      { override: { personId: v.adminId, pin: "1234" } },
+    );
+    expect(count.status).toBe(200);
+    const manager = await managementPayments(v, when(161000));
+    const confirm = (id: string) =>
+      manager(`/management-api/payments/bill-refunds/${id}/attest`, {
+        outcome: "completed",
+        pin: "1234",
+        note: "Checked with SumUp",
+      });
+    if (numbered !== "second") expect((await confirm(first.id)).status).toBe(200);
+    expect((await confirm(second.id)).status).toBe(200);
+    if (numbered === "already filed") {
+      await s.recover(180000);
+      expect(s.totals()).toEqual([1000, -500]);
+    }
+    s.show();
+    s.events[0]!.timestamp = when(75000);
+    await s.recover(240000);
+    if (numbered === "second") expect((await confirm(first.id)).status).toBe(200);
+    await s.recover(400000);
+    expect(v.db.select().from(refunds).where(eq(refunds.providerRefundRef, "late")).get()?.id).toBe(
+      numbered === "first" ? first.id : second.id,
+    );
+    expect(s.totals()).toEqual([1000, -500]);
+    expect(alerts()).toContain("bill.refund_found");
+    if (printed) await s.print();
+    s.events.push({ ...s.events[0]!, id: "another", timestamp: when(410000) });
+    await s.recover(600000);
+    await s.recover(800000);
+    expect(
+      v.db.select().from(refunds).where(eq(refunds.providerRefundRef, "another")).get()?.id,
+    ).toBe(numbered === "first" ? second.id : first.id);
+    if (!printed) {
+      await s.print();
+      await takeContribution(v, s.id, "5.00");
+    }
+    if (printed) expect(alerts()).toContain("bill.refund_found");
+    expect(s.totals()).toEqual(printed ? [1000, -500, 0] : [1000, -500, -500, 500]);
+    expect(v.db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!.status).toBe(
+      "settled",
+    );
+  },
+);
+
 it.each(["outside", "provider first", "manager first", "cash"])(
   "checks an equal return on a counted reader deposit: %s",
   async (order) => {
-    const s = await lateAdvance("single", undefined, undefined, true);
-    const v = at.venue;
-    const first = v.db.select().from(refunds).get()!;
-    const when = (age: number) => new Date(Date.parse(first.sentAt!) + age).toISOString();
-    const payment = (await s.balance()).payments.find((p) => p.saleId === s.sale)!;
-    const reply = await refundAsManager(
-      { ...v, app: v.appAt(clockAtIso(when(70000))) },
-      s.id,
-      payment.id,
-      "5.00",
-      {
-        overpaid: true,
-        ...(order === "outside" && { outside: true, outsideNote: "SumUp app" }),
-        ...(order === "cash" && { cashInstead: true }),
-      },
-    );
-    expect(reply.status, JSON.stringify(reply.json)).toBe(200);
+    const { s, v, first, when } = await equalDepositReturn(order);
     if (order !== "cash") {
       s.show();
       s.events[0]!.timestamp = when(75000);

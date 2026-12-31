@@ -591,6 +591,7 @@ async function refundToward(
   state: "completed" | "pending" | "failed" = "completed",
   authorizedBy: string | null = requesterId,
   late?: string,
+  originalPayment = paid,
 ) {
   const card = { method: "card", provider: "sumup", providerPaymentRef: "payment" } as const;
   const original = crypto.randomUUID();
@@ -598,8 +599,8 @@ async function refundToward(
     await suite.db.insert(refunds).values({
       id: original,
       ...card,
-      saleId: paid.saleId,
-      tenderId: paid.tenderId,
+      saleId: originalPayment.saleId,
+      tenderId: originalPayment.tenderId,
       submissionId: crypto.randomUUID(),
       fingerprint: "first",
       ...(late === "manager" && {
@@ -809,6 +810,8 @@ it.each([
   ["unconfirmed", false],
   ["manager", false],
   ["uncounted", false],
+  ["original sale", false],
+  ["original tender", false],
 ] as const)(
   "limits the %s late refund to the remaining receipt, other bill %s",
   async (late, otherBill) => {
@@ -825,7 +828,11 @@ it.each([
     const prior = await openCorrection();
     await filed(prior, (await apply(prior)).saleId);
     const id = await openCorrection({ approver: requesterId, gross: 5895 });
-    await refundToward(id, paid, 6000, "completed", requesterId, late);
+    const originalPayment = {
+      saleId: late === "original sale" ? other.saleId : paid.saleId,
+      tenderId: late === "original tender" ? other.tenderId : paid.tenderId,
+    };
+    await refundToward(id, paid, 6000, "completed", requesterId, late, originalPayment);
     const check = (total: string, billPaymentId = paid.billPaymentId, target = sale) =>
       withTransaction(suite.db, (tx) =>
         authorizeAdvanceRefund(tx, { advanceCorrectionId: id, billPaymentId }, target, total),
@@ -836,7 +843,7 @@ it.each([
     await expect(check("-58.96")).rejects.toMatchObject(refused);
     await expect(check("-58.95", other.billPaymentId)).rejects.toMatchObject(refused);
     await expect(check("-58.95", paid.billPaymentId, otherSaleId)).rejects.toMatchObject(refused);
-    if (late === "unconfirmed" || late === "uncounted") {
+    if (late === "unconfirmed" || late === "uncounted" || late.startsWith("original ")) {
       await expect(check("-58.95")).rejects.toMatchObject(refused);
       return;
     }

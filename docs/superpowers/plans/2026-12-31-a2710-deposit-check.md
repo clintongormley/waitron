@@ -66,3 +66,12 @@ files:
 - scripts/migration-baseline-epoch.json
 - docs/superpowers/plans/2026-12-31-a2710-deposit-check.md
 ```
+
+## Watcher decisions on 31 December 2026
+
+These decisions in Lane F’s questions.md supersede the corresponding steps above.
+
+- At 14:10 the watcher included ordinary card payments with a receipt. At 14:41 the watcher asked for a read-only row while the original correction is open.
+- At 15:37 the watcher kept the manager’s confirmation when SumUp later reports failure. Keep the conflict alert and let staff finish the bill. At 16:02 the watcher kept filing on the next recovery pass.
+- At 16:39 the watcher required the same hold whichever of two overlapping equal refunds gets the only SumUp reference. The other correction waits with the existing alert.
+- At 16:46 the watcher gave the already filed manager confirmation first choice of a matching reference. After printing, keep the closed bill’s figures, record the reference and keep the alert.

@@ -171,6 +171,12 @@ export async function shareEqual(
     )
     .orderBy(
       sql`case ${refunds.state} when 'completed' then 0 when 'pending' then 1 else 2 end`,
+      // A late number given to another equal request could file the same return twice.
+      sql`exists (select 1 from refunds late
+        join invoice_correction_refunds leg on leg.tender_refund_id = late.id
+        join invoice_corrections i on i.id = leg.invoice_correction_id
+        where late.late_refund_of = ${refunds.id} and late.attested_by is not null
+          and i.state = 'filed') desc`,
       refunds.sentAt,
       sql`${refunds}.rowid`,
     );
