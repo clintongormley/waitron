@@ -109,6 +109,7 @@ export const upcomingBooking = (patch: Partial<UpcomingBooking> = {}): UpcomingB
 });
 export const foundBooking = (patch: Partial<FoundBooking> = {}): FoundBooking => ({
   ...upcomingBooking(),
+  chosenBy: "person",
   contactPhone: "655 010 203",
   notes: "Birthday",
   status: "booked",

@@ -2027,7 +2027,7 @@ plan is offered, then arrange the tables for that service. Your early setup carr
 service.
 
 Before you update or reset the layout, check the booking times and assigned tables in any warnings.
-The layout change leaves each booking on its assigned table.
+If the layout removes a table Waitron chose, Waitron looks for another. The booking may be left without a table.
 
 To clear space, hold a free table or joined group and drag it to **Take off**. You can also
 hold and release to choose **Take off** from its menu. A booking in the service keeps the table

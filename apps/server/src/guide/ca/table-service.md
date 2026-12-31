@@ -2031,7 +2031,7 @@ plànol següent i distribueix les taules del servei. La preparació que facis a
 servei.
 
 Abans d’actualitzar o restaurar la distribució, comprova les hores de reserva i les taules assignades als avisos que hi hagi.
-El canvi de distribució manté cada reserva a la taula assignada.
+Si la distribució elimina una taula que ha triat Waitron, Waitron en busca una altra. La reserva es pot quedar sense taula.
 
 Per fer espai, mantén premuda una taula lliure o un grup de taules ajuntades i arrossega’l a **Retira**. També pots
 mantenir-lo premut i deixar-lo anar per triar **Retira** al menú. Si té una reserva durant el servei, la taula continua

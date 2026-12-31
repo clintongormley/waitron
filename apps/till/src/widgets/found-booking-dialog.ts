@@ -47,6 +47,13 @@ import {
 import { trackDialog } from "./track-dialog.js";
 
 const NO_TABLE = "none";
+const SAVED = "saved";
+const liveTables = (booking: FoundBooking) => booking.tables.filter((table) => table.id !== null);
+function savedChoice(booking: FoundBooking) {
+  const held = liveTables(booking);
+  if (!held.length) return NO_TABLE;
+  return held.length > 1 || booking.chosenBy === "waitron" ? SAVED : held[0]!.id!;
+}
 
 type Draft = { bookingDate: string; bookingTime: string; partySize: number; tableId: string };
 type Write = (override?: OverrideConfirmDetail) => Promise<void>;
@@ -55,7 +62,7 @@ const draftOf = (booking: FoundBooking): Draft => ({
   bookingDate: booking.bookingDate,
   bookingTime: booking.bookingTime.slice(0, 5),
   partySize: booking.partySize,
-  tableId: booking.tables.find((table) => table.id !== null)?.id ?? NO_TABLE,
+  tableId: savedChoice(booking),
 });
 
 /** The refusals after which the results may be out of date. `server.internal` also stands for no
@@ -75,6 +82,9 @@ function changeOf(booking: FoundBooking, draft: Draft): BookingChange {
   return {
     ...(moved && { bookingDate, bookingTime }),
     ...(partySize !== saved.partySize && { partySize }),
+    ...(saved.tableId === SAVED &&
+      tableId !== SAVED &&
+      tableId !== NO_TABLE && { single: true as const }),
     ...(tableId !== saved.tableId && { tableId: tableId === NO_TABLE ? null : tableId }),
   };
 }
@@ -111,6 +121,10 @@ export class TillFoundBookingDialog extends LitElement {
           calc(var(--wt-dialog-max-width) - 2 * var(--wt-space-5))
         );
         max-inline-size: 100%;
+      }
+      wt-combobox::part(value) {
+        text-wrap: wrap;
+        overflow-wrap: anywhere;
       }
       .fields {
         display: grid;
@@ -207,14 +221,15 @@ export class TillFoundBookingDialog extends LitElement {
         label,
       }));
       if (!this.isConnected) return;
-      const held = booking.tables.filter((table) => table.id !== null);
-      const first = held[0]?.id;
-      if (first) {
-        const option = tables.find(({ value }) => value === first);
-        if (!option) tables.unshift({ value: first, label: bookingTableNames(held)! });
-        else if (held.length > 1) option.label = bookingTableNames(held)!;
+      const held = liveTables(booking);
+      const value = savedChoice(booking);
+      if (held.length && !tables.some((option) => option.value === value)) {
+        const names = bookingTableNames(held)!;
+        const label =
+          booking.chosenBy === "waitron" ? fill(t("found_booking.chosen"), { names }) : names;
+        tables.unshift({ value, label });
       }
-      this.tables = [{ value: NO_TABLE, label: t("department_transfer.no_table") }, ...tables];
+      this.tables = [{ value: NO_TABLE, label: t("found_booking.choose") }, ...tables];
       this.tableError = undefined;
       this.#feedback.reset();
       this.draft = draftOf(booking);
@@ -327,7 +342,7 @@ export class TillFoundBookingDialog extends LitElement {
         required
         .label=${label}
         .value=${draft[name]}
-        .helpText=${type === "time" && moved && draft.bookingDate && draft.bookingTime ? t("found_booking.stay") : ""}
+        .helpText=${type === "time" && moved && draft.bookingDate && draft.bookingTime && booking.until ? fill(t("found_booking.stay"), { until: booking.until }) : ""}
         .error=${name === "bookingTime" && this.skippedTime ? hoursText(currentLocale(), "attendance.time_skipped") : this.#feedback.attempted && draft[name] === "" ? EMPTY_REQUIRED : ""}
         .disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) =>
@@ -366,7 +381,13 @@ export class TillFoundBookingDialog extends LitElement {
           : bookingText.alsoBooked(
               [draft.bookingDate, draft.tableId, this.bookingId],
               currentLocale(),
-              () => this.api.alsoBooked(this.bookingId, draft.tableId, draft.bookingDate),
+              () =>
+                this.api.alsoBooked(
+                  this.bookingId,
+                  draft.tableId === SAVED ? liveTables(booking)[0]!.id! : draft.tableId,
+                  draft.bookingDate,
+                  draft.tableId !== SAVED,
+                ),
               ({ partySize }) =>
                 countText(partySize, "seat.booking_guests_many", "seat.booking_guests_one"),
               t("seat.bookings_failed"),

@@ -1,7 +1,7 @@
-import { arrangeAfterClosure } from "@waitron/bookings";
+import { arrangeAfterClosure, usualStay } from "@waitron/bookings";
 import { VENUE_SERVICE } from "./modules.js";
 import type { Transaction } from "@waitron/db";
-import { withTransaction } from "@waitron/db";
+import { readVenueClock, withTransaction } from "@waitron/db";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import type { CustomerBookings } from "@waitron/module";
 import {
@@ -10,7 +10,7 @@ import {
   requirePeriod,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
+import { AppError, formatClockTime, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -42,6 +42,7 @@ function parseChange(body: Body): Change {
       partySize: whole(partySize, "partySize", 1, MAX_GUEST_COUNT),
     }),
     ...(tableId !== undefined && {
+      ...(body.single === true && { move: true as const }),
       tableId: requireNullableBodyUuid(tableId, "tableId")?.toLowerCase() ?? null,
     }),
   };
@@ -68,7 +69,7 @@ export function mountTillBookingApi(
     id: string,
   ): Promise<{
     seat: CustomerBookings;
-    booking: Awaited<ReturnType<CustomerBookings["read"]>>[number];
+    booking: Awaited<ReturnType<CustomerBookings["find"]>>["found"][number];
   }> {
     const seat = deps.customerBookings;
     // `find` also answers the booking whose payment `id` names.
@@ -130,13 +131,12 @@ export function mountTillBookingApi(
       return c.json(
         await deps.db.withReadTransaction(async (tx) => {
           const { booking } = await found(tx, session, id);
-          // The picker uses the first live table for the whole saved group.
           const held = booking.tables.flatMap(({ id }) => (id === null ? [] : [id]));
           await checkZones(tx, session, [{ tableId }]);
           const rows = await bookingsForDay(
             tx,
             deps.tableRemovals ?? [],
-            held[0] === tableId ? held : [tableId],
+            held[0] === tableId && c.req.query("single") !== "true" ? held : [tableId],
             {
               fromDate: date,
               throughDate: date,
@@ -159,7 +159,7 @@ export function mountTillBookingApi(
         const { seat, booking } = await found(tx, session, id);
         const [paid] = await seat.withPayments(tx, [booking], core);
         const { bookingDate, bookingTime, partySize, contactName, contactPhone, notes } = booking;
-        const { tables, status } = booking;
+        const { tables, status, chosenBy, arrivesAt, untilAt } = booking;
         return {
           booking: {
             id,
@@ -170,6 +170,10 @@ export function mountTillBookingApi(
             contactPhone,
             notes,
             tables,
+            chosenBy,
+            ...(untilAt !== usualStay(new Date(arrivesAt)).untilAt && {
+              until: formatClockTime(untilAt, (await readVenueClock(tx)).timeZone),
+            }),
             status,
             payments: paid!.payments,
           },

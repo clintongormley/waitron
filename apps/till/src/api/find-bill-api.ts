@@ -147,9 +147,9 @@ export class FindBillApi extends DrawerApi {
   getBooking(id: string): Promise<{ booking: FoundBooking; authorizers: StaffMember[] }> {
     return this.#request(`/api/bookings/${encodeURIComponent(id)}`, "GET");
   }
-  alsoBooked(id: string, tableId: string, date: string): Promise<TableBooking[]> {
+  alsoBooked(id: string, tableId: string, date: string, single: boolean): Promise<TableBooking[]> {
     return this.#request(
-      `/api/bookings/${encodeURIComponent(id)}/also-booked?${new URLSearchParams({ tableId, date })}`,
+      `/api/bookings/${encodeURIComponent(id)}/also-booked?${new URLSearchParams({ tableId, date, single: String(single) })}`,
       "GET",
     );
   }

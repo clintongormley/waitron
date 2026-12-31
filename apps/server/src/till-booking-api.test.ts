@@ -124,6 +124,29 @@ it("lists other bookings on the current group once each, or just on a replacemen
   const jo = { time: "21:00", guestName: "Jo", partySize: 4 };
   expect(await list(terrace)).toEqual([ron, { time: "19:00", guestName: "Sue", partySize: 4 }, jo]);
   expect(await list(other)).toEqual([ron, jo]);
+  expect((await read(`${id}/also-booked?tableId=${terrace}&date=${day}&single=true`)).json).toEqual(
+    [{ time: "19:00", guestName: "Sue", partySize: 4 }, jo],
+  );
+});
+
+it("can keep just the first table of a pair when explicitly chosen", async () => {
+  const id = await book();
+  const other = await table("Terrace 4", venue.zoneId);
+  await suite.db.insert(bookingTables).values({ bookingId: id, tableId: other, position: 1 });
+  expect((await change(id, { tableId: terrace, single: true, ...approve() })).status).toBe(204);
+  expect((await read(id)).json).toMatchObject({
+    booking: { tables: [{ id: terrace, name: "Terrace 3" }] },
+  });
+});
+
+it("names an automatic choice and a nonstandard end in venue time", async () => {
+  await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
+  const id = await book({
+    chosenBy: "waitron",
+    arrivesAt: "2027-01-09T20:00:00.000Z",
+    untilAt: "2027-01-09T22:30:00.000Z",
+  });
+  expect((await read(id)).json).toMatchObject({ booking: { chosenBy: "waitron", until: "23:30" } });
 });
 
 it("everybody reads name, phone and note, the payments, and who may approve a change", async () => {
@@ -135,6 +158,7 @@ it("everybody reads name, phone and note, the payments, and who may approve a ch
     booking: {
       id,
       bookingDate: day,
+      chosenBy: "person",
       bookingTime: "21:00:00",
       partySize: 4,
       contactName: "Marta Ruiz",

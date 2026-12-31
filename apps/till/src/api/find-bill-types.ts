@@ -183,6 +183,8 @@ export interface UpcomingBooking {
 }
 export type FoundBookingPayment = BookingPaymentFacts & { waiting: boolean; left: string | null };
 export interface FoundBooking extends UpcomingBooking {
+  chosenBy: "person" | "waitron";
+  until?: string;
   contactPhone: string | null;
   notes: string | null;
   status: string;
@@ -195,6 +197,7 @@ export interface BookingChange {
   bookingTime?: string;
   partySize?: number;
   tableId?: string | null;
+  single?: true;
 }
 interface OpenBill extends BillRow {
   unsent?: boolean;

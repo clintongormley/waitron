@@ -12,6 +12,7 @@ export { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 export { BOOKINGS_PAYMENTS } from "./payments-seat.js";
 export { BOOKINGS_MIGRATIONS } from "./migrations.js";
 export { BOOKINGS_PERMISSIONS } from "./permissions.js";
+export { usualStay } from "./stay.js";
 export { BOOKINGS_ROUTES, arrangeAfterClosure } from "./routes.js";
 export { BOOKINGS_TABLE_REMOVAL } from "./table-removal.js";
 export { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
