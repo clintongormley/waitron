@@ -68,7 +68,7 @@ The steps before this one add a sentence for each control as they land. This par
 - **Download for payroll** `{#payroll-download}`: what the file has, that its hours are in decimals (12 h 20 min is 12.33), what "so far" means, and that it holds no pay.
 - **Close monthly hours** names the payroll download and what still changes after closing.
 
-The windows' Help links go to these anchors. The guide does not explain labour law and says that the figures a profile starts with are general ones which an agreement can change.
+Contracts keeps its Help link. Link the other three sections from the guide itself (watcher, 31 December 2026, 23:12). The guide does not explain labour law and says that the figures a profile starts with are general ones which an agreement can change.
 
 **Tests** — `guide-content.test.ts`: the four anchors in five languages, the control names as the screens write them in each, and no leftover text about labour rules that do not exist. A native-language read as for other guide changes; pictures of the longest section at 390.
 
@@ -77,6 +77,8 @@ Land-check:
 product: 0-60
 tests: 10-90
 files:
+- docs/superpowers/plans/2026-12-30-a2697-add-user-guide-demo.md
+- docs/backlog.md
 - apps/server/src/guide/*/*.md
 - apps/server/src/guide-content.test.ts
 - apps/server/src/guide-box-word.test.ts

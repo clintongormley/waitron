@@ -112,7 +112,7 @@ Elige **Cancelar** para dejar la acción sin realizar. Si el disco está lleno, 
 servidor** y usa **Liberar** para dejar espacio antes de confirmar. Consulta
 [Liberar espacio en el servidor](box-status.md#free-space).
 
-## Contratos {#contracts}
+## Contratos y perfiles de reglas {#contracts}
 
 En **Usuarios**, abre el menú junto al nombre y elige **Abrir contrato…** para indicar la fecha de inicio y las horas semanales.
 
@@ -120,7 +120,11 @@ También puedes abrir un contrato desde **Turnos**. Elige **Persona**, abre el m
 
 Si varias personas siguen las mismas reglas, crea un perfil en **Contratos → Perfiles de reglas**. Elígelo en cada contrato. Por ejemplo, si una persona necesita más descanso entre jornadas, usa **Reglas propias** en su contrato. Quita esa regla para volver a usar el descanso del perfil.
 
-Si alguien ya trabajaba aquí cuando empezaste a usar Waitron, abre **Antes de Waitron** en su contrato. Elige desde qué día quieres contar las horas. Indica las horas trabajadas y las vacaciones tomadas ese año antes de esa fecha, y las horas que tenía pendientes de librar a esa fecha. En el perfil de reglas, activa **Los festivos gastan días de vacaciones** si quieres que los festivos que caen en vacaciones cuenten como días de vacaciones. Puedes cambiarlo para una persona en **Reglas propias**.
+Compara los valores iniciales del perfil con tu convenio. Si alguien pasa de 30 a 40 horas semanales el 1 de marzo, cambia las horas y guarda. En **Se aplica desde**, elige el 1 de marzo. Febrero conserva el horario anterior.
+
+Si alguien ya trabajaba aquí cuando empezaste a usar Waitron, abre **Antes de Waitron** en su contrato. Elige desde qué día quieres contar las horas. Si ves los campos de horas trabajadas y vacaciones tomadas, cuenta solo las horas y los días desde el inicio de ese año hasta el día anterior a la fecha elegida. Si en esa fecha le debías tiempo libre, indica las horas y los minutos y, en **Para librar hasta el**, el último día en que puede librar.
+
+En el perfil de reglas, activa **Los festivos gastan días de vacaciones** si quieres que los festivos que caen en vacaciones cuenten como días de vacaciones. Puedes cambiarlo para una persona en **Reglas propias**.
 
 En **Descansos y días libres**, elige **2 días seguidos** si no bastan dos días libres separados. Si pones 6 en **Máximo de días seguidos**, el cuadrante te avisa del séptimo día, aunque caiga en la semana siguiente.
 
@@ -406,7 +410,7 @@ La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la panta
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige un área o míralas todas. En **Mes** ves cuántas personas necesita cada área. Encima de cada semana con turnos, comprueba si pone **Publicado** o **Borrador**. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
 
-Selecciona el número de avisos para ver qué debes revisar de cada persona. El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
+[Qué significa un aviso en Turnos](staff.md#rota-warnings). El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
 
 En **Personal necesario**, abre un bloque y añade una nota a **Montaje** o **Limpieza**, por ejemplo «Recoger la terraza». Ambos forman parte del turno. Una duración con ↳ sigue el horario de servicio. Puedes elegir otra. Cuando asignas a alguien, el turno guarda su propia copia. Para cambiarla, edita ese turno. Al publicarlo, la persona ve cada nota con su horario en sus turnos.
 
@@ -469,6 +473,14 @@ Para rechazar una solicitud, pulsa **Rechazar…**, comprueba los datos y pulsa 
 En **Aprobaciones**, comprueba qué turnos tendrás que cubrir antes de aprobar una ausencia. Si pide vacaciones, comprueba cuántos días le quedarían si las aprobaras. Al aprobarla, se quitan los turnos futuros del borrador y del cuadrante publicado. Los que ya han empezado se mantienen. No puedes aprobar un cambio que asigne a alguien un turno que empiece en un día de ausencia aprobado.
 
 Al aprobar una ausencia, también se retiran los cambios abiertos de los turnos que se quitan. Si alguien ya ha aceptado uno, decide primero sobre ese cambio.
+
+## Qué significa un aviso en Turnos {#rota-warnings}
+
+Selecciona el número de avisos para ver qué debes revisar de cada persona. Si el aviso se refiere a las horas o al descanso, fíjate en el origen del límite. Verás el contrato de la persona, el nombre de su perfil de reglas o **Regla personalizada**.
+
+Si alguien termina el domingo a las 23:00 y empieza el lunes a las 09:00, descansa 10 horas. Si su perfil exige 12, revisa las dos semanas antes de mover un turno.
+
+Al publicar, revisa toda la semana aunque estés viendo una sola área. Para mantener los turnos tal como están pese al aviso, elige **Publicar de todos modos**.
 
 ## Horas y descansos {#hours}
 
@@ -579,15 +591,31 @@ Para consultar el estado de cada jornada en el registro exportado, busca **Aprob
 en el PDF o las filas **day-approvals** en Excel. El total incluye las horas registradas mientras la
 aprobación o el desacuerdo estén pendientes.
 
-## Cerrar las horas del mes {#monthly-hours-close}
+## Horas pendientes {#hours-owed}
 
 Para comparar las horas de cada persona con su contrato, abre **Horas** y elige **Totales** si ves las dos pestañas. En el mes actual, la diferencia incluye los turnos pendientes del cuadrante publicado. Si solo has publicado la primera semana, puede parecer que faltan muchas horas.
 
-Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en **Totales**. Hasta que se cierre el mes, el botón dice **hasta hoy**.
+En España, para una jornada de 40 horas semanales, cuenta 40 ÷ 7 horas por cada día natural del contrato. Excluye los días de ausencia aprobada. Por cada festivo fuera de esas ausencias, resta 40 ÷ 6 horas. En noviembre, con dos festivos y sin ausencias, 30 × 40 ÷ 7 − 2 × 40 ÷ 6 da 158 h 6 min.
 
-Elige a una persona en **Totales** para ver qué le debes. Con **Añadir a la nómina…** incluyes las horas en la nómina del mes más antiguo que sigue abierto. Si el contrato ha terminado, también puedes añadir los días de vacaciones pendientes. Puedes usar **Quitar** hasta que se cierre ese mes. Con **Dejar para librar** la persona conserva las horas para librar.
+Para que alguien libre, asígnale menos horas. No tienes que marcar nada. Si el mes va a reducir las horas pendientes de librar, verás cuántas quedarán cuando publiques el cuadrante hasta fin de mes.
+
+Si al cierre faltan horas, se descuentan primero de las horas pendientes de librar más antiguas. Si le debes 4 horas y trabaja 6 menos de las acordadas, le quedan 2 por recuperar. Las horas de más se destinan primero a recuperarlas. Abre su saldo para consultar la fecha límite. Con 12 meses de plazo, tiene hasta finales del próximo noviembre para recuperar las de noviembre. Las que queden caducan entonces o al terminar el contrato. Waitron no descuenta nada del sueldo.
+
+Las vacaciones pendientes pasan al año siguiente. En España solo puedes añadirlas a la nómina cuando termina el contrato.
+
+**¿Se pagan o se libran?** Elige a una persona en **Totales** para ver qué le debes. Con **Añadir a la nómina…** incluyes las horas en la nómina del mes más antiguo que sigue abierto. Si el contrato ha terminado, también puedes añadir los días de vacaciones pendientes. Puedes usar **Quitar** hasta que se cierre ese mes. Con **Dejar para librar** la persona conserva las horas para librar.
 
 Si el saldo es incorrecto, elige **Corregir…**, escribe el nuevo total e indica el motivo. Para pasar de 9 horas a 12, escribe 12. Si el contrato sigue en vigor, indica hasta qué fecha se pueden librar las 3 horas de más. Para las vacaciones, escribe los días pendientes de cada año que quieras corregir. La persona ve el motivo en **Mis horas**.
+
+## Descargar para nóminas {#payroll-download}
+
+Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en **Totales**. Hasta que se cierre el mes, el botón dice **hasta hoy**.
+
+Mientras el mes siga abierto, las cifras pueden cambiar. El archivo incluye las horas trabajadas, las de contrato, las diferencias, las horas nocturnas y en festivos, las horas de más y los días de vacaciones en nómina, y los saldos. Las horas van en decimales. Por ejemplo, 12 h 20 min son 12,33. El archivo no incluye sueldos. Waitron no paga a nadie.
+
+## Cerrar las horas del mes {#monthly-hours-close}
+
+Tras el cierre, consulta la [descarga para nóminas](staff.md#payroll-download) del mes siguiente para ver cambios en las horas de más de meses anteriores. Puedes seguir corrigiendo las [horas pendientes](staff.md#hours-owed).
 
 En **Días**, usa las flechas junto al mes para cambiar de mes y **Hoy** para volver al actual.
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno

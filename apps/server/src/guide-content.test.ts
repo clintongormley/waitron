@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { hoursText } from "@waitron/workforce/hours-strings";
 import { GUIDE_LANGUAGES, GUIDE_PAGES, guideRoot, readGuide } from "./guide-catalogue.js";
 import { renderGuide, type RenderedGuide } from "./guide-markdown.js";
 
@@ -388,12 +389,27 @@ it.each(GUIDE_LANGUAGES)(
       "device-profiles",
       "device-profile-sign-in",
       "rota",
+      "rota-warnings",
       "hours",
       "approve-hours",
+      "hours-owed",
+      "payroll-download",
       "monthly-hours-close",
     ]);
   },
 );
+
+it.each(GUIDE_LANGUAGES)("links staff to warnings, balances and payroll in %s", (lang) => {
+  const html = rendered(lang, "staff")!.html;
+  for (const id of ["rota-warnings", "hours-owed", "payroll-download"]) {
+    expect(html).toContain(`href="staff#${id}"`);
+  }
+  const locale = lang === "ca" || lang === "gl" ? `${lang}-ES` : lang;
+  const balance = html.split('id="hours-owed"')[1]!.split('id="payroll-download"')[0]!;
+  for (const key of ["hours.pay_choice", "hours.pay_add"] as const) {
+    expect(balance).toContain(`<strong>${hoursText(locale, key)}</strong>`);
+  }
+});
 
 it.each(GUIDE_LANGUAGES)(
   "the staff guide's own-data section in %s names adjustments.json",

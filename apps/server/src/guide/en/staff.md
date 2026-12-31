@@ -107,7 +107,7 @@ Changing your own sign-in details and making a new master key still ask after yo
 Choose **Cancel** to leave the action undone. If the disk is full, open **Box status** and use
 **Free** to make room before confirming. See [Free space on the box](box-status.md#free-space).
 
-## Contracts {#contracts}
+## Contracts and rule profiles {#contracts}
 
 In **Users**, open the menu beside a name and choose **Open contract…** to enter the start date and weekly hours.
 
@@ -115,7 +115,11 @@ You can also open a contract from **Rota**. Choose **Person**, open the menu bes
 
 If several people follow the same rules, create a profile in **Contracts → Rule profiles**. Choose it on each contract. For example, if one person needs a longer rest between working days, use **Custom rules** on their contract. Remove that rule to use the profile's rest period again.
 
-If someone worked here before you started using Waitron, open **Before Waitron** in their contract. Choose the day you want to count from. Enter the hours worked and holidays taken earlier that year, and any time off you owed them as of that day. In the rule profile, switch on **Public holidays use up holiday days** if public holidays during leave count against the holiday allowance. You can change this for one person in **Custom rules**.
+Check the profile’s starting figures against your agreement. If someone goes from 30 to 40 hours a week on 1 March, change their hours and save. In **Applies from**, choose 1 March. February keeps the old hours.
+
+If someone worked here before you started using Waitron, open **Before Waitron** in their contract. Choose the day you want to count from. If you see fields for hours worked and holidays taken, enter just the hours and days from the start of that year up to the day before the date you chose. If you owed the person time off on that date, enter the hours and minutes and set **To be taken by** to the last day they can take it.
+
+In the rule profile, switch on **Public holidays use up holiday days** if public holidays during leave count against the holiday allowance. You can change this for one person in **Custom rules**.
 
 In **Rest and days off**, choose **2 days together** if two separate days off won’t do. Set **Most days in a row** to 6 and the rota warns you about a seventh day, even if it falls in the next week.
 
@@ -385,7 +389,7 @@ It also returns to sign-in after 30 seconds without a touch or key press.
 
 Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. Use **Show** to choose **Everyone** or an area. **Month** shows how many people each area needs. Above each week with a rota, check whether it is **Published** or **Draft**. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
 
-Select the warning count to see what needs attention for each person. A shift shows the length of its break in grey. If the break doesn’t count as work, an 8 h 15 min shift with a 15 min break adds 8 h to the week.
+[What a rota warning means](staff.md#rota-warnings). A shift shows the length of its break in grey. If the break doesn’t count as work, an 8 h 15 min shift with a 15 min break adds 8 h to the week.
 
 In **Staffing needs**, open a block and add a note to **Setup time** or **Cleanup time**, such as “Bring the terrace in”. Both are part of the shift. A length marked ↳ follows the service hours. Choose a different length to override it. When you assign someone, the shift keeps its own copy. Edit that shift to change it. Once you publish, the person sees each note with its times on their schedule.
 
@@ -446,6 +450,14 @@ To decline a request, choose **Decline…**, check the details and choose **Decl
 In **Approvals**, check which shifts you’ll need to cover before you approve time off. For a holiday request, check how many days the person would have left if you approved it. Approval removes future shifts from the draft and published rota. Shifts that have started stay. You can’t approve a swap that gives someone a shift starting on an approved day off.
 
 Approving time off also withdraws open swaps for the shifts it removes. If a colleague has already accepted one, decide that swap first.
+
+## What a rota warning means {#rota-warnings}
+
+Select the warning count to see what needs attention for each person. A warning about hours or rest tells you where the limit comes from. Look for the person’s contract, the name of their rule profile or **Custom rule**.
+
+If someone finishes at 23:00 on Sunday and starts at 09:00 on Monday, they have 10 hours off. If their profile requires 12, check both weeks before you move a shift.
+
+When you publish, review the whole week, even if you’re looking at one area. To keep the shifts as they are despite a warning, choose **Publish anyway**.
 
 ## Hours and breaks {#hours}
 
@@ -550,15 +562,31 @@ To check the status of each day in an export, look for **Day approval** in the P
 **day-approvals** rows in Excel. The total includes recorded hours while approval or a dispute is
 open.
 
-## Close monthly hours {#monthly-hours-close}
+## Hours owed {#hours-owed}
 
 To compare each person’s hours with their contract, open **Hours** and choose **Totals** if you see both tabs. For the current month, the difference includes the remaining shifts on the published rota. If you’ve published only the first week, the shortfall can look large.
 
-To send the month to your payroll office, choose **Download for payroll (XLSX)** in **Totals**. Until the month closes, the button says **so far**.
+In Spain, for a 40-hour week, count 40 ÷ 7 hours for each calendar day of the contract. Leave out days of approved leave. For each public holiday outside that leave, subtract 40 ÷ 6 hours. In November with two public holidays and no leave, 30 × 40 ÷ 7 − 2 × 40 ÷ 6 gives 158 h 6 min.
 
-Choose a person in **Totals** to see what you owe them. **Add to payroll…** puts hours on the payroll for the oldest open month. If the contract has ended, you can also add unused holiday days. Until that month closes, you can use **Remove** to take an entry off the payroll. **Keep as time off** leaves the hours for the person to take as time off.
+To give someone time off, plan fewer hours. You don’t need to mark the time off. If the shorter month will use up time off, you can see how much will remain once you’ve published the rota to the end of the month.
+
+At close, a short month uses up the oldest time off first. If you owe 4 hours and the person works 6 hours less than agreed, they have 2 hours to make up. Extra hours go towards those first. Open their balance to check the deadline. With 12 months, they have until the end of next November to make up a November shortfall. Any hours still short lapse then or when the contract ends. Waitron takes nothing off pay.
+
+Unused holiday days carry over into the next year. In Spain you can only add them to payroll once the contract ends.
+
+**Pay or time off?** Choose a person in **Totals** to see what you owe them. **Add to payroll…** puts hours on the payroll for the oldest open month. If the contract has ended, you can also add unused holiday days. Until that month closes, you can use **Remove** to take an entry off the payroll. **Keep as time off** leaves the hours for the person to take as time off.
 
 If the balance is wrong, choose **Correct…**, enter the new total and give a reason. To change 9 hours to 12, enter 12. If the contract is still active, set a date for the person to take the extra 3 hours off. For holidays, enter the days left for each year you want to change. The person sees your reason in **My hours**.
+
+## Download for payroll {#payroll-download}
+
+To send the month to your payroll office, choose **Download for payroll (XLSX)** in **Totals**. Until the month closes, the button says **so far**.
+
+The figures can still change while the month is open. The file shows hours worked, contract hours, differences, night and public holiday hours, extra hours and holiday days on payroll, and balances. Hours are decimals. For example, 12 h 20 min appears as 12.33. The file has no wages. Waitron pays nobody.
+
+## Close monthly hours {#monthly-hours-close}
+
+After closing, check the [payroll download](staff.md#payroll-download) for the next month for changes to earlier extra hours. You can still correct [hours owed](staff.md#hours-owed).
 
 In **Days**, use the arrows beside the month to move between months, and
 **Today** to return to the current one. Check the closing date, then review the selected month's unresolved hours. For an overnight

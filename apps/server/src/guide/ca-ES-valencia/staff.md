@@ -111,7 +111,7 @@ En canviar les teues pròpies dades d’inici de sessió i en crear una clau mes
 Tria **Cancel·la** per a deixar l’acció sense fer. Si el disc és ple, obri **Estat del servidor** i usa
 **Allibera** per a fer espai abans de confirmar. Consulta [Com alliberar espai al servidor](box-status.md#free-space).
 
-## Contractes {#contracts}
+## Contractes i perfils de regles {#contracts}
 
 A **Usuaris**, obri el menú al costat del nom i tria **Obri el contracte…** per a indicar la data d’inici i les hores setmanals.
 
@@ -119,7 +119,11 @@ També pots obrir un contracte des de **Quadrant**. Tria **Persona**, obri el me
 
 Si diverses persones seguixen les mateixes regles, crea un perfil a **Contractes → Perfils de regles**. Tria’l a cada contracte. Per exemple, si una persona necessita més descans entre jornades, usa **Regles pròpies** al seu contracte. Trau esta regla per a tornar a aplicar el descans del perfil.
 
-Si algú ja treballava ací quan vas començar a usar Waitron, obri **Abans de Waitron** en el seu contracte. Tria des de quin dia vols comptar les hores. Indica les hores treballades i les vacances fetes eixe any abans d’eixa data, i les hores de festa pendents a eixa data. En el perfil de regles, activa **Els festius descompten dies de vacances** si vols que els festius que cauen en vacances compten com a dies de vacances. Pots canviar-ho per a una persona en **Regles pròpies**.
+Compara els valors inicials del perfil amb el teu conveni. Si algú passa de 30 a 40 hores setmanals l’1 de març, canvia les hores i guarda els canvis. A **S’aplica des de**, tria l’1 de març. El febrer conserva les hores anteriors.
+
+Si algú ja treballava ací quan vas començar a usar Waitron, obri **Abans de Waitron** en el seu contracte. Tria des de quin dia vols comptar les hores. Si veus els camps d’hores treballades i vacances fetes, compta només les hores i els dies des de l’inici d’eixe any fins al dia abans de la data triada. Si en eixa data li devies temps de descans, indica les hores i els minuts i, en **Per a fer festa fins al**, l’últim dia que pot fer festa.
+
+En el perfil de regles, activa **Els festius descompten dies de vacances** si vols que els festius que cauen en vacances compten com a dies de vacances. Pots canviar-ho per a una persona en **Regles pròpies**.
 
 A **Descansos i dies lliures**, tria **2 dies seguits** si no n’hi ha prou amb dos dies lliures separats. Si poses 6 a **Màxim de dies seguits**, el quadrant t’avisa del seté dia, encara que caiga la setmana següent.
 
@@ -394,7 +398,7 @@ També torna a l’inici de sessió al cap de 30 segons sense cap toc ni cap tec
 
 Obri **Equip** → **Quadrant**, o busca **Personal**. A **Setmana** és on assignes les persones i publiques el quadrant. Usa **Mostra** per a triar **Tothom** o una àrea. **Mes** mostra quantes persones necessita cada àrea. Damunt de cada setmana amb quadrant, comprova si hi diu **Publicat** o **Esborrany**. Selecciona una data per a vore’n els rols i les hores, i tria **Quadrant d’esta setmana** per a obrir aquella setmana. **Hui** et torna a la setmana o al mes actual.
 
-Selecciona el nombre d’avisos per a vore què has de revisar de cada persona. El torn mostra la duració del descans en gris. Si el descans no compta com a treball, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
+[Què vol dir un avís al quadrant](staff.md#rota-warnings). El torn mostra la duració del descans en gris. Si el descans no compta com a treball, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
 
 En **Necessitats de personal**, obri un bloc i afig una nota a **Muntatge** o **Neteja**, per exemple «Recollir la terrassa». Els dos formen part del torn. Una duració amb ↳ seguix l’horari de servici. Pots triar-ne una altra. Quan hi assignes algú, el torn en guarda una còpia pròpia. Per a canviar-la, edita el torn. Quan el publiques, la persona veu cada nota amb l’horari corresponent en els seus torns.
 
@@ -455,6 +459,14 @@ Per a rebutjar una sol·licitud, tria **Rebutja…**, comprova les dades i tria 
 En **Aprovacions**, comprova quins torns hauràs de cobrir abans d’aprovar una absència. Si demana vacances, comprova quants dies li quedarien si les aprovares. Quan l’aproves, es lleven els torns futurs de l’esborrany i del quadrant publicat. Els que ja han començat es mantenen. No pots aprovar un canvi que assigne a algú un torn que comence en un dia d’absència aprovat.
 
 En aprovar una absència, també es retiren els canvis oberts dels torns que es lleven. Si algú ja n’ha acceptat un, decidix primer sobre eixe canvi.
+
+## Què vol dir un avís al quadrant {#rota-warnings}
+
+Selecciona el nombre d’avisos per a vore què has de revisar de cada persona. Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi voràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
+
+Si algú acaba diumenge a les 23:00 i comença dilluns a les 09:00, descansa 10 hores. Si el seu perfil n’exigix 12, revisa les dos setmanes abans de moure un torn.
+
+Quan publiques, revisa tota la setmana encara que només veges una àrea. Per a mantindre els torns tal com estan malgrat l’avís, tria **Publica igualment**.
 
 ## Hores i descansos {#hours}
 
@@ -559,15 +571,31 @@ Per a consultar l’estat de cada jornada en una exportació, busca **Aprovació
 files **day-approvals** a l’Excel. El total inclou les hores registrades mentre l’aprovació o un desacord estan
 pendents.
 
-## Tanca les hores del mes {#monthly-hours-close}
+## Hores pendents {#hours-owed}
 
 Per a comparar les hores de cada persona amb el seu contracte, obri **Hores** i tria **Totals** si veus les dos pestanyes. En el mes actual, la diferència inclou els torns pendents del quadrant publicat. Si només has publicat la primera setmana, pot semblar que falten moltes hores.
 
-Per a enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanque el mes, el botó diu **fins avui**.
+A Espanya, per a una jornada de 40 hores setmanals, compta 40 ÷ 7 hores per cada dia natural del contracte. Exclou els dies d’absència aprovada. Per cada festiu fora d’estes absències, resta 40 ÷ 6 hores. Al novembre, amb dos festius i sense absències, 30 × 40 ÷ 7 − 2 × 40 ÷ 6 dona 158 h 6 min.
 
-Tria una persona en **Totals** per a veure què li deus. Amb **Afig a la nòmina…** inclous les hores en la nòmina del mes més antic que encara està obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots usar **Lleva** fins que es tanque el mes. Amb **Deixa per a compensar amb temps lliure** la persona conserva les hores per a gaudir-ne més avant.
+Perquè algú faça festa, assigna-li menys hores. No cal marcar res. Si el mes reduirà les hores de festa pendents, voràs quantes en quedaran quan publiques el quadrant fins a final de mes.
+
+Si en tancar falten hores, es descompten primer de les hores de festa pendents més antigues. Si li deus 4 hores i en treballa 6 menys de les acordades, li’n queden 2 per recuperar. Les hores de més serveixen primer per recuperar-les. Obri el saldo per a consultar la data límit. Amb 12 mesos de termini, té fins a finals del pròxim novembre per recuperar les de novembre. Les que queden caduquen aleshores o quan acaba el contracte. Waitron no descompta res del sou.
+
+Les vacances pendents passen a l’any següent. A Espanya només les pots afegir a la nòmina quan acaba el contracte.
+
+**Pagar o compensar amb temps lliure?** Tria una persona en **Totals** per a veure què li deus. Amb **Afig a la nòmina…** inclous les hores en la nòmina del mes més antic que encara està obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots usar **Lleva** fins que es tanque el mes. Amb **Deixa per a compensar amb temps lliure** la persona conserva les hores per a gaudir-ne més avant.
 
 Si el saldo és incorrecte, tria **Corregix…**, escriu el nou total i indica el motiu. Per a passar de 9 hores a 12, escriu 12. Si el contracte continua vigent, indica fins quan es poden gaudir les 3 hores de més. Per a les vacances, escriu els dies pendents de cada any que vulgues corregir. La persona veu el motiu en **Les meues hores**.
+
+## Descàrrega per a nòmines {#payroll-download}
+
+Per a enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanque el mes, el botó diu **fins avui**.
+
+Mentre el mes estiga obert, les xifres poden canviar. El fitxer inclou les hores treballades, les de contracte, les diferències, les hores nocturnes i en festius, les hores de més i els dies de vacances en nòmina, i els saldos. Les hores s’expressen en decimals. Per exemple, 12 h 20 min són 12,33. El fitxer no inclou sous. Waitron no paga a ningú.
+
+## Tanca les hores del mes {#monthly-hours-close}
+
+Després del tancament, consulta la [descàrrega per a nòmines](staff.md#payroll-download) del mes següent per a vore els canvis en les hores de més de mesos anteriors. Pots continuar corregint les [hores pendents](staff.md#hours-owed).
 
 En **Dies**, usa les fletxes al costat del mes per a canviar de mes, i
 **Hui** per a tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn
