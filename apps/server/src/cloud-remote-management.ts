@@ -50,7 +50,7 @@ purchase-invoices/:id receipt-preview/paper-widths reports/categories reports/co
 reports/copied-bills/download reports/corrections reports/daily-close reports/drawer-closes
 reports/handover-intervals reports/handover-warning reports/modelo-303 reports/overdue-orders
 reports/overview reports/period reports/printers reports/returned-invoices reports/wrong-vat-rates
-roster roster/breaches roster/cost roster/time-off rule-profiles sections/:id sections/:id/members session/me session/me/profile staff
+roster roster/breaches roster/cost roster/time-off rule-profiles session/me session/me/profile staff
 staff-roster staff/:id/personal-data/export staff/page staffing/areas staffing/month staffing/rota
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles
 staffing/staff-roles/:staffRoleId/empty-devices stations stations/:id/delete-impact
@@ -123,9 +123,9 @@ problem-reports/:id/send problem-reports/descriptions/:id/discard
 problem-reports/descriptions/:id/send problem-reports/saved/:id/delete products
 products/:id/live-declarations products/editor products/menus purchase-invoices receipt-preview
 reports/accountant-export reports/categories/print reports/drawer-closes/:closeId/print roster
-roster/:versionId/publish roster/:versionId/shifts section-members/remove sections/:id/members
-sections/:id/members/:memberId/replace sections/:id/members/move-in sections/:id/members/products
-sections/:id/sections sections/delete session session/me/fresh-sign-in
+roster/:versionId/publish roster/:versionId/shifts
+sections/:id/members/products
+session session/me/fresh-sign-in
 session/me/fresh-sign-in/passkey-options session/me/passkey-offer session/me/profile/email/confirm
 session/me/recovery-codes session/me/totp/begin session/me/totp/finish staff staff/:id/deactivate
 staff/:id/invitation staff/:id/reactivate staff/:id/reset-login staff/:id/reset-pin
@@ -158,8 +158,8 @@ menus/:id/set-menu/items/:itemId/variants menus/:id/set-menu/lines menus/:id/str
 modules/:id/state payments/device-profiles/:id/readers payments/devices/:id/reader
 payments/other-card-machines payments/providers/:id/state payments/readers/:id/profiles
 payments/settings payments/tip-sharing products/:id/course products/:id/editor
-products/availability products/takeaway-vat sections/:id/members/:memberId/folder
-sections/:id/members/:memberId/position session/me/locale session/me/password session/me/pin
+products/availability products/takeaway-vat
+session/me/locale session/me/password session/me/pin
 session/me/profile staff/:id
 rule-profiles/venue-rules rule-profiles/:id
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles/:staffRoleId
@@ -183,7 +183,7 @@ table-types/:id
 bookings/:id categories/:id courses/:id devices/:id images/:id menus/:id menus/:id/customer-style
 menus/:id/items/:itemId menus/:id/publications/:versionId modifiers/extras/:id
 modifiers/options/:id page-printers/:id payments/readers/:id print-agents/:id printers/:id
-purchase-invoices/:id roster/shifts/:shiftId sections/:id staffing/rota/shifts/:shiftId
+purchase-invoices/:id roster/shifts/:shiftId staffing/rota/shifts/:shiftId
 stations/:id themes/:id units/:id venue-details venue-service/departments/:departmentId
 venue-service/departments/:departmentId/sale-policy/:field venue-service/floor-plan-sets/:setId
 venue-service/menu-periods/:periodId venue-service/zones/:zoneId/sale-policy/:field zones/:id
@@ -199,7 +199,7 @@ access-roles/:id adjustments/reasons/:reasonId
 bookings/departments/:departmentId/profiles/:profileId content-suggestions/:id courses/:id
 device-profiles/:id devices/:id email/settings images/:id modifiers/extras/:id
 modifiers/options/:id page-printers/:id payments/readers/:id printers/:id
-products/:id/takeaway-vat-changes/:from purchase-invoices/:id roster/shifts/:shiftId sections/:id
+products/:id/takeaway-vat-changes/:from purchase-invoices/:id roster/shifts/:shiftId
 sections/:id/members/:memberId session session/me/passkeys/:id session/me/totp
 rule-profiles/:id staffing/rota/shifts/:shiftId staffing/staff-roles/:staffRoleId stations/:id
 stations/:sid/printers/:pid themes/:id units/:id venue-service/departments/:departmentId

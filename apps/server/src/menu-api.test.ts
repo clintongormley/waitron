@@ -1,3 +1,4 @@
+import { outsideManagement } from "./cloud-remote-management.js";
 import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { createServer } from "node:http";
@@ -4809,6 +4810,32 @@ describe("a menu's structure", () => {
       { menuItemId: itemId, override: null },
     ]);
   });
+});
+
+it.each([
+  ["POST", "sections/:id/sections"],
+  ["GET", "sections/:id"],
+  ["PATCH", "sections/:id"],
+  ["DELETE", "sections/:id"],
+  ["GET", "sections/:id/members"],
+  ["POST", "sections/:id/members"],
+  ["POST", "sections/:id/members/move-in"],
+  ["POST", "section-members/remove"],
+  ["POST", "sections/delete"],
+  ["PUT", "sections/:id/members/:member/position"],
+  ["PUT", "sections/:id/members/:member/folder"],
+  ["POST", "sections/:id/members/:member/replace"],
+] as const)("blocks %s %s remotely", (method, route) => {
+  const url =
+    "/management-api/" +
+    route.replace(":id", crypto.randomUUID()).replace(":member", crypto.randomUUID());
+  expect(outsideManagement(method, url)).toBe(false);
+});
+
+it("allows adding products and removing a dish remotely", () => {
+  const members = `/management-api/sections/${crypto.randomUUID()}/members`;
+  expect(outsideManagement("POST", `${members}/products`)).toBe(true);
+  expect(outsideManagement("DELETE", `${members}/${crypto.randomUUID()}`)).toBe(true);
 });
 
 it.each([
