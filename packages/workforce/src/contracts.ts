@@ -210,7 +210,8 @@ function parseTerms(
       invalid("minutesPerWeek");
     if (profileId !== null && !profileIds.has(profileId)) invalid("profileId");
     const source = existing ?? inForce(stored, startsOn) ?? stored[0];
-    const newDay = !existing && i > 0 && source?.startsOn !== startsOn;
+    const replaces = source?.startsOn === startsOn && unclaimed.has(source.id);
+    const newDay = !existing && i > 0 && !replaces;
     const pay = savedPay(
       fields,
       canManagePay,

@@ -831,6 +831,18 @@ it("keeps the pay of planned terms replaced on their own day, and copies it to l
   });
 });
 
+it("copies the new pay to terms on the day the first terms moved away from", async () => {
+  const { limited, read, save } = await payAccess();
+  const first = { ...terms("2026-02-01"), pay: salary };
+  expect((await save(0, { ...contract("2026-02-01"), terms: [first] })).status).toBe(200);
+  const [stored] = (await limited.read()).contracts;
+  const startDate = "2026-01-01";
+  const pay = { ...salary, amountCents: 190000 };
+  const rows = [{ ...stored!.terms[0], startsOn: startDate, pay }, terms("2026-02-01")];
+  expect((await save(1, { ...stored, startDate, terms: rows })).status).toBe(200);
+  expect(await read()).toMatchObject({ contracts: [{ terms: [{ pay }, { pay }] }] });
+});
+
 it.each([150000, 170000])(
   "removes planned terms without pay access only if pay is unchanged (%i)",
   async (amountCents) => {
