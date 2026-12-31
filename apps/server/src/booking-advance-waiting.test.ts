@@ -145,7 +145,7 @@ async function billsOf(billId: string) {
 }
 
 describe("Booking payments waiting on the bill balance", () => {
-  it("keeps the booking payment method on the printed ticket and emailed attachment", async () => {
+  it("says Other on the printed ticket and emailed attachment of a booking's payment taken outside Waitron", async () => {
     const { advanceSaleId } = await bookedParty(at, "Set dinner", { invoice: "ticket" });
     const ticket = await readTicket(advanceSaleId);
     const document = await inTx(venue(), (tx) =>
