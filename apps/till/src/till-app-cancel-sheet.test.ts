@@ -1193,6 +1193,28 @@ describe("a table's sent dish cancels in a step sheet", () => {
     },
   );
 
+  it("retries only the lost cancellation preview and keeps the reason", async () => {
+    const previewAdjustment = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValue({ needsApproval: null, reduction: "5.00" });
+    const cancelItem = vi.fn();
+    const el = await tableWithSentWine({ previewAdjustment, cancelItem });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, "[data-reason]");
+    expect(cancelSheet(el)!.busy).toBe(false);
+    await tapInSheet(el, "[data-first-read-retry]");
+    expect(previewAdjustment).toHaveBeenCalledTimes(2);
+    expect(previewAdjustment.mock.calls[1]).toEqual(previewAdjustment.mock.calls[0]);
+    expect(
+      cancelSheet(el)!
+        .shadowRoot!.querySelector("[data-reason][current]")
+        ?.getAttribute("data-reason"),
+    ).toBe(previewAdjustment.mock.calls[0]![1].reasonId);
+    expect(cancelItem).not.toHaveBeenCalled();
+  });
+
   it("closes, saying someone else changed the order, when the order changed and reading the dish again fails", async () => {
     const read = cancellationStubs().getCancellation;
     let changed = false;

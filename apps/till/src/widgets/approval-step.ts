@@ -1,3 +1,4 @@
+import { firstReadNotice } from "./first-read-notice.js";
 import {
   css,
   html,
@@ -33,6 +34,16 @@ export interface ApprovalStepView {
   /** What is being approved; empty draws no line. */
   what: string;
   busy: boolean;
+}
+
+export function approvalOrRetry(
+  approval: ApprovalAsked | null,
+  what: string,
+  busy: boolean,
+  retry?: () => Promise<void>,
+) {
+  if (approval) return approvalStep({ approval, what, busy });
+  return retry ? firstReadNotice("box-unreachable", retry, true) : null;
 }
 
 /** What is being approved, as one muted line, then Who approves, the PIN and the buttons. The host

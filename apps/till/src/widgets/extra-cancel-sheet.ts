@@ -9,7 +9,7 @@ import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js
 import { fill, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import {
-  approvalStep,
+  approvalOrRetry,
   approvalStepStyles,
   ApprovalPlacement,
   leaveApproval,
@@ -18,7 +18,7 @@ import {
 import { cancelStopLines, refusalStep, type RefusalStep } from "../state/discount-answers.js";
 import type { DiscountPreviewDetail } from "./discount-sheet.js";
 import { voidReasons } from "./reason-picker.js";
-import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNoticeStyles } from "./first-read-notice.js";
 import { fewWordsStep, fewWordsStyles, goStep, goStyles, reasonStep } from "./reason-steps.js";
 
 type Step = "reasons" | "few-words" | "stop";
@@ -33,7 +33,7 @@ type Step = "reasons" | "few-words" | "stop";
 export class TillExtraCancelSheet extends LitElement {
   static override styles = [
     baseStyles,
-    emptyReadMessageStyles,
+    firstReadNoticeStyles,
     fewWordsStyles,
     goStyles,
     approvalStepStyles,
@@ -54,6 +54,7 @@ export class TillExtraCancelSheet extends LitElement {
   @property({ type: Boolean }) stop = false;
   /** What the bill has already taken. */
   @property({ attribute: false }) received: string | null | undefined = undefined;
+  @property({ attribute: false }) retryPreview?: (() => Promise<void>) | undefined;
   /** The code of the last request's refusal. */
   @property() refusal: string | null = null;
   /** The label of the bill the refusal names, when that is not the one being adjusted. */
@@ -141,6 +142,7 @@ export class TillExtraCancelSheet extends LitElement {
   #back(): void {
     if (this.busy || this.approval !== null) return;
     this.shownRefusal = "";
+    this.retryPreview = undefined;
     this.step = this.step === "stop" && this.reason!.noteRequired ? "few-words" : "reasons";
   }
 
@@ -189,6 +191,7 @@ export class TillExtraCancelSheet extends LitElement {
       approval === null || this.reason === null
         ? ""
         : `${this.#cancelWords()} · ${this.reason.name}`;
+    const alternate = approvalOrRetry(approval, what, this.busy, this.retryPreview);
     return html`<wt-step-sheet
       open
       .anchor=${this.#placement.anchor(this.anchor)}
@@ -212,8 +215,8 @@ export class TillExtraCancelSheet extends LitElement {
         this.#dismiss(event.detail.reason);
       }}
       >${
-        approval !== null
-          ? approvalStep({ approval, what, busy: this.busy })
+        alternate
+          ? alternate
           : step === "reasons"
             ? html`<p data-sheet-message class="fact" data-cancel-lead>${this.#lead()}</p>
                 ${reasonStep({

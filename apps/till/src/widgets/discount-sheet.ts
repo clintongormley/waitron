@@ -34,7 +34,7 @@ import {
 } from "../state/discount-answers.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
 import {
-  approvalStep,
+  approvalOrRetry,
   approvalStepStyles,
   ApprovalPlacement,
   leaveApproval,
@@ -43,7 +43,7 @@ import {
 import { decreaseLabel, increaseLabel } from "./count-row.js";
 import { dishQuantityText } from "./dish-format.js";
 import "./numeric-pad.js";
-import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { firstReadNoticeStyles } from "./first-read-notice.js";
 import { fewWordsStep, fewWordsStyles, goStep, goStyles, reasonStep } from "./reason-steps.js";
 import { amountEntry, AmountFeedback, typedAmountEntryStyles } from "./till-amount-entry.js";
 
@@ -71,7 +71,7 @@ export class TillDiscountSheet extends LitElement {
   static override styles = [
     typedAmountEntryStyles,
     baseStyles,
-    emptyReadMessageStyles,
+    firstReadNoticeStyles,
     fewWordsStyles,
     goStyles,
     approvalStepStyles,
@@ -138,6 +138,7 @@ export class TillDiscountSheet extends LitElement {
   @property({ attribute: false }) preview: AdjustmentPreview | null = null;
   /** What the bill has already taken; unknown, only a total of zero counts as paid. */
   @property({ attribute: false }) received: string | null | undefined = undefined;
+  @property({ attribute: false }) retryPreview?: (() => Promise<void>) | undefined;
   /** The code of the last request's refusal. */
   @property() refusal: string | null = null;
   /** The label of the bill the refusal names, when that is not the one being adjusted. */
@@ -409,6 +410,7 @@ export class TillDiscountSheet extends LitElement {
   }
   #back(): void {
     if (this.busy || this.approval !== null) return;
+    this.retryPreview = undefined;
     this.shownRefusal = "";
     if (this.step === "reasons") {
       if (this.backLabel !== "") this.#emit("adjust-back");
@@ -651,6 +653,7 @@ export class TillDiscountSheet extends LitElement {
     const step = this.step;
     const approval = this.approval;
     const what = approval === null ? "" : this.#approvalWhat();
+    const alternate = approvalOrRetry(approval, what, this.busy, this.retryPreview);
     return html`<wt-step-sheet
       open
       .anchor=${this.#placement.anchor(this.anchor)}
@@ -676,8 +679,8 @@ export class TillDiscountSheet extends LitElement {
         this.#dismiss(event.detail.reason);
       }}
       >${
-        approval !== null
-          ? approvalStep({ approval, what, busy: this.busy })
+        alternate
+          ? alternate
           : step === "reasons"
             ? this.#reasonsStep()
             : step === "few-words"

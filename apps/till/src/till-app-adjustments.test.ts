@@ -1165,12 +1165,13 @@ describe("till-app: a refused adjustment", () => {
     expect(sheetMessage(el)).toBe(codeMessage("adjustment_reason.not_found"));
   });
 
-  it("shows a refused preview above the action", async () => {
+  it("offers Try again when the box does not answer a preview", async () => {
     const refused = new TypeError("Failed to fetch");
     const { el } = await mountApp({ previewAdjustment: vi.fn().mockRejectedValue(refused) });
     const order = await openTable4(el);
     await previewComp(el, order);
-    expect(sheetMessage(el)).toBe("Request unsuccessful, please try again.");
+    expect(inSheet(el, "[data-first-read-failed]")?.textContent).toContain("Can't reach the box.");
+    expect(inSheet(el, "[data-first-read-retry]")?.textContent).toContain("Try again");
   });
 
   it("gives up reading the approvers at the time limit, and says so above the action", async () => {
@@ -2085,7 +2086,11 @@ describe("till-app: service cancellation consent", () => {
     await submitOffBill(el);
     expect(cancelDialog(el)).not.toBeNull();
     expect(cancelDialog(el)?.busy).toBe(false);
-    expect(cancelDialog(el)?.refusal).toBe(codeMessage("server.internal"));
+    expect(
+      cancelDialog(el)!.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent,
+    ).toContain("Can't reach the box.");
+    await clickChoice(el, "[data-first-read-retry]");
+    expect(api.previewAdjustment).toHaveBeenCalledTimes(2);
     expect(banner(el)?.textContent ?? "").not.toContain(t("adjust.unconfirmed"));
     expect(methods.cancelItem).not.toHaveBeenCalled();
     await submitOffBill(el);
@@ -4347,6 +4352,23 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
       ),
     });
     expect(sheet(el)!.backLabel).toBe("Wine");
+  });
+
+  it("retries only the lost Free preview and leaves the choice ready to confirm", async () => {
+    const previewAdjustment = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValue(preview({ billTotal: { before: "40.00", after: "10.00" } }));
+    const el = await openSentDiscount({ previewAdjustment });
+    await tap(el, '[data-reason="r-house"]');
+    expect(sheet(el)!.busy).toBe(false);
+    await tap(el, "[data-first-read-retry]");
+    expect(previewAdjustment.mock.calls).toEqual([
+      ["wo-4", houseAsk],
+      ["wo-4", houseAsk],
+    ]);
+    expect(inSheet(el, "[data-discount-confirm]")).not.toBeNull();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
 
   it("applies a one-tap Free on the preview's return when the preview adds no fact, sending no oneTap", async () => {

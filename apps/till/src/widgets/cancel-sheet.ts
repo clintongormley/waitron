@@ -32,7 +32,7 @@ import {
   type CancelItemChoice,
 } from "../state/cancel-answers.js";
 import {
-  approvalStep,
+  approvalOrRetry,
   approvalStepStyles,
   ApprovalPlacement,
   leaveApproval,
@@ -101,6 +101,7 @@ export class TillCancelSheet extends LitElement {
   @property({ attribute: false }) reasonsFailure?: FailedReadView;
   @property({ type: Boolean }) reasonsLoading = false;
   @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) retryPreview?: (() => Promise<void>) | undefined;
   @property() refusal = "";
   @property({ attribute: false }) refusalField: "quantity" | "reason" | "note" | "payment" | null =
     null;
@@ -144,6 +145,7 @@ export class TillCancelSheet extends LitElement {
   /** `tapped` names only the row; this keeps the answer and reason a refusal of the note steps back to. */
   #sent?: { answer: CancelAnswer; reason?: AdjustmentReason };
 
+  private retriedReason?: string;
   #busy(): boolean {
     return this.busy || this.sending;
   }
@@ -173,6 +175,7 @@ export class TillCancelSheet extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (this.retryPreview) this.retriedReason = this.#sent?.reason?.id;
     if (changed.has("refusal")) {
       if (this.refusalField === "payment" && this.refusal && !this.offBill) {
         this.paymentBlocked = true;
@@ -268,6 +271,8 @@ export class TillCancelSheet extends LitElement {
   }
   #back(): void {
     if (this.#busy() || this.approval !== null) return;
+    this.retryPreview = undefined;
+    this.retriedReason = undefined;
     const step = this.step;
     if (step.kind === "answers" || (step.kind === "reasons" && this.#opensOnWhy()))
       this.#emit("cancel-item-back");
@@ -420,6 +425,7 @@ export class TillCancelSheet extends LitElement {
         ? this.backLabel
         : this.#named(step.kind === "reasons" ? this.#answerLabel(step.answer) : step.reason.name);
     const what = approval === null ? "" : this.#approvalWhat();
+    const alternate = approvalOrRetry(approval, what, this.busy, this.retryPreview);
     return html`<wt-step-sheet
       open
       .anchor=${this.#placement.anchor(this.anchor)}
@@ -438,13 +444,14 @@ export class TillCancelSheet extends LitElement {
         this.#dismiss(event.detail.reason);
       }}
       >${
-        approval !== null
-          ? approvalStep({ approval, what, busy: this.busy })
+        alternate
+          ? alternate
           : step.kind === "answers"
             ? this.#answersStep()
             : step.kind === "reasons"
               ? reasonStep({
                   reasons: this.reasons === null ? null : voidReasons(this.reasons),
+                  currentId: this.retriedReason,
                   loading: this.reasonsLoading,
                   placeholders: html`<div role="status" aria-label=${t("login.loading")}>
                     ${this.#reasonRead.render()}

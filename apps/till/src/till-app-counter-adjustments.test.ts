@@ -6215,6 +6215,23 @@ describe("till-app: an extra's Cancel on the Counter", () => {
     return { el, opener };
   }
 
+  it("retries only the lost extra preview even when the bill still has money due", async () => {
+    const previewAdjustment = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValue(leaves("8.50"));
+    const { el } = await opened({ previewAdjustment });
+    await tapExtra(el, '[data-reason="r-mistake"]');
+    expect(inExtra(el, "[data-first-read-retry]")).not.toBeNull();
+    await tapExtra(el, "[data-first-read-retry]");
+    expect(previewAdjustment.mock.calls).toEqual([
+      ["wo-9", cancelAsk],
+      ["wo-9", cancelAsk],
+    ]);
+    expect(inExtra(el, "[data-cancel-confirm]")).not.toBeNull();
+    expect(api.applyAdjustment).not.toHaveBeenCalled();
+  });
+
   it("opens the extra's Cancel sheet beside its basket row at 1280 × 800, boxing the row, with no Back, and Escape sends nothing and gives focus back", async () => {
     await page.viewport(1280, 800);
     try {

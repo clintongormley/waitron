@@ -1,3 +1,4 @@
+import { stalledBox } from "../../test/stalled-read.js";
 import { invoiceOf } from "../../test/bill-pay-app.js";
 import type { AdjustmentPreview } from "../api/payments-api.js";
 import { describe, expect, it, vi } from "vitest";
@@ -185,6 +186,24 @@ describe("BillDiscountsController", () => {
     expect(removal.reread).toHaveBeenCalledOnce();
     expect(ports.refused).toHaveBeenCalledWith({ code: "working_order.out_of_date" });
     expect(controller.removing).toBeNull();
+  });
+
+  it("reports an unconfirmed removal when the box stays silent for 150 seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      const { api, aborted } = stalledBox();
+      const { ports, controller } = setUp({
+        api: { removeDiscount: api.removeDiscount.bind(api) },
+      });
+      const result = controller.remove({ discountId: "d-10", counter: false });
+      await vi.advanceTimersByTimeAsync(149_999);
+      expect(aborted()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await result;
+      expect(ports.refused).toHaveBeenCalledWith("adjust.unconfirmed");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("no answer from the box reads the bill again and asks the person to check it", async () => {

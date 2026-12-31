@@ -95,6 +95,7 @@ export function adjustmentSheetView(view: AdjustmentSheetView): TemplateResult {
         .clear=${step.clear}
         .target=${open.target}
         .reasons=${open.reasons}
+        .retryPreview=${open.retryPreview}
         .preview=${open.preview}
         .stop=${open.stop === true}
         .received=${view.received}
@@ -116,6 +117,7 @@ export function adjustmentSheetView(view: AdjustmentSheetView): TemplateResult {
         back-label=${open.sentLineId === undefined ? "" : dishSheetHeading(open)}
         .target=${open.target}
         .reasons=${open.reasons}
+        .retryPreview=${open.retryPreview}
         .preview=${open.preview}
         .received=${view.received}
         .refusal=${open.refusal}
