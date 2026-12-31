@@ -393,7 +393,10 @@ it("stops waiting for a silent booking assignment", async () => {
       .catch((error: unknown) => error);
     await vi.advanceTimersByTimeAsync(25_000);
     expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
-    expect(await result).toMatchObject({ name: "AbortError" });
+    const error = await result;
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).toMatchObject({ cause: { name: "AbortError" } });
+    expect(error).not.toHaveProperty("code");
   } finally {
     vi.useRealTimers();
   }
