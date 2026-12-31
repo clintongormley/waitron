@@ -1558,7 +1558,8 @@ also need **Issue corrective receipts and invoices**, or the PIN of someone who 
 takes no new dishes.
 
 While a reopened bill still has money to pay, or is overpaid, **Close** is at the bottom of the order, in
-place of **Send**. If nothing has changed, it closes the bill at once, and nothing is issued or printed.
+place of **Send**. You do not see it while a card payment or refund is under way.
+If nothing has changed, it closes the bill at once, and nothing is issued or printed.
 Otherwise it opens a page with the amount still to pay, or overpaid. If the page asks, choose **Print receipt**
 or **Email receipt**, or **Print invoice** or **Email invoice** for a full invoice. Then choose **Close**. The
 guests get a corrected receipt or invoice with all the dishes, what has been paid and what is still owed. If
