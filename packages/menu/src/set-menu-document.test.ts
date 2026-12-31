@@ -457,9 +457,9 @@ it("publishes a set menu's terms without VAT labels and its dish at its own pric
 it("refuses to publish or live-edit a set menu on its own", async () => {
   const expected = { code: "set_menu.wrong_place", params: { menuId: f.daily } };
   await expect(publish(f.daily)).rejects.toMatchObject(expected);
-  await expect(
-    app((tx) => patchLiveMenu(tx, f.daily, "unpublished", [], personId)),
-  ).rejects.toMatchObject(expected);
+  await expect(app((tx) => patchLiveMenu(tx, f.daily, [], personId))).rejects.toMatchObject(
+    expected,
+  );
 });
 
 it("reads all built set menus' inclusion lines together", async () => {
@@ -719,7 +719,7 @@ it("keeps the surcharge and change stamp from the time the full menu was queued"
 
 it("corrects live wording on both offers and keeps the set-menu surcharge and change stamp", async () => {
   await place();
-  const { versionId } = await publish();
+  await publish();
   const ordinary = await app((tx) => itemId(tx, f.lunch, f.sirloin));
   const changedAt = (await fromLive())!.changedAt;
   const target = { kind: "offer", menuItemId: ordinary };
@@ -727,7 +727,6 @@ it("corrects live wording on both offers and keeps the set-menu surcharge and ch
     patchLiveMenu(
       tx,
       f.lunch,
-      versionId,
       [
         { target, field: "price", value: "19.00" },
         { target, field: "name", value: "Grilled sirloin" },
@@ -748,18 +747,12 @@ it("corrects live wording on both offers and keeps the set-menu surcharge and ch
 
 it("refuses a patch of a copy-only dish's eat-in class", async () => {
   await place();
-  const { versionId } = await publish();
+  await publish();
   const target = { kind: "offer", menuItemId: await app((tx) => itemId(tx, f.daily, f.soup)) };
   const before = await fromLive();
   await expect(
     app((tx) =>
-      patchLiveMenu(
-        tx,
-        f.lunch,
-        versionId,
-        [{ target, field: "vatClass", value: "general" }],
-        personId,
-      ),
+      patchLiveMenu(tx, f.lunch, [{ target, field: "vatClass", value: "general" }], personId),
     ),
   ).rejects.toMatchObject({ code: "menu_patch.invalid", params: { change: 0, field: "field" } });
   expect(await fromLive()).toEqual(before);
@@ -769,7 +762,7 @@ it("refuses a patch of a copy-only dish's eat-in class", async () => {
 
 it("corrects an option wherever its list is offered in the live menu and its set menu", async () => {
   await place();
-  const { versionId } = await publish();
+  await publish();
   const copy = (await fromLive())!;
   const cooking = copy.offers[f.sirloinItem]!.offeredModifiers.find(
     (list) => list.kind === "options",
@@ -780,7 +773,6 @@ it("corrects an option wherever its list is offered in the live menu and its set
     patchLiveMenu(
       tx,
       f.lunch,
-      versionId,
       [
         {
           target: { kind: "option_label", listId: f.optionList, labelId },
@@ -807,7 +799,7 @@ it("corrects an option wherever its list is offered in the live menu and its set
 it("corrects a matching live variant without replacing its set-menu surcharge", async () => {
   await place();
   await app((tx) => addMember(tx, f.lunchRoot, ownProduct(f.wine)));
-  const { versionId } = await publish();
+  await publish();
   const target = {
     kind: "variant",
     menuItemId: await app((tx) => itemId(tx, f.lunch, f.wine)),
@@ -817,7 +809,6 @@ it("corrects a matching live variant without replacing its set-menu surcharge", 
     patchLiveMenu(
       tx,
       f.lunch,
-      versionId,
       [
         { target, field: "price", value: "5.00" },
         { target, field: "name", value: "Small glass" },

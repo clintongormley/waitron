@@ -32,7 +32,7 @@ it("shows each person's editions and cancellations, including the original autho
   const colleague = await seedPerson(suite.db, { displayName: "Colleague" });
   await withTransaction(suite.db, async (tx) => {
     const first = await previewMenu(tx, lunch);
-    const live = await publishMenu(tx, lunch, first.hash, publisher, { at: firstAt });
+    await publishMenu(tx, lunch, first.hash, publisher, { at: firstAt });
     await updateProduct(tx, soup, { unitPrice: "5.50" });
     const next = await previewMenu(tx, lunch);
     await queueMenuPublication(tx, lunch, next.hash, activatesAt, publisher, { at: queuedAt });
@@ -40,7 +40,6 @@ it("shows each person's editions and cancellations, including the original autho
     const edited = await patchLiveMenu(
       tx,
       lunch,
-      live.versionId,
       [{ target: { kind: "offer", menuItemId }, field: "price", value: "5.50" }],
       editor,
       { at: editedAt },

@@ -561,21 +561,15 @@ export class MenuPatchDialog extends LitElement {
     const session = this.#session;
     const sent = this.changes;
     const submitted = this.#current();
-    const { versionId: baseVersionId } = this.live!;
     this.busy = true;
     this.refusal = null;
     this.reloadFailure = null;
     for (const typed of this.#typed.values())
       if (typed.refused) Object.assign(typed, { error: "", language: null, refused: false });
-    const outcome = await this.api
-      .patchLiveMenu(this.menuId, {
-        baseVersionId,
-        changes: sent,
-      })
-      .then(
-        (result) => ({ result }),
-        (error: unknown) => ({ error }),
-      );
+    const outcome = await this.api.patchLiveMenu(this.menuId, { changes: sent }).then(
+      (result) => ({ result }),
+      (error: unknown) => ({ error }),
+    );
     if (session !== this.#session) return;
     this.busy = false;
     if ("error" in outcome) {

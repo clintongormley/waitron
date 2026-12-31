@@ -764,7 +764,6 @@ export async function readLiveMenu(
 export async function patchLiveMenu(
   tx: Transaction,
   menuId: string,
-  _baseVersionId: string,
   changes: unknown,
   personId: string,
   options: {

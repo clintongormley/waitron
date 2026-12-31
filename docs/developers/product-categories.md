@@ -250,8 +250,7 @@ queue or move is cleared by cancelling each edition named, or by moving it out o
 lower-numbered one earlier, a higher-numbered one later), and then repeating the request. A refused
 immediate publish is cleared only by cancelling each edition named, or by waiting until its time
 has come: a move must land after now, and the publish overtakes every lower-numbered edition still
-queued at or after now, wherever it is moved. A patch is never refused for overtaking: it queues
-every waiting edition again after itself.
+queued at or after now, wherever it is moved. When a patch creates a version, it queues every waiting edition again after it.
 
 A manager can correct the live version itself, leaving the products and the working menu as they
 were.
@@ -259,24 +258,24 @@ were.
 - `GET /management-api/menus/:id/live` gives `{ versionId, number, since, document }` for the
   live version, with `since` as `publishedAt` above, or `null` when the menu has none. An unknown
   menu answers `menu.not_found` (404).
-- `POST /management-api/menus/:id/patch`, with `{ baseVersionId, changes }`, puts the changes
-  live at once as a new version under the next number and gives `{ versionId, number, requeued }`
-  (200). `requeued` lists each queued edition's copy as `{ versionId, number, activatesAt }`, lowest
-  number first. Each change is `{ target, field, value }`. The fields each kind of target takes are
-  `PATCH_FIELDS` in `packages/menu/src/menu-patch-types.ts`. For allergens and diets, use the
+- `POST /management-api/menus/:id/patch` takes `{ changes }`. Each change is
+  `{ target, field, value }`. See `PATCH_FIELDS` in `packages/menu/src/menu-patch-types.ts` for
+  the fields each target accepts. For allergens and diets, use the
   [product correction route](products.md#published-declarations).
-  A missing or non-string `baseVersionId` or a `changes` that is not a list answers
-  `management.request_invalid` (400, `field` naming it). A malformed menu id or `baseVersionId`
-  answers `shared.invalid_id` (400). An
-  unknown menu answers `menu.not_found` (404), a menu with no live version
-  `menu_patch.not_published` (409, `menuId`), and a live version other than `baseVersionId`
-  `menu_patch.base_changed` (409, `menuId`, `baseVersionId`, `liveVersionId`, `liveNumber`).
-  A change the route cannot apply
-  answers `menu_patch.invalid` (400, `change` as its index, `field` naming `target`, `field` or the
-  refused field, and `reason` with the code behind a refused translation, or `image.not_found`
-  for a picture the image library does not hold). A `price` change on a dish whose live copy lists
-  variants is one, with `field: "target"`: such a dish is priced on its variants. A patch that leaves the
-  live version unchanged answers `menu_patch.unchanged` (409, `menuId`).
+  The box applies corrections to the version live when it handles the request. A later correction
+  can replace a price someone else just changed. For translated text, send only the languages
+  you changed. Send an empty string to clear a language.
+
+  The response is `{ versionId, number, requeued, skipped }` (200). `skipped` lists the zero-based
+  indexes of changes whose targets have gone, including a dish price when the dish now has
+  separate prices for its variants. The remaining corrections go live together. If nothing
+  changes, you get the current version and an empty `requeued` list. Otherwise `requeued` lists
+  each queued edition's copy as `{ versionId, number, activatesAt }`, lowest number first.
+
+  A malformed menu id answers `shared.invalid_id` (400). An unknown menu answers
+  `menu.not_found` (404). An invalid value answers `menu_patch.invalid` (400), with the change
+  index in `change`, the affected field in `field` and, for a refused translation or a missing
+  picture, the cause in `reason` (for example, `image.not_found`).
 
 Tills sell from live versions of active menus. Reading a live version with an unsupported document format refuses
 with `menu.reset_required`. Status reads check their requested menus; preview checks its own menu

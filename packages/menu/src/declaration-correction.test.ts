@@ -581,7 +581,7 @@ describe("which live versions and products a correction names", () => {
     expect(await app((tx) => replacedLiveDeclarations(tx, f.lunch, v1, v1))).toEqual([]);
     const target = await offer(f.lunch, f.soup);
     const { versionId } = await app((tx) =>
-      patchLiveMenu(tx, f.lunch, v1, [{ target, field: "price", value: "4.50" }], PERSON),
+      patchLiveMenu(tx, f.lunch, [{ target, field: "price", value: "4.50" }], PERSON),
     );
     expect(versionId).not.toBe(v1);
     expect(await app((tx) => replacedLiveDeclarations(tx, f.lunch, v1, versionId))).toEqual([]);

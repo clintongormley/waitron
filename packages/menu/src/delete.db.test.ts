@@ -194,14 +194,13 @@ it("keeps a published include of an inactive menu until the parent is republishe
   const parent = await app((tx) => createMenu(tx, { name: "Evening" }));
   const root = (await app((tx) => readMenuStructure(tx, parent.id))).rootSectionId;
   await app((tx) => addMember(tx, root, section(f.lunchRoot)));
-  const live = await publish(parent.id);
+  await publish(parent.id);
   await app((tx) => deactivateMenu(tx, f.lunch));
   const at = new Date(T0.getTime() + 1000);
   const correction = await app(async (tx) =>
     patchLiveMenu(
       tx,
       parent.id,
-      live.versionId,
       [
         {
           target: { kind: "offer", menuItemId: await offerOf(tx, parent.id, f.soup) },
@@ -223,7 +222,7 @@ it("keeps a published include of an inactive menu until the parent is republishe
 
 it("refuses changes to an inactive menu's draft, device home and publications", async () => {
   const f = await menusFixture(fx.db);
-  const live = await publish(f.lunch);
+  await publish(f.lunch);
   const { offer, variantOffer } = await app(async (tx) => {
     const offer = await offerOf(tx, f.lunch, f.soup);
     const variantOffer = await offerOf(tx, f.lunch, f.lemonade);
@@ -245,7 +244,6 @@ it("refuses changes to an inactive menu's draft, device home and publications", 
         patchLiveMenu(
           tx,
           f.lunch,
-          live.versionId,
           [{ target: { kind: "offer", menuItemId: offer }, field: "price", value: "8.00" }],
           "person-1",
           { at: T0 },

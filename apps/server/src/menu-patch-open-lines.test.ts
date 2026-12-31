@@ -115,7 +115,6 @@ async function patchBeer(v: Venue): Promise<{ before: string; after: string }> {
     const { versionId } = await patchLiveMenu(
       tx,
       v.menuId,
-      live.versionId,
       [{ target: { kind: "offer", menuItemId }, field: "price", value: "3.10" }],
       EDITOR,
     );

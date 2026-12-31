@@ -66,20 +66,10 @@ export function mountMenuPublishingRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const menuId = requireUuidParam(c.req.param("id"), "MenuId");
-      const body = await readJsonBody<{
-        baseVersionId?: unknown;
-        changes?: unknown;
-      }>(c);
-      const baseVersionId = requireUuidParam(
-        requireString(body.baseVersionId, "baseVersionId"),
-        "MenuVersionId",
-      );
-      const changes = body.changes;
-      if (!Array.isArray(changes))
-        throw new AppError("management.request_invalid", { field: "changes" });
+      const { changes } = await readJsonBody<{ changes: unknown }>(c);
       return c.json(
         await gated(c, sessionId, (tx, personId) =>
-          patchLiveMenu(tx, menuId, baseVersionId, changes, personId, {
+          patchLiveMenu(tx, menuId, changes, personId, {
             fallbackLanguage: deps.venueLocale ?? FALLBACK_LOCALE,
           }),
         ),

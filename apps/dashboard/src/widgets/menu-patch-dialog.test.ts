@@ -137,7 +137,7 @@ function publications(
   } as MenuPublicationsAnswer;
 }
 
-const patched: MenuPatchResult = { versionId: "v-5", number: 5, requeued: [] };
+const patched: MenuPatchResult = { versionId: "v-5", number: 5, requeued: [], skipped: [] };
 
 function stubApi(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}) {
   return {
@@ -909,7 +909,7 @@ it("shows only a list's three name fields", async () => {
   ]);
 });
 
-it("leaves out a field no copy of the section takes", async () => {
+it("offers a photo even when the included folder sets it to blank", async () => {
   const document = lunch();
   const drinks = document.root.members[1] as Extract<
     MenuDocument["root"]["members"][number],
@@ -918,7 +918,12 @@ it("leaves out a field no copy of the section takes", async () => {
   drinks.fixed = { image: null };
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Drinks");
-  expect(fieldNames(el)).toEqual(["internal-name", "names-en", "names-es"]);
+  expect(fieldNames(el)).toEqual([
+    "internal-name",
+    "names-en",
+    "names-es",
+    "dashboard-image-upload",
+  ]);
 });
 
 /** Lunch whose Starters is shown only through a folder that fixes its English name. */
@@ -1541,7 +1546,7 @@ it("says a queued version, named by its date, will not carry the changes", async
   );
 });
 
-it("puts the changes live against the version read, then says so and closes", async () => {
+it("puts only the changes live, then says so and closes", async () => {
   const api = stubApi();
   const el = await mount(api);
   const patchedEvents: MenuPatchResult[] = [];
@@ -1551,7 +1556,6 @@ it("puts the changes live against the version read, then says so and closes", as
   await press(el, "review");
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-3",
     changes: [{ target: soup, field: "price", value: "4.00" }],
   });
   expect(patchedEvents).toEqual([patched]);
@@ -1776,7 +1780,6 @@ it("offers to reload onto a newer live version, keeping what still fits and coun
   await press(el, "review");
   await press(el, "put-live");
   expect(patchLiveMenu).toHaveBeenLastCalledWith("menu-lunch", {
-    baseVersionId: "v-4",
     changes: [
       { target: { kind: "offer", menuItemId: "mi-salad" }, field: "name", value: "Green salad" },
     ],
@@ -2464,7 +2467,6 @@ it("keeps correcting the version read when a newer one goes live with changes st
   expect(footerButton(el, "reload")).not.toBeNull();
   await press(el, "put-live");
   expect(patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-3",
     changes: [{ target: soup, field: "price", value: "4.00" }],
   });
   expect(bottomMessage(el)).toBe(notice);
@@ -3139,7 +3141,6 @@ it("sends the stored text of a language switched off and back on that the person
   expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Stale soup → Newly made soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-3",
     changes: [
       { target: soup, field: "description", value: { en: "Old soup", es: "Newly made soup" } },
     ],
@@ -3165,7 +3166,6 @@ it("sends the stored text, or a blank, in each language switched on while a chan
   expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Stale soup → Newly made soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-3",
     changes: [
       {
         target: soup,
@@ -3221,7 +3221,6 @@ it("moves text the person left as it was onto the version a Reload reads, and se
   expect(reviewLines(el)).toEqual(["Soup: Description · English: Old soup → New soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-4",
     changes: [{ target: soup, field: "description", value: { en: "New soup", es: "Rival soup" } }],
   });
 });
@@ -3267,7 +3266,6 @@ it("moves the untouched text of a field failing its own check onto the version a
   expect(reviewLines(el)).toEqual(["Soup: Description · English: Old soup → New soup"]);
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-4",
     changes: [{ target: soup, field: "description", value: { en: "New soup", es: "Rival soup" } }],
   });
 });
@@ -3500,14 +3498,18 @@ it("keeps equal-live price spelling through language changes and Reload, until l
   expect(field(el, "wt-price-input", "price").value).toBe("3.50");
 });
 
-it("puts a real switched-off-language refusal at the bottom rather than blaming filled Spanish", async () => {
+it("saves both edits when English is switched off before the box receives them", async () => {
   setContentLanguages({ defaultLanguage: "es", languages: ["es", "en"] });
   const document = lunch();
   document.offers["mi-soup"]!.customerName = { es: "Soup", en: "Soup" };
+  let saved: MenuDocument | undefined;
   const api = stubApi({
     getLiveMenu: vi.fn(async () => live(3, document)),
     patchLiveMenu: vi.fn(async (_menuId, { changes }) => {
-      applyMenuPatch(document, changes, { defaultLanguage: "es", languages: ["es"] });
+      saved = applyMenuPatch(document, changes, {
+        defaultLanguage: "es",
+        languages: ["es"],
+      }).document;
       return patched;
     }),
   });
@@ -3517,17 +3519,8 @@ it("puts a real switched-off-language refusal at the bottom rather than blaming 
   await type(el, "wt-input", "customer-name-en", "Fresh soup");
   await press(el, "review");
   await press(el, "put-live");
-  expect(footerButton(el, "keep-editing")).not.toBeNull();
-  await press(el, "keep-editing");
-  expect(field(el, "wt-input", "customer-name-es").error).toBe("");
-  expect(field(el, "wt-input", "customer-name-en").error).toBe("");
-  expect(bottomMessage(el)).toContain("no longer fits");
-  expect(footerButton(el, "reload")).not.toBeNull();
-  setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
-  await flush(el);
-  expect(bottomMessage(el)).toContain("no longer fits");
-  await type(el, "wt-input", "customer-name-es", "Soup");
-  expect(refusalsIn(el)).toBe("");
+  expect(el.open).toBe(false);
+  expect(saved?.offers["mi-soup"]!.customerName).toEqual({ es: "Daily soup", en: "Fresh soup" });
 });
 
 it("retires a server refusal when a newer folder locks its language, keeping the other edit", async () => {
