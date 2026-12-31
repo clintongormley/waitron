@@ -148,7 +148,9 @@ at night, once the spare runs that version. If either box shows the recovery pag
 installed by itself. If the spare box fails in the few minutes in which the
 main box changes version, the main box may still be waiting for it in the morning and sells nothing.
 After ten minutes the main box emails the managers and administrators, if the restaurant has its own mail server.
-It starts selling by itself once the spare answers that it has not taken over. If the spare is switched off, the page on
+For a real restaurant connected to Waitron Cloud, Cloud also emails the owner of the Cloud account, once at least two hours have
+passed since the box last contacted it.
+The main box starts selling by itself once the spare answers that it has not taken over. If the spare is switched off, the page on
 the main box lets an administrator choose
 [**Take over as the main box**](servers.md#carry-on).
 
