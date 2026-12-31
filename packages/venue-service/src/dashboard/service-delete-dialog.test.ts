@@ -289,14 +289,59 @@ it.each([
     kind,
   );
   const dialog = await openDelete(screen, kind);
-  await expect.poll(() => dialog.loading).toBe(false);
-  await dialog.updateComplete;
+  await ready(dialog);
   expect(
     [...dialog.shadowRoot!.querySelectorAll('[data-group="refusals"] li')].map(
       (li) => li.textContent,
     ),
   ).toEqual([words]);
   expect(button(dialog).disabled).toBe(true);
+});
+const booked = (id: string, tableId: string) => ({
+  code: "table.booked",
+  params: { tableId, date: "2026-12-31", time: "21:00" },
+  targets: [{ id, name: "Marta · 2026-12-31 21:00" }],
+});
+const seated = (tableId: string, tableName: string) => ({
+  code: "zone.table_in_use",
+  params: { zoneId: "z1", tableId, tableName },
+  targets: [{ id: "p1", name: "Marta" }],
+});
+const bookedLine = "This booking uses a table being deleted: Marta · 2026-12-31 21:00.";
+it.each([
+  [
+    "zone",
+    "two bookings with the same words as two lines",
+    [booked("b1", "t1"), booked("b2", "t2")],
+    [bookedLine, bookedLine],
+  ],
+  [
+    "department",
+    "one booking on two tables as one line",
+    [booked("b1", "t1"), booked("b1", "t2")],
+    [bookedLine],
+  ],
+  [
+    "zone",
+    "one party on two tables as two lines",
+    [seated("t1", "24"), seated("t2", "25")],
+    ["24 is in use: Marta.", "25 is in use: Marta."],
+  ],
+] as const)("a %s lists %s", async (kind, _what, refusals, lines) => {
+  const target = kind === "zone" ? { id: "z1", name: "Patio" } : allowedImpact.target;
+  const read = vi.fn().mockResolvedValue({ ...allowedImpact, target, refusals });
+  const { screen } = await mountDelete(
+    { getDepartmentDeleteImpact: read, getZoneDeleteImpact: read },
+    "light",
+    kind,
+  );
+  const dialog = await openDelete(screen, kind);
+  await ready(dialog);
+  expect(
+    [...dialog.shadowRoot!.querySelectorAll('[data-group="refusals"] li')].map(
+      (li) => li.textContent,
+    ),
+  ).toEqual(lines);
 });
 it("a blocked zone shows the reason alone and keeps Delete disabled", async () => {
   const impact: DeleteImpact = {

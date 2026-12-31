@@ -35,7 +35,7 @@ export class TillJoinWithDialog extends LitElement {
 
   /** `null` keeps the dialog closed. */
   @property({ attribute: false }) table: TableState | null = null;
-  /** Each group's first member, labelled with its linked party's name, else its merge's, else its own. */
+  /** Each group's first member, labelled with its linked party's name, else its merge's, else its own, and carrying the group's soonest booking. */
   @property({ attribute: false }) targets: TableState[] = [];
   @property() heading = "";
 

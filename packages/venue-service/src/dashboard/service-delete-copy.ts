@@ -1,4 +1,4 @@
-import { deleteTargetName } from "@waitron/shared";
+import { deleteTargetName, type DeleteImpactRefusal } from "@waitron/shared";
 import type { DeleteDialogCopy } from "@waitron/ui";
 import { codeOf } from "@waitron/dashboard-kit";
 import { format } from "./hours-view.js";
@@ -134,6 +134,19 @@ export function serviceDeleteCopy(kind: "zone" | "department", name: string): De
       });
     },
   };
+}
+export function distinctRefusals(
+  kind: "zone" | "department",
+  refusals: readonly DeleteImpactRefusal[],
+): DeleteImpactRefusal[] {
+  const { refusal } = serviceDeleteCopy(kind, "");
+  const seen = new Set<string>();
+  return refusals.filter((item) => {
+    const key = JSON.stringify([refusal(item), ...item.targets.map(({ id }) => id)]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 export function serviceDeleteError(kind: "zone" | "department", error: unknown): string {
   const code = codeOf(error);

@@ -372,9 +372,11 @@ export class WtDeleteDialog extends LitElement {
           impact && !closeOnly && !refused
             ? html`
                 ${beforeRefusals ? html`<p class="summary">${beforeRefusals}</p>` : nothing}
-                ${this.group("refusals", copy.refusals, [
-                  ...new Set(impact.refusals.map((each) => copy.refusal(each))),
-                ])}
+                ${this.group(
+                  "refusals",
+                  copy.refusals,
+                  impact.refusals.map((each) => copy.refusal(each)),
+                )}
                 ${this.impactDetails(copy, impact, summary)}
                 <slot></slot>
                 ${note ? html`<p class="note" data-note>${note}</p>` : nothing}

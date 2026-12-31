@@ -40,7 +40,7 @@ export interface TablePickerOptions {
   newOrder?: { ownZoneId: string; query: string } | undefined;
   /** The one sentence shown when there is no table. */
   empty: string;
-  /** The floor's zones: a table in a closed one reads "Free · Closed". */
+  /** The floor's zones: a table in a closed one has "Closed" after its state. */
   zones?: readonly FloorZone[] | undefined;
   /** The acting party, whose tables read as theirs. */
   ownPartyId?: string | undefined;
