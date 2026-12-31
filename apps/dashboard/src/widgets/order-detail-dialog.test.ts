@@ -1619,9 +1619,16 @@ it.each(["ready", "copied", "pending refund", "failed read"])(
           ? payments
           : [{ ...balance.payments[0], applied: "4.30", refunds: [pending] }],
     });
-    await expect
-      .poll(() => root.querySelector("[data-pay-overpaid]")?.textContent)
-      .toContain("1.80");
+    if (mode === "pending refund") {
+      await expect
+        .poll(() => root.querySelector("[data-pay-refunding] dd")?.textContent)
+        .toBe("−\u2060€1.80");
+      expect(root.querySelector("[data-pay-overpaid]")).toBeNull();
+    } else {
+      await expect
+        .poll(() => root.querySelector("[data-pay-overpaid]")?.textContent)
+        .toContain("1.80");
+    }
     expect(root.querySelector("wt-dialog")!.description).toContain(" · Reopened · ");
     if (mode !== "pending refund") {
       const rows = root.querySelectorAll("wt-menu-row[data-history]");

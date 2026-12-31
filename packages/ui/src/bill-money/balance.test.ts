@@ -172,6 +172,34 @@ it("shows the whole payment and one balance after a phone sell-out", () => {
   expect(root.querySelector("[data-pay-outstanding]")).toBeNull();
 });
 
+it.each([
+  [false, "€3.00"],
+  [true, "€13.00"],
+] as const)(
+  "counts a pending tip against the return only on cancellation (cancelled %s)",
+  (cancelled, left) => {
+    const root = show({
+      ...bill,
+      cancelled,
+      total: cancelled ? "0.00" : "10.00",
+      received: "15.00",
+      tips: "2.00",
+      outstanding: cancelled ? "-15.00" : "-5.00",
+      overpaid: cancelled ? "15.00" : "5.00",
+      payments: [
+        {
+          ...payment,
+          applied: "2.00",
+          refunds: [{ state: "pending", appliedAmount: "2.00", tipAmount: "2.00" }],
+        },
+        { ...payment, applied: "13.00", tip: "0.00" },
+      ],
+    });
+    expect(root.querySelector("[data-pay-refunding] dd")?.textContent).toBe("−\u2060€4.00");
+    expect(root.querySelector("[data-pay-overpaid] dd")?.textContent).toBe(left);
+  },
+);
+
 it("keeps Items net while separating real refunds from money moved out of a tip", () => {
   const balance: BillMoneyBalance = {
     ...bill,

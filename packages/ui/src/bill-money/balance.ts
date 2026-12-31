@@ -55,14 +55,20 @@ export function receivedOnBill(balance: BillMoneyBalance): Decimal {
     : decimal(balance.received);
 }
 
-export function refundedOnBill(balance: BillMoneyBalance, state: "completed" | "pending"): Decimal {
+export function refundedOnBill(
+  balance: BillMoneyBalance,
+  state: "completed" | "pending",
+  includeTips = true,
+): Decimal {
   return sumDecimals(
     balance.payments
       .filter((p) => p.state === "received")
       .flatMap((p) =>
         (p.refunds ?? [])
           .filter((r) => !r.forBill && r.state === state)
-          .map((r) => moneyPlus(r.appliedAmount, r.tipAmount)),
+          .map((r) =>
+            includeTips ? moneyPlus(r.appliedAmount, r.tipAmount) : decimal(r.appliedAmount),
+          ),
       ),
   );
 }
@@ -91,7 +97,10 @@ export function remainingOverpaid(balance: BillMoneyBalance, amount: string | nu
   return amount == null
     ? null
     : overpaidOf({
-        overpaid: subtractDecimal(decimal(amount), refundedOnBill(balance, "pending")),
+        overpaid: subtractDecimal(
+          decimal(amount),
+          refundedOnBill(balance, "pending", balance.cancelled === true),
+        ),
       });
 }
 
