@@ -35,6 +35,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Products list:** `shots/products-mock-b2-list.png`, `-b2-tree.png`, `-b2-add.png`. Spec:
   `2026-11-24-products-list-redesign-design.md`. Approved 24 Nov. The strip above it: `~/waitron-campaign-p/designs/a2624/pictures/`, `01` to `04b`, with the owner's later words (Page banner and notices). Approved 30 Dec 2026.
   A product, variant or option that is switched off says **Sold out** («Agotado»), the till's word, in its tag, in the counts and in **Mark sold out**; **Mark available** and the **Available** column and filter keep their names. Unavailable stays for device profiles and card readers. Not an owner decision: the watcher, 27 Dec 2026 09:55 (A2504, #7500).
+- **Old allergens on a live menu, in Edit product:** `mockups/2026-12-31-old-allergens-line/pictures/`
+  `01` to `03`, the amber strip, and `04`, the question it opens, with `design.md` in the folder above
+  them. Spec: `2026-12-31-a2739-simpler-live-menu-design.md` §1. Approved 31 Dec 2026. Not built yet.
 - **Extras and Options:** `mockups/2026-11-28-extras-options/modifiers-look-*`. Spec:
   `2026-11-28-extras-and-options-pages.md` §3. Approved 28 Nov. Set aside:
   `modifiers-look-page-options-phone.png`; on a phone, "Dashboard lists on a phone" ([dashboard.md](dashboard.md)) and #5859's
@@ -186,11 +189,13 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   Spanish `90-*`. The tab shows only in a department with tables, and only when online booking is
   available on the box. In the department's editor it stands after Table service and, where it shows,
   Online table orders. Each profile's row opens it and has a ⋮ with Edit; Add profile stands under the
-  list. Somebody who can only view gets the rows without a link or ⋮, and no Add profile. Paint booking
-  hours and a warning's Paint button are not drawn until the painter is built. Until any booking hours
-  are painted, "No booking hours are painted yet." stands under the profiles and there is no season
-  warning. After that, the current season and the next each have their own amber
-  box, under the profiles, while they have no booking hours. The current season's says "Guests can't
+  list. Somebody who can only view gets the rows without a link or ⋮, and no Add profile or Paint
+  button. Paint booking hours, with a calendar icon, stands beside Add profile, or under it where the
+  two do not fit, and opens the current season's week for this department. A season's amber box has a
+  bordered button with the season's name, "Paint Spring", which opens that season's week. Closing the
+  painter returns to this tab. Until any booking hours are painted, "No booking hours are painted
+  yet." stands under the profiles and there is no season warning. After that, the current season and
+  the next each have their own amber box, under the profiles, while they have no booking hours. The current season's says "Guests can't
   book its dates." The next season's says when its first dates open or, once they are open, the day
   from which guests can't book. While a number is wrong, its card stays open and Save is greyed. The
   link and its QR code show only once the switch is on and saved. Saving with the switch turned on, in
@@ -219,12 +224,28 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   Account settings opens over a profile without asking and keeps its unsaved changes. A link to a
   deleted profile opens the list, with "That booking profile no longer exists." in the floating red
   box.
-- **Painting online booking hours (not built, A1013 stage 2):** the same folder's `05-paint-hours-*`;
-  `06-calendar-*` (Online booking under the Calendar's Show); with `91-es-paint-hours-*` and the dark
-  `94-dark-paint-hours-*`. Once built, the painter's switch has three choices, Opening hours, Staffing
-  and Online booking; the rest of the two Calendar entries above stays, and "Calendar on a phone"
-  replaces the grey sentences, the "Shaded: …" line and the phone layout of `05-paint-hours-*`,
-  `91-es-paint-hours-*` and `94-dark-paint-hours-*`. Set aside: `first-round/`.
+- **Painting online booking hours (built in part, A1013 stage 2):** the same folder's
+  `05-paint-hours-*`, with `91-es-paint-hours-*` and the dark `94-dark-paint-hours-*`, is built, for a
+  season's week and for a special day. `06-calendar-*` (Online booking under the Calendar's Show) is
+  not. "Calendar on a phone" replaces the grey sentences, the "Shaded: …" line and the phone layout of
+  these pictures, and the rest of the two Calendar entries above stays. Set aside: `first-round/`.
+  While online booking is available on the box, the switch has Opening hours, Staffing and Online
+  booking; otherwise the painter and its choice do not appear. On a wide screen the department
+  stands in its own row, as in Opening hours, in place of the drawn drop-down. Add profile stands
+  after No bookings on a wide screen and opens the department's "New profile" page.
+  A block's name and its hours, or its sittings, share one line; a block shorter than an hour
+  shows only the name. On a phone, a block with no sitting in it says "No sittings in these
+  hours". The opening hours stand behind in Staffing's faint wash, and a day without them says
+  "Closed"; on a phone the day's open times, or "Closed", stand in small grey words under its
+  name. Booking hours start and end on a quarter hour, also when the business day does not.
+  A special day's date that follows the season says "Follows the season" under the date on a wide
+  screen, and on a phone in its row when the season has no hours that day. Painting or copying the
+  hours it already has leaves it following. Its ⋮ has both Clear, which leaves the date without
+  online bookings, and "Follow the season". A special day without dates says "This special day has
+  no dates yet." in place of the hours.
+  Paint in several departments is kept and saved together; when one is refused, the message names
+  it and those that were saved. After a failed read, "Online booking hours could not be loaded."
+  stands under the department, which can still be changed, on a phone in the same pale blue list.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
 - **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
